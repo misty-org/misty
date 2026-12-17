@@ -1,3 +1,4 @@
+import { commitScrollPosition } from "@misty/ui";
 import { create } from "zustand";
 import { sidePanelShown, useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { loadOlder, useThreadStore } from "./thread_store";
@@ -58,6 +59,7 @@ export async function jumpToThreadMessage(
     const found = messageElement(nonce);
     if (found) {
       found.scrollIntoView({ block: "center" });
+      commitScrollPosition(found);
       return true;
     }
     const entry = useThreadStore.getState().threads[place.threadId];

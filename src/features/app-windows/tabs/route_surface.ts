@@ -1,3 +1,4 @@
+import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
 import type { OpenWorkspaceSurfaceRequest, WorkspaceSurfaceId } from "./workspace_views";
 
 export function isRetiredWebRoute(pathname: string): boolean {
@@ -19,6 +20,20 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
     path === "/register"
   )
     return null;
+  const draft = agentDraftRoute(pathname);
+  if (draft)
+    return request(
+      "agents",
+      "app:drafts",
+      draft.id ? "Local draft" : "Drafts",
+      pathname,
+      draft.id ? "draft:" + draft.id : "drafts",
+      "single",
+    );
+  const local = desktopPageFromRoute(path);
+  if (local && path.startsWith("/home/")) {
+    return request("home", `app:${local}`, spaceToolTitles[local], pathname, local, "single");
+  }
   if (path === "/home" || path.startsWith("/home/"))
     return request("home", "tool:home", "Home", pathname, "home", "single");
   if (path === "/scheduled")
@@ -100,9 +115,37 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-type SpaceWorkspaceTool = "ai" | "social" | "tasks" | "artifacts" | "agents" | "space";
+export type DesktopPage =
+  | "terminal"
+  | "activity"
+  | "workbench"
+  | "plugins"
+  | "skills"
+  | "automations"
+  | "agent-tasks"
+  | "agent-threads";
+export function desktopPageFromRoute(route: string): DesktopPage | null {
+  if (/^\/spaces\/[^/]+\/agent-threads$/.test(route.split(/[?#]/)[0]!)) return "agent-threads";
+  const match =
+    /^\/(?:home|spaces\/[^/]+)\/(terminal|workbench|activity|plugins|skills|automations|agent-tasks)$/.exec(
+      route.split(/[?#]/)[0]!,
+    );
+  return match ? (match[1] as DesktopPage) : null;
+}
+
+type SpaceWorkspaceTool =
+  "ai" | "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage | "hub";
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
+  terminal: "Terminal",
+  workbench: "Workbench",
+  activity: "Activity",
+  plugins: "Plugins",
+  skills: "Skills",
+  automations: "Automations",
+  "agent-tasks": "Tasks",
+  "agent-threads": "Agent threads",
+  hub: "Hub",
   ai: "main",
   agents: "Agents",
   tasks: "Projects",
@@ -135,6 +178,18 @@ function request(
 }
 
 function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
+  if (
+    section === "terminal" ||
+    section === "activity" ||
+    section === "plugins" ||
+    section === "skills" ||
+    section === "automations" ||
+    section === "agent-tasks" ||
+    section === "agent-threads" ||
+    section === "workbench" ||
+    section === "hub"
+  )
+    return section;
   if (section === "ai") return section;
   if (section === "chat" || section === "social") return "social";
   if (section === "agents") return "agents";

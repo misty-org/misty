@@ -1,3 +1,5 @@
+import { worktreePrefix } from "@/shared/lib/worktree_branch";
+import { isSnoozeList } from "@/features/settings/thread_presets";
 import definitions from "./definitions.json";
 export type SettingOwnership = "device" | "resource";
 type SettingsPlatform = "desktop";
@@ -42,6 +44,8 @@ export function definitionForLegacy(section: string, key: string) {
 }
 export function validPreference(d: SettingDefinition, value: unknown): value is PreferenceValue {
   if (typeof value !== d.type) return false;
+  if (d.id === "app.worktrees.branch_prefix" && worktreePrefix(value) === null) return false;
+  if (d.id === "app.threads.days" && !Number.isInteger(value)) return false;
   if (
     typeof value === "number" &&
     (!Number.isFinite(value) ||
@@ -58,6 +62,7 @@ export function validPreference(d: SettingDefinition, value: unknown): value is 
     try {
       const parsed: unknown = JSON.parse(String(value));
       if (!Array.isArray(parsed)) return false;
+      if (d.id === "app.threads.presets") return isSnoozeList(parsed);
       if (d.id === "app.shortcuts.bindings")
         return parsed.every(
           (entry) =>

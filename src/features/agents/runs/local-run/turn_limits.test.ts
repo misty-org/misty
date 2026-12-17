@@ -5,13 +5,24 @@ vi.mock("@/features/settings", () => ({
   useSettingsStore: { getState: () => ({ settings: { document } }) },
 }));
 
-import { turnLimits } from "./turn_limits";
+import { turnLimits, workerLimit } from "./turn_limits";
 
 beforeEach(() => {
   document.agent = {};
 });
 
 describe("a run's caps and auto-resume come from Settings › Agents", () => {
+  it("uses the device worker depth and clamps every malformed or unsupported value", () => {
+    for (const raw of [undefined, 0, 1.5, -1, 5, Infinity, "1", null]) {
+      document.agent = { nested_worker_max_depth: raw };
+      expect(workerLimit()).toBe(4);
+    }
+    for (const n of [1, 2, 3, 4]) {
+      document.agent = { nested_worker_max_depth: n };
+      expect(workerLimit()).toBe(n);
+    }
+  });
+
   it("sends nothing while no cap is set", () => {
     expect(turnLimits("claude")).toEqual({ caps: undefined, resumeAfterLimit: false });
   });

@@ -208,6 +208,8 @@ pub(crate) fn usage_payload(usage: &engine::usage::TokenUsage) -> Value {
         "cache_read_input_tokens": usage.input_cached,
         "cache_creation_input_tokens": usage.cache_write,
         "output_tokens": usage.output,
+        "reasoning_output_tokens": usage.reasoning,
+        "thread_total": usage.thread_total,
     });
     if let Some(window) = usage.context_window {
         data["model_context_window"] = json!(window);
@@ -418,7 +420,7 @@ impl Projector {
                 ..
             } if item.status.is_terminal() => vec![payload(
                 "usage",
-                json!({ "input_tokens": after, "total_tokens": after }),
+                json!({ "input_tokens": after, "total_tokens": after, "context_only": true }),
             )],
             ItemBody::Notice { message, .. } => vec![payload("warn", json!(message))],
             ItemBody::Error {

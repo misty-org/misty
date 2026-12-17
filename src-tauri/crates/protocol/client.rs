@@ -53,6 +53,11 @@ pub struct HostClient {
     next: AtomicU64,
     closed: Arc<watch::Sender<bool>>,
     welcome: Welcome,
+    supports_tui: bool,
+    supports_agent: bool,
+    supports_gemini: bool,
+    supports_pixels: bool,
+    supports_catalog: bool,
 }
 
 impl HostClient {
@@ -137,6 +142,11 @@ impl HostClient {
             events,
             next: AtomicU64::new(1),
             closed,
+            supports_tui: false,
+            supports_agent: false,
+            supports_gemini: false,
+            supports_pixels: false,
+            supports_catalog: false,
             welcome: Welcome {
                 protocol: 0,
                 host_version: String::new(),
@@ -145,15 +155,41 @@ impl HostClient {
                 started_at_ms: 0,
             },
         };
+        let negotiate_tui = protocol == PROTOCOL_VERSION && kind == ClientKind::App;
         let reply = client
             .request(ClientMessage::Hello {
                 protocol,
-                app_version: app_version.to_owned(),
+                app_version: if negotiate_tui {
+                    crate::with_desktop_capabilities(
+                        &crate::with_terminal_catalog(app_version),
+                        true,
+                        true,
+                    )
+                } else {
+                    app_version.to_owned()
+                },
                 kind,
             })
             .await?;
         match reply {
-            Reply::Welcome(welcome) => {
+            Reply::Welcome(mut welcome) => {
+                if negotiate_tui && welcome.protocol == PROTOCOL_VERSION {
+                    if let Some(version) = crate::without_tui_capability(&welcome.host_version) {
+                        welcome.host_version =
+                            if let Some(base) = crate::without_agent_capability(version) {
+                                let (version, gemini, pixels) = crate::desktop_capabilities(base);
+                                client.supports_agent = true;
+                                client.supports_gemini = gemini;
+                                client.supports_pixels = pixels;
+                                let catalog = crate::without_terminal_catalog(version);
+                                client.supports_catalog = catalog.is_some();
+                                catalog.unwrap_or(version).to_owned()
+                            } else {
+                                version.to_owned()
+                            };
+                        client.supports_tui = true;
+                    }
+                }
                 client.welcome = welcome;
                 Ok(client)
             }
@@ -165,6 +201,24 @@ impl HostClient {
 
     pub fn welcome(&self) -> &Welcome {
         &self.welcome
+    }
+
+    /// Desktop capabilities negotiated on this connection. Protocol v2
+    /// predates both the private Herdr launch and the approved agent PTY.
+    pub fn supports_desktop_terminals(&self) -> bool {
+        self.supports_tui && self.supports_agent
+    }
+
+    /// Catalog variants require their own opt-in. They do not change whether
+    /// this host can launch the original agents, Gemini, or a Herdr terminal.
+    pub fn supports_terminal_catalog(&self) -> bool {
+        self.supports_desktop_terminals() && self.supports_catalog
+    }
+
+    /// Used only for deciding whether an idle, same-version host can be
+    /// upgraded. Older hosts still serve the subset they advertised.
+    pub fn supports_current_desktop(&self) -> bool {
+        self.supports_terminal_catalog() && self.supports_pixels && self.supports_gemini
     }
 
     pub fn events(&self) -> broadcast::Receiver<HostEvent> {
@@ -198,6 +252,35 @@ impl HostClient {
     ) -> Result<Reply, HostError> {
         if self.is_closed() {
             return Err(HostError::Gone);
+        }
+        let body = if self.supports_pixels {
+            body
+        } else {
+            body.into_cell_grid().0
+        };
+        if !self.supports_terminal_catalog()
+            && matches!(&body, ClientMessage::TerminalAgentOpen(launch) if launch.engine.is_catalog())
+        {
+            return Err(HostError::Incompatible(
+                "Update the running Misty host to start this terminal CLI.".into(),
+            ));
+        }
+        if !self.supports_gemini
+            && matches!(&body, ClientMessage::TerminalAgentOpen(launch) if launch.engine == crate::TerminalAgent::Gemini)
+        {
+            return Err(HostError::Incompatible(
+                "Update the running Misty host to start Gemini CLI in this workspace.".into(),
+            ));
+        }
+        if !self.supports_agent && matches!(body, ClientMessage::TerminalAgentOpen(_)) {
+            return Err(HostError::Incompatible(
+                "Update the running Misty host to start an agent in this workspace. The project terminal is still available.".into(),
+            ));
+        }
+        if !self.supports_tui && matches!(body, ClientMessage::TerminalTuiOpen { .. }) {
+            return Err(HostError::Incompatible(
+                "The running Misty host needs an update to start Herdr or a private shell. You can still open a folder in Shells.".into(),
+            ));
         }
         let req = self.next.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = oneshot::channel();

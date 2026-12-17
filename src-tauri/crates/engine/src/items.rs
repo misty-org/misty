@@ -130,6 +130,8 @@ pub struct QuestionOption {
     pub id: Option<String>,
     pub label: String,
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

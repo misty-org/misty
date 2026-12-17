@@ -1,23 +1,26 @@
+import { chatOptions } from "@/features/settings/chat_options";
 import { dataUrl, deleteLocalAttachment, saveLocalAttachment } from "./local_attachments";
 import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
-import { validateMistyImage, maxMistyImageBytes } from "./misty_image_values";
+import { validateMistyImage, maxMistyImageBytes, maxMistyTextBytes } from "./misty_image_values";
 export { validateMistyImage, maxMistyImageBytes };
 
 export async function uploadMistyImage(
   file: File,
   input: {
     conversationId?: string;
+    canSave?: () => boolean;
     onProgress?: (progress: number) => void;
   },
 ): Promise<MistyImageAttachment> {
   validateMistyImage(file);
+  const imageSize = chatOptions().imageSize;
   const originalBytes = await file.arrayBuffer();
   const decoded = file.type.startsWith("image/")
     ? await decodeImage(file)
     : { width: 1, height: 1 };
   let rendition: { file: File; width: number; height: number };
-  if ("image" in decoded) rendition = await modelRendition(decoded, file.name);
+  if ("image" in decoded) rendition = await modelRendition(decoded, file.name, imageSize);
   else if (file.type === "application/pdf") rendition = { file, width: 1, height: 1 };
   else {
     let text: string;
@@ -27,13 +30,17 @@ export async function uploadMistyImage(
     } else text = await file.text();
     const renditionFile = new File([text], file.name + ".txt", { type: "text/plain" });
     if (!text.trim()) throw new Error("This document has no readable text.");
-    if (renditionFile.size > 1024 * 1024)
+    if (renditionFile.size > maxMistyTextBytes)
       throw new Error("This document contains more than 1 MB of text. Attach a smaller section.");
     rendition = { file: renditionFile, width: 1, height: 1 };
   }
   const modelBytes = await rendition.file.arrayBuffer();
   const id = `attachment_${crypto.randomUUID()}`;
   input.onProgress?.(0.5);
+  const contentHash = await sha256(modelBytes);
+  // A slow conversion can finish after removal, sign-out or an account switch.
+  if (input.canSave && !input.canSave())
+    throw new Error("This attachment is no longer in the draft.");
   await saveLocalAttachment({
     id,
     name: file.name,
@@ -41,7 +48,7 @@ export async function uploadMistyImage(
     data_url: dataUrl(modelBytes, rendition.file.type),
     width: rendition.width,
     height: rendition.height,
-    content_hash: await sha256(modelBytes),
+    content_hash: contentHash,
     byte_size: file.size,
     created_at: new Date().toISOString(),
     original_mime_type: file.type,
@@ -81,13 +88,27 @@ async function decodeImage(
   }
 }
 
+type ImageSize = ReturnType<typeof chatOptions>["imageSize"];
+
+// Keep the source separate from the model copy even at original resolution.
+// Re-encoding avoids passing EXIF metadata and limits the RGBA canvas to 64 MiB.
+export function modelImageSize(decoded: { width: number; height: number }, size: ImageSize) {
+  if (size === "original" && decoded.width * decoded.height > 4096 * 4096)
+    throw new Error("This image is over 16 megapixels. Choose a smaller size in Chat settings.");
+  const maxEdge = size === "t3" ? 2000 : 1600;
+  const scale =
+    size === "original" ? 1 : Math.min(1, maxEdge / Math.max(decoded.width, decoded.height));
+  return {
+    width: Math.max(1, Math.round(decoded.width * scale)),
+    height: Math.max(1, Math.round(decoded.height * scale)),
+  };
+}
 async function modelRendition(
   decoded: { image: HTMLImageElement; width: number; height: number },
   filename: string,
+  size: ImageSize,
 ) {
-  const scale = Math.min(1, 1600 / Math.max(decoded.width, decoded.height));
-  const width = Math.max(1, Math.round(decoded.width * scale));
-  const height = Math.max(1, Math.round(decoded.height * scale));
+  const { width, height } = modelImageSize(decoded, size);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

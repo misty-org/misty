@@ -254,6 +254,11 @@ impl Api {
     }
 
     fn call(&self, scope: &Scope, method: &str, params: &Value) -> Result<Value, Failure> {
+        if method.starts_with("terminal.")
+            && params["id"].as_str().is_some_and(|id| protocol::private_terminal_id(id))
+        {
+            return Err(failure("denied", "That terminal is local to its desktop window."));
+        }
         match method {
             "ping" => Ok(json!({ "pong": true, "version": crate::server::VERSION })),
             "agent.list" => Ok(json!({ "agents": self.list(scope) })),

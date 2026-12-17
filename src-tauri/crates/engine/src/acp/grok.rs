@@ -84,6 +84,7 @@ pub fn questions(params: &Value) -> Vec<Question> {
                             id: None,
                             label: option["label"].as_str()?.to_owned(),
                             description: option["description"].as_str().map(str::to_owned),
+                            preview: None,
                         })
                     })
                     .collect(),

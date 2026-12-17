@@ -4,6 +4,8 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub struct BrowserWebviewCreateRequest {
     #[serde(default)]
+    pub private_profile: Option<PrivateBinding>,
+    #[serde(default)]
     pub origin_space_id: Option<String>,
     pub id: String,
     pub url: String,
@@ -19,11 +21,24 @@ pub struct BrowserWebviewCreateRequest {
     pub agent_run_id: Option<String>,
     #[serde(default)]
     pub parked: bool,
+    #[serde(default)]
+    pub local_preview: Option<LocalPreviewRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LocalPreviewRequest {
+    pub mode_scope: String,
+    pub terminal_id: String,
+    pub folder: String,
+    pub origin: String,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserWebviewBoundsRequest {
+    #[serde(default)]
+    pub presentation: Option<crate::browser::pages::presentation::Presentation>,
     pub id: String,
     pub x: f64,
     pub y: f64,

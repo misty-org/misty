@@ -13,7 +13,7 @@ import {
 } from "@misty/ui";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
 import { spansToText } from "./message_text";
@@ -67,13 +67,12 @@ export function usePinnedMessagesSync(spaceId: string, conversationId: string) {
 }
 
 export function ChatPinnedHeader(props: { spaceId: string; conversationId: string }) {
+  const closePinned = useScopedChatPanel((panel) => panel.closePinned);
   const list = usePinnedStore(
     (state) => state.byChat[pinnedChatKey(props.spaceId, props.conversationId)],
   );
   const count = list?.status === "done" ? list.messages.length : 0;
-  return (
-    <PinnedHeaderBar count={count} onClose={() => useChatSidePanel.getState().closePinned()} />
-  );
+  return <PinnedHeaderBar count={count} onClose={closePinned} />;
 }
 
 export function PinnedHeaderBar(props: { count: number; onClose(): void }) {
@@ -83,7 +82,7 @@ export function PinnedHeaderBar(props: { count: number; onClose(): void }) {
       start={
         <>
           <Text as="h2" size="control" weight="semibold" tone="bright" className="min-w-0">
-            Pinned Messages
+            Pinned messages
           </Text>
           {count ? (
             <Text size="meta" tone="muted" className="shrink-0 tabular-nums">

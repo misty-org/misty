@@ -10,14 +10,16 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  ListRow,
+  ArtifactLinkLifetime,
+  ArtifactPublishedLink,
+  formatArtifactExpiry,
   OptionSelect,
   PaneLoading,
   Text,
   notify,
   useConfirmDelete,
 } from "@misty/ui";
-import { readAPISessionGeneration, assertStableAPISession } from "@/api/client";
+import { APIRequestError, readAPISessionGeneration, assertStableAPISession } from "@/api/client";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { formatBytes } from "@/shared/lib/format";
 import type { Artifact } from "./artifact_types";
@@ -28,6 +30,7 @@ import {
   type Destination,
   type NamedGrant,
 } from "./personal_library";
+import { assertGrant, copyArtifactLink, grantCurrent } from "./artifact_links";
 import { useNamedGrants } from "./use_named_grants";
 
 type Props = { item: Artifact; version: number };
@@ -37,30 +40,75 @@ export function FileSharing({ item, version }: Props) {
   const { confirm, dialog } = useConfirmDelete();
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
+  const [duration, setDuration] = useState(604800);
   const [mode, setMode] = useState("pinned");
   const [generation] = useState(readAPISessionGeneration);
   const recipient = username.trim().replace(/^@/, "");
   const live = mode === "live" && version === item.current_version;
   async function share() {
-    if (!recipient || busy) return;
+    if (!recipient || busy || !snapshot || snapshot.signal.aborted) return;
     setBusy(true);
     try {
       assertStableAPISession(generation);
-      const result = await libraryAPI.grant(item.id, recipient, live ? 0 : version);
+      const result = await libraryAPI.grant(item.id, recipient, live ? 0 : version, duration);
       assertStableAPISession(generation);
+      if (
+        !grantCurrent(result, true) ||
+        result.pinned !== !live ||
+        (!live && result.version !== version) ||
+        (duration > 0 && !result.expires_at)
+      )
+        throw Error();
       setUsername("");
-      reload();
-      notify({ message: "Shared with @" + result.recipient_name });
-    } catch {
       notify({
-        message: "Couldn’t share this file. Check the username and your access.",
+        message:
+          "Shared with @" +
+          result.recipient_name +
+          ". " +
+          formatArtifactExpiry(result.expires_at) +
+          ".",
+      });
+    } catch (error) {
+      if (generation !== readAPISessionGeneration()) return;
+      notify({
+        message:
+          error instanceof APIRequestError && error.status === 409
+            ? "Check existing access for this person and edit the link expiration there."
+            : duration
+              ? "Couldn’t confirm the timed link. Check the username, existing access and server support."
+              : "Couldn’t confirm this share. Check the username and your access.",
         tone: "error",
       });
     } finally {
       setBusy(false);
+      if (generation === readAPISessionGeneration()) reload();
     }
   }
-  function revoke(grant: NamedGrant) {
+  async function changeExpiry(grant: NamedGrant, signal: AbortSignal, seconds: number) {
+    assertGrant(grant, generation, signal, true);
+    const updated = await libraryAPI.grantExpiry(grant.id, seconds);
+    assertStableAPISession(generation);
+    if (
+      !grantCurrent(updated, true) ||
+      updated.id !== grant.id ||
+      updated.recipient_id !== grant.recipient_id ||
+      updated.pinned !== grant.pinned ||
+      (grant.pinned && updated.version !== grant.version) ||
+      !!seconds !== !!updated.expires_at
+    ) {
+      throw Error("Refresh this link.");
+    }
+    reload();
+    notify({
+      message:
+        "Updated access for @" +
+        updated.recipient_name +
+        ". " +
+        formatArtifactExpiry(updated.expires_at) +
+        ".",
+    });
+  }
+  function revoke(grant: NamedGrant, signal: AbortSignal) {
     void confirm({
       title: "Revoke access for @" + grant.recipient_name + "?",
       what:
@@ -68,8 +116,9 @@ export function FileSharing({ item, version }: Props) {
         " will end. Other shares and downloaded copies will remain.",
       confirmLabel: "Revoke",
       onConfirm: async () => {
-        assertStableAPISession(generation);
+        assertGrant(grant, generation, signal, true);
         await libraryAPI.revoke(grant.id);
+        assertStableAPISession(generation);
         reload();
       },
     });
@@ -95,12 +144,16 @@ export function FileSharing({ item, version }: Props) {
           { label: "Current and future versions", value: "live" },
         ]}
       />
-      {recipient && (
-        <Text size="meta" tone="muted" wrap>
-          @{recipient} can view and download{" "}
-          {live ? "this and future versions" : "version " + version} of {item.name}.
-        </Text>
-      )}
+      <ArtifactLinkLifetime value={duration} disabled={busy} onChange={setDuration} />
+      <Text size="meta" tone="muted" wrap>
+        {recipient ? (
+          <>
+            @{recipient} can view and download{" "}
+            {live ? "this and future versions" : "version " + version} of {item.name}.{" "}
+          </>
+        ) : null}
+        Only the named recipient can open the link in Misty.
+      </Text>
       <div>
         <Button
           size="md"
@@ -127,17 +180,15 @@ export function FileSharing({ item, version }: Props) {
             People with access
           </Text>
           {snapshot.rows.map((grant) => (
-            <ListRow
+            <ArtifactPublishedLink
               key={grant.id}
               label={"@" + grant.recipient_name}
-              description={
-                grant.pinned ? "Version " + grant.version : "Current and future versions"
-              }
-              trailing={
-                <Button size="sm" variant="quiet" disabled={busy} onClick={() => revoke(grant)}>
-                  Revoke
-                </Button>
-              }
+              access={grant.pinned ? "Version " + grant.version : "Current and future versions"}
+              disabled={busy}
+              onCopy={() => copyArtifactLink(grant, generation, snapshot.signal, true)}
+              expiresAt={grant.expires_at}
+              onChangeExpiry={(seconds) => changeExpiry(grant, snapshot.signal, seconds)}
+              onRevoke={() => revoke(grant, snapshot.signal)}
             />
           ))}
         </div>
@@ -244,7 +295,7 @@ function CopyDialog({ item, version, close }: Props & { close: () => void }) {
         <DialogBody>
           <div className="flex flex-col gap-3">
             <Text weight="medium" wrap>
-              {item.name} · Version {version}
+              {item.name} (version {version})
             </Text>
             {choices?.length ? (
               <OptionSelect

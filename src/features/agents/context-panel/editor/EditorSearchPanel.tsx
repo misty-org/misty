@@ -103,7 +103,7 @@ export function EditorSearchPanel({
       clearTimers();
       const query = dispatchEditorSearchQuery(view, options);
       setSelectionLimited(false);
-      if (!options.search) {
+      if (!options.search || !query.valid) {
         setMatchInfo(EMPTY_EDITOR_SEARCH_MATCH_INFO);
         return;
       }
@@ -257,6 +257,7 @@ export function EditorSearchPanel({
   };
 
   const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || composingRef.current) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -289,6 +290,7 @@ export function EditorSearchPanel({
   };
 
   const handleReplaceKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || composingRef.current) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -300,6 +302,7 @@ export function EditorSearchPanel({
   };
 
   const handlePanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing || composingRef.current) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -326,15 +329,18 @@ export function EditorSearchPanel({
   };
 
   const hasQuery = searchText.length > 0;
-  const noMatches = hasQuery && matchInfo.total === 0;
-  const canReplace = !readOnly && hasQuery && matchInfo.total > 0;
-  const statusText = selectionLimited
-    ? `Selected ${EDITOR_SEARCH_MATCH_LIMIT} matches (limit reached)`
-    : hasQuery && matchInfo.total > 0
-      ? `${matchInfo.index}/${matchInfo.total}${matchInfo.truncated ? "+" : ""}`
-      : "No results";
+  const invalid = hasQuery && useRegex && !createEditorSearchQuery(queryOptions()).valid;
+  const noMatches = hasQuery && (invalid || matchInfo.total === 0);
+  const canReplace = !invalid && !readOnly && hasQuery && matchInfo.total > 0;
+  const statusText = invalid
+    ? "Invalid pattern"
+    : selectionLimited
+      ? `Selected ${EDITOR_SEARCH_MATCH_LIMIT} matches (limit reached)`
+      : hasQuery && matchInfo.total > 0
+        ? `${matchInfo.index}/${matchInfo.total}${matchInfo.truncated ? "+" : ""}`
+        : "No results";
 
-  const canStep = hasQuery && matchInfo.total > 0;
+  const canStep = !invalid && hasQuery && matchInfo.total > 0;
 
   return (
     <FindBar

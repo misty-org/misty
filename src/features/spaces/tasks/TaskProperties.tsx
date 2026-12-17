@@ -238,7 +238,7 @@ function propertyItems(
               field="labels"
               value={
                 taskLabels.length ? (
-                  <span className="flex flex-wrap items-center gap-1">
+                  <span className="flex min-w-0 items-center gap-1 overflow-hidden">
                     {taskLabels.map((label) => (
                       <Badge
                         key={label.id}

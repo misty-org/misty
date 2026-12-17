@@ -5,8 +5,8 @@
 
 use serde_json::Value;
 
-pub const ENGINES: [&str; 10] = [
-    "claude", "grok", "codex", "agy", "opencode", "cursor", "kiro", "pi", "muse", "fx",
+pub const ENGINES: [&str; 11] = [
+    "claude", "grok", "codex", "agy", "gemini", "opencode", "cursor", "kiro", "pi", "muse", "fx",
 ];
 
 pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {
@@ -19,6 +19,9 @@ pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {
 
 pub fn resolve_provider(engine: &str, provider_id: Option<&str>) -> Result<Option<Value>, String> {
     ensure_engine_enabled(engine)?;
+    if engine == "gemini" {
+        return crate::config::channels::resolve_provider(engine, provider_id);
+    }
     Ok(crate::config::engine_channels::channel_for_id(
         engine,
         provider_id,

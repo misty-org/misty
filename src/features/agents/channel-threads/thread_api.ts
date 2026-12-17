@@ -1,3 +1,5 @@
+import type { EditStamp, HoldRequest, HoldResponse } from "./queued_edit_lease";
+import { readAPISessionGeneration } from "@/api/client/session";
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import type {
@@ -21,18 +23,44 @@ async function call<T>(
   method = "GET",
   body?: unknown,
   onCached?: (value: T) => void,
+  signal?: AbortSignal,
+  current?: () => boolean,
 ): Promise<T> {
+  const generation = signal && readAPISessionGeneration();
   const headers = new Headers(await readDeviceHeaders());
+  signal?.throwIfAborted();
+  if (signal && generation !== readAPISessionGeneration()) throw new Error("Session changed");
+  if (current && !current()) throw new Error("The queue changed.");
   return spacesGateway.get().spaceRequest<T>(path, {
     method,
     headers,
     ...(onCached ? { onCached } : {}),
+    ...(signal ? { signal, cache: "no-store" as const } : {}),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
 
+type SteerRequest = EditStamp & { connection_id: string; message_id: string };
+
 interface Body {
   body: unknown;
+}
+
+// Non-idempotent calls are not timed out by httpRequest. Keep the hold queue
+// moving without replaying the PATCH, even when the connection never replies.
+async function editCall<T>(
+  path: string,
+  method: "PATCH" | "POST",
+  body: Body | HoldRequest | SteerRequest,
+  current?: () => boolean,
+) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    return await call<T>(path, method, body, undefined, controller.signal, current);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export const threadAPI = {
@@ -40,12 +68,14 @@ export const threadAPI = {
     spaceId: string,
     channelId: string,
     onCached?: (value: { threads: AgentThreadRow[] }) => void,
+    signal?: AbortSignal,
   ) =>
     call<{ threads: AgentThreadRow[] }>(
       threadsPath(spaceId, channelId),
       "GET",
       undefined,
       onCached,
+      signal,
     ),
   create: (
     spaceId: string,
@@ -72,6 +102,7 @@ export const threadAPI = {
     before?: number,
     limit = 50,
     onCached?: (value: { messages: AgentThreadMessageRow[] }) => void,
+    signal?: AbortSignal,
   ) => {
     const query = new URLSearchParams({ limit: String(limit) });
     if (before) query.set("before", String(before));
@@ -80,6 +111,7 @@ export const threadAPI = {
       "GET",
       undefined,
       onCached,
+      signal,
     );
   },
   send: (
@@ -141,11 +173,59 @@ export const threadAPI = {
     call<{ version: number }>(`${threadPath(spaceId, channelId, threadId)}/session`, "PUT", body),
   queue: (spaceId: string, channelId: string, threadId: string) =>
     call<{ entries: AgentQueueEntryRow[] }>(`${threadPath(spaceId, channelId, threadId)}/queue`),
-  editQueued: (spaceId: string, channelId: string, threadId: string, entryId: string, body: Body) =>
-    call<AgentQueueEntryRow>(
+  holdQueuedEdit: (
+    spaceId: string,
+    channelId: string,
+    threadId: string,
+    entryId: string,
+    body: HoldRequest,
+    current?: () => boolean,
+  ) =>
+    editCall<HoldResponse>(
+      `${threadPath(spaceId, channelId, threadId)}/queue/${encodeURIComponent(entryId)}/edit-hold`,
+      "POST",
+      body,
+      current,
+    ),
+  takeQueuedSteering: (
+    spaceId: string,
+    channelId: string,
+    threadId: string,
+    entryId: string,
+    body: SteerRequest,
+    current: () => boolean,
+  ) =>
+    editCall<AgentThreadMessageRow>(
+      `${threadPath(spaceId, channelId, threadId)}/queue/${encodeURIComponent(entryId)}/steer`,
+      "POST",
+      body,
+      current,
+    ),
+  editQueued: (
+    spaceId: string,
+    channelId: string,
+    threadId: string,
+    entryId: string,
+    body: Body | (Body & EditStamp),
+    current?: () => boolean,
+  ) =>
+    editCall<AgentQueueEntryRow>(
       `${threadPath(spaceId, channelId, threadId)}/queue/${encodeURIComponent(entryId)}`,
       "PATCH",
       body,
+      current,
+    ),
+  reorderQueued: (
+    spaceId: string,
+    channelId: string,
+    threadId: string,
+    entryId: string,
+    order: { position: number; destination_id: string; destination_position: number },
+  ) =>
+    call<void>(
+      `${threadPath(spaceId, channelId, threadId)}/queue/${encodeURIComponent(entryId)}`,
+      "PATCH",
+      { order },
     ),
   withdrawQueued: (spaceId: string, channelId: string, threadId: string, entryId: string) =>
     call<void>(
@@ -157,7 +237,7 @@ export const threadAPI = {
     channelId: string,
     threadId: string,
     entryId: string,
-    body: Body & { connection_id: string },
+    body: Body & { connection_id: string; expected_revision?: string },
   ) =>
     call<AgentSent>(
       `${threadPath(spaceId, channelId, threadId)}/queue/${encodeURIComponent(entryId)}/claim`,

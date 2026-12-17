@@ -19,6 +19,11 @@ use crate::runs::Runs;
 use crate::settings::Settings;
 use crate::terminals::{OpenRequest as TerminalOpenRequest, Terminals};
 
+#[path = "paired_stream.rs"]
+mod paired_stream;
+#[path = "paired_terminal.rs"]
+mod paired_terminal;
+
 const TRUSTED_FILE: &str = "trusted_devices.json";
 const AUDIT_FILE: &str = "remote_control_audit.jsonl";
 const AUDIT_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
@@ -135,6 +140,59 @@ enum DispatchOutcome {
     Async,
 }
 
+fn terminal_payload(event: HostEvent) -> Option<(Value, bool)> {
+    Some(match event {
+        HostEvent::TerminalSnapshot { id, seq, ansi } => (
+            json!({
+                "event": "snapshot",
+                "id": id,
+                "terminal_seq": seq,
+                "data": base64::engine::general_purpose::STANDARD.encode(ansi),
+            }),
+            false,
+        ),
+        HostEvent::TerminalOutput { id, seq, bytes } => (
+            json!({
+                "event": "output",
+                "id": id,
+                "terminal_seq": seq,
+                "data": base64::engine::general_purpose::STANDARD.encode(bytes),
+            }),
+            false,
+        ),
+        HostEvent::TerminalState {
+            id,
+            agent,
+            state,
+            title,
+            cwd,
+            custom_label,
+            resume_command,
+        } => (
+            json!({
+                "event": "state",
+                "id": id,
+                "agent": agent,
+                "state": format!("{state:?}").to_lowercase(),
+                "title": title,
+                "custom_label": custom_label,
+                "resume_command": resume_command,
+                "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
+            }),
+            false,
+        ),
+        HostEvent::TerminalClosed { id, code } => (
+            json!({
+                "event": "closed",
+                "id": id,
+                "code": code,
+            }),
+            true,
+        ),
+        _ => return None,
+    })
+}
+
 struct BufferedStreamState {
     ready: bool,
     closed: bool,
@@ -155,6 +213,7 @@ pub(crate) struct RemoteControl {
     trusted: Mutex<HashMap<String, String>>,
     seen_jtis: Mutex<VecDeque<(String, u64)>>,
     streams: Mutex<HashMap<String, ActiveStream>>,
+    paired_budget: Mutex<paired_stream::Budget>,
     next_virtual_client: AtomicU64,
     audit_lock: Mutex<()>,
 }
@@ -189,6 +248,7 @@ impl RemoteControl {
             trusted: Mutex::new(stored.keys),
             seen_jtis: Mutex::new(VecDeque::new()),
             streams: Mutex::new(HashMap::new()),
+            paired_budget: Mutex::default(),
             next_virtual_client: AtomicU64::new(VIRTUAL_CLIENT_BASE),
             audit_lock: Mutex::new(()),
         });
@@ -567,6 +627,21 @@ impl RemoteControl {
     ) -> Result<DispatchOutcome, (&'static str, String)> {
         let op = request.op.as_str();
         let args = &request.args;
+        let mut viewer = None;
+        if op.starts_with("terminal.") {
+            if args["scope"] == "personal" && matches!(op, "terminal.list" | "terminal.open") {
+                return self.paired_terminal(request);
+            }
+            if op == "terminal.open" && args["kind"] == "herdr" {
+                return Err(("denied", "Herdr requires a paired personal project.".into()));
+            }
+            if let Some(id) = args["id"]
+                .as_str()
+                .filter(|id| protocol::private_terminal_id(id))
+            {
+                viewer = self.check_paired_terminal(request, id)?;
+            }
+        }
         match op {
             "status.get" => Ok(DispatchOutcome::Now(self.status_snapshot())),
             "runs.list" => Ok(DispatchOutcome::Now(self.runs_snapshot())),
@@ -636,7 +711,12 @@ impl RemoteControl {
             "terminal.attach" => {
                 let id = str_arg(args, "id")?;
                 let since_seq = args.get("since_seq").and_then(Value::as_u64);
-                self.start_terminal_stream(id, since_seq)
+                match viewer {
+                    Some(viewer) if args["snapshot_chunks"] == true => {
+                        self.start_paired_stream(id, since_seq, viewer)
+                    }
+                    other => self.start_terminal_stream(id, since_seq, other),
+                }
             }
             "terminal.input" => {
                 let id = str_arg(args, "id")?;
@@ -873,6 +953,12 @@ impl RemoteControl {
             virtual_client,
             Arc::new(move |event| {
                 let payload = match event {
+                    HostEvent::TerminalState { ref id, .. }
+                    | HostEvent::TerminalClosed { ref id, .. }
+                        if protocol::private_terminal_id(id) =>
+                    {
+                        return
+                    }
                     HostEvent::RunsChanged { running, waiting } => json!({
                         "event": "runs.changed",
                         "running": running,
@@ -952,10 +1038,46 @@ impl RemoteControl {
         })
     }
 
+    fn register_terminal_stream(
+        &self,
+        stream_id: &str,
+        virtual_client: u64,
+        terminal_id: &str,
+        since_seq: Option<u64>,
+    ) -> Result<Value, (&'static str, String)> {
+        let info = match self
+            .terminals
+            .attach(virtual_client, terminal_id, since_seq)
+        {
+            Ok(info) => info,
+            Err(err) => {
+                self.clients.remove_sink(virtual_client);
+                return Err(("not_found", err.to_string()));
+            }
+        };
+        lock(&self.streams).insert(
+            stream_id.to_owned(),
+            ActiveStream {
+                virtual_client,
+                kind: StreamKind::Terminal {
+                    terminal_id: terminal_id.to_owned(),
+                },
+            },
+        );
+        Ok(json!({
+            "id": info.id,
+            "title": info.title,
+            "folder": info.folder.to_string_lossy(),
+            "seq": info.seq,
+            "running": info.running,
+        }))
+    }
+
     fn start_terminal_stream(
         self: &Arc<Self>,
         terminal_id: &str,
         since_seq: Option<u64>,
+        viewer: Option<paired_terminal::Viewer>,
     ) -> Result<DispatchOutcome, (&'static str, String)> {
         let stream_id = random_id("str_");
         let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
@@ -972,55 +1094,21 @@ impl RemoteControl {
         self.clients.insert_sink(
             virtual_client,
             Arc::new(move |event| {
-                let (payload, end_stream) = match event {
-                    HostEvent::TerminalSnapshot { id, seq, ansi } => (
-                        json!({
-                            "event": "snapshot",
-                            "id": id,
-                            "terminal_seq": seq,
-                            "data": base64::engine::general_purpose::STANDARD.encode(ansi),
-                        }),
-                        false,
-                    ),
-                    HostEvent::TerminalOutput { id, seq, bytes } => (
-                        json!({
-                            "event": "output",
-                            "id": id,
-                            "terminal_seq": seq,
-                            "data": base64::engine::general_purpose::STANDARD.encode(bytes),
-                        }),
-                        false,
-                    ),
-                    HostEvent::TerminalState {
-                        id,
-                        agent,
-                        state,
-                        title,
-                        cwd,
-                        custom_label,
-                        resume_command,
-                    } => (
-                        json!({
-                            "event": "state",
-                            "id": id,
-                            "agent": agent,
-                            "state": format!("{state:?}").to_lowercase(),
-                            "title": title,
-                            "custom_label": custom_label,
-                            "resume_command": resume_command,
-                            "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
-                        }),
-                        false,
-                    ),
-                    HostEvent::TerminalClosed { id, code } => (
-                        json!({
-                            "event": "closed",
-                            "id": id,
-                            "code": code,
-                        }),
-                        true,
-                    ),
-                    _ => return,
+                if viewer.as_ref().is_some_and(|viewer| !viewer.active(&this)) {
+                    let mut guard = lock(&buf_for_sink);
+                    if guard.closed {
+                        return;
+                    }
+                    guard.closed = true;
+                    guard.buffered.clear();
+                    if guard.ready {
+                        drop(guard);
+                        this.end_terminal_stream(&sid);
+                    }
+                    return;
+                }
+                let Some((payload, end_stream)) = terminal_payload(event) else {
+                    return;
                 };
                 let mut guard = lock(&buf_for_sink);
                 if guard.closed {
@@ -1040,58 +1128,45 @@ impl RemoteControl {
                 let next_seq = seq_for_sink.fetch_add(1, Ordering::Relaxed);
                 this.emit_stream(&sid, next_seq, payload);
                 if end_stream {
-                    this.emit_stream_close(&sid);
-                    this.close_stream(&sid);
+                    this.end_terminal_stream(&sid);
                 }
             }),
         );
-        let info = match self
-            .terminals
-            .attach(virtual_client, terminal_id, since_seq)
-        {
-            Ok(info) => info,
-            Err(err) => {
-                self.clients.remove_sink(virtual_client);
-                return Err(("not_found", err.to_string()));
-            }
-        };
-        lock(&self.streams).insert(
-            stream_id.clone(),
-            ActiveStream {
-                virtual_client,
-                kind: StreamKind::Terminal {
-                    terminal_id: terminal_id.to_owned(),
-                },
-            },
-        );
-        let result = json!({
-            "id": info.id,
-            "title": info.title,
-            "folder": info.folder.to_string_lossy(),
-            "seq": info.seq,
-            "running": info.running,
-        });
+        let result =
+            self.register_terminal_stream(&stream_id, virtual_client, terminal_id, since_seq)?;
         let this_flush = self.clone();
         let sid_flush = stream_id.clone();
         Ok(DispatchOutcome::Stream {
             result,
             stream_id,
             flush: Box::new(move || {
-                let (pending, ended) = {
-                    let mut guard = lock(&buffer);
-                    guard.ready = true;
-                    (std::mem::take(&mut guard.buffered), guard.closed)
-                };
-                for item in pending {
+                // Keep the output sink gated until the snapshot has left the
+                // queue. A busy TUI can already be painting the next frame.
+                let mut guard = lock(&buffer);
+                for item in std::mem::take(&mut guard.buffered) {
                     let next_seq = seq.fetch_add(1, Ordering::Relaxed);
                     this_flush.emit_stream(&sid_flush, next_seq, item);
                 }
+                let ended = guard.closed;
+                guard.ready = true;
+                drop(guard);
                 if ended {
                     this_flush.emit_stream_close(&sid_flush);
                     this_flush.close_stream(&sid_flush);
                 }
             }),
         })
+    }
+
+    // Output callbacks can hold both the terminal screen and the sink registry.
+    // Release the subscription outside that callback to avoid re-locking either.
+    fn end_terminal_stream(self: &Arc<Self>, id: &str) {
+        self.emit_stream_close(id);
+        let this = self.clone();
+        let id = id.to_owned();
+        self.runtime.spawn(async move {
+            this.close_stream(&id);
+        });
     }
 
     fn authorized_path(&self, raw: &str) -> Result<PathBuf, (&'static str, String)> {
@@ -1282,6 +1357,9 @@ mod tests {
     use session::ProofKey;
     use tokio::sync::mpsc;
 
+    #[cfg(unix)]
+    include!("paired_terminal_test.rs");
+
     fn harness(
         dir: &Path,
         runtime: &tokio::runtime::Runtime,
@@ -1291,6 +1369,20 @@ mod tests {
         Arc<Clients>,
         mpsc::UnboundedReceiver<String>,
     ) {
+        let (remote, settings, clients) =
+            device_fixture(dir, runtime, "https://misty.test", "paired-account");
+        let (tx, rx) = mpsc::unbounded_channel();
+        remote.realtime.set_test_outgoing(tx);
+        remote.set_device_id(Some("dev-computer".to_owned()));
+        (remote, settings, clients, rx)
+    }
+
+    fn device_fixture(
+        dir: &Path,
+        runtime: &tokio::runtime::Runtime,
+        origin: &str,
+        account: &str,
+    ) -> (Arc<RemoteControl>, Arc<Settings>, Arc<Clients>) {
         let clients = Arc::new(Clients::default());
         let journal = Arc::new(Journal::new(dir.join("runs")));
         let settings = Arc::new(Settings::load(dir.join("settings.json")));
@@ -1311,13 +1403,11 @@ mod tests {
         );
         let terminals = Terminals::new(clients.clone());
         let realtime = Realtime::new(
-            "a-test",
+            &protocol::paths::session_name(origin, account),
             Arc::new(MemoryVault::new()),
             Arc::new(|_| {}),
             Arc::new(|| 0),
         );
-        let (tx, rx) = mpsc::unbounded_channel();
-        realtime.set_test_outgoing(tx);
         let remote = RemoteControl::new(
             dir,
             settings.clone(),
@@ -1328,8 +1418,7 @@ mod tests {
             realtime,
             runtime.handle().clone(),
         );
-        remote.set_device_id(Some("dev-computer".to_owned()));
-        (remote, settings, clients, rx)
+        (remote, settings, clients)
     }
 
     fn signed_frame(

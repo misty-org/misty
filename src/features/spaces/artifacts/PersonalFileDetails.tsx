@@ -1,8 +1,20 @@
 import { useEffect, useState } from "react";
 import { Download, Upload } from "lucide-react";
-import { Button, ErrorState, PaneLoading, SidePanel, Text, notify } from "@misty/ui";
+import {
+  ArtifactHtmlPreview,
+  ArtifactCopyLink,
+  formatArtifactExpiry,
+  Button,
+  ErrorState,
+  PaneLoading,
+  SidePanel,
+  Text,
+  notify,
+} from "@misty/ui";
+import { readAPISessionGeneration } from "@/api/client/session";
+import { assertGrant, copyArtifactLink } from "./artifact_links";
 import type { Artifact } from "./artifact_types";
-import { artifactKind } from "./artifact_kinds";
+import { artifactKind, htmlArtifact } from "./artifact_kinds";
 import { libraryAPI, type NamedGrant } from "./personal_library";
 import { FileSharing, CopyToSpace } from "./PersonalFileSharing";
 
@@ -20,10 +32,15 @@ function FilePreview({
 }) {
   const [preview, setPreview] = useState<Preview>();
   const [attempt, retry] = useState(0);
+  const [revoked, setRevoked] = useState<AbortSignal>();
   const kind = artifactKind(item);
   useEffect(() => {
     const request = new AbortController();
-    const abort = () => request.abort();
+    const abort = () => {
+      request.abort();
+      setRevoked(access);
+      setPreview(undefined);
+    };
     if (access?.aborted) return;
     access?.addEventListener("abort", abort);
     let url = "";
@@ -54,10 +71,16 @@ function FilePreview({
     });
     return () => {
       access?.removeEventListener("abort", abort);
-      abort();
+      request.abort();
       if (url) URL.revokeObjectURL(url);
     };
   }, [item, version, kind, access, attempt]);
+  if (access && (access.aborted || access === revoked))
+    return (
+      <Text wrap tone="muted">
+        Access to this version has changed.
+      </Text>
+    );
   if (!preview) return <PaneLoading inline label="Opening preview" />;
   if (preview.failed)
     return (
@@ -66,6 +89,8 @@ function FilePreview({
         action={{ label: "Try again", onClick: () => retry((n) => n + 1) }}
       />
     );
+  if (preview.text !== undefined && htmlArtifact(item))
+    return <ArtifactHtmlPreview name={item.name} text={preview.text} />;
   if (preview.text !== undefined)
     return (
       <Text size="meta" wrap className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words">
@@ -106,12 +131,17 @@ export function PersonalFileDetails({
   sharingDisabled: boolean;
 }) {
   const grant = "pinned" in item;
+  const [generation] = useState(readAPISessionGeneration);
   const latest = grant ? item.version : item.current_version;
   const [version, setVersion] = useState(latest);
   const [downloading, setDownloading] = useState(false);
   async function download() {
     setDownloading(true);
     try {
+      if (grant) {
+        if (!access) return;
+        assertGrant(item, generation, access, false);
+      }
       await libraryAPI.download(item, version, access);
     } catch {
       if (!access?.aborted)
@@ -128,18 +158,19 @@ export function PersonalFileDetails({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {grant && (
           <Text tone="muted" size="meta" wrap>
-            Read only from @{item.owner_name} · {item.pinned ? "Pinned" : "Live"} version {version}
+            {item.pinned ? "Pinned" : "Live"} version {version} from @{item.owner_name} (read only).{" "}
+            {formatArtifactExpiry(item.expires_at)}.
           </Text>
         )}
         {!grant && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Text size="meta" tone="muted" className="flex-1">
               Version {version} of {latest}
             </Text>
             {latest > 1 && (
               <>
                 <Button
-                  size="sm"
+                  size="md"
                   variant="quiet"
                   disabled={version === 1 || busy}
                   onClick={() => setVersion(version - 1)}
@@ -147,7 +178,7 @@ export function PersonalFileDetails({
                   Older
                 </Button>
                 <Button
-                  size="sm"
+                  size="md"
                   variant="quiet"
                   disabled={version === latest || busy}
                   onClick={() => setVersion(version + 1)}
@@ -159,9 +190,9 @@ export function PersonalFileDetails({
           </div>
         )}
         <FilePreview key={version} item={item} version={version} access={access} />
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <Button
-            size="sm"
+            size="md"
             variant="secondary"
             disabled={downloading}
             onClick={() => void download()}
@@ -169,8 +200,15 @@ export function PersonalFileDetails({
             <Download />
             Download
           </Button>
+          {grant && access && (
+            <ArtifactCopyLink
+              label={item.name}
+              disabled={access.aborted}
+              onCopy={() => copyArtifactLink(item, generation, access, false)}
+            />
+          )}
           {!grant && version === latest && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => upload(item)}>
+            <Button size="md" variant="secondary" disabled={busy} onClick={() => upload(item)}>
               <Upload />
               Upload new version
             </Button>

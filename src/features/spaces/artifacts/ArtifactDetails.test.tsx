@@ -238,3 +238,35 @@ describe("ArtifactDetails", () => {
     expect(screen.queryByRole("img", { name: "bundle.zip" })).toBeNull();
   });
 });
+
+it("opens the requested agent artifact version as isolated HTML and keeps its raw source", async () => {
+  const body = "<article><h1>Agent report</h1><script>window.bridge()</script></article>";
+  api.content.mockResolvedValue(new Blob([body], { type: "text/html" }));
+  render(
+    <TooltipProvider>
+      <ArtifactDetails
+        artifact={artifact({ agent_id: "ag1", name: "report.html", mime: "text/html" })}
+        version={1}
+        names={names}
+        manages={false}
+        onClose={vi.fn()}
+      />
+    </TooltipProvider>,
+  );
+  const frame = await screen.findByTitle("report.html");
+  expect(api.content).toHaveBeenCalledExactlyOnceWith("s1", "a1", 1);
+  expect(frame.getAttribute("sandbox")).toBe("");
+  expect(frame.getAttribute("srcdoc")).toContain("Agent report");
+  expect(frame.getAttribute("srcdoc")).not.toContain("bridge");
+  fireEvent.click(screen.getByRole("radio", { name: "Source" }));
+  expect(document.querySelector("pre")?.textContent).toBe(body);
+  expect(api.download).not.toHaveBeenCalled();
+});
+
+it("does not parse a large html artifact body as a frame", async () => {
+  api.content.mockResolvedValue(new Blob(["x".repeat(1024 * 1024 + 1)]));
+  show({ name: "large.htm", mime: "application/octet-stream", size: 1024 * 1024 + 1 });
+  await screen.findByText(/HTML previews support/);
+  expect(api.content).not.toHaveBeenCalled();
+  expect(document.querySelector("iframe")).toBeNull();
+});

@@ -254,6 +254,9 @@ fn questions_of(input: &Value) -> Vec<Question> {
                             id: None,
                             label: text_of(option, "label")?,
                             description: text_of(option, "description"),
+                            // T3 Code ClaudeAdapter.ts (3230a8a3, MIT © 2026 T3 Tools Inc.).
+                            // Keep Markdown indentation separate from the answer label.
+                            preview: option["preview"].as_str().map(str::to_owned),
                         })
                     })
                     .collect(),
@@ -263,6 +266,27 @@ fn questions_of(input: &Value) -> Vec<Question> {
             .filter(|_| at < 16)
         })
         .collect()
+}
+
+#[cfg(test)]
+#[test]
+fn claude_question_option_previews_keep_markdown_and_original_labels() {
+    let rows = questions_of(&json!({"questions": [{
+        "question": "Which?",
+        "options": [
+            {"label": "A", "preview": "    example\n"},
+            {"label": "B", "preview": false},
+            {"label": "C"}
+        ]
+    }]}));
+    let options = &rows[0].options;
+    let wire = serde_json::to_value(options).unwrap();
+    assert_eq!(wire[0]["label"], "A");
+    assert_eq!(wire[0]["preview"], "    example\n");
+    assert!(wire[1].get("preview").is_none());
+    assert!(wire[2].get("preview").is_none());
+    let decoded: Vec<QuestionOption> = serde_json::from_value(wire).unwrap();
+    assert_eq!(&decoded, options);
 }
 
 fn mcp_server(name: &str) -> Option<String> {

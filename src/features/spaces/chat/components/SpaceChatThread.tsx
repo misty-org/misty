@@ -1,6 +1,6 @@
 import type { MistyPickerSource } from "@/features/files";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { RefObject, UIEventHandler } from "react";
+import type { Ref, RefObject, UIEventHandler } from "react";
 import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/use_chat_suggestions";
 import type { MessageEditingState } from "@/features/spaces/chat/hooks/use_message_editing";
 import type {
@@ -28,7 +28,7 @@ export interface SpaceChatThreadProps extends Pick<
   setError: (message: string) => void;
   loading: boolean;
   endRef: RefObject<HTMLDivElement | null>;
-  scrollRef: RefObject<HTMLDivElement | null>;
+  scrollRef: Ref<HTMLDivElement>;
   onScroll: UIEventHandler<HTMLDivElement>;
   hasOlderMessages: boolean;
   onJumpToMessage: (messageId: string) => void;

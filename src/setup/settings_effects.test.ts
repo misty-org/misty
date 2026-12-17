@@ -33,14 +33,18 @@ describe("settings that reach other features", () => {
   it("passes the browser and startup choices on, defaulting what isn't set", () => {
     apply({});
     expect(host.previews).toHaveBeenCalledWith(true);
-    expect(host.startup).toHaveBeenCalledWith({ reopenLastSession: true });
+    expect(host.startup).toHaveBeenCalledWith({ reopenLastSession: true, openPrivateDraft: false });
     apply({
       general: {
         browser_link_previews: false,
         reopen_last_session: false,
+        open_private_draft: true,
       },
     });
     expect(host.previews).toHaveBeenLastCalledWith(false);
-    expect(host.startup).toHaveBeenLastCalledWith({ reopenLastSession: false });
+    expect(host.startup).toHaveBeenLastCalledWith({
+      reopenLastSession: false,
+      openPrivateDraft: true,
+    });
   });
 });

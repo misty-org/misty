@@ -7,6 +7,7 @@
     "beforeDevCommand": "node node_modules/vite/bin/vite.js --mode desktop --config .config/vite.config.ts",
     "devUrl": "http://127.0.0.1:5173",
     "beforeBuildCommand": "npm run build",
+    "beforeBundleCommand": "node tasks/worker_bundle.ts",
     "frontendDist": "../dist"
   },
   "app": {
@@ -59,7 +60,8 @@
     ],
     "createUpdaterArtifacts": true,
     "externalBin": [
-      "target/workers/misty-agents"
+      "target/workers/misty-agents",
+      "target/workers/misty-tui"
     ]
   },
   "plugins": {

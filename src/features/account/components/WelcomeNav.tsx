@@ -32,7 +32,7 @@ export function WelcomeNav() {
       <Button
         variant="quiet"
         aria-label="Misty home"
-        icon={<Mark of="misty" size={16} aria-hidden />}
+        icon={<Mark of="misty" aria-hidden />}
         onClick={() => navigate(routes.welcome, { state: location.state })}
       >
         <Text bare size="page" weight="semibold" tone="bright">

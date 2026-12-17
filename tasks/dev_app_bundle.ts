@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import {
   constants,
   copyFileSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   renameSync,
@@ -10,19 +11,34 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installDevelopmentPrograms } from "./agents_program.ts";
 
-export function prepareDevelopmentBundle(binary: string) {
+export function prepareDevelopmentBundle(binary: string, workers?: string) {
   const name = "Misty";
-  const bundle = join(dirname(binary), "misty-dev-apps", `${name}.app`);
+  const apps = join(dirname(binary), "misty-dev-apps");
+  const bundle = join(apps, `${name}.app`);
   const contents = join(bundle, "Contents");
   const executable = join(contents, "MacOS", "misty-desktop");
   const resources = join(contents, "Resources");
-  mkdirSync(dirname(executable), { recursive: true });
-  mkdirSync(resources, { recursive: true });
+  // Never follow a linked generated directory while removing stale files.
+  for (const directory of [apps, bundle, contents, dirname(executable), resources]) {
+    const current = lstatSync(directory, { throwIfNoEntry: false });
+    if (!current) mkdirSync(directory);
+    else if (!current.isDirectory())
+      throw new Error(`Invalid development directory at ${directory}.`);
+  }
+  installDevelopmentPrograms(binary, workers);
 
   const prefix = `${basename(executable)}.`;
   for (const entry of readdirSync(dirname(executable))) {
-    if (entry.startsWith(prefix) && entry.endsWith(".tmp")) {
+    // This generated development bundle must contain only the desktop
+    // executable. Old nested workers shadow the verified build directory
+    // workers and change the host's handoff path across reloads.
+    if (
+      entry === "misty-agents" ||
+      entry === "misty-tui" ||
+      (entry.startsWith(prefix) && entry.endsWith(".tmp"))
+    ) {
       rmSync(join(dirname(executable), entry), { force: true });
     }
   }

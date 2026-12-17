@@ -1,23 +1,19 @@
 import type { ReactNode } from "react";
 import type { AiSurfaceAdapter } from "@/features/agents";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { createPort } from "@/shared/lib/seams";
 import type { MentionableAgent } from "./use_space_message_spans_store";
 
-export interface MentionRunner {
-  expectOwnMentions(
-    clientNonce: string | undefined,
-    agents: readonly MentionableAgent[] | undefined,
-    senderId: string | undefined,
-  ): void;
-  runOwnMentions(
-    message: SpaceMessage,
-    agents: readonly MentionableAgent[] | undefined,
-    senderId: string | undefined,
-  ): void;
+// Desktop-only. The sole entry point is a person clicking the Workbench action.
+export interface TeamRequest {
+  sender: string;
+  spaceId: string;
+  conversationId: string;
+  threadId?: string;
+  channelName: string;
+  agent: MentionableAgent;
+  text: string;
 }
-
-export const mentionRunner = createPort<MentionRunner>("the runner of a chat's agent mentions");
+export const teamHandoff = createPort<(request: TeamRequest) => void>("a private Workbench draft");
 
 export const chatAiSurface =
   createPort<(adapter: AiSurfaceAdapter | null) => void>("the chat's AI surface");

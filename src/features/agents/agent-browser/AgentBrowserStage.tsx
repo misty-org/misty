@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePresentedPageHost } from "@/features/browser";
-import { useBrowserRuntimeStore } from "@/features/app-windows";
+import { useBrowserRuntimeStore, type BrowserBounds } from "@/features/app-windows";
 import { PaneLoading, Surface, Text } from "@misty/ui";
 import { loadRunEntry } from "@/features/agents/tools/run_contexts";
 import { agentTab, setShownAgentTab, wakeAgentTab } from "@/features/agents/tabs/agent_tabs";
@@ -15,11 +15,15 @@ export function AgentBrowserStage({
   locked,
   picture,
   runId,
+  presentation,
+  newTab,
 }: {
   scopeId: string;
   locked: boolean;
   picture?: string;
   runId?: string;
+  presentation?: BrowserBounds["presentation"];
+  newTab?: ReactNode;
 }) {
   const [agent, setAgent] = useState<string>();
   useEffect(() => {
@@ -69,7 +73,10 @@ export function AgentBrowserStage({
     };
   }, [scopeId, blank, attempt]);
 
-  useAgentPageGeometry(ref, viewId, { handoff: true });
+  useAgentPageGeometry(ref, viewId, {
+    handoff: true,
+    presentation: !locked && agentTab(scopeId)?.byPerson ? presentation : undefined,
+  });
 
   useEffect(() => {
     if (!viewId) return;
@@ -96,7 +103,11 @@ export function AgentBrowserStage({
         data-browser-page-presented={viewId && presented ? "" : undefined}
         data-agent-page-awaiting={presented ? undefined : ""}
       >
-        {presented || (blank && !viewId) ? null : ownPicture ? (
+        {presented ? null : blank && !viewId ? (
+          locked ? null : (
+            newTab
+          )
+        ) : ownPicture ? (
           <img
             className="block size-full object-cover object-top"
             src={ownPicture}

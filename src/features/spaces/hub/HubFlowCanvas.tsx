@@ -1,13 +1,7 @@
+import { useHubHeroMotion } from "./use_hub_hero_motion";
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import {
-  Button,
-  Pressable,
-  StateMark,
-  Surface,
-  Text,
-  useTouch,
-} from "@misty/ui";
+import { Button, Pressable, StateMark, Surface, Text, useTouch } from "@misty/ui";
 import type { SpaceConversation } from "@/features/spaces";
 import {
   deviceDisplayLabel,
@@ -83,7 +77,7 @@ export function HubFlowCanvas({
   const centerRef = useRef<HTMLDivElement | null>(null);
   const leftRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const rightRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const heroImgRef = useRef<HTMLImageElement | null>(null);
+  const heroImgRef = useHubHeroMotion();
 
   const [stageSize, setStageSize] = useState({ width: 960, height: 520 });
   const [curves, setCurves] = useState<FlowCurve[]>([]);
@@ -110,29 +104,6 @@ export function HubFlowCanvas({
     ],
     [llmLabel, voiceLabel, memoryCount, skillCount],
   );
-
-  // Smooth, GPU-only gentle float for Core's hero sprite (respects reduced motion).
-  useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = (now - start) / 1000;
-      const y = Math.sin(t * 1.6) * 5;
-      const scale = 1 + Math.sin(t * 1.6 - 0.6) * 0.014;
-      if (heroImgRef.current) {
-        heroImgRef.current.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
 
   // Measure node positions to draw exact bezier curves on desktop.
   useEffect(() => {
@@ -296,10 +267,7 @@ export function HubFlowCanvas({
                 <Text size="title" tone="bright" weight="semibold">
                   {name}
                 </Text>
-                <StateMark
-                  kind={enabled ? "done" : "waiting"}
-                  label={enabled ? "On" : "Off"}
-                />
+                <StateMark kind={enabled ? "done" : "waiting"} label={enabled ? "On" : "Off"} />
               </div>
             </Pressable>,
             { side: "bottom", align: "center" },
@@ -373,7 +341,7 @@ export function HubFlowCanvas({
     <div
       ref={stageRef}
       style={dotGridStyle}
-      className="relative flex min-h-[420px] w-full flex-1 items-center justify-center px-8 py-8 select-none"
+      className="relative flex min-h-96 w-full flex-1 items-center justify-center px-8 py-8 select-none"
     >
       {/* Live SVG Bezier Connectors */}
       <svg
@@ -478,10 +446,7 @@ export function HubFlowCanvas({
                   <Text size="title" tone="bright" weight="semibold">
                     {name}
                   </Text>
-                  <StateMark
-                    kind={enabled ? "done" : "waiting"}
-                    label={enabled ? "On" : "Off"}
-                  />
+                  <StateMark kind={enabled ? "done" : "waiting"} label={enabled ? "On" : "Off"} />
                 </div>
               </Pressable>,
               { side: "right", align: "center" },

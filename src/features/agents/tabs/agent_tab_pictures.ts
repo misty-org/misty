@@ -9,6 +9,7 @@ const pending = new Map<string, ReturnType<typeof setTimeout>>();
 const latest = new Map<string, string>();
 
 export async function pictureAgentTab(scopeId: string) {
+  if (agentTab(scopeId)?.privateProfile) return;
   const view = viewOfTab(scopeId)?.view;
   if (!view) return;
   const wait = PICTURE_EVERY_MS - (Date.now() - (pictured.get(view.id) ?? 0));

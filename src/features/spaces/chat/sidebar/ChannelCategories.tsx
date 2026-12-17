@@ -182,6 +182,7 @@ type CategorySectionProps = {
   className?: string;
   listClassName?: string;
   before?: ReactNode;
+  keepBefore?: boolean;
   after?: ReactNode;
   row(conversation: SpaceConversation): ReactNode;
   onCreated(conversation: SpaceConversation): void;
@@ -234,7 +235,7 @@ function CategorySection(props: CategorySectionProps & { manage: boolean }) {
           onCreated={props.onCreated}
         />
       </NavGroupHeading>
-      {collapsed ? null : props.before}
+      {collapsed && !props.keepBefore ? null : props.before}
       <ChannelList
         spaceId={props.spaceId}
         categoryId={category.id}
@@ -254,7 +255,11 @@ export function ChannelCategoryList(props: {
   keepShown: (string | null | undefined)[];
   className?: string;
   sectionClassName?: string;
-  slots?(category: SpaceChannelCategory): { before?: ReactNode; after?: ReactNode };
+  slots?(category: SpaceChannelCategory): {
+    before?: ReactNode;
+    after?: ReactNode;
+    keepBefore?: boolean;
+  };
   row(conversation: SpaceConversation): ReactNode;
   onCreated(conversation: SpaceConversation): void;
 }) {
@@ -288,8 +293,7 @@ export function ChannelCategoryList(props: {
           keepShown={props.keepShown}
           className={props.sectionClassName}
           listClassName={props.sectionClassName}
-          before={props.slots?.(group.category).before}
-          after={props.slots?.(group.category).after}
+          {...props.slots?.(group.category)}
           row={props.row}
           onCreated={props.onCreated}
         />

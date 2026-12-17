@@ -45,6 +45,12 @@
     background-color: black;
   }
 
+  html[data-view],
+  html[data-view] body,
+  html[data-view] #root {
+    background-color: transparent !important;
+  }
+
   /* Native pages sit below the renderer while Misty menus are open. Clear only
      the chain containing a live page, including nested agent and dock surfaces.
      Sibling controls, popup backgrounds and loading placeholders keep their fill. */

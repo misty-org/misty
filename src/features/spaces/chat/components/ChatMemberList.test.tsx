@@ -148,6 +148,26 @@ describe("a channel's member list", () => {
     expect(screen.queryByText("Bo")).toBeNull();
   });
 
+  it("shows active member agents under online members and hides resting ones", () => {
+    useMemberAgents.setState({
+      bySpace: {
+        sp: {
+          ana: {
+            at: Date.now(),
+            agents: [
+              { id: "scout", name: "Scout", state: "working", doing: "thinking" },
+              { id: "idle-bot", name: "IdleBot", state: "resting", doing: "" },
+            ],
+          },
+        },
+      },
+    });
+    show();
+    expect(screen.getByText("Scout")).toBeTruthy();
+    expect(screen.getByText("Thinking")).toBeTruthy();
+    expect(screen.queryByText("IdleBot")).toBeNull();
+  });
+
   it("loads the members when none are known and offers Try again when that fails", async () => {
     useSpacesStore.setState({ membersBySpace: {} } as never);
     loadMembers.mockRejectedValueOnce(new Error("down"));

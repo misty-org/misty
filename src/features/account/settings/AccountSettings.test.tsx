@@ -116,11 +116,7 @@ describe("the account's settings", () => {
 
   it("stacks Username, Email, and User ID rows on touch so labels never crush", async () => {
     mocks.api.meCached.mockResolvedValue(account);
-    render(
-      <FormFactorProvider value="touch">
-        {signedIn(<AccountSection />)}
-      </FormFactorProvider>,
-    );
+    render(<FormFactorProvider value="touch">{signedIn(<AccountSection />)}</FormFactorProvider>);
     await flush();
     const usernameInput = screen.getByLabelText("Username");
     const usernameRow = usernameInput.closest("[data-slot='settings-row']");
@@ -246,6 +242,87 @@ const session = (id: string, patch: Record<string, unknown> = {}) => ({
 });
 
 describe("the account's sessions", () => {
+  it("ignores a stale account response without disturbing the next account's pending request", async () => {
+    let finishA!: (result: unknown) => void;
+    let finishB!: (result: unknown) => void;
+    mocks.api.sessions
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishA = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishB = resolve;
+        }),
+      );
+    const api = useSessionsStore.getState();
+    const old = api.load();
+    api.reset();
+    const latest = api.load();
+    finishA({ sessions: [session("previous")] });
+    expect(await old).toBeNull();
+    expect(useSessionsStore.getState().sessions).toBeNull();
+    expect(api.load()).toBe(latest);
+    finishB({ sessions: [session("current")] });
+    expect((await latest)?.map((item) => item.id)).toEqual(["current"]);
+    expect(mocks.api.sessions).toHaveBeenCalledTimes(2);
+  });
+
+  it("prevents a delayed sign-out response from changing a new account", async () => {
+    let finish!: (result: unknown) => void;
+    mocks.api.signOutOtherSessions.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const api = useSessionsStore.getState();
+    const pending = api.signOutOthers();
+    api.reset();
+    mocks.api.sessions.mockResolvedValue({ sessions: [session("current"), session("saved")] });
+    await api.load();
+    finish({ signed_out: 1 });
+    await expect(pending).rejects.toThrow("account changed");
+    expect(
+      useSessionsStore
+        .getState()
+        .sessions?.map((row) => row.id)
+        .sort(),
+    ).toEqual(["current", "saved"]);
+    expect(mocks.api.sessions).toHaveBeenCalledTimes(1);
+  });
+
+  it("filters authorized sessions by device and excludes bulk revocation from a filtered list", async ({
+    onTestFinished,
+  }) => {
+    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    onTestFinished(() => {
+      if (scroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scroll);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    });
+    mocks.api.sessions.mockResolvedValue({
+      sessions: [
+        session("here", { device_id: "viewer", current: true }),
+        session("other", { device_id: "work" }),
+        session("legacy"),
+      ],
+    });
+    render(signedIn(<SessionsSection filterByDevice />));
+    await flush();
+    expect(screen.getByRole("button", { name: "Sign out all…" })).toBeTruthy();
+    const picker = screen.getByRole("combobox", { name: "Filter sessions by device" });
+    fireEvent.keyDown(picker, { key: "Enter" });
+    const option = await screen.findByRole("option", { name: "Device other" });
+    fireEvent.click(option);
+    await flush();
+    expect(screen.queryByRole("button", { name: "Sign out all…" })).toBeNull();
+    expect(screen.queryByText("Device legacy")).toBeNull();
+    expect(screen.queryByText("This device")).toBeNull();
+    expect(screen.getByRole("button", { name: "Device other actions" })).toBeTruthy();
+    expect(mocks.api.signOutOtherSessions).not.toHaveBeenCalled();
+  });
+
   it("lists this device first, marked, with no way to sign it out from here", async () => {
     mocks.api.sessions.mockResolvedValue({
       sessions: [session("s2"), session("s1", { current: true, name: "Studio Mac" })],

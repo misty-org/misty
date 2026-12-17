@@ -12,7 +12,6 @@ import {
   noteDeletedSpaceMessage,
   type MentionableAgent,
 } from "@/features/spaces/chat/use_space_message_spans_store";
-import { mentionRunner } from "@/features/spaces/chat/chat_agent_ports";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useRef } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
@@ -102,7 +101,6 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
       setGroupMessages((current) => mergeSpaceMessages(current, [optimistic]));
     }
     let handedToStore = false;
-    mentionRunner.maybe()?.expectOwnMentions(nonce, options.agents, options.currentUser?.id);
     try {
       await options.beforeSend?.(message.content);
       if (conversationId) {
@@ -117,12 +115,9 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
         );
         response.message.client_nonce ||= nonce;
         setGroupMessages((current) => mergeSpaceMessages(current, [response.message]));
-        mentionRunner
-          .maybe()
-          ?.runOwnMentions(response.message, options.agents, options.currentUser?.id);
       } else {
         handedToStore = true;
-        const sent = await options.storeSendMessage(
+        await options.storeSendMessage(
           spaceId,
           value,
           (message.artifacts ?? []).map((artifact) => artifact.id),
@@ -130,8 +125,6 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
           message.reply_to_message_id ?? "",
           optimistic,
         );
-        if (sent)
-          mentionRunner.maybe()?.runOwnMentions(sent, options.agents, options.currentUser?.id);
       }
     } catch (error) {
       if (conversationId) {

@@ -36,15 +36,7 @@ export function HostedRunNotice({ channelId }: { channelId: string }) {
           type="button"
           variant="quiet"
           size="sm"
-          onClick={() =>
-            stopThreadTurn({
-              spaceId: current.spaceId,
-              channelId: current.channelId,
-              projectId: "",
-              threadId: current.threadId,
-              agentId: "",
-            })
-          }
+          onClick={() => stopThreadTurn(current, current.promptId)}
         >
           Stop
         </Button>

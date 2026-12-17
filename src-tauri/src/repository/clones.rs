@@ -269,6 +269,19 @@ pub(crate) fn clone_into(
     parent: &Path,
     protected: &[PathBuf],
 ) -> Result<RepositoryClone, String> {
+    let target = clone_to(git, url, parent, protected, false)?;
+    link(db, git, account, url, &target, protected)
+}
+
+// Project clone attempts only own a fresh child directory. Never remove
+// anything on retry, even if the previous attempt failed after checkout.
+pub(super) fn clone_to(
+    git: &Git,
+    url: &str,
+    parent: &Path,
+    protected: &[PathBuf],
+    fresh: bool,
+) -> Result<PathBuf, String> {
     let url = remote::checked_url(url)?;
     let name =
         remote::repository_name(&url).ok_or("Misty can't name a folder after that repository.")?;
@@ -282,9 +295,19 @@ pub(crate) fn clone_into(
         );
     }
     let reaching = remote::host_of(&url);
-    git.plain()
-        .network()
-        .timeout(CLONE)
+    let mut command = git.plain().network().timeout(CLONE);
+    if fresh {
+        // Only stat the exact new child under the parent the person just picked.
+        // The parent itself must never become a persistent folder grant.
+        if !matches!(target.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+            return Err("Choose another parent folder. This folder already exists.".into());
+        }
+        command = command.args([
+            "-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
+            "-c", "protocol.ssh.allow=always", "-c", "http.followRedirects=false",
+        ]);
+    }
+    command
         .args([
             "clone",
             "--no-recurse-submodules",
@@ -308,7 +331,26 @@ pub(crate) fn clone_into(
                 failure.plain(reaching.as_deref())
             }
         })?;
-    link(db, git, account, &url, &target, protected)
+    Ok(target)
+}
+
+pub(super) fn remember_project(
+    db: &Store,
+    account: &str,
+    remote_key: &str,
+    checked: Checked,
+) -> Result<RepositoryClone, String> {
+    let path = checked.root.to_str().ok_or("Choose a folder with a readable name.")?;
+    let changed = db.connect().map_err(db_failed)?.execute(
+        "INSERT INTO repository_clones (account, remote_key, path, added_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (account, remote_key) DO NOTHING",
+        params![account, remote_key, path, now()],
+    ).map_err(db_failed)?;
+    if changed == 0 && lookup(db, account, remote_key)?.as_deref() != Some(checked.root.as_path()) {
+        return Err("Another copy is already linked to this account. Choose that copy.".into());
+    }
+    allow(&checked);
+    Ok(RepositoryClone { remote_key: remote_key.into(), path: path.into() })
 }
 
 pub(crate) fn allow_all(db: &Store) {

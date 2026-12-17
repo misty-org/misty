@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode, type DragEvent } from "react";
 import { FolderMinus, FolderPlus, Pencil, Plus, Ungroup } from "lucide-react";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
   MenuItem,
   MenuSeparator,
   MenuSubmenu,
   RenameItemDialog,
-  SpaceRail,
-  SpaceRailGroup,
+  Text,
   SpaceRailItem,
   useTouch,
   type SpaceRailDropPosition,
@@ -45,6 +41,8 @@ import {
   type SpaceRailGroupDef,
 } from "./space_rail_groups";
 
+import { SpaceEntries, SpaceEntry, GroupEntry } from "./SpacePickerRows";
+
 const dragMime = "application/x-misty-rail-entry";
 
 type RailEntry =
@@ -74,11 +72,16 @@ function zoneOf(event: DragEvent<HTMLElement>, allowInside: boolean): SpaceRailD
 
 export function SpaceRailNav(props: {
   start?: ReactNode;
+  picker?: {
+    query: string;
+    modeForSpace?: (spaceId: string) => string;
+    onPick(): void;
+  };
   side: "left" | "right";
   onOpen?: (view: WorkspaceView) => void;
 }) {
   const allSpaces = useSpacesStore((state) => state.spaces);
-  const hasHome = Boolean(props.start);
+  const hasHome = Boolean(props.start || props.picker);
   const spaces = useMemo(
     () => (hasHome ? allSpaces.filter((space) => !space.is_personal) : allSpaces),
     [allSpaces, hasHome],
@@ -101,6 +104,7 @@ export function SpaceRailNav(props: {
   const tooltipSide = props.side === "right" ? "left" : "right";
 
   const selectSpace = (space: Space) => {
+    props.picker?.onPick();
     if (space.id !== openSpace?.id) shellSwitchSpace(space.id);
     else if (isNewTab) shellOpenRoute(spaceChatPath(space.id));
   };
@@ -147,7 +151,25 @@ export function SpaceRailNav(props: {
     };
   }, [spaces, groups, order]);
 
-  const activeDragKey = (event: DragEvent) => event.dataTransfer.getData(dragMime) || draggingKey;
+  // Filter only after computing the full order so edits while searching keep hidden entries in place.
+  const query = props.picker?.query;
+  const [foldedMatches, setFoldedMatches] = useState<string[]>([]);
+  useEffect(() => setFoldedMatches([]), [query]);
+  const filtered = query
+    ? entries.flatMap<RailEntry>((entry) => {
+        const matches = (space: Space) => space.name.toLocaleLowerCase().includes(query);
+        if (entry.kind === "space") return matches(entry.space) ? [entry] : [];
+        const members = entry.group.name.toLocaleLowerCase().includes(query)
+          ? entry.spaces
+          : entry.spaces.filter(matches);
+        return members.length ? [{ ...entry, spaces: members }] : [];
+      })
+    : entries;
+  const availableGroups = entries.flatMap((entry) => (entry.kind === "group" ? [entry.group] : []));
+  const activeDragKey = (event: DragEvent) => {
+    const transferred = event.dataTransfer.getData(dragMime);
+    return !transferred || transferred === draggingKey ? draggingKey : null;
+  };
 
   const endDrag = () => {
     setDraggingKey(null);
@@ -156,109 +178,109 @@ export function SpaceRailNav(props: {
 
   const renderSpaceItem = (space: Space, group?: SpaceRailGroupDef) => {
     const mark = counts.bySpace.get(space.id);
-    const otherGroups = groups.filter((candidate) => candidate.id !== group?.id);
+    const otherGroups = availableGroups.filter((candidate) => candidate.id !== group?.id);
     const sKey = spaceEntryKey(space.id);
     const hint = dropHint?.targetKey === sKey ? dropHint.position : null;
 
     return (
-      <ContextMenu key={space.id}>
-        <ContextMenuTrigger asChild>
-          <div className="flex shrink-0">
-            <SpaceRailItem
-              label={space.name}
-              compact={Boolean(group)}
-              selected={space.id === openSpace?.id}
-              count={mark?.count}
-              state={mark?.state}
-              tooltipSide={tooltipSide}
-              dropPosition={hint}
-              draggable
-              onSelect={() => selectSpace(space)}
-              onDragStart={(event) => {
-                event.stopPropagation();
-                event.dataTransfer.setData(dragMime, sKey);
-                event.dataTransfer.effectAllowed = "move";
-                setDraggingKey(sKey);
-              }}
-              onDragOver={(event) => {
-                const source = activeDragKey(event);
-                if (!source || source === sKey) return;
-                const sourceIsSpace = source.startsWith("space:");
-                if (!sourceIsSpace && group) return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.dataTransfer.dropEffect = "move";
-                const allowInside = sourceIsSpace && !group;
-                setDropHint({ targetKey: sKey, position: zoneOf(event, allowInside) });
-              }}
-              onDragLeave={() => {
-                if (dropHint?.targetKey === sKey) setDropHint(null);
-              }}
-              onDrop={(event) => {
-                const source = activeDragKey(event);
-                if (!source || source === sKey) return;
-                const sourceIsSpace = source.startsWith("space:");
-                if (!sourceIsSpace && group) return;
-                event.preventDefault();
-                event.stopPropagation();
-                const pos = zoneOf(event, sourceIsSpace && !group);
-                if (group) {
-                  const sourceId = source.slice("space:".length);
-                  reorderSpaceInGroup(
-                    group.id,
-                    sourceId,
-                    space.id,
-                    pos === "before" ? "before" : "after",
-                  );
-                } else if (pos === "inside" && sourceIsSpace) {
-                  const sourceId = source.slice("space:".length);
-                  createSpaceGroup([space.id, sourceId], "Group", visibleKeys);
-                } else {
-                  moveRailEntry(source, sKey, pos === "before" ? "before" : "after", visibleKeys);
-                }
-                endDrag();
-              }}
-              onDragEnd={endDrag}
-            >
-              <SpaceAvatar
-                space={space}
-                className="size-full rounded-[inherit]"
-                fallbackClassName="text-body font-semibold"
-              />
-            </SpaceRailItem>
-          </div>
-        </ContextMenuTrigger>
-        <ContextMenuContent>
-          <MenuSubmenu icon={<FolderPlus />} label="Add to group">
-            {otherGroups.map((candidate) => (
+      <SpaceEntry
+        key={space.id}
+        picker={Boolean(props.picker)}
+        mode={props.picker?.modeForSpace?.(space.id)}
+        actions={
+          <>
+            <MenuSubmenu icon={<FolderPlus />} label="Add to group">
+              {otherGroups.map((candidate) => (
+                <MenuItem
+                  key={candidate.id}
+                  label={candidate.name}
+                  onSelect={() => addSpaceToGroup(candidate.id, space.id)}
+                />
+              ))}
+              {otherGroups.length ? <MenuSeparator /> : null}
               <MenuItem
-                key={candidate.id}
-                label={candidate.name}
-                onSelect={() => addSpaceToGroup(candidate.id, space.id)}
+                icon={<Plus />}
+                label="New group"
+                onSelect={() => createSpaceGroup([space.id], "Group", visibleKeys)}
               />
-            ))}
-            {otherGroups.length ? <MenuSeparator /> : null}
-            <MenuItem
-              icon={<Plus />}
-              label="New group"
-              onSelect={() => createSpaceGroup([space.id], "Group", visibleKeys)}
-            />
-          </MenuSubmenu>
-          {group ? (
-            <MenuItem
-              icon={<FolderMinus />}
-              label="Remove from group"
-              onSelect={() => removeSpaceFromGroup(space.id, undefined, "after", visibleKeys)}
-            />
-          ) : null}
-        </ContextMenuContent>
-      </ContextMenu>
+            </MenuSubmenu>
+            {group ? (
+              <MenuItem
+                icon={<FolderMinus />}
+                label="Remove from group"
+                onSelect={() => removeSpaceFromGroup(space.id, undefined, "after", visibleKeys)}
+              />
+            ) : null}
+          </>
+        }
+        label={space.name}
+        compact={Boolean(group)}
+        selected={space.id === openSpace?.id}
+        count={mark?.count}
+        state={mark?.state}
+        tooltipSide={tooltipSide}
+        dropPosition={hint}
+        draggable
+        onSelect={() => selectSpace(space)}
+        onDragStart={(event) => {
+          event.stopPropagation();
+          event.dataTransfer.setData(dragMime, sKey);
+          event.dataTransfer.effectAllowed = "move";
+          setDraggingKey(sKey);
+        }}
+        onDragOver={(event) => {
+          const source = activeDragKey(event);
+          if (!source || source === sKey) return;
+          const sourceIsSpace = source.startsWith("space:");
+          if (!sourceIsSpace && group) return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = "move";
+          const allowInside = sourceIsSpace && !group;
+          setDropHint({ targetKey: sKey, position: zoneOf(event, allowInside) });
+        }}
+        onDragLeave={() => {
+          if (dropHint?.targetKey === sKey) setDropHint(null);
+        }}
+        onDrop={(event) => {
+          const source = activeDragKey(event);
+          if (!source || source === sKey) return;
+          const sourceIsSpace = source.startsWith("space:");
+          if (!sourceIsSpace && group) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const pos = zoneOf(event, sourceIsSpace && !group);
+          if (group) {
+            const sourceId = source.slice("space:".length);
+            reorderSpaceInGroup(
+              group.id,
+              sourceId,
+              space.id,
+              pos === "before" ? "before" : "after",
+            );
+          } else if (pos === "inside" && sourceIsSpace) {
+            const sourceId = source.slice("space:".length);
+            createSpaceGroup([space.id, sourceId], "Group", visibleKeys);
+          } else {
+            moveRailEntry(source, sKey, pos === "before" ? "before" : "after", visibleKeys);
+          }
+          endDrag();
+        }}
+        onDragEnd={endDrag}
+      >
+        <SpaceAvatar
+          space={space}
+          className={props.picker ? "size-6" : "size-full rounded-[inherit]"}
+          fallbackClassName="text-body font-semibold"
+        />
+      </SpaceEntry>
     );
   };
 
   return (
     <>
-      <SpaceRail
+      <SpaceEntries
+        picker={Boolean(props.picker)}
         start={props.start}
         label="Spaces"
         className="pt-[var(--pane-seam-top,0px)] pb-16"
@@ -280,116 +302,120 @@ export function SpaceRailNav(props: {
           endDrag();
         }}
       >
-        {entries.map((entry) => {
+        {query && !filtered.length && !props.start ? (
+          <Text className="p-2" tone="muted">
+            No Spaces match
+          </Text>
+        ) : null}
+        {filtered.map((entry) => {
           if (entry.kind === "space") return renderSpaceItem(entry.space);
           const { group, spaces: members, key: gKey } = entry;
+          const expanded = query ? !foldedMatches.includes(group.id) : group.expanded;
+          const toggle = () => {
+            if (!query) return toggleSpaceGroup(group.id);
+            setFoldedMatches((ids) =>
+              expanded ? [...ids, group.id] : ids.filter((id) => id !== group.id),
+            );
+          };
           const groupMark = combineMarks(members.map((space) => counts.bySpace.get(space.id)));
           const groupSelected = members.some((space) => space.id === openSpace?.id);
           const hint = dropHint?.targetKey === gKey ? dropHint.position : null;
 
           return (
-            <ContextMenu key={group.id}>
-              <ContextMenuTrigger asChild>
-                <div className="flex shrink-0">
-                  <SpaceRailGroup
-                    label={group.name}
-                    expanded={group.expanded}
-                    selected={groupSelected}
-                    count={groupMark.count}
-                    state={groupMark.state}
-                    tooltipSide={tooltipSide}
-                    dropPosition={hint}
-                    draggable
-                    previews={members.slice(0, 4).map((space) => (
-                      <SpaceAvatar
-                        key={space.id}
-                        space={space}
-                        className="size-full rounded-[inherit]"
-                        fallbackClassName="text-micro font-semibold"
-                      />
-                    ))}
-                    onToggle={() => toggleSpaceGroup(group.id)}
-                    onDragStart={(event) => {
-                      event.stopPropagation();
-                      event.dataTransfer.setData(dragMime, gKey);
-                      event.dataTransfer.effectAllowed = "move";
-                      setDraggingKey(gKey);
-                    }}
-                    onDragOver={(event) => {
-                      const source = activeDragKey(event);
-                      if (!source || source === gKey) return;
-                      const sourceIsSpace = source.startsWith("space:");
-                      const sourceId = sourceIsSpace ? source.slice("space:".length) : "";
-                      const alreadyInside = sourceIsSpace && group.spaceIds.includes(sourceId);
-                      event.preventDefault();
-                      event.stopPropagation();
-                      event.dataTransfer.dropEffect = "move";
-                      const pos = zoneOf(event, sourceIsSpace && !alreadyInside);
-                      setDropHint({ targetKey: gKey, position: pos });
-                    }}
-                    onDragLeave={() => {
-                      if (dropHint?.targetKey === gKey) setDropHint(null);
-                    }}
-                    onDrop={(event) => {
-                      const source = activeDragKey(event);
-                      if (!source || source === gKey) return;
-                      const sourceIsSpace = source.startsWith("space:");
-                      const sourceId = sourceIsSpace ? source.slice("space:".length) : "";
-                      const alreadyInside = sourceIsSpace && group.spaceIds.includes(sourceId);
-                      event.preventDefault();
-                      event.stopPropagation();
-                      const pos = zoneOf(event, sourceIsSpace && !alreadyInside);
-                      if (pos === "inside" && sourceIsSpace && !alreadyInside) {
-                        addSpaceToGroup(group.id, sourceId);
-                      } else {
-                        moveRailEntry(
-                          source,
-                          gKey,
-                          pos === "before" ? "before" : "after",
-                          visibleKeys,
-                        );
-                      }
-                      endDrag();
-                    }}
-                    onDragEnd={endDrag}
-                  >
-                    {members.map((space) => renderSpaceItem(space, group))}
-                  </SpaceRailGroup>
-                </div>
-              </ContextMenuTrigger>
-              <ContextMenuContent>
-                <MenuItem
-                  label={group.expanded ? "Collapse" : "Expand"}
-                  onSelect={() => toggleSpaceGroup(group.id)}
+            <GroupEntry
+              key={group.id}
+              picker={Boolean(props.picker)}
+              actions={
+                <>
+                  <MenuItem label={expanded ? "Collapse" : "Expand"} onSelect={toggle} />
+                  <MenuItem
+                    icon={<Pencil />}
+                    label="Rename group"
+                    onSelect={() => setRenamingGroup(group)}
+                  />
+                  <MenuSeparator />
+                  <MenuItem
+                    icon={<Ungroup />}
+                    label="Ungroup"
+                    onSelect={() => ungroupSpaces(group.id)}
+                  />
+                </>
+              }
+              label={group.name}
+              expanded={expanded}
+              selected={groupSelected}
+              count={groupMark.count}
+              state={groupMark.state}
+              tooltipSide={tooltipSide}
+              dropPosition={hint}
+              draggable
+              previews={members.slice(0, 4).map((space) => (
+                <SpaceAvatar
+                  key={space.id}
+                  space={space}
+                  className="size-full rounded-[inherit]"
+                  fallbackClassName="text-micro font-semibold"
                 />
-                <MenuItem
-                  icon={<Pencil />}
-                  label="Rename group"
-                  onSelect={() => setRenamingGroup(group)}
-                />
-                <MenuSeparator />
-                <MenuItem
-                  icon={<Ungroup />}
-                  label="Ungroup"
-                  onSelect={() => ungroupSpaces(group.id)}
-                />
-              </ContextMenuContent>
-            </ContextMenu>
+              ))}
+              onToggle={toggle}
+              onDragStart={(event) => {
+                event.stopPropagation();
+                event.dataTransfer.setData(dragMime, gKey);
+                event.dataTransfer.effectAllowed = "move";
+                setDraggingKey(gKey);
+              }}
+              onDragOver={(event) => {
+                const source = activeDragKey(event);
+                if (!source || source === gKey) return;
+                const sourceIsSpace = source.startsWith("space:");
+                const sourceId = sourceIsSpace ? source.slice("space:".length) : "";
+                const alreadyInside = sourceIsSpace && group.spaceIds.includes(sourceId);
+                event.preventDefault();
+                event.stopPropagation();
+                event.dataTransfer.dropEffect = "move";
+                const pos = zoneOf(event, sourceIsSpace && !alreadyInside);
+                setDropHint({ targetKey: gKey, position: pos });
+              }}
+              onDragLeave={() => {
+                if (dropHint?.targetKey === gKey) setDropHint(null);
+              }}
+              onDrop={(event) => {
+                const source = activeDragKey(event);
+                if (!source || source === gKey) return;
+                const sourceIsSpace = source.startsWith("space:");
+                const sourceId = sourceIsSpace ? source.slice("space:".length) : "";
+                const alreadyInside = sourceIsSpace && group.spaceIds.includes(sourceId);
+                event.preventDefault();
+                event.stopPropagation();
+                const pos = zoneOf(event, sourceIsSpace && !alreadyInside);
+                if (pos === "inside" && sourceIsSpace && !alreadyInside) {
+                  addSpaceToGroup(group.id, sourceId);
+                } else {
+                  moveRailEntry(source, gKey, pos === "before" ? "before" : "after", visibleKeys);
+                }
+                endDrag();
+              }}
+              onDragEnd={endDrag}
+            >
+              {members.map((space) => renderSpaceItem(space, group))}
+            </GroupEntry>
           );
         })}
-        <GlobalCreateSpaceDialog>
-          {(createSpace) => (
-            <SpaceRailItem
-              label="New Space"
-              count={invitations}
-              tooltipSide={tooltipSide}
-              onSelect={createSpace}
-            >
-              <Plus />
-            </SpaceRailItem>
-          )}
-        </GlobalCreateSpaceDialog>
-      </SpaceRail>
+        {!props.picker ? (
+          <GlobalCreateSpaceDialog>
+            {(createSpace) => (
+              <SpaceRailItem
+                label="New Space"
+                count={invitations}
+                tooltipSide={tooltipSide}
+                onSelect={createSpace}
+              >
+                <Plus />
+              </SpaceRailItem>
+            )}
+          </GlobalCreateSpaceDialog>
+        ) : null}
+      </SpaceEntries>
       {renamingGroup ? (
         <RenameItemDialog
           key={renamingGroup.id}

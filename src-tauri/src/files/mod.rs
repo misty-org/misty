@@ -11,12 +11,14 @@
 pub mod entry;
 pub(crate) mod gated;
 pub mod listing;
+pub mod new_text;
 pub mod pick;
 pub mod progress;
 pub mod protocol;
 pub mod transfer;
 pub mod trash;
 pub mod versions;
+pub(crate) mod volume;
 
 pub mod archive;
 pub mod db;

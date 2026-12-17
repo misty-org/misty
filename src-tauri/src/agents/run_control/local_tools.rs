@@ -126,6 +126,8 @@ struct Asked<'a> {
     input: &'a Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     instance: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    nested_parent: Option<&'a str>,
 }
 
 struct PendingCall {
@@ -219,16 +221,57 @@ fn mark_received(calls: &mut HashMap<String, PendingCall>, id: &str) {
     }
 }
 
-pub(crate) async fn space_of_run(app: &AppHandle, run_id: &str) -> Option<String> {
+async fn context_of_run(app: &AppHandle, run_id: &str) -> Option<Value> {
     let runtime = app.state::<crate::app::runtime::MistyRuntime>();
     let snapshot = runtime
         .settings
         .profile_state(RUN_CONTEXTS.to_owned(), None)
         .await
         .ok()?;
-    let state = snapshot.state?;
-    let space = state.get("runs")?.get(run_id)?.get("spaceId")?.as_str()?;
-    Some(space.to_owned())
+    snapshot
+        .state?
+        .get_mut("runs")?
+        .get_mut(run_id)
+        .map(Value::take)
+}
+
+pub(crate) async fn space_of_run(app: &AppHandle, run_id: &str) -> Option<String> {
+    context_of_run(app, run_id)
+        .await?
+        .get("spaceId")?
+        .as_str()
+        .map(str::to_owned)
+}
+
+pub(crate) async fn sdk_for_run(
+    app: &AppHandle,
+    run_id: &str,
+) -> Option<crate::apps::mcp::SdkStandby> {
+    let context = context_of_run(app, run_id).await?;
+    let request = crate::engines::runs::request_of(run_id)?;
+    if request["space_id"].as_str()? != context["spaceId"].as_str()? {
+        return None;
+    }
+    let window = request["window_label"]
+        .as_str()
+        .filter(|value| !value.is_empty());
+    let profile = request["profile"]
+        .as_str()
+        .filter(|value| !value.is_empty());
+    crate::apps::mcp::run_standby(
+        run_id,
+        request["account"].as_str()?,
+        &context,
+        |label, account, space| {
+            window.is_none_or(|target| label == target)
+                && app.get_webview(label).is_some()
+                && super::windows::account_of_window(label).as_deref() == Some(account)
+                && crate::browser::app_windows::window_state(label).is_some_and(|window| {
+                    window.space.as_deref() == Some(space)
+                        && profile.is_none_or(|owner| window.profile == owner)
+                })
+        },
+    )
 }
 
 static HOST: Mutex<Option<String>> = Mutex::new(None);
@@ -274,6 +317,8 @@ const APP_SLOW: &str = "The app didn't finish this in time, so it may or may not
                            Check before doing it again.";
 
 const RUN_CONTEXTS: &str = "device:agent-run-contexts";
+const SDK_UNAVAILABLE: &str =
+    "This Misty action is unavailable in the run's account, Space and window.";
 
 struct Waiting<'a> {
     id: String,
@@ -326,11 +371,27 @@ impl AppToolHost {
     }
 
     async fn ask(&self, call: &LocalToolCall, facts: &RunFacts) -> Option<Answer> {
+        if call.name == "app.misty.help" {
+            let catalog =
+                crate::engines::domain_router::Catalog::for_run(&self.app, &call.run_id).await;
+            if let Some(result) = catalog.sdk_help(&call.input) {
+                return Some(Answer::Done { result });
+            }
+        }
         let routed = if call.name.starts_with("app.") {
-            let space = self.run_space(&call.run_id).await;
-            match crate::apps::mcp::route_open(&call.name, space.as_deref(), |label| {
-                self.app.get_webview(label).is_some()
-            }) {
+            let route =
+                if call.name.starts_with("app.misty.") && !call.name.starts_with("app.misty.ext.") {
+                sdk_for_run(&self.app, &call.run_id)
+                    .await
+                    .and_then(|sdk| sdk.route(&call.name, &call.input))
+                    .ok_or_else(|| SDK_UNAVAILABLE.to_owned())
+            } else {
+                let space = self.run_space(&call.run_id).await;
+                crate::apps::mcp::route_open(&call.name, space.as_deref(), |label| {
+                    self.app.get_webview(label).is_some()
+                })
+            };
+            match route {
                 Ok(route) => Some(route),
                 Err(message) => {
                     return Some(Answer::Failed {
@@ -347,6 +408,7 @@ impl AppToolHost {
             None => self.open_host().await?,
         };
         let id = uuid::Uuid::new_v4().to_string();
+        let _placement = super::worker_target::pending(&id, facts, &call.name, &call.input);
         tool_gate::begin_active(&id, facts, &call.name);
         let (send, mut receive) = oneshot::channel();
         let asked = Asked {
@@ -356,6 +418,9 @@ impl AppToolHost {
             name: &call.name,
             input: &call.input,
             instance: routed.as_ref().map(|route| route.instance.as_str()),
+            // Only the native gate can attest that a nested launch was approved.
+            nested_parent: (call.name == "agent.delegate" && !facts.parent_run_id.is_empty())
+                .then_some(facts.parent_run_id.as_str()),
         };
         let replay = (routed.is_none() && repeats_safely(&call.name)).then(|| json!(asked));
         pending()
@@ -477,6 +542,19 @@ impl LocalToolHost for AppToolHost {
                 Begun::Interrupted if !read_only => return uncertain(INTERRUPTED),
                 Begun::Unavailable | Begun::Interrupted | Begun::New => {}
             }
+            if call.name.starts_with("app.misty.")
+                && sdk_for_run(&self.app, &call.run_id)
+                    .await
+                    .and_then(|sdk| sdk.route(&call.name, &call.input))
+                    .is_none()
+            {
+                let outcome = LocalToolOutcome::Rejected {
+                    code: "app_unavailable".to_owned(),
+                    message: SDK_UNAVAILABLE.to_owned(),
+                };
+                journal.finish(&call.run_id, &key, &outcome).await;
+                return outcome;
+            }
             let input = match tool_gate::admit(&self.app, &store, &facts, &call).await {
                 Admission::Run(input) => input,
                 Admission::Done(outcome) => {
@@ -508,7 +586,13 @@ impl LocalToolHost for AppToolHost {
                 )
             } else if mailbox {
                 Some(
-                    match crate::engines::agent_mailbox::call(&facts, &call.name, admitted.input.clone()).await {
+                    match crate::engines::agent_mailbox::call(
+                        &facts,
+                        &call.name,
+                        admitted.input.clone(),
+                    )
+                    .await
+                    {
                         Ok(result) => Answer::Done { result },
                         Err((code, message)) => Answer::Failed { code, message },
                     },

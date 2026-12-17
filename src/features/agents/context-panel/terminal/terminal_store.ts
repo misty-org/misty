@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { clearTerminalSessionState } from "./sessions";
 import { terminalAPI } from "./terminal_api";
+import type { TileLayout } from "./tile_layout";
 
 export interface TerminalPane {
   id: string;
@@ -13,7 +14,14 @@ export interface TerminalTab {
   folder: string;
   title?: string;
   split?: "horizontal" | "vertical";
+  activePaneId?: string;
+  paneSizes?: number[];
   panes?: TerminalPane[];
+  layout?: TileLayout;
+}
+
+export function terminalPanes(tab: TerminalTab): TerminalPane[] {
+  return tab.panes?.length ? tab.panes : [{ id: tab.id, folder: tab.folder }];
 }
 
 interface TerminalState {
@@ -44,6 +52,13 @@ function destroySession(id: string): void {
 const newId = () => `terminal-${crypto.randomUUID()}`;
 
 const STORAGE_KEY = "misty.chatTerminalTabs";
+const MODE_PREFIX = "mode-terminal:";
+export const modeTerminalKey = (scope: string) => MODE_PREFIX + scope;
+
+// Shell mode only attaches within this window. Its paths and ids must never be
+// restored from another renderer's shared chat storage.
+const chatEntries = <T>(record: Record<string, T>) =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => !key.startsWith(MODE_PREFIX)));
 
 function readSaved(): Pick<TerminalState, "tabsByChat" | "activeByChat" | "launchTabs"> {
   const empty = { tabsByChat: {}, activeByChat: {}, launchTabs: {} };
@@ -52,8 +67,8 @@ function readSaved(): Pick<TerminalState, "tabsByChat" | "activeByChat" | "launc
     if (!raw) return empty;
     const saved = JSON.parse(raw) as Partial<typeof empty>;
     return {
-      tabsByChat: saved.tabsByChat ?? {},
-      activeByChat: saved.activeByChat ?? {},
+      tabsByChat: chatEntries(saved.tabsByChat ?? {}),
+      activeByChat: chatEntries(saved.activeByChat ?? {}),
       launchTabs: saved.launchTabs ?? {},
     };
   } catch {
@@ -81,11 +96,8 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
 
   closeTab: (chat, id) => {
     const closing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === id);
-    if (closing?.panes?.length) {
-      for (const pane of closing.panes) destroySession(pane.id);
-    } else {
-      destroySession(id);
-    }
+    if (!closing) return;
+    for (const pane of terminalPanes(closing)) destroySession(pane.id);
     set((s) => {
       const tabs = (s.tabsByChat[chat] ?? []).filter((tab) => tab.id !== id);
       const closedIndex = (s.tabsByChat[chat] ?? []).findIndex((tab) => tab.id === id);
@@ -139,15 +151,21 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const existing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === tabId);
     if (!existing) return null;
     const paneId = newId();
-    const currentPanes = existing.panes?.length
-      ? existing.panes
-      : [{ id: existing.id, folder: existing.folder }];
+    const currentPanes = terminalPanes(existing);
     const nextPanes = [...currentPanes, { id: paneId, folder: existing.folder }];
     set((s) => ({
       tabsByChat: {
         ...s.tabsByChat,
         [chat]: (s.tabsByChat[chat] ?? []).map((tab) =>
-          tab.id === tabId ? { ...tab, split: direction, panes: nextPanes } : tab,
+          tab.id === tabId
+            ? {
+                ...tab,
+                split: direction,
+                panes: nextPanes,
+                activePaneId: paneId,
+                paneSizes: undefined,
+              }
+            : tab,
         ),
       },
     }));
@@ -157,15 +175,19 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   closePane: (chat, tabId, paneId) => {
     const existing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === tabId);
     if (!existing) return;
-    const currentPanes = existing.panes?.length
-      ? existing.panes
-      : [{ id: existing.id, folder: existing.folder }];
+    const currentPanes = terminalPanes(existing);
+    if (!currentPanes.some((pane) => pane.id === paneId)) return;
     if (currentPanes.length <= 1) {
       get().closeTab(chat, tabId);
       return;
     }
     destroySession(paneId);
     const remaining = currentPanes.filter((pane) => pane.id !== paneId);
+    const focused = existing.activePaneId ?? currentPanes[0]!.id;
+    const index = currentPanes.findIndex((pane) => pane.id === paneId);
+    const activePaneId = remaining.some((pane) => pane.id === focused)
+      ? focused
+      : remaining[Math.min(index, remaining.length - 1)]!.id;
     set((s) => ({
       tabsByChat: {
         ...s.tabsByChat,
@@ -173,7 +195,10 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
           tab.id === tabId
             ? {
                 ...tab,
-                panes: remaining.length > 1 ? remaining : undefined,
+                // The tab id can outlive its first shell. Keep the surviving pane's real id.
+                panes: remaining,
+                activePaneId,
+                paneSizes: undefined,
                 split: remaining.length > 1 ? tab.split : undefined,
               }
             : tab,
@@ -205,7 +230,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   closeChat: (chat) => {
     const tabs = get().tabsByChat[chat];
     if (!tabs) return;
-    tabs.forEach((tab) => destroySession(tab.id));
+    for (const pane of tabs.flatMap(terminalPanes)) destroySession(pane.id);
     set((s) => ({
       tabsByChat: without(s.tabsByChat, chat),
       activeByChat: without(s.activeByChat, chat),
@@ -221,8 +246,8 @@ useTerminalStore.subscribe((state) => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        tabsByChat: state.tabsByChat,
-        activeByChat: state.activeByChat,
+        tabsByChat: chatEntries(state.tabsByChat),
+        activeByChat: chatEntries(state.activeByChat),
         launchTabs: state.launchTabs,
       }),
     );
@@ -238,5 +263,7 @@ export function terminalTabTitle(
 }
 
 export function terminalsInTabs(tabsByChat: Record<string, TerminalTab[]>): Set<string> {
-  return new Set(Object.values(tabsByChat).flatMap((tabs) => tabs.map((tab) => tab.id)));
+  return new Set(
+    Object.values(tabsByChat).flatMap((tabs) => tabs.flatMap(terminalPanes).map((pane) => pane.id)),
+  );
 }

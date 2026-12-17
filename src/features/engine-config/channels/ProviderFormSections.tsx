@@ -58,7 +58,7 @@ function Labelled({
 }
 
 function PresetMark({ preset }: { preset: ProviderPreset }) {
-  return <Mark of={preset.mark} label={preset.name} size={16} aria-hidden />;
+  return <Mark of={preset.mark} label={preset.name} aria-hidden />;
 }
 
 function OfficialPresetSection({

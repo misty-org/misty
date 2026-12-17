@@ -67,6 +67,7 @@ fn now_ms() -> i64 {
 pub(crate) fn flavor_of(engine: &str) -> Option<AcpFlavor> {
     match engine {
         "grok" => Some(AcpFlavor::Grok),
+        "gemini" => Some(AcpFlavor::Gemini),
         "agy" => Some(AcpFlavor::Agy),
         "opencode" => Some(AcpFlavor::OpenCode),
         "cursor" => Some(AcpFlavor::Cursor),
@@ -420,9 +421,13 @@ fn attachments(images: &[String], folder: &str) -> Result<Vec<Attachment>, Strin
 
 pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
     let flavor = flavor_of(launch.engine).ok_or("That engine has no adapter.")?;
+    if flavor == AcpFlavor::Gemini {
+        super::gemini::verify_run(launch.runner.limits, launch.mcp_servers.as_ref())?;
+    }
     let state = support::state().ok_or_else(super::not_ready)?;
     let model = match launch.model.clone() {
         Some(model) => Some(model),
+        None if flavor == AcpFlavor::Gemini => None,
         None => super::models::usable::model_for_run(launch.engine).await,
     };
     let (prepared, cleanup) = super::acp_core_request(
@@ -440,6 +445,13 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         launch.mcp_servers.clone(),
         launch.system.clone(),
     )?;
+    let gemini_context = if flavor == AcpFlavor::Gemini {
+        super::gemini::preflight(&prepared.bin, &prepared.req.workspace).await?;
+        // Never reuse old instructions or a stale connector token on another turn.
+        Some(super::gemini::context_id(&prepared.req))
+    } else {
+        None
+    };
     let key = if launch.conversation.is_empty() {
         launch.run_id.clone()
     } else {
@@ -455,6 +467,7 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "model": prepared.req.model,
         "effort": prepared.req.effort,
         "profile": launch.profile_id,
+        "gemini_context": gemini_context,
         "dirs": prepared.req.additional_dirs,
         "key": launch.key,
         "caps": launch.runner.caps,
@@ -687,6 +700,7 @@ async fn open_live(
 pub(crate) fn adopt(info: &protocol::EngineInfo, chat_run: &str, folder: &str) {
     let (engine, flavor) = match info.engine.as_str() {
         "grok" => ("grok", AcpFlavor::Grok),
+        "gemini" => ("gemini", AcpFlavor::Gemini),
         "agy" => ("agy", AcpFlavor::Agy),
         "opencode" => ("opencode", AcpFlavor::OpenCode),
         "cursor" => ("cursor", AcpFlavor::Cursor),

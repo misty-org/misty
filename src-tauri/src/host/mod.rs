@@ -110,18 +110,43 @@ pub(crate) fn going() -> Going {
     }
 }
 
-pub(crate) fn end_runs() {
-    let Ok(hub) = current() else {
-        return;
-    };
-    let _ = tauri::async_runtime::block_on(async move {
-        tokio::time::timeout(Duration::from_secs(3), hub.request(ClientMessage::EndRuns)).await
-    });
+// Close each desktop connection before the host goes away so its reconnect
+// loop cannot restart misty-agents. Keep the account and login preferences.
+pub(crate) async fn stop_hosts() {
+    let hosts: Vec<_> = hubs()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .values()
+        .cloned()
+        .collect();
+    for hub in hosts {
+        let stop = hub.close_after(vec![ClientMessage::Stop {
+            runs: StopRuns::End,
+        }]);
+        match tokio::time::timeout(START_WAIT, stop).await {
+            Ok(answers)
+                if matches!(
+                    answers.first(),
+                    Some(Ok(Reply::Stopping {
+                        runs: StopRuns::End
+                    }))
+                ) => {}
+            _ => eprintln!("Misty could not confirm that its agents host stopped"),
+        }
+    }
 }
 
 fn handoff_wanted() -> &'static std::sync::atomic::AtomicBool {
     static WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     &WANTED
+}
+
+// A long-lived host can predate measured grids or new launchers at the same app
+// version and protocol. Replace it through the normal, busy-aware handoff.
+// A newer host is never downgraded based on a missing capability.
+#[cfg(unix)]
+fn needs_handoff(host: &str, app: &str, current_desktop: bool) -> bool {
+    older(host, app) || (host == app && !current_desktop)
 }
 
 #[cfg_attr(not(unix), allow(dead_code))]
@@ -280,20 +305,27 @@ async fn hand_off_later() {
     let Ok(hub) = current() else {
         return;
     };
-    let Ok(Reply::Info(info)) = hub.request(ClientMessage::Info).await else {
+    let Ok(client) = hub.client().await else {
         return;
     };
-    if !older(&info.host_version, APP_VERSION) {
+    if !needs_handoff(
+        &client.welcome().host_version,
+        APP_VERSION,
+        client.supports_current_desktop(),
+    ) {
         handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
         return;
     }
+    let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await else {
+        return;
+    };
     if info.leases + info.shell_jobs > 0 {
         return;
     }
     let Ok(program) = crate::app::workers::program() else {
         return;
     };
-    if hub
+    if client
         .request(ClientMessage::Handoff {
             import_exe: Some(program),
         })
@@ -477,6 +509,7 @@ async fn connect_or_start(paths: &SessionPaths) -> Result<HostClient, HostError>
             return connect(paths).await;
         }
         Err(error @ HostError::Incompatible(_)) => return Err(error),
+        Err(error @ HostError::Denied(_)) => return Err(error),
         Err(_) => {}
     }
     let program = crate::app::workers::program().map_err(HostError::Failed)?;
@@ -522,9 +555,7 @@ async fn hand_off(paths: &SessionPaths, client: HostClient) -> Option<HostClient
     let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
     let deadline = tokio::time::Instant::now() + START_WAIT;
     loop {
-        if let Ok(newer) =
-            HostClient::connect(&paths.client_socket, APP_VERSION, ClientKind::App).await
-        {
+        if let Ok(newer) = connect_session(paths).await {
             if newer.welcome().pid != old {
                 return Some(newer);
             }
@@ -540,11 +571,24 @@ async fn hand_off(paths: &SessionPaths, client: HostClient) -> Option<HostClient
     }
 }
 
-async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
+async fn connect_session(paths: &SessionPaths) -> Result<HostClient, HostError> {
     let client = HostClient::connect(&paths.client_socket, APP_VERSION, ClientKind::App).await?;
+    if client.welcome().session != paths.session {
+        return Err(HostError::Denied("Unexpected Misty host session".into()));
+    }
+    Ok(client)
+}
+
+async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
+    let client = connect_session(paths).await?;
     let welcome = client.welcome();
     #[cfg(unix)]
-    if older(&welcome.host_version, APP_VERSION) && first_handoff_to(welcome.pid) {
+    if needs_handoff(
+        &welcome.host_version,
+        APP_VERSION,
+        client.supports_current_desktop(),
+    ) && first_handoff_to(welcome.pid)
+    {
         let welcome = welcome.clone();
         if let Some(newer) = hand_off(paths, client).await {
             return Ok(newer);
@@ -553,7 +597,7 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
             "Misty {APP_VERSION} couldn't hand its agents host over from Misty {}",
             welcome.host_version
         );
-        return HostClient::connect(&paths.client_socket, APP_VERSION, ClientKind::App).await;
+        return connect_session(paths).await;
     }
     if welcome.host_version != APP_VERSION {
         eprintln!(
@@ -628,6 +672,15 @@ fn socket_appears(socket: &Path) -> impl std::future::Future<Output = ()> + Send
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_same_build_number_can_still_need_a_terminal_host_upgrade() {
+        assert!(needs_handoff(APP_VERSION, APP_VERSION, false));
+        assert!(!needs_handoff(APP_VERSION, APP_VERSION, true));
+        assert!(needs_handoff("0.9.4", "0.9.5", true));
+        assert!(!needs_handoff("0.9.5", "0.9.4", false));
+    }
 
     #[test]
     fn only_an_older_host_is_handed_over() {

@@ -12,6 +12,7 @@ pub struct BrowserSessionState {
 
 #[derive(Default)]
 pub(super) struct BrowserSession {
+    pub(super) private_profile: Option<String>,
     pub(super) agent_input_locked: bool,
     pub(super) agent_ring: bool,
     pub(super) ring_agent: Option<String>,

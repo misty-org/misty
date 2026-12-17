@@ -1,0 +1,357 @@
+import { useNewTerminalTab } from "./use_new_terminal_tab";
+import { requestArchive } from "./workspace_archive";
+import { useWorkspaceGroups } from "./use_workspace_groups";
+import { useWorktreeNavigation } from "./workspace_navigation_history";
+import { useWorkspaceCards } from "./workspace_cards";
+import { runCardAction } from "./workspace_card_actions";
+import { startCreatedWorkspace } from "./workspace_start";
+import { canArchiveWorkspace } from "./files/workspace_drafts";
+import { useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
+import { WorkspaceInspectorPanel } from "./WorkspaceInspectorPanel";
+import { ExternalTrackerPanel } from "./ExternalTrackerPanel";
+import { WorkspaceMaintenancePanel } from "./WorkspaceMaintenancePanel";
+import { WorkspaceSetup } from "./WorkspaceSetup";
+import { bindWorkspaceFolder } from "./workspace_folder";
+import { WorkspaceBoard, WorkspaceJumpPalette, workspaceNavigationOrder } from "@misty/ui";
+import {
+  activeLayoutView,
+  setBrowserWebviewsSuspended,
+  useWorkspaceStore,
+  useSpaceWindowStore,
+  type WorkspaceView,
+} from "@/features/app-windows";
+import { useWindowSpace, useProjectListResource } from "@/features/spaces";
+import { useShortcutHandler } from "@/features/shortcuts";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import { navigationKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { defaults, preferences } from "@/desktop/shell/DesktopLayout/workbench/preferences";
+import { revealDestination } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
+import {
+  boardWidths,
+  moveWorkspaceSelection,
+  createLocalWorkspace,
+  updateLocalWorkspace,
+  requestWorkspace,
+  workspacePath,
+  workspaceRouteId,
+  useWorkspaceCatalog,
+  useWorkspaceBoardButton,
+  type WorkspaceIntent,
+} from "./catalog";
+
+type Open = (view: WorkspaceView) => void;
+
+export function WorkspaceCommands({ onOpen }: { onOpen: Open }) {
+  const { account, profile, windowId } = useNavigationOwner();
+  const identity = useSpaceWindowStore((s) => s.identity);
+  const space = useWindowSpace();
+  const side = useWorkspaceStore((s) => s.side);
+  if (
+    !hasTauriInternals() ||
+    !identity ||
+    !account ||
+    side !== identity.key ||
+    (identity.spaceId && space?.id !== identity.spaceId)
+  )
+    return null;
+  const scope = navigationKey(account, profile, windowId, identity.spaceId);
+  return (
+    <WorkspaceCommandsInScope
+      key={scope}
+      account={account}
+      scope={scope}
+      spaceId={identity.spaceId}
+      onOpen={onOpen}
+    />
+  );
+}
+
+function WorkspaceCommandsInScope({
+  account,
+  scope,
+  spaceId,
+  onOpen,
+}: {
+  account: string;
+  scope: string;
+  spaceId: string | null;
+  onOpen: Open;
+}) {
+  const mounted = useRef(false);
+  const cancelCardAction = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      cancelCardAction.current?.();
+    };
+  }, []);
+  const [intent, setIntent] = useState<WorkspaceIntent>();
+  const boardOpen = intent?.kind === "board";
+  useLayoutEffect(() => {
+    useWorkspaceBoardButton.setState({ scope, open: boardOpen });
+    return () => {
+      if (useWorkspaceBoardButton.getState().scope === scope)
+        useWorkspaceBoardButton.setState({ scope: undefined, open: false });
+    };
+  }, [scope, boardOpen]);
+  const overlaid = !!intent;
+  useNewTerminalTab(scope, !overlaid);
+  useLayoutEffect(() => {
+    if (!overlaid) return;
+    setBrowserWebviewsSuspended(true, "workbench-workspaces");
+    return () => setBrowserWebviewsSuspended(false, "workbench-workspaces");
+  }, [overlaid]);
+  const boardWidth = boardWidths.useEntry(scope);
+  const catalog = useWorkspaceCatalog(scope);
+  const { items, groupBy } = catalog;
+  const activity = useWorkspaceCards(boardOpen || intent?.kind === "switch" ? scope : "", catalog);
+  const resume = async (id: string, sessionId: string) => {
+    const card = activity.get(id);
+    const session = card?.sessions.find((row) => row.id === sessionId);
+    if (card && session && (await card.reveal(session)) && mounted.current) visit(id);
+  };
+  const sidebar = preferences.useEntry(scope) ?? defaults;
+  const current = useWorkspaceStore((s) => workspaceRouteId(activeLayoutView(s.layout)?.route));
+  const editing = intent?.kind === "edit" ? items.find((item) => item.id === intent.id) : undefined;
+  const active = items.find((item) => item.id === current && !item.archived);
+  const available = useProjectListResource(spaceId ?? "").data;
+  const projects = useMemo(
+    () => (available ?? []).filter((p) => p.space_id === spaceId && !p.archived_at),
+    [available, spaceId],
+  );
+  useEffect(
+    () =>
+      requestWorkspace.listen((target, next) => {
+        if (scope !== target) return;
+        cancelCardAction.current?.();
+        if (next.kind === "card") {
+          if (!items.some((item) => item.id === next.id && !item.archived)) return;
+          cancelCardAction.current = runCardAction(
+            scope,
+            account,
+            next,
+            () => mounted.current,
+            () => {
+              setIntent(undefined);
+              revealDestination(workspacePath(spaceId, next.id), onOpen);
+            },
+          );
+          return;
+        }
+        if (next.kind === "resumeTask") {
+          if (
+            spaceId &&
+            projects.some((item) => item.id === next.projectId) &&
+            items.some(
+              (item) =>
+                item.id === next.id &&
+                !item.archived &&
+                item.projectId === next.projectId &&
+                item.taskId === next.taskId,
+            )
+          ) {
+            setIntent(undefined);
+            revealDestination(workspacePath(spaceId, next.id), onOpen);
+          }
+          return;
+        }
+        setIntent((previous) =>
+          next.kind === "board" && previous?.kind === "board" ? undefined : next,
+        );
+      }),
+    [scope, account, spaceId, projects, items, onOpen],
+  );
+  const activeId = active?.id;
+  const tree = useWorkspaceGroups(scope, catalog, activeId, !intent);
+  useEffect(() => {
+    if (activeId) updateLocalWorkspace(scope, activeId, { visitedAt: Date.now(), sleeping: false });
+  }, [activeId, scope]);
+  useEffect(() => {
+    if (intent?.kind === "edit" && !editing) setIntent(undefined);
+  }, [intent, editing]);
+  const close = () => setIntent(undefined);
+  function visit(id: string) {
+    close();
+    revealDestination(workspacePath(spaceId, id), onOpen);
+  }
+  const visible = useMemo(
+    () => workspaceNavigationOrder(tree.ordered, groupBy, projects, sidebar),
+    [tree, groupBy, projects, sidebar],
+  );
+  useWorktreeNavigation(activeId, visible, !intent, visit);
+  function move(delta: number) {
+    if (!visible.length) return false;
+    const index = visible.findIndex((item) => item.id === current);
+    const next =
+      index < 0
+        ? delta === 1
+          ? 0
+          : visible.length - 1
+        : (index + delta + visible.length) % visible.length;
+    visit(visible[next]!.id);
+  }
+  useShortcutHandler(
+    "workspace.open_inspector",
+    () =>
+      setIntent((current) => (current?.kind === "inspector" ? undefined : { kind: "inspector" })),
+    !intent || intent.kind === "inspector",
+  );
+  useShortcutHandler(
+    "workspace.open_board",
+    () => setIntent((current) => (current?.kind === "board" ? undefined : { kind: "board" })),
+    !intent || intent.kind === "board",
+  );
+  useShortcutHandler("workspace.new_local", () => setIntent({ kind: "new" }), !intent);
+  useShortcutHandler("workspace.jump_local", () => setIntent({ kind: "switch" }), !intent);
+  useShortcutHandler("workspace.previous_local", () => move(-1), !intent);
+  useShortcutHandler("workspace.next_local", () => move(1), !intent);
+  useShortcutHandler(
+    "workspace.rename_local",
+    () => {
+      if (active) setIntent({ kind: "edit", id: active.id });
+    },
+    !intent && !!active,
+  );
+  useShortcutHandler(
+    "workspace.archive_local",
+    () => {
+      if (active)
+        void requestArchive(
+          scope,
+          active,
+          () =>
+            mounted.current &&
+            active.id ===
+              workspaceRouteId(activeLayoutView(useWorkspaceStore.getState().layout)?.route),
+        );
+    },
+    !intent && !!active,
+  );
+  if (!intent || (intent.kind === "edit" && !editing)) return null;
+  if (intent.kind === "trackers")
+    return (
+      <ExternalTrackerPanel
+        scope={scope}
+        personal={!spaceId}
+        onVisit={visit}
+        onCreate={(suggestedName, trackerRef) =>
+          setIntent({ kind: "new", suggestedName, trackerRef })
+        }
+        onClose={close}
+      />
+    );
+  if (intent.kind === "maintenance")
+    return (
+      <WorkspaceMaintenancePanel
+        account={account}
+        scope={scope}
+        entries={items}
+        projects={projects}
+        active={activeId}
+        pinned={sidebar.pinned}
+        onOpen={visit}
+        onInspector={() => setIntent({ kind: "inspector", initialTab: "terminals" })}
+        onBoard={() => setIntent({ kind: "board" })}
+        onClose={close}
+      />
+    );
+  if (intent.kind === "inspector")
+    return (
+      <WorkspaceInspectorPanel
+        key={current ?? "root"}
+        initialTab={intent.initialTab}
+        scope={scope}
+        active={activeId}
+        entries={items}
+        spaceId={spaceId}
+        onClose={close}
+      />
+    );
+  if (intent.kind === "board")
+    return (
+      <WorkspaceBoard
+        activity={activity}
+        onOpenSession={(id, session) => void resume(id, session)}
+        entries={items}
+        projects={projects}
+        current={current}
+        onClose={close}
+        onOpen={visit}
+        pinned={sidebar.pinned.filter((id) => id.startsWith("local:")).map((id) => id.slice(6))}
+        width={boardWidth}
+        onResize={(width) => boardWidths.set(scope, width)}
+        onCreate={(initialStatus) => setIntent({ kind: "new", initialStatus })}
+        onEdit={(id) => setIntent({ kind: "edit", id })}
+        onMove={(ids, to, before) => moveWorkspaceSelection(scope, ids, to, before)}
+        onArchive={(id) => {
+          if (canArchiveWorkspace(scope, id)) updateLocalWorkspace(scope, id, { archived: true });
+        }}
+        onPin={(id) => {
+          const row = "local:" + id;
+          preferences.set(scope, (previous = defaults) => ({
+            ...previous,
+            pinned: previous.pinned.includes(row)
+              ? previous.pinned.filter((item) => item !== row)
+              : [...previous.pinned, row],
+          }));
+        }}
+      />
+    );
+  if (intent.kind === "switch")
+    return (
+      <WorkspaceJumpPalette
+        activity={activity}
+        onOpenSession={(id, session) => void resume(id, session)}
+        entries={items}
+        projects={projects}
+        current={current}
+        onOpen={visit}
+        onRestore={(id) => {
+          updateLocalWorkspace(scope, id, { archived: false });
+          visit(id);
+        }}
+        onCreate={(suggestedName) => setIntent({ kind: "new", suggestedName })}
+        onClose={close}
+      />
+    );
+  return (
+    <WorkspaceSetup
+      scope={scope}
+      account={account}
+      spaceId={spaceId}
+      initialStatus={intent.kind === "new" ? intent.initialStatus : undefined}
+      initialProjectId={intent.kind === "new" ? intent.projectId : undefined}
+      initialFolder={intent.kind === "new" ? intent.folder : undefined}
+      newWorktree={intent.kind === "new" && intent.isolated}
+      repositorySource={intent.kind === "new" ? intent.repositorySource : undefined}
+      key={editing?.id ?? "new"}
+      entries={items}
+      projects={projects}
+      editing={editing}
+      suggestedName={intent.kind === "new" ? intent.suggestedName : undefined}
+      onClose={close}
+      onSave={(draft, folder, start) => {
+        if (editing) {
+          bindWorkspaceFolder(scope, editing.id, folder);
+          updateLocalWorkspace(scope, editing.id, { ...draft, lastActivityAt: Date.now() });
+          close();
+        } else {
+          const taskId =
+            intent.kind === "new" && draft.projectId === intent.projectId
+              ? intent.taskId
+              : undefined;
+          const id = createLocalWorkspace(
+            scope,
+            draft,
+            taskId,
+            intent.kind === "new" ? intent.trackerRef : undefined,
+          );
+          if (folder) bindWorkspaceFolder(scope, id, folder);
+          visit(id);
+          void startCreatedWorkspace(scope, id, folder, start, () => mounted.current);
+        }
+      }}
+    />
+  );
+}

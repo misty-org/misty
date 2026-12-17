@@ -102,7 +102,9 @@ export function threadConversation(
   const shownLive = new Set<string>();
   const { unshown } = threadPositions(entry.messages);
   for (const message of entry.messages) {
-    if (unshown.has(message.row.id)) continue;
+    // Discussion is interleaved by the channel view. It must never become
+    // a user prompt, assistant step, or candidate for retry.
+    if (message.row.kind === "comment" || unshown.has(message.row.id)) continue;
     const pinnedAt = entry.pins[message.row.id];
     if (message.row.kind === "person") {
       messages.push(personMessage(message, people, pinnedAt));

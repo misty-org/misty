@@ -1,7 +1,8 @@
 import { Terminal as TerminalIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { PaneLoading, StateMark, Text } from "@misty/ui";
+import { Button, EmptyState, OverflowFadeText, PaneLoading, StateMark, Text } from "@misty/ui";
 import {
+  ModeTerminal,
   TerminalView,
   terminalAPI,
   useChatFolder,
@@ -13,71 +14,107 @@ function shortFolder(folder: string): string {
   return folder.split(/[\\/]/).filter(Boolean).pop() || folder || "Shell";
 }
 
-export function HubTerminalPane({
-  paneKey,
-  conversationId,
-  initialTerminalId,
-  initialFolder,
-  terminals,
-  onTerminalsChanged,
-  onClosePane,
-}: {
+type Props = {
   paneKey: string;
+  scope: string;
   conversationId: string;
   initialTerminalId?: string;
   initialFolder?: string;
   terminals: KeptTerminal[];
   onTerminalsChanged: () => void;
   onClosePane?: () => void;
-}) {
-  const { folder: chatFolder, loaded } = useChatFolder(conversationId);
+};
+
+export function HubTerminalPane(props: Props) {
+  // Restoring a layout must never retain another Space's previous binding.
+  const { scope, conversationId, paneKey, initialTerminalId, initialFolder } = props;
+  return (
+    <TerminalBinding
+      key={JSON.stringify([scope, conversationId, paneKey, initialTerminalId, initialFolder])}
+      {...props}
+    />
+  );
+}
+
+type Binding = { id: string; folder: string; kind: "attach" | "ask" | "open" };
+function kept(term: KeptTerminal): Binding {
+  return { id: term.id, folder: term.folder, kind: term.shown && term.running ? "attach" : "ask" };
+}
+
+function TerminalBinding({
+  paneKey,
+  scope,
+  conversationId,
+  initialTerminalId,
+  initialFolder,
+  terminals,
+  onTerminalsChanged,
+  onClosePane,
+}: Props) {
+  const { folder: chatFolder, loaded, failed } = useChatFolder(conversationId);
   const live = useTerminalLive((state) => state.byId);
-  const [boundId, setBoundId] = useState<string>(initialTerminalId ?? "");
-  const [boundFolder, setBoundFolder] = useState<string>(initialFolder ?? "");
-
+  const [binding, setBinding] = useState<Binding>();
+  const [showMode, setShowMode] = useState(false);
+  const [gone, setGone] = useState(false);
+  // Saved layout data is only a hint. Require a matching entry from the
+  // local host before attaching, and never create a shell for a stale link.
+  const saved = initialTerminalId
+    ? terminals.find(
+        (term) =>
+          term.id === initialTerminalId &&
+          term.folder &&
+          (!initialFolder || term.folder === initialFolder),
+      )
+    : undefined;
   useEffect(() => {
+    if (binding || showMode || gone) return;
     if (initialTerminalId) {
-      setBoundId(initialTerminalId);
-      if (initialFolder) setBoundFolder(initialFolder);
-    }
-  }, [initialTerminalId, initialFolder]);
-
-  useEffect(() => {
-    if (boundId && boundFolder) return;
-    if (initialTerminalId) {
-      const found = terminals.find((t) => t.id === initialTerminalId);
-      if (found) {
-        setBoundId(found.id);
-        setBoundFolder(found.folder);
-        return;
-      }
-    }
-    if (!boundId && terminals.length > 0 && !initialTerminalId) {
-      const first = terminals[0]!;
-      setBoundId(first.id);
-      setBoundFolder(first.folder);
+      if (saved) setBinding(kept(saved));
       return;
     }
-    if (!boundId && loaded && chatFolder) {
-      setBoundId(`hub-${paneKey}-${crypto.randomUUID().slice(0, 8)}`);
-      setBoundFolder(chatFolder);
-    }
-  }, [boundId, boundFolder, initialTerminalId, terminals, loaded, chatFolder, paneKey]);
-
+    if (!loaded || !chatFolder) return;
+    const current = terminals.find((term) => term.folder === chatFolder && term.running);
+    setBinding(
+      current
+        ? kept(current)
+        : {
+            id: "hub-" + paneKey + "-" + crypto.randomUUID().slice(0, 8),
+            folder: chatFolder,
+            kind: "open",
+          },
+    );
+  }, [binding, showMode, gone, initialTerminalId, saved, loaded, chatFolder, terminals, paneKey]);
   const handleClose = useCallback(() => {
-    if (boundId) void terminalAPI.close(boundId).catch(() => undefined);
+    if (binding) void terminalAPI.close(binding.id).catch(() => undefined);
     onTerminalsChanged();
     onClosePane?.();
-  }, [boundId, onTerminalsChanged, onClosePane]);
-
-  if (!boundId || !boundFolder) {
+  }, [binding, onTerminalsChanged, onClosePane]);
+  if (showMode || (!initialTerminalId && !binding && (loaded || failed) && !chatFolder)) {
+    return <ModeTerminal scope={scope} />;
+  }
+  const missingChoice =
+    binding?.kind === "ask" &&
+    !terminals.some((term) => term.id === binding.id && term.folder === binding.folder);
+  if (gone || missingChoice || (!binding && initialTerminalId && !saved)) {
     return (
-      <div className="flex h-full min-h-[140px] flex-1 items-center justify-center">
-        <PaneLoading label="Starting Herdr terminal" />
-      </div>
+      <EmptyState
+        title="This shell is unavailable"
+        action={{ label: "Show Terminal", onClick: () => setShowMode(true) }}
+      />
     );
   }
-
+  if (!binding) return <PaneLoading label="Finding the local shell" />;
+  const { id: boundId, folder: boundFolder } = binding;
+  if (binding.kind === "ask") {
+    return (
+      <EmptyState
+        title={"Open shell in " + shortFolder(boundFolder) + "?"}
+        explain
+        line="If the previous shell has ended, Misty starts a new one here."
+        action={{ label: "Open shell", onClick: () => setBinding({ ...binding, kind: "open" }) }}
+      />
+    );
+  }
   const liveState = live[boundId];
   const stateKind =
     liveState?.state === "blocked"
@@ -90,33 +127,31 @@ export function HubTerminalPane({
     <div className="terminal-panel flex h-full min-h-0 flex-1 flex-col">
       {terminals.length > 1 ? (
         <div
-          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-charcoal-border px-2 py-1"
+          className="flex shrink-0 items-center gap-1 overflow-x-auto px-2 py-1"
           onClick={(event) => event.stopPropagation()}
         >
           {terminals.map((term) => {
             const active = term.id === boundId;
             return (
-              <button
+              <Button
                 key={term.id}
-                type="button"
+                variant={active ? "secondary" : "quiet"}
+                size="sm"
+                icon={TerminalIcon}
+                aria-pressed={active}
                 onClick={() => {
-                  setBoundId(term.id);
-                  setBoundFolder(term.folder);
+                  if (!active) setBinding(kept(term));
                 }}
-                className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs transition-colors ${
-                  active
-                    ? "bg-row-active text-ink-bright font-medium"
-                    : "text-ink-muted hover:bg-row-hover hover:text-ink"
-                }`}
               >
-                <TerminalIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="max-w-28 truncate">{term.title || shortFolder(term.folder)}</span>
-              </button>
+                <OverflowFadeText full className="max-w-28">
+                  {term.title || shortFolder(term.folder)}
+                </OverflowFadeText>
+              </Button>
             );
           })}
           <span className="ml-auto flex items-center gap-1.5 pl-2">
             {liveState?.agent ? (
-              <Text as="span" bare size="meta" tone="muted" className="font-mono">
+              <Text as="span" bare size="meta" tone="muted">
                 {liveState.agent}
               </Text>
             ) : null}
@@ -125,7 +160,17 @@ export function HubTerminalPane({
         </div>
       ) : null}
       <div className="min-h-0 flex-1">
-        <TerminalView key={boundId} id={boundId} cwd={boundFolder} onCloseTab={handleClose} />
+        <TerminalView
+          key={boundId}
+          id={boundId}
+          cwd={boundFolder}
+          onCloseTab={handleClose}
+          attachOnly={binding.kind === "attach"}
+          onGone={() => {
+            setGone(true);
+            onTerminalsChanged();
+          }}
+        />
       </div>
     </div>
   );

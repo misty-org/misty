@@ -10,7 +10,7 @@ export const dockingMetrics = {
   tab: 28,
   edge: 6,
   spaceBar: 36,
-  paneRadius: 12,
+  paneRadius: 13,
 };
 export const dockingMotion = { duration: 300, easing: "ease-in-out" };
 type ShellStyle = CSSProperties & Record<`--${string}`, string | number>;
@@ -54,4 +54,15 @@ export function dockingGeometry({
   const content: CSSProperties = { gridColumn: 2, gridRow: "1 / 4" };
   const railFlush = navigation === "right";
   return { frame, content, railFlush };
+}
+
+/** Match the actual toolbar even when the window or the UI grid is scaled. */
+export function windowToolbarCenter(shell: HTMLElement | null): number | null {
+  const button = shell?.querySelector<HTMLElement>(".misty-sidebar-head button");
+  if (!shell || !button) return null;
+  const frame = shell.getBoundingClientRect();
+  const control = button.getBoundingClientRect();
+  if (!frame.height || !control.height) return null;
+  const scale = shell.offsetHeight ? frame.height / shell.offsetHeight : 1;
+  return (control.top + control.height / 2 - frame.top) / scale;
 }

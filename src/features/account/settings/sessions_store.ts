@@ -21,40 +21,60 @@ const sorted = (sessions: AccountSessionRow[]) =>
   );
 
 let loading: Promise<AccountSessionRow[] | null> | null = null;
+let accountGeneration = 0;
+let requestGeneration = 0;
+
+function invalidateList() {
+  requestGeneration++;
+  loading = null;
+}
 
 export const useSessionsStore = create<SessionsState>((set, get) => ({
   sessions: null,
   error: "",
-  load: () =>
-    (loading ??= accountAPI
+  load: () => {
+    if (loading) return loading;
+    const request = requestGeneration;
+    return (loading = accountAPI
       .sessions()
       .then(({ sessions }) => {
+        if (request !== requestGeneration) return null;
         const next = sorted(sessions);
         set({ sessions: next, error: "" });
         return next;
       })
       .catch((error: unknown) => {
-        set({ error: errorText(error) });
+        if (request === requestGeneration) set({ error: errorText(error) });
         return null;
       })
       .finally(() => {
-        loading = null;
-      })),
+        if (request === requestGeneration) loading = null;
+      }));
+  },
   signOut: async (id) => {
+    const owner = accountGeneration;
     await accountAPI.signOutSession(id);
+    if (owner !== accountGeneration) throw Error("The signed-in account changed.");
+    invalidateList();
     set((state) => ({ sessions: state.sessions?.filter((session) => session.id !== id) ?? null }));
     void get().load();
   },
   signOutOthers: async () => {
+    const owner = accountGeneration;
     const { signed_out } = await accountAPI.signOutOtherSessions();
+    if (owner !== accountGeneration) throw Error("The signed-in account changed.");
+    invalidateList();
     set((state) => ({ sessions: state.sessions?.filter((session) => session.current) ?? null }));
     void get().load();
     return signed_out;
   },
-  reset: () => set({ sessions: null, error: "" }),
+  reset: () => {
+    accountGeneration++;
+    invalidateList();
+    set({ sessions: null, error: "" });
+  },
 }));
 
 accountResets.listen(() => {
-  loading = null;
   useSessionsStore.getState().reset();
 });

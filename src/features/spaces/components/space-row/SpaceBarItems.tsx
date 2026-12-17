@@ -6,7 +6,7 @@ import {
   DropdownMenuContent,
   MenuCheckItem,
   MenuTrigger,
-  Text,
+  FaceStack,
   Tooltip,
 } from "@misty/ui";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
@@ -47,17 +47,19 @@ export function SpaceBarMenu() {
 }
 
 function SpacePresenceFace(props: { userId: string; member?: SpaceMember }) {
-  const picture = useMemberPicture(props.userId, props.member?.avatar_version ?? 0, props.member?.portrait_slot);
+  const picture = useMemberPicture(
+    props.userId,
+    props.member?.avatar_version ?? 0,
+    props.member?.portrait_slot,
+  );
   return (
-    <span className="flex rounded-full ring-2 ring-charcoal-sidebar">
-      <ChatAvatar
-        id={props.userId}
-        name={props.member?.name || "Member"}
-        size="xs"
-        src={picture ?? undefined}
-        outline={avatarOutline(props.member?.avatar_decoration)}
-      />
-    </span>
+    <ChatAvatar
+      id={props.userId}
+      name={props.member?.name || "Member"}
+      size="xs"
+      src={picture ?? undefined}
+      outline={avatarOutline(props.member?.avatar_decoration)}
+    />
   );
 }
 
@@ -71,29 +73,18 @@ export function SpacePresence() {
     if (space && others.length && !members) void useSpacesStore.getState().loadMembers(space.id);
   }, [space, others.length, members]);
   if (!space || !others.length) return null;
-  const names = others
-    .map((viewer) => members?.find((member) => member.user_id === viewer.user_id)?.name)
-    .filter(Boolean);
+  const people = others.map(({ user_id: id }) => {
+    const member = members?.find((person) => person.user_id === id);
+    return {
+      id,
+      name: member?.name || "Member",
+      face: <SpacePresenceFace userId={id} member={member} />,
+    };
+  });
   return (
-    <Tooltip content={names.length ? names.join(", ") : `In ${spaceNavigationName(space)}`}>
-      <span
-        aria-label={`${others.length} here`}
-        className="flex h-8 items-center gap-1 px-2"
-      >
-        <span className="flex items-center -space-x-1.5">
-          {others.slice(0, 5).map((viewer) => (
-            <SpacePresenceFace
-              key={viewer.user_id}
-              userId={viewer.user_id}
-              member={members?.find((member) => member.user_id === viewer.user_id)}
-            />
-          ))}
-        </span>
-        {others.length > 5 ? (
-          <Text as="span" bare size="meta" tone="muted">
-            +{others.length - 5}
-          </Text>
-        ) : null}
+    <Tooltip content={people.map((person) => person.name).join(", ")}>
+      <span aria-label={`${others.length} here`} className="flex h-8 min-w-0 items-center px-2">
+        <FaceStack people={people} label={others.length > 5 ? "+" + (others.length - 5) : ""} />
       </span>
     </Tooltip>
   );

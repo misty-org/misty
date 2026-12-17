@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Wrench } from "lucide-react";
-import { ChannelHeader, EmptyState, ErrorState, PaneLoading, Surface } from "@misty/ui";
+import { Link2, Wrench } from "lucide-react";
+import { ChannelHeader, composerViewportClass, EmptyState, ErrorState, PaneLoading, Surface } from "@misty/ui";
 import { spaceChatParts } from "@/features/agents/spaces-gateway/space_chat_parts";
 import {
   useSpaceInfo,
@@ -22,10 +22,27 @@ import {
   AgentUnavailableLine,
   standInAgent,
 } from "@/features/agents/channel-lock/AgentUnavailableLine";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import { isMobileApp } from "@/shared/platform/mobile";
+import { useWorkspaceViewShown } from "@/features/app-windows";
+import { GuestLinksController } from "./GuestLinksController";
+import { guestTarget } from "./guest_links";
+import { privateAgentChannel } from "./private_agent_channel";
+import {
+  SideChatAccess,
+  stageSideQuote,
+} from "@/features/agents/conversations/view/side_chat_drafts";
 import { AgentThreadConversation } from "./AgentThreadConversation";
 import { NewThreadDialog, type NewThreadChoice } from "./NewThreadDialog";
-import { threadUnread, useChannelColumn, type ChannelPeople } from "./ChannelSideViews";
+import { usePrivateThreadActions } from "./PrivateThreadActions";
+import { selectedOtherDevice } from "./attachment_access";
+import { useChannelDevicesStore } from "./channel_hosting";
+import { idleWorkspace } from "./thread_workspace";
+import { useThreadNavigation } from "./ThreadNavigation";
+import { useThreadUnread } from "./thread_read";
+import { useChannelColumn, type ChannelPeople } from "./ChannelSideViews";
 import { toggleChannelView, useOpenChannelView, type ChannelView } from "./channel_view";
+import { useNewThreadShortcut } from "./use_new_thread_shortcut";
 import { createThread, threadTitleOf } from "./thread_actions";
 import { loadChannel, useThreadStore, type ChannelPlace } from "./thread_store";
 import type { AgentThreadRow, ThreadPlace } from "./thread_types";
@@ -39,6 +56,7 @@ function ThreadBar({
   title,
   view,
   tools,
+  navigation,
 }: {
   spaceId: string;
   channel: SpaceChannelInfo;
@@ -47,16 +65,34 @@ function ThreadBar({
   title: string;
   view: ChannelView | null;
   tools: boolean;
+  navigation: ReturnType<typeof useThreadNavigation>["actions"];
 }) {
-  const personal = useSpaceInfo(spaceId)?.is_personal;
+  const space = useSpaceInfo(spaceId);
+  const personal = space?.is_personal;
+  const me = useUserStore((state) => state.me?.id || state.accountId || "");
+  const shown = useWorkspaceViewShown();
+  const target =
+    shown && tools && hasTauriInternals() && !isMobileApp()
+      ? guestTarget(me, space, channel, thread)
+      : undefined;
+  const scope = target
+    ? JSON.stringify([me, spaceId, channel.id, thread?.id, target.administrator])
+    : undefined;
+  const [guest, setGuest] = useState<string>();
+  const closeGuest = useCallback(() => setGuest(undefined), []);
+  useEffect(() => {
+    if (guest && scope !== guest) closeGuest();
+  }, [scope, guest, closeGuest]);
   const sideShown = useSidePanel(sidePanelShown);
   const activity = useSidePanel((state) => state.activity);
   const shortcuts = useToolShortcuts();
   const mute = useMuted(spaceId, chatMuteId(spaceId, channel.id), "this chat");
+  const threadUnread = useThreadUnread();
   const threadsUnread = useThreadStore(
     (state) =>
-      state.channels[channel.id]?.threads.filter((item) => !item.main && threadUnread(item))
-        .length ?? 0,
+      state.channels[channel.id]?.threads.filter(
+        (item) => !item.main && threadUnread(item, channel.project_id ?? ""),
+      ).length ?? 0,
   );
   const {
     ChatSearchBox,
@@ -67,51 +103,75 @@ function ThreadBar({
     chatThreadsItem,
   } = spaceChatParts.get();
   return (
-    <ChannelHeader
-      leading={<AgentAvatar agent={agent} face size="xs" />}
-      name={channel.title}
-      thread={thread?.main ? undefined : title}
-      actions={chatBarActions({
-        threads: chatThreadsItem({
-          unread: threadsUnread,
-          open: view === "threads",
-          toggle: () => toggleChannelView(channel.id, "threads"),
-        }),
-        mute: chatMuteItem(mute),
-        pinned: chatPinnedItem({
-          open: view === "pinned",
-          toggle: () => toggleChannelView(channel.id, "pinned"),
-        }),
-        members: personal
-          ? undefined
-          : chatMembersItem({
-              open: view === "members",
-              toggle: () => toggleChannelView(channel.id, "members"),
-            }),
-        extra: tools
-          ? [
-              {
-                id: "activity",
-                icon: chatToolInfo.activity.icon,
-                label: chatToolInfo.activity.name,
-                shortcut: shortcuts.activity || undefined,
-                priority: 4,
-                pressed: activity,
-                onSelect: () => useSidePanel.getState().toggleActivity(),
-              },
-              {
-                id: "tools",
-                icon: Wrench,
-                label: "Toolkit",
-                priority: 3,
-                pressed: sideShown && !activity,
-                onSelect: () => useSidePanel.getState().togglePanel(),
-              },
-            ]
-          : [],
-      })}
-      end={<ChatSearchBox findKey={channel.id} />}
-    />
+    <>
+      <ChannelHeader
+        leading={<AgentAvatar agent={agent} face size="xs" />}
+        name={channel.title}
+        thread={thread?.main ? undefined : title}
+        actions={chatBarActions({
+          threads: chatThreadsItem({
+            unread: threadsUnread,
+            open: view === "threads",
+            toggle: () => toggleChannelView(channel.id, "threads"),
+          }),
+          mute: chatMuteItem(mute),
+          pinned: chatPinnedItem({
+            open: view === "pinned",
+            toggle: () => toggleChannelView(channel.id, "pinned"),
+          }),
+          members: personal
+            ? undefined
+            : chatMembersItem({
+                open: view === "members",
+                toggle: () => toggleChannelView(channel.id, "members"),
+              }),
+          extra: tools
+            ? [
+                ...navigation,
+                ...(scope
+                  ? [
+                      {
+                        id: "guest-links",
+                        icon: Link2,
+                        label: "Share with guest",
+                        priority: 2,
+                        onSelect: () => setGuest(scope),
+                      },
+                    ]
+                  : []),
+                {
+                  id: "activity",
+                  icon: chatToolInfo.activity.icon,
+                  label: chatToolInfo.activity.name,
+                  shortcut: shortcuts.activity || undefined,
+                  priority: 4,
+                  pressed: activity,
+                  onSelect: () => useSidePanel.getState().toggleActivity(),
+                },
+                {
+                  id: "tools",
+                  icon: Wrench,
+                  label: "Toolkit",
+                  shortcut: shortcuts.toolkit || undefined,
+                  priority: 3,
+                  pressed: sideShown && !activity,
+                  onSelect: () => useSidePanel.getState().togglePanel(),
+                },
+              ]
+            : [],
+        })}
+        end={<ChatSearchBox findKey={channel.id} />}
+      />
+      {target && guest && guest === scope && (
+        <GuestLinksController
+          key={scope}
+          target={target}
+          spaceName={space?.name || "Space"}
+          threadName={thread?.main ? channel.title : channel.title + " / " + title}
+          onClose={closeGuest}
+        />
+      )}
+    </>
   );
 }
 
@@ -160,9 +220,18 @@ export default function AgentChannelPage({
     () => (activeThreadId ? { ...channelPlace, threadId: activeThreadId } : undefined),
     [activeThreadId, channelPlace],
   );
-  const [creating, setCreating] = useState<{ title: string } | null>(null);
+  const [creating, setCreating] = useState<{
+    title: string;
+    valid?(): boolean;
+    scope?: ThreadPlace;
+  } | null>(null);
   const openView = useOpenChannelView(channel.id);
-  const personal = useSpaceInfo(spaceId)?.is_personal;
+  const ownerSpace = useSpaceInfo(spaceId);
+  const personal = ownerSpace?.is_personal;
+  const idle = useThreadStore((state) => idleWorkspace(state.threads[activeThreadId]));
+  const localDevice = useChannelDevicesStore((state) =>
+    selectedOtherDevice(state, channel.id) ? undefined : state.localDeviceId,
+  );
   const view = personal && openView === "members" ? null : openView;
   const members = useSpaceMembers(spaceId);
   const myName = useUserStore((state) => state.me?.username || "");
@@ -183,9 +252,47 @@ export default function AgentChannelPage({
   const canSend = !unavailable && (!permissions || permissions.includes("messages.write"));
   const canPin = Boolean(permissions?.includes("messages.manage")) || thread?.maker_user_id === me;
   const openThread = (id?: string) => navigate(agentThreadPath(spaceId, channel.id, id));
+  const desktopReady =
+    canSend &&
+    !!thread &&
+    !!agent?.enabled &&
+    agentsAccount === me &&
+    hasTauriInternals() &&
+    !isMobileApp();
+  const draftArea = useNewThreadShortcut(me, place, desktopReady && !creating, (valid) =>
+    setCreating({ title: "", valid, scope: place }),
+  );
+  const navigation = useThreadNavigation({
+    account: me,
+    place,
+    root: draftArea,
+    enabled:
+      hasTauriInternals() &&
+      !isMobileApp() &&
+      !!channel.readable &&
+      !unavailable &&
+      !!agent &&
+      agentsAccount === me &&
+      !creating,
+    title: channel.title,
+    onOpen: openThread,
+  });
+  const privateActions = usePrivateThreadActions({
+    account: me,
+    workspaceDevice:
+      personal === true && ownerSpace?.owner_user_id === me ? localDevice : undefined,
+    workspaceIdle: idle,
+    place,
+    agent,
+    root: draftArea,
+    project: channel.project_name ?? "",
+    enabled: desktopReady && !creating && privateAgentChannel(channel, spaceId, me),
+  });
   const create = async (choice: NewThreadChoice) => {
-    const made = await createThread(channelPlace, choice);
-    openThread(made.id);
+    if (creating?.valid && (!desktopReady || creating.scope !== place || !creating.valid()))
+      throw Error("This channel changed. Close this dialog and reopen New thread.");
+    const made = await createThread(channelPlace, choice, creating?.valid);
+    if (!creating?.valid || creating.valid()) openThread(made.id);
   };
 
   let body;
@@ -230,52 +337,78 @@ export default function AgentChannelPage({
       </Surface>
     );
 
+  const sideAccess = {
+    openThread,
+    origin: place,
+    account: me,
+    writable: canSend && Boolean(agent.enabled),
+    single: privateAgentChannel(channel, spaceId, me),
+  };
   return (
     <Surface
       as="main"
       tone="workspace"
       className="@container/agents relative flex h-full min-h-0 min-w-0 overflow-hidden"
     >
-      <AgentWorkspaceFrame
-        key={channel.id}
-        agent={agent}
-        conversations={[]}
-        conversationId={place.threadId}
-        channelId={channel.id}
-        channelName={channel.title}
-        channelColumn={channelColumn}
-        tools={!unavailable}
-        header={
-          <ThreadBar
-            spaceId={spaceId}
-            channel={channel}
-            agent={agent}
-            thread={thread}
-            title={title}
-            view={view}
-            tools={!unavailable}
-          />
-        }
-      >
-        <div className="agents-chat relative flex min-h-0 min-w-90 flex-1 flex-col overflow-hidden [&>:not(.agent-conversation)]:shrink-0">
-          <AgentThreadConversation
+      {navigation.dialog}
+      {privateActions.dialog}
+      <SideChatAccess.Provider value={sideAccess}>
+        <AgentWorkspaceFrame
+          key={channel.id}
+          agent={agent}
+          conversations={[]}
+          conversationId={place.threadId}
+          reviewOwner={{ account: me, spaceId, personal: !!personal }}
+          channelId={channel.id}
+          channelName={channel.title}
+          channelColumn={channelColumn}
+          tools={!unavailable}
+          header={
+            <ThreadBar
+              navigation={[...navigation.actions, ...privateActions.actions]}
+              spaceId={spaceId}
+              channel={channel}
+              agent={agent}
+              thread={thread}
+              title={title}
+              view={view}
+              tools={!unavailable}
+            />
+          }
+        >
+          <div
+            ref={draftArea}
             key={place.threadId}
-            place={place}
-            agent={agent}
-            title={title || channel.title}
-            accountId={me}
-            findKey={channel.id}
-            canSend={canSend}
-            canApprove={Boolean(
-              permissions?.includes("agents.approve") || permissions?.includes("administrator"),
-            )}
-            composer={unavailable ? () => <AgentUnavailableLine reason={unavailable} /> : undefined}
-            onCreateThread={(text) =>
-              setCreating({ title: text.trim().split("\n")[0]?.slice(0, 56) ?? "" })
-            }
-          />
-        </div>
-      </AgentWorkspaceFrame>
+            className={`agents-chat ${composerViewportClass} min-w-90 [&>:not(.agent-conversation)]:shrink-0`}
+          >
+            <AgentThreadConversation
+              key={place.threadId}
+              place={place}
+              agent={agent}
+              title={title || channel.title}
+              accountId={me}
+              findKey={channel.id}
+              guestChannel={desktopReady && channel.audience === "space" ? channel : undefined}
+              privateChannel={sideAccess.single}
+              canSend={canSend}
+              onAskInSideChat={
+                sideAccess.single && sideAccess.writable
+                  ? (text, alternate) => stageSideQuote(sideAccess, text, alternate)
+                  : undefined
+              }
+              canApprove={Boolean(
+                permissions?.includes("agents.approve") || permissions?.includes("administrator"),
+              )}
+              composer={
+                unavailable ? () => <AgentUnavailableLine reason={unavailable} /> : undefined
+              }
+              onCreateThread={(text) =>
+                setCreating({ title: text.trim().split("\n")[0]?.slice(0, 56) ?? "" })
+              }
+            />
+          </div>
+        </AgentWorkspaceFrame>
+      </SideChatAccess.Provider>
       {unavailable ? null : (
         <ChannelLock
           agent={agent}

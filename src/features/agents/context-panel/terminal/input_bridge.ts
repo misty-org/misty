@@ -86,8 +86,12 @@ export function attachInputBridge(term: Terminal, send: (data: string) => void):
       }
       return;
     }
-    if (keypress && !insertion && data === keypress.text) {
+    // A fresh keypress can repeat the previous character inside the echo
+    // window. Its first xterm event is the new keystroke, even on WebKit.
+    if (keypress && !keypress.handled && !insertion && data === keypress.text) {
       keypress.handled = true;
+      send(data);
+      return;
     }
     if (!insertion && isEcho(data)) return;
     send(data);

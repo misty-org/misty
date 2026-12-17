@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+// T3 PairingRouteSurface (3230a8a3, MIT © 2026 T3 Tools Inc.) adapted to
+// Misty's device-code protocol. Only the signed-in approver chooses access.
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Button,
   Dialog,
@@ -15,6 +17,14 @@ import {
   PropertyList,
 } from "@misty/ui";
 import { APIRequestError } from "@/api/client/errors";
+import {
+  isAPISessionTransitioning,
+  isAPISignedOut,
+  readAPISessionGeneration,
+} from "@/api/client/session";
+import { currentAPIBase, useServerChoice } from "@/api/deployment/server_choice";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { serverHost } from "@/features/account/setup/server_address";
 import { closeDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
 import { deviceCodePlaceholder, formatDeviceCode, isDeviceCode } from "./device_code";
 import { deviceSignInAPI, type DeviceSignInRequest } from "./device_sign_in_api";
@@ -32,11 +42,20 @@ function lookupFailure(error: unknown): string {
 
 export function DeviceApprovalDialog() {
   const request = useDeviceApprovalStore((state) => state.request);
-  return <DeviceApproval key={request} />;
+  const open = useDeviceApprovalStore((state) => state.open);
+  return open ? <DeviceApproval key={request} request={request} /> : null;
 }
 
-function DeviceApproval() {
-  const open = useDeviceApprovalStore((state) => state.open);
+function DeviceApproval({ request }: { request: number }) {
+  const user = useUserStore((state) => state.me);
+  const server = useServerChoice((state) =>
+    state.choice?.mode === "server" ? state.choice.url : "",
+  );
+  const [owner] = useState(() => ({
+    id: user?.id,
+    server,
+    generation: readAPISessionGeneration(),
+  }));
   const linked = useDeviceApprovalStore((state) => state.code);
   const [typed, setTyped] = useState(linked);
   const [step, setStep] = useState<Step>(() =>
@@ -44,62 +63,109 @@ function DeviceApproval() {
   );
   const [error, setError] = useState("");
   const [approving, setApproving] = useState(false);
-  const alive = useRef(true);
-  useEffect(
-    () => () => {
+  const alive = useRef(false);
+  const pending = useRef(false);
+  const current = useCallback(() => {
+    const state = useDeviceApprovalStore.getState();
+    return (
+      alive.current &&
+      state.open &&
+      state.request === request &&
+      Boolean(owner.id && owner.server) &&
+      owner.id === useUserStore.getState().me?.id &&
+      owner.server === currentAPIBase() &&
+      owner.generation === readAPISessionGeneration() &&
+      !isAPISessionTransitioning() &&
+      !isAPISignedOut()
+    );
+  }, [owner, request]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
+  useEffect(() => {
+    if (!current() && useDeviceApprovalStore.getState().request === request) closeDeviceApproval();
+  }, [current, request, user?.id, server]);
 
   const lookupCode = step.kind === "lookup" ? step.code : "";
   useEffect(() => {
-    if (!lookupCode) return;
-    let current = true;
+    if (!lookupCode || !current()) return;
+    const controller = new AbortController();
     deviceSignInAPI
-      .lookup(lookupCode)
+      .lookup(lookupCode, controller.signal)
       .then((device) => {
-        if (current) setStep({ kind: "confirm", code: lookupCode, device });
+        if (controller.signal.aborted || !current()) return;
+        const expires = Date.parse(device.expires_at);
+        if (!Number.isFinite(expires) || expires <= Date.now()) {
+          setError("That code is wrong or has expired.");
+          setStep({ kind: "entry" });
+          return;
+        }
+        setStep({ kind: "confirm", code: lookupCode, device });
       })
       .catch((cause: unknown) => {
-        if (!current) return;
+        if (controller.signal.aborted || !current()) return;
         setError(lookupFailure(cause));
         setStep({ kind: "entry" });
       });
-    return () => {
-      current = false;
-    };
-  }, [lookupCode]);
+    return () => controller.abort();
+  }, [current, lookupCode]);
+
+  const expires = step.kind === "confirm" ? Date.parse(step.device.expires_at) : undefined;
+  useEffect(() => {
+    if (expires === undefined || approving) return;
+    const timeout = window.setTimeout(
+      () => {
+        if (!current()) return;
+        setError("That code expired. Request a new code on the other device.");
+        setStep({ kind: "entry" });
+        setTyped("");
+      },
+      Math.max(0, expires - Date.now()),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [current, expires, approving]);
 
   const cancel = () => {
-    if (approving) return;
-    if (step.kind === "confirm") void deviceSignInAPI.refuse(step.code).catch(() => undefined);
-    closeDeviceApproval();
+    if (pending.current) return;
+    if (step.kind === "confirm" && current() && Date.parse(step.device.expires_at) > Date.now())
+      void deviceSignInAPI.refuse(step.code).catch(() => undefined);
+    if (useDeviceApprovalStore.getState().request === request) closeDeviceApproval();
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!isDeviceCode(typed)) return;
+    if (!isDeviceCode(typed) || !current() || step.kind !== "entry") return;
     setError("");
     setStep({ kind: "lookup", code: typed });
   };
 
   const approve = async () => {
-    if (step.kind !== "confirm" || approving) return;
+    if (step.kind !== "confirm" || pending.current) return;
+    if (!current() || Date.parse(step.device.expires_at) <= Date.now()) {
+      if (useDeviceApprovalStore.getState().request === request) closeDeviceApproval();
+      return;
+    }
+    pending.current = true;
     setApproving(true);
     try {
       await deviceSignInAPI.approve(step.code);
+      if (!current()) return;
       closeDeviceApproval();
       notify({ message: `${step.device.name || "The device"} is signed in` });
     } catch {
-      notify({ message: "The device couldn't be signed in. Try again.", tone: "error" });
+      if (current())
+        notify({ message: "The device couldn't be signed in. Try again.", tone: "error" });
     } finally {
-      if (alive.current) setApproving(false);
+      pending.current = false;
+      if (current()) setApproving(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : cancel())}>
+    <Dialog open onOpenChange={(next) => (next ? undefined : cancel())}>
       <DialogContent
         size="sm"
         hideClose
@@ -109,7 +175,10 @@ function DeviceApproval() {
           <>
             <DialogHeader>
               <DialogTitle>Sign in this device?</DialogTitle>
-              <DialogDescription>Check that the device shows the same code.</DialogDescription>
+              <DialogDescription>
+                Approve only a sign-in you started. Check the account, server and code against the
+                other device.
+              </DialogDescription>
             </DialogHeader>
             <DialogBody>
               <PropertyList
@@ -117,7 +186,13 @@ function DeviceApproval() {
                 label="Device"
                 items={[
                   { label: "Device", value: step.device.name || "Unnamed device" },
+                  { label: "Account", value: user?.email || user?.username || "Misty" },
+                  { label: "Server", value: serverHost(server) },
                   { label: "Code", value: step.code },
+                  {
+                    label: "Expires",
+                    value: new Date(step.device.expires_at).toLocaleTimeString(),
+                  },
                 ]}
               />
             </DialogBody>

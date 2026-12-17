@@ -1,8 +1,17 @@
+import type { WorkerPlacement } from "./orchestration/contract";
+import {
+  recordedSelection,
+  sameWorkerSelection,
+  selectedWorkerRef,
+} from "./orchestration/worker_selection";
 import type {
   AiInvocationDeviceContext,
   AiInvocationRequest,
 } from "@/features/agents/runs/invocations/invocation_types";
 import { invoke } from "@/native/invoke";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import type { CoordinatorOrigin } from "@/features/agents/runs/local-run/channel_coordinator";
 
 const scope = "device:agent-run-contexts";
 const contextLifetimeMs = 6 * 3_600_000;
@@ -25,9 +34,18 @@ export interface RunEntry {
   agentId: string;
   taskId: string;
   windowLabel: string;
+  sdkWindowLabel?: string;
   conversationId: string;
   spaceId: string;
   executionMode: string;
+  /** Effective local engine after profile and composer selection. */
+  engineId?: string;
+  nestedWorkerMaxDepth?: number;
+  coordinatorOrigin?: CoordinatorOrigin;
+  workerWorktree?: WorkerPlacement;
+  workerRepo?: string;
+  workerBaseBranch?: string;
+  modelId?: string;
   permissionMode: string;
   collaborationMode: string;
   account: string;
@@ -87,7 +105,16 @@ export function asContext(context: AiInvocationDeviceContext, now: number): RunD
   };
 }
 
-type RunOwnership = Pick<RunEntry, "account" | "parentRunId" | "notebookKey">;
+type RunOwnership = Pick<
+  RunEntry,
+  | "account"
+  | "parentRunId"
+  | "notebookKey"
+  | "engineId"
+  | "nestedWorkerMaxDepth"
+  | "modelId"
+  | "coordinatorOrigin"
+>;
 
 export async function rememberRun(
   runId: string,
@@ -97,8 +124,20 @@ export async function rememberRun(
   ownership: RunOwnership = { account: "" },
 ) {
   const now = Date.now();
+  // SDK tools belong to the originating Space window. This is never a screen grant.
+  const sdkWindowLabel =
+    request.windowLabel ||
+    (request.spaceId && hasTauriInternals() ? getCurrentWebview().label : "");
   await change((runs) => {
     const earlier = runs[runId];
+    const target = request.delegationTarget;
+    if (
+      earlier &&
+      (selectedWorkerRef(recordedSelection(earlier)) || (target && selectedWorkerRef(target))) &&
+      !sameWorkerSelection(recordedSelection(earlier), target ?? {})
+    ) {
+      throw new Error("This worker already belongs to a different repository or branch.");
+    }
     const contexts = (signed ?? []).map((context) => asContext(context, now));
     for (const joined of earlier?.contexts ?? []) {
       if (!contexts.some((item) => item.opaqueRef === joined.opaqueRef)) contexts.push(joined);
@@ -108,11 +147,19 @@ export async function rememberRun(
       agentId: request.agentId ?? "",
       taskId: request.taskId ?? "",
       windowLabel: request.windowLabel ?? "",
+      sdkWindowLabel,
       conversationId: conversationId ?? request.conversationId ?? "",
       spaceId: request.spaceId ?? "",
       executionMode: request.executionMode ?? "",
       permissionMode: request.permissionMode || "ask",
       collaborationMode: request.collaborationMode ?? "",
+      ...(target?.worktree
+        ? {
+            workerWorktree: target.worktree,
+            ...(target.repo !== undefined ? { workerRepo: target.repo } : {}),
+            ...(target.baseBranch !== undefined ? { workerBaseBranch: target.baseBranch } : {}),
+          }
+        : {}),
       captureAttached: Boolean(request.capture),
       attachments: (request.attachmentIds ?? []).map((id) => ({
         id,
@@ -187,6 +234,18 @@ export async function runContext(
 
 export function forgetKnownRunsForTests() {
   known.clear();
+}
+
+// History and worker rosters read already-recorded contexts in one snapshot.
+// Unlike a newly starting tool, a missing historical entry needs no retry.
+export async function recordedRuns(ids: Iterable<string>): Promise<Map<string, RunEntry>> {
+  const runs = (await snapshot()).state?.runs;
+  const result = new Map<string, RunEntry>();
+  for (const id of ids) {
+    const entry = runs?.[id];
+    if (entry && entry.runId === id) result.set(id, entry);
+  }
+  return result;
 }
 
 export async function loadRunEntry(runId: string): Promise<RunEntry | null> {

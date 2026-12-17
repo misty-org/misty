@@ -81,3 +81,66 @@ describe("an approval card in the turn", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 });
+
+const acp: ItemOf<"approval_request"> = {
+  ...item,
+  options: [
+    { id: "native", kind: "allow_once", label: "Run command" },
+    {
+      id: "allow-always",
+      kind: "allow_always",
+      label: "Remember",
+      warning: "Untrusted files could repeat this action.",
+    },
+    { id: "deny", kind: "reject_once", label: "Reject" },
+  ],
+};
+
+it("shows the provider warning before a remembered choice and answers with Misty's thread scope", async () => {
+  invoke.mockResolvedValue(undefined);
+  render(<TurnApprovalCard runId="run1" item={acp} />);
+  expect(screen.getByText("Untrusted files could repeat this action.")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Allow once" }).getAttribute("aria-description"),
+  ).toContain("Run command");
+  fireEvent.keyDown(screen.getByRole("button", { name: "More approval options" }), {
+    key: "Enter",
+  });
+  const choice = await screen.findByRole("menuitem", { name: "Allow for this thread" });
+  expect(choice.getAttribute("aria-description")).toContain("Untrusted files");
+  fireEvent.click(choice);
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("engine_answer_approval", {
+      runId: "run1",
+      requestId: acp.requestId,
+      decision: { decision: "allow_thread" },
+    }),
+  );
+});
+it("cannot submit an old note or reuse an answer after a different request arrives", () => {
+  const view = render(<TurnApprovalCard runId="run1" item={acp} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "private note" } });
+  view.rerender(<TurnApprovalCard runId="run1" item={{ ...acp, requestId: "second" }} />);
+  expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+  expect(invoke).not.toHaveBeenCalled();
+});
+it("allows cancellation without selecting a provider-defined persistent denial", async () => {
+  invoke.mockResolvedValue(undefined);
+  render(
+    <TurnApprovalCard
+      runId="run1"
+      item={{ ...acp, options: [{ id: "rejected", kind: "reject_always", label: "Deny once" }] }}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "Allow once" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("button", { name: "More approval options" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Cancel" }));
+  expect(invoke).toHaveBeenCalledWith("engine_answer_approval", {
+    runId: "run1",
+    requestId: acp.requestId,
+    decision: { decision: "cancel" },
+  });
+});

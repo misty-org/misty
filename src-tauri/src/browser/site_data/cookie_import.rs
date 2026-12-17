@@ -198,14 +198,14 @@ fn collect_firefox_profiles(out: &mut Vec<CookieBrowserSource>, root: &Path) {
     }
 }
 
-#[tauri::command]
+#[allow(dead_code)]
 pub async fn browser_cookies_sources() -> Result<Vec<CookieBrowserSource>, String> {
     tokio::task::spawn_blocking(discover_sources)
         .await
         .map_err(|err| err.to_string())
 }
 
-#[tauri::command]
+#[allow(dead_code)]
 pub async fn browser_cookies_import(
     app: AppHandle,
     request: BrowserCookieImportRequest,

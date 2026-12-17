@@ -1,0 +1,233 @@
+// Adapted from Orca task-page/SourceBar, RepositoryScope and ListChrome.
+// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
+import { useState } from "react";
+import { CircleDot, Plus, RefreshCw } from "lucide-react";
+import {
+  Button,
+  ActionBar,
+  ChoiceGroup,
+  ErrorState,
+  OptionSelect,
+  PaneLoading,
+  TaskStatusMark,
+  Text,
+  WorkbenchItems,
+  type WorkbenchItem,
+  taskPriorityName,
+  taskStatusName,
+} from "@misty/ui";
+import { requestOpenRoute } from "@/shared/lib/open_route";
+import { ProjectRepositoryViews, type StartRepositoryWorkspace } from "./ProjectRepositoryViews";
+import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
+import { spaceTasksPath } from "./tasks_route";
+import { useTasksData } from "./use_tasks";
+import { useProjectRepositoryStore } from "./project_repository_store";
+import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+
+function open(spaceId: string, query: Record<string, string>) {
+  requestOpenRoute(spaceTasksPath(spaceId, new URLSearchParams(query)), true);
+}
+
+type Source = "misty" | "issues" | "prs";
+export function WorkbenchTasksPage({
+  spaceId,
+  workspaceFor,
+  startRepositoryWorkspace,
+  onExternalIssues,
+}: {
+  spaceId: string;
+  startRepositoryWorkspace?: StartRepositoryWorkspace;
+  onExternalIssues?(): void;
+  workspaceFor?(task: {
+    id: string;
+    projectId: string;
+    key: string;
+    title: string;
+  }): WorkbenchItem["workspace"];
+}) {
+  const [source, setSource] = useState<Source>("misty");
+  const [scope, setScope] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const data = useTasksData(spaceId);
+  const paths = useProjectRepositoryStore((s) => s.byProjectId);
+  const create = useSpaceCan(spaceId, "projects.create");
+  const projects = data.projects.filter((item) => item.space_id === spaceId && !item.archived_at);
+  const choices =
+    source === "misty"
+      ? projects
+      : projects.filter((p) => p.repository_url || (Object.hasOwn(paths, p.id) && paths[p.id]));
+  const selected =
+    choices.find((item) => item.id === scope) ??
+    (source !== "misty" && scope !== "" && choices.length === 1 ? choices[0] : undefined);
+  const names = new Map(projects.map((item) => [item.id, item.name]));
+  const rows = data.tasks.filter(
+    (item) =>
+      item.space_id === spaceId &&
+      !item.archived_at &&
+      names.has(item.project_id) &&
+      (!selected || selected.id === item.project_id),
+  );
+  const project = selected ?? projects[0];
+  return (
+    <main
+      aria-label="Tasks"
+      className="@container/tasks flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <Text size="page" weight="semibold" className="mr-auto min-w-0">
+          Tasks
+        </Text>
+        <ActionBar
+          label="Task actions"
+          width="content"
+          items={[
+            {
+              id: "refresh",
+              label: "Refresh tasks",
+              icon: RefreshCw,
+              priority: 1,
+              onSelect: () => {
+                setRefresh((v) => v + 1);
+                data.retry();
+              },
+            },
+            ...(onExternalIssues
+              ? [
+                  {
+                    id: "trackers",
+                    label: "Linear and Jira issues",
+                    icon: CircleDot,
+                    priority: 0,
+                    onSelect: onExternalIssues,
+                  },
+                ]
+              : []),
+            ...(source === "misty" && (project || create)
+              ? [
+                  {
+                    id: "create",
+                    label: project ? "New task" : "New project",
+                    icon: Plus,
+                    priority: 2,
+                    variant: "primary" as const,
+                    onSelect: () =>
+                      open(
+                        spaceId,
+                        project ? { project: project.id, newTask: "1" } : { newProject: "1" },
+                      ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @lg/tasks:grid-cols-2">
+        <ChoiceGroup
+          fill
+          label="Task source"
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: "misty", label: "Misty" },
+            { value: "issues", label: "Issues" },
+            { value: "prs", label: "Pull requests" },
+          ]}
+        />
+        {choices.length > 0 && (
+          <OptionSelect
+            aria-label="Project"
+            value={selected?.id ?? ""}
+            onValueChange={setScope}
+            options={[
+              { value: "", label: "All projects" },
+              ...choices.map((item) => ({ value: item.id, label: item.name })),
+            ]}
+          />
+        )}
+      </div>
+      {data.projectsError || (source === "misty" && data.tasksError) ? (
+        <ErrorState title="Couldn’t load tasks" action={{ label: "Retry", onClick: data.retry }} />
+      ) : !data.projectsReady || (source === "misty" && !data.tasksReady) ? (
+        <PaneLoading label="Loading tasks" />
+      ) : source === "misty" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <WorkbenchItems
+            label="tasks"
+            dateHeading="Updated"
+            empty="No open tasks"
+            rows={rows.map((item) => ({
+              id: item.id,
+              name: item.title,
+              icon: <TaskStatusMark status={item.status} bare />,
+              status: taskStatusName(item.status),
+              subtitle: [item.key, names.get(item.project_id)].join(" — "),
+              keywords: item.description,
+              facets: {
+                Priority: taskPriorityName(item.priority),
+                Assignment: item.assignee_agent_id
+                  ? "Agent"
+                  : item.assignee_user_id
+                    ? "Person"
+                    : "Unassigned",
+              },
+              timestamp: Date.parse(item.updated_at),
+              dateLabel: new Date(item.updated_at).toLocaleDateString(),
+              onOpen: () => open(spaceId, { task: item.id }),
+              workspace: workspaceFor?.({
+                id: item.id,
+                projectId: item.project_id,
+                key: item.key,
+                title: item.title,
+              }),
+            }))}
+          />
+        </div>
+      ) : !selected && choices.length > 0 ? (
+        <WorkbenchTrackerInbox
+          spaceId={spaceId}
+          projects={choices}
+          source={source}
+          refresh={refresh}
+          onProject={setScope}
+          renderDetail={(current, detail) => (
+            <ProjectRepositoryViews
+              spaceId={spaceId}
+              project={current}
+              surface={source}
+              initialItem={detail}
+              startRepositoryWorkspace={startRepositoryWorkspace}
+              onOpenSettings={() => open(spaceId, { project: current.id, surface: "settings" })}
+              onTaskCreated={(id) => open(spaceId, { task: id })}
+            />
+          )}
+        />
+      ) : selected ? (
+        <ProjectRepositoryViews
+          key={selected.id + source}
+          spaceId={spaceId}
+          project={selected}
+          surface={source}
+          startRepositoryWorkspace={startRepositoryWorkspace}
+          onOpenSettings={() => open(spaceId, { project: selected.id, surface: "settings" })}
+          onTaskCreated={(id) => open(spaceId, { task: id })}
+        />
+      ) : (
+        <div className="flex flex-col items-start gap-3">
+          <Text wrap>Link a project repository to view issues and pull requests.</Text>
+          {project && (
+            <Button
+              onClick={() =>
+                open(spaceId, {
+                  project: project.id,
+                  surface: project.can_manage ? "settings" : "tasks",
+                })
+              }
+            >
+              Open project
+            </Button>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

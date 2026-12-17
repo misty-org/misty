@@ -1,10 +1,17 @@
-import { ArrowLeft, FolderOpen, FolderPlus, GitBranch, Link2, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useMemo, useState, useRef, useLayoutEffect } from "react";
 import {
   Button,
   Dialog,
   DialogContent,
   DialogTitle,
+  DialogHeader,
+  DialogBody,
+  DialogFooter,
+  Field,
+  PaneLoading,
+  ProjectSourcePicker,
+  type ProjectSource,
   FieldError,
   IconButton,
   Input,
@@ -13,40 +20,18 @@ import {
   useTouch,
 } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+import { projectRepositoryPort } from "./project_ports";
 import { addGettingStarted } from "./getting_started";
 import { saveProjectRepository } from "./use_tasks";
 import { tasksAPI } from "./tasks_api";
 import type { SpaceProject } from "./task_types";
 import { shortRepoName, useProjectRepositoryStore } from "./project_repository_store";
 
-type SourceStep = "sources" | "blank" | "local" | "url" | "github";
+import { normalizeGithubRepo, shareableRemote } from "./project_source";
 
-interface SourceOption {
-  id: Exclude<SourceStep, "sources">;
-  title: string;
-  description: string;
-  icon: typeof FolderPlus;
-}
+import { useRepositoryKey } from "./use_checkout_picker";
 
-function normalizeGithubRepo(raw: string): { url: string; suggestedName: string } | null {
-  const cleaned = raw
-    .trim()
-    .replace(/^https?:\/\/github\.com\//i, "")
-    .replace(/^git@github\.com:/i, "")
-    .replace(/\.git$/i, "")
-    .replace(/^\/+|\/+$/g, "");
-  const parts = cleaned.split("/").filter(Boolean);
-  if (
-    parts.length !== 2 ||
-    parts.some((part) => !/^[a-z0-9_.-]+$/i.test(part) || /^\.{1,2}$/.test(part))
-  )
-    return null;
-  return {
-    url: `https://github.com/${parts[0]}/${parts[1]}.git`,
-    suggestedName: parts[1],
-  };
-}
+type SourceStep = "sources" | ProjectSource;
 
 interface SourceDialogProps {
   spaceId: string;
@@ -65,21 +50,29 @@ interface LinkRepositoryProps extends SourceDialogProps {
 }
 
 export function NewProjectDialog(props: CreateProjectProps) {
-  return <ProjectSourceDialog {...props} />;
+  const key = useRepositoryKey(props.spaceId);
+  return <ProjectSourceDialog key={key} {...props} />;
 }
 
 export function LinkRepositoryDialog(props: LinkRepositoryProps) {
+  const key = useRepositoryKey(props.spaceId, props.project);
   if (!props.project.can_manage) return null;
-  return <ProjectSourceDialog {...props} />;
+  return <ProjectSourceDialog key={key} {...props} />;
 }
 
 function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
   const { spaceId, onClose } = props;
   const linking = "project" in props;
   const touch = useTouch();
+  const live = useRef(false);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const [step, setStep] = useState<SourceStep>("sources");
   const [query, setQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -92,63 +85,27 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const setCheckout = useProjectRepositoryStore((state) => state.setCheckout);
-
-  const sources = useMemo<SourceOption[]>(() => {
-    const all: SourceOption[] = [
-      {
-        id: "blank",
-        title: "New project",
-        description: "Start a new Space project from a name",
-        icon: FolderPlus,
-      },
-      ...(!touch
-        ? [
-            {
-              id: "local" as const,
-              title: "Local folder",
-              description: "Choose a local repository and share its remote with your Space",
-              icon: FolderOpen,
-            },
-          ]
-        : []),
-      {
-        id: "url",
-        title: "Git URL",
-        description: "Paste an HTTPS or SSH remote URL",
-        icon: Link2,
-      },
-      {
-        id: "github",
-        title: "GitHub repository",
-        description: "Enter a GitHub repository as owner/repo",
-        icon: GitBranch,
-      },
-    ];
-    const available = linking ? all.filter((item) => item.id !== "blank") : all;
-    const q = query.trim().toLowerCase();
-    if (!q) return available;
-    return available.filter(
-      (item) => item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q),
-    );
-  }, [linking, query, touch]);
-
-  useEffect(() => {
-    if (selectedIndex >= sources.length) {
-      setSelectedIndex(Math.max(0, sources.length - 1));
-    }
-  }, [selectedIndex, sources.length]);
+  const clearCheckout = useProjectRepositoryStore((state) => state.clearCheckout);
 
   const pickLocalFolder = async () => {
     setPicking(true);
     setError("");
     try {
       const [picked] = await pickPaths({ folders: true, title: "Choose a Git repository folder" });
-      if (!picked) return;
-      const info = await repositoryForgeAPI.remoteInfo(picked);
+      if (!picked || !live.current) return;
+      setLocalFolder("");
+      setLocalUrl("");
+      setRepoBranch("");
+      const info = await projectRepositoryPort.get().remoteInfo(picked);
+      if (!live.current) return;
+      if (!shareableRemote(info.url)) {
+        setError("Choose a Git folder with an HTTPS or SSH remote without embedded credentials.");
+        return;
+      }
       setLocalFolder(info.root || picked);
       setLocalUrl(info.url);
       setRepoBranch(info.defaultBranch);
-      if (!linking && !name.trim()) {
+      if (!linking && (!name.trim() || name === shortRepoName(localUrl).split("/").pop())) {
         const repoName = shortRepoName(info.url).split("/").pop() ?? "";
         if (repoName) setName(repoName);
       }
@@ -163,7 +120,8 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
     }
   };
 
-  const openSource = (id: Exclude<SourceStep, "sources">) => {
+  const openSource = (id: ProjectSource, filter: string) => {
+    setQuery(filter);
     setError("");
     setStep(id);
     if (id === "local" && !localFolder) {
@@ -172,7 +130,7 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
   };
 
   const goBack = () => {
-    if (busy) return;
+    if (busy || picking) return;
     setError("");
     setStep("sources");
   };
@@ -205,6 +163,10 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
       setError("Enter a GitHub repository as owner/repo.");
       return;
     }
+    if (effectiveRepoUrl && !shareableRemote(effectiveRepoUrl)) {
+      setError("Enter an HTTPS or SSH remote without credentials or query parameters.");
+      return;
+    }
     if (!ready) return;
     setBusy(true);
     setError("");
@@ -213,9 +175,9 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
       const trimmedBranch = step === "local" ? repoBranch.trim() : "";
       if (linking) {
         await saveProjectRepository(spaceId, props.project.id, effectiveRepoUrl, trimmedBranch);
+        if (!live.current) return;
         if (step === "local") setCheckout(props.project.id, localFolder);
-        else if (props.project.repository_url !== effectiveRepoUrl)
-          useProjectRepositoryStore.getState().clearCheckout(props.project.id);
+        else if (props.project.repository_url !== effectiveRepoUrl) clearCheckout(props.project.id);
         props.onLinked();
         return;
       }
@@ -236,6 +198,7 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
       setBusy(false);
       return;
     }
+    if (!live.current) return;
     if (step === "local" && localFolder) setCheckout(project.id, localFolder);
     setBusy(false);
     onClose();
@@ -247,27 +210,11 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
   };
 
   const leave = () => {
-    if (!busy) onClose();
+    if (!busy && !picking) onClose();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (step === "sources") {
-      if ((event.target as HTMLElement).tagName !== "INPUT") return;
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        setSelectedIndex((idx) => (sources.length ? (idx + 1) % sources.length : 0));
-      } else if (event.key === "ArrowUp") {
-        event.preventDefault();
-        setSelectedIndex((idx) =>
-          sources.length ? (idx - 1 + sources.length) % sources.length : 0,
-        );
-      } else if (event.key === "Enter" && sources[selectedIndex]) {
-        event.preventDefault();
-        openSource(sources[selectedIndex].id);
-      }
-      return;
-    }
-
+    if (step === "sources" || event.nativeEvent.isComposing) return;
     if (
       event.key === "Backspace" &&
       document.activeElement?.tagName !== "INPUT" &&
@@ -294,222 +241,167 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : leave())}>
       <DialogContent
-        hideClose
+        layout="scroll"
         placement="top"
-        className="gap-0 overflow-hidden p-0"
         onKeyDown={handleKeyDown}
+        onInteractOutside={(event) => {
+          if (
+            busy ||
+            picking ||
+            (step !== "sources" && (name || repoUrl || description || githubSlug || localFolder))
+          )
+            event.preventDefault();
+        }}
       >
-        <DialogTitle className="sr-only">{stepTitle}</DialogTitle>
-
-        {/* Top search / step bar */}
-        <div className="flex items-center gap-2 border-b border-charcoal-border px-4 py-3">
-          {step === "sources" ? (
-            <>
-              <Search className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />
-              <input
-                type="text"
-                value={query}
-                autoFocus
-                placeholder={linking ? "Search repository sources…" : "Search…"}
-                aria-label={linking ? "Search repository sources" : "Search project sources"}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setSelectedIndex(0);
-                }}
-                className="min-w-0 flex-1 bg-transparent text-control text-cream-bright placeholder:text-cream-muted focus:outline-none"
-              />
-            </>
-          ) : (
-            <>
-              <IconButton label="Back to sources" size="sm" onClick={goBack}>
+        <DialogHeader>
+          <div className="flex min-w-0 items-center gap-2">
+            {step !== "sources" && (
+              <IconButton label="Back to sources" disabled={picking || busy} onClick={goBack}>
                 <ArrowLeft />
               </IconButton>
-              <Text as="span" bare size="control" weight="semibold" tone="bright">
-                {stepTitle}
-              </Text>
-            </>
-          )}
-        </div>
-
-        {/* Body */}
-        {step === "sources" ? (
-          <div className="p-2.5">
-            <Text as="div" bare size="meta" tone="muted" className="px-2.5 pt-1 pb-1.5 font-medium">
-              {linking ? `Link repository to ${props.project.name}` : "Sources"}
-            </Text>
-            <div
-              role="listbox"
-              aria-label={linking ? "Repository sources" : "Project sources"}
-              className="grid gap-0.5"
-            >
-              {sources.length === 0 && (
-                <Text tone="muted" className="p-2.5">
-                  No matching sources
-                </Text>
-              )}
-              {sources.map((item, idx) => {
-                const Icon = item.icon;
-                const active = idx === selectedIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => openSource(item.id)}
-                    className={`flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors ${
-                      active ? "bg-row-hover" : "hover:bg-row-hover"
-                    }`}
-                  >
-                    <Icon className="mt-0.5 size-4 shrink-0 text-cream-muted" aria-hidden="true" />
-                    <span className="min-w-0">
-                      <Text as="span" bare size="control" weight="medium" className="block">
-                        {item.title}
-                      </Text>
-                      <Text as="span" bare size="meta" tone="muted" className="mt-0.5 block">
-                        {item.description}
-                      </Text>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4 p-4">
-            {step === "local" ? (
-              <div className="flex items-center justify-between gap-3 border-b border-charcoal-border pb-3">
-                <div className="min-w-0">
-                  <Text as="div" bare size="meta" tone="muted">
-                    Selected folder
-                  </Text>
-                  <Text as="div" bare size="control" className="mt-0.5 truncate font-mono">
-                    {localFolder || "No folder chosen yet"}
-                  </Text>
-                  {localUrl ? (
-                    <Text as="div" bare size="meta" tone="muted" className="mt-0.5 truncate">
-                      {shortRepoName(localUrl)}
-                      {repoBranch ? ` · ${repoBranch}` : ""}
-                    </Text>
-                  ) : null}
-                </div>
-                <Button
-                  variant="secondary"
-                  disabled={picking || busy}
-                  onClick={() => void pickLocalFolder()}
-                >
-                  {localFolder ? "Change" : "Browse…"}
-                </Button>
-              </div>
-            ) : null}
-
-            {step === "url" ? (
-              <div className="grid gap-1.5">
-                <Text as="label" bare size="meta" tone="muted">
-                  Git URL
-                </Text>
-                <Input
-                  aria-label="Git URL"
-                  value={repoUrl}
-                  autoFocus
-                  placeholder="https://github.com/org/repo.git or git@github.com:org/repo.git"
-                  disabled={busy}
-                  onChange={(event) => {
-                    setRepoUrl(event.target.value);
-                    setError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void submit();
-                  }}
-                />
-              </div>
-            ) : null}
-
-            {step === "github" ? (
-              <div className="grid gap-1.5">
-                <Text as="label" bare size="meta" tone="muted">
-                  GitHub repository
-                </Text>
-                <Input
-                  aria-label="GitHub repository"
-                  value={githubSlug}
-                  autoFocus
-                  placeholder="owner/repo (e.g. misty-org/misty)"
-                  disabled={busy}
-                  onChange={(event) => {
-                    setGithubSlug(event.target.value);
-                    setError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void submit();
-                  }}
-                />
-              </div>
-            ) : null}
-
-            {!linking && (
-              <div className="grid gap-1.5">
-                <Text as="label" bare size="meta" tone="muted">
-                  Project name{step === "url" || step === "github" ? " (optional)" : ""}
-                </Text>
-                <Input
-                  value={name}
-                  maxLength={80}
-                  autoFocus={step === "blank" || step === "local"}
-                  placeholder={
-                    step === "url" || step === "github"
-                      ? effectiveName || "Defaults to repository name"
-                      : "e.g. Mobile App"
-                  }
-                  disabled={busy}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    setError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void submit();
-                  }}
-                />
-              </div>
             )}
-
-            {step === "blank" ? (
-              <div className="grid gap-1.5">
-                <Text as="label" bare size="meta" tone="muted">
-                  Description (optional)
-                </Text>
-                <Input
-                  value={description}
-                  maxLength={200}
-                  placeholder="What this project is for"
-                  disabled={busy}
-                  onChange={(event) => setDescription(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void submit();
-                  }}
-                />
-              </div>
-            ) : null}
-
-            {error ? <FieldError message={error} /> : null}
+            <DialogTitle>
+              {step === "sources" && linking
+                ? "Link repository to " + props.project.name
+                : stepTitle}
+            </DialogTitle>
           </div>
-        )}
-
-        {step !== "sources" ? (
-          <div className="flex items-center justify-end gap-2 border-t border-charcoal-border px-4 py-3">
-            <Button variant="quiet" disabled={busy} onClick={goBack}>
+        </DialogHeader>
+        <DialogBody>
+          {step === "sources" ? (
+            <ProjectSourcePicker
+              initialQuery={query}
+              linking={linking}
+              allowLocal={!touch && Boolean(projectRepositoryPort.maybe())}
+              onSelect={openSource}
+            />
+          ) : (
+            <div className="flex min-w-0 flex-col gap-4" aria-busy={busy || picking}>
+              {step === "local" && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <Text as="div" size="meta" tone="muted">
+                      Selected folder
+                    </Text>
+                    {picking ? (
+                      <PaneLoading inline label="Read folder" />
+                    ) : (
+                      <Text as="div" size="control" title={localFolder}>
+                        {localFolder || "No folder chosen yet"}
+                      </Text>
+                    )}
+                    {localUrl && (
+                      <Text as="div" size="meta" tone="muted">
+                        {shortRepoName(localUrl)}
+                        {repoBranch ? " on " + repoBranch : ""}
+                      </Text>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={picking || busy}
+                    onClick={() => void pickLocalFolder()}
+                  >
+                    {localFolder ? "Change" : "Browse…"}
+                  </Button>
+                </div>
+              )}
+              {(step === "url" || step === "github") && (
+                <Field label={stepTitle}>
+                  <Input
+                    aria-label={stepTitle}
+                    autoFocus
+                    value={step === "url" ? repoUrl : githubSlug}
+                    placeholder={
+                      step === "url"
+                        ? "https://github.com/org/repo.git or git@github.com:org/repo.git"
+                        : "owner/repo (e.g. misty-org/misty)"
+                    }
+                    disabled={busy}
+                    onChange={(event) => {
+                      if (step === "url") setRepoUrl(event.target.value);
+                      else setGithubSlug(event.target.value);
+                      setError("");
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.repeat &&
+                        !event.nativeEvent.isComposing &&
+                        event.nativeEvent.keyCode !== 229
+                      )
+                        void submit();
+                    }}
+                  />
+                </Field>
+              )}
+              {!linking && (
+                <Field
+                  label={
+                    step === "url" || step === "github" ? "Project name (optional)" : "Project name"
+                  }
+                >
+                  <Input
+                    value={name}
+                    maxLength={80}
+                    autoFocus={step === "blank" || step === "local"}
+                    placeholder={
+                      step === "url" || step === "github"
+                        ? (shareableRemote(effectiveRepoUrl) && effectiveName) ||
+                          "Defaults to repository name"
+                        : "e.g. Mobile App"
+                    }
+                    disabled={busy}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setError("");
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.repeat &&
+                        !event.nativeEvent.isComposing &&
+                        event.nativeEvent.keyCode !== 229
+                      )
+                        void submit();
+                    }}
+                  />
+                </Field>
+              )}
+              {step === "blank" && (
+                <Field label="Description (optional)">
+                  <Input
+                    value={description}
+                    maxLength={200}
+                    placeholder="What this project is for"
+                    disabled={busy}
+                    onChange={(event) => setDescription(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.repeat &&
+                        !event.nativeEvent.isComposing &&
+                        event.nativeEvent.keyCode !== 229
+                      )
+                        void submit();
+                    }}
+                  />
+                </Field>
+              )}
+              {error && <FieldError message={error} />}
+            </div>
+          )}
+        </DialogBody>
+        {step !== "sources" && (
+          <DialogFooter>
+            <Button variant="quiet" disabled={busy || picking} onClick={goBack}>
               Back
             </Button>
-            <Button
-              variant="primary"
-              disabled={!ready || busy}
-              onClick={() => void submit()}
-            >
+            <Button variant="primary" disabled={!ready || busy} onClick={() => void submit()}>
               {linking ? "Link repository" : "Create project"}
             </Button>
-          </div>
-        ) : null}
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

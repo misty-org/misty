@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library
 import { afterEach, expect, it, vi } from "vitest";
 import { SidebarPlaces } from "./SidebarPlaces";
 import { useSearchPlaces } from "./search/search_places";
-import { openSidebarRoute } from "./space_navigation";
+import { openSidebarRoute, openWorkspaceRoute } from "./space_navigation";
 import { personalChannelRoute } from "./use_space_landing";
 
 vi.mock("@/features/spaces", () => ({
@@ -13,6 +13,7 @@ vi.mock("@/features/spaces", () => ({
 }));
 vi.mock("@/features/spaces/artifacts", () => ({}));
 vi.mock("@/features/app-windows", () => ({}));
+vi.mock("@/features/agents", () => ({}));
 vi.mock("@/features/shortcuts", () => ({
   useShortcutHandler: () => {},
   useShortcutLabel: () => "",
@@ -47,7 +48,24 @@ it("shows Hub, Projects, and Library in navigation and omits Inbox", () => {
     }
   }
   const { result } = renderHook(() => useSearchPlaces(open));
-  expect(result.current.map((place) => place.id)).toEqual(["projects", "artifacts", "agents"]);
+  expect(result.current.map((place) => place.id)).toEqual([
+    "projects",
+    "artifacts",
+    "agents",
+    "agent-threads",
+    "workflows",
+    "automations",
+    "automation-runs",
+  ]);
+  for (const [id, route] of [
+    ["agent-threads", "agent-threads"],
+    ["workflows", "automations?view=workflows"],
+    ["automations", "automations"],
+    ["automation-runs", "automations?view=runs"],
+  ]) {
+    result.current.find((place) => place.id === id)?.open();
+    expect(openWorkspaceRoute).toHaveBeenLastCalledWith("/spaces/mine/" + route, open);
+  }
 });
 it("keeps personal assistant and project tabs when clearing legacy channels", () => {
   for (const section of ["ai", "tasks"])

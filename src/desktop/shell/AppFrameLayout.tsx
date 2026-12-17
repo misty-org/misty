@@ -15,7 +15,6 @@ import { useAuth } from "@/features/account";
 import { isAuthPath, isSignedOutPath, routes } from "@/shell";
 import { useSetupStore } from "@/features/account";
 import { desktopRouteIdFromPath } from "@/routing/navigation";
-import { UnsavedQuitGuard } from "@/features/app-windows";
 import { NewSpaceRequests, SpaceWindowBridge } from "@/features/spaces";
 import { accountScopeFor } from "@/features/app-windows";
 
@@ -101,7 +100,6 @@ export function AppFrameLayout() {
       <NewSpaceRequests />
       <AgentControlQuestions />
       <UpdateNotices accountScope={accountScope} />
-      <UnsavedQuitGuard />
     </>
   );
 }

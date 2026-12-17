@@ -7,6 +7,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
+#[path = "workspace_text.rs"]
+mod workspace_text;
+pub use workspace_text::WorkspaceSearchOptions;
+
 use super::super::{linked_path, person_window};
 use super::{blocking, MAX_READ_BYTES};
 
@@ -20,6 +24,10 @@ pub struct SearchHit {
     pub path: String,
     pub line: usize,
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub column: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<[usize; 2]>,
 }
 
 #[derive(Serialize)]
@@ -86,6 +94,8 @@ pub(crate) fn search_text_blocking(root: &Path, query: &str) -> Vec<SearchHit> {
                 if contains_case_insensitive(&line, &needle) {
                     hits.push(SearchHit {
                         path: path.to_string_lossy().to_string(),
+                        column: None,
+                        highlight: None,
                         line: index + 1,
                         text: line.trim().chars().take(200).collect(),
                     });
@@ -100,25 +110,58 @@ pub(crate) fn search_text_blocking(root: &Path, query: &str) -> Vec<SearchHit> {
 }
 
 #[tauri::command]
-pub async fn project_search_text(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_search_text<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
     query: String,
+    workspace_root: Option<String>,
+    workspace_options: Option<WorkspaceSearchOptions>,
 ) -> Result<Vec<SearchHit>, String> {
     person_window(&webview)?;
+    if let Some(workspace) = workspace_root {
+        if path != workspace {
+            return Err("Search within the active workspace.".into());
+        }
+        let root = crate::project::workspace_folder(&webview, &account, &workspace).await?;
+        let hits = blocking(move || {
+            workspace_text::search(&root, &query, workspace_options.unwrap_or_default())
+        })
+        .await?;
+        // Searches can outlive the active view, Space or account.
+        crate::project::workspace_folder(&webview, &account, &workspace).await?;
+        return Ok(hits);
+    }
+    if workspace_options.is_some() {
+        return Err("Choose a workspace to search.".into());
+    }
     let root = linked_path(&app, &account, &path).await?;
     blocking(move || Ok(search_text_blocking(&root, &query))).await
 }
 
+#[cfg(test)]
 pub(crate) fn file_index_blocking(root: &Path) -> Vec<FileIndexEntry> {
+    index_entries(root, false)
+}
+
+fn index_entries(root: &Path, workspace: bool) -> Vec<FileIndexEntry> {
     let mut out = Vec::new();
     let walker = ignore::WalkBuilder::new(root)
         .hidden(true)
         .require_git(false)
         .follow_links(false)
-        .filter_entry(|entry| {
+        .filter_entry(move |entry| {
+            if workspace
+                && (!entry
+                    .file_type()
+                    .is_some_and(|kind| kind.is_dir() || kind.is_file())
+                    || entry.file_name().to_str().is_none_or(|name| {
+                        name.contains([':', '\\']) || name.eq_ignore_ascii_case(".git")
+                    }))
+            {
+                return false;
+            }
             !(entry.file_type().is_some_and(|kind| kind.is_dir())
                 && (entry.file_name() == "node_modules" || entry.file_name() == "target"))
         })
@@ -144,15 +187,17 @@ pub(crate) fn file_index_blocking(root: &Path) -> Vec<FileIndexEntry> {
 }
 
 #[tauri::command]
-pub async fn project_file_index(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_file_index<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
+    workspace_root: Option<String>,
 ) -> Result<Vec<FileIndexEntry>, String> {
     person_window(&webview)?;
-    let root = linked_path(&app, &account, &path).await?;
-    blocking(move || Ok(file_index_blocking(&root))).await
+    let root =
+        super::workspace_path(&webview, &app, &account, &path, workspace_root.as_deref()).await?;
+    blocking(move || Ok(index_entries(&root, workspace_root.is_some()))).await
 }
 
 #[derive(Serialize)]

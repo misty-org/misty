@@ -5,6 +5,9 @@ use super::{person_window, McpError, MISTY_SERVER_NAME};
 use crate::config::engine_runs::run_ok;
 
 const ADD_LIMIT: Duration = Duration::from_secs(60);
+// The CLI may replace a same-named server. Serialize the final inventory check
+// with configuration writes from other Misty windows.
+static WRITING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 const ENGINES: &[&str] = &[
     "claude", "codex", "grok", "agy", "opencode", "cursor", "kiro", "pi", "muse", "fx",
@@ -35,6 +38,8 @@ pub struct McpAddRequest {
     pub headers: Vec<(String, String)>,
     #[serde(default)]
     pub scope: Option<String>,
+    #[serde(default)]
+    pub if_absent: bool,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -65,11 +70,55 @@ pub async fn engine_mcp_add(
 
 pub async fn add_server(request: McpAddRequest) -> Result<(), McpError> {
     let (engine, args) = add_command(&request)?;
+    let _write = WRITING
+        .try_lock()
+        .map_err(|_| McpError::conflict("A server configuration is being edited."))?;
+    if request.if_absent {
+        let name = request.name.trim().to_owned();
+        super::blocking(move || {
+            let available = super::inventory(None)
+                .engines
+                .into_iter()
+                .find(|item| {
+                    item.id == engine
+                        && item.available
+                        && item.support == "native"
+                        && !item.sources.is_empty()
+                })
+                .ok_or_else(|| McpError::invalid("The selected CLI is unavailable."))?;
+            check_new_server(
+                &name,
+                !available.config.errors.is_empty(),
+                available
+                    .config
+                    .entries
+                    .iter()
+                    .map(|entry| entry.name.as_str()),
+            )
+        })
+        .await?;
+    }
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     run_ok(engine, &refs, ADD_LIMIT)
         .await
         .map(|_| ())
         .map_err(|message| McpError::new("engine", message))
+}
+
+fn check_new_server<'a>(
+    name: &str,
+    errors: bool,
+    mut existing: impl Iterator<Item = &'a str>,
+) -> Result<(), McpError> {
+    if errors
+        || name.eq_ignore_ascii_case(MISTY_SERVER_NAME)
+        || existing.any(|item| item.eq_ignore_ascii_case(name))
+    {
+        return Err(McpError::conflict(
+            "Can't verify a free server name in this CLI.",
+        ));
+    }
+    Ok(())
 }
 
 fn add_command(request: &McpAddRequest) -> Result<(&'static str, Vec<String>), McpError> {
@@ -230,6 +279,9 @@ pub async fn engine_mcp_remove(
 
 pub async fn remove_server(engine: &str, name: &str) -> Result<(), McpError> {
     let (engine, args) = remove_command(engine, name)?;
+    let _write = WRITING
+        .try_lock()
+        .map_err(|_| McpError::conflict("A server configuration is being edited."))?;
     run_ok(engine, &args, ADD_LIMIT)
         .await
         .map(|_| ())

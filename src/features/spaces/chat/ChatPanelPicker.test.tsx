@@ -31,18 +31,18 @@ function picker(selected: string) {
 }
 
 describe("picking the chat in the side panel", () => {
-  it("names the open chat and lists every chat, newest first, after Everyone", async () => {
+  it("names the open chat and lists every chat, newest first, after general", async () => {
     picker("dm");
     const trigger = screen.getByRole("button", { name: /Chats/ });
     expect(trigger.textContent).toContain("Ana");
     fireEvent.click(trigger);
     const rows = await screen.findAllByRole("option");
-    expect(rows.map((row) => row.textContent)).toEqual(["Everyone", "Ana", "design"]);
+    expect(rows.map((row) => row.textContent)).toEqual(["general", "Ana", "design"]);
   });
 
   it("switches to the chat picked", async () => {
     const onSelect = picker("");
-    expect(screen.getByRole("button", { name: /Chats/ }).textContent).toContain("Everyone");
+    expect(screen.getByRole("button", { name: /Chats/ }).textContent).toContain("general");
     fireEvent.click(screen.getByRole("button", { name: /Chats/ }));
     fireEvent.click(await screen.findByRole("option", { name: /design/ }));
     expect(onSelect).toHaveBeenCalledWith("design");

@@ -1,6 +1,7 @@
 import { ToolSuspense, lazyTool } from "@misty/ui";
 import { useWorkspaceViewId } from "@/features/app-windows";
 import { terminalChatKey } from "@/features/agents/context-panel/terminal/terminal_store";
+import { TerminalDraft } from "@/features/agents/context-panel/terminal/TerminalDraft";
 import { PaneFolder } from "./PaneFolder";
 
 const TerminalPanel = lazyTool(
@@ -13,7 +14,9 @@ export default function TerminalPane({ conversationId }: { conversationId: strin
     <PaneFolder conversationId={conversationId}>
       {(folder) => (
         <ToolSuspense label="Loading the terminal" what="the terminal">
-          <TerminalPanel chat={chat} folder={folder} />
+          <TerminalDraft conversationId={conversationId}>
+            <TerminalPanel chat={chat} folder={folder} />
+          </TerminalDraft>
         </ToolSuspense>
       )}
     </PaneFolder>

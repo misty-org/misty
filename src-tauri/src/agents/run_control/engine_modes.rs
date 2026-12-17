@@ -44,6 +44,10 @@ pub(crate) fn launch_for(
             .and_then(serde_json::Value::as_str)
             .unwrap_or("")
     };
+    if engine.id() == "gemini" && (!matches!(text("permission_mode"), "" | "default" | "ask" | "manual" | "supervised")
+        || matches!(legacy_kind(body), Some(ModeKind::Plans))) {
+        return Err("Gemini CLI supports supervised mode only.".into());
+    }
     let offered = modes::offered(engine);
     let wanted = modes::chosen(&offered, text("engine_mode"), legacy_kind(body)).map_err(|_| {
         if engine

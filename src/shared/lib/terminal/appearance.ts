@@ -1,5 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { ITheme } from "@xterm/xterm";
+import { terminalPaletteKeys, terminalColorTokens } from "@misty/ui";
 
 export const TERMINAL_FONT_SIZE = 12.5;
 export const DEFAULT_MONO_STACK =
@@ -33,8 +34,25 @@ function themeVariable(name: string): string | undefined {
   }
 }
 
-export function terminalTheme(on: "card" | "panel" = "card"): ITheme {
-  const dark = document.documentElement.classList.contains("dark");
+export function terminalTheme(on: "card" | "panel" | "herdr" = "card"): ITheme {
+  const result = defaultTheme(on === "herdr" ? "panel" : on);
+  if (on === "herdr") result.background = themeVariable("--misty-theme-bg") ?? result.background;
+  const computed = getComputedStyle(document.documentElement);
+  for (const [slot, token] of Object.entries(terminalColorTokens)) {
+    const value = xtermColor(computed.getPropertyValue(token));
+    if (value) result[slot as keyof typeof terminalColorTokens] = value;
+  }
+  const style = document.documentElement.style;
+  for (const key of terminalPaletteKeys) {
+    const value = xtermColor(style.getPropertyValue(`--misty-terminal-${key}`));
+    if (value) result[key] = value;
+  }
+  return result;
+}
+
+function defaultTheme(on: "card" | "panel"): ITheme {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : root.classList.contains("dark");
   const background =
     (on === "panel" ? themeVariable("--misty-theme-sidebar") : undefined) ??
     themeVariable("--misty-theme-card") ??

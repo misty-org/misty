@@ -7,6 +7,7 @@ import {
   useSpaceResource,
 } from "@/features/spaces/api/space_resource";
 import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
+import { useProjectRepositoryStore } from "./project_repository_store";
 import { tasksAPI } from "./tasks_api";
 import {
   taskIsOpen,
@@ -81,10 +82,12 @@ export async function saveProjectRepository(
   projectId: string,
   url: string,
   branch: string,
+  revision?: number,
 ) {
   const saved = await tasksAPI.updateProject(spaceId, projectId, {
     repository_url: url,
     repository_default_branch: branch,
+    ...(revision !== undefined ? { revision } : {}),
   });
   const key = projectsKey(spaceId);
   const projects = peekSpaceResource<SpaceProject[]>(key);
@@ -99,9 +102,7 @@ export async function saveProjectRepository(
 }
 
 export function useTasksData(spaceId: string) {
-  const projects = useSpaceResource(projectsKey(spaceId), () =>
-    tasksAPI.projects(spaceId).then((result) => result.projects),
-  );
+  const projects = useProjectListResource(spaceId);
   const open = useSpaceResource<OpenTasks>(openKey(spaceId), () => tasksAPI.openTasks(spaceId));
   const labels = useSpaceResource(labelsKey(spaceId), () =>
     tasksAPI.labels(spaceId).then((result) => result.labels),
@@ -235,10 +236,19 @@ export function useTasksData(spaceId: string) {
   };
 }
 
-export function useSpaceProjects(spaceId: string): SpaceProject[] {
+export function useProjectListResource(spaceId: string) {
   const projects = useSpaceResource(spaceId ? projectsKey(spaceId) : null, () =>
     tasksAPI.projects(spaceId).then((result) => result.projects),
   );
+  const restore = useProjectRepositoryStore((state) => state.restore);
+  useEffect(() => {
+    if (projects.data?.length) restore(spaceId, projects.data);
+  }, [spaceId, projects.data, restore]);
+  return projects;
+}
+
+export function useSpaceProjects(spaceId: string): SpaceProject[] {
+  const projects = useProjectListResource(spaceId);
   return projects.data ?? noProjects;
 }
 
@@ -250,5 +260,9 @@ export async function projectNameIn(spaceId: string, projectId: string): Promise
     (await refreshSpaceResource(projectsKey(spaceId), () =>
       tasksAPI.projects(spaceId).then((result) => result.projects),
     ).catch(() => noProjects));
-  return projects.find((project) => project.id === projectId)?.name ?? "";
+  return (
+    projects.find(
+      (project) => project.id === projectId && project.space_id === spaceId && !project.archived_at,
+    )?.name ?? ""
+  );
 }

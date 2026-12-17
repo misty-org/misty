@@ -1,19 +1,51 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import { Columns2, Copy, Rows2, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { FramedBar, IconButton, Text } from "@misty/ui";
-import { useTerminalStore, type TerminalTab } from "./terminal_store";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Columns2,
+  Copy,
+  Ellipsis,
+  Equal,
+  Plus,
+  Rows2,
+  X,
+} from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  IconButton,
+  MenuItem,
+  SplitHandle,
+  SplitPane,
+  SplitPanes,
+  TerminalPaneBar,
+  type SplitPanesHandle,
+} from "@misty/ui";
+import { claimShortcuts } from "@/features/shortcuts";
+import { terminalPanes, useTerminalStore, type TerminalTab } from "./terminal_store";
+import {
+  activatePane,
+  activePaneId,
+  cycleTerminal,
+  paneSizes,
+  rememberPaneSizes,
+} from "./terminal_groups";
+import { chatTerminalKey, isTerminalFindKey, scrollTerminalKey } from "./mode_keys";
+import { isMacPlatform } from "./links";
 import { useTerminalLive } from "./terminal_live";
 import { TerminalView } from "./TerminalView";
 import "./terminal.css";
 
 const noTabs: TerminalTab[] = [];
 
-function stateDotClass(state: "idle" | "working" | "blocked" | "unknown" | undefined): string {
-  if (state === "blocked") return "bg-amber-500";
-  if (state === "working") return "bg-sky-500";
-  return "bg-edge";
+function inShell(event: KeyboardEvent) {
+  return (
+    event.target instanceof Element &&
+    event.target.closest(".terminal-host") &&
+    !event.target.closest('[hidden], [inert], [aria-hidden="true"]')
+  );
 }
 
 export default function TerminalPanel({ chat, folder }: { chat: string; folder: string }) {
@@ -24,13 +56,31 @@ export default function TerminalPanel({ chat, folder }: { chat: string; folder: 
   const splitTab = useTerminalStore((state) => state.splitTab);
   const closePane = useTerminalStore((state) => state.closePane);
   const live = useTerminalLive((state) => state.byId);
-  const [copyMode, setCopyMode] = useState(false);
+  const [copyPane, setCopyPane] = useState<string>();
+  const group = useRef<SplitPanesHandle>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const afterMenu = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!tabs.length) newTab(chat, folder);
   }, [tabs.length, chat, folder, newTab]);
 
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[tabs.length - 1];
+  const focusId = active && activePaneId(active);
+  useEffect(() => {
+    setCopyPane(undefined);
+    afterMenu.current = null;
+  }, [chat, active?.id, focusId]);
+  useLayoutEffect(() => {
+    const root = panel.current;
+    if (!root) return;
+    return claimShortcuts(root, (event) =>
+      Boolean(
+        inShell(event) &&
+        (chatTerminalKey(event) || isTerminalFindKey(event) || scrollTerminalKey(event)),
+      ),
+    );
+  }, [chat, active?.id]);
   const closeActive = useCallback(() => {
     if (active) closeTab(chat, active.id);
   }, [active, closeTab, chat]);
@@ -43,93 +93,179 @@ export default function TerminalPanel({ chat, folder }: { chat: string; folder: 
     );
   }
 
-  const panes = active.panes?.length ? active.panes : [{ id: active.id, folder: active.folder }];
+  const panes = terminalPanes(active);
+  const copyMode = panes.some((pane) => pane.id === copyPane);
   const direction = active.split === "vertical" ? "vertical" : "horizontal";
+  const sizes = paneSizes(active);
+  const equalize = () => group.current?.setLayout(panes.map(() => 100 / panes.length));
+  const paneActions = {
+    split: (axis: "horizontal" | "vertical") => splitTab(chat, active.id, axis),
+    equalize: panes.length > 1 ? equalize : undefined,
+  };
+  const mac = isMacPlatform();
+  const canCycle = panes.length > 1 || tabs.length > 1;
+  const start = () => newTab(chat, active.folder);
 
   return (
-    <div className="terminal-panel flex min-h-0 flex-1 flex-col">
-      <FramedBar
-        size="tools"
-        start={
-          <Text as="span" bare size="meta" tone="muted">
-            {panes.length > 1 ? `${panes.length} panes` : active.title || "Shell"}
-            {copyMode ? " · Copy mode" : ""}
-          </Text>
+    <div
+      ref={panel}
+      className="terminal-panel h-full min-h-0 min-w-0 flex-1 overflow-hidden"
+      onKeyDownCapture={(event) => {
+        if (!inShell(event.nativeEvent) || event.defaultPrevented) return;
+        const key = chatTerminalKey(event.nativeEvent);
+        if (!key) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        if (key === "new") start();
+        else if (key === "cycleNext" || key === "cyclePrevious")
+          cycleTerminal(chat, key === "cycleNext" ? 1 : -1);
+        else splitTab(chat, active.id, key);
+      }}
+    >
+      <TerminalPaneBar
+        title={
+          copyMode
+            ? "Copy mode"
+            : panes.length > 1
+              ? `${panes.length} panes`
+              : active.title || "Shell"
         }
       >
         <IconButton
           label="Split horizontally"
+          shortcut={mac ? "Cmd+D" : undefined}
           onClick={() => splitTab(chat, active.id, "horizontal")}
         >
           <Columns2 />
         </IconButton>
-        <IconButton label="Split vertically" onClick={() => splitTab(chat, active.id, "vertical")}>
+        <IconButton
+          label="Split vertically"
+          shortcut={mac ? "Cmd+Shift+D" : undefined}
+          onClick={() => splitTab(chat, active.id, "vertical")}
+        >
           <Rows2 />
         </IconButton>
         <IconButton
           label={copyMode ? "Exit copy mode" : "Copy mode"}
-          onClick={() => setCopyMode((value) => !value)}
+          onClick={() => setCopyPane(copyMode ? undefined : focusId)}
         >
           <Copy />
         </IconButton>
-      </FramedBar>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton label="Terminal actions">
+              <Ellipsis />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              const action = afterMenu.current;
+              if (!action) return;
+              event.preventDefault();
+              afterMenu.current = null;
+              action();
+            }}
+          >
+            <MenuItem
+              icon={Plus}
+              label="New terminal"
+              shortcut={mac ? "Cmd+N" : undefined}
+              onSelect={() => {
+                afterMenu.current = start;
+              }}
+            />
+            <MenuItem
+              icon={ArrowLeft}
+              label="Previous terminal"
+              disabled={!canCycle}
+              shortcut={mac ? "Cmd+Shift+[" : "Ctrl+Alt+["}
+              onSelect={() => {
+                afterMenu.current = () => cycleTerminal(chat, -1);
+              }}
+            />
+            <MenuItem
+              icon={ArrowRight}
+              label="Next terminal"
+              disabled={!canCycle}
+              shortcut={mac ? "Cmd+Shift+]" : "Ctrl+Alt+]"}
+              onSelect={() => {
+                afterMenu.current = () => cycleTerminal(chat, 1);
+              }}
+            />
+            {panes.length > 1 ? (
+              <MenuItem icon={Equal} label="Equalize pane sizes" onSelect={equalize} />
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TerminalPaneBar>
       {panes.length === 1 ? (
         <TerminalView
           key={panes[0]!.id}
           id={panes[0]!.id}
           cwd={panes[0]!.folder}
+          focused
+          paneActions={paneActions}
+          copyMode={copyMode}
+          onExitCopyMode={() => setCopyPane(undefined)}
           onCloseTab={closeActive}
         />
       ) : (
-        <PanelGroup direction={direction} className="min-h-0 flex-1">
+        <SplitPanes
+          key={active.id}
+          ref={group}
+          direction={direction}
+          onLayout={(next) => rememberPaneSizes(chat, active.id, next)}
+          className="h-full min-h-0 min-w-0 flex-1 overflow-hidden"
+        >
           {panes.map((pane, index) => {
             const info = live[pane.id];
+            const focus = () => activatePane(chat, active.id, pane.id);
             return (
-              <div key={pane.id} className="contents">
+              <Fragment key={pane.id}>
                 {index > 0 ? (
-                  <PanelResizeHandle
-                    className={
-                      direction === "horizontal"
-                        ? "w-px bg-edge hover:bg-ink-muted"
-                        : "h-px bg-edge hover:bg-ink-muted"
-                    }
+                  <SplitHandle
+                    direction={direction}
+                    label="Resize terminal panes"
+                    seam
+                    onDoubleClick={equalize}
                   />
                 ) : null}
-                <Panel minSize={20} className="flex min-h-0 min-w-0 flex-col">
-                  <div className="flex h-7 shrink-0 items-center justify-between border-b border-edge px-2.5">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${stateDotClass(info?.state)}`}
-                      />
-                      <Text as="span" bare size="meta" className="truncate">
-                        {info?.agent || info?.title || `Pane ${index + 1}`}
-                      </Text>
-                      {info?.state === "blocked" ? (
-                        <Text as="span" bare size="meta" tone="muted">
-                          · Waiting
-                        </Text>
-                      ) : null}
-                    </span>
+                <SplitPane
+                  order={index}
+                  defaultSize={sizes?.[index] ?? 100 / panes.length}
+                  minSize={Math.min(20, 80 / panes.length)}
+                  className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
+                >
+                  <TerminalPaneBar
+                    title={info?.agent || info?.title || `Pane ${index + 1}`}
+                    state={info?.state}
+                    focused={focusId === pane.id}
+                    onFocusPane={focus}
+                  >
                     <IconButton
                       label="Close pane"
-                      size="sm"
                       onClick={() => closePane(chat, active.id, pane.id)}
                     >
                       <X />
                     </IconButton>
-                  </div>
-                  <div className="min-h-0 flex-1">
-                    <TerminalView
-                      id={pane.id}
-                      cwd={pane.folder}
-                      onCloseTab={() => closePane(chat, active.id, pane.id)}
-                    />
-                  </div>
-                </Panel>
-              </div>
+                  </TerminalPaneBar>
+                  <TerminalView
+                    id={pane.id}
+                    cwd={pane.folder}
+                    focused={focusId === pane.id}
+                    paneActions={paneActions}
+                    copyMode={pane.id === copyPane}
+                    onActivate={focus}
+                    onExitCopyMode={() => setCopyPane(undefined)}
+                    onCloseTab={() => closePane(chat, active.id, pane.id)}
+                  />
+                </SplitPane>
+              </Fragment>
             );
           })}
-        </PanelGroup>
+        </SplitPanes>
       )}
     </div>
   );

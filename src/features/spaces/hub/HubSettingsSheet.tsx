@@ -20,10 +20,8 @@ import type { HubLayerId } from "./hub_sprites";
 import { HubMemorySection } from "./HubMemorySection";
 import { HubSkillsSection } from "./HubSkillsSection";
 import { HubToolsSection } from "./HubToolsSection";
-import { ChannelHostingSection } from "@/features/agents/channel-threads/ChannelHostingSection";
+import { ChannelHostingSection, useDefaultEngine, usePersonalAgentsStore } from "@/features/agents";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
-import { useDefaultEngine } from "@/features/agents/engines/default_engine";
-import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { setHubEngine } from "./hub_channel";
 import { voiceKeyAPI } from "./voice_tokens";
 import {

@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+#[path = "space_step_clock.rs"]
+mod step_clock;
 #[path = "space_context.rs"]
 mod context;
 #[path = "space_controls.rs"]
@@ -585,12 +587,14 @@ impl SpaceRunner {
             );
         }
 
+        let workflow_timeouts = payload["workflow_timeouts"] == true;
         let runner = Arc::clone(self);
         self.runtime.spawn(async move {
             runner
                 .run_queued_turn(
                     thread_ref,
                     entry_id,
+                    workflow_timeouts,
                     sender_user_id,
                     session_key,
                     run_id,
@@ -653,10 +657,12 @@ impl SpaceRunner {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn run_queued_turn(
         self: Arc<Self>,
         thread_ref: ThreadRef,
         entry_id: String,
+        workflow_timeouts: bool,
         fallback_sender: String,
         session_key: String,
         run_id: String,
@@ -672,6 +678,7 @@ impl SpaceRunner {
             .execute_queued_turn(
                 &thread_ref,
                 &entry_id,
+                workflow_timeouts,
                 &fallback_sender,
                 &session_key,
                 &run_id,
@@ -690,8 +697,14 @@ impl SpaceRunner {
         if let Err(error) = outcome {
             // Stop accepting new controls before reporting the failure over
             // the network. A changed or expired request is no longer valid.
-            if let Some(run) = lock(&self.active).get_mut(&thread_ref.thread) {
-                run.message_id.clear();
+            let reply = lock(&self.active).get_mut(&thread_ref.thread)
+                .map(|run| std::mem::take(&mut run.message_id))
+                .filter(|id| !id.is_empty());
+            if error == step_clock::EXPIRED && engine_opened {
+                // Retire only this invocation before releasing its queue lease.
+                // The per-turn session key is never reused for a later step.
+                let _ = self.engines.close(&session_key).await;
+                engine_opened = false;
             }
             tracing::warn!(
                 event = "host.space_runner.turn_failed",
@@ -707,7 +720,9 @@ impl SpaceRunner {
                     &run_id,
                     &now_iso8601(),
                     0,
-                    if engine_opened {
+                    if error == step_clock::EXPIRED {
+                        step_clock::EXPIRED
+                    } else if engine_opened {
                         "The device couldn't confirm this turn. Check what happened before retrying."
                     } else {
                         "The device couldn't start this turn. Check its engine and permissions, then retry."
@@ -715,7 +730,10 @@ impl SpaceRunner {
                     &[],
                     "failed",
                 );
-                let failed = json!({"body":body,"turn_nonce":turn_nonce,"connection_id":connection,"done":true,"outcome":"failed"});
+                let mut failed = json!({"body":body,"turn_nonce":turn_nonce,"connection_id":connection,"done":true,"outcome":"failed"});
+                if let Some(id) = reply {
+                    failed["reply_to"] = Value::String(id);
+                }
                 if self
                     .realtime
                     .store_turn(&thread_ref, stored_id.as_deref(), failed)
@@ -751,6 +769,7 @@ impl SpaceRunner {
         &self,
         thread_ref: &ThreadRef,
         entry_id: &str,
+        workflow_timeouts: bool,
         fallback_sender: &str,
         session_key: &str,
         run_id: &str,
@@ -772,7 +791,7 @@ impl SpaceRunner {
             .ok_or("No host connection")?;
         let sent = self
             .realtime
-            .take_queue_entry(thread_ref, entry_id, &connection_id)
+            .take_queue_entry(thread_ref, entry_id, &connection_id, workflow_timeouts)
             .await
             .map_err(|error| format!("take_queue_entry failed: {error:?}"))?;
 
@@ -800,6 +819,7 @@ impl SpaceRunner {
             active.message_id = reply_to.to_owned();
         }
 
+        let time_limit = step_clock::limit(workflow_timeouts, message)?;
         let prompt = extract_prompt_text(&message["body"]);
         if prompt.trim().is_empty() {
             return Err("claimed queue entry had no prompt text".to_owned());
@@ -954,6 +974,8 @@ impl SpaceRunner {
         };
         let input_json = serde_json::to_string(&input)
             .map_err(|error| format!("couldn't serialize TurnInput: {error}"))?;
+        let created_at = now_iso8601();
+        let clock = step_clock::StepClock::start(time_limit);
         let send_fut = self
             .engines
             .send(
@@ -966,6 +988,7 @@ impl SpaceRunner {
             .map_err(|error| format!("couldn't send turn to engine: {error}"))?;
         let delivered = tokio::select! {
             biased;
+            _ = clock.expired() => return Err(step_clock::EXPIRED.into()),
             _ = connection.changed() => return Err("The host disconnected during engine startup".into()),
             _ = enabled.changed() => return Err("Remote control is off".into()),
             result = async {
@@ -980,7 +1003,6 @@ impl SpaceRunner {
         };
         delivered.map_err(|error| format!("engine turn send failed: {error}"))?;
 
-        let created_at = now_iso8601();
         let mut live_seq: u64 = 0;
         let mut acc = TurnAccumulator::default();
         let mut final_state = "failed";
@@ -990,6 +1012,7 @@ impl SpaceRunner {
         loop {
             let event = tokio::select! {
                 biased;
+                _ = clock.expired() => return Err(step_clock::EXPIRED.into()),
                 _=connection.changed()=>return Err("The host disconnected from this run".into()),
                 _=enabled.changed()=>return Err("Remote control is off".into()),
                 result=async {
@@ -1054,13 +1077,12 @@ impl SpaceRunner {
                                 );
                                 body["done"] = Value::Bool(false);
                                 let snapshot = json!({"turn_nonce":turn_nonce,"body":body,"done":false,"reply_to":reply_to,"connection_id":connection_id});
-                                let saved = self
-                                    .realtime
-                                    .store_turn(thread_ref, stored_id.as_deref(), snapshot)
-                                    .await
-                                    .map_err(|error| {
-                                        format!("couldn't store approval: {error:?}")
-                                    })?;
+                                let saved = tokio::select! {
+                                    biased;
+                                    _ = clock.expired() => return Err(step_clock::EXPIRED.into()),
+                                    result = self.realtime.store_turn(thread_ref, stored_id.as_deref(), snapshot) =>
+                                        result.map_err(|error| format!("couldn't store approval: {error:?}"))?,
+                                };
                                 *stored_id = Some(
                                     saved["message"]["id"]
                                         .as_str()
@@ -1127,6 +1149,7 @@ impl SpaceRunner {
             }
         }
 
+        let duration_ms = clock.elapsed_ms();
         // Some providers reply before the task writing the answer has emitted
         // its settled item. Finish accepted deliveries, then fold those items
         // into the same final checkpoint even if Terminal won the race.
@@ -1192,7 +1215,7 @@ impl SpaceRunner {
             }
         }
 
-        let turn_body = build_turn_body(
+        let mut turn_body = build_turn_body(
             run_id,
             &created_at,
             live_seq,
@@ -1200,6 +1223,7 @@ impl SpaceRunner {
             &acc.items,
             final_state,
         );
+        turn_body["message"]["durationMs"] = json!(duration_ms);
         let mut payload = json!({
             "body": turn_body,
             "connection_id":connection_id,

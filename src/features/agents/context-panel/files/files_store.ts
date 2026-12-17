@@ -18,7 +18,7 @@ export interface FilesStore {
   fileStates: Record<string, OpenFileState>;
   activeFilePath: string | null;
   dirtyPaths: Record<string, true>;
-  openFile(path: string): Promise<void>;
+  openFile(path: string, verified?: FileContent): Promise<void>;
   saveFile(path: string, content: string): Promise<string>;
   activateFile(path: string | null): void;
   reloadFile(path: string): Promise<void>;
@@ -40,8 +40,30 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
   activeFilePath: null,
   dirtyPaths: {},
 
-  openFile: async (path) => {
+  openFile: async (path, verified) => {
     const known = get().fileStates[path];
+    // A turn handoff already read the exact live file under its native scope.
+    // Commit that result without another, less restricted read or replacing a draft.
+    if (verified) {
+      const { dirtyPaths, activeFilePath } = get();
+      if (
+        known?.loading ||
+        (activeFilePath && activeFilePath !== path && dirtyPaths[activeFilePath])
+      )
+        return;
+      if (dirtyPaths[path]) return;
+      const file = {
+        ...emptyFile(path),
+        content: verified,
+        loadNonce: (known?.loadNonce ?? 0) + 1,
+      };
+      set((state) => ({
+        activeFilePath: path,
+        openFiles: known ? state.openFiles : [...state.openFiles, path],
+        fileStates: { ...state.fileStates, [path]: file },
+      }));
+      return;
+    }
     if (known) {
       set({ activeFilePath: path });
       if (!known.content && !known.loading) await get().reloadFile(path);

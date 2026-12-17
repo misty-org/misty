@@ -1,11 +1,16 @@
 import { useState } from "react";
-import { Input, PaneLoading } from "@misty/ui";
+import { ChoiceGroup, Input, PaneLoading } from "@misty/ui";
 import {
   DesktopSettingsRow as Row,
   useDevicePreferences,
   useSettingsStore,
 } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
+
+import { resolveNestedWorkerMaxDepth } from "@/features/agents/runs/local-run/worker_limits";
+
+const depth = { key: "nested_worker_max_depth", label: "Nested worker depth" };
+const depths = ["1", "2", "3", "4"].map((value) => ({ value, label: value }));
 
 const resume = { key: "resume_after_limit", label: "Send again once a usage limit resets" };
 const tokens = { key: "turn_token_cap", label: "Stop a turn past this many tokens", most: 1e8 };
@@ -85,6 +90,18 @@ export function TurnLimitsSection() {
           checked={section?.[resume.key] === true}
           disabled={disabled}
           onChange={(next) => save(resume.key, next)}
+        />
+      </Row>
+      <Row
+        label={depth.label}
+        description="Choose how many levels of workers new runs can start on this computer. At 1, only the original agent can start workers. Each nested launch needs your approval."
+      >
+        <ChoiceGroup
+          label={depth.label}
+          value={String(resolveNestedWorkerMaxDepth(section?.[depth.key]))}
+          options={depths}
+          disabled={disabled}
+          onChange={(value) => save(depth.key, Number(value))}
         />
       </Row>
       <Row label={tokens.label} description="Claude Code and Codex, which count a turn as it runs.">

@@ -25,6 +25,7 @@ const world = vi.hoisted(() => ({
   needsSecondFactor: false,
   turnOnSecondFactor: vi.fn(),
   everyoneUnread: 0,
+  deleteVoice: new Map<string, () => void>(),
   voicePeople: {} as Record<string, string[]>,
   activeVoice: null as { spaceId: string; channelId: string } | null,
   speaking: [] as string[],
@@ -104,7 +105,19 @@ vi.mock("@/features/voice", () => ({
 
 vi.mock("@/features/spaces", () => ({
   channelAudience: (conversation: Conversation) => conversation.audience ?? "space",
-  ChannelRowMenu: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ChannelRowMenu: ({
+    children,
+    conversation,
+    onDeleted,
+  }: {
+    children: ReactNode;
+    conversation?: Conversation;
+    onDeleted?: () => void;
+  }) => {
+    if (conversation?.kind === "voice" && onDeleted)
+      world.deleteVoice.set(conversation.id, onDeleted);
+    return <>{children}</>;
+  },
   conversationName: (conversation: Conversation) => conversation.title,
   conversationPath: (space: string, conversation: Conversation) =>
     `/spaces/${space}/social/misty?conversation=${conversation.id}`,
@@ -219,16 +232,21 @@ vi.mock("./SidebarPlaces", () => ({ SidebarPlaces: () => <span>Places</span> }))
 vi.mock("./SpaceSwitcher", () => ({
   SpaceSwitcher: () => null,
 }));
+vi.mock("./ModeSidebar", () => ({
+  WorkbenchViews: ({ sessionsNotice }: { sessionsNotice?: ReactNode }) => (
+    <nav aria-label="Workbench">{sessionsNotice}</nav>
+  ),
+}));
 vi.mock("./space_navigation", () => ({
   openSidebarRoute: vi.fn((route: string) => world.opened.push(route)),
 }));
 
 const { SpaceNavigator } = await import("./SpaceNavigator");
 
-function show() {
+function show(mode?: "humans" | "workbench") {
   return render(
     <TooltipProvider>
-      <SpaceNavigator onOpen={vi.fn()} />
+      <SpaceNavigator mode={mode} onOpen={vi.fn()} />
     </TooltipProvider>,
   );
 }
@@ -245,6 +263,7 @@ beforeEach(() => {
   world.turnOnSecondFactor.mockClear();
   world.everyoneUnread = 0;
   world.voicePeople = {};
+  world.deleteVoice.clear();
   world.activeVoice = null;
   world.speaking = [];
   world.opened.length = 0;
@@ -328,6 +347,36 @@ describe("a Space in the sidebar", () => {
     expect(world.retry).toHaveBeenCalled();
   });
 
+  it("keeps local Workbench navigation usable when channel loading fails", () => {
+    world.channelsError = "Server unreachable";
+    show("workbench");
+    const local = screen.getByRole("navigation", { name: "Workbench" });
+    const retry = screen.getByRole("button", { name: "Try again" });
+    expect(local.contains(retry)).toBe(true);
+    fireEvent.click(retry);
+    expect(world.retry).toHaveBeenCalled();
+  });
+
+  it("keeps Workbench behind the Space's second factor gate", () => {
+    world.channelsError = "Forbidden";
+    world.needsSecondFactor = true;
+    show("workbench");
+    expect(screen.queryByRole("navigation", { name: "Workbench" })).toBeNull();
+    expect(screen.getByText("Team asks for two-factor authentication")).toBeTruthy();
+  });
+
+  it("shows text, voice, and agent channels in Chat mode", () => {
+    world.conversations = [
+      { id: "c1", title: "design", kind: "text" },
+      { id: "v1", title: "Lounge", kind: "voice" },
+      { id: "a1", title: "research", kind: "agent" },
+    ];
+    show("humans");
+    expect(row(/design/)).toBeTruthy();
+    expect(row(/Lounge/)).toBeTruthy();
+    expect(row(/research/)).toBeTruthy();
+  });
+
   it("says a Space that asks for two-factor won't open until the person turns it on", () => {
     world.channelsError = "Forbidden";
     world.needsSecondFactor = true;
@@ -407,4 +456,31 @@ describe("the rest of the sidebar", () => {
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getByRole("status", { name: "Loading Spaces" })).toBeTruthy();
   });
+});
+
+it("shows the selected voice lobby without making the connected call a second selection", () => {
+  world.route = "/spaces/team/voice/lounge";
+  world.conversations = [
+    { id: "lounge", title: "Lounge", kind: "voice" },
+    { id: "other", title: "Other", kind: "voice" },
+  ];
+  world.activeVoice = { spaceId: "team", channelId: "other" };
+  show("humans");
+  expect(row(/Lounge/).getAttribute("aria-current")).toBe("page");
+  expect(row(/Other/).getAttribute("aria-current")).toBeNull();
+  expect(world.join).not.toHaveBeenCalled();
+});
+
+it("leaves the selected lobby for Everyone only when that voice channel was deleted", () => {
+  world.route = "/spaces/team/voice/lounge";
+  world.conversations = [
+    { id: "lounge", title: "Lounge", kind: "voice" },
+    { id: "other", title: "Other", kind: "voice" },
+  ];
+  show("humans");
+  world.deleteVoice.get("other")!();
+  expect(world.opened).toEqual([]);
+  world.deleteVoice.get("lounge")!();
+  expect(world.opened).toEqual(["/spaces/team/social/misty"]);
+  expect(world.join).not.toHaveBeenCalled();
 });

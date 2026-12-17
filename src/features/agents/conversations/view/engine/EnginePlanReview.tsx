@@ -3,7 +3,13 @@ import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { setPermissionMode } from "@/features/agents/plans/permission_mode";
 import { useCollaborationStore } from "@/features/agents/plans/store";
 import type { ItemOf, PlanReviewState } from "@/features/agents/turns/turn_item_types";
-import { Button, Surface, Text, Textarea } from "@misty/ui";
+import {
+  buildCollapsedProposedPlanPreviewMarkdown,
+  buildProposedPlanMarkdownFilename,
+  exportPlan,
+} from "@/features/agents/plans/proposed_plan";
+import { proposedPlanTitle } from "@/features/agents/plans/proposed_plan_text";
+import { Button, ProposedPlan, Text, Textarea } from "@misty/ui";
 import { respondToPlan, type PlanDecision } from "./engine_api";
 
 const PLAN_APPROVED_PROMPT = "The plan is approved. Go ahead and carry it out.";
@@ -84,31 +90,36 @@ export function EnginePlanReview(props: {
   };
 
   return (
-    <Surface
-      as="section"
-      tone="faint"
-      radius="xl"
-      className="grid gap-3 px-4 py-3.5"
-      aria-label="Plan"
+    <ProposedPlan
+      key={item.planId}
+      title={proposedPlanTitle(item.markdown) || planTitle(item.markdown) || "Plan"}
+      markdown={item.markdown}
+      status={draft ? "Writing" : !open ? (settledLabel[status] ?? status) : undefined}
+      onDownload={() => exportPlan(item.markdown)}
+      filename={buildProposedPlanMarkdownFilename(item.markdown)}
+      onSave={
+        props.conversationId && !draft
+          ? async (name) => {
+              const { savePlanToWorkspace } = await import("@/features/agents/plans/save_plan");
+              await savePlanToWorkspace(props.conversationId!, name, item.markdown);
+            }
+          : undefined
+      }
+      renderMarkdown={(markdown) => <MistyMarkdown>{markdown}</MistyMarkdown>}
+      buildPreview={buildCollapsedProposedPlanPreviewMarkdown}
+      onQuote={
+        open && !busy
+          ? (quote) => {
+              setChanging(true);
+              setFeedback(
+                (previous) =>
+                  [previous.trimEnd(), quote.replace(/^/gm, "> ")].filter(Boolean).join("\n\n") +
+                  "\n\n",
+              );
+            }
+          : undefined
+      }
     >
-      <header className="flex items-center justify-between gap-2">
-        <Text size="control" weight="medium" tone="default">
-          {planTitle(item.markdown) || "Plan"}
-        </Text>
-        {draft ? (
-          <Text bare size="caption" tone="muted" className="shrink-0">
-            Writing
-          </Text>
-        ) : null}
-        {!draft && !open ? (
-          <Text bare size="caption" tone="muted" className="shrink-0">
-            {settledLabel[status] ?? status}
-          </Text>
-        ) : null}
-      </header>
-      <div className="max-h-105 overflow-auto">
-        <MistyMarkdown>{item.markdown}</MistyMarkdown>
-      </div>
       {open ? (
         changing ? (
           <div className="grid gap-2">
@@ -150,6 +161,6 @@ export function EnginePlanReview(props: {
           {error}
         </Text>
       ) : null}
-    </Surface>
+    </ProposedPlan>
   );
 }

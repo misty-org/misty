@@ -18,8 +18,9 @@ import {
   TimerReset,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  ActivityDetailsMenu,
   ActivityPanel,
   ActivityRow,
   ActivitySection,
@@ -36,6 +37,9 @@ import {
 import type { AgentProfile } from "@/shared/schemas";
 import { FileNameIcon } from "@/features/files";
 import { projectNames } from "@/features/agents/personal/project_names";
+import { agentAccountId, useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { spaceWindow, useSpaceWindowStore } from "@/features/app-windows";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { MOST_TURNS, useSessionGoals } from "@/features/agents/goals/session_goals";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
@@ -49,6 +53,8 @@ import {
   type ChatOutput,
   type ChatPlaceChanges,
 } from "./chat_activity_api";
+import { ThreadTrackerLinks } from "./TrackerThreadLinks";
+import { useSavedOutput } from "./use_saved_output";
 import { useLatestTurn } from "./chat_session";
 import { formatCost, turnStats } from "./chat_usage";
 import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
@@ -58,11 +64,20 @@ import {
   syncThreadById,
   useThreadFolderSyncState,
 } from "@/features/agents/channel-threads/thread_folder_sync";
-import { useChatDialog, useSidePanel } from "./side_panel_store";
+import { useSidePanel } from "./side_panel_store";
 import { ConnectorsSection, ContextSection, SessionSection } from "./ActivitySessionSections";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 
+import { ActivityLoad } from "./ActivityLoad";
+import {
+  activityItems,
+  defaultActivity,
+  moveActivitySection,
+  showActivitySection,
+  useActivityLayout,
+  type ActivityId,
+} from "./activity_details";
 import { AlwaysGrantRows } from "./AlwaysGrantRows";
 import { EnvironmentSettings } from "./EnvironmentSettings";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
@@ -73,21 +88,49 @@ export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop(
 const failed = (cause: unknown, fallback: string) =>
   notify({ message: cause instanceof Error ? cause.message : fallback, tone: "error" });
 
-function useProjectName(agent: AgentProfile) {
-  const [name, setName] = useState("");
+function ActivityProject({ spaceId, projectId }: { spaceId: string; projectId: string }) {
+  const account = useAgentAccountId();
+  const currentSpace = useSpaceWindowStore((state) => state.identity.spaceId);
+  const [loaded, setLoaded] = useState<{ key: string; name: string }>();
+  const scope =
+    account && spaceId && currentSpace === spaceId
+      ? JSON.stringify([account, spaceId, projectId])
+      : "";
   useEffect(() => {
     const lookup = projectNames.maybe();
-    if (!agent.project_id || !agent.space_id || !lookup) return;
-    let live = true;
-    void lookup(agent.space_id, agent.project_id).then(
-      (found) => live && setName(found),
+    if (!scope || !lookup) return;
+    let active = true;
+    void lookup(spaceId, projectId).then(
+      (name) => {
+        if (active && name) setLoaded({ key: scope, name });
+      },
       () => undefined,
     );
     return () => {
-      live = false;
+      active = false;
     };
-  }, [agent.space_id, agent.project_id]);
-  return name;
+  }, [scope, spaceId, projectId]);
+  const name = loaded?.key === scope ? loaded.name : "";
+  const open = () => {
+    if (!name || !scope || agentAccountId() !== account || spaceWindow().spaceId !== spaceId)
+      return;
+    // Same destination as Workbench Projects. The Tasks view checks access
+    // again and consumes the project filter without replacing this chat.
+    requestOpenRoute(
+      "/spaces/" +
+        encodeURIComponent(spaceId) +
+        "/tasks?" +
+        new URLSearchParams({ project: projectId }),
+      true,
+    );
+  };
+  return (
+    <ActivityRow
+      icon={spaceIcons.projects}
+      label={name || "Project"}
+      onOpen={name ? open : undefined}
+    />
+  );
 }
 
 const todoIcons = {
@@ -150,7 +193,6 @@ function EnvironmentSection({
 }) {
   const { folder } = useChatFolder(conversationId);
   const grants = useFolderGrants(agent.id);
-  const project = useProjectName(agent);
   const sync = useThreadFolderSyncState(conversationId);
   const multiplayer = isMultiplayerThread(conversationId);
   const syncing = sync?.phase === "syncing";
@@ -185,18 +227,13 @@ function EnvironmentSection({
             of={
               agent.engine && hasMark("engine:" + agent.engine) ? "engine:" + agent.engine : "misty"
             }
-            size={18}
           />
         }
         label={agent.name}
         onOpen={() => requestAgentSettings(agent.id)}
       />
       {agent.project_id ? (
-        <ActivityRow
-          icon={spaceIcons.projects}
-          label={project || "Project"}
-          onOpen={onConfigure}
-        />
+        <ActivityProject spaceId={agent.space_id} projectId={agent.project_id} />
       ) : null}
       <ActivityRow
         icon={FolderOpen}
@@ -315,10 +352,19 @@ export function OutputMenu(props: {
   onOpen(): void;
   onAdd(): void;
   onReveal(): void;
+  onSaved?(): void;
 }) {
   return (
     <>
       <MenuItem icon={SquareArrowOutUpRight} label="Open" onSelect={props.onOpen} />
+      {props.onSaved ? (
+        <MenuItem
+          icon={spaceIcons.artifacts}
+          label={`View version ${props.output.version} in Library`}
+          disabled={props.busy}
+          onSelect={props.onSaved}
+        />
+      ) : null}
       <MenuItem
         icon={Upload}
         label={props.output.artifact ? "Upload a new version" : "Add to artifacts"}
@@ -332,6 +378,7 @@ export function OutputMenu(props: {
 
 function OutputSection({ conversationId, agent }: { conversationId: string; agent: AgentProfile }) {
   const { outputs, busy, add, reveal } = useOutputActions(conversationId, agent);
+  const saved = useSavedOutput(conversationId, agent.space_id);
   const list = outputs.data ?? [];
   if (!list.length) return null;
   const open = (output: ChatOutput) => openInFilesPane(output.absolute);
@@ -350,6 +397,7 @@ function OutputSection({ conversationId, agent }: { conversationId: string; agen
               output={output}
               busy={busy === output.path}
               onOpen={() => open(output)}
+              onSaved={saved(output)}
               onAdd={() => void add(output)}
               onReveal={() => reveal(output)}
             />
@@ -395,17 +443,36 @@ export function ChatActivity(props: {
   channelId?: string;
 }) {
   const [configuring, setConfiguring] = useState(false);
+  const { value, set } = useActivityLayout();
   if (configuring) return <EnvironmentSettings {...props} onBack={() => setConfiguring(false)} />;
+  const items = activityItems(value);
+  const sections: Record<ActivityId, ReactNode> = {
+    environment: <EnvironmentSection {...props} onConfigure={() => setConfiguring(true)} />,
+    session: <SessionSection {...props} />,
+    connectors: <ConnectorsSection agent={props.agent} />,
+    context: <ContextSection {...props} />,
+    tasks: <PlanSections conversationId={props.conversationId} />,
+    outputs: <OutputSection {...props} />,
+    changes: <ChangeSection conversationId={props.conversationId} />,
+    turns: <TurnStatsSection conversationId={props.conversationId} />,
+    machineLoad: <ActivityLoad />,
+  };
   return (
     <ActivityPanel>
-      <EnvironmentSection {...props} onConfigure={() => setConfiguring(true)} />
-      <SessionSection {...props} />
-      <ConnectorsSection agent={props.agent} />
-      <ContextSection {...props} />
-      <PlanSections conversationId={props.conversationId} />
-      <OutputSection {...props} />
-      <ChangeSection conversationId={props.conversationId} />
-      <TurnStatsSection conversationId={props.conversationId} />
+      {items.map(({ id, visible }) =>
+        visible ? <Fragment key={id}>{sections[id]}</Fragment> : null,
+      )}
+      <ThreadTrackerLinks
+        channelId={props.channelId}
+        conversationId={props.conversationId}
+        agentId={props.agent.id}
+      />
+      <ActivityDetailsMenu
+        items={items}
+        onVisibility={(id, visible) => set((layout) => showActivitySection(layout, id, visible))}
+        onMove={(id, target) => set((layout) => moveActivitySection(layout, id, target))}
+        onReset={() => set(defaultActivity)}
+      />
     </ActivityPanel>
   );
 }

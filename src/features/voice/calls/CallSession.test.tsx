@@ -1,5 +1,12 @@
-import { act, cleanup, render } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const notices = vi.hoisted(() => ({
@@ -14,20 +21,30 @@ vi.mock("@/features/account", () => ({
   useUserStore: (select: (state: { me: { id: string; username: string } }) => unknown) =>
     select({ me: { id: "me", username: "Mia" } }),
 }));
+const hub = vi.hoisted(() => ({ get: vi.fn(), send: vi.fn() }));
+vi.mock("@/api/realtime/realtime_extras", async (original) => ({
+  ...(await original<object>()),
+  onRealtimeMessage: () => () => {},
+  sendRealtimeMessage: hub.send,
+}));
 vi.mock("@/features/spaces", () => ({
+  hubAPI: { get: hub.get },
+  spaceCoreEvent: "test:space-core",
   useSpacesStore: (select: (state: unknown) => unknown) =>
     select({ membersBySpace: { sp_1: [{ user_id: "ben", name: "Ben" }] } }),
 }));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
 vi.mock("./use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
+vi.mock("./CallView", () => ({ CallFullscreen: () => null, CallMiniPlayer: () => null }));
 const shortcuts = vi.hoisted(() => ({ live: [] as boolean[] }));
 vi.mock("./use_call_shortcuts", () => ({
   useCallShortcuts: (_c: unknown, on: boolean) => shortcuts.live.push(on),
 }));
 
 import { CallSession } from "./CallSession";
+import { CallHost } from "./CallHost";
 import { useCallSession } from "./call_session_store";
-import type { ActiveCall } from "./call_store";
+import { useCallStore, type ActiveCall } from "./call_store";
 
 const track = (id: string) => ({
   sid: id,
@@ -86,6 +103,8 @@ function show(call: ActiveCall) {
 
 beforeEach(() => {
   live.controls = controls();
+  hub.get.mockReset().mockResolvedValue(null);
+  hub.send.mockReset();
 });
 
 afterEach(() => {
@@ -118,6 +137,47 @@ it("silences everyone while deafened", () => {
   expect(container.querySelector("audio")!.muted).toBe(true);
 });
 
+it("keeps the same active call and audio track while switching Team, Terminal and Workbench", async () => {
+  const first = track("voice");
+  live.controls = controls({ people: [person("ana", { audio: [first] })] });
+  const original = useCallStore.getState();
+  useCallStore.setState({ active: liveCall, loadConfig: vi.fn() });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: (
+          <>
+            <CallHost />
+            <Where />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: ["/spaces/sp_1/voice/ch_2"] },
+  );
+  const { container, unmount } = render(<RouterProvider router={router} />);
+  try {
+    await waitFor(() => expect(first.attach).toHaveBeenCalledTimes(1));
+    const audio = container.querySelector("audio");
+    for (const route of ["social/misty?team=1", "terminal", "workbench"]) {
+      await act(async () => {
+        await router.navigate("/spaces/sp_1/" + route);
+      });
+      expect(useCallStore.getState().active).toBe(liveCall);
+      expect(useCallSession.getState().where?.live).toBe(true);
+      expect(container.querySelector("audio")).toBe(audio);
+      expect(first.detach).not.toHaveBeenCalled();
+    }
+    act(() => useCallStore.getState().leave());
+    expect(first.detach).toHaveBeenCalledExactlyOnceWith(audio);
+  } finally {
+    unmount();
+    router.dispose();
+    useCallStore.setState(original);
+  }
+});
+
 it("publishes a live call that opens its voice channel", () => {
   show(liveCall);
   const session = useCallSession.getState();
@@ -145,6 +205,38 @@ it("clears the session when the call closes", () => {
   const { unmount } = show(liveCall);
   unmount();
   expect(useCallSession.getState().where).toBeNull();
+});
+
+it("ignores a previous space's late Hub and waits for an explicit join", async () => {
+  let resolveOld!: (value: object) => void;
+  const details = { enabled: true, conversation_id: "chat", voice_key_saved: true };
+  hub.get
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    )
+    .mockResolvedValueOnce({ ...details, space_id: "sp_2", name: "Second" });
+  const { rerender } = show(liveCall);
+  const next = { ...liveCall, place: { ...liveCall.place, spaceId: "sp_2", channelId: "ch_3" } };
+  await act(async () => {
+    rerender(
+      <MemoryRouter>
+        <CallSession call={next} maxPeople={8} />
+      </MemoryRouter>,
+    );
+  });
+  expect(useCallSession.getState().orchestrator?.name).toBe("Second");
+  await act(async () => resolveOld({ ...details, space_id: "sp_1", name: "First" }));
+  const active = useCallSession.getState().orchestrator;
+  expect(active?.name).toBe("Second");
+  expect(hub.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "core.voice.join" }));
+  active?.join();
+  expect(hub.send).toHaveBeenLastCalledWith({
+    type: "core.voice.join",
+    space_id: "sp_2",
+    channel_id: "ch_3",
+  });
 });
 
 it("says when it is reconnecting, when your hand is up while talking, and when the microphone is silent", () => {

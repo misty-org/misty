@@ -1,7 +1,9 @@
-import { IconButton } from "@misty/ui";
-import { ArrowLeft, ArrowRight, RotateCw, X } from "lucide-react";
+import { BrowserReloadControl, IconButton } from "@misty/ui";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 export function BrowserNavigationButtons(props: {
+  pageId: string;
+  onHardReload?(): void;
   canGoBack: boolean;
   canGoForward: boolean;
   showStop: boolean;
@@ -18,13 +20,14 @@ export function BrowserNavigationButtons(props: {
       <IconButton label="Forward" disabled={!props.canGoForward} onClick={() => props.onTravel(1)}>
         <ArrowRight />
       </IconButton>
-      <IconButton
-        label={props.showStop ? "Stop loading" : "Reload"}
-        disabled={!props.showStop && props.reloadDisabled}
-        onClick={props.showStop ? props.onStop : props.onReload}
-      >
-        {props.showStop ? <X /> : <RotateCw />}
-      </IconButton>
+      <BrowserReloadControl
+        key={props.pageId}
+        showStop={props.showStop}
+        disabled={props.reloadDisabled}
+        onStop={props.onStop}
+        onReload={props.onReload}
+        onHardReload={props.onHardReload}
+      />
     </>
   );
 }

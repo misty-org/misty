@@ -1,6 +1,15 @@
 use super::*;
 
 #[test]
+fn general_bindings_skip_private_previews() {
+    assert!(!receives_shortcut_bindings("misty-browser-preview-opaque"));
+    let profile = crate::browser::app_windows::new_label();
+    assert!(!receives_shortcut_bindings(&profile));
+    assert!(receives_shortcut_bindings("misty-browser-agent-123"));
+    assert!(receives_shortcut_bindings("misty-browser-123"));
+}
+
+#[test]
 fn a_tab_keeps_one_token_until_it_is_forgotten() {
     let state = BrowserSessionState::default();
     let first = shortcut_token_for(&state, "tab-a").unwrap();

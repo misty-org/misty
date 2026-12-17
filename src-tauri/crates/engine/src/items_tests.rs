@@ -153,6 +153,7 @@ fn every_body_round_trips() {
                     id: None,
                     label: "A".into(),
                     description: None,
+                    preview: None,
                 }],
                 multiple: false,
                 free_text: true,

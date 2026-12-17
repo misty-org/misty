@@ -126,7 +126,7 @@ export default function GoogleSignInButton({
         type="button"
         variant="secondary"
         size="lg"
-        icon={<Mark of="google-logo" size={16} aria-hidden />}
+        icon={<Mark of="google-logo" aria-hidden />}
         disabled={disabled && !pending}
         onClick={() => (pending ? controller.current?.abort() : void signIn())}
       >

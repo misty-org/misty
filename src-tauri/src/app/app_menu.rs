@@ -81,7 +81,13 @@ fn build_menu<R: Runtime>(
             &PredefinedMenuItem::hide_others(manager, None)?,
             &PredefinedMenuItem::show_all(manager, None)?,
             &PredefinedMenuItem::separator(manager)?,
-            &PredefinedMenuItem::quit(manager, None)?,
+            &MenuItem::with_id(
+                manager,
+                crate::app::tray::QUIT,
+                "Quit Misty",
+                true,
+                Some("Cmd+Q"),
+            )?,
         ],
     )?;
     let edit = Submenu::with_items(

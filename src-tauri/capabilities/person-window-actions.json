@@ -28,6 +28,7 @@
     "action-shortcuts",
     "action-voice",
     "action-workspace",
-    "action-agent-extras"
+    "action-agent-extras",
+    "action-extensions"
   ]
 }

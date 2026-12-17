@@ -1,6 +1,15 @@
 use crate::browser::*;
 
-fn window_pages(caller: &Webview, app: &AppHandle, prefix: &str, keep: &[String]) -> Vec<Webview> {
+// These two transient kinds are owned by a renderer instance. After a
+// renderer reload, only close unclaimed pages in the same native window.
+fn transient_page(label: &str) -> bool {
+    label.starts_with("misty-browser-agent-")
+        || label
+            .strip_prefix("misty-browser-preview-")
+            .is_some_and(|suffix| uuid::Uuid::parse_str(suffix).is_ok())
+}
+
+fn window_pages(caller: &Webview, app: &AppHandle, keep: &[String]) -> Vec<Webview> {
     let keep: HashSet<String> = keep
         .iter()
         .filter_map(|id| webview_label(id).ok())
@@ -8,7 +17,7 @@ fn window_pages(caller: &Webview, app: &AppHandle, prefix: &str, keep: &[String]
     app.webviews()
         .into_iter()
         .filter(|(label, webview)| {
-            label.starts_with(prefix)
+            transient_page(label)
                 && !keep.contains(label)
                 && webview.window().label() == caller.window().label()
         })
@@ -27,7 +36,7 @@ pub async fn browser_webviews_close_except(
     app: AppHandle,
     request: BrowserWebviewsCloseExceptRequest,
 ) -> Result<(), String> {
-    let orphans: Vec<String> = window_pages(&caller, &app, "misty-browser-agent-", &request.keep)
+    let orphans: Vec<String> = window_pages(&caller, &app, &request.keep)
         .iter()
         .filter_map(|webview| {
             webview
@@ -51,5 +60,27 @@ pub async fn browser_webviews_close_except(
         Ok(())
     } else {
         Err(errors.join("; "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::transient_page;
+
+    #[test]
+    fn sweep_recognizes_only_transient_native_pages() {
+        assert!(transient_page("misty-browser-agent-task"));
+        assert!(transient_page(&format!(
+            "misty-browser-preview-{}",
+            uuid::Uuid::new_v4()
+        )));
+        for label in [
+            "window-1",
+            "misty-browser-123",
+            "misty-browser-preview-not-a-page",
+            "misty-browser-preview",
+        ] {
+            assert!(!transient_page(label));
+        }
     }
 }

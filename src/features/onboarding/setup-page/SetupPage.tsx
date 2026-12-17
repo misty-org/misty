@@ -1,14 +1,25 @@
 import { Folder, Smartphone } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { apiSessionInvalidEvent, readAPISessionGeneration } from "@/api/client/session";
 import { routes } from "@/shell";
 import { useSetupStore, WelcomeNav } from "@/features/account";
 import {
   agentAccountId,
   EnginesStep,
+  useAgentAccountId,
   usePersonalAgentsStore,
   type EngineSetupState,
 } from "@/features/agents";
+import { useProfileWindowStore, useSpaceWindowStore } from "@/features/app-windows";
+import {
+  giveSelectedFolders,
+  setupAgents,
+  setupOwner,
+  type SetupRecipient,
+  type FolderApproval,
+} from "./folder_access";
+import { SetupSessionImport } from "./SetupSessionImport";
 import type { EngineId } from "@/features/engine-config/channels";
 import { disk, type RecentFolder } from "@/features/files";
 import { inviteToken, useSpacesStore } from "@/features/spaces";
@@ -21,12 +32,32 @@ import {
   RowGroupLabel,
   RowGroupSection,
   RowGroupStack,
+  SetupFolderAccess,
   StepPage,
   Surface,
   Text,
 } from "@misty/ui";
 
 export function SetupPage() {
+  const account = useAgentAccountId();
+  const scope = useSpaceWindowStore((s) => s.identity.key);
+  const profile = useProfileWindowStore((s) => s.profile.id);
+  const windowId = useProfileWindowStore((s) => s.windowId);
+  const [epoch, setEpoch] = useState(0);
+  const reset = useCallback(() => setEpoch((n) => n + 1), []);
+  useEffect(() => {
+    window.addEventListener(apiSessionInvalidEvent, reset);
+    return () => window.removeEventListener(apiSessionInvalidEvent, reset);
+  }, [reset]);
+  return (
+    <AccountSetup
+      key={JSON.stringify([account, scope, profile, windowId, readAPISessionGeneration(), epoch])}
+      reset={reset}
+    />
+  );
+}
+
+function AccountSetup({ reset }: { reset(): void }) {
   const spacesReady = useSpacesStore((state) => state.snapshotReady);
   const hasSpace = useSpacesStore((state) => state.spaces.length > 0);
   const spacesError = useSpacesStore((state) => state.error);
@@ -50,10 +81,10 @@ export function SetupPage() {
     );
   }
 
-  return <OnboardingView asksSpace={asksSpace} />;
+  return <OnboardingView asksSpace={asksSpace} reset={reset} />;
 }
 
-function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
+function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): void }) {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -77,22 +108,47 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
 
   const [scanningFolders, setScanningFolders] = useState(false);
   const [foldersScanned, setFoldersScanned] = useState(false);
+  const [scanError, setScanError] = useState(false);
   const [folders, setFolders] = useState<RecentFolder[]>([]);
   const [selectedFolders, setSelectedFolders] = useState<string[]>([]);
-
+  const [recipients, setRecipients] = useState<SetupRecipient[]>();
+  const [failed, setFailed] = useState<FolderApproval[]>([]);
+  const [created, setCreated] = useState("");
+  const [owner] = useState(setupOwner);
+  const live = useRef(false);
+  const lock = useRef(false);
+  const engines = useRef(ready);
+  useLayoutEffect(() => {
+    engines.current = ready;
+  }, [ready]);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const current = () => {
+    if (!live.current) return false;
+    if (owner === setupOwner()) return true;
+    reset();
+    return false;
+  };
   const [finishing, setFinishing] = useState(false);
 
   const scanFolders = async () => {
-    if (scanningFolders) return;
+    if (scanningFolders || lock.current || !current()) return;
     setScanningFolders(true);
+    setScanError(false);
+    setSelectedFolders([]);
     try {
       const found = await disk.recentFolders();
+      if (!current()) return;
       setFolders(found);
-      setSelectedFolders(found.map((folder) => folder.path));
       setFoldersScanned(true);
     } catch {
+      if (!current()) return;
       setFolders([]);
-      setSelectedFolders([]);
+      setScanError(true);
       setFoldersScanned(true);
     } finally {
       setScanningFolders(false);
@@ -100,6 +156,7 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
   };
 
   const toggleFolder = (path: string) => {
+    if (lock.current || recipients || !current()) return;
     setSelectedFolders((current) =>
       current.includes(path) ? current.filter((item) => item !== path) : [...current, path],
     );
@@ -114,46 +171,67 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
     navigate(`/invite/${encodeURIComponent(token)}`);
   };
 
-  const needsSpaceName = asksSpace && !joining;
+  const needsSpaceName = asksSpace && !created && !joining;
   const canFinish =
-    ready.length > 0 && (!asksSpace || (needsSpaceName && Boolean(spaceName.trim())));
+    ready.length > 0 && (!asksSpace || !!created || (needsSpaceName && Boolean(spaceName.trim())));
 
-  const finish = async () => {
-    if (!canFinish || finishing) return;
+  const complete = (destination?: string) => {
+    if (!current()) return;
+    const setup = useSetupStore.getState();
+    if (!setup.welcomed) setup.askTabSide();
+    setup.finishWelcome();
+    navigate(destination ?? from ?? routes.agents, { replace: true });
+  };
+
+  const finish = async (skip = false) => {
+    if (!canFinish || lock.current || !current()) return;
+    lock.current = true;
     setFinishing(true);
     setSpaceError("");
     try {
-      if (asksSpace) {
-        await createSpace({ name: spaceName.trim() });
+      let space = created;
+      if (asksSpace && !created) {
+        const result = await createSpace({ name: spaceName.trim() });
+        if (!current()) return;
+        space = result.space.id;
+        setCreated(space);
       }
-      const setup = useSetupStore.getState();
-      if (!setup.welcomed) setup.askTabSide();
-      setup.finishWelcome();
-
       const agents = usePersonalAgentsStore.getState();
-      await agents.load(agentAccountId()).catch(() => undefined);
-      const made = usePersonalAgentsStore.getState().agents;
-      const readyAgents = ready
-        .map((engine) => made.find((agent) => agent.engine === engine && agent.enabled))
-        .filter((agent): agent is NonNullable<typeof agent> => Boolean(agent));
+      const loaded = await agents.load(agentAccountId()).then(
+        () => true,
+        () => false,
+      );
+      if (!current()) return;
+      const readyAgents = loaded ? setupAgents(engines.current, space) : [];
       if (readyAgents[0]) {
         usePersonalAgentsStore.getState().select("global", readyAgents[0].id);
       }
-      if (selectedFolders.length && readyAgents.length) {
-        await Promise.all(
-          readyAgents.flatMap((agent) =>
-            selectedFolders.map((path) =>
-              disk.giveFolder({ agentId: agent.id, path }).catch(() => undefined),
-            ),
-          ),
-        );
-      }
-      navigate(from ?? routes.agents, { replace: true });
+      if (!skip && selectedFolders.length) setRecipients(readyAgents);
+      else complete();
     } catch (cause) {
       setSpaceError(
         cause instanceof Error ? cause.message : "The Space couldn't be made. Try again.",
       );
-      setFinishing(false);
+    } finally {
+      lock.current = false;
+      if (live.current) setFinishing(false);
+    }
+  };
+
+  const grant = async (requests: FolderApproval[]) => {
+    if (!requests.length || lock.current || !current()) return;
+    lock.current = true;
+    setFinishing(true);
+    try {
+      const remaining = await giveSelectedFolders(requests, current, () =>
+        setupAgents(engines.current, created),
+      );
+      if (!current()) return;
+      if (remaining.length) setFailed(remaining);
+      else complete();
+    } finally {
+      lock.current = false;
+      if (live.current) setFinishing(false);
     }
   };
 
@@ -165,18 +243,38 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
       current={0}
       title="Welcome to Misty"
       actions={
-        <Button variant="primary" disabled={!canFinish || finishing} onClick={() => void finish()}>
-          Done
-        </Button>
+        <>
+          {!!selectedFolders.length && (
+            <Button
+              variant="quiet"
+              disabled={!canFinish || finishing}
+              onClick={() => void finish(true)}
+            >
+              Skip folders
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={!canFinish || finishing}
+            onClick={() => void finish()}
+          >
+            {selectedFolders.length
+              ? needsSpaceName
+                ? "Create Space and review"
+                : "Review folder access"
+              : "Done"}
+          </Button>
+        </>
       }
     >
       <RowGroupStack>
-        {asksSpace ? (
+        {asksSpace && !created ? (
           <section aria-label="Space" className="grid min-w-0 gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <RowGroupLabel title="Space" />
               <Button
                 variant="quiet"
+                disabled={finishing}
                 onClick={() => {
                   setJoining((open) => !open);
                   setSpaceError("");
@@ -215,6 +313,7 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
                 <Input
                   autoFocus
                   aria-label="Space name"
+                  disabled={finishing}
                   maxLength={64}
                   value={spaceName}
                   placeholder="Space name"
@@ -246,9 +345,10 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
                 weight="medium"
                 tone="bright"
                 full
+                wrap
                 className="min-w-0 flex-1"
               >
-                Bring in your folders
+                Find recent folders. You choose which agents get access.
               </Text>
               <Button disabled={scanningFolders} onClick={() => void scanFolders()}>
                 Find folders
@@ -260,7 +360,7 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
                 <Folder aria-hidden="true" />
               </Text>
               <Text bare size="control" tone="muted" full className="min-w-0 flex-1">
-                No recent folders found
+                {scanError ? "Couldn’t find recent folders." : "No recent folders found"}
               </Text>
               <Button disabled={scanningFolders} onClick={() => void scanFolders()}>
                 Try again
@@ -285,6 +385,7 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
                 </Text>
                 <Button
                   variant="quiet"
+                  disabled={finishing}
                   onClick={() => {
                     setFoldersScanned(false);
                     setFolders([]);
@@ -330,6 +431,37 @@ function OnboardingView({ asksSpace }: { asksSpace: boolean }) {
             </>
           )}
         </RowGroupSection>
+        {recipients && (
+          <SetupFolderAccess
+            folders={selectedFolders}
+            agents={recipients}
+            busy={finishing}
+            failed={failed.map(({ agent, path }) => ({ name: agent.name, path }))}
+            onBack={() => {
+              if (!lock.current) {
+                setRecipients(undefined);
+                setFailed([]);
+              }
+            }}
+            onSkip={() => {
+              if (!lock.current) complete();
+            }}
+            onRetry={() => void (failed.length ? grant(failed) : finish())}
+            onGrant={(ids, writes) =>
+              void grant(
+                recipients
+                  .filter((agent) => ids.includes(agent.id))
+                  .flatMap((agent) => selectedFolders.map((path) => ({ agent, path, writes }))),
+              )
+            }
+          />
+        )}
+
+        <SetupSessionImport
+          ready={ready.length > 0}
+          disabled={finishing || !!recipients}
+          onOpenThread={(route) => complete(route)}
+        />
 
         <RowGroupSection title="Phone">
           <Surface tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">

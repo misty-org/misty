@@ -207,7 +207,7 @@ function CanvasRoom(props: {
         file={{ id: artifact.id, name: roomTitle(artifact.name) }}
         hostName="Misty"
         host={host}
-        importFormats={editable ? ["md", "html", "csv"] : []}
+        importFormats={editable ? ["md", "html", "csv", "drawio", "excalidraw", "xlsx", "ods"] : []}
       />
     </div>
   );

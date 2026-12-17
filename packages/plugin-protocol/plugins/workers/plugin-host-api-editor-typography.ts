@@ -1,0 +1,1 @@
+export const PLUGIN_EDITOR_TYPOGRAPHY_SINCE = '1.4.257'

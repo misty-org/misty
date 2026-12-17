@@ -79,3 +79,40 @@ it("opens the retired Scheduled link as Agents", () => {
     route: "/agents",
   });
 });
+
+it.each([
+  ["agent-tasks", "Tasks"],
+  ["agent-threads", "Agent threads"],
+  ["automations", "Automations"],
+  ["skills", "Skills"],
+])("separates %s from Projects and preserves scope", (tool, title) => {
+  const route = "/spaces/team/" + tool;
+  expect(workspaceSurfaceFromRoute(route)).toMatchObject({
+    surfaceId: "space",
+    groupKey: "space:team:" + tool,
+    instanceKey: "team:" + tool,
+    title,
+    route,
+  });
+});
+it("supports skills in personal mode", () => {
+  expect(workspaceSurfaceFromRoute("/home/skills")).toMatchObject({
+    groupKey: "app:skills",
+    title: "Skills",
+  });
+});
+
+it("identifies private draft records without displaying any draft data in tab metadata", () => {
+  const id = "438626b0-eb1a-4a11-85d6-fd6a2d8d7212";
+  expect(workspaceSurfaceFromRoute("/draft")).toMatchObject({
+    title: "Drafts",
+    surfaceId: "agents",
+  });
+  expect(workspaceSurfaceFromRoute("/draft/" + id)).toMatchObject({
+    title: "Local draft",
+    instanceKey: "draft:" + id,
+    groupKey: "app:drafts",
+  });
+  for (const suffix of ["/text", "?prompt=hello", "#title"])
+    expect(workspaceSurfaceFromRoute("/draft/" + id + suffix)).toBeNull();
+});

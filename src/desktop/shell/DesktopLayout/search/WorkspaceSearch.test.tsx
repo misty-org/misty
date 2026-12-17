@@ -4,15 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({
   searched: [] as string[],
+  commandMenu: vi.fn(),
+  shortcuts: new Map<string, () => unknown>(),
+  invoke: vi.fn(),
+  fileSearch: vi.fn(),
+  fileOpen: vi.fn(),
+  selected: vi.fn(),
   routes: [] as string[],
   asked: [] as [string, string][],
   found: [] as [string, string][],
 }));
 
+vi.mock("@/native/invoke", () => ({ invoke: calls.invoke }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/features/shortcuts", () => ({
   ShortcutText: () => null,
-  useShortcutHandler: () => undefined,
+  registerShortcutHandler: (id: string, fn: () => unknown) => {
+    calls.shortcuts.set(id, fn);
+    return () => calls.shortcuts.delete(id);
+  },
+  useShortcutHandler: (id: string, run: () => void) => {
+    if (id === "workspace.show_commands") calls.commandMenu.mockImplementation(run);
+  },
 }));
 vi.mock("@/features/commands", () => ({
   useCommands: () => [
@@ -73,10 +86,10 @@ vi.mock("@/features/agents", () => {
     },
     openAgentThread: vi.fn(),
     messageSearchText: (message: { content: string }) => message.content,
-    openFolderFile: vi.fn(),
+    openFolderFile: calls.fileOpen,
     readDeviceState: async () => null,
     requestChatFind: (chat: string, words: string) => calls.found.push([chat, words]),
-    searchFolderFiles: async () => [],
+    searchFolderFiles: calls.fileSearch,
     shortAgo: () => "1d",
     updateDeviceState: async () => ({}),
     usePersonalAgentsStore: store({ agents }),
@@ -106,6 +119,13 @@ vi.mock("@/features/spaces", () => {
 
 import { useSearchDialog } from "./search_store";
 import { WorkspaceSearch } from "./WorkspaceSearch";
+import { useFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
+import {
+  createLocalWorkspace,
+  updateLocalWorkspace,
+  workspacePath,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
+import type { WorkspaceView } from "@/features/app-windows";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -132,6 +152,10 @@ beforeEach(() => {
   calls.asked.length = 0;
   calls.found.length = 0;
   calls.searched.length = 0;
+  calls.invoke.mockReset();
+  calls.selected.mockClear();
+  calls.fileOpen.mockReset().mockReturnValue("/agents");
+  calls.fileSearch.mockReset().mockResolvedValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -143,6 +167,7 @@ afterEach(() => {
   act(() => useSearchDialog.getState().setOpen(false));
   act(() => root.unmount());
   host.remove();
+  useFileTarget.setState({ source: undefined });
   vi.useRealTimers();
 });
 
@@ -161,10 +186,49 @@ describe("search", () => {
     expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c1"]);
   });
 
+  it("opens the command-only launcher directly with the desktop command", async () => {
+    act(() => useSearchDialog.getState().setOpen(false));
+    act(() => {
+      calls.commandMenu();
+    });
+    await settle();
+    expect(useSearchDialog.getState().initial).toBe("/");
+    expect(rows()).toContain("Toggle theme");
+  });
+
   it("finds commands", async () => {
     type("/ dark");
     await settle();
     expect(rows()).toEqual(["Toggle theme"]);
+  });
+
+  it.each([
+    ["workflow definitions", "Open workflows", "?view=workflows"],
+    ["needs you", "Open workflows", "?view=workflows"],
+    ["schedule runs", "Schedule runs", "?view=runs"],
+    ["open schedules", "Open schedules", ""],
+  ])("opens %s from command search without starting a run", async (query, label, suffix) => {
+    type("/ " + query);
+    await settle();
+    const row = [...document.querySelectorAll<HTMLElement>(".misty-search-item")].find((item) =>
+      item.textContent?.includes(label),
+    );
+    expect(row).toBeTruthy();
+    act(() => row!.click());
+    expect(calls.routes).toEqual(["/spaces/s1/automations" + suffix]);
+    expect(calls.asked).toHaveLength(0);
+  });
+
+  it("opens the current Space's agent threads through the command palette", async () => {
+    type("/ agent threads");
+    await settle();
+    const row = [...document.querySelectorAll<HTMLElement>(".misty-search-item")].find((item) =>
+      item.textContent?.includes("Agent threads"),
+    );
+    expect(row).toBeTruthy();
+    act(() => row!.click());
+    expect(calls.routes).toEqual(["/spaces/s1/agent-threads"]);
+    expect(calls.asked).toHaveLength(0);
   });
 
   it("asks the usual agent from the results", async () => {
@@ -223,4 +287,165 @@ describe("search", () => {
     await settle();
     expect(calls.searched).toEqual(["launch email"]);
   });
+});
+
+function tab(id: string, title: string, route: string, lastFocusedAt = 2): WorkspaceView {
+  return {
+    id,
+    title,
+    route,
+    surfaceId: "space",
+    groupKey: "space:s1",
+    instanceKey: id,
+    sidebarVisible: true,
+    state: null,
+    createdAt: 1,
+    lastFocusedAt,
+  };
+}
+const windowScope = (space = "s1") =>
+  JSON.stringify(["alice", crypto.randomUUID(), "window", space]);
+function jump(scope: string, tabs: WorkspaceView[] = []) {
+  act(() =>
+    root.render(
+      <WorkspaceSearch
+        onOpen={calls.selected}
+        jump={{ scope, spaceId: "s1", current: "active", tabs }}
+      />,
+    ),
+  );
+}
+
+describe("Workbench Quick Open", () => {
+  it("shows scoped workspace names and skips archived or unrelated tabs without sending search terms", async () => {
+    const scope = windowScope();
+    const id = createLocalWorkspace(scope, { name: "Launch review", status: "todo" });
+    const archived = createLocalWorkspace(scope, { name: "Launch archive", status: "todo" });
+    updateLocalWorkspace(scope, archived, { archived: true });
+    createLocalWorkspace(windowScope(), { name: "Launch outside", status: "todo" });
+    jump(scope, [
+      tab("archive", "Launch stale", workspacePath("s1", archived)),
+      tab("outside", "Launch outside", "/spaces/s12/settings"),
+      tab("personal", "Launch personal", "/home"),
+    ]);
+    type("w: launch");
+    await settle();
+    expect(rows()).toEqual(["Launch review"]);
+    expect(calls.searched).toEqual([]);
+    expect(calls.fileSearch).not.toHaveBeenCalled();
+    act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+    expect(calls.routes).toEqual([workspacePath("s1", id)]);
+  });
+  it("rejects a mismatched Space while layout is settling", async () => {
+    const scope = windowScope("s2");
+    createLocalWorkspace(scope, { name: "Private note", status: "todo" });
+    jump(scope, [tab("private", "Private journal", "/spaces/s1/note")]);
+    type("w: private");
+    await settle();
+    expect(rows()).toEqual([]);
+    expect(calls.searched).toEqual([]);
+  });
+  it("switches to the exact last tab using its number without opening a duplicate", async () => {
+    const newest = tab("newest", "Second tab", "/spaces/s1/notes", 4);
+    jump(windowScope(), [
+      tab("old", "First tab", newest.route),
+      newest,
+      tab("active", "Current tab", "/spaces/s1/inbox", 20),
+    ]);
+    await settle();
+    expect(rows()).toContain("Second tab");
+    expect(rows()).not.toContain("Current tab");
+    act(() => {
+      calls.shortcuts.get("workspace.tab_1")?.();
+    });
+    expect(calls.selected).toHaveBeenCalledWith(newest);
+    expect(calls.routes).toEqual([]);
+    expect(calls.shortcuts.size).toBe(0);
+  });
+  it("switches search filters in place and suppresses underlying number commands", async () => {
+    jump(windowScope(), [tab("review", "Budget review", "/spaces/s1/notes")]);
+    type("budget");
+    act(() => document.querySelector<HTMLElement>("button[aria-label=Workspaces]")!.click());
+    expect(input().value).toBe("w:budget");
+    expect(document.activeElement).toBe(input());
+    act(() => {
+      calls.shortcuts.get("workspace.tab_1")?.();
+    });
+    expect(calls.selected).not.toHaveBeenCalled();
+    act(() => document.querySelector<HTMLElement>("button[aria-label=Commands]")!.click());
+    expect(input().value).toBe("/budget");
+    await settle();
+  });
+  it("searches already authorized local files with ~ and skips Space text requests", async () => {
+    calls.fileSearch.mockResolvedValue([
+      { name: "budget.txt", path: "/approved/budget.txt", rel: "budget.txt", match: 1 },
+    ]);
+    jump(windowScope());
+    type("~ budget");
+    await settle();
+    expect(rows()).toEqual(["budget.txt"]);
+    expect(calls.searched).toEqual([]);
+    act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+    expect(calls.fileOpen).toHaveBeenCalledWith("/approved/budget.txt");
+    expect(calls.routes).toEqual(["/agents"]);
+  });
+});
+
+it("opens a relative path, line and column in the focused worktree, keeping the query local", async () => {
+  const scope = windowScope();
+  const id = createLocalWorkspace(scope, { name: "Fix", status: "todo" });
+  const open = vi.fn();
+  const source = {
+    id,
+    scope,
+    account: "alice",
+    viewId: "active",
+    root: "/approved/trees/feature",
+    recent: () => ["src/WorkspaceList.tsx", "missing/WorkspaceList.tsx"],
+    open,
+  };
+  calls.invoke.mockResolvedValue([{ rel: "src/WorkspaceList.tsx", isDir: false }]);
+  act(() => useFileTarget.setState({ source }));
+  jump(scope, [tab("active", "Fix", workspacePath("s1", id))]);
+  type("~ work list:38:7");
+  await settle();
+  expect(calls.invoke).toHaveBeenCalledWith("project_file_index", {
+    account: "alice",
+    path: source.root,
+    workspaceRoot: source.root,
+  });
+  expect(rows().filter((name) => name === "WorkspaceList.tsx")).toHaveLength(1);
+  expect(document.body.textContent).toContain("Recent files");
+  expect(calls.searched).toEqual([]);
+  act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+  expect(open).toHaveBeenCalledExactlyOnceWith({
+    relative: "src/WorkspaceList.tsx",
+    line: 38,
+    column: 7,
+  });
+  expect(calls.routes).toEqual([]);
+  expect(calls.fileOpen).not.toHaveBeenCalled();
+});
+
+it("cannot reuse a file target from a background pane, account or Space", async () => {
+  const scope = windowScope();
+  const id = createLocalWorkspace(scope, { name: "Fix", status: "todo" });
+  const source = {
+    id,
+    scope,
+    account: "alice",
+    viewId: "active",
+    root: "/approved/project",
+    recent: () => [],
+    open: vi.fn(),
+  };
+  calls.invoke.mockResolvedValue([{ rel: "private.txt", isDir: false }]);
+  jump(scope, [tab("active", "Fix", workspacePath("s1", id))]);
+  for (const patch of [{ viewId: "other" }, { account: "other" }, { scope: windowScope("s2") }]) {
+    act(() => useFileTarget.setState({ source: { ...source, ...patch } }));
+    type("~ private");
+    await settle();
+    expect(rows()).not.toContain("private.txt");
+    expect(calls.invoke).not.toHaveBeenCalledWith("project_file_index", expect.anything());
+  }
 });

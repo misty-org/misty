@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "plugin-bridge",
+  "description": "Isolated plugin child webviews may call only the narrow plugin-bridge command",
+  "platforms": [
+    "macOS",
+    "windows"
+  ],
+  "webviews": [
+    "misty-plugin-*"
+  ],
+  "remote": {
+    "urls": [
+      "misty-plugin://*/*",
+      "http://misty-plugin.*.localhost/*"
+    ]
+  },
+  "permissions": [
+    "plugin-bridge:default"
+  ]
+}

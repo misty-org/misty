@@ -9,9 +9,8 @@ import {
   notify,
   type RowState,
 } from "@misty/ui";
-import { sendRealtimeMessage } from "@/api/realtime/realtime_extras";
 import { useUserStore } from "@/features/account/core";
-import { useHostedRunsStore } from "@/features/agents";
+import { stopCoreTask, useHostedRunsStore } from "@/features/agents";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { hubAPI, type SpaceHubMessage } from "./hub_api";
@@ -107,7 +106,11 @@ export function HubTaskList({
                           icon={Square}
                           onClick={(event) => {
                             event.stopPropagation();
-                            sendRealtimeMessage({ type: "agent_stop", thread_id: task.threadId });
+                            stopCoreTask(
+                              { spaceId, channelId: task.channelId, threadId: task.threadId },
+                              task.taskId,
+                              task.requesterUserId,
+                            );
                           }}
                         >
                           Stop

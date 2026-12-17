@@ -4,7 +4,7 @@ export function AppLogo({
   app,
   name,
   logo,
-  size = 24,
+  size,
 }: {
   app: string;
   name?: string;

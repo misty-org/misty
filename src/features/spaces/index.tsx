@@ -7,7 +7,7 @@ export * from "./list/use_spaces_store";
 export { useSpacesConnection, type SpacesConnection } from "./list/spaces_connection";
 export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemption";
 
-export { SpaceChatPanel } from "./chat/SpaceChatPanel";
+export { SpaceChatPanel, getPanelConversation } from "./chat/SpaceChatPanel";
 
 export { handoffGateway } from "./handoffs/handoff_gateway";
 export { artifactGateway } from "./artifacts/artifact_gateway";
@@ -114,17 +114,27 @@ export { conversationName, directPeer } from "./chat/sidebar/conversation_groups
 export { channelAudience, channelMode, isPrivateAudience } from "./api/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
+export { useProjectListResource } from "./tasks/use_tasks";
+export { ProjectDiffsView } from "./tasks/ProjectDiffsView";
+export { followProjectCheckouts, useProjectRepositoryStore } from "./tasks/project_repository_store";
+export type { SpaceProject } from "./tasks/task_types";
+export {
+  createHubWorkspace,
+  selectHubWorkspace,
+  useHubWorkspaces,
+} from "./hub/workspace_navigation";
 export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
 export {
   agentReadiness,
   agentRequests,
   chatAiSurface,
   mentionRunAsks,
-  mentionRunner,
+  teamHandoff,
 } from "./chat/chat_agent_ports";
 export { useMentionRunAsks } from "./chat/MentionRunAsks";
 export { useAgentsNotReady } from "./chat/hooks/use_agents_not_ready";
-export { expectOwnMentions, runOwnMentions } from "./chat/mention_runs";
+export { beginTeamHandoff } from "./chat/mention_runs";
+export { WorkbenchHandoff } from "./chat/WorkbenchHandoff";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
 export { spaceAgentsPath, spaceHubPath } from "./routes/space_route";
@@ -136,6 +146,7 @@ export type {
   ChannelKind,
   Space,
   SpaceConversation,
+  SpaceEvent,
   SpaceMember,
   SpaceThread,
 } from "./api/dto/entities";
@@ -154,6 +165,8 @@ export {
 } from "./settings/space_security";
 export {
   agentChannelPagePort,
+  desktopHubPort,
+  computerKitPort,
   blankOfficeFilesPort,
   nativeEditorsPort,
   openAgentThreadPort,
@@ -171,3 +184,11 @@ export {
   scribeRealtimeUrl,
   voiceKeyAPI,
 } from "./hub/voice_tokens";
+
+export { projectRepositoryPort } from "./tasks/project_ports";
+export { WorkbenchTasksPage } from "./tasks/WorkbenchTasksPage";
+export { SourceControlSection } from "./tasks/SourceControlSection";
+export { ArchivedThreadsSection } from "./hub/ArchivedThreadsSection";
+export { WorkbenchThreadsPage } from "./hub/WorkbenchThreadsPage";
+export { useDashboardThreads } from "./hub/dashboard_threads";
+export { WorkbenchAutomationsPage } from "./hub/WorkbenchAutomationsPage";

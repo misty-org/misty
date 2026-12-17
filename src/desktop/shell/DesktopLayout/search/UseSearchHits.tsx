@@ -61,6 +61,7 @@ interface SearchContext {
   openTab(route: string): void;
   openIn(route: string, place: OpenIn): void;
   places: SearchPlace[];
+  quickHits?: readonly SearchHit[];
 }
 
 interface SearchResults {
@@ -99,7 +100,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
     if (typed) {
       for (const place of places) {
-        const match = matchScore(place.label, words);
+        const match = fieldScore(words,place.label,...(place.keywords??[]));
         if (!match) continue;
         hits.push({
           id: `place:${place.id}`,
@@ -153,6 +154,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
     for (const channel of Object.values(channels)) {
       if (personalId && channel.place.spaceId === personalId) continue;
+      if (spaceId && channel.place.spaceId !== spaceId) continue;
       const agent = agentOf(channel.place.agentId);
       if (!agent) continue;
       for (const thread of channel.threads) {
@@ -347,6 +349,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const asking = Boolean(query.ask);
   const { remote, remoteKey } = useRemoteHits({
     spaceId,
+    filesOnly: kind === "files",
     words,
     asking,
     openRoute,
@@ -391,7 +394,11 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
   const hits = useMemo(() => {
     const now = Date.now();
-    const found = [...local, ...(remote.key === remoteKey ? remote.hits : [])];
+    const found = [
+      ...(context.quickHits ?? []),
+      ...local,
+      ...(remote.key === remoteKey ? remote.hits : []),
+    ];
     const best = new Map<string, SearchHit>();
     for (const hit of found) {
       const known = best.get(hit.id);
@@ -428,7 +435,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
       ...ranked,
       ...doing.filter((hit) => hit.match < 10),
     ];
-  }, [local, remote, remoteKey, kind, uses, words, actions, context.here]);
+  }, [local, remote, remoteKey, kind, uses, words, actions, context.here, context.quickHits]);
 
   return {
     hits,

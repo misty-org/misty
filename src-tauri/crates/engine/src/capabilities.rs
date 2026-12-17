@@ -416,6 +416,13 @@ fn grok() -> Capabilities {
     caps
 }
 
+fn gemini() -> Capabilities {
+    let mut caps = ACP_GENERIC;
+    caps.turns.supports_native_resume = true;
+    caps.planning.supports_structured_questions = false;
+    caps
+}
+
 fn agy() -> Capabilities {
     let mut caps = ACP_GENERIC;
     caps.sessions.supports_model_switch_in_session = true;
@@ -445,6 +452,7 @@ impl Capabilities {
             EngineKind::Acp(AcpFlavor::Generic) => ACP_GENERIC,
             EngineKind::Acp(AcpFlavor::Grok) => grok(),
             EngineKind::Acp(AcpFlavor::Agy) => agy(),
+            EngineKind::Acp(AcpFlavor::Gemini) => gemini(),
             EngineKind::Acp(AcpFlavor::OpenCode) => named_acp(true, true),
             EngineKind::Acp(AcpFlavor::Cursor) => named_acp(true, true),
             EngineKind::Acp(AcpFlavor::Kiro) => named_acp(true, false),

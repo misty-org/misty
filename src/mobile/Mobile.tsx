@@ -63,6 +63,7 @@ import { useMobileSpaceAgents } from "@/mobile/shell/space_agents";
 import { MobileAuthFlow } from "@/mobile/screens/account/MobileAuthFlow";
 import { MobileSignInSheet } from "@/mobile/screens/account/MobileSignInSheet";
 import { AgentChannelScreen } from "@/mobile/screens/agents/AgentChannelScreen";
+import { useMobileAgentThreadsStore } from "@/mobile/screens/agents/mobile_agent_threads";
 import { ChannelScreen } from "@/mobile/screens/chat/ChannelScreen";
 import { ComputersScreen } from "@/mobile/screens/computers/ComputersScreen";
 import { PersonScreen } from "@/mobile/screens/people/PersonScreen";
@@ -72,7 +73,9 @@ import { SpaceSettingsScreen } from "@/mobile/screens/spaces/SpaceSettingsScreen
 import { SpacesScreen } from "@/mobile/screens/spaces/SpacesScreen";
 import { YouScreen } from "@/mobile/screens/you/YouScreen";
 
-agentChannelPagePort.provide(({ channel }) => <AgentChannelScreen conversation={channel} />);
+agentChannelPagePort.provide(({ channel, threadId }) => (
+  <AgentChannelScreen conversation={channel} threadId={threadId} />
+));
 
 const EMPTY_MOBILE_ATTENTION = { bySpace: new Map() };
 
@@ -193,6 +196,7 @@ function MobileLayout() {
     if (signedIn.current && signedIn.current !== id) {
       useMobileNavigation.getState().reset();
       useMobileSpaceAgents.getState().reset();
+      useMobileAgentThreadsStore.getState().reset();
     }
     signedIn.current = id;
   }, [user?.id]);

@@ -118,9 +118,74 @@ it("a retried call waits for the children it already started", async () => {
   expect(run.created).toHaveLength(1);
 });
 
-it("a sub-agent can't start its own", async () => {
+it("a legacy sub-agent without native approval can't start its own", async () => {
   await noteRunOwner("parent", { account: "me", conversationId: "", parentRunId: "root" });
   await expect(call("agent.delegate", { tasks: [{ goal: "a" }], browser: false })).rejects.toThrow(
     "Sub-agents can't",
   );
+});
+
+it("validates engine and model identifiers before launching any tasks", async () => {
+  for (const choice of [
+    { engine: "" },
+    { engine: "codex --flag" },
+    { engine: ["codex"] },
+    { model: null },
+    { model: "--unsafe" },
+    { model: "x".repeat(201) },
+    { model: "not a model" },
+  ]) {
+    await expect(
+      call("agent.delegate", { tasks: [{ goal: "first" }, { goal: "second", ...choice }] }),
+    ).rejects.toBeInstanceOf(LocalToolRejected);
+  }
+  expect(run.created).toHaveLength(0);
+});
+
+it("merges concurrent appends, refreshes without losing siblings, and preserves settled results", async () => {
+  const { childrenOf, saveChildren } = await import("./delegation_tools");
+  const { rows, beforeSwap } = await import("./run-state/fake_misty_db.test_support");
+  const child = {
+    callId: "first",
+    runId: "one",
+    taskIndex: 0,
+    goal: "goal",
+    state: "running",
+    answer: "",
+    error: "",
+  };
+  const second = { ...child, callId: "second", runId: "two" };
+  beforeSwap.hook = () => {
+    rows.set("me/run/delegation:parent", JSON.stringify({ children: [second] }));
+  };
+  expect(await saveChildren("me", "parent", [child])).toEqual([second, child]);
+  const settled = { ...child, state: "completed", answer: "done" };
+  await Promise.all([
+    saveChildren("me", "parent", [settled]),
+    saveChildren("me", "parent", [{ ...second, state: "failed", error: "bad" }]),
+  ]);
+  await saveChildren("me", "parent", [second, child]);
+  expect(await childrenOf("me", "parent")).toEqual([
+    { ...second, state: "failed", error: "bad" },
+    settled,
+  ]);
+  await expect(saveChildren("me", "parent", [{ ...child, runId: "other" }])).rejects.toThrow(
+    "already started",
+  );
+});
+
+it("deduplicates concurrent retries while separate calls remain independent", async () => {
+  run.follow.mockResolvedValue({ state: "completed", events: [] });
+  const batch = { tasks: [{ goal: "same" }], browser: false };
+  await Promise.all([
+    call("agent.delegate", batch),
+    call("agent.delegate", batch),
+    call("agent.delegate", { tasks: [{ goal: "separate" }], browser: false }, "other"),
+  ]);
+  expect(run.created.map((row) => row.idempotencyKey).sort()).toEqual([
+    "delegate:parent:call:0",
+    "delegate:parent:other:0",
+  ]);
+  const result = (await call("agent.wait", {})) as { subagents: { goal: string }[] };
+  expect(result.subagents.map((row) => row.goal).sort()).toEqual(["same", "separate"]);
 });

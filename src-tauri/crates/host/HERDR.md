@@ -1,8 +1,8 @@
 # Herdr in Misty's agents host
 
 Misty's agents host (`misty-agents host`) is based on [Herdr](https://github.com/herdrdev/herdr) (Apache-2.0),
-copied at commit `fc0f99a5c54e40e60270c4f91c20ebaef03bb924` (2026-12-05, Herdr 0.9.5). Herdr's own server is its
-whole TUI, so only its leaf modules are copied, into `herdr/`, and the host's server, protocol and model are
+copied at commit `fc0f99a5c54e40e60270c4f91c20ebaef03bb924` (2026-12-05, Herdr 0.9.5). The complete TUI lives in [packages/terminal-tui](../../../packages/terminal-tui/README.md).
+The host separately imports leaf modules into `herdr/`. Its server, protocol and model are
 Misty's own (`server.rs`, `peer.rs`, `outbox.rs`, and `crates/protocol`). Every copied file starts with a
 header naming its Herdr path and what Misty changed; `NOTICE` credits Herdr. When Herdr is updated, diff each
 Herdr path below against its new version and carry the change over.
@@ -24,7 +24,7 @@ Building `ghostty-vt` needs Zig 0.16.0: `brew install zig@0.16` (keg-only); the 
 `tasks/agents_program.ts` and misty-cli's hooks set to `$(brew --prefix zig@0.16)/bin/zig`. The first
 build needs network, for Zig to fetch its packages.
 
-## Substitutions for cut Herdr modules
+## Substitutions inside the agents host
 
 | Herdr module | Stands in | Why |
 | --- | --- | --- |
@@ -47,8 +47,8 @@ are wired into `terminals.rs`, with terminal agent transition alerts routed thro
 with optional `ForwardAgent` (`crates/protocol/remote.rs`). `api.rs` covers terminal state waits,
 terminal event subscriptions, schema export, and external status reporting (`crates/host/SKILL.md`).
 `plugins.rs` runs Herdr-manifest-compatible plugins in isolated subprocesses over JSON-RPC stdio.
-`herdr/pty` remains available beside `portable-pty`, and Herdr's standalone TUI layout/renderer is
-intentionally omitted in favor of Misty's native Terminal pane.
+`herdr/pty` remains available beside `portable-pty`. The host runs the bundled `misty-tui` in a
+private PTY. The TUI owns layout and rendering. Ordinary shell tabs remain independently available.
 
 ## Copied files
 

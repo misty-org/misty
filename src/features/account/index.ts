@@ -22,7 +22,9 @@ export { useNativeSessionStore } from "./native-session";
 export { AccountRemovalSection, AccountSection } from "./settings/AccountSection";
 export { PasswordSection } from "./settings/PasswordSection";
 export { ServerSection } from "./settings/ServerSection";
-export { ComputersSection } from "./settings/ComputersSection";
+export { ComputersSection, LiveHostDialog } from "./settings/ComputersSection";
+export { RemoteAccessRows } from "./settings/RemoteAccessRows";
+export { ConnectedAgentsSection } from "./settings/ConnectedAgentsSection";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
   activeHostOf,
@@ -70,6 +72,7 @@ export {
 export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
 export { openDeviceApproval } from "./devices/device_approval_store";
+export { deviceCodeFromLink } from "./devices/device_code";
 export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
 export { SecurityNotices } from "./SecurityNotices";
 export { accountResets, deviceDataErasers } from "./account_seams";

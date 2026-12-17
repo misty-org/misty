@@ -1,4 +1,4 @@
-import { joinAsAgent, type AgentInRoom } from "@misty/sdk";
+import { decodeToolInput, joinAsAgent, type AgentInRoom } from "@misty/sdk";
 import type * as Y from "yjs";
 import { LocalToolRejected, type LocalToolHandler } from "@/features/agents";
 import { invoke } from "@/native";
@@ -165,12 +165,23 @@ export function serveJsonRoomTools(
   }[],
   handlers: Record<string, LocalToolHandler>,
 ): () => void {
-  const named = Object.fromEntries(
-    Object.entries(handlers).map(([name, handler]) => [
-      `app.${kind.appId}.${name.replace(/[^A-Za-z0-9_-]/g, "_")}`,
-      handler,
-    ]),
-  );
+  const named: Record<string, LocalToolHandler> = {};
+  for (const { name, inputSchema } of definitions) {
+    const handler = handlers[name];
+    if (!handler) continue;
+    named[`app.${kind.appId}.${name.replace(/[^A-Za-z0-9_-]/g, "_")}`] = (request) => {
+      let input;
+      try {
+        input = decodeToolInput(request.input, inputSchema);
+      } catch (error) {
+        throw new LocalToolRejected(
+          "invalid_request",
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+      return handler({ ...request, input });
+    };
+  }
   const stopServing = serveAppTools();
   registerStandbyTools(named);
   void invoke("space_apps_describe", {

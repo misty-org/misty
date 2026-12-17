@@ -8,7 +8,7 @@ import {
   ToolSuspense,
   PaneLoading,
 } from "@misty/ui";
-import { useWorkspaceViewTitle } from "@/features/app-windows";
+import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
 import { useSpaceConversations, watchVoicePresence } from "@/features/spaces";
 import { useSignedInUserId } from "@/shared/lib/signed_in_account";
 import { useCallStore } from "./call_store";
@@ -30,6 +30,7 @@ export function VoiceChannelPage({
   workspaceTabId?: string;
 }) {
   const { conversations } = useSpaceConversations(spaceId);
+  const shown = useWorkspaceViewShown();
   const name = conversations.find((item) => item.id === channelId)?.title ?? "Voice channel";
   const userId = useSignedInUserId();
   const here = useCallStore(
@@ -54,7 +55,7 @@ export function VoiceChannelPage({
   }, [spaceId, channelId]);
 
   const join = (start: { video: boolean; muted: boolean }) => {
-    if (!userId || joiningRef.current) return;
+    if (!shown || !userId || joiningRef.current) return;
     joiningRef.current = true;
     lastStart.current = start;
     setJoining(true);
@@ -67,7 +68,7 @@ export function VoiceChannelPage({
   };
 
   return (
-    <FramedPage header={<ChannelHeader icon={Volume2} name={name} />}>
+    <FramedPage toolbar={<ChannelHeader icon={Volume2} name={name} />}>
       {here && ready ? (
         fullscreen ? null : (
           <ToolSuspense label="Opening the call" what="the call">
@@ -86,9 +87,15 @@ export function VoiceChannelPage({
             onClick: () => join(lastStart.current),
           }}
         />
-      ) : (
-        <VoiceLobby spaceId={spaceId} channelId={channelId} title={name} onJoin={join} />
-      )}
+      ) : shown ? (
+        <VoiceLobby
+          key={JSON.stringify([spaceId, channelId])}
+          spaceId={spaceId}
+          channelId={channelId}
+          title={name}
+          onJoin={join}
+        />
+      ) : null}
     </FramedPage>
   );
 }

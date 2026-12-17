@@ -1,6 +1,7 @@
 use crate::browser::*;
 
 pub(crate) fn close_account_views(app: &AppHandle) -> Result<(), String> {
+    super::create::private_profiles::drop_window(app, None);
     let state = app.state::<BrowserSessionState>();
     let mut ids: HashSet<String> = state
         .sessions

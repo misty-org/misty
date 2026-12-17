@@ -8,6 +8,7 @@ import {
 } from "@/features/app-windows";
 import { useCallback, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useTabNavigationCommands } from "./use_tab_navigation_commands";
 import { openNewTab } from "./space_navigation";
 
 export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) {
@@ -39,6 +40,7 @@ export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) 
     [location.pathname, location.search, navigate],
   );
 
+  useTabNavigationCommands(openSelectedTab);
   useShortcutHandler("workspace.close_tab", closeActiveTab, canCloseActiveTab);
   useShortcutHandler(
     "workspace.reopen_tab",

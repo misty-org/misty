@@ -138,7 +138,7 @@ pub fn support(
             | AcpFlavor::Muse
             | AcpFlavor::Fx,
         ) => true,
-        EngineKind::Acp(AcpFlavor::Grok) => false,
+        EngineKind::Acp(AcpFlavor::Grok | AcpFlavor::Gemini) => false,
         EngineKind::Acp(AcpFlavor::Generic) => acp_accept_edits_id(acp_modes).is_some(),
     };
     let auto_mode = match engine {
@@ -153,11 +153,12 @@ pub fn support(
             | AcpFlavor::Muse
             | AcpFlavor::Fx,
         ) => true,
-        EngineKind::Acp(AcpFlavor::Grok) => false,
+        EngineKind::Acp(AcpFlavor::Grok | AcpFlavor::Gemini) => false,
         EngineKind::Acp(AcpFlavor::Generic) => acp_modes.iter().any(|id| id == "auto"),
     };
-    let plan = caps.planning.emits_proposed_plan;
-    let full_access = sandboxed && !matches!(engine, EngineKind::Acp(AcpFlavor::Generic));
+    let plan = caps.planning.emits_proposed_plan && engine != EngineKind::GEMINI;
+    let full_access =
+        sandboxed && !matches!(engine, EngineKind::Acp(AcpFlavor::Generic | AcpFlavor::Gemini));
     let mut offered = vec![MistyMode::Supervised];
     if accept_edits {
         offered.push(MistyMode::AcceptEdits);
@@ -258,6 +259,10 @@ pub fn native(
             always_approve: mode == MistyMode::FullAccess,
             plan: mode == MistyMode::Plan,
         },
+        EngineKind::Acp(AcpFlavor::Gemini) if mode == MistyMode::Supervised => NativeMode::Acp {
+            mode_id: Some(owned("default")),
+        },
+        EngineKind::Acp(AcpFlavor::Gemini) => return None,
         EngineKind::Acp(AcpFlavor::Agy) => {
             let id = match mode {
                 MistyMode::Supervised => "default",

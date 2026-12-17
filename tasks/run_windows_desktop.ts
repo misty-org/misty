@@ -1,18 +1,13 @@
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { constants, copyFileSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 export function prepareDevelopmentCopy(binary: string) {
-  const directory = join(dirname(binary), "misty-dev-run");
-  mkdirSync(directory, { recursive: true });
-  for (const entry of readdirSync(directory)) {
-    try {
-      rmSync(join(directory, entry), { force: true });
-    } catch {
-    }
-  }
-  const executable = join(directory, `misty-desktop-${process.pid}.exe`);
-  copyFileSync(binary, executable);
+  // Keep Cargo's output unlocked while the app runs. The worker resolver and
+  // host peer check both require the desktop to sit beside its sidecars.
+  const executable = join(dirname(binary), `misty-desktop-${process.pid}-${randomUUID()}.exe`);
+  copyFileSync(binary, executable, constants.COPYFILE_EXCL);
   return executable;
 }
 
@@ -27,6 +22,13 @@ if (process.argv[1] && basename(process.argv[1]) === "run_windows_desktop.ts") {
       throw new Error("The Misty development runner only runs misty-desktop.exe.");
     }
     const copy = prepareDevelopmentCopy(binary);
+    process.once("exit", () => {
+      try {
+        rmSync(copy, { force: true });
+      } catch {
+        // Windows may still hold a handle if the runner was interrupted.
+      }
+    });
     const child = spawn(copy, args, { stdio: "inherit" });
     const stop = () => {
       if (child.pid)
@@ -35,7 +37,10 @@ if (process.argv[1] && basename(process.argv[1]) === "run_windows_desktop.ts") {
     process.on("SIGINT", stop);
     process.on("SIGTERM", stop);
     process.on("exit", stop);
-    child.on("exit", (code) => process.exit(code ?? 1));
+    child.on("exit", (code) => {
+      process.removeListener("exit", stop);
+      process.exit(code ?? 1);
+    });
     child.on("error", (error) => {
       console.error(error.message);
       process.exit(1);

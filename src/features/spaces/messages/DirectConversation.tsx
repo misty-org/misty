@@ -1,39 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Paperclip, Search, SmilePlus, Users, X } from "lucide-react";
+import { Paperclip, Reply, Search, Smile, Users, X } from "lucide-react";
 import {
-  FramedBar,
+  ChannelHeader,
+  ChannelWelcome,
   FramedPage,
   Button,
-  ChannelMessage,
-  ChannelMessageText,
-  ChannelReactions,
+  ComposerDock,
+  ComposerStatusRow,
+  composerScrollClass,
+  cn,
   EmptyState,
   IconButton,
   MessageComposer,
   MessageComposerSend,
   PaneLoading,
-  ReactionChip,
   SearchField,
+  Separator,
   Text,
   notify,
 } from "@misty/ui";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { useMemberPicture } from "@/features/spaces/members/member_pictures";
-import { downloadProtectedFile } from "@/features/spaces/api/protected_download";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { insertEmoji } from "@/features/spaces/chat/emoji/insert_emoji";
+import { DirectMessageRow } from "./DirectMessageRow";
+import { FriendFace } from "./FriendFace";
 import {
   directName,
-  directPath,
   mergeMessages,
   socialAPI,
   type ChatPage,
-  type ChatPost,
   type Direct,
-  type DirectSend,
   type Friend,
 } from "./social_api";
 import { refreshDirectory, useDirectory } from "./social_directory";
 import { PickAttachment, ConversationMembers } from "./DirectOptions";
+import { useDirectDraft } from "./use_direct_draft";
 
 interface Props {
   dm: Direct;
@@ -45,130 +45,37 @@ interface Props {
 
 const failed = () =>
   notify({ message: "That didn’t go through. Check your access and try again.", tone: "error" });
-const formatter = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-  month: "short",
-  day: "numeric",
-});
-
-function Post({
-  dm,
-  post,
-  me,
-  refresh,
-}: {
-  dm: Direct;
-  post: ChatPost;
-  me: string;
-  refresh: () => void;
-}) {
-  const person = dm.members.find((p) => p.user_id === post.sender_user_id);
-  const url = useMemberPicture(person?.user_id ?? "", person?.avatar_version ?? 0);
-  const name = person?.username ?? "Former member";
-  const [adding, setAdding] = useState(false);
-  const [pending, setPending] = useState(false);
-  const emoji = [...new Set((post.reactions ?? []).map((r) => r.emoji))];
-  async function toggle(value: string) {
-    if (pending) return;
-    setPending(true);
-    try {
-      await socialAPI.react(
-        dm.id,
-        post.id,
-        value,
-        !!post.reactions?.some((r) => r.user_id === me && r.emoji === value),
-      );
-      setAdding(false);
-      refresh();
-    } catch {
-      failed();
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
-    <ChannelMessage
-      avatar={<ChatAvatar id={post.sender_user_id} name={name} size="lg" src={url ?? undefined} />}
-      name={name}
-      time={formatter.format(new Date(post.created_at))}
-      dateTime={post.created_at}
-      after={
-        <>
-          {post.attachments?.map((file) => (
-            <Button
-              key={file.id}
-              size="sm"
-              variant="secondary"
-              onClick={() =>
-                void downloadProtectedFile(
-                  directPath(dm.id) + "/attachments/" + encodeURIComponent(file.id),
-                  file.name,
-                  { cache: "no-store" },
-                ).catch(failed)
-              }
-            >
-              <Paperclip />
-              {file.name}
-            </Button>
-          ))}
-          <ChannelReactions
-            add={
-              <IconButton label="React" onClick={() => setAdding((v) => !v)}>
-                <SmilePlus />
-              </IconButton>
-            }
-          >
-            {emoji.map((value) => (
-              <ReactionChip
-                key={value}
-                emoji={value}
-                count={post.reactions?.filter((r) => r.emoji === value).length ?? 0}
-                mine={post.reactions?.some((r) => r.user_id === me && r.emoji === value)}
-                disabled={pending}
-                onToggle={() => void toggle(value)}
-              />
-            ))}
-            {adding &&
-              ["👍", "❤️", "😂", "🎉", "👀"].map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant="quiet"
-                  disabled={pending}
-                  onClick={() => void toggle(value)}
-                >
-                  {value}
-                </Button>
-              ))}
-          </ChannelReactions>
-        </>
-      }
-    >
-      <ChannelMessageText>{post.body}</ChannelMessageText>
-    </ChannelMessage>
-  );
-}
-
 export function DirectConversation({ dm, me, friends, focused, close }: Props) {
   const name = directName(dm, me);
   const [query, setQuery] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [search, setSearch] = useState(false);
   const [members, setMembers] = useState(false);
   const [files, setFiles] = useState(false);
-  const [attachment, setAttachment] = useState<Artifact>();
-  const [draft, setDraft] = useState("");
+  const {
+    text: draft,
+    setText: setDraft,
+    attachment,
+    setAttachment,
+    sending,
+    unsure,
+    reply,
+    setReply,
+    error: validationMessage,
+    beginSend,
+  } = useDirectDraft(me, dm.id);
   const [page, setPage] = useState<ChatPage>();
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [sending, setSending] = useState(false);
-  const [unsure, setUnsure] = useState<DirectSend>();
   const revision = useDirectory((s) => s.revision);
   const [visible, setVisible] = useState(document.visibilityState === "visible");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const requestId = useRef(0);
+  const [firstUnread] = useState(() => (dm.read_seq < dm.last_seq ? dm.read_seq + 1 : null));
   const lastRead = useRef(dm.read_seq);
   const active = focused && visible;
   const refresh = () => setRetry((n) => n + 1);
@@ -180,6 +87,7 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
   useEffect(() => {
     if (!active) {
       setPage(undefined);
+      setEmojiOpen(false);
       return;
     }
     const request = ++requestId.current;
@@ -270,54 +178,55 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
     }
   }
   async function send() {
-    if (sending || (!draft.trim() && !attachment) || !active) return;
-    const message = unsure ?? {
-      body: draft.trim(),
-      client_nonce: crypto.randomUUID(),
-      attachments: attachment
-        ? [{ artifact_id: attachment.id, version: attachment.current_version }]
-        : [],
-    };
-    setSending(true);
+    if (!active || !page || error) return;
+    const request = beginSend();
+    if (!request) return;
     try {
-      const saved = await socialAPI.send(dm.id, message);
-      setDraft("");
-      setAttachment(undefined);
-      setUnsure(undefined);
+      const saved = await socialAPI.send(dm.id, request.message);
+      if (!request.finish(true)) return;
       atEnd.current = true;
       setPage((prev) => ({ ...prev, messages: mergeMessages(prev?.messages ?? [], [saved]) }));
       void refreshDirectory();
     } catch {
-      setUnsure(message);
-      failed();
-    } finally {
-      setSending(false);
+      if (request.finish(false)) failed();
     }
   }
   function changeQuery(next: string) {
+    // Toggling search with an empty query does not trigger a reload.
+    if (query === next) return;
     setQuery(next);
     setPage(undefined);
     setError("");
     atEnd.current = true;
   }
+  const peer =
+    dm.kind === "direct"
+      ? (dm.members.find((person) => person.user_id !== me) ?? dm.members[0])
+      : undefined;
   const deliveryStatus =
     attachment || unsure ? (
       <>
         {attachment && (
-          <div className="flex items-center gap-1">
-            <Text size="meta" wrap>
-              {attachment.name} (v{attachment.current_version}) will be copied for everyone in{" "}
-              {name}
-              {dm.kind === "group" ? ", including future members" : ""}. Revoking Library access
-              won’t remove this copy.
-            </Text>
+          <div className="flex items-start gap-1">
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <Text size="meta" weight="semibold" full className="min-w-0">
+                  {attachment.name}
+                </Text>
+                <Text size="meta" tone="muted" className="shrink-0">
+                  v{attachment.current_version}
+                </Text>
+              </div>
+              <Text size="meta" wrap>
+                {dm.kind === "group"
+                  ? "Everyone in this group, including future members, keeps a copy even if you revoke Library access."
+                  : "Everyone in this chat keeps a copy even if you revoke Library access."}
+              </Text>
+            </div>
             <IconButton
               label="Remove file"
               disabled={sending}
-              onClick={() => {
-                setAttachment(undefined);
-                setUnsure(undefined);
-              }}
+              onClick={() => setAttachment(undefined)}
             >
               <X />
             </IconButton>
@@ -326,47 +235,70 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
         {unsure && <Text wrap>Send unconfirmed. Retry to check delivery.</Text>}
       </>
     ) : undefined;
+  const quiet = Boolean(page && !page.messages.length && !query);
   return (
     <FramedPage
       toolbar={
-        <FramedBar
-          start={
-            <Text size="page" weight="semibold">
-              {name}
-            </Text>
+        <ChannelHeader
+          icon={peer ? undefined : Users}
+          leading={peer ? <FriendFace person={peer} size="xs" /> : undefined}
+          name={name}
+          actions={[
+            {
+              id: "members",
+              icon: Users,
+              label: "Conversation members",
+              priority: 5,
+              pressed: members,
+              onSelect: () => setMembers(true),
+            },
+          ]}
+          end={
+            <IconButton
+              ref={searchToggle}
+              label="Search messages"
+              aria-pressed={search}
+              onClick={() => {
+                setSearch(!search);
+                changeQuery("");
+              }}
+            >
+              <Search />
+            </IconButton>
           }
-        >
-          <IconButton
-            label="Search messages"
-            onClick={() => {
-              setSearch(!search);
-              changeQuery("");
-            }}
-          >
-            <Search />
-          </IconButton>
-          <IconButton label="Conversation members" onClick={() => setMembers(true)}>
-            <Users />
-          </IconButton>
-        </FramedBar>
+        />
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-1">
+      <div className="flex h-full min-h-0 min-w-0 flex-col">
         {search && (
-          <div className="px-3">
-            <SearchField
-              aria-label="Search in conversation"
-              placeholder="Find a message"
-              value={query}
-              onChange={(e) => changeQuery(e.target.value)}
-            />
-          </div>
+          <>
+            <div className="shrink-0 px-3 py-2">
+              <SearchField
+                autoFocus
+                aria-label="Search in conversation"
+                placeholder="Find a message"
+                value={query}
+                onChange={(e) => changeQuery(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || event.currentTarget.value) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setSearch(false);
+                  searchToggle.current?.focus();
+                }}
+              />
+            </div>
+            <Separator />
+          </>
         )}
         <div
           ref={transcript}
           role="log"
           aria-label="Conversation"
-          className="min-h-0 flex-1 overflow-y-auto py-2"
+          className={cn(
+            "misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]",
+            composerScrollClass,
+          )}
           onScroll={(e) => {
             const el = e.currentTarget;
             atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
@@ -378,71 +310,139 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
           ) : !page ? (
             <PaneLoading label="Loading messages" />
           ) : (
-            <>
+            <div className={cn(quiet ? "my-auto" : "mt-auto", "flex min-w-0 flex-col pt-4 pb-6")}>
               {page.next_before && (
-                <Button variant="quiet" disabled={more} onClick={() => void older()}>
-                  Earlier messages
-                </Button>
+                <div className="flex justify-center px-4 pb-2">
+                  <Button variant="quiet" disabled={more} onClick={() => void older()}>
+                    Earlier messages
+                  </Button>
+                </div>
               )}
-              {!page.messages.length && (
-                <EmptyState
-                  title={query ? "No matching messages" : "Say hello"}
-                  line={
-                    query
-                      ? "Try another word."
-                      : dm.kind === "group"
+              {!page.next_before && !query ? (
+                <div className="px-4">
+                  <ChannelWelcome
+                    mark={peer ? <FriendFace person={peer} size="xl" /> : undefined}
+                    icon={peer ? undefined : Users}
+                    title={page.messages.length ? name : "Say hello"}
+                    line={
+                      dm.kind === "group"
                         ? "Anyone added later can read the full history."
-                        : "Only you and " + name + " are in this chat."
+                        : dm.agents?.length
+                          ? "See conversation members for linked agents."
+                          : "Only you and " + name + " are in this chat."
+                    }
+                  />
+                </div>
+              ) : !page.messages.length ? (
+                <EmptyState title="No matching messages" line="Try another word." />
+              ) : null}
+              {page.messages.map((post, index) => (
+                <DirectMessageRow
+                  key={post.id}
+                  post={post}
+                  dm={dm}
+                  me={me}
+                  refresh={refresh}
+                  previous={page.messages[index - 1]}
+                  unread={!query && post.seq === firstUnread}
+                  onReply={
+                    sending || !active
+                      ? undefined
+                      : (next) => {
+                          if (!setReply(next)) return;
+                          setSearch(false);
+                          changeQuery("");
+                          requestAnimationFrame(() => inputRef.current?.focus());
+                        }
                   }
                 />
-              )}
-              {page.messages.map((post) => (
-                <Post key={post.id} post={post} dm={dm} me={me} refresh={refresh} />
               ))}
-            </>
+            </div>
           )}
         </div>
-        {!search && (
-          <div className="px-2 pb-2">
-            {deliveryStatus}
-            <MessageComposer
-              variant="channel"
-              inputProps={{
-                "aria-label": "Message " + name,
-                placeholder: "Message " + name,
-                value: draft,
-                readOnly: sending,
-                onChange: (e) => {
-                  setDraft(e.target.value);
-                  setUnsure(undefined);
-                },
-                onKeyDown: (e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void send();
+        <ComposerDock aria-label="Message composer">
+          {deliveryStatus}
+          <MessageComposer
+            variant="dock"
+            inputRef={inputRef}
+            validationMessage={validationMessage}
+            status={
+              reply && page && !error ? (
+                <ComposerStatusRow
+                  icon={Reply}
+                  label="Quoting"
+                  actions={
+                    <IconButton
+                      label="Cancel reply"
+                      disabled={sending}
+                      onClick={() => {
+                        setReply();
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <X />
+                    </IconButton>
                   }
-                },
-              }}
-              end={
-                <>
-                  <IconButton
-                    label="Attach a copy from My Library"
-                    disabled={sending}
-                    onClick={() => setFiles(true)}
-                  >
-                    <Paperclip />
+                >
+                  <span>{reply.author}</span>
+                  <Text bare as="span" size="meta" tone="muted" className="ml-2">
+                    {reply.excerpt}
+                  </Text>
+                </ComposerStatusRow>
+              ) : undefined
+            }
+            inputProps={{
+              "aria-label": "Message " + name,
+              placeholder: "Message " + name,
+              value: draft,
+              readOnly: sending,
+              onChange: (e) => setDraft(e.target.value),
+              onKeyDown: (e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === "Escape" && reply && !e.shiftKey) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setReply();
+                  return;
+                }
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!e.repeat) void send();
+                }
+              },
+            }}
+            end={
+              <>
+                <IconButton
+                  label="Attach a copy from My Library"
+                  disabled={sending}
+                  onClick={() => setFiles(true)}
+                >
+                  <Paperclip />
+                </IconButton>
+                <ChatEmojiPicker
+                  side="top"
+                  align="end"
+                  open={emojiOpen}
+                  onOpenChange={setEmojiOpen}
+                  onSelect={(emoji) => insertEmoji(inputRef.current, draft, emoji, setDraft)}
+                >
+                  <IconButton label="Emoji" disabled={sending} aria-pressed={emojiOpen}>
+                    <Smile />
                   </IconButton>
-                  <MessageComposerSend
-                    label={unsure ? "Retry send" : "Send"}
-                    busy={sending}
-                    disabled={(!draft.trim() && !attachment) || !page || !!error}
-                    onClick={() => void send()}
-                  />
-                </>
-              }
-            />
-          </div>
-        )}
+                </ChatEmojiPicker>
+                <MessageComposerSend
+                  label={unsure ? "Retry send" : "Send"}
+                  busy={sending}
+                  disabled={
+                    (!draft.trim() && !attachment) || !page || !!error || !!validationMessage
+                  }
+                  onClick={() => void send()}
+                />
+              </>
+            }
+          />
+        </ComposerDock>
         {members && (
           <ConversationMembers
             dm={dm}
@@ -457,7 +457,6 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
             close={() => setFiles(false)}
             pick={(item) => {
               setAttachment(item);
-              setUnsure(undefined);
               setFiles(false);
             }}
           />

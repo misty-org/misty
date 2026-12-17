@@ -125,6 +125,24 @@ describe("a thread's replies", () => {
     expect(api.markThreadRead).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a background Team thread unread until its tab is shown, without reloading it", async () => {
+    api.threadReplies.mockResolvedValue({ messages: [reply("r1", 1)], has_older: false });
+    const { result, rerender } = renderHook(
+      (viewShown: boolean) => useSpaceThread({ ...baseOptions, viewShown }),
+      { initialProps: false },
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+      raise({ type: "message.created", payload: { ...reply("r2", 2) } });
+    });
+    expect(api.markThreadRead).not.toHaveBeenCalled();
+    expect(result.current.replies).toHaveLength(2);
+    rerender(true);
+    expect(api.markThreadRead).toHaveBeenCalledExactlyOnceWith("s", "root");
+    expect(api.threadReplies).toHaveBeenCalledTimes(1);
+  });
+
   it("takes in replies, edits, reactions and deletes as they arrive", async () => {
     api.threadReplies.mockResolvedValue({ messages: [reply("r1", 1)], has_older: false });
     const { result } = renderHook(() => useSpaceThread(baseOptions));
@@ -250,6 +268,48 @@ describe("older replies", () => {
 });
 
 describe("sending a reply", () => {
+  it.each(["sent", "failed"])(
+    "keeps a late %s reply on the original thread after switching Spaces",
+    async (status) => {
+      api.threadReplies.mockResolvedValue({ messages: [], has_older: false });
+      let settle: () => void = () => {};
+      api.sendConversationMessage.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            settle = () =>
+              status === "sent"
+                ? resolve({ message: reply("saved", 10, { sender_user_id: "me" }) })
+                : reject(new Error("Offline"));
+          }),
+      );
+      const { result, rerender } = renderHook((options) => useSpaceThread(options), {
+        initialProps: baseOptions,
+      });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      let delivery: Promise<void> = Promise.resolve();
+      act(() => {
+        delivery = result.current.send("private");
+      });
+      await waitFor(() => expect(api.sendConversationMessage).toHaveBeenCalledOnce());
+      const pending = result.current.replies[0];
+      rerender({ ...baseOptions, spaceId: "another", conversationId: "another" });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await act(async () => {
+        settle();
+        await delivery;
+        await result.current.retry({ ...pending, local_delivery_state: "failed" });
+      });
+      expect(result.current.replies).toEqual([]);
+      expect(result.current.error).toBe("");
+      expect(api.sendConversationMessage).toHaveBeenCalledOnce();
+      rerender(baseOptions);
+      await waitFor(() => expect(result.current.replies).toHaveLength(1));
+      expect(result.current.replies[0].client_nonce).toBe(pending.client_nonce);
+      if (status === "sent") expect(result.current.replies[0].id).toBe("saved");
+      else expect(result.current.replies[0].local_delivery_state).toBe("failed");
+    },
+  );
+
   it("shows it at once and swaps in the saved reply", async () => {
     api.threadReplies.mockResolvedValue({ messages: [], has_older: false });
     let answer: (value: { message: SpaceMessage }) => void = () => {};
@@ -333,6 +393,7 @@ describe("sending a reply", () => {
     expect(api.sendConversationMessage).toHaveBeenCalledTimes(2);
     expect(api.sendConversationMessage.mock.calls[1][6]).toBe(failed.client_nonce);
     expect(result.current.replies.map((m) => m.id)).toEqual(["saved"]);
+    expect(result.current.error).toBe("");
   });
 
   it("gives a plain reason for an odd send failure", async () => {

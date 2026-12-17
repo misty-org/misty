@@ -10,6 +10,7 @@ import {
   DialogTitle,
   FieldError,
   MenuItem,
+  OptionSelect,
   PaneLoading,
   Text,
   notify,
@@ -22,6 +23,8 @@ import { onWindowFocus } from "@/shared/platform/window_focus";
 import { errorText } from "@/shared/lib/format";
 import { platformNames, sessionName } from "./session_names";
 import { useSessionsStore } from "./sessions_store";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { readAPISessionGeneration } from "@/api/client/session";
 
 function activeWords(at: string, now: number) {
   const then = Date.parse(at);
@@ -48,7 +51,7 @@ function when(session: AccountSessionRow, now: number) {
   return session.current ? "This device" : activeWords(session.last_used_at, now);
 }
 
-type Asking = { kind: "one"; session: AccountSessionRow } | { kind: "others"; count: number };
+type Asking = { kind: "one"; session: AccountSessionRow } | { kind: "others"; ids: string[] };
 
 function SignOutDialog(props: { asking: Asking | null; onClose(): void }) {
   const signOut = useSessionsStore((state) => state.signOut);
@@ -92,9 +95,9 @@ function SignOutDialog(props: { asking: Asking | null; onClose(): void }) {
           <DialogTitle>
             {asking?.kind === "one"
               ? `Sign out of ${sessionName(asking.session)}?`
-              : asking?.count === 1
+              : asking?.ids.length === 1
                 ? "Sign out of 1 other session?"
-                : `Sign out of ${asking?.count ?? 0} other sessions?`}
+                : `Sign out of ${asking?.ids.length ?? 0} other sessions?`}
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="grid gap-2">
@@ -118,22 +121,69 @@ function SignOutDialog(props: { asking: Asking | null; onClose(): void }) {
   );
 }
 
-export function SessionsSection() {
+export function SessionsSection({ filterByDevice = false }: { filterByDevice?: boolean } = {}) {
+  const user = useUserStore((state) => state.me?.id ?? state.accountId);
+  return (
+    <ScopedSessions
+      key={JSON.stringify([user, readAPISessionGeneration()])}
+      filterByDevice={filterByDevice}
+    />
+  );
+}
+
+function ScopedSessions({ filterByDevice }: { filterByDevice: boolean }) {
   const sessions = useSessionsStore((state) => state.sessions);
   const error = useSessionsStore((state) => state.error);
   const load = useSessionsStore((state) => state.load);
   const now = useNow();
   const [asking, setAsking] = useState<Asking | null>(null);
+  const [device, setDevice] = useState("");
   useEffect(() => {
     void load();
     return onWindowFocus(() => void load());
   }, [load]);
 
+  const choices = new Map<string, string>();
+  if (filterByDevice)
+    for (const session of sessions ?? []) {
+      if (session.device_id && (!choices.has(session.device_id) || session.current))
+        choices.set(
+          session.device_id,
+          sessionName(session) + (session.current ? " (this device)" : ""),
+        );
+    }
+  const matches = sessions?.filter((session) => !device || session.device_id === device);
   const others = sessions?.filter((session) => !session.current) ?? [];
+  const visible =
+    !asking ||
+    (asking.kind === "one"
+      ? matches?.some((row) => !row.current && row.id === asking.session.id)
+      : !device &&
+        others.length === asking.ids.length &&
+        others.every((row) => asking.ids.includes(row.id)));
   return (
     <>
-      {sessions ? (
-        sessions.map((session) => (
+      {filterByDevice && sessions && (device || choices.size > 0) && (
+        <Row label="Filter sessions by device">
+          <OptionSelect
+            aria-label="Filter sessions by device"
+            value={device}
+            onValueChange={(value) => {
+              setAsking(null);
+              setDevice(value);
+            }}
+            options={[
+              { value: "", label: "All devices" },
+              ...(device && !choices.has(device)
+                ? [{ value: device, label: "Unavailable device", disabled: true }]
+                : []),
+              ...Array.from(choices, ([value, label]) => ({ value, label })),
+            ]}
+          />
+        </Row>
+      )}
+      {matches ? (
+        matches.map((session) => (
           <Row
             key={session.id}
             label={sessionName(session)}
@@ -162,11 +212,12 @@ export function SessionsSection() {
           onRetry={() => void load()}
         />
       )}
-      {others.length > 1 ? (
+      {device && !matches?.length && <Row label="No active sessions on that device">{null}</Row>}
+      {!device && others.length > 1 ? (
         <Row label="Sign out of other sessions">
           <Button
             variant="secondary"
-            onClick={() => setAsking({ kind: "others", count: others.length })}
+            onClick={() => setAsking({ kind: "others", ids: others.map((session) => session.id) })}
           >
             Sign out all…
           </Button>
@@ -177,7 +228,7 @@ export function SessionsSection() {
           Enter code
         </Button>
       </Row>
-      <SignOutDialog asking={asking} onClose={() => setAsking(null)} />
+      <SignOutDialog asking={visible ? asking : null} onClose={() => setAsking(null)} />
     </>
   );
 }

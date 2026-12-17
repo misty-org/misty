@@ -70,12 +70,20 @@ pub fn app_self_update_state() -> SelfUpdateState {
     lock(&STATE).clone()
 }
 
+struct BusyGuard;
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
 async fn guarded(app: &AppHandle, work: impl std::future::Future<Output = Result<(), String>>) {
     if BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
+    let guard = BusyGuard;
     let done = work.await;
-    BUSY.store(false, Ordering::SeqCst);
+    drop(guard);
     if let Err(error) = done {
         set(app, |state| {
             state.phase = "failed";
@@ -85,7 +93,10 @@ async fn guarded(app: &AppHandle, work: impl std::future::Future<Output = Result
 }
 
 #[tauri::command]
-pub async fn app_self_update_check(app: AppHandle) -> Result<(), String> {
+pub async fn app_self_update_check(webview: tauri::Webview, app: AppHandle) -> Result<(), String> {
+    if !crate::browser::app_windows::is_person_window(webview.label()) {
+        return Err("Updates are available only to Misty.".into());
+    }
     if lock(&PENDING).is_some() {
         return Ok(());
     }
@@ -94,7 +105,13 @@ pub async fn app_self_update_check(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn app_self_update_download(app: AppHandle) -> Result<(), String> {
+pub async fn app_self_update_download(
+    webview: tauri::Webview,
+    app: AppHandle,
+) -> Result<(), String> {
+    if !crate::browser::app_windows::is_person_window(webview.label()) {
+        return Err("Updates are available only to Misty.".into());
+    }
     if lock(&PENDING).is_some() {
         return Ok(());
     }

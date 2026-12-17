@@ -444,6 +444,10 @@ pub async fn engine_chat_session<R: tauri::Runtime>(
     person_window(&webview)?;
     let db = state.environment.store();
     blocking(move || {
+        #[cfg(desktop)]
+        if super::thread_workspace::is_native_bound(&db, &account, &conversation) {
+            return Ok(None);
+        }
         Ok(store::chat_session(&db, &account, &conversation)
             .map(|(engine, session_id)| ChatSession { engine, session_id }))
     })
@@ -468,6 +472,14 @@ pub async fn engine_chat_adopt<R: tauri::Runtime>(
     }
     let db = state.environment.store();
     blocking(move || {
+        #[cfg(desktop)]
+        let _guard = super::thread_workspace::reserve(&account, &conversation)?;
+        #[cfg(desktop)]
+        if !super::thread_workspace::allow_adoption(
+            &db, &account, &conversation, &engine, &session_id,
+        )? {
+            return Ok(());
+        }
         let folder = super::chat_folder::working_folder(&db, &conversation)?;
         store::forget_session(&db, &account, &conversation)?;
         store::keep_session(

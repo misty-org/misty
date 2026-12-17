@@ -31,35 +31,47 @@ function spacesFor(agentId: string, spaceId?: string) {
   return [...new Set([spaceId, home, ...all].filter((id): id is string => Boolean(id)))];
 }
 
+// A project-free channel has no project identifier to disambiguate the same agent
+// in two Spaces. Never discover one through the cross-Space project lookup.
+function matchesAgent(agentId: string, id: string, requested?: string) {
+  const home = agentOf(agentId)?.space_id;
+  const local = id === (requested || home) && (!home || id === home);
+  return (channel: SpaceChannelInfo) =>
+    channel.kind === "agent" &&
+    channel.agent_id === agentId &&
+    (Boolean(channel.project_id) || local);
+}
+
 export function knownAgentChannel(agentId: string): ChannelPlace | undefined {
+  const home = agentOf(agentId)?.space_id;
   return Object.values(useThreadStore.getState().channels).find(
-    (channel) => channel.place.agentId === agentId,
+    ({ place }) => place.agentId === agentId && (place.projectId || place.spaceId === home),
   )?.place;
 }
 
 export async function agentChannels(agentId: string, spaceId?: string): Promise<ChannelPlace[]> {
+  const agent = agentOf(agentId);
+  let homeUnavailable = false;
   for (const id of spacesFor(agentId, spaceId)) {
     const listed = await spacesGateway
       .get()
       .conversations(id)
       .catch(() => null);
+    if (!listed && id === agent?.space_id && !agent.project_id) homeUnavailable = true;
     const found = (listed?.conversations ?? [])
-      .filter(
-        (channel) =>
-          channel.kind === "agent" &&
-          channel.agent_id === agentId &&
-          channel.readable !== false &&
-          channel.project_id,
-      )
+      .filter(matchesAgent(agentId, id, spaceId))
+      .filter((channel) => channel.readable !== false)
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((channel) => ({
         spaceId: id,
         channelId: channel.id,
-        projectId: channel.project_id!,
+        projectId: channel.project_id ?? "",
         agentId,
       }));
     if (found.length) return found;
   }
+  // A failed lookup must not offer to create a duplicate private channel.
+  if (homeUnavailable) throw new Error("Couldn’t load the agent’s channels. Try again.");
   return [];
 }
 
@@ -70,17 +82,19 @@ async function writableChannel(agentId: string, spaceId?: string): Promise<Chann
       .conversations(id)
       .catch(() => null);
     if (!listed) continue;
-    const found = listed.conversations
+    const channels = listed.conversations.filter(matchesAgent(agentId, id, spaceId));
+    const found = channels
       .filter(
         (channel) =>
-          channel.kind === "agent" &&
-          channel.agent_id === agentId &&
           channel.readable !== false &&
-          channel.project_id &&
+          !channel.agent_unavailable &&
+          channel.project_member !== false &&
           canSend(channel),
       )
       .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-    if (found) return { spaceId: id, channelId: found.id, projectId: found.project_id!, agentId };
+    if (found)
+      return { spaceId: id, channelId: found.id, projectId: found.project_id ?? "", agentId };
+    if (channels.length) throw new Error("This agent has no agent channel you can send to.");
   }
   const agent = agentOf(agentId);
   const home = agent?.space_id;

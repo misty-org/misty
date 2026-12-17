@@ -15,7 +15,9 @@ use super::{
 use crate::browser::agent_pages::action_confirm as confirm;
 use storage::store::Store;
 
-const MAX_FAMILY: usize = 4;
+// Orca nested-worker-depth.ts counts the root as depth zero. Include
+// that root in taint, approval and budget checks for a level-four worker.
+const MAX_FAMILY: usize = 1 + 4;
 
 #[derive(Clone, Debug)]
 pub(crate) struct ActiveCall {
@@ -121,6 +123,19 @@ enum Judged {
 }
 
 fn judge(store: &Store, facts: &RunFacts, runs: &[String], name: &str, input: Value) -> Judged {
+    if name == "agent.delegate" && !facts.parent_run_id.is_empty() {
+        let limit = facts
+            .nested_worker_max_depth
+            .unwrap_or(MAX_FAMILY - 1)
+            .min(MAX_FAMILY - 1);
+        // The requested child's depth is the length of its parent's ancestry including itself.
+        if runs.len() > limit {
+            return Judged::Refused(rejected(
+                "nested_worker_depth_exceeded",
+                format!("The worker depth limit is {limit}. Finish the task in this worker."),
+            ));
+        }
+    }
     let taint = run_taint::load(store, runs);
     match decide(facts, &taint, name, &input) {
         Decision::Run => Judged::Run(input),

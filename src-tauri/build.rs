@@ -17,7 +17,7 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     expose_public_app_configuration();
-    reserve_agents_program(&manifest_dir);
+    reserve_desktop_programs(&manifest_dir);
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         for framework in [
             "AppKit",
@@ -98,6 +98,12 @@ fn sandbox_attributes() -> tauri_build::Attributes {
                 .commands(APP_COMMANDS)
                 .permissions_path_pattern("./permissions/*/*.toml"),
         )
+        .plugin(
+            "plugin-bridge",
+            tauri_build::InlinedPlugin::new()
+                .commands(&["call"])
+                .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
+        )
 }
 
 fn embed_common_controls_manifest() {
@@ -154,7 +160,7 @@ fn read_env_value(path: &Path, key: &str) -> Option<String> {
     })
 }
 
-fn reserve_agents_program(manifest_dir: &Path) {
+fn reserve_desktop_programs(manifest_dir: &Path) {
     let target = env::var("TARGET").expect("Cargo target");
     let suffix = if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         ".exe"
@@ -163,8 +169,10 @@ fn reserve_agents_program(manifest_dir: &Path) {
     };
     let folder = manifest_dir.join("target").join("workers");
     std::fs::create_dir_all(&folder).expect("make the misty-agents folder");
-    let placed = folder.join(format!("misty-agents-{target}{suffix}"));
-    if !placed.exists() {
-        std::fs::write(&placed, b"").expect("reserve misty-agents for the bundle");
+    for program in ["misty-agents", "misty-tui"] {
+        let placed = folder.join(format!("{program}-{target}{suffix}"));
+        if !placed.exists() {
+            std::fs::write(&placed, b"").expect("reserve desktop sidecar for the bundle");
+        }
     }
 }

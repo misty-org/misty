@@ -75,6 +75,12 @@ export function handleThreadEvent(event: SpaceEventLike) {
     case "agent_thread.message_updated": {
       const seq = number(payload.seq);
       const row = threadRowOf(threadId);
+      if (
+        row &&
+        ((event.space_id && row.space_id && event.space_id !== row.space_id) ||
+          (conversationId && row.conversation_id && conversationId !== row.conversation_id))
+      )
+        return;
       if (row && seq > row.last_seq) patchThreadRow(threadId, { last_seq: seq });
       if (place && loaded && seq) void fetchMessageAt(place, seq).catch(() => undefined);
       return;
@@ -106,13 +112,26 @@ export function handleThreadEvent(event: SpaceEventLike) {
         void refreshQueue(place).catch(() => undefined);
       }
       return;
-    case "agent_thread.lease":
-      patchThreadRow(threadId, { lease_user_id: text(payload.user_id) || null });
-      if (!text(payload.user_id) && place && loaded) {
+    case "agent_thread.lease": {
+      const current = threadRowOf(threadId);
+      if (
+        current &&
+        ((event.space_id && current.space_id && event.space_id !== current.space_id) ||
+          (conversationId && current.conversation_id && conversationId !== current.conversation_id))
+      )
+        return;
+      const holder = text(payload.user_id);
+      patchThreadRow(threadId, {
+        lease_user_id: holder || null,
+        run_message_id: (holder && text(payload.run_message_id)) || null,
+        run_sender_user_id: (holder && text(payload.run_sender_user_id)) || null,
+      });
+      if (!holder && place && loaded) {
         settleWatchedTurns(place);
         void syncThreadFolder(place);
       }
       return;
+    }
     case "agent_thread.pinned":
     case "agent_thread.unpinned":
       if (place && loaded) void refreshPins(place).catch(() => undefined);
@@ -153,14 +172,16 @@ function receiveLive(message: Record<string, unknown>) {
   openings.set(threadId, next);
 }
 
+function receiveStop(frame: Record<string, unknown>) {
+  stopAskedBy(text(frame.thread_id), text(frame.by_user_id), text(frame.message_id));
+}
+
 export function installThreadRuntime() {
   if (installed) return;
   installed = true;
   watchTurnItems();
   onRealtimeMessage("agent_turn_event", receiveLive);
-  onRealtimeMessage("agent_stop", (message) =>
-    stopAskedBy(text(message.thread_id), text(message.by_user_id)),
-  );
+  onRealtimeMessage("agent_stop", receiveStop);
   onRealtimeMessage("agent_answer", (message) =>
     receiveAnswer(
       text(message.thread_id),
@@ -187,7 +208,7 @@ export function installThreadRuntime() {
     changed: (_current, previous) => hostConnectionChanged(previous),
     leaseLost: (place) => hostLeaseLost(place.threadId),
     message: (frame) => {
-      if (frame.type === "agent_stop") stopAskedBy(text(frame.thread_id), text(frame.by_user_id));
+      if (frame.type === "agent_stop") receiveStop(frame);
       if (frame.type === "agent_answer")
         receiveAnswer(
           text(frame.thread_id),

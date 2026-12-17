@@ -118,11 +118,46 @@ describe("terminal path links", () => {
     expect(await getLinks(term, 1, CWD)).toBeUndefined();
   });
 
+  it("does not reuse another terminal's path result and retries files created after output", async () => {
+    const line = [CWD + "/result.txt"];
+    const first = fakeTerm(line, [false], 80);
+    const next = fakeTerm(line, [false], 80);
+    mocks.dirs.set(CWD.toLowerCase(), [file("result.txt")]);
+    expect(await getLinks(first, 1, CWD)).toHaveLength(1);
+    mocks.dirs.clear();
+    expect(await getLinks(next, 1, CWD)).toBeUndefined();
+    mocks.dirs.set(CWD.toLowerCase(), [file("result.txt")]);
+    expect(await getLinks(next, 1, CWD)).toHaveLength(1);
+  });
+
   it("never probes or links a path outside the terminal's folder", async () => {
     const term = fakeTerm(["at /usr/local/bin/node done"], [false], 80);
     const callsBefore = mocks.listDir.mock.calls.length;
     expect(await getLinks(term, 1, CWD)).toBeUndefined();
     expect(mocks.listDir.mock.calls.length).toBe(callsBefore);
+  });
+
+  it("avoids local file queries for private shells, parent traversals and root selections", async () => {
+    mocks.listDir.mockClear();
+    for (const [cwd, text] of [
+      ["", "/Users/x/Desktop/readme.md"],
+      [CWD, CWD + "/sub/../../other/readme.md"],
+      ["C:/Work", "C:/Work/sub/../../Other/notes.txt"],
+    ] as const) {
+      expect(await getLinks(fakeTerm([text], [false], 80), 1, cwd)).toBeUndefined();
+    }
+    const root = await getLinks(fakeTerm([CWD], [false], 80), 1, CWD);
+    expect(root?.[0].text).toBe(CWD);
+    expect(mocks.listDir).not.toHaveBeenCalled();
+  });
+
+  it("does not trim a spaced root into a neighboring project while probing", async () => {
+    mocks.listDir.mockClear();
+    const folder = CWD + "/My project";
+    mocks.dirs.set(CWD.toLowerCase(), [file("My")]);
+    const term = fakeTerm([folder + "/missing"], [false], 80);
+    expect(await getLinks(term, 1, folder)).toBeUndefined();
+    expect(mocks.listDir).toHaveBeenCalledExactlyOnceWith(folder);
   });
 
   it("says whether a link is a folder", async () => {
@@ -166,6 +201,48 @@ describe("terminal path links", () => {
 });
 
 describe("terminal URL links", () => {
+  it("offers bare local development ports only to the local workspace and requires a modifier", async () => {
+    setPlatform("MacIntel");
+    const term = fakeTerm(
+      ["Serve (localhost:5173/app) 127.0.0.1:8080?check [::1]:80/"],
+      [false],
+      90,
+    );
+    const onActivate = vi.fn();
+    const collect = (localPorts: boolean) =>
+      new Promise<ILink[] | undefined>((resolve) =>
+        createUrlLinkProvider({ term, localPorts, onActivate }).provideLinks(1, resolve),
+      );
+    expect(await collect(false)).toBeUndefined();
+    const links = await collect(true);
+    expect(links?.map((link) => link.text)).toEqual([
+      "localhost:5173/app",
+      "127.0.0.1:8080?check",
+      "[::1]:80/",
+    ]);
+    expect(links?.[0].range.start.x).toBe(8);
+    links?.[0].activate(new MouseEvent("click"), "");
+    expect(onActivate).not.toHaveBeenCalled();
+    for (const link of links ?? []) link.activate(new MouseEvent("click", { metaKey: true }), "");
+    expect(onActivate.mock.calls).toEqual([
+      ["http://localhost:5173/app"],
+      ["http://127.0.0.1:8080?check"],
+      ["http://[::1]:80/"],
+    ]);
+  });
+  it("rejects ambiguous credentials, paths, unsupported hosts and invalid local ports", async () => {
+    const term = fakeTerm(
+      [
+        "user@localhost:4000 /x/localhost:80 localhost:8080@other localhost:0 localhost:123456 localhost:4000.x 0.0.0.0:8080",
+      ],
+      [false],
+      140,
+    );
+    const provider = createUrlLinkProvider({ term, localPorts: true, onActivate: vi.fn() });
+    expect(
+      await new Promise<ILink[] | undefined>((resolve) => provider.provideLinks(1, resolve)),
+    ).toBeUndefined();
+  });
   it("links web addresses without their trailing punctuation", async () => {
     const term = fakeTerm(["Local: http://localhost:5173/ (ready)."], [false], 80);
     const onActivate = vi.fn();

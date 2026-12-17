@@ -20,6 +20,13 @@ use tauri::{Emitter, Manager};
 use crate::app::runtime::MistyRuntime;
 
 use super::{linked_path, person_window};
+use access::{check_tui_input, check_tui_owner, owned, require_tui_project};
+
+mod access;
+pub mod chat;
+pub mod status;
+pub mod workspace_agent;
+pub mod workspace_storage;
 
 const FLUSH_INTERVAL: Duration = Duration::from_millis(32);
 const FLUSH_BYTES: usize = 64 * 1024;
@@ -29,6 +36,11 @@ const CLOSED: &str = "misty://terminal-closed";
 const STATE: &str = "misty://terminal-state";
 const GONE: &str = "That terminal has closed.";
 const ELSEWHERE: &str = "That terminal belongs to another window.";
+const MODE_PREFIX: &str = "mode-terminal-";
+
+fn scoped(id: &str) -> bool {
+    id.starts_with(MODE_PREFIX) || id.starts_with(protocol::TUI_PREFIX)
+}
 
 type Emit = Box<dyn Fn(&str, &str, Box<serde_json::value::RawValue>) + Send + Sync>;
 
@@ -53,9 +65,55 @@ fn emit(window: &str, event: &str, payload: String) {
 
 struct Tracked {
     window: String,
+    account: String,
+    folder: PathBuf,
+    mode: Option<ModeOwner>,
     expected: u64,
     text: Utf8Stream,
     catching_up: bool,
+    tui_detached: bool,
+}
+
+// Mirror navigationKey's [account, profile, window id, Space] tuple. The renderer's
+// navigation key distinguishes tabs; native window, account and folder checks still apply.
+#[derive(Clone, serde::Deserialize, PartialEq, Eq)]
+struct ModeOwner(String, String, String, Option<String>);
+
+impl ModeOwner {
+    fn matches(&self, window: &str) -> bool {
+        let Self(account, profile, window_id, space) = self;
+        // The renderer can mount during a profile transition. A missing window
+        // account cannot prove ownership of an existing terminal or its replay.
+        if account.is_empty()
+            || profile.is_empty()
+            || window_id.is_empty()
+            || crate::agents::run_control::windows::account_of_window(window).as_ref()
+                != Some(account)
+        {
+            return false;
+        }
+        crate::browser::app_windows::window_state(window).is_some_and(|state| {
+            let current = state
+                .space
+                .as_deref()
+                .filter(|key| !matches!(*key, "none" | "personal"));
+            state.profile == *profile
+                && state.window_id == *window_id
+                && current == space.as_deref()
+        })
+    }
+
+    async fn checked(window: &str, scope: &str) -> Result<Self, String> {
+        let owner: Self = serde_json::from_str(scope).map_err(|_| ELSEWHERE)?;
+        // The window switch and the first render travel over separate IPC calls.
+        for _ in 0..10 {
+            if owner.matches(window) {
+                return Ok(owner);
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        Err(ELSEWHERE.into())
+    }
 }
 
 static TRACKED: LazyLock<Mutex<HashMap<String, Tracked>>> =
@@ -132,7 +190,7 @@ impl Utf8Stream {
 
 #[derive(Default)]
 struct Pending {
-    events: Vec<String>,
+    events: Vec<(Option<ModeOwner>, String)>,
     bytes: usize,
     scheduled: bool,
 }
@@ -145,9 +203,9 @@ enum Next {
 }
 
 impl Pending {
-    fn push(&mut self, event: String) -> Next {
+    fn push(&mut self, owner: Option<ModeOwner>, event: String) -> Next {
         self.bytes += event.len();
-        self.events.push(event);
+        self.events.push((owner, event));
         if self.bytes >= FLUSH_BYTES {
             Next::Flush
         } else if self.scheduled {
@@ -158,13 +216,18 @@ impl Pending {
         }
     }
 
-    fn take(&mut self) -> Option<String> {
+    fn take(&mut self, window: &str) -> Option<String> {
         self.scheduled = false;
         if self.events.is_empty() {
             return None;
         }
         self.bytes = 0;
-        Some(format!("[{}]", std::mem::take(&mut self.events).join(",")))
+        // A Space or account may have changed since these bytes were queued.
+        let events: Vec<_> = std::mem::take(&mut self.events)
+            .into_iter()
+            .filter_map(|(owner, event)| owner.is_none_or(|o| o.matches(window)).then_some(event))
+            .collect();
+        (!events.is_empty()).then(|| format!("[{}]", events.join(",")))
     }
 }
 
@@ -172,7 +235,9 @@ static BATCHES: LazyLock<Mutex<HashMap<String, Pending>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn flush(window: &str) {
-    let payload = lock(&BATCHES).get_mut(window).and_then(Pending::take);
+    let payload = lock(&BATCHES)
+        .get_mut(window)
+        .and_then(|pending| pending.take(window));
     if let Some(payload) = payload {
         emit(window, OUTPUT, payload);
     }
@@ -182,6 +247,14 @@ fn send(window: &str, id: &str, data: String, reset: bool) {
     if data.is_empty() && !reset {
         return;
     }
+    let owner = if scoped(id) {
+        let Some(owner) = tracked().get(id).and_then(|t| t.mode.clone()) else {
+            return;
+        };
+        Some(owner)
+    } else {
+        None
+    };
     let event = if reset {
         json!({ "id": id, "data": data, "reset": true }).to_string()
     } else {
@@ -190,7 +263,7 @@ fn send(window: &str, id: &str, data: String, reset: bool) {
     let next = lock(&BATCHES)
         .entry(window.to_string())
         .or_default()
-        .push(event);
+        .push(owner, event);
     match next {
         Next::Flush => flush(window),
         Next::Schedule => {
@@ -214,6 +287,9 @@ fn deliver(held: &mut HashMap<String, Tracked>, id: &str, seq: u64, bytes: &[u8]
     let Some(terminal) = held.get_mut(id) else {
         return Delivered::Nothing;
     };
+    if terminal.tui_detached {
+        return Delivered::Nothing;
+    }
     let end = seq + bytes.len() as u64;
     if end <= terminal.expected {
         return Delivered::Nothing;
@@ -235,6 +311,9 @@ fn catch_up(id: String, since: Option<u64>) {
         let Ok(hub) = crate::host::current() else {
             return;
         };
+        if tracked().get(&id).is_none_or(|t| t.tui_detached) {
+            return;
+        }
         let attached = hub
             .request(ClientMessage::TerminalAttach {
                 id: id.clone(),
@@ -285,12 +364,15 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
             }
         }
         Notice::Event(HostEvent::TerminalSnapshot { id, seq, ansi }) => {
-            let shown = tracked().get_mut(id.as_str()).map(|terminal| {
-                terminal.expected = *seq;
-                terminal.catching_up = false;
-                terminal.text = Utf8Stream::default();
-                (terminal.window.clone(), terminal.text.feed(ansi))
-            });
+            let shown = tracked()
+                .get_mut(id.as_str())
+                .filter(|t| !t.tui_detached)
+                .map(|terminal| {
+                    terminal.expected = *seq;
+                    terminal.catching_up = false;
+                    terminal.text = Utf8Stream::default();
+                    (terminal.window.clone(), terminal.text.feed(ansi))
+                });
             if let Some((window, text)) = shown {
                 send(&window, id, text, true);
             }
@@ -301,10 +383,18 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
             agent,
             state,
             title,
+            custom_label,
             ..
         }) => {
             let window = tracked()
                 .get(id.as_str())
+                .filter(|terminal| {
+                    !terminal.tui_detached
+                        && terminal
+                            .mode
+                            .as_ref()
+                            .is_none_or(|o| o.matches(&terminal.window))
+                })
                 .map(|terminal| terminal.window.clone());
             if let Some(window) = window {
                 emit(
@@ -315,6 +405,7 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
                         "agent": agent,
                         "state": agent_state(*state),
                         "title": title,
+                        "customLabel": custom_label,
                     })
                     .to_string(),
                 );
@@ -323,6 +414,7 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
         Notice::Connected { again: true } | Notice::Lagged => {
             let behind: Vec<(String, u64)> = tracked()
                 .iter_mut()
+                .filter(|(_, t)| !t.tui_detached)
                 .map(|(id, terminal)| {
                     terminal.catching_up = true;
                     (id.clone(), terminal.expected)
@@ -342,14 +434,6 @@ fn agent_state(state: protocol::AgentState) -> &'static str {
         protocol::AgentState::Working => "working",
         protocol::AgentState::Blocked => "blocked",
         protocol::AgentState::Unknown => "unknown",
-    }
-}
-
-fn owned<R: tauri::Runtime>(webview: &tauri::Webview<R>, id: &str) -> Result<bool, String> {
-    match tracked().get(id) {
-        None => Ok(false),
-        Some(terminal) if terminal.window == webview.label() => Ok(true),
-        Some(_) => Err(ELSEWHERE.into()),
     }
 }
 
@@ -418,57 +502,169 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
     cols: u16,
     rows: u16,
     replay: Option<bool>,
+    attach_only: Option<bool>,
+    mode_scope: Option<String>,
+    pixels: Option<protocol::TerminalPixels>,
+    herdr_keyboard: Option<String>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if id.is_empty() || id.len() > 128 {
         return Err("That isn't a terminal.".into());
     }
-    let folder = linked_path(&app, &account, &folder).await?;
-    if !::files::fs::is_dir(&folder) {
+    let scratch = folder.is_empty();
+    let tui = id.starts_with(protocol::TUI_PREFIX);
+    let private = protocol::private_terminal_id(&id);
+    access::check_open(
+        &id,
+        scratch,
+        attach_only,
+        replay,
+        mode_scope.as_deref(),
+        herdr_keyboard.as_deref(),
+    )?;
+    let folder = if scratch {
+        PathBuf::new()
+    } else {
+        linked_path(&app, &account, &folder).await?
+    };
+    if !scratch && !::files::fs::is_dir(&folder) {
         return Err("That folder is gone.".into());
     }
     remember_app(&app);
     let window = webview.label().to_string();
-    if tracked()
-        .get(&id)
-        .is_some_and(|terminal| terminal.window == window)
-        && replay != Some(true)
-    {
-        return Ok(());
-    }
-    let lent = {
-        let db = app.state::<MistyRuntime>().environment.store();
-        let folder = folder.clone();
-        let account = account.clone();
-        tokio::task::spawn_blocking(move || lent_folders(&db, &account, &folder))
-            .await
-            .map_err(|error| error.to_string())?
+    let mode = match (scoped(&id), mode_scope) {
+        (true, Some(scope)) => {
+            let owner = ModeOwner::checked(&window, &scope).await?;
+            if owner.0 != account {
+                return Err(ELSEWHERE.into());
+            }
+            if protocol::valid_agent_terminal_id(&id) {
+                workspace_agent::verify_folder(&webview, &owner, &folder).await?;
+            } else if private {
+                require_tui_project(&webview, &owner, &folder).await?;
+            }
+            Some(owner)
+        }
+        (false, None) => None,
+        _ => return Err(ELSEWHERE.into()),
     };
+    {
+        let held = tracked();
+        if let Some(terminal) = held.get(&id) {
+            if terminal.window != window
+                || terminal.account != account
+                || terminal.folder != folder
+                || terminal.mode != mode
+                || (mode.is_some() && attach_only != Some(true))
+            {
+                return Err(ELSEWHERE.into());
+            }
+            if replay != Some(true) && attach_only != Some(true) {
+                return Ok(());
+            }
+        } else if attach_only == Some(true) {
+            return Err(GONE.into());
+        }
+    }
+    // Restoring a view may replay a live shell but must never recreate a closed one.
+    if attach_only == Some(true) {
+        let hub = crate::host::current()?;
+        if tui {
+            tracked().get_mut(&id).ok_or(GONE)?.tui_detached = false;
+        }
+        let attached = hub
+            .request(ClientMessage::TerminalAttach {
+                id: id.clone(),
+                since_seq: None,
+            })
+            .await;
+        if private && matches!(attached, Err(HostError::NotFound(_))) {
+            ended(&id);
+            return Err(GONE.into());
+        }
+        if tui && attached.is_err() {
+            if let Some(terminal) = tracked().get_mut(&id) {
+                terminal.tui_detached = true;
+            }
+        }
+        return attached.map(|_| ()).map_err(host_error);
+    }
     let hub = crate::host::current()?;
-    let opened = hub
-        .request(ClientMessage::TerminalOpen {
+    let request = if private {
+        let owner = mode.as_ref().ok_or(ELSEWHERE)?;
+        let mut env = terminal_env();
+        if herdr_keyboard.is_some() {
+            env.push((
+                protocol::TUI_KEYBOARD_ENV.into(),
+                protocol::TUI_KEYBOARD_V1.into(),
+            ));
+        }
+        ClientMessage::tui_grid(
+            id.clone(),
+            cols.clamp(2, 500),
+            rows.clamp(2, 250),
+            Some(protocol::TuiLaunch {
+                owner: protocol::TuiOwner {
+                    account: owner.0.clone(),
+                    profile: owner.1.clone(),
+                    window_id: owner.2.clone(),
+                    space: owner.3.clone(),
+                },
+                window: window.clone(),
+                folder: folder.clone(),
+                engine_folders: if scratch {
+                    Vec::new()
+                } else {
+                    engine_folders()
+                },
+                env,
+            }),
+            pixels,
+        )
+    } else {
+        let lent = {
+            let db = app.state::<MistyRuntime>().environment.store();
+            let folder = folder.clone();
+            let account = account.clone();
+            tokio::task::spawn_blocking(move || lent_folders(&db, &account, &folder))
+                .await
+                .map_err(|error| error.to_string())?
+        };
+        ClientMessage::TerminalOpen {
             id: id.clone(),
-            account,
+            account: account.clone(),
             window: window.clone(),
-            folder,
+            folder: folder.clone(),
             lent,
             engine_folders: engine_folders(),
             env: terminal_env(),
             cols,
             rows,
-        })
-        .await
-        .map_err(host_error)?;
+        }
+    };
+    let opened = hub.request(request).await.map_err(host_error)?;
     let Reply::Terminal(info) = opened else {
         return Err("Misty's agents host didn't open the terminal.".into());
     };
+    // A new mode tab must never adopt an existing detached host session by id.
+    if mode.is_some() && !info.created {
+        return Err(ELSEWHERE.into());
+    }
+    if private && (!info.running || info.id != id || info.folder != folder || info.window != window)
+    {
+        return Err(GONE.into());
+    }
     tracked().insert(
         id.clone(),
         Tracked {
             window,
+            account,
+            folder,
+            mode,
             expected: if info.created { 0 } else { info.seq },
             text: Utf8Stream::default(),
             catching_up: !info.created,
+            tui_detached: tui,
         },
     );
     if !info.created {
@@ -492,8 +688,17 @@ pub async fn project_terminal_write<R: tauri::Runtime>(
     if !owned(&webview, &id)? {
         return Err(GONE.into());
     }
+    check_tui_input(&webview, &id).await?;
     let hub = crate::host::current()?;
-    for piece in data.as_bytes().chunks(MOST_PER_WRITE) {
+    for (part, piece) in data.as_bytes().chunks(MOST_PER_WRITE).enumerate() {
+        // A Space change, project unlink or detach can land while the previous
+        // part of a large paste awaits its host acknowledgement.
+        if part > 0 && scoped(&id) {
+            if !owned(&webview, &id)? {
+                return Err(GONE.into());
+            }
+            check_tui_input(&webview, &id).await?;
+        }
         match hub
             .request(ClientMessage::TerminalWrite {
                 id: id.clone(),
@@ -518,19 +723,57 @@ pub async fn project_terminal_resize<R: tauri::Runtime>(
     id: String,
     cols: u16,
     rows: u16,
+    pixels: Option<protocol::TerminalPixels>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if !owned(&webview, &id)? {
         return Ok(());
     }
+    check_tui_input(&webview, &id).await?;
     let hub = crate::host::current()?;
     match hub
-        .request(ClientMessage::TerminalResize { id, cols, rows })
+        .request(ClientMessage::tui_grid(id, cols, rows, None, pixels))
         .await
     {
         Ok(_) | Err(HostError::NotFound(_)) => Ok(()),
         Err(other) => Err(host_error(other)),
     }
+}
+
+// Hiding a Herdr view releases its subscription only. Its PTY and the
+// multiplexer remain alive. A late cleanup after a Space switch may detach
+// only its original window, scope and UUID, and never reads any data.
+#[tauri::command]
+pub async fn project_terminal_detach<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    mode_scope: String,
+    id: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    if !protocol::valid_tui_id(&id) {
+        return Err(ELSEWHERE.into());
+    }
+    let owner: ModeOwner = serde_json::from_str(&mode_scope).map_err(|_| ELSEWHERE)?;
+    {
+        let mut held = tracked();
+        let Some(terminal) = held.get_mut(&id) else {
+            return Ok(());
+        };
+        if terminal.mode.as_ref() != Some(&owner) || terminal.window != webview.label() {
+            return Err(ELSEWHERE.into());
+        }
+        if terminal.tui_detached {
+            return Ok(());
+        }
+        terminal.tui_detached = true;
+        terminal.catching_up = false;
+        terminal.text = Utf8Stream::default();
+    }
+    crate::host::current()?
+        .request(ClientMessage::TerminalDetach { id })
+        .await
+        .map(|_| ())
+        .map_err(host_error)
 }
 
 #[tauri::command]
@@ -542,10 +785,85 @@ pub async fn project_terminal_close<R: tauri::Runtime>(
     if id.is_empty() || id.len() > 128 {
         return Err("That isn't a terminal.".into());
     }
-    owned(&webview, &id)?;
-    tracked().remove(&id);
+    if !owned(&webview, &id)? && scoped(&id) {
+        return Err(GONE.into());
+    }
     let hub = crate::host::current()?;
-    hub.request(ClientMessage::TerminalClose { id })
+    hub.request(ClientMessage::TerminalClose { id: id.clone() })
+        .await
+        .map_err(host_error)?;
+    tracked().remove(&id);
+    Ok(())
+}
+
+fn pane_label(name: &str) -> Result<Option<String>, String> {
+    if name.chars().any(char::is_control) || name.chars().count() > 80 {
+        return Err("Use a single line of at most 80 characters.".into());
+    }
+    let label = name.trim();
+    Ok((!label.is_empty()).then(|| label.to_owned()))
+}
+
+fn mode_folder(window: &str, id: &str, owner: &ModeOwner) -> Result<PathBuf, String> {
+    if !scoped(id) || !owner.matches(window) {
+        return Err(ELSEWHERE.into());
+    }
+    tracked()
+        .get(id)
+        .filter(|t| t.window == window && t.mode.as_ref() == Some(owner))
+        .map(|t| t.folder.clone())
+        .ok_or_else(|| ELSEWHERE.to_string())
+}
+
+#[tauri::command]
+pub async fn project_terminal_scrollback<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
+    mode_scope: String,
+    id: String,
+) -> Result<String, String> {
+    person_window(&webview)?;
+    let window = webview.label();
+    let owner = ModeOwner::checked(window, &mode_scope).await?;
+    let folder = mode_folder(window, &id, &owner)?;
+    check_tui_owner(&webview, &id).await?;
+    let path = folder.to_string_lossy();
+    if !path.is_empty() && linked_path(&app, &owner.0, &path).await? != folder {
+        return Err(ELSEWHERE.into());
+    }
+    let reply = crate::host::current()?
+        .request(ClientMessage::TerminalRead {
+            id: id.clone(),
+            lines: 5000,
+        })
+        .await
+        .map_err(host_error)?;
+    let Reply::TerminalText { id: returned, text } = reply else {
+        return Err("Couldn't read this terminal.".into());
+    };
+    if id != returned
+        || (!path.is_empty() && linked_path(&app, &owner.0, &path).await? != folder)
+        || mode_folder(window, &id, &owner)? != folder
+    {
+        return Err(ELSEWHERE.into());
+    }
+    Ok(text)
+}
+
+#[tauri::command]
+pub async fn project_terminal_label<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    mode_scope: String,
+    id: String,
+    name: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let owner = ModeOwner::checked(webview.label(), &mode_scope).await?;
+    mode_folder(webview.label(), &id, &owner)?;
+    check_tui_owner(&webview, &id).await?;
+    let label = pane_label(&name)?;
+    crate::host::current()?
+        .request(ClientMessage::TerminalSetLabel { id, label })
         .await
         .map(|_| ())
         .map_err(host_error)
@@ -564,8 +882,38 @@ pub struct KeptTerminal {
 #[tauri::command]
 pub async fn project_terminal_list<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
+    mode_scope: Option<String>,
 ) -> Result<Vec<KeptTerminal>, String> {
     person_window(&webview)?;
+    if let Some(scope) = mode_scope {
+        // A renderer reload can recover existing tabs in its own window. Do not
+        // enumerate the host's global list or infer ownership from a folder path.
+        let owner = ModeOwner::checked(webview.label(), &scope).await?;
+        let kept: Vec<KeptTerminal> = tracked()
+            .iter()
+            .filter_map(|(id, terminal)| {
+                (terminal.window == webview.label() && terminal.mode.as_ref() == Some(&owner)).then(
+                    || KeptTerminal {
+                        id: id.clone(),
+                        folder: terminal.folder.to_string_lossy().into_owned(),
+                        title: None,
+                        running: true,
+                        shown: !terminal.tui_detached,
+                    },
+                )
+            })
+            .collect();
+        let mut visible = Vec::new();
+        for terminal in kept {
+            if check_tui_owner(&webview, &terminal.id).await.is_ok() {
+                visible.push(terminal);
+            }
+        }
+        if !owner.matches(webview.label()) {
+            return Err(ELSEWHERE.into());
+        }
+        return Ok(visible);
+    }
     let listed = crate::host::current()?
         .request(ClientMessage::TerminalList)
         .await
@@ -576,6 +924,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
     let held = tracked();
     Ok(terminals
         .into_iter()
+        .filter(|terminal| !scoped(&terminal.id))
         .map(|terminal| KeptTerminal {
             shown: held.contains_key(&terminal.id),
             id: terminal.id,
@@ -626,7 +975,14 @@ pub fn close_window(window: &str) {
             return;
         };
         for id in left {
-            let _ = hub.request(ClientMessage::TerminalDetach { id }).await;
+            // Window-bound Herdr clients have no other viewers or shared list.
+            // Retire the client on window close. Its local server keeps the panes.
+            let request = if protocol::private_terminal_id(&id) {
+                ClientMessage::TerminalClose { id }
+            } else {
+                ClientMessage::TerminalDetach { id }
+            };
+            let _ = hub.request(request).await;
         }
     });
 }
@@ -636,105 +992,7 @@ pub fn leave_all() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn text_split_across_reads_is_kept_whole() {
-        let mut stream = Utf8Stream::default();
-        let text = "héllo 中文";
-        let bytes = text.as_bytes();
-        let cut = text.find('中').unwrap() + 1;
-        let first = stream.feed(&bytes[..cut]);
-        let second = stream.feed(&bytes[cut..]);
-        assert_eq!(first, "héllo ");
-        assert_eq!(format!("{first}{second}"), text);
-    }
-
-    #[test]
-    fn bytes_that_are_not_text_are_dropped_and_reading_goes_on() {
-        let mut stream = Utf8Stream::default();
-        assert_eq!(stream.feed(b"ok\xff\xfeend"), "okend");
-        assert_eq!(stream.feed(b"\xe4"), "");
-        assert_eq!(stream.feed("\u{4e2d}".as_bytes()[1..].as_ref()), "中");
-    }
-
-    #[test]
-    fn output_waits_for_the_interval_unless_it_is_large() {
-        let mut pending = Pending::default();
-        assert_eq!(pending.push("\"a\"".into()), Next::Schedule);
-        assert_eq!(pending.push("\"b\"".into()), Next::Wait);
-        assert_eq!(pending.take().as_deref(), Some("[\"a\",\"b\"]"));
-        assert_eq!(pending.take(), None);
-        assert_eq!(pending.push("\"c\"".into()), Next::Schedule);
-        let big = format!("\"{}\"", "x".repeat(FLUSH_BYTES));
-        assert_eq!(pending.push(big), Next::Flush);
-        assert!(pending.take().unwrap().starts_with("[\"c\","));
-        assert_eq!(pending.bytes, 0);
-    }
-
-    #[test]
-    fn the_locale_is_always_utf8() {
-        assert_eq!(utf8_locale("de_DE.UTF-8"), "de_DE.UTF-8");
-        assert_eq!(utf8_locale("C"), "en_US.UTF-8");
-        assert_eq!(utf8_locale(""), "en_US.UTF-8");
-    }
-
-    fn tracking(expected: u64) -> HashMap<String, Tracked> {
-        HashMap::from([(
-            "t".to_owned(),
-            Tracked {
-                window: "window-1".into(),
-                expected,
-                text: Utf8Stream::default(),
-                catching_up: false,
-            },
-        )])
-    }
-
-    #[test]
-    fn a_host_that_is_gone_closes_every_terminal_it_kept() {
-        let mut held = tracking(4);
-        assert_eq!(
-            left(&mut held),
-            vec![("t".to_owned(), "window-1".to_owned())]
-        );
-        assert!(held.is_empty());
-        assert!(matches!(
-            deliver(&mut held, "t", 4, b"late"),
-            Delivered::Nothing
-        ));
-    }
-
-    #[test]
-    fn output_already_shown_is_skipped_and_a_gap_asks_to_catch_up_once() {
-        let mut held = tracking(0);
-        assert!(matches!(
-            deliver(&mut held, "t", 0, b"hello"),
-            Delivered::Shown(window, text) if window == "window-1" && text == "hello"
-        ));
-        assert!(matches!(
-            deliver(&mut held, "t", 3, b"lo world"),
-            Delivered::Shown(_, text) if text == " world"
-        ));
-        assert!(matches!(
-            deliver(&mut held, "t", 0, b"hel"),
-            Delivered::Nothing
-        ));
-        assert!(matches!(
-            deliver(&mut held, "t", 20, b"x"),
-            Delivered::Behind(11)
-        ));
-        assert!(matches!(
-            deliver(&mut held, "t", 21, b"y"),
-            Delivered::Nothing
-        ));
-        assert!(matches!(
-            deliver(&mut held, "other", 0, b"z"),
-            Delivered::Nothing
-        ));
-    }
-}
+mod tests;
 
 #[cfg(test)]
 #[path = "terminal_tests.rs"]

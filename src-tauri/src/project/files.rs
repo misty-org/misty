@@ -6,6 +6,7 @@
 // See NOTICE. Every path a window names passes `linked_path` first, and every read and write
 // goes through the file gate.
 
+pub mod blame;
 pub(crate) mod clipboard;
 #[cfg(test)]
 mod commands_tests;
@@ -13,6 +14,10 @@ mod copy;
 pub mod search;
 #[cfg(test)]
 mod tests;
+pub mod workspace_mutation;
+pub mod workspace_range;
+pub mod workspace_save;
+pub mod workspace_watch;
 
 use serde::Serialize;
 use std::path::Path;
@@ -34,6 +39,8 @@ pub struct DirEntry {
     pub mtime_ms: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub ignored: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mutation_revision: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -44,6 +51,10 @@ pub struct FileContent {
     pub size: u64,
     pub mtime_ms: i64,
     pub truncated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range_revision: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -82,9 +93,54 @@ fn is_os_junk(name: &str) -> bool {
         .any(|junk| name.eq_ignore_ascii_case(junk))
 }
 
+// A linked parent may contain other worktrees or projects. Workspace file
+// operations narrow an existing account grant to exactly one canonical checkout.
+// The ordinary T3 file panel still uses the original linked_path contract.
+async fn workspace_path<R: tauri::Runtime>(
+    webview: &tauri::Webview<R>,
+    app: &tauri::AppHandle<R>,
+    account: &str,
+    path: &str,
+    workspace_root: Option<&str>,
+) -> Result<std::path::PathBuf, String> {
+    let Some(workspace_root) = workspace_root else {
+        return linked_path(app, account, path).await;
+    };
+    const DENIED: &str = "Choose a file in this workspace.";
+    use super::workspace_spelling;
+    let root = super::workspace_folder(webview, account, workspace_root).await?;
+    let asked = workspace_spelling(Path::new(path));
+    let relative = asked
+        .strip_prefix(workspace_spelling(&root))
+        .map_err(|_| DENIED)?;
+    for component in relative.components() {
+        let std::path::Component::Normal(name) = component else {
+            return Err(DENIED.into());
+        };
+        let text = name.to_string_lossy();
+        if text.eq_ignore_ascii_case(".git") || text.contains([':', '\\']) {
+            return Err(DENIED.into());
+        }
+    }
+    let resolved = linked_path(app, account, path).await?;
+    if workspace_spelling(&resolved) != asked || !resolved.starts_with(&root) {
+        return Err(DENIED.into());
+    }
+    Ok(resolved)
+}
+
+#[cfg(test)]
 pub(crate) fn list_dir_blocking(
     dir: &Path,
     ignore_root: Option<&Path>,
+) -> Result<Vec<DirEntry>, String> {
+    list_dir_entries(dir, ignore_root, false)
+}
+
+fn list_dir_entries(
+    dir: &Path,
+    ignore_root: Option<&Path>,
+    workspace: bool,
 ) -> Result<Vec<DirEntry>, String> {
     let entries = ::files::fs::read_dir(dir)
         .map_err(|error| format!("Couldn't read {}: {error}", dir.display()))?;
@@ -92,6 +148,13 @@ pub(crate) fn list_dir_blocking(
         .flatten()
         .map(|entry| (entry.file_name().to_string_lossy().to_string(), entry))
         .filter(|(name, _)| !is_os_junk(name))
+        .filter(|(name, entry)| {
+            !workspace
+                || (!name.eq_ignore_ascii_case(".git")
+                    && entry
+                        .file_type()
+                        .is_ok_and(|kind| kind.is_dir() || kind.is_file()))
+        })
         .map(|(name, entry)| (name, ::files::fs::metadata(entry.path()).ok()))
         .collect();
     let is_dir = |meta: &Option<std::fs::Metadata>| meta.as_ref().is_some_and(|m| m.is_dir());
@@ -110,6 +173,11 @@ pub(crate) fn list_dir_blocking(
             size: meta.as_ref().map_or(0, |m| m.len()),
             mtime_ms: meta.as_ref().map_or(0, mtime_ms),
             ignored: ignored.contains(&name),
+            mutation_revision: if workspace {
+                meta.as_ref().and_then(|m| workspace_mutation::revision(&dir.join(&name), m))
+            } else {
+                None
+            },
             name,
         })
         .collect();
@@ -129,14 +197,16 @@ pub async fn project_list_dir<R: tauri::Runtime>(
     account: String,
     path: String,
     git_ignore_root: Option<String>,
+    workspace_root: Option<String>,
 ) -> Result<Vec<DirEntry>, String> {
     person_window(&webview)?;
-    let dir = linked_path(&app, &account, &path).await?;
-    let root = match git_ignore_root {
+    let dir = workspace_path(&webview, &app, &account, &path, workspace_root.as_deref()).await?;
+    let workspace = workspace_root.is_some();
+    let root = match workspace_root.or(git_ignore_root) {
         Some(root) => Some(linked_path(&app, &account, &root).await?),
         None => None,
     };
-    blocking(move || list_dir_blocking(&dir, root.as_deref())).await
+    blocking(move || list_dir_entries(&dir, root.as_deref(), workspace)).await
 }
 
 pub(crate) fn is_image(path: &Path) -> bool {
@@ -170,9 +240,18 @@ pub(crate) fn image_mime(path: &Path) -> &'static str {
     }
 }
 
-fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
+pub(crate) fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
+    read_version(file, false)
+}
+
+fn read_version(file: &Path, workspace: bool) -> Result<FileContent, String> {
     let meta = ::files::fs::metadata(file)
         .map_err(|error| format!("Couldn't read {}: {error}", file.display()))?;
+    if workspace
+        && (!meta.is_file() || ::files::fs::canonicalize(file).ok().as_deref() != Some(file))
+    {
+        return Err("This workspace file cannot be read.".into());
+    }
     let (size, mtime_ms) = (meta.len(), mtime_ms(&meta));
     if is_image(file) {
         return Ok(FileContent {
@@ -181,6 +260,8 @@ fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
             size,
             mtime_ms,
             truncated: false,
+            revision: None,
+            range_revision: None,
         });
     }
     let mut bytes = Vec::new();
@@ -202,6 +283,8 @@ fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
             size,
             mtime_ms,
             truncated: false,
+            revision: None,
+            range_revision: None,
         });
     }
     Ok(FileContent {
@@ -209,6 +292,12 @@ fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
         text: Some(String::from_utf8_lossy(&bytes).to_string()),
         size,
         mtime_ms,
+        range_revision: if workspace && truncated {
+            workspace_range::revision(file, &meta)
+        } else {
+            None
+        },
+        revision: (workspace && !truncated).then(|| blake3::hash(&bytes).to_hex().to_string()),
         truncated,
     })
 }
@@ -219,10 +308,21 @@ pub async fn project_read_file<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     account: String,
     path: String,
+    workspace_root: Option<String>,
 ) -> Result<FileContent, String> {
     person_window(&webview)?;
-    let file = linked_path(&app, &account, &path).await?;
-    blocking(move || read_file_blocking(&file)).await
+    let file = workspace_path(&webview, &app, &account, &path, workspace_root.as_deref()).await?;
+    let Some(root) = workspace_root else {
+        return blocking(move || read_file_blocking(&file)).await;
+    };
+    // A read prompted by the file watcher can race grant revocation, account
+    // switches or a path substitution. Return no contents from a stale grant.
+    let target = file.clone();
+    let read = blocking(move || read_version(&target, true)).await;
+    if workspace_path(&webview, &app, &account, &path, Some(&root)).await? != file {
+        return Err("This workspace file cannot be read.".into());
+    }
+    read
 }
 
 const MAX_BYTES: u64 = 100 * 1024 * 1024;
@@ -232,8 +332,7 @@ fn read_bytes_blocking(file: &Path) -> Result<Vec<u8>, String> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "That file".to_owned());
-    let meta =
-        ::files::fs::metadata(file).map_err(|_| format!("Misty couldn't open {name}."))?;
+    let meta = ::files::fs::metadata(file).map_err(|_| format!("Misty couldn't open {name}."))?;
     if meta.is_dir() {
         return Err(format!("{name} is a folder."));
     }
@@ -249,9 +348,22 @@ pub async fn project_read_bytes<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     account: String,
     path: String,
+    workspace_root: Option<String>,
+    range: Option<workspace_range::DatasetRange>,
 ) -> Result<tauri::ipc::Response, String> {
     person_window(&webview)?;
-    let file = linked_path(&app, &account, &path).await?;
+    let file = workspace_path(&webview, &app, &account, &path, workspace_root.as_deref()).await?;
+    if let Some(range) = range {
+        let root = workspace_root
+            .as_deref()
+            .ok_or(workspace_range::UNAVAILABLE)?;
+        let target = file.clone();
+        let bytes = blocking(move || workspace_range::read(&target, range)).await?;
+        if workspace_path(&webview, &app, &account, &path, Some(root)).await? != file {
+            return Err(workspace_range::UNAVAILABLE.into());
+        }
+        return Ok(tauri::ipc::Response::new(bytes));
+    }
     blocking(move || read_bytes_blocking(&file))
         .await
         .map(tauri::ipc::Response::new)
@@ -264,10 +376,22 @@ pub async fn project_write_file<R: tauri::Runtime>(
     account: String,
     path: String,
     content: String,
+    workspace_root: Option<String>,
+    expected: Option<String>,
 ) -> Result<(), String> {
     person_window(&webview)?;
-    let file = linked_path(&app, &account, &path).await?;
+    if workspace_root.is_some() != expected.is_some() {
+        return Err("Reopen the workspace file before saving.".into());
+    }
+    let file = workspace_path(&webview, &app, &account, &path, workspace_root.as_deref()).await?;
     blocking(move || {
+        // Serialize compare-and-replace across renderer windows and the T3 editor.
+        let _guard = workspace_save::SAVES
+            .lock()
+            .map_err(|_| "Saving is unavailable.")?;
+        if let Some(previous) = expected {
+            return workspace_save::save_existing_text(&file, &previous, &content);
+        }
         ::files::fs::write(&file, content)
             .map_err(|error| format!("Couldn't save {}: {error}", file.display()))
     })

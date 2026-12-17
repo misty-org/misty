@@ -5,7 +5,6 @@
     "src/features/account/sessions -> src/features/app-windows",
     "src/features/agents/personal -> src/features/engine-config",
     "src/features/spaces/artifacts -> src/features/files",
-    "src/features/spaces/chat -> src/features/app-windows",
     "src/features/spaces/chat -> src/features/files",
     "src/features/spaces/handoffs -> src/features/app-windows",
     "src/features/voice/calls -> src/features/app-windows"

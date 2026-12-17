@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  documentKey,
+  editFile,
+  saveFile,
+  saveAllFiles,
+  useWorkspaceDrafts,
+  discardFile,
+  pendingPaths,
+  type EditorOwner,
+} from "./workspace_drafts";
+import {
+  workspaceViewHasUnsavedChanges,
+  setWorkspaceFileDirty,
+  reserveMistyUpdate,
+} from "@/features/app-windows/recovery/unsaved_changes";
+
+const local = vi.hoisted(() => ({ invoke: vi.fn(), chatDirty: vi.fn() }));
+vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
+vi.mock("@/features/agents/project_repository", () => ({ isChatEditorDirty: local.chatDirty }));
+vi.mock(
+  "@/features/app-windows",
+  async () => await import("@/features/app-windows/recovery/unsaved_changes"),
+);
+
+const owner: EditorOwner = {
+  account: "alice",
+  scope: "alice-window",
+  workspaceId: "workspace",
+  viewId: "view-a",
+  root: "/approved/worktree",
+};
+const peer = { ...owner, viewId: "view-b" };
+const path = "src/a.ts";
+const draft = (who = owner) => useWorkspaceDrafts.getState().drafts.get(documentKey(who, path));
+beforeEach(() => {
+  local.invoke.mockReset().mockResolvedValue(undefined);
+  local.chatDirty.mockReset().mockReturnValue(false);
+});
+afterEach(async () => {
+  for (const item of useWorkspaceDrafts.getState().drafts.values())
+    discardFile(item.owner, item.relative);
+  await Promise.resolve();
+});
+
+it("writes the expected snapshot only on Save and preserves the checkout's CRLF convention", async () => {
+  editFile(owner, path, "x\r\ny", "edited\ny");
+  expect(workspaceViewHasUnsavedChanges(owner.viewId)).toBe(true);
+  expect(() => reserveMistyUpdate()).toThrow();
+  expect(local.invoke).not.toHaveBeenCalledWith("project_write_file", expect.anything());
+  await expect(saveFile(owner, path)).resolves.toBe("edited\r\ny");
+  expect(local.invoke).toHaveBeenCalledWith("project_write_file", {
+    account: "alice",
+    workspaceRoot: owner.root,
+    path: owner.root + "/" + path,
+    expected: "x\r\ny",
+    content: "edited\r\ny",
+  });
+  expect(workspaceViewHasUnsavedChanges(owner.viewId)).toBe(false);
+  expect(draft()).toBeUndefined();
+});
+
+it("keeps the other view dirty while one saves or is discarded", async () => {
+  editFile(owner, path, "old", "a");
+  editFile(peer, path, "old", "b");
+  expect(
+    pendingPaths(useWorkspaceDrafts.getState().drafts, { ...owner, account: "other" }),
+  ).toEqual([]);
+  expect(
+    pendingPaths(useWorkspaceDrafts.getState().drafts, { ...owner, scope: "other-window" }),
+  ).toEqual([]);
+  await saveFile(owner, path);
+  expect(workspaceViewHasUnsavedChanges(peer.viewId)).toBe(true);
+  expect(workspaceViewHasUnsavedChanges(owner.viewId)).toBe(false);
+  expect(local.invoke).not.toHaveBeenCalledWith("project_workspace_dirty", { dirty: false });
+  expect(draft(peer)?.text).toBe("b");
+  discardFile(peer, path);
+  await vi.waitFor(() =>
+    expect(local.invoke).toHaveBeenCalledWith("project_workspace_dirty", { dirty: false }),
+  );
+  expect(workspaceViewHasUnsavedChanges(peer.viewId)).toBe(false);
+});
+
+it("keeps a draft when disk contents changed and does not clear a dirty T3 chat editor", async () => {
+  local.chatDirty.mockReturnValue(true);
+  editFile(owner, path, "old", "draft");
+  await saveFile(owner, path);
+  expect(draft()?.error).toMatch(/chat editor/);
+  expect(local.invoke).not.toHaveBeenCalledWith("project_write_file", expect.anything());
+  local.chatDirty.mockReturnValue(false);
+  local.invoke.mockImplementation(async (command: string) => {
+    if (command === "project_write_file") throw new Error("changed on disk");
+  });
+  await saveFile(owner, path);
+  expect(draft()).toMatchObject({
+    original: "old",
+    text: "draft",
+    saving: false,
+    error: "changed on disk",
+  });
+  expect(workspaceViewHasUnsavedChanges(owner.viewId)).toBe(true);
+});
+
+it("preserves edits typed while a save is pending and rejects duplicate saves", async () => {
+  let finish!: () => void;
+  local.invoke.mockImplementation(async (command: string) => {
+    if (command === "project_write_file")
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+  });
+  editFile(owner, path, "old", "one");
+  const saving = saveFile(owner, path);
+  editFile(owner, path, "old", "two");
+  expect(discardFile(owner, path)).toBe(false);
+  await saveFile(owner, path);
+  finish();
+  await saving;
+  expect(draft()).toMatchObject({ original: "one", text: "two", saving: false });
+  expect(local.invoke.mock.calls.filter(([name]) => name === "project_write_file")).toHaveLength(1);
+});
+
+it("Save all snapshots one owner's pending edits and never writes newer or adjacent drafts", async () => {
+  editFile(owner, path, "a", "A");
+  editFile(owner, "b.ts", "b", "B");
+  editFile(peer, "c.ts", "c", "C");
+  editFile(owner, "d.ts", "d", "D");
+  local.invoke.mockImplementation(async (operation: string, payload: { path?: string }) => {
+    if (operation !== "project_write_file") return;
+    if (payload.path?.endsWith("d.ts")) throw new Error("Changed on disk");
+    editFile(owner, "b.ts", "b", "newer");
+  });
+  await expect(saveAllFiles(owner)).resolves.toEqual(["d.ts"]);
+  const saved = local.invoke.mock.calls.filter(([command]) => command === "project_write_file");
+  expect(saved.map(([, args]) => args.content)).toEqual(["A", "D"]);
+  const drafts = useWorkspaceDrafts.getState().drafts;
+  expect(drafts.get(documentKey(owner, "b.ts"))?.text).toBe("newer");
+  expect(drafts.get(documentKey(peer, "c.ts"))?.text).toBe("C");
+  expect(drafts.get(documentKey(owner, "d.ts"))?.error).toBe("Changed on disk");
+});
+
+it("reports a single native dirty flag across workflows and Workbench files", async () => {
+  const id = "workflow:private";
+  const changes = () => local.invoke.mock.calls.filter(([op]) => op === "project_workspace_dirty");
+  try {
+    setWorkspaceFileDirty(id, "workflow-view", true);
+    await vi.waitFor(() =>
+      expect(changes().at(-1)).toEqual(["project_workspace_dirty", { dirty: true }]),
+    );
+    editFile(owner, path, "before", "after");
+    await saveFile(owner, path);
+    expect(workspaceViewHasUnsavedChanges(owner.viewId)).toBe(false);
+    expect(workspaceViewHasUnsavedChanges("workflow-view")).toBe(true);
+    expect(changes()).toEqual([["project_workspace_dirty", { dirty: true }]]);
+    expect(() => reserveMistyUpdate()).toThrow();
+  } finally {
+    setWorkspaceFileDirty(id, "workflow-view", false);
+  }
+  await vi.waitFor(() =>
+    expect(changes().at(-1)).toEqual(["project_workspace_dirty", { dirty: false }]),
+  );
+});

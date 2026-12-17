@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorState, FramedBar, FramedPage, PaneLoading, Text, notify, useTouch } from "@misty/ui";
+import { takeLinkedTracker } from "@/features/agents/tracker_links";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
@@ -23,7 +24,7 @@ import { TasksToolbar, type ProjectSurface } from "./TasksToolbar";
 import { TasksBody } from "./TasksBody";
 import { ArchiveDialog } from "./TaskArchiveDialog";
 import { useProjectCheckout } from "./project_repository_store";
-import { ProjectRepositoryViews } from "./ProjectRepositoryViews";
+import { ProjectRepositorySurface } from "./ProjectRepositorySurface";
 
 export function TasksPage({ spaceId, space }: { spaceId: string; space: Space }) {
   const s = useTasksPageState(spaceId);
@@ -31,6 +32,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   const a = useTaskPageActions(s, g);
   const onPageKeyDown = taskPageKeys(s, g, a);
   const [repoSurface, setRepoSurface] = useState<ProjectSurface>("tasks");
+  const [linked, setLinked] = useState<ReturnType<typeof takeLinkedTracker>>();
   const [pendingSurface, setPendingSurface] = useState<ProjectSurface | null>(null);
   const {
     me,
@@ -146,6 +148,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
       setPendingSurface(next);
       return;
     }
+    setLinked(undefined);
     setRepoSurface(next);
   };
   const noProjects = data.projectsReady && projects.length === 0;
@@ -193,7 +196,75 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   useEffect(() => {
     setRepoSurface("tasks");
     setPendingSurface(null);
+    setLinked(undefined);
   }, [project?.id]);
+
+  // Consume a Workbench destination once. The project picker and toolbar then
+  // retain ownership of the view, even when a background reload finishes.
+  const appliedDestination = useRef<string | undefined>(undefined);
+  const { location, linkedTask, navigate } = s;
+  useEffect(() => {
+    const token = JSON.stringify([spaceId, location.key, location.search]);
+    if (!data.projectsReady || appliedDestination.current === token) return;
+    const query = new URLSearchParams(location.search);
+    const id = query.get("project");
+    const requested = query.get("surface");
+    const target = projects.find((item) => item.id === id && item.space_id === spaceId);
+    if (!linkedTask && target) {
+      const kind = requested === "settings" && target.can_manage ? "settings" : "project";
+      if (scope.kind !== kind || scope.id !== target.id) {
+        setOpenId(null);
+        setScope({ kind, id: target.id });
+        return;
+      }
+      setPageId(null);
+      setOpenId(null);
+      setFocusId(null);
+      setPicked([]);
+      if (query.get("newTask") === "1") setCreating({ projectId: target.id, status: "todo" });
+      const repo =
+        requested === "diffs" ||
+        requested === "commits" ||
+        requested === "issues" ||
+        requested === "prs";
+      const nonce = query.get("linkedItem");
+      const destination = nonce ? takeLinkedTracker(nonce, spaceId, requested, target) : undefined;
+      setLinked(destination);
+      if (nonce && !destination) {
+        notify({
+          tone: "error",
+          message: "This private link expired. Open it again from the original thread.",
+        });
+        setRepoSurface("tasks");
+      } else setRepoSurface(repo && (target.repository_url || checkout) ? requested : "tasks");
+    } else if (!linkedTask && mayCreate && query.get("newProject") === "1") {
+      setGuided(false);
+      setMakingProject(true);
+    }
+    appliedDestination.current = token;
+    if (!linkedTask && (id || query.has("newProject")))
+      navigate(location.pathname, { replace: true });
+  }, [
+    spaceId,
+    location.key,
+    location.search,
+    location.pathname,
+    navigate,
+    setPageId,
+    setFocusId,
+    setPicked,
+    setCreating,
+    linkedTask,
+    data.projectsReady,
+    projects,
+    checkout,
+    scope,
+    mayCreate,
+    setOpenId,
+    setScope,
+    setGuided,
+    setMakingProject,
+  ]);
 
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
@@ -295,7 +366,12 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
               onBack={() => setPageId(null)}
             />
           ) : project && repoSurface !== "tasks" ? (
-            <ProjectRepositoryViews
+            <ProjectRepositorySurface
+              initialItem={
+                linked?.projectId === project.id && linked.tracker.remote === project.repository_url
+                  ? linked
+                  : undefined
+              }
               spaceId={spaceId}
               project={project}
               surface={repoSurface}

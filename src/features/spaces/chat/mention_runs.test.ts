@@ -1,224 +1,161 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as Definition from "@/features/agents/personal/agent_definition";
-import type * as ReplySteps from "@/features/agents/turns/reply_steps";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import {
+  beginTeamHandoff,
+  runPrivateRequest,
+  usePrivateRequests,
+  editRequest,
+  currentOwner,
+} from "./mention_runs";
+import { mentionedAgents } from "./mentioned_agents";
 
-const mocks = vi.hoisted(() => ({
-  createInvocation: vi.fn(),
-  subscribe: vi.fn(),
-  listPersonalAgents: vi.fn(),
-  agentReply: vi.fn(),
-  messages: vi.fn(async () => ({ messages: [] as unknown[] })),
-  conversationMessages: vi.fn(async () => ({ messages: [] as unknown[] })),
-  threadReplies: vi.fn(async () => ({ messages: [] as unknown[] })),
-  messagesAround: vi.fn(async () => ({ messages: [] as unknown[] })),
-  spaceAgents: vi.fn(async () => ({ agents: [] as unknown[] })),
+const m = vi.hoisted(() => ({
+  session: 1,
+  user: "me",
+  space: "s1",
+  profile: "profile",
+  window: "window",
+  engines: vi.fn(),
+  directory: vi.fn(),
+  open: vi.fn(),
   notify: vi.fn(),
-  missing: [] as { kind: string; id: string }[],
+  missing: vi.fn(),
+  agentReply: vi.fn(),
 }));
-
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
-vi.mock("@misty/ui", () => ({ notify: mocks.notify }));
-vi.mock("@/api/client", () => ({ apiRequest: vi.fn(async () => null) }));
-vi.mock("@/features/spaces/api/api", () => ({
-  spacesAPI: {
-    agentReply: mocks.agentReply,
-    messages: mocks.messages,
-    conversationMessages: mocks.conversationMessages,
-    threadReplies: mocks.threadReplies,
-    messagesAround: mocks.messagesAround,
+vi.mock("@misty/ui", () => ({ notify: m.notify }));
+vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => m.session }));
+vi.mock("@/features/app-windows", () => ({
+  spaceWindow: () => ({ spaceId: m.space }),
+  useProfileWindowStore: { getState: () => ({ profile: { id: m.profile }, windowId: m.window }) },
+}));
+vi.mock("@/features/spaces/list/use_spaces_store", () => ({
+  useSpacesStore: { getState: () => ({ spaces: [{ id: "s1" }] }) },
+}));
+vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: m.open }));
+vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: { agentReply: m.agentReply } }));
+vi.mock("@/features/agents", () => ({
+  agentAccountId: () => m.user,
+  runOnEngine: m.engines,
+  spaceAgentsAPI: { list: m.directory },
+  watchTurnItems: vi.fn(),
+  usePersonalAgentsStore: {
+    getState: () => ({
+      accountId: m.user,
+      agents: [{ id: "scout", enabled: true, space_id: "s1", engine: "claude" }],
+    }),
   },
+  computerKit: async () => ({}),
+  missingKit: m.missing,
+  kitOf: () => ({}),
+  missingKitLine: () => "Needs Linear on this device",
 }));
-vi.mock("@/features/spaces/api/artifacts", () => ({ readDeviceHeaders: async () => ({}) }));
-vi.mock("@/features/agents", async () => {
-  const definition = await vi.importActual<typeof Definition>(
-    "@/features/agents/personal/agent_definition",
-  );
-  const replySteps = await vi.importActual<typeof ReplySteps>(
-    "@/features/agents/turns/reply_steps",
-  );
-  return {
-    desktopDeviceGrants: async () => [],
-    listPersonalAgents: mocks.listPersonalAgents,
-    agentAccountId: () => "acct",
-    spaceAgentsAPI: { list: mocks.spaceAgents },
-    aiSurfaceAPI: { createInvocation: mocks.createInvocation },
-    subscribeToAiInvocation: mocks.subscribe,
-    followAddress: (id: string) => id,
-    getReady: vi.fn(),
-    computerKit: async () => ({ mcp_servers: [], connectors: [] }),
-    kitOf: () => ({ mcp_servers: [], connectors: [] }),
-    missingKit: () => mocks.missing,
-    missingKitLine: () => "Needs Linear on this device",
-    fromSpace: definition.fromSpace,
-    replyStepsOf: replySteps.replyStepsOf,
-    watchTurnItems: vi.fn(),
-  };
-});
-
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { mentionedAgents, runOwnMentions } from "./mention_runs";
-import { useMentionRuns } from "./mention_run_store";
-
-type Handlers = {
-  onEvent: (event: Record<string, unknown>) => void;
-  onError: (error: Error) => void;
-};
 
 const scout = { agent_id: "scout", agent_name: "Scout", owner_user_id: "bo" };
-let ids = 0;
-
-function message(extra: Partial<SpaceMessage> = {}): SpaceMessage {
-  ids += 1;
-  return {
-    id: `m${ids}`,
-    seq: ids,
-    space_id: "s1",
-    sender_user_id: "me",
-    sender_name: "Ana",
-    sender_kind: "person",
-    created_at: "now",
-    content: [
-      { type: "text", text: "look into " },
-      { type: "mention", agent_id: "scout", label: "Scout" },
-    ],
-    ...extra,
-  } as SpaceMessage;
-}
-
-const settle = () => new Promise((done) => setTimeout(done, 0));
-
-function answerWith(events: Record<string, unknown>[]) {
-  mocks.subscribe.mockImplementation((_address: string, handlers: Handlers) => {
-    queueMicrotask(() => events.forEach((event) => handlers.onEvent(event)));
-    return vi.fn();
-  });
-}
-
+const input = {
+  agent: scout,
+  sender: "me",
+  spaceId: "s1",
+  channelName: "#general",
+  conversationId: "channel",
+  text: "@Scout summarize launch",
+};
+const draft = () => Object.values(usePrivateRequests.getState().entries)[0]!;
 beforeEach(() => {
-  Object.values(mocks).forEach((mock) => typeof mock === "function" && mock.mockClear());
-  mocks.missing = [];
-  mocks.listPersonalAgents.mockResolvedValue([
-    { id: "scout", name: "Scout", enabled: true, owner_user_id: "bo", engine: "claude" },
-  ]);
-  mocks.createInvocation.mockResolvedValue({ invocationId: "run-1" });
-  mocks.agentReply.mockResolvedValue({
-    message: message({ content: [{ type: "text", text: "ok" }] }),
-  });
+  vi.clearAllMocks();
+  Object.assign(m, { session: 1, user: "me", space: "s1", profile: "profile", window: "window" });
+  m.engines.mockResolvedValue({ text: "@Scout finished!", runId: "run" });
+  m.missing.mockReturnValue([]);
+  m.directory.mockResolvedValue({ agents: [{ agent_id: "scout", project_member: true }] });
+  usePrivateRequests.setState({ entries: {} });
 });
-
-describe("which agents a message asks", () => {
-  it("is any agent in the Space it names, each once, at most three", () => {
+describe("private Team mention", () => {
+  it("deduplicates agents and offers at most three deliberate choices", () => {
     const many = ["a", "b", "c", "d"].map((id) => ({ agent_id: id, agent_name: id }));
-    const spans = [...many, many[0]].map((agent) => ({
+    const spans = [...many, many[0]].map((item) => ({
       type: "mention" as const,
-      agent_id: agent.agent_id,
-      label: agent.agent_name,
+      agent_id: item.agent_id,
+      label: item.agent_name,
     }));
-    expect(mentionedAgents(spans, many).map((agent) => agent.agent_id)).toEqual(["a", "b", "c"]);
-    expect(mentionedAgents(message().content, [scout])).toEqual([scout]);
+    expect(mentionedAgents(spans, many).map((a) => a.agent_id)).toEqual(["a", "b", "c"]);
   });
-});
-
-describe("a mention runs on the writer's computer", () => {
-  it("runs a teammate's agent and posts its answer as the agent, with its steps", async () => {
-    answerWith([
-      { type: "engine.items", output: { type: "session_updated", data: { model: "sonnet" } } },
-      {
-        type: "engine.items",
-        output: {
-          type: "item_upserted",
-          data: {
-            id: "item:run-1:file_read:t1",
-            threadId: "run-1",
-            turnId: "run-1",
-            ordinal: 0,
-            status: "completed",
-            type: "file_read",
-            path: "/w/plan.md",
+  it("never runs on realtime echo, route load or draft creation", async () => {
+    beginTeamHandoff(input);
+    const row = draft();
+    const detail = {
+      event: {
+        type: "message.created",
+        payload: {
+          message: {
+            id: "m1",
+            space_id: "s1",
+            sender_user_id: "me",
+            client_nonce: "client_1",
+            content: [{ type: "mention", ...scout }],
           },
         },
       },
-      { type: "assistant.message", text: "Found it." },
-      { type: "invocation.completed" },
-    ]);
-    runOwnMentions(message(), [scout], "me");
-    await vi.waitFor(() => expect(mocks.agentReply).toHaveBeenCalled());
-    const [spaceId, conversationId, reply] = mocks.agentReply.mock.calls[0]!;
-    expect(spaceId).toBe("s1");
-    expect(conversationId).toBe("");
-    expect(reply).toMatchObject({
-      agent_id: "scout",
-      reply_to_message_id: expect.stringMatching(/^m/),
-      content: [{ type: "text", text: "Found it." }],
-      model: "sonnet",
-    });
-    expect(reply.steps).toEqual(["Read plan.md"]);
-    expect(mocks.createInvocation.mock.calls[0]![0]).toMatchObject({
-      agentId: "scout",
+    };
+    window.dispatchEvent(new CustomEvent("misty:space-message-event", { detail }));
+    beginTeamHandoff(input);
+    expect(Object.values(usePrivateRequests.getState().entries)).toHaveLength(1);
+    expect(m.open).toHaveBeenCalledWith("/spaces/s1/workbench?handoff=" + row.id, true);
+    expect(m.directory).not.toHaveBeenCalled();
+    expect(m.engines).not.toHaveBeenCalled();
+    expect(m.agentReply).not.toHaveBeenCalled();
+  });
+  it("uses only reviewed text on one local run and leaves the answer private even with another mention", async () => {
+    beginTeamHandoff(input);
+    editRequest(draft(), "prompt", "only this");
+    await Promise.all([runPrivateRequest(draft().id), runPrivateRequest(draft().id)]);
+    await runPrivateRequest(draft().id);
+    expect(m.engines).toHaveBeenCalledTimes(1);
+    expect(m.engines.mock.calls[0][0]).toMatchObject({
+      prompt: "only this",
       spaceId: "s1",
+      agent: { id: "scout", engine: "claude" },
     });
+    expect(JSON.stringify(m.engines.mock.calls[0][0])).not.toContain("summarize launch");
+    expect(m.engines.mock.calls[0][0]).not.toHaveProperty("conversationId");
+    expect(draft()).toMatchObject({ result: "@Scout finished!", status: "review" });
+    expect(m.agentReply).not.toHaveBeenCalled();
   });
-
-  it("keeps the run where its asks can be answered until it ends", async () => {
-    let finish: (() => void) | undefined;
-    mocks.subscribe.mockImplementation((_address: string, handlers: Handlers) => {
-      finish = () => {
-        handlers.onEvent({ type: "assistant.message", text: "Done." });
-        handlers.onEvent({ type: "invocation.completed" });
-      };
-      return vi.fn();
+  it.each([
+    { space: "other" },
+    { profile: "elsewhere" },
+    { window: "other" },
+    { user: "other" },
+    { session: 2 },
+  ])("won’t resume in another scope %s", async (other) => {
+    beginTeamHandoff(input);
+    Object.assign(m, other);
+    expect(currentOwner(draft())).toBe(false);
+    await runPrivateRequest(draft().id);
+    expect(m.engines).not.toHaveBeenCalled();
+  });
+  it("rechecks identity when membership returns", async () => {
+    beginTeamHandoff(input);
+    m.directory.mockImplementationOnce(async () => {
+      m.user = "other";
+      return { agents: [{ ...scout, project_member: true }] };
     });
-    const asked = message();
-    runOwnMentions(asked, [scout], "me");
-    await vi.waitFor(() =>
-      expect(useMentionRuns.getState().runs["run-1"]).toEqual({
-        runId: "run-1",
-        spaceId: "s1",
-        agentId: "scout",
-        agentName: "Scout",
-        messageId: asked.id,
-      }),
-    );
-    finish?.();
-    await vi.waitFor(() => expect(useMentionRuns.getState().runs["run-1"]).toBeUndefined());
-    await vi.waitFor(() => expect(mocks.agentReply).toHaveBeenCalled());
+    await runPrivateRequest(draft().id);
+    expect(m.engines).not.toHaveBeenCalled();
   });
-
-  it("runs nothing for someone else's message, or twice for one message", async () => {
-    answerWith([{ type: "assistant.message", text: "hi" }, { type: "invocation.completed" }]);
-    runOwnMentions(message({ sender_user_id: "bo" }), [scout], "me");
-    const once = message();
-    runOwnMentions(once, [scout], "me");
-    runOwnMentions(once, [scout], "me");
-    await settle();
-    await settle();
-    expect(mocks.createInvocation).toHaveBeenCalledTimes(1);
+  it("refuses absent project access or missing dependencies before running", async () => {
+    beginTeamHandoff(input);
+    m.directory.mockResolvedValueOnce({ agents: [{ ...scout, project_member: false }] });
+    await runPrivateRequest(draft().id);
+    expect(draft().error).toContain("project");
+    m.missing.mockReturnValue([{}]);
+    await runPrivateRequest(draft().id);
+    expect(draft().error).toContain("Needs Linear");
+    expect(m.engines).not.toHaveBeenCalled();
   });
-
-  it("says the agent isn't ready here instead of running it", async () => {
-    mocks.missing = [{ kind: "connectors", id: "linear" }];
-    runOwnMentions(message(), [scout], "me");
-    await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalled());
-    expect(mocks.createInvocation).not.toHaveBeenCalled();
-    expect(mocks.notify.mock.calls[0]![0].message).toContain("Needs Linear");
-  });
-
-  it("runs nothing for an agent whose Project the writer isn't in, and says why", async () => {
-    mocks.spaceAgents.mockResolvedValueOnce({
-      agents: [{ agent_id: "scout", agent_name: "Scout", project_member: false }],
-    });
-    runOwnMentions(message(), [scout], "me");
-    await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalled());
-    expect(mocks.createInvocation).not.toHaveBeenCalled();
-    expect(mocks.notify.mock.calls[0]![0].message).toBe(
-      "You need to be added to Scout's Project to run it.",
-    );
-  });
-
-  it("posts nothing when the run fails, and tells the writer", async () => {
-    answerWith([{ type: "invocation.failed", error: "No engine" }]);
-    runOwnMentions(message(), [scout], "me");
-    await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalled());
-    expect(mocks.agentReply).not.toHaveBeenCalled();
+  it("keeps the prompt on failure and never posts an error to the chat", async () => {
+    beginTeamHandoff(input);
+    m.engines.mockRejectedValueOnce("No engine");
+    await runPrivateRequest(draft().id);
+    expect(draft()).toMatchObject({ status: "draft", error: "No engine", prompt: input.text });
+    expect(m.agentReply).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { invokeShortcutCommand } from "@/features/shortcuts";
 import { TooltipProvider } from "@misty/ui";
 import { layoutTabs, workspaceSurfaceFromRoute } from "@/features/app-windows";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
@@ -101,4 +102,56 @@ describe("the window's tab bar", () => {
     const { container } = show(true);
     expect(container.querySelector("#misty-windows-caption-slot")).not.toBeNull();
   });
+});
+
+async function saveLabel(value: string) {
+  const dialog = await screen.findByRole("dialog", { name: "Rename tab" });
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value } });
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  });
+}
+it("renames the shell tab locally and clears its override without changing the agent thread", async () => {
+  const agent = open("/agents?agent=scout");
+  const store = useWorkspaceStore.getState;
+  const id = store().layout.activeTabId;
+  show();
+  const rename = () =>
+    act(() => {
+      expect(invokeShortcutCommand("workspace.rename_tab", "palette")).toBe(true);
+    });
+  rename();
+  await saveLabel("Review draft");
+  const tab = () => layoutTabs(store().layout).find((t) => t.id === id)!;
+  expect(tab().title).toBe("Review draft");
+  expect(tab().root).toMatchObject({
+    views: [{ id: agent.id, title: agent.title, route: agent.route }],
+  });
+  rename();
+  await saveLabel("");
+  expect(tab().title).toBeUndefined();
+});
+it("renames the addressed background tab from its menu and rejects a stale active target", async () => {
+  const first = open("/spaces/s1/files");
+  const store = useWorkspaceStore.getState;
+  const firstId = store().layout.activeTabId;
+  open("/agents?agent=scout");
+  const active = store().layout.activeTabId;
+  show();
+  const tabs = screen.getAllByRole("tab");
+  const other = tabs.find((tab) => tab.getAttribute("aria-selected") !== "true")!;
+  fireEvent.contextMenu(other);
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Rename tab/ }));
+  await saveLabel("Original files");
+  expect(store().layout.activeTabId).toBe(active);
+  expect(layoutTabs(store().layout).find((t) => t.id === firstId)?.title).toBe("Original files");
+  act(() => {
+    invokeShortcutCommand("workspace.rename_tab", "palette");
+  });
+  await screen.findByRole("dialog", { name: "Rename tab" });
+  act(() => {
+    store().focusView(first.id);
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(layoutTabs(store().layout).find((t) => t.id === active)?.title).toBeUndefined();
 });

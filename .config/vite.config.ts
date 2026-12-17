@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { recoverDeadPages } from "../tasks/dead_page_watchdog.ts";
+import { thirdPartyLicensesPlugin } from "../tasks/desktop_licenses.ts";
 import { whenStranded } from "../tasks/stranded.ts";
 
 const nodeShims: Record<string, string> = {
@@ -151,6 +152,10 @@ export default defineConfig(({ command, mode }) => {
       stopWhenStranded(),
       recoverDeadPages(),
       platformPage(isMobile),
+      !isMobile && thirdPartyLicensesPlugin({
+        bundleName: "Desktop",
+        packageManifests: [{ path: resolve(process.cwd(), "package.json"), bundle: "Desktop" }],
+      }),
     ],
     define: {
       "import.meta.env.MISTY_MOBILE": JSON.stringify(isMobile),
@@ -222,26 +227,7 @@ export default defineConfig(({ command, mode }) => {
       alias: [
         { find: "@", replacement: fileURLToPath(new URL("../src", import.meta.url)) },
         { find: /^@canvas-engine\//, replacement: `${fileURLToPath(new URL("../packages/canvas", import.meta.url))}/` },
-        {
-          find: /^@misty\/sdk$/,
-          replacement: fileURLToPath(
-            new URL("../../misty-sdk/packages/sdk/src/index.ts", import.meta.url),
-          ),
-        },
-        {
-          find: /^@misty\/sdk\/mcp-apps$/,
-          replacement: fileURLToPath(
-            new URL("../../misty-sdk/packages/sdk/src/mcp_apps.ts", import.meta.url),
-          ),
-        },
-        {
-          find: /^@misty\/sdk\/text\/tiptap$/,
-          replacement: fileURLToPath(new URL("../../misty-sdk/packages/sdk/src/text/tiptap.ts", import.meta.url)),
-        },
-        {
-          find: /^@misty\/sdk\/(text|canvas|table|timeline)$/,
-          replacement: fileURLToPath(new URL("../../misty-sdk/packages/sdk/src/$1/index.ts", import.meta.url)),
-        },
+        { find: /^@plugin-protocol\//, replacement: `${fileURLToPath(new URL("../packages/plugin-protocol", import.meta.url))}/` },
         ...Object.entries(nodeShims).map(([name, file]) => ({
           find: new RegExp(`^node:${name}$`),
           replacement: fileURLToPath(
@@ -288,7 +274,6 @@ export default defineConfig(({ command, mode }) => {
         allow: [
           process.cwd(),
           fileURLToPath(new URL("../../misty-ui", import.meta.url)),
-          fileURLToPath(new URL("../../misty-sdk", import.meta.url)),
         ],
       },
       host: tauriDevHost ?? "127.0.0.1",

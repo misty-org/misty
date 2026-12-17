@@ -50,7 +50,7 @@ afterEach(() => {
 });
 it.each([
   ["/spaces/project", "tasks"],
-  ["/spaces/project/hub", "tasks"],
+  ["/spaces/project/hub", "hub"],
   ["/spaces/project/core", "ai"],
   ["/spaces/project/orchestrator", "ai"],
 ])("opens %s in its current section", async (route, section) => {

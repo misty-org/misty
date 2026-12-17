@@ -1,3 +1,4 @@
+import { DesktopColorEditor } from "./DesktopColors";
 import {
   appZoomToStoredScale,
   appZoomMax,
@@ -7,7 +8,7 @@ import {
   useAppZoomValue,
 } from "@/shared/hooks/use_app_zoom";
 import { useEffect, useRef, useState } from "react";
-import { Button, Text } from "@misty/ui";
+import { Button, FileInput, Text } from "@misty/ui";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
 import {
   ChoiceControl,
@@ -26,6 +27,7 @@ import {
 } from "./content_backdrop_store";
 
 export function AppearanceSection(props: SettingsContentProps) {
+  const [colors, setColors] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const backdropName = useContentBackdrop((state) => state.name);
   const backdropKind = useContentBackdrop((state) => state.kind);
@@ -54,15 +56,24 @@ export function AppearanceSection(props: SettingsContentProps) {
         />
       </SettingsRow>
       <SettingsRow
+        label="Workspace colors"
+        description="Choose canvas and accent colors for this desktop."
+      >
+        <Button variant="secondary" disabled={props.working} onClick={() => setColors(true)}>
+          Edit colors
+        </Button>
+        {colors ? (
+          <DesktopColorEditor enabled={() => !props.working} onClose={() => setColors(false)} />
+        ) : null}
+      </SettingsRow>
+      <SettingsRow
         label="Content background"
-        description="Image or looping video behind the content area (excluding tabs and Space rail)."
+        description="Image or looping video behind the content area (excluding tabs and navigation rail)."
       >
         <div className="flex items-center gap-2">
-          <input
+          <FileInput
             ref={fileInputRef}
-            type="file"
             accept="image/*,video/mp4,video/webm,video/quicktime"
-            className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void setContentBackdropFile(file);
@@ -70,13 +81,13 @@ export function AppearanceSection(props: SettingsContentProps) {
             }}
           />
           {backdropName ? (
-            <Text as="span" bare size="meta" tone="muted" className="max-w-36 truncate">
+            <Text as="span" size="meta" tone="muted" className="max-w-36">
               {backdropName}
             </Text>
           ) : null}
           <Button
             variant="secondary"
-            size="sm"
+            size="md"
             disabled={props.working}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -85,7 +96,7 @@ export function AppearanceSection(props: SettingsContentProps) {
           {backdropKind ? (
             <Button
               variant="quiet"
-              size="sm"
+              size="md"
               disabled={props.working}
               onClick={() => void clearContentBackdrop()}
             >

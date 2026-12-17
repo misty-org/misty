@@ -11,9 +11,15 @@
 //! - Escape to stop, watched while an engine acts,
 //! - the virtual cursor (overlay.rs).
 
+pub(crate) mod annotations;
 mod ax;
+pub(crate) mod clocks;
+pub(crate) mod copilot;
 pub(crate) mod driver;
+pub(crate) mod local_commands;
 pub(crate) mod overlay;
+pub(crate) mod safety_gate;
+pub(crate) mod speech_reply;
 pub(crate) mod tools;
 
 use std::collections::HashSet;
@@ -55,9 +61,11 @@ pub fn computer_use_open_permission_settings(kind: String) -> Result<(), String>
     {
         let url = match kind.as_str() {
             "accessibility" => {
+                let _ = crate::agents::macos_screen::accessibility::request_prompt();
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
             }
             "screenRecording" => {
+                let _ = objc2_core_graphics::CGRequestScreenCaptureAccess();
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
             }
             other => return Err(format!("There's no settings pane named {other}.")),
@@ -146,7 +154,9 @@ fn watch_escape(app: &AppHandle) {
 fn stop_run<R: tauri::Runtime>(app: &AppHandle<R>, run_id: &str) {
     stopped_runs().insert(run_id.to_string());
     let ended = remove_active(run_id);
+    speech_reply::stop();
     overlay::hide();
+    annotations::clear();
     let _ = crate::engines::runs::cancel(run_id);
     let _ = app.emit(STOPPED_EVENT, serde_json::json!({ "runId": run_id }));
     if ended {
@@ -184,6 +194,8 @@ fn stop_all<R: tauri::Runtime>(app: &AppHandle<R>) {
     for run in runs {
         stop_run(app, &run);
     }
+    annotations::clear();
+    copilot::stop_active();
 }
 
 pub(crate) fn acting<T>(app: &AppHandle, run_id: &str, work: impl FnOnce() -> T) -> T {
@@ -207,8 +219,15 @@ pub(crate) fn acting<T>(app: &AppHandle, run_id: &str, work: impl FnOnce() -> T)
 
 pub fn init(app: &AppHandle) {
     overlay::init(app);
+    annotations::init(app);
+    clocks::init(app);
+    copilot::init(app);
 }
 
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "bench_tests.rs"]
+mod bench_tests;

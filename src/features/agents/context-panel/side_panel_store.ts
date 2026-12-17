@@ -1,3 +1,4 @@
+import { chatOptions } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
@@ -22,7 +23,9 @@ interface SidePanelState {
   widened: boolean;
   activity: boolean;
   parked: boolean;
-  open(pane: ChatPane): void;
+  // Opening an alternate view must not overwrite the saved width for other tools.
+  threadWide?: boolean;
+  open(pane: ChatPane, alternate?: boolean): void;
   toggle(pane: ChatPane): void;
   close(pane: ChatPane): void;
   select(pane: ChatPane): void;
@@ -36,6 +39,21 @@ interface SidePanelState {
   show(tool: ChatTool): void;
 }
 
+// T3 Code resolveSideThreadOpenTarget (3230a8a3, MIT © 2026 T3 Tools Inc.).
+// Main uses the existing expanded chat area so the source stays mounted.
+function threadWidth(state: SidePanelState, pane: ChatPane, alternate?: boolean) {
+  if (pane !== "sideChat" && !(pane === "tasks" && alternate !== undefined)) return;
+  if (
+    state.active === pane &&
+    !state.parked &&
+    alternate === undefined &&
+    state.threadWide !== undefined
+  )
+    return state.threadWide;
+  const target = chatOptions().sideThreadOpenTarget;
+  return alternate ? target === "panel" : target === "main";
+}
+
 export const useSidePanel = create<SidePanelState>((set, get) => ({
   panes: [],
   active: null,
@@ -43,8 +61,9 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
   widened: false,
   activity: false,
   parked: false,
-  open: (pane) =>
+  open: (pane, alternate) =>
     set((state) => ({
+      threadWide: threadWidth(state, pane, alternate),
       panes: state.panes.includes(pane) ? state.panes : [...state.panes, pane],
       active: pane,
       panelOpen: true,
@@ -63,15 +82,34 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
       const panes = state.panes.filter((each) => each !== pane);
       const active =
         state.active === pane ? (panes[Math.min(index, panes.length - 1)] ?? null) : state.active;
-      return { panes, active, widened: panes.length ? state.widened : false };
+      return {
+        panes,
+        active,
+        widened: panes.length ? state.widened : false,
+        threadWide:
+          state.active !== pane
+            ? state.threadWide
+            : active
+              ? threadWidth(state, active)
+              : undefined,
+      };
     }),
-  select: (pane) => set({ active: pane }),
+  select: (pane) =>
+    set((state) => ({
+      active: pane,
+      threadWide: state.active === pane ? state.threadWide : threadWidth(state, pane),
+    })),
   hide: () => set({ panelOpen: false, widened: false, parked: true }),
   togglePanel: () => {
     if (sidePanelShown(get())) get().hide();
     else set({ panelOpen: true, parked: false, activity: false });
   },
-  toggleWidened: () => set((state) => ({ widened: !state.widened })),
+  toggleWidened: () =>
+    set((state) =>
+      state.threadWide === undefined
+        ? { widened: !state.widened }
+        : { threadWide: !state.threadWide },
+    ),
   showActivity: () =>
     set((state) => ({
       activity: true,
@@ -89,6 +127,8 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
     })),
   show: (tool) => (tool === "activity" ? get().showActivity() : get().open(tool)),
 }));
+
+export const sidePanelWidened = (state: SidePanelState) => state.threadWide ?? state.widened;
 
 export const sidePanelShown = (state: Pick<SidePanelState, "panes" | "panelOpen" | "parked">) =>
   (state.panelOpen || state.panes.length > 0) && !state.parked;
@@ -149,9 +189,7 @@ useSidePanel.subscribe((state, previous) => {
 });
 
 export type ChatDialog =
-  | { kind: "memory" }
-  | { kind: "connectors" }
-  | { kind: "versions"; path: string };
+  { kind: "memory" } | { kind: "connectors" } | { kind: "versions"; path: string };
 
 export const useChatDialog = create<{
   open: ChatDialog | null;

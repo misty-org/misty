@@ -12,12 +12,14 @@ export function useRemoteHits({
   spaceId,
   words,
   asking,
+  filesOnly,
   openRoute,
   openIn,
 }: {
   spaceId: string;
   words: string;
   asking: boolean;
+  filesOnly?: boolean;
   openRoute(route: string): void;
   openIn(route: string, place: OpenIn): void;
 }) {
@@ -32,7 +34,7 @@ export function useRemoteHits({
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, 16);
   const spacesKey = others.map((space) => space.id).join(",");
-  const remoteKey = `${spaceId}\n${spacesKey}\n${asking ? "" : words}`;
+  const remoteKey = `${spaceId}\n${spacesKey}\n${filesOnly ? "files" : "all"}\n${asking ? "" : words}`;
   useEffect(() => {
     if (asking || words.length < 2) {
       setRemote({ key: remoteKey, hits: [], waiting: 0 });
@@ -73,7 +75,7 @@ export function useRemoteHits({
       };
     };
     const current = spaces.find((space) => space.id === spaceId);
-    if (current) {
+    if (current && !filesOnly) {
       sources.push(async () =>
         (await searchSpaceText(spaceId, words, signal))
           .filter((hit) => !current.is_personal || hit.kind !== "message")
@@ -86,7 +88,7 @@ export function useRemoteHits({
           ),
       );
     }
-    for (const space of others)
+    for (const space of filesOnly ? [] : others)
       sources.push(async () =>
         (await searchSpaceText(space.id, words, signal, { tasks: false, limit: 6 })).map(
           (hit, index) =>
@@ -94,7 +96,9 @@ export function useRemoteHits({
         ),
       );
     sources.push(async () =>
-      (await searchFolderFiles((name, rel) => fieldScore(words, name, rel))).map((file) => ({
+      (
+        await searchFolderFiles((name, rel) => fieldScore(words, name, rel), filesOnly ? 40 : 8)
+      ).map((file) => ({
         id: `file:${file.path}`,
         kind: "files" as const,
         group: "Files",

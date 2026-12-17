@@ -103,7 +103,7 @@ export function ConnectedAppsSection() {
           label={connection.name}
           leading={
             <LogoTile size="sm">
-              <DirectAppLogo app={connection.app} name={connection.name} size={20} />
+              <DirectAppLogo app={connection.app} name={connection.name} />
             </LogoTile>
           }
         >

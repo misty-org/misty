@@ -15,6 +15,15 @@ use protocol::{HostError, PluginInfo};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+#[path = "plugins_manifest.rs"]
+mod manifest_compat;
+#[path = "plugins_wasm.rs"]
+mod wasm;
+#[path = "plugins_hooks.rs"]
+pub(crate) mod hooks;
+#[path = "plugins_sandbox.rs"]
+mod sandbox;
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub(crate) struct PluginCommandDecl {
     pub name: String,
@@ -225,11 +234,15 @@ impl Plugins {
                 continue;
             };
             for entry in entries.flatten() {
-                let dir = entry.path();
-                if !dir.is_dir() {
+                let Ok(file_type) = entry.file_type() else {
+                    continue;
+                };
+                if file_type.is_symlink() || !file_type.is_dir() {
                     continue;
                 }
-                let Some((manifest_path, manifest)) = read_manifest_in_dir(&dir) else {
+                let dir = entry.path();
+                let Some((manifest_path, manifest)) = manifest_compat::read_manifest_in_dir(&dir)
+                else {
                     continue;
                 };
                 let name = manifest.name.trim().to_owned();
@@ -419,6 +432,23 @@ impl Plugins {
             serde_json::from_str(params_json)
                 .map_err(|e| HostError::Denied(format!("plugin params aren't valid JSON: {e}")))?
         };
+        if loaded.info.runtime.as_deref() == Some("wasm")
+            || loaded.info.entry.to_ascii_lowercase().ends_with(".wasm")
+        {
+            let entry = resolve_entry_path(&loaded.dir, &loaded.info.entry)?;
+            let bytes = std::fs::read(&entry)
+                .map_err(|e| HostError::Failed(format!("couldn't read wasm module: {e}")))?;
+            let result = wasm::WasmWorkerRuntime::global()
+                .call_json_rpc(
+                    &bytes,
+                    method,
+                    &params,
+                    &loaded.info.permissions,
+                    wasm::HOOK_TIMEOUT,
+                )
+                .map_err(|e| HostError::Failed(e.to_string()))?;
+            return Ok(result.to_string());
+        }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let mut procs = self
             .processes
@@ -522,27 +552,7 @@ fn is_git_source(source: &str) -> bool {
 }
 
 fn read_manifest_in_dir(dir: &Path) -> Option<(PathBuf, PluginManifest)> {
-    let json_path = dir.join("plugin.json");
-    if let Ok(bytes) = std::fs::read(&json_path) {
-        match serde_json::from_slice::<PluginManifest>(&bytes) {
-            Ok(manifest) => return Some((json_path, manifest)),
-            Err(error) => {
-                tracing::warn!(path = %json_path.display(), %error, "skipping invalid plugin.json");
-                return None;
-            }
-        }
-    }
-    let toml_path = dir.join("plugin.toml");
-    if let Ok(text) = std::fs::read_to_string(&toml_path) {
-        match toml::from_str::<PluginManifest>(&text) {
-            Ok(manifest) => return Some((toml_path, manifest)),
-            Err(error) => {
-                tracing::warn!(path = %toml_path.display(), %error, "skipping invalid plugin.toml");
-                return None;
-            }
-        }
-    }
-    None
+    manifest_compat::read_manifest_in_dir(dir)
 }
 
 fn resolve_entry_path(dir: &Path, entry: &str) -> Result<PathBuf, HostError> {
@@ -656,7 +666,7 @@ fn spawn_plugin_process(loaded: &LoadedPlugin) -> Result<PluginProcess, HostErro
             c.arg(&entry);
             c
         }
-        "binary" | "exec" => Command::new(&entry),
+        "binary" | "exec" | "native" | "herdr-native" => Command::new(&entry),
         other => {
             return Err(HostError::Denied(format!(
                 "unsupported plugin runtime {other:?}"
@@ -676,6 +686,7 @@ fn spawn_plugin_process(loaded: &LoadedPlugin) -> Result<PluginProcess, HostErro
             cmd.env(key, val);
         }
     }
+    cmd.env("GIT_TERMINAL_PROMPT", "0");
     cmd.env("MISTY_PLUGIN_NAME", &loaded.info.name);
     cmd.env("MISTY_PLUGIN_VERSION", &loaded.info.version);
     cmd.env("MISTY_PLUGIN_DIR", &loaded.dir);
@@ -714,6 +725,12 @@ fn ensure_process<'a>(
         .is_none_or(|proc| !proc.alive());
     if needs_spawn {
         procs.remove(&loaded.info.name);
+        if procs.len() >= sandbox::MAX_CONCURRENT_WORKERS {
+            return Err(HostError::Denied(format!(
+                "maximum concurrent plugin workers ({}) reached",
+                sandbox::MAX_CONCURRENT_WORKERS
+            )));
+        }
         let started = spawn_plugin_process(loaded)?;
         procs.insert(loaded.info.name.clone(), started);
     }

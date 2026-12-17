@@ -1,5 +1,6 @@
 import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_resource";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
+import { supportedGemini } from "@/features/engine-config/gemini";
 import { invoke } from "@/native/invoke";
 import { spaceWindow } from "@/features/app-windows";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
@@ -11,6 +12,13 @@ export interface EngineInfo {
   installed: boolean;
   version: string | null;
   supportsImages?: boolean;
+  supportsPrivateAttachments?: boolean;
+  supportsPrivateWorktrees?: boolean;
+  supportsPrivateComparisonFiles?: boolean;
+  supportsWorkerWorktrees?: boolean;
+  supportsTopLevelWorkerWorktrees?: boolean;
+  supportsWorkerRepositorySelection?: boolean;
+  supportsPrivateScratch?: boolean;
   supportsMcp?: boolean;
   supportsWebSearch?: boolean;
   supportsEffort?: boolean;
@@ -22,7 +30,27 @@ export { mistyEngine } from "./misty_engine";
 const enginesKey = "engines/list";
 const loadEngines = () =>
   invoke<EngineInfo[]>("engines_list").then((engines) =>
-    OFFERED_ENGINES.flatMap((id) => engines.find((engine) => engine.id === id) ?? []),
+    OFFERED_ENGINES.flatMap((id) => engines.find((engine) => engine.id === id) ?? []).map(
+      (engine) => {
+        if (engine.id !== "gemini") return engine;
+        const usable = engine.installed && supportedGemini(engine.version);
+        return {
+          ...engine,
+          supportsMcp: usable && engine.supportsMcp,
+          supportsEffort: false,
+          supportsPrivateAttachments: false,
+          supportsPrivateScratch: false,
+          supportsWorkerWorktrees: false,
+          supportsTopLevelWorkerWorktrees: false,
+          supportsWorkerRepositorySelection: false,
+          supportsPrivateWorktrees: false,
+          supportsPrivateComparisonFiles: false,
+          modes: usable
+            ? engine.modes?.filter(({ kind, id }) => kind === "asks" && id === "default")
+            : [],
+        };
+      },
+    ),
   );
 
 export const listEngines = () =>
@@ -53,6 +81,7 @@ export interface EngineEffort {
 }
 
 export async function listEngineModels(engine: string): Promise<EngineModel[]> {
+  if (engine === "gemini") return [];
   const [models, settings] = await Promise.all([
     invoke<EngineModel[]>("engine_models", { engine }),
     invoke<{ customModels?: Record<string, string[]> }>("engine_settings_get").catch(() => null),
@@ -89,6 +118,7 @@ export function usablePick(
   models: readonly EngineModel[] | undefined,
   id: string,
 ): string {
+  if (engine === "gemini") return "";
   if (!id || !ACCOUNT_LISTED.has(engine) || !models?.length) return id;
   return models.some((model) => model.id === id) ? id : "";
 }

@@ -88,6 +88,20 @@ pub(crate) fn account_changed(base: &url::Url, account: Option<&str>) {
         });
 }
 
+// Keep the configured API path (which may include a prefix) while
+// verifying the window's signed-in origin and account.
+pub(crate) fn active_for_scope(scope: &str) -> Result<Server, String> {
+    let active = ACTIVE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
+        .filter(|active| {
+            crate::browser::profiles::account_scope(&active.base, Some(&active.account)) == scope
+        })
+        .ok_or("Reopen the original account before continuing.")?;
+    Server::new(active.base, active.account)
+}
+
 pub(crate) fn active() -> Result<Server, String> {
     let active = ACTIVE
         .lock()

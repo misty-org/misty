@@ -51,6 +51,6 @@ export function useStopUnresponsive(runId: string | undefined, stopped: boolean)
 
 export async function forceStop(runId: string) {
   const stopped = await invoke<boolean>("engine_force_stop", { runId });
-  noteUnresponsive(runId, false);
+  if (stopped) noteUnresponsive(runId, false);
   return stopped;
 }

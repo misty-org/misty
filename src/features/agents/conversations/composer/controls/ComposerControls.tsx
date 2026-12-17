@@ -1,3 +1,5 @@
+import { registerComposerControl } from "@/features/agents/conversations/composer/use_composer_controls_shortcuts";
+import { registerModelShortcuts } from "@/features/shortcuts";
 import {
   ClipboardList,
   Cpu,
@@ -58,7 +60,7 @@ export async function captureRegionFile(): Promise<File | null> {
   return new File([bytes], "Screen capture.jpg", { type });
 }
 
-export function composerPicker(input: {
+type Picker = {
   id: string;
   icon: ActionBarItem["icon"];
   name: string;
@@ -68,7 +70,8 @@ export function composerPicker(input: {
   disabled?: boolean;
   shrink?: boolean;
   onOpen?: () => void;
-}): ActionBarItem {
+};
+export function composerPicker(input: Picker): ActionBarItem {
   const { icon } = input;
   return {
     id: input.id,
@@ -78,37 +81,49 @@ export function composerPicker(input: {
     shrink: input.shrink,
     disabled: input.disabled,
     menu: input.rows,
-    render: (mode: ActionBarMode) => (
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open) input.onOpen?.();
-        }}
-      >
-        {mode === "icon" ? (
-          <MenuTrigger
-            label={`${input.name}: ${input.value}`}
-            iconOnly
-            icon={icon}
-            disabled={input.disabled}
-            data-composer-control={input.id}
-          />
-        ) : (
-          <MenuTrigger
-            label={input.name}
-            icon={icon}
-            value={input.value}
-            chevron={false}
-            disabled={input.disabled}
-            className="max-w-full [&_[data-platform-mark=apple]]:-translate-y-px"
-            data-composer-control={input.id}
-          />
-        )}
-        <DropdownMenuContent align="start" side="top" width="md" data-misty-layer-portal>
-          {input.rows}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    ),
+    render: (mode: ActionBarMode) => <ComposerMenu input={input} mode={mode} />,
   };
+}
+
+function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
+  const { icon } = input;
+  const [open, setOpen] = useState(false);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    if (next) input.onOpen?.();
+  };
+  const trigger = (node: HTMLButtonElement | null) => {
+    if (!node || input.disabled) return;
+    return registerComposerControl(node, { open: () => toggle(true) });
+  };
+  return (
+    <DropdownMenu open={open} onOpenChange={toggle}>
+      {mode === "icon" ? (
+        <MenuTrigger
+          label={`${input.name}: ${input.value}`}
+          iconOnly
+          icon={icon}
+          disabled={input.disabled}
+          ref={trigger}
+          data-composer-control={input.id}
+        />
+      ) : (
+        <MenuTrigger
+          label={input.name}
+          icon={icon}
+          value={input.value}
+          chevron={false}
+          disabled={input.disabled}
+          className="max-w-full [&_[data-platform-mark=apple]]:-translate-y-px"
+          ref={trigger}
+          data-composer-control={input.id}
+        />
+      )}
+      <DropdownMenuContent align="start" side="top" width="md" data-misty-layer-portal>
+        {input.rows}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 const modeIcons: Record<EngineModeKind, LucideIcon> = {
@@ -196,10 +211,12 @@ export function modelEffortItem(props: {
   engineName?: string;
   models?: EngineModel[];
   choices: ComposerChoices;
+  selectedModels?: string[];
+  onModelsChange?(models: string[]): void;
   disabled?: boolean;
 }): ActionBarItem | null {
   const engine = props.engine;
-  if (!engine || engine === mistyEngine) return null;
+  if (!engine || engine === mistyEngine || engine === "gemini") return null;
   const currentId = usablePick(engine, props.models, props.choices.model || "");
   const current = modelNamed(props.models, currentId);
   const list = [...(props.models ?? [])];
@@ -227,18 +244,35 @@ export function modelEffortItem(props: {
     if (model && level) useModelEfforts.getState().remember(engine, model, level);
   };
   const pick = (model: string, level: string) => {
+    props.onModelsChange?.([]);
     choose({ model, effort: level });
     remember(model, level);
   };
+  // T3 Code ComposerFooterControls.tsx (3230a8a3, MIT © 2026 T3 Tools Inc.).
+  const toggleModel = (model: string) => {
+    if (!model || model === "default") return pick(model, effortFor(model));
+    const selected = props.selectedModels?.length
+      ? props.selectedModels
+      : value && value !== "default"
+        ? [value]
+        : [];
+    const next = selected.includes(model)
+      ? selected.filter((id) => id !== model)
+      : [...selected, model];
+    if (next.length > 1) props.onModelsChange?.(next);
+    else {
+      const remaining = next[0] ?? value;
+      pick(remaining, effortFor(remaining));
+    }
+  };
+  const summary = props.selectedModels?.length
+    ? `${props.selectedModels.length} models`
+    : undefined;
   const setEffort = (level: string) => {
     choose({ effort: level });
     remember(value, level);
   };
-  const icon: ButtonIcon = hasMark(`engine:${engine}`) ? (
-    <Mark of={`engine:${engine}`} size={16} />
-  ) : (
-    Cpu
-  );
+  const icon: ButtonIcon = hasMark(`engine:${engine}`) ? <Mark of={`engine:${engine}`} /> : Cpu;
   const models =
     props.models === undefined
       ? undefined
@@ -273,20 +307,24 @@ export function modelEffortItem(props: {
   return {
     id: "model",
     icon: icon as ActionBarItem["icon"],
-    label: effort ? `${shown}, ${effortLabel(effort, current)}` : shown,
+    label: summary ?? (effort ? `${shown}, ${effortLabel(effort, current)}` : shown),
     priority: 6,
     shrink: true,
     disabled: props.disabled,
     menu: rows,
     render: (mode: ActionBarMode) => (
       <ModelPicker
+        registerShortcuts={registerModelShortcuts}
+        registerControls={registerComposerControl}
         label="Model"
         icon={icon}
         models={models}
         value={value}
-        shown={shown}
+        shown={summary ?? shown}
+        selectedModels={summary ? props.selectedModels : undefined}
+        onToggleModel={props.onModelsChange ? toggleModel : undefined}
         effort={effort}
-        efforts={efforts}
+        efforts={summary ? [] : efforts}
         effortFor={effortFor}
         effortLabel={(level) => effortLabel(level, current)}
         effortNote={(level) => effortNote(level, current)}

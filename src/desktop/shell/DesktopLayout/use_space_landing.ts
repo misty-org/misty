@@ -73,6 +73,7 @@ export function useSpaceLanding(
   open: (view: WorkspaceView) => void,
   personal = false,
   signedIn = true,
+  initialRoute?: string,
 ) {
   const side = useWorkspaceStore((state) => state.side);
   const channels = useSpaceConversationList(personal ? "" : (spaceId ?? ""));
@@ -101,7 +102,7 @@ export function useSpaceLanding(
       if (!active) {
         const saved = allLayoutViews(layout).find((view) => view.surfaceId === "home");
         if (saved) open(saved);
-        else openWorkspaceRoute("/home", open);
+        else openWorkspaceRoute(initialRoute ?? "/home", open);
       }
       return;
     }
@@ -154,7 +155,17 @@ export function useSpaceLanding(
     }
     pending.current = null;
     entered.current = spaceId;
-    if (!target) openWorkspaceRoute(spaceTasksPath(spaceId), open);
+    if (!target) openWorkspaceRoute(initialRoute ?? spaceTasksPath(spaceId), open);
     else if (target && target.id !== active?.id) open(target);
-  }, [signedIn, spaceId, side, channels.data, channels.error, open, personal, hasLegacyTabs]);
+  }, [
+    signedIn,
+    spaceId,
+    side,
+    channels.data,
+    channels.error,
+    open,
+    personal,
+    hasLegacyTabs,
+    initialRoute,
+  ]);
 }

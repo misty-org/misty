@@ -1,31 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { OpenedMessage } from "./thread_types";
 import { mayStopTurn, maySteerHere } from "./turn_stopper";
 
-function message(sender: string, kind: "person" | "agent"): OpenedMessage {
-  return {
-    nonce: `${sender}-${kind}`,
-    row: {
-      id: `${sender}-${kind}`,
-      seq: 1,
-      thread_id: "t1",
-      sender_user_id: sender,
-      runner_user_id: null,
-      kind,
-      reply_to: null,
-      body: null,
-      created_at: "",
-    },
-  } as OpenedMessage;
-}
-
 describe("who may stop a turn", () => {
-  it("is the person who sent it, or who runs it", () => {
-    const messages = [message("ana", "person"), message("ana", "agent"), message("ben", "person")];
-    expect(mayStopTurn("ben", { lease_user_id: "ana" }, messages)).toBe(true);
-    expect(mayStopTurn("ana", { lease_user_id: "ana" }, messages)).toBe(true);
-    expect(mayStopTurn("cleo", { lease_user_id: "ana" }, messages)).toBe(false);
-    expect(mayStopTurn("", { lease_user_id: "" }, messages)).toBe(false);
+  it("permits a local runner or the same sender and lease holder on paired devices", () => {
+    const thread = { lease_user_id: "ana", run_sender_user_id: "ana" };
+    expect(mayStopTurn("ana", thread, false)).toBe(true);
+    expect(mayStopTurn("ben", thread, false)).toBe(false);
+    expect(mayStopTurn("ana", { ...thread, run_sender_user_id: "ben" }, false)).toBe(false);
+    expect(mayStopTurn("ana", { ...thread, run_sender_user_id: "ben" }, true)).toBe(true);
+    expect(mayStopTurn("", thread, true)).toBe(false);
   });
 });
 

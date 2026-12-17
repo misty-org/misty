@@ -1,5 +1,558 @@
 [
   {
+    "id": "app.git.writing_style",
+    "label": "Writing style",
+    "page": "source-control",
+    "section": "git",
+    "key": "writing_style",
+    "default": "repo_conventions",
+    "owner": "device",
+    "type": "string",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "commit message",
+      "conventional commits",
+      "writing instructions",
+      "writer"
+    ],
+    "enum": [
+      "repo_conventions",
+      "conventional_commits",
+      "custom"
+    ]
+  },
+  {
+    "id": "app.git.templates",
+    "label": "Follow pull request templates",
+    "page": "source-control",
+    "section": "git",
+    "key": "templates",
+    "default": true,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "template",
+      "description",
+      "github",
+      "gitlab"
+    ]
+  },
+  {
+    "id": "app.git.review_guides",
+    "label": "Review guides",
+    "page": "source-control",
+    "section": "git",
+    "key": "review_guides",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "agent",
+      "guide instructions",
+      "review prompts"
+    ]
+  },
+  {
+    "id": "app.git.draft",
+    "label": "Create draft pull requests",
+    "page": "source-control",
+    "section": "git",
+    "key": "draft",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "pull request",
+      "draft"
+    ]
+  },
+  {
+    "id": "app.git.filter",
+    "label": "Pull request filter",
+    "page": "source-control",
+    "section": "git",
+    "key": "filter",
+    "default": "open",
+    "owner": "device",
+    "type": "string",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "pull request",
+      "state"
+    ],
+    "enum": [
+      "open",
+      "merged",
+      "closed",
+      "all"
+    ]
+  },
+  {
+    "id": "app.git.sort",
+    "label": "Pull request order",
+    "page": "source-control",
+    "section": "git",
+    "key": "sort",
+    "default": "newest",
+    "owner": "device",
+    "type": "string",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "pull request",
+      "sort"
+    ],
+    "enum": [
+      "newest",
+      "oldest",
+      "updated"
+    ]
+  },
+  {
+    "id": "app.git.merge",
+    "label": "Preferred merge method",
+    "page": "source-control",
+    "section": "git",
+    "key": "merge",
+    "default": "repository",
+    "owner": "device",
+    "type": "string",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "gitHub",
+      "squash",
+      "rebase"
+    ],
+    "enum": [
+      "repository",
+      "squash",
+      "merge",
+      "rebase"
+    ]
+  },
+  {
+    "id": "app.git.refresh",
+    "label": "Refresh visible reviews",
+    "page": "source-control",
+    "section": "git",
+    "key": "refresh",
+    "default": "off",
+    "owner": "device",
+    "type": "string",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "git",
+      "source control",
+      "refresh cadence",
+      "poll",
+      "auto refresh"
+    ],
+    "enum": [
+      "off",
+      "default",
+      "reduced",
+      "minimal"
+    ]
+  },
+  {
+    "id": "app.labs.accepted",
+    "label": "Try experimental features",
+    "page": "labs",
+    "section": "labs",
+    "key": "accepted",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["labs", "beta", "experimental", "preview"]
+  },
+  {
+    "id": "app.labs.project_folders",
+    "label": "Group threads by project",
+    "page": "labs",
+    "section": "labs",
+    "key": "project_folders",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["boring sidebar", "project folders", "group by project", "agent threads"]
+  },
+  {
+    "id": "app.labs.two_line_rows",
+    "label": "Two-line folder rows",
+    "page": "labs",
+    "section": "labs",
+    "key": "two_line_rows",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["boring sidebar multiline", "two line rows", "thread details"]
+  },
+  {
+    "id": "app.snap-shot.enabled",
+    "label": "Window snapshots",
+    "page": "snap-shot",
+    "section": "snap-shot",
+    "key": "enabled",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["snapshots", "snap shot", "screenshot", "window capture", "screen recording", "private attachment"]
+  },
+  {
+    "id": "app.snap-shot.sound",
+    "label": "Snapshot sound",
+    "page": "snap-shot",
+    "section": "snap-shot",
+    "key": "sound",
+    "default": "soft-pop",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["off", "soft-pop", "camera-shutter"],
+    "keywords": ["window capture", "camera shutter", "click", "soft pop"]
+  },
+  {
+    "id": "app.snap-shot.modifier",
+    "label": "Snapshot shortcut",
+    "page": "snap-shot",
+    "section": "snap-shot",
+    "key": "modifier",
+    "default": "shift",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["shift", "command", "option", "control", "off"],
+    "keywords": ["snapshot", "window capture", "keyboard", "both shift keys"]
+  },
+  {
+    "id": "app.chat.send_shortcut",
+    "label": "Send shortcut",
+    "page": "chat",
+    "section": "chat",
+    "key": "send_shortcut",
+    "default": "enter",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["enter", "mod-enter-multiline", "mod-enter"],
+    "keywords": ["return", "multiline", "new line", "composer", "keyboard", "enter"]
+  },
+  {
+    "id": "app.chat.follow_up_behavior",
+    "label": "Follow-up behavior",
+    "page": "chat",
+    "section": "chat",
+    "key": "follow_up_behavior",
+    "default": "steer",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["steer", "queue"],
+    "keywords": ["agent", "running", "queue", "steer", "alternate", "send"]
+  },
+  {
+    "id": "app.chat.show_skills_in_slash_menu",
+    "label": "Show skills in slash menu",
+    "page": "chat",
+    "section": "chat",
+    "key": "show_skills_in_slash_menu",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["commands", "skills", "composer", "slash", "$"]
+  },
+  {
+    "id": "app.chat.image_size",
+    "label": "Resize image attachments",
+    "page": "chat",
+    "section": "chat",
+    "key": "image_size",
+    "default": "misty",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["misty", "t3", "original"],
+    "keywords": ["image", "resize", "files", "composer", "1600", "2000"]
+  },
+  {
+    "id": "app.chat.side_thread_open_target",
+    "label": "Open subagents and side chats in",
+    "page": "chat",
+    "section": "chat",
+    "key": "side_thread_open_target",
+    "default": "panel",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["panel", "main"],
+    "keywords": ["helpers", "split", "panel", "main", "tasks", "side threads"]
+  },
+  {
+    "id": "app.chat.open_at_last_message",
+    "label": "Open threads at your last message",
+    "page": "chat",
+    "section": "chat",
+    "key": "open_at_last_message",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["opening threads", "scroll", "reply", "user message"]
+  },
+  {
+    "id": "app.chat.tool_call_visibility",
+    "label": "Tool call visibility",
+    "page": "chat",
+    "section": "chat",
+    "key": "tool_call_visibility",
+    "default": "showAll",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["showAll", "hideSuccessful", "hideAll", "zen"],
+    "keywords": ["activity", "commands", "edits", "tool calls", "zen", "errors"]
+  },
+  {
+    "id": "app.chat.screen_reader_announcements",
+    "label": "Screen reader announcements",
+    "page": "chat",
+    "section": "chat",
+    "key": "screen_reader_announcements",
+    "default": "status",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["status", "messages", "everything"],
+    "keywords": ["accessibility", "agent", "announcements", "voiceover", "tool calls"]
+  },
+  {
+    "id": "app.threads.working_shelf",
+    "label": "Working section",
+    "page": "threads",
+    "section": "threads",
+    "key": "working_shelf",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["sidebar", "working shelf", "running", "live agents", "inbox", "fold"]
+  },
+  {
+    "id": "app.threads.group_sections",
+    "label": "Thread groups",
+    "page": "threads",
+    "section": "threads",
+    "key": "group_sections",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["sidebar", "group by label", "folders", "grouping", "collapsible"]
+  },
+  {
+    "id": "app.threads.auto_settle",
+    "label": "Auto-settle inactive threads",
+    "page": "threads",
+    "section": "threads",
+    "key": "auto_settle",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "idle",
+      "auto settle",
+      "automatic",
+      "inactive"
+    ]
+  },
+  {
+    "id": "app.threads.days",
+    "label": "Days before auto-settle",
+    "page": "threads",
+    "section": "threads",
+    "key": "days",
+    "default": 7,
+    "owner": "device",
+    "type": "number",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "idle",
+      "days",
+      "inactivity",
+      "retention"
+    ],
+    "min": 1,
+    "max": 90
+  },
+  {
+    "id": "app.threads.limit_snooze",
+    "label": "Snooze until limits reset",
+    "page": "threads",
+    "section": "threads",
+    "key": "limit_snooze",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "usage limits",
+      "rate limit",
+      "reset"
+    ]
+  },
+  {
+    "id": "app.threads.presets",
+    "label": "Snooze options",
+    "page": "threads",
+    "section": "threads",
+    "key": "presets",
+    "default": "[{\"kind\":\"after\",\"minutes\":60},{\"kind\":\"after\",\"minutes\":180},{\"kind\":\"at\",\"day\":\"today\",\"time\":\"18:00\"},{\"kind\":\"at\",\"day\":\"tomorrow\",\"time\":\"09:00\"},{\"kind\":\"at\",\"day\":\"monday\",\"time\":\"09:00\"}]",
+    "owner": "device",
+    "type": "string",
+    "platforms": [
+      "desktop"
+    ],
+    "keywords": [
+      "presets",
+      "schedule",
+      "later",
+      "tomorrow",
+      "wake"
+    ],
+    "format": "json"
+  },
+  {
+    "id": "app.worktrees.start_from_remote",
+    "label": "Start new worktrees from remote",
+    "page": "worktrees",
+    "section": "worktrees",
+    "key": "start_from_remote",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["git", "origin", "upstream", "base branch", "checkout"]
+  },
+  {
+    "id": "app.worktrees.branch_prefix",
+    "label": "Branch prefix",
+    "page": "worktrees",
+    "section": "worktrees",
+    "key": "branch_prefix",
+    "default": "",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "maxLength": 100,
+    "keywords": ["git", "branch naming", "worktree", "static prefix"]
+  },
+  {
+    "id": "app.diffs.layout",
+    "label": "Diff layout",
+    "page": "diffs",
+    "section": "diffs",
+    "key": "layout",
+    "default": "auto",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["auto", "unified", "split"],
+    "keywords": ["stacked", "unified", "side by side", "split", "automatic"]
+  },
+  {
+    "id": "app.diffs.wrap",
+    "label": "Wrap long lines",
+    "page": "diffs",
+    "section": "diffs",
+    "key": "wrap",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["word wrap", "long lines", "scroll"]
+  },
+  {
+    "id": "app.diffs.ignore_whitespace",
+    "label": "Hide whitespace changes",
+    "page": "diffs",
+    "section": "diffs",
+    "key": "ignore_whitespace",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["indentation", "ignore whitespace", "trailing spaces"]
+  },
+  {
+    "id": "app.diffs.files_collapsed",
+    "label": "Default diff file state",
+    "page": "diffs",
+    "section": "diffs",
+    "key": "files_collapsed",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["pull request", "expanded", "collapsed", "fold"]
+  },
+  {
+    "id": "app.diffs.color_scheme",
+    "label": "Diff colors",
+    "page": "diffs",
+    "section": "diffs",
+    "key": "color_scheme",
+    "default": "red-green",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["red-green", "blue-orange"],
+    "keywords": ["colorblind", "blue orange", "red green", "additions", "deletions"]
+  },
+  {
     "id": "app.startup.restore",
     "label": "Reopen last session",
     "page": "general",
@@ -9,6 +562,18 @@
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"]
+  },
+  {
+    "id": "app.startup.privateDraft",
+    "label": "Start with a local draft",
+    "page": "general",
+    "section": "general",
+    "key": "open_private_draft",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["landing", "startup", "agent", "composer", "unsent", "private"]
   },
   {
     "id": "app.startup.login",
@@ -76,6 +641,83 @@
     "section": "general",
     "key": "auto_update_enabled",
     "default": true,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"]
+  },
+  {
+    "id": "browser.pageZoom",
+    "label": "Default browser zoom",
+    "keywords": ["scale", "size", "page", "website", "preview"],
+    "page": "browser",
+    "section": "general",
+    "key": "browser_page_zoom",
+    "default": 100,
+    "owner": "device",
+    "type": "number",
+    "min": 25,
+    "max": 500,
+    "platforms": ["desktop"]
+  },
+  {
+    "id": "browser.viewport",
+    "label": "Default viewport",
+    "keywords": ["mobile", "responsive", "size", "preview", "iPhone", "tablet"],
+    "page": "browser",
+    "section": "general",
+    "key": "browser_page_viewport",
+    "default": "fill",
+    "owner": "device",
+    "type": "string",
+    "enum": ["fill", "desktop", "laptop", "iphone-se", "iphone-xr", "iphone-12-pro", "iphone-14-pro-max", "pixel-7", "samsung-galaxy-s8-plus", "samsung-galaxy-s20-ultra", "ipad-mini", "ipad-air", "ipad-pro", "surface-pro-7", "surface-duo", "galaxy-z-fold-5", "asus-zenbook-fold", "samsung-galaxy-a51-71", "nest-hub", "nest-hub-max"],
+    "platforms": ["desktop"]
+  },
+  {
+    "id": "browser.appearance",
+    "label": "Website appearance",
+    "keywords": ["dark", "light", "theme", "preview"],
+    "page": "browser",
+    "section": "general",
+    "key": "browser_page_appearance",
+    "default": "system",
+    "owner": "device",
+    "type": "string",
+    "enum": ["system", "light", "dark"],
+    "platforms": ["desktop"]
+  },
+  {
+    "id": "browser.searchEngine",
+    "label": "Default search engine",
+    "keywords": ["address bar", "Google", "Kagi", "Bing", "Brave", "Ecosia"],
+    "page": "browser",
+    "section": "general",
+    "key": "browser_search_engine",
+    "default": "google",
+    "owner": "device",
+    "type": "string",
+    "enum": ["google", "bing", "brave", "kagi", "ecosia"],
+    "platforms": ["desktop"]
+  },
+  {
+    "id": "browser.sessionHistory",
+    "label": "Session history",
+    "keywords": ["recent pages", "history", "private", "address bar"],
+    "page": "browser",
+    "section": "general",
+    "key": "browser_session_history",
+    "default": true,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"]
+  },
+  {
+    "id": "browser.suggestSites",
+    "label": "Suggested sites on new tabs",
+    "keywords": ["top sites", "history", "frequent", "new tab"],
+    "page": "browser",
+    "section": "general",
+    "key": "browser_suggest_sites",
+    "default": false,
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"]
@@ -152,6 +794,20 @@
     "type": "boolean",
     "platforms": ["desktop"],
     "keywords": ["usage limit", "rate limit", "resume", "retry"]
+  },
+  {
+    "id": "agents.nested_worker_max_depth",
+    "label": "Nested worker depth",
+    "page": "agents-permissions",
+    "section": "agent",
+    "key": "nested_worker_max_depth",
+    "default": 4,
+    "owner": "device",
+    "type": "number",
+    "platforms": ["desktop"],
+    "min": 1,
+    "max": 4,
+    "keywords": ["agent", "nested", "worker", "dispatch", "child agents"]
   },
   {
     "id": "agents.turn_token_cap",

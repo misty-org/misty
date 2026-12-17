@@ -1,4 +1,7 @@
-import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
+import {
+  useAgentBrowser,
+  type PrivateTabProfile,
+} from "@/features/agents/agent-browser/agent_browser_store";
 
 export interface AgentTab {
   scopeId: string;
@@ -10,6 +13,7 @@ export interface AgentTab {
   lastUsed: number;
   busy: number;
   byPerson?: boolean;
+  privateProfile?: PrivateTabProfile;
 }
 
 export function restoredAgentTabs(): Map<string, AgentTab> {

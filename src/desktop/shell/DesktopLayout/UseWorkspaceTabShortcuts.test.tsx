@@ -6,6 +6,20 @@ import { allLayoutViews, workspaceSurfaceFromRoute } from "@/features/app-window
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 vi.mock("@/features/agents", () => ({
+  useThreadStore: {
+    getState: () => ({
+      channels: {
+        verified: {
+          place: { spaceId: "s1", channelId: "verified", agentId: "coder" },
+          threads: [{ id: "known" }],
+        },
+        elsewhere: {
+          place: { spaceId: "s2", channelId: "elsewhere", agentId: "coder" },
+          threads: [],
+        },
+      },
+    }),
+  },
   usePersonalAgentsStore: {
     getState: () => ({
       agents: [{ id: "coder", enabled: true, engine: "claude" }],
@@ -95,4 +109,106 @@ describe("tab shortcuts", () => {
     });
     expect(at()).toBe("/spaces/s1/files");
   });
+});
+
+it("wraps within matching tab types and returns to the previously focused tab", () => {
+  const state = useWorkspaceStore.getState();
+  const first = state.addSurface({
+    ...workspaceSurfaceFromRoute("/home/workbench?workspace=alpha")!,
+    forceNew: true,
+  });
+  const other = state.addSurface({
+    ...workspaceSurfaceFromRoute("/home/workbench?simulator=alpha")!,
+    forceNew: true,
+  });
+  const last = state.addSurface({
+    ...workspaceSurfaceFromRoute("/home/workbench?workspace=beta")!,
+    forceNew: true,
+  });
+  const { at } = setup(last.route);
+  act(() => void invokeShortcutCommand("workspace.next_same_type"));
+  expect(at()).toBe(first.route);
+  act(() => void invokeShortcutCommand("workspace.previous_same_type"));
+  expect(at()).toBe(last.route);
+  act(() => void invokeShortcutCommand("workspace.recent_tab"));
+  expect(at()).toBe(first.route);
+  act(() => void state.focusView(other.id));
+  expect(invokeShortcutCommand("workspace.next_same_type")).toBe(false);
+});
+
+it("moves an active tab without leaving or splitting a group", () => {
+  const state = useWorkspaceStore.getState();
+  const add = (id: string) =>
+    state.addSurface({
+      ...workspaceSurfaceFromRoute("/home/workbench?workspace=" + id)!,
+      forceNew: true,
+    });
+  add("before");
+  add("one");
+  const two = add("two");
+  const id = () => useWorkspaceStore.getState().layout.activeTabId!;
+  const order = () => useWorkspaceStore.getState().layout.tabs!.map((tab) => tab.id);
+  const { at } = setup(two.route);
+  const original = order();
+  const second = id();
+  const first = original.at(-2)!;
+  act(() => state.groupTabWith(second, first));
+  const before = order();
+  const was = before.indexOf(second);
+  const direction = was > before.indexOf(first) ? "left" : "right";
+  act(() => {
+    expect(invokeShortcutCommand("workspace.move_tab_" + direction)).toBe(true);
+  });
+  expect(id()).toBe(second);
+  expect(order().indexOf(first)).toBe(was);
+  expect(invokeShortcutCommand("workspace.move_tab_" + direction)).toBe(false);
+  expect(at()).toBe(two.route);
+});
+
+it("cycles exact terminal and agent tabs only, skipping unknown or human conversations", () => {
+  const store = useWorkspaceStore.getState();
+  const add = (route: string) =>
+    store.addSurface({ ...workspaceSurfaceFromRoute(route)!, forceNew: true });
+  const terminal = add("/spaces/s1/terminal");
+  add("/spaces/s1/chat?conversation=human");
+  add("/spaces/s1/chat?conversation=elsewhere");
+  add("/spaces/s1/chat?conversation=verified&thread=absent");
+  add("/spaces/s1/workbench?simulator=one");
+  const chat = add("/spaces/s1/chat?conversation=verified&thread=known");
+  add("/agents?view=tasks");
+  const native = add("/agents?agent=coder");
+  const file = add("/spaces/s1/files");
+  const { at } = setup(file.route);
+  const cycle = (direction: "next" | "previous") =>
+    act(() => {
+      expect(invokeShortcutCommand("workspace." + direction + "_terminal_tab")).toBe(true);
+    });
+  cycle("next");
+  expect(at()).toBe(terminal.route);
+  cycle("next");
+  expect(at()).toBe(chat.route);
+  cycle("next");
+  expect(at()).toBe(native.route);
+  cycle("next");
+  expect(at()).toBe(terminal.route);
+  cycle("previous");
+  expect(at()).toBe(native.route);
+  act(() => {
+    store.focusView(file.id);
+  });
+  cycle("previous");
+  expect(at()).toBe(native.route);
+});
+
+it("skips collapsed groups and leaves a lone active terminal alone", () => {
+  const store = useWorkspaceStore.getState();
+  open("/agents?agent=coder");
+  const id = useWorkspaceStore.getState().layout.activeTabId!;
+  store.newTabGroup(id);
+  const group = useWorkspaceStore.getState().layout.groups![0].id;
+  const terminal = open("/home/terminal");
+  store.updateTabGroup(group, { collapsed: true });
+  const { at } = setup(terminal.route);
+  expect(invokeShortcutCommand("workspace.next_terminal_tab")).toBe(false);
+  expect(at()).toBe(terminal.route);
 });

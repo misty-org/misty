@@ -1,305 +1,186 @@
+import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { readDeviceHeaders } from "@/features/spaces/api/artifacts";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
+import { readAPISessionGeneration } from "@/api/client/session";
+import { spaceWindow, useProfileWindowStore } from "@/features/app-windows";
 import {
-  type AiInvocationEvent,
   agentAccountId,
   aiSurfaceAPI,
   computerKit,
-  desktopDeviceGrants,
-  followAddress,
-  fromSpace,
-  getReady,
   kitOf,
-  listPersonalAgents,
   missingKit,
   missingKitLine,
+  runOnEngine,
   spaceAgentsAPI,
-  replyStepsOf,
-  subscribeToAiInvocation,
+  usePersonalAgentsStore,
   watchTurnItems,
 } from "@/features/agents";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { endMentionRun, startMentionRun } from "./mention_run_store";
-import type { AgentProfile } from "@/shared/schemas";
-import {
-  buildMessageSpans,
-  messageFromSpaceEvent,
-  type MentionableAgent,
-} from "./use_space_message_spans_store";
+import type { TeamRequest } from "./chat_agent_ports";
 
-const maxAgents = 3;
-const rememberedLimit = 500;
-const contextMessages = 30;
-const contextChars = 24000;
-const ranMessages = new Set<string>();
-const awaitingEcho = new Map<string, { agents: readonly MentionableAgent[]; senderId: string }>();
-
-function remember<T>(store: Set<T> | Map<T, unknown>, limit: number) {
-  if (store.size <= limit) return;
-  const oldest = store.keys().next().value;
-  if (oldest !== undefined) store.delete(oldest);
+// Kept in this window only. The route contains a random lookup key, never a
+// message, result or agent name. Loading or replaying a chat cannot create work.
+export interface PrivateRequest extends TeamRequest {
+  id: string;
+  session: number;
+  owner: string;
+  prompt: string;
+  result: string;
+  status: "draft" | "running" | "review";
+  runId?: string;
+  error?: string;
 }
-
-export function expectOwnMentions(
-  clientNonce: string | undefined,
-  agents: readonly MentionableAgent[] | undefined,
-  senderId: string | undefined,
-): void {
-  if (!clientNonce || !senderId || !agents?.length) return;
-  awaitingEcho.set(clientNonce, { agents, senderId });
-  remember(awaitingEcho, rememberedLimit);
+export const usePrivateRequests = create<{ entries: Record<string, PrivateRequest> }>(() => ({
+  entries: {},
+}));
+function ownerKey() {
+  const { profile, windowId } = useProfileWindowStore.getState();
+  return JSON.stringify([agentAccountId(), profile.id, windowId]);
 }
-
-if (typeof window !== "undefined")
-  window.addEventListener("misty:space-message-event", (event) => {
-    const detail = (event as CustomEvent<{ event?: SpaceEvent }>).detail;
-    if (detail?.event?.type !== "message.created") return;
-    const message = messageFromSpaceEvent(detail.event);
-    const waiting = message?.client_nonce ? awaitingEcho.get(message.client_nonce) : undefined;
-    if (!message || !waiting) return;
-    runOwnMentions(message, waiting.agents, waiting.senderId);
-  });
-
-type Span = SpaceMessage["content"][number];
-
-const plainText = (spans: Span[]) =>
-  spans
-    .map((span) => (span.type === "text" ? (span.text ?? "") : span.label ? `@${span.label}` : ""))
-    .join("")
-    .trim();
-
-export function mentionedAgents(
-  spans: Span[],
-  agents: readonly MentionableAgent[],
-): MentionableAgent[] {
-  const ids = [
-    ...new Set(
-      spans.flatMap((span) =>
-        span.type === "mention" && "agent_id" in span && span.agent_id ? [span.agent_id] : [],
-      ),
-    ),
-  ];
-  return ids
-    .flatMap((id) => {
-      const agent = agents.find((item) => item.agent_id === id);
-      return agent ? [agent] : [];
-    })
-    .slice(0, maxAgents);
-}
-
-async function agentFor(message: SpaceMessage, agent: MentionableAgent) {
-  const [mine, listed] = await Promise.all([
-    listPersonalAgents(agentAccountId()).catch(() => [] as AgentProfile[]),
-    spaceAgentsAPI.list(message.space_id).catch(() => ({ agents: [] })),
-  ]);
-  const found = listed.agents.find((item) => item.agent_id === agent.agent_id);
-  const outside = found ? !found.project_member : false;
-  const local = mine.find((item) => item.id === agent.agent_id);
-  if (local) return { agent: local, stored: true, outside };
-  return found ? { agent: fromSpace(found), stored: false, outside } : null;
-}
-
-function line(message: SpaceMessage) {
-  const who = message.agent?.name || message.sender_name || "Someone";
-  return `${who}: ${plainText(message.content)}`;
-}
-
-async function conversationSoFar(message: SpaceMessage): Promise<string> {
-  const { space_id: spaceId, conversation_id: conversationId, thread_root_id: rootId } = message;
-  let earlier: SpaceMessage[] = [];
-  let where = "the channel";
-  if (rootId) {
-    where = "this thread";
-    const replies = await spacesAPI
-      .threadReplies(spaceId, rootId)
-      .then((body) => body.messages)
-      .catch(() => [] as SpaceMessage[]);
-    const around = await (
-      conversationId
-        ? spacesAPI.conversationMessages(spaceId, conversationId)
-        : spacesAPI.messagesAround(spaceId, rootId)
-    )
-      .then((body) => body.messages)
-      .catch(() => [] as SpaceMessage[]);
-    const root = around.find((item) => item.id === rootId);
-    earlier = [...(root ? [root] : []), ...replies];
-  } else {
-    earlier = await (
-      conversationId
-        ? spacesAPI.conversationMessages(spaceId, conversationId)
-        : spacesAPI.messages(spaceId)
-    )
-      .then((body) => body.messages)
-      .catch(() => [] as SpaceMessage[]);
-  }
-  const before = earlier
-    .filter((item) => item.id !== message.id && item.seq <= message.seq)
-    .sort((a, b) => a.seq - b.seq)
-    .slice(-contextMessages)
-    .map(line);
-  let text = before.join("\n");
-  if (text.length > contextChars) text = text.slice(text.length - contextChars);
-  return text ? `Here is ${where} so far:\n${text}` : "";
-}
-
-function promptFor(message: SpaceMessage, agent: MentionableAgent, so: string) {
-  const asker = message.agent?.name || message.sender_name || "Someone";
-  return [
-    so,
-    `${asker} mentioned you (@${agent.agent_name}) and asked:\n${plainText(message.content)}`,
-    "Reply to them as you would in a chat: what you did and what you found. Mention another agent with @ only when you need it to do something.",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-interface Answer {
-  text: string;
-  steps: string[];
-  model: string;
-  failed: boolean;
-}
-
-function answerOf(runId: string): Promise<Answer> {
-  return new Promise((done) => {
-    const answer: Answer = { text: "", steps: [], model: "", failed: false };
-    const events: AiInvocationEvent[] = [];
-    const settle = (extra: Partial<Answer> = {}) => {
-      const reply = replyStepsOf(events);
-      done({ ...answer, steps: reply.steps, model: reply.model || answer.model, ...extra });
-    };
-    const stop = subscribeToAiInvocation(followAddress(runId), {
-      onEvent: (event) => {
-        if (event.type === "engine.items") events.push(event);
-        if (event.type === "usage.updated" && event.model) answer.model = event.model;
-        if (event.type === "assistant.message") answer.text = event.text;
-        if (event.type === "invocation.completed" || event.type === "invocation.canceled") {
-          if (event.type === "invocation.completed" && event.model) answer.model = event.model;
-          stop();
-          settle();
-        }
-        if (event.type === "invocation.failed") {
-          stop();
-          settle({ failed: !answer.text, text: answer.text || event.error });
-        }
-      },
-      onError: (error) => {
-        stop();
-        settle({ failed: !answer.text, text: answer.text || error.message });
-      },
-    });
-  });
-}
-
-function isGroupDirect(message: SpaceMessage) {
-  return Boolean(message.conversation_id);
-}
-
-async function answerOne(
-  message: SpaceMessage,
-  mentioned: MentionableAgent,
-  agents: readonly MentionableAgent[],
-  senderId: string,
-) {
-  const found = await agentFor(message, mentioned);
-  if (!found?.agent.enabled) {
-    notify({ message: `${mentioned.agent_name} isn't in this Space any more.`, tone: "error" });
-    return;
-  }
-  const { agent, stored } = found;
-  if (found.outside) {
-    notify({
-      message: `You need to be added to ${agent.name}'s Project to run it.`,
-      tone: "error",
-    });
-    return;
-  }
-  const here = await computerKit();
-  const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
-  if (missing.length) {
-    notify({
-      message: `${agent.name} isn't ready on this device. ${missingKitLine(missing, here)}.`,
-      tone: "error",
-      action: { label: "Get ready", onSelect: () => void getReady(missing) },
-    });
-    return;
-  }
-  const so = await conversationSoFar(message);
-  try {
-    const created = await aiSurfaceAPI.createInvocation({
-      mode: "drawer",
-      surfaceId: "space.chat",
-      trigger: "message",
-      prompt: promptFor(message, mentioned, so),
-      context: [],
-      agentId: agent.id,
-      agentDefinition: stored ? undefined : agent,
-      spaceId: message.space_id,
-      memoryConversationId: isGroupDirect(message) ? message.conversation_id : undefined,
-      channelId: message.conversation_id || undefined,
-      executionMode: "user",
-      deviceContexts: await desktopDeviceGrants().catch(() => []),
-      idempotencyKey: `mention:${message.id}:${mentioned.agent_id}`,
-    });
-    watchTurnItems();
-    startMentionRun({
-      runId: created.invocationId,
-      spaceId: message.space_id,
-      agentId: mentioned.agent_id,
-      agentName: agent.name,
-      messageId: message.id,
-    });
-    const answer = await answerOf(created.invocationId).finally(() =>
-      endMentionRun(created.invocationId),
-    );
-    if (answer.failed || !answer.text.trim()) {
-      notify({
-        message: answer.text.trim()
-          ? `${agent.name} couldn't finish: ${answer.text.trim()}`
-          : `${agent.name} didn't answer.`,
-        tone: "error",
-      });
-      return;
-    }
-    const reply = await spacesAPI.agentReply(
-      message.space_id,
-      message.conversation_id ?? "",
-      {
-        agent_id: mentioned.agent_id,
-        reply_to_message_id: message.id,
-        content: buildMessageSpans(answer.text.trim(), [], agents),
-        steps: answer.steps.slice(0, 200),
-        model: answer.model,
-        client_nonce: `agent_${crypto.randomUUID()}`,
-      },
-      await readDeviceHeaders(),
-    );
-    runOwnMentions(reply.message, agents, senderId);
-  } catch (error) {
-    notify({
-      message: `${agent.name} couldn't start: ${error instanceof Error ? error.message : String(error)}`,
-      tone: "error",
-    });
-  }
-}
-
-export function runOwnMentions(
-  message: SpaceMessage,
-  agents: readonly MentionableAgent[] | undefined,
-  senderId: string | undefined,
-): void {
-  if (message.client_nonce) awaitingEcho.delete(message.client_nonce);
-  if (!hasTauriInternals() || !agents?.length) return;
-  if (!senderId || message.sender_user_id !== senderId) return;
-  if (ranMessages.has(message.id)) return;
-  const mentioned = mentionedAgents(message.content, agents).filter(
-    (agent) => agent.agent_id !== message.agent?.agent_id,
+export function currentOwner(entry: PrivateRequest) {
+  return (
+    entry.session === readAPISessionGeneration() &&
+    entry.owner === ownerKey() &&
+    entry.sender === agentAccountId() &&
+    entry.spaceId === spaceWindow().spaceId
   );
-  if (!mentioned.length) return;
-  ranMessages.add(message.id);
-  remember(ranMessages, rememberedLimit);
-  for (const agent of mentioned) void answerOne(message, agent, agents, senderId);
+}
+function update(entry: PrivateRequest, patch: Partial<PrivateRequest>) {
+  const { entries } = usePrivateRequests.getState();
+  if (!entries[entry.id] || entry.session !== readAPISessionGeneration()) return;
+  usePrivateRequests.setState({
+    entries: { ...entries, [entry.id]: { ...entries[entry.id], ...patch } },
+  });
+}
+export function editRequest(entry: PrivateRequest, field: "prompt" | "result", text: string) {
+  if (currentOwner(entry) && entry.status !== "running") update(entry, { [field]: text });
+}
+export function beginTeamHandoff(input: TeamRequest) {
+  if (!hasTauriInternals() || !input.text.trim()) return;
+  const entry: PrivateRequest = {
+    ...input,
+    id: crypto.randomUUID(),
+    owner: ownerKey(),
+    session: readAPISessionGeneration(),
+    prompt: input.text,
+    result: "",
+    status: "draft",
+  };
+  if (!currentOwner(entry)) {
+    notify({ message: "Open this Space in its own window to use Workbench.", tone: "error" });
+    return;
+  }
+  showPrivateRequest(entry);
+}
+
+// A tool can propose text for the private review screen. This path has no
+// access to sendMessage and cannot populate the chat composer by itself.
+export function reviewToolDraft(input: TeamRequest, body: string) {
+  const entry: PrivateRequest = {
+    ...input,
+    text: "",
+    id: crypto.randomUUID(),
+    owner: ownerKey(),
+    session: readAPISessionGeneration(),
+    prompt: input.agent.agent_name + " prepared a draft for " + input.channelName + ".",
+    result: body,
+    status: "review",
+  };
+  if (!currentOwner(entry)) throw Error("Reopen the original Space to review drafts.");
+  showPrivateRequest(entry);
+}
+function showPrivateRequest(entry: PrivateRequest) {
+  const input = entry;
+  const valid = Object.values(usePrivateRequests.getState().entries).filter(
+    (r) => r.session === entry.session,
+  );
+  const existing = valid.find(
+    (r) =>
+      currentOwner(r) &&
+      r.conversationId === input.conversationId &&
+      r.threadId === input.threadId &&
+      r.text === input.text &&
+      (input.text !== "" || r.result === input.result) &&
+      r.agent.agent_id === input.agent.agent_id,
+  );
+  if (!existing) {
+    const retained = valid.filter(
+      (r) => r.status === "running" || valid.indexOf(r) >= valid.length - 31,
+    );
+    usePrivateRequests.setState({
+      entries: Object.fromEntries([...retained, entry].map((r) => [r.id, r])),
+    });
+  }
+  requestOpenRoute(
+    `/spaces/${encodeURIComponent(input.spaceId)}/workbench?handoff=${existing?.id ?? entry.id}`,
+    true,
+  );
+}
+function active(entry: PrivateRequest) {
+  const spaces = useSpacesStore.getState();
+  if (
+    !currentOwner(entry) ||
+    spaces.referenceOnly ||
+    !spaces.spaces.some((s) => s.id === entry.spaceId)
+  )
+    throw new Error("Reopen the original Space to continue.");
+  const { agents, accountId } = usePersonalAgentsStore.getState();
+  const agent = agents.find(
+    (a) =>
+      a.id === entry.agent.agent_id &&
+      a.enabled &&
+      !a.system_managed &&
+      a.space_id === entry.spaceId,
+  );
+  if (accountId !== entry.sender || !agent)
+    throw new Error("This agent is no longer available in this Space.");
+  return agent;
+}
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export async function runPrivateRequest(id: string) {
+  const entry = usePrivateRequests.getState().entries[id];
+  if (
+    !hasTauriInternals() ||
+    !entry ||
+    !currentOwner(entry) ||
+    entry.status !== "draft" ||
+    !entry.prompt.trim()
+  )
+    return;
+  update(entry, { status: "running", error: undefined, runId: undefined });
+  try {
+    active(entry);
+    const [directory, here] = await Promise.all([
+      spaceAgentsAPI.list(entry.spaceId),
+      computerKit(),
+    ]);
+    const agent = active(entry);
+    const linked = directory.agents.find((a) => a.agent_id === agent.id);
+    if (!linked?.project_member) throw new Error("Join this agent’s project to run it.");
+    const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
+    if (missing.length) throw new Error(missingKitLine(missing, here));
+    watchTurnItems();
+    // No channel, messages, reply, attachment, or thread context is sent to the engine.
+    const result = await runOnEngine({
+      agent: { id: agent.id, engine: agent.engine ?? "" },
+      spaceId: entry.spaceId,
+      key: `draft-${id}-${crypto.randomUUID()}`,
+      prompt: entry.prompt.trim(),
+      onStarted: (runId) => update(entry, { runId }),
+    });
+    if (result.error || !result.text.trim())
+      throw new Error(result.error || "The agent returned no text.");
+    update(entry, { status: "review", result: result.text.trim(), runId: undefined });
+  } catch (error) {
+    update(entry, { status: "draft", error: reason(error), runId: undefined });
+  }
+}
+export async function stopPrivateRequest(entry: PrivateRequest) {
+  if (!currentOwner(entry) || !entry.runId || entry.status !== "running") return;
+  try {
+    await aiSurfaceAPI.cancelInvocation(entry.runId);
+  } catch (error) {
+    update(entry, { error: reason(error) });
+  }
 }

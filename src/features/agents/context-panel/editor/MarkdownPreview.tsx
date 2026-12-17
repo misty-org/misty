@@ -64,12 +64,14 @@ const MarkdownDocument = memo(function MarkdownDocument({ draft }: { draft: stri
 export function MarkdownPreview({
   path,
   draft,
+  renderWorkspace,
   active = true,
   searchOpen = false,
   onSearchOpenChange,
 }: {
   path: string;
   draft: string;
+  renderWorkspace?(text: string): React.ReactNode;
   active?: boolean;
   searchOpen?: boolean;
   onSearchOpenChange?(open: boolean): void;
@@ -88,7 +90,7 @@ export function MarkdownPreview({
 
   useEffect(() => {
     const root = contentRef.current;
-    if (!root) return;
+    if (renderWorkspace || !root) return;
     for (const image of Array.from(root.querySelectorAll("img"))) {
       const src = image.getAttribute("src") ?? "";
       const loadable = src && !/^(?:https?:|data:|blob:|misty-file:)/i.test(src);
@@ -98,7 +100,7 @@ export function MarkdownPreview({
       image.decoding = "async";
       image.src = imageFileUrl(target);
     }
-  }, [deferredDraft, path]);
+  }, [deferredDraft, path, renderWorkspace]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -223,10 +225,14 @@ export function MarkdownPreview({
         tone="default"
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-auto p-4"
-        onClick={onClick}
+        onClick={renderWorkspace ? undefined : onClick}
       >
         <div ref={contentRef}>
-          <MarkdownDocument draft={deferredDraft} />
+          {renderWorkspace ? (
+            renderWorkspace(deferredDraft)
+          ) : (
+            <MarkdownDocument draft={deferredDraft} />
+          )}
         </div>
       </Text>
     </div>

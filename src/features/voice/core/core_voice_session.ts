@@ -1,13 +1,6 @@
 import { Track, type Room } from "livekit-client";
 import { notify } from "@misty/ui";
-import {
-  channelHostingAPI,
-  resolveChannelDevice,
-} from "@/features/agents/channel-threads/channel_hosting";
-import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
-import { sendThreadMessage } from "@/features/agents/channel-threads/thread_runner";
-import { loadChannel, loadThread, useThreadStore } from "@/features/agents/channel-threads/thread_store";
-import type { ThreadPlace } from "@/features/agents/channel-threads/thread_types";
+import { askHub } from "./voice_thread";
 import {
   hubAPI,
   hubSpeechToken,
@@ -59,64 +52,6 @@ export function shouldSpeakReportInCall(
   const requester = requesterOf(report);
   if (!requester) return false;
   return presentUserIds.has(requester);
-}
-
-async function askHub(
-  spaceId: string,
-  hub: SpaceHub,
-  text: string,
-  signal: AbortSignal,
-): Promise<string> {
-  const channel = {
-    spaceId,
-    channelId: hub.conversation_id,
-    projectId: "",
-    agentId: hub.agent_id,
-  };
-  await loadChannel(channel);
-  const thread = useThreadStore
-    .getState()
-    .channels[hub.conversation_id]?.threads.find((item) => item.main);
-  if (!thread) throw new Error("Hub's chat isn't available.");
-  const place: ThreadPlace = { ...channel, threadId: thread.id };
-  await loadThread(place);
-  const before = lastSeq(place.threadId);
-  const [devices, ownDevice] = await Promise.all([
-    channelHostingAPI.devices(spaceId, hub.conversation_id).catch(() => ({ devices: [] })),
-    thisComputerDeviceId().catch(() => null),
-  ]);
-  const route = resolveChannelDevice(devices, undefined, ownDevice);
-  const sent = await sendThreadMessage(
-    place,
-    hub.agent_id,
-    text,
-    route.status === "selected" ? { targetDeviceId: route.device.id } : undefined,
-  );
-  return answerAfter(place.threadId, sent.message?.seq ?? before, signal);
-}
-
-const lastSeq = (threadId: string) =>
-  Math.max(0, ...(useThreadStore.getState().threads[threadId]?.messages.map((m) => m.row.seq) ?? []));
-
-function answerAfter(threadId: string, seq: number, signal: AbortSignal): Promise<string> {
-  return new Promise((resolve) => {
-    const read = () =>
-      useThreadStore
-        .getState()
-        .threads[threadId]?.messages.find((m) => m.row.seq > seq && m.turn?.done)?.turn?.message
-        .content;
-    const finish = (answer: string) => {
-      unsubscribe();
-      signal.removeEventListener("abort", abandon);
-      resolve(answer.trim());
-    };
-    const abandon = () => finish("");
-    const unsubscribe = useThreadStore.subscribe(() => {
-      const answer = read();
-      if (answer !== undefined) finish(answer);
-    });
-    signal.addEventListener("abort", abandon);
-  });
 }
 
 const listeningLimitMs = 60_000;

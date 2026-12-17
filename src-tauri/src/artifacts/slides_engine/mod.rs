@@ -59,19 +59,33 @@ fn slides_open_blocking(
     }))
 }
 
+fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+    if crate::browser::app_windows::is_person_window(webview.label()) {
+        Ok(())
+    } else {
+        Err("Only Misty's own windows can do that.".into())
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn slides_open(
+    webview: tauri::Webview,
     bytes: Option<Vec<u8>>,
     author: Option<String>,
     theme: Option<u32>,
 ) -> Result<Value, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || slides_open_blocking(bytes, author, theme))
         .await
         .map_err(|e| format!("Slides open task failed: {e}"))?
 }
 
 #[tauri::command]
-pub(crate) async fn slides_close(session_id: String) -> Result<(), String> {
+pub(crate) async fn slides_close(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
     if let Ok(mut guard) = sessions().lock() {
         guard.remove(&session_id);
     }
@@ -80,9 +94,11 @@ pub(crate) async fn slides_close(session_id: String) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn slides_snapshot(
+    webview: tauri::Webview,
     session_id: String,
     slide: Option<u32>,
 ) -> Result<Value, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || {
         let mut guard = sessions()
             .lock()
@@ -104,11 +120,13 @@ pub(crate) async fn slides_snapshot(
 
 #[tauri::command]
 pub(crate) async fn slides_render_slide(
+    webview: tauri::Webview,
     session_id: String,
     slide: u32,
     width: u32,
     hide_nodes: Option<Vec<u32>>,
 ) -> Result<Vec<u8>, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || {
         let mut guard = sessions()
             .lock()
@@ -134,7 +152,12 @@ pub(crate) async fn slides_render_slide(
 }
 
 #[tauri::command]
-pub(crate) async fn slides_action(session_id: String, action: Value) -> Result<Value, String> {
+pub(crate) async fn slides_action(
+    webview: tauri::Webview,
+    session_id: String,
+    action: Value,
+) -> Result<Value, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || {
         let mut guard = sessions()
             .lock()
@@ -162,7 +185,11 @@ pub(crate) async fn slides_action(session_id: String, action: Value) -> Result<V
 }
 
 #[tauri::command]
-pub(crate) async fn slides_undo(session_id: String) -> Result<Value, String> {
+pub(crate) async fn slides_undo(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<Value, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || {
         let mut guard = sessions()
             .lock()
@@ -186,7 +213,11 @@ pub(crate) async fn slides_undo(session_id: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub(crate) async fn slides_redo(session_id: String) -> Result<Value, String> {
+pub(crate) async fn slides_redo(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<Value, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || {
         let mut guard = sessions()
             .lock()
@@ -211,11 +242,13 @@ pub(crate) async fn slides_redo(session_id: String) -> Result<Value, String> {
 
 #[tauri::command]
 pub(crate) async fn slides_export(
+    webview: tauri::Webview,
     session_id: String,
     format: String,
     slide: Option<u32>,
     width: Option<u32>,
 ) -> Result<Vec<u8>, String> {
+    person_window(&webview)?;
     tokio::task::spawn_blocking(move || {
         let mut guard = sessions()
             .lock()

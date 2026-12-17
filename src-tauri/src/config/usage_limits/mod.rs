@@ -23,6 +23,7 @@
 //! (MIT)".
 
 mod claude;
+pub mod cli_usage;
 mod codex;
 mod iso_time;
 mod store;
@@ -151,6 +152,18 @@ pub async fn engine_usage_limits(
     get(providers, refresh.unwrap_or(false)).await
 }
 
+// An older binary must fail closed instead of ignoring a flag and launching Codex.
+// This command never calls lookup, even when there are no recorded CLI events.
+#[tauri::command]
+pub async fn engine_cached_usage_limits<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<LimitsResponse, String> {
+    crate::project::person_window(&webview)?;
+    let mut response = cached_from(&STORE);
+    response.providers.extend(cli_usage::cached(webview.label()));
+    Ok(response)
+}
+
 pub async fn get(providers: Option<Vec<String>>, refresh: bool) -> Result<LimitsResponse, String> {
     let ids = resolve_ids(providers)?;
     let env = Env {
@@ -160,7 +173,6 @@ pub async fn get(providers: Option<Vec<String>>, refresh: bool) -> Result<Limits
     Ok(lookup(&env, &STORE, &ids, refresh).await)
 }
 
-#[cfg(test)]
 fn cached_from(store: &Store) -> LimitsResponse {
     LimitsResponse {
         providers: ProviderId::ALL

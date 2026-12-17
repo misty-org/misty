@@ -324,6 +324,43 @@ impl Engines {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn add_test_project(
+        &self,
+        account: &str,
+        folder: PathBuf,
+        thread: Option<ThreadRef>,
+    ) {
+        let key = folder.to_string_lossy().into_owned();
+        lock(&self.map).insert(
+            key.clone(),
+            Arc::new(Session {
+                headless: false,
+                key,
+                run_id: "test".into(),
+                account: account.into(),
+                thread,
+                engine: "test".into(),
+                folder,
+                driver: OnceLock::new(),
+                journal: None,
+                state: Mutex::default(),
+            }),
+        );
+    }
+
+    // A paired PTY needs only active personal roots. Avoid inspecting drivers,
+    // prompts and journals when authorizing its output stream.
+    pub(crate) fn personal_folders(&self, account: &str) -> Vec<PathBuf> {
+        lock(&self.map)
+            .values()
+            .filter(|session| {
+                !session.headless && session.thread.is_none() && session.account == account
+            })
+            .map(|session| session.folder.clone())
+            .collect()
+    }
+
     pub(crate) fn list(&self) -> Vec<EngineInfo> {
         lock(&self.map)
             .values()

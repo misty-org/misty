@@ -1,0 +1,2 @@
+# The pinned notice digests are byte-exact on Windows and Unix.
+Microsoft.Windows.Console.ConPTY-* -text

@@ -105,6 +105,10 @@ impl HostedSpec {
     }
 
     pub fn wire_protocol(&self) -> WireProtocol {
+        // Never bypass Gemini's supervised ACP handshake via a thread protocol hint.
+        if self.engine == EngineKind::GEMINI {
+            return WireProtocol::Acp;
+        }
         match self.thread_config["protocol"].as_str() {
             Some("acp") => WireProtocol::Acp,
             Some("stream_json") | Some("stream-json") => WireProtocol::StreamJson,

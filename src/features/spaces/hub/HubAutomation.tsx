@@ -1,31 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
+  AutomationScheduleDetails,
   Field,
   FieldError,
   OptionSelect,
   PaneLoading,
-  RowGroupSection,
+  WorkflowInbox,
   Surface,
   Text,
   useConfirmDelete,
+  WorkbenchItems,
 } from "@misty/ui";
 import { RefreshCw } from "lucide-react";
 import { useAuth } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import {
   hubAutomation as api,
-  reviewSteps,
+  workflowThreads,
   sameSchedule,
   type AutomationSchedule,
 } from "./hub_automation";
 import { useAutomationHistory, useAutomationTargets, type AutomationProps } from "./use_automation";
 import { ScheduleForm, WorkflowForm } from "./HubAutomationForms";
+import { workflowOutput } from "./workflow_output";
+import { workflowInboxRun } from "./workflow_inbox_run";
+import { verifyWorkflow } from "./workflow_files";
+import { EventTriggersPanel } from "./EventTriggersPanel";
+import { ScheduleRuns } from "./ScheduleRuns";
+import { ScheduleRunHistory } from "./ScheduleRunHistory";
 
 function HubAutomationPanel({
   spaceId,
   channels,
   mode,
+  onEditingChange,
   openThread,
   accountId,
 }: AutomationProps & { accountId: string }) {
@@ -36,6 +45,20 @@ function HubAutomationPanel({
   const history = useAutomationHistory(spaceId, accountId, mode);
   const { tasks, runs, busy, act, error, save, update, loaded } = history;
   const [form, setForm] = useState<AutomationSchedule | "new">();
+  const [started, setStarted] = useState<string>();
+  const [revision, setRevision] = useState(0);
+  // Only an unresolved start can be retried. Each confirmed start gets a
+  // fresh key, even when intentionally running the same template twice.
+  const attempt = useRef<{ signature: string; id: ReturnType<typeof crypto.randomUUID> } | null>(
+    null,
+  );
+  const [definitions, setDefinitions] = useState(false);
+  const locked = !!form || busy || definitions;
+  useEffect(() => {
+    onEditingChange?.(locked);
+    return () => onEditingChange?.(false);
+  }, [locked, onEditingChange]);
+  const [duplicate, setDuplicate] = useState(false);
   const editing = form && form !== "new" ? form : undefined;
   const stale = editing && !tasks.some((task) => sameSchedule(task, editing));
   const { confirm, dialog } = useConfirmDelete();
@@ -44,7 +67,13 @@ function HubAutomationPanel({
   const selectedComputer = hosts.find((d) => d.id === host);
   const readable = (id: string) =>
     channels.some((c) => c.space_id === spaceId && c.id === id && c.readable !== false);
-  const shownRuns = runs.filter((run) => readable(run.channel_id));
+  const privateChannel = (id: string) =>
+    channels.some((c) => c.space_id === spaceId && c.id === id && c.audience === "single");
+  const shownRuns = runs.filter(
+    (run) =>
+      readable(run.channel_id) &&
+      (!run.steps.some((step) => step.branch || step.timeout_ms) || privateChannel(run.channel_id)),
+  );
   const shownTasks = tasks.filter((task) => readable(task.channel_id));
   const canReviewDraft =
     !editing ||
@@ -63,6 +92,27 @@ function HubAutomationPanel({
     // Freeze a default once displayed. Presence changes must never redirect a draft.
     if (host) setComputer(host);
   }, [host, setComputer]);
+  const edit = (task: AutomationSchedule, copy = false) => {
+    setDuplicate(copy);
+    setForm(task);
+    setChannel(task.channel_id);
+    setComputer(task.target_device_id ?? "");
+  };
+  const toggle = (task: AutomationSchedule) =>
+    void act(async () => {
+      save(
+        await api.save(spaceId, { ...task, enabled: !task.enabled }, task.id, task.config_version),
+      );
+    });
+  const runNow = (task: AutomationSchedule) =>
+    void act(async () => {
+      if (!canQueue(task.channel_id, task.target_device_id)) return;
+      const result = await api.runNow(spaceId, task.id, task.config_version);
+      if (history.alive.current) {
+        setRevision((value) => value + 1);
+        if (result.thread_id) openThread(task.channel_id, result.thread_id);
+      }
+    }, true);
   const remove = (item: AutomationSchedule) =>
     void confirm({
       title: `Delete ${item.name}?`,
@@ -76,12 +126,13 @@ function HubAutomationPanel({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        {!workflows && !form ? (
+        {mode === "schedules" && !form ? (
           <Button
             disabled={blocked}
             onClick={() => {
               setChannel(available.length === 1 ? available[0]!.id : "");
               setComputer(undefined);
+              setDuplicate(false);
               setForm("new");
             }}
           >
@@ -113,7 +164,7 @@ function HubAutomationPanel({
                   : []),
                 ...available.map((c) => ({
                   value: c.id,
-                  label: c.title + (c.audience === "single" ? " · Single" : ""),
+                  label: c.title + (c.audience === "single" ? " (single)" : ""),
                 })),
               ]}
             />
@@ -131,7 +182,7 @@ function HubAutomationPanel({
                   : []),
                 ...hosts.map((h) => ({
                   value: h.id,
-                  label: (h.name || "Computer") + (h.online ? "" : " · Offline"),
+                  label: (h.name || "Computer") + (h.online ? "" : " (offline)"),
                 })),
               ]}
             />
@@ -159,12 +210,66 @@ function HubAutomationPanel({
           ) : null}
           {workflows ? (
             <WorkflowForm
+              definitions={definitions}
+              setDefinitions={setDefinitions}
+              account={accountId}
+              privateChannel={privateChannel(channel)}
+              spaceId={spaceId}
               ready={ready && !blocked}
               busy={busy}
-              start={(template) =>
+              start={(template, definition) =>
                 void act(async () => {
-                  if (!canQueue(channel, host)) return;
-                  update(await api.start(spaceId, channel, host, template));
+                  const parallel = !!template.steps[0]?.branch;
+                  const timed = template.steps.some((step) => step.timeout_ms);
+                  if (!canQueue(channel, host) || ((parallel || timed) && !privateChannel(channel)))
+                    return;
+                  if (definition) {
+                    if (
+                      accountId !== definition.owner.account ||
+                      spaceId !== definition.owner.spaceId
+                    )
+                      throw new Error("Reopen the definition in the original Space.");
+                    await verifyWorkflow(definition);
+                    if (!history.alive.current) return;
+                  }
+                  const signature = JSON.stringify([
+                    spaceId,
+                    channel,
+                    host,
+                    template,
+                    definition?.revision,
+                  ]);
+                  if (attempt.current?.signature !== signature)
+                    attempt.current = { signature, id: crypto.randomUUID() };
+                  const result = await api.start(
+                    spaceId,
+                    channel,
+                    host,
+                    template,
+                    attempt.current.id,
+                  );
+                  if (
+                    result.channel_id !== channel ||
+                    (result.target_device_id && result.target_device_id !== host) ||
+                    (timed &&
+                      (result.target_device_id !== host ||
+                        result.steps.length !== template.steps.length ||
+                        result.steps.some(
+                          (step, i) => step.timeout_ms !== template.steps[i]?.timeout_ms,
+                        ))) ||
+                    (parallel &&
+                      (!workflowThreads(result)?.size ||
+                        result.steps.length !== template.steps.length ||
+                        JSON.stringify(result.steps.at(-1)?.output_fields) !==
+                          JSON.stringify(template.steps.at(-1)?.output_fields) ||
+                        JSON.stringify(result.steps.at(-1)?.output_join) !==
+                          JSON.stringify(template.steps.at(-1)?.output_join) ||
+                        result.steps.some((step, i) => step.branch !== template.steps[i]?.branch)))
+                  )
+                    throw new Error("Workflow destination changed. Refresh before starting again.");
+                  update(result);
+                  setStarted(result.id);
+                  attempt.current = null;
                 })
               }
             />
@@ -176,6 +281,11 @@ function HubAutomationPanel({
               <ScheduleForm
                 key={editing?.id ?? "new"}
                 schedule={editing}
+                duplicate={duplicate}
+                destinationChanged={
+                  !!editing &&
+                  (channel !== editing.channel_id || host !== (editing.target_device_id ?? ""))
+                }
                 busy={busy}
                 ready={ready && !blocked && !stale}
                 canSavePaused={Boolean(selectedChannel) && !blocked && !stale}
@@ -186,8 +296,8 @@ function HubAutomationPanel({
                       await api.save(
                         spaceId,
                         { ...values, channel_id: channel, target_device_id: host || undefined },
-                        editing?.id,
-                        editing?.config_version,
+                        duplicate ? undefined : editing?.id,
+                        duplicate ? undefined : editing?.config_version,
                       ),
                     );
                     setForm(undefined);
@@ -201,194 +311,145 @@ function HubAutomationPanel({
       {!loaded ? (
         <PaneLoading label="Loading automation" />
       ) : !history.available ? null : workflows ? (
-        <RowGroupSection title="Your workflows">
-          {shownRuns.length === 0 ? (
-            <Text size="meta" wrap tone="muted">
-              Your workflow history will appear here.
-            </Text>
-          ) : null}
-          {shownRuns.map((run) => {
-            const pending = run.pending_approval;
-            const steps = reviewSteps(run);
-            const canApprove = canQueue(run.channel_id, run.target_device_id) && steps.length > 0;
-            const decide = (approved: boolean) => {
-              if (!pending || !steps.length || (approved && !canApprove)) return;
-              void act(async () =>
-                update(await api.decide(spaceId, run.id, pending.step_id, approved)),
-              );
-            };
-            return (
-              <Surface
-                key={run.id}
-                tone="card"
-                radius="xl"
-                className="mb-2 flex min-w-0 flex-col gap-2 p-3"
-              >
-                <Text weight="medium" wrap>
-                  {run.workflow_name}
-                </Text>
-                <Text size="meta" tone="muted" wrap>
-                  {destination(run.channel_id, run.target_device_id)} ·{" "}
-                  {new Date(run.started_at).toLocaleString()}
-                </Text>
-                {run.steps.map((step, index) => (
-                  <div key={step.id || index}>
-                    <Text size="control" wrap weight="medium">
-                      {index + 1}. {step.name} ·{" "}
-                      {step.status === "waiting_approval" ? "Needs review" : step.status}
+        <WorkflowInbox
+          key={started}
+          loadOlder={history.olderRuns}
+          busy={busy}
+          runs={shownRuns.map((run) => ({
+            ...workflowInboxRun(run, { spaceId, canQueue, destination, openThread, act, update }),
+            readOutput: workflowOutput(
+              run,
+              spaceId,
+              accountId,
+              channels.find((c) => c.id === run.channel_id && c.space_id === spaceId),
+            ),
+          }))}
+        />
+      ) : mode === "runs" ? (
+        <div hidden={!!form}>
+          <ScheduleRuns
+            tasks={shownTasks}
+            channels={channels}
+            target={target}
+            busy={blocked || !!form}
+            revision={revision}
+            openThread={openThread}
+            edit={edit}
+            toggle={toggle}
+            runNow={runNow}
+            stopTracking={(task, run, current) =>
+              void confirm({
+                title: `Stop tracking this run of ${task.name}?`,
+                what: "The agent can keep working in its thread. Future runs stay scheduled as before.",
+                confirmLabel: "Stop tracking run",
+                onConfirm: () =>
+                  act(async () => {
+                    if (!current() || task.created_by !== accountId || task.space_id !== spaceId)
+                      throw new Error("Return to the original Space and refresh run history.");
+                    try {
+                      await api.cancelRun(task, run);
+                    } finally {
+                      if (history.alive.current && current()) setRevision((value) => value + 1);
+                    }
+                  }),
+              })
+            }
+          />
+        </div>
+      ) : !form ? (
+        <WorkbenchItems
+          label="schedules"
+          dateHeading="Last run"
+          empty="No schedules yet."
+          rows={shownTasks.map((task) => {
+            const scheduleChannel = channels.find((c) => c.id === task.channel_id);
+            const channelName = scheduleChannel?.title;
+            const device = hosts.find((d) => d.id === task.target_device_id);
+            return {
+              id: task.id,
+              name: task.name,
+              status: task.enabled ? "Enabled" : "Paused",
+              subtitle: destination(task.channel_id, task.target_device_id),
+              timestamp: task.last_run_at ? Date.parse(task.last_run_at) : undefined,
+              dateLabel: task.last_run_at
+                ? new Date(task.last_run_at).toLocaleString()
+                : "Never run",
+              keywords: [task.message, task.schedule].join(" "),
+              facets: {
+                Computer: device?.name || "Unavailable",
+                Agent: channelName || "Unavailable",
+                "Last run": task.last_error
+                  ? "Failed"
+                  : task.last_status || (task.last_run_at ? "Queued" : "Never"),
+              },
+              details: () => {
+                const runnable = canQueue(task.channel_id, task.target_device_id);
+                const writable = available.some((c) => c.id === task.channel_id);
+                return (
+                  <Surface
+                    key={task.id}
+                    tone="card"
+                    radius="xl"
+                    className="mb-2 flex min-w-0 flex-col gap-2 p-3"
+                  >
+                    <Text wrap weight="medium">
+                      {task.name}
                     </Text>
-                    {step.message ? (
-                      <Text size="meta" wrap>
-                        {step.message}
+                    <Text wrap size="meta" tone="muted">
+                      {destination(task.channel_id, task.target_device_id)}
+                    </Text>
+                    <AutomationScheduleDetails
+                      expression={task.schedule}
+                      enabled={task.enabled}
+                      last={task.last_run_at}
+                      next={task.next_run_at}
+                      error={task.last_error}
+                      offline={device?.online === false}
+                      prompt={task.message}
+                    />
+                    {loaded && history.available && (
+                      <ScheduleRunHistory
+                        key={JSON.stringify([task.id, task.channel_id, task.config_version])}
+                        task={task}
+                        agentChannel={scheduleChannel}
+                        openThread={openThread}
+                      />
+                    )}
+                    {!runnable ? (
+                      <Text wrap size="meta">
+                        Choose a writable channel and a computer with remote control before running.
                       </Text>
                     ) : null}
-                    {step.error ? <FieldError message={step.error} /> : null}
-                  </div>
-                ))}
-                {pending ? (
-                  steps.length ? (
-                    <Text size="meta" wrap>
-                      Approval queues{" "}
-                      {steps.length === 1
-                        ? pending.title
-                        : `${steps.length} steps starting with ${pending.title}`}
-                      , even if the previous step is running. Review the thread first.
-                    </Text>
-                  ) : (
-                    <FieldError message="The review step changed. Refresh before you respond." />
-                  )
-                ) : (
-                  <Text size="meta" wrap>
-                    {run.status === "queued"
-                      ? "Prompts queued. Check the thread for results."
-                      : run.status}
-                  </Text>
-                )}
-                {pending && steps.length && !canApprove ? (
-                  <Text size="meta" wrap>
-                    Check channel access and the selected computer before approving.
-                  </Text>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  {run.thread_id ? (
-                    <Button
-                      disabled={busy}
-                      onClick={() => openThread(run.channel_id, run.thread_id!)}
-                    >
-                      Open thread
-                    </Button>
-                  ) : null}
-                  {pending && steps.length > 0 ? (
-                    <>
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={blocked || !runnable} onClick={() => runNow(task)}>
+                        Run now
+                      </Button>
                       <Button
-                        disabled={busy || !canApprove}
-                        variant="primary"
-                        onClick={() => decide(true)}
+                        disabled={blocked || !writable || (!task.enabled && !runnable)}
+                        onClick={() => toggle(task)}
                       >
-                        {steps.length > 1 ? `Approve ${steps.length} steps` : "Approve step"}
+                        {task.enabled ? "Pause" : "Resume"}
                       </Button>
-                      <Button disabled={busy} onClick={() => decide(false)}>
-                        Decline
+                      <Button disabled={blocked} onClick={() => edit(task)}>
+                        Edit
                       </Button>
-                    </>
-                  ) : null}
-                </div>
-              </Surface>
-            );
+                      <Button
+                        disabled={blocked || !writable}
+                        variant="quiet"
+                        onClick={() => edit(task, true)}
+                      >
+                        Duplicate
+                      </Button>
+                      <Button disabled={blocked} variant="quiet" onClick={() => remove(task)}>
+                        Delete
+                      </Button>
+                    </div>
+                  </Surface>
+                );
+              },
+            };
           })}
-        </RowGroupSection>
-      ) : !form ? (
-        <RowGroupSection title="Your schedules">
-          {!shownTasks.length ? (
-            <Text size="meta" wrap tone="muted">
-              No schedules yet.
-            </Text>
-          ) : null}
-          {shownTasks.map((task) => {
-            const runnable = canQueue(task.channel_id, task.target_device_id);
-            const writable = available.some((c) => c.id === task.channel_id);
-            return (
-              <Surface
-                key={task.id}
-                tone="card"
-                radius="xl"
-                className="mb-2 flex min-w-0 flex-col gap-2 p-3"
-              >
-                <Text wrap weight="medium">
-                  {task.name}
-                </Text>
-                <Text wrap size="meta" tone="muted">
-                  {destination(task.channel_id, task.target_device_id)}
-                </Text>
-                <Text wrap>{task.message}</Text>
-                <Text wrap size="meta" tone="muted">
-                  {task.schedule} ·{" "}
-                  {task.enabled
-                    ? task.next_run_at
-                      ? "Next " + new Date(task.next_run_at).toLocaleString()
-                      : "Waiting for next run"
-                    : "Paused"}
-                </Text>
-                {task.last_error ? (
-                  <FieldError message={task.last_error} />
-                ) : task.last_run_at ? (
-                  <Text size="meta" wrap>
-                    Last queued {new Date(task.last_run_at).toLocaleString()}
-                  </Text>
-                ) : null}
-                {!runnable ? (
-                  <Text wrap size="meta">
-                    Choose a writable channel and a computer with remote control before running.
-                  </Text>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={blocked || !runnable}
-                    onClick={() =>
-                      void act(async () => {
-                        const result = await api.runNow(spaceId, task.id, task.config_version);
-                        if (history.alive.current && result.thread_id)
-                          openThread(task.channel_id, result.thread_id);
-                      }, true)
-                    }
-                  >
-                    Run now
-                  </Button>
-                  <Button
-                    disabled={blocked || !writable || (!task.enabled && !runnable)}
-                    onClick={() =>
-                      void act(async () => {
-                        save(
-                          await api.save(
-                            spaceId,
-                            { ...task, enabled: !task.enabled },
-                            task.id,
-                            task.config_version,
-                          ),
-                        );
-                      })
-                    }
-                  >
-                    {task.enabled ? "Pause" : "Resume"}
-                  </Button>
-                  <Button
-                    disabled={blocked}
-                    onClick={() => {
-                      setForm(task);
-                      setChannel(task.channel_id);
-                      setComputer(task.target_device_id ?? "");
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button disabled={blocked} variant="quiet" onClick={() => remove(task)}>
-                    Delete
-                  </Button>
-                </div>
-              </Surface>
-            );
-          })}
-        </RowGroupSection>
+        />
       ) : null}
       {dialog}
     </div>
@@ -402,6 +463,14 @@ export function HubAutomation(props: AutomationProps) {
   );
   if (!user?.id || transitioning || !allowed)
     return <Text wrap>Sign in and connect to this Space to manage automation.</Text>;
+  if (props.mode === "events")
+    return (
+      <EventTriggersPanel
+        key={JSON.stringify([user.id, props.spaceId])}
+        accountId={user.id}
+        {...props}
+      />
+    );
   return (
     <HubAutomationPanel
       key={JSON.stringify([user.id, props.spaceId, props.mode])}

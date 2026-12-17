@@ -1,4 +1,5 @@
 import type { AgentProfile } from "@/shared/schemas";
+import type { DelegationTarget } from "@/features/agents/runs/local-run/delegation_target";
 import type { AiInvocationState } from "./invocation_event_types";
 
 export interface ScreenRequest {
@@ -155,6 +156,8 @@ export interface AiInvocationRequest {
   hosted?: boolean;
   memoryConversationId?: string;
   channelId?: string;
+  /** Server-issued person message for native thread lease checks only. */
+  threadPromptId?: string;
   taskId?: string;
   executionMode?: "user" | "agent";
   windowLabel?: string;
@@ -167,6 +170,18 @@ export interface AiInvocationRequest {
   capture?: AiCaptureAttachment;
   attachmentIds?: string[];
   attachmentNames?: Record<string, string>;
+  /** Desktop only. Never serialized. Guards the account, selected files and Space up to native launch. */
+  privateAttachmentRun?: { accountId: string; verify(): void };
+  /** Guarded local text only. No Space tools, hosted jobs or reused sessions. */
+  privateScratchRun?: { accountId: string; verify(): void };
+  /** A dedicated checkout. Optional file delivery must match the reviewed attachment IDs in order. */
+  privateWorktreeRun?: {
+    accountId: string;
+    base: string;
+    effort: string;
+    reviewedFileIds?: readonly string[];
+    verify(): void;
+  };
   deviceContexts?: AiInvocationDeviceContext[];
   thinkingMode?: "normal" | "deep";
   modelId?: string;
@@ -177,6 +192,8 @@ export interface AiInvocationRequest {
   parentRunId?: string;
   notebookKey?: string;
   delegatedFrom?: string;
+  /** Local preflight only. Never accept the mode or scope from the tool payload. */
+  delegationTarget?: DelegationTarget & { verify(): void };
   evalTurnLimit?: number;
   permissionMode?: string;
   computerUse?: boolean;

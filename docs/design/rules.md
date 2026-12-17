@@ -42,7 +42,7 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `suspense-fallback`: load a tool's code with lazyTool inside ToolSuspense, which shows PaneLoading's spinner and offers Try again if the code can't be fetched; never a bare Suspense with a spinner fallback
 - `skeleton-loader`: no skeletons: every load shows PaneLoading's spinner, filling the pane, inline for part of a loaded page, or row for a setting's check
 - `popup-heading`: a popup's list has no subheadings over its groups: order the rows so related ones sit together and part groups with a separator; a row that needs its group's name says it itself (New folder, Volume 50%)
-- `duckduckgo`: the agent browser opens on a blank page and searches with Google, never DuckDuckGo
+- `duckduckgo`: the browser opens on Google and searches with Google, never DuckDuckGo
 - `half-pixel-edge`: an edge is never 0.5px: use var(--hairline) or the hairline-outline utility (1px below 2x screens, 0.5px on them); a half pixel fades out on Windows' scaled displays and rounded corners look cut off
 - `focus-ring`: focus never draws a ring, outline or glow: a focused control shows its hover wash (Pressable, Button and IconButton already do), a field its edge
 - `arbitrary-px`: spacing and sizes come from the 4px scale (w-80, h-8, gap-3), never one-off pixels; a size the shared set lacks is added to @misty/ui first

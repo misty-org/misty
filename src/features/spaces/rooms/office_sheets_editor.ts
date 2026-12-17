@@ -90,7 +90,7 @@ export function createSheetsEditorHandler(): EditorHandler {
     if (input.tab !== undefined) {
       const idx = await resolveSheetIndex(session.sessionId, input.tab);
       if (idx !== undefined)
-        await sheetsAction(session.sessionId, "setActiveSheet", { sheet: idx });
+        await sheetsAction(session.sessionId, "setActiveSheet", { index: idx });
     }
     if (action === "read") {
       const snap = await sheetsSnapshot(session.sessionId);
@@ -150,7 +150,7 @@ export function createSheetsEditorHandler(): EditorHandler {
     try {
       if (action === "set_cells" && typeof input.cells === "object" && input.cells !== null) {
         const entries = Object.entries(input.cells as Record<string, unknown>);
-        const updates: Array<{ addr: string; row: number; col: number; value: string }> = [];
+        const updates: Array<{ addr: string; row: number; col: number; input: string }> = [];
         for (const [addr, val] of entries) {
           const parsed = parseCellAddress(addr);
           if (parsed)
@@ -158,24 +158,24 @@ export function createSheetsEditorHandler(): EditorHandler {
               addr: addr.toUpperCase(),
               row: parsed.row,
               col: parsed.col,
-              value: String(val ?? ""),
+              input: String(val ?? ""),
             });
         }
         // Reading order: row-by-row, left-to-right
         updates.sort((a, b) => a.row - b.row || a.col - b.col);
         if (updates.length <= 1 || isFastForward()) {
-          if (updates.length) await sheetsAction(session.sessionId, "setCells", { cells: updates });
+          if (updates.length) await sheetsAction(session.sessionId, "setCells", { edits: updates });
         } else {
           const maxSteps = 32;
           const batchSize = Math.max(1, Math.ceil(updates.length / maxSteps));
           for (let i = 0; i < updates.length; i += batchSize) {
             if (isFastForward()) {
-              await sheetsAction(session.sessionId, "setCells", { cells: updates.slice(i) });
+              await sheetsAction(session.sessionId, "setCells", { edits: updates.slice(i) });
               break;
             }
             const batch = updates.slice(i, i + batchSize);
             const focus = batch[batch.length - 1]!;
-            await sheetsAction(session.sessionId, "setCells", { cells: batch });
+            await sheetsAction(session.sessionId, "setCells", { edits: batch });
             pace.updateWork(session.artifact.id, agentId, {
               detail: `Setting ${focus.addr}`,
               target: { kind: "sheets", cell: focus.addr },
@@ -199,14 +199,20 @@ export function createSheetsEditorHandler(): EditorHandler {
           range: input.range,
         });
       } else if (action === "copy_range") {
-        await sheetsAction(session.sessionId, "copyRange", {
-          from: parseRange(String(input.from ?? "")) ?? input.from,
-          to: parseRange(String(input.to ?? "")) ?? input.to,
-        });
+        const from = parseRange(String(input.from ?? ""));
+        const to = parseRange(String(input.to ?? ""));
+        if (from && to) {
+          await sheetsAction(session.sessionId, "copyRange", from);
+          await sheetsAction(session.sessionId, "pasteSpecial", {
+            startRow: to.r1,
+            startCol: to.c1,
+            mode: "all",
+          });
+        }
       } else if (action === "replace") {
         await sheetsAction(session.sessionId, "replace", {
-          find: String(input.find ?? ""),
-          replace: String(input.replace ?? ""),
+          query: String(input.find ?? ""),
+          replacement: String(input.replace ?? ""),
         });
       } else if (action === "insert_rows") {
         await sheetsAction(session.sessionId, "insertRows", {
@@ -233,29 +239,28 @@ export function createSheetsEditorHandler(): EditorHandler {
       } else if (action === "sheet_rename") {
         const idx = await resolveSheetIndex(session.sessionId, input.tab);
         await sheetsAction(session.sessionId, "renameSheet", {
-          sheet: idx ?? 0,
+          index: idx ?? 0,
           name: String(input.title ?? ""),
         });
       } else if (action === "sheet_delete") {
         const idx = await resolveSheetIndex(session.sessionId, input.tab);
-        await sheetsAction(session.sessionId, "deleteSheet", { sheet: idx ?? 0 });
+        await sheetsAction(session.sessionId, "deleteSheet", { index: idx ?? 0 });
       } else if (action === "sheet_duplicate") {
         const idx = await resolveSheetIndex(session.sessionId, input.tab);
         await sheetsAction(session.sessionId, "duplicateSheet", {
-          sheet: idx ?? 0,
-          ...(typeof input.title === "string" ? { name: input.title } : {}),
+          index: idx ?? 0,
         });
       } else if (action === "sheet_move") {
         const idx = await resolveSheetIndex(session.sessionId, input.tab);
         await sheetsAction(session.sessionId, "moveSheet", {
-          sheet: idx ?? 0,
+          from: idx ?? 0,
           to: Number(input.toIndex ?? 0),
         });
       } else if (action === "format") {
         await sheetsAction(session.sessionId, "applyStyle", {
           ...(parseRange(String(input.range ?? "")) ?? {}),
           range: input.range,
-          style: input.style ?? {},
+          patch: input.style ?? {},
         });
       } else if (action === "merge") {
         await sheetsAction(
@@ -273,14 +278,14 @@ export function createSheetsEditorHandler(): EditorHandler {
           await sheetsAction(
             session.sessionId,
             input.autoFit === true ? "autoFitRow" : "setRowHeight",
-            { row: input.row, height: Number(input.size ?? 24) },
+            { row: input.row, heightPx: Number(input.size ?? 24) },
           );
         }
         if (typeof input.col === "number") {
           await sheetsAction(
             session.sessionId,
             input.autoFit === true ? "autoFitCol" : "setColWidth",
-            { col: input.col, width: Number(input.size ?? 100) },
+            { col: input.col, widthPx: Number(input.size ?? 100) },
           );
         }
       } else if (action === "sort") {
@@ -315,12 +320,12 @@ export function createSheetsEditorHandler(): EditorHandler {
         });
       } else if (action === "chart_update") {
         await sheetsAction(session.sessionId, "updateChart", {
-          id: Number(input.chartId ?? 0),
+          index: Number(input.chartId ?? 0),
           ...(typeof input.title === "string" ? { title: input.title } : {}),
           ...(typeof input.kind === "string" ? { kind: input.kind } : {}),
         });
       } else if (action === "chart_delete") {
-        await sheetsAction(session.sessionId, "deleteChart", { id: Number(input.chartId ?? 0) });
+        await sheetsAction(session.sessionId, "deleteChart", { index: Number(input.chartId ?? 0) });
       } else if (action === "conditional_format") {
         await sheetsAction(session.sessionId, input.clear === true ? "clearCfRules" : "addCfRule", {
           ...(parseRange(String(input.range ?? "")) ?? {}),
@@ -331,7 +336,7 @@ export function createSheetsEditorHandler(): EditorHandler {
       } else if (action === "data_validation") {
         await sheetsAction(
           session.sessionId,
-          input.clear === true ? "clearDataValidation" : "dataValidation",
+          input.clear === true ? "clearDataValidation" : "setDataValidation",
           {
             ...(parseRange(String(input.range ?? "")) ?? {}),
             ...(typeof input.validation === "object" && input.validation

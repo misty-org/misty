@@ -2,6 +2,7 @@
 pub mod agy;
 pub mod client_policy;
 pub mod flavor;
+mod gemini;
 pub mod grok;
 pub mod rpc;
 pub mod translate;
@@ -366,6 +367,10 @@ fn write_passes(shared: &Shared, params: &Value) -> bool {
 }
 
 fn agent_request(shared: &Arc<Shared>, id: Value, method: &str, params: &Value) {
+    if shared.kind == EngineKind::GEMINI && !gemini::valid_request(shared, method, params) {
+        let refusal = rpc::error(&id, rpc::INVALID_REQUEST, "Unexpected Gemini CLI request.");
+        return run_effects(shared, vec![Effect::Write(refusal)]);
+    }
     let effects = match method {
         "fs/read_text_file" => vec![Effect::Write(
             match client_policy::fs_read(&shared.roots, params) {
@@ -391,12 +396,17 @@ async fn read_output(
     let mut lines = BufReader::new(stdout).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
+        if shared.kind == EngineKind::GEMINI && gemini::sign_in_required(trimmed) {
+            gemini::refuse_sign_in(&shared, generation);
+            control.kill().await;
+            break;
         }
-        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
+        let Ok(mut value) = serde_json::from_str::<Value>(trimmed) else {
             continue;
         };
+        if shared.kind == EngineKind::GEMINI {
+            gemini::sanitize_response(&mut value);
+        }
         if let Some(observer) = shared.observer.as_ref() {
             observer(&value);
         }
@@ -466,6 +476,7 @@ fn native_mode(shared: &Shared, policy: &RuntimePolicy) -> Option<NativeMode> {
 fn command_of(shared: &Shared, open: &OpenSession, native: Option<&NativeMode>) -> CommandSpec {
     let mut env = open.env.clone();
     let args = match (shared.flavor.0, native) {
+        (AcpFlavor::Gemini, _) => return gemini::command(open),
         (AcpFlavor::Grok, native) => {
             let always = matches!(
                 native,
@@ -486,28 +497,8 @@ fn command_of(shared: &Shared, open: &OpenSession, native: Option<&NativeMode>) 
             let sandbox = matches!(native, Some(NativeMode::Agy { sandbox: true, .. }));
             agy::args(sandbox, &open.extra_dirs, &open.args)
         }
-        (
-            flavor @ (AcpFlavor::OpenCode
-            | AcpFlavor::Cursor
-            | AcpFlavor::Kiro
-            | AcpFlavor::Pi
-            | AcpFlavor::Muse
-            | AcpFlavor::Fx),
-            _,
-        ) => {
-            let mut args: Vec<std::ffi::OsString> = flavor
-                .default_args()
-                .iter()
-                .map(std::ffi::OsString::from)
-                .collect();
-            for arg in &open.args {
-                if !args.contains(arg) {
-                    args.push(arg.clone());
-                }
-            }
-            args
-        }
         (AcpFlavor::Generic, _) => open.args.clone(),
+        _ => shared.kind.command_spec(open.folder.clone(), &open.args).args,
     };
     CommandSpec {
         program: open.binary.clone(),
@@ -548,6 +539,9 @@ async fn attach(
     let cwd = open.folder.to_string_lossy().into_owned();
     let servers = client_policy::mcp_servers(&open.mcp, agent);
     let known = shared.state(|state| state.native_session().map(str::to_owned));
+    if shared.kind == EngineKind::GEMINI {
+        return gemini::attach(shared, open, agent, servers, known).await;
+    }
     let can_resume = lock(&shared.caps).turns.supports_native_resume;
     if let Some(session) = known.filter(|_| can_resume) {
         let params = json!({ "sessionId": session, "cwd": cwd, "mcpServers": servers.clone() });
@@ -590,6 +584,7 @@ async fn after_attach(
 ) -> Result<(Option<String>, Option<String>), AdapterError> {
     let (mut model, mut effort) = choices_of(result);
     match (shared.flavor.0, native) {
+        (AcpFlavor::Gemini, _) => return gemini::apply_selection(shared, open, session, result).await,
         (AcpFlavor::Agy, native) => {
             let mut options = result.get("configOptions").cloned().unwrap_or(Value::Null);
             if let Some(wanted) = open.selection.model.as_deref() {
@@ -724,6 +719,9 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
         launch.relaunch = false;
         launch.open.clone()
     };
+    if shared.kind == EngineKind::GEMINI {
+        gemini::validate(&open)?;
+    }
     let native = native_mode(shared, &open.policy);
     let spec = command_of(shared, &open, native.as_ref());
     let spawned = shared
@@ -778,6 +776,9 @@ async fn handshake(
         let mut caps = lock(&shared.caps);
         if !loaded || !result["modes"].is_null() || !result["configOptions"].is_null() {
             caps.apply_acp_session(&result);
+        }
+        if shared.kind == EngineKind::GEMINI {
+            gemini::restrict(&mut caps, &agent);
         }
         let ids = acp_mode_ids(&result);
         if !ids.is_empty() {
@@ -891,9 +892,13 @@ impl AcpSession {
             self.shared.emit(outputs);
             return Ok(());
         }
+        let mut blocks = prompt_blocks(input);
+        if self.shared.kind == EngineKind::GEMINI {
+            gemini::prepare_prompt(&self.shared, input, &mut blocks)?;
+        }
         let id = self.shared.next_id();
         *lock(&self.shared.prompt) = Some(id.to_string());
-        let params = json!({ "sessionId": session, "prompt": prompt_blocks(input) });
+        let params = json!({ "sessionId": session, "prompt": blocks });
         if let Err(error) = self
             .shared
             .write_line(rpc::request(id, "session/prompt", params))
@@ -1030,6 +1035,9 @@ impl EngineSession for AcpSession {
 
     fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
         Box::pin(async move {
+            if self.shared.kind == EngineKind::GEMINI {
+                gemini::check_mode(&policy)?;
+            }
             let before = {
                 let launch = lock(&self.shared.launch);
                 native_mode(&self.shared, &launch.open.policy)
@@ -1119,6 +1127,9 @@ impl EngineSession for AcpSession {
         selection: Selection,
     ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
         Box::pin(async move {
+            if self.shared.kind == EngineKind::GEMINI {
+                gemini::check_selection(&selection)?;
+            }
             let mut launch = lock(&self.shared.launch);
             if launch.open.selection != selection {
                 launch.open.selection = selection;

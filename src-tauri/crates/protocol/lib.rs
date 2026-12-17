@@ -8,6 +8,7 @@ pub mod paths;
 pub mod process;
 pub mod remote;
 pub mod wire;
+mod terminal_catalog;
 
 #[cfg(test)]
 mod tests;

@@ -1,4 +1,5 @@
-import { routes } from "@/shell";
+import { routes, startsWithLocalDraft } from "@/shell";
+import { agentDraftsPath } from "@/shared/lib/agent_draft_route";
 import {
   activeLayoutView,
   spaceWindow,
@@ -32,6 +33,28 @@ export function useDesktopRouteEffects(options: {
 
   useEffect(() => {
     const currentRoute = `${location.pathname}${location.search}${location.hash}`;
+    // A workspace renders the dock instead of the route outlet. Handle its
+    // index here, after recovery and before the retired-page redirect.
+    // Adapted from T3 Code _chat.index (3230a8a3, MIT © 2026 T3 Tools Inc.).
+    if (location.pathname === routes.root) {
+      const state = useWorkspaceStore.getState();
+      const space = spaceWindow().spaceId;
+      const startDraft =
+        space && state.side === space && startsWithLocalDraft()
+          ? workspaceSurfaceFromRoute(agentDraftsPath)
+          : null;
+      if (startDraft) {
+        const draft = allLayoutViews(state.layout).find(
+          (view) => !view.placeholder && view.route === agentDraftsPath,
+        );
+        if (draft) state.focusView(draft.id);
+        else state.addSurface(startDraft);
+        navigate(agentDraftsPath, { replace: true });
+      } else {
+        navigate(activeLayoutView(state.layout)?.route ?? routes.newTab, { replace: true });
+      }
+      return;
+    }
     if (currentRoute === routes.newTab || currentRoute.endsWith("/new")) {
       const state = useWorkspaceStore.getState();
       const views = allLayoutViews(state.layout);
@@ -64,12 +87,4 @@ export function useDesktopRouteEffects(options: {
       if (view.route !== currentRoute) navigate(view.route, { replace: true });
     }
   }, [location.pathname, location.search, location.hash, navigate, openWorkspaceSurface]);
-
-  useEffect(() => {
-    if (location.pathname === "/") {
-      const active = activeLayoutView(useWorkspaceStore.getState().layout);
-      const target = active ? active.route : routes.newTab;
-      navigate(target, { replace: true });
-    }
-  }, [location.pathname, navigate]);
 }

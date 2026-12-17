@@ -1,0 +1,223 @@
+import { create } from "zustand";
+import { notify } from "@misty/ui";
+import { setWorkspaceFileDirty } from "@/features/app-windows";
+import { isChatEditorDirty } from "@/features/agents/project_repository";
+import { movingPath } from "./editor_path_move";
+import { workspaceAbsolutePath, saveWorkspaceFile, type WorkspaceRoot } from "./workspace_files";
+
+export interface EditorOwner extends WorkspaceRoot {
+  scope: string;
+  workspaceId: string;
+  viewId: string;
+}
+export interface Draft {
+  owner: EditorOwner;
+  relative: string;
+  original: string;
+  text: string;
+  /** Exact serialized table bytes, including BOM and per-record line endings. */
+  serialized?: string;
+  saving: boolean;
+  error?: string;
+  external?: boolean;
+}
+export const useWorkspaceDrafts = create<{ drafts: ReadonlyMap<string, Draft> }>(() => ({
+  drafts: new Map(),
+}));
+
+export function documentKey(owner: EditorOwner, relative: string) {
+  return JSON.stringify([
+    owner.scope,
+    owner.workspaceId,
+    owner.viewId,
+    owner.account,
+    owner.root,
+    relative,
+  ]);
+}
+function current(key: string) {
+  return useWorkspaceDrafts.getState().drafts.get(key);
+}
+export function pendingPaths(drafts: ReadonlyMap<string, Draft>, owner: EditorOwner) {
+  return [...drafts.values()]
+    .filter(
+      (draft) => documentKey(draft.owner, draft.relative) === documentKey(owner, draft.relative),
+    )
+    .map((draft) => draft.relative);
+}
+function change(owner: EditorOwner, relative: string, next: Draft | undefined) {
+  const key = documentKey(owner, relative);
+  const previous = useWorkspaceDrafts.getState().drafts;
+  const drafts = new Map(previous);
+  if (next) drafts.set(key, next);
+  else drafts.delete(key);
+  if (previous.has(key) !== drafts.has(key)) setWorkspaceFileDirty(key, owner.viewId, !!next);
+  useWorkspaceDrafts.setState({ drafts });
+}
+export function normalizedText(raw: string) {
+  return raw.replace(/\r\n/g, "\n");
+}
+export function draftBytes(draft: Draft, base = draft.original) {
+  if (draft.serialized !== undefined) return draft.serialized;
+  const windows = base.includes("\r\n") && !/(^|[^\r])\n/.test(base);
+  return windows ? draft.text.replace(/\n/g, "\r\n") : draft.text;
+}
+
+export function editFile(
+  owner: EditorOwner,
+  relative: string,
+  original: string,
+  text: string,
+  serialized?: string,
+) {
+  if (movingPath(workspaceAbsolutePath(owner, relative))) return;
+  const previous = current(documentKey(owner, relative));
+  const base = previous?.original ?? original;
+  const saving = previous?.saving ?? false;
+  change(
+    owner,
+    relative,
+    !saving &&
+      !previous?.external &&
+      (serialized === undefined ? text === normalizedText(base) : serialized === base)
+      ? undefined
+      : {
+          owner,
+          relative,
+          original: base,
+          text,
+          ...(serialized !== undefined ? { serialized } : {}),
+          saving,
+          error: previous?.error,
+          external: previous?.external,
+        },
+  );
+}
+export function discardFile(owner: EditorOwner, relative: string) {
+  const draft = current(documentKey(owner, relative));
+  if (draft?.saving) return false;
+  change(owner, relative, undefined);
+  return true;
+}
+// A file can be remounted in the same view while its save is in flight.
+// Publish the committed base only to that document, never to another editor.
+const saved = new Map<string, Set<(content: string) => void>>();
+export function onFileSaved(
+  owner: EditorOwner,
+  relative: string,
+  listener: (content: string) => void,
+) {
+  const key = documentKey(owner, relative);
+  const listeners = saved.get(key) ?? new Set();
+  listeners.add(listener);
+  saved.set(key, listeners);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) saved.delete(key);
+  };
+}
+
+// Only a verified reread may update the comparison state. Never move the
+// draft's original baseline without an explicit Keep my edits.
+export function markDiskState(owner: EditorOwner, relative: string, raw: string | null) {
+  const draft = current(documentKey(owner, relative));
+  if (!draft || draft.saving) return;
+  const external = raw !== draft.original;
+  if (!!draft.external !== external) change(owner, relative, { ...draft, external });
+}
+
+export function resolveDraft(draft: Draft, raw: string, keep: boolean) {
+  const { owner, relative } = draft;
+  if (current(documentKey(owner, relative)) !== draft || draft.saving) return false;
+  change(
+    owner,
+    relative,
+    keep &&
+      (draft.serialized !== undefined
+        ? draft.serialized !== raw
+        : draft.text !== normalizedText(raw))
+      ? {
+          owner,
+          relative,
+          original: raw,
+          text: draft.text,
+          ...(draft.serialized !== undefined ? { serialized: draft.serialized } : {}),
+          saving: false,
+        }
+      : undefined,
+  );
+  return true;
+}
+
+export async function saveFile(
+  owner: EditorOwner,
+  relative: string,
+  reviewed?: { draft: Draft; disk: string },
+) {
+  const key = documentKey(owner, relative);
+  const draft = current(key);
+  if (!draft || draft.saving || (reviewed ? reviewed.draft !== draft : draft.external)) return;
+  const original = reviewed?.disk ?? draft.original;
+  change(owner, relative, { ...draft, saving: true, error: undefined });
+  try {
+    const absolute = workspaceAbsolutePath(owner, relative);
+    if (movingPath(absolute))
+      throw new Error("Wait for the file move to finish before saving.");
+    if (isChatEditorDirty(absolute))
+      throw new Error(
+        "This file has unsaved changes in the chat editor. Finish those edits first.",
+      );
+    const content = draftBytes(draft, original);
+    await saveWorkspaceFile(owner, relative, original, content);
+    for (const listener of saved.get(key) ?? []) listener(content);
+    const latest = current(key);
+    change(
+      owner,
+      relative,
+      latest && (latest.text !== draft.text || latest.serialized !== draft.serialized)
+        ? { ...latest, original: content, saving: false, external: false }
+        : undefined,
+    );
+    return content;
+  } catch (cause) {
+    const latest = current(key);
+    if (latest)
+      change(owner, relative, {
+        ...latest,
+        saving: false,
+        error:
+          typeof cause === "string"
+            ? cause
+            : cause instanceof Error
+              ? cause.message
+              : "Couldn't save this file.",
+      });
+  }
+}
+
+export function canArchiveWorkspace(scope: string, workspaceId: string) {
+  if (!hasWorkspaceDraft(scope, workspaceId)) return true;
+  notify({ message: "Save or discard your edits before archiving this workspace." });
+  return false;
+}
+export function hasWorkspaceDraft(scope: string, workspaceId: string) {
+  return Array.from(useWorkspaceDrafts.getState().drafts.values()).some(
+    ({ owner }) => owner.scope === scope && owner.workspaceId === workspaceId,
+  );
+}
+
+// Snapshot this view only. Never write an edit the user made after Save all
+// was pressed, or overwrite another save while awaiting the previous file.
+export async function saveAllFiles(owner: EditorOwner) {
+  const snapshot = useWorkspaceDrafts.getState().drafts;
+  const paths = pendingPaths(snapshot, owner);
+  const failed: string[] = [];
+  for (const relative of paths) {
+    const key = documentKey(owner, relative);
+    const draft = snapshot.get(key);
+    if (!draft || draft.saving || current(key) !== draft) continue;
+    await saveFile(owner, relative);
+    if (current(key)?.error || current(key)?.external) failed.push(relative);
+  }
+  return failed;
+}

@@ -4,6 +4,7 @@ pub mod commands;
 pub mod file_grants;
 pub mod lent_changes;
 pub mod local_channels;
+pub(crate) mod local_drafts;
 pub mod recent_folders;
 pub mod shared_folders;
 pub mod task_scopes;

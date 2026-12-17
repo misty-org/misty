@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { Button, Input, QuestionPanel, Text } from "@misty/ui";
+import {
+  approvalChoices,
+  ApprovalActions,
+  ApprovalWarnings,
+  Input,
+  QuestionPanel,
+  Text,
+} from "@misty/ui";
 import type { ApprovalDecision, ItemOf, RequestKind } from "./turn_item_types";
 import { useTurnAnswers } from "./turn_answers";
 import { reloadAlwaysGrants } from "./always_grants";
@@ -13,7 +20,12 @@ const kindLabel: Record<RequestKind, string> = {
 };
 
 export function TurnApprovalCard(props: { runId: string; item: ItemOf<"approval_request"> }) {
+  return <ApprovalRequest key={JSON.stringify([props.runId, props.item.requestId])} {...props} />;
+}
+
+function ApprovalRequest(props: { runId: string; item: ItemOf<"approval_request"> }) {
   const { item } = props;
+  const choices = approvalChoices(item.options);
   const answers = useTurnAnswers();
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -21,6 +33,7 @@ export function TurnApprovalCard(props: { runId: string; item: ItemOf<"approval_
   const allowed = answers.mayAnswer(props.runId);
 
   const answer = async (decision: ApprovalDecision) => {
+    if (sending || !answers.mayAnswer(props.runId)) return;
     setSending(true);
     setError("");
     try {
@@ -48,33 +61,26 @@ export function TurnApprovalCard(props: { runId: string; item: ItemOf<"approval_
       error={error}
       actions={
         allowed ? (
-          <>
-            <Button
-              variant="primary"
-              disabled={sending}
-              onClick={() => void answer({ decision: "allow_once" })}
-            >
-              Allow once
-            </Button>
-            <Button disabled={sending} onClick={() => void answer({ decision: "allow_thread" })}>
-              Allow for this thread
-            </Button>
-            <Button disabled={sending} onClick={() => void answer({ decision: "allow_always" })}>
-              Always
-            </Button>
-            <Button variant="quiet" disabled={sending} onClick={deny}>
-              Deny
-            </Button>
-          </>
+          <ApprovalActions
+            choices={choices}
+            disabled={sending}
+            onChoose={(decision) => {
+              if (decision === "deny") deny();
+              else void answer({ decision });
+            }}
+          />
         ) : undefined
       }
     >
+      <ApprovalWarnings choices={choices} />
       {item.reason ? (
         <Text wrap size="meta" tone="muted">
           {item.reason}
         </Text>
       ) : null}
-      {allowed && !answers.notesInComposer ? (
+      {allowed &&
+      !answers.notesInComposer &&
+      choices.actions.some((option) => option.decision === "deny") ? (
         <Input
           aria-label="Why not"
           placeholder="Say why, then deny"

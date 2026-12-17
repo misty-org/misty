@@ -75,27 +75,34 @@ export function hostAttachTerminal(
     onData: (event: TerminalStreamEvent) => void;
     onClose?: (reason: string) => void;
   },
-  sinceSeq?: number,
+  options?: number | { sinceSeq?: number; snapshotChunks: true },
 ): Promise<HostStreamHandle<HostTerminalInfo>> {
+  const sinceSeq = typeof options === "number" ? options : options?.sinceSeq;
   return hostTransport().stream<HostTerminalInfo, TerminalStreamEvent>(
     hostId,
     "terminal.attach",
-    sinceSeq === undefined ? { id: terminalId } : { id: terminalId, since_seq: sinceSeq },
+    {
+      id: terminalId,
+      ...(sinceSeq !== undefined && { since_seq: sinceSeq }),
+      ...(typeof options === "object" && options?.snapshotChunks && { snapshot_chunks: true }),
+    },
     handlers,
   );
 }
 
 export function hostTerminalInput(hostId: string, terminalId: string, data: string) {
+  // Host proofs cover the exact serialized arguments. Use serde_json's
+  // default key order for hosts built without preserve_order.
   return hostTransport().request<{ written: number }>(hostId, "terminal.input", {
-    id: terminalId,
     data,
+    id: terminalId,
   });
 }
 
 export function hostTerminalResize(hostId: string, terminalId: string, cols: number, rows: number) {
   return hostTransport().request<{ ok: boolean }>(hostId, "terminal.resize", {
-    id: terminalId,
     cols,
+    id: terminalId,
     rows,
   });
 }

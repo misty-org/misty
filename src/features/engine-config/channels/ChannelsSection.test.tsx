@@ -209,3 +209,28 @@ describe("editing a channel", () => {
     );
   });
 });
+
+it("offers Gemini CLI's own supervised session without custom channels or model overrides", async () => {
+  if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+  native.channels = [claude(), { engine: "gemini", current: null, channels: [], enabled: true }];
+  show();
+  await screen.findByText("Team relay");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Engine" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: "Gemini CLI" }));
+  await screen.findByText("Supervised sessions");
+  expect(screen.getByText(/Run gemini in Terminal/)).toBeTruthy();
+  expect(screen.queryByText("Team relay")).toBeNull();
+  expect(screen.queryByText("Add channel")).toBeNull();
+  expect(screen.queryByText("Custom models")).toBeNull();
+  expect(screen.queryByText("Program path")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Use Gemini CLI" }));
+  await waitFor(() =>
+    expect(sent("engine_channels_set_enabled")[0]?.[1]).toEqual({
+      engine: "gemini",
+      enabled: false,
+    }),
+  );
+  expect(sent("engine_channels_upsert")).toHaveLength(0);
+  expect(sent("engine_channels_official_read")).toHaveLength(0);
+});

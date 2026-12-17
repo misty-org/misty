@@ -18,7 +18,13 @@ export function ChatStageSplit({ stage, children }: { stage?: ReactNode; childre
           <SplitHandle direction="vertical" label="Resize the call" seam />
         </>
       ) : null}
-      <SplitPane id="chat" order={2} minSize={25} className="flex min-h-0 flex-col">
+      <SplitPane
+        id="chat"
+        order={2}
+        defaultSize={stage ? 45 : 100}
+        minSize={25}
+        className="flex min-h-0 flex-col"
+      >
         {children}
       </SplitPane>
     </SplitPanes>

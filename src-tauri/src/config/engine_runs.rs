@@ -54,6 +54,7 @@ fn engine_label(engine: &str) -> &'static str {
         "claude" => "Claude Code",
         "codex" => "Codex",
         "grok" => "Grok",
+        "gemini" => "Gemini CLI",
         "agy" => "Antigravity",
         "opencode" => "OpenCode",
         "cursor" => "Cursor",

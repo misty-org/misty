@@ -1,0 +1,41 @@
+package misty:extension@1.0.0;
+
+/// Host capabilities exposed to sandboxed Tier 3 extension workers.
+/// Every call is mediated by Misty's Rust host capability gate.
+interface host {
+    record http-response {
+        status: u16,
+        body: string,
+    }
+
+    /// Invoke a capability-gated host API method with JSON parameters.
+    call: func(method: string, params-json: string) -> result<string, string>;
+
+    /// Emit a structured log message attributed to this extension.
+    log: func(level: string, message: string);
+
+    /// Current Unix timestamp in milliseconds.
+    now-ms: func() -> u64;
+
+    /// Read a secret scoped exclusively to this extension's keychain namespace.
+    secret-get: func(key: string) -> result<option<string>, string>;
+
+    /// Perform an HTTPS request restricted to manifest-declared allowed hosts.
+    http-request: func(
+        method: string,
+        url: string,
+        headers-json: string,
+        body: option<string>,
+    ) -> result<http-response, string>;
+}
+
+/// World implemented by polyglot Misty extension workers (Rust, JS-in-Wasm, Python, Go, Zig, etc.).
+world extension {
+    import host;
+
+    /// Handle an RPC / tool invocation with a JSON payload.
+    export invoke: func(method: string, params-json: string) -> result<string, string>;
+
+    /// Handle a lifecycle hook event within Misty's 2-second deterministic budget.
+    export on-hook: func(event: string, payload-json: string) -> result<string, string>;
+}

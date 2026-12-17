@@ -1,24 +1,49 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-//! The virtual cursor: a small transparent, click-through, always-on-top window that shows where an
-//! engine is about to act while it controls the screen. The driver runs in this process, so each
-//! action's target arrives here directly; the cursor glides to it and hides once the run has been
-//! quiet for a while or screen control ends.
+// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong) and
+// Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) 7-state companion cursor.
+//! The Freefall companion cursor: a small transparent, click-through, always-on-top window that
+//! glides to targets and shows Misty's 7 live states (`idle`, `listening`, `thinking`, `working`,
+//! `paused`, `error`, `done`) plus an optional short action label.
 
 use crate::browser::site_data::app_store::OwnStore;
+use serde::Serialize;
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub(crate) const LABEL: &str = "misty-computer-cursor";
-const SIZE: f64 = 64.0;
-const HOTSPOT: (f64, f64) = (22.0, 17.0);
-const GLIDE_PX_PER_SEC: f64 = 2000.0;
-const GLIDE_MAX_SECS: f64 = 0.5;
+pub const COMPANION_EVENT: &str = "misty://companion-state";
+const WIDTH: f64 = 240.0;
+const HEIGHT: f64 = 72.0;
+const HOTSPOT: (f64, f64) = (26.0, 22.0);
+const GLIDE_PX_PER_SEC: f64 = 2200.0;
+const GLIDE_MAX_SECS: f64 = 0.45;
 const IDLE_HIDE_SECS: u64 = 30;
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CompanionMood {
+    #[default]
+    Idle,
+    Listening,
+    Thinking,
+    Working,
+    Paused,
+    Error,
+    Done,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanionStatePayload {
+    pub mood: CompanionMood,
+    pub caption: Option<String>,
+}
 
 struct Inner {
     visible: bool,
+    mood: CompanionMood,
+    caption: Option<String>,
     pos: (f64, f64),
     target: (f64, f64),
     generation: u64,
@@ -28,6 +53,8 @@ struct Inner {
 static INNER: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
     Mutex::new(Inner {
         visible: false,
+        mood: CompanionMood::Idle,
+        caption: None,
         pos: (0.0, 0.0),
         target: (0.0, 0.0),
         generation: 0,
@@ -49,8 +76,10 @@ pub(crate) fn init(app: &AppHandle) {
         loop {
             interval.tick().await;
             let idle = {
-                let inner = inner();
-                inner.visible && inner.last_event.elapsed() > Duration::from_secs(IDLE_HIDE_SECS)
+                let held = inner();
+                held.visible
+                    && held.mood != CompanionMood::Paused
+                    && held.last_event.elapsed() > Duration::from_secs(IDLE_HIDE_SECS)
             };
             if idle {
                 hide();
@@ -66,7 +95,7 @@ fn on_main(op: impl FnOnce() + Send + 'static) {
 }
 
 fn ensure_window() -> Result<(), String> {
-    let app = APP.get().ok_or("The cursor window isn't set up yet.")?;
+    let app = APP.get().ok_or("The companion window isn't set up yet.")?;
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
     }
@@ -87,19 +116,29 @@ fn ensure_window() -> Result<(), String> {
         .resizable(false)
         .shadow(false)
         .focused(false)
-        .inner_size(SIZE, SIZE)
+        .inner_size(WIDTH, HEIGHT)
         .visible(false)
         .build()
         .map(|window| {
             let _ = window.set_ignore_cursor_events(true);
         })
-        .map_err(|error| format!("Couldn't make the cursor window: {error}"));
+        .map_err(|error| format!("Couldn't make the companion window: {error}"));
         let _ = send.send(result);
     })
     .map_err(|error| error.to_string())?;
     receive
         .recv()
-        .map_err(|_| "The cursor window never answered.".to_string())?
+        .map_err(|_| "The companion window never answered.".to_string())?
+}
+
+fn emit_mood(mood: CompanionMood, caption: Option<String>) {
+    if let Some(app) = APP.get() {
+        let _ = app.emit_to(LABEL, COMPANION_EVENT, CompanionStatePayload { mood, caption });
+    }
+}
+
+pub(crate) fn current_mood() -> CompanionMood {
+    inner().mood
 }
 
 fn place(window: &tauri::WebviewWindow, x: f64, y: f64) {
@@ -110,7 +149,43 @@ fn present(window: &tauri::WebviewWindow) {
     let _ = window.show();
 }
 
+pub(crate) fn show_state(
+    mood: CompanionMood,
+    coords: Option<(f64, f64)>,
+    caption: Option<String>,
+) {
+    let clean_caption = caption
+        .map(|s| s.trim().chars().take(48).collect::<String>())
+        .filter(|s| !s.is_empty());
+    {
+        let mut held = inner();
+        held.mood = mood;
+        held.caption = clean_caption.clone();
+        held.last_event = Instant::now();
+    }
+    if let Some((x, y)) = coords {
+        show_at_with_state(x, y, mood, clean_caption);
+    } else if inner().visible {
+        emit_mood(mood, clean_caption);
+    }
+}
+
 pub(crate) fn show_at(x: f64, y: f64) {
+    let (mood, caption) = {
+        let held = inner();
+        (
+            if held.mood == CompanionMood::Idle {
+                CompanionMood::Working
+            } else {
+                held.mood
+            },
+            held.caption.clone(),
+        )
+    };
+    show_at_with_state(x, y, mood, caption);
+}
+
+fn show_at_with_state(x: f64, y: f64, mood: CompanionMood, caption: Option<String>) {
     if ensure_window().is_err() {
         return;
     }
@@ -119,17 +194,20 @@ pub(crate) fn show_at(x: f64, y: f64) {
     };
     let target = (x - HOTSPOT.0, y - HOTSPOT.1);
     let (first_show, generation) = {
-        let mut inner = inner();
-        let first_show = !inner.visible;
-        inner.visible = true;
-        inner.target = target;
-        inner.generation += 1;
-        inner.last_event = Instant::now();
+        let mut held = inner();
+        let first_show = !held.visible;
+        held.visible = true;
+        held.mood = mood;
+        held.caption = caption.clone();
+        held.target = target;
+        held.generation += 1;
+        held.last_event = Instant::now();
         if first_show {
-            inner.pos = target;
+            held.pos = target;
         }
-        (first_show, inner.generation)
+        (first_show, held.generation)
     };
+    emit_mood(mood, caption);
     if first_show {
         on_main(move || {
             place(&window, target.0, target.1);
@@ -140,8 +218,8 @@ pub(crate) fn show_at(x: f64, y: f64) {
     tauri::async_runtime::spawn(async move {
         loop {
             let (from, to, current) = {
-                let inner = inner();
-                (inner.pos, inner.target, inner.generation)
+                let held = inner();
+                (held.pos, held.target, held.generation)
             };
             if current != generation {
                 return;
@@ -168,10 +246,13 @@ pub(crate) fn show_at(x: f64, y: f64) {
 
 pub(crate) fn hide() {
     {
-        let mut inner = inner();
-        inner.visible = false;
-        inner.generation += 1;
+        let mut held = inner();
+        held.visible = false;
+        held.mood = CompanionMood::Idle;
+        held.caption = None;
+        held.generation += 1;
     }
+    emit_mood(CompanionMood::Idle, None);
     if let Some(window) = APP.get().and_then(|app| app.get_webview_window(LABEL)) {
         on_main(move || {
             let _ = window.hide();

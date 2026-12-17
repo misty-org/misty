@@ -1,6 +1,7 @@
 import "@/styles/app.css";
 import { RouterProvider } from "react-router-dom";
 import { router } from "@/routing/RouteConfig";
+import { UnsavedQuitGuard } from "@/features/app-windows";
 import { NativeWindowSetup } from "./NativeWindowSetup";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
 import { McpProbeConfirmHost } from "@/features/engine-config/mcp";
@@ -14,6 +15,7 @@ export function App() {
   return (
     <TooltipProvider shortcutHints={shortcutHints}>
       <NativeWindowSetup />
+      <UnsavedQuitGuard />
       <RouterProvider router={router} />
       <McpProbeConfirmHost />
       <ConfirmActionHost />

@@ -283,3 +283,23 @@ describe("EditorSearchPanel", () => {
     expect(button("Select all matches")).not.toBeNull();
   });
 });
+
+it("describes an invalid expression and ignores Enter while composing a replacement", () => {
+  makeView("one two one");
+  renderPanel({ showReplace: true });
+  act(() => button("Regular expression").click());
+  typeInto(input("Find"), "[");
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(statusText()).toBe("Invalid pattern");
+  typeInto(input("Find"), "one");
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  typeInto(input("Replace"), "two");
+  keyDown(input("Replace"), { key: "Enter", isComposing: true });
+  expect(view.state.doc.toString()).toBe("one two one");
+  keyDown(input("Replace"), { key: "Enter" });
+  expect(view.state.doc.toString()).toBe("two two one");
+});

@@ -10,10 +10,12 @@ import {
   ReactionChip,
   MessageToolRows,
   MessageTools,
+  notify,
   type MessageTool,
 } from "@misty/ui";
 import {
   Copy,
+  Link2,
   Forward,
   MessagesSquare,
   PencilLine,
@@ -37,6 +39,7 @@ import { reactionPicker } from "@/shared/lib/reaction_picker";
 import { deleteMessage, toggleMessagePin, toggleMessageReaction } from "./agent_message_marks";
 import { HandOffDialog } from "./HandOffDialog";
 import { useMessageDelete } from "./MessageDeleteHost";
+import { buildPromptLink, PROMPT_LINK_MAX_PROMPT_LENGTH } from "@/shared/lib/prompt_links";
 import { formatCost } from "@/features/agents/context-panel/chat_usage";
 import { formatTokens, tookText } from "./meta/format";
 
@@ -188,6 +191,8 @@ function agentMessageTools(
       label: "Copy text",
       onSelect: () => void navigator.clipboard.writeText(text),
     });
+  if (user && state === "completed" && text.trim() && text.length <= PROMPT_LINK_MAX_PROMPT_LENGTH)
+    tools.push(copyPromptLinkTool(text));
   if (text && extra.handOff)
     tools.push({ id: "handoff", icon: Forward, label: "Hand off", onSelect: extra.handOff });
   if (!user && message.invocationId && props.conversationId && state === "completed") {
@@ -242,6 +247,22 @@ function agentMessageTools(
   return tools;
 }
 
+function copyPromptLinkTool(text: string): MessageTool {
+  return {
+    id: "copy-prompt-link",
+    icon: Link2,
+    label: "Copy prompt link",
+    onSelect: async () => {
+      try {
+        await navigator.clipboard.writeText(buildPromptLink(text));
+        notify({ message: "Link copied. Anyone with the link can read the prompt." });
+      } catch {
+        notify({ tone: "error", message: "Couldn’t copy the prompt link." });
+      }
+    },
+  };
+}
+
 function sharedMessageTools(
   props: AgentMessageToolProps,
   shared: SharedThreadTools,
@@ -293,6 +314,8 @@ function sharedMessageTools(
       label: "Copy text",
       onSelect: () => void navigator.clipboard.writeText(text),
     });
+  if (user && state === "completed" && text.trim() && text.length <= PROMPT_LINK_MAX_PROMPT_LENGTH)
+    tools.push(copyPromptLinkTool(text));
   if (text && handOff)
     tools.push({ id: "handoff", icon: Forward, label: "Hand off", onSelect: handOff });
   const move =
@@ -345,10 +368,11 @@ function rateMessage(conversationId: string, messageId: string, rating?: "good" 
 
 function selectedTextIn(messageId: string) {
   const selection = window.getSelection();
-  const message = document.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
-  if (!selection || selection.isCollapsed || !message) return "";
-  const range = selection.getRangeAt(0);
-  return message.contains(range.commonAncestorContainer) ? selection.toString().trim() : "";
+  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return "";
+  const origin = selection.getRangeAt(0).commonAncestorContainer;
+  const element = origin.nodeType === 1 ? (origin as Element) : origin.parentElement;
+  const message = element?.closest<HTMLElement>("[data-message-id]");
+  return message?.dataset.messageId === messageId ? selection.toString().trim() : "";
 }
 
 export function replyDetails(message: GlobalAiMessage, when: string) {

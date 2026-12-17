@@ -131,6 +131,14 @@ async fn open(
     app_id: &str,
     space: Option<&str>,
 ) -> Result<Vec<Value>, String> {
+    if app_id == "misty" {
+        let sdk = super::domain_router::Catalog::for_run(app, run_id)
+            .await
+            .sdk;
+        return (!sdk.is_empty())
+            .then_some(sdk)
+            .ok_or_else(|| "Misty SDK tools are unavailable in this run's window.".to_owned());
+    }
     if let Some(tools) = crate::apps::mcp::live_tools(app_id, space) {
         return Ok(tools);
     }
@@ -214,10 +222,21 @@ pub async fn call(
                     "Give the app's id from apps_list and a tool's name from app_tools.".into(),
                 );
             };
-            if let Err(message) = open(app, run_id, &call_id, app_id, space).await {
-                return tool_error(message);
-            }
-            let Some((internal, schema)) = crate::apps::mcp::target(app_id, tool, space) else {
+            let tools = match open(app, run_id, &call_id, app_id, space).await {
+                Ok(tools) => tools,
+                Err(message) => return tool_error(message),
+            };
+            let target = if app_id == "misty" {
+                tools.iter().find(|sdk| sdk["name"] == tool).map(|sdk| {
+                    (
+                        crate::apps::mcp::internal_name(app_id, tool),
+                        sdk["inputSchema"].clone(),
+                    )
+                })
+            } else {
+                crate::apps::mcp::target(app_id, tool, space)
+            };
+            let Some((internal, schema)) = target else {
                 return tool_error(format!(
                     "{app_id} has no tool called {tool}. app_tools lists the ones it has."
                 ));

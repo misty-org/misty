@@ -1,0 +1,167 @@
+{
+  "name": "@misty/sdk",
+  "version": "0.3.0",
+  "description": "Build apps and integrations for a Misty Space: Space files, live Yjs rooms, presence, chat, calls and agent tools, with a category for each kind of document (text, canvas, scene, image, timeline, pages, table).",
+  "license": "AGPL-3.0-or-later",
+  "author": "misty-org",
+  "homepage": "https://github.com/misty-org/misty/tree/main/packages/sdk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/misty-org/misty.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": "https://github.com/misty-org/misty/issues",
+  "keywords": [
+    "misty",
+    "sdk",
+    "yjs",
+    "crdt",
+    "collaboration",
+    "realtime",
+    "mcp",
+    "agents",
+    "webmcp",
+    "monaco",
+    "craft"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "misty-sdk": "./dist/cli_check.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "module": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./integration": {
+      "types": "./src/integration.ts",
+      "module": "./src/integration.ts",
+      "default": "./dist/integration.js"
+    },
+    "./standard": {
+      "types": "./src/standard.ts",
+      "module": "./src/standard.ts",
+      "default": "./dist/standard.js"
+    },
+    "./manifest": {
+      "types": "./src/manifest.ts",
+      "module": "./src/manifest.ts",
+      "default": "./dist/manifest.js"
+    },
+    "./mcp-apps": {
+      "types": "./src/mcp_apps.ts",
+      "module": "./src/mcp_apps.ts",
+      "default": "./dist/mcp_apps.js"
+    },
+    "./tools": {
+      "types": "./src/tools/index.ts",
+      "module": "./src/tools/index.ts",
+      "default": "./dist/tools/index.js"
+    },
+    "./text": {
+      "types": "./src/text/index.ts",
+      "module": "./src/text/index.ts",
+      "default": "./dist/text/index.js"
+    },
+    "./text/tiptap": {
+      "types": "./src/text/tiptap.ts",
+      "module": "./src/text/tiptap.ts",
+      "default": "./dist/text/tiptap.js"
+    },
+    "./canvas": {
+      "types": "./src/canvas/index.ts",
+      "module": "./src/canvas/index.ts",
+      "default": "./dist/canvas/index.js"
+    },
+    "./scene": {
+      "types": "./src/scene/index.ts",
+      "module": "./src/scene/index.ts",
+      "default": "./dist/scene/index.js"
+    },
+    "./image": {
+      "types": "./src/image/index.ts",
+      "module": "./src/image/index.ts",
+      "default": "./dist/image/index.js"
+    },
+    "./timeline": {
+      "types": "./src/timeline/index.ts",
+      "module": "./src/timeline/index.ts",
+      "default": "./dist/timeline/index.js"
+    },
+    "./pages": {
+      "types": "./src/pages/index.ts",
+      "module": "./src/pages/index.ts",
+      "default": "./dist/pages/index.js"
+    },
+    "./table": {
+      "types": "./src/table/index.ts",
+      "module": "./src/table/index.ts",
+      "default": "./dist/table/index.js"
+    },
+    "./craft": {
+      "types": "./src/craft/index.ts",
+      "module": "./src/craft/index.ts",
+      "default": "./dist/craft/index.js"
+    },
+    "./misty_theme.css": "./misty_theme.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "dist",
+    "misty_theme.css",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b && node -e \"require('node:fs').chmodSync('dist/cli_check.js', 0o755)\"",
+    "lint": "eslint src --config eslint.config.js",
+    "test": "vitest run src",
+    "test:coverage": "vitest run src --coverage --coverage.provider=v8 --coverage.include=\"src/**/*.ts\" --coverage.reporter=text-summary --coverage.reporter=html --coverage.reporter=json-summary",
+    "check": "node check_boundary.mjs && npm run lint && npm run build && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "@tiptap/y-tiptap": "^3.3.0",
+    "lib0": "^0.2.99",
+    "prosemirror-model": "^1.25.0",
+    "prosemirror-transform": "^1.10.0",
+    "y-protocols": "^1.0.6",
+    "yjs": "^13.6.20"
+  },
+  "peerDependenciesMeta": {
+    "@tiptap/y-tiptap": {
+      "optional": true
+    },
+    "prosemirror-model": {
+      "optional": true
+    },
+    "prosemirror-transform": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tiptap/core": "^3.31.3",
+    "@tiptap/markdown": "^3.31.3",
+    "@tiptap/pm": "^3.31.3",
+    "@tiptap/starter-kit": "^3.31.3",
+    "@tiptap/y-tiptap": "^3.3.0",
+    "lib0": "^0.2.120",
+    "prosemirror-model": "^1.25.12",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.0",
+    "prosemirror-view": "^1.42.6",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.27"
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "^2.1.2"
+  },
+  "private": true
+}

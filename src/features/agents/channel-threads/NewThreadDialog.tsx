@@ -63,7 +63,13 @@ export function NewThreadDialog({
                 disabled={busy}
                 onChange={(event) => setTitle(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") void create();
+                  if (
+                    event.key === "Enter" &&
+                    !event.repeat &&
+                    !event.nativeEvent.isComposing &&
+                    event.keyCode !== 229
+                  )
+                    void create();
                 }}
               />
             </Field>

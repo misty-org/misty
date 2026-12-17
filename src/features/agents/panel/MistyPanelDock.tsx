@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
-import { cn, Surface } from "@misty/ui";
+import { cn, Separator, Surface } from "@misty/ui";
 import { designPx, remCss } from "@misty/ui";
 import {
   MISTY_PANEL_MAX_WIDTH,
@@ -20,8 +20,6 @@ import {
 } from "./misty_panel_store";
 
 const slideMs = 240;
-
-const panelGap = 6;
 
 const closeDistance = 70;
 
@@ -103,32 +101,28 @@ export function MistyPanelDock({ views, chat }: { views: MistyPanelView[]; chat?
   return (
     <div
       className={cn(
-        "relative h-full min-h-0 shrink-0",
+        "relative h-full min-h-0 min-w-0 max-w-full shrink-0",
         sliding &&
           "transition-[width] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
       )}
       style={{
-        width: expanded ? remCss(column + panelGap) : 0,
+        width: expanded ? remCss(column) : 0,
         ...(sliding ? { transitionDuration: `${slideMs}ms` } : {}),
       }}
       inert={!open}
       data-misty-panel-dock="right"
     >
-      <Surface
-        tone="chrome"
-        className="flex h-full w-full justify-start overflow-hidden"
-        style={{ paddingLeft: remCss(panelGap) }}
-      >
+      <Surface tone="page" className="flex h-full w-full justify-start overflow-hidden">
         <div
-          className="flex h-full min-h-0 shrink-0 flex-col"
+          className="flex h-full min-h-0 min-w-0 max-w-full shrink-0 flex-col"
           style={{ width: remCss(column) }}
           data-misty-panel-stack
         >
           {list.map((view, index) => (
             <Fragment key={view}>
-              {index > 0 ? <div className="shrink-0" style={{ height: remCss(panelGap) }} /> : null}
+              {index > 0 ? <Separator /> : null}
               <div
-                className="relative flex min-h-0 basis-0 justify-end"
+                className="relative flex min-h-0 min-w-0 basis-0 justify-end"
                 style={
                   {
                     flexGrow: 1,
@@ -138,12 +132,12 @@ export function MistyPanelDock({ views, chat }: { views: MistyPanelView[]; chat?
                 data-misty-panel-card={view}
               >
                 {chat}
-                {open ? <MistyPanelResizer width={column} /> : null}
               </div>
             </Fragment>
           ))}
         </div>
       </Surface>
+      <MistyPanelResizer width={column} />
     </div>
   );
 }
@@ -182,15 +176,16 @@ function MistyPanelResizer({ width }: { width: number }) {
       aria-valuemin={MISTY_PANEL_MIN_WIDTH}
       aria-valuemax={MISTY_PANEL_MAX_WIDTH}
       tabIndex={0}
-      className="absolute inset-y-0 z-[var(--stack-above-2)] w-3 cursor-col-resize touch-none outline-none"
+      className="absolute inset-y-0 -left-1.5 z-[var(--stack-above-2)] w-3 cursor-col-resize touch-none outline-none"
       data-dragging={dragging || undefined}
-      style={{ right: remCss(width - 6) }}
       onPointerDown={down}
       onDoubleClick={() => {
         setWidth(MISTY_PANEL_WIDTH);
         geometryChanged();
       }}
       onKeyDown={key}
-    />
+    >
+      <Separator orientation="vertical" className="absolute left-1/2" strong={dragging} />
+    </div>
   );
 }

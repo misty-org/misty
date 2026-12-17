@@ -23,14 +23,16 @@ use crate::agents::run_control::{
 };
 
 pub(crate) const INSTRUCTIONS: &str = "The computer_ tools see and control the person's real \
-computer with Misty's own cursor, which they watch and can stop with Escape. Loop: screenshot, \
-act, read the screenshot that comes back. Coordinates are always pixels of the latest screenshot \
-of the same display. On macOS, try computer_get_app_state before a screenshot for app work: the \
-tree is far cheaper to read and its refs are exact; use a screenshot for what the tree doesn't \
-show. When the next few steps are obvious from the screen (click a field, type, press enter), \
-send them as one computer_sequence call; never batch a step whose target depends on what the \
-previous step shows. If a tool reports a missing permission, stop and tell the person. The \
-cursor you see is Misty's: don't click it or work around it.";
+computer with Misty's own cursor and visual annotation overlay, which they watch and can stop with \
+Escape. Loop: screenshot, act, read the screenshot that comes back. Coordinates are always pixels \
+of the latest screenshot of the same display. On macOS, try computer_get_app_state before a \
+screenshot for app work: the tree is far cheaper to read and its refs are exact; use a screenshot \
+for what the tree doesn't show. When asked to point, highlight, or show where something is without \
+clicking, use computer_annotate (label, box, or line) instead of clicking. Use computer_open_app \
+for allowlisted apps and folders. When the next few steps are obvious from the screen (click a \
+field, type, press enter), send them as one computer_sequence call; never batch a step whose \
+target depends on what the previous step shows. If a tool reports a missing permission, stop and \
+tell the person. The cursor you see is Misty's: don't click it or work around it.";
 
 const DISPLAY: &str = "Display id from computer_list_displays; omit for the main display.";
 
@@ -106,6 +108,29 @@ pub(crate) fn offered() -> Vec<Value> {
         tool("computer_wait", "Wait for the screen to settle (after opening an app, say), then take a fresh screenshot.", schema(json!({
             "ms": { "type": "integer", "minimum": 0, "maximum": 10000 },
         }), &["ms"]), true),
+        tool("computer_annotate", "Draw Freefall visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, or floating \"card\"). Never clicks or acts. Coordinates are in screenshot pixels.", schema(json!({
+            "kind": { "type": "string", "enum": ["label", "box", "highlight", "circle", "ellipse", "line", "arrow", "step", "card"], "description": "Visual drawing shape." },
+            "x": { "type": "number", "description": "Horizontal position in screenshot pixels." },
+            "y": { "type": "number", "description": "Vertical position in screenshot pixels." },
+            "width": { "type": "number", "description": "Width in screenshot pixels (for box, highlight, ellipse)." },
+            "height": { "type": "number", "description": "Height in screenshot pixels (for box, highlight, ellipse)." },
+            "radius": { "type": "number", "description": "Radius in screenshot pixels (for circle)." },
+            "to_x": { "type": "number", "description": "Endpoint X in screenshot pixels (for line, arrow)." },
+            "to_y": { "type": "number", "description": "Endpoint Y in screenshot pixels (for line, arrow)." },
+            "step": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Step number (for kind=\"step\")." },
+            "color": { "type": "string", "enum": ["blue", "red", "green", "amber", "orange", "violet", "teal", "pink"], "description": "Optional semantic highlight color." },
+            "text": { "type": "string", "maxLength": 600, "description": "Callout label or card text." },
+            "keep": { "type": "boolean", "description": "Keep visible longer than the default 6 s fade (default false)." },
+            "clear_previous": { "type": "boolean", "description": "Clear earlier drawings first (default true)." },
+            "display_id": { "type": "integer", "description": DISPLAY },
+        }), &["kind", "x", "y"]), true),
+        tool("computer_clear_annotations", "Clear all active Freefall drawings, labels, and highlights from the screen.", schema(json!({}), &[]), true),
+        tool("computer_say", "Speak a short helpful reply out loud on-device when the user has Speak replies turned on (no-op when muted; never acts).", schema(json!({
+            "text": { "type": "string", "maxLength": 500, "description": "Short spoken reply." },
+        }), &["text"]), true),
+        tool("computer_open_app", "Open an allowlisted desktop application or standard user folder (calendar, mail, calculator, notes, files, browser, settings, music, camera, spotify, chrome, slack, terminal, messages, photos, desktop, downloads, documents, pictures, videos).", schema(json!({
+            "app": { "type": "string", "description": "Allowlisted app or folder name." },
+        }), &["app"]), false),
         tool("computer_sequence", "Run several actions in one call (clicks, typing, keys, scrolls, drags, waits). Much faster than one call each: plan the steps from one screenshot, and only the last screenshot comes back. Stops at the first step that fails.", schema(json!({
             "actions": {
                 "type": "array",
@@ -114,12 +139,13 @@ pub(crate) fn offered() -> Vec<Value> {
                     "type": "object",
                     "required": ["type"],
                     "properties": {
-                        "type": { "type": "string", "enum": ["left_click", "right_click", "double_click", "mouse_move", "drag", "scroll", "type", "key", "wait"] },
+                        "type": { "type": "string", "enum": ["left_click", "right_click", "double_click", "mouse_move", "drag", "scroll", "type", "key", "wait", "open_app"] },
                         "x": { "type": "number" }, "y": { "type": "number" },
                         "from_x": { "type": "number" }, "from_y": { "type": "number" },
                         "to_x": { "type": "number" }, "to_y": { "type": "number" },
                         "delta_x": { "type": "integer" }, "delta_y": { "type": "integer" },
                         "text": { "type": "string" }, "key": { "type": "string" },
+                        "app": { "type": "string" },
                         "ms": { "type": "integer" },
                     },
                 },
@@ -178,6 +204,9 @@ enum SequenceAction {
     Wait {
         ms: u64,
     },
+    OpenApp {
+        app: String,
+    },
 }
 
 fn run_sequence_step(action: &SequenceAction, display: Option<u32>) -> Result<String, String> {
@@ -208,6 +237,7 @@ fn run_sequence_step(action: &SequenceAction, display: Option<u32>) -> Result<St
             std::thread::sleep(Duration::from_millis(ms));
             Ok(format!("Waited {ms} ms."))
         }
+        SequenceAction::OpenApp { app } => super::local_commands::open_allowlisted_app(app),
     }
 }
 
@@ -359,6 +389,53 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
             std::thread::sleep(Duration::from_millis(ms));
             Ok(action_result(format!("Waited {ms} ms."), None))
         }
+        "computer.annotate" => {
+            let kind_raw = input["kind"].as_str().unwrap_or("");
+            let kind = super::annotations::AnnotationKind::parse(kind_raw)
+                .ok_or_else(|| format!("Unsupported drawing kind \"{kind_raw}\"."))?;
+            let x = required(input, "x")?;
+            let y = required(input, "y")?;
+            let clear_previous = input["clear_previous"].as_bool().unwrap_or(true);
+            let keep = input["keep"].as_bool().unwrap_or(false);
+            let step = input["step"]
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok());
+            let message = super::annotations::add_from_frame(super::annotations::DrawInput {
+                kind,
+                x,
+                y,
+                width: number(input, "width"),
+                height: number(input, "height"),
+                radius: number(input, "radius"),
+                to_x: number(input, "to_x"),
+                to_y: number(input, "to_y"),
+                step,
+                color: input["color"].as_str().map(str::to_string),
+                text: input["text"].as_str().map(str::to_string),
+                clear_previous,
+                keep,
+                display_id: display,
+            })?;
+            Ok(json!({ "content": [text_block(message)] }))
+        }
+        "computer.clear_annotations" => {
+            super::annotations::clear();
+            Ok(json!({ "content": [text_block("Cleared screen drawings.")] }))
+        }
+        "computer.say" => {
+            let text = input["text"].as_str().ok_or("text is missing.")?;
+            if super::copilot::speak_replies_enabled() {
+                super::speech_reply::speak(text);
+                Ok(json!({ "content": [text_block("Spoke reply.")] }))
+            } else {
+                Ok(json!({ "content": [text_block("Spoken replies are off (shown as text).")] }))
+            }
+        }
+        "computer.open_app" => {
+            let app = input["app"].as_str().ok_or("app is missing.")?;
+            let message = super::local_commands::open_allowlisted_app(app)?;
+            Ok(action_result(message, display))
+        }
         "computer.sequence" => {
             require_accessibility()?;
             let actions: Vec<SequenceAction> = serde_json::from_value(input["actions"].clone())
@@ -420,6 +497,15 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
     };
     let worker = app.clone();
     let owner = run_id.to_string();
+    // Freefall safety & dry-run enforcement for copilot runs.
+    if run_id.starts_with(super::copilot::RUN_PREFIX) {
+        if let Some(preview_or_err) = super::copilot::gate_mcp_tool(&name, &input) {
+            return match preview_or_err {
+                Ok(preview) => json!({ "content": [text_block(preview)] }),
+                Err(reason) => error_result(reason),
+            };
+        }
+    }
     let outcome = tauri::async_runtime::spawn_blocking(move || {
         super::acting(&worker, &owner, || run(&name, &input))
     })

@@ -1,7 +1,12 @@
+import {
+  TeamRequestActions,
+  type TeamComposerContext,
+} from "@/features/spaces/chat/composer/TeamRequestActions";
 import { Fragment, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { RefreshCw, Smile, X } from "lucide-react";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import {
+  Button,
   PaneLoading,
   ChannelDivider,
   ChannelMessage,
@@ -24,7 +29,7 @@ import {
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { Span } from "./ChatMessageParts";
 import { isAgentAuthoredMessage } from "./message_text";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
 import { useSpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
@@ -47,7 +52,14 @@ const longDate = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
 });
 
-export function ChatThreadHeader({ channelName }: { channelName: string }) {
+export function ChatThreadHeader({
+  channelName,
+  onClose,
+}: {
+  channelName: string;
+  onClose?: () => void;
+}) {
+  const storeClose = useScopedChatPanel((panel) => panel.closeThread);
   return (
     <FramedBar
       start={
@@ -61,7 +73,7 @@ export function ChatThreadHeader({ channelName }: { channelName: string }) {
         </>
       }
     >
-      <IconButton label="Close thread" onClick={() => useChatSidePanel.getState().closeThread()}>
+      <IconButton label="Close thread" onClick={onClose ?? storeClose}>
         <X />
       </IconButton>
     </FramedBar>
@@ -69,6 +81,7 @@ export function ChatThreadHeader({ channelName }: { channelName: string }) {
 }
 
 export function ChatThreadColumn({
+  team,
   spaceId,
   threadId,
   root,
@@ -88,6 +101,7 @@ export function ChatThreadColumn({
   onRetry,
 }: {
   spaceId: string;
+  team?: TeamComposerContext;
   threadId: string;
   root: SpaceMessage | undefined;
   replies: SpaceMessage[];
@@ -164,22 +178,22 @@ export function ChatThreadColumn({
             />
           )
         }
-        badge={
-          failed ? (
-            <Text bare size="caption" tone="failed" className="shrink-0">
-              Not sent
-            </Text>
-          ) : undefined
-        }
         time={time.format(new Date(message.created_at))}
         timeFull={fullDateTime.format(new Date(message.created_at))}
         dateTime={message.created_at}
         pending={message.local_delivery_state === "sending"}
-        tools={
-          failed && onRetry ? (
-            <IconButton label="Retry" onClick={() => onRetry(message)}>
-              <RefreshCw />
-            </IconButton>
+        after={
+          failed ? (
+            <div role="status" className="flex min-w-0 max-w-full items-center gap-1">
+              <Text size="caption" tone="failed">
+                Not sent
+              </Text>
+              {onRetry && (
+                <Button variant="quiet" icon={RefreshCw} onClick={() => onRetry(message)}>
+                  Retry
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       >
@@ -235,6 +249,7 @@ export function ChatThreadColumn({
       {canWrite && root ? (
         <ComposerDock aria-label="Reply composer">
           <TypingLine label={typingLabel || undefined} />
+          <TeamRequestActions context={team} text={text} threadId={threadId} />
           <form ref={form} onSubmit={submit}>
             <MessageComposer
               variant="dock"
@@ -252,7 +267,7 @@ export function ChatThreadColumn({
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    form.current?.requestSubmit();
+                    if (!event.repeat) form.current?.requestSubmit();
                   }
                 },
               }}

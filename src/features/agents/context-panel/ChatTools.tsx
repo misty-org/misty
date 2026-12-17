@@ -5,15 +5,18 @@ import {
   isBrowserOpen,
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import { openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
+import { notify } from "@misty/ui";
+import { openBlankBrowserTab, openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
-import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
+import { closeBrowserLog, useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { useSideThread } from "@/features/agents/conversations/view/side_thread";
+import { usePanelShortcuts } from "./use_panel_shortcuts";
 import { chatToolInfo } from "./chat_tools";
 import { useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
 
-export function useToolShortcuts(): Record<ChatTool, string> {
+export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
   return {
+    toolkit: useShortcutLabel("rightPanel.toggle"),
     activity: useShortcutLabel(chatToolInfo.activity.command),
     changes: useShortcutLabel(chatToolInfo.changes.command),
     browser: useShortcutLabel(chatToolInfo.browser.command),
@@ -24,7 +27,28 @@ export function useToolShortcuts(): Record<ChatTool, string> {
   };
 }
 
-export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, active: boolean) {
+export function openRightBrowser(conversationId: string) {
+  const chat = chatKey(conversationId);
+  if (!openBlankBrowserTab(chat)) {
+    notify({ message: "Close one browser view before opening another.", tone: "error" });
+    return;
+  }
+  closeBrowserLog(chat);
+  const panel = useSidePanel.getState();
+  panel.open("browser");
+  if (useSidePanel.getState().widened) panel.toggleWidened();
+}
+
+export function useChatToolShortcuts(
+  shown: RefObject<HTMLElement | null>,
+  active: boolean,
+  conversationId?: string,
+) {
+  usePanelShortcuts(
+    shown,
+    active,
+    conversationId === undefined ? undefined : () => openRightBrowser(conversationId),
+  );
   const visible = () =>
     active && Boolean(shown.current?.isConnected && shown.current.getClientRects().length);
   useShortcutHandler(
@@ -65,10 +89,18 @@ export function useBrowserPaneSync(conversationId: string, active: boolean) {
   }, [active, chat, agentOpened, detached, logOpen, paneOpen]);
 }
 
-export function useSideThreadPanes(conversationId: string, active: boolean) {
+export function useSideThreadPanes(conversationId: string, active: boolean, frame?: string) {
   const open = useSideThread((state) => state.open);
   useEffect(() => {
     if (!active || !open || open.conversationId !== conversationId) return;
-    useSidePanel.getState().open(open.kind === "helper" ? "tasks" : "sideChat");
-  }, [active, open, conversationId]);
+    if (open.kind === "helper" && open.frame !== frame) return;
+    if (open.kind === "thread" && open.frame && open.frame !== frame) return;
+    const alternate = useSideThread.getState().alternate;
+    useSidePanel
+      .getState()
+      .open(
+        open.kind === "helper" ? "tasks" : "sideChat",
+        open.kind === "thread" && !open.frame ? undefined : !!alternate,
+      );
+  }, [active, open, conversationId, frame]);
 }

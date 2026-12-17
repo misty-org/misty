@@ -1,10 +1,12 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { RotateCw, Save, Search, WrapText } from "lucide-react";
 import { Button, ChoiceGroup, IconButton, Surface, Text, Tooltip } from "@misty/ui";
+import { IS_MAC } from "./editor_pane_setup";
 import type { EditorViewMode } from "./editor_view_mode";
 
 export function FileEditorHeader({
   path,
+  workspaceShortcuts,
   name,
   dirty,
   readOnly,
@@ -20,8 +22,11 @@ export function FileEditorHeader({
   onToggleSearch,
   wordWrap,
   onToggleWordWrap,
+  actions,
 }: {
+  actions?: React.ReactNode;
   path: string;
+  workspaceShortcuts?: boolean;
   name: string;
   dirty: boolean;
   readOnly: boolean;
@@ -39,7 +44,7 @@ export function FileEditorHeader({
   onToggleWordWrap(): void;
 }) {
   return (
-    <div className="flex h-10 flex-none items-center gap-2 border-b pr-2 pl-3 text-meta">
+    <div className="@container/file-header flex h-10 min-w-0 flex-none items-center gap-2 border-b pr-2 pl-3 text-meta">
       <Tooltip content={path}>
         <Text tone="default">{name}</Text>
       </Tooltip>
@@ -56,6 +61,7 @@ export function FileEditorHeader({
         </Text>
       ) : null}
       <div className="flex-1" />
+      {actions}
       {isHtml && viewMode === "preview" ? (
         <IconButton label="Reload preview" onClick={onReloadPreview}>
           <RotateCw />
@@ -71,14 +77,28 @@ export function FileEditorHeader({
           label="View"
           value={viewMode}
           options={[
-            { value: "edit", label: "Edit" },
-            { value: "preview", label: "Preview" },
+            { value: "edit", label: workspaceShortcuts && isHtml ? "Source" : "Edit" },
+            {
+              value: "preview",
+              label: "Preview",
+              shortcut:
+                workspaceShortcuts && viewMode === "edit"
+                  ? IS_MAC
+                    ? "⌘⇧V"
+                    : "Ctrl+Shift+V"
+                  : undefined,
+            },
           ]}
           onChange={onViewModeChange}
         />
       ) : null}
       {viewMode === "edit" ? (
-        <IconButton label="Word wrap" aria-pressed={wordWrap} onClick={onToggleWordWrap}>
+        <IconButton
+          shortcut={workspaceShortcuts ? (IS_MAC ? "⌥Z" : "Alt+Z") : undefined}
+          label="Word wrap"
+          aria-pressed={wordWrap}
+          onClick={onToggleWordWrap}
+        >
           <WrapText />
         </IconButton>
       ) : null}

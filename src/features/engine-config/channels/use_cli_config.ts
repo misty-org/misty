@@ -75,14 +75,20 @@ export function useCliConfig(engine: EngineId): CliConfigState {
 
   const section = sections?.find((item) => item.engine === engine);
   const currentId = section?.current || PSEUDO_LOCAL;
-  const enabled = currentId !== PSEUDO_DISABLED;
-  const entries = useMemo(() => providerEntries(engine, section), [engine, section]);
+  const enabled =
+    currentId !== PSEUDO_DISABLED && (engine !== "gemini" || section?.enabled === true);
+  const entries = useMemo(
+    () => (engine === "gemini" ? [] : providerEntries(engine, section)),
+    [engine, section],
+  );
 
   const activate = (id: string) => {
-    if (id !== currentId) void mutate(() => channelsAPI.setCurrent(engine, id));
+    if (engine !== "gemini" && id !== currentId)
+      void mutate(() => channelsAPI.setCurrent(engine, id));
   };
 
   const saveProvider = (value: ProviderFormValue) => {
+    if (engine === "gemini") return;
     const rawObj =
       dialog?.entry?.raw && typeof dialog.entry.raw === "object"
         ? (dialog.entry.raw as Record<string, unknown>)
@@ -136,7 +142,7 @@ export function useCliConfig(engine: EngineId): CliConfigState {
   };
 
   const confirmDelete = () => {
-    if (!pendingDelete) return;
+    if (!pendingDelete || engine === "gemini") return;
     const id = pendingDelete.id;
     setPendingDelete(null);
     void mutate(() => channelsAPI.remove(engine, id));
@@ -146,6 +152,7 @@ export function useCliConfig(engine: EngineId): CliConfigState {
 
   const saveOfficialConfig = useCallback(
     async (files: OfficialConfigDraft[]): Promise<string | null> => {
+      if (engine === "gemini") return "Manage Gemini CLI in Terminal.";
       setBusy(true);
       try {
         await channelsAPI.officialWrite(engine, files);

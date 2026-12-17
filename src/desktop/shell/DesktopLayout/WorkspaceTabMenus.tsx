@@ -27,6 +27,8 @@ export const groupName = (group: WorkspaceTabGroup) => group.title || "Unnamed g
 
 export function TabMenu(props: {
   tab: WorkspaceTab;
+  onRename?(): void;
+  renameShortcut?: string;
   groups: WorkspaceTabGroup[];
   onClose(): void;
   onChanged(): void;
@@ -41,6 +43,9 @@ export function TabMenu(props: {
   const others = groups.filter((group) => group.id !== tab.group);
   return (
     <>
+      {props.onRename && (
+        <MenuItem label="Rename tab" shortcut={props.renameShortcut} onSelect={props.onRename} />
+      )}
       {target &&
         leaves.length < maxWorkspacePanes &&
         (["right", "down"] as const).map(

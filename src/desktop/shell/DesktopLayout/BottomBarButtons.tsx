@@ -1,9 +1,10 @@
-import { Keyboard, Moon, PanelLeft, PanelRight, Plus, Search, Sun, ZoomIn } from "lucide-react";
+import { Keyboard, Moon, PanelRight, Plus, Search, Sun, ZoomIn } from "lucide-react";
+import { useWindowDockingLayout } from "@/features/app-windows";
 import { useSidebarCollapsedStore } from "@/shell";
 import { useMistyPanelStore } from "@/features/agents";
 import { openSettings, useAppThemeStore, useSettingsStore } from "@/features/settings";
 import { appZoomDefault, setAppZoom, useAppZoomValue } from "@/shared/hooks/use_app_zoom";
-import { Button, IconButton, Tooltip } from "@misty/ui";
+import { Button, IconButton, SidebarToggle, Tooltip } from "@misty/ui";
 import { useBottomBarOpen as useOpen } from "./bottom_bar_open_context";
 import { useSearchDialog } from "./search/search_store";
 import { openNewTab } from "./space_navigation";
@@ -58,16 +59,15 @@ export function MistyPanelButton() {
   );
 }
 
-export function SidebarButton() {
+export function SidebarButton({ side }: { side?: "left" | "right" }) {
+  const docking = useWindowDockingLayout();
   const collapsed = useSidebarCollapsedStore((state) => state.collapsed);
   return (
-    <IconButton
-      label={collapsed ? "Show the sidebar" : "Hide the sidebar"}
-      aria-pressed={!collapsed}
-      onClick={() => useSidebarCollapsedStore.getState().toggle()}
-    >
-      <PanelLeft />
-    </IconButton>
+    <SidebarToggle
+      side={side ?? docking.tabs}
+      collapsed={collapsed}
+      onToggle={() => useSidebarCollapsedStore.getState().toggle()}
+    />
   );
 }
 

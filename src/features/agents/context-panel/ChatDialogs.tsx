@@ -67,7 +67,7 @@ function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
                     <ListRow
                       key={id}
                       label={name}
-                      leading={mark ? <Mark of={mark} size={18} /> : undefined}
+                      leading={mark ? <Mark of={mark} /> : undefined}
                       description={on ? (present ? "On" : "Signed out on this device") : "Off"}
                       trailing={
                         !on && agent.can_edit !== false ? (

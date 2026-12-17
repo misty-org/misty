@@ -232,6 +232,16 @@ describe("writing a message", () => {
     expect(view.box()).toHaveProperty("value", "Done🎉");
   });
 
+  it("replaces just the selected text when picking an emoji", async () => {
+    const view = setup();
+    view.type("Left selected right");
+    const area = view.box() as HTMLTextAreaElement;
+    area.setSelectionRange(5, 13);
+    fireEvent.click(screen.getByRole("button", { name: "Pick party" }));
+    expect(area.value).toBe("Left 🎉 right");
+    await waitFor(() => expect(area.selectionStart).toBe(7));
+  });
+
   it("says who is typing", () => {
     setup({ typingLabel: "Ana is typing" });
     screen.getByText("Ana is typing");

@@ -13,7 +13,7 @@ import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/C
 import { useMuted } from "@/shared/lib/message_notices";
 import { spaceChatFindKey, useChatFindStore } from "@/features/chat-find";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 
 export type ChatBarMute = ReturnType<typeof useMuted>;
@@ -127,6 +127,7 @@ export function useChatBar(props: {
   conversationId?: string;
   muteId: string;
   calls?: ChatBarCalls;
+  threads?: { unread: number; open: boolean; toggle(): void };
   side?: { label: string; icon: LucideIcon };
   more?: ReactNode;
 }) {
@@ -134,25 +135,26 @@ export function useChatBar(props: {
   const personal = useSpacesStore(
     (state) => state.spaces.find((space) => space.id === spaceId)?.is_personal,
   );
-  const threadOpen = useChatSidePanel((panel) => Boolean(panel.threadRootId));
-  const pinnedOpen = useChatSidePanel((panel) => panel.pinnedOpen);
+  const panel = useScopedChatPanel((state) => state);
+  const threadOpen = Boolean(panel.threadRootId);
+  const { pinnedOpen } = panel;
   const membersShown = !useChatSidebarPreferences((state) => state.value.hideMembers);
   const saveMembers = useChatSidebarPreferences((state) => state.set);
   const mute = useMuted(spaceId, muteId, "this chat");
 
   const togglePinned = () => {
-    const panel = useChatSidePanel.getState();
     if (panel.pinnedOpen) panel.closePinned();
     else panel.openPinned();
   };
   const sidePressed = membersShown && !threadOpen && !pinnedOpen;
   const toggleSide = () => {
-    useChatSidePanel.getState().reset();
+    panel.reset();
     saveMembers((current) => ({ ...current, hideMembers: sidePressed }));
   };
 
   const actions = chatBarActions({
     calls: props.calls,
+    threads: props.threads ? chatThreadsItem(props.threads) : undefined,
     mute: chatMuteItem(mute),
     pinned: chatPinnedItem({ open: pinnedOpen, toggle: togglePinned }),
     members: personal

@@ -122,7 +122,6 @@ export function EditBox(props: {
         <Button
           type="button"
           variant="quiet"
-          size="sm"
           disabled={props.saving}
           onClick={() => props.onCancel(props.message.id)}
         >
@@ -131,7 +130,6 @@ export function EditBox(props: {
         <Button
           type="submit"
           variant="primary"
-          size="sm"
           disabled={props.saving || !props.text.trim()}
         >
           Save

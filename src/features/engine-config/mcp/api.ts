@@ -42,6 +42,7 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
 export interface McpAddRequest {
   engine: string;
   name: string;
+  ifAbsent?: boolean;
   target:
     { transport: "stdio"; command: string; args: string[] } | { transport: "http"; url: string };
   env: [string, string][];

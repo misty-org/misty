@@ -31,12 +31,13 @@ export type ChannelThreadsState = {
   unread: boolean;
 };
 
-const threadUnread = (thread: AgentThreadRow) => thread.last_seq > thread.read_seq;
+import { useThreadUnread } from "./thread_read";
 
 export function useAgentChannelThreads(
   spaceId: string,
   conversation: SpaceChannelInfo,
 ): ChannelThreadsState {
+  const unread = useThreadUnread();
   const readable = Boolean(conversation.readable);
   const agentId = readable ? (conversation.agent_id ?? "") : "";
   const reachable = readable && Boolean(agentId || conversation.agent_unavailable);
@@ -56,14 +57,14 @@ export function useAgentChannelThreads(
       threads,
       titles: entry?.titles ?? {},
       working: threads.some((thread) => Boolean(thread.lease_user_id)),
-      unread: threads.some(threadUnread),
+      unread: threads.some((row) => unread(row, projectId)),
     };
-  }, [entry, place]);
+  }, [entry, place, unread, projectId]);
 }
 
-function ThreadRowMark({ thread }: { thread: AgentThreadRow }) {
+function ThreadRowMark({ thread, unread }: { thread: AgentThreadRow; unread: boolean }) {
   if (thread.lease_user_id) return <StateMark kind="working" label="Working" />;
-  if (threadUnread(thread)) return <StateMark kind="results" />;
+  if (unread) return <StateMark kind="results" />;
   return null;
 }
 
@@ -78,6 +79,7 @@ export function SidebarAgentThreads({
   canManage: boolean;
   onOpenThread(threadId: string, event: React.MouseEvent): void;
 }) {
+  const unread = useThreadUnread();
   const me = useUserStore((store) => store.me?.id || store.accountId || "");
   const [all, setAll] = useState(false);
   const [renaming, setRenaming] = useState<AgentThreadRow | null>(null);
@@ -111,12 +113,15 @@ export function SidebarAgentThreads({
                 className="text-meta"
                 onClick={(event) => onOpenThread(thread.id, event)}
               >
-                <NavRowLabel bright={picked || threadUnread(thread)} className="min-w-0 text-meta">
+                <NavRowLabel
+                  bright={picked || unread(thread, place.projectId)}
+                  className="min-w-0 text-meta"
+                >
                   {titleOf(thread)}
                 </NavRowLabel>
                 {thread.open ? null : <ClosedMark />}
                 <span className="flex-1" />
-                <ThreadRowMark thread={thread} />
+                <ThreadRowMark thread={thread} unread={unread(thread, place.projectId)} />
               </NavRow>
               {editable || leavable ? (
                 <RowTools reveal="cover" ground="chrome">

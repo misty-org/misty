@@ -92,6 +92,28 @@ fn the_app_says_hello_pings_and_reads_the_host() {
             panic!("info should answer with the host's info");
         };
         assert_eq!(info.session, running.paths.session);
+        assert_eq!(client.welcome().host_version, info.host_version);
+        // An invalid id exercises the negotiated request without starting a PTY.
+        assert!(matches!(
+            client
+                .request(ClientMessage::TerminalTuiOpen {
+                    id: "invalid".into(),
+                    owner: protocol::TuiOwner {
+                        account: "account".into(),
+                        profile: "profile".into(),
+                        window_id: "window".into(),
+                        space: None,
+                    },
+                    window: "main".into(),
+                    folder: PathBuf::new(),
+                    engine_folders: Vec::new(),
+                    env: Vec::new(),
+                    cols: 80,
+                    rows: 24,
+                })
+                .await,
+            Err(HostError::Denied(_))
+        ));
         assert_eq!(info.clients, 1);
         assert_eq!(
             client.request(ClientMessage::TerminalList).await,

@@ -104,14 +104,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the Space's own menu", () => {
-  it("leaves a Space once confirmed and opens the next one", async () => {
+  it("leaves only after confirmation and opens Personal tasks even when another team is listed first", async () => {
+    useSpacesStore.setState({ spaces: [team, { ...home, is_personal: true }, theirs] });
     leaveSpace.mockImplementation(async (_spaceId: string, left?: () => void) => left?.());
     show(theirs);
     await choose(theirs, "Leave Space");
     const dialog = await screen.findByRole("dialog", { name: "Leave Theirs?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(leaveSpace).toHaveBeenCalledWith("theirs", expect.any(Function)));
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/home/home"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/home/tasks"));
   });
 
   it("shows why leaving failed and Cancel closes it", async () => {

@@ -198,10 +198,65 @@ pub struct PersonTerminal<'a> {
 pub fn person_terminal_command(
     terminal: &PersonTerminal<'_>,
 ) -> Result<std::process::Command, String> {
+    person_pty_command(terminal, true, false)
+}
+
+/// The bundled terminal UI owns the PTY directly. Keep all shell sandbox and tty
+/// handling, but do not pass a login-shell flag to the application.
+pub fn person_tui_command(terminal: &PersonTerminal<'_>) -> Result<std::process::Command, String> {
+    person_pty_command(terminal, false, false)
+}
+
+// A scratch PTY has no granted project or ambient access to the person's
+// home, login scripts, private credentials, other Spaces or shared temp files.
+pub fn scratch_terminal_command(
+    terminal: &PersonTerminal<'_>,
+    login_shell: bool,
+) -> Result<std::process::Command, String> {
+    person_pty_command(terminal, login_shell, true)
+}
+
+fn scratch_terminal_profile(writable: usize) -> String {
+    let mut profile = String::from(
+        r#"
+(version 1)
+(allow default)
+(deny file-write*)
+(deny file-read-data (vnode-type REGULAR-FILE))
+; Intel-only tools on Apple Silicon need this system runtime before main.
+(allow file-read-data (literal "/Library/Apple/usr/libexec/oah/libRosettaRuntime"))
+(allow file-read-data file-read*
+  (literal (param "TOOL")) (subpath "/System") (subpath "/usr")
+  (subpath "/bin") (subpath "/sbin") (subpath "/opt/homebrew")
+  (subpath "/private/etc") (subpath "/private/var/db/timezone")
+  (subpath "/dev"))
+(allow file-write*
+  (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/ptmx")
+  (regex #"^/dev/ttys[0-9]+$") (subpath "/dev/fd"))
+(allow file-read-data file-read* file-write* (subpath (param "WORKSPACE")))
+"#,
+    );
+    for index in 0..writable {
+        profile.push_str(&format!(
+            "(allow file-read-data file-read* file-write* (subpath (param \"WRITE{index}\")))\n"
+        ));
+    }
+    profile
+}
+
+fn person_pty_command(
+    terminal: &PersonTerminal<'_>,
+    login_shell: bool,
+    scratch: bool,
+) -> Result<std::process::Command, String> {
     use std::os::unix::process::CommandExt;
     let tty = tty_of(terminal.master)?;
     let slave = open_tty(&tty)?;
-    let profile = person_terminal_profile(terminal.home, terminal.writable.len());
+    let profile = if scratch {
+        scratch_terminal_profile(terminal.writable.len())
+    } else {
+        person_terminal_profile(terminal.home, terminal.writable.len())
+    };
     let params: Vec<String> = (0..terminal.writable.len())
         .map(|index| format!("WRITE{index}"))
         .collect();
@@ -211,6 +266,9 @@ pub fn person_terminal_command(
         .map(|(param, root)| (param.as_str(), root.as_path()))
         .collect();
     defines.push(("WORKSPACE", terminal.workspace));
+    if scratch {
+        defines.push(("TOOL", terminal.shell));
+    }
     let input = slave
         .try_clone()
         .map_err(|_| "The terminal could not be opened.".to_owned())?;
@@ -220,8 +278,11 @@ pub fn person_terminal_command(
     let mut command = std::process::Command::new(crate::sandbox::macos::SANDBOX_EXEC);
     command
         .args(crate::sandbox::macos::arguments(&profile, &defines))
-        .arg(terminal.shell)
-        .arg("-l")
+        .arg(terminal.shell);
+    if login_shell {
+        command.arg("-l");
+    }
+    command
         .current_dir(terminal.workspace)
         .env_clear()
         .envs(terminal.env.iter().map(|(name, value)| (name, value)))
@@ -259,4 +320,36 @@ pub fn person_terminal_command(
         });
     }
     Ok(command)
+}
+
+#[cfg(all(test, target_arch = "aarch64"))]
+#[test]
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
+fn scratch_terminal_can_launch_an_intel_tool_when_rosetta_is_installed() {
+    use crate::sandbox::macos::{arguments, SANDBOX_EXEC};
+    // Never trigger a Rosetta install prompt on a machine without the runtime.
+    if !Path::new("/Library/Apple/usr/libexec/oah/libRosettaRuntime").is_file() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().canonicalize().unwrap();
+    let tool = Path::new("/usr/bin/arch");
+    let out = std::process::Command::new(SANDBOX_EXEC)
+        .args(arguments(
+            &scratch_terminal_profile(0),
+            &[("TOOL", tool), ("WORKSPACE", &workspace)],
+        ))
+        .arg(tool)
+        .args(["-x86_64", "/usr/bin/uname", "-m"])
+        .env_clear()
+        .env("HOME", &workspace)
+        .current_dir(&workspace)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.stdout, b"x86_64\n");
 }

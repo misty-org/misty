@@ -315,6 +315,16 @@ impl AgentChatsService {
                 .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
                 .map_err(|e| e.to_string())?;
             if kind == "conversation" {
+                // Coordination history is private to this account and conversation,
+                // including any Space or agent bindings used before the chat moved.
+                transaction
+                    .execute(
+                        "DELETE FROM agent_chats WHERE account = ?1 AND kind = 'run'
+                         AND id GLOB 'orchestration:*'
+                         AND json_extract(document, '$.conversationId') = ?2",
+                        rusqlite::params![account, id],
+                    )
+                    .map_err(|e| e.to_string())?;
                 transaction
                     .execute(
                         "DELETE FROM chat_recall WHERE rowid IN (

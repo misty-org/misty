@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Video, VideoOff } from "lucide-react";
 import {
   Avatar,
@@ -9,6 +9,7 @@ import {
   CallLobby,
   CallTile,
   LobbyFaces,
+  notify,
   useTouch,
 } from "@misty/ui";
 import { useMemberPicture, useSpacesStore, useVoicePresence } from "@/features/spaces";
@@ -53,30 +54,51 @@ function LobbyAvatar({
   );
 }
 
-function CameraPreview({ deviceId }: { deviceId: string }) {
+function CameraPreview({
+  deviceId,
+  onReady,
+  onUnavailable,
+}: {
+  deviceId: string;
+  onReady: (id: string) => void;
+  onUnavailable: () => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
     let active = true;
     let stream: MediaStream | null = null;
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      onUnavailable();
+      return;
+    }
+    const failed = () => {
+      if (active) onUnavailable();
+    };
     void navigator.mediaDevices
-      .getUserMedia({ video: deviceId ? { deviceId: { ideal: deviceId } } : true, audio: false })
+      .getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false })
       .then((next) => {
         if (!active) {
           next.getTracks().forEach((track) => track.stop());
           return;
         }
         stream = next;
-        if (video) video.srcObject = next;
+        const track = next.getVideoTracks()[0];
+        if (!video || !track || track.readyState === "ended") return failed();
+        track.addEventListener("ended", failed);
+        video.srcObject = next;
+        onReady(deviceId);
       })
-      .catch(() => undefined);
+      .catch(failed);
     return () => {
       active = false;
       if (video) video.srcObject = null;
-      stream?.getTracks().forEach((track) => track.stop());
+      stream?.getTracks().forEach((track) => {
+        track.removeEventListener("ended", failed);
+        track.stop();
+      });
     };
-  }, [deviceId]);
+  }, [deviceId, onReady, onUnavailable]);
   return <video ref={ref} autoPlay playsInline muted aria-hidden="true" />;
 }
 
@@ -100,6 +122,15 @@ export function VoiceLobby({
   const presentIds = useVoicePresence((state) => state.bySpace[spaceId]?.[channelId] ?? nobody);
   const audio = useCallAudio();
   const [cameraOn, setCameraOn] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<string | null>(null);
+  const cameraFailed = useCallback(() => {
+    setCameraOn(false);
+    setPreviewDevice(null);
+    notify({
+      message: "Camera preview unavailable. Check camera access or choose another camera.",
+      tone: "error",
+    });
+  }, []);
   const cameraDevice = useSavedCamera((state) => state.value);
   const size = cameraOn ? "lg" : "xl";
 
@@ -147,7 +178,13 @@ export function VoiceLobby({
             name={ownName || "You"}
             muted={!audio.micOn}
             mirror
-            picture={<CameraPreview deviceId={cameraDevice} />}
+            picture={
+              <CameraPreview
+                deviceId={cameraDevice}
+                onReady={setPreviewDevice}
+                onUnavailable={cameraFailed}
+              />
+            }
           />
         ) : undefined
       }
@@ -165,7 +202,10 @@ export function VoiceLobby({
           <CallControl
             label={cameraOn ? "Turn camera off" : "Turn camera on"}
             off={!cameraOn}
-            onClick={() => setCameraOn((on) => !on)}
+            onClick={() => {
+              setPreviewDevice(null);
+              setCameraOn((on) => !on);
+            }}
             menuLabel="Cameras"
             menu={
               <DeviceChoices
@@ -182,7 +222,7 @@ export function VoiceLobby({
       action={
         <Button
           variant="primary"
-          disabled={!userId || joining}
+          disabled={!userId || joining || (cameraOn && previewDevice !== cameraDevice)}
           onClick={() => onJoin({ video: cameraOn, muted: !audio.micOn })}
         >
           Join

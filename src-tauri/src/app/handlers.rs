@@ -83,8 +83,9 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::agents::commands::agent_workspace_bind_scope,
         ));
     move |invoke: Invoke<Wry>| {
-        if !crate::app::trusted_windows::app_command_policy::allows(
+        if !crate::app::trusted_windows::app_command_policy::allows_command(
             invoke.message.webview_ref().label(),
+            invoke.message.command(),
         ) {
             invoke
                 .resolver

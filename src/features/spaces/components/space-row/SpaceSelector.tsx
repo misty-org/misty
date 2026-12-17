@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Ellipsis } from "lucide-react";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import {
   DropdownMenu,
@@ -21,7 +22,7 @@ function memberLine(count: number) {
   return count === 1 ? "1 member" : `${count} members`;
 }
 
-export function SpaceSelector({ space }: { space: Space }) {
+export function SpaceSelector({ space, compact }: { space: Space; compact?: boolean }) {
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const close = useCallback(() => setDialog(null), []);
   const name = spaceNavigationName(space);
@@ -29,7 +30,11 @@ export function SpaceSelector({ space }: { space: Space }) {
   return (
     <div className="flex min-w-0 items-center">
       <DropdownMenu>
-        <MenuTrigger heading label={name} value={name} />
+        {compact ? (
+          <MenuTrigger iconOnly label={`Manage ${name}`} icon={Ellipsis} />
+        ) : (
+          <MenuTrigger heading label={name} value={name} />
+        )}
         <DropdownMenuContent
           kind="card"
           side="bottom"

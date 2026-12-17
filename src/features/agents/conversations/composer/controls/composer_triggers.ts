@@ -1,4 +1,4 @@
-export type TriggerKind = "file" | "command" | "skill" | "prompt";
+export type TriggerKind = "file" | "command" | "skill" | "prompt" | "pull";
 
 export interface Trigger {
   kind: TriggerKind;
@@ -16,6 +16,15 @@ const kinds: Record<string, TriggerKind> = {
 
 export function triggerAt(text: string, caret: number): Trigger | undefined {
   const before = text.slice(0, caret);
+  // T3 Code pullRequestComposerTrigger.ts (3230a8a3, MIT © 2026 T3 Tools Inc.).
+  const number = /(?:^|\s)#(\d{1,15})$/.exec(before);
+  if (number && (!text[caret] || /\s/.test(text[caret]!)))
+    return {
+      kind: "pull",
+      query: number[1],
+      start: before.length - number[1].length - 1,
+      end: caret,
+    };
   const match = /(^|\s)([@/$!])([^\s@/$!]*(?:\/[^\s]*)*)$/.exec(before);
   if (!match) return undefined;
   const character = match[2];

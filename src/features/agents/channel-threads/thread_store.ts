@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { readAPIAccountId, readAPISessionGeneration } from "@/api/client/session";
 import { threadAPI } from "./thread_api";
 import { decodeBody } from "./thread_body";
 import { noteThreadRecall } from "./thread_recall";
@@ -31,6 +32,8 @@ export interface ChannelPlace {
 
 export interface ChannelEntry {
   place: ChannelPlace;
+  // Cached titles can paint the sidebar, but only a confirmed list may supply references.
+  referenceSession?: { accountId: string; generation: number };
   threads: AgentThreadRow[];
   titles: Record<string, string>;
   loaded: boolean;
@@ -66,7 +69,7 @@ export const useThreadStore = create<ThreadStoreState>(() => ({ channels: {}, th
 
 const pageSize = 50;
 const opened = new Map<string, OpenedMessage>();
-const openedQueue = new Map<string, OpenedQueueEntry>();
+const queueRequests = new WeakMap<ThreadPlace, symbol>();
 
 const rowKey = (row: AgentThreadMessageRow) =>
   `${row.id}:${row.edited_at ?? ""}:${row.stopped_by ?? ""}`;
@@ -149,6 +152,7 @@ function titlesOf(threads: AgentThreadRow[]): Record<string, string> {
 }
 
 export async function loadChannel(given: ChannelPlace): Promise<void> {
+  const session = { accountId: readAPIAccountId(), generation: readAPISessionGeneration() };
   const place: ChannelPlace = {
     spaceId: given.spaceId,
     channelId: given.channelId,
@@ -163,7 +167,13 @@ export async function loadChannel(given: ChannelPlace): Promise<void> {
     useThreadStore.setState((state) => ({
       channels: {
         ...state.channels,
-        [place.channelId]: { place, threads, titles, loaded: true },
+        [place.channelId]: {
+          place,
+          threads,
+          titles,
+          loaded: true,
+          referenceSession: fromCache ? undefined : session,
+        },
       },
     }));
   };
@@ -198,11 +208,16 @@ async function openRows(
     const key = rowKey(row);
     const known = opened.get(key);
     if (known) return known;
-    const nonce = (row.kind === "agent" ? row.turn_nonce : row.client_nonce) || row.id;
+    // Discussion never acknowledges a pending prompt or a live turn. A
+    // supplied nonce may coincide with one from another participant.
+    const nonce =
+      row.kind === "comment"
+        ? "comment:" + row.id
+        : (row.kind === "agent" ? row.turn_nonce : row.client_nonce) || row.id;
     let result: OpenedMessage;
     if (row.kind === "move") {
       result = { row, nonce };
-    } else if (row.kind === "person" || row.kind === "report") {
+    } else if (row.kind === "person" || row.kind === "report" || row.kind === "comment") {
       const body = decodeBody<PersonBody>(row.body);
       result =
         body && typeof body.text === "string"
@@ -255,6 +270,12 @@ export async function loadThread(place: ThreadPlace): Promise<void> {
     if (!fromCache) freshApplied = true;
     patchThread(place.threadId, (entry) => ({
       messages: mergeMessages(entry.messages, openedRows),
+      pending: entry.pending.filter(
+        (item) =>
+          !openedRows.some(
+            (message) => message.row.kind !== "comment" && message.nonce === item.nonce,
+          ),
+      ),
       hasOlder: messages.length >= pageSize,
       loaded: true,
       error: undefined,
@@ -324,7 +345,10 @@ export function rememberRows(place: ThreadPlace, openedRows: OpenedMessage[]) {
   patchThread(place.threadId, (entry) => ({
     messages: mergeMessages(entry.messages, openedRows),
     pending: entry.pending.filter(
-      (pending) => !openedRows.some((message) => message.nonce === pending.nonce),
+      (pending) =>
+        !openedRows.some(
+          (message) => message.row.kind !== "comment" && message.nonce === pending.nonce,
+        ),
     ),
   }));
   settleLiveFor(place.threadId, openedRows);
@@ -336,26 +360,33 @@ export async function rememberRow(place: ThreadPlace, row: AgentThreadMessageRow
   rememberRows(place, [await openRow(place, row)]);
 }
 
-async function openQueued(place: ThreadPlace, row: AgentQueueEntryRow): Promise<OpenedQueueEntry> {
-  const key = `${place.threadId}:${row.id}:${row.edited_at ?? ""}`;
-  const known = openedQueue.get(key);
-  if (known) return known;
+function openQueued(row: AgentQueueEntryRow): OpenedQueueEntry {
   const body = decodeBody<PersonBody>(row.body);
-  const result: OpenedQueueEntry =
-    body && typeof body.text === "string"
-      ? { row, text: body.text }
-      : { row, text: "", failed: true };
-  openedQueue.set(key, result);
-  return result;
+  return body && typeof body.text === "string"
+    ? { row, text: body.text }
+    : { row, text: "", failed: true };
 }
 
 export async function refreshQueue(place: ThreadPlace): Promise<void> {
-  if (!useThreadStore.getState().threads[place.threadId]) return;
+  const scope = useThreadStore.getState().threads[place.threadId]?.place;
+  if (!scope || scope.channelId !== place.channelId || scope.spaceId !== place.spaceId) return;
+  const request = Symbol();
+  queueRequests.set(scope, request);
   const { entries } = await threadAPI.queue(place.spaceId, place.channelId, place.threadId);
-  const queue = await Promise.all(
-    [...entries].sort((a, b) => a.position - b.position).map((row) => openQueued(place, row)),
-  );
-  patchThread(place.threadId, () => ({ queue }));
+  // A socket refresh may overtake the mutation response. Never reapply stale
+  // ordering, target devices or unread messages after a thread is reopened.
+  if (
+    queueRequests.get(scope) !== request ||
+    useThreadStore.getState().threads[place.threadId]?.place !== scope
+  )
+    return;
+  const queue = [...entries].sort((a, b) => a.position - b.position).map(openQueued);
+  patchThread(place.threadId, (entry) => ({
+    queue,
+    pending: entry.pending.filter(
+      (item) => !entries.some((queued) => queued.client_nonce === item.nonce),
+    ),
+  }));
   patchThreadRow(place.threadId, { queued: queue.length });
 }
 
@@ -378,8 +409,13 @@ export async function refreshPins(place: ThreadPlace): Promise<void> {
   }));
 }
 
-export function addPending(threadId: string, pending: PendingSend) {
-  patchThread(threadId, (entry) => ({ pending: [...entry.pending, pending] }));
+export function addPending(threadId: string, nonce: string, text: string, fromComposer = false) {
+  patchThread(threadId, (entry) => ({
+    pending: [
+      ...entry.pending.filter((item) => item.nonce !== nonce),
+      { nonce, text, createdAt: new Date().toISOString(), fromComposer },
+    ],
+  }));
 }
 
 export function settlePending(threadId: string, nonce: string, failed?: string) {

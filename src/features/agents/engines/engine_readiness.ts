@@ -1,3 +1,4 @@
+import { supportedGemini } from "@/features/engine-config/gemini";
 import { useCliVersionStatus } from "@/features/engine-config/clis";
 
 export type EngineSetupState = "checking" | "failed" | "get" | "sign-in" | "ready";
@@ -8,6 +9,7 @@ export function engineSetupState(
   const { status, signIn, error } = view;
   if (status === null) return error ? "failed" : "checking";
   if (!status.installed) return "get";
+  if (status.engine === "gemini") return supportedGemini(status.localVersion) ? "ready" : "get";
   if (signIn?.signedIn !== true) return "sign-in";
   return "ready";
 }

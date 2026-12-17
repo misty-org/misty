@@ -14,7 +14,10 @@ fn every_tool_says_whether_it_only_reads() {
             "computer_screenshot",
             "computer_list_displays",
             "computer_get_app_state",
-            "computer_wait"
+            "computer_wait",
+            "computer_annotate",
+            "computer_clear_annotations",
+            "computer_say",
         ]
     );
     assert!(tools

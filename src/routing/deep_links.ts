@@ -1,5 +1,9 @@
+import { linkedThreadFromLink, linkedThreadPath } from "@/shared/lib/linked_thread_route";
+import { libraryShareRoute } from "@/shared/lib/library_share_route";
+import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
+import { openPromptLink } from "./prompt_deep_link";
 import { deliverGoogleSignInCode } from "@/features/account";
-import { openDeviceApproval, openSetupDeepLink } from "@/features/account";
+import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@/features/account";
 import { isLinkTargetWindow } from "@/features/app-windows";
 import { isSettingsSection, openSettings } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -68,10 +72,44 @@ export function routeForMistyDeepLink(
   resolveAuthRoute: () => string,
 ): string | null {
   const url = parseMistyDeepLink(rawUrl);
-  if (!url) return null;
-  const parts = deepLinkParts(url);
+  if (!url || url.username || url.password || url.port) return null;
+  let parts: string[];
+  try {
+    parts = deepLinkParts(url);
+  } catch {
+    return null;
+  }
   const [first, ...rest] = parts;
   if (!first || ignoredMistyHosts.has(first)) return null;
+  if (first === "open" && rest[0] === "home" && rest[1] === "library") {
+    const route = libraryShareRoute(rawUrl);
+    return route && isRouteAllowed(route) ? route : null;
+  }
+  if (first === "linked") {
+    const target = linkedThreadFromLink(rawUrl);
+    if (!target) return null;
+    const route = linkedThreadPath(target);
+    return isRouteAllowed(route.split("?")[0]!) ? route : null;
+  }
+  if (
+    (first === "new" && !rest.length) ||
+    (first === "open" && rest.length === 1 && rest[0] === "new")
+  ) {
+    // A prompt is a review request. Never forward its query to the general router.
+    if (url.search) openPromptLink(url);
+    return null;
+  }
+  if (first === "draft" || (first === "open" && rest[0] === "draft")) {
+    if (url.search || url.hash) return null;
+    const route = "/" + (first === "open" ? rest : parts).join("/");
+    return agentDraftRoute(route)?.id && isRouteAllowed(route) ? route : null;
+  }
+  if (first === "pair" || first === "device" || (first === "open" && rest[0] === "pair")) {
+    if (rest.length !== (first === "open" ? 1 : 0)) return null;
+    const code = deviceCodeFromLink(url);
+    if (code !== null) openDeviceApproval(code);
+    return null;
+  }
   if (first === "open") {
     return normalizeDeepLinkRoute(rest, url.search, isRouteAllowed);
   }
@@ -86,12 +124,18 @@ export function routeForMistyDeepLink(
     openSetupDeepLink(rawUrl);
     return null;
   }
-  if (first === "settings" && rest.length === 1 && isSettingsSection(rest[0]!)) {
-    openSettings(rest[0]);
+  // T3 renamed Storage to Maintenance. Old links only select the page.
+  if (first === "settings" && rest.length === 1 && rest[0] === "storage") {
+    if (!url.search && !url.hash) openSettings("maintenance", "Workspace storage");
     return null;
   }
-  if (first === "device" && !rest.length) {
-    openDeviceApproval(url.searchParams.get("code") ?? "");
+  if (first === "settings" && rest.length === 1 && isSettingsSection(rest[0]!)) {
+    if (!url.search && !url.hash) openSettings(rest[0]);
+    return null;
+  }
+  if (first === "connect-agent") {
+    // Never accept a grant, a code, or a target server through a link.
+    if (!rest.length && !url.search && !url.hash) openSettings("sessions", "Connected agents");
     return null;
   }
   return normalizeDeepLinkRoute(parts, url.search, isRouteAllowed);

@@ -140,6 +140,13 @@ async fn http(server: Arc<Server>, mut stream: TcpStream) {
                 "lease":true,"session_scope":"a".repeat(64),
                 "message":{"id":"p1","sender_user_id":"acct-1","thread_id":"th","kind":"person","seq":4,"body":{"v":1,"text":"check files"}}
             });
+            if server.environment.load(Ordering::SeqCst) == 7 {
+                assert_eq!(request["workflow_timeouts"], true);
+                sent["message"]["client_nonce"] = "auto_10000000-0000-4000-8000-000000000000".into();
+                sent["message"]["body"]["workflow_timeout_ms"] = 1500.into();
+            } else {
+                assert!(request.get("workflow_timeouts").is_none());
+            }
             if (1..=3).contains(&server.environment.load(Ordering::SeqCst)) {sent["environment_schema"]=1.into();}
             if server.environment.load(Ordering::SeqCst)==3{
                 assert!(path.contains("/spaces/domain_acct1/conversations/personal_agent_scout/"));
@@ -188,7 +195,7 @@ async fn http(server: Arc<Server>, mut stream: TcpStream) {
         },
         path if path.ends_with("/turns") || path.ends_with("/turns/t1") => {
             let snapshot:serde_json::Value=serde_json::from_str(&body).unwrap();
-            let reply=serde_json::json!({"message":{"id":"t1"},"lease":snapshot["done"]==false});
+            let reply=serde_json::json!({"message":{"id":"t1","thread_id":path.split('/').nth(7),"reply_to":snapshot["reply_to"]},"lease":snapshot["done"]==false});
             {
             let mut turns=lock(&server.turns);
             assert_eq!(request_line.starts_with("POST ") && path.ends_with("/turns"),turns.is_empty());
@@ -410,6 +417,14 @@ async fn the_host_connects_with_its_own_session_and_holds_leases_while_connected
         let stopped = stopped.clone();
         realtime.on_stop(Arc::new(move |run| lock(&stopped).push(run.to_owned())));
     }
+    // A late frame for a different prompt in this same thread must never stop r2.
+    realtime.store_turn(&place("t2"), None, serde_json::json!({
+        "connection_id":"conn-1", "reply_to":"p1", "done":false, "body":{"invocationId":"r2"}
+    })).await.unwrap();
+    realtime.heard_from_server(
+        r#"{"type":"agent_stop","thread_id":"t2","by_user_id":"acct-1","message_id":"older"}"#,
+    );
+    assert!(lock(&stopped).is_empty());
     *lock(&server.to_say) =
         Some("{\"type\":\"agent_stop\",\"thread_id\":\"t2\",\"by_user_id\":\"acct-1\",\"message_id\":\"p1\"}".into());
     server.say.notify_waiters();
@@ -596,6 +611,7 @@ cat > /dev/null
             ("0", "1"),
             ("0", "2"),
             ("0", "3"),
+            ("0", "7"), // Workflow deadline while waiting for a tool approval.
             ("0", "5"), // Host connection lost at the waiting checkpoint.
             ("0", "4"),
         ] {
@@ -677,13 +693,14 @@ done
         }).await.expect("the background host verifies sign-in before announcing readiness");
         let send=|frame:serde_json::Value|{*lock(&server.to_say)=Some(frame.to_string()); server.say.notify_one();};
         let (space_id,channel_id)=if environment==3 {("domain_acct1","personal_agent_scout")} else {("s1","c1")};
-        let queue=json!({"type":"event","event":{"space_id":space_id,"type":"agent_thread.queue_next","payload":{"sender_user_id":"acct-1","host_only":true,"target_device_id":"studio","thread_id":"th","conversation_id":channel_id,"entry_id":"q1"}}});
+        let mut queue=json!({"type":"event","event":{"space_id":space_id,"type":"agent_thread.queue_next","payload":{"sender_user_id":"acct-1","host_only":true,"target_device_id":"studio","thread_id":"th","conversation_id":channel_id,"entry_id":"q1"}}});
         for (field,value) in [("target_device_id",json!("second-mac")),("target_device_id",json!(null)),("sender_user_id",json!("observer")),("target_user_id",json!("observer"))]{
             let mut wrong=queue.clone();
             wrong["event"]["payload"][field]=value;
             wrong["event"]["payload"]["entry_id"]=json!("other-target");
             realtime.heard_from_server(&wrong.to_string());
         }
+        if environment == 7 { queue["event"]["payload"]["workflow_timeouts"] = json!(true); }
         send(queue.clone());
         let wait=|done:bool|{let server=server.clone();async move {tokio::time::timeout(Duration::from_secs(10),async {
             loop {
@@ -739,6 +756,19 @@ done
         let expires=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64+60_000;
         let decision=json!({"type":"agent_answer","expires_at_ms":expires,"thread_id":"th","message_id":"p1","invocation_id":run,"decision_id":"d1","request_id":ask["requestId"],"decision":{"decision":"allow_once"},"by_user_id":"acct-1"});
         assert!(!lock(&server.seen).iter().any(|path|path.contains("/queue/other-target/claim")));
+        if environment == 7 {
+            let failed = wait(true).await;
+            assert_eq!(failed["turn_nonce"], checkpoint["turn_nonce"]);
+            assert_eq!(failed["reply_to"], "p1");
+            assert_eq!(failed["outcome"], "failed");
+            assert_eq!(failed["body"]["message"]["state"], "failed");
+            assert_eq!(failed["body"]["message"]["content"], "The workflow step exceeded its time limit.");
+            assert_eq!(engines.count(), 0);
+            realtime.heard_from_server(&decision.to_string());
+            assert!(!lock(&server.frames).iter().any(|frame|frame.contains("agent_answer_ack")));
+            assert_eq!(lock(&server.seen).iter().filter(|v|v.contains("/queue/q1/claim")).count(),1);
+            return;
+        }
         if environment==5 {
             // No approval may be applied under a replacement connection, even
             // if the sender, request and device still match.
@@ -769,6 +799,7 @@ done
         assert_eq!(final_turn["turn_nonce"],checkpoint["turn_nonce"]);
         assert_eq!(final_turn["outcome"],"done");
         assert_eq!(final_turn["body"]["message"]["state"],"completed");
+        assert!(final_turn["body"]["message"]["durationMs"].as_u64().is_some());
         assert_eq!(final_turn["body"]["message"]["content"],"done");
         assert_eq!(apps.load(Ordering::SeqCst),initial);
         assert_eq!(lock(&server.turns).iter().filter(|v|v["done"]==true).count(),1);

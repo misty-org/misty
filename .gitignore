@@ -159,6 +159,8 @@
 !src/features/**/*.webp
 !src-tauri/crates/host/sounds/*.mp3
 !src/features/voice/calls/sounds/*.mp3
+!src/features/settings/assets/snap-shot-click.mp3
+!src/features/settings/assets/snap-shot-whoosh.mp3
 !src-tauri/gen/apple/Assets.xcassets/**/*.png
 /src-tauri/src/**/worker/target/
 
@@ -177,3 +179,12 @@ test-results/
 !tests/mobile-geometry/__snapshots__/**/*.png
 # The fake engine its replay tests run.
 !src-tauri/crates/engine/src/bin/
+
+# Pinned terminal sources contain a Rust config module.
+!packages/terminal-tui/src/config/
+
+# The desktop Rust crates embed these vendored fonts at compile time.
+!packages/canvas/crates/oc-model/fonts/*.ttf
+!packages/docs/crates/casual-doc-layout/fonts/**/*.ttf
+!packages/sheets/crates/casual-calc-text/fonts/**/*.ttf
+!packages/slides/crates/casual-slide-text/fonts/**/*.ttf

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
+import { Hash, Lock } from "lucide-react";
 import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty/ui";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -118,6 +119,7 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
             ) : props.channel ? (
               <div className="px-4">
                 <ChannelWelcome
+                  icon={props.channel.private ? Lock : Hash}
                   title={`Welcome to #${props.channel.name}`}
                   line="This is the start of the conversation."
                 />

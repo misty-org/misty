@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { maintainDesktopCache } from "./desktop_cache.ts";
 
 const RECENT_MS = 10 * 60 * 1000;
 const MATCH_MS = 15 * 60 * 1000;
@@ -32,7 +33,13 @@ const listOf = (path: string) => {
   }
 };
 
-function series(profile: string, dir: string, crate: string, pkg: string, hash: string): string | null {
+function series(
+  profile: string,
+  dir: string,
+  crate: string,
+  pkg: string,
+  hash: string,
+): string | null {
   const candidates = [join(profile, "deps", `${crate}-${hash}.d`)];
   for (const file of listOf(join(profile, "build", dir))) {
     if (file.endsWith(".d")) candidates.push(join(profile, "build", dir, file));
@@ -95,7 +102,9 @@ function unitsIn(profile: string) {
     const crate = kind.startsWith("build-script-")
       ? "build_script_build"
       : kind.replace(/^(test-)?(lib|bin|example|bench|integration-test)-/, "").replaceAll("-", "_");
-    const version = kind.startsWith("run-build-script-") ? "run" : series(profile, dir, crate, pkg, hash);
+    const version = kind.startsWith("run-build-script-")
+      ? "run"
+      : series(profile, dir, crate, pkg, hash);
     if (version === null) continue;
     units.set(dir, {
       dir,
@@ -210,18 +219,29 @@ function replaceIn(profile: string, now: number, remove: (path: string) => void)
 
 const erase = (path: string) => rmSync(path, { recursive: true, force: true });
 
-export function replaceOldBuilds(target: string, now = Date.now(), remove: (path: string) => void = erase) {
-  if (!existsSync(target)) return;
+export function replaceOldBuilds(
+  target: string,
+  now = Date.now(),
+  remove: (path: string) => void = erase,
+) {
+  if (!lstatSync(target, { throwIfNoEntry: false })?.isDirectory()) return;
   for (const entry of listOf(target)) {
     const path = join(target, entry);
-    if (existsSync(join(path, ".fingerprint"))) replaceIn(path, now, remove);
+    if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) continue;
+    if (entry === "debug" && process.platform === "darwin" && remove === erase) {
+      maintainDesktopCache(target, () => replaceIn(path, now, remove));
+    } else if (existsSync(join(path, ".fingerprint"))) replaceIn(path, now, remove);
     else
       for (const inner of listOf(path)) {
-        if (existsSync(join(path, inner, ".fingerprint"))) replaceIn(join(path, inner), now, remove);
+        if (!lstatSync(join(path, inner), { throwIfNoEntry: false })?.isDirectory()) continue;
+        if (existsSync(join(path, inner, ".fingerprint")))
+          replaceIn(join(path, inner), now, remove);
       }
   }
 }
 
 if (import.meta.main) {
-  replaceOldBuilds(fileURLToPath(new URL("../src-tauri/target", import.meta.url)));
+  const target = fileURLToPath(new URL("../src-tauri/target", import.meta.url));
+  if (process.argv.includes("--desktop-cache")) maintainDesktopCache(target);
+  else replaceOldBuilds(target);
 }

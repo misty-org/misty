@@ -1,16 +1,6 @@
 use super::*;
 
 #[tauri::command]
-pub async fn browser_webview_reload(
-    app: AppHandle,
-    request: BrowserWebviewIdRequest,
-) -> Result<(), String> {
-    with_webview(&app, &request.id, |webview| {
-        reload_browser_webview(&webview)
-    })
-}
-
-#[tauri::command]
 pub fn browser_webview_hide(
     app: AppHandle,
     request: BrowserWebviewHideRequest,

@@ -54,6 +54,8 @@ mod thread_folder;
 )]
 mod space_runner;
 mod terminals;
+#[cfg(all(test, unix))]
+mod worker_fixture;
 
 #[cfg(test)]
 #[allow(

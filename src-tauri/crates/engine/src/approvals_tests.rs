@@ -119,16 +119,19 @@ fn options_pick_by_kind_and_keep_native_ids() {
         ApprovalOption {
             id: "proceed_once".into(),
             label: "Allow".into(),
+            warning: None,
             kind: OptionKind::from_acp("allow_once"),
         },
         ApprovalOption {
             id: "proceed_always".into(),
             label: "Always".into(),
+            warning: None,
             kind: OptionKind::from_acp("allow_always"),
         },
         ApprovalOption {
             id: "cancel".into(),
             label: "Reject".into(),
+            warning: None,
             kind: OptionKind::from_acp("reject_once"),
         },
     ];

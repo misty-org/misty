@@ -7,6 +7,7 @@ import type { Item, ItemDelta } from "@/features/agents/turns/turn_item_types";
 
 export interface AgentThreadRow {
   id: string;
+  promoted_project_id?: string;
   space_id: string;
   conversation_id: string;
   maker_user_id: string;
@@ -20,6 +21,9 @@ export interface AgentThreadRow {
   last_seq: number;
   read_seq: number;
   lease_user_id: string | null;
+  run_message_id?: string | null;
+  run_sender_user_id?: string | null;
+  active_turn_id?: string | null;
   queued: number;
   members: string[];
   created_at: string;
@@ -32,7 +36,7 @@ export interface AgentThreadMessageRow {
   thread_id: string;
   sender_user_id: string;
   runner_user_id: string | null;
-  kind: "person" | "agent" | "move" | "report";
+  kind: "person" | "agent" | "move" | "report" | "comment";
   reply_to: string | null;
   body: unknown;
   client_nonce?: string;
@@ -45,6 +49,7 @@ export interface AgentThreadMessageRow {
 }
 
 export interface AgentQueueEntryRow {
+  revision?: string;
   id: string;
   thread_id: string;
   sender_user_id: string;
@@ -54,6 +59,8 @@ export interface AgentQueueEntryRow {
   created_at: string;
   edited_at: string | null;
   target_device_id?: string | null;
+  host_only?: boolean;
+  target_pinned?: boolean;
 }
 
 export interface AgentThreadPin {
@@ -193,6 +200,7 @@ export interface LiveTurn {
 }
 
 export interface PendingSend {
+  fromComposer?: boolean;
   nonce: string;
   text: string;
   createdAt: string;

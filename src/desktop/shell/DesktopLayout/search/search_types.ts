@@ -5,10 +5,19 @@ import type { Part } from "@/features/search";
 export type OpenIn = "tab" | "left" | "right" | "up" | "down";
 
 export type SearchKind =
-  "all" | "chats" | "space" | "apps" | "settings" | "commands" | "files" | "messages";
+  | "workspaces"
+  | "all"
+  | "chats"
+  | "space"
+  | "apps"
+  | "settings"
+  | "commands"
+  | "files"
+  | "messages";
 
 export const searchKinds: { id: SearchKind; label: string; placeholder: string }[] = [
   { id: "all", label: "All", placeholder: "Search" },
+  { id: "workspaces", label: "Workspaces", placeholder: "Search workspaces and open tabs" },
   { id: "chats", label: "Chats", placeholder: "Search chats" },
   { id: "space", label: "Space", placeholder: "Search this Space" },
   { id: "apps", label: "Apps", placeholder: "Search apps" },
@@ -28,6 +37,7 @@ export interface SearchHit {
   icon: ReactNode;
   updatedAt?: string;
   match: number;
+  localOnly?: boolean;
   shortcutId?: string;
   also?: SearchKind[];
   openIn?(place: OpenIn): void;

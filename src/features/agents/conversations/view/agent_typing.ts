@@ -14,9 +14,10 @@ export function liveReply(message: GlobalAiMessage) {
 
 export function replyOpened(message: GlobalAiMessage, engine: TurnView | undefined) {
   return Boolean(
-    message.progress?.length ||
-    message.appRequest ||
-    message.screenRequest ||
+    (!engine?.items.length &&
+      message.progress?.some((item) => item.type !== "note" || item.text.trim())) ||
+    message.citations?.length ||
+    message.appRequest?.state === "pending" ||
     message.notebook ||
     message.subagents?.length ||
     message.folderGrants?.length ||

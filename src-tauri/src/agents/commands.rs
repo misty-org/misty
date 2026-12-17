@@ -118,6 +118,11 @@ pub(crate) use crate::agents::run_control::local_tools::{
 };
 pub(crate) use crate::agents::run_control::run_ledger::{
     __cmd__agent_run_timeline, __tauri_command_name_agent_run_timeline, agent_run_timeline,
+    __cmd__agent_run_usage, __tauri_command_name_agent_run_usage, agent_run_usage,
+};
+pub(crate) use crate::agents::run_control::session_mcp::{
+    __cmd__agent_session_mcp_status, __tauri_command_name_agent_session_mcp_status,
+    agent_session_mcp_status,
 };
 pub(crate) use crate::agents::run_control::run_notices::{
     __cmd__agent_run_notify, __cmd__chat_message_notify, __tauri_command_name_agent_run_notify,

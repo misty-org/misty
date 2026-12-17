@@ -1,0 +1,5 @@
+@import "./shell.css";
+@source "../../src/desktop/shell/DesktopLayout/WorkspaceTabBar.tsx";
+@source "../../src/desktop/shell/DesktopLayout/TopEdge.tsx";
+@source "../../src/features/agents/context-panel/terminal/HerdrTerminal.tsx";
+@source "../../src/features/agents/context-panel/terminal/herdr_launch_grid.ts";

@@ -111,9 +111,41 @@ export function downloadText(name: string, text: string, mime: string) {
   downloadBlob(name, new Blob([text], { type: mime }));
 }
 
+async function collectDocxImages(docJson: Record<string, unknown>): Promise<Record<string, number[]>> {
+  const srcs = new Set<string>();
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    if (obj.type === "image" && obj.attrs && typeof obj.attrs === "object") {
+      const src = (obj.attrs as Record<string, unknown>).src;
+      if (typeof src === "string" && src.trim()) srcs.add(src);
+    }
+    for (const val of Object.values(obj)) walk(val);
+  };
+  walk(docJson.content);
+  const out: Record<string, number[]> = {};
+  for (const src of srcs) {
+    try {
+      const resolved = resolveAsset(src);
+      const res = await fetch(resolved);
+      if (res.ok) {
+        out[src] = Array.from(new Uint8Array(await res.arrayBuffer()));
+      }
+    } catch {
+      // Skip unreachable images rather than failing the whole export.
+    }
+  }
+  return out;
+}
+
 export async function exportCanvasDocx(editor: Editor, doc: Y.Doc, title: string): Promise<void> {
   const docJson = canvasDocJson(editor, doc);
-  const bytes = await invoke<number[]>("canvas_export_docx", { docJson });
+  const images = await collectDocxImages(docJson);
+  const bytes = await invoke<number[]>("canvas_export_docx", { docJson, images });
   downloadBlob(
     `${title || "Untitled"}.docx`,
     new Blob([new Uint8Array(bytes)], {
@@ -126,8 +158,15 @@ export function exportCanvasPdf(): void {
   window.print();
 }
 
-export function exportCanvasOcanvas(doc: Y.Doc, title: string): void {
-  downloadText(`${title || "Untitled"}.ocanvas`, saveCanvas(doc), "application/json");
+export async function exportCanvasOcanvas(doc: Y.Doc, title: string): Promise<void> {
+  const name = `${title || "Untitled"}.ocanvas`;
+  try {
+    const state = Array.from(Y.encodeStateAsUpdate(doc));
+    const bytes = await invoke<number[]>("canvas_export_ocanvas", { state });
+    downloadBlob(name, new Blob([new Uint8Array(bytes)], { type: "application/zip" }));
+  } catch {
+    downloadText(name, saveCanvas(doc), "application/json");
+  }
 }
 
 export function exportCanvasJson(editor: Editor, doc: Y.Doc, title: string): void {
@@ -206,7 +245,7 @@ export async function exportCanvasAs(
   title: string,
 ): Promise<void> {
   if (format === "pdf") return exportCanvasPdf();
-  if (format === "ocanvas") return exportCanvasOcanvas(doc, title);
+  if (format === "ocanvas") return await exportCanvasOcanvas(doc, title);
   const copy = new Y.Doc();
   Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
   const reader = { id: "export", name: "Export", color: "" };
@@ -221,8 +260,16 @@ export async function exportCanvasAs(
   });
   try {
     const name = title || "Untitled";
-    if (format === "md")
-      return downloadText(`${name}.md`, canvasMarkdown(editor, title), "text/markdown");
+    if (format === "md") {
+      try {
+        const md = await invoke<string>("canvas_export_markdown", {
+          docJson: canvasDocJson(editor, doc),
+        });
+        return downloadText(`${name}.md`, md, "text/markdown");
+      } catch {
+        return downloadText(`${name}.md`, canvasMarkdown(editor, title), "text/markdown");
+      }
+    }
     if (format === "html")
       return downloadText(`${name}.html`, canvasHtml(editor, title), "text/html");
     if (format === "json") return exportCanvasJson(editor, doc, title);

@@ -1,17 +1,18 @@
+import { glyphSlotClass } from "@misty/ui";
+
 export const navigatorMotionClass =
   "duration-[var(--shell-motion-duration,300ms)] ease-[var(--shell-motion-easing,ease-in-out)] motion-reduce:transition-none";
 
 export { markSlotClass } from "@/shared/lib/mark_slot";
 
-/** The sidebar rows' mark slot: crisp 16px glyph at quiet weight, brightening on hover/active. */
+// All leading slots share the same width even when an identity face is larger.
 export const sidebarMarkSlotClass = [
-  "grid size-4 flex-none place-items-center opacity-70 transition-opacity",
+  glyphSlotClass,
+  "opacity-70 transition-opacity",
   "group-hover/nav-row:opacity-100 group-aria-[current=page]/nav-row:opacity-100",
-  "[&_svg]:size-4 [&_svg]:stroke-[1.75]",
 ].join(" ");
 
-export const faceSlotClass =
-  "grid size-4.5 flex-none place-items-center [&_.agent-avatar]:!size-4.5";
+export const faceSlotClass = glyphSlotClass;
 
 export const chatSectionClass = "flex flex-none flex-col gap-0.5";
 

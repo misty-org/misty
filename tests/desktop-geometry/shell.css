@@ -1,0 +1,10 @@
+@import "tailwindcss" source(none);
+@import "@misty/ui/styles.css";
+@import "@misty/ui/desktop.css";
+@source "./";
+@source "../../src/desktop/shell/DesktopLayout/SidebarAccountBar.tsx";
+@source "../../src/desktop/shell/DesktopLayout/SidebarDrawer.tsx";
+@source "../../src/features/agents/panel/MistyPanelDock.tsx";
+@source "../../src/features/spaces/hub/HubWorkspaceLayout.tsx";
+@source "../../src/features/spaces/chat/ChatPanelFrame.tsx";
+@source "../../src/features/spaces/chat/ChatPanelPicker.tsx";

@@ -38,9 +38,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a tab's icon", () => {
-  it("shows nothing for a new tab or no tab", () => {
-    expect(icon("agents", "/agents", true).kind).toBeUndefined();
-    expect(render(<WorkspaceTabIcon />).container.textContent).toBe("");
+  it("shows Misty's logo for a new tab and nothing when no tab is given", () => {
+    expect(icon("agents", "/agents", true).kind).toBe("glyph");
+    cleanup();
+    expect(icon("other", "/new").kind).toBe("glyph");
+    cleanup();
+    const empty = render(<WorkspaceTabIcon />);
+    expect(empty.container.firstElementChild).toBeNull();
+    expect(empty.container.textContent).toBe("");
   });
 
   it("wears the face of the tab's agent, or the agent a new chat would use", () => {

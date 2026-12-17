@@ -6,6 +6,10 @@ pub(crate) fn hosts_websites(label: &str) -> bool {
 }
 
 pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
+    if label.starts_with("misty-plugin-") {
+        return matches!(url.as_str(), "about:blank" | "about:srcdoc")
+            || crate::plugins::frames::allowed_origin(label, url);
+    }
     if hosts_websites(label) {
         return true;
     }
@@ -17,7 +21,14 @@ pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
         "misty-app" => url
             .host_str()
             .is_some_and(|host| host == "localhost" || crate::apps::manifest::valid_id(host)),
+        "misty-plugin" => url
+            .host_str()
+            .is_some_and(crate::apps::manifest::valid_id),
+        "misty-view" => url.host_str() == Some("localhost"),
         "http" if url.host_str().is_some_and(app_host) => {
+            url.port().is_none() && url.username().is_empty() && url.password().is_none()
+        }
+        "http" if url.host_str().is_some_and(plugin_host) => {
             url.port().is_none() && url.username().is_empty() && url.password().is_none()
         }
         "http" | "https" => {
@@ -35,6 +46,12 @@ fn app_host(host: &str) -> bool {
             .strip_prefix("misty-app.")
             .and_then(|rest| rest.strip_suffix(".localhost"))
             .is_some_and(crate::apps::manifest::valid_id)
+}
+
+fn plugin_host(host: &str) -> bool {
+    host.strip_prefix("misty-plugin.")
+        .and_then(|rest| rest.strip_suffix(".localhost"))
+        .is_some_and(crate::apps::manifest::valid_id)
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -162,5 +179,12 @@ mod tests {
         ] {
             assert!(allows(label, &url("https://example.com/"), None));
         }
+    }
+
+    #[test]
+    fn plugin_child_webviews_cannot_navigate_to_app_or_external_origins() {
+        assert!(allows("misty-plugin-test", &url("about:blank"), None));
+        assert!(!allows("misty-plugin-test", &url("tauri://localhost/"), None));
+        assert!(!allows("misty-plugin-test", &url("https://example.com/"), None));
     }
 }

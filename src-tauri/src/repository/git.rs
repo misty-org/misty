@@ -49,6 +49,7 @@ const CLEARED: &[&str] = &[
 pub(crate) struct Git {
     program: PathBuf,
     path_env: OsString,
+    isolated: bool,
 }
 
 #[derive(Debug)]
@@ -178,12 +179,19 @@ impl Git {
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
             })
-            .map(|program| Self { program, path_env })
+            .map(|program| Self { program, path_env, isolated: false })
     }
 
     #[cfg(test)]
     pub(crate) fn program(&self) -> &Path {
         &self.program
+    }
+
+    // Ephemeral checkouts must not inherit URL rewrites, filters or credential
+    // helpers from the user's other repositories.
+    pub(super) fn isolated(mut self) -> Self {
+        self.isolated = true;
+        self
     }
 
     pub(crate) fn plain(&self) -> Run<'_> {
@@ -279,8 +287,29 @@ impl Run<'_> {
             .env("GIT_PROTOCOL_FROM_USER", "0")
             .env("LC_ALL", "C")
             .env("LANGUAGE", "C");
+        if self.git.isolated {
+            command.env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_ATTR_NOSYSTEM", "1")
+                .env("GH_PROMPT_DISABLED", "1")
+                .env_remove("GIT_TEMPLATE_DIR")
+                .env_remove("GIT_EXEC_PATH")
+                .env_remove("GIT_SSL_NO_VERIFY")
+                .env_remove("GIT_PROXY_COMMAND")
+                .env_remove("GIT_CONFIG_SYSTEM")
+                .env_remove("GIT_DEFAULT_HASH")
+                .env_remove("GIT_DEFAULT_REF_FORMAT")
+                .env_remove("GIT_ALLOW_PROTOCOL")
+                .env_remove("GH_REPO")
+                .env_remove("GH_DEBUG");
+        }
         if !self.network {
             command.env("GIT_OPTIONAL_LOCKS", "0");
+        } else if self.git.isolated {
+            command
+                .env_remove("GIT_SSH")
+                .env("GIT_SSH_VARIANT", "ssh")
+                .env("GIT_SSH_COMMAND", "ssh -F none -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no");
         } else if self.wants_batch_ssh() {
             command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
         }
@@ -351,6 +380,15 @@ impl Run<'_> {
     }
 
     pub(crate) fn run(self) -> Result<Output, Failure> {
+        self.inspect_failure(|_, _, _| {})
+    }
+
+    // Git sometimes puts its machine-relevant status on stdout on failure.
+    // Let native callers classify it without putting that output in UI errors.
+    pub(super) fn inspect_failure(
+        self,
+        observe: impl FnOnce(Option<i32>, &[u8], &str),
+    ) -> Result<Output, Failure> {
         let mut command = self.command();
         command
             .stdin(if self.input.is_some() {
@@ -400,6 +438,7 @@ impl Run<'_> {
                 stdout: stdout.unwrap_or_default(),
             })
         } else {
+            observe(status.code(), stdout.as_deref().unwrap_or_default(), &stderr);
             Err(Failure::Failed {
                 code: status.code(),
                 stderr,
