@@ -2,6 +2,7 @@
 
 pub(crate) mod adopt;
 pub(crate) mod commands;
+pub(crate) mod forwards;
 pub(crate) mod process;
 
 use std::collections::HashMap;
@@ -52,6 +53,10 @@ fn signed() -> Option<(url::Url, String)> {
         .unwrap_or_else(PoisonError::into_inner)
         .as_ref()
         .map(|signed| (signed.api_base.clone(), signed.account.clone()))
+}
+
+pub(super) fn signed_account() -> Option<String> {
+    signed().map(|(_, account)| account)
 }
 
 fn in_background<F>(work: F)
@@ -292,6 +297,7 @@ async fn after_connect() {
     announce_mcp(&hub).await;
     adopt::after_connect(&hub, &account).await;
     adopt::adopt_engines(&hub, &account).await;
+    adopt::adopt_terminals(&hub, &account).await;
 }
 
 pub(crate) fn try_hand_off_later() {

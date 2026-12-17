@@ -171,6 +171,7 @@ impl RemoteControl {
                 client,
                 TerminalOpenRequest {
                     id,
+                    account: None,
                     window: "remote".into(),
                     folder,
                     lent: Vec::new(),

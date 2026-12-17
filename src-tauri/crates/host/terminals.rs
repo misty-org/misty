@@ -79,6 +79,7 @@ const KEPT_AFTER_EXIT: Duration = Duration::from_secs(5);
 
 pub(crate) struct OpenRequest {
     pub id: String,
+    pub account: Option<String>,
     pub window: String,
     pub folder: PathBuf,
     pub lent: Vec<(PathBuf, bool)>,
@@ -686,6 +687,8 @@ fn readable(master: std::os::fd::RawFd, wake: Option<std::os::fd::RawFd>) -> boo
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct TerminalRecord {
     pub id: String,
+    #[serde(default)]
+    pub account: Option<String>,
     pub folder: PathBuf,
     pub window: String,
     pub cols: u16,
@@ -784,6 +787,7 @@ impl MasterPty for AdoptedMaster {
 
 struct Terminal {
     id: String,
+    account: Option<String>,
     folder: PathBuf,
     window: Mutex<String>,
     screen: Mutex<Screen>,
@@ -814,6 +818,7 @@ impl Terminal {
         let screen = lock(&self.screen);
         TerminalInfo {
             id: self.id.clone(),
+            account: self.account.clone(),
             window: lock(&self.window).clone(),
             folder: self.folder.clone(),
             seq: screen.seq,
@@ -1259,6 +1264,12 @@ impl Terminals {
             if private {
                 return Err(HostError::Denied("That terminal already exists.".into()));
             }
+            let req_account = request.account.as_deref().filter(|a| !a.is_empty());
+            if existing.account.is_some() && existing.account.as_deref() != req_account {
+                return Err(HostError::Denied(
+                    "That terminal belongs to another account.".into(),
+                ));
+            }
             *lock(&existing.window) = request.window;
             lock(&existing.screen).subscribers.insert(client);
             return Ok(existing.info(false));
@@ -1456,6 +1467,7 @@ impl Terminals {
         let (detect, detects) = mpsc::channel();
         let terminal = Arc::new(Terminal {
             id: request.id.clone(),
+            account: request.account.filter(|a| !a.is_empty()),
             folder: folder.clone(),
             window: Mutex::new(request.window),
             screen: Mutex::new(initial_screen),
@@ -1857,6 +1869,7 @@ impl Terminals {
                 let (cols, rows) = *lock(&terminal.size);
                 let record = TerminalRecord {
                     id: terminal.id.clone(),
+                    account: terminal.account.clone(),
                     folder: terminal.folder.clone(),
                     window: lock(&terminal.window).clone(),
                     cols,
@@ -1929,6 +1942,7 @@ impl Terminals {
         };
         let terminal = Arc::new(Terminal {
             id: record.id.clone(),
+            account: record.account.filter(|a| !a.is_empty()),
             folder: record.folder,
             window: Mutex::new(record.window),
             screen: Mutex::new(Screen {
@@ -2732,6 +2746,7 @@ mod tests {
         }
         let request = OpenRequest {
             id: "t".into(),
+            account: None,
             window: "w".into(),
             folder: home.clone(),
             lent: Vec::new(),

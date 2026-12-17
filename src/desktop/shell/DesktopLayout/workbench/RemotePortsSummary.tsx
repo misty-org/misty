@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Plus, Server, Trash2 } from "lucide-react";
+import { Copy, Play, Plus, Server, Square, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -15,14 +15,21 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   addForwardedPort,
   formatPortForwardCommand,
+  listActivePortForwards,
   readHostRemotesStatus,
   removeForwardedPort,
+  startPortForward,
+  stopPortForward,
   useForwardedPorts,
+  type ActivePortForward,
+  type ForwardedPortRule,
   type RemoteMachineStatus,
 } from "./ssh_hosts";
 
 export function RemotePortsSummary({ scope }: { scope: string }) {
   const [remotes, setRemotes] = useState<RemoteMachineStatus[]>([]);
+  const [activeForwards, setActiveForwards] = useState<Record<string, ActivePortForward>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [selectedHost, setSelectedHost] = useState("");
   const [localPort, setLocalPort] = useState("8080");
@@ -33,16 +40,23 @@ export function RemotePortsSummary({ scope }: { scope: string }) {
   useEffect(() => {
     if (!hasTauriInternals()) return;
     let active = true;
-    void readHostRemotesStatus()
-      .then((rows) => {
+    void Promise.allSettled([readHostRemotesStatus(), listActivePortForwards()]).then(
+      ([remotesResult, forwardsResult]) => {
         if (!active) return;
-        const ssh = rows.filter((row) => !row.local);
-        setRemotes(ssh);
-        if (ssh[0] && !selectedHost) setSelectedHost(`ssh:${ssh[0].name}`);
-      })
-      .catch(() => {
-        if (active) setRemotes([]);
-      });
+        if (remotesResult.status === "fulfilled") {
+          const ssh = remotesResult.value.filter((row) => !row.local);
+          setRemotes(ssh);
+          if (ssh[0] && !selectedHost) setSelectedHost(`ssh:${ssh[0].name}`);
+        } else {
+          setRemotes([]);
+        }
+        if (forwardsResult.status === "fulfilled") {
+          const next: Record<string, ActivePortForward> = {};
+          for (const item of forwardsResult.value) next[item.id] = item;
+          setActiveForwards(next);
+        }
+      },
+    );
     return () => {
       active = false;
     };
@@ -66,6 +80,50 @@ export function RemotePortsSummary({ scope }: { scope: string }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid port forward.");
     }
+  };
+
+  const toggleForward = async (rule: ForwardedPortRule) => {
+    if (!hasTauriInternals() || busyId === rule.id) return;
+    setBusyId(rule.id);
+    const running = Boolean(activeForwards[rule.id]);
+    try {
+      if (running) {
+        await stopPortForward(rule.id);
+        setActiveForwards((prev) => {
+          const next = { ...prev };
+          delete next[rule.id];
+          return next;
+        });
+        notify({ message: `Stopped port forward ${rule.localPort}.` });
+      } else {
+        const started = await startPortForward(rule);
+        setActiveForwards((prev) => ({ ...prev, [started.id]: started }));
+        notify({ message: `Forwarding localhost:${rule.localPort} to ${rule.target}:${rule.remotePort}.` });
+      }
+    } catch (cause) {
+      notify({
+        tone: "error",
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRemove = async (rule: ForwardedPortRule) => {
+    if (activeForwards[rule.id] && hasTauriInternals()) {
+      try {
+        await stopPortForward(rule.id);
+        setActiveForwards((prev) => {
+          const next = { ...prev };
+          delete next[rule.id];
+          return next;
+        });
+      } catch {
+        // Best effort before removing the saved rule.
+      }
+    }
+    removeForwardedPort(scope, rule.id);
   };
 
   const copyCommand = async (target: string, local: number, remote: number) => {
@@ -144,30 +202,45 @@ export function RemotePortsSummary({ scope }: { scope: string }) {
         </div>
       )}
 
-      {rules.map((rule) => (
-        <div
-          key={rule.id}
-          className="flex items-center justify-between gap-2 rounded-md border border-edge/60 px-2 py-1.5"
-        >
-          <OverflowFadeText className="text-caption">
-            {`${rule.localPort} -> ${rule.target}:${rule.remotePort}`}
-          </OverflowFadeText>
-          <div className="flex items-center gap-1">
-            <IconButton
-              label="Copy SSH tunnel command"
-              onClick={() => void copyCommand(rule.target, rule.localPort, rule.remotePort)}
-            >
-              <Copy />
-            </IconButton>
-            <IconButton
-              label="Remove port forward"
-              onClick={() => removeForwardedPort(scope, rule.id)}
-            >
-              <Trash2 />
-            </IconButton>
+      {rules.map((rule) => {
+        const running = Boolean(activeForwards[rule.id]);
+        const isBusy = busyId === rule.id;
+        return (
+          <div
+            key={rule.id}
+            className="flex items-center justify-between gap-2 rounded-md border border-edge/60 px-2 py-1.5"
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              <OverflowFadeText className="text-caption">
+                {`${rule.localPort} -> ${rule.target}:${rule.remotePort}`}
+              </OverflowFadeText>
+              {running && <Badge tone="green">Active</Badge>}
+            </div>
+            <div className="flex items-center gap-1">
+              <IconButton
+                label={running ? "Stop port forward" : "Start port forward"}
+                disabled={isBusy || !hasTauriInternals()}
+                onClick={() => void toggleForward(rule)}
+              >
+                {running ? <Square /> : <Play />}
+              </IconButton>
+              <IconButton
+                label="Copy SSH tunnel command"
+                onClick={() => void copyCommand(rule.target, rule.localPort, rule.remotePort)}
+              >
+                <Copy />
+              </IconButton>
+              <IconButton
+                label="Remove port forward"
+                disabled={isBusy}
+                onClick={() => void handleRemove(rule)}
+              >
+                <Trash2 />
+              </IconButton>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

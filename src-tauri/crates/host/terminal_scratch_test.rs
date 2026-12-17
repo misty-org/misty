@@ -74,6 +74,7 @@ fn scratch_shells_keep_their_space_across_a_viewer_handoff() {
         assert!(folder.starts_with(home.join(".misty/terminal-scratch")));
         let request = || OpenRequest {
             id: id.into(),
+            account: None,
             window: "window-test".into(),
             folder: PathBuf::new(),
             lent: Vec::new(),

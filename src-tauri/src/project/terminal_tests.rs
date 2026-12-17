@@ -656,3 +656,101 @@ async fn global_mode_scope_matches_across_spaces_for_same_owner() {
     forget_current(window);
     note_window(window, "");
 }
+
+#[tokio::test]
+async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder_grant() {
+    let _serial = crate::browser::app_windows::TEST_WINDOWS.lock().await;
+    use crate::agents::run_control::windows::note_window;
+    use crate::browser::app_windows::{forget_current, set_current, WindowState};
+
+    let fixture = Fixture::new();
+    let window = "window-32";
+    let global_scope = serde_json::json!([ACCOUNT, "profile", "window-32", "global"]).to_string();
+    let space_scope = serde_json::json!([ACCOUNT, "profile", "window-32", "space-b"]).to_string();
+    set_current(
+        window,
+        WindowState {
+            profile: "profile".into(),
+            window_id: "window-32".into(),
+            space: Some("space-b".into()),
+        },
+    );
+    note_window(window, ACCOUNT);
+
+    let mine_id = "mode-terminal-adopted-mine";
+    let mk = |id: &str, account: Option<&str>, folder: PathBuf| protocol::TerminalInfo {
+        id: id.into(),
+        account: account.map(str::to_owned),
+        window: "prev-window".into(),
+        folder,
+        seq: 11,
+        created: false,
+        running: true,
+        title: Some("zsh".into()),
+        resume_command: None,
+        agent: None,
+        state: protocol::AgentState::Idle,
+        custom_label: None,
+        cwd: None,
+    };
+
+    record_adoptable(
+        ACCOUNT,
+        &[
+            mk(mine_id, Some(ACCOUNT), fixture.folder.clone()),
+            mk("mode-terminal-no-acct", None, fixture.folder.clone()),
+            mk(
+                "mode-terminal-other",
+                Some("other-acct"),
+                fixture.folder.clone(),
+            ),
+        ],
+    );
+    assert_eq!(adopt::pool().len(), 1);
+    assert!(adopt::pool().contains_key(mine_id));
+
+    // A non-global Space scope must not adopt or leak global surviving terminals.
+    let space_listed = project_terminal_list(fixture.webview(window), Some(space_scope))
+        .await
+        .unwrap();
+    assert!(space_listed.is_empty());
+    assert!(adopt::pool().contains_key(mine_id));
+
+    // Mismatched folder cannot attach-only claim the adoptable terminal.
+    let wrong_folder = fixture
+        .folder
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let wrong = project_terminal_open(
+        fixture.app.handle().clone(),
+        fixture.webview(window),
+        ACCOUNT.into(),
+        mine_id.into(),
+        wrong_folder,
+        80,
+        24,
+        Some(true),
+        Some(true),
+        Some(global_scope.clone()),
+        None,
+        None,
+    )
+    .await;
+    assert!(wrong.is_err());
+
+    // A global-scoped list for the same account adopts the surviving granted terminal.
+    let global_listed = project_terminal_list(fixture.webview(window), Some(global_scope))
+        .await
+        .unwrap();
+    assert_eq!(global_listed.len(), 1);
+    assert_eq!(global_listed[0].id, mine_id);
+    assert!(tracked().contains_key(mine_id));
+    assert!(!adopt::pool().contains_key(mine_id));
+
+    tracked().remove(mine_id);
+    adopt::clear();
+    forget_current(window);
+    note_window(window, "");
+}

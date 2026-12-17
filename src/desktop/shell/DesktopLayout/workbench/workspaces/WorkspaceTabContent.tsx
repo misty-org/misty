@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
   FileCode2,
@@ -45,6 +45,11 @@ import {
   type WorktreeTab,
   type WorktreeTabKind,
 } from "./workspace_tab_groups";
+import {
+  createExecutionPeerConnector,
+  openExecutionHostTerminal,
+  parsePairedTarget,
+} from "./execution_host_terminal";
 
 export function worktreeTabIcon(kind: WorktreeTabKind) {
   switch (kind) {
@@ -151,6 +156,7 @@ export function WorkspaceTabContent({
   groupId,
   tab,
   folder,
+  executionHostId = "local",
   sessions,
   onCloseTab,
   onOpenExplorer,
@@ -164,6 +170,7 @@ export function WorkspaceTabContent({
   groupId: string;
   tab: WorktreeTab;
   folder?: string;
+  executionHostId?: string;
   sessions: readonly ResourceSession[];
   onCloseTab(): void;
   onOpenExplorer?(): void;
@@ -173,6 +180,11 @@ export function WorkspaceTabContent({
 }) {
   const [busy, setBusy] = useState(false);
   const mounted = useRef(false);
+  const executionPeer = useMemo(
+    () => createExecutionPeerConnector(scope, tab.target),
+    [scope, tab.target],
+  );
+  const isRemoteHost = Boolean(executionHostId && executionHostId !== "local");
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
@@ -181,12 +193,27 @@ export function WorkspaceTabContent({
   }, []);
 
   async function startTerminal() {
-    if (busy || !onStartTerminal) return;
+    if (busy) return;
+    if (!isRemoteHost && !onStartTerminal) return;
     setBusy(true);
     try {
-      const id = await onStartTerminal();
-      if (id && mounted.current) {
-        setWorktreeTabTarget(scope, workspaceId, groupId, tab.id, id, "Terminal");
+      if (isRemoteHost) {
+        const opened = await openExecutionHostTerminal(scope, executionHostId, folder);
+        if (opened.id && mounted.current) {
+          setWorktreeTabTarget(scope, workspaceId, groupId, tab.id, opened.id, opened.title);
+        }
+      } else if (onStartTerminal) {
+        const id = await onStartTerminal();
+        if (id && mounted.current) {
+          setWorktreeTabTarget(scope, workspaceId, groupId, tab.id, id, "Terminal");
+        }
+      }
+    } catch (error) {
+      if (mounted.current) {
+        notify({
+          tone: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
     } finally {
       if (mounted.current) setBusy(false);
@@ -215,12 +242,15 @@ export function WorkspaceTabContent({
 
   if (tab.kind === "terminal") {
     if (tab.target && hasTauriInternals()) {
+      const paired = parsePairedTarget(tab.target);
       return (
         <TerminalView
-          id={tab.target}
-          cwd={folder ?? ""}
+          id={paired?.id ?? tab.target}
+          cwd={paired?.folder ?? folder ?? ""}
           modeScope={scope}
           attachOnly
+          connectPeer={executionPeer?.connectPeer}
+          pairedHerdr={executionPeer?.pairedHerdr}
           onCloseTab={onCloseTab}
           onGone={() => setWorktreeTabTarget(scope, workspaceId, groupId, tab.id, undefined)}
         />
@@ -232,8 +262,13 @@ export function WorkspaceTabContent({
           <Text size="body" weight="semibold">
             Workspace terminal
           </Text>
-          <div className="flex flex-wrap gap-2">
-            {onStartTerminal && (
+          {isRemoteHost && (
+            <Text size="meta" tone="muted">
+              {`Host: ${executionHostId.replace(/^(?:ssh|device):/, "")}`}
+            </Text>
+          )}
+          <div className="flex gap-2">
+            {(onStartTerminal || isRemoteHost) && (
               <Button variant="primary" icon={SquareTerminal} disabled={busy} onClick={() => void startTerminal()}>
                 New terminal
               </Button>

@@ -34,6 +34,7 @@ fn tui_open() -> ClientMessage {
 fn agent_open() -> ClientMessage {
     ClientMessage::TerminalAgentOpen(TerminalAgentLaunch {
         id: "mode-terminal-agent-d347b9da-651a-40d8-9adf-58ff119413dd".into(),
+        account: None,
         window: "main".into(),
         folder: PathBuf::from("/tmp/branch"),
         engine: TerminalAgent::Codex,

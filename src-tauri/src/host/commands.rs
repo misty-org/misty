@@ -12,7 +12,7 @@ use tauri::Emitter as _;
 
 use super::{current, failed};
 
-fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+pub(super) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
     if crate::browser::app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
@@ -641,7 +641,7 @@ pub async fn host_remote_attach(
             .client()
             .request(ClientMessage::TerminalOpen {
                 id: id.clone(),
-                account: String::new(),
+                account: super::signed_account().unwrap_or_default(),
                 window: window.clone(),
                 folder: folder_path.clone(),
                 lent: Vec::new(),
@@ -749,7 +749,7 @@ pub async fn host_remote_attach(
     let id = format!("ssh-{safe_name}-{stamp}-{seq}");
     let _ = ask(ClientMessage::TerminalOpen {
         id: id.clone(),
-        account: String::new(),
+        account: super::signed_account().unwrap_or_default(),
         window,
         folder: folder_path.clone(),
         lent: Vec::new(),

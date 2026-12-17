@@ -94,6 +94,7 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         }
     }
     if matches!(event, RunEvent::Exit) {
+        crate::host::forwards::stop_all();
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();
         if QUIT_CONFIRMED.load(Ordering::SeqCst) {

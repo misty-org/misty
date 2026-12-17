@@ -23,10 +23,13 @@ use super::{linked_path, person_window};
 use access::{check_tui_input, check_tui_owner, owned, require_tui_project};
 
 mod access;
+mod adopt;
 pub mod chat;
 pub mod status;
 pub mod workspace_agent;
 pub mod workspace_storage;
+
+pub(crate) use adopt::record_adoptable;
 
 const FLUSH_INTERVAL: Duration = Duration::from_millis(32);
 const FLUSH_BYTES: usize = 64 * 1024;
@@ -547,6 +550,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
         (false, None) => None,
         _ => return Err(ELSEWHERE.into()),
     };
+    let mut needs_adopt = false;
     {
         let held = tracked();
         if let Some(terminal) = held.get(&id) {
@@ -562,8 +566,11 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
                 return Ok(());
             }
         } else if attach_only == Some(true) {
-            return Err(GONE.into());
+            needs_adopt = true;
         }
+    }
+    if needs_adopt && !adopt::take_and_track(&id, &window, &account, &folder, &mode, tui) {
+        return Err(GONE.into());
     }
     // Restoring a view may replay a live shell but must never recreate a closed one.
     if attach_only == Some(true) {
@@ -888,7 +895,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
         // A renderer reload can recover existing tabs in its own window. Do not
         // enumerate the host's global list or infer ownership from a folder path.
         let owner = ModeOwner::checked(webview.label(), &scope).await?;
-        let kept: Vec<KeptTerminal> = tracked()
+        let mut kept: Vec<KeptTerminal> = tracked()
             .iter()
             .filter_map(|(id, terminal)| {
                 (terminal.window == webview.label() && terminal.mode.as_ref() == Some(&owner)).then(
@@ -902,6 +909,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
                 )
             })
             .collect();
+        adopt::claim_global_list(&webview, &owner, &mut kept).await;
         let mut visible = Vec::new();
         for terminal in kept {
             if check_tui_owner(&webview, &terminal.id).await.is_ok() {
@@ -913,6 +921,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
         }
         return Ok(visible);
     }
+    let current_account = crate::agents::run_control::windows::account_of_window(webview.label());
     let listed = crate::host::current()?
         .request(ClientMessage::TerminalList)
         .await
@@ -920,18 +929,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
     let Reply::Terminals(terminals) = listed else {
         return Err("Misty's agents host didn't list its terminals.".into());
     };
-    let held = tracked();
-    Ok(terminals
-        .into_iter()
-        .filter(|terminal| !scoped(&terminal.id))
-        .map(|terminal| KeptTerminal {
-            shown: held.contains_key(&terminal.id),
-            id: terminal.id,
-            folder: terminal.folder.to_string_lossy().into_owned(),
-            title: terminal.title,
-            running: terminal.running,
-        })
-        .collect())
+    Ok(adopt::filter_unscoped_for_account(terminals, current_account.as_deref()))
 }
 
 #[derive(Serialize)]
@@ -988,6 +986,7 @@ pub fn close_window(window: &str) {
 
 pub fn leave_all() {
     tracked().clear();
+    adopt::clear();
 }
 
 #[cfg(test)]

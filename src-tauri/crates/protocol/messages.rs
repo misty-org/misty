@@ -115,6 +115,8 @@ pub use crate::terminal_catalog::TerminalAgent;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalAgentLaunch {
     pub id: String,
+    #[serde(default)]
+    pub account: Option<String>,
     pub window: String,
     pub folder: PathBuf,
     pub engine: TerminalAgent,
@@ -869,6 +871,8 @@ pub struct EngineInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalInfo {
     pub id: String,
+    #[serde(default)]
+    pub account: Option<String>,
     pub window: String,
     pub folder: PathBuf,
     pub seq: u64,
