@@ -5,7 +5,7 @@ export interface OnePasswordAccountSelection {
   updatedAt: number;
 }
 
-const VALID_ACCOUNT_RE = /^[a-zA-Z0-9._@-]{1,128}$/;
+const VALID_ACCOUNT_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
 
 function normalizeSelection(raw: unknown): OnePasswordAccountSelection | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;

@@ -29,6 +29,8 @@ import { verifyWorkflow } from "./workflow_files";
 import { EventTriggersPanel } from "./EventTriggersPanel";
 import { ScheduleRuns } from "./ScheduleRuns";
 import { ScheduleRunHistory } from "./ScheduleRunHistory";
+import { stopWorkflowTarget } from "./workflow_checkpoints";
+import { WorkflowCheckpointsStrip } from "./WorkflowCheckpointsStrip";
 
 function HubAutomationPanel({
   spaceId,
@@ -311,20 +313,18 @@ function HubAutomationPanel({
       {!loaded ? (
         <PaneLoading label="Loading automation" />
       ) : !history.available ? null : workflows ? (
-        <WorkflowInbox
-          key={started}
-          loadOlder={history.olderRuns}
-          busy={busy}
-          runs={shownRuns.map((run) => ({
-            ...workflowInboxRun(run, { spaceId, canQueue, destination, openThread, act, update }),
-            readOutput: workflowOutput(
-              run,
-              spaceId,
-              accountId,
-              channels.find((c) => c.id === run.channel_id && c.space_id === spaceId),
-            ),
-          }))}
-        />
+        <>
+          <WorkflowInbox
+            key={started}
+            loadOlder={history.olderRuns}
+            busy={busy}
+            runs={shownRuns.map((run) => ({
+              ...workflowInboxRun(run, { spaceId, canQueue, destination, openThread, act, update, checkpointScope: spaceId }),
+              readOutput: workflowOutput(run, spaceId, accountId, channels.find((c) => c.id === run.channel_id && c.space_id === spaceId)),
+            }))}
+          />
+          {shownRuns[0] && <WorkflowCheckpointsStrip scope={spaceId} runId={shownRuns[0].id} />}
+        </>
       ) : mode === "runs" ? (
         <div hidden={!!form}>
           <ScheduleRuns
@@ -347,7 +347,8 @@ function HubAutomationPanel({
                     if (!current() || task.created_by !== accountId || task.space_id !== spaceId)
                       throw new Error("Return to the original Space and refresh run history.");
                     try {
-                      await api.cancelRun(task, run);
+                      const stopResult = await stopWorkflowTarget({ targetKind: "step", targetId: run.id, stopFn: async () => { await api.cancelRun(task, run); return true; } });
+                      if (stopResult.outcome === "failed") throw new Error(stopResult.error || "Could not stop run.");
                     } finally {
                       if (history.alive.current && current()) setRevision((value) => value + 1);
                     }

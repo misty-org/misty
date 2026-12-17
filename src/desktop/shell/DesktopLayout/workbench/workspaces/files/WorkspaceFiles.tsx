@@ -1,4 +1,5 @@
 import { EditorTabCommands } from "./EditorTabCommands";
+import { ExplorerTransferBar, handleExplorerFileDrop } from "./ExplorerTransferBar";
 import { FilePreview } from "./FilePreview";
 import { FileGitChanges } from "./FileGitChanges";
 import { createFileHistory } from "./file_explorer_undo";
@@ -190,7 +191,27 @@ export function WorkspaceFiles({
     }
   };
   return (
-    <div ref={editor} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      ref={editor}
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      onDragOver={(event) => {
+        if (
+          event.dataTransfer.types.includes("Files") ||
+          event.dataTransfer.types.includes("text/uri-list")
+        ) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        if (
+          !event.dataTransfer.types.includes("Files") &&
+          !event.dataTransfer.types.includes("text/uri-list")
+        )
+          return;
+        event.preventDefault();
+        void handleExplorerFileDrop(event.dataTransfer, root, refreshCheckout);
+      }}
+    >
       {commandsRef && tabs.files.length > 0 && (
         <EditorTabCommands owner={owner} anchor={editor} closeGroup={closeGroup} />
       )}
@@ -246,6 +267,12 @@ export function WorkspaceFiles({
             <Copy />
           </IconButton>
         )}
+        <ExplorerTransferBar
+          scope={scope}
+          sourceRoot={root}
+          defaultPath={active?.relative}
+          onDone={refreshCheckout}
+        />
       </div>
       <Separator />
       <SplitPanes

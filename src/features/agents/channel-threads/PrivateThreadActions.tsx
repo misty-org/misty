@@ -24,6 +24,7 @@ import { panelIdentity, panelThread } from "@/features/agents/context-panel/pane
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
 import type { AgentProfile } from "@/shared/schemas";
 import { supportsFileReview } from "./attachment_access";
+import { bindThreadWorktree } from "./thread_orchestration";
 import {
   editorCheckout,
   checkedTitle,
@@ -325,6 +326,26 @@ export function usePrivateThreadActions({
           onClose={close}
           onMoved={() => {
             close();
+            if (place) {
+              const channelScope = JSON.stringify([place.spaceId, place.channelId]);
+              void workspace
+                .read(new AbortController().signal)
+                .then((info) => {
+                  const candidate =
+                    info && typeof info === "object" && "folder" in info && typeof info.folder === "string"
+                      ? info.folder
+                      : project;
+                  if (candidate) {
+                    bindThreadWorktree(channelScope, {
+                      threadId: place.threadId,
+                      channelId: place.channelId,
+                      spaceId: place.spaceId,
+                      worktreePath: candidate,
+                    });
+                  }
+                })
+                .catch(() => undefined);
+            }
             if (current()) notify({ message: "Working folder updated for the next local turn." });
           }}
         />

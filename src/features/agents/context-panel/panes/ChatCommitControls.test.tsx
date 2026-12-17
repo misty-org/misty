@@ -36,3 +36,26 @@ it("keeps the T3 commit policy and refreshes only matching Workbench views", asy
   expect(changed).toHaveBeenCalledTimes(2);
   expect(another).not.toHaveBeenCalled();
 });
+
+it("queues commits and runs the commit queue sequentially", async () => {
+  api.commitAndPush.mockReset().mockResolvedValue("");
+  render(<ChatCommitControls scope="queue-test-scope" repoRoot="/mine-q" canWrite />);
+
+  fireEvent.change(screen.getByLabelText("Commit message"), {
+    target: { value: "First queued commit" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Queue commit" }));
+
+  expect(screen.getByText("Queued commits (1)")).toBeTruthy();
+  expect(screen.getByText("First queued commit")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Run queue" }));
+  await waitFor(() => expect(screen.queryByText("Queued commits (1)")).toBeNull());
+  expect(api.commitAndPush).toHaveBeenCalledWith(
+    "/mine-q",
+    "First queued commit",
+    false,
+    undefined,
+    undefined,
+  );
+});

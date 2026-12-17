@@ -235,6 +235,42 @@ export function useFileReview(
     }
   }
 
+  async function onCommentBatch(drafts: readonly PRLineDraft[]) {
+    const id = generation.current;
+    if (!id || !url || !number || !headSha || !snapshot?.gitlab || !writable) throw Error(changed);
+    if (writing.current || reading.current)
+      throw Error("Wait for the current review action to finish.");
+    writing.current = true;
+    try {
+      const result = await snapshot.postBatch(drafts);
+      if (generation.current !== id) return result;
+      if (result.posted.length > 0) {
+        setComments((previous) => [
+          ...previous,
+          ...result.posted.map((entry) => ({
+            ...entry.draft,
+            id: entry.id,
+            threadId: entry.threadId,
+            author: "You",
+          })),
+        ]);
+        notify({
+          message: `Posted ${result.posted.length} review ${
+            result.posted.length === 1 ? "comment" : "comments"
+          } to !${number}.`,
+        });
+      }
+      if (result.failed.length > 0) {
+        setError(result.failed[0]?.error || "Some review comments could not be posted.");
+      }
+      return result;
+    } catch (cause) {
+      throw Error(formatForgeError(cause, "Couldn't post the review batch."));
+    } finally {
+      if (generation.current === id) writing.current = false;
+    }
+  }
+
   const mounted = selection?.generation;
   const selected = selection?.note;
   const focus: FocusedThread | undefined =
@@ -308,6 +344,7 @@ export function useFileReview(
               setSelected({ note, generation: generation.current });
           },
           onComment: writable ? onComment : undefined,
+          onCommentBatch: writable && snapshot.gitlab ? onCommentBatch : undefined,
         }
       : undefined,
     error,

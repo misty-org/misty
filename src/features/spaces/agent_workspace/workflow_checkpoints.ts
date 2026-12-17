@@ -129,6 +129,20 @@ export function listWorkflowCheckpoints(scope: string, runId: string): WorkflowC
     .sort((a, b) => a.completedAt - b.completedAt);
 }
 
+const EMPTY_CHECKPOINTS: WorkflowCheckpoint[] = [];
+
+export function useWorkflowCheckpoints(
+  scope: string | undefined,
+  runId: string | undefined,
+): WorkflowCheckpoint[] {
+  const map = storage.useEntry(scope);
+  if (!map || !runId) return EMPTY_CHECKPOINTS;
+  const list = Object.values(map)
+    .filter((item) => item.runId === runId)
+    .sort((a, b) => a.completedAt - b.completedAt);
+  return list.length > 0 ? list : EMPTY_CHECKPOINTS;
+}
+
 export function clearWorkflowCheckpoints(scope: string, runId: string): void {
   storage.set(scope, (prev) => {
     if (!prev) return {};
