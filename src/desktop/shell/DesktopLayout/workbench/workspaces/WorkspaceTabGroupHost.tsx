@@ -1,35 +1,9 @@
 import { type DragEvent, type ReactNode } from "react";
-import {
-  Bot,
-  Columns2,
-  FileCode2,
-  FileDiff,
-  FileSpreadsheet,
-  FileText,
-  GitBranch,
-  GitMerge,
-  GitPullRequest,
-  Globe,
-  Hash,
-  LayoutGrid,
-  MessageSquare,
-  PenTool,
-  Pin,
-  PinOff,
-  Plus,
-  Presentation,
-  Rows2,
-  ShieldCheck,
-  Smartphone,
-  SquareTerminal,
-  Users,
-  X,
-} from "lucide-react";
+import { Columns2, Pin, PinOff, Plus, Rows2, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-  EmptyState,
   IconButton,
   MenuItem,
   MenuSeparator,
@@ -38,7 +12,9 @@ import {
   SplitPane,
   SplitPanes,
   Text,
+  type ResourceSession,
 } from "@misty/ui";
+import { WorkspaceTabContent, worktreeTabIcon } from "./WorkspaceTabContent";
 import {
   closeWorktreeTab,
   focusWorktreeTab,
@@ -55,47 +31,6 @@ import {
 } from "./workspace_tab_groups";
 
 const TAB_DRAG_MIME = "application/x-misty-worktree-tab";
-
-function tabIcon(kind: WorktreeTabKind) {
-  switch (kind) {
-    case "terminal":
-      return SquareTerminal;
-    case "editor":
-      return FileCode2;
-    case "diff":
-      return FileDiff;
-    case "conflict-review":
-      return GitMerge;
-    case "check-details":
-      return ShieldCheck;
-    case "git-graph":
-      return GitBranch;
-    case "pull-request":
-      return GitPullRequest;
-    case "agent-session":
-      return Bot;
-    case "browser":
-      return Globe;
-    case "simulator":
-      return Smartphone;
-    case "room":
-      return Users;
-    case "doc":
-      return FileText;
-    case "sheet":
-      return FileSpreadsheet;
-    case "slide":
-      return Presentation;
-    case "canvas":
-      return LayoutGrid;
-    case "whiteboard":
-      return PenTool;
-    case "channel":
-      return Hash;
-    case "dm":
-      return MessageSquare;
-  }
-}
 
 const QUICK_OPEN_KINDS: Array<{ kind: WorktreeTabKind; label: string }> = [
   { kind: "terminal", label: "Terminal" },
@@ -169,7 +104,7 @@ function TabGroupPane({
       >
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
           {group.tabs.map((tab) => {
-            const Icon = tabIcon(tab.kind);
+            const Icon = worktreeTabIcon(tab.kind);
             const selected = tab.id === activeTab?.id;
             return (
               <div
@@ -249,7 +184,7 @@ function TabGroupPane({
                 <div key={item.kind}>
                   {idx === 6 && <MenuSeparator />}
                   <MenuItem
-                    icon={tabIcon(item.kind)}
+                    icon={worktreeTabIcon(item.kind)}
                     label={item.label}
                     onSelect={() =>
                       openWorktreeTab(
@@ -363,38 +298,40 @@ export function WorkspaceTabGroupHost({
   workspaceId,
   workspaceName,
   layout,
+  folder,
+  sessions = [],
   renderTab,
   onOpenExplorer,
   onOpenReview,
-  onOpenTerminal,
+  onStartTerminal,
   onOpenSimulator,
 }: {
   scope: string;
   workspaceId: string;
   workspaceName?: string;
   layout: TabGroupLayout;
+  folder?: string;
+  sessions?: readonly ResourceSession[];
   renderTab?(tab: WorktreeTab, groupId: string): ReactNode;
   onOpenExplorer?(): void;
   onOpenReview?(): void;
-  onOpenTerminal?(): void;
+  onStartTerminal?(): Promise<string | undefined>;
   onOpenSimulator?(): void;
 }) {
-  const defaultRender = (tab: WorktreeTab) => (
-    <EmptyState
-      icon={tabIcon(tab.kind)}
-      title={tab.title}
-      line={tab.target || `${tab.kind} tab${workspaceName ? ` in ${workspaceName}` : ""}`}
-      action={
-        tab.kind === "editor" && onOpenExplorer
-          ? { label: "Open explorer", onClick: onOpenExplorer }
-          : tab.kind === "diff" && onOpenReview
-            ? { label: "Review changes", onClick: onOpenReview }
-            : tab.kind === "terminal" && onOpenTerminal
-              ? { label: "Open terminal", onClick: onOpenTerminal }
-              : tab.kind === "simulator" && onOpenSimulator
-                ? { label: "Open simulator", onClick: onOpenSimulator }
-                : undefined
-      }
+  const defaultRender = (tab: WorktreeTab, groupId: string) => (
+    <WorkspaceTabContent
+      scope={scope}
+      workspaceId={workspaceId}
+      workspaceName={workspaceName}
+      groupId={groupId}
+      tab={tab}
+      folder={folder}
+      sessions={sessions}
+      onCloseTab={() => closeWorktreeTab(scope, workspaceId, groupId, tab.id)}
+      onOpenExplorer={onOpenExplorer}
+      onOpenReview={onOpenReview}
+      onStartTerminal={onStartTerminal}
+      onOpenSimulator={onOpenSimulator}
     />
   );
   return (

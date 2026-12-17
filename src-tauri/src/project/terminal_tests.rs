@@ -612,3 +612,47 @@ async fn tui_only_attaches_in_its_original_scope_with_a_current_exact_project_gr
     forget_current(window);
     note_window(window, "");
 }
+
+#[tokio::test]
+async fn global_mode_scope_matches_across_spaces_for_same_owner() {
+    let _serial = crate::browser::app_windows::TEST_WINDOWS.lock().await;
+    use crate::agents::run_control::windows::note_window;
+    use crate::browser::app_windows::{forget_current, set_current, WindowState};
+
+    let window = "window-31";
+    let scope = serde_json::json!([ACCOUNT, "profile", "window-id", "global"]).to_string();
+    let visit = |profile: &str, window_id: &str, space: Option<&str>| {
+        set_current(
+            window,
+            WindowState {
+                profile: profile.into(),
+                window_id: window_id.into(),
+                space: space.map(Into::into),
+            },
+        );
+    };
+
+    visit("profile", "window-id", Some("space-a"));
+    note_window(window, ACCOUNT);
+    let owner = ModeOwner::checked(window, &scope).await.unwrap();
+    assert!(owner.matches(window));
+
+    visit("profile", "window-id", Some("space-b"));
+    assert!(owner.matches(window));
+
+    visit("profile", "window-id", None);
+    assert!(owner.matches(window));
+
+    note_window(window, "other-account");
+    assert!(!owner.matches(window));
+    note_window(window, ACCOUNT);
+
+    visit("other-profile", "window-id", Some("space-a"));
+    assert!(!owner.matches(window));
+
+    visit("profile", "other-window", Some("space-a"));
+    assert!(!owner.matches(window));
+
+    forget_current(window);
+    note_window(window, "");
+}

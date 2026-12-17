@@ -238,6 +238,7 @@ function WorkspaceBody({
       rememberSession(key, id);
       showFloatingTerminal.run(scope);
       updateLocalWorkspace(scope, entry.id, { lastActivityAt: Date.now() });
+      return id;
     } catch (error) {
       if (current())
         notify({
@@ -347,9 +348,11 @@ function WorkspaceBody({
         workspaceId={entry.id}
         workspaceName={entry.name}
         layout={tabLayout}
+        folder={verified.folder?.path ?? checkout}
+        sessions={sessions}
         onOpenExplorer={verified.folder ? () => explorer.browse() : undefined}
         onOpenReview={verified.folder?.git ? () => void launch("review") : undefined}
-        onOpenTerminal={() => void launch("project")}
+        onStartTerminal={() => launch(checkout ? "project" : "scratch")}
         onOpenSimulator={simulator}
       />
     );

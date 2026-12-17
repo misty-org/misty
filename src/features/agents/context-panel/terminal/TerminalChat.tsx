@@ -9,6 +9,7 @@ import { clearPaneTitle, copySessionId } from "./shell_identity";
 const names: Record<string, string> = {
   claude: "Claude Code",
   codex: "Codex",
+  gemini: "Gemini CLI",
   agy: "Antigravity",
   grok: "Grok",
 };

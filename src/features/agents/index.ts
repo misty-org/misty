@@ -227,6 +227,7 @@ export { thisComputerDeviceId } from "./personal/use_agents_store";
 export { TerminalConnectionCheck } from "./context-panel/terminal/TerminalConnectionCheck";
 export { useChatFolder } from "./shared-folders/chat_folder";
 export { TerminalView } from "./context-panel/terminal/TerminalView";
+export { useTerminalChat } from "./context-panel/terminal/TerminalChat";
 export {
   listTerminalAgents,
   type TerminalAgentId,
