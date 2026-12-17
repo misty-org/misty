@@ -145,23 +145,21 @@ export function WorkspaceCanvas(props: {
   useDirectorySync(user?.id ?? "");
   const windowSpace = useWindowSpace();
   const navigation = useShellNavigation(openTab);
-  // Herdr renders its own workspaces, tabs and splits. Leave the feature rail
+  // Shell always renders misty-tui directly; leave the feature rail
   // available without changing the user's saved sidebar size or visibility.
-  const shells = useTerminalSurface((s) => s[navigation.scope]?.view === "shells");
-  const railOnly = navigation.terminalFocused && !shells;
+  const railOnly = navigation.terminalFocused;
   const [terminalTitle, setTerminalTitle] = useState<HTMLDivElement | null>(null);
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const workbench = navigation.mode === "workbench";
   const railAutoHide = useRailAutoHide(navigation.mode);
   const compactSidebar = collapsed || railOnly;
   const accountInRail = true;
-  const sidebarFooter =
-    !workbench && !compactSidebar ? (
-      <>
-        <SidebarNowPlaying onOpen={openTab} />
-        {props.stripCall}
-      </>
-    ) : null;
+  const sidebarFooter = !compactSidebar ? (
+    <>
+      <SidebarNowPlaying onOpen={openTab} />
+      {props.stripCall}
+    </>
+  ) : null;
   const status = useStatusBarVisibility();
   useSpaceLanding(
     windowSpace?.id,
@@ -221,9 +219,7 @@ export function WorkspaceCanvas(props: {
   const side = props.tabPosition ?? "left";
   const contentColumn = side === "right" ? 1 : 2;
   const sidebarColumn = side === "right" ? 2 : 1;
-  const spaceSwitcher = (
-    <SpaceSwitcher side={side} compact={compactSidebar} />
-  );
+  const railSpaceSwitcher = <SpaceSwitcher side={side} compact />;
   const hasContentBackdrop = useContentBackdrop((state) => Boolean(state.url && state.opacity > 0));
 
   return (
@@ -242,7 +238,7 @@ export function WorkspaceCanvas(props: {
           rail={
             <FeatureRail
               autoHide={railAutoHide}
-              spaceSlot={compactSidebar ? spaceSwitcher : undefined}
+              spaceSlot={railSpaceSwitcher}
               accountSlot={
                 accountInRail && props.stripAccount ? (
                   <RailAccount side={side} call={compactSidebar ? props.stripCall : null}>
@@ -251,33 +247,17 @@ export function WorkspaceCanvas(props: {
                 ) : null
               }
               mode={navigation.mode}
-              switchMode={navigation.switchMode}
+              openSurface={navigation.openSurface}
               side={side}
               onOpen={openTab}
             />
           }
-          footer={
-            workbench && props.stripAccount ? (
-              <SidebarAccountBar
-                side={side}
-                rail={accountInRail}
-                above={
-                  <>
-                    <SidebarNowPlaying onOpen={openTab} />
-                    {!compactSidebar && props.stripCall}
-                  </>
-                }
-              >
-                {!accountInRail && props.stripAccount}
-              </SidebarAccountBar>
-            ) : null
-          }
+          footer={null}
         >
           {!railOnly && (
             <WorkspaceSidebar
               position={side}
               mode={navigation.mode}
-              spaceSwitcher={collapsed ? undefined : spaceSwitcher}
               footer={sidebarFooter}
               hasRail
               onOpen={openTab}
@@ -326,27 +306,25 @@ export function WorkspaceCanvas(props: {
         />
       </BottomBarModeContext.Provider>
       <ContentBackdropLayer side={side} />
-      {navigation.mode !== "terminal" && (
+      {!navigation.terminalFocused && (
         <BottomBarModeContext.Provider value={navigation}>
           <HiddenFloatingTerminal statusVisible={status.visible} />
-          {workbench && <WorkspaceCommands onOpen={openTab} />}
         </BottomBarModeContext.Provider>
       )}
+      <BottomBarModeContext.Provider value={navigation}>
+        <WorkspaceCommands onOpen={openTab} />
+      </BottomBarModeContext.Provider>
       <PromptLinkHost account={user?.id} space={windowSpace} />
       <PaneSwapMode />
       <WorkspaceSearch
         onOpen={openTab}
         path={location.pathname}
-        jump={
-          workbench
-            ? {
-                scope: navigation.scope,
-                spaceId: windowSpace?.id ?? null,
-                current: activeLayoutView(layout)?.id,
-                tabs: allLayoutViews(layout),
-              }
-            : undefined
-        }
+        jump={{
+          scope: navigation.scope,
+          spaceId: windowSpace?.id ?? null,
+          current: activeLayoutView(layout)?.id,
+          tabs: allLayoutViews(layout),
+        }}
       />
       <AppBadgeSync />
       <TrayAgentsSync

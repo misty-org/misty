@@ -10,9 +10,9 @@ import {
   SettingsRow,
   Text,
 } from "@misty/ui";
-import { hubAPI } from "@/features/spaces/hub/hub_api";
+import { hubAPI } from "@/features/spaces/agent_workspace/hub_api";
 import { useSpaceResource } from "@/features/spaces/api/space_resource";
-import { skillOptions } from "@/features/spaces/hub/hub_options";
+import { skillOptions } from "@/features/spaces/agent_workspace/hub_options";
 import { personalRequest, type AgentDraft, type DirectoryAgent } from "./agent_directory";
 import { computerKitPort } from "./section_ports";
 

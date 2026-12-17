@@ -15,7 +15,7 @@ export function ContinueInWorkbench({ scope }: { scope: string }) {
   const resume = () => {
     if (!active) return false;
     handoff.carry();
-    navigation.switchMode("workbench");
+    navigation.openSurface("workbench");
   };
   const shortcut = useShortcutLabel("workspace.floating_terminal");
   useShortcutHandler("workspace.floating_terminal", resume, active);

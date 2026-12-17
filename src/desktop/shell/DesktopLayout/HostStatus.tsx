@@ -28,7 +28,7 @@ import {
   BottomBarModeContext,
   useBottomBarOpen,
 } from "./bottom_bar_open_context";
-import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
+import { globalPagePath, globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { requestWorkspace, workspacePath } from "./workbench/workspaces/catalog";
 import { WorkspaceStorage } from "./WorkspaceStorage";
 import { validTerminalOrigin } from "./workbench/workspaces/inspector_ports";
@@ -75,7 +75,7 @@ export function ResourceStatus() {
   const id = useSpaceWindowStore((s) => s.identity.spaceId);
   const space = useWindowSpace();
   if (!hasTauriInternals() || !account || (id && space?.id !== id)) return null;
-  const scope = navigationKey(account, profile, windowId, id);
+  const scope = globalScopeKey(account, profile, windowId);
   return <Resources key={scope} account={account} scope={scope} spaceId={id} />;
 }
 
@@ -108,7 +108,7 @@ function Resources({
   }, [dashboard?.open]);
   const chats = useResourceChats(
     account,
-    open && navigation?.mode === "workbench" ? spaceId : null,
+    open ? spaceId : null,
     (route) => {
       if (!active.current) return;
       setOpen(false);
@@ -130,7 +130,7 @@ function Resources({
         }
       }
       storage={
-        open && navigation?.mode === "workbench" ? (
+        open ? (
           <WorkspaceStorage
             scope={scope}
             onOpen={(id) => {
@@ -153,8 +153,8 @@ function Resources({
         await controlResourceSession(scope, session, "reveal", () => active.current);
         if (!active.current) return;
         if (navigation?.mode === "terminal")
-          revealDestination(localPagePath(spaceId, "terminal"), openView);
-        else navigation?.switchMode("terminal");
+          revealDestination(globalPagePath("terminal"), openView);
+        else navigation?.openSurface("terminal");
       }}
       onEnd={(session) => controlResourceSession(scope, session, "end", () => active.current)}
     />
@@ -166,7 +166,7 @@ export function PortsStatus() {
   const id = useSpaceWindowStore((s) => s.identity.spaceId);
   const space = useWindowSpace();
   if (!hasTauriInternals() || !account || (id && space?.id !== id)) return null;
-  const scope = navigationKey(account, profile, windowId, id);
+  const scope = globalScopeKey(account, profile, windowId);
   return <ScopedPorts key={scope} scope={scope} />;
 }
 
@@ -208,14 +208,10 @@ function ScopedPorts({ scope }: { scope: string }) {
             sample={sample}
             read={read}
             device={false}
-            inspect={
-              navigation?.mode === "workbench"
-                ? () => {
-                    setOpen(false);
-                    requestWorkspace.run(scope, { kind: "inspector" });
-                  }
-                : undefined
-            }
+            inspect={() => {
+              setOpen(false);
+              requestWorkspace.run(scope, { kind: "inspector" });
+            }}
             toggle={() => setDevice(true)}
           />
         )}

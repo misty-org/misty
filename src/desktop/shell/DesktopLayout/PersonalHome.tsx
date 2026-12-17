@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 
 import { EmptyState, ErrorState, PaneLoading } from "@misty/ui";
 import { useAuth } from "@/features/account";
@@ -7,7 +7,6 @@ import { libraryShareId } from "@/shared/lib/library_share_route";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { directName, useAccountDirectory, refreshDirectory } from "@/features/spaces/messages";
 import { DirectConversation, MyLibrary, People } from "@/features/spaces/personal";
-import { MyAgents } from "./MyAgents";
 import { directMessagePath, useStartConversation } from "./use_start_conversation";
 
 export default function PersonalHome({ tab }: { tab: WorkspaceView }) {
@@ -33,7 +32,7 @@ export default function PersonalHome({ tab }: { tab: WorkspaceView }) {
     const share = libraryShareId(tab.route);
     return <MyLibrary key={JSON.stringify([directory.owner, share])} initialGrant={share} />;
   }
-  if (path === "/home/agents") return <MyAgents key={directory.owner} />;
+  if (path === "/home/agents") return <Navigate to="/home/workbench" replace />;
   if (directory.error)
     return (
       <ErrorState

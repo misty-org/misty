@@ -45,12 +45,8 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import {
-  createHubWorkspace,
-  selectHubWorkspace,
   spaceCan,
-  spaceHubPath,
   spaceTasksPath,
-  useHubWorkspaces,
   useProjectListResource,
   useProjectRepositoryStore,
   useSpaceConversationList,
@@ -108,7 +104,6 @@ function WorkbenchList({
   const [addingBot, setAddingBot] = useState(false);
   const [rename, setRename] = useState<Rename>();
   const [creating, setCreating] = useState<LinkedRepository>();
-  const hub = useHubWorkspaces(spaceId);
   const desktop = hasTauriInternals();
   const focusWorkspacesRef = useListCommands(scope, desktop, !!space);
   const catalog = useWorkspaceCatalog(desktop ? scope : undefined);
@@ -210,34 +205,6 @@ function WorkbenchList({
     );
 
   if (space) {
-    const hubPath = spaceHubPath(spaceId);
-    sections.push({
-      id: "workspaces",
-      title: desktop ? "Hub layouts" : "Workspaces",
-      tools: (
-        <IconButton
-          label={desktop ? "New Hub layout" : "New workspace"}
-          onClick={() => {
-            createHubWorkspace(spaceId);
-            openSidebarRoute(hubPath, onOpen);
-          }}
-        >
-          <Plus />
-        </IconButton>
-      ),
-      rows: hub.workspaces.map((ws) => ({
-        id: "workspace:" + ws.id,
-        title: ws.name,
-        detail: ws.panes.length === 1 ? "1 pane" : ws.panes.length + " panes",
-        keywords: ws.panes.map((p) => p.kind).join(" "),
-        icon: <LayoutDashboard />,
-        current: ws.id === hub.activeId && current?.route === hubPath,
-        onOpen: (event) => {
-          selectHubWorkspace(spaceId, ws.id);
-          openSidebarRoute(hubPath, onOpen, event);
-        },
-      })),
-    });
     const linkedById = new Map(repos.map((repo) => [repo.id, repo]));
     sections.push({
       id: "projects",

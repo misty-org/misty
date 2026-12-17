@@ -8,12 +8,15 @@ import {
   SpaceAvatar,
   SpaceInvitations,
   SpaceRailNav,
+  spaceArtifactsPath,
+  spaceChatPath,
   useSpacesStore,
   useWindowSpace,
+  type Space,
 } from "@/features/spaces";
 import { useAccountDirectory } from "@/features/spaces/messages";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { shellOpenRoute, useShellFocusedRoute } from "@/shell/shell_navigation_port";
+import { shellOpenRoute } from "@/shell/shell_navigation_port";
 import {
   CountMark,
   IconButton,
@@ -29,9 +32,9 @@ import {
   PopoverContent,
   PopoverTrigger,
   StateMark,
-  Text,
 } from "@misty/ui";
 import { useAttentionCounts } from "./attention";
+import { lastSocialSection, socialSectionKey, useNavigationOwner } from "./shell_modes";
 
 export const useSpaceSwitcher = create<{ open: boolean; setOpen(open: boolean): void }>((set) => ({
   open: false,
@@ -39,14 +42,13 @@ export const useSpaceSwitcher = create<{ open: boolean; setOpen(open: boolean): 
 }));
 
 export function SpaceSwitcher({
-  modeForSpace,
   compact = false,
   side = "left",
 }: {
-  modeForSpace?: (spaceId: string) => string;
   compact?: boolean;
   side?: "left" | "right";
 }) {
+  const { account, profile } = useNavigationOwner();
   const open = useSpaceSwitcher((state) => state.open);
   const setOpen = useSpaceSwitcher((state) => state.setOpen);
   const currentId = useSpaceWindowStore((state) => state.identity.spaceId);
@@ -57,7 +59,6 @@ export function SpaceSwitcher({
   const home = currentId === null || currentId === personalId;
   const name = home ? "Personal" : (space?.name ?? "Spaces");
   const label = `Switch Space, ${name}`;
-  const path = useShellFocusedRoute().split("?")[0];
   const { user } = useAuth();
   const { friends, conversations } = useAccountDirectory(user?.id ?? "");
   const personalCount = (conversations ?? []).reduce(
@@ -85,6 +86,21 @@ export function SpaceSwitcher({
   }, [open]);
 
   const close = () => setOpen(false);
+  const openSocialFor = (targetSpaceId: string | null) => {
+    const isPersonal = !targetSpaceId || targetSpaceId === personalId;
+    const section = lastSocialSection.get(
+      socialSectionKey(account, profile, isPersonal ? null : targetSpaceId),
+    );
+    const route =
+      section === "library"
+        ? isPersonal
+          ? "/home/library"
+          : spaceArtifactsPath(targetSpaceId!)
+        : isPersonal
+          ? "/home/friends"
+          : spaceChatPath(targetSpaceId!);
+    shellOpenRoute(route);
+  };
   const navigate = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.nativeEvent.isComposing) return;
     const fromSearch = event.target === search.current;
@@ -163,7 +179,13 @@ export function SpaceSwitcher({
             <PickerList ref={list}>
               <SpaceRailNav
                 side={side}
-                picker={{ query: words, modeForSpace, onPick: close }}
+                picker={{
+                  query: words,
+                  onPick: (picked?: Space) => {
+                    close();
+                    if (picked) openSocialFor(picked.id);
+                  },
+                }}
                 start={
                   "personal home".includes(words) ? (
                     <NavRow
@@ -175,16 +197,11 @@ export function SpaceSwitcher({
                       onClick={() => {
                         close();
                         if (currentId !== personalId) switchSpaceWindow(personalId);
-                        else if (!path || path === "/new") shellOpenRoute("/home");
+                        openSocialFor(personalId);
                       }}
                     >
                       <MistyMark className="size-6" />
                       <OverflowFadeText className="min-w-0 flex-1">Personal</OverflowFadeText>
-                      {personalId && modeForSpace ? (
-                        <Text tone="muted" size="meta">
-                          {modeForSpace(personalId)}
-                        </Text>
-                      ) : null}
                       <CountMark count={unread} label={`${unread} unread`} />
                       {personalMark?.state ? <StateMark kind={personalMark.state} /> : null}
                     </NavRow>

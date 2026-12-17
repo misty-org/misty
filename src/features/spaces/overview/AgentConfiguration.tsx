@@ -16,7 +16,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useSpaceHub } from "@/features/spaces/hub/hub_resources";
+import { useSpaceHub } from "@/features/spaces/agent_workspace/hub_resources";
 import {
   Mark,
   hasMark,

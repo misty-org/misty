@@ -16,7 +16,7 @@ import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import { useBottomBar } from "./bottom_bar_store";
 import { showFloatingTerminal } from "./floating_terminal_open";
 import { BottomBarModeContext } from "./bottom_bar_open_context";
-import { navigationKey, useNavigationOwner } from "./shell_modes";
+import { globalScopeKey, useNavigationOwner } from "./shell_modes";
 
 const layouts = createDeviceSettingMap<FloatingTerminalLayout>({
   scope: "shell.floating-terminal-layout.v1",
@@ -47,7 +47,7 @@ export function FloatingTerminalStatus({
   const space = useWindowSpace();
   if (!navigation || navigation.mode === "terminal" || !account || (id && space?.id !== id))
     return null;
-  const scope = navigationKey(account, profile, windowId, id);
+  const scope = globalScopeKey(account, profile, windowId);
   return (
     <TerminalPopover
       key={scope}
@@ -56,7 +56,7 @@ export function FloatingTerminalStatus({
       barVisible={barVisible}
       onExpand={() => {
         navigation.terminalHandoff?.carry();
-        navigation.switchMode("terminal");
+        navigation.openSurface("terminal");
       }}
     />
   );

@@ -47,7 +47,7 @@ const { BottomBarModeContext } = await import("./bottom_bar_open_context");
 function show(mode: "workbench" | "terminal" | "humans" = "humans") {
   return render(
     <TooltipProvider>
-      <BottomBarModeContext.Provider value={{ mode, switchMode: vi.fn() }}>
+      <BottomBarModeContext.Provider value={{ mode, openSurface: vi.fn() }}>
         <WorkspaceBottomBar gridColumn={2} onOpen={(view) => opened.push(view)} />
       </BottomBarModeContext.Provider>
     </TooltipProvider>,

@@ -23,7 +23,7 @@ import { receiveTerminalState } from "@/features/agents/context-panel/terminal/t
 import { ContinueInWorkbench } from "./ContinueInWorkbench";
 import { BottomBarModeContext } from "./bottom_bar_open_context";
 import { FloatingTerminalStatus } from "./FloatingTerminalStatus";
-import { navigationKey } from "./shell_modes";
+import { globalScopeKey } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 
 // Real mode navigation, Workbench title bar, shell tabs and Herdr selections.
@@ -53,7 +53,7 @@ vi.mock("@/features/spaces", () => ({
 
 const workspace = useWorkspaceStore.getState;
 const active = () => activeLayoutView(workspace().layout);
-const scope = navigationKey("account", "profile", "window", "alpha");
+const scope = globalScopeKey("account", "profile", "window");
 const button = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const radio = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
@@ -62,8 +62,8 @@ function Shell() {
   return (
     <TooltipProvider>
       <BottomBarModeContext.Provider value={navigation}>
-        <Button onClick={() => navigation.switchMode("workbench")}>Workbench</Button>
-        <Button onClick={() => navigation.switchMode("terminal")}>Terminal mode</Button>
+        <Button onClick={() => navigation.openSurface("workbench")}>Workbench</Button>
+        <Button onClick={() => navigation.openSurface("terminal")}>Terminal mode</Button>
         {navigation.terminalFocused && (
           <ModeTerminal
             scope={navigation.scope}
@@ -85,7 +85,7 @@ beforeEach(() => {
   workspace().reset();
   switchSpaceWindow("alpha");
   stop = startWorkspaceSides();
-  workspace().addSurface(workspaceSurfaceFromRoute("/spaces/alpha/workbench")!);
+  workspace().addSurface(workspaceSurfaceFromRoute("/home/workbench")!);
 });
 afterEach(() => {
   cleanup();
@@ -172,16 +172,7 @@ it("starts one private Herdr client from Workbench and preserves its detach acro
   expect(screen.getByRole("dialog", { name: "Local terminal" })).toBeTruthy();
   await screen.findByText("Attached to " + id);
   act(() => switchSpaceWindow("beta"));
-  expect(screen.queryByText(/Attached to/)).toBeNull();
-  api.modeTabs.mockResolvedValue([]);
-  button("Workbench");
-  expect(screen.queryByRole("dialog", { name: "Local terminal" })).toBeNull();
-  button("Show floating terminal");
-  expect(screen.queryByText(/Attached to/)).toBeNull();
-  expect(screen.getByRole("radio", { name: "Shells", checked: true })).toBeTruthy();
-  expect(api.modeTabs).toHaveBeenLastCalledWith(
-    navigationKey("account", "profile", "window", "beta"),
-  );
+  await screen.findByText("Attached to " + id);
   expect(api.open).toHaveBeenCalledOnce();
   expect(api.close).not.toHaveBeenCalled();
   expect(api.pick).not.toHaveBeenCalled();

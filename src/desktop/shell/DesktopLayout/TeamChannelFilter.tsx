@@ -52,6 +52,7 @@ export function TeamChannelFilter({
   const accessible = filtered
     ? [...layout.loose, ...layout.categories.flatMap((group) => group.channels)].filter(
         (channel) =>
+          channel.kind !== "agent" &&
           channel.readable !== false &&
           !channel.archived_at &&
           (!channel.space_id || channel.space_id === space.id),

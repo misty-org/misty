@@ -11,7 +11,7 @@ import {
 import { useAccountDirectory } from "@/features/spaces/messages";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import { BottomBarModeContext, useBottomBarOpen } from "./bottom_bar_open_context";
-import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
+import { globalPagePath, globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { revealDestination } from "./use_shell_navigation";
 
 export function TerminalStatus() {
@@ -21,7 +21,7 @@ export function TerminalStatus() {
     <TerminalToggle
       terminal={navigation.mode === "terminal"}
       toggle={() =>
-        navigation.switchMode(navigation.mode === "terminal" ? "workbench" : "terminal")
+        navigation.openSurface(navigation.mode === "terminal" ? "workbench" : "terminal")
       }
     />
   );
@@ -29,9 +29,8 @@ export function TerminalStatus() {
 
 function TerminalToggle({ terminal, toggle }: { terminal: boolean; toggle(): void }) {
   const { account, profile, windowId } = useNavigationOwner();
-  const id = useSpaceWindowStore((s) => s.identity.spaceId);
-  const { tabs } = useModeTerminalTabs(navigationKey(account, profile, windowId, id));
-  const action = terminal ? "Return to Studio" : "Switch to Shell";
+  const { tabs } = useModeTerminalTabs(globalScopeKey(account, profile, windowId));
+  const action = terminal ? "Return to Work" : "Switch to Shell";
   const Icon = terminal ? PanelsTopLeft : SquareTerminal;
   return tabs.length ? (
     <Button
@@ -84,7 +83,7 @@ export function ActivityStatus() {
   const open = useBottomBarOpen();
   const count = useShellUnread();
   if (id && space?.id !== id) return null;
-  const show = () => revealDestination(localPagePath(id, "activity"), open);
+  const show = () => revealDestination(globalPagePath("activity"), open);
   return count ? (
     <Button
       onClick={show}

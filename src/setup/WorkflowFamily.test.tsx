@@ -2,7 +2,7 @@ import { createRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { workflowFamilyPort } from "@/shared/lib/workflow_family_port";
-import { readWorkflowFamily } from "@/features/spaces/hub/workflow_family";
+import { readWorkflowFamily } from "@/features/spaces/agent_workspace/workflow_family";
 import { useWorkflowTasks } from "@/features/agents/context-panel/panes/WorkflowTasks";
 import { SideChatAccess } from "@/features/agents/conversations/view/side_chat_drafts";
 import { TaskParentContext, useSideThread } from "@/features/agents/conversations/view/side_thread";

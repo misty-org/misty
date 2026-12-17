@@ -7,7 +7,7 @@ export const BottomBarModeContext = createContext<{
   mode: ShellMode;
   terminalHandoff?: TerminalHandoff;
   terminalTitle?: HTMLElement | null;
-  switchMode(mode: ShellMode): void;
+  openSurface(target: ShellMode): void;
 } | null>(null);
 
 export const BottomBarOpenContext = createContext<(view: WorkspaceView) => void>(() => {});

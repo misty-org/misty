@@ -7,15 +7,15 @@ import { spaceCoreEvent } from "@/features/spaces/list/apply_realtime_event";
 import { useSpaceResource } from "@/features/spaces/api/space_resource";
 import { useSpaceConversationList } from "@/features/spaces/chat/space_conversations_resource";
 import { conversationPath } from "@/features/spaces/chat/chat_route";
-import { hubAPI } from "@/features/spaces/hub/hub_api";
-import { syncHubAgent } from "@/features/spaces/hub/hub_channel";
-import { setSpaceHub, useSpaceHub } from "@/features/spaces/hub/hub_resources";
-import { HubComputers } from "@/features/spaces/hub/HubComputers";
-import { HubMemorySection } from "@/features/spaces/hub/HubMemorySection";
-import { HubSkillsSection } from "@/features/spaces/hub/HubSkillsSection";
-import { HubWorkflowsPanel } from "@/features/spaces/hub/HubWorkflowsPanel";
-import { WorkbenchThreadsPage } from "@/features/spaces/hub/WorkbenchThreadsPage";
-import { useHubThreads } from "@/features/spaces/hub/hub_live";
+import { hubAPI } from "@/features/spaces/agent_workspace/hub_api";
+import { syncHubAgent } from "@/features/spaces/agent_workspace/hub_channel";
+import { setSpaceHub, useSpaceHub } from "@/features/spaces/agent_workspace/hub_resources";
+import { HubComputers } from "@/features/spaces/agent_workspace/HubComputers";
+import { HubMemorySection } from "@/features/spaces/agent_workspace/HubMemorySection";
+import { HubSkillsSection } from "@/features/spaces/agent_workspace/HubSkillsSection";
+import { HubWorkflowsPanel } from "@/features/spaces/agent_workspace/HubWorkflowsPanel";
+import { WorkbenchThreadsPage } from "@/features/spaces/agent_workspace/WorkbenchThreadsPage";
+import { useHubThreads } from "@/features/spaces/agent_workspace/hub_live";
 type AgentSection = "Threads" | "Devices" | "Skills" | "Memory" | "Workflows" | "Connections";
 
 function Memory({ spaceId }: { spaceId: string }) {

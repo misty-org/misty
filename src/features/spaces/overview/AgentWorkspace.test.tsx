@@ -10,10 +10,10 @@ vi.mock("@/features/agents", () => ({
   usePersonalAgentsStore: () => [],
   fromSpace: (agent: unknown) => agent,
 }));
-vi.mock("@/features/spaces/hub/hub_resources", () => ({
+vi.mock("@/features/spaces/agent_workspace/hub_resources", () => ({
   useSpaceHub: () => ({ data: { conversation_id: "main-channel", skills: [] } }),
 }));
-vi.mock("@/features/spaces/hub/hub_channel", () => ({ syncHubAgent: vi.fn() }));
+vi.mock("@/features/spaces/agent_workspace/hub_channel", () => ({ syncHubAgent: vi.fn() }));
 vi.mock("@/features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ assistantChannel }: { assistantChannel: string }) => (
     <div>{assistantChannel}</div>

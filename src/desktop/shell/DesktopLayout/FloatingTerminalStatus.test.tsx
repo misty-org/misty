@@ -40,12 +40,13 @@ vi.mock("@/features/settings", () => {
 vi.mock("./shell_modes", () => ({
   useNavigationOwner: () => ({ account: "owner", profile: "one", windowId: "main" }),
   navigationKey: (...parts: string[]) => parts.join("-"),
+  globalScopeKey: (a: string, p: string, w: string) => [a, p, w, state.id].join("-"),
 }));
 
 function status(mode: "workbench" | "terminal" | "humans" = "workbench") {
   return (
     <TooltipProvider>
-      <BottomBarModeContext.Provider value={{ mode, switchMode: state.mode }}>
+      <BottomBarModeContext.Provider value={{ mode, openSurface: state.mode }}>
         <FloatingTerminalStatus />
       </BottomBarModeContext.Provider>
     </TooltipProvider>
@@ -104,7 +105,7 @@ it("counts waiting panes even when they share one terminal tab", () => {
 
 it("keeps keyboard access with the whole footer hidden outside Shell mode", async () => {
   const view = render(
-    <BottomBarModeContext.Provider value={{ mode: "workbench", switchMode: state.mode }}>
+    <BottomBarModeContext.Provider value={{ mode: "workbench", openSurface: state.mode }}>
       <HiddenFloatingTerminal statusVisible={false} />
     </BottomBarModeContext.Provider>,
   );
@@ -163,7 +164,7 @@ it("keeps a detached button when the footer is hidden, without moving it into an
   state.id = "detached";
   view.rerender(
     <TooltipProvider>
-      <BottomBarModeContext.Provider value={{ mode: "workbench", switchMode: state.mode }}>
+      <BottomBarModeContext.Provider value={{ mode: "workbench", openSurface: state.mode }}>
         <HiddenFloatingTerminal statusVisible={false} />
       </BottomBarModeContext.Provider>
     </TooltipProvider>,

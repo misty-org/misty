@@ -12,7 +12,7 @@ const host = vi.hoisted(() => ({
   channels: {} as Record<string, unknown>,
   threads: {} as Record<string, unknown>,
   conversations: [] as unknown[],
-  switchMode: vi.fn(),
+  openSurface: vi.fn(),
   reveal: vi.fn(),
   desktop: true,
   space: "one",
@@ -50,6 +50,8 @@ vi.mock("@/features/app-windows", () => ({
 vi.mock("./shell_modes", () => ({
   useNavigationOwner: () => ({ account: "alice", profile: "p", windowId: "w" }),
   navigationKey: (...args: unknown[]) => JSON.stringify(args),
+  globalScopeKey: (a: string, p: string, w: string) => JSON.stringify([a, p, w, host.space]),
+  globalPagePath: (route: string) => `/spaces/${host.space}/${route}`,
   localPagePath: (id: string, route: string) => `/spaces/${id}/${route}`,
 }));
 import { AgentDashboardContext, BottomBarModeContext } from "./bottom_bar_open_context";
@@ -115,7 +117,7 @@ describe("local host status", () => {
     };
     host.sessions.mockResolvedValue([session]);
     const show = () => (
-      <BottomBarModeContext.Provider value={{ mode: "workbench", switchMode: host.switchMode }}>
+      <BottomBarModeContext.Provider value={{ mode: "workbench", openSurface: host.openSurface }}>
         <ResourceStatus />
       </BottomBarModeContext.Provider>
     );
@@ -126,7 +128,7 @@ describe("local host status", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Open Shell in Terminal" }));
     };
     await select();
-    await waitFor(() => expect(host.switchMode).toHaveBeenCalledWith("terminal"));
+    await waitFor(() => expect(host.openSurface).toHaveBeenCalledWith("terminal"));
     expect(host.control).toHaveBeenCalledWith(
       '["alice","p","w","one"]',
       session,
@@ -144,7 +146,7 @@ describe("local host status", () => {
     expect(active()).toBe(false);
     expect(host.sessions.mock.lastCall).toEqual(['["alice","p","w","two"]']);
     expect(screen.queryByText("Shell")).toBeNull();
-    expect(host.switchMode).toHaveBeenCalledTimes(1);
+    expect(host.openSurface).toHaveBeenCalledTimes(1);
   });
 
   it("renders real host usage and refreshes from the popover", async () => {
@@ -271,7 +273,7 @@ it("jumps to locally running, readable agent threads without exposing other peop
   sample("Human chat", {}, { kind: "text" });
   sample("Moved", {}, {}, { channelId: "missing" });
   render(
-    <BottomBarModeContext.Provider value={{ mode: "workbench", switchMode: host.switchMode }}>
+    <BottomBarModeContext.Provider value={{ mode: "workbench", openSurface: host.openSurface }}>
       <ResourceStatus />
     </BottomBarModeContext.Provider>,
   );

@@ -32,12 +32,12 @@ export function ModeSidebarHeader({
       start={
         spaceSwitcher ?? (
           <Text weight="semibold" size="control" className="pl-(--ui-control-inset)">
-            {!space || space.is_personal ? "Personal" : space.name}
+            {workbench ? "Work" : !space || space.is_personal ? "Personal" : space.name}
           </Text>
         )
       }
     >
-      {space && !space.is_personal && <SpaceSelector space={space} compact />}
+      {!workbench && space && !space.is_personal && <SpaceSelector space={space} compact />}
     </FramedBar>
   );
   if (workbench) return bar;

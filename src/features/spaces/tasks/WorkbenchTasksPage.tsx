@@ -1,6 +1,6 @@
 // Adapted from Orca task-page/SourceBar, RepositoryScope and ListChrome.
 // Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CircleDot, Plus, RefreshCw } from "lucide-react";
 import {
   Button,
@@ -17,9 +17,12 @@ import {
   taskStatusName,
 } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { ProjectRepositoryViews, type StartRepositoryWorkspace } from "./ProjectRepositoryViews";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { spaceTasksPath } from "./tasks_route";
+import { tasksAPI } from "./tasks_api";
+import type { SpaceProject, SpaceTask } from "./task_types";
 import { useTasksData } from "./use_tasks";
 import { useProjectRepositoryStore } from "./project_repository_store";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
@@ -29,12 +32,7 @@ function open(spaceId: string, query: Record<string, string>) {
 }
 
 type Source = "misty" | "issues" | "prs";
-export function WorkbenchTasksPage({
-  spaceId,
-  workspaceFor,
-  startRepositoryWorkspace,
-  onExternalIssues,
-}: {
+type WorkbenchTasksProps = {
   spaceId: string;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
   onExternalIssues?(): void;
@@ -44,7 +42,234 @@ export function WorkbenchTasksPage({
     key: string;
     title: string;
   }): WorkbenchItem["workspace"];
-}) {
+};
+
+function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "spaceId">) {
+  const spaces = useSpacesStore((s) => s.spaces);
+  const [spaceFilter, setSpaceFilter] = useState("");
+  const [source, setSource] = useState<Source>("misty");
+  const [refresh, setRefresh] = useState(0);
+  const [state, setState] = useState<{
+    ready: boolean;
+    error: boolean;
+    projects: SpaceProject[];
+    tasks: SpaceTask[];
+  }>({ ready: false, error: false, projects: [], tasks: [] });
+  const ids = spaces.map((s) => s.id).join(",");
+
+  useEffect(() => {
+    let active = true;
+    const list = spaces.filter((s) => !spaceFilter || s.id === spaceFilter);
+    if (!list.length) {
+      setState({ ready: true, error: false, projects: [], tasks: [] });
+      return;
+    }
+    setState((prev) => ({ ...prev, error: false }));
+    void Promise.all(
+      list.map(async (space) => {
+        const [projRes, taskRes] = await Promise.all([
+          tasksAPI.projects(space.id),
+          tasksAPI.openTasks(space.id),
+        ]);
+        return { projects: projRes.projects ?? [], tasks: taskRes.tasks ?? [] };
+      }),
+    )
+      .then((results) => {
+        if (!active) return;
+        setState({
+          ready: true,
+          error: false,
+          projects: results.flatMap((r) => r.projects).filter((p) => !p.archived_at),
+          tasks: results.flatMap((r) => r.tasks).filter((t) => !t.archived_at),
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setState((prev) => ({ ...prev, ready: true, error: true }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [ids, spaceFilter, refresh]);
+
+  const personal = spaces.find((s) => s.is_personal) ?? spaces[0];
+  if (spaceFilter) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex items-center gap-2 px-4 pt-3">
+          <OptionSelect
+            aria-label="Space"
+            value={spaceFilter}
+            onValueChange={setSpaceFilter}
+            options={[
+              { value: "", label: "All Spaces" },
+              ...spaces.map((s) => ({ value: s.id, label: s.is_personal ? "Personal" : s.name })),
+            ]}
+          />
+        </div>
+        <SingleSpaceWorkbenchTasksPage {...props} spaceId={spaceFilter} />
+      </div>
+    );
+  }
+  const spaceNames = new Map(spaces.map((s) => [s.id, s.is_personal ? "Personal" : s.name]));
+  const projectNames = new Map(state.projects.map((p) => [p.id, p.name]));
+  const trackerSpace = personal?.id ?? "";
+  return (
+    <main
+      aria-label="Tasks"
+      className="@container/tasks flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <Text size="page" weight="semibold" className="mr-auto min-w-0">
+          Tasks
+        </Text>
+        <ActionBar
+          label="Task actions"
+          width="content"
+          items={[
+            {
+              id: "refresh",
+              label: "Refresh tasks",
+              icon: RefreshCw,
+              priority: 1,
+              onSelect: () => setRefresh((v) => v + 1),
+            },
+            ...(props.onExternalIssues
+              ? [
+                  {
+                    id: "trackers",
+                    label: "Linear and Jira issues",
+                    icon: CircleDot,
+                    priority: 0,
+                    onSelect: props.onExternalIssues,
+                  },
+                ]
+              : []),
+            ...(personal
+              ? [
+                  {
+                    id: "create",
+                    label: "New board",
+                    icon: Plus,
+                    priority: 2,
+                    variant: "primary" as const,
+                    onSelect: () => open(personal.id, { newProject: "1" }),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @lg/tasks:grid-cols-2">
+        <ChoiceGroup
+          fill
+          label="Task source"
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: "misty", label: "Misty" },
+            { value: "issues", label: "Issues" },
+            { value: "prs", label: "Pull requests" },
+          ]}
+        />
+        <OptionSelect
+          aria-label="Space"
+          value={spaceFilter}
+          onValueChange={setSpaceFilter}
+          options={[
+            { value: "", label: "All Spaces" },
+            ...spaces.map((s) => ({ value: s.id, label: s.is_personal ? "Personal" : s.name })),
+          ]}
+        />
+      </div>
+      {state.error ? (
+        <ErrorState
+          title="Couldn’t load tasks"
+          action={{ label: "Retry", onClick: () => setRefresh((v) => v + 1) }}
+        />
+      ) : !state.ready ? (
+        <PaneLoading label="Loading tasks" />
+      ) : source === "misty" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <WorkbenchItems
+            label="tasks"
+            dateHeading="Updated"
+            empty="No open tasks"
+            rows={state.tasks.map((item) => ({
+              id: item.id,
+              name: item.title,
+              icon: <TaskStatusMark status={item.status} bare />,
+              status: taskStatusName(item.status),
+              subtitle: [
+                item.key,
+                projectNames.get(item.project_id),
+                spaceNames.get(item.space_id),
+              ]
+                .filter(Boolean)
+                .join(" — "),
+              keywords: item.description,
+              facets: {
+                Priority: taskPriorityName(item.priority),
+                Assignment: item.assignee_agent_id
+                  ? "Agent"
+                  : item.assignee_user_id
+                    ? "Person"
+                    : "Unassigned",
+              },
+              timestamp: Date.parse(item.updated_at),
+              dateLabel: new Date(item.updated_at).toLocaleDateString(),
+              onOpen: () => open(item.space_id, { task: item.id }),
+              workspace: props.workspaceFor?.({
+                id: item.id,
+                projectId: item.project_id,
+                key: item.key,
+                title: item.title,
+              }),
+            }))}
+          />
+        </div>
+      ) : trackerSpace && state.projects.length > 0 ? (
+        <WorkbenchTrackerInbox
+          spaceId={trackerSpace}
+          projects={state.projects.filter((p) => p.repository_url)}
+          source={source}
+          refresh={refresh}
+          onProject={(pid) => {
+            const match = state.projects.find((p) => p.id === pid);
+            if (match) setSpaceFilter(match.space_id);
+          }}
+          renderDetail={(current, detail) => (
+            <ProjectRepositoryViews
+              spaceId={current.space_id}
+              project={current}
+              surface={source}
+              initialItem={detail}
+              startRepositoryWorkspace={props.startRepositoryWorkspace}
+              onOpenSettings={() =>
+                open(current.space_id, { project: current.id, surface: "settings" })
+              }
+              onTaskCreated={(id) => open(current.space_id, { task: id })}
+            />
+          )}
+        />
+      ) : (
+        <Text wrap>Select a Space or link a repository to view issues and pull requests.</Text>
+      )}
+    </main>
+  );
+}
+
+export function WorkbenchTasksPage(props: WorkbenchTasksProps) {
+  if (!props.spaceId) return <GlobalWorkbenchTasksPage {...props} />;
+  return <SingleSpaceWorkbenchTasksPage {...props} />;
+}
+
+function SingleSpaceWorkbenchTasksPage({
+  spaceId,
+  workspaceFor,
+  startRepositoryWorkspace,
+  onExternalIssues,
+}: WorkbenchTasksProps) {
   const [source, setSource] = useState<Source>("misty");
   const [scope, setScope] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);

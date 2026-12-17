@@ -6,7 +6,7 @@ import { useSpaceWindowStore, type WorkspaceView } from "@/features/app-windows"
 import { cn, inwardSide, OverlaySideProvider, PaneFrame, Surface } from "@misty/ui";
 import { useSpaceMentionCounting } from "./attention";
 import { SpaceNavigator } from "./SpaceNavigator";
-import { ModeSidebarHeader, TerminalSessions, WorkbenchViews } from "./ModeSidebar";
+import { ModeSidebarHeader, WorkbenchViews } from "./ModeSidebar";
 import type { ShellMode } from "./shell_modes";
 
 export function WorkspaceSidebar(props: {
@@ -49,14 +49,12 @@ export function WorkspaceSidebar(props: {
             )}
           >
             <ModeSidebarHeader spaceSwitcher={props.spaceSwitcher} workbench={workbench} />
-            {props.mode === "terminal" ? (
-              <TerminalSessions onOpen={props.onOpen} />
-            ) : home && workbench ? (
+            {workbench ? (
               <WorkbenchViews onOpen={props.onOpen} />
             ) : home ? (
               <PersonalSidebar onOpen={props.onOpen} />
             ) : (
-              <SpaceNavigator mode={props.mode} onOpen={props.onOpen} />
+              <SpaceNavigator mode="humans" onOpen={props.onOpen} />
             )}
             {props.footer ? (
               <div className="flex flex-none flex-col gap-1.5 px-2 pb-2 empty:hidden">

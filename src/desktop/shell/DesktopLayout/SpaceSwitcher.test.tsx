@@ -50,6 +50,11 @@ vi.mock("@/features/shortcuts", () => ({
   },
 }));
 vi.mock("./attention", () => ({ useAttentionCounts: () => world.counts }));
+vi.mock("./shell_modes", () => ({
+  lastSocialSection: { get: () => undefined },
+  socialSectionKey: (_a: string, _p: string, s: string | null) => s ?? "personal",
+  useNavigationOwner: () => ({ account: "me", profile: "personal", windowId: "w" }),
+}));
 vi.mock("@/shell/shell_navigation_port", () => ({
   useShellActiveSpace: () => world.spaces.find((s) => s.id === world.current),
   useShellFocusedRoute: () => world.route,
@@ -62,7 +67,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 function show() {
   return render(
     <TooltipProvider>
-      <SpaceSwitcher modeForSpace={(id) => (id === "work" ? "Code" : "Misty")} />
+      <SpaceSwitcher />
     </TooltipProvider>,
   );
 }
@@ -119,14 +124,15 @@ describe("Space switcher", () => {
     expect(screen.queryByText("Engineering")).toBeNull();
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "  ENGIN " } });
-    expect(within(button("Engineering")).getByText("Code")).toBeTruthy();
+    expect(button("Engineering")).toBeTruthy();
     expect(screen.queryByText("Personal")).toBeNull();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(world.switchTo).toHaveBeenCalledWith("work");
+    expect(world.openRoute).toHaveBeenCalledWith("/spaces/work/chat");
     expect(useSpaceSwitcher.getState().open).toBe(false);
     expect(useSpaceRailGroups.getState().value.groups[0]?.expanded).toBe(false);
   });
-  it("preserves active views and follows saved order with arrow keys", () => {
+  it("opens Chats for picked Spaces and follows saved order with arrow keys", () => {
     show();
     fireEvent.click(button("Switch Space, Design"));
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
@@ -135,12 +141,13 @@ describe("Space switcher", () => {
     expect(document.activeElement).toBe(button("Club"));
     fireEvent.click(button("Design"));
     expect(world.switchTo).not.toHaveBeenCalled();
-    expect(world.openRoute).not.toHaveBeenCalled();
+    expect(world.openRoute).toHaveBeenCalledWith("/spaces/team/chat");
     fireEvent.click(button("Switch Space, Design"));
     fireEvent.click(button("Personal"));
     expect(world.switchTo).toHaveBeenCalledWith("local");
+    expect(world.openRoute).toHaveBeenCalledWith("/home/friends");
   });
-  it("only opens the default destination for an empty tab", () => {
+  it("opens Chats when picking the active Space on an empty tab", () => {
     world.route = "/new?blank=1";
     show();
     act(() => world.shortcut());
