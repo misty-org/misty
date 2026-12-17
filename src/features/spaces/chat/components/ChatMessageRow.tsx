@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import { Copy, MessagesSquare, Pencil, RefreshCw, Reply, SmilePlus, Trash2 } from "lucide-react";
 import {
   AddReactionButton,
+  Badge,
   ChannelMessage,
   ChannelMessageText,
   ChannelReactions,
@@ -42,6 +43,11 @@ const fullDateTime = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
   second: "2-digit",
 });
+
+export function agentOwnerBadgeText(message: SpaceMessage): string {
+  const owner = message.sender?.run_by_name?.trim();
+  return owner ? `@${owner}'s agent` : "Agent";
+}
 
 export interface RowProps {
   message: SpaceMessage;
@@ -235,6 +241,9 @@ function MessageRowView({
       id={`message-${message.id}`}
       data-message-id={message.id}
       name={agentGone ? `${message.sender_name} (no longer here)` : message.sender_name}
+      badge={
+        message.sender_kind === "agent" ? <Badge>{agentOwnerBadgeText(message)}</Badge> : undefined
+      }
       color={color}
       grouped={grouped}
       avatar={

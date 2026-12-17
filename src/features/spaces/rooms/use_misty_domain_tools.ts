@@ -34,6 +34,11 @@ import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { agentOfRun } from "@/features/spaces/apps/app_agents";
 import { hubRunContext } from "@/features/spaces/agent_workspace/hub_orchestrator";
 import {
+  isOfficeAgentDomain,
+  isOfficeMutatingAction,
+  publishOfficeEditEvent,
+} from "./office_agent_sync";
+import {
   registerStandbyTools,
   serveAppTools,
   unregisterStandbyTools,
@@ -249,7 +254,7 @@ export function useMistyDomainTools(spaceId: string | undefined) {
     if (!spaceId) return undefined;
     const lifetime = new AbortController();
     const stopServing = serveAppTools();
-    const defs = router.tools();
+    const defs = router.tools().filter((d) => d.name !== "orchestration");
     const handlers: Record<string, LocalToolHandler> = {};
 
     for (const def of defs) {
@@ -276,7 +281,7 @@ export function useMistyDomainTools(spaceId: string | undefined) {
         });
         const hub = agent ? await hubRunContext(spaceId, agent.id, def.name, input) : null;
         current();
-        return router.call(def.name, input, {
+        const result = await router.call(def.name, input, {
           ...(hub ? { orchestrator: hub } : {}),
           spaceId,
           agent,
@@ -291,6 +296,23 @@ export function useMistyDomainTools(spaceId: string | undefined) {
             whiteboard: createWhiteboardRouterHandler(runId),
           },
         });
+        if (!result.isError && isOfficeAgentDomain(def.name) && isOfficeMutatingAction(def.name, action)) {
+          const artifactId =
+            typeof input.document === "string"
+              ? input.document
+              : typeof input.artifactId === "string"
+                ? input.artifactId
+                : undefined;
+          publishOfficeEditEvent({
+            spaceId,
+            domain: def.name,
+            artifactId,
+            action,
+            runId,
+            timestamp: Date.now(),
+          });
+        }
+        return result;
       };
     }
 

@@ -34,7 +34,12 @@ export function useChatSuggestions(options: {
         label: member.name,
         detail: member.email,
       }));
-    const agents: ChatComposerSuggestion[] = (options.agents ?? []).map((agent) => ({
+    const agents: ChatComposerSuggestion[] = (options.agents ?? [])
+      .filter((agent) =>
+        Boolean(currentUserId) &&
+        (!agent.owner_user_id || agent.owner_user_id === currentUserId),
+      )
+      .map((agent) => ({
       kind: "agent",
       id: agent.agent_id,
       label: agent.agent_name,
