@@ -80,6 +80,9 @@ for (const engine of [webkit, chromium]) {
               document.body.dataset.selected = "";
               document.documentElement.dataset.theme = hidden ? "light" : "dark";
               document
+                .querySelector('[data-slot="app-workspace-shell"]')
+                .toggleAttribute("data-rail-auto-hide", hidden);
+              document
                 .querySelector(".misty-sidebar-drawer")
                 .toggleAttribute("data-app-rail-auto-hide", hidden);
               // Let the viewport and rail styles settle before reading the tab anchor.

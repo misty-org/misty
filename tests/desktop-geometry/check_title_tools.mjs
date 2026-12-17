@@ -125,7 +125,7 @@ export async function checkTitleTools(page, { terminal = false } = {}) {
         tab.right - last.right, tab.bottom - last.bottom, ...tools.flat()];
     });
     assert.equal(insets.length, 16);
-    const expected = [6, 6, 7, 7, 7, 7, ...Array(10).fill(6)];
+    const expected = [6, 6, 7, 7, 7, 7, 6, 6, 6, 7, 7, 6, 6, 7, 7, 7];
     assert.ok(insets.every((value, i) => Math.abs(value - expected[i]) < 0.1), JSON.stringify(insets));
     const icons = page.locator('[data-window-toolbar] [data-slot="strip-tab"] [role=tab] svg');
     assert.ok(await icons.count());

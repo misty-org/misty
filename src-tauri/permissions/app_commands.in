@@ -118,6 +118,8 @@
     "browser_webviews_set_pointer_tracking",
     "canvas_export_diagram",
     "canvas_export_docx",
+    "canvas_export_markdown",
+    "canvas_export_ocanvas",
     "canvas_history_diff",
     "canvas_history_restore",
     "canvas_import_diagram",

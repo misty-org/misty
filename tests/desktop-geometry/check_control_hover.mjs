@@ -220,7 +220,7 @@ export async function checkControlHover(browser, css, script) {
       const clear = bar.getByRole("button", { name: "Clear search" });
       const filter = bar.getByRole("button", { name: "Filter and sort" });
       for (const action of [clear, filter])
-        assert.equal((await action.locator("svg").boundingBox()).width, 14);
+        assert.equal((await action.locator("svg").boundingBox()).width, 16);
       const a = await clear.boundingBox();
       const b = await filter.boundingBox();
       assert.ok(a.x + a.width <= b.x + 0.1, JSON.stringify({ width, a, b }));

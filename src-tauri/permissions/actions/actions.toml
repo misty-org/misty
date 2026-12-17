@@ -455,6 +455,8 @@ permissions = [
   "allow-canvas-import-diagram",
   "allow-canvas-export-diagram",
   "allow-canvas-export-docx",
+  "allow-canvas-export-markdown",
+  "allow-canvas-export-ocanvas",
   "allow-canvas-server-import",
   "allow-canvas-server-icon-upload",
   "allow-canvas-server-icon-change",

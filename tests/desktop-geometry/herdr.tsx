@@ -155,6 +155,7 @@ function HerdrFixture() {
         className="h-screen"
         style={metrics}
         data-shell-mode="terminal"
+        data-rail-only=""
         header={
           <>
             <PaneFrame data-shell-edge="" aria-hidden railSide={side} />

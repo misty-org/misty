@@ -92,7 +92,7 @@ export function StatusAttention() {
       <PopoverTrigger asChild>
         <Button
           variant="secondary"
-          className="rounded-full tabular-nums"
+          className="tabular-nums"
           icon={problem ? AlertCircle : alerts.length ? MessageSquareDot : Download}
           aria-label={`Review activity and updates, ${total} pending`}
         >

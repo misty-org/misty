@@ -57,21 +57,21 @@ export async function checkDensity(browser, css, script) {
       await check("[data-standard] > button", 13, "font", 2);
       await check(
         "[data-standard] > button > svg, [data-slot=search-field] > svg",
-        18,
+        16,
         "square",
         3,
       );
-      await check("[data-slot=select-trigger] svg", 18);
-      await check("[data-marks] > *", 18, "square", 6);
-      await check("[data-plates] > *", 18, "square", 4);
-      await check("[data-plates] [data-logo-plate]", 18, "square", 3);
-      await check("[data-marks] [data-slot=avatar] [data-mark]", 18);
-      await check("[data-slot=logo-row-logo] [data-mark]", 18);
+      await check("[data-slot=select-trigger] svg", 16);
+      await check("[data-marks] > *", 16, "square", 6);
+      await check("[data-plates] > *", 16, "square", 4);
+      await check("[data-plates] [data-logo-plate]", 16, "square", 3);
+      await check("[data-marks] [data-slot=avatar] [data-mark]", 16);
+      await check("[data-slot=logo-row-logo] [data-mark]", 16);
       await check("[data-nav-row]", 30, "height", 2);
       await check("[data-nav-row] [data-mark]", 30.8);
       await check("[data-slot=row-tools] button", 24, "height", 2);
       await check("[data-slot=row-tools] [data-icon-button]", 24);
-      await check("[data-slot=row-tools] button > svg", 18, "square", 2);
+      await check("[data-slot=row-tools] button > svg", 16, "square", 2);
       const padding = await page.locator("[data-slot=row-tools] [data-icon-button]").evaluate((button) => {
         const style = getComputedStyle(button);
         return [style.paddingLeft, style.paddingTop, style.paddingRight, style.paddingBottom];
@@ -93,13 +93,13 @@ export async function checkDensity(browser, css, script) {
       assert.ok(Math.abs(tint - 0.03) < 0.005, `Unexpected composer tint ${tint}`);
       await check("[data-slot=status-bar-surface]", 42, "height");
       await check("[data-slot=status-bar-surface] button:not([data-usage-refresh])", 30, "height", 3);
-      await check("[data-slot=status-bar-surface] button:not([data-usage-refresh]) > svg", 18, "square", 2);
+      await check("[data-slot=status-bar-surface] button:not([data-usage-refresh]) > svg", 16, "square", 2);
       if (width === 660) {
-        await check("[data-usage-trigger] [data-mark]", 18, "square", 2);
+        await check("[data-usage-trigger] [data-mark]", 16, "square", 2);
         const trigger = page.locator("[data-usage-trigger]");
         assert.match(await trigger.innerText(), /Used.*42%.*240 credits.*--/s);
         await check("[data-usage-refresh]", 30);
-        await check("[data-usage-refresh] svg", 18);
+        await check("[data-usage-refresh] svg", 16);
         await check("[data-usage-trigger]", 13, "font");
       }
       const controls = await page.locator(
@@ -113,7 +113,7 @@ export async function checkDensity(browser, css, script) {
       await page.getByRole("button", { name: "Actions" }).click();
       await page.getByRole("menuitem").waitFor();
       await check("[role=menuitem]", 30, "height");
-      await check("[role=menuitem] svg", 18);
+      await check("[role=menuitem] svg", 16);
       await page.keyboard.press("Escape");
       await page.getByRole("menuitem").waitFor({ state: "hidden" });
       assert.ok(

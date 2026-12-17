@@ -133,7 +133,16 @@ export async function checkBotTools(page) {
     assert.ok(style.group !== "rgba(0, 0, 0, 0)" && style.group !== "transparent", state);
     assert.deepEqual(style.layers, [], state + " should share a single row background");
     assert.equal(style.cover, false, state);
-    assert.deepEqual(style.controls, Array(4).fill([24, 24, 14, 14]), state);
+    assert.deepEqual(
+      style.controls,
+      [
+        [24, 24, 16, 16],
+        [24, 24, 16, 16],
+        [24, 24, 16, 16],
+        [24, 24, 14, 14],
+      ],
+      state,
+    );
     assert.equal(style.shown, "visible", state + JSON.stringify(style));
     assert.ok(style.gap >= -0.5, state + " tools must not obscure the label");
     return style.group;

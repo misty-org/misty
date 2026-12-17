@@ -67,7 +67,8 @@ export async function checkEditorDensity(browser, shellCSS) {
           document.querySelectorAll("[data-control-glyph], [data-source-size], [data-fixed]"),
           (node) => {
             const { width, height } = node.getBoundingClientRect();
-            const remSize = Number(node.dataset.sourceSize) || 18;
+            const remSize =
+              Number(node.dataset.sourceSize) || (node.classList.contains("rb-caret") ? 14 : 16);
             const expected = Number(node.dataset.fixed) || (remSize * size) / 16;
             return { width, height, expected, html: node.outerHTML };
           },
