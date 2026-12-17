@@ -67,6 +67,8 @@ import {
 } from "./catalog";
 import { useWorkspaceSessions, copySessionId } from "./use_workspace_sessions";
 import { sessionKey, rememberSession } from "./workspace_sessions";
+import { openWorktreeTab, totalWorktreeTabs, useWorktreeTabLayout } from "./workspace_tab_groups";
+import { WorkspaceTabGroupHost } from "./WorkspaceTabGroupHost";
 
 export function WorkspaceHome({
   scope,
@@ -209,6 +211,7 @@ function WorkspaceBody({
     };
   }, []);
   const { sessions, error, refresh, stop } = useWorkspaceSessions(scope, key);
+  const tabLayout = useWorktreeTabLayout(scope, entry.id);
   async function launch(action: "scratch" | "folder" | "project" | "review" | ResourceSession) {
     if (busy) return;
     setBusy(true);
@@ -253,23 +256,12 @@ function WorkspaceBody({
       }
     }
   }
-  const terminal = {
-    label: "New terminal",
-    icon: SquareTerminal,
-    disabled: busy,
-    onClick: () => void launch("scratch"),
-  };
-  const folder = {
-    label: "Open folder",
-    icon: FolderOpen,
-    disabled: busy,
-    onClick: () => void launch("folder"),
-  };
+  const terminal = { label: "New terminal", icon: SquareTerminal, disabled: busy, onClick: () => void launch("scratch") };
+  const folder = { label: "Open folder", icon: FolderOpen, disabled: busy, onClick: () => void launch("folder") };
   const agent = {
     label: "Choose an agent",
     icon: Bot,
-    onClick: () =>
-      navigate(!space || space.is_personal ? "/home/agents" : spaceAgentsPath(space.id)),
+    onClick: () => navigate(!space || space.is_personal ? "/home/agents" : spaceAgentsPath(space.id)),
   };
   const edit = {
     label: "Edit workspace",
@@ -278,13 +270,7 @@ function WorkspaceBody({
   };
   const projectActions =
     project && space
-      ? [
-          {
-            label: "Open project",
-            icon: FolderGit2,
-            onClick: () => navigate(destination(space.id, project.id)),
-          },
-        ]
+      ? [{ label: "Open project", icon: FolderGit2, onClick: () => navigate(destination(space.id, project.id)) }]
       : [];
   if (explorer.request && explorer.viewId && !explorer.history)
     return <PaneLoading label="Restore workspace tabs" />;
@@ -354,18 +340,21 @@ function WorkspaceBody({
     );
   }
   if (preview.surface) return preview.surface;
-  const projectTerminal = {
-    label: bound ? "Open workspace terminal" : "Open project terminal",
-    icon: SquareTerminal,
-    disabled: busy || verified.busy,
-    onClick: () => void launch("project"),
-  };
-  const changes = {
-    label: "Review changes",
-    icon: FileDiff,
-    disabled: busy || verified.busy,
-    onClick: () => void launch("review"),
-  };
+  if (totalWorktreeTabs(tabLayout) > 0)
+    return (
+      <WorkspaceTabGroupHost
+        scope={scope}
+        workspaceId={entry.id}
+        workspaceName={entry.name}
+        layout={tabLayout}
+        onOpenExplorer={verified.folder ? () => explorer.browse() : undefined}
+        onOpenReview={verified.folder?.git ? () => void launch("review") : undefined}
+        onOpenTerminal={() => void launch("project")}
+        onOpenSimulator={simulator}
+      />
+    );
+  const projectTerminal = { label: bound ? "Open workspace terminal" : "Open project terminal", icon: SquareTerminal, disabled: busy || verified.busy, onClick: () => void launch("project") };
+  const changes = { label: "Review changes", icon: FileDiff, disabled: busy || verified.busy, onClick: () => void launch("review") };
   return (
     <>
       {shown && launchFolder && launchFolder === verified.folder?.path && (
@@ -434,6 +423,11 @@ function WorkspaceBody({
             : []),
           ...projectActions,
           ...(verified.folder || (!bound && projectCheckout) ? [agent, edit] : []),
+          {
+            label: "Open workspace tab",
+            icon: PanelsTopLeft,
+            onClick: () => openWorktreeTab(scope, entry.id, { kind: "terminal", title: "Terminal" }),
+          },
           {
             label: "Switch workspace",
             icon: PanelsTopLeft,

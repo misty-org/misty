@@ -20,10 +20,10 @@ import {
   useSpaceWindowStore,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { useWindowSpace, useProjectListResource } from "@/features/spaces";
+import { useProjectListResource } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { navigationKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { defaults, preferences } from "@/desktop/shell/DesktopLayout/workbench/preferences";
 import { revealDestination } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
 import {
@@ -44,17 +44,9 @@ type Open = (view: WorkspaceView) => void;
 export function WorkspaceCommands({ onOpen }: { onOpen: Open }) {
   const { account, profile, windowId } = useNavigationOwner();
   const identity = useSpaceWindowStore((s) => s.identity);
-  const space = useWindowSpace();
   const side = useWorkspaceStore((s) => s.side);
-  if (
-    !hasTauriInternals() ||
-    !identity ||
-    !account ||
-    side !== identity.key ||
-    (identity.spaceId && space?.id !== identity.spaceId)
-  )
-    return null;
-  const scope = navigationKey(account, profile, windowId, identity.spaceId);
+  if (!hasTauriInternals() || !identity || !account || side !== identity.key) return null;
+  const scope = globalScopeKey(account, profile, windowId);
   return (
     <WorkspaceCommandsInScope
       key={scope}
@@ -87,6 +79,9 @@ function WorkspaceCommandsInScope({
     };
   }, []);
   const [intent, setIntent] = useState<WorkspaceIntent>();
+  useEffect(() => {
+    setIntent(undefined);
+  }, [spaceId]);
   const boardOpen = intent?.kind === "board";
   useLayoutEffect(() => {
     useWorkspaceBoardButton.setState({ scope, open: boardOpen });
@@ -154,6 +149,10 @@ function WorkspaceCommandsInScope({
             setIntent(undefined);
             revealDestination(workspacePath(spaceId, next.id), onOpen);
           }
+          return;
+        }
+        if (next.kind === "inspector") {
+          setIntent(undefined);
           return;
         }
         setIntent((previous) =>
@@ -251,7 +250,10 @@ function WorkspaceCommandsInScope({
         active={activeId}
         pinned={sidebar.pinned}
         onOpen={visit}
-        onInspector={() => setIntent({ kind: "inspector", initialTab: "terminals" })}
+        onInspector={() => {
+          close();
+          requestWorkspace.run(scope, { kind: "inspector", initialTab: "terminals" });
+        }}
         onBoard={() => setIntent({ kind: "board" })}
         onClose={close}
       />

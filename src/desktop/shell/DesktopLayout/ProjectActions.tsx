@@ -246,24 +246,6 @@ export function ProjectActions(props: Props) {
     };
   }, [account, profile, spaceId, projectId, root, refresh]);
 
-  useEffect(() => {
-    if (!hasTauriInternals() || !root) {
-      setRepoCfg(null);
-      return;
-    }
-    let current = true;
-    void invoke<RepoScriptSummary | null>("project_misty_json_read", { folder: root })
-      .then((cfg) => {
-        if (current) setRepoCfg(cfg ?? null);
-      })
-      .catch(() => {
-        if (current) setRepoCfg(null);
-      });
-    return () => {
-      current = false;
-    };
-  }, [root, refresh]);
-
   async function authorized() {
     if (!active.current) return false;
     const folder = await readWorkspaceFolder(account, root).catch(() => undefined);
@@ -281,6 +263,12 @@ export function ProjectActions(props: Props) {
     try {
       if (!(await authorized())) return;
       const candidates = await importableActions(props);
+      if (hasTauriInternals() && root) {
+        const cfg = await invoke<RepoScriptSummary | null>("project_misty_json_read", {
+          folder: root,
+        }).catch(() => null);
+        if (active.current) setRepoCfg(cfg ?? null);
+      }
       if (active.current) setImports(candidates);
     } catch {
       if (active.current) setImports(null);

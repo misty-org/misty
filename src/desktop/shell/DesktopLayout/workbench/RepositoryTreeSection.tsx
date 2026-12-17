@@ -40,8 +40,10 @@ import {
   type WorkbenchSection,
 } from "@misty/ui";
 import { invoke } from "@/native/invoke";
+import { pickPaths } from "@/shared/lib/file_pick";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
+import { pickWorkspaceFolder, readWorkspaceFolder } from "./workspaces/workspace_folder";
 import {
   requestWorkspace,
   toggleSleepingWorkspaces,
@@ -70,15 +72,14 @@ export async function admitLocalFolder(account: string, scope: string, rawPath: 
   let canonical = path;
   if (hasTauriInternals() && account) {
     try {
-      const git = await invoke<{ repo_root?: string } | null>("host_git_info", {
-        account,
-        path,
-      });
-      if (git?.repo_root) {
-        isGit = true;
-        canonical = git.repo_root;
+      const folder = await readWorkspaceFolder(account, path);
+      canonical = folder.path;
+      isGit = Boolean(folder.git);
+    } catch (error) {
+      if (failureText(error) === "That path isn't in a linked folder.") {
+        notify({ message: "Use Add folder to grant Misty access to this folder." });
+        return undefined;
       }
-    } catch {
       isGit = false;
     }
   }
@@ -106,13 +107,13 @@ export function CloneRepositoryDialog({
     if (!trimmed || busy) return;
     setBusy(true);
     try {
-      const result = await invoke<{ path?: string; repo_root?: string }>("repository_clone", {
+      const result = await invoke<{ remote_key: string; path: string } | null>("repository_clone", {
         account,
         url: trimmed,
       });
-      const clonedPath = result?.repo_root || result?.path;
-      if (clonedPath) {
-        addLocalRepository(scope, { path: clonedPath, isGit: true });
+      if (!result) return;
+      if (result.path) {
+        addLocalRepository(scope, { path: result.path, isGit: true });
       }
       setUrl("");
       onCloned();
@@ -193,9 +194,14 @@ export function useRepositoryTreeSection({
   async function pickFolder() {
     if (!desktop) return;
     try {
-      const picked = await invoke<string | null>("repository_pick_clone", { account });
-      if (!picked) return;
-      await admitLocalFolder(account, scope, picked);
+      const folder = await pickWorkspaceFolder(
+        account,
+        null,
+        () => true,
+        "Choose a project folder",
+      );
+      if (!folder) return;
+      addLocalRepository(scope, { path: folder.path, isGit: Boolean(folder.git) });
       onRefreshTrees();
     } catch (error) {
       notify({ tone: "error", message: failureText(error) });
@@ -205,16 +211,19 @@ export function useRepositoryTreeSection({
   async function discoverNested() {
     if (!desktop) return;
     try {
-      const root = await invoke<string | null>("repository_pick_clone", { account });
+      const [root] = await pickPaths({
+        folders: true,
+        title: "Choose a folder to scan for Git repositories",
+      });
       if (!root) return;
-      const found = await invoke<Array<{ path: string; name?: string }>>(
+      const found = await invoke<Array<{ absolute_path: string; name?: string }>>(
         "repository_discover_repos",
-        { account, root },
+        { root },
       );
       let added = 0;
       for (const item of found ?? []) {
-        if (item?.path) {
-          addLocalRepository(scope, { path: item.path, name: item.name, isGit: true });
+        if (item?.absolute_path) {
+          addLocalRepository(scope, { path: item.absolute_path, name: item.name, isGit: true });
           added += 1;
         }
       }
@@ -340,7 +349,7 @@ export function useRepositoryTreeSection({
               requestWorkspace.run(scope, {
                 kind: "new",
                 folder: tree.path,
-                suggestedName: `${repo.name} · ${branch}`,
+                suggestedName: `${repo.name}, ${branch}`,
               });
             } else {
               void onVisitFolder(tree.path, !terminal);

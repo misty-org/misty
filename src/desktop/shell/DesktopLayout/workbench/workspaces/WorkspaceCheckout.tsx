@@ -9,7 +9,7 @@ import {
   useWorkspaceViewFocused,
   useWorkspaceViewId,
 } from "@/features/app-windows";
-import { navigationKey } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { globalScopeKey, navigationKey } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useFileTarget } from "./files/workspace_file_target";
 import { lastSegment, type WorkspaceFolder } from "./workspace_folder";
 
@@ -95,7 +95,8 @@ function CheckoutEditor({ folder, busy }: { folder: string; busy: boolean }) {
     !!(
       available &&
       useFileTarget.getState().source === source &&
-      navigationKey(source.account, currentProfile().id, currentWindowId(), space) === source.scope
+      (globalScopeKey(source.account, currentProfile().id, currentWindowId()) === source.scope ||
+        navigationKey(source.account, currentProfile().id, currentWindowId(), space) === source.scope)
     );
   const editor = useFavoriteEditor({
     account: source?.account ?? "",

@@ -1,5 +1,6 @@
 import {
   Button,
+  CodeBlock,
   Dialog,
   DialogBody,
   DialogContent,
@@ -37,14 +38,11 @@ export function ScriptTrustDialog({
         {prompt && (
           <DialogBody className="grid min-w-0 gap-3">
             <Text size="body" wrap>
-              Running <strong>{prompt.scriptName}</strong> from{" "}
-              <code>{prompt.file}</code> will execute a shell command inside{" "}
-              <code>{prompt.repoPath}</code>. Trust is re-checked whenever this file changes.
+              Running <strong>{prompt.scriptName}</strong> from {prompt.file} will execute a shell
+              command inside {prompt.repoPath}. Trust is re-checked whenever this file changes.
             </Text>
-            <pre className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-sunk)] px-3 py-2 font-mono text-[12px] text-[var(--fg)]">
-              {prompt.command}
-            </pre>
-            <Text size="meta" tone="muted" className="font-mono" wrap>
+            <CodeBlock code={prompt.command} wrap copy={false} />
+            <Text size="meta" tone="muted" wrap>
               SHA-256: {prompt.sha256.slice(0, 16)}…
             </Text>
           </DialogBody>
