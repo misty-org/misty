@@ -11,6 +11,8 @@ import { bundled, inspect, maxManifestBytes, type Release } from "./manifest";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "./mcp_directory";
 import { PluginPanelHost } from "./PluginPanelHost";
 import { PluginPhase4Sections } from "./PluginPhase4Sections";
+import { ExternalConnectorsComingSoon } from "./ExternalConnectorsComingSoon";
+import { HerdrPluginInstallDialog } from "./HerdrPluginInstallDialog";
 import { card, contributionDetails, label } from "./plugin_labels";
 import { SpaceBundleBanner } from "./SpaceBundleBanner";
 import { usePluginPanels, type PluginPanelEntry } from "./plugin_surfaces";
@@ -73,6 +75,7 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
   );
   const [review, setReview] = useState<Review>();
   const [unifiedReview, setUnifiedReview] = useState<UnifiedReviewTarget>();
+  const [installingHerdr, setInstallingHerdr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const catalog = new Map(bundled.map((r) => [r.key, r]));
@@ -230,6 +233,14 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
         {
           onToggleHost: (name, enabled) =>
             void runUnifiedAction(() => unified.toggleHostPlugin(name, enabled)),
+          onRemoveHost: async (name) => {
+            await runUnifiedAction(async () => {
+              await unified.uninstallHostPlugin(name);
+              setUnifiedReview(undefined);
+            });
+          },
+          onUpdateHost: (plugin) =>
+            void runUnifiedAction(() => unified.installHostPlugin(plugin.source, plugin.name)),
           onConnectMcp: (entry) => void runUnifiedAction(() => unified.connectRemoteMcp(entry)),
           onDisconnectMcp: (id) => unified.disconnectRemoteMcp(id),
         },
@@ -322,7 +333,19 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
             if (remote) void fetchCatalog();
           }}
         />
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-end px-5 pb-4">
+          <Button variant="secondary" size="sm" onClick={() => setInstallingHerdr(true)}>
+            Install Herdr plugin
+          </Button>
+        </div>
+        <ExternalConnectorsComingSoon />
       </div>
+      <HerdrPluginInstallDialog
+        open={installingHerdr}
+        busy={busy}
+        onClose={() => setInstallingHerdr(false)}
+        onInstall={(source, name) => unified.installHostPlugin(source, name)}
+      />
       {unifiedProps && (
         <PluginReview
           {...unifiedProps}

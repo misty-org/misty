@@ -68,6 +68,8 @@ export function buildUnifiedReview(
   },
   actions: {
     onToggleHost: (name: string, enabled: boolean) => void;
+    onRemoveHost?: (name: string) => Promise<void>;
+    onUpdateHost?: (plugin: HostPluginInfo) => void;
     onConnectMcp: (entry: RemoteMcpDirectoryEntry) => void;
     onDisconnectMcp: (id: string) => Promise<void>;
   },
@@ -89,8 +91,11 @@ export function buildUnifiedReview(
       blocked: [],
       contributions,
       accessNote:
-        "Discovered from ~/.misty/plugins or ~/.config/herdr/plugins on this device. Toggling updates host plugin state.",
+        "Discovered from ~/.misty/plugins or ~/.config/herdr/plugins on this device. Toggling, updating, or removing updates host plugin state.",
       onToggle: () => actions.onToggleHost(plugin.name, !plugin.enabled),
+      onRemove: actions.onRemoveHost ? () => actions.onRemoveHost!(plugin.name) : undefined,
+      onReviewUpdate:
+        actions.onUpdateHost && plugin.source ? () => actions.onUpdateHost!(plugin) : undefined,
     };
   }
 

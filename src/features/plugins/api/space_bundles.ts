@@ -16,9 +16,12 @@ export function spaceIdFromScope(scope: string): string | null {
   if (!scope) return null;
   try {
     const parsed = JSON.parse(scope);
-    if (Array.isArray(parsed) && typeof parsed[2] === "string" && parsed[2].trim()) {
-      return parsed[2].trim();
-    }
+    if (!Array.isArray(parsed)) return null;
+    const raw = parsed.length >= 4 ? parsed[3] : parsed.length === 3 ? parsed[2] : null;
+    if (typeof raw !== "string") return null;
+    const id = raw.trim();
+    if (!id || id === "global" || id === "personal") return null;
+    return id;
   } catch {
     // Ignore non-JSON scopes.
   }

@@ -465,6 +465,40 @@ export function setWorktreeTabViewMode(
   });
 }
 
+export function setWorktreeTabTarget(
+  scope: string,
+  workspaceId: string,
+  groupId: string,
+  tabId: string,
+  target: string | undefined,
+  title?: string,
+): void {
+  updateLayout(scope, workspaceId, (layout) => {
+    const group = layout.groups[groupId];
+    if (!group) return layout;
+    const clean = target?.trim();
+    return {
+      ...layout,
+      groups: {
+        ...layout.groups,
+        [groupId]: {
+          ...group,
+          tabs: group.tabs.map((t) => {
+            if (t.id !== tabId) return t;
+            const next: WorktreeTab = {
+              ...t,
+              title: title?.trim() || t.title,
+            };
+            if (clean) next.target = clean;
+            else delete next.target;
+            return next;
+          }),
+        },
+      },
+    };
+  });
+}
+
 export function splitWorktreeGroup(
   scope: string,
   workspaceId: string,

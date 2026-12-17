@@ -97,9 +97,8 @@ impl ModeOwner {
                 .space
                 .as_deref()
                 .filter(|key| !matches!(*key, "none" | "personal"));
-            state.profile == *profile
-                && state.window_id == *window_id
-                && current == space.as_deref()
+            let space_ok = space.as_deref() == Some("global") || current == space.as_deref();
+            state.profile == *profile && state.window_id == *window_id && space_ok
         })
     }
 

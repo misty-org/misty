@@ -6,6 +6,7 @@ import {
   getWorktreeTabLayout,
   moveWorktreeTab,
   openWorktreeTab,
+  setWorktreeTabTarget,
   setWorktreeTabViewMode,
   splitWorktreeGroup,
   togglePinWorktreeTab,
@@ -67,6 +68,15 @@ describe("workspace_tab_groups", () => {
     expect(
       getWorktreeTabLayout(scope, "wt-1").groups[initialGroupId]!.tabs.find((t) => t.id === t1.id)?.viewMode,
     ).toBe("terminal");
+
+    setWorktreeTabTarget(scope, "wt-1", initialGroupId, t1.id, "mode-terminal-agent-1", "Claude Code");
+    expect(
+      getWorktreeTabLayout(scope, "wt-1").groups[initialGroupId]!.tabs.find((t) => t.id === t1.id),
+    ).toMatchObject({ target: "mode-terminal-agent-1", title: "Claude Code" });
+    setWorktreeTabTarget(scope, "wt-1", initialGroupId, t1.id, undefined);
+    expect(
+      getWorktreeTabLayout(scope, "wt-1").groups[initialGroupId]!.tabs.find((t) => t.id === t1.id)?.target,
+    ).toBeUndefined();
 
     const secondGroupId = splitWorktreeGroup(scope, "wt-1", initialGroupId, "horizontal", t2.id)!;
     expect(secondGroupId).toBeTruthy();

@@ -90,6 +90,19 @@ export function useUnifiedExtensions(scope: string) {
     if (Array.isArray(updated)) setHostPlugins(updated);
   }, []);
 
+  const installHostPlugin = useCallback(async (source: string, name?: string) => {
+    const updated = await invoke<HostPluginInfo[]>("host_plugin_install", {
+      source: source.trim(),
+      ...(name?.trim() ? { name: name.trim() } : {}),
+    });
+    if (Array.isArray(updated)) setHostPlugins(updated);
+  }, []);
+
+  const uninstallHostPlugin = useCallback(async (name: string) => {
+    const updated = await invoke<HostPluginInfo[]>("host_plugin_uninstall", { name });
+    if (Array.isArray(updated)) setHostPlugins(updated);
+  }, []);
+
   const connectRemoteMcp = useCallback(
     async (entry: RemoteMcpDirectoryEntry) => {
       const started = await invoke<{ url?: string }>("direct_apps_connect", {
@@ -117,6 +130,8 @@ export function useUnifiedExtensions(scope: string) {
     connectedApps,
     refresh,
     toggleHostPlugin,
+    installHostPlugin,
+    uninstallHostPlugin,
     connectRemoteMcp,
     disconnectRemoteMcp,
   };
