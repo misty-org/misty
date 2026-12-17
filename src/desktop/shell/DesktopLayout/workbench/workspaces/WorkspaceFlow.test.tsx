@@ -22,7 +22,7 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import { showFloatingTerminal } from "@/desktop/shell/DesktopLayout/floating_terminal_open";
-import { navigationKey } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { globalScopeKey, navigationKey } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { bindWorkspaceFolder, useWorkspaceFolder } from "./workspace_folder";
 import { WorkspaceCommands } from "./WorkspaceCommands";
 import { WorkspaceHome } from "./WorkspaceHome";
@@ -97,8 +97,7 @@ vi.mock("@/features/shortcuts", () => ({
 const store = useWorkspaceStore.getState;
 const active = () => activeLayoutView(store().layout);
 const open = (view: WorkspaceView) => store().focusView(view.id);
-const scope = (id: string | null = "alpha") =>
-  navigationKey(host.account, "profile", "desktop", id);
+const scope = (account: string = host.account) => globalScopeKey(account, "profile", "desktop");
 const button = (name: string) => screen.getByRole("button", { name });
 const start = (name: string, projectId?: string) =>
   createLocalWorkspace(scope(), { name, status: "todo", projectId });
@@ -163,7 +162,7 @@ afterEach(() => {
 it("offers the scoped composer without starting a shell or replacing an existing tab", () => {
   const previous = store().addSurface(workspaceSurfaceFromRoute("/spaces/alpha/agents")!);
   render(<WorkspaceCommands onOpen={open} />);
-  act(() => requestWorkspace.run(scope("foreign"), { kind: "new" }));
+  act(() => requestWorkspace.run(scope("other-account"), { kind: "new" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => requestWorkspace.run(scope(), { kind: "new", suggestedName: "Launch" }));
   expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Launch");
@@ -202,12 +201,10 @@ it("drops the draft when switching sides and keeps Personal catalog independent 
   expect(active()?.route).toMatch(/^\/home\/workbench\?workspace=local-/);
   const { result } = renderHook(() => [
     useWorkspaceCatalog(scope()),
-    useWorkspaceCatalog(scope(null)),
-    useWorkspaceCatalog(navigationKey("other", "profile", "desktop", "alpha")),
+    useWorkspaceCatalog(scope("other")),
   ]);
   expect(result.current.map((c) => c.items.map((i) => i.name))).toEqual([
-    ["Private release"],
-    ["Personal"],
+    ["Personal", "Private release"],
     [],
   ]);
   view.unmount();

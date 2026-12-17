@@ -24,6 +24,7 @@ type PanelProps = {
   active?: string;
   initialTab?: InspectorTab;
   spaceId: string | null;
+  inline?: boolean;
   onClose(): void;
 };
 
@@ -32,6 +33,7 @@ export function WorkspaceInspectorPanel({
   entries,
   active,
   spaceId,
+  inline,
   onClose,
   initialTab,
 }: PanelProps) {
@@ -137,6 +139,7 @@ export function WorkspaceInspectorPanel({
   }
   return (
     <WorkspaceInspector
+      inline={inline}
       tab={tab}
       active={active}
       terminals={inventory?.terminals ?? []}

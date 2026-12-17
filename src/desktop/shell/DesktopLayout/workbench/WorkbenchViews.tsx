@@ -1,28 +1,23 @@
 import { useListCommands } from "./use_list_commands";
 import { useWorkspaceCards } from "./workspaces/workspace_cards";
-import { destination, projectRow, OpenElsewhere } from "./ProjectRow";
-import { useProjectControls } from "./ProjectCheckout";
+import { OpenElsewhere } from "./ProjectRow";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { requestWorkspace, useWorkspaceCatalog, worktreesChanged } from "./workspaces/catalog";
 import { workspaceSections } from "./workspaces/WorkspaceSections";
-import { type ReactNode, useEffect, useMemo, useRef, useLayoutEffect, useState } from "react";
 import {
-  FolderGit2,
-  FolderOpen,
-  GitBranch,
-  LayoutDashboard,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Settings2,
-  SquareTerminal,
-} from "lucide-react";
+  type DragEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Pencil, Plus, Settings2 } from "lucide-react";
 import {
   IconButton,
   MenuItem,
   RenameItemDialog,
-  PaneLoading,
-  Text,
   WorkbenchSidebar,
   notify,
   type WorkbenchRow,
@@ -38,27 +33,18 @@ import {
 import {
   activeLayoutView,
   allLayoutViews,
-  spaceWindow,
-  useSpaceWindowStore,
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
   type WorkspaceView,
 } from "@/features/app-windows";
-import {
-  spaceCan,
-  spaceTasksPath,
-  useProjectListResource,
-  useProjectRepositoryStore,
-  useSpaceConversationList,
-  useWindowSpace,
-  type Space,
-} from "@/features/spaces";
+import { useSpaceConversationList, useWindowSpace, type Space } from "@/features/spaces";
+import { invoke } from "@/native/invoke";
 import { defaults, preferences } from "./preferences";
 import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 import { WorkspaceTabIcon } from "@/desktop/shell/DesktopLayout/WorkspaceTabIcon";
 import {
-  localPagePath,
-  navigationKey,
+  globalPagePath,
+  globalScopeKey,
   useNavigationOwner,
 } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { openNewTab, openSidebarRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
@@ -67,13 +53,15 @@ import { WorkbenchOnboarding } from "./WorkbenchOnboarding";
 import { WorkbenchBotProfile } from "./WorkbenchBotProfile";
 import { WorkbenchBotTools } from "./WorkbenchBotTools";
 import { WorktreeDialog } from "./WorktreeDialog";
+import { useRepositoryRegistry } from "./repository_registry";
 import {
-  failureText,
-  linkedRepositories,
-  revealWorktree,
-  useWorktrees,
-  type LinkedRepository,
-} from "./worktrees";
+  admitLocalFolder,
+  CloneRepositoryDialog,
+  useRepositoryTreeSection,
+} from "./RepositoryTreeSection";
+import { isScriptConfigTrusted, trustScriptConfig } from "./script_trust";
+import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
+import { failureText, revealWorktree, useWorktrees, type LinkedRepository } from "./worktrees";
 
 type SessionRow = Pick<WorkbenchRow, "id" | "title"> & {
   agentId?: string | null;
@@ -82,6 +70,15 @@ type SessionRow = Pick<WorkbenchRow, "id" | "title"> & {
 };
 type Open = (view: WorkspaceView) => void;
 type Rename = { name: string; save(name: string): void };
+
+interface RepoScriptConfig {
+  sourceFile?: string | null;
+  sha256?: string | null;
+  scripts?: { setup?: string | null; dev?: string | null; settle?: string | null };
+}
+
+type PendingWorktreeHook = ScriptTrustPrompt & { worktreePath: string };
+
 function WorkbenchList({
   account,
   scope,
@@ -102,22 +99,23 @@ function WorkbenchList({
   const current = activeLayoutView(layout);
   const state = preferences.useEntry(scope) ?? defaults;
   const [addingBot, setAddingBot] = useState(false);
+  const [cloning, setCloning] = useState(false);
   const [rename, setRename] = useState<Rename>();
   const [creating, setCreating] = useState<LinkedRepository>();
+  const [pendingHook, setPendingHook] = useState<PendingWorktreeHook | null>(null);
+  const [runningHook, setRunningHook] = useState(false);
   const desktop = hasTauriInternals();
-  const focusWorkspacesRef = useListCommands(scope, desktop, !!space);
+  const focusWorkspacesRef = useListCommands(scope, desktop, true);
   const catalog = useWorkspaceCatalog(desktop ? scope : undefined);
-  const result = useProjectListResource(spaceId);
-  const paths = useProjectRepositoryStore((s) => s.byProjectId);
-  const projects = useMemo(
-    () => (result.data ?? []).filter((p) => p.space_id === spaceId && !p.archived_at),
-    [result.data, spaceId],
+  const repos = useRepositoryRegistry(scope);
+  const gitRepos = useMemo<LinkedRepository[]>(
+    () =>
+      repos
+        .filter((repo) => repo.isGit)
+        .map((repo) => ({ id: repo.id, name: repo.name, path: repo.path })),
+    [repos],
   );
-  const repos = useMemo(
-    () => linkedRepositories(spaceId, projects, paths),
-    [spaceId, projects, paths],
-  );
-  const trees = useWorktrees(account, repos);
+  const trees = useWorktrees(account, gitRepos);
   const cards = useWorkspaceCards(desktop ? scope : "", catalog, trees.rows);
   const refreshTrees = trees.refresh;
   useEffect(
@@ -139,20 +137,87 @@ function WorkbenchList({
   }, []);
 
   async function visitFolder(path: string, show = false) {
-    if (!mounted.current || spaceWindow().spaceId !== space?.id) return;
+    if (!mounted.current) return;
     try {
       if (show) await revealWorktree(account, path);
       else {
         await openLinkedTerminal(scope, path);
-        if (mounted.current && spaceWindow().spaceId === spaceId)
-          revealDestination(localPagePath(spaceId, "terminal"), onOpen);
+        if (mounted.current) revealDestination(globalPagePath("terminal"), onOpen);
       }
     } catch (error) {
       if (mounted.current) notify({ tone: "error", message: failureText(error) });
     }
   }
 
-  const controls = useProjectControls(scope, space, result.error ? [] : projects, desktop);
+  async function runWorktreeSetupHook(repoRoot: string, worktreePath: string) {
+    setRunningHook(true);
+    try {
+      await invoke("project_misty_json_on_worktree_create", { repoRoot, worktreePath });
+    } catch (error) {
+      if (mounted.current) notify({ tone: "error", message: failureText(error) });
+    } finally {
+      if (mounted.current) setRunningHook(false);
+    }
+  }
+
+  async function maybeRunSetupHook(repoRoot: string, worktreePath: string) {
+    if (!desktop) return;
+    try {
+      const cfg = await invoke<RepoScriptConfig | null>("project_misty_json_read", {
+        folder: repoRoot,
+      });
+      const setup = cfg?.scripts?.setup?.trim();
+      const file = cfg?.sourceFile?.trim() || "misty.json";
+      const sha256 = cfg?.sha256?.trim();
+      if (!setup || !sha256) return;
+      if (isScriptConfigTrusted(scope, repoRoot, file, sha256)) {
+        await runWorktreeSetupHook(repoRoot, worktreePath);
+      } else if (mounted.current) {
+        setPendingHook({
+          repoPath: repoRoot,
+          worktreePath,
+          file,
+          sha256,
+          scriptName: "setup",
+          command: setup,
+        });
+      }
+    } catch {
+      // Missing or invalid config should never block worktree creation.
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    if (!desktop) return;
+    const files = Array.from(event.dataTransfer?.files ?? []) as Array<File & { path?: string }>;
+    const droppedPaths = files.map((file) => file.path?.trim()).filter((p): p is string => Boolean(p));
+    if (!droppedPaths.length) {
+      const text = event.dataTransfer?.getData("text/plain")?.trim();
+      if (text && (text.startsWith("/") || text.startsWith("~/"))) droppedPaths.push(text);
+    }
+    if (!droppedPaths.length) return;
+    event.preventDefault();
+    void Promise.all(droppedPaths.map((path) => admitLocalFolder(account, scope, path))).then(() =>
+      trees.refresh(),
+    );
+  }
+
+  const projectsSection = useRepositoryTreeSection({
+    account,
+    scope,
+    repos,
+    trees: trees.rows,
+    treesBusy: trees.busy,
+    onRefreshTrees: trees.refresh,
+    catalog,
+    current: current ?? undefined,
+    cards,
+    onOpen,
+    onVisitFolder: visitFolder,
+    onCreateWorktree: setCreating,
+    onOpenClone: () => setCloning(true),
+  });
+
   const sections: WorkbenchSection[] = [];
   const tabs = allLayoutViews(layout).filter((v) => !v.placeholder);
   sections.push({
@@ -193,142 +258,10 @@ function WorkbenchList({
 
   if (desktop)
     sections.push(
-      ...workspaceSections(
-        scope,
-        spaceId || null,
-        catalog,
-        projects,
-        current ?? undefined,
-        onOpen,
-        cards,
-      ),
+      ...workspaceSections(scope, null, catalog, [], current ?? undefined, onOpen, cards),
     );
 
-  if (space) {
-    const linkedById = new Map(repos.map((repo) => [repo.id, repo]));
-    sections.push({
-      id: "projects",
-      title: "Projects",
-      tools: (
-        <>
-          <IconButton label="Refresh projects" onClick={() => void result.reload({ force: true })}>
-            <RefreshCw />
-          </IconButton>
-          {spaceCan(space, "projects.create") && (
-            <IconButton
-              label="New project"
-              onClick={() =>
-                openSidebarRoute(
-                  spaceTasksPath(spaceId, new URLSearchParams({ newProject: "1" })),
-                  onOpen,
-                )
-              }
-            >
-              <Plus />
-            </IconButton>
-          )}
-        </>
-      ),
-      empty:
-        projects.length || result.error ? undefined : result.data ? (
-          "No projects"
-        ) : (
-          <PaneLoading inline label="Loading projects" />
-        ),
-      notice: result.error ? (
-        <Text size="meta" tone="muted" className="px-2" wrap>
-          Couldn’t refresh projects.
-        </Text>
-      ) : undefined,
-      rows: projects.map((project) => {
-        const repo = linkedById.get(project.id);
-        return projectRow(project, repo, onOpen, setCreating, controls.row(project, repo));
-      }),
-    });
-
-    if (repos.length) {
-      const rows: WorkbenchRow[] = trees.rows.flatMap((repo) =>
-        repo.worktrees.map((tree) => {
-          const title =
-            tree.branch?.replace(/^refs\/heads\//, "") ||
-            (tree.detached ? "Detached HEAD" : tree.bare ? "Bare repository" : "Worktree");
-          const terminal = !tree.prunable && !tree.bare;
-          const status = tree.main ? "main" : tree.prunable ? "prunable" : tree.bare ? "bare" : "";
-          return {
-            id: JSON.stringify(["tree", repo.id, tree.path]),
-            title,
-            icon: <GitBranch />,
-            detail: status ? repo.name + " (" + status + ")" : repo.name,
-            keywords: tree.path,
-            onOpen: () => void visitFolder(tree.path, !terminal),
-            actions: () => (
-              <>
-                {terminal && (
-                  <MenuItem
-                    icon={SquareTerminal}
-                    label="Open in Terminal"
-                    onSelect={() => void visitFolder(tree.path)}
-                  />
-                )}
-                {terminal && desktop && (
-                  <MenuItem
-                    icon={LayoutDashboard}
-                    label="New workspace here"
-                    onSelect={() =>
-                      requestWorkspace.run(scope, {
-                        kind: "new",
-                        projectId: repo.id,
-                        folder: tree.path,
-                      })
-                    }
-                  />
-                )}
-                <MenuItem
-                  icon={FolderOpen}
-                  label="Show in folder"
-                  onSelect={() => void visitFolder(tree.path, true)}
-                />
-                <MenuItem
-                  icon={FolderGit2}
-                  label="Open project"
-                  onSelect={() => openSidebarRoute(destination(spaceId, repo.id), onOpen)}
-                />
-                <MenuItem
-                  icon={GitBranch}
-                  label="New worktree"
-                  onSelect={() => setCreating(repo)}
-                />
-              </>
-            ),
-          };
-        }),
-      );
-      const errors = trees.rows.filter((r) => r.error);
-      sections.push({
-        id: "worktrees",
-        title: "Worktrees",
-        rows,
-        tools: (
-          <IconButton label="Refresh worktrees" disabled={trees.busy} onClick={trees.refresh}>
-            <RefreshCw />
-          </IconButton>
-        ),
-        empty:
-          rows.length || errors.length ? undefined : trees.busy ? (
-            <PaneLoading inline label="Loading worktrees" />
-          ) : (
-            "No worktrees"
-          ),
-        notice: errors.length
-          ? errors.map((r) => (
-              <Text key={r.id} size="meta" tone="muted" className="px-2" wrap>
-                {r.name} — {r.error}
-              </Text>
-            ))
-          : undefined,
-      });
-    }
-  }
+  sections.push(projectsSection);
 
   const available = owner === account ? agents : [];
   const byAgent = new Map(available.map((a) => [a.id, a]));
@@ -391,9 +324,21 @@ function WorkbenchList({
   });
 
   return (
-    <>
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onDragOver={(event) => {
+        if (desktop && event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+      }}
+      onDrop={handleDrop}
+    >
       <NewAgentDialogOpen open={addingBot} onOpenChange={setAddingBot} spaceId={spaceId} />
-      {controls.dialog}
+      <CloneRepositoryDialog
+        open={cloning}
+        account={account}
+        scope={scope}
+        onClose={() => setCloning(false)}
+        onCloned={() => trees.refresh()}
+      />
       <WorkbenchSidebar
         focusWorkspacesRef={focusWorkspacesRef}
         checklist={
@@ -415,25 +360,38 @@ function WorkbenchList({
           onClose={() => setRename(undefined)}
         />
       )}
-      {creating && repos.some((r) => r.id === creating.id && r.path === creating.path) && (
+      {creating && gitRepos.some((r) => r.id === creating.id && r.path === creating.path) && (
         <WorktreeDialog
           account={account}
           repo={creating}
           onClose={() => setCreating(undefined)}
           onCreated={(tree) => {
+            const parentRepo = creating;
             setCreating(undefined);
             trees.refresh();
-            if (desktop && mounted.current && spaceWindow().spaceId === spaceId) {
+            void maybeRunSetupHook(parentRepo.path, tree.path);
+            if (desktop && mounted.current) {
               requestWorkspace.run(scope, {
                 kind: "new",
-                projectId: creating.id,
                 folder: tree.path,
               });
             }
           }}
         />
       )}
-    </>
+      <ScriptTrustDialog
+        prompt={pendingHook}
+        busy={runningHook}
+        onCancel={() => setPendingHook(null)}
+        onTrustAndRun={() => {
+          if (!pendingHook) return;
+          const hook = pendingHook;
+          trustScriptConfig(scope, hook.repoPath, hook.file, hook.sha256);
+          setPendingHook(null);
+          void runWorktreeSetupHook(hook.repoPath, hook.worktreePath);
+        }}
+      />
+    </div>
   );
 }
 
@@ -447,11 +405,8 @@ export function WorkbenchViews({
   sessionsNotice?: ReactNode;
 }) {
   const { account, profile, windowId } = useNavigationOwner();
-  const identity = useSpaceWindowStore((s) => s.identity);
-  const side = useWorkspaceStore((s) => s.side);
   const space = useWindowSpace();
-  const scope = navigationKey(account, profile, windowId, identity.spaceId);
-  if (side !== identity.key || (identity.spaceId && space?.id !== identity.spaceId)) return null;
+  const scope = globalScopeKey(account, profile, windowId);
   return (
     <WorkbenchList
       sessions={sessions}

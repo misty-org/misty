@@ -173,7 +173,7 @@ it("opens only a matching active workspace and routes members to their accessibl
   fireEvent.click(button("Open workspace"));
   fireEvent.click(button("Open project"));
   expect(host.open.mock.calls).toEqual([
-    ["/spaces/team/workbench?workspace=w"],
+    ["/home/workbench?workspace=w"],
     ["/spaces/team/tasks?project=p&surface=tasks"],
   ]);
   expect(host.invoke.mock.calls[0]).toEqual([
@@ -252,6 +252,7 @@ it("imports t3.json only on request, reviews and saves one local command, and co
     "settings_session_state",
     "host_git_info",
     "project_read_file",
+    "project_misty_json_read",
     "host_git_info",
     "settings_session_state",
     "settings_session_commit",

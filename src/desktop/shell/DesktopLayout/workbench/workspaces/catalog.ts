@@ -11,7 +11,7 @@ import {
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { create } from "zustand";
 import { createHooks } from "@/shared/lib/seams";
-import { localPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { globalPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
 
 export type LocalWorkspaceEntry = WorkspaceEntry & {
   taskId?: string;
@@ -211,8 +211,8 @@ export function reorderWorkspaceRows(
   });
 }
 
-export function workspacePath(spaceId: string | null, id: string) {
-  return localPagePath(spaceId, "workbench") + "?" + new URLSearchParams({ workspace: id });
+export function workspacePath(_spaceId: string | null, id: string) {
+  return globalPagePath("workbench") + "?" + new URLSearchParams({ workspace: id });
 }
 export function workspaceRouteId(route?: string) {
   const [path, query] = route?.split("?") ?? [];

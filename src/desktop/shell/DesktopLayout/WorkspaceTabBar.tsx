@@ -101,6 +101,7 @@ function PresenceAvatar(props: {
 export function WorkspaceTabBar(props: {
   terminalTools?: ReactNode;
   railOnly?: boolean;
+  rightSidebarToggle?: ReactNode;
   gridColumn: number | string;
   side?: "left" | "right";
   captionSlot?: boolean;
@@ -407,6 +408,7 @@ export function WorkspaceTabBar(props: {
                   </PopoverContent>
                 </Popover>
               ) : null}
+              {props.rightSidebarToggle}
               {props.captionSlot ? (
                 <div id={windowsCaptionSlotId} className="flex items-center" />
               ) : null}

@@ -56,8 +56,14 @@ import { useSpaceLanding } from "./use_space_landing";
 import { useProjectlessDraftShortcut } from "./use_projectless_draft_shortcut";
 import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
 import { disposeWorkspaceTab, workspaceTabsById } from "./workspace_view_lifecycle";
-import { AppWorkspaceShell, PaneFrame, TerminalTitleSlot } from "@misty/ui";
+import { AppWorkspaceShell, IconButton, PaneFrame, TerminalTitleSlot } from "@misty/ui";
+import { PanelRight } from "lucide-react";
 import { ContentBackdropLayer } from "./ContentBackdropLayer";
+import {
+  toggleRightSidebar,
+  useRightSidebarState,
+  WorkspaceRightSidebar,
+} from "./WorkspaceRightSidebar";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { RailAccount, SidebarAccountBar } from "./SidebarAccountBar";
 import { SidebarNowPlaying } from "./SidebarNowPlaying";
@@ -220,6 +226,7 @@ export function WorkspaceCanvas(props: {
   const contentColumn = side === "right" ? 1 : 2;
   const sidebarColumn = side === "right" ? 2 : 1;
   const railSpaceSwitcher = <SpaceSwitcher side={side} compact />;
+  const rightSidebarOpen = useRightSidebarState(navigation.scope).open;
   const hasContentBackdrop = useContentBackdrop((state) => Boolean(state.url && state.opacity > 0));
 
   return (
@@ -271,6 +278,17 @@ export function WorkspaceCanvas(props: {
           <TopEdge gridColumn={contentColumn} side={side} />
           <WorkspaceTabBar
             railOnly={railOnly}
+            rightSidebarToggle={
+              !railOnly ? (
+                <IconButton
+                  label={rightSidebarOpen ? "Close right sidebar" : "Open right sidebar"}
+                  variant={rightSidebarOpen ? "soft" : "quiet"}
+                  onClick={() => toggleRightSidebar(navigation.scope)}
+                >
+                  <PanelRight />
+                </IconButton>
+              ) : null
+            }
             terminalTools={railOnly && <TerminalTitleSlot ref={setTerminalTitle} />}
             gridColumn="1 / -1"
             side={side}
@@ -286,6 +304,11 @@ export function WorkspaceCanvas(props: {
             <WorkspaceBottomBar gridColumn="1 / -1" onOpen={openTab} />
           </BottomBarModeContext.Provider>
         )
+      }
+      rightSidebar={
+        !railOnly ? (
+          <WorkspaceRightSidebar scope={navigation.scope} className="col-start-3 row-start-3" />
+        ) : null
       }
     >
       <BottomBarModeContext.Provider

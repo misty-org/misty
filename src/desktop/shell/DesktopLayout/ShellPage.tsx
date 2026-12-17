@@ -150,6 +150,9 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
     page === "terminal" ||
     page === "agent-tasks" ||
     page === "activity" ||
+    page === "plugins" ||
+    page === "skills" ||
+    page === "automations" ||
     page === "mobile"
       ? globalScopeKey(account, profile, windowId)
       : navigationKey(account, profile, windowId, id);
