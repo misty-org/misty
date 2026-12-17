@@ -8,8 +8,10 @@ import {
   PanelRight,
   Hash,
   MessagesSquare,
+  Smartphone,
   SquareTerminal,
 } from "lucide-react";
+import { ComingSoonPage } from "./ComingSoonPage";
 import { ContinueInWorkbench } from "./ContinueInWorkbench";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BottomBarModeContext } from "./bottom_bar_open_context";
@@ -52,10 +54,7 @@ import {
   WorkbenchThreadsPage,
   conversationName,
   conversationPath,
-  createHubWorkspace,
   spaceCan,
-  spaceHubPath,
-  spaceAgentsPath,
   spaceTasksPath,
   spaceChatPath,
   useSpaceConversationList,
@@ -79,7 +78,13 @@ import {
   workspaceRouteId,
   useWorkspaceCatalog,
 } from "./workbench/workspaces/catalog";
-import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
+import {
+  globalPagePath,
+  globalScopeKey,
+  localPagePath,
+  navigationKey,
+  useNavigationOwner,
+} from "./shell_modes";
 
 function SpaceAutomations({
   spaceId,
@@ -121,6 +126,7 @@ function TerminalPage({ scope }: { scope: string }) {
   return (
     <ModeTerminal
       scope={scope}
+      tuiOnly
       titleSlot={primary ? navigation.terminalTitle : undefined}
       workbenchAction={<ContinueInWorkbench scope={scope} />}
     />
@@ -139,12 +145,19 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       ? new URLSearchParams(tab.route.split("?")[1]).get("botRoom")
       : null;
   const [editingAutomation, setEditingAutomation] = useState(false);
-  const scope = navigationKey(account, profile, windowId, id);
+  const scope =
+    page === "workbench" ||
+    page === "terminal" ||
+    page === "agent-tasks" ||
+    page === "activity" ||
+    page === "mobile"
+      ? globalScopeKey(account, profile, windowId)
+      : navigationKey(account, profile, windowId, id);
   const workspaceId =
     page === "workbench" && hasTauriInternals() ? workspaceRouteId(tab.route) : undefined;
   const simulator =
     page === "workbench" && new URLSearchParams(tab.route.split("?")[1]).has("simulator");
-  const taskWorkspaces = page === "agent-tasks" && hasTauriInternals() && id && space?.id === id;
+  const taskWorkspaces = page === "agent-tasks" && hasTauriInternals();
   const catalog = useWorkspaceCatalog(
     (workspaceId || taskWorkspaces) && account ? scope : undefined,
   );
@@ -155,7 +168,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
     if (!account || !shown) return;
     const onOpenPanel = (event: Event) => {
       const panelKey = (event as CustomEvent<{ panelKey?: string }>).detail?.panelKey;
-      if (panelKey) navigate(localPagePath(id, "plugins") + "?panel=" + encodeURIComponent(panelKey));
+      if (panelKey) navigate(globalPagePath("plugins") + "?panel=" + encodeURIComponent(panelKey));
     };
     window.addEventListener("misty:open-plugin-panel", onOpenPanel);
     return () => window.removeEventListener("misty:open-plugin-panel", onOpenPanel);
@@ -170,29 +183,38 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
           ? "Bot groups"
           : handoff
             ? "Private request"
-            : (local?.name ?? "Studio"),
+            : (local?.name ?? "Work"),
       activity: "Activity",
       plugins: "Plugins",
       skills: "Skills",
       automations: "Automations",
       "agent-tasks": "Tasks",
       "agent-threads": "Agent threads",
+      mobile: "Mobile",
     }[page],
   );
   if (!shown && !(botRoom && roomBusy) && !(page === "automations" && editingAutomation))
     return null;
+  const tabPath = tab.route.split(/[?#]/)[0];
+  const validPath = tabPath === localPagePath(id, page) || tabPath === globalPagePath(page);
   if (
     !account ||
     ((page === "agent-threads" || botRoom) && (!id || space?.id !== id)) ||
-    (!space && (page === "automations" || page === "agent-tasks")) ||
-    (id && !space) ||
-    tab.route.split(/[?#]/)[0] !== localPagePath(id, page)
+    (!space && page === "automations") ||
+    (id && !space && tabPath !== globalPagePath(page)) ||
+    !validPath
   ) {
     return <EmptyState title="This page isn’t available in this Space" />;
   }
   return (
     <Surface tone="page" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      {page === "skills" ? (
+      {page === "mobile" ? (
+        <ComingSoonPage
+          title="Mobile"
+          icon={Smartphone}
+          line="Pair your phone with Misty Desktop via QR code and manage connected devices."
+        />
+      ) : page === "skills" ? (
         <SkillsPage key={scope} scope={scope} />
       ) : page === "automations" && space ? (
         <SpaceAutomations
@@ -203,10 +225,10 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         />
       ) : page === "agent-threads" && id && space?.id === id ? (
         <SpaceThreadsPage key={scope} spaceId={id} route={tab.route} />
-      ) : page === "agent-tasks" && space ? (
+      ) : page === "agent-tasks" ? (
         <WorkbenchTasksPage
           key={scope}
-          spaceId={space.id}
+          spaceId={tabPath === globalPagePath("agent-tasks") ? "" : (space?.id ?? "")}
           onExternalIssues={
             taskWorkspaces && account
               ? () => requestWorkspace.run(scope, { kind: "trackers" })
@@ -285,27 +307,16 @@ function Workbench({ space, scope }: { space?: Space; scope: string }) {
       if (mounted.current) setOpening(false);
     }
   }
-  const agents = !space || space.is_personal ? "/home/agents" : spaceAgentsPath(space.id);
-  const chooseAgent = { label: "Choose an agent", icon: Bot, onClick: () => navigate(agents) };
-  const openProjects = {
-    label: "Open projects",
+  const openTasks = {
+    label: "Open tasks",
     icon: FolderOpen,
-    onClick: () => space && navigate(spaceTasksPath(space.id)),
+    onClick: () => navigate(globalPagePath("agent-tasks")),
   };
   const mayCreate = space && spaceCan(space, "projects.create");
   const create = {
     label: "Create workspace",
     icon: GitBranchPlus,
     onClick: () => requestWorkspace.run(scope, { kind: "new" }),
-  };
-  const createHub = {
-    label: desktop ? "New Hub layout" : "Create workspace",
-    icon: GitBranchPlus,
-    onClick: () => {
-      if (!space) return;
-      createHubWorkspace(space.id);
-      navigate(spaceHubPath(space.id));
-    },
   };
   const switchWorkspace = {
     label: "Switch workspace",
@@ -358,21 +369,21 @@ function Workbench({ space, scope }: { space?: Space; scope: string }) {
           ? [
               mayCreate
                 ? {
-                    label: "Add project",
+                    label: "Add board",
                     icon: FolderPlus,
                     onClick: () =>
                       navigate(spaceTasksPath(space.id, new URLSearchParams({ newProject: "1" }))),
                   }
-                : openProjects,
-              desktop ? create : createHub,
+                : openTasks,
+              create,
             ]
           : desktop
-            ? [chooseAgent, create]
-            : [chooseAgent]
+            ? [openTasks, create]
+            : [openTasks]
       }
       moreActions={
         space
-          ? [openProjects, chooseAgent, ...(desktop ? [...workspaces, createHub] : [])]
+          ? [openTasks, ...(desktop ? workspaces : [])]
           : desktop
             ? workspaces
             : undefined
@@ -387,7 +398,7 @@ function Workbench({ space, scope }: { space?: Space; scope: string }) {
           : [
               { label: "New tab", keys: tabLabel },
               { label: "Switch Space", keys: spaceLabel },
-              { label: "Previous mode", keys: modeLabel },
+              { label: "Previous tab", keys: modeLabel },
             ]
       }
     />

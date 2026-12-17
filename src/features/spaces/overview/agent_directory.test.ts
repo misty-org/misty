@@ -13,9 +13,9 @@ vi.mock("@/api/realtime/realtime_extras", () => ({
   onRealtimeMessage: () => () => {},
 }));
 vi.mock("@/features/engine-config/channels", () => ({ ENGINE_NAMES: {} }));
-vi.mock("@/features/spaces/hub/hub_channel", () => ({}));
-vi.mock("@/features/spaces/hub/hub_api", () => ({}));
-vi.mock("@/features/spaces/hub/hub_resources", () => ({}));
+vi.mock("@/features/spaces/agent_workspace/hub_channel", () => ({}));
+vi.mock("@/features/spaces/agent_workspace/hub_api", () => ({}));
+vi.mock("@/features/spaces/agent_workspace/hub_resources", () => ({}));
 vi.mock("@/features/spaces/api/api", () => ({}));
 
 afterEach(cleanup);

@@ -21,7 +21,7 @@ import {
   BottomBarModeContext,
   useBottomBarOpen,
 } from "./bottom_bar_open_context";
-import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
+import { globalPagePath, globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { revealDestination } from "./use_shell_navigation";
 
 export function AgentDashboardHost({ children }: { children: ReactNode }) {
@@ -37,9 +37,8 @@ function DesktopDashboard({ children }: { children: ReactNode }) {
     !!account &&
     !!profile &&
     !!windowId &&
-    (!spaceId || spaceId === space?.id) &&
-    (navigation?.mode === "workbench" || navigation?.mode === "terminal");
-  const scope = navigationKey(account, profile, windowId, spaceId);
+    (!spaceId || spaceId === space?.id);
+  const scope = globalScopeKey(account, profile, windowId);
   const [opened, setOpened] = useState<string>();
   const open = enabled && opened === scope;
   const close = useCallback(() => setOpened(undefined), []);
@@ -138,8 +137,8 @@ function OpenDashboard({
       if (!active.current) return;
       close();
       if (navigation?.mode === "terminal")
-        revealDestination(localPagePath(spaceId, "terminal"), openView);
-      else navigation?.switchMode("terminal");
+        revealDestination(globalPagePath("terminal"), openView);
+      else navigation?.openSurface("terminal");
     } catch {
       if (active.current) {
         setWaiting(false);

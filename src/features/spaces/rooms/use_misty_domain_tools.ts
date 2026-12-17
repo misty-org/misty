@@ -32,7 +32,7 @@ import { draftForRun } from "@/features/spaces/chat/mcp_message_draft";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { agentOfRun } from "@/features/spaces/apps/app_agents";
-import { hubRunContext } from "@/features/spaces/hub/hub_orchestrator";
+import { hubRunContext } from "@/features/spaces/agent_workspace/hub_orchestrator";
 import {
   registerStandbyTools,
   serveAppTools,

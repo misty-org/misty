@@ -52,12 +52,14 @@ export function HerdrTerminal({
   scope,
   titleSlot,
   floating = false,
+  tuiOnly = false,
   onChooseComputer,
   workbenchAction,
 }: {
   scope: string;
   titleSlot?: HTMLElement | null;
   floating?: boolean;
+  tuiOnly?: boolean;
   onChooseComputer?: () => void;
   workbenchAction?: ReactNode;
 }) {
@@ -266,6 +268,7 @@ export function HerdrTerminal({
         value="herdr"
         titleSlot={titleSlot}
         choiceInTitle={floating}
+        hideViewSwitch={tuiOnly}
         onChange={(next) => selectTerminalSurface(scope, next)}
         onChooseComputer={onChooseComputer}
         workbenchAction={active && !detached ? workbenchAction : undefined}

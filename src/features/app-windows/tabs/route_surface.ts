@@ -123,11 +123,12 @@ export type DesktopPage =
   | "skills"
   | "automations"
   | "agent-tasks"
-  | "agent-threads";
+  | "agent-threads"
+  | "mobile";
 export function desktopPageFromRoute(route: string): DesktopPage | null {
   if (/^\/spaces\/[^/]+\/agent-threads$/.test(route.split(/[?#]/)[0]!)) return "agent-threads";
   const match =
-    /^\/(?:home|spaces\/[^/]+)\/(terminal|workbench|activity|plugins|skills|automations|agent-tasks)$/.exec(
+    /^\/(?:home|spaces\/[^/]+)\/(terminal|workbench|activity|plugins|skills|automations|agent-tasks|mobile)$/.exec(
       route.split(/[?#]/)[0]!,
     );
   return match ? (match[1] as DesktopPage) : null;
@@ -137,14 +138,15 @@ type SpaceWorkspaceTool =
   "ai" | "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage | "hub";
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
-  terminal: "Terminal",
-  workbench: "Workbench",
+  terminal: "Shell",
+  workbench: "Work",
   activity: "Activity",
   plugins: "Plugins",
   skills: "Skills",
   automations: "Automations",
   "agent-tasks": "Tasks",
   "agent-threads": "Agent threads",
+  mobile: "Mobile",
   hub: "Hub",
   ai: "main",
   agents: "Agents",
@@ -187,6 +189,7 @@ function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
     section === "agent-tasks" ||
     section === "agent-threads" ||
     section === "workbench" ||
+    section === "mobile" ||
     section === "hub"
   )
     return section;

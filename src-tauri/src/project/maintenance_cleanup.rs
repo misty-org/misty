@@ -379,25 +379,25 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let base = fs::canonicalize(dir.path()).unwrap();
         let bare = base.join("remote.git");
-        let main = base.join("main");
+        let primary = base.join("primary");
         let wt = base.join("wt-feature");
         fs::create_dir_all(&bare).unwrap();
-        fs::create_dir_all(&main).unwrap();
+        fs::create_dir_all(&primary).unwrap();
         git_cmd(&bare, &["init", "--bare"]);
-        git_cmd(&main, &["init", "-b", "main"]);
-        git_cmd(&main, &["config", "user.name", "Tester"]);
-        git_cmd(&main, &["config", "user.email", "tester@example.invalid"]);
-        fs::write(main.join("tracked.txt"), "hello\n").unwrap();
-        git_cmd(&main, &["add", "tracked.txt"]);
-        git_cmd(&main, &["commit", "-m", "init"]);
-        git_cmd(&main, &["remote", "add", "origin", bare.to_str().unwrap()]);
-        git_cmd(&main, &["push", "-u", "origin", "main"]);
+        git_cmd(&primary, &["init", "-b", "trunk"]);
+        git_cmd(&primary, &["config", "user.name", "Tester"]);
+        git_cmd(&primary, &["config", "user.email", "tester@example.invalid"]);
+        fs::write(primary.join("tracked.txt"), "hello\n").unwrap();
+        git_cmd(&primary, &["add", "tracked.txt"]);
+        git_cmd(&primary, &["commit", "-m", "init"]);
+        git_cmd(&primary, &["remote", "add", "origin", bare.to_str().unwrap()]);
+        git_cmd(&primary, &["push", "-u", "origin", "trunk"]);
         git_cmd(
-            &main,
+            &primary,
             &["worktree", "add", "-b", "feat", wt.to_str().unwrap()],
         );
         git_cmd(&wt, &["push", "-u", "origin", "feat"]);
-        (dir, base, main, wt)
+        (dir, base, primary, wt)
     }
 
     #[test]
@@ -412,7 +412,7 @@ mod tests {
 
         // Primary checkout rejected
         assert!(matches!(
-            run_remove_worktree(&main, head.as_deref(), Some("main"), allow, &[], false, false, &cancel)
+            run_remove_worktree(&main, head.as_deref(), Some("trunk"), allow, &[], false, false, &cancel)
                 .unwrap(),
             CleanupOutcome::Kept { .. }
         ));

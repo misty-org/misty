@@ -33,6 +33,8 @@ vi.mock("@/features/app-windows", () => ({
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("./shell_modes", () => ({
   navigationKey: (...args: string[]) => args.join("-"),
+  globalScopeKey: (a: string, p: string, w: string) => [a, p, w, state.identity.spaceId].join("-"),
+  globalPagePath: (page: string) => state.identity.spaceId + "/" + page,
   localPagePath: (space: string, page: string) => space + "/" + page,
   useNavigationOwner: () => ({ account: state.account, profile: "profile", windowId: "window" }),
 }));
@@ -69,7 +71,7 @@ function Trigger() {
 function fixture(mode: "humans" | "workbench" | "terminal" = "workbench", hidden = false) {
   return (
     <TooltipProvider>
-      <BottomBarModeContext.Provider value={{ mode, switchMode: state.mode }}>
+      <BottomBarModeContext.Provider value={{ mode, openSurface: state.mode }}>
         <AgentDashboardHost>{hidden ? null : <Trigger />}</AgentDashboardHost>
       </BottomBarModeContext.Provider>
     </TooltipProvider>
@@ -171,9 +173,9 @@ it("drops pending shell navigation after a switch and clears an open dashboard o
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("does not expose dashboard controls in Team or with incomplete Space ownership", () => {
+it("stays available across social views and disables controls with incomplete Space ownership", () => {
   const view = render(fixture("humans"));
-  expect(invokeShortcutCommand("dashboard.toggle")).toBe(false);
+  expect(invokeShortcutCommand("dashboard.toggle")).toBe(true);
   state.identity.spaceId = "other";
   view.rerender(fixture("terminal"));
   expect(invokeShortcutCommand("dashboard.toggle")).toBe(false);

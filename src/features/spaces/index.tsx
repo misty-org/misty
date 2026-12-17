@@ -63,8 +63,8 @@ export { useWindowSpace } from "./components/space-row/use_window_space";
 export { SpaceAvatar, spaceTone, useSpacePicture } from "./components/SpaceAvatar";
 export { useGroupPictureEditor } from "./components/UseGroupPictureEditor";
 export { SpaceBarMenu, SpacePresence } from "./components/space-row/SpaceBarItems";
-export { useSpaceGallery } from "./hub/use_space_gallery";
-export { kindIcon } from "./hub/GalleryPreview";
+export { useSpaceGallery } from "./agent_workspace/use_space_gallery";
+export { kindIcon } from "./agent_workspace/GalleryPreview";
 export { searchSpaceText, type SpaceSearchHit } from "./search/space_search";
 export { MessageContextPreview } from "./search/MessageContextPreview";
 
@@ -118,11 +118,6 @@ export { useProjectListResource } from "./tasks/use_tasks";
 export { ProjectDiffsView } from "./tasks/ProjectDiffsView";
 export { followProjectCheckouts, useProjectRepositoryStore } from "./tasks/project_repository_store";
 export type { SpaceProject } from "./tasks/task_types";
-export {
-  createHubWorkspace,
-  selectHubWorkspace,
-  useHubWorkspaces,
-} from "./hub/workspace_navigation";
 export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
 export {
   agentReadiness,
@@ -174,21 +169,21 @@ export {
 } from "./overview/section_ports";
 export { SpaceInvitations } from "./components/SpaceInvitations";
 export { SpaceRailNav } from "./rail/SpaceRailNav";
-export { hubRunSenderPort } from "./hub/hub_run_host";
+export { hubRunSenderPort } from "./agent_workspace/hub_run_host";
 export { spaceCoreEvent } from "./list/apply_realtime_event";
-export { hubAPI, type HubTaskReport, type SpaceHub, type SpaceHubMessage } from "./hub/hub_api";
+export { hubAPI, type HubTaskReport, type SpaceHub, type SpaceHubMessage } from "./agent_workspace/hub_api";
 export {
   hubSpeechToken,
   hubTranscriptionToken,
   elevenLabsTtsWsUrl,
   scribeRealtimeUrl,
   voiceKeyAPI,
-} from "./hub/voice_tokens";
+} from "./agent_workspace/voice_tokens";
 
 export { projectRepositoryPort } from "./tasks/project_ports";
 export { WorkbenchTasksPage } from "./tasks/WorkbenchTasksPage";
 export { SourceControlSection } from "./tasks/SourceControlSection";
-export { ArchivedThreadsSection } from "./hub/ArchivedThreadsSection";
-export { WorkbenchThreadsPage } from "./hub/WorkbenchThreadsPage";
-export { useDashboardThreads } from "./hub/dashboard_threads";
-export { WorkbenchAutomationsPage } from "./hub/WorkbenchAutomationsPage";
+export { ArchivedThreadsSection } from "./agent_workspace/ArchivedThreadsSection";
+export { WorkbenchThreadsPage } from "./agent_workspace/WorkbenchThreadsPage";
+export { useDashboardThreads } from "./agent_workspace/dashboard_threads";
+export { WorkbenchAutomationsPage } from "./agent_workspace/WorkbenchAutomationsPage";

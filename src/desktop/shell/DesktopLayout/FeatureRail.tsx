@@ -3,14 +3,14 @@ import {
   Bell,
   BookOpen,
   Blocks,
+  CalendarClock,
   Crosshair,
   Kanban,
   List,
-  CalendarClock,
   MessagesSquare,
   PanelsTopLeft,
+  Smartphone,
   SquareTerminal,
-  Waypoints,
 } from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
 import { useMistyPanelStore } from "@/features/agents";
@@ -21,14 +21,7 @@ import {
   activeLayoutView,
   type WorkspaceView,
 } from "@/features/app-windows";
-import {
-  spaceAgentsPath,
-  spaceArtifactsPath,
-  spaceChatPath,
-  spaceHubPath,
-  spaceTasksPath,
-  useWindowSpace,
-} from "@/features/spaces";
+import { spaceArtifactsPath, spaceChatPath, useWindowSpace } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
@@ -37,8 +30,8 @@ import { openWorkspaceRouteIn } from "./space_navigation";
 import { useShellUnread } from "./StatusActions";
 import {
   defaultPins,
-  localPagePath,
-  navigationKey,
+  globalPagePath,
+  globalScopeKey,
   railPins,
   useNavigationOwner,
   useStatusBarVisibility,
@@ -66,12 +59,12 @@ export function FeatureRail({
   accountSlot,
   spaceSlot,
   mode,
-  switchMode,
+  openSurface,
   side,
   onOpen,
 }: {
   mode: ShellMode;
-  switchMode(mode: ShellMode): void;
+  openSurface(target: ShellMode): void;
   side: "left" | "right";
   onOpen(view: WorkspaceView): void;
   autoHide: ReturnType<typeof useRailAutoHide>;
@@ -88,7 +81,7 @@ export function FeatureRail({
   const space = useWindowSpace();
   const id = useSpaceWindowStore((s) => s.identity.spaceId);
   const board = useWorkspaceBoardButton();
-  const scope = account && navigationKey(account, profile, windowId, id);
+  const scope = account && globalScopeKey(account, profile, windowId);
   const personal = !id || Boolean(space?.is_personal);
   const unread = useShellUnread();
   const chatOpen = useMistyPanelStore((s) => s.chatOpen);
@@ -97,26 +90,36 @@ export function FeatureRail({
     if (event?.ctrlKey || event?.metaKey) openWorkspaceRouteIn(route, "tab", onOpen);
     else revealDestination(route, onOpen, route !== "/home");
   };
-  const projects = space ? spaceTasksPath(space.id) : null;
-  useShortcutHandler(
-    "space.open_tasks",
-    () => {
-      if (projects) open(projects);
-    },
-    Boolean(projects),
-  );
+  const workPath = globalPagePath("workbench");
+  const terminalPath = globalPagePath("terminal");
+  const tasksPath = globalPagePath("agent-tasks");
+  const activityPath = globalPagePath("activity");
+  const automationsPath = globalPagePath("automations");
+  const skillsPath = globalPagePath("skills");
+  const pluginsPath = globalPagePath("plugins");
+  const mobilePath = globalPagePath("mobile");
+  useShortcutHandler("space.open_tasks", () => open(tasksPath), true);
   useEffect(() => {
-    if (!projects) return;
-    const openProjects = () => revealDestination(projects, onOpen, true);
-    window.addEventListener(openProjectsEvent, openProjects);
-    return () => window.removeEventListener(openProjectsEvent, openProjects);
-  }, [projects, onOpen]);
-  const workbenchPath = localPagePath(id, "workbench");
-  const terminalPath = localPagePath(id, "terminal");
+    const openTasks = () => revealDestination(tasksPath, onOpen, true);
+    window.addEventListener(openProjectsEvent, openTasks);
+    return () => window.removeEventListener(openProjectsEvent, openTasks);
+  }, [tasksPath, onOpen]);
+
   const chats = personal ? "/home/friends" : spaceChatPath(id!);
+  const library = space && !personal ? spaceArtifactsPath(space.id) : "/home/library";
   const inChat = personal
     ? path === "/home" || path === chats || path.startsWith("/home/messages/")
     : path === chats || path.startsWith(`/spaces/${encodeURIComponent(id!)}/voice/`);
+  const inLibrary =
+    path === library ||
+    path.startsWith(library + "/") ||
+    (personal && path === "/home/library") ||
+    (!personal &&
+      Boolean(id) &&
+      new RegExp(`^/spaces/${encodeURIComponent(id!)}/(?:docs|slides|sheets|canvas|whiteboard)(?:/|$)`).test(
+        path,
+      ));
+
   const items: AppRailItem[] = [];
   const add = (key: string, label: string, icon: React.ReactNode, route: string) => {
     items.push({
@@ -127,22 +130,36 @@ export function FeatureRail({
       onSelect: (event) => open(route, event),
     });
   };
-  if (!id || space) {
-    items.push({
-      id: "studio",
-      label: "Studio",
-      icon: <PanelsTopLeft />,
-      active:
-        path === workbenchPath ||
-        path.startsWith(workbenchPath + "/") ||
-        path === "/draft",
-      onSelect: (event) => {
-        if (event?.ctrlKey || event?.metaKey) open(workbenchPath, event);
-        else if (mode !== "workbench") switchMode("workbench");
-        else open(workbenchPath);
-      },
-    });
-    items.push({
+
+  items.push({
+    id: "work",
+    label: "Work",
+    icon: <PanelsTopLeft />,
+    active: path === workPath || path.startsWith(workPath + "/") || path === "/draft",
+    onSelect: (event) => {
+      if (event?.ctrlKey || event?.metaKey) open(workPath, event);
+      else openSurface("workbench");
+    },
+  });
+  items.push({
+    id: "shell",
+    label: "Shell",
+    icon: <SquareTerminal />,
+    active: path === terminalPath || /^\/spaces\/[^/]+\/terminal$/.test(path),
+    onSelect: (event) => {
+      if (event?.ctrlKey || event?.metaKey) open(terminalPath, event);
+      else openSurface("terminal");
+    },
+  });
+  add("tasks", "Tasks", <List />, tasksPath);
+  add("activity", "Activity", <Bell />, activityPath);
+  add("automations", "Automations", <CalendarClock />, automationsPath);
+  add("skills", "Skills", <BookOpen />, skillsPath);
+  add("plugins", "Plugins", <Blocks />, pluginsPath);
+  add("mobile", "Mobile", <Smartphone />, mobilePath);
+
+  const socialItems: AppRailItem[] = [
+    {
       id: "chats",
       label: "Chats",
       icon: <MessagesSquare />,
@@ -150,43 +167,18 @@ export function FeatureRail({
       active: inChat || (!personal && chatOpen),
       onSelect: (event) => {
         if (event?.ctrlKey || event?.metaKey) open(chats, event);
-        else if (mode !== "humans") switchMode("humans");
-        else open(chats);
+        else openSurface("humans");
       },
-    });
-    items.push({
-      id: "shell",
-      label: "Shell",
-      icon: <SquareTerminal />,
-      active: path === terminalPath,
-      onSelect: (event) => {
-        if (event?.ctrlKey || event?.metaKey) open(terminalPath, event);
-        else if (mode !== "terminal") switchMode("terminal");
-        else open(terminalPath);
-      },
-    });
-    if (projects) add("projects", "Projects", <spaceIcons.projects />, projects);
-    add(
-      "library",
-      "Library",
-      <spaceIcons.artifacts />,
-      space && !personal ? spaceArtifactsPath(space.id) : "/home/library",
-    );
-    add("activity", "Activity", <Bell />, localPagePath(id, "activity"));
-    if (space) {
-      add("agent-tasks", "Tasks", <List />, localPagePath(id, "agent-tasks"));
-      add("automations", "Automations", <CalendarClock />, localPagePath(id, "automations"));
-    }
-    add("skills", "Skills", <BookOpen />, localPagePath(id, "skills"));
-    add("plugins", "Plugins", <Blocks />, localPagePath(id, "plugins"));
-    if (space) add("hub", "Hub", <Waypoints />, spaceHubPath(space.id));
-    add(
-      "agents",
-      "Agents",
-      <spaceIcons.agents />,
-      personal ? "/home/agents" : spaceAgentsPath(id!),
-    );
-  }
+    },
+    {
+      id: "library",
+      label: "Library",
+      icon: <spaceIcons.artifacts />,
+      active: inLibrary,
+      onSelect: (event) => open(library, event),
+    },
+  ];
+
   const bottomItems: AppRailItem[] = [];
   if (workbench && !collapsed) {
     bottomItems.push({
@@ -204,6 +196,7 @@ export function FeatureRail({
       pressed: board.open,
       onSelect: () => requestWorkspace.run(scope, { kind: "board" }),
     });
+
   return (
     <>
       {account && (!id || space?.id === id) && (
@@ -224,6 +217,7 @@ export function FeatureRail({
           />
         }
         items={items}
+        socialItems={socialItems}
         pinned={pinned}
         onPinnedChange={(next) => railPins.set(owner, next)}
       />

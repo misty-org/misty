@@ -86,31 +86,17 @@ export { useModeTerminalTabs, openLinkedTerminal, openScratchTerminal, openTermi
 interface ModeTerminalProps {
   scope: string;
   floating?: boolean;
+  tuiOnly?: boolean;
   titleSlot?: HTMLElement | null;
   workbenchAction?: ReactNode;
 }
-export function ModeTerminal({
-  scope,
-  floating = false,
-  workbenchAction,
-  titleSlot,
-}: ModeTerminalProps) {
-  if (!hasTauriInternals()) {
-    return <EmptyState icon={Terminal} title="Open Misty on desktop to use a local terminal" />;
-  }
-  return (
-    <TerminalWorkspace
-      key={scope}
-      scope={scope}
-      titleSlot={floating ? undefined : titleSlot}
-      floating={floating}
-      workbenchAction={floating ? undefined : workbenchAction}
-    />
-  );
+export function ModeTerminal({ scope, floating = false, tuiOnly = false, workbenchAction, titleSlot }: ModeTerminalProps) {
+  if (!hasTauriInternals()) return <EmptyState icon={Terminal} title="Open Misty on desktop to use a local terminal" />;
+  return <TerminalWorkspace key={scope} scope={scope} titleSlot={floating ? undefined : titleSlot} floating={floating} tuiOnly={tuiOnly} workbenchAction={floating ? undefined : workbenchAction} />;
 }
-function TerminalWorkspace({ scope, floating, workbenchAction, titleSlot }: ModeTerminalProps) {
-  // Both views share a selection after the first use of the Workbench popover.
-  const view = useTerminalSurface((s) => s[scope]?.view ?? (floating ? "shells" : "herdr"));
+function TerminalWorkspace({ scope, floating, tuiOnly, workbenchAction, titleSlot }: ModeTerminalProps) {
+  const storedView = useTerminalSurface((s) => s[scope]?.view ?? (floating ? "shells" : "herdr"));
+  const view = tuiOnly ? "herdr" : storedView;
   const { picking, setPicking, shell, setShell } = usePairedSelection(scope);
   const shells = useTerminalStore((state) =>
     Boolean(state.tabsByChat[modeTerminalKey(scope)]?.length),
@@ -127,6 +113,7 @@ function TerminalWorkspace({ scope, floating, workbenchAction, titleSlot }: Mode
             titleSlot={titleSlot}
             onChooseComputer={choose}
             floating={floating}
+            tuiOnly={tuiOnly}
             workbenchAction={workbenchAction}
           />
         ) : (

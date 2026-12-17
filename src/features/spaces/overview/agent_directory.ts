@@ -5,9 +5,9 @@ import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime
 import { spaceAgentsAPI, spaceAgentsChangedEvent, type SpaceAgent } from "@/features/agents";
 import { useWorkspaceViewShown } from "@/features/app-windows";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { hubAPI } from "@/features/spaces/hub/hub_api";
-import { hubInstructions } from "@/features/spaces/hub/hub_channel";
-import { setSpaceHub } from "@/features/spaces/hub/hub_resources";
+import { hubAPI } from "@/features/spaces/agent_workspace/hub_api";
+import { hubInstructions } from "@/features/spaces/agent_workspace/hub_channel";
+import { setSpaceHub } from "@/features/spaces/agent_workspace/hub_resources";
 import { spaceRequest } from "@/features/spaces/api/api";
 
 interface PersonalAgent {

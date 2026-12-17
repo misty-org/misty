@@ -4,6 +4,7 @@ import { clearRequestTraces, followRequestTraces } from "@/api/client/request_tr
 import { useUserStore } from "@/features/account/core";
 import { invoke } from "@tauri-apps/api/core";
 import { createElement } from "react";
+import { Navigate } from "react-router-dom";
 import {
   accountResets,
   deviceDataErasers,
@@ -94,16 +95,11 @@ shellNavigationPort.provide({
 });
 workspaceViewTitlePort.provide(useWorkspaceViewTitle);
 linkPreviewPort.provide(loadLinkPreview);
-const loadHub = async () => {
-  const { HubPage } = await import("@/features/spaces/hub/HubPage");
-  return {
-    default: function DesktopHub({ spaceId }: { spaceId: string }) {
-      const { account, profile, windowId } = useNavigationOwner();
-      const scope = navigationKey(account, profile, windowId, spaceId);
-      return createElement(HubPage, { key: scope, spaceId, terminalScope: scope });
-    },
-  };
-};
+const loadHub = async () => ({
+  default: function RetiredHubRedirect(_props: { spaceId: string }) {
+    return createElement(Navigate, { to: "/home/workbench", replace: true });
+  },
+});
 desktopHubPort.provide({ Page: lazyTool(loadHub), preload: loadHub });
 projectRepositoryPort.provide({
   Views: lazyTool(async () => ({
@@ -147,7 +143,7 @@ agentChannelPagePort.provide((props) => createElement(DesktopAgentChannelPage, p
 openAgentThreadPort.provide((agentId, threadId) => openAgentThread(agentId, threadId));
 startTaskThreadPort.provide(startTaskThread);
 workflowFamilyPort.provide(async (query, signal) => {
-  const { readWorkflowFamily } = await import("@/features/spaces/hub/workflow_family");
+  const { readWorkflowFamily } = await import("@/features/spaces/agent_workspace/workflow_family");
   return readWorkflowFamily(query, signal);
 });
 signOutSheetPort.provide(openSignOutSheet);

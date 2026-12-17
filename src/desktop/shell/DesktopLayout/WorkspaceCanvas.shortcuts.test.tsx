@@ -130,7 +130,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     fireEvent.click(terminal);
     expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
     expect(ui.getByTestId("location").textContent).toBe("/home/terminal");
-    fireEvent.click(ui.getByRole("button", { name: "Return to Studio" }));
+    fireEvent.click(ui.getByRole("button", { name: "Return to Work" }));
     expect(ui.getByTestId("location").textContent).toBe("/home/workbench");
     expect(ui.getByRole("toolbar", { name: "App navigation" })).toBe(rail);
     expect(ui.getByRole("status", { name: "Window bar" })).toBe(status);

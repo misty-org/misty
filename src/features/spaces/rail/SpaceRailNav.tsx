@@ -75,7 +75,7 @@ export function SpaceRailNav(props: {
   picker?: {
     query: string;
     modeForSpace?: (spaceId: string) => string;
-    onPick(): void;
+    onPick(space?: Space): void;
   };
   side: "left" | "right";
   onOpen?: (view: WorkspaceView) => void;
@@ -104,9 +104,9 @@ export function SpaceRailNav(props: {
   const tooltipSide = props.side === "right" ? "left" : "right";
 
   const selectSpace = (space: Space) => {
-    props.picker?.onPick();
     if (space.id !== openSpace?.id) shellSwitchSpace(space.id);
-    else if (isNewTab) shellOpenRoute(spaceChatPath(space.id));
+    props.picker?.onPick(space);
+    if (!props.picker && isNewTab) shellOpenRoute(spaceChatPath(space.id));
   };
 
   const { entries, visibleKeys, groupBySpace } = useMemo(() => {

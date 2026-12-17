@@ -3,6 +3,7 @@ import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { withMobileAttachment } from "@/shared/platform/MobileSurface";
 import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
 import { useEffect } from "react";
+import { Navigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
 import { MobileArtifactViewer } from "@/features/spaces/artifacts/MobileArtifactViewer";
@@ -161,7 +162,7 @@ export function SpaceSectionView(props: {
             workspaceTabId={props.workspaceTabId}
           />
         ) : section === "agents" ? (
-          <Agents key={spaceId} spaceId={spaceId} />
+          <Navigate to="/home/workbench" replace />
         ) : section === "tasks" || section === "hub" ? (
           <Tasks spaceId={spaceId} space={space} />
         ) : section === "artifacts" ? (

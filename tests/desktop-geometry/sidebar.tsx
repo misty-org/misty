@@ -20,7 +20,6 @@ import { dockingGeometry } from "../../src/desktop/shell/DesktopLayout/docking_g
 import { MistyPanelDock } from "../../src/features/agents/panel/MistyPanelDock";
 import { ChatPanelFrame, ChatPanelBar } from "../../src/features/spaces/chat/ChatPanelFrame";
 import type { SpaceConversation } from "../../src/features/spaces/api/dto/entities";
-import { HubWorkspaceLayout } from "../../src/features/spaces/hub/HubWorkspaceLayout";
 import { useSidebarCollapsedStore } from "../../src/shell/sidebar_collapsed";
 
 export function SidebarCheck() {
@@ -148,23 +147,15 @@ export function SidebarCheck() {
           railSide={collapsed ? side : undefined}
           joinedSide={collapsed ? undefined : side}
         >
-          <div className="flex min-h-0 min-w-0 flex-1" data-workspace-pane="">
-            <HubWorkspaceLayout
-              spaceId="fixture"
-              activeWorkspace={{
-                id: "test",
-                name: "Fixture",
-                panes: [
-                  { key: "a", kind: "projects" },
-                  { key: "b", kind: "devices" },
-                ],
-              }}
-              renderPane={(pane) => (
-                <Surface tone="page" data-hub-pane={pane.key} className="h-full flex-1">
-                  {pane.key}
-                </Surface>
-              )}
-            />
+          <div className="@container flex min-h-0 min-w-0 flex-1" data-workspace-pane="">
+            <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-px bg-[var(--pane-edge)] @[768px]:flex-row">
+              <Surface tone="page" data-hub-pane="a" className="min-h-0 min-w-0 flex-1">
+                a
+              </Surface>
+              <Surface tone="page" data-hub-pane="b" className="min-h-0 min-w-0 flex-1">
+                b
+              </Surface>
+            </div>
           </div>
           <MistyPanelDock
             views={["chat"]}
