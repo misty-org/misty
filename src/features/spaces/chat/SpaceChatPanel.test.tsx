@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
@@ -7,7 +8,12 @@ import { SpaceChatPanel } from "./SpaceChatPanel";
 import type * as UseOpenSpaceChatModule from "./use_open_space_chat";
 
 const conversations = vi.hoisted(() => ({
-  value: { conversations: [] as SpaceConversation[], loading: false, error: undefined as unknown },
+  value: {
+    conversations: [] as SpaceConversation[],
+    loading: false,
+    error: undefined as unknown,
+    retry: vi.fn(),
+  },
 }));
 const openFullChat = vi.hoisted(() => vi.fn());
 
@@ -39,6 +45,7 @@ vi.mock("./SpaceChat", () => ({
 const home = { id: "home", name: "Home", role: "owner" } as Space;
 const design = {
   id: "design",
+  space_id: "home",
   kind: "text",
   title: "design",
   updated_at: "2026-11-01",
@@ -48,7 +55,13 @@ const design = {
 beforeEach(() => {
   Element.prototype.scrollIntoView ??= function scrollIntoView() {};
   openFullChat.mockReset();
-  conversations.value = { conversations: [design], loading: false, error: undefined };
+  useSpacesStore.setState({ spaces: [home], snapshotReady: true, error: null });
+  conversations.value = {
+    conversations: [design],
+    loading: false,
+    error: undefined,
+    retry: vi.fn(),
+  };
 });
 
 afterEach(cleanup);
@@ -56,9 +69,11 @@ afterEach(cleanup);
 function panel() {
   const onClose = vi.fn();
   render(
-    <TooltipProvider>
-      <SpaceChatPanel onClose={onClose} />
-    </TooltipProvider>,
+    <MemoryRouter>
+      <TooltipProvider>
+        <SpaceChatPanel onClose={onClose} />
+      </TooltipProvider>
+    </MemoryRouter>,
   );
   return onClose;
 }
@@ -84,8 +99,59 @@ describe("the chat side panel", () => {
     fireEvent.click(await screen.findByRole("option", { name: /design/ }));
     await screen.findByText("Home:design");
     cleanup();
-    conversations.value = { conversations: [], loading: false, error: undefined };
+    conversations.value.conversations = [];
     panel();
+    expect((await screen.findByTestId("chat")).textContent).toBe("Home:everyone");
+  });
+
+  it("offers a way to create or join a Space when none exists", async () => {
+    useSpacesStore.setState({ spaces: [] });
+    panel();
+    expect(await screen.findByRole("button", { name: "New Space" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join with an invite" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Chats|Open full chat/ })).toBeNull();
+  });
+
+  it("only lists available text chats from the active Space", async () => {
+    conversations.value.conversations = [
+      design,
+      { ...design, id: "other", title: "Other Space", space_id: "other" },
+      { ...design, id: "closed", title: "Archived", archived_at: "2026-11-01" },
+      { ...design, id: "private", title: "Private", readable: false },
+      { ...design, id: "agent", title: "My agent", kind: "agent" },
+    ];
+    panel();
+    fireEvent.click(await screen.findByRole("button", { name: /Chats/ }));
+    expect((await screen.findAllByRole("option")).map((row) => row.textContent)).toEqual([
+      "general",
+      "design",
+    ]);
+  });
+
+  it("requires a new choice after losing read access to a saved channel", async () => {
+    useSpacesStore.setState({ spaces: [{ ...home, id: "private" }] });
+    const saved = { ...design, space_id: "private" };
+    conversations.value.conversations = [saved];
+    panel();
+    fireEvent.click(await screen.findByRole("button", { name: /Chats/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /design/ }));
+    await screen.findByText("Home:design");
+    cleanup();
+
+    conversations.value.conversations = [];
+    conversations.value.error = "Check your connection.";
+    panel();
+    expect(screen.queryByTestId("chat")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(conversations.value.retry).toHaveBeenCalledOnce();
+    cleanup();
+
+    conversations.value.error = undefined;
+    conversations.value.conversations = [{ ...saved, readable: false }];
+    panel();
+    expect(screen.queryByTestId("chat")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Chats|Open full chat/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Back to chat" }));
     expect((await screen.findByTestId("chat")).textContent).toBe("Home:everyone");
   });
 

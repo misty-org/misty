@@ -1,25 +1,21 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { EmptyState, ErrorState, PaneLoading, notify } from "@misty/ui";
+import { EmptyState, ErrorState, PaneLoading } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewFocused, type WorkspaceView } from "@/features/app-windows";
+import { libraryShareId } from "@/shared/lib/library_share_route";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
-import { DirectConversation } from "@/features/spaces/messages/DirectConversation";
-import { People } from "@/features/spaces/messages/Friends";
-import { directName, socialAPI } from "@/features/spaces/messages/social_api";
-import { useAccountDirectory, refreshDirectory } from "@/features/spaces/messages/social_directory";
-import { MyLibrary } from "@/features/spaces/artifacts/MyLibrary";
+import { directName, useAccountDirectory, refreshDirectory } from "@/features/spaces/messages";
+import { DirectConversation, MyLibrary, People } from "@/features/spaces/personal";
 import { MyAgents } from "./MyAgents";
+import { directMessagePath, useStartConversation } from "./use_start_conversation";
 
 export default function PersonalHome({ tab }: { tab: WorkspaceView }) {
   const { user } = useAuth();
   const me = user?.id ?? "";
   const directory = useAccountDirectory(me);
   const path = tab.route.split(/[?#]/)[0];
-  const conversation = directory.conversations?.find(
-    (dm) => path === "/home/messages/" + encodeURIComponent(dm.id),
-  );
+  const conversation = directory.conversations?.find((dm) => path === directMessagePath(dm.id));
   const name = conversation
     ? directName(conversation, me)
     : path === "/home/friends"
@@ -33,7 +29,10 @@ export default function PersonalHome({ tab }: { tab: WorkspaceView }) {
   const focused = useWorkspaceViewFocused();
   const navigate = useNavigate();
   if (!me || !directory.owner) return <PaneLoading label="Opening Home" />;
-  if (path === "/home/library") return <MyLibrary key={directory.owner} />;
+  if (path === "/home/library") {
+    const share = libraryShareId(tab.route);
+    return <MyLibrary key={JSON.stringify([directory.owner, share])} initialGrant={share} />;
+  }
   if (path === "/home/agents") return <MyAgents key={directory.owner} />;
   if (directory.error)
     return (
@@ -68,22 +67,9 @@ export default function PersonalHome({ tab }: { tab: WorkspaceView }) {
 }
 
 function FriendsPage({ me }: { me: string }) {
-  const { friends } = useAccountDirectory(me);
+  const { friends, owner } = useAccountDirectory(me);
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
+  const { busy, create } = useStartConversation(owner, (path) => navigate(path));
   if (!friends) return null;
-  async function create(ids: string[], title: string, confirmed: boolean) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const dm = await socialAPI.create(ids, title, confirmed);
-      await refreshDirectory();
-      navigate("/home/messages/" + encodeURIComponent(dm.id));
-    } catch {
-      notify({ message: "Couldn’t open this conversation. Try again.", tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  }
   return <People friends={friends} pending={busy} create={create} />;
 }

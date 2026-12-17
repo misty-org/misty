@@ -9,6 +9,8 @@ export function createMistyPanelState(
   MistyState,
   | "accountId"
   | "query"
+  | "queryScope"
+  | "threadDrafts"
   | "conversationsLoading"
   | "conversationsError"
   | "error"
@@ -35,6 +37,8 @@ export function createMistyPanelState(
       set({
         accountId: normalized,
         query: "",
+        queryScope: undefined,
+        threadDrafts: {},
         conversationsLoading: false,
         conversationsError: null,
         error: null,
@@ -43,7 +47,7 @@ export function createMistyPanelState(
         activeConversationId: "",
       });
     },
-    setQuery: (query) => set({ query }),
+    setQuery: (query) => set({ query, queryScope: undefined }),
     setContext: (context) => set({ context: uniqueGlobalMistyContext(context) }),
     removeContext: (id) => set({ context: get().context.filter((item) => item.id !== id) }),
   };

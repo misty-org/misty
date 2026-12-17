@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pin, Plus } from "lucide-react";
 import {
-  ChannelMessage,
-  ChannelMessageText,
   ClosedMark,
   EmptyState,
   ErrorState,
@@ -16,31 +14,21 @@ import {
   type FramedPageColumn,
   type RowState,
 } from "@misty/ui";
-import {
-  spaceChatParts,
-  useMemberPicture,
-} from "@/features/agents/spaces-gateway/space_chat_parts";
+import { spaceChatParts } from "@/features/agents/spaces-gateway/space_chat_parts";
 import {
   useSpaceInfo,
   type SpaceChannelInfo,
 } from "@/features/agents/spaces-gateway/spaces_gateway";
 import type { AgentProfile } from "@/shared/schemas";
-import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { closeChannelView, jumpToThreadMessage, type ChannelView } from "./channel_view";
 import { threadAPI } from "./thread_api";
+import { threadIdentity } from "./ThreadMessage";
 import { threadTitleOf } from "./thread_actions";
 import { loadChannel, refreshPins, useThreadStore } from "./thread_store";
 import type { AgentThreadRow, OpenedMessage, ThreadPlace } from "./thread_types";
 
 const unreadable = "This message couldn't be opened on this device.";
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const stampFormat = new Intl.DateTimeFormat(undefined, {
-  month: "numeric",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
@@ -65,7 +53,7 @@ function formatPinTime(iso: string): string {
   return dateFormat.format(date);
 }
 
-export const threadUnread = (thread: AgentThreadRow) => thread.last_seq > thread.read_seq;
+import { useThreadUnread } from "./thread_read";
 
 export interface ChannelPeople {
   me: string;
@@ -75,80 +63,13 @@ export interface ChannelPeople {
 
 function textOf(message: OpenedMessage): string {
   if (message.failed) return unreadable;
-  if (message.row.kind === "person" || message.row.kind === "report") return message.text ?? "";
+  if (message.row.kind !== "agent") return message.text ?? "";
   return message.turn?.message.content ?? "";
 }
 
-function PersonFace({
-  userId,
-  name,
-  version,
-  size = "lg",
-}: {
-  userId: string;
-  name: string;
-  version?: number;
-  size?: "xs" | "sm" | "default" | "lg";
-}) {
-  const picture = useMemberPicture(userId, version);
-  const { ChatAvatar } = spaceChatParts.get();
-  return <ChatAvatar id={userId} name={name} size={size} src={picture ?? undefined} />;
-}
-
-function ThreadMessage({
-  message,
-  agent,
-  people,
-  tools,
-  onOpen,
-  children,
-}: {
-  message: OpenedMessage;
-  agent: AgentProfile;
-  people: ChannelPeople;
-  tools?: React.ReactNode;
-  onOpen?(): void;
-  children: React.ReactNode;
-}) {
-  const person = message.row.kind === "person";
-  const name = person ? people.nameOf(message.row.sender_user_id) : agent.name;
-  return (
-    <ChannelMessage
-      {...(onOpen
-        ? {
-            role: "button",
-            tabIndex: 0,
-            className: "cursor-pointer",
-            onClick: onOpen,
-            onKeyDown: (event: React.KeyboardEvent) => {
-              if (event.key === "Enter") onOpen();
-            },
-          }
-        : {})}
-      name={name}
-      avatar={
-        person ? (
-          <PersonFace
-            userId={message.row.sender_user_id}
-            name={name}
-            version={people.versionOf(message.row.sender_user_id)}
-          />
-        ) : (
-          <AgentAvatar agent={agent} face size="lg" />
-        )
-      }
-      time={stampFormat.format(new Date(message.row.created_at))}
-      dateTime={message.row.created_at}
-      tools={tools}
-    >
-      <ChannelMessageText>{children}</ChannelMessageText>
-    </ChannelMessage>
-  );
-}
-
-function threadState(thread: AgentThreadRow): RowState {
+function threadState(thread: AgentThreadRow, unread: boolean): RowState {
   if (thread.lease_user_id) return { kind: "working" };
-  if (threadUnread(thread)) return { kind: "results" };
+  if (unread) return { kind: "results" };
   return { kind: "time", at: thread.updated_at };
 }
 
@@ -163,6 +84,7 @@ function AgentThreadsList({
   onOpen(threadId: string): void;
   onNewThread?(): void;
 }) {
+  const unread = useThreadUnread();
   const entry = useThreadStore((state) => state.channels[channelId]);
   const threads = useMemo(
     () =>
@@ -195,7 +117,7 @@ function AgentThreadsList({
           label={threadTitleOf(entry.titles[thread.id], thread.main)}
           badge={thread.open ? undefined : <ClosedMark />}
           selected={thread.id === openThreadId}
-          state={threadState(thread)}
+          state={threadState(thread, unread(thread, entry.place.projectId))}
           onOpen={() => onOpen(thread.id)}
         />
       ))}
@@ -237,24 +159,12 @@ function AgentPinnedList({
   return (
     <PinnedMessageList>
       {entry.pinned.map(({ message }) => {
-        const person = message.row.kind === "person";
-        const name = person ? people.nameOf(message.row.sender_user_id) : agent.name;
+        const author = threadIdentity(message, people, agent, "xs");
+        if (!author) return null;
         return (
           <PinnedMessageCard
             key={message.row.id}
-            name={name}
-            avatar={
-              person ? (
-                <PersonFace
-                  userId={message.row.sender_user_id}
-                  name={name}
-                  version={people.versionOf(message.row.sender_user_id)}
-                  size="xs"
-                />
-              ) : (
-                <AgentAvatar agent={agent} face size="xs" />
-              )
-            }
+            {...author}
             time={formatPinTime(message.row.created_at)}
             dateTime={message.row.created_at}
             onJump={() => void jumpToThreadMessage(place, message.row.seq, message.nonce)}

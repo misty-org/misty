@@ -12,14 +12,14 @@ export function AgentEngineRows(props: {
     ...engines.map((item) => ({
       value: item.id,
       label: item.installed ? item.name : `${item.name} (not installed)`,
-      icon: <Mark of={`engine:${item.id}`} label={item.name} size={16} aria-hidden />,
+      icon: <Mark of={`engine:${item.id}`} label={item.name} aria-hidden />,
     })),
   ];
   if (!options.some((option) => option.value === engine))
     options.push({
       value: engine,
       label: engine,
-      icon: <Mark of={`engine:${engine}`} size={16} />,
+      icon: <Mark of={`engine:${engine}`} />,
     });
   return (
     <SettingsRow label="Engine">

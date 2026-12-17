@@ -135,7 +135,8 @@ impl Server {
         path: &str,
         body: Option<Value>,
     ) -> Result<Answer, ServerError> {
-        self.request_with(method, path, body.map(Outgoing::Json)).await
+        self.request_with(method, path, body.map(Outgoing::Json), &[])
+            .await
     }
 
     async fn request_with(
@@ -143,6 +144,7 @@ impl Server {
         method: Method,
         path: &str,
         body: Option<Outgoing>,
+        headers: &[(&str, &str)],
     ) -> Result<Answer, ServerError> {
         let url = self.url(path)?;
         let client = session::current(&self.base).map_err(|_| ServerError::signed_out())?;
@@ -165,6 +167,13 @@ impl Server {
                 .header(session::TOKEN_TRANSPORT.0, session::TOKEN_TRANSPORT.1)
                 .header("X-Misty-CSRF", "1")
                 .header("X-Misty-App-Version", env!("CARGO_PKG_VERSION"));
+            for (name, value) in headers {
+                let header_name = HeaderName::from_bytes(name.as_bytes())
+                    .map_err(|_| ServerError::new(0, "bad_header", "A bad request header."))?;
+                let header_value = HeaderValue::from_str(value)
+                    .map_err(|_| ServerError::new(0, "bad_header", "A bad request header."))?;
+                builder = builder.header(header_name, header_value);
+            }
             match &body {
                 Some(Outgoing::Json(body)) => {
                     builder = builder
@@ -231,7 +240,19 @@ impl Server {
         path: &str,
         body: Option<Value>,
     ) -> Result<T, ServerError> {
-        let answer = self.request(method, path, body).await?;
+        self.json_with_headers(method, path, body, &[]).await
+    }
+
+    pub(crate) async fn json_with_headers<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        headers: &[(&str, &str)],
+    ) -> Result<T, ServerError> {
+        let answer = self
+            .request_with(method, path, body.map(Outgoing::Json), headers)
+            .await?;
         if !(200..300).contains(&answer.status) {
             return Err(ServerError::of_answer(answer.status, &answer.body));
         }
@@ -260,7 +281,7 @@ impl Server {
 
     pub(crate) async fn put_bytes(&self, path: &str, bytes: Vec<u8>) -> Result<(), ServerError> {
         let answer = self
-            .request_with(Method::PUT, path, Some(Outgoing::Bytes(bytes)))
+            .request_with(Method::PUT, path, Some(Outgoing::Bytes(bytes)), &[])
             .await?;
         if (200..300).contains(&answer.status) {
             Ok(())

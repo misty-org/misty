@@ -5,6 +5,7 @@ import {
   AccountSection,
   ComputersSection,
   SessionsSection,
+  ConnectedAgentsSection,
   PasswordSection,
   ServerSection,
   TwoFactorSection,
@@ -30,20 +31,35 @@ import {
   MenuBarSection,
   WindowSection,
 } from "@/features/app-windows";
+import { ArchivedThreadsSection, SourceControlSection, useSpacesStore } from "@/features/spaces";
+import { DeviceHubSection } from "@/features/devices/hub";
 import { ComputerUseSection } from "@/features/computer-use";
 import { McpServersSection } from "@/features/engine-config/mcp";
 import { NetworkSection } from "@/features/engine-config/network";
+import { MaintenanceSection } from "@/desktop/shell/DesktopLayout/MaintenanceSection";
+import { ProjectsSection } from "@/desktop/shell/DesktopLayout/ProjectsSection";
+import {
+  ConnectionsSection,
+  AccessSection,
+} from "@/desktop/shell/DesktopLayout/ConnectionsSection";
 import { DiagnosticsSection } from "@/features/engine-config/performance";
 import {
+  DiffsSection,
+  WorktreesSection,
+  ChatSection,
+  SnapShotSection,
+  LabsSection,
+  ThreadsSection,
   LaunchOnLoginRow,
   NotificationsSection,
   ReopenSessionRows,
   type SettingsContentProps,
 } from "@/features/settings";
-import { WebsiteDataSection } from "@/features/browser";
+import { BrowserSection, WebsiteDataSection } from "@/features/browser";
 import { ShortcutHintsRow, ShortcutsSection } from "@/features/shortcuts";
-import { UpdatesSection } from "@/features/updater";
+import { AboutSection, LicensesSection, UpdatesSection } from "@/features/updater";
 import { VoiceAudioSection, VoiceVideoSection } from "@/features/voice";
+import { MicrophoneTest, VoiceTranscriptionSection } from "@/features/voice/transcription";
 import { agentsSettingsSections } from "./AgentsSettingsSections";
 
 function StartupRows(props: SettingsContentProps) {
@@ -76,9 +92,14 @@ function PermissionRows() {
     <>
       <SandboxPermissionsSection />
       <AgentDeleteSection />
-      <ComputerUseSection />
     </>
   );
+}
+
+function AgentConnectionRows() {
+  const spaces = useSpacesStore((state) => state.spaces);
+  const available = useSpacesStore((state) => state.snapshotReady && !state.referenceOnly);
+  return <ConnectedAgentsSection spaces={available ? spaces : []} />;
 }
 
 export const settingsSections = {
@@ -87,6 +108,7 @@ export const settingsSections = {
   "account-removal": AccountRemovalSection,
   sessions: () => (
     <>
+      <AgentConnectionRows />
       <ComputersSection />
       <SessionsSection />
     </>
@@ -97,17 +119,44 @@ export const settingsSections = {
   "website-data": WebsiteDataSection,
   general: StartupRows,
   updates: UpdatesSection,
+  about: AboutSection,
+  "open-source-licenses": LicensesSection,
   server: ServerSection,
   network: NetworkSection,
+  browser: BrowserSection,
+  maintenance: MaintenanceSection,
+  projects: ProjectsSection,
+  connections: ConnectionsSection,
+  access: () => (
+    <AccessSection>
+      <AgentConnectionRows />
+    </AccessSection>
+  ),
   diagnostics: DiagnosticsSection,
   notifications: NotificationsSection,
   appearance: AppearanceSection,
   display: DisplayRows,
   editor: EditorSection,
-  "voice-audio": VoiceAudioSection,
+  "source-control": SourceControlSection,
+  diffs: DiffsSection,
+  worktrees: WorktreesSection,
+  chat: ChatSection,
+  "snap-shot": SnapShotSection,
+  labs: LabsSection,
+  threads: ThreadsSection,
+  archived: ArchivedThreadsSection,
+  "voice-audio": () => (
+    <>
+      <VoiceAudioSection />
+      <MicrophoneTest />
+    </>
+  ),
+  "voice-transcription": VoiceTranscriptionSection,
   "voice-video": VoiceVideoSection,
   shortcuts: ShortcutsSection,
   models: EngineSection,
+  "device-hub": DeviceHubSection,
+  "agents-computer-use": ComputerUseSection,
   "agents-behavior": AgentBehaviorSection,
   "agents-permissions": AgentPermissionsSection,
   "agents-approvals": AgentGrantsSection,

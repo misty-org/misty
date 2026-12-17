@@ -75,15 +75,15 @@ export function collectHubTasks(messages: readonly SpaceHubMessage[]): HubTaskIt
 export function canStopHubTask(
   task: HubTaskItem,
   myUserId: string,
-  myName: string,
+  _myName: string,
   hostedThreadIds: ReadonlySet<string>,
 ): boolean {
   if (task.state === "done" || task.state === "failed" || task.state === "stopped" || task.state === "limited") {
     return false;
   }
+  if (!myUserId) return false;
   if (hostedThreadIds.has(task.threadId)) return true;
   if (task.requesterUserId && myUserId && task.requesterUserId === myUserId) return true;
-  if (task.requestedBy && myName && task.requestedBy === myName) return true;
   return false;
 }
 

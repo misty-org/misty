@@ -7,6 +7,12 @@ use super::tool_policy::RunFacts;
 use super::windows::account_of_window;
 use storage::store::Store;
 
+#[path = "run_usage.rs"]
+mod usage;
+pub(crate) use usage::{
+    __cmd__agent_run_usage, __tauri_command_name_agent_run_usage, agent_run_usage,
+};
+
 const KEPT_DAYS: i64 = 90;
 const KEPT_FILES: usize = 50;
 const MAX_ROWS: usize = 200;
@@ -67,8 +73,9 @@ pub(super) fn record_start(
     let chat = body["conversation_id"].as_str().unwrap_or("");
     connection.execute(
         "INSERT INTO agent_run_ledger
-             (run_id, account, conversation_id, engine, mode, started_at, updated_at, state, agent_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'running', ?7)
+             (run_id, account, conversation_id, engine, mode, started_at, updated_at, state, agent_id,
+              usage_profile, usage_space, usage_model)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'running', ?7, ?8, ?9, ?10)
          ON CONFLICT(run_id) DO NOTHING",
         params![
             run_id,
@@ -77,7 +84,10 @@ pub(super) fn record_start(
             engine_of(body),
             facts.mode_id,
             now,
-            facts.agent_id
+            facts.agent_id,
+            body["profile"].as_str(),
+            body["space_id"].as_str().unwrap_or(""),
+            usage::model(&body["engine"]["model"]).or_else(|| usage::model(&body["model_id"])),
         ],
     )?;
     connection.execute(
@@ -123,6 +133,9 @@ pub(super) fn record_event(
 ) -> rusqlite::Result<()> {
     let kind = event["type"].as_str().unwrap_or("");
     match kind {
+        "engine.model" | "engine.choice" | "usage.updated" => {
+            usage::record(connection, run_id, event)?
+        }
         "tool.started" => {
             let files: Option<String> = connection
                 .query_row(
@@ -176,6 +189,9 @@ fn matters(kind: &str) -> bool {
     matches!(
         kind,
         "tool.started"
+            | "usage.updated"
+            | "engine.model"
+            | "engine.choice"
             | "invocation.completed"
             | "invocation.failed"
             | "invocation.canceled"

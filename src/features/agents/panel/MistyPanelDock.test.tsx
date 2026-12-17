@@ -53,7 +53,7 @@ describe("Chat panel width", () => {
     pointer(window, "pointermove", { clientX: 500 });
     expect(useMistyPanelStore.getState().width).toBe(MISTY_PANEL_WIDTH + 100);
     const dock = edge.closest<HTMLElement>("[data-misty-panel-dock]")!;
-    expect(dock.style.width).toBe(remCss(MISTY_PANEL_WIDTH + 100 + 6));
+    expect(dock.style.width).toBe(remCss(MISTY_PANEL_WIDTH + 100));
     expect(dock.style.transitionDuration).toBe("");
     pointer(window, "pointermove", { clientX: 640 });
     expect(useMistyPanelStore.getState().width).toBe(MISTY_PANEL_WIDTH - 40);

@@ -1,3 +1,5 @@
+import { libraryShareId } from "@/shared/lib/library_share_route";
+import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
 import type { AppTab } from "@/shell";
 import { routes } from "@/shell";
 
@@ -18,6 +20,7 @@ export function desktopRouteIdFromPath(pathname: string): AppTab {
 }
 
 export function isDeepLinkRouteAllowed(route: string): boolean {
+  if (agentDraftRoute(route)?.id || libraryShareId(route)) return true;
   return deepLinkPrefixes.some((prefix) => route === prefix || route.startsWith(`${prefix}/`));
 }
 

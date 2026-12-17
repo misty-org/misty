@@ -291,3 +291,28 @@ fn an_answer_relayed_from_another_member_names_them() {
     assert_eq!(super::answerer(Some("ana; drop")), None);
     assert_eq!(super::answerer(Some(&"a".repeat(129))), None);
 }
+
+#[tokio::test]
+async fn skills_manager_requires_a_person_window_and_an_existing_grant() {
+    use crate::engines::skills_secrets::skills_discover;
+    let fixture = Fixture::new();
+    let state = || fixture.app.state::<MistyRuntime>();
+    assert!(
+        skills_discover(fixture.other(), state(), None, Some("codex".into()))
+            .await
+            .is_err()
+    );
+    assert!(
+        skills_discover(fixture.webview(), state(), None, Some("unknown".into()))
+            .await
+            .is_err()
+    );
+    assert!(skills_discover(
+        fixture.webview(),
+        state(),
+        Some(fixture.folder()),
+        Some("codex".into())
+    )
+    .await
+    .is_err());
+}

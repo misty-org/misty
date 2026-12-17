@@ -59,6 +59,8 @@ const other: Space = {
   ...team,
   id: "home",
   name: "Home",
+  is_personal: true,
+  is_shared: false,
   avatar_version: 0,
 };
 
@@ -233,7 +235,7 @@ describe("a Space's overview", () => {
     await waitFor(() =>
       expect(deleteSpace).toHaveBeenCalledWith("s1", "Team", expect.any(Function)),
     );
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/home/home"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/home/tasks"));
   });
 
   it("stays put and shows the error when deleting fails", async () => {

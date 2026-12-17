@@ -218,6 +218,7 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
       title={pageTitle}
       navigationHeader={
         <SearchField
+          findScope="settings"
           aria-label="Search settings"
           placeholder="Search"
           value={query}

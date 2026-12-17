@@ -257,6 +257,19 @@ describe("channel actions", () => {
     expect(item.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("opens voice channel actions from the hover button without joining the call", async () => {
+    show(channel("lounge", { kind: "voice" }));
+    await screen.findByText("general");
+    fireEvent.pointerOver(screen.getByRole("button", { name: "Row" }), { pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Channel actions" }), {
+      button: 0,
+      pointerType: "mouse",
+      ctrlKey: false,
+    });
+    expect(await screen.findByRole("menuitem", { name: "Edit channel" })).toBeTruthy();
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Mute channel" })).toBeNull();
+  });
+
   it("leaves a voice channel plain for someone who can do nothing with it", async () => {
     show(channel("lounge", { kind: "voice" }), { role: "member", permissions: [] });
     await screen.findByText("general");

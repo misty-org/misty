@@ -115,6 +115,19 @@ fn keys_never_reach_the_stored_list_or_a_window() {
 }
 
 #[test]
+fn gemini_uses_only_the_local_sign_in_and_obeys_disable_even_for_explicit_requests() {
+    let _scratch = Scratch::new();
+    assert!(resolve_provider("gemini", None).unwrap().is_none());
+    assert!(resolve_provider("gemini", Some("other")).is_err());
+    assert!(upsert_provider("gemini", "other", json!({})).is_err());
+    assert!(set_current_provider("gemini", "other").is_err());
+    set_engine_enabled("gemini", false).unwrap();
+    assert!(resolve_provider("gemini", Some(LOCAL_PROVIDER_ID)).is_err());
+    set_engine_enabled("gemini", true).unwrap();
+    assert!(resolve_provider("gemini", None).unwrap().is_none());
+}
+
+#[test]
 fn resolve_provider_env_disabled_errors() {
     let _scratch = Scratch::new();
     seed_channel("grok", "chan-a", Some(DISABLED_PROVIDER_ID), json!({}));

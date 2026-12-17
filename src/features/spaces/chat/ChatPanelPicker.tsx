@@ -16,14 +16,16 @@ import { conversationName } from "./sidebar/conversation_groups";
 export function ChatPanelPicker(props: {
   conversations: SpaceConversation[];
   currentUserId?: string;
+  generalName?: string;
   selected: string;
   onSelect(conversationId: string): void;
 }) {
   const [open, setOpen] = useState(false);
+  const general = props.generalName || "general";
   const current = props.conversations.find((item) => item.id === props.selected);
-  const title = current ? conversationName(current, props.currentUserId) : "Everyone";
+  const title = current ? conversationName(current, props.currentUserId) : general;
   const rows = [
-    { id: "", name: "Everyone" },
+    { id: "", name: general },
     ...props.conversations
       .filter((item) => item.kind === "text")
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
@@ -34,7 +36,13 @@ export function ChatPanelPicker(props: {
   ];
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <MenuTrigger kind="popover" label="Chats" value={title} className="max-w-64 font-medium" />
+      <MenuTrigger
+        shrink
+        kind="popover"
+        label="Chats"
+        value={title}
+        className="max-w-64 font-medium"
+      />
       <PopoverContent align="start" kind="flush" aria-label="Chats">
         <Command label="Chats">
           <CommandInput aria-label="Search chats" placeholder="Search chats" />

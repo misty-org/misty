@@ -107,3 +107,40 @@ describe("EnginePlanReview", () => {
     expect(screen.getByText("Approved")).toBeTruthy();
   });
 });
+
+it("folds a long plan and lets the reviewer quote a selection without taking an approval action", () => {
+  const markdown = "# Plan\n" + Array.from({ length: 24 }, (_, i) => `Step ${i + 1}`).join("\n");
+  const send = vi.fn();
+  render(<EnginePlanReview item={plan({ markdown })} onSend={send} />);
+  expect(screen.getByRole("button", { name: "Plan actions" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse plan" }));
+  expect(screen.queryByText(/Step 24/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Expand plan" }));
+  const text = screen.getByText(/Step 24/);
+  const range = document.createRange();
+  range.setStart(text.firstChild!, markdown.indexOf("Step 1"));
+  range.setEnd(text.firstChild!, markdown.indexOf("Step 3") - 1);
+  const selection = document.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  fireEvent.mouseUp(text);
+  fireEvent.click(screen.getByRole("button", { name: "Comment on selection" }));
+  expect((screen.getByLabelText("What to change") as HTMLTextAreaElement).value).toBe(
+    "> Step 1\n> Step 2\n\n",
+  );
+  expect(send).not.toHaveBeenCalled();
+  expect(m.respond).not.toHaveBeenCalled();
+});
+
+it("uses the title as an editable Markdown filename without approving the plan", async () => {
+  render(<EnginePlanReview item={plan()} conversationId="thread" />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Plan actions" }), { key: "Enter" });
+  expect(await screen.findByRole("menuitem", { name: "Copy to clipboard" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Download as Markdown" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Save to workspace" }));
+  const name = await screen.findByRole("textbox", { name: "Markdown filename" });
+  expect((name as HTMLInputElement).value).toBe("ship-it.md");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(m.respond).not.toHaveBeenCalled();
+});

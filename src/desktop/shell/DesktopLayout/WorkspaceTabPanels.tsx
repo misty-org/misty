@@ -12,10 +12,11 @@ export function WorkspaceTabPanels(props: {
   renderTree(tab: WorkspaceTab, active: boolean): ReactNode;
   gridColumn?: number;
   sidebarSide?: "left" | "right";
+  railOnly?: boolean;
 }) {
   const { layout } = props;
   const sidebarCollapsed = useSidebarCollapsedStore((state) => state.collapsed);
-  const joinSidebar = !sidebarCollapsed && props.sidebarSide;
+  const showSidebar = !sidebarCollapsed && !props.railOnly;
 
   const shown = layoutTabs(layout).map((tab) => ({ tab, elsewhere: false }));
   const running = (props.away ?? []).flatMap((aside) =>
@@ -28,34 +29,23 @@ export function WorkspaceTabPanels(props: {
     return (
       <PaneFrame
         key={tab.id}
+        joinedSide={showSidebar ? props.sidebarSide : undefined}
+        railSide={showSidebar ? undefined : props.sidebarSide}
         className={
           active || kept
-            ? cn(
-                "relative flex min-h-0 min-w-0",
-                active ? "z-[1]" : "invisible z-0",
-                joinSidebar === "left" &&
-                  "[--pane-seam-left:0px] [--pane-corner-top-left:0px] [--pane-corner-bottom-left:0px]",
-                joinSidebar === "right" &&
-                  "[--pane-seam-right:0px] [--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
-                sidebarCollapsed && props.sidebarSide === "left" && "[--pane-seam-left:var(--hairline)]",
-                sidebarCollapsed &&
-                  props.sidebarSide === "right" &&
-                  "[--pane-seam-right:var(--hairline)]",
-                "has-[>[data-misty-panel-dock=right]]:[&_[data-workspace-pane]]:rounded-r-xl",
-              )
+            ? cn("relative flex min-h-0 min-w-0", active ? "z-[1]" : "invisible z-0")
             : "hidden"
         }
         role="tabpanel"
         style={{ gridColumn: props.gridColumn ?? 1, gridRow: 3 }}
         data-tab-kept={kept ? "" : undefined}
+        data-workspace-shell-content={active ? "" : undefined}
         data-browser-corner-clip="seam"
         aria-label={tabLabel(tab)}
         aria-hidden={!active}
         inert={!active && !kept}
       >
-        <div className="relative z-[1] min-h-0 min-w-0 flex-1">
-          {props.renderTree(tab, active)}
-        </div>
+        <div className="relative z-[1] min-h-0 min-w-0 flex-1">{props.renderTree(tab, active)}</div>
         {active ? <WorkspaceMistyDock /> : null}
       </PaneFrame>
     );

@@ -51,6 +51,19 @@ fn launch(engine: &dyn Engine, id: &str) -> Result<&'static str, String> {
 }
 
 #[test]
+fn gemini_supervised_only_rejects_legacy_escalation_and_plan() {
+    let adapter = engine_by_id("gemini").unwrap();
+    assert_eq!(launch(adapter.as_ref(), "default"), Ok("manual"));
+    for mode in ["plan", "auto", "accept-edits", "bypass", "unknown"] {
+        assert!(launch(adapter.as_ref(), mode).is_err());
+        assert!(launch_for(adapter.as_ref(), &json!({"permission_mode":mode})).is_err());
+    }
+    assert!(launch_for(adapter.as_ref(), &json!({
+        "conversation_id":"one", "engine_mode":"default", "collaboration_mode":"plan"
+    })).is_err());
+}
+
+#[test]
 fn only_a_no_asking_mode_passes_an_engines_skip_permissions_flag() {
     for id in crate::engines::support::config::ENGINES {
         let engine = engine_by_id(id).expect("known engine");
@@ -92,6 +105,17 @@ fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {
     for id in ["agy", "grok", "codex"] {
         let engine = engine_by_id(id).unwrap();
         assert_eq!(engine.folder_sandbox(), cfg!(target_os = "macos"), "{id}");
+    }
+}
+
+#[test]
+fn unconfined_acp_launchers_never_offer_or_resolve_bypass() {
+    for id in ["opencode", "cursor", "kiro", "pi", "muse", "fx", "gemini"] {
+        let engine = engine_by_id(id).unwrap();
+        assert!(!engine.folder_sandbox(), "{id}");
+        assert!(!engine.supported_permissions().contains(&"bypass"), "{id}");
+        assert_ne!(engine.resolve_permission(Some("bypass")), "bypass", "{id}");
+        assert!(launch(engine.as_ref(), "auto").is_err(), "{id}");
     }
 }
 

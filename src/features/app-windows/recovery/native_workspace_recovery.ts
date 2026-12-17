@@ -1,3 +1,4 @@
+import { hasWorkspaceFileChanges } from "./unsaved_changes";
 import { resolveAPIBase } from "@/api/deployment/api";
 import { readAPISessionGeneration } from "@/api/client/session";
 import {
@@ -50,6 +51,8 @@ export function closeNativeWorkspaceRecovery() {
   useWorkspaceRecoveryState.setState({ ...closedRecoveryState });
 }
 export async function flushNativeWorkspace(accountId: string) {
+  if (hasWorkspaceFileChanges())
+    throw new Error("Save or discard workspace file changes before switching accounts.");
   if (temporary) {
     if (temporary.accountId !== accountId)
       throw new Error("The workspace account changed before saving.");

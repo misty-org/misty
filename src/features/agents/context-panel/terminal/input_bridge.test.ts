@@ -145,6 +145,24 @@ describe("attachInputBridge", () => {
     }
   });
 
+  it("keeps repeated keypresses when WebKit also reports their text insertions", () => {
+    const ctx = setup();
+    try {
+      for (const character of "hello") {
+        ctx.textarea.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+        const keypress = new KeyboardEvent("keypress", { bubbles: true });
+        Object.defineProperty(keypress, "charCode", { value: character.charCodeAt(0) });
+        ctx.textarea.dispatchEvent(keypress);
+        ctx.emit(character);
+        ctx.type(character);
+      }
+      ctx.emit("hello");
+      expect(ctx.sent.join("")).toBe("hello");
+    } finally {
+      ctx.dispose();
+    }
+  });
+
   it("ignores a keypress record cleared by the next keydown", () => {
     const ctx = setup({ deliver: () => false });
     try {

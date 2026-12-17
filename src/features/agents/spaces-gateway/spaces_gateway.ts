@@ -21,6 +21,7 @@ export interface SpaceArtifactTags {
 
 export interface SpaceInfo {
   is_personal?: boolean;
+  owner_user_id?: string;
   id: string;
   name: string;
 }
@@ -33,6 +34,10 @@ export interface SpaceMemberInfo {
 
 export interface SpaceChannelInfo {
   id: string;
+  space_id?: string;
+  audience?: "space" | "single" | "direct";
+  created_by_user_id?: string;
+  archived_at?: string | null;
   kind: string;
   title: string;
   agent_id?: string | null;
@@ -69,6 +74,10 @@ interface AgentPaceState {
 }
 
 interface SpacesGateway {
+  personalProjectFolder?(
+    owner: { account: string; profile: string; spaceId: string },
+    projectId: string,
+  ): { folder: string; generation: number } | undefined;
   saveArtifact(
     spaceId: string,
     name: string,
@@ -90,6 +99,7 @@ interface SpacesGateway {
     init?: RequestInit & { onCached?: (value: never) => void },
   ): Promise<T>;
   conversations(spaceId: string): Promise<SpaceChannelListing>;
+  canCreatePrivateChannel(spaceId: string): boolean;
   createConversation(
     spaceId: string,
     title: string,
@@ -109,16 +119,22 @@ export const spacesGateway = createPort<SpacesGateway>("Spaces for agents");
 
 export interface SpaceProjectSummary {
   id: string;
+  space_id?: string;
+  owner_user_id?: string;
+  revision?: number;
+  role?: "admin" | "member";
+  repository_url?: string;
   key: string;
   name: string;
   archived_at?: string | null;
 }
 
-export const spaceProjects = (spaceId: string) =>
+export const spaceProjects = (spaceId: string, signal?: AbortSignal) =>
   spacesGateway
     .get()
     .spaceRequest<{ projects: SpaceProjectSummary[] }>(
       `/spaces/${encodeURIComponent(spaceId)}/projects`,
+      signal ? { signal, cache: "no-store" } : undefined,
     );
 
 export const spaceMembers = (spaceId: string) =>

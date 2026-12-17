@@ -1,5 +1,27 @@
 use super::*;
 
+#[test]
+fn plugin_import_refuses_existing_reserved_and_unverifiable_names() {
+    assert!(check_new_server("alpha", false, ["beta"].into_iter()).is_ok());
+    assert!(check_new_server("Alpha", false, ["alpha"].into_iter()).is_err());
+    assert!(check_new_server("MISTY", false, [].into_iter()).is_err());
+    assert!(check_new_server("beta", true, [].into_iter()).is_err());
+}
+
+#[test]
+fn only_reviewed_imports_request_create_only_behavior() {
+    let plain = request("codex", "demo", stdio("runner", &["a b", "--allow"]));
+    assert!(!plain.if_absent);
+    let reviewed: McpAddRequest = serde_json::from_value(serde_json::json!({
+        "engine":"codex", "name":"demo", "ifAbsent": true, "target": stdio("runner", &["a b", "--allow"])
+    })).unwrap();
+    assert!(reviewed.if_absent);
+    assert_eq!(
+        add_command(&plain).unwrap(),
+        add_command(&reviewed).unwrap()
+    );
+}
+
 fn request(engine: &str, name: &str, target: serde_json::Value) -> McpAddRequest {
     serde_json::from_value(serde_json::json!({
         "engine": engine,
@@ -115,7 +137,7 @@ fn codex_puts_the_name_first_and_takes_no_headers() {
 #[test]
 fn a_bad_name_engine_command_address_or_key_is_refused() {
     assert_eq!(
-        refused(&request("opencode", "x", stdio("a", &[]))),
+        refused(&request("unknown-engine", "x", stdio("a", &[]))),
         "This engine can't add servers from Misty."
     );
     for name in ["", "-x", "has space", "dot.name", &"a".repeat(65)] {
@@ -160,7 +182,7 @@ fn removing_names_the_scope_claude_needs() {
         ("codex", vec!["mcp", "remove", "files"])
     );
     assert_eq!(
-        remove_command("opencode", "x").unwrap_err().message,
+        remove_command("unknown-engine", "x").unwrap_err().message,
         "This engine can't remove servers from Misty."
     );
     assert_eq!(

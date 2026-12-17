@@ -72,6 +72,8 @@ struct Lease {
     headless: bool,
     thread: ThreadRef,
     run_id: String,
+    // Bound by the server's saved turn. A thread can be reused for a later prompt.
+    prompt_id: Option<String>,
     owner: Option<u64>,
 }
 
@@ -298,7 +300,9 @@ impl Realtime {
         }
         let run = lock(&self.leases)
             .get(thread)
-            .filter(|lease| !lease.headless)
+            .filter(|lease| {
+                !lease.headless && lease.prompt_id.as_deref() == frame["message_id"].as_str()
+            })
             .map(|lease| lease.run_id.clone());
         if let (Some(run), Some(stop)) = (run, self.stop_run.get()) {
             stop(&run);
@@ -498,6 +502,7 @@ impl Realtime {
                 headless: owner.is_some_and(|id| id >= crate::space_runner::VIRTUAL_CLIENT_BASE),
                 thread,
                 run_id,
+                prompt_id: None,
                 owner,
             },
         );
@@ -728,9 +733,22 @@ impl Realtime {
             }
         };
         let reply = self.call_method(method, &path, body).await?;
-        if reply.get("lease").and_then(|v| v.as_bool()) == Some(false) {
-            if let Some(run_id) = held_run {
+        if let Some(run_id) = held_run {
+            if reply["lease"] == false {
                 self.forget_run(thread, &run_id);
+            } else if reply["lease"] == true && reply["message"]["thread_id"] == thread.thread {
+                if let Some(prompt) = reply["message"]["reply_to"]
+                    .as_str()
+                    .filter(|id| !id.is_empty())
+                {
+                    if let Some(lease) =
+                        lock(&self.leases).get_mut(&thread.thread).filter(|lease| {
+                            !lease.headless && lease.thread == *thread && lease.run_id == run_id
+                        })
+                    {
+                        lease.prompt_id.get_or_insert_with(|| prompt.to_owned());
+                    }
+                }
             }
         }
         Ok(reply)
@@ -741,6 +759,7 @@ impl Realtime {
         thread: &ThreadRef,
         entry_id: &str,
         connection: &str,
+        workflow_timeouts: bool,
     ) -> Result<serde_json::Value, Failure> {
         let path = format!(
             "/spaces/{}/conversations/{}/agent-threads/{}/queue/{}/claim",
@@ -749,11 +768,11 @@ impl Realtime {
             segment(&thread.thread),
             segment(entry_id),
         );
-        self.call(
-            &path,
-            serde_json::json!({ "connection_id": connection, "environment_schema": 1 }),
-        )
-        .await
+        let mut claim = serde_json::json!({ "connection_id": connection, "environment_schema": 1 });
+        if workflow_timeouts {
+            claim["workflow_timeouts"] = serde_json::Value::Bool(true);
+        }
+        self.call(&path, claim).await
     }
 
     fn saved(&self) -> Option<Saved> {

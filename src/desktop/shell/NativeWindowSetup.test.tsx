@@ -6,6 +6,8 @@ import { App } from "@/desktop/shell/DesktopApp";
 import { appZoomRenderScale } from "@/shared/hooks/use_app_zoom";
 import { NativeWindowSetup } from "./NativeWindowSetup";
 const mocks = vi.hoisted(() => ({
+  listen: vi.fn(),
+  unlisten: vi.fn(),
   reveal: vi.fn(),
   zoom: vi.fn(),
   platform: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock("@/shared/hooks/use_app_zoom", async (importOriginal) => {
   };
 });
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
+vi.mock("@tauri-apps/api/event", () => ({ listen: mocks.listen }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({
     setZoom: mocks.zoom,
@@ -39,13 +42,17 @@ vi.mock("@tauri-apps/api/webview", () => ({
 vi.mock("@/shared/platform/os", () => ({
   platform: mocks.platform,
 }));
-vi.mock("@/app/Router", () => ({
-  AppRouter: () => null,
-}));
+vi.mock("@/routing/RouteConfig", async () => {
+  const { createMemoryRouter } = await import("react-router-dom");
+  return {
+    router: createMemoryRouter([{ path: "/", element: <div data-testid="empty-route" /> }]),
+  };
+});
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   mocks.platform.mockReturnValue("macos");
+  mocks.listen.mockResolvedValue(mocks.unlisten);
   mocks.zoom.mockResolvedValue(undefined);
   mocks.background.mockResolvedValue(undefined);
   mocks.theme = "#0f0f11";
@@ -67,12 +74,19 @@ describe("main window readiness", () => {
     expect(macosConfig.app.windows[0].visible).toBe(false);
   });
   it("prepares the window from the app root even before a route renders", async () => {
-    render(<App />);
+    const view = render(<App />);
+    expect(view.getByTestId("empty-route")).toBeTruthy();
     await act(async () => {
       await vi.runAllTimersAsync();
     });
     expect(mocks.zoom).toHaveBeenCalledWith(appZoomRenderScale(1.4));
     expect(mocks.reveal).toHaveBeenCalledTimes(1);
+    expect(mocks.listen).toHaveBeenCalledWith("misty://unsaved-before-quit", expect.any(Function));
+    view.unmount();
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(mocks.unlisten).toHaveBeenCalled();
   });
   it("matches the native background on launch and theme changes, then cleans up", async () => {
     const view = render(<NativeWindowSetup />);

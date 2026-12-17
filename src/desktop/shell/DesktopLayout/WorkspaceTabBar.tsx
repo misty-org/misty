@@ -1,5 +1,4 @@
-import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   activeLayoutView,
   dockTreeViews,
@@ -12,15 +11,16 @@ import {
 } from "@/features/app-windows";
 import {
   AgentFace,
+  Button,
+  OverflowFadeText,
   cn,
-  IconButton,
   Popover,
   PopoverContent,
   PopoverTrigger,
   RenameItemDialog,
   TabStrip,
   Text,
-  windowToolbarClass,
+  WorkspaceToolbar,
   type TabStripGroup,
   type TabStripPerson,
   type TabStripTab,
@@ -30,6 +30,7 @@ import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { personInitials } from "@/shared/lib/person_initials";
 import { platform } from "@/shared/platform/os";
 import { useSearchDialog } from "./search/search_store";
+import { SidebarButton } from "./BottomBarButtons";
 import { SidebarNav } from "./SidebarNav";
 import {
   type PresencePlace,
@@ -46,6 +47,7 @@ import { setPageMuted, usePageMedia, type PlayingPage } from "@/features/browser
 import { usePlayingSources } from "./page_media_views";
 import { GroupMenu, TabMenu } from "./WorkspaceTabMenus";
 import { NewTabButton } from "./NewTabButton";
+import { useWorkspaceTabRename } from "./WorkspaceTabRename";
 import { WorkspaceTabIcon } from "./WorkspaceTabIcon";
 import { openWorkspaceRoute } from "./space_navigation";
 import { preloadWorkspaceSurface } from "./workspace_surface_loaders";
@@ -97,6 +99,8 @@ function PresenceAvatar(props: {
 }
 
 export function WorkspaceTabBar(props: {
+  terminalTools?: ReactNode;
+  railOnly?: boolean;
   gridColumn: number | string;
   side?: "left" | "right";
   captionSlot?: boolean;
@@ -114,6 +118,7 @@ export function WorkspaceTabBar(props: {
   const space = useWindowSpace();
   const me = useUserStore((state) => state.me);
   const meId = useUserStore((state) => state.me?.id ?? state.accountId ?? "");
+  const rename = useWorkspaceTabRename(layout, meId, space?.id);
   const meName = me?.username ?? "";
   const presence = useSpacesStore((state) => (space ? state.presenceBySpace[space.id] : undefined));
   const members = useSpacesStore((state) => (space ? state.membersBySpace[space.id] : undefined));
@@ -220,6 +225,8 @@ export function WorkspaceTabBar(props: {
       menu: (
         <TabMenu
           tab={tab}
+          onRename={() => rename.open(tab)}
+          renameShortcut={rename.shortcut}
           groups={groups}
           onClose={() => close(tab.id)}
           onChanged={props.onClosed}
@@ -250,29 +257,14 @@ export function WorkspaceTabBar(props: {
   const clearsLights = side === "left" && platform() === "macos";
 
   return (
-    <div
-      className={cn("flex min-w-0 items-center", windowToolbarClass)}
-      style={{ gridColumn: props.gridColumn, gridRow: 2 }}
-      data-window-toolbar="beside-drawer"
-      data-misty-window-titlebar-region="true"
-    >
-      <div
-        className={cn(
-          "misty-sidebar-head flex h-(--ui-window-header) min-h-(--ui-window-header) shrink-0 items-center gap-0.5 pt-[var(--pane-seam-top,0px)] pr-1",
-          clearsLights ? "pl-20" : "pl-3",
-        )}
-        data-misty-window-titlebar-region="true"
-        data-browser-toolbar
-        data-sidebar
+    <>
+      <WorkspaceToolbar
+        gridColumn={props.gridColumn}
+        clearsLights={clearsLights}
+        sidebarButton={!props.railOnly && <SidebarButton side={side} />}
+        history={<SidebarNav />}
+        onSearch={() => useSearchDialog.getState().setOpen(true)}
       >
-        <div className="flex items-center [&_[data-browser-toolbar]]:gap-0.5">
-          <SidebarNav />
-        </div>
-        <IconButton label="Search" onClick={() => useSearchDialog.getState().setOpen(true)}>
-          <Search />
-        </IconButton>
-      </div>
-      <div className="min-w-0 flex-1">
         <TabStrip
           label="Open pages"
           tabs={items}
@@ -306,17 +298,20 @@ export function WorkspaceTabBar(props: {
           onMoveGroup={(group, before) => store().moveTabGroup(group, before)}
           after={<NewTabButton />}
           end={
-            <div className={cn("flex items-center gap-1.5", !props.captionSlot && "pr-2")}>
-              {space && (presence?.length ?? 0) > 0 ? (
+            <div
+              data-workspace-tab-tray=""
+              className={cn("flex items-center gap-1.5", !props.captionSlot && "pr-2")}
+            >
+              {props.terminalTools}
+              {space && onlineOthers.length > 0 ? (
                 <Popover>
                   <PopoverTrigger asChild>
-                    <button
+                    <Button
+                      variant="quiet"
                       type="button"
+                      data-workspace-presence=""
                       aria-label={`${presence!.length} here`}
-                      className={cn(
-                        "flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md text-xs text-ink-muted hover:bg-row-hover hover:text-ink",
-                        presence!.length > 1 ? "px-2" : "px-1.5",
-                      )}
+                      className="gap-1.5"
                     >
                       <span className="flex items-center -space-x-1.5">
                         {presence!.slice(0, 5).map((viewer) => {
@@ -326,13 +321,7 @@ export function WorkspaceTabBar(props: {
                             ? member?.name || meName || "You"
                             : member?.name || "Member";
                           return (
-                            <span
-                              key={viewer.user_id}
-                              className={cn(
-                                "flex rounded-full",
-                                presence!.length > 1 && "ring-2 ring-charcoal-sidebar",
-                              )}
-                            >
+                            <span key={viewer.user_id} className="flex rounded-full">
                               <PresenceAvatar
                                 userId={viewer.user_id}
                                 name={avatarName}
@@ -355,10 +344,19 @@ export function WorkspaceTabBar(props: {
                           +{presence!.length - 5}
                         </Text>
                       ) : null}
-                    </button>
+                      <Text as="span" bare size="meta" data-presence-count="">
+                        {presence!.length}
+                      </Text>
+                    </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="end">
-                    <div className="flex w-56 flex-col gap-0.5 p-1.5">
+                  <PopoverContent
+                    align="end"
+                    kind="flush"
+                    size="sm"
+                    aria-label="People here"
+                    collisionPadding={8}
+                  >
+                    <div className="flex max-h-(--radix-popover-content-available-height) min-w-0 flex-col gap-0.5 overflow-y-auto p-1">
                       {presence!.map((viewer) => {
                         const member = memberOf(viewer.user_id);
                         const isMe = viewer.user_id === meId;
@@ -370,14 +368,16 @@ export function WorkspaceTabBar(props: {
                           viewer.item_id,
                         );
                         return (
-                          <button
+                          <Button
+                            variant="quiet"
                             key={viewer.user_id}
                             type="button"
                             disabled={!targetRoute}
                             onClick={() => {
                               if (targetRoute) openWorkspaceRoute(targetRoute, props.onOpen);
                             }}
-                            className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-row-hover disabled:opacity-70"
+                            justify="between"
+                            className="gap-2 text-left"
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <PresenceAvatar
@@ -393,16 +393,14 @@ export function WorkspaceTabBar(props: {
                                 }
                                 size="xs"
                               />
-                              <Text as="span" bare size="control" className="truncate">
-                                {label}
-                              </Text>
+                              <OverflowFadeText>{label}</OverflowFadeText>
                             </span>
                             {viewer.place ? (
                               <Text as="span" bare size="meta" tone="muted">
                                 {viewer.place}
                               </Text>
                             ) : null}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -416,7 +414,8 @@ export function WorkspaceTabBar(props: {
           }
           windowEdge
         />
-      </div>
+      </WorkspaceToolbar>
+      {rename.dialog}
       {naming ? (
         <RenameItemDialog
           key={naming.id}
@@ -426,6 +425,6 @@ export function WorkspaceTabBar(props: {
           onClose={() => setNaming(null)}
         />
       ) : null}
-    </div>
+    </>
   );
 }

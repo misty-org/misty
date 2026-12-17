@@ -22,6 +22,7 @@ export function openTerminalUrl(url: string): void {
 }
 
 export function resolveTerminalPath(text: string, cwd: string): string | null {
+  if (!cwd) return null;
   const value = text.trim().replace(/^['"]|['"]$/g, "");
   if (!value || value.includes("\n") || /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return null;
   if (value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value)) return value;

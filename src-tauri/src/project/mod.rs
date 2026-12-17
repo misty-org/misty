@@ -8,12 +8,14 @@ pub mod file_protocol;
 pub mod files;
 pub mod git_ignore;
 pub mod html_preview;
+pub mod maintenance;
+pub mod maintenance_cleanup;
 pub mod misty_json;
 pub mod open_app;
 pub mod reveal;
 pub mod terminal;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
@@ -61,4 +63,56 @@ pub(crate) async fn linked_path<R: tauri::Runtime>(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+pub(super) fn workspace_spelling(path: &Path) -> &Path {
+    #[cfg(windows)]
+    {
+        dunce::simplified(path)
+    }
+    #[cfg(not(windows))]
+    {
+        path
+    }
+}
+
+pub(super) async fn workspace_folder<R: tauri::Runtime>(
+    webview: &tauri::Webview<R>,
+    account: &str,
+    requested: &str,
+) -> Result<PathBuf, String> {
+    const INVALID: &str = "That workspace is no longer linked to this window.";
+    let owned = || {
+        !account.is_empty()
+            && crate::agents::run_control::windows::account_of_window(webview.label()).as_deref()
+                == Some(account)
+    };
+    person_window(webview)?;
+    if !owned() || !Path::new(requested).is_absolute() {
+        return Err(INVALID.into());
+    }
+    let db = webview
+        .app_handle()
+        .state::<MistyRuntime>()
+        .environment
+        .store();
+    let asked = PathBuf::from(requested);
+    let id = account.to_string();
+    let path = tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
+        let path = ::files::fs::canonicalize(&asked).map_err(|_| INVALID)?;
+        let db = db.connect().map_err(|_| INVALID)?;
+        if !::files::fs::is_dir(&path)
+            || workspace_spelling(&asked) != workspace_spelling(&path)
+            || !crate::engines::store::in_linked_project(&db, &id, &path)?
+        {
+            return Err(INVALID.into());
+        }
+        Ok(path)
+    })
+    .await
+    .map_err(|_| INVALID)??;
+    if !owned() {
+        return Err(INVALID.into());
+    }
+    Ok(path)
 }

@@ -124,17 +124,6 @@ pub(crate) fn unregister_browser_cursor_ownership(webview: &Webview) -> Result<(
         .map_err(|error| error.to_string())
 }
 
-#[cfg(target_os = "macos")]
-pub(crate) fn reload_browser_webview(webview: &Webview) -> Result<(), String> {
-    use objc2::runtime::AnyObject;
-    webview
-        .with_webview(|platform_webview| unsafe {
-            let view: &AnyObject = &*platform_webview.inner().cast();
-            let _: () = objc2::msg_send![view, stopLoading];
-            let _: *mut AnyObject = objc2::msg_send![view, reloadFromOrigin];
-        })
-        .map_err(|error| error.to_string())
-}
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn native_macos_safari_user_agent() -> Option<String> {
     None
@@ -164,11 +153,6 @@ pub(crate) fn refresh_browser_cursor_ownership(_webview: &Webview) -> Result<(),
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn unregister_browser_cursor_ownership(_webview: &Webview) -> Result<(), String> {
     Ok(())
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn reload_browser_webview(webview: &Webview) -> Result<(), String> {
-    webview.reload().map_err(|error| error.to_string())
 }
 
 #[cfg(all(test, target_os = "macos"))]

@@ -881,6 +881,22 @@ pub(crate) async fn answer_approval(
         .await
 }
 
+// A session may span many turns. Its launch ID owns the MCP report.
+// Never fall back to another chat in the same folder or a cold process.
+pub(crate) fn mcp_session_run(account: &str, conversation: &str) -> Option<String> {
+    let live = {
+        let lives = held(&LIVE);
+        let mut matches = lives.values().filter(|live| live.account == account && live.conversation == conversation);
+        let only = matches.next()?.clone();
+        if matches.next().is_some() {
+            return None;
+        }
+        only
+    };
+    let open = !held(&live.inner).closing;
+    open.then(|| live.engine_run.clone())
+}
+
 pub(crate) async fn context_usage(account: &str, conversation: &str) -> Option<Value> {
     let live = held(&LIVE)
         .values()

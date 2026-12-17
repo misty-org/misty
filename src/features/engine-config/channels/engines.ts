@@ -1,16 +1,17 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-export const ENGINE_IDS = ["claude", "codex", "grok", "agy"] as const;
+export const ENGINE_IDS = ["claude", "codex", "grok", "agy", "gemini"] as const;
 export type EngineId = (typeof ENGINE_IDS)[number];
 
-export const OFFERED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy", "grok"];
+export const OFFERED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy", "grok", "gemini"];
 
 export const ENGINE_NAMES: Record<EngineId, string> = {
   claude: "Claude Code",
   codex: "Codex",
   grok: "Grok CLI",
   agy: "Antigravity",
+  gemini: "Gemini CLI",
 };
 
 export const ENGINE_DOCS_URLS: Record<EngineId, string> = {
@@ -18,6 +19,7 @@ export const ENGINE_DOCS_URLS: Record<EngineId, string> = {
   codex: "https://learn.chatgpt.com/docs/codex/cli",
   grok: "https://x.ai/cli",
   agy: "https://www.antigravity.google/docs/cli/headless/",
+  gemini: "https://github.com/google-gemini/gemini-cli",
 };
 
 export const OFFICIAL_EDITABLE_ENGINES: readonly EngineId[] = ["claude", "codex", "grok", "agy"];

@@ -46,7 +46,7 @@ export function SidebarDirectChannel(props: {
       face
       current={props.here}
       muted={props.muted || left}
-      className="gap-2.5"
+      className="gap-(--ui-row-gap)"
       onClick={props.onOpen}
     >
       <span className={faceSlotClass}>

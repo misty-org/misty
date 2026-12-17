@@ -15,6 +15,11 @@ describe("search prefixes", () => {
     expect(readQuery("#roadmap", agents)).toEqual({ text: "roadmap", kind: "space" });
   });
 
+  it("reserves workspace search only for Workbench", () => {
+    expect(readQuery("w:pick", agents)).toEqual({ text: "w:pick" });
+    expect(readQuery("  w: pick", agents, true)).toEqual({ kind: "workspaces", text: "pick" });
+  });
+
   it("asks the longest agent name typed after @", () => {
     expect(readQuery("@code reviewer check the PR", agents).ask).toEqual({
       agentId: "a2",

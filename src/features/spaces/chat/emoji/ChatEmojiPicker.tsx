@@ -24,6 +24,7 @@ import {
   useSkinTone,
   withSkinTone,
   type ChatEmoji,
+  type EmojiData,
   type EmojiCategoryKey,
 } from "./emoji_data";
 
@@ -39,6 +40,27 @@ const categoryIcons: Record<EmojiCategoryKey, LucideIcon> = {
 };
 
 const nameOf = (emoji: ChatEmoji) => emoji.names[0]?.replace(/_/g, " ") ?? "";
+
+// Hundreds of message actions can share the same catalog. Only recents
+// belong to an individual open picker.
+const categories = new WeakMap<EmojiData, Map<number, EmojiSection[]>>();
+function emojiCategories(data: EmojiData, tone: number) {
+  const catalog = categories.get(data) ?? new Map<number, EmojiSection[]>();
+  const known = catalog.get(tone);
+  if (known) return known;
+  const sections = (Object.keys(emojiCategoryLabels) as EmojiCategoryKey[]).map((key) => ({
+    id: key,
+    title: emojiCategoryLabels[key],
+    icon: categoryIcons[key],
+    emojis: (data[key] ?? []).map((emoji) => ({
+      emoji: withSkinTone(emoji, tone),
+      name: nameOf(emoji),
+    })),
+  }));
+  catalog.set(tone, sections);
+  categories.set(data, catalog);
+  return sections;
+}
 
 export function ChatEmojiPicker(props: {
   children?: ReactElement;
@@ -67,15 +89,8 @@ export function ChatEmojiPicker(props: {
     const out: EmojiSection[] = [];
     if (recent.length)
       out.push({ id: "frequent", title: "Used lately", icon: Clock, emojis: recent.map(choice) });
-    for (const key of Object.keys(emojiCategoryLabels) as EmojiCategoryKey[])
-      out.push({
-        id: key,
-        title: emojiCategoryLabels[key],
-        icon: categoryIcons[key],
-        emojis: (all[key] ?? []).map(choice),
-      });
-    return out;
-  }, [all, choice]);
+    return [...out, ...emojiCategories(all, tone)];
+  }, [all, choice, tone]);
   const search = useCallback(
     (query: string) => (all ? searchEmoji(all, query, frequent).slice(0, 120).map(choice) : []),
     [all, frequent, choice],

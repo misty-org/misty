@@ -1,5 +1,13 @@
-import { useMemo, type ReactNode } from "react";
-import { Button, Text, TurnChanges } from "@misty/ui";
+import { useContext, useMemo, useState, type ReactNode } from "react";
+import type { ToolCallVisibility } from "@/features/settings/chat_options";
+import {
+  visibleActivity,
+  visibleSegments,
+} from "@/features/agents/conversations/view/chat_activity";
+import { useDiffDisplay } from "@/features/settings/diff_display";
+import { useTurnWorkingFile } from "./use_turn_working_file";
+import { ReviewDraftContext, turnReviewFiles } from "./turn_review";
+import { Button, Text, TurnChanges, TurnReviewDialog } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
 import { countEditLines } from "@/features/agents/progress/payload/edit_line_stats";
@@ -21,23 +29,46 @@ import {
 import { TurnApprovalCard } from "./TurnApprovalCard";
 import type { TurnView } from "./turn_view";
 
-export function useTurnItemsView(items: readonly Item[]) {
+export function useTurnItemsView(
+  items: readonly Item[],
+  visibility: ToolCallVisibility = "showAll",
+  completed = false,
+) {
   return useMemo(
     () => ({
-      segments: turnSegments(items),
-      progress: itemsToProgress(items),
-      thinking: reasoningOf(items),
+      segments: visibleSegments(turnSegments(items), visibility, completed).flatMap((segment) => {
+        if (segment.kind === "steps") return [segment];
+        const text =
+          segment.kind === "text"
+            ? visibleConversationContent(segment.text ?? "", "assistant")
+            : segment.text;
+        return text ? [{ ...segment, text }] : [];
+      }),
+      cards: items.filter(
+        (item) =>
+          item.type === "compaction" ||
+          item.type === "checkpoint" ||
+          item.type === "notice" ||
+          item.type === "html_render" ||
+          item.type === "secret_card" ||
+          item.type === "citation" ||
+          item.type === "handoff",
+      ),
+      progress: visibleActivity(itemsToProgress(items), visibility),
+      thinking: visibility === "zen" ? "" : reasoningOf(items),
       todos: todosOf(items),
       approvals: waitingApprovals(items),
       changes: changedFiles(items, countEditLines),
+      items,
     }),
-    [items],
+    [items, visibility, completed],
   );
 }
 
 export function TurnItemsBody(props: {
   runId: string;
-  items: readonly Item[];
+  conversationId?: string;
+  view: ReturnType<typeof useTurnItemsView>;
   live: boolean;
   engine?: TurnView;
   runBy?: string;
@@ -46,8 +77,7 @@ export function TurnItemsBody(props: {
   asks?: ReactNode;
   extras?: ReactNode;
 }) {
-  const view = useTurnItemsView(props.items);
-  const { live } = props;
+  const { live, view } = props;
   const answering = props.engine ? props.engine.answering || !live : true;
   const steps = view.segments.filter((segment) => segment.kind === "steps");
   const lastSteps = steps[steps.length - 1];
@@ -66,10 +96,15 @@ export function TurnItemsBody(props: {
             {segment.text}
           </Text>
         ) : segment.kind === "text" ? (
-          <Text key={segment.key} bare as="div" tone="default" className="mt-3 first:mt-0">
-            <MistyMarkdown size="body">
-              {visibleConversationContent(segment.text ?? "", "assistant")}
-            </MistyMarkdown>
+          <Text
+            key={segment.key}
+            data-assistant-citation-source={segment.key}
+            bare
+            as="div"
+            tone="default"
+            className="mt-3 first:mt-0"
+          >
+            <MistyMarkdown size="body">{segment.text ?? ""}</MistyMarkdown>
           </Text>
         ) : (
           <AgentProgress
@@ -91,7 +126,7 @@ export function TurnItemsBody(props: {
         </div>
       ) : null}
       {props.asks}
-      {props.items.map((item) => {
+      {view.cards.map((item) => {
         if (item.type === "compaction") {
           return (
             <div key={item.id} className="my-2 border-y border-edge py-1.5">
@@ -191,15 +226,75 @@ export function TurnItemsBody(props: {
         />
       ) : null}
       {!live && view.changes.length ? (
-        <TurnChanges
-          files={view.changes}
-          action={
-            <Button size="sm" onClick={() => useSidePanel.getState().open("changes")}>
-              Review changes
-            </Button>
-          }
+        <ReviewableChanges
+          key={props.runId}
+          runId={props.runId}
+          conversationId={props.conversationId}
+          view={view}
         />
       ) : null}
     </>
+  );
+}
+
+interface ReviewProps {
+  view: ReturnType<typeof useTurnItemsView>;
+  runId: string;
+  conversationId?: string;
+}
+
+function ReviewableChanges({ view, conversationId, runId }: ReviewProps) {
+  const [selected, setSelected] = useState("");
+  return (
+    <>
+      <TurnChanges
+        files={view.changes.map((file) => ({ ...file, onOpen: () => setSelected(file.path) }))}
+        action={
+          <Button size="sm" onClick={() => useSidePanel.getState().open("changes")}>
+            Review changes
+          </Button>
+        }
+      />
+      {selected && (
+        <SelectedReview
+          selected={selected}
+          view={view}
+          runId={runId}
+          conversationId={conversationId}
+          onClose={() => setSelected("")}
+        />
+      )}
+    </>
+  );
+}
+
+// Only an open dialog subscribes to device preferences. Long conversations
+// can contain hundreds of completed turns.
+function SelectedReview({
+  selected,
+  view,
+  runId,
+  conversationId,
+  onClose,
+}: ReviewProps & {
+  selected: string;
+  onClose(): void;
+}) {
+  const display = useDiffDisplay();
+  const resolveWorkingFile = useTurnWorkingFile(conversationId, runId, view.items);
+  const onDraft = useContext(ReviewDraftContext);
+  const files = useMemo(
+    () => turnReviewFiles(view.changes, view.items),
+    [view.changes, view.items],
+  );
+  return (
+    <TurnReviewDialog
+      initialPath={selected}
+      display={display}
+      files={files}
+      resolveWorkingFile={resolveWorkingFile}
+      onDraft={onDraft}
+      onClose={onClose}
+    />
   );
 }

@@ -1,15 +1,42 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { dispatchShortcutEvent } from "@/features/shortcuts";
+import { threadAPI } from "./thread_api";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider, type ActionBarItem } from "@misty/ui";
 import type { SpaceChannelInfo } from "@/features/agents/spaces-gateway/spaces_gateway";
 import type { AgentThreadRow } from "./thread_types";
 
-const bar = vi.hoisted(() => ({ extra: [] as { id: string }[] }));
+const bar = vi.hoisted(() => ({
+  desktop: false,
+  generation: 1,
+  extra: [] as { id: string; onSelect?: () => void }[],
+}));
+vi.mock("@/shared/platform/tauri", async (original) => ({
+  ...(await original<object>()),
+  hasTauriInternals: () => bar.desktop,
+}));
+vi.mock("./thread_route", () => ({
+  agentThreadPath: (space: string, channel: string, thread: string) =>
+    "/" + space + "/" + channel + "/" + thread,
+}));
+vi.mock("./GuestLinksController", () => ({
+  GuestLinksController: ({ target }: { target: { threadId: string } }) => (
+    <span>Guest controls for {target.threadId}</span>
+  ),
+}));
 
 vi.mock("./AgentThreadConversation", () => ({
-  AgentThreadConversation: (props: { composer?: () => React.ReactNode }) => (
-    <div>{props.composer ? props.composer() : "Composer"}</div>
+  AgentThreadConversation: (props: {
+    guestChannel?: SpaceChannelInfo;
+    composer?: () => React.ReactNode;
+    onAskInSideChat?: (text: string) => boolean;
+  }) => (
+    <div>
+      {props.composer ? props.composer() : "Composer"}
+      {props.guestChannel && <span>Guest review for {props.guestChannel.id}</span>}
+      {props.onAskInSideChat && <span>Ask in side chat</span>}
+    </div>
   ),
 }));
 vi.mock("./ChannelSideViews", () => ({ useChannelColumn: () => null }));
@@ -102,6 +129,7 @@ function show(info: SpaceChannelInfo) {
 }
 
 beforeEach(() => {
+  bar.desktop = false;
   bar.extra = [];
   useUserStore.setState({ me: { id: "me", username: "Me" }, accountId: "me" } as never);
   useMessageNotices.setState({
@@ -128,6 +156,62 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AgentChannelPage", () => {
+  it("mounts guest review only for the active desktop's writable shared channel", () => {
+    const shared = channel({ space_id: "team", audience: "space" });
+    const agents = usePersonalAgentsStore
+      .getState()
+      .agents.map((agent) => ({ ...agent, enabled: true }));
+    usePersonalAgentsStore.setState({ agents });
+    show(shared);
+    expect(screen.queryByText("Guest review for scout")).toBeNull();
+    bar.desktop = true;
+    cleanup();
+    show(shared);
+    expect(screen.getByText("Guest review for scout")).toBeTruthy();
+    for (const patch of [{ audience: "single" as const }, { permissions: ["messages.read"] }]) {
+      cleanup();
+      show({ ...shared, ...patch });
+      expect(screen.queryByText("Guest review for scout")).toBeNull();
+    }
+  });
+  it("opens guest controls on the current shared desktop thread only", () => {
+    const shared = channel({ space_id: "team", audience: "space" });
+    show(shared);
+    expect(bar.extra.some((entry) => entry.id === "guest-links")).toBe(false);
+    cleanup();
+    bar.desktop = true;
+    show(shared);
+    const action = bar.extra.find((entry) => entry.id === "guest-links");
+    expect(action?.onSelect).toBeTruthy();
+    act(() => action?.onSelect?.());
+    expect(screen.getByText("Guest controls for main")).toBeTruthy();
+    cleanup();
+    show({ ...shared, audience: "single" });
+    expect(bar.extra.some((entry) => entry.id === "guest-links")).toBe(false);
+  });
+  it("only offers selection to side chat for verified single-user destinations", () => {
+    const agent = {
+      ...standInAgent("team", channel({})),
+      id: "scout-agent",
+      enabled: true,
+      owner_user_id: "me",
+    };
+    usePersonalAgentsStore.setState({ agents: [agent] });
+    const info = channel({
+      space_id: "team",
+      created_by_user_id: "me",
+      participants: [{ user_id: "me" }],
+    });
+    show(info);
+    expect(screen.getByText("Ask in side chat")).toBeTruthy();
+    cleanup();
+    show({ ...info, audience: "space" });
+    expect(screen.queryByText("Ask in side chat")).toBeNull();
+    cleanup();
+    show({ ...info, permissions: ["messages.read"] });
+    expect(screen.queryByText("Ask in side chat")).toBeNull();
+  });
+
   it("gives a channel whose agent runs its Activity, tools and side panel", () => {
     useSidePanel.setState({ activity: true, panelOpen: false, parked: false, panes: [] });
     show(channel({}));
@@ -158,3 +242,84 @@ describe("AgentChannelPage", () => {
     expect(screen.queryByText("Chat dialogs")).toBeNull();
   });
 });
+
+vi.mock("@/shared/shortcuts/bindings", async (original) => ({
+  ...(await original<object>()),
+  detectShortcutPlatform: () => "macos",
+}));
+vi.mock("@/api/client/session", async (original) => ({
+  ...(await original<object>()),
+  readAPIAccountId: () => "me",
+  readAPISessionGeneration: () => bar.generation,
+}));
+vi.mock("@/features/app-windows", async (original) => ({
+  ...(await original<object>()),
+  currentProfile: () => ({ id: "work" }),
+  spaceWindow: () => ({ spaceId: "team" }),
+  useWorkspaceViewShown: () => true,
+}));
+it.each(["ready", "stale", "read-only"])(
+  "opens a reviewed new thread only in the focused and writable channel (%s)",
+  async (status) => {
+    bar.desktop = true;
+    bar.generation = 1;
+    const request = vi
+      .spyOn(threadAPI, "create")
+      .mockResolvedValue({ ...main, id: "second", main: false });
+    usePersonalAgentsStore.setState((state) => ({
+      agents: state.agents.map((agent) => ({ ...agent, enabled: true })),
+    }));
+    useThreadStore.setState((state) => ({
+      channels: {
+        scout: { ...state.channels.scout, referenceSession: { accountId: "me", generation: 1 } },
+      },
+    }));
+    const dispatch = (event: KeyboardEvent) => dispatchShortcutEvent(event);
+    window.addEventListener("keydown", dispatch, true);
+    try {
+      show(channel(status === "read-only" ? { permissions: ["messages.read"] } : {}));
+      const field = screen.getByText("Composer");
+      const frame = field.closest<HTMLElement>(".agents-chat")!;
+      frame.getClientRects = () => [new DOMRect(0, 0, 300, 400)] as unknown as DOMRectList;
+      field.tabIndex = 0;
+      field.focus();
+      const press = (extra: KeyboardEventInit = {}) =>
+        fireEvent.keyDown(field, {
+          key: "N",
+          code: "KeyN",
+          metaKey: true,
+          altKey: true,
+          shiftKey: true,
+          ...extra,
+        });
+      press({ repeat: true });
+      press({ isComposing: true });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      press();
+      if (status === "read-only") {
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(request).not.toHaveBeenCalled();
+        return;
+      }
+      const input = await screen.findByRole("textbox", { name: "Name" });
+      fireEvent.change(input, { target: { value: "Review" } });
+      fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+      expect(request).not.toHaveBeenCalled();
+      if (status === "stale") bar.generation++;
+      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      if (status === "stale") {
+        await screen.findByText(/This channel changed/);
+        expect(request).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(request).toHaveBeenCalledExactlyOnceWith("team", "scout", {
+          open: true,
+          title: "Review",
+        });
+      }
+    } finally {
+      window.removeEventListener("keydown", dispatch, true);
+      request.mockRestore();
+    }
+  },
+);

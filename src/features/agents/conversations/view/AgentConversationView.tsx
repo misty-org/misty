@@ -1,4 +1,4 @@
-import { Fragment, memo, useMemo } from "react";
+import { Fragment, memo, useMemo, type ReactNode } from "react";
 import { ChannelDivider, Text } from "@misty/ui";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
@@ -24,6 +24,8 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
   onLedgerChange?: (messageId: string, rows: LedgerRow[]) => void;
   onEdit?: (text: string) => void;
   onReply?: (quote: string, mine: boolean) => void;
+  /** Non-turn discussion before the first message and after each visible row. */
+  renderAfter?: (messageId?: string) => ReactNode;
 }) {
   const messages = props.conversation?.messages;
   const turns = useMemo(() => conversationTurns(messages ?? []), [messages]);
@@ -63,6 +65,7 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
           <AgentWelcome agent={props.agent} line="This is the start of the conversation." />
         )}
         <div className="flex flex-col">
+          {props.renderAfter?.()}
           {turns.map((turn) => {
             const handlers = {
               conversationId: props.conversation?.id,
@@ -83,6 +86,7 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
                   </div>
                 ) : null}
                 {turn.prompt && <AgentMessage message={turn.prompt} {...handlers} />}
+                {turn.prompt && props.renderAfter?.(turn.prompt.id)}
                 {turn.answer && (
                   <AgentMessage
                     message={turn.answer}
@@ -91,6 +95,7 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
                     {...handlers}
                   />
                 )}
+                {turn.answer && props.renderAfter?.(turn.answer.id)}
                 {turn.compacted && (
                   <div className="mt-4 px-4">
                     <SummarizedDivider />

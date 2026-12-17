@@ -3,33 +3,49 @@
 
 use super::{now_ms, McpRuntimeEntry, McpRuntimeSection};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, LazyLock};
 
 #[derive(Clone)]
 struct Snapshot {
+    run_id: String,
     session_id: Option<String>,
     collected_at: i64,
     ended: bool,
-    entries: Vec<McpRuntimeEntry>,
+    entries: Arc<Vec<McpRuntimeEntry>>,
 }
 
-fn run_workspace() -> &'static parking_lot::Mutex<HashMap<String, String>> {
-    static CELL: OnceLock<parking_lot::Mutex<HashMap<String, String>>> = OnceLock::new();
-    CELL.get_or_init(|| parking_lot::Mutex::new(HashMap::new()))
+struct Registration {
+    workspace: String,
+    report: Option<Snapshot>,
 }
 
-fn snapshots() -> &'static parking_lot::Mutex<HashMap<String, Snapshot>> {
-    static CELL: OnceLock<parking_lot::Mutex<HashMap<String, Snapshot>>> = OnceLock::new();
-    CELL.get_or_init(|| parking_lot::Mutex::new(HashMap::new()))
+#[derive(Default)]
+struct Reports {
+    sessions: HashMap<String, Registration>,
+    latest: HashMap<String, Snapshot>,
 }
+
+static REPORTS: LazyLock<parking_lot::Mutex<Reports>> = LazyLock::new(Default::default);
 
 pub fn register_run(run_id: &str, workspace: &str) {
     if run_id.is_empty() || workspace.is_empty() {
         return;
     }
-    run_workspace()
-        .lock()
-        .insert(run_id.to_string(), workspace.to_string());
+    REPORTS.lock().sessions.insert(
+        run_id.to_string(),
+        Registration {
+            workspace: workspace.to_string(),
+            report: None,
+        },
+    );
+}
+
+// The existing settings inventory keeps the last workspace observation.
+// An individual chat can ask only for its own live launch, never that fallback.
+pub(crate) fn session_report(run_id: &str) -> Option<(i64, Arc<Vec<McpRuntimeEntry>>)> {
+    let reports = REPORTS.lock();
+    let snapshot = reports.sessions.get(run_id)?.report.as_ref()?;
+    Some((snapshot.collected_at, snapshot.entries.clone()))
 }
 
 pub fn record_from_run(
@@ -38,18 +54,25 @@ pub fn record_from_run(
     servers: Vec<(String, Option<String>)>,
     tools: Vec<String>,
 ) {
-    let Some(workspace) = run_workspace().lock().get(run_id).cloned() else {
+    let Some(workspace) = REPORTS
+        .lock()
+        .sessions
+        .get(run_id)
+        .map(|r| r.workspace.clone())
+    else {
         return;
     };
     let entries: Vec<McpRuntimeEntry> = servers
         .into_iter()
         .map(|(name, status)| {
             let prefix = format!("mcp__{name}__");
-            let lowered = prefix.to_lowercase();
             let mut tool_names: Vec<String> = tools
                 .iter()
                 .filter_map(|tool| {
-                    if tool.to_lowercase().starts_with(&lowered) {
+                    if tool
+                        .get(..prefix.len())
+                        .is_some_and(|s| s.eq_ignore_ascii_case(&prefix))
+                    {
                         Some(tool[prefix.len()..].to_string())
                     } else {
                         None
@@ -69,31 +92,38 @@ pub fn record_from_run(
         })
         .collect();
     let collected_at = now_ms();
-    let mut snapshots = snapshots().lock();
-    let replace = snapshots
+    let mut reports = REPORTS.lock();
+    let Some(registered) = reports
+        .sessions
+        .get_mut(run_id)
+        .filter(|r| r.workspace == workspace)
+    else {
+        return;
+    };
+    let snapshot = Snapshot {
+        run_id: run_id.to_owned(),
+        session_id: session_id.map(str::to_string),
+        collected_at,
+        ended: false,
+        entries: Arc::new(entries),
+    };
+    registered.report = Some(snapshot.clone());
+    if reports
+        .latest
         .get(&workspace)
-        .map(|existing| collected_at >= existing.collected_at)
-        .unwrap_or(true);
-    if replace {
-        snapshots.insert(
-            workspace,
-            Snapshot {
-                session_id: session_id.map(str::to_string),
-                collected_at,
-                ended: false,
-                entries,
-            },
-        );
+        .is_none_or(|existing| collected_at >= existing.collected_at)
+    {
+        reports.latest.insert(workspace, snapshot);
     }
 }
 
 pub fn mark_run_ended(run_id: &str) {
-    let workspace = run_workspace().lock().remove(run_id);
-    let Some(workspace) = workspace else {
+    let mut reports = REPORTS.lock();
+    let Some(registered) = reports.sessions.remove(run_id) else {
         return;
     };
-    if let Some(snapshot) = snapshots().lock().get_mut(&workspace) {
-        if !snapshot.ended {
+    if let Some(snapshot) = reports.latest.get_mut(&registered.workspace) {
+        if snapshot.run_id == run_id {
             snapshot.ended = true;
         }
     }
@@ -110,7 +140,7 @@ pub fn claude_section(workspace: Option<&str>) -> McpRuntimeSection {
             entries: Vec::new(),
         };
     };
-    match snapshots().lock().get(workspace).cloned() {
+    match REPORTS.lock().latest.get(workspace).cloned() {
         Some(snapshot) => McpRuntimeSection {
             status: if snapshot.ended {
                 "session_ended"
@@ -122,7 +152,7 @@ pub fn claude_section(workspace: Option<&str>) -> McpRuntimeSection {
             workspace: Some(workspace.to_string()),
             session_id: snapshot.session_id,
             collected_at: Some(snapshot.collected_at),
-            entries: snapshot.entries,
+            entries: snapshot.entries.as_ref().clone(),
         },
         None => McpRuntimeSection {
             status: "no_session".to_string(),

@@ -1,7 +1,23 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { Terminal } from "@xterm/xterm";
-import { ClipboardPaste, Copy, Eraser, FileText, FolderOpen, TextSelect, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  ClipboardPaste,
+  Columns2,
+  Equal,
+  Maximize2,
+  MessageSquarePlus,
+  Minimize2,
+  Pencil,
+  Rows2,
+  Copy,
+  Eraser,
+  FileText,
+  FolderOpen,
+  Search,
+  TextSelect,
+  X,
+} from "lucide-react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -12,7 +28,10 @@ import {
 } from "@misty/ui";
 import { isMacPlatform, isPathUnder, probePath } from "./links";
 import { openTerminalPath, resolveTerminalPath } from "./open_target";
+import type { Direction } from "./tile_layout";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
+import { TerminalDraftAccess } from "./terminal_selection";
+import { ShellIdentityItems, type ShellIdentityActions } from "./ShellIdentityItems";
 
 const revealLabel = () =>
   isMacPlatform()
@@ -21,46 +40,100 @@ const revealLabel = () =>
       ? "Show in Explorer"
       : "Show in file manager";
 
+// Orca terminal-pane/context-menu and create-terminal-pane-menu-layout-actions.
+// Commands are bound to this pane before the popup moves keyboard focus.
+export interface TerminalPaneActions extends ShellIdentityActions {
+  split(direction: Direction): void;
+  cycle?(backward: boolean): void;
+  busy?: boolean;
+  zoomed?: boolean;
+  zoom?(): void;
+  equalize?(): void;
+  rename?(): void;
+}
+
 export function TerminalContextMenu({
   getTerminal,
   cwd,
   onCloseTab,
+  onFind,
+  paneActions,
   children,
 }: {
   getTerminal: () => Terminal | null;
   cwd: string;
   onCloseTab: () => void;
+  onFind?: () => void;
+  paneActions?: TerminalPaneActions;
   children: ReactNode;
 }) {
+  const openedOn = useRef<Terminal | null>(null);
+  const afterClose = useRef<(() => void) | null>(null);
+  const draft = useContext(TerminalDraftAccess);
+  const [draftScope, setDraftScope] = useState<string>();
   const [selection, setSelection] = useState("");
   const [target, setTarget] = useState<{ path: string; isDir: boolean } | null | undefined>(
     undefined,
   );
-  const resolved = selection ? resolveTerminalPath(selection, cwd) : null;
+  const resolved = selection && cwd ? resolveTerminalPath(selection, cwd) : null;
   const inside = resolved !== null && isPathUnder(resolved, cwd);
 
   useEffect(() => {
     let cancelled = false;
     setTarget(undefined);
     if (!resolved || !inside) return;
-    void probePath(resolved).then((found) => {
+    void probePath(resolved, cwd).then((found) => {
       if (!cancelled) setTarget(found ? { path: resolved, isDir: found.isDir } : null);
     });
     return () => {
       cancelled = true;
     };
-  }, [resolved, inside]);
+  }, [resolved, inside, cwd]);
 
   const term = () => getTerminal();
+  const choose = (action: () => void) => () => {
+    const owner = openedOn.current;
+    afterClose.current = () => {
+      if (!owner || owner !== term()) return;
+      const el = owner.element;
+      if (el && (!el.isConnected || el.closest('[inert], [hidden], [aria-hidden="true"]'))) return;
+      action();
+    };
+  };
 
   return (
     <ContextMenu
       onOpenChange={(open) => {
-        if (open) setSelection(getTerminal()?.getSelection() ?? "");
+        if (!open) return;
+        openedOn.current = term();
+        afterClose.current = null;
+        setDraftScope(draft?.scope);
+        setSelection(openedOn.current?.getSelection() ?? "");
       }}
     >
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent width="sm">
+      <ContextMenuContent
+        width="sm"
+        onCloseAutoFocus={(event) => {
+          openedOn.current = null;
+          setSelection("");
+          setDraftScope(undefined);
+          const action = afterClose.current;
+          if (!action) return;
+          event.preventDefault();
+          afterClose.current = null;
+          // Radix hides the trigger's ancestors until the menu closes.
+          // Recheck that the terminal is visible before taking focus.
+          action();
+        }}
+      >
+        {draft && draft.scope === draftScope && selection.trim() ? (
+          <MenuItem
+            icon={MessageSquarePlus}
+            label="Add to chat"
+            onSelect={choose(() => draft.preview(term, selection))}
+          />
+        ) : null}
         <MenuItem
           icon={Copy}
           label="Copy"
@@ -74,12 +147,18 @@ export function TerminalContextMenu({
         <MenuItem
           icon={ClipboardPaste}
           label="Paste"
-          onSelect={() =>
+          onSelect={() => {
+            const owner = openedOn.current;
             void navigator.clipboard
               .readText()
               .then((text) => {
                 const live = term();
-                if (text && live) {
+                if (
+                  text &&
+                  live &&
+                  owner === live &&
+                  !live.element?.closest('[inert], [hidden], [aria-hidden="true"]')
+                ) {
                   live.paste(text);
                   live.focus();
                 }
@@ -89,11 +168,54 @@ export function TerminalContextMenu({
                   message: "Couldn't paste. Misty may not have clipboard access.",
                   tone: "error",
                 }),
-              )
-          }
+              );
+          }}
         />
         <MenuItem icon={TextSelect} label="Select all" onSelect={() => term()?.selectAll()} />
+        {onFind ? (
+          <MenuItem
+            icon={Search}
+            label="Find in terminal"
+            shortcut={isMacPlatform() ? "Cmd+F" : "Ctrl+Shift+F"}
+            onSelect={choose(onFind)}
+          />
+        ) : null}
         <MenuItem icon={Eraser} label="Clear" onSelect={() => term()?.clear()} />
+        {paneActions ? (
+          <>
+            <ContextMenuSeparator />
+            <MenuItem
+              icon={Columns2}
+              label="Split right"
+              disabled={paneActions.busy}
+              onSelect={choose(() => paneActions.split("horizontal"))}
+            />
+            <MenuItem
+              icon={Rows2}
+              label="Split down"
+              disabled={paneActions.busy}
+              onSelect={choose(() => paneActions.split("vertical"))}
+            />
+            {paneActions.equalize ? (
+              <MenuItem
+                icon={Equal}
+                label="Equalize pane sizes"
+                onSelect={choose(paneActions.equalize)}
+              />
+            ) : null}
+            {paneActions.zoom ? (
+              <MenuItem
+                icon={paneActions.zoomed ? Minimize2 : Maximize2}
+                label={paneActions.zoomed ? "Restore panes" : "Zoom pane"}
+                onSelect={choose(paneActions.zoom)}
+              />
+            ) : null}
+            {paneActions.rename ? (
+              <MenuItem icon={Pencil} label="Rename pane" onSelect={choose(paneActions.rename)} />
+            ) : null}
+            <ShellIdentityItems {...paneActions} />
+          </>
+        ) : null}
         {resolved && inside ? (
           <>
             <ContextMenuSeparator />

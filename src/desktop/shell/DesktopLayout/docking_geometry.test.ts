@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { dockingGeometry, dockingMetrics } from "./docking_geometry";
+import { describe, expect, it, vi } from "vitest";
+import { dockingGeometry, dockingMetrics, windowToolbarCenter } from "./docking_geometry";
 import { tabSides } from "@/shell/docking_layout";
 import { remCss } from "@misty/ui";
 
@@ -33,4 +33,18 @@ it("sizes the tab sidebar from the dragged width", () => {
       "--shell-side-tabs"
     ],
   ).toBe("20rem");
+});
+
+it("measures the title bar center in window coordinates, including scaled frames", () => {
+  const frame = document.createElement("div");
+  expect(windowToolbarCenter(frame)).toBeNull();
+  const head = document.createElement("div");
+  head.className = "misty-sidebar-head";
+  const button = document.createElement("button");
+  frame.append(head);
+  head.append(button);
+  Object.defineProperty(frame, "offsetHeight", { value: 600 });
+  vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 20, 900, 900));
+  vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 32, 84, 54));
+  expect(windowToolbarCenter(frame)).toBe(26);
 });

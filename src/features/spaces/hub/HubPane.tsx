@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, OverflowFadeText, Pressable, StateMark, Surface, Text, notify } from "@misty/ui";
-import { loadThreadRuntime } from "@/features/agents/channel-threads/thread_events";
-import { loadThread, useThreadStore } from "@/features/agents/channel-threads/thread_store";
-import { useTurnItems } from "@/features/agents/turns/turn_items_store";
-import { itemList, waitingApprovals } from "@/features/agents/turns/turn_items";
-import type { ApprovalDecision, Item } from "@/features/agents/turns/turn_item_types";
+import {
+  loadThreadRuntime,
+  loadAgentThread,
+  useThreadStore,
+  useTurnItems,
+  itemList,
+  waitingApprovals,
+  type ApprovalDecision,
+  type Item,
+} from "@/features/agents";
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
 
@@ -63,7 +68,7 @@ export default function HubPane({
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    void loadThreadRuntime().then(() => loadThread(place));
+    void loadThreadRuntime().then(() => loadAgentThread(place));
   }, [place]);
 
   useEffect(() => setSending(false), [approval?.requestId]);
@@ -72,9 +77,8 @@ export default function HubPane({
     if (!approval || !runId) return;
     setSending(true);
     try {
-      const { answerThreadApproval } = await import(
-        "@/features/agents/channel-threads/thread_answers"
-      );
+      const { answerThreadApproval } =
+        await import("@/features/agents/channel-threads/thread_answers");
       await answerThreadApproval(place, runId, approval.requestId, decision);
     } catch (reason) {
       setSending(false);
@@ -83,8 +87,17 @@ export default function HubPane({
   };
 
   return (
-    <Surface tone="card" edge="hairline" radius="xl" className="flex min-h-48 min-w-0 flex-col gap-2 p-3">
-      <Pressable wash="control" onClick={onOpen} className="flex flex-col gap-2 rounded-md text-left">
+    <Surface
+      tone="card"
+      edge="hairline"
+      radius="xl"
+      className="flex min-h-48 min-w-0 flex-col gap-2 p-3"
+    >
+      <Pressable
+        wash="control"
+        onClick={onOpen}
+        className="flex flex-col gap-2 rounded-md text-left"
+      >
         <span className="flex min-w-0 items-center gap-2">
           {face}
           <Text size="control" tone="bright" weight="medium" className="min-w-0 flex-1">

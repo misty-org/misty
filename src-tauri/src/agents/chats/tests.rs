@@ -187,3 +187,26 @@ async fn bad_documents_and_kinds_are_refused() {
         .is_err());
 }
 
+
+#[tokio::test]
+async fn chat_deletion_removes_only_its_local_coordinator_history() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = AgentChatsService::new(Store::at(directory.path().join("misty.db")));
+    for (account, id, chat) in [
+        ("a", "orchestration:one", "thread"),
+        ("b", "orchestration:one", "thread"),
+        ("a", "orchestration:two", "other"),
+        ("a", "unrelated", "thread"),
+    ] {
+        service
+            .put(account.into(), "run".into(), id.into(), json!({"conversationId":chat}).to_string())
+            .await
+            .unwrap();
+    }
+    service.delete("a".into(), "conversation".into(), "thread".into()).await.unwrap();
+    let has = |account: &str, id: &str| service.get(account.into(), "run".into(), id.into());
+    assert!(has("a", "orchestration:one").await.unwrap().is_none());
+    assert!(has("b", "orchestration:one").await.unwrap().is_some());
+    assert!(has("a", "orchestration:two").await.unwrap().is_some());
+    assert!(has("a", "unrelated").await.unwrap().is_some());
+}

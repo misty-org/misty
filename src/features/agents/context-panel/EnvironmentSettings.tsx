@@ -12,7 +12,7 @@ import {
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
+  ScrollText,
   Wrench,
 } from "lucide-react";
 import {
@@ -32,22 +32,23 @@ import type { AgentProfile } from "@/shared/schemas";
 import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { useAgentPace } from "../spaces-gateway/spaces_gateway";
-import { useComputerKit } from "../kit/agent_kit";
-import { agentAccountId } from "../personal/agent_account";
-import { findThreadPlace } from "../channel-threads/thread_store";
+import { useAgentPace } from "@/features/agents/spaces-gateway/spaces_gateway";
+import { useComputerKit } from "@/features/agents/kit/agent_kit";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { findThreadPlace } from "@/features/agents/channel-threads/thread_store";
 import {
   deviceDisplayLabel,
   resolveChannelDevice,
   useChannelDevicesStore,
-} from "../channel-threads/channel_hosting";
-import { mistyEngine, usablePick } from "../engines/engines_api";
-import { useEngineModels } from "../conversations/composer/controls/ComposerControls";
+} from "@/features/agents/channel-threads/channel_hosting";
+import { mistyEngine, usablePick } from "@/features/agents/engines/engines_api";
+import { useEngineModels } from "@/features/agents/conversations/composer/controls/ComposerControls";
 import {
   useChatChoices,
   useComposerChoices,
-} from "../conversations/composer/controls/composer_choices";
+} from "@/features/agents/conversations/composer/controls/composer_choices";
 import { useChatDialog, useSidePanel } from "./side_panel_store";
+import { SessionMcpStatus } from "./SessionMcpStatus";
 import { AlwaysGrantRows } from "./AlwaysGrantRows";
 import { AgentFolders } from "./AgentFolders";
 
@@ -146,11 +147,11 @@ export function EnvironmentSettings({
       .map((item) => ({
         value: item.id,
         label: item.runs || item.label,
-        icon: <Mark of={mark} size={16} />,
+        icon: <Mark of={mark} />,
       })),
   ];
   if (model && !options.some((item) => item.value === model))
-    options.push({ value: model, label: model, icon: <Mark of={mark} size={16} /> });
+    options.push({ value: model, label: model, icon: <Mark of={mark} /> });
   const chooseModel = (value: string) => {
     if (value !== model)
       useComposerChoices
@@ -175,7 +176,7 @@ export function EnvironmentSettings({
       <div key={page ?? "overview"} className="flex shrink-0 flex-col px-3 pb-3">
         <div className="flex items-center gap-2 py-1">
           <BackButton onClick={() => (page ? setPage(undefined) : onBack())} />
-          {!page && <SlidersHorizontal className="size-4 text-cream-muted" />}
+          {!page && <SlidersHorizontal aria-hidden />}
           <Text weight="medium">{page ?? "Environment"}</Text>
         </div>
         {!page && (
@@ -192,7 +193,7 @@ export function EnvironmentSettings({
                     channelName ? "#" + channelName : agent.description,
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(", ")}
                 </Text>
               </div>
               <IconButton label="Agent configuration" onClick={defaults}>
@@ -204,7 +205,7 @@ export function EnvironmentSettings({
                 label="Engine"
                 icon={Cpu}
                 source={source}
-                mark={<Mark of={mark} size={16} />}
+                mark={<Mark of={mark} />}
                 value={
                   ENGINE_NAMES[engine as EngineId] || (engine === mistyEngine ? "Misty" : engine)
                 }
@@ -249,7 +250,7 @@ export function EnvironmentSettings({
               />
               <ConfigurationLink
                 label="Skills"
-                icon={Sparkles}
+                icon={ScrollText}
                 value={agent.skills?.length ?? 0}
                 onOpen={() => setPage("Skills")}
               />
@@ -292,6 +293,14 @@ export function EnvironmentSettings({
                 onOpen={() => useSidePanel.getState().open("files")}
               />
             )}
+            {page === "Tools" && engine === "claude" && (
+              <SessionMcpStatus conversationId={conversationId} />
+            )}
+            {page === "Tools" && engine && engine !== "claude" && (
+              <Text size="meta" tone="muted" wrap>
+                Live MCP inspection is available for Claude Code sessions only.
+              </Text>
+            )}
             {page === "Permissions" && (
               <AlwaysGrantRows conversationId={conversationId} showEmpty />
             )}
@@ -310,7 +319,7 @@ export function EnvironmentSettings({
                         ? (kit?.mcp_servers.find((item) => item.id === id)?.name ?? id)
                         : id
                     }
-                    leading={hasMark(id) ? <Mark of={id} size={18} /> : undefined}
+                    leading={hasMark(id) ? <Mark of={id} /> : undefined}
                   />
                 ))
               ) : (

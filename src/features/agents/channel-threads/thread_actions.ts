@@ -7,13 +7,14 @@ import type { AgentThreadRow, ThreadPlace } from "./thread_types";
 export async function createThread(
   channel: ChannelPlace,
   choice: { title: string; open: boolean; members: string[] },
+  current?: () => boolean,
 ): Promise<AgentThreadRow> {
   const thread = await threadAPI.create(channel.spaceId, channel.channelId, {
     open: choice.open,
     ...(threadTitle(choice.title) ? { title: threadTitle(choice.title) } : {}),
     ...(choice.open ? {} : { members: choice.members }),
   });
-  await loadChannel(channel);
+  if (!current || current()) await loadChannel(channel);
   return thread;
 }
 

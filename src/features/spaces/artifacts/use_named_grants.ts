@@ -7,6 +7,7 @@ import {
   readAPISessionGeneration,
 } from "@/api/client/session";
 import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime_extras";
+import { expiryTime, grantCurrent } from "./artifact_links";
 import { libraryAPI, type NamedGrant } from "./personal_library";
 
 const accountEvents = [
@@ -33,7 +34,7 @@ export function useLibraryAccount() {
   );
 }
 
-type Snapshot = { rows: NamedGrant[]; signal: AbortSignal };
+type Snapshot = { source: string; rows: NamedGrant[]; signal: AbortSignal };
 
 export function useNamedGrants(source: "received" | { id: string } | undefined) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -53,7 +54,9 @@ export function useNamedGrants(source: "received" | { id: string } | undefined) 
     let access: AbortController | undefined;
     let previous: NamedGrant[] | undefined;
     let ended = false;
+    let expiration: number | undefined;
     const clear = () => {
+      window.clearTimeout(expiration);
       pending?.abort();
       pending = undefined;
       access?.abort();
@@ -88,11 +91,19 @@ export function useNamedGrants(source: "received" | { id: string } | undefined) 
         if (!Array.isArray(rows)) throw new Error("Missing grant list");
         setDisabled(false);
         setFailed(false);
-        if (previous && JSON.stringify(previous) === JSON.stringify(rows)) return;
+        const now = Date.now();
+        const active = rows.filter((row) => grantCurrent(row, !!id, now));
+        if (previous && JSON.stringify(previous) === JSON.stringify(active)) return;
         access?.abort();
         access = new AbortController();
-        previous = rows;
-        setSnapshot({ rows, signal: access.signal });
+        previous = active;
+        window.clearTimeout(expiration);
+        // Remove a visible preview at expiry without waiting for another poll.
+        const nearest = active.reduce((end, row) => Math.min(end, expiryTime(row)), Infinity);
+        if (Number.isFinite(nearest)) {
+          expiration = window.setTimeout(refresh, Math.min(2147483647, nearest - now));
+        }
+        setSnapshot({ source: id, rows: active, signal: access.signal });
       } catch (error) {
         if (request.signal.aborted) return;
         clear();
@@ -127,6 +138,7 @@ export function useNamedGrants(source: "received" | { id: string } | undefined) 
       control();
       connection();
       window.clearInterval(timer);
+      window.clearTimeout(expiration);
       for (const event of accountEvents) window.removeEventListener(event, reset);
       window.removeEventListener("focus", load);
       window.removeEventListener("online", refresh);
@@ -134,5 +146,5 @@ export function useNamedGrants(source: "received" | { id: string } | undefined) 
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [id, attempt]);
-  return { snapshot, failed, disabled, reload };
+  return { snapshot: snapshot?.source === id ? snapshot : undefined, failed, disabled, reload };
 }

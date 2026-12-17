@@ -208,6 +208,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
         "data-[window-titlebar-fallback-active=true]:pt-[var(--shell-titlebar,calc(var(--spacing)*9.5))]",
       )}
       data-workspace-pane={pane.id}
+      data-pane-focused={focused || undefined}
       data-browser-corner-clip=""
       onDragOver={dragOver}
       onDragLeave={(event) => {

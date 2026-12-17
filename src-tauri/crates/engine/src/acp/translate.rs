@@ -32,11 +32,13 @@ fn write_options() -> Vec<ApprovalOption> {
         ApprovalOption {
             id: "allow".to_owned(),
             label: "Allow".to_owned(),
+            warning: None,
             kind: OptionKind::AllowOnce,
         },
         ApprovalOption {
             id: "deny".to_owned(),
             label: "Deny".to_owned(),
+            warning: None,
             kind: OptionKind::RejectOnce,
         },
     ]
@@ -227,6 +229,37 @@ fn plan_steps(update: &Value) -> Vec<TodoStep> {
         .collect()
 }
 
+// T3 Code AntigravityProtocol.ts, antigravitySecurityWarning (MIT, see NOTICE).
+// Keep a bounded plain-text warning, never the provider's metadata object.
+fn option_warning(option: &Value) -> Option<String> {
+    let warning = &option["_meta"]["agy.security.warning"];
+    let text = ["message", "title"].iter().find_map(|key| {
+        warning[*key]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    })?;
+    let mut plain = String::new();
+    let mut units = 0;
+    for ch in text.chars() {
+        let ch = match ch {
+            '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => continue,
+            c if c.is_control() => ' ',
+            c => c,
+        };
+        units += ch.len_utf16();
+        if units > 512 {
+            while units - ch.len_utf16() > 509 {
+                units -= plain.pop()?.len_utf16();
+            }
+            plain.push_str("...");
+            break;
+        }
+        plain.push(ch);
+    }
+    (!plain.trim().is_empty()).then_some(plain)
+}
+
 pub fn options_of(params: &Value) -> Vec<ApprovalOption> {
     params["options"]
         .as_array()
@@ -234,7 +267,11 @@ pub fn options_of(params: &Value) -> Vec<ApprovalOption> {
         .flatten()
         .filter_map(|option| {
             let id = option["optionId"].as_str()?.to_owned();
+            if id.trim().is_empty() {
+                return None;
+            }
             Some(ApprovalOption {
+                warning: option_warning(option),
                 label: option["name"].as_str().unwrap_or(&id).to_owned(),
                 kind: OptionKind::from_acp(option["kind"].as_str().unwrap_or("")),
                 id,
@@ -1044,6 +1081,14 @@ impl State {
         let kind = client_policy::request_kind(&call);
         let rule = client_policy::rule_of(&call);
         let options = options_of(params);
+        // Misty records its own scopes and only answers the native one-time
+        // grant. Never record a standing grant for a cancelled selection.
+        let mut ids = std::collections::HashSet::new();
+        if !options.iter().any(|o| o.kind == OptionKind::AllowOnce)
+            || options.iter().any(|o| !ids.insert(&o.id))
+        {
+            return vec![Effect::Write(Self::cancelled(id))];
+        }
         let tool = tool_call_id(&call);
         let touched = self.touched(&call, kind);
         if self

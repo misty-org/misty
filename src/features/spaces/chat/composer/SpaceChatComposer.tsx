@@ -1,3 +1,7 @@
+import {
+  TeamRequestActions,
+  type TeamComposerContext,
+} from "@/features/spaces/chat/composer/TeamRequestActions";
 import { lazy, Suspense, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { File, Paperclip, Plus, Reply, Smile, X } from "lucide-react";
 import {
@@ -28,7 +32,9 @@ import { useFileDropZone } from "@/shared/hooks/use_file_drop_zone";
 import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/use_chat_suggestions";
 import type { useComposerInput } from "@/features/spaces/chat/hooks/use_composer_input";
 import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/use_space_chat_typing";
+import { insertEmoji } from "@/features/spaces/chat/emoji/insert_emoji";
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { messageReplyPreviewText } from "@/features/spaces/chat/components/message_text";
 import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
 
 const SpaceChatPicker = lazy(() =>
@@ -45,6 +51,7 @@ const groupTitles: Record<ChatComposerSuggestion["kind"], string> = {
 
 export function SpaceChatComposer(props: {
   spaceId: string;
+  team?: TeamComposerContext;
   canWrite: boolean;
   canUpload?: boolean;
   isConversation: boolean;
@@ -120,7 +127,13 @@ export function SpaceChatComposer(props: {
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      if (!draft.isEmpty && !draft.attachmentUploading) form.current?.requestSubmit();
+      if (
+        !event.repeat &&
+        !draft.isEmpty &&
+        !draft.attachmentUploading &&
+        draft.text.length <= MAX_MESSAGE_LENGTH
+      )
+        form.current?.requestSubmit();
     }
   };
   const remaining = MAX_MESSAGE_LENGTH - draft.text.length;
@@ -211,6 +224,7 @@ export function SpaceChatComposer(props: {
   return (
     <ComposerDock aria-label="Message composer">
       <TypingLine label={props.typing.label || undefined} />
+      <TeamRequestActions context={props.team} text={draft.text} />
       <form
         ref={form}
         onSubmit={(event) => {
@@ -252,7 +266,10 @@ export function SpaceChatComposer(props: {
                   </IconButton>
                 }
               >
-                {replyTo.sender_name}
+                <span>{replyTo.sender_name}</span>
+                <Text bare as="span" size="meta" tone="muted" className="ml-2">
+                  {messageReplyPreviewText(replyTo) || "Attachment"}
+                </Text>
               </ComposerStatusRow>
             ) : undefined
           }
@@ -302,8 +319,7 @@ export function SpaceChatComposer(props: {
                   open={emojiOpen}
                   onOpenChange={setEmojiOpen}
                   onSelect={(emoji) => {
-                    draft.setText((current) => current + emoji);
-                    focusEnd();
+                    insertEmoji(textarea.current, draft.text, emoji, draft.setText);
                   }}
                 >
                   <IconButton label="Emoji" aria-pressed={emojiOpen}>

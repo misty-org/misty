@@ -2,7 +2,7 @@ import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useEffect, useMemo } from "react";
 import { PaneLoading, notify } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { ConnectedAppsSection, agentThreadPath, usePersonalAgentsStore } from "@/features/agents";
+import { ConnectedAppsSection } from "@/features/agents";
 import { spaceCoreEvent } from "@/features/spaces/list/apply_realtime_event";
 import { useSpaceResource } from "@/features/spaces/api/space_resource";
 import { useSpaceConversationList } from "@/features/spaces/chat/space_conversations_resource";
@@ -14,7 +14,7 @@ import { HubComputers } from "@/features/spaces/hub/HubComputers";
 import { HubMemorySection } from "@/features/spaces/hub/HubMemorySection";
 import { HubSkillsSection } from "@/features/spaces/hub/HubSkillsSection";
 import { HubWorkflowsPanel } from "@/features/spaces/hub/HubWorkflowsPanel";
-import { UnifiedThreadsView } from "@/features/spaces/hub/UnifiedThreadsView";
+import { WorkbenchThreadsPage } from "@/features/spaces/hub/WorkbenchThreadsPage";
 import { useHubThreads } from "@/features/spaces/hub/hub_live";
 type AgentSection = "Threads" | "Devices" | "Skills" | "Memory" | "Workflows" | "Connections";
 
@@ -51,26 +51,6 @@ function Memory({ spaceId }: { spaceId: string }) {
             notify({ message: "Couldn’t sync agent memory.", tone: "error" }),
           );
       }}
-    />
-  );
-}
-
-function Threads({ spaceId }: { spaceId: string }) {
-  const { threads, error, reload } = useHubThreads(spaceId);
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  if (!threads)
-    return (
-      <PaneLoading label="Opening threads" error={error || null} onRetry={() => void reload()} />
-    );
-  return (
-    <UnifiedThreadsView
-      spaceId={spaceId}
-      threads={threads}
-      agentOf={(id) => agents.find((agent) => agent.id === id)}
-      onReload={reload}
-      onOpenThread={(row) =>
-        requestOpenRoute(agentThreadPath(spaceId, row.conversation_id, row.id), true)
-      }
     />
   );
 }
@@ -152,7 +132,7 @@ export default function AgentTools({
     case "Connections":
       return <ConnectedAppsSection />;
     case "Threads":
-      return <Threads spaceId={spaceId} />;
+      return <WorkbenchThreadsPage spaceId={spaceId} />;
     case "Devices":
       return <Devices spaceId={spaceId} channels={channels} />;
     case "Skills":

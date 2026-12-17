@@ -16,6 +16,8 @@ const allLocalTools: Record<string, LocalToolHandler> = {
   ...spaceTools,
   ...agentTools,
   ...delegationTools,
+  "agent.orchestration": async (request) =>
+    (await import("./orchestration/host")).coordinate(request),
 };
 
 const ended = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
@@ -25,7 +27,10 @@ export function startLocalRunWork(): () => void {
   const stop = watchAllRunEvents((runId, event) => {
     if (event.type === "local.artifact_answer")
       void finishWithProposal(runId, event.text, agentAccountId());
-    if (ended.has(event.type)) void cancelSubAgentsOf(runId).catch(() => undefined);
+    if (ended.has(event.type))
+      void cancelSubAgentsOf(runId, undefined, event.type === "invocation.completed").catch(
+        () => undefined,
+      );
   });
   return stop;
 }

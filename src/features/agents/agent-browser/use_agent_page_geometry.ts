@@ -1,4 +1,5 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import type { BrowserBounds } from "@/features/app-windows";
 import { visibleBrowserBounds } from "@/features/browser";
 import { browserRuntimeResumeEvent, isBrowserLayoutMoving } from "@/features/app-windows";
 import {
@@ -9,7 +10,8 @@ import {
 import { onBrowserSettled } from "@/features/app-windows";
 import { appZoomChangedEvent } from "@/shared/hooks/use_app_zoom";
 
-export const agentPageKey = (viewId: string) => `agent-page:${viewId}`;
+export const agentPageKey = (viewId: string) =>
+  viewId.startsWith("preview-") ? `preview-page:${viewId}` : `agent-page:${viewId}`;
 
 export function agentPageHostShown(host: HTMLElement): boolean {
   if (host.closest("[data-tab-kept], [hidden]")) return false;
@@ -23,9 +25,16 @@ export function useAgentPageGeometry(
   viewId: string,
   options: {
     handoff?: boolean;
+    presentation?: BrowserBounds["presentation"];
   } = {},
 ) {
   const handoff = options.handoff === true;
+  const display = useRef(options.presentation);
+  const refresh = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    display.current = options.presentation;
+    refresh.current?.();
+  }, [options.presentation]);
   useLayoutEffect(() => {
     if (!viewId) return;
     let disposed = false;
@@ -46,12 +55,14 @@ export function useAgentPageGeometry(
         return;
       }
       shown = true;
-      void showAdoptedBrowserPage(viewId, agentPageKey(viewId), bounds).catch(() => undefined);
+      const placement = display.current ? { ...bounds, presentation: display.current } : bounds;
+      void showAdoptedBrowserPage(viewId, agentPageKey(viewId), placement).catch(() => undefined);
     };
     const schedule = () => {
       if (!disposed && !frame) frame = window.requestAnimationFrame(synchronize);
     };
     const host = hostRef.current;
+    refresh.current = schedule;
     const resize = new ResizeObserver(schedule);
     if (host) resize.observe(host);
     const scrolled = (event: Event) => {
@@ -81,6 +92,7 @@ export function useAgentPageGeometry(
     const timers = [50, 200, 600].map((delay) => window.setTimeout(schedule, delay));
     return () => {
       disposed = true;
+      refresh.current = undefined;
       if (frame) window.cancelAnimationFrame(frame);
       timers.forEach((timer) => window.clearTimeout(timer));
       resize.disconnect();

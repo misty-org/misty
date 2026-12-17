@@ -2,6 +2,13 @@ use crate::browser::app_windows;
 use crate::browser::*;
 
 mod events;
+mod preview;
+pub(in crate::browser) mod private_profiles;
+#[cfg(target_os = "macos")]
+pub(in crate::browser) use preview::shortcuts::{
+    can_find as can_find_preview, forward as forward_preview_command,
+};
+pub use private_profiles::*;
 mod setup;
 use events::{new_window, page_load};
 use setup::{adopt_existing, record_request};
@@ -13,9 +20,17 @@ pub async fn browser_webview_create(
     state: State<'_, BrowserSessionState>,
     request: BrowserWebviewCreateRequest,
 ) -> Result<(), String> {
+    private_profiles::verify(&request)?;
+    let private = request.private_profile.is_some();
+    if private {
+        crate::project::person_window(&caller)?;
+    }
     let owner = caller.window().label().to_owned();
     let profile =
         app_windows::profile_for_owner(&owner).ok_or("Only a profile's window can open pages.")?;
+    if request.local_preview.is_some() || request.id.starts_with("preview-") {
+        return preview::create(caller, app, request).await;
+    }
     let page_store = crate::browser::profiles::page_store(&profile).await?;
     let store_id = page_store.store.clone();
     let store_identifier = webkit_store_identifier(store_id.as_deref())?;
@@ -30,6 +45,9 @@ pub async fn browser_webview_create(
     };
     let window = caller.window();
     if app.get_webview(&label).is_some() {
+        if private {
+            return Err("Profile pages cannot be adopted.".into());
+        }
         let sessions = state
             .sessions
             .lock()
@@ -42,10 +60,22 @@ pub async fn browser_webview_create(
             }
         }
     }
-    register_session(&state, &request.id, &request.scope_id)?;
-    record_request(&state, &request, store_id.clone(), &profile)?;
+    if let Some(binding) = &request.private_profile {
+        private_profiles::reserve(&state, &request, binding)?;
+    } else {
+        register_session(&state, &request.id, &request.scope_id)?;
+    }
+    record_request(
+        &state,
+        &request,
+        if private { None } else { store_id.clone() },
+        &profile,
+    )?;
     let shortcut_token = shortcut_token_for(&state, &request.id)?;
     if let Some(webview) = app.get_webview(&label) {
+        if private {
+            return Err("Profile pages cannot be adopted.".into());
+        }
         return adopt_existing(&app, &state, webview, &request, position, size);
     }
 
@@ -58,17 +88,17 @@ pub async fn browser_webview_create(
     let download_app = app.clone();
     let download_id = request.id.clone();
     let initial_url = external_url(&request.url)?;
-    let builder = with_store_data(
-        WebviewBuilder::new(label, WebviewUrl::External(initial_url))
-            .background_throttling(BackgroundThrottlingPolicy::Disabled),
-        &app,
-        store_id.as_deref(),
-    )?;
+    let builder = WebviewBuilder::new(label, WebviewUrl::External(initial_url.clone()))
+        .background_throttling(BackgroundThrottlingPolicy::Disabled);
+    let builder = if let Some(binding) = &request.private_profile {
+        private_profiles::configure(&app, &owner, binding, builder.incognito(true)).await?
+    } else {
+        with_store_data(builder, &app, store_id.as_deref())?
+            .data_store_identifier(store_identifier)
+            .incognito(is_agent_page(&request.id))
+    };
     #[cfg(windows)]
     let builder = builder.general_autofill_enabled(false);
-    let builder = builder
-        .data_store_identifier(store_identifier)
-        .incognito(is_agent_page(&request.id));
     let builder = if let Some(user_agent) = native_macos_safari_user_agent() {
         builder.user_agent(&user_agent)
     } else {
@@ -86,14 +116,27 @@ pub async fn browser_webview_create(
         .initialization_script(browser_status_script(&shortcut_token))
         .initialization_script(web_api::page_script())
         .initialization_script(misty_page_runtime::PAGE);
-    let builder = if is_agent_page(&request.id) {
+    let builder = if !private && is_agent_page(&request.id) {
         builder.initialization_script(misty_page_runtime::WEBMCP)
+    } else {
+        builder
+    };
+    let builder = if !private && !is_agent_page(&request.id) {
+        crate::plugins::browser_ext::scripts_for_url(initial_url.as_str(), "document_start")
+            .into_iter()
+            .fold(builder, |b, script| b.initialization_script(script))
     } else {
         builder
     };
     let builder = builder
         .on_navigation(move |url| external_url(url.as_str()).is_ok())
-        .on_new_window(move |url, features| new_window(&popup_app, &popup_id, url, features))
+        .on_new_window(move |url, features| {
+            if private {
+                NewWindowResponse::Deny
+            } else {
+                new_window(&popup_app, &popup_id, url, features)
+            }
+        })
         .on_page_load(move |webview, payload| {
             page_load(&page_app, &page_id, webview, payload);
         })
@@ -132,7 +175,9 @@ pub async fn browser_webview_create(
     #[cfg(target_os = "macos")]
     crate::browser::pages::first_paint::clear_canvas_until_drawn(&webview);
     crate::browser::web_api_link::host_messages::install(&webview)?;
-    crate::browser::agent_pages::frames::install(&webview)?;
+    if !private {
+        crate::browser::agent_pages::frames::install(&webview)?;
+    }
     crate::browser::page_media::install(&webview)?;
     crate::browser::file_inputs::install(&webview)?;
     #[cfg(target_os = "macos")]

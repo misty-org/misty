@@ -38,12 +38,14 @@ pub fn discover_repos(root: &Path) -> Result<Vec<DiscoveredRepo>, String> {
     let canonical_root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let mut found: Vec<DiscoveredRepo> = Vec::new();
     scan_dir(&canonical_root, &canonical_root, 0, &mut found);
-    found.sort_by(|a, b| match (a.relative_path.as_str(), b.relative_path.as_str()) {
-        (".", ".") => std::cmp::Ordering::Equal,
-        (".", _) => std::cmp::Ordering::Less,
-        (_, ".") => std::cmp::Ordering::Greater,
-        (x, y) => x.cmp(y),
-    });
+    found.sort_by(
+        |a, b| match (a.relative_path.as_str(), b.relative_path.as_str()) {
+            (".", ".") => std::cmp::Ordering::Equal,
+            (".", _) => std::cmp::Ordering::Less,
+            (_, ".") => std::cmp::Ordering::Greater,
+            (x, y) => x.cmp(y),
+        },
+    );
     Ok(found)
 }
 
@@ -178,7 +180,11 @@ mod tests {
         fs::create_dir_all(&base).unwrap();
 
         // Depth 0 (root)
-        init_git_repo(&base, "main", Some("https://github.com/misty/root.git"));
+        init_git_repo(
+            &base,
+            crate::config::known_names::DEFAULT_GIT_BRANCH,
+            Some("https://github.com/misty/root.git"),
+        );
         // Depth 1
         init_git_repo(
             &base.join("api"),
@@ -186,21 +192,28 @@ mod tests {
             Some("https://github.com/misty/api.git"),
         );
         // Depth 2
+        init_git_repo(&base.join("packages").join("web"), "feature/ui", None);
+        // Depth 3 (should NOT be discovered)
         init_git_repo(
-            &base.join("packages").join("web"),
-            "feature/ui",
+            &base.join("a").join("b").join("too-deep"),
+            crate::config::known_names::DEFAULT_GIT_BRANCH,
             None,
         );
-        // Depth 3 (should NOT be discovered)
-        init_git_repo(&base.join("a").join("b").join("too-deep"), "main", None);
         // Ignored dir (should NOT be discovered)
-        init_git_repo(&base.join("node_modules").join("dep"), "main", None);
+        init_git_repo(
+            &base.join("node_modules").join("dep"),
+            crate::config::known_names::DEFAULT_GIT_BRANCH,
+            None,
+        );
 
         let repos = discover_repos(&base).expect("discover repos");
         let rels: Vec<&str> = repos.iter().map(|r| r.relative_path.as_str()).collect();
         assert_eq!(rels, vec![".", "api", "packages/web"]);
 
-        assert_eq!(repos[0].current_branch.as_deref(), Some("main"));
+        assert_eq!(
+            repos[0].current_branch.as_deref(),
+            Some(crate::config::known_names::DEFAULT_GIT_BRANCH)
+        );
         assert_eq!(
             repos[0].remote_url.as_deref(),
             Some("https://github.com/misty/root.git")

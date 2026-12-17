@@ -7,8 +7,10 @@ export interface DeviceSignInRequest {
 }
 
 export const deviceSignInAPI = {
-  lookup: (code: string) =>
-    apiRequest<DeviceSignInRequest>(`/auth/device/lookup?code=${encodeURIComponent(code)}`),
+  lookup: (code: string, signal?: AbortSignal) =>
+    apiRequest<DeviceSignInRequest>(`/auth/device/lookup?code=${encodeURIComponent(code)}`, {
+      signal,
+    }),
   approve: (code: string) =>
     apiRequest("/auth/device/approve", {
       method: "POST",

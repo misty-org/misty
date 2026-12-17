@@ -91,6 +91,28 @@ fn linked(place: &Place) {
 }
 
 #[test]
+fn workbench_project_checkout_preserves_the_link_and_existing_directories() {
+    let first = place("private-checkout");
+    let other = place("second-copy");
+    let key = remote_key(REMOTE).unwrap();
+    let link = |account: &str, root: &Path| {
+        let checked = clones::inspect(&first.git, root, &key, &[]).unwrap();
+        clones::remember_project(&first.db, account, &key, checked)
+    };
+    link(ACCOUNT,&first.clone).unwrap();
+    link(ACCOUNT,&first.clone).unwrap();
+    assert!(link(ACCOUNT,&other.clone).is_err());
+    link("different",&other.clone).unwrap();
+    assert_eq!(clones::lookup(&first.db, ACCOUNT, &key).unwrap().unwrap(), first.clone);
+    let parent = first.base.join("parent");
+    let empty = parent.join("app");
+    std::fs::create_dir_all(&empty).unwrap();
+    let err = clones::clone_to(&first.git, REMOTE, &parent, &[], true).unwrap_err();
+    assert!(err.contains("already exists"));
+    assert!(std::fs::read_dir(empty).unwrap().next().is_none());
+}
+
+#[test]
 fn remote_keys_match_the_servers() {
     let want = "github.com/misty-org/misty";
     for written in [
@@ -231,6 +253,28 @@ fn a_clone_is_the_top_of_a_repository_whose_remote_matches() {
     );
     clones::forget(&place.db, ACCOUNT, &key).unwrap();
     assert_eq!(clones::lookup(&place.db, ACCOUNT, &key).unwrap(), None);
+}
+
+#[test]
+fn comparison_worktrees_require_the_exact_clone_account_and_detached_commit() {
+    let place = place("comparison");
+    let base = head(&place);
+    linked(&place);
+    let folder = |owner: &str, thread: &str, commit: &str| {
+        worktree::comparison_folder(&place.db, owner, thread, commit)
+    };
+    assert!(folder(ACCOUNT, "missing", &base).is_err());
+    let mut paths = Vec::new();
+    for id in ["comparison-one", "comparison-two"] {
+        let tree = worktree::ensure(&place.db, &place.git, ACCOUNT, id, REMOTE, &base, &[]).unwrap();
+        assert_eq!(folder(ACCOUNT, id, &base).unwrap(), tree.folder);
+        paths.push(tree.folder.clone());
+        assert!(folder("other-account", id, &base).is_err());
+        assert!(folder(ACCOUNT, id, &"ab".repeat(20)).is_err());
+        std::fs::write(tree.folder.join(".git"), "gitdir: /nowhere\n").unwrap();
+        assert!(folder(ACCOUNT, id, &base).is_err());
+    }
+    assert_ne!(paths[0], paths[1]);
 }
 
 #[test]
@@ -507,4 +551,88 @@ fn git_runs_without_the_callers_hooks_or_prompts() {
         unreachable.plain(Some("127.0.0.1"))
     );
     assert!(place.git.program().is_absolute());
+}
+
+#[test]
+fn worker_checkout_is_local_detached_scoped_and_never_replaces_another_folder() {
+    use super::worker_checkout::{detached, existing};
+    let place = place("worker");
+    let base = head(&place);
+    linked(&place);
+    let parent = worktree::ensure(&place.db, &place.git, ACCOUNT, "parent", REMOTE, &base, &[]).unwrap();
+    let child = format!("worker_{}", uuid::Uuid::new_v4());
+    let create = |account: &str, current: &Path, id: &str| {
+        detached(&place.db, &place.git, account, "parent", current, id, &[], None)
+    };
+    assert!(create("unknown", &parent.folder, &child).is_err());
+    assert!(create(ACCOUNT, &place.clone, &child).is_err());
+    assert!(create(ACCOUNT, &parent.folder, "../elsewhere").is_err());
+    let occupied = format!("worker_{}", uuid::Uuid::new_v4());
+    let occupied_path = crate::engines::chat_folder::working_folder(&place.db, &occupied).unwrap();
+    assert!(create(ACCOUNT, &parent.folder, &occupied).is_err());
+    assert!(occupied_path.is_dir());
+    std::fs::write(parent.folder.join("src/main.rs"), "private edits").unwrap();
+    let folder = create(ACCOUNT, &parent.folder, &child).unwrap();
+    assert_ne!(folder, parent.folder);
+    assert_eq!(std::fs::read_to_string(folder.join("src/main.rs")).unwrap(), "fn main() {}\n");
+    assert_eq!(sh(&folder, &["rev-parse", "HEAD"]), base);
+    assert_eq!(sh(&folder, &["rev-parse", "--abbrev-ref", "HEAD"]), "HEAD");
+    std::fs::write(folder.join("result"), "kept").unwrap();
+    assert_eq!(create(ACCOUNT, &parent.folder, &child).unwrap(), folder);
+    assert_eq!(std::fs::read_to_string(folder.join("result")).unwrap(), "kept");
+    assert_eq!(existing(&place.db, ACCOUNT, &child).unwrap(), folder);
+    assert!(existing(&place.db, "unknown", &child).is_err());
+    let aside = folder.with_extension("aside");
+    std::fs::rename(&folder, &aside).unwrap();
+    std::fs::create_dir(&folder).unwrap();
+    assert!(existing(&place.db, ACCOUNT, &child).is_err());
+    std::fs::remove_dir(&folder).unwrap();
+    std::fs::rename(&aside, &folder).unwrap();
+    assert_eq!(existing(&place.db, ACCOUNT, &child).unwrap(), folder);
+    std::fs::write(parent.folder.join(".git"), "gitdir: /no").unwrap();
+    assert!(create(ACCOUNT, &parent.folder, &child).is_err());
+}
+
+#[test]
+fn worker_checkout_selects_only_an_existing_branch_in_an_account_linked_clone() {
+    use crate::agents::run_control::worker_target::Selection;
+    use super::worker_checkout::detached;
+    use serde_json::json;
+
+    let place = place("placement");
+    linked(&place);
+    let base = head(&place);
+    let parent = worktree::ensure(&place.db, &place.git, ACCOUNT, "parent", REMOTE, &base, &[]).unwrap();
+    let id = || format!("worker_{}", uuid::Uuid::new_v4());
+    let create = |key: &str, input: serde_json::Value| {
+        let target = Selection::requested(&input).unwrap().unwrap();
+        detached(&place.db, &place.git, ACCOUNT, "parent", &parent.folder, key, &[], Some(&target))
+    };
+    let branch = json!({"worktree":"new-child","baseBranch":"release/test"});
+    sh(&place.clone, &["tag", "release/test"]);
+    assert!(create(&id(), branch.clone()).is_err());
+    sh(&place.clone, &["branch", "release/test"]);
+    assert_eq!(sh(&create(&id(), branch).unwrap(), &["rev-parse", "HEAD"]), base);
+    let other = place.base.join("person").join("second");
+    std::fs::create_dir_all(&other).unwrap();
+    sh(&other, &["init", "-q", "-b", "trunk"]);
+    let alternate = "https://github.com/acme/alternate.git";
+    sh(&other, &["remote","add","origin",alternate]);
+    std::fs::write(other.join("README"), "alternate repo").unwrap();
+    sh(&other, &["add","README"]);
+    sh(&other, &["commit","-q","-m","approved base"]);
+    let top = json!({"worktree":"new-top-level","repo":"github.com/acme/alternate","baseBranch":"trunk"});
+    let child = id();
+    clones::link(&place.db, &place.git, "other", alternate, &other, &[]).unwrap();
+    assert!(create(&child, top.clone()).is_err());
+    clones::link(&place.db, &place.git, ACCOUNT, alternate, &other, &[]).unwrap();
+    let result = create(&child, top.clone()).unwrap();
+    assert_eq!(std::fs::read_to_string(result.join("README")).unwrap(), "alternate repo");
+    assert_eq!(sh(&result, &["rev-parse","--abbrev-ref","HEAD"]), "HEAD");
+    assert_eq!(sh(&result, &["rev-parse","HEAD"]), sh(&other, &["rev-parse","HEAD"]));
+    assert!(!result.join("src/main.rs").exists());
+    sh(&other, &["commit","--allow-empty","-q","-m","new base"]);
+    assert!(create(&child,top.clone()).is_err());
+    sh(&other, &["remote","set-url","origin","https://github.com/acme/changed"]);
+    assert!(create(&id(),top).is_err());
 }

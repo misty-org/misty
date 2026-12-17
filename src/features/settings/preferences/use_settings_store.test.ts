@@ -56,6 +56,14 @@ describe("server preference runtime projection", () => {
     expect(native.shortcuts).toHaveBeenCalledWith(shortcuts);
     expect(store.getState().settings?.document.general).toMatchObject({ launch_on_login: true });
   });
+  it("persists the local draft landing independently from session restore", async () => {
+    store.getState().updateSetting("general", "open_private_draft", true);
+    expect(native.writer).toHaveBeenCalledExactlyOnceWith("app.startup.privateDraft", true, {
+      stage: true,
+    });
+    expect(native.login).not.toHaveBeenCalled();
+    expect(native.save).not.toHaveBeenCalled();
+  });
   it("reassigns shortcuts as one shared mutation, including the unbound conflict", async () => {
     await store.getState().reassignShortcut({
       commandId: "workspace.new_tab",

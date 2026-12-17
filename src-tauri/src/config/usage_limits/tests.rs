@@ -245,6 +245,25 @@ async fn codex_updates_merge_into_the_last_read() {
     );
 }
 
+#[test]
+fn passive_snapshots_read_cli_events_without_fetching() {
+    let harness = Harness::new(vec![Ok(codex_body())]);
+    let initial = cached_from(&harness.store);
+    assert_eq!(initial.providers.len(), 2);
+    assert!(initial.providers.iter().all(|row| row.status == "noData"));
+    record_codex_into(
+        &harness.store,
+        &json!({ "rateLimits": {
+            "primary": { "usedPercent": 35, "windowDurationMins": 300 }
+        } }),
+        T0,
+    );
+    let cached = cached_from(&harness.store);
+    let codex = cached.providers.iter().find(|p| p.id == "codex").unwrap();
+    assert_eq!(codex.windows[0].used_percent, 35.0);
+    assert_eq!(harness.codex.calls(), 0);
+}
+
 #[tokio::test]
 async fn providers_keep_order_and_fail_independently() {
     let harness = Harness::new(vec![Err(CodexFailure::Offline)]);

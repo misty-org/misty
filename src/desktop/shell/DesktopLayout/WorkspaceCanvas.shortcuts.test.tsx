@@ -1,10 +1,13 @@
+import { useUserStore } from "@/features/account/core";
 import { invokeShortcutCommand } from "@/features/shortcuts";
+import { configureStartupPreference } from "@/shell";
 import { ShortcutRuntime } from "@/setup/ShortcutRuntime";
 import "@/setup/feature_seams_desktop";
 import {
   allLayoutViews,
   dockLeaves,
   dockTreeViews,
+  useSpaceWindowStore,
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
 } from "@/features/app-windows";
@@ -13,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceCanvas } from "./WorkspaceCanvas";
 import { useSearchDialog } from "./search/search_store";
+import { useDesktopRouteEffects } from "./use_desktop_route_effects";
 
 vi.mock("./WorkspaceDockTree", () => ({
   WorkspaceDockTree: (props: {
@@ -41,7 +45,27 @@ function LocationProbe() {
   );
 }
 
+function StartupCanvas() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useDesktopRouteEffects({
+    location,
+    navigate,
+    lastAppRoute: "/spaces/work/files",
+    lastNonSettingsRouteRef: { current: "" },
+    openSettingsOverlay: vi.fn(),
+  });
+  return (
+    <>
+      <WorkspaceCanvas />
+      <LocationProbe />
+    </>
+  );
+}
+
 describe("WorkspaceCanvas virtual window shortcuts", () => {
+  const originalAccount = useUserStore.getState().accountId;
+  const originalIdentity = useSpaceWindowStore.getState().identity;
   const originalAnimate = HTMLElement.prototype.animate;
   const animate = vi.fn(() => ({ cancel: vi.fn() }) as unknown as Animation);
 
@@ -58,9 +82,63 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
   });
   afterEach(() => {
     cleanup();
+    localStorage.removeItem("misty:startup-preference:v1");
+    useSpaceWindowStore.setState({ identity: originalIdentity });
+    useUserStore.setState({ accountId: originalAccount });
     if (originalAnimate) HTMLElement.prototype.animate = originalAnimate;
     else delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     Object.defineProperty(navigator, "platform", { configurable: true, value: "Linux x86_64" });
+  });
+
+  it("keeps the draft-first destination through dock restoration and preserves the restored tab", async () => {
+    configureStartupPreference({ reopenLastSession: true, openPrivateDraft: true });
+    useSpaceWindowStore.setState({ identity: { key: "work", spaceId: "work" } });
+    useWorkspaceStore.setState({ side: "work" });
+    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/work/files")!);
+    const ui = render(
+      <MemoryRouter initialEntries={["/"]}>
+        <StartupCanvas />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(ui.getByTestId("location").textContent).toBe("/draft"));
+    const views = allLayoutViews(useWorkspaceStore.getState().layout);
+    expect(views.map((view) => view.route)).toEqual(
+      expect.arrayContaining(["/draft", "/spaces/work/files"]),
+    );
+    expect(views.filter((view) => view.route === "/draft")).toHaveLength(1);
+  });
+
+  it("keeps the rail, title bar and status controls connected while changing modes", async () => {
+    useUserStore.setState({ accountId: "test-owner" });
+    const ui = render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <WorkspaceCanvas />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    const rail = ui.getByRole("toolbar", { name: "App navigation" });
+    const status = ui.getByRole("status", { name: "Window bar" });
+    expect(ui.getByRole("button", { name: "Switch to Shell" })).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Show floating terminal" })).toBeTruthy();
+    expect(status.querySelector('[data-slot="status-bar-usage"]')).toBeTruthy();
+    await act(async () => {
+      invokeShortcutCommand("app.previous_mode");
+    });
+    const terminal = await ui.findByRole("button", { name: "Switch to Shell" });
+    expect(ui.getByRole("button", { name: "Show floating terminal" })).toBeTruthy();
+    expect(status.querySelector('[data-slot="status-bar-usage"]')).toBeTruthy();
+    fireEvent.click(terminal);
+    expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
+    expect(ui.getByTestId("location").textContent).toBe("/home/terminal");
+    fireEvent.click(ui.getByRole("button", { name: "Return to Studio" }));
+    expect(ui.getByTestId("location").textContent).toBe("/home/workbench");
+    expect(ui.getByRole("toolbar", { name: "App navigation" })).toBe(rail);
+    expect(ui.getByRole("status", { name: "Window bar" })).toBe(status);
+    fireEvent.click(ui.getByRole("button", { name: "Open activity" }));
+    expect(ui.getByTestId("location").textContent).toBe("/home/activity");
+    await act(async () => {
+      invokeShortcutCommand("app.previous_mode");
+    });
   });
 
   it("opens a new tab from the tab strip's +, adding no shell history", () => {

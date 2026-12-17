@@ -16,9 +16,8 @@ pub(crate) use crate::browser::agent_pages::page_tools::{
 };
 #[cfg(desktop)]
 pub(crate) use crate::browser::agent_pages::agent_tab_close::{
-    __cmd__browser_listening_ports, __cmd__browser_webview_eval,
-    __tauri_command_name_browser_listening_ports, __tauri_command_name_browser_webview_eval,
-    browser_listening_ports, browser_webview_eval,
+    __cmd__browser_listening_ports, __tauri_command_name_browser_listening_ports,
+    browser_listening_ports,
 };
 #[cfg(desktop)]
 pub(crate) use crate::browser::recording::{

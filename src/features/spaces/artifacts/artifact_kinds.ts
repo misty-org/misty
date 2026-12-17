@@ -21,6 +21,8 @@ const extensionOf = (name: string) => {
 };
 
 const byExtension: Record<string, ArtifactKind> = {
+  html: "text",
+  htm: "text",
   md: "text",
   txt: "text",
   markdown: "text",
@@ -48,6 +50,13 @@ export function artifactKind(artifact: Pick<Artifact, "mime" | "name">): Artifac
   if (mime === "text/csv") return "sheet";
   if (mime.startsWith("text/")) return "text";
   return "other";
+}
+
+export function htmlArtifact(item: Pick<Artifact, "mime" | "name">) {
+  return (
+    artifactKind(item) === "text" &&
+    (/^text\/html(?:;|$)/i.test(item.mime) || /\.html?$/i.test(item.name))
+  );
 }
 
 export const artifactKindNames: Record<ArtifactKind, string> = {

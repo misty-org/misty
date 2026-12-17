@@ -39,14 +39,22 @@ pub(super) fn history_note(history: &Value) -> Option<String> {
     ))
 }
 
-pub(super) fn work_note(in_space: bool) -> String {
-    let mut note = String::from(
+pub(super) fn work_note(in_space: bool, linked_thread: bool) -> String {
+    let mut note = if linked_thread {
+        String::from(
+            "# Where you work\nThe person selected this linked working folder. Treat its contents as \
+their own local files. Misty keeps thread outputs in a separate thread folder. Never treat a project \
+outputs/ directory as a place for chat deliverables or automatically copy project files into the thread.",
+        )
+    } else {
+        String::from(
         "# Where you work\nThis folder is your own working folder for this chat, kept by Misty on this \
 computer. Put what you make for the person (documents, pictures, video, audio, designs, data, reports, a \
 script they asked for) in outputs/ at the top of your folder, and do any other work anywhere else in your \
 folder. The person sees what is in outputs/. A folder the person gives you is theirs: what you write there \
 is their own files, never an output and never shared.",
-    );
+        )
+    };
     if in_space {
         note.push_str(
             "\n\nNothing you make is shared with anyone unless you upload it to the Space's artifacts with \
@@ -229,11 +237,15 @@ pub(super) fn save_files(attachments: &Value, run_id: &str) -> Vec<PathBuf> {
         }
         let name = attachment_file_name(attachment["name"].as_str().unwrap_or(""), mime, index);
         let mut path = dir.join(&name);
-        if saved.contains(&path) {
-            path = dir.join(format!("{}-{name}", index + 1));
+        let mut suffix = index + 1;
+        while saved
+            .iter()
+            .any(|used: &PathBuf| used.as_os_str().eq_ignore_ascii_case(path.as_os_str()))
+        {
+            path = dir.join(format!("{suffix}-{name}"));
+            suffix += 1;
         }
-        if ::files::fs::create_dir_all(&dir).is_err()
-            || ::files::fs::write(&path, &bytes).is_err()
+        if ::files::fs::create_dir_all(&dir).is_err() || ::files::fs::write(&path, &bytes).is_err()
         {
             continue;
         }
@@ -243,6 +255,151 @@ pub(super) fn save_files(attachments: &Value, run_id: &str) -> Vec<PathBuf> {
         }
     }
     saved
+}
+
+/// Advertise only adapters whose private launcher validates the whole batch.
+pub(super) fn supports_private_attachments(engine: &str) -> bool {
+    matches!(engine, "claude" | "codex")
+}
+
+fn invalid_private_session(body: &Value, engine: &str) -> bool {
+    !supports_private_attachments(engine)
+        || !matches!(
+            body["permission_mode"].as_str(),
+            Some("supervised" | "plan")
+        )
+        || body["space_id"].as_str().is_some_and(|s| !s.is_empty())
+        || ["space", "channel", "session_id"]
+            .iter()
+            .any(|key| body["engine"][*key].is_string())
+        || [
+            "agent_kit",
+            "hub",
+            "capture",
+            "agent_memory",
+            "history_turns",
+            "delegated_from",
+        ]
+        .iter()
+        .any(|key| !body[*key].is_null())
+        || ["context", "device_contexts"]
+            .iter()
+            .any(|key| body[*key].as_array().is_some_and(|items| !items.is_empty()))
+        || ["computer_use", "browser"]
+            .iter()
+            .any(|key| body[*key].as_bool() == Some(true))
+        || body["hosted"].as_bool() == Some(true)
+        || is_command(body["prompt"].as_str().unwrap_or_default())
+}
+
+pub(super) fn validate_scratch(body: &Value, engine: &str) -> Result<(), String> {
+    let id = body["conversation_id"].as_str().and_then(|value| value.strip_prefix("scratch_"));
+    let model = body["engine"]["model"].as_str().unwrap_or("");
+    if !cfg!(desktop) || invalid_private_session(body, engine)
+        || body["private_scratch"] != true || !body["private_worktree"].is_null()
+        || body["private_attachments"] == true || body["engine"]["fresh"] != true
+        || !id.is_some_and(|id| uuid::Uuid::parse_str(id).is_ok_and(|key| key.get_version_num() == 4 && key.to_string() == id))
+        || !body["attachments"].as_array().is_some_and(Vec::is_empty)
+        || !body["prompt"].as_str().is_some_and(|text| !text.trim().is_empty())
+        || (!model.is_empty() && (!super::plain_choice(model) || body["model_id"] != model))
+        || body["engine"]["teammates"].is_string()
+        || ["origin_device_id","parent_run_id","resumed_from","task_id","channel_id"]
+            .iter().any(|key| !body[*key].is_null())
+        || (body["collaboration_mode"] == "plan") != (body["permission_mode"] == "plan")
+    {
+        return Err("Use a new private local CLI session without shared context.".into());
+    }
+    Ok(())
+}
+
+// The renderer has to opt into the same all-or-nothing path as a private file
+// review. A partial set must never fall through to the optional media path.
+fn comparison_files(body: &Value) -> bool {
+    let Some(rows) = body["attachments"].as_array() else {
+        return false;
+    };
+    let ids = body["attachment_ids"].as_array();
+    if rows.is_empty() {
+        return body["private_attachments"] != true
+            && (body["attachment_ids"].is_null() || ids.is_some_and(Vec::is_empty));
+    }
+    let Some(ids) = ids else {
+        return false;
+    };
+    if body["private_attachments"] != true || rows.len() > 4 || ids.len() != rows.len() {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    rows.iter().zip(ids).all(|(row, expected)| {
+        let Some(id) = row["id"].as_str() else {
+            return false;
+        };
+        id.starts_with("attachment_")
+            && id.len() > "attachment_".len()
+            && expected.as_str() == Some(id)
+            && seen.insert(id)
+            && matches!(
+                row["mime_type"].as_str(),
+                Some("image/jpeg" | "image/png" | "image/webp" | "text/plain" | "application/pdf")
+            )
+            && row["data_url"].as_str().is_some_and(|data| !data.is_empty())
+    })
+}
+
+pub(super) fn validate_comparison(body: &Value, engine: &str) -> Result<(), String> {
+    let model = body["engine"]["model"].as_str().unwrap_or("");
+    if invalid_private_session(body, engine)
+        || !comparison_files(body)
+        || !body["channel_id"].is_null()
+        || !body["task_id"].is_null()
+        || !body["prompt"].as_str().is_some_and(|text| !text.trim().is_empty())
+        || !body["conversation_id"].as_str().is_some_and(|id| id.starts_with("comparison_"))
+        || !body["engine"]["fresh"].as_bool().unwrap_or(false)
+        || !super::plain_choice(model)
+        || model == "default"
+        || body["model_id"] != model
+        || body["engine"]["teammates"].is_string()
+        || !body["origin_device_id"].is_null()
+        || !body["parent_run_id"].is_null()
+        || !body["resumed_from"].is_null()
+        || (body["collaboration_mode"] == "plan") != (body["permission_mode"] == "plan")
+    {
+        return Err("Choose a listed model and a fresh, supervised or plan worktree session.".into());
+    }
+    Ok(())
+}
+
+/// Existing turns may have optional media. A private file review must either
+/// deliver every selected input to the local adapter or leave the draft intact.
+pub(super) fn private_inputs(
+    body: &Value,
+    run: &str,
+    engine: &str,
+    accepts_images: bool,
+) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+    let attachments = &body["attachments"];
+    let rows = attachments.as_array().ok_or("Select a file to review.")?;
+    if invalid_private_session(body, engine)
+        || !(1..=4).contains(&rows.len())
+        || rows.iter().any(|row| match row["mime_type"].as_str() {
+            Some("image/jpeg" | "image/png" | "image/webp") => !accepts_images,
+            Some("text/plain" | "application/pdf") => false,
+            _ => true,
+        })
+    {
+        return Err("These files cannot run in this session. Choose a supervised local Claude Code or Codex session.".into());
+    }
+    let images = save_images(attachments);
+    let files = save_files(attachments, run);
+    if images.len() + files.len() != rows.len() {
+        for path in images.iter().chain(&files) {
+            let _ = ::files::fs::remove_file(path);
+        }
+        return Err(
+            "A file could not be prepared on this Mac. Check the attachment and try again.".into(),
+        );
+    }
+    Ok((images, files))
 }
 
 pub(super) fn with_attached_files(prompt: String, files: &[PathBuf]) -> String {
@@ -279,6 +436,126 @@ pub(super) fn with_teammates(prompt: String, note: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn comparison_turns_refuse_shared_context_and_permission_changes() {
+        let input = json!({
+            "conversation_id":"comparison_a", "permission_mode":"plan", "collaboration_mode":"plan",
+            "prompt":"Compare the two paths", "model_id":"one", "attachments":[],
+            "engine":{"id":"codex","model":"one","fresh":true}
+        });
+        assert!(validate_comparison(&input, "codex").is_ok());
+        assert!(validate_comparison(&input, "unknown").is_err());
+        for (key, value) in [
+            ("space_id", json!("team")),
+            ("prompt", json!("/permissions")),
+            ("model_id", json!("other")),
+            ("agent_kit", json!({})),
+            ("permission_mode", json!("full-access")),
+            ("collaboration_mode", json!("act")),
+            ("conversation_id", json!("ordinary")),
+            ("attachments", json!([{}])),
+        ] {
+            let mut changed = input.clone();
+            changed[key] = value;
+            assert!(validate_comparison(&changed, "codex").is_err(), "{key}");
+        }
+    }
+
+    #[test]
+    fn comparison_turns_require_matching_private_files_and_never_shared_context() {
+        let file = json!({"id":"attachment_a","mime_type":"text/plain","data_url":"data:text/plain;base64,YQ=="});
+        let input = json!({
+            "conversation_id":"comparison_a", "permission_mode":"plan", "collaboration_mode":"plan",
+            "prompt":"Compare", "model_id":"one", "attachments":[file.clone()],
+            "private_attachments":true, "attachment_ids":["attachment_a"],
+            "engine":{"id":"codex","model":"one","fresh":true}
+        });
+        assert!(validate_comparison(&input, "codex").is_ok());
+        for (key, value) in [
+            ("private_attachments", Value::Null),
+            ("attachment_ids", json!(["attachment_b"])),
+            ("attachments", json!([])),
+            ("attachments", json!([{"id":"attachment_a","mime_type":"application/octet-stream"}])),
+            ("space_id", json!("shared")),
+            ("channel_id", json!("channel")),
+            ("task_id", json!("job")),
+            ("origin_device_id", json!("device")),
+        ] {
+            let mut changed = input.clone();
+            changed[key] = value;
+            assert!(validate_comparison(&changed, "codex").is_err(), "{key}");
+        }
+        let mut changed = input.clone();
+        changed["attachment_ids"] = json!(["attachment_a", "attachment_a"]);
+        changed["attachments"] = json!([file.clone(), file]);
+        assert!(validate_comparison(&changed, "codex").is_err());
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn scratch_requires_a_fresh_private_supervised_cli_with_no_external_context() {
+        let input = json!({
+            "conversation_id": format!("scratch_{}",uuid::Uuid::new_v4()),
+            "prompt":"Tell me about this task","permission_mode":"supervised","collaboration_mode":"act",
+            "private_scratch":true,"engine":{"id":"codex","fresh":true,"model":""},"attachments":[],
+        });
+        assert!(validate_scratch(&input, "codex").is_ok());
+        assert!(validate_scratch(&input, "other").is_err());
+        for (key,value) in [
+            ("conversation_id",json!("ordinary")),("space_id",json!("shared")),
+            ("permission_mode",json!("full-access")),("private_attachments",json!(true)),
+            ("agent_memory",json!({})), ("parent_run_id",json!("another")),
+            ("attachments",json!([{}])), ("hosted",json!(true)),("prompt",json!("/continue")),
+        ] {
+            let mut changed = input.clone();
+            changed[key] = value;
+            assert!(validate_scratch(&changed,"claude").is_err(),"{key}");
+        }
+    }
+
+    #[test]
+    fn advertises_only_local_review_adapters() {
+        assert!(supports_private_attachments("claude"));
+        assert!(supports_private_attachments("codex"));
+        assert!(!supports_private_attachments("agy"));
+        assert!(!supports_private_attachments("grok"));
+        assert!(!supports_private_attachments(""));
+    }
+
+    #[test]
+    fn private_inputs_require_a_supported_local_session_and_the_whole_batch() {
+        let _home = crate::engines::support::paths::HOME_ENV_LOCK.lock();
+        let run = format!("test-{}", uuid::Uuid::new_v4());
+        let mut body = json!({
+            "permission_mode": "supervised",
+            "prompt": "Inspect these",
+            "attachments":[
+                {"name":"a.txt","mime_type":"text/plain","data_url":"data:text/plain;base64,YQ=="},
+                {"name":"3-a.txt","mime_type":"text/plain","data_url":"data:text/plain;base64,Yg=="},
+                {"name":"a.txt","mime_type":"text/plain","data_url":"data:text/plain;base64,Yw=="},
+                {"name":"pic.png","mime_type":"image/png","data_url":"data:image/png;base64,AQID"}
+            ]
+        });
+        assert!(private_inputs(&body, &run, "unknown", true).is_err());
+        assert!(private_inputs(&body, &run, "codex", false).is_err());
+        body["space_id"] = json!("shared");
+        assert!(private_inputs(&body, &run, "claude", true).is_err());
+        body["space_id"] = Value::Null;
+        body["engine"] = json!({"channel":"shared"});
+        assert!(private_inputs(&body, &run, "claude", true).is_err());
+        body["engine"] = Value::Null;
+        let (images, files) = private_inputs(&body, &run, "codex", true).unwrap();
+        assert_eq!(images.len(), 1);
+        assert_eq!(files.len(), 3);
+        assert_eq!(::files::fs::read(&files[1]).unwrap(), b"b");
+        assert_eq!(::files::fs::read(&files[2]).unwrap(), b"c");
+        let _ = ::files::fs::remove_file(&images[0]);
+        body["attachments"][3]["data_url"] = json!("broken");
+        assert!(private_inputs(&body, &run, "claude", true).is_err());
+        assert!(files.iter().all(|path| !::files::fs::is_file(path)));
+        let _ = ::files::fs::remove_dir_all(attached_files_dir(&run));
+    }
 
     #[test]
     fn documents_are_saved_for_the_engine_and_named_in_the_prompt() {
@@ -376,7 +653,10 @@ mod tests {
 
     #[test]
     fn the_work_note_states_mistys_own_rules() {
-        let note = work_note(true);
+        let linked = work_note(true, true);
+        assert!(linked.contains("separate thread folder"));
+        assert!(!linked.contains("outputs/ at the top of your folder"));
+        let note = work_note(true, false);
         assert!(note.starts_with("# Where you work\n"));
         assert!(note.contains("outputs/"));
         assert!(note.contains("the Space's artifacts"));
@@ -391,7 +671,7 @@ mod tests {
         assert!(note.contains("ask the person first"));
         assert!(!note.contains("branch"));
         assert!(!note.contains("commit"));
-        let alone = work_note(false);
+        let alone = work_note(false, false);
         assert!(alone.contains("outputs/"));
         assert!(!alone.contains("artifacts_save"));
         assert!(alone.contains("Nothing you make is shared"));

@@ -59,7 +59,10 @@ async fn read_through_app_server() -> Result<Value, CodexFailure> {
     use crate::config::host::AppServerError;
     let program = crate::config::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
     let mut command = command_for(&program);
-    command.arg("app-server").envs(crate::config::support::child_env());
+    command
+        .arg("app-server")
+        .envs(crate::config::support::child_env())
+        .env("GIT_TERMINAL_PROMPT", "0");
     let call = crate::config::host::host().codex_app_server_call;
     call(command, "account/rateLimits/read", READ_TIMEOUT)
         .await

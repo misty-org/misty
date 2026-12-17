@@ -553,7 +553,7 @@ export function createSlidesEditorHandler(): EditorHandler {
     }
     if (action === "find_text") {
       const res = await slidesAction(session.sessionId, {
-        kind: "find_text",
+        type: "find_text",
         query: String(input.query ?? ""),
       });
       return jsonResult(res.result);
@@ -589,42 +589,42 @@ export function createSlidesEditorHandler(): EditorHandler {
     try {
       if (action === "slide_add" || action === "add_slide") {
         await slidesAction(session.sessionId, {
-          kind: "new_slide",
+          type: "new_slide",
           ...(typeof input.layout === "number" ? { layout: input.layout } : {}),
         });
       } else if (action === "slide_duplicate") {
-        await slidesAction(session.sessionId, { kind: "duplicate_slide", slide });
+        await slidesAction(session.sessionId, { type: "duplicate_slide", slide });
       } else if (action === "slide_move") {
         await slidesAction(session.sessionId, {
-          kind: "move_slide",
+          type: "move_slide",
           from: slide,
           to: Number(input.to ?? 0),
         });
       } else if (action === "slide_delete" || action === "delete_slide") {
-        await slidesAction(session.sessionId, { kind: "delete_slide", slide });
+        await slidesAction(session.sessionId, { type: "delete_slide", slide });
       } else if (action === "slide_layout") {
         await slidesAction(session.sessionId, {
-          kind: "change_layout",
+          type: "change_layout",
           slide,
           layout: Number(input.layout ?? 0),
         });
       } else if (action === "slide_background") {
         await slidesAction(session.sessionId, {
-          kind: "set_background",
+          type: "set_background",
           slide,
           fill: "solid",
           color: String(input.color ?? "#FFFFFF"),
         });
       } else if (action === "apply_theme") {
         await slidesAction(session.sessionId, {
-          kind: "apply_theme",
+          type: "apply_theme",
           theme: Number(input.theme ?? 0),
         });
       } else if (action === "shape_add" || action === "add_shape") {
         await slidesAction(session.sessionId, {
-          kind: "insert_shape",
+          type: "insert_shape",
           slide,
-          shape: String(input.kind ?? "rectangle"),
+          kind: String(input.kind ?? "rectangle"),
           text: typeof input.text === "string" ? input.text : undefined,
           ...(typeof input.x === "number" ? { x: input.x } : {}),
           ...(typeof input.y === "number" ? { y: input.y } : {}),
@@ -641,7 +641,7 @@ export function createSlidesEditorHandler(): EditorHandler {
           input.rotation !== undefined
         ) {
           await slidesAction(session.sessionId, {
-            kind: "set_transform",
+            type: "set_transform",
             slide,
             node,
             ...(typeof input.x === "number" ? { x: input.x } : {}),
@@ -653,65 +653,65 @@ export function createSlidesEditorHandler(): EditorHandler {
         }
         if (typeof input.fill === "string")
           await slidesAction(session.sessionId, {
-            kind: "set_shape_fill",
+            type: "set_shape_fill",
             slide,
             node,
             color: input.fill,
           });
         if (typeof input.outline === "string")
           await slidesAction(session.sessionId, {
-            kind: "set_shape_outline",
+            type: "set_shape_outline",
             slide,
             node,
             color: input.outline,
           });
         if (typeof input.link === "string")
           await slidesAction(session.sessionId, {
-            kind: "set_shape_link",
+            type: "set_shape_link",
             slide,
             node,
             url: input.link,
           });
         if (typeof input.altText === "string")
           await slidesAction(session.sessionId, {
-            kind: "set_shape_alt_text",
+            type: "set_shape_alt_text",
             slide,
             node,
             text: input.altText,
           });
       } else if (action === "shape_delete") {
         const nodes = Array.isArray(input.shapeIds) ? input.shapeIds.map((v) => Number(v)) : [];
-        await slidesAction(session.sessionId, { kind: "delete_shapes", slide, nodes });
+        await slidesAction(session.sessionId, { type: "delete_shapes", slide, nodes });
       } else if (action === "shape_arrange") {
         const nodes = Array.isArray(input.shapeIds) ? input.shapeIds.map((v) => Number(v)) : [];
         const op = String(input.op ?? "");
         if (op === "group")
-          await slidesAction(session.sessionId, { kind: "group_shapes", slide, nodes });
+          await slidesAction(session.sessionId, { type: "group_shapes", slide, nodes });
         else if (op === "ungroup")
           await slidesAction(session.sessionId, {
-            kind: "ungroup_shape",
+            type: "ungroup_shape",
             slide,
             node: nodes[0] ?? 0,
           });
         else if (op === "front" || op === "back")
-          await slidesAction(session.sessionId, { kind: "arrange_order", slide, nodes, order: op });
+          await slidesAction(session.sessionId, { type: "arrange_order", slide, nodes, order: op });
         else if (op === "flip_h" || op === "flip_v")
           await slidesAction(session.sessionId, {
-            kind: "arrange_flip",
+            type: "arrange_flip",
             slide,
             nodes,
             axis: op === "flip_h" ? "h" : "v",
           });
       } else if (action === "text_set" || action === "set_text") {
         await slidesAction(session.sessionId, {
-          kind: "text_insert",
+          type: "text_insert",
           slide,
           node: input.shapeId ? Number(input.shapeId) : undefined,
           text: String(input.text ?? ""),
         });
       } else if (action === "text_format") {
         await slidesAction(session.sessionId, {
-          kind: "text_set_font",
+          type: "text_set_font",
           slide,
           node: Number(input.shapeId ?? 0),
           ...(typeof input.font === "string" ? { font: input.font } : {}),
@@ -722,13 +722,13 @@ export function createSlidesEditorHandler(): EditorHandler {
         });
       } else if (action === "text_replace") {
         await slidesAction(session.sessionId, {
-          kind: "replace_text_all",
+          type: "replace_text_all",
           find: String(input.find ?? ""),
           replace: String(input.replace ?? ""),
         });
       } else if (action === "insert_picture") {
         await slidesAction(session.sessionId, {
-          kind: "insert_picture",
+          type: "insert_picture",
           slide,
           data: String(input.base64 ?? ""),
           ...(typeof input.x === "number" ? { x: input.x } : {}),
@@ -738,14 +738,14 @@ export function createSlidesEditorHandler(): EditorHandler {
         });
       } else if (action === "table_insert") {
         await slidesAction(session.sessionId, {
-          kind: "insert_table",
+          type: "insert_table",
           slide,
           rows: Number(input.rows ?? 2),
           cols: Number(input.cols ?? 2),
         });
       } else if (action === "table_edit") {
         await slidesAction(session.sessionId, {
-          kind: "set_table_cell_text",
+          type: "set_table_cell_text",
           slide,
           node: Number(input.shapeId ?? 0),
           row: Number(input.row ?? 0),
@@ -754,7 +754,7 @@ export function createSlidesEditorHandler(): EditorHandler {
         });
       } else if (action === "chart_insert") {
         await slidesAction(session.sessionId, {
-          kind: "insert_chart",
+          type: "insert_chart",
           slide,
           chartKind: String(input.kind ?? "column"),
           title: String(input.title ?? ""),
@@ -763,13 +763,13 @@ export function createSlidesEditorHandler(): EditorHandler {
         });
       } else if (action === "set_notes") {
         await slidesAction(session.sessionId, {
-          kind: "set_notes",
+          type: "set_notes",
           slide,
           notes: String(input.notes ?? ""),
         });
       } else if (action === "set_transition") {
         await slidesAction(session.sessionId, {
-          kind: input.allSlides === true ? "transition_to_all" : "set_transition",
+          type: input.allSlides === true ? "transition_to_all" : "set_transition",
           slide,
           transition: Number(input.kind ?? 2),
           durationMs: Number(input.durationMs ?? 500),
@@ -783,7 +783,7 @@ export function createSlidesEditorHandler(): EditorHandler {
           delete: "delete_comment",
         };
         await slidesAction(session.sessionId, {
-          kind: kindMap[op] ?? "add_comment",
+          type: kindMap[op] ?? "add_comment",
           slide,
           ...(typeof input.text === "string" ? { text: input.text } : {}),
           ...(typeof input.commentId === "string" ? { id: input.commentId } : {}),

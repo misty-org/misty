@@ -67,6 +67,32 @@ afterEach(() => {
 });
 
 describe("the sidebar drawer", () => {
+  it.each(["left", "right"] as const)(
+    "reserves only the %s rail for Herdr while preserving the saved sidebar preference",
+    (side) => {
+      const drawerWith = (railOnly: boolean) => (
+        <SidebarDrawer
+          railOnly={railOnly}
+          side={side}
+          gridColumn={1}
+          rail={<button>Modes</button>}
+          footer={<span>Profile</span>}
+        >
+          <span>Sidebar rows</span>
+        </SidebarDrawer>
+      );
+      const { container, rerender } = render(drawerWith(true));
+      pointer(side === "left" ? 3 : 297);
+      expect(drawer(container).dataset.collapsed).toBe("true");
+      expect(drawer(container).dataset.revealed).toBeUndefined();
+      expect(screen.getByText("Sidebar rows").closest("[inert]")).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Modes" }).closest("[inert]")).toBeNull();
+      expect(screen.queryByRole("separator")).toBeNull();
+      expect(useSidebarCollapsedStore.getState().collapsed).toBe(false);
+      rerender(drawerWith(false));
+      expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeTruthy();
+    },
+  );
   it("shows the sidebar and its footer while open", () => {
     const { container } = show();
     expect(screen.getByText("Sidebar rows")).toBeTruthy();

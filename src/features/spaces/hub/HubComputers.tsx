@@ -151,7 +151,7 @@ export function HubComputers({
         <Text>{active.isCurrent ? "This device" : active.ownerName}</Text>
         <Text tone="muted" size="meta">
           {active.online ? "Online" : "Offline"}
-          {active.takeRuns ? " · Accepting runs" : ""}
+          {active.takeRuns ? ", accepting runs" : ""}
         </Text>
       </div>
       {!activeRuns.length ? (

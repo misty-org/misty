@@ -1,7 +1,9 @@
+import { spawn } from "node:child_process";
 import { run } from "@tauri-apps/cli";
 import { fileURLToPath } from "node:url";
 import { prepareTauriDevelopment } from "./dev_signing.ts";
-import { buildAgentsProgram } from "./agents_program.ts";
+import { prepareDesktopWorkers } from "./worker_bundle.ts";
+import { windowsResources } from "./windows_conpty.ts";
 import { replaceOldBuilds } from "./replace_old_builds.ts";
 import { stopDescendants, whenStranded } from "./stranded.ts";
 
@@ -24,8 +26,26 @@ try {
 
 try {
   const args = process.argv.slice(2);
-  buildAgentsProgram(args);
-  await run(prepareTauriDevelopment(args), "npm run tauri --");
+  prepareDesktopWorkers(args);
+  // Run the scan off the launcher event loop so large caches don't delay shutdown.
+  let timer: NodeJS.Timeout | undefined;
+  if (process.platform === "darwin" && args[0] === "dev") {
+    const script = fileURLToPath(new URL("./replace_old_builds.ts", import.meta.url));
+    timer = setInterval(
+      () => {
+        const child = spawn(process.execPath, [script, "--desktop-cache"], { stdio: "inherit" });
+        child.on("error", (error) => console.warn("Desktop cache check failed", error));
+      },
+      30 * 60 * 1000,
+    ).unref();
+  }
+  const resources = await windowsResources(args);
+  try {
+    await run(prepareTauriDevelopment(resources.args), "npm run tauri --");
+  } finally {
+    resources.cleanup();
+    clearInterval(timer);
+  }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

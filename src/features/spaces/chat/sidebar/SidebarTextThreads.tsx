@@ -25,7 +25,12 @@ export function SidebarTextThreads({
     [threads, conversationId],
   );
   if (!mine.length) return null;
+  const active = mine.find((thread) => thread.root.id === openThread);
   const shown = all ? mine : mine.slice(0, firstThreads);
+  if (!all && active && !shown.includes(active)) shown[firstThreads - 1] = active;
+  const hiddenUnread = all
+    ? 0
+    : mine.reduce((sum, thread) => sum + (shown.includes(thread) ? 0 : thread.unread_count), 0);
   return (
     <NavBranch>
       {shown.map((thread) => {
@@ -48,10 +53,13 @@ export function SidebarTextThreads({
         );
       })}
       {mine.length > firstThreads ? (
-        <div key="more" className="pl-10">
+        <div key="more" className="flex min-w-0 items-center justify-between gap-1 pl-10">
           <DisclosureButton open={all} onClick={() => setAll((value) => !value)}>
             {all ? "Show fewer" : "Show all"}
           </DisclosureButton>
+          {hiddenUnread > 0 && (
+            <CountMark count={hiddenUnread} label={`${hiddenUnread} unread in hidden threads`} />
+          )}
         </div>
       ) : null}
     </NavBranch>

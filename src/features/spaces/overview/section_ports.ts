@@ -1,3 +1,4 @@
+import type { useComputerKit } from "@/features/agents";
 import type { ComponentType } from "react";
 import { createPort } from "@/shared/lib/seams";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
@@ -35,10 +36,20 @@ export const agentChannelPagePort =
 export const openAgentThreadPort =
   createPort<(agentId: string, threadId?: string) => void>("openAgentThread");
 
-export const startTaskThreadPort = createPort<
-  (input: { agentId: string; title: string; instruction: string }) => Promise<string>
->("startTaskThread");
+export const startTaskThreadPort =
+  createPort<(input: { agentId: string; title: string; instruction: string }) => Promise<string>>(
+    "startTaskThread",
+  );
 
 export const nativeEditorsPort = createPort<NativeEditorsBundle>("nativeEditors");
 
 export const blankOfficeFilesPort = createPort<BlankOfficeFiles>("blankOfficeFiles");
+
+// The desktop Hub owns local terminals, native windows, and the CLI runner.
+// The phone opens its existing Projects or assistant channel for these routes.
+export const desktopHubPort = createPort<{
+  Page: ComponentType<{ spaceId: string }>;
+  preload(): Promise<unknown>;
+}>("desktop Hub");
+
+export const computerKitPort = createPort<typeof useComputerKit>("local agent tools");

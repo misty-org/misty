@@ -20,3 +20,15 @@ export function formatDeviceCode(value: string): string {
 export function isDeviceCode(value: string): boolean {
   return letters(value).length === codeLength && formatDeviceCode(value) === value;
 }
+
+// A link may fill in one Misty sign-in code. Never accept a host, pairing
+// credential, environment, decision or second code from a link.
+export function deviceCodeFromLink(url: URL): string | null {
+  if (url.hash || url.username || url.password || url.port) return null;
+  if (!url.search) return "";
+  const values = Array.from(url.searchParams);
+  const code = url.searchParams.get("code") ?? "";
+  if (values.length !== 1 || !/^[a-z]{4}[- ]?[a-z]{4}$/i.test(code)) return null;
+  const formatted = formatDeviceCode(code);
+  return isDeviceCode(formatted) ? formatted : null;
+}

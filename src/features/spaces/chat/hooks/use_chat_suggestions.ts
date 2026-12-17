@@ -2,7 +2,7 @@ import type { SpaceMember } from "@/features/spaces/api/dto/entities";
 import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
 import type { MentionableAgent } from "@/features/spaces/chat/use_space_message_spans_store";
 import { useCallback, useMemo, useState } from "react";
-import { agentReadiness } from "@/features/spaces/chat/chat_agent_ports";
+import { agentReadiness, teamHandoff } from "@/features/spaces/chat/chat_agent_ports";
 
 const MAX_SUGGESTIONS = 24;
 
@@ -38,7 +38,8 @@ export function useChatSuggestions(options: {
       kind: "agent",
       id: agent.agent_id,
       label: agent.agent_name,
-      detail: notReady(agent.agent_id),
+      detail:
+        notReady(agent.agent_id) || (teamHandoff.maybe() ? "Private Workbench draft" : "Agent"),
     }));
     const roles: ChatComposerSuggestion[] = (options.roles ?? []).map((role) => ({
       kind: "role",

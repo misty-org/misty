@@ -77,7 +77,7 @@ use crate::browser::input::shortcuts::{
 use crate::browser::pages::macos::configure_main_webview_pointer_guard;
 use crate::browser::pages::macos::{
     configure_browser_frame_rate, configure_browser_webview, native_macos_safari_user_agent,
-    refresh_browser_cursor_ownership, reload_browser_webview, unregister_browser_cursor_ownership,
+    refresh_browser_cursor_ownership, unregister_browser_cursor_ownership,
 };
 use crate::browser::web_api_link::scripts::{
     browser_status_script, browser_status_update_script, browser_viewport_script,

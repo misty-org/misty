@@ -32,12 +32,7 @@ harfrust = "0.13"
 unicode-linebreak = "0.1"
 
 [features]
-# On by default, unlike OpenCalc. There, the browser drew cell text with its own
-# fonts and the bundled faces only made thumbnails. Here the engine lays out text
-# on every host, so a host without the metric-compatible faces would wrap lines
-# differently from one with them (ADR-016). The WebAssembly bundle cost is a
-# recorded budget question, not a reason to let wraps differ.
-default = ["all-fonts"]
+default = []
 all-fonts = []
 
 [dev-dependencies]

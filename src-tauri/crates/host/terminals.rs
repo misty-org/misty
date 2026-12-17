@@ -5,8 +5,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use protocol::{AgentState, HostError, HostEvent, TerminalInfo};
 use portable_pty::{native_pty_system, MasterPty, PtySize};
+use protocol::{AgentState, HostError, HostEvent, TerminalInfo};
 
 use crate::clients::Clients;
 use crate::herdr::agent_resume;
@@ -19,7 +19,50 @@ use crate::herdr::terminal::title::stripped_terminal_title;
 use crate::herdr::terminal::TerminalId;
 use crate::notify::Notices;
 
+#[path = "terminal_agent.rs"]
+mod workspace_agent;
+
+#[path = "terminal_cursor.rs"]
+mod terminal_cursor;
+use terminal_cursor::TuiCursor;
+
+#[path = "terminal_tui.rs"]
+mod tui;
+
 pub(crate) const MOST_OPEN: usize = 32;
+// A sibling namespace of tui-UUID. It is excluded from shared inventories,
+// snapshots, shell APIs and desktop TUI attachment by the same prefix checks.
+pub(crate) const PAIRED_PREFIX: &str = "tui-paired-";
+
+pub(crate) fn paired_tui(id: &str) -> bool {
+    let Some((owner, client)) = id
+        .strip_prefix(PAIRED_PREFIX)
+        .and_then(|s| s.split_once("-herdr-"))
+    else {
+        return false;
+    };
+    [owner, client].iter().all(|s| {
+        s.len() == 32 && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+    })
+}
+
+pub(crate) fn bundled_tui_available() -> bool {
+    tui::program().is_ok()
+}
+
+#[cfg(all(test, unix))]
+pub(crate) fn isolated_tui(
+    owner: &protocol::TuiOwner,
+    folder: &Path,
+) -> (PathBuf, Vec<(String, String)>) {
+    let home = PathBuf::from(std::env::var_os("MISTY_TEST_PAIRED_HOME").unwrap());
+    assert_eq!(std::env::current_dir().unwrap(), home);
+    let mut env = terminal_env(&[], &home);
+    let program = tui::prepare(owner, folder, &mut env, &mut Vec::new()).unwrap();
+    assert_eq!(program, home.join("misty-tui"));
+    (program, env)
+}
+
 const RING_BYTES: usize = 1024 * 1024;
 const SCROLLBACK_LINES: usize = 10_000;
 const READ_CHUNK: usize = 64 * 1024;
@@ -82,6 +125,7 @@ pub(crate) enum TerminalApiEvent {
 
 struct Screen {
     vt: Option<ghostty_vt::Terminal>,
+    tui_cursor: Option<TuiCursor>,
     ring: VecDeque<u8>,
     ring_start: u64,
     seq: u64,
@@ -93,13 +137,26 @@ struct Screen {
     title: Option<String>,
     seen: Option<Seen>,
     resume_command: Option<Vec<String>>,
+    // Unlike the restorable command, this is only evidence for the current foreground job.
+    // Never persist it or infer it from the terminal title, OSC state or scrollback.
+    foreground_resume: Option<Vec<String>>,
     closed: bool,
     code: Option<i32>,
 }
 
 impl Screen {
-    fn push(&mut self, bytes: &[u8]) -> (u64, Vec<ProgramStatusQuery>, Vec<Option<detect::ProgramStatus>>) {
+    fn push(
+        &mut self,
+        bytes: &[u8],
+    ) -> (
+        u64,
+        Vec<ProgramStatusQuery>,
+        Vec<Option<detect::ProgramStatus>>,
+    ) {
         let start = self.seq;
+        if let Some(cursor) = self.tui_cursor.as_mut() {
+            cursor.observe(bytes);
+        }
         if let Some(vt) = self.vt.as_mut() {
             vt.write(bytes);
             for change in vt.take_pwd_changes() {
@@ -111,7 +168,8 @@ impl Screen {
         }
         if self.osc.observe(bytes) {
             self.title = self.osc.terminal_title().and_then(stripped_terminal_title);
-            self.herdr_state.set_terminal_title(self.osc.terminal_title().map(str::to_owned));
+            self.herdr_state
+                .set_terminal_title(self.osc.terminal_title().map(str::to_owned));
         }
         let queries = self.osc.take_status_queries();
         let reports = self.osc.take_status_reports();
@@ -137,7 +195,10 @@ impl Screen {
         if herdr != AgentState::Unknown {
             herdr
         } else {
-            self.seen.as_ref().map(|s| s.1).unwrap_or(AgentState::Unknown)
+            self.seen
+                .as_ref()
+                .map(|s| s.1)
+                .unwrap_or(AgentState::Unknown)
         }
     }
 
@@ -152,7 +213,78 @@ impl Screen {
         let Some(vt) = self.vt.as_ref() else {
             return self.newest_ring();
         };
-        draw(vt).unwrap_or_else(|_| self.newest_ring())
+        draw(vt, self.tui_cursor.as_ref()).unwrap_or_else(|_| self.newest_ring())
+    }
+
+    // Like Herdr's src/pane/kitty_keyboard.rs, restore negotiated keyboard
+    // state during a host handoff. The outer Herdr client replaces a single
+    // entry (src/terminal_modes.rs). Its server owns the child pane stacks.
+    fn herdr_frame(&self, id: &str) -> Option<Vec<u8>> {
+        let local = protocol::valid_tui_id(id);
+        if !local && !paired_tui(id) {
+            return None;
+        }
+        let vt = self.vt.as_ref()?;
+        if vt.active_screen().ok()? != ghostty_vt::ActiveScreen::Alternate {
+            return None;
+        }
+        let mut frame = draw(vt, self.tui_cursor.as_ref()).ok()?;
+        if let Ok(flags @ 1..=31) = vt.kitty_keyboard_flags() {
+            // Paired viewers accept only Herdr's normal and report-all modes.
+            if local || matches!(flags, 7 | 31) {
+                frame.extend_from_slice(format!("\x1b[>{flags}u").as_bytes());
+            }
+        }
+        Some(frame)
+    }
+
+    #[cfg(unix)]
+    fn handoff_snapshot(&self, id: &str) -> Vec<u8> {
+        // An intact ring already contains the original mode changes.
+        if self.ring_start != 0 {
+            if let Some(frame) = self.herdr_frame(id) {
+                return frame;
+            }
+        }
+        self.snapshot()
+    }
+
+    #[cfg(unix)]
+    fn restore_handoff(
+        id: &str,
+        cols: u16,
+        rows: u16,
+        bytes: &[u8],
+    ) -> (Option<ghostty_vt::Terminal>, Option<TuiCursor>) {
+        let mut vt = ghostty_vt::Terminal::new(cols.max(2), rows.max(2), SCROLLBACK_LINES).ok();
+        if let Some(vt) = vt.as_mut() {
+            vt.write(bytes);
+        }
+        let mut tui_cursor = TuiCursor::new(id);
+        if let Some(cursor) = tui_cursor.as_mut() {
+            cursor.observe(bytes);
+        }
+        (vt, tui_cursor)
+    }
+
+    // Replaying a whole Herdr session into xterm would also replay startup device
+    // queries. Once its full-screen client has drawn, send only the current frame
+    // and active input modes. The initial probe must still reach the first viewer.
+    fn attach_snapshot(&self, id: &str) -> Vec<u8> {
+        if let Some(frame) = self.herdr_frame(id) {
+            // Appearance queries belong only to a viewer, never to a host handoff.
+            #[cfg(unix)]
+            let frame = [frame, b"\x1b[?2031h\x1b[?996n".to_vec()].concat();
+            return frame;
+        }
+        if id.starts_with(PAIRED_PREFIX) && !paired_tui(id) {
+            return self
+                .vt
+                .as_ref()
+                .and_then(|vt| draw(vt, None).ok())
+                .unwrap_or_else(|| self.snapshot());
+        }
+        self.snapshot()
     }
 
     fn newest_ring(&self) -> Vec<u8> {
@@ -309,7 +441,9 @@ fn flag_value(args: &[String], flag: &str) -> Option<String> {
 
 pub(crate) fn detect_resume_command(agent: detect::Agent, args: &[String]) -> Option<Vec<String>> {
     if let Some(persisted) = agent_resume::persisted_session_from_launch_args(agent, args) {
-        if let Some(plan) = agent_resume::plan(&persisted.source, &persisted.agent, &persisted.session_ref) {
+        if let Some(plan) =
+            agent_resume::plan(&persisted.source, &persisted.agent, &persisted.session_ref)
+        {
             if agent_resume::validate_resume_argv(&plan.argv).is_ok() {
                 return Some(plan.argv);
             }
@@ -330,6 +464,12 @@ pub(crate) fn detect_resume_command(agent: detect::Agent, args: &[String]) -> Op
     Some(plan.argv)
 }
 
+fn foreground_resume(agent: detect::Agent, args: &[String]) -> Option<Vec<String>> {
+    let plan = detect_resume_command(agent, args)?;
+    // Only exact, unambiguous Herdr launch forms qualify. Forks and --last aren't identities.
+    (plan.get(1..) == Some(args)).then_some(plan)
+}
+
 fn cursor(vt: &ghostty_vt::Terminal) -> Result<ghostty_vt::RenderCursor, ghostty_vt::Error> {
     let mut render = ghostty_vt::RenderState::new()?;
     render.update(vt)?;
@@ -340,7 +480,10 @@ fn cursor_column(vt: &ghostty_vt::Terminal) -> Result<u16, ghostty_vt::Error> {
     Ok(cursor(vt)?.viewport.map_or(0, |place| place.x))
 }
 
-fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
+fn draw(
+    vt: &ghostty_vt::Terminal,
+    tui_cursor: Option<&TuiCursor>,
+) -> Result<Vec<u8>, ghostty_vt::Error> {
     let total = vt.total_rows()?;
     let cols = vt.cols()?;
     let alternate = vt.active_screen()? == ghostty_vt::ActiveScreen::Alternate;
@@ -375,6 +518,9 @@ fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
     out.extend_from_slice(
         format!("\x1b[{};{}H", vt.cursor_y()? + 1, cursor_column(vt)? + 1).as_bytes(),
     );
+    if let Some(style) = tui_cursor {
+        style.append(&mut out);
+    }
     for mode in KEPT_MODES {
         if vt.mode_get(*mode).unwrap_or(false) {
             out.extend_from_slice(format!("\x1b[?{mode}h").as_bytes());
@@ -653,12 +799,13 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn pty_size(cols: u16, rows: u16) -> PtySize {
+fn pty_size(cols: u16, rows: u16, pixels: Option<protocol::TerminalPixels>) -> PtySize {
+    let pixels = pixels.filter(|p| p.valid_for(cols, rows));
     PtySize {
         cols: cols.max(2),
         rows: rows.max(2),
-        pixel_width: 0,
-        pixel_height: 0,
+        pixel_width: pixels.map_or(0, |p| p.width),
+        pixel_height: pixels.map_or(0, |p| p.height),
     }
 }
 
@@ -673,7 +820,11 @@ impl Terminal {
             created,
             running: !screen.closed,
             title: screen.title.clone(),
-            resume_command: screen.resume_command.clone(),
+            resume_command: if self.id.starts_with("mode-terminal-") {
+                screen.foreground_resume.clone()
+            } else {
+                screen.resume_command.clone()
+            },
             agent: screen.effective_agent(),
             state: screen.effective_state(),
             custom_label: screen.custom_label(),
@@ -807,7 +958,11 @@ impl Terminals {
     }
 
     fn schedule_persist(&self, terminal: &Terminal) {
-        let (Some(dir), Some(writer)) = (self.snapshot_dir.as_deref(), self.persist_writer.as_ref())
+        if protocol::private_terminal_id(&terminal.id) {
+            return;
+        }
+        let (Some(dir), Some(writer)) =
+            (self.snapshot_dir.as_deref(), self.persist_writer.as_ref())
         else {
             return;
         };
@@ -816,6 +971,9 @@ impl Terminals {
     }
 
     fn persist_terminal(&self, terminal: &Terminal) {
+        if protocol::private_terminal_id(&terminal.id) {
+            return;
+        }
         let Some(dir) = self.snapshot_dir.as_deref() else {
             return;
         };
@@ -879,11 +1037,16 @@ impl Terminals {
     }
 
     pub(crate) fn resume_agent(&self, id: &str) -> Result<Vec<String>, HostError> {
+        if protocol::private_terminal_id(id) {
+            return Err(HostError::Denied("Reconnect from Terminal mode.".into()));
+        }
         let terminal = self.get(id)?;
         let argv = lock(&terminal.screen)
             .resume_command
             .clone()
-            .ok_or_else(|| HostError::NotFound("no resumable agent session recorded for this terminal".into()))?;
+            .ok_or_else(|| {
+                HostError::NotFound("no resumable agent session recorded for this terminal".into())
+            })?;
         agent_resume::validate_resume_argv(&argv).map_err(HostError::Denied)?;
         let line = shell_join(&argv);
         self.write(id, format!("{line}\n").into_bytes())?;
@@ -904,6 +1067,9 @@ impl Terminals {
                     resume_command: seen.5.clone(),
                 },
             );
+        }
+        if protocol::private_terminal_id(id) {
+            return;
         }
         let _ = self.events.send(TerminalApiEvent::State {
             id: id.to_owned(),
@@ -982,23 +1148,117 @@ impl Terminals {
     pub(crate) fn list(&self) -> Vec<TerminalInfo> {
         lock(&self.open)
             .values()
+            // Only the owning desktop window has a scoped list of its TUI clients.
+            .filter(|terminal| !protocol::private_terminal_id(&terminal.id))
             .map(|terminal| terminal.info(false))
             .collect()
+    }
+
+    pub(crate) fn list_paired(&self, owner: &str) -> Vec<TerminalInfo> {
+        lock(&self.open)
+            .values()
+            .filter(|term| term.id.starts_with(PAIRED_PREFIX) && term.id.starts_with(owner))
+            .map(|term| term.info(false))
+            .filter(|info| info.running)
+            .collect()
+    }
+
+    pub(crate) fn open_paired(
+        self: &Arc<Self>,
+        client: u64,
+        request: OpenRequest,
+        owner: Option<protocol::TuiOwner>,
+    ) -> Result<TerminalInfo, HostError> {
+        if !request.id.starts_with(PAIRED_PREFIX)
+            || owner.is_some() != paired_tui(&request.id)
+            || owner.as_ref().is_some_and(|owner| {
+                owner.account.is_empty()
+                    || owner.space.is_some()
+                    || owner.window_id != "paired"
+                    || !owner.profile.starts_with(PAIRED_PREFIX)
+                    || !request.id.starts_with(&owner.profile)
+            })
+            || request.folder.as_os_str().is_empty()
+            || request.window != "remote"
+            || !request.lent.is_empty()
+            || !request.engine_folders.is_empty()
+            || !request.env.is_empty()
+        {
+            return Err(HostError::Denied("Invalid paired terminal request.".into()));
+        }
+        self.open_pty(client, request, owner, None, None)
+    }
+
+    pub(crate) fn open(
+        self: &Arc<Self>,
+        client: u64,
+        request: OpenRequest,
+    ) -> Result<TerminalInfo, HostError> {
+        if protocol::private_terminal_id(&request.id) {
+            return Err(HostError::Denied(
+                "Open this client in Terminal mode.".into(),
+            ));
+        }
+        self.open_pty(client, request, None, None, None)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn open_tui(
+        self: &Arc<Self>,
+        client: u64,
+        request: OpenRequest,
+        owner: protocol::TuiOwner,
+    ) -> Result<TerminalInfo, HostError> {
+        self.open_tui_with_pixels(client, request, owner, None)
+    }
+
+    pub(crate) fn open_tui_with_pixels(
+        self: &Arc<Self>,
+        client: u64,
+        request: OpenRequest,
+        owner: protocol::TuiOwner,
+        pixels: Option<protocol::TerminalPixels>,
+    ) -> Result<TerminalInfo, HostError> {
+        let scratch = request.folder.as_os_str().is_empty();
+        if !(protocol::valid_tui_id(&request.id)
+            || (scratch && protocol::valid_scratch_shell_id(&request.id)))
+            || (scratch && !request.engine_folders.is_empty())
+            || request.window.is_empty()
+            || owner.account.is_empty()
+            || owner.profile.is_empty()
+            || owner.window_id.is_empty()
+            || !request.lent.is_empty()
+        {
+            return Err(HostError::Denied("Invalid local terminal scope.".into()));
+        }
+        let mut opened = self.open_pty(client, request, Some(owner), None, pixels)?;
+        if scratch {
+            opened.folder.clear();
+            opened.cwd = None;
+        }
+        Ok(opened)
     }
 
     #[allow(
         clippy::disallowed_methods,
         reason = "only resolves the thread's folder to start the shell in it; the shell's own sandbox decides what it may write"
     )]
-    pub(crate) fn open(
+    fn open_pty(
         self: &Arc<Self>,
         client: u64,
         request: OpenRequest,
+        tui: Option<protocol::TuiOwner>,
+        agent_program: Option<(PathBuf, protocol::TerminalAgent)>,
+        pixels: Option<protocol::TerminalPixels>,
     ) -> Result<TerminalInfo, HostError> {
         if request.id.is_empty() || request.id.len() > 128 {
             return Err(HostError::Denied("that isn't a terminal".into()));
         }
+        let private = protocol::private_terminal_id(&request.id);
         if let Ok(existing) = self.get(&request.id) {
+            if private {
+                return Err(HostError::Denied("That terminal already exists.".into()));
+            }
             *lock(&existing.window) = request.window;
             lock(&existing.screen).subscribers.insert(client);
             return Ok(existing.info(false));
@@ -1008,13 +1268,25 @@ impl Terminals {
                 "Close a terminal before opening another.".into(),
             ));
         }
-        let folder = std::fs::canonicalize(&request.folder)
-            .ok()
-            .filter(|folder| folder.is_dir())
-            .ok_or_else(|| HostError::NotFound("That folder is gone.".into()))?;
+        let scratch = request.folder.as_os_str().is_empty();
+        let folder = if scratch {
+            tui::scratch(
+                tui.as_ref()
+                    .ok_or_else(|| HostError::Denied("Choose a terminal scope.".into()))?,
+            )?
+        } else {
+            std::fs::canonicalize(&request.folder)
+                .ok()
+                .filter(|folder| folder.is_dir())
+                .ok_or_else(|| HostError::NotFound("That folder is gone.".into()))?
+        };
+        if private && !scratch && folder != request.folder {
+            return Err(HostError::Denied("The linked folder changed.".into()));
+        }
         let restored = self
             .snapshot_dir
             .as_deref()
+            .filter(|_| !private)
             .and_then(|dir| load_snapshot(dir, &request.id));
         let start_cwd = restored
             .as_ref()
@@ -1022,14 +1294,87 @@ impl Terminals {
             .and_then(|p| std::fs::canonicalize(p).ok())
             .filter(|p| p.is_dir())
             .unwrap_or_else(|| folder.clone());
-        let writable = writable_folders(&request, &self.home);
+        let scope = if scratch {
+            LaunchScope::Scratch
+        } else if request.id.starts_with(PAIRED_PREFIX) {
+            LaunchScope::Paired
+        } else {
+            LaunchScope::Desktop
+        };
+        // Terminal-only launchers never inherit write grants for the other
+        // engines' state directories, even when installed alongside them.
+        let catalog = agent_program.as_ref().is_some_and(|(_, engine)| engine.is_catalog());
+        let mut writable = if scope == LaunchScope::Desktop && !catalog {
+            writable_folders(&request, &self.home)
+        } else {
+            Vec::new()
+        };
         let pair = native_pty_system()
-            .openpty(pty_size(request.cols, request.rows))
+            .openpty(pty_size(request.cols, request.rows, pixels))
             .map_err(|error| {
                 HostError::Failed(format!("A terminal could not be opened: {error}"))
             })?;
-        let env = terminal_env(&request.env, &self.home);
-        let running = start(&pair, &start_cwd, &writable, &self.home, &env)?;
+        let mut env = terminal_env(&request.env, if scratch { &folder } else { &self.home });
+        if agent_program.is_some() {
+            env.push(("GIT_TERMINAL_PROMPT".into(), "0".into()));
+        }
+        if scope == LaunchScope::Paired {
+            // The request supplies no environment. Keep the receiver's installed
+            // commands discoverable, without searching relative to the project.
+            if let Some(path) = std::env::var_os("PATH").as_deref().and_then(paired_path) {
+                env.push(("PATH".into(), path));
+            }
+        }
+        if scratch {
+            env.retain(|(key, _)| key != "TMPDIR");
+            env.push(("TMPDIR".into(), folder.to_string_lossy().into_owned()));
+        }
+        let program = tui
+            .as_ref()
+            .filter(|_| protocol::valid_tui_id(&request.id) || paired_tui(&request.id))
+            .map(|owner| tui::prepare(owner, &folder, &mut env, &mut writable))
+            .transpose()?;
+        #[cfg(unix)]
+        if program.is_some() && scope != LaunchScope::Paired {
+            tui::desktop_keyboard(&request.id, &request.env, &mut env);
+        }
+        let mut args = &[][..];
+        let program = program.or_else(|| {
+            agent_program.map(|(path, engine)| {
+                args = workspace_agent::flags(engine);
+                // Orca's in-process strategy runs one local Claude PTY. This
+                // process alone gets the feature switch and Claude state.
+                if engine == protocol::TerminalAgent::ClaudeAgentTeams && scope == LaunchScope::Desktop {
+                    env.push(("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS".into(), "1".into()));
+                    for dir in [".claude", ".local/share/claude", ".local/state/claude", ".cache/claude"] {
+                        let state = self.home.join(dir);
+                        if state.is_dir() && std::fs::canonicalize(&state).is_ok_and(|path| path == state) {
+                            writable.push(state);
+                        }
+                    }
+                }
+                if engine == protocol::TerminalAgent::Gemini && scope == LaunchScope::Desktop {
+                    // Only an explicit Gemini session gets its own existing state directory.
+                    let state = self.home.join(".gemini");
+                    if state.is_dir() && std::fs::canonicalize(&state).is_ok_and(|path| path == state) {
+                        writable.push(state);
+                    }
+                }
+                path
+            })
+        });
+        if paired_tui(&request.id) {
+            env.push(("HERDR_MANAGED_PAIRED".into(), "1".into()));
+        }
+        let running = start(
+            &pair,
+            &start_cwd,
+            &writable,
+            &self.home,
+            &env,
+            program.as_deref().map(|path| (path, args)),
+            scope,
+        )?;
         drop(pair.slave);
         let reader = pair
             .master
@@ -1060,17 +1405,27 @@ impl Terminals {
         }
         let mut initial_screen = Screen {
             vt,
+            tui_cursor: TuiCursor::new(&request.id),
             ring: VecDeque::new(),
             ring_start: 0,
             seq: 0,
-            subscribers: HashSet::from([client]),
+            subscribers: if private {
+                // Herdr starts producing frames before its xterm is mounted. Subscribe
+                // only after that viewer requests its first owner-checked snapshot.
+                HashSet::new()
+            } else {
+                HashSet::from([client])
+            },
             cwd: Some(start_cwd),
             osc: AgentOscStateTracker::default(),
             herdr_state,
             job_tracker: AgentJobTracker::default(),
             title: restored.as_ref().and_then(|snap| snap.title.clone()),
             seen: None,
-            resume_command: restored.as_ref().and_then(|snap| snap.resume_command.clone()),
+            resume_command: restored
+                .as_ref()
+                .and_then(|snap| snap.resume_command.clone()),
+            foreground_resume: None,
             closed: false,
             code: None,
         };
@@ -1115,10 +1470,12 @@ impl Terminals {
         spawn_writer(&terminal.id, writer, inputs);
         self.spawn_detector(terminal.clone(), detects);
         self.spawn_reader(terminal.clone(), reader, running);
-        let _ = self.events.send(TerminalApiEvent::Opened {
-            id: terminal.id.clone(),
-            folder,
-        });
+        if !private {
+            let _ = self.events.send(TerminalApiEvent::Opened {
+                id: terminal.id.clone(),
+                folder,
+            });
+        }
         tracing::info!(event = "host.terminal.open", id = %terminal.id, "a terminal opened");
         Ok(terminal.info(true))
     }
@@ -1132,6 +1489,9 @@ impl Terminals {
         let terminal = self.get(id)?;
         {
             let mut screen = lock(&terminal.screen);
+            if protocol::private_terminal_id(id) && screen.closed {
+                return Err(HostError::NotFound("That terminal has closed.".into()));
+            }
             screen.subscribers.insert(client);
             match since_seq {
                 Some(seq) if seq >= screen.ring_start && seq <= screen.seq => {
@@ -1154,12 +1514,14 @@ impl Terminals {
                         HostEvent::TerminalSnapshot {
                             id: id.to_owned(),
                             seq: screen.seq,
-                            ansi: screen.snapshot(),
+                            ansi: screen.attach_snapshot(id),
                         },
                     );
                 }
             }
-            if let Some((agent, state, title, cwd, custom_label, resume_command)) = screen.seen.clone() {
+            if let Some((agent, state, title, cwd, custom_label, resume_command)) =
+                screen.seen.clone()
+            {
                 self.clients.send_always(
                     client,
                     HostEvent::TerminalState {
@@ -1243,8 +1605,18 @@ impl Terminals {
     }
 
     pub(crate) fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), HostError> {
+        self.resize_with_pixels(id, cols, rows, None)
+    }
+
+    pub(crate) fn resize_with_pixels(
+        &self,
+        id: &str,
+        cols: u16,
+        rows: u16,
+        pixels: Option<protocol::TerminalPixels>,
+    ) -> Result<(), HostError> {
         let terminal = self.get(id)?;
-        let size = pty_size(cols, rows);
+        let size = pty_size(cols, rows, pixels);
         *lock(&terminal.size) = (size.cols, size.rows);
         if let Some(vt) = lock(&terminal.screen).vt.as_mut() {
             let _ = vt.resize(size.cols, size.rows, 1, 1);
@@ -1336,7 +1708,9 @@ impl Terminals {
                         for report in reports {
                             terminals.apply_program_status(&terminal, report);
                         }
-                        if terminals.events.receiver_count() > 0 {
+                        if terminals.events.receiver_count() > 0
+                            && !protocol::private_terminal_id(&terminal.id)
+                        {
                             let _ = terminals.events.send(TerminalApiEvent::Output {
                                 id: terminal.id.clone(),
                                 seq,
@@ -1375,10 +1749,12 @@ impl Terminals {
                             },
                         );
                     }
-                    let _ = terminals.events.send(TerminalApiEvent::Closed {
-                        id: terminal.id.clone(),
-                        code,
-                    });
+                    if !protocol::private_terminal_id(&terminal.id) {
+                        let _ = terminals.events.send(TerminalApiEvent::Closed {
+                            id: terminal.id.clone(),
+                            code,
+                        });
+                    }
                     terminals.forget_later(terminal.clone(), KEPT_AFTER_EXIT);
                 }
             }
@@ -1487,7 +1863,8 @@ impl Terminals {
                     rows,
                     pid: terminal.pid,
                     seq: screen.seq,
-                    screen: base64::engine::general_purpose::STANDARD.encode(screen.snapshot()),
+                    screen: base64::engine::general_purpose::STANDARD
+                        .encode(screen.handoff_snapshot(&terminal.id)),
                     cwd: screen.cwd.clone(),
                     title: screen.title.clone(),
                     resume_command: screen.resume_command.clone(),
@@ -1508,15 +1885,10 @@ impl Terminals {
             tracing::warn!(id = %record.id, "couldn't take over a terminal");
             return;
         };
-        let mut vt =
-            ghostty_vt::Terminal::new(record.cols.max(2), record.rows.max(2), SCROLLBACK_LINES)
-                .ok();
         let drawn = base64::engine::general_purpose::STANDARD
             .decode(record.screen.as_bytes())
             .unwrap_or_default();
-        if let Some(vt) = vt.as_mut() {
-            vt.write(&drawn);
-        }
+        let (vt, tui_cursor) = Screen::restore_handoff(&record.id, record.cols, record.rows, &drawn);
         let (input, inputs) = mpsc::channel();
         let (detect, detects) = mpsc::channel();
         let initial_cwd = record.cwd.clone().unwrap_or_else(|| record.folder.clone());
@@ -1528,10 +1900,7 @@ impl Terminals {
             herdr_state.set_terminal_title(Some(title));
         }
         if record.agent.is_some() || record.state != AgentState::Unknown {
-            let parsed_agent = record
-                .agent
-                .as_deref()
-                .and_then(detect::parse_agent_label);
+            let parsed_agent = record.agent.as_deref().and_then(detect::parse_agent_label);
             herdr_state.set_detected_state_with_screen_signals_at(
                 parsed_agent,
                 herdr_state_of(record.state),
@@ -1564,6 +1933,7 @@ impl Terminals {
             window: Mutex::new(record.window),
             screen: Mutex::new(Screen {
                 vt,
+                tui_cursor,
                 ring: VecDeque::new(),
                 ring_start: record.seq.max(1),
                 seq: record.seq,
@@ -1575,6 +1945,7 @@ impl Terminals {
                 title: record.title,
                 seen: restored_seen,
                 resume_command: record.resume_command,
+                foreground_resume: None,
                 closed: false,
                 code: None,
             }),
@@ -1620,22 +1991,30 @@ impl Terminals {
     fn detect(&self, terminal: &Terminal) {
         let now = Instant::now();
         let job = terminal.pid.and_then(detect::foreground_job);
-        let matched = job
-            .as_ref()
-            .and_then(detect::identify_agent_process_in_job);
+        let matched = job.as_ref().and_then(detect::identify_agent_process_in_job);
         let identified_agent = matched.as_ref().map(|(agent, _, _)| *agent);
         let identified_pid = matched.as_ref().map(|(_, _, pid)| *pid);
         let foreground_group = job.as_ref().map(|j| j.process_group_id);
         let detected_resume = matched.as_ref().and_then(|(agent, _, pid)| {
+            // A workspace launch is an explicit desktop action. Restore only live
+            // PTYs, never a command inferred from a process or from its arguments.
+            if protocol::valid_agent_terminal_id(&terminal.id) {
+                return None;
+            }
             let proc = job.as_ref()?.processes.iter().find(|p| p.pid == *pid)?;
             let argv = proc.argv.as_deref()?;
             let args = argv.get(1..).unwrap_or(&[]);
-            detect_resume_command(*agent, args)
+            Some((
+                detect_resume_command(*agent, args),
+                foreground_resume(*agent, args),
+            ))
         });
         let (subscribers, previous_state, seen_opt) = {
             let mut screen = lock(&terminal.screen);
             let previous_state = screen.effective_state();
-            if let Some(cmd) = detected_resume {
+            let (resumable, foreground) = detected_resume.unwrap_or_default();
+            screen.foreground_resume = foreground;
+            if let Some(cmd) = resumable {
                 screen.resume_command = Some(cmd);
             }
             let current_agent = screen.herdr_state.detected_agent;
@@ -1669,15 +2048,17 @@ impl Terminals {
                     )
                 {
                     job_status = AgentJobStatus::ReplacedInFront;
-                    screen.herdr_state.set_detected_state_with_screen_signals_at(
-                        current_agent,
-                        detect::AgentState::Unknown,
-                        false,
-                        false,
-                        false,
-                        true,
-                        now,
-                    );
+                    screen
+                        .herdr_state
+                        .set_detected_state_with_screen_signals_at(
+                            current_agent,
+                            detect::AgentState::Unknown,
+                            false,
+                            false,
+                            false,
+                            true,
+                            now,
+                        );
                     screen.osc.clear_retained();
                 } else if current_agent.is_some()
                     && identified_agent.is_some()
@@ -1693,15 +2074,17 @@ impl Terminals {
                 screen.osc.latest_title(),
                 screen.osc.latest_progress(),
             );
-            let mutation = screen.herdr_state.set_detected_state_with_screen_signals_at(
-                effective_agent,
-                found.state,
-                found.state == detect::AgentState::Blocked,
-                found.state == detect::AgentState::Idle,
-                found.state == detect::AgentState::Working,
-                process_exited,
-                now,
-            );
+            let mutation = screen
+                .herdr_state
+                .set_detected_state_with_screen_signals_at(
+                    effective_agent,
+                    found.state,
+                    found.state == detect::AgentState::Blocked,
+                    found.state == detect::AgentState::Idle,
+                    found.state == detect::AgentState::Working,
+                    process_exited,
+                    now,
+                );
             if mutation.agent_released {
                 screen.osc.clear_retained();
             }
@@ -1772,7 +2155,8 @@ fn shell_join(argv: &[String]) -> String {
         .map(|arg| {
             if !arg.is_empty()
                 && arg.bytes().all(|b| {
-                    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/' | b':' | b'=')
+                    b.is_ascii_alphanumeric()
+                        || matches!(b, b'-' | b'_' | b'.' | b'/' | b':' | b'=')
                 })
             {
                 arg.clone()
@@ -1820,6 +2204,7 @@ fn spawn_writer(id: &str, mut writer: Box<dyn Write + Send>, inputs: mpsc::Recei
 
 fn home_folder() -> PathBuf {
     std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .filter(|home| home.is_absolute())
         .unwrap_or_else(|| PathBuf::from("/"))
@@ -1895,6 +2280,21 @@ const PASSED_ON: &[&str] = &[
     "PATH", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "USER", "LOGNAME",
 ];
 
+#[derive(PartialEq, Eq)]
+enum LaunchScope {
+    Desktop,
+    Paired,
+    Scratch,
+}
+
+fn paired_path(value: &std::ffi::OsStr) -> Option<String> {
+    std::env::join_paths(std::env::split_paths(value).filter(|p| p.is_absolute()))
+        .ok()
+        .filter(|path| !path.is_empty())?
+        .into_string()
+        .ok()
+}
+
 fn terminal_env(given: &[(String, String)], home: &Path) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = given
         .iter()
@@ -1935,22 +2335,34 @@ fn start(
     writable: &[PathBuf],
     home: &Path,
     env: &[(String, String)],
+    program: Option<(&Path, &[&str])>,
+    scope: LaunchScope,
 ) -> Result<Running, HostError> {
+    let tui = program.map(|(path, _)| path);
     let master = pair
         .master
         .as_raw_fd()
         .ok_or_else(|| HostError::Failed("A terminal could not be opened.".into()))?;
     let shell = shell_of(env);
-    let mut command =
-        ::files::sandbox::seatbelt::person_terminal_command(&::files::sandbox::seatbelt::PersonTerminal {
-            shell: &shell,
-            workspace: folder,
-            writable,
-            home,
-            env,
-            master,
-        })
-        .map_err(HostError::Failed)?;
+    let terminal = ::files::sandbox::seatbelt::PersonTerminal {
+        shell: tui.unwrap_or(&shell),
+        workspace: folder,
+        writable,
+        home,
+        env,
+        master,
+    };
+    let mut command = if scope == LaunchScope::Scratch {
+        ::files::sandbox::seatbelt::scratch_terminal_command(&terminal, tui.is_none())
+    } else if tui.is_some() {
+        ::files::sandbox::seatbelt::person_tui_command(&terminal)
+    } else {
+        ::files::sandbox::seatbelt::person_terminal_command(&terminal)
+    }
+    .map_err(HostError::Failed)?;
+    if let Some((_, args)) = program {
+        command.args(args);
+    }
     let child = command
         .spawn()
         .map_err(|error| HostError::Failed(format!("The shell could not be started: {error}")))?;
@@ -1964,16 +2376,56 @@ fn start(
     _writable: &[PathBuf],
     _home: &Path,
     env: &[(String, String)],
+    program: Option<(&Path, &[&str])>,
+    scope: LaunchScope,
 ) -> Result<Running, HostError> {
-    let mut command = portable_pty::CommandBuilder::new(shell_of(env));
+    let tui = program.map(|(path, _)| path);
+    let mut command = portable_pty::CommandBuilder::new(
+        tui.map(Path::to_path_buf).unwrap_or_else(|| shell_of(env)),
+    );
+    if tui.is_some() || scope != LaunchScope::Desktop {
+        command.env_clear();
+        #[cfg(windows)]
+        for name in [
+            "SystemRoot",
+            "COMSPEC",
+            "PATHEXT",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "TEMP",
+            "TMP",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
+    }
     #[cfg(not(windows))]
-    {
+    if tui.is_none() {
         command.arg("-l");
         command.arg("-i");
+    }
+    if let Some((_, args)) = program {
+        for arg in args { command.arg(*arg); }
     }
     command.cwd(folder);
     for (name, value) in env {
         command.env(name, value);
+    }
+    #[cfg(windows)]
+    if scope == LaunchScope::Scratch {
+        // Apply private paths last, after Herdr's normal Windows environment.
+        for name in [
+            "HOME",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "TEMP",
+            "TMP",
+        ] {
+            command.env(name, folder);
+        }
     }
     let child = pair
         .slave
@@ -1990,6 +2442,37 @@ fn start(
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unmeasured_or_invalid_grids_keep_cell_only_pty_sizes() {
+        for pixels in [
+            None,
+            Some(protocol::TerminalPixels {
+                width: 640,
+                height: 0,
+            }),
+        ] {
+            let size = pty_size(80, 24, pixels);
+            assert_eq!((size.cols, size.rows), (80, 24));
+            assert_eq!((size.pixel_width, size.pixel_height), (0, 0));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn herdr_pixels_reach_the_kernel_on_open_and_resize() {
+        let measured =
+            |width, height| pty_size(80, 24, Some(protocol::TerminalPixels { width, height }));
+        // Allocate only a disposable PTY. No command, host session or shell.
+        let pty = native_pty_system().openpty(measured(640, 384)).unwrap();
+        let size = pty.master.get_size().unwrap();
+        assert_eq!((size.cols, size.rows), (80, 24));
+        assert_eq!((size.pixel_width, size.pixel_height), (640, 384));
+        pty.master.resize(measured(720, 432)).unwrap();
+        let size = pty.master.get_size().unwrap();
+        assert_eq!((size.cols, size.rows), (80, 24));
+        assert_eq!((size.pixel_width, size.pixel_height), (720, 432));
+    }
 
     #[test]
     fn a_paste_is_bracketed_only_when_the_program_asked() {
@@ -2030,6 +2513,7 @@ mod tests {
     fn the_ring_keeps_the_newest_megabyte_and_counts_every_byte() {
         let mut screen = Screen {
             vt: None,
+            tui_cursor: None,
             ring: VecDeque::new(),
             ring_start: 0,
             seq: 0,
@@ -2041,6 +2525,7 @@ mod tests {
             title: None,
             seen: None,
             resume_command: None,
+            foreground_resume: None,
             closed: false,
             code: None,
         };
@@ -2056,6 +2541,7 @@ mod tests {
     fn screen_with(vt: ghostty_vt::Terminal) -> Screen {
         Screen {
             vt: Some(vt),
+            tui_cursor: None,
             ring: VecDeque::new(),
             ring_start: 1,
             seq: 1,
@@ -2067,9 +2553,106 @@ mod tests {
             title: None,
             seen: None,
             resume_command: None,
+            foreground_resume: None,
             closed: false,
             code: None,
         }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn herdr_handoff_preserves_keyboard_and_cursor_after_ring_rollover() {
+        for id in [
+            "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-herdr-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        ] {
+            let vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
+            let mut screen = screen_with(vt);
+            screen.tui_cursor = TuiCursor::new(id);
+            screen.ring_start = 0;
+            screen.seq = 0;
+            let setup = b"\x1b[?1049h\x1b[>7u\x1b[?u\x1b[4 q\x1b[<1u\x1b[>31u";
+            screen.push(setup);
+            assert_eq!(screen.handoff_snapshot(id), setup.as_slice());
+            // Fill the ring with ignored NULs, leaving every mode unchanged.
+            screen.push(&vec![0; RING_BYTES]);
+            assert!(screen.ring_start > 0);
+            let frame = screen.handoff_snapshot(id);
+            let text = String::from_utf8_lossy(&frame);
+            assert!(text.contains("\x1b[4 q") && text.contains("\x1b[>31u"));
+            assert!(!text.contains("\x1b[>7u") && !text.contains("\x1b[?u"));
+            assert!(!text.contains("\x1b[?996n"));
+            let (vt, tui_cursor) = Screen::restore_handoff(id, 40, 10, &frame);
+            let mut next = screen_with(vt.unwrap());
+            next.tui_cursor = tui_cursor;
+            assert_eq!(next.attach_snapshot(id), screen.attach_snapshot(id));
+            next.push(b"\x1b[<1u\x1b[>7u\x1b[0 q");
+            let replay = String::from_utf8(next.attach_snapshot(id)).unwrap();
+            assert!(replay.contains("\x1b[>7u"));
+            assert!(!replay.contains("\x1b[>31u") && !replay.contains("\x1b[4 q"));
+        }
+    }
+
+    #[test]
+    fn herdr_cursor_snapshot_restores_explicit_shape_before_visibility() {
+        for id in [
+            "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-herdr-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        ] {
+            let vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
+            let mut screen = screen_with(vt);
+            screen.tui_cursor = TuiCursor::new(id);
+            screen.push(b"\x1b[?1049h\x1b[2;3H\x1b[4");
+            assert!(!String::from_utf8_lossy(&screen.attach_snapshot(id)).contains(" q"));
+            screen.push(b" q\x1b[?25l");
+            let frame = String::from_utf8(screen.attach_snapshot(id)).unwrap();
+            assert!(frame.contains("\x1b[2;3H\x1b[4 q"), "{frame:?}");
+            assert!(frame.find("\x1b[4 q").unwrap() < frame.find("\x1b[?25l").unwrap());
+            screen.push(b"\x1b[0 q\x1b[?25h");
+            assert!(!String::from_utf8_lossy(&screen.attach_snapshot(id)).contains(" q"));
+        }
+    }
+
+    #[test]
+    fn local_herdr_snapshot_restores_only_active_keyboard_flags_without_querying() {
+        let local = "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
+        vt.write(b"\x1b[?1049h\x1b[>7u\x1b[?u\x1b[<1u\x1b[>31u");
+        let mut screen = screen_with(vt);
+        let replay = |s: &Screen, id: &str| String::from_utf8(s.attach_snapshot(id)).unwrap();
+        let frame = replay(&screen, local);
+        assert!(frame.contains("\x1b[>31u"), "{frame:?}");
+        assert!(!frame.contains("\x1b[>7u") && !frame.contains("\x1b[?u"));
+        assert!(!replay(&screen, "mode-terminal-abc").contains("\x1b[>31u"));
+        screen.vt.as_mut().unwrap().write(b"\x1b[<1u");
+        assert!(!replay(&screen, local).contains("\x1b[>31u"));
+    }
+
+    #[test]
+    fn paired_herdr_snapshot_restores_negotiated_keys_without_shell_or_query_replay() {
+        let owner = "a".repeat(32);
+        let client = "b".repeat(32);
+        let paired = format!("{PAIRED_PREFIX}{owner}-herdr-{client}");
+        let shell = format!("{PAIRED_PREFIX}{owner}-{client}");
+        let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
+        vt.write(b"\x1b[?1049h\x1b[>7u\x1b[?u");
+        let mut screen = screen_with(vt);
+        let replay = |s: &Screen, id: &str| String::from_utf8(s.attach_snapshot(id)).unwrap();
+        let frame = replay(&screen, &paired);
+        assert!(frame.contains("\x1b[>7u"), "{frame:?}");
+        assert!(!frame.contains("\x1b[?u"));
+        for id in [
+            &shell[..],
+            "tui-paired-owner-herdr-client",
+            &format!("{paired}0"),
+        ] {
+            assert!(!replay(&screen, id).contains("\x1b[>7u"));
+        }
+        screen.vt.as_mut().unwrap().write(b"\x1b[<1u\x1b[>31u");
+        let frame = replay(&screen, &paired);
+        assert!(frame.contains("\x1b[>31u") && !frame.contains("\x1b[>7u"));
+        screen.vt.as_mut().unwrap().write(b"\x1b[<1u\x1b[>11u");
+        assert!(!replay(&screen, &paired).contains("\x1b[>11u"));
     }
 
     #[test]
@@ -2167,6 +2750,16 @@ mod tests {
     }
 
     #[test]
+    fn paired_terminal_path_uses_only_absolute_directories_on_the_receiver() {
+        let absolute = std::env::temp_dir().join("bin");
+        let given =
+            std::env::join_paths([Path::new(""), Path::new("."), &absolute, Path::new("bin")])
+                .unwrap();
+        assert_eq!(paired_path(&given).as_deref(), absolute.to_str());
+        assert_eq!(paired_path(std::ffi::OsStr::new(".")), None);
+    }
+
+    #[test]
     fn a_terminal_gets_the_persons_shell_and_misty_names_itself() {
         let env = terminal_env(
             &[
@@ -2186,6 +2779,22 @@ mod tests {
         assert_eq!(get("HOME"), Some("/Users/me"));
         assert_eq!(get("TERM_PROGRAM"), Some("Misty"));
         assert_eq!(get("SECRET"), None);
+    }
+
+    #[test]
+    fn a_replay_command_is_not_proof_of_a_live_session_unless_its_launch_matches() {
+        let resume = ["--resume".into(), "abc".into()];
+        assert_eq!(
+            foreground_resume(detect::Agent::Claude, &resume),
+            Some(vec!["claude".into(), "--resume".into(), "abc".into()])
+        );
+        let fork = ["--resume".into(), "abc".into(), "--fork-session".into()];
+        assert!(detect_resume_command(detect::Agent::Claude, &fork).is_some());
+        assert!(foreground_resume(detect::Agent::Claude, &fork).is_none());
+        assert!(
+            foreground_resume(detect::Agent::Codex, &["resume".into(), "--last".into()]).is_none()
+        );
+        assert!(foreground_resume(detect::Agent::Codex, &[]).is_none());
     }
 
     #[test]
@@ -2213,15 +2822,8 @@ mod tests {
             ])
         );
         assert_eq!(
-            detect_resume_command(
-                detect::Agent::OpenCode,
-                &["--session=oc-99".into()]
-            ),
-            Some(vec![
-                "opencode".into(),
-                "--session".into(),
-                "oc-99".into()
-            ])
+            detect_resume_command(detect::Agent::OpenCode, &["--session=oc-99".into()]),
+            Some(vec!["opencode".into(), "--session".into(), "oc-99".into()])
         );
         assert_eq!(
             detect_resume_command(detect::Agent::Codex, &["resume".into(), "--last".into()]),
@@ -2262,7 +2864,8 @@ mod tests {
     #[test]
     fn osc_7501_queries_and_status_reports_arbitrate_herdr_state() {
         let mut screen = screen_with(ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap());
-        let (_, queries, reports) = screen.push(b"\x1b]7501;?\x07\x1b]7501;state=working:app=claude\x1b\\");
+        let (_, queries, reports) =
+            screen.push(b"\x1b]7501;?\x07\x1b]7501;state=working:app=claude\x1b\\");
         assert_eq!(queries.len(), 1);
         assert!(queries[0].bel);
         assert_eq!(reports.len(), 1);
@@ -2270,14 +2873,18 @@ mod tests {
         assert_eq!(status.state, detect::AgentState::Working);
         assert_eq!(status.agent, Some(detect::Agent::Claude));
 
-        screen.herdr_state.set_program_status_at(Some(status), Instant::now());
+        screen
+            .herdr_state
+            .set_program_status_at(Some(status), Instant::now());
         assert_eq!(screen.effective_agent().as_deref(), Some("claude"));
         assert_eq!(screen.effective_state(), AgentState::Working);
 
         // OSC 7501 clear releases program status authority.
         let (_, _, clear_reports) = screen.push(b"\x1b]7501;state=clear\x07");
         assert_eq!(clear_reports, vec![None]);
-        screen.herdr_state.set_program_status_at(None, Instant::now());
+        screen
+            .herdr_state
+            .set_program_status_at(None, Instant::now());
         assert_eq!(screen.effective_state(), AgentState::Unknown);
     }
 }

@@ -71,30 +71,41 @@ export function SpeakerMenu({ audio }: { audio: AudioDevices }) {
   );
 }
 
-export function CallAudioControls({ quiet }: { quiet?: boolean }) {
+export function CallAudioControls({ quiet, reverse }: { quiet?: boolean; reverse?: boolean }) {
   const audio = useCallAudio();
-  return (
+  const mute = (
+    <CallControl
+      label={audio.micOn ? "Mute" : "Unmute"}
+      off={!audio.micOn}
+      quiet={quiet}
+      onClick={audio.toggleMic}
+      menuLabel="Microphone settings"
+      menu={<MicrophoneMenu audio={audio} />}
+    >
+      {audio.micOn ? <Mic /> : <MicOff />}
+    </CallControl>
+  );
+  const deafen = (
+    <CallControl
+      label={audio.deafened ? "Undeafen" : "Deafen"}
+      off={audio.deafened}
+      quiet={quiet}
+      onClick={audio.toggleDeafen}
+      menuLabel="Sound settings"
+      menu={<SpeakerMenu audio={audio} />}
+    >
+      {audio.deafened ? <HeadphoneOff /> : <Headphones />}
+    </CallControl>
+  );
+  return reverse ? (
     <>
-      <CallControl
-        label={audio.micOn ? "Mute" : "Unmute"}
-        off={!audio.micOn}
-        quiet={quiet}
-        onClick={audio.toggleMic}
-        menuLabel="Microphone settings"
-        menu={<MicrophoneMenu audio={audio} />}
-      >
-        {audio.micOn ? <Mic /> : <MicOff />}
-      </CallControl>
-      <CallControl
-        label={audio.deafened ? "Undeafen" : "Deafen"}
-        off={audio.deafened}
-        quiet={quiet}
-        onClick={audio.toggleDeafen}
-        menuLabel="Sound settings"
-        menu={<SpeakerMenu audio={audio} />}
-      >
-        {audio.deafened ? <HeadphoneOff /> : <Headphones />}
-      </CallControl>
+      {deafen}
+      {mute}
+    </>
+  ) : (
+    <>
+      {mute}
+      {deafen}
     </>
   );
 }

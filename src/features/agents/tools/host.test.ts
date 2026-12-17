@@ -15,6 +15,22 @@ describe("answerFor", () => {
     });
   });
 
+  it("takes the nested parent only from the host envelope", async () => {
+    registerLocalTools({
+      "test.envelope": async (request) => ({ parent: request.nestedParent ?? "none" }),
+    });
+    const input = { nested_parent: "forged", nestedParent: "forged" };
+    await expect(ask("test.envelope", input)).resolves.toMatchObject({
+      result: { parent: "none" },
+    });
+    await expect(
+      answerFor(
+        { run_id: "run", call_id: "call", name: "test.envelope", input, nested_parent: "verified" },
+        new AbortController().signal,
+      ),
+    ).resolves.toMatchObject({ result: { parent: "verified" } });
+  });
+
   it("refuses a tool this computer doesn't have", async () => {
     await expect(ask("test.missing")).resolves.toMatchObject({
       state: "failed",

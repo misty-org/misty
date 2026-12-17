@@ -96,6 +96,7 @@ describe("the chat's side panel", () => {
 describe("the home chat", () => {
   it("prefers the Space the window shows, then the first Space", () => {
     expect(homeChatSpace([])).toBeUndefined();
+    expect(homeChatSpace([space("other")], "revoked")).toBeUndefined();
     expect(homeChatSpace([space("a"), space("p")], "p")?.id).toBe("p");
     expect(homeChatSpace([space("a"), space("b")], null)?.id).toBe("a");
   });

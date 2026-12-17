@@ -66,7 +66,7 @@ fn build_window<R: Runtime>(
     Ok(())
 }
 
-fn focus<R: Runtime>(window: &Window<R>) {
+pub(super) fn focus<R: Runtime>(window: &Window<R>) {
     if !crate::app::macos_window_effects::mac_rounded_corners::window_revealed(window.label()) {
         return;
     }
@@ -83,7 +83,10 @@ fn new_window_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
-fn open_window<R: Runtime>(app: &AppHandle<R>, window: OpenWindow) -> Result<(), String> {
+pub(super) fn open_window<R: Runtime>(
+    app: &AppHandle<R>,
+    window: OpenWindow,
+) -> Result<(), String> {
     let key = window.profile.clone();
     let entry = {
         let mut state = lock_registry().map_err(|_| "Profiles are unavailable.")?;
@@ -181,8 +184,10 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
             crate::app::macos_window_effects::mac_rounded_corners::forget_window(label);
             crate::browser::forget_closed_pages(window.app_handle());
             crate::agents::run_control::local_tools::window_closed(label);
+            crate::agents::keep_awake::window_closed(window.app_handle(), label);
             crate::project::terminal::close_window(label);
             crate::voice::close_share_audio_window(window.app_handle(), label);
+            crate::devices::simulators::stream::close_window(label);
             if QUITTING.load(Ordering::SeqCst) {
                 return;
             }
@@ -199,6 +204,7 @@ fn note_focused(label: &str) {
 }
 
 fn note_closed<R: Runtime>(app: &AppHandle<R>, label: &str, profile: &str) {
+    crate::browser::pages::create::private_profiles::drop_window(app, Some(label));
     let was_host = host_window().as_deref() == Some(label);
     let closed = forget_current(label);
     if was_host {

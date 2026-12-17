@@ -9,7 +9,7 @@ export function homeChatSpace(
   spaces: Space[],
   shown: string | null = spaceWindow().spaceId,
 ): Space | undefined {
-  return spaces.find((space) => space.id === shown) ?? spaces[0];
+  return shown ? spaces.find((space) => space.id === shown) : spaces[0];
 }
 
 export function useOpenSpaceChat() {

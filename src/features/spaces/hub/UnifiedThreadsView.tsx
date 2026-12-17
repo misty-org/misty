@@ -1,55 +1,69 @@
 import {
+  Archive,
   CheckCircle2,
   Clock,
   ExternalLink,
+  Eye,
   Link2,
   Pin,
   PinOff,
   RotateCcw,
-  Tag,
 } from "lucide-react";
-import { useCallback, useMemo, useState, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import {
   Button,
   EmptyState,
-  HomeSection,
   MenuItem,
   MenuSeparator,
   RenameItemDialog,
   SearchField,
-  Text,
+  Badge,
+  OverflowFadeText,
+  SidewaysScroll,
   ThreadRow,
-  notify,
-  type StateMarkKind,
+  useNow,
 } from "@misty/ui";
 import { AgentAvatar } from "@/features/agents";
+import { type HubThreadRow } from "./hub_live";
+import { indefiniteSnooze, useThreadOptions } from "@/features/settings/thread_options";
 import {
-  isRunning,
-  isWaiting,
-  lifecycleBucketOf,
-  setThreadLifecycle,
-  type HubThreadRow,
-  type ThreadLifecycleBucket,
-} from "./hub_live";
+  displayThreadState,
+  groupOf,
+  partitionThreadShelves,
+  threadSections,
+  useObservedRuns,
+  type ThreadSection,
+} from "./thread_shelves";
+import type { ThreadFolders } from "./thread_folders";
+import { registerThreadRow, useThreadListShortcuts } from "./ThreadListShortcuts";
+import { ThreadSections } from "./ThreadSections";
+import { ThreadGroupMenu, updateThreadGroup } from "./ThreadGroupMenu";
+import { ThreadSnoozeMenu } from "./ThreadSnoozeMenu";
+import { useThreadPlacement } from "./thread_placement";
+import { archiveUnavailable } from "./thread_archive";
+import { useThreadLifecycle } from "./use_thread_lifecycle";
 import { buildPromptLink, buildThreadLink, copyShareLink } from "./share_links";
 
 export interface UnifiedThreadsViewProps {
   spaceId: string;
+  scopeKey?: string;
+  folders?: ThreadFolders;
   threads: readonly HubThreadRow[];
   agentOf?: (agentId: string | null) => ComponentProps<typeof AgentAvatar>["agent"];
   onOpenThread: (thread: HubThreadRow) => void;
+  allowShortcuts?: (thread: HubThreadRow) => boolean;
+  onPreviewThread?: (thread: HubThreadRow) => void;
   onReload?: () => void | Promise<void>;
   compact?: boolean;
+  archive?: {
+    enabled: boolean;
+    personal: boolean;
+    busy(row: HubThreadRow): boolean;
+    onArchive(row: HubThreadRow): void;
+  };
 }
 
-type FilterBucket = "all" | ThreadLifecycleBucket;
-
-const BUCKET_META: Array<{ id: ThreadLifecycleBucket; title: string }> = [
-  { id: "pinned", title: "Pinned" },
-  { id: "active", title: "Active" },
-  { id: "snoozed", title: "Snoozed" },
-  { id: "settled", title: "Settled" },
-];
+type FilterBucket = "all" | ThreadSection;
 
 export function computeSnoozeUntil(
   preset: "1h" | "tomorrow" | "next_week",
@@ -73,16 +87,10 @@ export function computeSnoozeUntil(
   return target.toISOString();
 }
 
-function threadStateMark(thread: HubThreadRow): StateMarkKind | undefined {
-  if (isWaiting(thread)) return "waiting";
-  if (isRunning(thread)) return "working";
-  if (thread.last_outcome === "failed") return "failed";
-  return undefined;
-}
-
 function formatSnoozeHint(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const parsed = new Date(iso);
+  if (parsed.getTime() === Date.parse(indefiniteSnooze)) return "Snoozed indefinitely";
   if (Number.isNaN(parsed.getTime())) return null;
   return `Snoozed until ${parsed.toLocaleString(undefined, {
     month: "short",
@@ -92,359 +100,380 @@ function formatSnoozeHint(iso: string | null | undefined): string | null {
   })}`;
 }
 
-export function UnifiedThreadsView({
+export function UnifiedThreadsView(props: UnifiedThreadsViewProps) {
+  return <ThreadList key={JSON.stringify([props.spaceId, props.scopeKey])} {...props} />;
+}
+
+function ThreadList({
   spaceId,
+  scopeKey,
+  folders,
   threads,
   agentOf,
   onOpenThread,
+  allowShortcuts,
+  onPreviewThread,
   onReload,
   compact = false,
+  archive,
 }: UnifiedThreadsViewProps) {
+  const shortcuts = useThreadListShortcuts(allowShortcuts);
   const [query, setQuery] = useState("");
   const [bucketFilter, setBucketFilter] = useState<FilterBucket>("all");
-  const [overrides, setOverrides] = useState<Record<string, Partial<HubThreadRow>>>({});
-  const [renamingThread, setRenamingThread] = useState<HubThreadRow | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingGroup, setEditingGroup] = useState<{ row: HubThreadRow; create: boolean }>();
+  const nowMs = useNow();
+  const options = useThreadOptions();
+  const automatic = useThreadPlacement(scopeKey, spaceId, options, nowMs);
+  const { busy, mergedThreads, applyLifecycle } = useThreadLifecycle(spaceId, threads, onReload);
 
-  const mergedThreads = useMemo(
+  const observed = useObservedRuns(options.workingShelf, mergedThreads);
+  const groups = useMemo(
     () =>
-      threads.map((thread) =>
-        overrides[thread.id] ? { ...thread, ...overrides[thread.id] } : thread,
+      [...new Set(mergedThreads.flatMap((row) => groupOf(row) ?? []))].sort((a, b) =>
+        a.localeCompare(b),
       ),
-    [threads, overrides],
+    [mergedThreads],
   );
-
-  const filteredThreads = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return mergedThreads;
-    return mergedThreads.filter((thread) => {
-      const title = (thread.title ?? "Untitled thread").toLowerCase();
-      const group = (thread.group_name ?? "").toLowerCase();
-      return title.includes(q) || group.includes(q);
-    });
-  }, [mergedThreads, query]);
-
-  const buckets = useMemo(() => {
-    const nowMs = Date.now();
-    const map: Record<ThreadLifecycleBucket, HubThreadRow[]> = {
-      pinned: [],
-      active: [],
-      snoozed: [],
-      settled: [],
-    };
-    for (const thread of filteredThreads) {
-      map[lifecycleBucketOf(thread, nowMs)].push(thread);
-    }
-    return map;
-  }, [filteredThreads]);
-
-  const applyLifecycle = useCallback(
-    async (
-      thread: HubThreadRow,
-      patch: {
-        pinned?: boolean;
-        settled?: boolean;
-        snoozed_until?: string | null;
-        group_name?: string | null;
-      },
-      optimistic: Partial<HubThreadRow>,
-      successMessage: string,
-    ) => {
-      setBusyId(thread.id);
-      setOverrides((prev) => ({
-        ...prev,
-        [thread.id]: { ...prev[thread.id], ...optimistic },
-      }));
-      try {
-        await setThreadLifecycle(spaceId, thread.conversation_id, thread.id, patch);
-        notify({ message: successMessage });
-        await onReload?.();
-      } catch (cause) {
-        setOverrides((prev) => {
-          const next = { ...prev };
-          delete next[thread.id];
-          return next;
-        });
-        notify({
-          message: cause instanceof Error ? cause.message : "Couldn't update thread.",
-          tone: "error",
-        });
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [spaceId, onReload],
+  const buckets = partitionThreadShelves(
+    mergedThreads,
+    options,
+    observed,
+    nowMs,
+    automatic.placement,
   );
-
-  const visibleBuckets = useMemo(
-    () =>
-      BUCKET_META.filter(({ id }) => {
-        if (bucketFilter !== "all" && bucketFilter !== id) return false;
-        return buckets[id].length > 0;
-      }),
-    [bucketFilter, buckets],
+  const sections = threadSections.filter(({ id }) => id !== "working" || options.workingShelf);
+  if (bucketFilter === "working" && (!options.workingShelf || !buckets.working.length))
+    setBucketFilter("all");
+  const q = query.trim().toLowerCase();
+  for (const { id } of sections) {
+    if (q)
+      buckets[id] = buckets[id].filter((row) => {
+        const source = folders?.source(row);
+        return (
+          (row.title ?? "Untitled thread").toLowerCase().includes(q) ||
+          row.group_name?.toLowerCase().includes(q) ||
+          source?.projectName.toLowerCase().includes(q) ||
+          source?.channel.toLowerCase().includes(q)
+        );
+      });
+  }
+  const visibleBuckets = sections.filter(
+    ({ id }) => (bucketFilter === "all" || bucketFilter === id) && buckets[id].length > 0,
   );
-
-  const totalCount = filteredThreads.length;
+  const totalCount = sections.reduce((sum, { id }) => sum + buckets[id].length, 0);
+  const editing =
+    editingGroup &&
+    mergedThreads.find(
+      (item) =>
+        item.id === editingGroup.row.id &&
+        item.conversation_id === editingGroup.row.conversation_id,
+    );
+  const wakeHint = (row: HubThreadRow) =>
+    automatic.placement(row) === "snoozed"
+      ? undefined
+      : (formatSnoozeHint(row.snoozed_until) ?? undefined);
 
   return (
     <div
-      className={compact ? "flex flex-col gap-3" : "mx-auto flex w-full max-w-3xl flex-col gap-4"}
+      ref={shortcuts.root}
+      data-workspace-thread-list=""
+      className={
+        compact
+          ? "flex min-w-0 flex-col gap-3"
+          : "mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4"
+      }
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <SearchField
+          findScope="page"
           framed
-          containerClassName="min-w-[180px] flex-1"
+          containerClassName="min-w-0 w-full"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onClear={() => setQuery("")}
-          placeholder="Search threads or groups…"
+          placeholder={folders ? "Search threads, groups or projects" : "Search threads or groups"}
           aria-label="Search threads"
         />
-        <div
-          role="group"
-          aria-label="Filter threads by status"
-          className="flex flex-wrap items-center gap-1"
-        >
-          <Button
-            size="sm"
-            variant={bucketFilter === "all" ? "primary" : "quiet"}
-            aria-pressed={bucketFilter === "all"}
-            onClick={() => setBucketFilter("all")}
-          >
-            All ({totalCount})
-          </Button>
-          {BUCKET_META.map(({ id, title }) => (
+        <div role="group" aria-label="Filter threads by status">
+          <SidewaysScroll fade className="gap-1">
             <Button
-              key={id}
-              size="sm"
-              variant={bucketFilter === id ? "primary" : "quiet"}
-              aria-pressed={bucketFilter === id}
-              onClick={() => setBucketFilter(id)}
+              variant={bucketFilter === "all" ? "primary" : "quiet"}
+              aria-pressed={bucketFilter === "all"}
+              onClick={() => setBucketFilter("all")}
             >
-              {title} ({buckets[id].length})
+              All ({totalCount})
             </Button>
-          ))}
+            {sections.map(({ id, title }) => (
+              <Button
+                key={id}
+                disabled={id === "working" && !buckets.working.length}
+                variant={bucketFilter === id ? "primary" : "quiet"}
+                aria-pressed={bucketFilter === id}
+                onClick={() => setBucketFilter(id)}
+              >
+                {title} ({buckets[id].length})
+              </Button>
+            ))}
+          </SidewaysScroll>
         </div>
       </div>
 
       {visibleBuckets.length === 0 ? (
         <EmptyState
-          title={query ? "No matching threads" : "No threads yet"}
+          title={query || bucketFilter !== "all" ? "No matching threads" : "No threads yet"}
           line={
-            query
+            query || bucketFilter !== "all"
               ? "Try a different search term or clear the status filter."
               : "Threads across your channels will appear here grouped by Pinned, Active, Snoozed, and Settled."
           }
         />
       ) : (
         <div className="flex flex-col gap-4">
-          {visibleBuckets.map(({ id, title }) => {
-            const list = compact ? buckets[id].slice(0, 5) : buckets[id];
-            const hasWaiting = list.some(isWaiting);
-            return (
-              <HomeSection
-                key={id}
-                title={title}
-                count={buckets[id].length}
-                attention={id === "active" && hasWaiting}
-              >
-                <div className="flex flex-col gap-0.5">
-                  {list.map((thread) => {
-                    const isPinned = Boolean(thread.pinned_at);
-                    const isSettled = Boolean(thread.settled_at);
-                    const isSnoozed =
-                      Boolean(thread.snoozed_until) &&
-                      Date.parse(thread.snoozed_until!) > Date.now();
-                    const snoozeHint = isSnoozed ? formatSnoozeHint(thread.snoozed_until) : null;
-                    const rowLine = [
-                      thread.group_name ? `[${thread.group_name}]` : null,
-                      snoozeHint,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ");
-
-                    return (
-                      <div key={thread.id} className="relative">
-                        <ThreadRow
-                          face={<AgentAvatar agent={agentOf?.(thread.agent_id)} face />}
-                          title={thread.title || "Untitled thread"}
-                          line={rowLine || undefined}
-                          state={threadStateMark(thread)}
-                          at={thread.last_activity_at}
-                          onOpen={() => onOpenThread(thread)}
-                          menuLabel={`Actions for ${thread.title || "Untitled thread"}`}
-                          menu={
-                            <>
-                              <MenuItem
-                                icon={ExternalLink}
-                                label="Open thread"
-                                onSelect={() => onOpenThread(thread)}
-                              />
-                              <MenuItem
-                                icon={Link2}
-                                label="Copy thread link"
-                                onSelect={() =>
-                                  void copyShareLink(
-                                    buildThreadLink({
-                                      spaceId,
-                                      channelId: thread.conversation_id,
-                                      threadId: thread.id,
-                                    }),
-                                    "Thread link",
-                                  )
-                                }
-                              />
-                              <MenuItem
-                                icon={Link2}
-                                label="Copy prompt link"
-                                onSelect={() =>
-                                  void copyShareLink(
-                                    buildPromptLink({
-                                      spaceId,
-                                      channelId: thread.conversation_id,
-                                      prompt: thread.title || "Continue this thread",
-                                    }),
-                                    "Prompt link",
-                                  )
-                                }
-                              />
-                              <MenuSeparator />
-                              <MenuItem
-                                icon={isPinned ? PinOff : Pin}
-                                label={isPinned ? "Unpin" : "Pin"}
-                                disabled={busyId === thread.id}
-                                onSelect={() =>
-                                  void applyLifecycle(
-                                    thread,
-                                    { pinned: !isPinned },
-                                    { pinned_at: isPinned ? null : new Date().toISOString() },
-                                    isPinned ? "Unpinned thread." : "Pinned thread.",
-                                  )
-                                }
-                              />
-                              {isSnoozed ? (
-                                <MenuItem
-                                  icon={Clock}
-                                  label="Unsnooze"
-                                  disabled={busyId === thread.id}
-                                  onSelect={() =>
+          {visibleBuckets.map(({ id, title }) => (
+            <ThreadSections
+              key={id}
+              section={id}
+              title={title}
+              rows={buckets[id]}
+              scopeKey={scopeKey}
+              grouped={options.groupSections}
+              folders={folders}
+              searching={!!q}
+              focused={bucketFilter === id}
+              wakeHint={wakeHint}
+              renderRow={(thread, sharedWake, project) => {
+                const isPinned = Boolean(thread.pinned_at);
+                const placement = automatic.placement(thread);
+                const isSettled = placement === "settled" || Boolean(thread.settled_at);
+                const isSnoozed =
+                  placement === "snoozed" ||
+                  (Boolean(thread.snoozed_until) && Date.parse(thread.snoozed_until!) > nowMs);
+                const snoozeHint = isSnoozed && !sharedWake ? wakeHint(thread) : null;
+                const agent = agentOf?.(thread.agent_id);
+                const rowLine =
+                  placement === "settled"
+                    ? "Auto-settled on this device"
+                    : placement === "snoozed"
+                      ? "Snoozed until usage resets on this device"
+                      : snoozeHint || agent?.name;
+                const details = project
+                  ? [
+                      ...new Set([agent?.name, folders?.source(thread)?.channel].filter(Boolean)),
+                    ].join(" / ")
+                  : undefined;
+                const locked =
+                  automatic.busy(thread) || busy.has(thread.id) || !!archive?.busy(thread);
+                const copy = () => {
+                  void copyShareLink(
+                    buildThreadLink({
+                      spaceId,
+                      channelId: thread.conversation_id,
+                      threadId: thread.id,
+                    }),
+                    "Thread link",
+                  );
+                };
+                const pin = () => {
+                  if (locked) return;
+                  void applyLifecycle(
+                    thread,
+                    { pinned: !isPinned },
+                    { pinned_at: isPinned ? null : new Date().toISOString() },
+                    isPinned ? "Unpinned thread." : "Pinned thread.",
+                  );
+                };
+                const settle = () => {
+                  if (locked) return;
+                  if (isSettled) {
+                    void automatic.reveal(
+                      thread,
+                      placement === "settled",
+                      () =>
+                        void applyLifecycle(
+                          thread,
+                          { settled: false },
+                          { settled_at: null },
+                          "Reopened thread.",
+                        ),
+                    );
+                    return;
+                  }
+                  void applyLifecycle(
+                    thread,
+                    { settled: true },
+                    { settled_at: new Date().toISOString() },
+                    "Settled thread.",
+                  );
+                };
+                const archiveReason = archive?.enabled
+                  ? archiveUnavailable(thread)
+                  : archive?.personal
+                    ? "Waiting for the local archive."
+                    : "Update the Misty server to archive threads.";
+                return (
+                  <div
+                    key={thread.id}
+                    className="flex min-w-0 flex-col"
+                    data-thread-shortcut-row=""
+                    ref={(node) => {
+                      if (!node || !allowShortcuts) return;
+                      return registerThreadRow(node, {
+                        row: thread,
+                        open: () => onOpenThread(thread),
+                        copy,
+                        pin,
+                        settle,
+                      });
+                    }}
+                  >
+                    <ThreadRow
+                      jumpHint={shortcuts.hint(thread)}
+                      showActions
+                      unread={(thread.last_seq ?? 0) > (thread.read_seq ?? 0)}
+                      face={<AgentAvatar agent={agent} face />}
+                      title={thread.title || "Untitled thread"}
+                      line={
+                        project ? (folders?.twoLines ? details : undefined) : rowLine || undefined
+                      }
+                      inlineDetail={project && !folders?.twoLines ? details : undefined}
+                      {...displayThreadState([thread], nowMs)}
+                      at={thread.last_activity_at}
+                      onOpen={() => onOpenThread(thread)}
+                      menuLabel={`Actions for ${thread.title || "Untitled thread"}`}
+                      menu={
+                        <>
+                          <MenuItem
+                            icon={ExternalLink}
+                            label="Open thread"
+                            onSelect={() => onOpenThread(thread)}
+                          />
+                          {onPreviewThread && (
+                            <MenuItem
+                              icon={Eye}
+                              label="Preview thread"
+                              onSelect={() => onPreviewThread(thread)}
+                            />
+                          )}
+                          <MenuItem
+                            icon={Link2}
+                            label="Copy thread link"
+                            shortcut={shortcuts.copy}
+                            onSelect={copy}
+                          />
+                          <MenuItem
+                            icon={Link2}
+                            label="Copy prompt link"
+                            onSelect={() =>
+                              void copyShareLink(
+                                buildPromptLink({
+                                  spaceId,
+                                  channelId: thread.conversation_id,
+                                  threadId: thread.id,
+                                  prompt: thread.title || "Continue this thread",
+                                }),
+                                "Prompt link",
+                              )
+                            }
+                          />
+                          <MenuSeparator />
+                          <MenuItem
+                            icon={isPinned ? PinOff : Pin}
+                            label={isPinned ? "Unpin" : "Pin"}
+                            disabled={locked}
+                            shortcut={shortcuts.pin}
+                            onSelect={pin}
+                          />
+                          {isSnoozed ? (
+                            <MenuItem
+                              icon={Clock}
+                              label="Unsnooze"
+                              disabled={locked}
+                              onSelect={() =>
+                                void automatic.reveal(
+                                  thread,
+                                  placement === "snoozed",
+                                  () =>
                                     void applyLifecycle(
                                       thread,
                                       { snoozed_until: null },
                                       { snoozed_until: null },
                                       "Unsnoozed thread.",
-                                    )
-                                  }
-                                />
-                              ) : (
-                                <>
-                                  <MenuItem
-                                    icon={Clock}
-                                    label="Snooze 1 hour"
-                                    disabled={busyId === thread.id}
-                                    onSelect={() => {
-                                      const until = computeSnoozeUntil("1h");
-                                      void applyLifecycle(
-                                        thread,
-                                        { snoozed_until: until },
-                                        { snoozed_until: until },
-                                        "Snoozed for 1 hour.",
-                                      );
-                                    }}
-                                  />
-                                  <MenuItem
-                                    icon={Clock}
-                                    label="Snooze until tomorrow"
-                                    disabled={busyId === thread.id}
-                                    onSelect={() => {
-                                      const until = computeSnoozeUntil("tomorrow");
-                                      void applyLifecycle(
-                                        thread,
-                                        { snoozed_until: until },
-                                        { snoozed_until: until },
-                                        "Snoozed until tomorrow.",
-                                      );
-                                    }}
-                                  />
-                                  <MenuItem
-                                    icon={Clock}
-                                    label="Snooze until next week"
-                                    disabled={busyId === thread.id}
-                                    onSelect={() => {
-                                      const until = computeSnoozeUntil("next_week");
-                                      void applyLifecycle(
-                                        thread,
-                                        { snoozed_until: until },
-                                        { snoozed_until: until },
-                                        "Snoozed until next week.",
-                                      );
-                                    }}
-                                  />
-                                </>
-                              )}
-                              <MenuItem
-                                icon={isSettled ? RotateCcw : CheckCircle2}
-                                label={isSettled ? "Reopen" : "Settle"}
-                                disabled={busyId === thread.id}
-                                onSelect={() =>
-                                  void applyLifecycle(
-                                    thread,
-                                    { settled: !isSettled },
-                                    { settled_at: isSettled ? null : new Date().toISOString() },
-                                    isSettled ? "Reopened thread." : "Settled thread.",
-                                  )
-                                }
-                              />
-                              <MenuSeparator />
-                              <MenuItem
-                                icon={Tag}
-                                label="Rename group"
-                                disabled={busyId === thread.id}
-                                onSelect={() => setRenamingThread(thread)}
-                              />
-                            </>
-                          }
-                        />
-                        {thread.group_name ? (
-                          <span
-                            data-testid={`thread-group-badge-${thread.id}`}
-                            className="pointer-events-none absolute top-1.5 right-10 inline-flex items-center gap-1 rounded-full border border-edge bg-surface px-2 py-0.5 text-[11px] text-ink-muted"
-                          >
-                            <Tag className="h-3 w-3" aria-hidden="true" />
-                            <Text as="span" bare size="meta" tone="muted">
-                              {thread.group_name}
-                            </Text>
-                          </span>
-                        ) : null}
+                                    ),
+                                )
+                              }
+                            />
+                          ) : (
+                            <ThreadSnoozeMenu
+                              presets={options.presets}
+                              disabled={locked}
+                              onSnooze={(until) =>
+                                void applyLifecycle(
+                                  thread,
+                                  { snoozed_until: until },
+                                  { snoozed_until: until },
+                                  "Snoozed thread.",
+                                )
+                              }
+                            />
+                          )}
+                          <MenuItem
+                            icon={isSettled ? RotateCcw : CheckCircle2}
+                            label={isSettled ? "Reopen" : "Settle"}
+                            disabled={locked}
+                            shortcut={shortcuts.settle}
+                            onSelect={settle}
+                          />
+                          <MenuSeparator />
+                          <ThreadGroupMenu
+                            thread={thread}
+                            groups={groups}
+                            enabled={options.groupSections}
+                            locked={locked}
+                            edit={(create) => setEditingGroup({ row: thread, create })}
+                            apply={applyLifecycle}
+                          />
+                          {archive && (
+                            <MenuItem
+                              icon={Archive}
+                              label="Archive thread"
+                              disabled={locked || !!archiveReason}
+                              reason={archiveReason}
+                              onSelect={() => {
+                                if (!locked && !archiveReason) archive.onArchive(thread);
+                              }}
+                            />
+                          )}
+                        </>
+                      }
+                    />
+                    {thread.group_name && !options.groupSections ? (
+                      <div
+                        data-testid={`thread-group-badge-${thread.id}`}
+                        className="flex min-w-0 pl-10 pb-1"
+                      >
+                        <Badge>
+                          <OverflowFadeText full>{thread.group_name}</OverflowFadeText>
+                        </Badge>
                       </div>
-                    );
-                  })}
-                </div>
-              </HomeSection>
-            );
-          })}
+                    ) : null}
+                  </div>
+                );
+              }}
+            />
+          ))}
         </div>
       )}
 
-      {renamingThread ? (
+      {editing && editingGroup ? (
         <RenameItemDialog
-          title="Rename thread group"
-          initialName={renamingThread.group_name ?? ""}
+          key={editing.id}
+          title={editingGroup.create ? "New thread group" : "Rename thread group"}
+          initialName={editingGroup.create ? "" : (editing.group_name ?? "")}
           fieldLabel="Group name"
-          optional
-          onClose={() => setRenamingThread(null)}
-          onConfirm={async (nextName) => {
-            const cleaned = nextName.trim() || null;
-            await applyLifecycle(
-              renamingThread,
-              { group_name: cleaned },
-              { group_name: cleaned },
-              cleaned ? `Moved to group "${cleaned}".` : "Cleared thread group.",
-            );
-            setRenamingThread(null);
-          }}
+          optional={!editingGroup.create}
+          onClose={() => setEditingGroup(undefined)}
+          onConfirm={(nextName) => updateThreadGroup(editing, nextName, applyLifecycle)}
         />
       ) : null}
     </div>

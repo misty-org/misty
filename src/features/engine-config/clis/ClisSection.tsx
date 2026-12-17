@@ -25,6 +25,7 @@ import {
   OFFERED_ENGINES,
   type EngineId,
 } from "@/features/engine-config/channels/engines";
+import { geminiRequirement, geminiSignIn, supportedGemini } from "@/features/engine-config/gemini";
 import type { CliVersionStatus } from "./api";
 import { SignInButton } from "./SignInButton";
 import { SignInDialog } from "./SignInDialog";
@@ -61,7 +62,9 @@ function StatusLine({
   }
   if (!status.installed) return <>Not found</>;
   const facts: ReactNode[] = [status.localVersion ? versionText(status.localVersion) : "Installed"];
-  if (signedIn !== null)
+  if (status.engine === "gemini")
+    facts.push(supportedGemini(status.localVersion) ? geminiSignIn : geminiRequirement);
+  else if (signedIn !== null)
     facts.push(
       <Tooltip key="sign-in" content={signInDetail ?? ""}>
         <span>{signedIn ? "signed in" : "signed out"}</span>
@@ -84,13 +87,21 @@ function CliRow({ engine }: { engine: EngineId }) {
   const name = ENGINE_NAMES[engine];
   const checking = status === null && !error;
   const [signingIn, setSigningIn] = useState<{ provider?: string; signOut?: boolean } | null>(null);
+  const update = engine === "gemini" && status?.installed && !supportedGemini(status.localVersion);
   const missing = status !== null && !status.installed;
-  const canSignIn = status?.installed === true && signIn !== null && signIn.signedIn !== true;
+  const canSignIn =
+    engine !== "gemini" &&
+    status?.installed === true &&
+    signIn !== null &&
+    signIn.signedIn !== true;
   let action: ReactNode = null;
-  if (missing)
+  if (missing || update)
     action = (
-      <Button aria-label={`Get ${name}`} onClick={() => openDocs(ENGINE_DOCS_URLS[engine])}>
-        Get it
+      <Button
+        aria-label={`${update ? "Update" : "Get"} ${name}`}
+        onClick={() => openDocs(ENGINE_DOCS_URLS[engine])}
+      >
+        {update ? "Update" : "Get it"}
       </Button>
     );
   else if (canSignIn) action = <SignInButton onSignIn={setSigningIn} />;
@@ -101,7 +112,7 @@ function CliRow({ engine }: { engine: EngineId }) {
         leading={
           <Text bare tone="default" className="flex size-8 shrink-0 items-center justify-center">
             {hasMark(`engine:${engine}`) ? (
-              <Mark of={`engine:${engine}`} size={16} />
+              <Mark of={`engine:${engine}`} />
             ) : (
               <LogoInitial name={name} />
             )}
@@ -126,7 +137,7 @@ function CliRow({ engine }: { engine: EngineId }) {
         <DropdownMenu>
           <MenuTrigger label={`${name} actions`} iconOnly icon={MoreHorizontal} />
           <DropdownMenuContent align="end">
-            {status?.installed && signIn?.signedIn ? (
+            {engine !== "gemini" && status?.installed && signIn?.signedIn ? (
               <MenuItem
                 icon={LogOut}
                 label="Sign out"

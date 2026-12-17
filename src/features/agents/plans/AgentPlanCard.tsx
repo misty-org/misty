@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { Button, Text } from "@misty/ui";
+import {
+  buildProposedPlanMarkdownFilename,
+  exportPlan,
+  structuredPlanMarkdown,
+} from "./proposed_plan";
+import { Play, Pencil, MessageSquare, X } from "lucide-react";
+import { ActionBar, PlanExportActions, Text } from "@misty/ui";
 import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 import { AgentPlanEditor } from "./AgentPlanEditor";
@@ -25,6 +31,7 @@ export function AgentPlanCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const payload = plan.plan;
+  const markdown = structuredPlanMarkdown(payload);
   const earlier = history.filter((item) => item.id !== plan.id);
   const act = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -119,31 +126,57 @@ export function AgentPlanCard({
         </details>
       )}
       <ErrorNotice message={error} onDismiss={() => setError("")} />
-      <div className="flex items-center gap-1.5">
-        <Button
-          variant="primary"
-          disabled={busy || working}
-          onClick={() =>
-            void act(async () => onRun(await useCollaborationStore.getState().approvePlan(plan)))
-          }
-        >
-          Run plan
-        </Button>
-        <Button disabled={busy || working} onClick={() => setEditing(true)}>
-          Edit
-        </Button>
-        <Button variant="quiet" disabled={busy} onClick={onKeepPlanning}>
-          Keep planning
-        </Button>
-        <Button
-          variant="quiet"
-          className="ml-auto"
-          disabled={busy || working}
-          onClick={() => void act(() => useCollaborationStore.getState().rejectPlan(plan))}
-        >
-          Dismiss
-        </Button>
-      </div>
+      <ActionBar
+        label="Plan controls"
+        items={[
+          {
+            id: "run",
+            label: "Run plan",
+            icon: Play,
+            variant: "primary",
+            priority: 4,
+            disabled: busy || working,
+            onSelect: () =>
+              void act(async () => onRun(await useCollaborationStore.getState().approvePlan(plan))),
+          },
+          {
+            id: "edit",
+            label: "Edit",
+            icon: Pencil,
+            variant: "secondary",
+            priority: 3,
+            disabled: busy || working,
+            onSelect: () => setEditing(true),
+          },
+          {
+            id: "continue",
+            label: "Keep planning",
+            icon: MessageSquare,
+            priority: 2,
+            disabled: busy,
+            onSelect: onKeepPlanning,
+          },
+          {
+            id: "dismiss",
+            label: "Dismiss",
+            icon: X,
+            priority: 1,
+            disabled: busy || working,
+            onSelect: () => void act(() => useCollaborationStore.getState().rejectPlan(plan)),
+          },
+        ]}
+        end={
+          <PlanExportActions
+            markdown={markdown}
+            onDownload={() => exportPlan(markdown)}
+            filename={buildProposedPlanMarkdownFilename(markdown)}
+            onSave={async (name) => {
+              const { savePlanToWorkspace } = await import("./save_plan");
+              await savePlanToWorkspace(plan.conversationId, name, markdown);
+            }}
+          />
+        }
+      />
     </section>
   );
 }

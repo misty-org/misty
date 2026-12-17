@@ -1,5 +1,11 @@
 import { create } from "zustand";
+import { forgetClosedPages } from "./closed_browser_pages";
 
+export interface PrivateTabProfile {
+  scope: string;
+  id: string;
+  name: string;
+}
 export interface AgentBrowserTab {
   scopeId: string;
   title: string;
@@ -7,6 +13,8 @@ export interface AgentBrowserTab {
   viewId: string;
   loading?: boolean;
   faviconUrl?: string;
+  pinned?: boolean;
+  privateProfile?: PrivateTabProfile;
 }
 
 export type AgentViewStatus = "working" | "waiting" | "done";
@@ -41,6 +49,40 @@ interface AgentBrowserState {
 const SAVED_KEY = "misty.agent-browser.v1";
 const MAX_SAVED_CHARS = 1_500_000;
 
+// Explicit private sessions must not enter browser recovery. Keep other
+// tabs, but not this view's picture, session identifier, title or address.
+export function recoverableBrowser(state: AgentBrowserState): AgentBrowserState {
+  const omit = new Set(
+    Object.entries(state.tabs)
+      .filter(
+        ([, tab]) => tab.privateProfile !== undefined || tab.viewId?.startsWith("agent-private-"),
+      )
+      .map(([id]) => id),
+  );
+  if (!omit.size) return state;
+  const tabs = Object.fromEntries(Object.entries(state.tabs).filter(([id]) => !omit.has(id)));
+  const chats = Object.fromEntries(
+    Object.entries(state.chats).map(([id, chat]) => [
+      id,
+      {
+        ...chat,
+        views: chat.views.map((view) => {
+          const remaining = view.tabs.filter((key) => !omit.has(key));
+          return remaining.length === view.tabs.length
+            ? view
+            : {
+                ...view,
+                picture: undefined,
+                tabs: remaining,
+                shownScope: omit.has(view.shownScope) ? (remaining[0] ?? "") : view.shownScope,
+              };
+        }),
+      },
+    ]),
+  );
+  return { chats, tabs };
+}
+
 export function hydrateAgentBrowser(raw: string | null): AgentBrowserState {
   const empty: AgentBrowserState = { chats: {}, tabs: {} };
   if (!raw) return empty;
@@ -56,8 +98,12 @@ export function hydrateAgentBrowser(raw: string | null): AgentBrowserState {
       };
     const tabs: Record<string, AgentBrowserTab> = {};
     for (const [id, tab] of Object.entries(saved.tabs ?? {}))
-      tabs[id] = { ...tab, viewId: "", loading: false };
-    return { chats, tabs };
+      tabs[id] = {
+        ...tab,
+        viewId: tab.viewId?.startsWith("agent-private-") ? tab.viewId : "",
+        loading: false,
+      };
+    return recoverableBrowser({ chats, tabs });
   } catch {
     return empty;
   }
@@ -90,7 +136,7 @@ useAgentBrowser.subscribe(() => {
         if (saved?.chats === current.chats && saved.tabs === current.tabs) return;
         saved = { chats: current.chats, tabs: current.tabs };
         try {
-          const text = JSON.stringify(saved);
+          const text = JSON.stringify(recoverableBrowser(saved));
           if (text.length <= MAX_SAVED_CHARS) sessionStorage.setItem(SAVED_KEY, text);
         } catch {}
       }),
@@ -110,10 +156,15 @@ const withView = (
   views: chat.views.map((view) => (view.id === id ? change(view) : view)),
 });
 
-function withRoom(views: AgentBrowserView[]): AgentBrowserView[] {
+function withRoom(views: AgentBrowserView[], tabs: AgentBrowserState["tabs"]): AgentBrowserView[] {
   if (views.length < MAX_VIEWS) return views;
-  const done = views.findIndex((view, index) => index > 0 && view.status === "done");
-  const drop = done > 0 ? done : 1;
+  // A worker must not evict the person's private session and leave a
+  // still-assigned tab unreachable from the profile manager.
+  const evictable = (view: AgentBrowserView, index: number) =>
+    index > 0 && !view.tabs.some((id) => tabs[id]?.privateProfile);
+  const done = views.findIndex((view, index) => evictable(view, index) && view.status === "done");
+  const available = done > 0 ? done : views.findIndex(evictable);
+  const drop = available > 0 ? available : 1;
   return views.filter((_, index) => index !== drop);
 }
 
@@ -132,7 +183,12 @@ export function addBrowserTab(
     };
     const existing =
       chat.views.find((item) => item.id === view.id) ??
-      (view.label === "Main" ? chat.views.find((item) => item.label === "Main") : undefined);
+      (view.label === "Main"
+        ? chat.views.find(
+            (item) =>
+              item.label === "Main" && !item.tabs.some((id) => state.tabs[id]?.privateProfile),
+          )
+        : undefined);
     const views = existing
       ? chat.views.map((item) =>
           item === existing
@@ -146,7 +202,7 @@ export function addBrowserTab(
               }
             : item,
         )
-      : withRoom(chat.views).concat({
+      : withRoom(chat.views, state.tabs).concat({
           ...view,
           tabs: [tab.scopeId],
           shownScope: tab.scopeId,
@@ -221,6 +277,37 @@ export function updateBrowserTab(scopeId: string, change: Partial<AgentBrowserTa
   );
 }
 
+// Only reorder the selected browser view, leaving the chat's other views and
+// active page in place. New tabs are always appended after the pinned group.
+export function pinBrowserTab(
+  conversation: string,
+  viewId: string,
+  scopeId: string,
+  pinned: boolean,
+) {
+  set((state) => {
+    const chat = state.chats[conversation];
+    const tab = state.tabs[scopeId];
+    if (
+      !chat ||
+      !tab ||
+      chat.shownView !== viewId ||
+      !chat.views.some((view) => view.id === viewId && view.tabs.includes(scopeId))
+    )
+      return {};
+    const updated = withView(chat, viewId, (view) => {
+      const tabs = view.tabs.filter((id) => id !== scopeId);
+      const boundary = tabs.filter((id) => state.tabs[id]?.pinned).length;
+      tabs.splice(boundary, 0, scopeId);
+      return { ...view, tabs };
+    });
+    return {
+      chats: { ...state.chats, [conversation]: updated },
+      tabs: { ...state.tabs, [scopeId]: { ...tab, pinned } },
+    };
+  });
+}
+
 export function removeBrowserTab(scopeId: string) {
   const found = viewOfTab(scopeId);
   set((state) => {
@@ -284,7 +371,7 @@ export const showView = (conversationId: string, viewId: string) =>
 export const showViewTab = (conversationId: string, viewId: string, scopeId: string) =>
   set((state) => {
     const chat = state.chats[conversationId];
-    return chat
+    return chat?.views.some((view) => view.id === viewId && view.tabs.includes(scopeId))
       ? {
           chats: {
             ...state.chats,
@@ -345,4 +432,7 @@ export const closeAgentBrowser = (conversationId: string) =>
       : {},
   );
 
-export const resetAgentBrowser = () => useAgentBrowser.setState({ chats: {}, tabs: {} });
+export function resetAgentBrowser() {
+  forgetClosedPages();
+  useAgentBrowser.setState({ chats: {}, tabs: {} });
+}

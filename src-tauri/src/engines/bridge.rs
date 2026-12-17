@@ -219,6 +219,10 @@ fn publish(run_id: &str, sent: u64, mut event: Value) {
     };
     event["id"] = json!(format!("{run_id}:{sent}"));
     event["runId"] = json!(run_id);
+    #[cfg(any(target_os = "macos", windows))]
+    if run_id.starts_with(crate::computer_use::copilot::RUN_PREFIX) {
+        crate::computer_use::copilot::on_bridge_event(run_id, &event);
+    }
     publish_native(app, run_id, &event);
 }
 
@@ -278,6 +282,12 @@ fn route(payload: &Value) {
                     .iter()
                     .find_map(|name| data.get(*name).and_then(Value::as_u64))
             };
+            if data["context_only"] == true {
+                event["contextOnly"] = json!(true);
+            }
+            if let Some(total) = data["thread_total"].as_u64() {
+                event["threadTotal"] = json!(total);
+            }
             for (field, names) in values::USAGE_BUCKETS {
                 if let Some(value) = number(names) {
                     event[field] = json!(value);

@@ -13,6 +13,7 @@ import {
   DialogTitle,
   Field,
   FieldError,
+  glyphSize,
   hasMark,
   Input,
   Mark,
@@ -65,7 +66,7 @@ function useEngines() {
 
 function engineIcon(engine: EngineInfo) {
   return hasMark(`engine:${engine.id}`) ? (
-    <Mark of={`engine:${engine.id}`} label={engine.name} size={14} aria-hidden />
+    <Mark of={`engine:${engine.id}`} label={engine.name} size={glyphSize.compact} aria-hidden />
   ) : undefined;
 }
 
@@ -93,7 +94,7 @@ function NewAgentDialog({
   }, [engine, engines]);
   const picked = engines?.find((item) => item.id === engine);
   const create = async () => {
-    if (busy || !picked || !project) return;
+    if (busy || !picked?.installed || !spaceId) return;
     setBusy(true);
     setError("");
     try {
@@ -180,7 +181,7 @@ function NewAgentDialog({
         <Button
           size="lg"
           variant="primary"
-          disabled={!picked?.installed || !project || busy}
+          disabled={!picked?.installed || !spaceId || busy}
           onClick={() => void create()}
         >
           Create agent
@@ -348,6 +349,7 @@ export function NewAgentDialogOpen({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open ? (
         <NewAgentDialog
+          key={JSON.stringify([spaceId, projectId])}
           spaceId={spaceId}
           projectId={projectId}
           onMade={(agent) => {

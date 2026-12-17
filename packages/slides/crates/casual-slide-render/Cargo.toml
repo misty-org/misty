@@ -30,5 +30,9 @@ skrifa = "0.46"
 # through `-package`, with the same pure-Rust backend, so wasm32 builds.
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
+[features]
+default = ["all-fonts"]
+all-fonts = ["casual-slide-text/all-fonts"]
+
 [lints]
 workspace = true

@@ -16,6 +16,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { isTopEdgeDragPress } from "./window_chrome_drag";
 import { useDockingTransition } from "./use_docking_transition";
+import { DesktopColors } from "@/features/app-windows";
+import { AppearanceShortcuts } from "./AppearanceShortcuts";
 import { AccountIsland } from "./AccountIsland";
 import { AppNoticePublisher } from "@/setup/AppNoticePublisher";
 import { StandaloneRouteSurface } from "./StandaloneRouteSurface";
@@ -268,6 +270,12 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
         )}
       </Surface>
 
+      {!isAuthRoute &&
+        user &&
+        !settingsOpen &&
+        !accountMenuOpen &&
+        !location.pathname.startsWith("/settings") && <AppearanceShortcuts key={user.id} />}
+      {!isAuthRoute && user ? <DesktopColors /> : null}
       <SignInSheet />
       <AccountSuspendedNotice />
       <AccountClosingNotice />

@@ -7,6 +7,10 @@ const PATH_CANDIDATE = /(?:[A-Za-z]:[\\/](?![\\/])|\/)[^\s`"'<>|]+(?: [^\s`"'<>|
 const TRAILING_NOISE = /[,;:!?)\]}"']+$/;
 
 const URL_CANDIDATE = /\bhttps?:\/\/[^\s`"'<>|]+/g;
+// Keep bare development ports local to explicitly attached desktop terminals.
+// A boundary token avoids turning e-mail addresses and path segments into links.
+const DEVELOPMENT_URL =
+  /\bhttps?:\/\/[^\s`"'<>|]+|(?:^|[\s(`"'<])((?:localhost|127\.0\.0\.1|\[::1\]):\d+[^\s`"'<>|]*)/gi;
 const URL_TRAILING_NOISE = /[,;:!?.)\]}"']+$/;
 
 const MAX_LINKS_PER_LINE = 16;
@@ -32,7 +36,7 @@ function normalize(path: string): string {
 export function isPathUnder(path: string, folder: string): boolean {
   const target = normalize(path);
   const base = normalize(folder);
-  if (!base) return false;
+  if (!base || target.split("/").includes("..")) return false;
   const windows = /^[a-z]:\//i.test(base);
   const [t, b] = windows ? [target.toLowerCase(), base.toLowerCase()] : [target, base];
   return t === b || t.startsWith(`${b}/`);
@@ -45,7 +49,11 @@ function parentAndName(path: string): [string, string] | null {
   return [clean.slice(0, cut), clean.slice(cut + 1)];
 }
 
-export async function probePath(path: string): Promise<{ isDir: boolean } | null> {
+export async function probePath(path: string, cwd: string): Promise<{ isDir: boolean } | null> {
+  // Never enumerate a parent outside the approved root. A displayed root
+  // already denotes the directory that owns this local terminal.
+  if (!isPathUnder(path, cwd)) return null;
+  if (isPathUnder(cwd, path)) return { isDir: true };
   const split = parentAndName(path);
   if (!split) return null;
   const [parent, name] = split;
@@ -63,13 +71,15 @@ export interface ResolvedPath {
   isDir: boolean;
 }
 
-const probeCache = new Map<string, Promise<ResolvedPath | null>>();
+// Each xterm instance belongs to one terminal. Never reuse a path result
+// from another Space, account or previous attachment to the same directory.
+let probeCaches = new WeakMap<Terminal, Map<string, Promise<ResolvedPath | null>>>();
 
 async function probe(raw: string, cwd: string): Promise<ResolvedPath | null> {
   let candidate = raw.replace(TRAILING_NOISE, "");
   if (!candidate || !isPathUnder(candidate, cwd)) return null;
   for (let step = 0; step < MAX_PROBE_STEPS && candidate; step += 1) {
-    const found = await probePath(candidate);
+    const found = await probePath(candidate, cwd);
     if (found) return { path: candidate, isDir: found.isDir };
     const cut = candidate.lastIndexOf(" ");
     if (cut < 0) break;
@@ -78,19 +88,25 @@ async function probe(raw: string, cwd: string): Promise<ResolvedPath | null> {
   return null;
 }
 
-function resolveCandidate(raw: string, cwd: string): Promise<ResolvedPath | null> {
+function resolveCandidate(term: Terminal, raw: string, cwd: string): Promise<ResolvedPath | null> {
+  const probeCache = probeCaches.get(term) ?? new Map<string, Promise<ResolvedPath | null>>();
+  probeCaches.set(term, probeCache);
   const key = `${cwd}\n${raw}`;
   let cached = probeCache.get(key);
   if (!cached) {
     if (probeCache.size >= MAX_CACHE_ENTRIES) probeCache.clear();
     cached = probe(raw, cwd);
     probeCache.set(key, cached);
+    // Output paths are often printed before the file is written.
+    void cached.then((result) => {
+      if (!result && probeCache.get(key) === cached) probeCache.delete(key);
+    });
   }
   return cached;
 }
 
 export function clearLinkCache(): void {
-  probeCache.clear();
+  probeCaches = new WeakMap();
 }
 
 function logicalLineAt(term: Terminal, y: number): LogicalLine | null {
@@ -197,7 +213,7 @@ export function createPathLinkProvider(options: {
         callback(undefined);
         return;
       }
-      void Promise.all(matches.map((m) => resolveCandidate(m.raw, cwd))).then((resolved) => {
+      void Promise.all(matches.map((m) => resolveCandidate(term, m.raw, cwd))).then((resolved) => {
         const links: ILink[] = [];
         resolved.forEach((target, i) => {
           if (!target) return;
@@ -219,27 +235,39 @@ export function createPathLinkProvider(options: {
 export function createUrlLinkProvider(options: {
   term: Terminal;
   onActivate: (url: string) => void;
+  herdr?: boolean;
+  localPorts?: boolean;
 }): ILinkProvider {
   const { term, onActivate } = options;
   return {
     provideLinks(y, callback) {
       const log = logicalLineAt(term, y);
-      if (!log || !log.text.includes("://")) {
+      if (!log || !log.text.includes(options.localPorts ? ":" : "://")) {
         callback(undefined);
         return;
       }
       const links: ILink[] = [];
-      URL_CANDIDATE.lastIndex = 0;
+      const pattern = options.localPorts ? DEVELOPMENT_URL : URL_CANDIDATE;
+      pattern.lastIndex = 0;
       let match: RegExpExecArray | null;
-      while ((match = URL_CANDIDATE.exec(log.text)) !== null) {
+      while ((match = pattern.exec(log.text)) !== null) {
         if (links.length >= MAX_LINKS_PER_LINE) break;
-        const url = match[0].replace(URL_TRAILING_NOISE, "");
-        if (url.length <= "https://".length) continue;
+        const raw = match[1] ?? match[0];
+        const text = raw.replace(URL_TRAILING_NOISE, "");
+        let url = text;
+        if (match[1]) {
+          const port = Number(
+            text.match(/^(?:localhost|127\.0\.0\.1|\[::1\]):(\d{1,5})(?=[/?#]|$)/i)?.[1],
+          );
+          if (!port || port > 65535) continue;
+          url = "http://" + text;
+        } else if (url.length <= "https://".length) continue;
         links.push({
-          range: rangeOf(log, match.index, url.length),
-          text: url,
+          range: rangeOf(log, match.index + match[0].length - raw.length, text.length),
+          text,
           decorations: { pointerCursor: true, underline: true },
           activate: (event) => {
+            if (options.herdr && (event.ctrlKey || event.button !== 0)) return;
             if (holdsLinkModifier(event)) onActivate(url);
           },
         });

@@ -121,7 +121,7 @@ pub async fn repo_pr_stack_graph(folder: String) -> Result<PrStackGraph, String>
         )
         .ok()
         .and_then(|s| s.trim().strip_prefix("origin/").map(str::to_owned))
-        .unwrap_or_else(|| "main".to_owned());
+        .unwrap_or_else(|| crate::config::known_names::DEFAULT_GIT_BRANCH.to_owned());
 
         let local_branches: Vec<String> = run_cli(
             "git",
@@ -313,7 +313,11 @@ pub async fn repo_pr_stack_push(
                 continue;
             }
             let push_res = if use_lease {
-                run_cli("git", &["push", "--force-with-lease", "-u", "origin", clean], cwd)
+                run_cli(
+                    "git",
+                    &["push", "--force-with-lease", "-u", "origin", clean],
+                    cwd,
+                )
             } else {
                 run_cli("git", &["push", "-u", "origin", clean], cwd)
             };

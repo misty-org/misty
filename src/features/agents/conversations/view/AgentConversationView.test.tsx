@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
+import { baseTurnItems, useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
@@ -45,6 +46,9 @@ it("marks where Misty's summarized notes end", async () => {
   const divider = screen.getByRole("separator", { name: "Earlier messages summarized" });
   const before = await screen.findByText("Here is the plan.");
   const after = screen.getByText("Move it to Friday");
+  expect(before.closest("[data-assistant-citation-source]")).toBeTruthy();
+  expect(before.closest(".agent-message-assistant[data-state=completed]")).toBeTruthy();
+  expect(after.closest("[data-assistant-citation-source]")).toBeNull();
   expect(before.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(divider.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -61,4 +65,76 @@ it("shows no divider before anything was summarized", () => {
     />,
   );
   expect(screen.queryByRole("separator", { name: "Earlier messages summarized" })).toBeNull();
+});
+
+it("keeps the whole agent row hidden until the first visible stream item", async () => {
+  const run = "live-reply";
+  const base = { threadId: "thread", turnId: run, status: "completed" } as const;
+  const update = (text: string) =>
+    baseTurnItems(run, [
+      {
+        ...base,
+        id: "prompt",
+        ordinal: 0,
+        type: "user_message",
+        text: "Hi",
+        intent: "turn_start",
+        attachments: [],
+      },
+      { ...base, id: "answer", ordinal: 1, type: "assistant_message", text, streaming: true },
+    ]);
+  try {
+    update("  \n");
+    const { container } = render(
+      <AgentConversationView
+        working
+        onRetry={() => {}}
+        conversation={conversation([
+          message("user", "user", "Hi"),
+          message("agent", "assistant", "", { state: "streaming", invocationId: run }),
+        ])}
+      />,
+    );
+    expect(container.querySelector('[data-message-id="agent"]')).toBeNull();
+    act(() => update("Hello"));
+    expect(await screen.findByText("Hello")).toBeTruthy();
+    expect(container.querySelectorAll('[data-message-id="agent"]')).toHaveLength(1);
+  } finally {
+    cleanup();
+    useTurnItemsStore.setState({ byRun: {} });
+  }
+});
+
+it("opens a plain streaming reply on its first nonblank delta", async () => {
+  const transcript = (content: string) => (
+    <AgentConversationView
+      working
+      onRetry={() => {}}
+      conversation={conversation([
+        message("user", "user", "Hi"),
+        message("agent", "assistant", content, { state: "streaming" }),
+      ])}
+    />
+  );
+  const { container, rerender } = render(transcript("  "));
+  expect(container.querySelector('[data-message-id="agent"]')).toBeNull();
+  rerender(transcript("First words"));
+  expect(await screen.findByText("First words")).toBeTruthy();
+});
+
+it("shows progress before the agent has any answer text", async () => {
+  render(
+    <AgentConversationView
+      working
+      onRetry={() => {}}
+      conversation={conversation([
+        message("user", "user", "Find the report"),
+        message("agent", "assistant", "", {
+          state: "pending",
+          progress: [{ type: "note", text: "Checking the archive" }],
+        }),
+      ])}
+    />,
+  );
+  expect(await screen.findByText("Checking the archive")).toBeTruthy();
 });

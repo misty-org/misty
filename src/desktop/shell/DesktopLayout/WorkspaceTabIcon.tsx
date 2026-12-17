@@ -1,5 +1,19 @@
-import { Sparkles, type LucideIcon } from "lucide-react";
-import { MistyMark } from "@misty/ui";
+import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
+import {
+  Bell,
+  FilePenLine,
+  BookOpen,
+  CalendarClock,
+  ListChecks,
+  ListTree,
+  PanelsTopLeft,
+  Bot,
+  Puzzle,
+  SquareTerminal,
+  Waypoints,
+  type LucideIcon,
+} from "lucide-react";
+import { glyphSize, MistyMark } from "@misty/ui";
 import { AgentAvatar, defaultAgentOf, usePersonalAgentsStore } from "@/features/agents";
 import { spaceWorkspaceToolFromRoute, type WorkspaceView } from "@/features/app-windows";
 import { appIcons, spaceIcons } from "@misty/ui";
@@ -23,14 +37,26 @@ function AgentTabFace({ agentId }: { agentId: string | null }) {
         state.agents.find((item) => item.engine && item.enabled) ??
         defaultAgentOf(state.agents)),
   );
-  return <AgentAvatar agent={agent} size="xs" />;
+  return <AgentAvatar agent={agent} glyph />;
 }
 
 export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
-  if (!view || view.placeholder || view.route === "/new") return null;
+  if (!view) return null;
+  if (view.placeholder || view.route === "/new") return <MistyMark size={glyphSize.standard} />;
+  if (agentDraftRoute(view.route)) return <Glyph icon={FilePenLine} />;
   const url = new URL(view.route, "https://misty.local");
   const parts = url.pathname.split("/").filter(Boolean);
-  if (view.surfaceId === "home") return <MistyMark size={16} />;
+  const page = view.surfaceId === "home" ? parts[1] : parts[2];
+  if (page === "terminal") return <Glyph icon={SquareTerminal} />;
+  if (page === "workbench") return <Glyph icon={PanelsTopLeft} />;
+  if (page === "activity") return <Glyph icon={Bell} />;
+  if (page === "skills") return <Glyph icon={BookOpen} />;
+  if (page === "automations") return <Glyph icon={CalendarClock} />;
+  if (page === "agent-tasks") return <Glyph icon={ListChecks} />;
+  if (page === "agent-threads") return <Glyph icon={ListTree} />;
+  if (page === "plugins") return <Glyph icon={Puzzle} />;
+  if (page === "hub") return <Glyph icon={Waypoints} />;
+  if (view.surfaceId === "home") return <MistyMark size={glyphSize.standard} />;
   if (view.surfaceId === "agents") {
     const place = url.searchParams.get("view");
     if (!place) return <AgentTabFace agentId={url.searchParams.get("agent")} />;
@@ -39,7 +65,7 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   }
   if (view.surfaceId === "space") {
     if (!parts[1]) return <Glyph icon={spaceIcons.space} />;
-    if (parts[2] === "ai") return <Glyph icon={Sparkles} />;
+    if (parts[2] === "ai") return <Glyph icon={Bot} />;
     if (parts[2] === "voice") return <Glyph icon={spaceIcons.voice} />;
     if (parts[2] === "docs") return <Glyph icon={spaceIcons.docs} />;
     if (parts[2] === "slides") return <Glyph icon={roomKinds.slides.icon} />;

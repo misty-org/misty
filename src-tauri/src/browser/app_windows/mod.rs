@@ -9,6 +9,7 @@ mod lifecycle;
 mod registry;
 mod routing;
 mod saved;
+mod thread_window;
 pub(crate) mod window_geometry;
 pub use commands::*;
 pub use lifecycle::*;
@@ -35,6 +36,16 @@ pub(crate) struct WindowState {
     pub profile: String,
     pub window_id: String,
     pub space: Option<String>,
+}
+
+// set_scope rewrites profiles on every open window. Registration fixtures
+// share this lock with the synchronous window lifecycle suite.
+#[cfg(test)]
+pub(crate) static TEST_WINDOWS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[cfg(test)]
+pub(crate) fn serial_windows() -> tokio::sync::MutexGuard<'static, ()> {
+    TEST_WINDOWS.blocking_lock()
 }
 
 static CURRENT: Mutex<BTreeMap<String, WindowState>> = Mutex::new(BTreeMap::new());
@@ -68,7 +79,9 @@ pub(crate) fn set_current(label: &str, state: WindowState) {
 }
 
 pub(crate) fn forget_current(label: &str) -> Option<WindowState> {
-    CURRENT.lock().ok()?.remove(label)
+    let removed = CURRENT.lock().ok()?.remove(label)?;
+    thread_window::forget(&removed.window_id);
+    Some(removed)
 }
 
 pub(crate) fn current_windows() -> Vec<(String, WindowState)> {

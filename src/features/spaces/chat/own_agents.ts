@@ -4,11 +4,13 @@ import type { MentionableAgent } from "./use_space_message_spans_store";
 
 function useLoadedAgents() {
   const accountId = useAgentAccountId();
-  const agents = usePersonalAgentsStore((state) => state.agents);
+  const agents = usePersonalAgentsStore((state) =>
+    state.accountId === accountId ? state.agents : undefined,
+  );
+  const needsAgents = !agents?.length;
   useEffect(() => {
-    if (accountId && !usePersonalAgentsStore.getState().agents.length)
-      void usePersonalAgentsStore.getState().load(accountId);
-  }, [accountId]);
+    if (accountId && needsAgents) void usePersonalAgentsStore.getState().load(accountId);
+  }, [accountId, needsAgents]);
   return agents;
 }
 
@@ -18,7 +20,7 @@ export function useMentionableAgents(
 ): MentionableAgent[] {
   const agents = useLoadedAgents();
   return useMemo(() => {
-    if (!userId) return [];
+    if (!userId || !agents) return [];
     return agents
       .filter((agent) => agent.enabled && !agent.system_managed && agent.space_id === spaceId)
       .map((agent) => ({

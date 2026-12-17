@@ -74,6 +74,13 @@ describe("AgentMessageFrame", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
+  it("copies a prompt link with only the user text", async () => {
+    view({ message: reply({ role: "user" }), text: "two + three" });
+    openMenu();
+    await pick("Copy prompt link");
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("misty://new?prompt=two+%2B+three");
+  });
+
   it("copies and rates a reply", async () => {
     view();
     openMenu();

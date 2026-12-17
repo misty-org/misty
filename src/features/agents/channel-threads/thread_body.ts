@@ -1,3 +1,5 @@
+import type { PersonBody } from "./thread_types";
+
 const encoder = new TextEncoder();
 
 export function decodeBody<T>(body: unknown): T | null {
@@ -7,6 +9,23 @@ export function decodeBody<T>(body: unknown): T | null {
 
 export function byteSize(value: unknown): number {
   return encoder.encode(JSON.stringify(value)).length;
+}
+
+export function personBody(text: string, previous?: unknown): PersonBody {
+  const coreTask = decodeBody<PersonBody>(previous)?.coreTask;
+  return { v: 1, text, ...(coreTask ? { coreTask } : {}) };
+}
+
+// Adapted from T3 Code composerSubmission.ts (3230a8a3, MIT). The shared
+// API applies db.MaxAgentMessageBytes to raw JSON, including escaped text.
+const maxAgentMessageBytes = 64 * 1024;
+
+export function threadPromptLengthError(text: string, previous?: unknown) {
+  // Even a lone surrogate takes at most six bytes after JSON escaping.
+  if (!previous && text.length * 6 + 32 <= maxAgentMessageBytes) return;
+  const excess = byteSize(personBody(text, previous)) - maxAgentMessageBytes;
+  if (excess <= 0) return;
+  return `Prompt is ${excess.toLocaleString()} ${excess === 1 ? "byte" : "bytes"} over the 64 KiB limit. Shorten or split it before sending.`;
 }
 
 function shrinkValue(value: unknown, most: number): unknown {

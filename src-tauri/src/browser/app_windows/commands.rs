@@ -7,15 +7,25 @@ pub struct ProfileWindowInfo {
     window_id: String,
     profile: ProfileEntry,
     space: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    thread: Option<thread_window::ThreadRoute>,
 }
 
 #[tauri::command]
-pub fn profile_window_info(webview: tauri::Webview) -> Result<ProfileWindowInfo, String> {
+pub fn profile_window_info(
+    webview: tauri::Webview,
+    take_thread: Option<bool>,
+) -> Result<ProfileWindowInfo, String> {
     let label = webview.window().label().to_owned();
     let window = parse(&label).ok_or("This window doesn't belong to a profile.")?;
     let state = window_state(&label).ok_or("This window doesn't belong to a profile.")?;
     let profile = entry(&window.profile).ok_or("Profiles are unavailable.")?;
     Ok(ProfileWindowInfo {
+        thread: if take_thread == Some(true) && webview.label() == label {
+            thread_window::take(&label)
+        } else {
+            None
+        },
         label,
         window_id: state.window_id,
         profile,
@@ -24,7 +34,17 @@ pub fn profile_window_info(webview: tauri::Webview) -> Result<ProfileWindowInfo,
 }
 
 #[tauri::command]
-pub fn profile_window_new(webview: tauri::Webview, app: AppHandle) -> Result<(), String> {
+pub fn profile_window_new(
+    webview: tauri::Webview,
+    app: AppHandle,
+    thread: Option<thread_window::ThreadWindowRequest>,
+) -> Result<(), String> {
+    if let Some(request) = thread {
+        if webview.label() != webview.window().label() {
+            return Err("Open this thread from a workspace window.".into());
+        }
+        return thread_window::request(&app, webview.label(), request);
+    }
     let key = profile_for_window(webview.label()).ok_or("This window has no profile.")?;
     open_profile_window(&app, &key)
 }

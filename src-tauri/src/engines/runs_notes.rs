@@ -16,6 +16,7 @@ fn noted(run_id: &str, note: RunNote) {
                     run.conversation.clone(),
                     run.engine.clone(),
                     run.folder.clone(),
+                    run.workspace_revision.clone(),
                 )
             }) else {
                 return;
@@ -25,15 +26,16 @@ fn noted(run_id: &str, note: RunNote) {
             };
             let db = app.state::<MistyRuntime>().environment.store();
             tokio::task::spawn_blocking(move || {
-                let (account, conversation, engine, folder) = run;
+                let (account, conversation, engine, folder, revision) = run;
                 if !conversation.is_empty() {
-                    let _ = store::keep_session(
+                    let _ = store::keep_run_session(
                         &db,
                         &account,
                         &conversation,
                         &engine,
                         &folder,
                         &session,
+                        revision.as_deref(),
                     );
                 }
             });

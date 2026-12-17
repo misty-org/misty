@@ -21,6 +21,8 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
     list: vi.fn(),
     versions: vi.fn(),
     content: vi.fn(),
+    bytes: vi.fn(),
+    get: vi.fn(),
     download: vi.fn(),
     remove: vi.fn(),
     rename: vi.fn(),
@@ -242,4 +244,63 @@ describe("ArtifactsPage", () => {
     announceArtifact(artifact("fresh", { updated_at: "2026-11-09T00:00:00Z" }));
     expect((await screen.findAllByText("fresh.txt")).length).toBeGreaterThan(0);
   });
+});
+
+it("filters artifact dates and keeps a checked export restricted to the matching files", async () => {
+  api.list.mockResolvedValue([
+    artifact("newest", { updated_at: new Date().toISOString() }),
+    artifact("old", { updated_at: "2020-01-01T00:00:00Z" }),
+    artifact("unknown", { updated_at: "invalid" }),
+  ]);
+  show();
+  await screen.findAllByText("newest.txt");
+  const filter = () =>
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Filter artifacts" }), {
+      button: 0,
+      pointerType: "mouse",
+    });
+  filter();
+  fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Updated" }), {
+    key: "ArrowRight",
+  });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Today" }));
+  await waitFor(() => expect(screen.queryByText("old.txt")).toBeNull());
+  expect(screen.queryByText("unknown.txt")).toBeNull();
+  expect(screen.getByText("newest.txt")).toBeTruthy();
+  const coverReads = api.content.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Download files as ZIP" }));
+  expect(await screen.findByRole("checkbox", { name: "Select newest.txt" })).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Select old.txt" })).toBeNull();
+  expect(api.content).toHaveBeenCalledTimes(coverReads);
+  expect(api.get).not.toHaveBeenCalled();
+  expect(api.bytes).not.toHaveBeenCalled();
+});
+
+it("opens a linked output at its saved version, leaving the current copy intact", async () => {
+  api.list.mockResolvedValue([
+    artifact("chart", {
+      name: "chart.html",
+      mime: "text/html",
+      agent_id: "ag1",
+      current_version: 4,
+      version_count: 4,
+    }),
+  ]);
+  api.content.mockImplementation(
+    async (_space, _id, version) => new Blob(["<p>Chart " + version + "</p>"]),
+  );
+  show("/spaces/s1/artifacts?artifact=chart&version=2");
+  expect(await screen.findByLabelText("Details of chart.html")).toBeTruthy();
+  expect(await screen.findByText("Version 2")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("radio", { name: "Source" }));
+  expect(screen.getByText("<p>Chart 2</p>")).toBeTruthy();
+  expect(screen.queryByText("<p>Chart 4</p>")).toBeNull();
+  expect(api.content).toHaveBeenCalledWith("s1", "chart", 2);
+});
+it("does not silently substitute latest for malformed or ambiguous version links", async () => {
+  api.list.mockResolvedValue([artifact("chart")]);
+  show("/spaces/s1/artifacts?artifact=chart&version=2&version=3");
+  await screen.findAllByText("chart.txt");
+  expect(screen.queryByLabelText("Details of chart.txt")).toBeNull();
+  expect(api.versions).not.toHaveBeenCalled();
 });

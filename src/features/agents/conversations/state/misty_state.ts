@@ -3,6 +3,8 @@ export interface MistyState {
   selectedAgentId?: string;
   accountId: string;
   query: string;
+  queryScope?: string;
+  threadDrafts?: Record<string, string>;
   conversationsLoading: boolean;
   conversationsError: string | null;
   error: string | null;

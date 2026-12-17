@@ -6,6 +6,10 @@ use serde_json::{json, Value};
 
 use super::permissions;
 
+#[path = "mcp_sdk.rs"]
+mod sdk;
+pub(crate) use sdk::{run_standby, SdkStandby};
+
 const MAX_TOOLS: usize = 128;
 const MAX_DESCRIPTION: usize = 2_000;
 const MAX_SCHEMA_BYTES: usize = 16 * 1024;
@@ -67,6 +71,11 @@ pub fn approve_for(chat: &str, internal: &str) {
 }
 
 fn tool_of<'a>(internal: &'a str, app_id: &str) -> Option<&'a str> {
+    if let Some(rest) = internal.strip_prefix("app.misty.ext.") {
+        if let Some(slug) = app_id.strip_prefix("ext-") {
+            return rest.strip_prefix(slug)?.strip_prefix('.');
+        }
+    }
     internal
         .strip_prefix("app.")?
         .strip_prefix(app_id)?
@@ -320,9 +329,21 @@ pub fn unregister_standby(webview: &str, app_id: &str) {
 
 pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
     let space = space.filter(|space| !space.is_empty());
+    let sdk_tool = internal.starts_with("app.misty.") && !internal.starts_with("app.misty.ext.");
+    if sdk_tool && space.is_none_or(|space| space.trim().is_empty()) {
+        return Err("This Misty tool requires a run in a Space.".to_owned());
+    }
     let registry = registry();
     let mut found: Vec<&Entry> = registry
         .values()
+        // The first-party SDK registers a standby for each Space. Never infer
+        // the target from open windows or forward SDK calls to an app frame.
+        .filter(|entry| {
+            !sdk_tool
+                || (entry.app_id == "misty"
+                    && entry.space_id.as_deref() == space
+                    && matches!(entry.source, Source::Standby { .. }))
+        })
         .filter(|entry| {
             tool_of(internal, &entry.app_id)
                 .is_some_and(|tool| entry.tools.iter().any(|candidate| candidate.name == tool))
@@ -398,6 +419,11 @@ fn live_entry<'a>(
     app_id: &str,
     space: Option<&str>,
 ) -> Option<&'a Entry> {
+    // The first-party SDK also needs the run account and window. A generic
+    // Space-only lookup may choose an unrelated window or an embedded frame.
+    if app_id == "misty" {
+        return None;
+    }
     registry
         .values()
         .filter(|entry| {
@@ -758,6 +784,31 @@ mod tests {
     }
 
     #[test]
+    fn sdk_tools_use_only_the_standby_for_the_runs_space() {
+        let domains = ["memory", "spaces", "projects", "agents", "docs", "app"];
+        let tools = domains.map(|name| json!({ "name": name }));
+        register_standby("memory-bound", "misty", Some("memory-space"), &tools).unwrap();
+        register_standby("memory-unbound", "misty", None, &tools).unwrap();
+        let frame = session_for("misty", "memory-frame");
+        register(&frame, "memory-frame", &tools).unwrap();
+        for domain in domains {
+            let tool = &format!("app.misty.{domain}");
+            assert!(route(tool, None).is_err());
+            assert!(route(tool, Some("")).is_err());
+            assert!(route(tool, Some("other-space")).is_err());
+            assert!(route(tool, Some("space-1")).is_err());
+            assert_eq!(
+                route(tool, Some("memory-space")).unwrap().webview,
+                "memory-bound"
+            );
+        }
+        unregister(&frame, "memory-frame");
+        permissions::close(&frame, "memory-frame");
+        unregister_standby("memory-bound", "misty");
+        unregister_standby("memory-unbound", "misty");
+    }
+
+    #[test]
     fn a_call_goes_to_the_instance_in_the_runs_space() {
         let manifest = AppManifest::parse(
             br#"{"id":"mcp-route","name":"Demo","version":"1.0.0","logo":"l.svg","entry":"i.html","permissions":["files"],"mcp":"frame"}"#,
@@ -875,5 +926,15 @@ mod tests {
         tokio::pin!(waiting);
         close_window("wake-w");
         assert!(futures_util::FutureExt::now_or_never(waiting.as_mut()).is_some());
+    }
+
+    #[test]
+    fn routes_extension_tools_under_app_misty_ext_namespace() {
+        let tools = [json!({ "name": "ping", "description": "Ping extension" })];
+        register_standby("ext-w1", "ext-demo", Some("ext-s1"), &tools).unwrap();
+        let routed = route("app.misty.ext.demo.ping", Some("ext-s1")).unwrap();
+        assert_eq!(routed.webview, "ext-w1");
+        assert!(route("app.misty.docs", Some("ext-s1")).is_err());
+        unregister_standby("ext-w1", "ext-demo");
     }
 }

@@ -41,9 +41,17 @@ export {
   DesktopSettingsRow,
   DesktopSettingsSection,
 } from "./components/DesktopSettingsUI";
-export { mutateState } from "./device-preferences/persistence";
+export { mutateState, readState as readDeviceState } from "./device-preferences/persistence";
 export { applyCachedAppTheme } from "./preferences/app_theme";
 export { useSettingsStore } from "./preferences/use_settings_store";
+export { LabsSection } from "./sections/LabsSection";
+export { SnapShotSection } from "./sections/SnapShotSection";
+export { ChatSection } from "./sections/ChatSection";
+export { ThreadsSection } from "./sections/ThreadsSection";
+export { DiffsSection } from "./sections/DiffsSection";
+export { WorktreesSection } from "./sections/WorktreesSection";
+export { useWorktreeDefaults } from "./worktree_defaults";
+export { useDiffDisplay } from "./diff_display";
 export { LaunchOnLoginRow, ReopenSessionRows } from "./sections/GeneralSection";
 export { NotificationsSection } from "./sections/NotificationsSection";
 export { preloadSettingsSections, registerSettingsSections } from "./SettingsRegistry";

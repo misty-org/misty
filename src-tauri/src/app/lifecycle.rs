@@ -2,12 +2,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Window, WindowEvent};
 
 static QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
-static RUNS_STOPPED: AtomicBool = AtomicBool::new(false);
 const UNSAVED_BEFORE_QUIT: &str = "misty://unsaved-before-quit";
 
-fn must_ask() -> bool {
+use crate::project::files::workspace_save::{dirty_count, set_dirty};
+
+fn must_ask(label: &str) -> bool {
     !QUIT_CONFIRMED.load(Ordering::SeqCst)
-        && crate::browser::app_windows::workspace_recovery::unsaved_count() > 0
+        && (crate::browser::app_windows::workspace_recovery::unsaved_count() > 0
+            || dirty_count(Some(label)) > 0)
 }
 
 #[derive(Default, Clone, Copy)]
@@ -16,12 +18,6 @@ struct Going {
     turns: u32,
     terminals: u32,
     unsure: bool,
-}
-
-impl Going {
-    fn any(self) -> bool {
-        self.unsure || self.runs > 0 || self.turns > 0 || self.terminals > 0
-    }
 }
 
 #[cfg(all(desktop, not(test)))]
@@ -40,13 +36,11 @@ fn going() -> Going {
     Going::default()
 }
 
-fn must_ask_quitting(going: Going) -> bool {
-    must_ask() || (!QUIT_CONFIRMED.load(Ordering::SeqCst) && going.any())
-}
-
 #[derive(Clone, serde::Serialize)]
 struct UnsavedBeforeQuit {
     unsaved: usize,
+    #[serde(rename = "workspaceFiles")]
+    workspace_files: usize,
     closing: bool,
     runs: u32,
     turns: u32,
@@ -58,6 +52,7 @@ fn ask(app: &AppHandle, closing: Option<&str>, going: Going) {
     let unsaved = crate::browser::app_windows::workspace_recovery::unsaved_count();
     let payload = UnsavedBeforeQuit {
         unsaved,
+        workspace_files: dirty_count(closing),
         closing: closing.is_some(),
         runs: going.runs,
         turns: going.turns,
@@ -83,18 +78,17 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         }
     }
     if let RunEvent::ExitRequested { code, api, .. } = &event {
-        if code.is_none() && !crate::app::tray::hidden() {
+        if *code != Some(tauri::RESTART_EXIT_CODE)
+            && !QUIT_CONFIRMED.load(Ordering::SeqCst)
+            && crate::browser::app_windows::primary(app).is_some()
+        {
             api.prevent_exit();
-        } else if crate::browser::app_windows::primary(app).is_some()
+            ask(app, None, going());
+        } else if code.is_none()
+            && !crate::app::tray::hidden()
             && !QUIT_CONFIRMED.load(Ordering::SeqCst)
         {
-            let going = going();
-            if must_ask_quitting(going) {
-                api.prevent_exit();
-                ask(app, None, going);
-            } else {
-                crate::browser::app_windows::quitting();
-            }
+            api.prevent_exit();
         } else {
             crate::browser::app_windows::quitting();
         }
@@ -102,8 +96,10 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
     if matches!(event, RunEvent::Exit) {
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();
-        if RUNS_STOPPED.load(Ordering::SeqCst) {
+        if QUIT_CONFIRMED.load(Ordering::SeqCst) {
             tauri::async_runtime::block_on(crate::engines::shutdown());
+            #[cfg(all(desktop, not(test)))]
+            tauri::async_runtime::block_on(crate::host::stop_hosts());
         } else {
             tauri::async_runtime::block_on(crate::engines::leave_running());
         }
@@ -117,16 +113,23 @@ fn last_open_window(window: &Window) -> bool {
 }
 
 pub fn window_event(window: &Window, event: &WindowEvent) {
+    if matches!(event, WindowEvent::Destroyed) {
+        set_dirty(window.label(), false);
+        crate::project::files::workspace_watch::cancel_window(window.label());
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
         if !crate::browser::app_windows::is_person_window(window.label()) {
             return;
         }
-        if must_ask() {
+        if QUIT_CONFIRMED.load(Ordering::SeqCst) {
+            return;
+        }
+        if last_open_window(window) {
+            api.prevent_close();
+            ask(window.app_handle(), None, going());
+        } else if must_ask(window.label()) {
             api.prevent_close();
             ask(window.app_handle(), Some(window.label()), Going::default());
-        } else if !crate::app::tray::hidden() && last_open_window(window) {
-            api.prevent_close();
-            let _ = window.hide();
         }
     }
 }
@@ -145,32 +148,42 @@ pub fn app_quit_confirmed(
     app: AppHandle,
     closing: bool,
     runs: Option<String>,
+    discard_workspace_files: Option<bool>,
 ) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can confirm quitting".into());
     }
+    if (closing || runs.as_deref() == Some("stop"))
+        && dirty_count(closing.then_some(webview.label())) > 0
+        && discard_workspace_files != Some(true)
+    {
+        return Err(
+            "There are unsaved workspace files. Save or discard them before closing.".into(),
+        );
+    }
     if closing {
         let window = webview.window();
-        if !crate::app::tray::hidden() && last_open_window(&window) {
-            return window
-                .hide()
-                .map_err(|_| "Could not close the window".into());
+        if last_open_window(&window) {
+            return Err("This is now the last window. Please close it again.".into());
         }
         return window
             .destroy()
             .map_err(|_| "Could not close the window".into());
     }
     match runs.as_deref() {
-        None => {}
-        Some("keep") => {}
-        Some("stop") => {
-            RUNS_STOPPED.store(true, Ordering::SeqCst);
-            #[cfg(all(desktop, not(test)))]
-            crate::host::end_runs();
+        Some("hide") => {
+            #[cfg(target_os = "macos")]
+            app.hide().map_err(|error| error.to_string())?;
+            #[cfg(not(target_os = "macos"))]
+            for window in crate::browser::app_windows::person_windows(&app) {
+                window.hide().map_err(|error| error.to_string())?;
+            }
         }
-        Some(_) => return Err("Keep or stop the agents' runs.".into()),
+        Some("stop") => {
+            QUIT_CONFIRMED.store(true, Ordering::SeqCst);
+            app.exit(0);
+        }
+        _ => return Err("Choose whether to hide Misty or stop and quit.".into()),
     }
-    QUIT_CONFIRMED.store(true, Ordering::SeqCst);
-    app.exit(0);
     Ok(())
 }

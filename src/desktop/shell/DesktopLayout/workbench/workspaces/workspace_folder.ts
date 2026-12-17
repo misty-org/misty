@@ -1,0 +1,136 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@/native/invoke";
+import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { pickPaths } from "@/shared/lib/file_pick";
+import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+
+// A path is only a local preference. It is never included in routes, Space
+// projects, the catalog, or a new grant without a person's explicit action.
+const folders = createDeviceSettingMap<Record<string, string>>({
+  scope: "shell.workspace-folders.v1",
+  normalize(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+    return Object.fromEntries(
+      Object.entries(raw).filter(
+        ([id, path]) =>
+          /^local-[a-f0-9-]{36}$/.test(id) && typeof path === "string" && absoluteFolder(path),
+      ),
+    );
+  },
+});
+function absoluteFolder(path: string) {
+  return (
+    /^(?:\/|[a-zA-Z]:[\\/]|\\\\)/.test(path) &&
+    !path.includes("\0") &&
+    !path.split(/[\\/]/).includes("..")
+  );
+}
+export const useWorkspaceFolders = folders.useEntry;
+export function getWorkspaceFolders(scope: string) {
+  return folders.get(scope);
+}
+export function useWorkspaceFolder(scope: string, id?: string) {
+  const map = folders.useEntry(id ? scope : undefined);
+  return id && map && Object.hasOwn(map, id) ? map[id] : undefined;
+}
+export function bindWorkspaceFolder(scope: string, id: string, path: string | undefined) {
+  if (path && !absoluteFolder(path)) throw new Error("Choose an absolute folder path.");
+  folders.set(scope, (previous = {}) => {
+    const next = { ...previous };
+    if (path) next[id] = path;
+    else delete next[id];
+    return next;
+  });
+}
+
+export interface WorkspaceGit {
+  repo_root: string;
+  repo_name: string;
+  branch: string | null;
+  bare: boolean;
+  linked_worktree: boolean;
+  ahead: number | null;
+  behind: number | null;
+}
+export interface WorkspaceFolder {
+  path: string;
+  git: WorkspaceGit | null;
+}
+export const lastSegment = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+export function folderSourceName(folder: WorkspaceFolder) {
+  return (
+    (folder.git?.linked_worktree && folder.git.branch?.replace(/^refs\/heads\//, "")) ||
+    lastSegment(folder.path)
+  );
+}
+
+// The host checks the account's live linked roots. A Git ancestor does not
+// authorize access to siblings of a granted subfolder.
+export async function readWorkspaceFolder(account: string, path: string): Promise<WorkspaceFolder> {
+  if (!account || !absoluteFolder(path)) throw new Error("Choose a local folder.");
+  const info = await invoke<WorkspaceGit | null>("host_git_info", { account, path });
+  return { path, git: info?.repo_root === path && !info.bare ? info : null };
+}
+export async function pickWorkspaceFolder(
+  account: string,
+  spaceId: string | null,
+  current: () => boolean,
+  title = "Choose a workspace folder",
+) {
+  const [path] = await pickPaths({ folders: true, title });
+  if (!path || !current()) return;
+  try {
+    const folder = await readWorkspaceFolder(account, path);
+    return current() ? folder : undefined;
+  } catch (error) {
+    if (!current()) return;
+    if (failureText(error) !== "That path isn't in a linked folder.") throw error;
+  }
+  const proposed = await invoke<string>("space_folder_grant_scope", { path });
+  if (!current()) return;
+  if (proposed !== path)
+    throw new Error("Misty couldn't link only this folder. Choose an already linked folder.");
+  const granted = await invoke<string | null>("space_folder_grant", {
+    account,
+    space: spaceId || "personal",
+    path,
+  });
+  if (!current() || !granted) return;
+  if (granted !== path) throw new Error("The linked folder changed. Select its real location.");
+  const folder = await readWorkspaceFolder(account, granted);
+  return current() ? folder : undefined;
+}
+export function useVerifiedFolder(account: string, path?: string) {
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision((v) => v + 1), []);
+  const [snapshot, setSnapshot] = useState<{
+    account: string;
+    path: string;
+    revision: number;
+    folder?: WorkspaceFolder;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!account || !path) return;
+    let active = true;
+    const owner = { account, path, revision };
+    void readWorkspaceFolder(account, path).then(
+      (folder) => {
+        if (active) setSnapshot({ ...owner, folder });
+      },
+      (cause) => {
+        if (active) setSnapshot({ ...owner, error: failureText(cause) });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [account, path, revision]);
+  const result = snapshot?.account === account && snapshot.path === path ? snapshot : undefined;
+  return {
+    folder: result?.folder,
+    error: result?.error,
+    refresh,
+    busy: Boolean(path && account && (!result || result.revision !== revision)),
+  };
+}

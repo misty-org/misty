@@ -14,6 +14,7 @@ export type AutomationProps = {
   spaceId: string;
   channels: readonly SpaceConversation[];
   mode: AutomationMode;
+  onEditingChange?: (locked: boolean) => void;
   openThread: (channelId: string, threadId: string) => void;
 };
 
@@ -46,7 +47,7 @@ export function useAutomationTargets(spaceId: string, channels: readonly SpaceCo
       target
         ? hosts.find((d) => d.id === target)?.name || "Unavailable computer"
         : "Unassigned computer",
-    ].join(" · ");
+    ].join(", ");
   const canQueue = (id: string, target?: string) =>
     Boolean(
       loaded && !error && available.some((c) => c.id === id) && hosts.some((d) => d.id === target),
@@ -68,6 +69,9 @@ export function useAutomationTargets(spaceId: string, channels: readonly SpaceCo
 export function useAutomationHistory(spaceId: string, accountId: string, mode: AutomationMode) {
   const [tasks, setTasks] = useState<AutomationSchedule[]>([]);
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
+  const [moreRuns, setMoreRuns] = useState(false);
+  const depth = useRef(1);
+  const paging = useRef(false);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -80,37 +84,54 @@ export function useAutomationHistory(spaceId: string, accountId: string, mode: A
     (item: AutomationSchedule | WorkflowRun) => ownedBy(item, spaceId, accountId),
     [spaceId, accountId],
   );
-  const read = useCallback(async () => {
-    if (pending.current) return;
-    reading.current?.abort();
-    const controller = new AbortController();
-    reading.current = controller;
-    const { signal } = controller;
-    try {
-      if (mode === "workflows") {
-        const rows = await api.workflows(spaceId, signal);
-        if (!signal.aborted) setRuns(rows.filter(own));
-      } else {
-        const rows = await api.schedules(spaceId, signal);
-        if (!signal.aborted) setTasks(rows.filter(own));
+  const read = useCallback(
+    async (older = false) => {
+      if (pending.current || paging.current) return;
+      if (older) {
+        paging.current = true;
+        setBusy(true);
       }
-      if (!signal.aborted) {
-        setAvailable(true);
-        setReadError("");
+      reading.current?.abort();
+      const controller = new AbortController();
+      reading.current = controller;
+      const { signal } = controller;
+      try {
+        if (mode === "workflows") {
+          const result = await api.workflows(spaceId, signal, depth.current + (older ? 1 : 0));
+          if (!signal.aborted) {
+            setRuns(result.rows.filter(own));
+            setMoreRuns(result.more);
+            depth.current = result.pages;
+          }
+        } else {
+          const rows = await api.schedules(spaceId, signal);
+          if (!signal.aborted) setTasks(rows.filter(own));
+        }
+        if (!signal.aborted) {
+          setAvailable(true);
+          setReadError("");
+        }
+      } catch (reason) {
+        if (!signal.aborted) {
+          setTasks([]);
+          setRuns([]);
+          setMoreRuns(false);
+          depth.current = 1;
+          setAvailable(false);
+          setReadError(errorText(reason));
+        }
+      } finally {
+        if (older) {
+          paging.current = false;
+          if (!signal.aborted) setBusy(false);
+        }
+        if (!signal.aborted) setLoaded(true);
       }
-    } catch (reason) {
-      if (!signal.aborted) {
-        setTasks([]);
-        setRuns([]);
-        setAvailable(false);
-        setReadError(errorText(reason));
-      }
-    } finally {
-      if (!signal.aborted) setLoaded(true);
-    }
-  }, [spaceId, mode, own]);
+    },
+    [spaceId, mode, own],
+  );
   const refresh = () => {
-    if (pending.current) return;
+    if (pending.current || paging.current) return;
     setError("");
     setLoaded(false);
     void useHostsStore
@@ -148,7 +169,7 @@ export function useAutomationHistory(spaceId: string, accountId: string, mode: A
   }, [read]);
 
   const act = async (operation: () => Promise<void>, reload = false) => {
-    if (!alive.current || pending.current || !available || !loaded) return;
+    if (!alive.current || pending.current || paging.current || !available || !loaded) return;
     pending.current = true;
     reading.current?.abort();
     setBusy(true);
@@ -189,6 +210,7 @@ export function useAutomationHistory(spaceId: string, accountId: string, mode: A
   return {
     tasks,
     runs,
+    olderRuns: moreRuns ? () => void read(true) : undefined,
     save,
     update,
     act,

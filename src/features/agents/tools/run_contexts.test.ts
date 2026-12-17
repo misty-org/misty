@@ -13,6 +13,8 @@ import {
 } from "./run_contexts";
 
 const store = vi.hoisted(() => ({ revision: 0, state: null as unknown, conflicts: 0 }));
+vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "sdk-host" }) }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: async (command: string, args: { revision: number; document: unknown }) => {
     if (command === "settings_session_state")
@@ -55,6 +57,21 @@ beforeEach(() => {
   store.revision = 0;
   store.state = null;
   store.conflicts = 0;
+});
+
+it("binds SDK tools to the originating window without adding a screen grant", async () => {
+  await rememberRun("run", undefined, request({ spaceId: "space", windowLabel: undefined }), []);
+  expect(await loadRunEntry("run")).toMatchObject({
+    windowLabel: "",
+    sdkWindowLabel: "sdk-host",
+  });
+  await rememberRun("explicit", undefined, request(), []);
+  expect(await loadRunEntry("explicit")).toMatchObject({
+    windowLabel: "main",
+    sdkWindowLabel: "main",
+  });
+  await rememberRun("personal", undefined, request({ windowLabel: undefined }), []);
+  expect((await loadRunEntry("personal"))?.sdkWindowLabel).toBe("");
 });
 
 it("carries what the run was sent with", async () => {

@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import {
+  linkedThreadFor,
+  linkedThreadPath,
+  linkedThreadLink,
+} from "@/shared/lib/linked_thread_route";
 import { routeForMistyDeepLink } from "@/routing/deep_links";
 import {
   beginGoogleSignInCodeWait,
@@ -13,6 +18,81 @@ import { useDeviceApprovalStore } from "@/features/account/devices/device_approv
 import { openSettingsEvent, type OpenSettingsDetail } from "@/features/settings";
 
 describe("Misty deep links", () => {
+  it("opens Maintenance for legacy Storage links without performing maintenance", () => {
+    const opened = vi.fn();
+    window.addEventListener(openSettingsEvent, opened);
+    try {
+      for (const target of [
+        "storage?remove=1",
+        "storage",
+        "maintenance",
+        "diagnostics",
+        "projects",
+        "connections",
+        "access",
+      ]) {
+        routeForMistyDeepLink(
+          "misty://settings/" + target,
+          isDeepLinkRouteAllowed,
+          resolveAuthDeepLinkRoute,
+        );
+      }
+      expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+        { section: "maintenance", focus: "Workspace storage" },
+        { section: "maintenance" },
+        { section: "diagnostics" },
+        { section: "projects" },
+        { section: "connections" },
+        { section: "access" },
+      ]);
+    } finally {
+      window.removeEventListener(openSettingsEvent, opened);
+    }
+  });
+  it("routes only a canonical account-bound linked thread, never an indirect connection", async () => {
+    const target = await linkedThreadFor("alice", {
+      spaceId: "Space1",
+      channelId: "c:1",
+      threadId: "Thread_A",
+    });
+    const url = linkedThreadLink(target);
+    const resolve = (value: string) =>
+      routeForMistyDeepLink(value, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
+    expect(resolve(url)).toEqual(linkedThreadPath(target));
+    expect(routeForMistyDeepLink(url, () => false, resolveAuthDeepLinkRoute)).toBeNull();
+    for (const bad of [
+      url + "&connect=true",
+      url + "#host",
+      url + "&owner=" + target.owner,
+      url.replace("c:1", ".."),
+      url.replace("c:1", "a%2Fb"),
+      url.replace("Thread_A", "a/b"),
+      url.replace("Space1", "../Space1"),
+      url.replace("linked/", "user@linked/"),
+      url.split("?")[0]!,
+    ])
+      expect(resolve(bad)).toBeNull();
+  });
+  it("opens agent review without accepting link-supplied authorization data", () => {
+    const opened: (OpenSettingsDetail | undefined)[] = [];
+    const listen = (event: Event) => opened.push((event as CustomEvent<OpenSettingsDetail>).detail);
+    window.addEventListener(openSettingsEvent, listen);
+    try {
+      for (const suffix of ["?code=APPROVE", "#remote", "/space", "?server=other", ""]) {
+        expect(
+          routeForMistyDeepLink(
+            "misty://connect-agent" + suffix,
+            isDeepLinkRouteAllowed,
+            resolveAuthDeepLinkRoute,
+          ),
+        ).toBeNull();
+      }
+      expect(opened).toEqual([{ section: "sessions", focus: "Connected agents" }]);
+    } finally {
+      window.removeEventListener(openSettingsEvent, listen);
+    }
+  });
+
   it("preserves query state for open-form Space links", () => {
     expect(
       routeForMistyDeepLink(
@@ -108,5 +188,79 @@ describe("Misty deep links", () => {
         resolveAuthDeepLinkRoute,
       ),
     ).toBeNull();
+  });
+  it("opens the pairing review only for an optional single Misty device code", () => {
+    const visit = (link: string) =>
+      routeForMistyDeepLink(link, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
+    useDeviceApprovalStore.setState({ open: false, code: "" });
+    expect(visit("misty://pair")).toBeNull();
+    expect(useDeviceApprovalStore.getState()).toMatchObject({ open: true, code: "" });
+    expect(visit("misty://open/pair?code=wdjbmjht")).toBeNull();
+    expect(useDeviceApprovalStore.getState()).toMatchObject({ open: true, code: "WDJB-MJHT" });
+    useDeviceApprovalStore.setState({ open: false, code: "" });
+    const start = useDeviceApprovalStore.getState().request;
+    for (const bad of [
+      "?host=other",
+      "?token=sample",
+      "?code=BCDFGHJK&code=WDJBMJHT",
+      "?code=BCDFGHJK&approve=true",
+      "?code=BCDFGHJKx",
+      "?code=BCDFGHJK#host",
+      "/host",
+    ])
+      expect(visit("misty://pair" + bad)).toBeNull();
+    expect(useDeviceApprovalStore.getState()).toMatchObject({
+      open: false,
+      code: "",
+      request: start,
+    });
+  });
+});
+
+it("accepts only opaque local draft IDs and rejects prompt-bearing variants", () => {
+  const open = (link: string) =>
+    routeForMistyDeepLink(link, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
+  const id = "438626b0-eb1a-4a11-85d6-fd6a2d8d7212";
+  const link = "misty://open/draft/" + id;
+  expect(open(link)).toBe("/draft/" + id);
+  expect(open("misty://draft/" + id)).toBe("/draft/" + id);
+  for (const invalid of [
+    link + "?text=unsafe",
+    link + "#token",
+    link + "/extra",
+    "misty://open/draft",
+    "misty://draft/not-a-uuid",
+    "misty://open/draft/%2Fagents",
+  ])
+    expect(open(invalid)).toBeNull();
+});
+
+describe("Personal Library share routes", () => {
+  const id = "f12e6d5b-b2be-45ab-ad27-8b61f0d41184";
+  const route = "/home/library?share=" + id;
+  const link = "misty://open" + route;
+  const resolve = (value: string) =>
+    routeForMistyDeepLink(value, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
+  it("accepts a canonical opaque grant id only on the personal library route", () => {
+    expect(resolve(link)).toBe(route);
+    expect(routeForMistyDeepLink(link, () => false, resolveAuthDeepLinkRoute)).toBeNull();
+    for (const bad of [
+      "misty://open/home/library",
+      "misty://open/home/library?share=bad",
+      "misty://open/home/agents?share=" + id,
+      link.replace("open/", "user@open/"),
+      link.replace("open/", "open:9000/"),
+      link.replace("/home", "/x/../home"),
+      link.replace("open/home", "home"),
+      link.replace("misty://", "https://"),
+      link + "#token",
+      link + "&share=" + id,
+      link + "&version=4",
+      link + "&download=1",
+      link + "&username=ana",
+      link + "&server=https://example.com",
+      link + "/../",
+    ])
+      expect(resolve(bad), bad).toBeNull();
   });
 });

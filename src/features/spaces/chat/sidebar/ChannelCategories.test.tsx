@@ -75,6 +75,11 @@ function Sidebar(props: {
         spaceId={spaceId}
         layout={layout}
         keepShown={props.keepShown ?? []}
+        slots={(group) =>
+          group.id === "work" && props.keepShown?.includes("everyone")
+            ? { before: <Button>Everyone</Button>, keepBefore: true }
+            : {}
+        }
         row={row}
         onCreated={props.onCreated}
       />
@@ -152,6 +157,13 @@ describe("channel categories in the sidebar", () => {
     expect(within(section("Work")).queryByRole("button", { name: "design" })).toBeNull();
     expect(within(section("Work")).getByRole("button", { name: "art" })).toBeTruthy();
     expect(useCollapsedCategories.getState().value).toEqual(["work"]);
+  });
+
+  it("keeps the selected general channel visible when folding its category", async () => {
+    await show(["everyone"]);
+    fireEvent.click(within(section("Work")).getByRole("button", { name: "Work", expanded: true }));
+    expect(within(section("Work")).getByRole("button", { name: "Everyone" })).toBeTruthy();
+    expect(within(section("Work")).queryByRole("button", { name: "design" })).toBeNull();
   });
 
   it("hides an empty category and every tool from a member who can't manage channels", async () => {

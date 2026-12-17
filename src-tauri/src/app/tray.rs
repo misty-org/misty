@@ -19,9 +19,10 @@ pub fn hidden() -> bool {
 }
 const OPEN: &str = "tray_open";
 const RESTART: &str = "tray_restart";
-const QUIT: &str = "tray_quit";
+pub(super) const QUIT: &str = "tray_quit";
 const STOP_AGENTS: &str = "tray_stop_agents";
 const STOP_SCREEN: &str = "tray_stop_screen";
+const DESKTOP_COPILOT: &str = "tray_desktop_copilot";
 const UPDATES: &str = "tray_updates";
 const SETTINGS: &str = "tray_settings";
 const CHAT_PREFIX: &str = "tray_chat:";
@@ -61,8 +62,8 @@ mod glyphs;
 use glyphs::{set_glyphs, Glyph};
 #[path = "tray_windows.rs"]
 mod windows;
-use windows::{open_chat, to_main_window};
 pub(crate) use windows::show_main_window;
+use windows::{open_chat, to_main_window};
 
 struct BuiltMenu {
     menu: Menu<Wry>,
@@ -174,6 +175,11 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
             Some(Glyph::Symbol("hand.raised")),
         )?;
     }
+    #[cfg(any(target_os = "macos", windows))]
+    add(
+        &item(DESKTOP_COPILOT, "Desktop Copilot", true, None)?,
+        Some(Glyph::Symbol("sparkles")),
+    )?;
 
     add(&separator()?, None)?;
     let updates = match &state.update {
@@ -274,6 +280,10 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         QUIT => app.exit(0),
         STOP_AGENTS => to_main_window(app, STOP_AGENTS_EVENT, ()),
         STOP_SCREEN => crate::computer_use::computer_use_stop(app.clone()),
+        #[cfg(any(target_os = "macos", windows))]
+        DESKTOP_COPILOT => {
+            let _ = crate::computer_use::copilot::toggle_bar();
+        }
         UPDATES => to_main_window(app, CHECK_UPDATES_EVENT, ()),
         SETTINGS => to_main_window(app, SHORTCUT_EVENT, OPEN_SETTINGS_COMMAND),
         _ => {}

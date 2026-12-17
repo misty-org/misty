@@ -172,6 +172,7 @@ pub fn questions(fields: &[Value]) -> Vec<Question> {
                         id: None,
                         label: option["label"].as_str()?.to_owned(),
                         description: None,
+                        preview: None,
                     })
                 })
                 .collect(),

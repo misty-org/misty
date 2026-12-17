@@ -1,5 +1,11 @@
 use crate::browser::*;
 
+mod find;
+pub use find::*;
+mod navigation;
+mod pick;
+pub use navigation::*;
+pub use pick::*;
 mod visibility;
 pub use visibility::*;
 
@@ -14,7 +20,8 @@ fn hex_color(value: &str) -> Option<[u8; 3]> {
 }
 
 #[tauri::command]
-pub fn browser_webview_reconcile(
+pub async fn browser_webview_reconcile(
+    caller: Webview,
     app: AppHandle,
     request: BrowserWebviewBoundsRequest,
 ) -> Result<bool, String> {
@@ -22,6 +29,13 @@ pub fn browser_webview_reconcile(
         return Ok(false);
     };
     let (position, size) = logical_bounds(request.x, request.y, request.width, request.height);
+    let display = match request.presentation {
+        Some(settings) => {
+            super::presentation::permitted(&app, &webview, &caller, &request.id, settings)?
+        }
+        None => None,
+    };
+    let (position, size, zoom) = super::presentation::layout(display, position, size);
     configure_browser_webview(&webview, request.native_live_resize)?;
     set_webview_bounds_if_changed(&app, &webview, position, size)?;
     #[cfg(target_os = "macos")]
@@ -32,6 +46,9 @@ pub fn browser_webview_reconcile(
         request.corner_radii.unwrap_or_default(),
         request.corner_color.as_deref().and_then(hex_color),
     )?;
+    if let (Some(display), Some(zoom)) = (display, zoom) {
+        super::presentation::apply(&webview, display, zoom).await?;
+    }
     present_macos_webview(&webview)?;
     #[cfg(target_os = "macos")]
     crate::browser::web_api_link::host_messages::replay_page_background(&app, &request.id);
@@ -58,24 +75,4 @@ pub(in crate::browser) fn with_webview(
         .get_webview(&webview_label(id)?)
         .ok_or_else(|| "Browser tab is not running.".to_owned())?;
     action(webview)
-}
-
-#[tauri::command]
-pub fn browser_webview_back(
-    app: AppHandle,
-    request: BrowserWebviewIdRequest,
-) -> Result<(), String> {
-    with_webview(&app, &request.id, |webview| {
-        webview.eval("history.back()").map_err(|e| e.to_string())
-    })
-}
-
-#[tauri::command]
-pub fn browser_webview_forward(
-    app: AppHandle,
-    request: BrowserWebviewIdRequest,
-) -> Result<(), String> {
-    with_webview(&app, &request.id, |webview| {
-        webview.eval("history.forward()").map_err(|e| e.to_string())
-    })
 }

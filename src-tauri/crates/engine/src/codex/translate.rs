@@ -378,6 +378,7 @@ fn questions_of(
                     label: option.label.clone(),
                     description: Some(option.description.trim().to_owned())
                         .filter(|description| !description.is_empty()),
+                    preview: None,
                 })
                 .collect(),
             multiple: false,

@@ -182,15 +182,15 @@ export function AgentEditor({
       </fieldset>
       {showSave || canDelete ? (
         <div className="flex items-center gap-3">
-          {showSave ? (
-            <Button variant="primary" disabled={!draft.name.trim() || busy} type="submit">
-              {profile ? "Save changes" : "Create agent"}
-            </Button>
-          ) : null}
-          <div className="flex-1" />
           {canDelete ? (
             <Button type="button" variant="danger" disabled={busy} onClick={remove}>
               Delete agent
+            </Button>
+          ) : null}
+          <div className="flex-1" />
+          {showSave ? (
+            <Button variant="primary" disabled={!draft.name.trim() || busy} type="submit">
+              {profile ? "Save changes" : "Create agent"}
             </Button>
           ) : null}
         </div>

@@ -7,7 +7,7 @@ import { useShallow } from "zustand/react/shallow";
 import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
 import { MobileArtifactViewer } from "@/features/spaces/artifacts/MobileArtifactViewer";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { nativeEditorsPort } from "@/features/spaces/overview/section_ports";
+import { desktopHubPort, nativeEditorsPort } from "@/features/spaces/overview/section_ports";
 
 async function loadChat() {
   const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
@@ -19,11 +19,6 @@ async function loadAgents() {
   return { default: SpaceAgentsPage };
 }
 const Agents = lazyTool(loadAgents);
-async function loadHub() {
-  const { HubPage } = await import("@/features/spaces/hub/HubPage");
-  return { default: HubPage };
-}
-const Hub = lazyTool(loadHub);
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
@@ -53,7 +48,7 @@ export async function preloadSpaceSection(section: string) {
       await loadChat();
       break;
     case "hub":
-      await loadHub();
+      await (desktopHubPort.maybe()?.preload() ?? loadTasks());
       break;
     case "agents":
       await loadAgents();
@@ -143,6 +138,7 @@ export function SpaceSectionView(props: {
     );
   }
 
+  const Hub = desktopHubPort.maybe()?.Page;
   const editors = nativeEditorsPort.maybe();
   const renderEditor = (kind: "Docs" | "Slides" | "Sheets" | "Canvas" | "Whiteboard") => {
     const Editor = editors?.[kind];
@@ -155,7 +151,7 @@ export function SpaceSectionView(props: {
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
       <ToolSuspense label="Loading page" what="the page">
-        {section === "hub" ? (
+        {section === "hub" && Hub ? (
           <Hub key={spaceId} spaceId={spaceId} />
         ) : section === "ai" ? (
           <Assistant
@@ -166,7 +162,7 @@ export function SpaceSectionView(props: {
           />
         ) : section === "agents" ? (
           <Agents key={spaceId} spaceId={spaceId} />
-        ) : section === "tasks" ? (
+        ) : section === "tasks" || section === "hub" ? (
           <Tasks spaceId={spaceId} space={space} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />

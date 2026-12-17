@@ -1,3 +1,4 @@
+import { useWorkspaceFiles } from "./UseWorkspaceFiles";
 import {
   Columns2,
   Copy,
@@ -7,74 +8,39 @@ import {
   PanelRight,
   PanelTop,
   Plus,
-  Search,
-  X,
   type LucideIcon,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import type { Artifact } from "@/features/spaces";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   AgentAvatar,
   agentThreadPath,
   askAgentInThread,
   defaultAgentOf,
-  shortAgo,
   usePersonalAgentsStore,
 } from "@/features/agents";
 import type { WorkspaceView } from "@/features/app-windows";
-import { ShortcutText, useShortcutHandler } from "@/features/shortcuts";
-import {
-  Badge,
-  CommandPalette,
-  CommandPaletteFoot,
-  CommandPaletteGroup,
-  CommandPaletteInput,
-  CommandPaletteItem,
-  CommandPaletteList,
-  CommandPaletteMatch,
-  CommandPalettePreviewHeader,
-  CommandPalettePreviewMedia,
-  CommandPalettePreviewQuote,
-  CommandPaletteSplit,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  cn,
-  IconButton,
-  Kbd,
-  OverflowFadeText,
-  PaneLoading,
-  PropertyList,
-  Separator,
-  Text,
-} from "@misty/ui";
-import {
-  MessageContextPreview,
-  TaskPreview,
-  useArtifactThumbs,
-  useWindowSpace,
-} from "@/features/spaces";
-import { markSlotClass } from "@/desktop/shell/DesktopLayout/styles";
+import { useShortcutHandler } from "@/features/shortcuts";
+import { CommandPalette, Dialog, DialogContent, DialogTitle, Separator, Text } from "@misty/ui";
+import { useWindowSpace } from "@/features/spaces";
 import {
   openWorkspaceRoute,
   openWorkspaceRouteIn,
 } from "@/desktop/shell/DesktopLayout/space_navigation";
-import { markParts, matchScore, type Part } from "@/features/search";
-import { prefixes, readQuery } from "./search_query";
+import { matchScore } from "@/features/search";
+import { SearchControls } from "./SearchControls";
+import { readQuery } from "./search_query";
 import { icon } from "./SearchIcons";
 import { useSearchDialog, useSearchUses } from "./search_store";
-import { searchKinds, type OpenIn, type SearchHit, type SearchKind } from "./search_types";
+import type { OpenIn, SearchHit, SearchKind } from "./search_types";
 import { useSearchHits } from "./UseSearchHits";
 import { useSearchPlaces } from "./search_places";
-import { useNow } from "@/shared/hooks/use_now";
+import { SearchKeys, SearchResults, type HitAction } from "./SearchResults";
+import {
+  useQuickOpenRows,
+  useQuickOpenInteraction,
+  useRecentTabShortcuts,
+  type QuickOpenSource,
+} from "./quick_open";
 import { useScopedSearch } from "@/shared/lib/scoped_search";
 
 const IDLE_QUERY = readQuery("", []);
@@ -88,16 +54,34 @@ function pageKind(path = ""): SearchKind | undefined {
 export function WorkspaceSearch({
   onOpen,
   path,
+  jump,
 }: {
+  jump?: QuickOpenSource;
   onOpen(view: WorkspaceView): void;
   path?: string;
 }) {
   const open = useSearchDialog((state) => state.open);
   const setOpen = useSearchDialog((state) => state.setOpen);
+  useShortcutHandler(
+    "workspace.show_commands",
+    () => {
+      const state = useSearchDialog.getState();
+      if (!state.open) state.setOpen(true, "/");
+    },
+    !open,
+  );
   useShortcutHandler("app.command_palette", () => {
     const state = useSearchDialog.getState();
     state.setOpen(!state.open);
   });
+  useShortcutHandler(
+    "workspace.quick_open",
+    () => {
+      const state = useSearchDialog.getState();
+      if (!state.open) state.setOpen(true, "~");
+    },
+    !!jump,
+  );
   const back = useRef<(() => boolean) | null>(null);
   const scopeNonce = useScopedSearch((state) => state.nonce);
   useEffect(() => {
@@ -117,6 +101,8 @@ export function WorkspaceSearch({
         <DialogTitle className="sr-only">Search</DialogTitle>
         {open ? (
           <SearchBody
+            key={jump?.scope}
+            jump={jump}
             onOpen={onOpen}
             here={pageKind(path)}
             back={back}
@@ -126,42 +112,6 @@ export function WorkspaceSearch({
       </DialogContent>
     </Dialog>
   );
-}
-
-function Hint(props: { className?: string; children: ReactNode }) {
-  return (
-    <Text bare tone="muted" className={props.className}>
-      {props.children}
-    </Text>
-  );
-}
-
-function Keys({ label, keys }: { label: string; keys: string[] }) {
-  return (
-    <Hint>
-      {label}
-      {keys.map((key, index) => (
-        <Kbd key={key} size="micro" className={index ? "ml-0.5" : "ml-1"}>
-          {key}
-        </Kbd>
-      ))}
-    </Hint>
-  );
-}
-
-const prefixNames: Record<string, string> = {
-  "/": "Commands",
-  "#": "This Space",
-  "!": "Messages",
-  "~": "Files",
-};
-
-interface HitAction {
-  id: string;
-  label: string;
-  mark: ReactNode;
-  keys?: string[];
-  run(): void | Promise<void>;
 }
 
 const splits: { place: Exclude<OpenIn, "tab">; label: string; key: string; Icon: LucideIcon }[] = [
@@ -178,77 +128,6 @@ const splitKeys: Record<string, Exclude<OpenIn, "tab">> = {
   ArrowUp: "up",
 };
 
-function Preview({ hit, text }: { hit: SearchHit; text: string }) {
-  const preview = hit.preview;
-  if (preview?.message)
-    return (
-      <MessageContextPreview spaceId={preview.message.spaceId} messageId={preview.message.id} />
-    );
-  if (preview?.task) return <TaskPreview spaceId={preview.task.spaceId} taskId={preview.task.id} />;
-  if (preview?.artifact)
-    return <ArtifactPreview hit={hit} text={text} artifact={preview.artifact} />;
-  return <PreviewDetails hit={hit} text={text} />;
-}
-
-function ArtifactPreview({
-  hit,
-  text,
-  artifact,
-}: {
-  hit: SearchHit;
-  text: string;
-  artifact: Artifact;
-}) {
-  const shown = useMemo(() => [artifact], [artifact]);
-  const picture = useArtifactThumbs(shown)[artifact.id];
-  if (picture)
-    return (
-      <CommandPalettePreviewMedia>
-        <img src={picture} alt={artifact.name} draggable={false} />
-      </CommandPalettePreviewMedia>
-    );
-  return <PreviewDetails hit={hit} text={text} />;
-}
-
-function PreviewDetails({ hit, text }: { hit: SearchHit; text: string }) {
-  const preview = hit.preview;
-  const quote = preview?.quote ?? hit.excerpt;
-  const facts = (preview?.facts ?? []).filter((fact) => fact.value);
-  return (
-    <>
-      <CommandPalettePreviewHeader
-        mark={hit.icon}
-        title={text ? <Marked parts={markParts(hit.title, text)} /> : hit.title}
-      />
-      {quote?.length ? (
-        <CommandPalettePreviewQuote>
-          <Marked parts={quote} />
-        </CommandPalettePreviewQuote>
-      ) : null}
-      {facts.length ? (
-        <PropertyList
-          layout="info"
-          items={facts.map((fact) => ({ label: fact.label, value: fact.value }))}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function Marked({ parts }: { parts: Part[] }) {
-  return (
-    <>
-      {parts.map((part, index) =>
-        part.marked ? (
-          <CommandPaletteMatch key={index}>{part.text}</CommandPaletteMatch>
-        ) : (
-          <span key={index}>{part.text}</span>
-        ),
-      )}
-    </>
-  );
-}
-
 function grouped(hits: SearchHit[], kind: SearchKind, typed: boolean) {
   const groups = new Map<string, SearchHit[]>();
   const cap = kind === "all" ? (typed ? 4 : 5) : 40;
@@ -257,28 +136,31 @@ function grouped(hits: SearchHit[], kind: SearchKind, typed: boolean) {
     const heading =
       typed && index === 0 && kind === "all"
         ? "Top hit"
-        : !typed && hit.group !== "Actions" && kind !== "commands"
+        : !typed && hit.group !== "Actions" && kind !== "commands" && hit.kind !== "workspaces"
           ? "Recents"
           : hit.group;
     const list = groups.get(heading) ?? [];
-    if (list.length < (heading === "Actions" ? 6 : cap)) list.push(hit);
+    if (!typed && kind === "all" && hit.group === "Open tabs") {
+      if (list.length < 9) list.push({ ...hit, shortcutId: "workspace.tab_" + (list.length + 1) });
+    } else if (list.length < (heading === "Actions" ? 6 : cap)) list.push(hit);
     groups.set(heading, list);
   }
   return [...groups];
 }
 
 function SearchBody({
+  jump,
   onOpen,
   here,
   back,
-  close,
+  close: dismiss,
 }: {
   onOpen(view: WorkspaceView): void;
+  jump?: QuickOpenSource;
   here?: SearchKind;
   back: RefObject<(() => boolean) | null>;
   close(): void;
 }) {
-  const now = useNow();
   const initial = useSearchDialog((state) => state.initial);
   const [raw, setRaw] = useState(initial);
   const [running, setRunning] = useState("");
@@ -291,10 +173,15 @@ function SearchBody({
       readQuery(
         raw,
         agents.filter((agent) => agent.enabled || agent.system_managed),
+        !!jump,
       ),
-    [raw, agents],
+    [raw, agents, jump],
   );
   const scope = useSearchDialog((state) => state.scope);
+  const interaction = useQuickOpenInteraction(scope);
+  const close = () => {
+    if (interaction.current()) dismiss();
+  };
   const [scopeVersion, setScopeVersion] = useState(0);
   useEffect(() => scope?.subscribe?.(() => setScopeVersion((version) => version + 1)), [scope]);
   const text = scope ? raw.trim() : query.text;
@@ -302,17 +189,24 @@ function SearchBody({
   const typed = text.length > 0;
   const newTab = useSearchDialog((state) => state.newTab);
   const openRoute = useCallback(
-    (route: string) =>
-      newTab ? openWorkspaceRouteIn(route, "tab", onOpen) : openWorkspaceRoute(route, onOpen),
-    [newTab, onOpen],
+    (route: string) => {
+      if (!interaction.current()) return;
+      if (newTab) openWorkspaceRouteIn(route, "tab", onOpen);
+      else openWorkspaceRoute(route, onOpen);
+    },
+    [newTab, onOpen, interaction],
   );
   const openTab = useCallback(
-    (route: string) => openWorkspaceRouteIn(route, "tab", onOpen),
-    [onOpen],
+    (route: string) => {
+      if (interaction.current()) openWorkspaceRouteIn(route, "tab", onOpen);
+    },
+    [onOpen, interaction],
   );
   const openIn = useCallback(
-    (route: string, place: OpenIn) => openWorkspaceRouteIn(route, place, onOpen),
-    [onOpen],
+    (route: string, place: OpenIn) => {
+      if (interaction.current()) openWorkspaceRouteIn(route, place, onOpen);
+    },
+    [onOpen, interaction],
   );
   const [active, setActive] = useState("");
   const [acting, setActing] = useState<SearchHit | null>(null);
@@ -321,9 +215,22 @@ function SearchBody({
   const places = useSearchPlaces(onOpen, newTab);
   const space = useWindowSpace();
   const launching = !scope && !typed && !query.kind;
+  const quickOnly = kind === "workspaces";
+  const activate = useCallback(
+    (view: WorkspaceView) => (newTab ? openTab(view.route) : onOpen(view)),
+    [newTab, openTab, onOpen],
+  );
+  const quickHits = useQuickOpenRows(
+    !scope && !query.ask && (quickOnly || kind === "all") ? jump : undefined,
+    text,
+    activate,
+    openRoute,
+    openIn,
+  );
   const everything = useSearchHits({
-    enabled: !scope,
-    query: scope ? IDLE_QUERY : query,
+    enabled: !scope && !quickOnly,
+    quickHits: quickOnly ? undefined : quickHits,
+    query: scope || quickOnly ? IDLE_QUERY : query,
     kind: scope ? "all" : kind,
     here,
     openRoute,
@@ -345,8 +252,18 @@ function SearchBody({
       open: hit.open,
     }));
   }, [scope, scopeVersion, text]);
-  const hits = scopedHits ?? everything.hits;
-  const waiting = scopedHits ? false : everything.waiting;
+  const localFiles = useWorkspaceFiles(!scope && kind === "files" ? jump : undefined, text);
+  const hits = useMemo(
+    () =>
+      scopedHits ??
+      (quickOnly
+        ? quickHits
+        : localFiles.hits.length
+          ? [...localFiles.hits, ...everything.hits]
+          : everything.hits),
+    [scopedHits, quickOnly, quickHits, localFiles.hits, everything.hits],
+  );
+  const waiting = scopedHits || quickOnly ? false : everything.waiting || localFiles.waiting;
   const groups = useMemo(
     () =>
       scope
@@ -358,14 +275,15 @@ function SearchBody({
   );
 
   const run = async (hit: SearchHit) => {
-    if (running) return;
-    useSearchUses.getState().note(hit.id, text);
+    if (running || !interaction.current()) return;
+    if (!hit.localOnly && hit.kind !== "workspaces") useSearchUses.getState().note(hit.id, text);
     setError("");
     let result: void | Promise<void>;
     try {
       result = hit.open();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      if (interaction.current())
+        setError(reason instanceof Error ? reason.message : String(reason));
       return;
     }
     if (!(result instanceof Promise)) {
@@ -377,20 +295,27 @@ function SearchBody({
       await result;
       close();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "That didn’t go through. Try again.");
+      if (interaction.current())
+        setError(reason instanceof Error ? reason.message : "That didn’t go through. Try again.");
     } finally {
-      setRunning("");
+      if (interaction.current()) setRunning("");
     }
   };
   const shown = groups.flatMap(([, list]) => list);
+  useRecentTabShortcuts(
+    !!jump,
+    !acting && launching ? shown.filter((hit) => hit.group === "Open tabs") : [],
+    run,
+  );
   const current = shown.find((hit) => hit.id.toLowerCase() === active.toLowerCase()) ?? shown[0];
   const defaultAgent = useMemo(
     () => defaultAgentOf(agents) ?? agents.find((agent) => agent.enabled),
     [agents],
   );
   const openHitIn = (hit: SearchHit, place: OpenIn) => {
+    if (running || !interaction.current()) return;
     if (!hit.openIn) return void run(hit);
-    useSearchUses.getState().note(hit.id, text);
+    if (!hit.localOnly && hit.kind !== "workspaces") useSearchUses.getState().note(hit.id, text);
     hit.openIn(place);
     close();
   };
@@ -424,7 +349,7 @@ function SearchBody({
           close();
         },
       });
-    if (defaultAgent && !hit.id.startsWith("action:"))
+    if (!hit.localOnly && defaultAgent && !hit.id.startsWith("action:"))
       list.push({
         id: "ask",
         label: `Ask ${defaultAgent.name} about it`,
@@ -479,28 +404,10 @@ function SearchBody({
     try {
       await action.run();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "That didn’t go through. Try again.");
+      if (interaction.current())
+        setError(reason instanceof Error ? reason.message : "That didn’t go through. Try again.");
     }
   };
-  const togglePrefix = (prefix: string) => {
-    const trimmed = raw.trimStart();
-    if (trimmed.startsWith(prefix)) {
-      setRaw(trimmed.slice(prefix.length).trimStart());
-    } else {
-      const stripped = Object.keys(prefixes).some((key) => trimmed.startsWith(key))
-        ? trimmed.slice(1).trimStart()
-        : trimmed.startsWith("@")
-          ? trimmed.slice(1).trimStart()
-          : trimmed;
-      setRaw(stripped ? `${prefix}${stripped}` : prefix);
-    }
-    setError("");
-  };
-  const activePrefix = useMemo(() => {
-    const trimmed = raw.trimStart();
-    if (trimmed.startsWith("@")) return "@";
-    return Object.keys(prefixes).find((key) => trimmed.startsWith(key)) ?? null;
-  }, [raw]);
   const previewed = acting ?? (typed || scope ? current : undefined);
   return (
     <CommandPalette
@@ -539,242 +446,37 @@ function SearchBody({
         }
       }}
     >
-      <div className="flex min-w-0 items-center">
-        {!acting && !scope ? (
-          <Search
-            className="ml-4 size-4 shrink-0 text-cream-muted"
-            aria-hidden="true"
-          />
-        ) : null}
-        {acting ? (
-          <span className="flex max-w-1/2 min-w-0 flex-none items-center gap-0.5 pt-1 pl-4">
-            <Badge variant="outline" className="min-w-0">
-              <OverflowFadeText>{acting.title}</OverflowFadeText>
-            </Badge>
-            <IconButton label="Back to results" onClick={stopActing}>
-              <X />
-            </IconButton>
-          </span>
-        ) : scope ? (
-          <span className="flex flex-none items-center gap-0.5 pt-1 pl-4">
-            <Badge variant="outline">{scope.label}</Badge>
-            <IconButton
-              label="Search everything"
-              onClick={() => useSearchDialog.getState().clearScope()}
-            >
-              <X />
-            </IconButton>
-          </span>
-        ) : null}
-        <CommandPaletteInput
-          className={cn("misty-search-input py-3.5 pr-14", scope || acting ? "pl-2" : "pl-2.5")}
-          placeholder={
-            acting
-              ? splitting
-                ? "Pick where it opens"
-                : "Search actions"
-              : scope
-                ? scope.placeholder
-                : kind === "all"
-                  ? "Search anything"
-                  : (searchKinds.find((item) => item.id === kind)?.placeholder ?? "Search")
-          }
-          value={acting ? actionText : raw}
-          onValueChange={(value) => {
-            if (acting) setActionText(value);
-            else setRaw(value);
-            setError("");
-          }}
-          onKeyDown={(event) => {
-            if (scope && !raw && event.key === "Backspace") {
-              event.preventDefault();
-              useSearchDialog.getState().clearScope();
-            }
-          }}
-          autoFocus
-        />
-      </div>
-      {!acting && !scope ? (
-        <>
-          <Separator />
-          <div className="flex items-center gap-1.5 overflow-x-auto px-4 py-2 whitespace-nowrap">
-            {(
-              [
-                ["@", "Agents"],
-                ...Object.keys(prefixes).map((key) => [key, prefixNames[key]] as const),
-              ] as const
-            ).map(([key, label]) => {
-              const selected = activePrefix === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => togglePrefix(key)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-caption transition-colors",
-                    selected
-                      ? "border-cream-bright bg-row-hover text-cream-bright"
-                      : "border-charcoal-border text-cream-muted hover:bg-row-hover hover:text-cream-bright",
-                  )}
-                >
-                  <span className="font-mono opacity-75">{key}</span>
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      ) : null}
-      <Separator />
-      <CommandPaletteSplit
-        preview={previewed ? <Preview hit={previewed} text={acting ? "" : text} /> : undefined}
-      >
-        <CommandPaletteList className="min-h-0 px-2 pt-1.5 pb-2">
-          {acting ? (
-            <CommandPaletteGroup>
-              {actions.map((action) => (
-                <CommandPaletteItem
-                  key={action.id}
-                  value={`action-${action.id}`}
-                  onSelect={() => void doAction(action)}
-                >
-                  <Text bare tone="muted" className={markSlotClass}>
-                    {action.mark}
-                  </Text>
-                  <OverflowFadeText className="min-w-0 flex-1">{action.label}</OverflowFadeText>
-                  {action.keys ? (
-                    <Text bare tone="muted" className="flex flex-none gap-0.5">
-                      {action.keys.map((key) => (
-                        <Kbd key={key} size="micro">
-                          {key}
-                        </Kbd>
-                      ))}
-                    </Text>
-                  ) : null}
-                </CommandPaletteItem>
-              ))}
-            </CommandPaletteGroup>
-          ) : null}
-          {acting ? null : !hits.length && !waiting && (typed || (!scope && !launching)) ? (
-            <Text
-              wrap
-              as="div"
-              size="meta"
-              tone="muted"
-              className="px-3 py-7 text-center leading-(--text-body--line-height)"
-            >
-              {typed ? `Nothing matches “${text}”` : "Nothing here yet"}
-            </Text>
-          ) : null}
-          {launching && !acting ? (
-            <CommandPaletteGroup forceMount aria-label="Apps" className="mb-1.5">
-              <Text
-                as="div"
-                bare
-                size="caption"
-                tone="muted"
-                className="px-2.5 pt-1 pb-1 font-medium"
-              >
-                Jump to
-              </Text>
-              <div
-                className="grid grid-cols-2 gap-1 px-1 pb-1 sm:grid-cols-4"
-                role="group"
-                aria-label="Apps"
-              >
-                {places.map((place) => {
-                  const PlaceIcon = place.icon;
-                  return (
-                    <button
-                      key={place.id}
-                      type="button"
-                      onClick={() => {
-                        useSearchUses.getState().note(`place:${place.id}`);
-                        close();
-                        place.open();
-                      }}
-                      className="flex items-center gap-2 rounded-lg border border-charcoal-border px-2.5 py-2 text-left text-control text-cream transition-colors hover:bg-row-hover hover:text-cream-bright"
-                    >
-                      <PlaceIcon className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />
-                      <span className="truncate">{place.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </CommandPaletteGroup>
-          ) : null}
-          {acting
-            ? null
-            : groups.map(([heading, list]) => (
-                <CommandPaletteGroup key={heading} className="mb-1">
-                  <Text
-                    as="div"
-                    bare
-                    size="caption"
-                    tone="muted"
-                    className="px-2.5 pt-1.5 pb-1 font-medium"
-                  >
-                    {heading}
-                  </Text>
-                  {list.map((hit) => (
-                    <CommandPaletteItem
-                      key={hit.id}
-                      value={hit.id}
-                      className={cn("misty-search-item", running === hit.id && "opacity-60")}
-                      twoLines={Boolean(hit.excerpt?.length)}
-                      data-running={running === hit.id ? "true" : undefined}
-                      onSelect={() => void run(hit)}
-                    >
-                      <Text
-                        bare
-                        tone="muted"
-                        className={cn(markSlotClass, "[&>span]:text-control [&>span]:leading-none")}
-                      >
-                        {hit.icon}
-                      </Text>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <OverflowFadeText className="misty-search-title">
-                          {typed ? <Marked parts={markParts(hit.title, text)} /> : hit.title}
-                        </OverflowFadeText>
-                        {hit.excerpt?.length ? (
-                          <Text
-                            size="caption"
-                            tone="muted"
-                            className="misty-search-excerpt leading-(--text-body--line-height)"
-                          >
-                            <Marked parts={hit.excerpt} />
-                          </Text>
-                        ) : null}
-                      </span>
-                      {hit.shortcutId ? (
-                        <Text bare tone="muted" className="contents">
-                          <ShortcutText
-                            commandId={hit.shortcutId}
-                            className="flex-none text-caption"
-                          />
-                        </Text>
-                      ) : hit.detail || hit.updatedAt ? (
-                        <span className="flex max-w-2/5 min-w-0 items-center gap-2">
-                          {hit.detail ? (
-                            <Text size="caption" tone="muted" className="min-w-0">
-                              {hit.detail}
-                            </Text>
-                          ) : null}
-                          {hit.updatedAt ? (
-                            <Text size="caption" tone="muted" className="flex-none">
-                              {shortAgo(hit.updatedAt, now)}
-                            </Text>
-                          ) : null}
-                        </span>
-                      ) : null}
-                    </CommandPaletteItem>
-                  ))}
-                </CommandPaletteGroup>
-              ))}
-          {waiting && !acting ? <PaneLoading label="Searching" inline /> : null}
-        </CommandPaletteList>
-      </CommandPaletteSplit>
+      <SearchControls
+        kind={kind}
+        scope={scope}
+        acting={acting}
+        splitting={!!splitting}
+        raw={raw}
+        actionText={actionText}
+        stopActing={stopActing}
+        workbench={!!jump}
+        onChange={(value) => {
+          if (acting) setActionText(value);
+          else setRaw(value);
+          setError("");
+        }}
+      />
+      <SearchResults
+        previewed={previewed}
+        text={text}
+        acting={!!acting}
+        actions={actions}
+        doAction={doAction}
+        empty={!hits.length && !waiting && (typed || (!scope && !launching))}
+        typed={typed}
+        launching={launching}
+        places={places}
+        groups={groups}
+        running={running}
+        run={run}
+        waiting={waiting}
+        close={close}
+      />
       {error ? (
         <>
           <Separator />
@@ -791,31 +493,7 @@ function SearchBody({
         </>
       ) : null}
       <Separator />
-      {acting ? (
-        <CommandPaletteFoot end={<Keys label="Back" keys={["esc"]} />}>
-          {splitting ? (
-            <Keys label="Split" keys={["←", "→", "↑", "↓"]} />
-          ) : (
-            <Keys label="Run" keys={["↵"]} />
-          )}
-        </CommandPaletteFoot>
-      ) : current ? (
-        <CommandPaletteFoot end={<Keys label="Actions" keys={["⇥"]} />}>
-          <Keys label="Navigate" keys={["↑", "↓"]} />
-          <Keys label="Open" keys={["↵"]} />
-          {current.openIn ? (
-            <>
-              <Keys label="New tab" keys={["⌘", "↵"]} />
-              <Keys label="Split" keys={["⌥", "↵"]} />
-            </>
-          ) : null}
-        </CommandPaletteFoot>
-      ) : (
-        <CommandPaletteFoot end={<Keys label="Close" keys={["esc"]} />}>
-          <Keys label="Navigate" keys={["↑", "↓"]} />
-          <Keys label="Open" keys={["↵"]} />
-        </CommandPaletteFoot>
-      )}
+      <SearchKeys acting={!!acting} splitting={!!splitting} current={current} />
     </CommandPalette>
   );
 }

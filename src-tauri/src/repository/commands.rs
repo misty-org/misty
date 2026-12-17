@@ -35,7 +35,7 @@ fn checked_thread(thread: &str) -> Result<&str, String> {
         .ok_or_else(|| "That thread can't have a folder.".to_string())
 }
 
-fn protected(state: &MistyRuntime) -> Vec<PathBuf> {
+pub(crate) fn protected(state: &MistyRuntime) -> Vec<PathBuf> {
     let db = state.environment.store();
     let mut folders = vec![state.environment.misty_dir()];
     if let Some(data) = db.path().parent().and_then(|parent| parent.parent()) {
@@ -119,10 +119,18 @@ pub async fn repository_clone(
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
     account: String,
-    url: String,
+    url: Option<String>,
+    workbench: Option<super::project_checkout::Request>,
 ) -> Result<Option<RepositoryClone>, String> {
     person_window(&webview)?;
     let account = checked_account(&account)?.to_owned();
+    if let Some(project) = workbench {
+        if url.is_some() {
+            return Err("Choose one repository.".into());
+        }
+        return super::project_checkout::pick(&webview, &state, account, project).await;
+    }
+    let url = url.ok_or("Choose a repository.")?;
     let url = remote::checked_url(&url)?;
     let name =
         remote::repository_name(&url).ok_or("Misty can't name a folder after that repository.")?;

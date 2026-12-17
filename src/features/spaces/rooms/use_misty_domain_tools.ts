@@ -9,7 +9,8 @@ import {
 } from "@misty/sdk";
 import { notify } from "@misty/ui";
 import type { LocalToolHandler } from "@/features/agents";
-import { resolveAPIBase } from "@/api/deployment/api";
+import { httpRequest } from "@/api/client/http";
+import { resolveRequiredAPIBase } from "@/api/client/request";
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { invoke } from "@/native";
 import {
@@ -27,6 +28,7 @@ import {
   writeDevicePreference,
 } from "@/features/settings/preference_access";
 import { openRouteEvent } from "@/shared/lib/open_route";
+import { draftForRun } from "@/features/spaces/chat/mcp_message_draft";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { agentOfRun } from "@/features/spaces/apps/app_agents";
@@ -40,6 +42,7 @@ import { runCanvasAction } from "@/features/spaces/canvas/use_canvas_tools";
 import { runWhiteboardAction } from "@/features/spaces/whiteboard/use_whiteboard_tools";
 import { createDocsEditorHandler, createSlidesEditorHandler } from "./office_collab";
 import { createSheetsEditorHandler } from "./office_sheets_editor";
+import { checkDomainOwner } from "./misty_domain_owner";
 import { roomKinds, roomPath } from "./room_kinds";
 
 export type StatusControl = (patch: Record<string, unknown>) => Promise<unknown>;
@@ -244,26 +247,40 @@ const appControl = createAppControlHost();
 export function useMistyDomainTools(spaceId: string | undefined) {
   useEffect(() => {
     if (!spaceId) return undefined;
+    const lifetime = new AbortController();
     const stopServing = serveAppTools();
     const defs = router.tools();
     const handlers: Record<string, LocalToolHandler> = {};
 
     for (const def of defs) {
-      handlers[`app.misty.${def.name}`] = async ({ input, runId }) => {
+      handlers[`app.misty.${def.name}`] = async ({ input, runId, signal }) => {
+        const action = typeof input.action === "string" ? input.action.trim() : "";
+        const draftMessage = def.name === "spaces" && action === "message_send"
+          ? draftForRun(runId, spaceId, signal, lifetime.signal)
+          : undefined;
+        const current = await checkDomainOwner(runId, spaceId, signal, lifetime.signal);
         const agent = await agentOfRun(runId).catch(() => null);
-        const apiBase = await resolveAPIBase();
+        const apiBase = await resolveRequiredAPIBase();
+        current();
         const clients = createDirectSpaceClients({
           server: apiBase,
           spaceId,
-          token: async (opts) =>
-            invoke<string>("auth_room_ticket", { apiBase, fresh: opts?.fresh === true }),
-          headers: readDeviceHeaders,
+          fetch: (...args) => {
+            current();
+            return httpRequest(...args);
+          },
+          headers: () => {
+            current();
+            return readDeviceHeaders();
+          },
         });
         const hub = agent ? await hubRunContext(spaceId, agent.id, def.name, input) : null;
+        current();
         return router.call(def.name, input, {
           ...(hub ? { orchestrator: hub } : {}),
           spaceId,
           agent,
+          draftMessage,
           clients,
           app: appControl,
           editors: {
@@ -290,6 +307,7 @@ export function useMistyDomainTools(spaceId: string | undefined) {
     }).catch(() => undefined);
 
     return () => {
+      lifetime.abort();
       unregisterStandbyTools(Object.keys(handlers));
       void invoke("space_app_tools_standby", { appId: "misty", spaceId, tools: [] }).catch(
         () => undefined,

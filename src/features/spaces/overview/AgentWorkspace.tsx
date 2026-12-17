@@ -64,11 +64,7 @@ function DirectoryRow({
       <Text size="meta" tone="muted" className="max-w-1/3">
         {engineLabel(engine)}
       </Text>
-      <Icon
-        className="size-3.5 shrink-0 text-cream-muted"
-        role="img"
-        aria-label={isPublic ? "Public" : "Private"}
-      />
+      <Icon className="shrink-0" role="img" aria-label={isPublic ? "Public" : "Private"} />
     </Pressable>
   );
 }
@@ -192,6 +188,7 @@ export function AgentWorkspace({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 px-2.5 py-3.5">
           <SearchField
+            findScope="page"
             aria-label="Search agents"
             placeholder="Search"
             containerClassName="mx-1 shrink-0"

@@ -304,9 +304,28 @@ async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
     };
     assert_eq!(
         family_with(&child, lookup).await,
-        ["child", "p1", "p2", "p3"]
+        ["child", "p1", "p2", "p3", "p4"]
     );
-    assert_eq!(*asked.lock().unwrap(), ["p1", "p2", "p3"]);
+    assert_eq!(*asked.lock().unwrap(), ["p1", "p2", "p3", "p4"]);
+    let (_directory, db) = store();
+    let family = ["child", "p1", "p2", "p3", "p4"].map(str::to_owned);
+    let request = |depth: usize| {
+        RunFacts::of_request("child", &json!({
+            "engine": {"id":"codex", "nested_worker_max_depth":depth},
+            "parent_run_id":"p1"
+        }))
+    };
+    let decide_depth = |depth, members| judge(
+        &db,
+        &request(depth),
+        &family[..members],
+        "agent.delegate",
+        json!({"tasks":[{"goal":"compare"}],"browser":false,"nested_worker_max_depth":99}),
+    );
+    assert!(matches!(decide_depth(1, 2), Judged::Refused(_)));
+    assert!(matches!(decide_depth(2, 2), Judged::Ask(..)));
+    assert!(matches!(decide_depth(4, 4), Judged::Ask(..)));
+    assert!(matches!(decide_depth(99, 5), Judged::Refused(_)));
     let alone = RunFacts {
         run_id: "alone".into(),
         ..RunFacts::default()
@@ -335,4 +354,30 @@ async fn a_family_loop_stops_at_a_run_already_counted() {
         }
     };
     assert_eq!(family_with(&child, lookup).await, ["a", "b"]);
+}
+
+#[test]
+fn channel_memory_actions_obey_plan_mode_and_deletion_requires_confirmation() {
+    let (_directory, store) = store();
+    let memory = |facts: &RunFacts, action: &str| {
+        judge(
+            &store,
+            facts,
+            &runs(),
+            "app.misty.memory",
+            json!({ "action": action, "channelId": "ch", "name": "notes.md" }),
+        )
+    };
+    let planning = facts(true, true, true);
+    for action in ["list", "read", "channel_list", "channel_read", " channel_read "] {
+        runs_with(memory(&planning, action));
+    }
+    for action in ["write", "delete", "channel_write", "channel_delete"] {
+        assert_eq!(refused_code(memory(&planning, action)), "plan_mode");
+    }
+    for action in ["delete", "channel_delete", " channel_delete ", "\u{feff}delete"] {
+        assert_eq!(asked(memory(&facts(true, true, false), action)).0, "delete");
+    }
+    asked(memory(&asking(), "channel_write"));
+    runs_with(memory(&auto(), "channel_write"));
 }

@@ -81,6 +81,24 @@ describe("terminal tabs", () => {
     expect(useTerminalStore.getState().tabsByChat[CHAT]).toBeUndefined();
   });
 
+  it("keeps the surviving shell when closing a split's original pane", () => {
+    const store = useTerminalStore.getState();
+    const first = store.newTab(CHAT, FOLDER);
+    const second = store.splitTab(CHAT, first, "horizontal");
+    expect(terminalsInTabs(useTerminalStore.getState().tabsByChat)).toEqual(
+      new Set([first, second]),
+    );
+    store.closePane(CHAT, first, first);
+    expect(close).toHaveBeenCalledExactlyOnceWith(first);
+    expect(terminalsInTabs(useTerminalStore.getState().tabsByChat)).toEqual(new Set([second]));
+    store.reopenTab("another-chat", second!, FOLDER);
+    expect(useTerminalStore.getState().tabsByChat["another-chat"]).toBeUndefined();
+    store.closeTab("another-chat", second!);
+    expect(close).toHaveBeenCalledTimes(1);
+    store.closeChat(CHAT);
+    expect(close).toHaveBeenLastCalledWith(second);
+  });
+
   it("names tabs by their own title or their place", () => {
     expect(terminalTabTitle({}, 1)).toBe("Terminal 2");
     expect(terminalTabTitle({ title: "Server" }, 1)).toBe("Server");

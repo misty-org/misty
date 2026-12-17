@@ -8,7 +8,6 @@ export default defineConfig({
       allow: [
         process.cwd(),
         new URL("../../misty-ui", import.meta.url).pathname,
-        new URL("../../misty-sdk", import.meta.url).pathname,
       ],
     },
   },
@@ -33,22 +32,7 @@ export default defineConfig({
     alias: [
       { find: "@", replacement: new URL("../src", import.meta.url).pathname },
       { find: /^@canvas-engine\//, replacement: `${new URL("../packages/canvas", import.meta.url).pathname}/` },
-      {
-        find: /^@misty\/sdk$/,
-        replacement: new URL("../../misty-sdk/packages/sdk/src/index.ts", import.meta.url).pathname,
-      },
-      {
-        find: /^@misty\/sdk\/mcp-apps$/,
-        replacement: new URL("../../misty-sdk/packages/sdk/src/mcp_apps.ts", import.meta.url).pathname,
-      },
-      {
-        find: /^@misty\/sdk\/text\/tiptap$/,
-        replacement: new URL("../../misty-sdk/packages/sdk/src/text/tiptap.ts", import.meta.url).pathname,
-      },
-      {
-        find: /^@misty\/sdk\/(text|canvas|table|timeline)$/,
-        replacement: new URL("../../misty-sdk/packages/sdk/src", import.meta.url).pathname + "/$1/index.ts",
-      },
+      { find: /^@plugin-protocol\//, replacement: `${new URL("../packages/plugin-protocol", import.meta.url).pathname}/` },
     ],
   },
   test: {
@@ -60,7 +44,7 @@ export default defineConfig({
       ? Math.max(1, Math.floor(availableParallelism() / 2))
       : Math.max(1, Math.min(10, availableParallelism() - 3)),
     testTimeout: 15_000,
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "packages/plugin-protocol/**/*.test.ts"],
     restoreMocks: true,
     setupFiles: ["./src/tests/setup.ts"],
     coverage: {
@@ -74,7 +58,6 @@ export default defineConfig({
         "**/tests/**",
         "**/test/**",
         "**/misty-ui/**",
-        "**/misty-sdk/**",
       ],
     },
   },

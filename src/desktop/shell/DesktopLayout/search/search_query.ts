@@ -13,8 +13,15 @@ export const prefixes: Record<string, SearchKind> = {
   "~": "files",
 };
 
-export function readQuery(raw: string, agents: { id: string; name: string }[]): SearchQuery {
+export const jumpPrefix = "w:";
+export function readQuery(
+  raw: string,
+  agents: { id: string; name: string }[],
+  workbench = false,
+): SearchQuery {
   const typed = raw.trimStart();
+  if (workbench && typed.startsWith(jumpPrefix))
+    return { kind: "workspaces", text: typed.slice(jumpPrefix.length).trim() };
   const first = typed[0];
   const narrowed = first ? prefixes[first] : undefined;
   if (narrowed) return { text: typed.slice(1).trim(), kind: narrowed };

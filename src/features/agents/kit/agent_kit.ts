@@ -42,6 +42,7 @@ export const engineNames: Record<string, string> = {
   codex: "Codex",
   grok: "Grok",
   agy: "Antigravity",
+  gemini: "Gemini CLI",
 };
 
 export type ComputerKit = Record<KitKind, KitItem[]>;
@@ -108,7 +109,7 @@ export function useComputerKit(): ComputerKit | null {
   return kit;
 }
 
-const mistyServes = ["claude", "codex", "grok", "agy"];
+const mistyServes = ["claude", "codex", "grok", "agy", "gemini"];
 
 const undetectable: KitKind[] = ["connectors"];
 

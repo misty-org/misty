@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime_extras";
 import { readAPISessionGeneration } from "@/api/client";
 import { socialAPI, type Friends, type Direct } from "./social_api";
+import { pruneDirectDrafts } from "./use_direct_draft";
 
 interface Directory {
   owner: string;
@@ -16,6 +17,7 @@ let pending: AbortController | undefined;
 export function resetDirectory(owner = "") {
   pending?.abort();
   pending = undefined;
+  pruneDirectDrafts();
   useDirectory.setState({ owner, revision: 0 }, true);
 }
 export async function refreshDirectory() {
@@ -38,6 +40,7 @@ export async function refreshDirectory() {
       !rooms.conversations.every((dm) => Array.isArray(dm?.members))
     )
       throw new Error("Messages unavailable");
+    pruneDirectDrafts(rooms.conversations);
     useDirectory.setState((state) => ({
       friends,
       conversations: rooms.conversations,

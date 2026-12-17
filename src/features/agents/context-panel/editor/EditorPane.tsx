@@ -6,10 +6,15 @@ import { EditorSelection, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, PaneLoading, Text } from "@misty/ui";
+import { Button, PaneLoading, Text, WorkspaceHtmlPreview } from "@misty/ui";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import type { FileContent } from "@/features/agents/context-panel/files/files_api";
 import { fileName, useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { useWorkspaceViewFocused } from "@/features/app-windows";
+import { usePluginSyntax } from "@/shared/lib/editor_syntax";
+import { useEditorReveal } from "./editor_reveal";
+import { editorSyntax } from "./plugin_syntax";
+import { editorBinding, useEditorScope, privateEditorKey, privateOrHandled } from "./editor_scope";
 import { useEditorWordWrap } from "./editor_settings";
 import { FilePreviewPane } from "./FilePreviewPane";
 import {
@@ -29,7 +34,8 @@ import {
   opensInPreview,
   type EditorViewMode,
 } from "./editor_view_mode";
-import { useEditorReveal } from "./editor_reveal";
+import { useEditorNavigation, type WorkspaceEditorBinding } from "./workspace_editor_navigation";
+import { WorkspaceEditorCommands } from "./WorkspaceEditorCommands";
 import {
   BASIC_SETUP,
   editorFrameClass,
@@ -74,35 +80,65 @@ export default function EditorPane({ path }: { path: string }) {
   );
 }
 
-function FileEditor({
-  path,
+export type { WorkspaceEditorBinding } from "./workspace_editor_navigation";
+
+export function FileEditor({
+  workspace: input,
+  path: filePath,
   content,
   wordWrap,
   onToggleWordWrap,
 }: {
+  workspace?: WorkspaceEditorBinding;
   path: string;
   content: FileContent;
   wordWrap: boolean;
   onToggleWordWrap(): void;
 }) {
+  const workspace = editorBinding(input);
+  const privateBuffer = !!workspace?.privateBuffer;
+  const path = privateBuffer ? fileName(filePath) : filePath;
   const setFileDirty = useFilesStore((state) => state.setFileDirty);
   const saveFile = useFilesStore((state) => state.saveFile);
-  const isActiveTab = useFilesStore((state) => state.activeFilePath === path);
+  const focused = useWorkspaceViewFocused();
+  const activeFile = useFilesStore((state) => state.activeFilePath === path);
+  const isActiveTab = workspace ? focused : activeFile;
   const editorRef = useRef<EditorView | null>(null);
 
   const name = fileName(path);
+  const syntax = usePluginSyntax(privateBuffer ? "" : name);
+  const pluginLanguage = useMemo(
+    () =>
+      !privateBuffer && syntax && !LanguageDescription.matchFilename(languages, name)
+        ? editorSyntax(syntax)
+        : [],
+    [name, syntax, privateBuffer],
+  );
   const isMarkdown = isMarkdownFile(name);
   const isHtml = isHtmlFile(name);
-  const canPreview = canPreviewFile(name);
+  // Workspace HTML always uses the current local buffer, never chat file transport.
+  const markdown = isMarkdown ? workspace?.markdown : undefined;
+  const html = isHtml && !content.truncated ? workspace?.html : undefined;
+  const preview = markdown ?? html;
+  const canPreview = workspace ? !!preview : canPreviewFile(name);
 
   const startText = content.text ?? "";
-  const [draft, setDraft] = useState(startText);
-  const [savedText, setSavedText] = useState(startText);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<EditorViewMode>(
-    canPreview && opensInPreview(name) ? "preview" : "edit",
+  const [chatDraft, setDraft] = useState(startText);
+  const [chatSaved, setSavedText] = useState(startText);
+  const [chatSaving, setSaving] = useState(false);
+  const [chatError, setSaveError] = useState<string | null>(null);
+  const draft = workspace?.text ?? chatDraft;
+  const savedText = workspace?.saved ?? chatSaved;
+  const saving = workspace?.saving ?? chatSaving;
+  const saveError = workspace?.error ?? chatError;
+  const [chatViewMode, setViewMode] = useState<EditorViewMode>(
+    canPreview &&
+      opensInPreview(name) &&
+      (workspace || useEditorReveal.getState().target?.path !== path)
+      ? "preview"
+      : "edit",
   );
+  const viewMode = workspace ? (preview?.shown ? "preview" : "edit") : chatViewMode;
   const [previewReloadKey, setPreviewReloadKey] = useState(0);
   const [previewSearchOpen, setPreviewSearchOpen] = useState(false);
   const [languageExtension, setLanguageExtension] = useState<Extension[]>([]);
@@ -117,18 +153,12 @@ function FileEditor({
   });
   const searchOpenRef = useRef(false);
   const navigateRef = useRef<((direction: EditorSearchDirection) => void) | null>(null);
-  const revealTarget = useEditorReveal((state) => state.target);
-  useEffect(() => {
-    if (!editorView || !revealTarget || revealTarget.path !== path) return;
-    const doc = editorView.state.doc;
-    const line = doc.line(Math.min(Math.max(1, revealTarget.line), doc.lines));
-    editorView.dispatch({
-      selection: { anchor: line.from },
-      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
-    });
-    editorView.focus();
-    useEditorReveal.getState().clear();
-  }, [editorView, revealTarget, path]);
+  useEditorNavigation(
+    viewMode === "edit" ? editorView : null,
+    path,
+    focused && isActiveTab,
+    workspace,
+  );
   const readOnlyRef = useRef(readOnly);
   useEffect(() => {
     readOnlyRef.current = readOnly;
@@ -202,7 +232,17 @@ function FileEditor({
   });
 
   const dirty = !readOnly && draft !== savedText;
+  const [line, setLine] = useState(1);
+  const [column, setColumn] = useState(1);
+  const editorScope = useEditorScope(
+    path,
+    line,
+    dirty,
+    focused && isActiveTab && !!editorView && !readOnly && viewMode === "edit",
+    privateBuffer,
+  );
   const save = useCallback(async () => {
+    if (workspace) return workspace.onSave();
     setSaving(true);
     setSaveError(null);
     try {
@@ -213,7 +253,7 @@ function FileEditor({
     } finally {
       setSaving(false);
     }
-  }, [path, draft, saveFile]);
+  }, [path, draft, saveFile, workspace]);
   const saveRef = useRef(save);
   const dirtyRef = useRef(dirty);
   const savingRef = useRef(saving);
@@ -241,26 +281,32 @@ function FileEditor({
       ]),
     [],
   );
+  const links = markdown?.documents?.extension;
   const extensions = useMemo(
     () => [
       PANEL_THEME,
       LINE_SELECTION,
       saveKeymap,
       ...languageExtension,
+      pluginLanguage,
+      links ?? [],
       ...searchExtensions,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
     ],
-    [languageExtension, wordWrap, searchExtensions, saveKeymap],
+    [languageExtension, pluginLanguage, links, wordWrap, searchExtensions, saveKeymap],
   );
 
+  const scoped = !!workspace;
   useEffect(() => {
+    if (scoped) return;
     setFileDirty(path, dirty);
     return () => setFileDirty(path, false);
-  }, [dirty, path, setFileDirty]);
+  }, [dirty, path, setFileDirty, scoped]);
 
   useEffect(() => {
-    if (readOnly || !isActiveTab) return;
+    if (privateBuffer || readOnly || !isActiveTab) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (privateOrHandled(event)) return;
       const mod = IS_MAC ? event.metaKey : event.ctrlKey;
       if (!mod || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s") return;
       if (editorRef.current?.hasFocus) return;
@@ -269,11 +315,12 @@ function FileEditor({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [readOnly, isActiveTab]);
+  }, [privateBuffer, readOnly, isActiveTab]);
 
   useEffect(() => {
     if (!isActiveTab || !isMarkdown || viewMode !== "preview") return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (privateOrHandled(event)) return;
       const mod = IS_MAC ? event.metaKey : event.ctrlKey;
       if (!mod || event.altKey || event.key.toLowerCase() !== "f") return;
       event.preventDefault();
@@ -287,9 +334,10 @@ function FileEditor({
     (mode: EditorViewMode) => {
       setPreviewSearchOpen(false);
       closeEditorSearch();
-      setViewMode(mode);
+      if (preview) preview.onShow(mode === "preview");
+      else setViewMode(mode);
     },
-    [closeEditorSearch],
+    [closeEditorSearch, preview],
   );
 
   useEffect(() => {
@@ -314,12 +362,37 @@ function FileEditor({
   );
 
   if (content.kind !== "text") {
+    if (privateBuffer) return <Text wrap>Only plain text is available in this editor.</Text>;
     return <FilePreviewPane path={path} name={name} modifiedMs={content.mtimeMs} />;
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
+    <div
+      ref={editorScope}
+      data-private-editor={privateBuffer || undefined}
+      onKeyDown={privateBuffer ? privateEditorKey : undefined}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip"
+    >
       <FileEditorHeader
+        actions={
+          workspace &&
+          !privateBuffer &&
+          editorView &&
+          viewMode === "edit" && (
+            <WorkspaceEditorCommands
+              view={editorView}
+              line={line}
+              column={column}
+              finding={searchOpen}
+              onFind={openEditorSearch}
+              binding={workspace}
+              focused={focused}
+              onToggleWordWrap={onToggleWordWrap}
+              onPreview={preview ? () => changeViewMode("preview") : undefined}
+            />
+          )
+        }
+        workspaceShortcuts={!!workspace && !privateBuffer}
         path={path}
         name={name}
         dirty={dirty}
@@ -351,12 +424,23 @@ function FileEditor({
       {canPreview && viewMode === "preview" ? (
         isMarkdown ? (
           <MarkdownPreview
+            renderWorkspace={markdown?.render}
             path={path}
             draft={draft}
             active={isActiveTab}
             searchOpen={previewSearchOpen}
             onSearchOpenChange={setPreviewSearchOpen}
           />
+        ) : workspace ? (
+          isActiveTab &&
+          html?.active && (
+            <WorkspaceHtmlPreview
+              key={path}
+              name={name}
+              text={draft}
+              reloadKey={previewReloadKey}
+            />
+          )
         ) : (
           <HtmlPreview path={path} name={name} reloadKey={previewReloadKey} active={isActiveTab} />
         )
@@ -379,12 +463,30 @@ function FileEditor({
               className="min-h-0 flex-1 overflow-hidden"
               height="100%"
               value={draft}
-              theme="dark"
+              theme={workspace?.theme ?? "dark"}
               onCreateEditor={(view) => {
                 editorRef.current = view;
                 setEditorView(view);
               }}
-              onChange={setDraft}
+              onUpdate={({ state, selectionSet, docChanged, transactions }) => {
+                if (!selectionSet && !docChanged) return;
+                const head = state.selection.main.head;
+                const row = state.doc.lineAt(head);
+                setLine(row.number);
+                if (workspace) {
+                  const col = head - row.from + 1;
+                  setColumn(col);
+                  const restoring = transactions.some((t) =>
+                    t.isUserEvent("select.workspace-restore"),
+                  );
+                  workspace.navigation?.onCursor(
+                    row.number,
+                    col,
+                    restoring ? "restore" : undefined,
+                  );
+                }
+              }}
+              onChange={workspace?.onChange ?? setDraft}
               extensions={extensions}
               readOnly={readOnly}
               basicSetup={BASIC_SETUP}

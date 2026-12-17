@@ -3,6 +3,9 @@ import { Download, Library, Upload } from "lucide-react";
 import {
   Button,
   ChoiceGroup,
+  OptionSelect,
+  useNow,
+  formatArtifactExpiry,
   EmptyState,
   ErrorState,
   FramedBar,
@@ -15,12 +18,15 @@ import {
   notify,
 } from "@misty/ui";
 import { assertStableAPISession, readAPISessionGeneration } from "@/api/client";
+import { libraryShareRoute, libraryShareId } from "@/shared/lib/library_share_route";
 import { pickFile } from "@/shared/lib/file_pick";
 import { formatBytes } from "@/shared/lib/format";
 import { artifactKind, artifactKindIcons } from "./artifact_kinds";
 import type { Artifact } from "./artifact_types";
 import { libraryAPI, usePersonalFiles, type NamedGrant } from "./personal_library";
 import { useLibraryAccount, useNamedGrants } from "./use_named_grants";
+import { assertGrant, expiringSoon, grantCurrent } from "./artifact_links";
+import { LibraryZipButton } from "./LibraryZipButton";
 import { PersonalFileDetails } from "./PersonalFileDetails";
 
 type Item = Artifact | NamedGrant;
@@ -51,8 +57,13 @@ function FileRows<T extends Item>({
   access?: AbortSignal;
   disabled?: boolean;
 }) {
+  const [generation] = useState(readAPISessionGeneration);
   async function download(item: Item) {
     try {
+      if ("pinned" in item) {
+        if (!access) return;
+        assertGrant(item, generation, access, false);
+      }
       await libraryAPI.download(
         item,
         "pinned" in item ? item.version : item.current_version,
@@ -70,8 +81,9 @@ function FileRows<T extends Item>({
   return (
     <>
       <SearchField
+        findScope="page"
         aria-label="Search My Library"
-        placeholder={shared ? "Search shared files" : "Search My Library"}
+        placeholder={shared ? "Search or paste a private link" : "Search My Library"}
         value={query}
         onChange={(event) => search(event.target.value)}
       />
@@ -102,14 +114,8 @@ function FileRows<T extends Item>({
               selected={selected === file.id}
               description={
                 "pinned" in file
-                  ? "From " +
-                    file.owner_name +
-                    " · " +
-                    (file.pinned ? "Version " : "Live version ") +
-                    file.version +
-                    " · " +
-                    formatBytes(file.size)
-                  : formatBytes(file.size) + " · Version " + file.current_version
+                  ? `From ${file.owner_name}, ${file.pinned ? "version" : "live version"} ${file.version} (${formatBytes(file.size)}). ${formatArtifactExpiry(file.expires_at)}`
+                  : `Version ${file.current_version} (${formatBytes(file.size)})`
               }
               onOpen={() => pick(file)}
               trailing={
@@ -137,24 +143,40 @@ export function PersonalFiles({ pick }: { pick: (file: Artifact) => void }) {
   return <FileRows {...files} pick={pick} />;
 }
 
-export function MyLibrary() {
-  return useLibraryAccount() ? <AccountLibrary /> : null;
+type LibraryProps = { initialGrant?: string };
+export function MyLibrary({ initialGrant }: LibraryProps) {
+  return useLibraryAccount() ? (
+    <AccountLibrary key={initialGrant} initialGrant={initialGrant} />
+  ) : null;
 }
 
-function AccountLibrary() {
-  const [scope, setScope] = useState<Scope>("mine");
-  const [id, select] = useState("");
+function AccountLibrary({ initialGrant }: LibraryProps) {
+  const [scope, setScope] = useState<Scope>(initialGrant ? "shared" : "mine");
+  const [id, select] = useState(initialGrant ?? "");
+  const [expiry, filter] = useState("all");
+  const now = useNow();
   const [busy, setBusy] = useState(false);
   const [query, search] = useState("");
   const mine = usePersonalFiles();
   const shared = useNamedGrants("received");
-  const received = shared.snapshot?.rows.filter((item) =>
-    [item.name, item.owner_name].some((value) =>
-      value.toLowerCase().includes(query.trim().toLowerCase()),
-    ),
-  );
+  // Resolve a link only within the authenticated recipient's live grant list.
+  // No recipient, file or version can be supplied by a deep link.
+  const needle = query.trim();
+  const route = libraryShareRoute(needle);
+  const linked = route && libraryShareId(route);
+  const received = shared.snapshot?.rows.filter((item) => {
+    if (!grantCurrent(item, false)) return false;
+    if (linked) return item.id === linked;
+    if (expiry === "soon" && !expiringSoon(item, now)) return false;
+    if (expiry === "never" && item.expires_at) return false;
+    return [item.name, item.owner_name].some((value) =>
+      value.toLowerCase().includes(needle.toLowerCase()),
+    );
+  });
   const own = scope === "mine";
   const item = (own ? mine.files : received)?.find((file) => file.id === id);
+  const missing =
+    !own && id && shared.snapshot && !shared.snapshot.rows.some((row) => row.id === id);
   const choose = (file: Item) => select(file.id);
   async function upload(previous?: Artifact) {
     if (busy) return;
@@ -200,6 +222,7 @@ function AccountLibrary() {
             </Text>
           }
         >
+          {own && !busy && !mine.error && mine.files && <LibraryZipButton files={mine.files} />}
           {own && (
             <Button size="md" variant="primary" disabled={busy} onClick={() => void upload()}>
               <Upload />
@@ -250,6 +273,27 @@ function AccountLibrary() {
           }}
           fill
         />
+        {!own && missing && (
+          <ErrorState
+            title="This link expired, was revoked or belongs to another account"
+            action={{ label: "Dismiss", onClick: () => select("") }}
+          />
+        )}
+        {!own && !!shared.snapshot?.rows.length && !linked && (
+          <OptionSelect
+            aria-label="Filter by expiration"
+            value={expiry}
+            options={[
+              { value: "all", label: "All shared files" },
+              { value: "soon", label: "Expires within 7 days" },
+              { value: "never", label: "No expiration" },
+            ]}
+            onValueChange={(value) => {
+              select("");
+              filter(value);
+            }}
+          />
+        )}
         <div>
           {own ? (
             <FileRows

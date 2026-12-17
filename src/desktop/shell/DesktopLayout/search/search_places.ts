@@ -7,6 +7,8 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { spaceIcons } from "@misty/ui";
+import { ListTree, Workflow, CalendarClock } from "lucide-react";
+import { localPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
 import {
   openNewTab,
   openWorkspaceRoute,
@@ -18,6 +20,7 @@ export interface SearchPlace {
   label: string;
   icon: (typeof spaceIcons)[keyof typeof spaceIcons];
   shortcutId?: string;
+  keywords?: readonly string[];
   open(): void;
 }
 
@@ -63,6 +66,40 @@ export function useSearchPlaces(
       icon: spaceIcons.agents,
       open: () => go(personal ? "/home/agents" : spaceAgentsPath(spaceId)),
     });
+    if (spaceId)
+      places.push({
+        id: "agent-threads",
+        label: "Agent threads",
+        icon: ListTree,
+        open: () => go(localPagePath(spaceId, "agent-threads")),
+      });
+    // T3 Code CommandPalette "Open workflows", adapted to Space navigation.
+    if (spaceId) {
+      const route = localPagePath(spaceId, "automations");
+      places.push(
+        {
+          id: "workflows",
+          label: "Open workflows",
+          icon: Workflow,
+          keywords: ["workflow", "automations", "definitions", "approval", "needs you"],
+          open: () => go(route + "?view=workflows"),
+        },
+        {
+          id: "automations",
+          label: "Open schedules",
+          icon: CalendarClock,
+          keywords: ["schedule", "scheduled tasks", "automations", "timer"],
+          open: () => go(route),
+        },
+        {
+          id: "automation-runs",
+          label: "Schedule runs",
+          icon: CalendarClock,
+          keywords: ["automations", "history", "rerun"],
+          open: () => go(route + "?view=runs"),
+        },
+      );
+    }
     return places;
   }, [spaceId, personal, onOpen, newTab]);
 }

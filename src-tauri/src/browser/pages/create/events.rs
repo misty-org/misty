@@ -97,4 +97,24 @@ pub(super) fn page_load(
         let _ = webview.eval("window.__MISTY_REPORT_BACKGROUND__?.()");
         request_browser_favicon(&webview, page_app, page_id);
     }
+    let is_private = is_agent_page(page_id)
+        || page_app
+            .try_state::<BrowserSessionState>()
+            .and_then(|s| {
+                s.sessions
+                    .lock()
+                    .ok()
+                    .and_then(|map| map.get(page_id).map(|sess| sess.private_profile.is_some()))
+            })
+            .unwrap_or(true);
+    if !is_private {
+        let run_at = if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+            "document_start"
+        } else {
+            "document_idle"
+        };
+        for script in crate::plugins::browser_ext::scripts_for_url(payload.url().as_str(), run_at) {
+            let _ = webview.eval(script);
+        }
+    }
 }

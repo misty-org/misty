@@ -253,46 +253,79 @@ where
         .map_err(|e| e.to_string())?
 }
 
+fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+    if crate::browser::app_windows::is_person_window(webview.label()) {
+        Ok(())
+    } else {
+        Err("Only Misty's own windows can do that.".into())
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn sheets_open(
+    webview: tauri::Webview,
     bytes: Option<Vec<u8>>,
     filename: Option<String>,
     author: Option<String>,
 ) -> Result<Value, String> {
+    person_window(&webview)?;
     off_main(move || sheets_open_blocking(bytes, filename, author)).await
 }
 
 #[tauri::command]
-pub(crate) async fn sheets_close(session_id: String) -> Result<(), String> {
+pub(crate) async fn sheets_close(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
     off_main(move || sheets_close_blocking(session_id)).await
 }
 
 #[tauri::command]
-pub(crate) async fn sheets_snapshot(session_id: String) -> Result<Value, String> {
+pub(crate) async fn sheets_snapshot(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<Value, String> {
+    person_window(&webview)?;
     off_main(move || sheets_snapshot_blocking(session_id)).await
 }
 
 #[tauri::command]
 pub(crate) async fn sheets_action(
+    webview: tauri::Webview,
     session_id: String,
     action: String,
     payload: Value,
 ) -> Result<Value, String> {
+    person_window(&webview)?;
     off_main(move || sheets_action_blocking(session_id, action, payload)).await
 }
 
 #[tauri::command]
-pub(crate) async fn sheets_undo(session_id: String) -> Result<Value, String> {
+pub(crate) async fn sheets_undo(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<Value, String> {
+    person_window(&webview)?;
     off_main(move || sheets_undo_blocking(session_id)).await
 }
 
 #[tauri::command]
-pub(crate) async fn sheets_redo(session_id: String) -> Result<Value, String> {
+pub(crate) async fn sheets_redo(
+    webview: tauri::Webview,
+    session_id: String,
+) -> Result<Value, String> {
+    person_window(&webview)?;
     off_main(move || sheets_redo_blocking(session_id)).await
 }
 
 #[tauri::command]
-pub(crate) async fn sheets_export(session_id: String, format: String) -> Result<Vec<u8>, String> {
+pub(crate) async fn sheets_export(
+    webview: tauri::Webview,
+    session_id: String,
+    format: String,
+) -> Result<Vec<u8>, String> {
+    person_window(&webview)?;
     off_main(move || sheets_export_blocking(session_id, format)).await
 }
 

@@ -140,7 +140,7 @@ pub async fn agent_run_start(
     super::run_ledger::note_start(&app, &run_id, &body);
     super::turn_rewind::before_run(&app, &run_id, &body).await;
     let started = if crate::engines::runs::wants(&body) {
-        crate::engines::runs::start(&app, run_id.clone(), body).await
+        crate::engines::runs::start_from(&app, run_id.clone(), body, Some(webview.label())).await
     } else {
         Err("Pick a default engine in Settings › Agents.".to_owned())
     };

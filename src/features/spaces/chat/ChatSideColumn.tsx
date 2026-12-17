@@ -18,6 +18,7 @@ export function chatSideColumn(props: {
   dm?: { group: boolean; members?: ReactNode };
   thread: FramedPageColumn | null;
   pinnedOpen: boolean;
+  closePinned?: () => void;
 }): FramedPageColumn | null {
   if (props.thread) return props.thread;
   if (props.pinnedOpen)
@@ -28,7 +29,7 @@ export function chatSideColumn(props: {
       narrow: "cover",
       header: <ChatPinnedHeader spaceId={props.spaceId} conversationId={props.conversationId} />,
       content: <ChatPinnedList spaceId={props.spaceId} conversationId={props.conversationId} />,
-      onClose: () => useChatSidePanel.getState().closePinned(),
+      onClose: props.closePinned ?? useChatSidePanel.getState().closePinned,
     };
   if (!props.membersShown) return null;
   const { conversation } = props;

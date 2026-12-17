@@ -1,3 +1,4 @@
+pub mod drafts;
 use std::path::Path;
 
 use aes_gcm::{
@@ -13,6 +14,13 @@ use crate::tabs::{document::ViewRecord, Error, Result};
 const NONCE: usize = 12;
 
 const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS local_agent_drafts (
+    owner TEXT NOT NULL,
+    id TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    sealed BLOB NOT NULL,
+    PRIMARY KEY (owner, id)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS records (
     profile TEXT NOT NULL,
     collection TEXT NOT NULL,

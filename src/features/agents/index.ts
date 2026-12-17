@@ -1,3 +1,6 @@
+export { WorkbenchBotRooms } from "./bot-rooms/WorkbenchBotRooms";
+export { ProjectSessionImport } from "./ProjectSessionImport";
+export type { SessionAccess } from "./session_import";
 export { TrayAgentsSync } from "./tray/tray_agents";
 export { MistyPanelDock } from "./panel/MistyPanelDock";
 export { useMistyPanelStore, type MistyPanelView } from "./panel/misty_panel_store";
@@ -57,6 +60,7 @@ export { AgentDeleteSection } from "./settings/AgentDeleteSection";
 export { FoldersSection } from "./settings/FoldersSection";
 export { VersionsSection } from "./settings/VersionsSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
+export { useAwakeStatus, refreshAwakeStatus, changeAwakeMode } from "./runs/jobs/keep_awake";
 export { KeepAwakeSection } from "./settings/KeepAwakeSection";
 
 export { spaceAgentsAPI, type SpaceAgent, type SpaceAgentDefinition } from "./api/space_agents";
@@ -64,8 +68,27 @@ export { removeAgent, saveAgent } from "./personal/save_agent";
 export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 export { spaceChatParts } from "./spaces-gateway/space_chat_parts";
 
+export {
+  localDrafts,
+  currentDraftOwner,
+  assertDraftOwner,
+  saveAndShowLocalDraft,
+  type DraftOwner,
+  type LocalDraft,
+  type LocalDraftPreview,
+} from "./conversations/ask/draft_records";
 export { openMisty } from "./conversations/ask/handoff";
 export { draftRequestForAgent } from "./conversations/ask/draft_request";
+export {
+  listPrivateDraftChannels,
+  listPrivateDraftComputers,
+  listPrivateDraftModels,
+  createLinkedPromptDraft,
+  type PrivateDraftChannel,
+  draftRequestForLocalAgent,
+  listLocalAgentDraftTargets,
+  type LocalAgentDraftTarget,
+} from "./conversations/ask/local_agent_draft";
 export { conversationInSpace } from "./conversations/state/conversation_space";
 export { useAgentAccountId } from "./personal/agent_account";
 export { useAgentsNow } from "./now/use_agents_now";
@@ -133,7 +156,14 @@ export { wakeAgentThread } from "./threads/wake_agent_thread";
 export { AgentSettingsDialog } from "./personal/AgentSettingsDialog";
 export { homeSpaceOf } from "./personal/agent_home_space";
 export { useAgentBrowser } from "./agent-browser/agent_browser_store";
-export { computerKit, kitOf, missingKit, missingKitLine, useComputerKit } from "./kit/agent_kit";
+export {
+  computerKit,
+  engineNames,
+  kitOf,
+  missingKit,
+  missingKitLine,
+  useComputerKit,
+} from "./kit/agent_kit";
 export { getReady } from "./kit/AgentReadiness";
 export { fromSpace } from "./personal/agent_definition";
 export { toolParts } from "./progress/progress_timeline";
@@ -145,15 +175,23 @@ export {
   useAgentChannelThreads,
   type ChannelThreadsState,
 } from "./channel-threads/SidebarAgentThreads";
+export { useThreadWindowRoutes } from "./channel-threads/thread_window";
 export { agentThreadPath } from "./channel-threads/thread_route";
-export { agentThreadEvent } from "./channel-threads/thread_events";
+export { ThreadQueue } from "./channel-threads/ThreadQueue";
+export { agentThreadEvent, loadThreadRuntime } from "./channel-threads/thread_events";
 export { NewThreadDialog, type NewThreadChoice } from "./channel-threads/NewThreadDialog";
 export { createThread } from "./channel-threads/thread_actions";
 export { useAgentProjects } from "./personal/AgentProjectField";
-export { useThreadStore } from "./channel-threads/thread_store";
+export {
+  loadChannel as loadAgentChannel,
+  loadThread as loadAgentThread,
+  useThreadStore,
+} from "./channel-threads/thread_store";
+export { threadPositions } from "./channel-threads/thread_moves";
+export { visibleConversationContent } from "./conversations/view/conversation_turns";
 export { threadAPI } from "./channel-threads/thread_api";
-export { sendThreadMessage } from "./channel-threads/thread_runner";
-export { decodeBody } from "./channel-threads/thread_body";
+export { sendThreadMessage, stopCoreTask } from "./channel-threads/thread_runner";
+export { decodeBody, personBody, threadPromptLengthError } from "./channel-threads/thread_body";
 export type { PersonBody, ThreadPlace, TurnBody } from "./channel-threads/thread_types";
 export {
   channelLock,
@@ -170,7 +208,8 @@ export { turnPhrase } from "./progress/turn_model";
 export { EngineQuestionCard } from "./conversations/view/engine/EngineQuestionCard";
 export { replyStepsOf, stepsOfItems } from "./turns/reply_steps";
 export type { AiInvocationEvent } from "./runs/invocations/invocation_types";
-export { useTurnItemsStore, watchTurnItems } from "./turns/turn_items_store";
+export type { ApprovalDecision, Item } from "./turns/turn_item_types";
+export { useTurnItems, useTurnItemsStore, watchTurnItems } from "./turns/turn_items_store";
 export { ChannelHostingSection } from "./channel-threads/ChannelHostingSection";
 export {
   channelHostingAPI,
@@ -185,8 +224,22 @@ export {
 export type { AgentSent, CoreTaskRef } from "./channel-threads/thread_types";
 export { listEngines } from "./engines/engines_api";
 export { thisComputerDeviceId } from "./personal/use_agents_store";
+export { TerminalConnectionCheck } from "./context-panel/terminal/TerminalConnectionCheck";
 export { useChatFolder } from "./shared-folders/chat_folder";
 export { TerminalView } from "./context-panel/terminal/TerminalView";
+export {
+  listTerminalAgents,
+  type TerminalAgentId,
+  type InstalledTerminalAgent,
+} from "./context-panel/terminal/terminal_catalog";
+export { openLinkedHerdr, openWorkspaceAgent } from "./context-panel/terminal/mode_launch";
+export {
+  ModeTerminal,
+  openLinkedTerminal,
+  openScratchTerminal,
+  openTerminalFolder,
+  useModeTerminalTabs,
+} from "./context-panel/terminal/ModeTerminal";
 export {
   TERMINAL_CLOSED_EVENT,
   TERMINAL_STATE_EVENT,
@@ -194,5 +247,24 @@ export {
   type KeptTerminal,
 } from "./context-panel/terminal/terminal_api";
 export { useTerminalLive } from "./context-panel/terminal/terminal_live";
+export {
+  controlResourceSession,
+  readResourceSessions,
+} from "./context-panel/terminal/resource_sessions";
 
 export { AgentFolders } from "./context-panel/AgentFolders";
+
+export {
+  useFocusedLine,
+  readLineBlame,
+  type FocusedLine,
+  type LineBlame,
+} from "./context-panel/editor/focused_line";
+export { SkillsPage } from "./skills/SkillsPage";
+
+export { useTerminalSurface } from "./context-panel/terminal/terminal_surface";
+
+export {
+  useAgentPageGeometry as useLocalPageGeometry,
+  agentPageKey as localPageKey,
+} from "./agent-browser/use_agent_page_geometry";

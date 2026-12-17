@@ -13,47 +13,58 @@ import {
   setBrowserWebviewsSuspended,
 } from "@/features/app-windows";
 import { cn, Surface } from "@misty/ui";
-import { designPx, uiPx } from "@misty/ui";
+import { designPx } from "@misty/ui";
+import { dockingMotion, windowToolbarCenter } from "./docking_geometry";
 
-const lightsDrop = () => uiPx(sidebarHeadCenter) - trafficLightRestY;
 const lightsInset = 2;
-const sidebarHeadCenter = 25.5;
 
 const edgeZone = 8;
 const hideDelayMs = 180;
 const sidebarCloseDistance = 70;
-const slide = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
 export function SidebarDrawer(props: {
   side: "left" | "right";
   gridColumn: number;
   rail?: ReactNode;
+  railOnly?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const collapsed = useSidebarCollapsedStore((state) => state.collapsed);
+  const preference = useSidebarCollapsedStore((state) => state.collapsed);
+  const collapsed = props.railOnly || preference;
   const [revealed, setRevealed] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
   const [resizing, setResizing] = useState(false);
-  const hidden = collapsed && !revealed;
+  const hidden = props.railOnly || (collapsed && !revealed);
   const wasCollapsed = useRef(collapsed);
+  const slide = useRef<Animation | null>(null);
+  useLayoutEffect(() => () => slide.current?.cancel(), []);
   useLayoutEffect(() => {
-    if (wasCollapsed.current === collapsed) return;
+    const toggled = wasCollapsed.current !== collapsed;
     wasCollapsed.current = collapsed;
     const element = wrapper.current;
-    const span = sidebar.current?.offsetWidth ?? 0;
-    if (!element?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+    if (!element?.animate) return;
+    // Reverse a rapid toggle from the painted edge, not the previous endpoint.
+    const current =
+      slide.current?.playState === "running" ? parseFloat(getComputedStyle(element).width) : null;
+    slide.current?.cancel();
+    slide.current = null;
+    if (!toggled || resizing || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
       return;
-    const to = element.offsetWidth;
-    const from = collapsed ? to + span : to - span;
-    const animation = element.animate([{ width: `${from}px` }, { width: `${to}px` }], slide);
-    return () => animation.cancel();
-  }, [collapsed]);
+    const span = sidebar.current ? parseFloat(getComputedStyle(sidebar.current).width) : 0;
+    const to = parseFloat(getComputedStyle(element).width);
+    const from = current ?? (collapsed ? to + span : to - span);
+    if (!span || from === to) return;
+    slide.current = element.animate([{ width: `${from}px` }, { width: `${to}px` }], {
+      ...dockingMotion,
+      duration: dockingMotion.duration * Math.min(1, Math.abs(to - from) / span),
+    });
+  }, [collapsed, resizing]);
   useEffect(() => {
-    if (!collapsed) {
+    if (!collapsed || props.railOnly) {
       setRevealed(false);
       return;
     }
@@ -64,23 +75,29 @@ export function SidebarDrawer(props: {
         bounds && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom,
       );
     };
-    const activeControl =
-      ':focus-visible, [aria-haspopup][aria-expanded="true"], [aria-haspopup][data-state="open"]';
+    const popup = '[aria-haspopup][aria-expanded="true"]';
+    const activeControl = `:focus-visible, ${popup}, [aria-haspopup][data-state="open"]`;
     const heldOpen = () =>
       sidebar.current?.querySelector(activeControl) || rail.current?.querySelector(activeControl);
     const move = (x: number, y: number) => {
       const bounds = wrapper.current?.getBoundingClientRect();
       if (!bounds) return;
-      const railBounds = rail.current?.getBoundingClientRect();
+      const floatingRail = rail.current?.querySelector<HTMLElement>("[data-app-rail-auto-hide]");
+      const railBounds =
+        floatingRail?.querySelector("[data-app-rail-surface]")?.getBoundingClientRect() ??
+        rail.current?.getBoundingClientRect();
+      // Let the rail own its edge until it is visible. Opening both surfaces on
+      // one hover covers the list and intercepts navigation.
       const onEdge =
+        floatingRail?.dataset.appRailAutoHide !== "hidden" &&
         y >= bounds.top &&
-        y < bounds.bottom &&
+        y < (sidebar.current?.getBoundingClientRect().bottom ?? bounds.bottom) &&
         (props.side === "left"
           ? x >= (railBounds?.right ?? bounds.left) &&
             x < (railBounds?.right ?? bounds.left) + edgeZone
           : x <= (railBounds?.left ?? bounds.right) &&
             x > (railBounds?.left ?? bounds.right) - edgeZone);
-      if (onEdge && !contains(footer.current, x, y)) {
+      if (onEdge && !rail.current?.querySelector(popup) && !contains(footer.current, x, y)) {
         clearTimeout(timer);
         timer = undefined;
         setRevealed(true);
@@ -108,35 +125,37 @@ export function SidebarDrawer(props: {
       window.removeEventListener("misty:browser-pointer", nativePointer);
       setBrowserPointerTrackingEnabled(false);
     };
-  }, [collapsed, props.side]);
+  }, [collapsed, props.side, props.railOnly]);
 
   useEffect(() => {
-    setBrowserWebviewsSuspended(collapsed && revealed, "sidebar-reveal");
+    setBrowserWebviewsSuspended(collapsed && revealed && !props.railOnly, "sidebar-reveal");
     return () => setBrowserWebviewsSuspended(false, "sidebar-reveal");
-  }, [collapsed, revealed]);
+  }, [collapsed, revealed, props.railOnly]);
 
   useEffect(() => {
     if (props.side !== "left" || !hasTauriInternals()) return;
     const nativeWindow = getCurrentWindow();
-    void enableModernWindowStyle(nativeWindow, { x: lightsInset, y: lightsDrop() }).catch(
-      () => undefined,
-    );
+    const shell = wrapper.current?.closest<HTMLElement>(".misty-docking-frame") ?? null;
+    const center = windowToolbarCenter(shell);
+    const y = center === null ? trafficLightOffsetDefault.y : center - trafficLightRestY;
+    void enableModernWindowStyle(nativeWindow, {
+      x: trafficLightOffsetDefault.x + lightsInset,
+      y,
+    }).catch(() => undefined);
     return () =>
       void enableModernWindowStyle(nativeWindow, trafficLightOffsetDefault).catch(() => undefined);
   }, [props.side]);
 
   const left = props.side === "left";
-  const motion = "duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]";
-  const peeking = collapsed && revealed;
-  const away = left ? "[transform:translateX(-100%)]" : "[transform:translateX(100%)]";
+  const peeking = collapsed && revealed && !props.railOnly;
   return (
     <div
       ref={wrapper}
       className={cn(
         "misty-sidebar-drawer",
-        collapsed && props.footer && "grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid",
-        "[--sidebar-w:max(calc(var(--spacing)_*_50),min(var(--shell-side-tabs,calc(var(--spacing)*70)),calc(100vw_-_var(--spacing)_*_60)))]",
-        props.rail ? "[--rail-w:calc(var(--spacing)*14)]" : "[--rail-w:0px]",
+        "grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]",
+        "[--sidebar-w:max(var(--sidebar-min),min(var(--shell-side-tabs,calc(var(--spacing)*70)),calc(100vw_-_var(--spacing)_*_60)))]",
+        props.rail ? "[--rail-w:var(--app-rail-width,var(--app-rail-size))]" : "[--rail-w:0px]",
         "relative flex-none",
         collapsed ? "w-[var(--rail-w)]" : "w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
       )}
@@ -144,21 +163,23 @@ export function SidebarDrawer(props: {
       data-collapsed={collapsed || undefined}
       data-revealed={revealed || undefined}
       data-resizing={resizing || undefined}
-      style={{ gridColumn: props.gridColumn, gridRow: collapsed && props.footer ? "3 / 5" : 3 }}
+      style={{ gridColumn: props.gridColumn, gridRow: props.rail ? "3 / -1" : 3 }}
     >
       <Surface
         tone="chrome"
-        floating={peeking}
         ref={sidebar}
         data-sidebar-panel=""
         data-floating={peeking ? "true" : undefined}
         className={cn(
-          "absolute top-0 bottom-0 z-[var(--stack-overlay-raised)] flex w-[var(--sidebar-w)]",
-          "pb-[var(--pane-seam-bottom,calc(var(--spacing)*1.5))] transition-[transform,visibility]",
-          motion,
-          left ? "left-[var(--rail-w)]" : "right-[var(--rail-w)]",
-          hidden && cn("pointer-events-none invisible", away),
-          peeking && "overflow-hidden",
+          "absolute top-0 z-[var(--stack-overlay-raised)] flex w-[var(--sidebar-w)]",
+          props.rail ? "bottom-[var(--shell-status-height,0px)]" : "bottom-0",
+          "pb-[var(--pane-seam-bottom,calc(var(--spacing)*1.5))]",
+          // The docked panel follows the moving grid seam exactly. Only a hover
+          // reveal slides over a tab without taking the tab's width.
+          left ? "right-0" : "left-0",
+          "transition-transform duration-[var(--shell-motion-duration,300ms)] ease-[var(--shell-motion-easing,ease-in-out)] motion-reduce:transition-none",
+          hidden && "pointer-events-none overflow-hidden",
+          peeking && (left ? "[transform:translateX(100%)]" : "[transform:translateX(-100%)]"),
           resizing && "transition-none",
         )}
         aria-hidden={hidden || undefined}
@@ -171,7 +192,7 @@ export function SidebarDrawer(props: {
           tone="chrome"
           ref={rail}
           className={cn(
-            "absolute top-0 bottom-0 z-[var(--stack-overlay-raised)] flex w-[var(--rail-w)]",
+            "absolute top-0 bottom-0 z-[var(--stack-overlay-top)] flex w-[var(--rail-w)]",
             "pb-[var(--pane-seam-bottom,calc(var(--spacing)*1.5))]",
             left ? "left-0" : "right-0",
           )}
@@ -184,10 +205,11 @@ export function SidebarDrawer(props: {
           ref={footer}
           data-sidebar-hidden={hidden || undefined}
           className={cn(
-            "group/footer pointer-events-none z-[var(--stack-overlay-top)] w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
-            collapsed
-              ? cn("relative row-start-2", left ? "justify-self-start" : "justify-self-end")
-              : cn("absolute bottom-0", left ? "left-0" : "right-0"),
+            "group/footer pointer-events-none relative row-start-2 z-[var(--stack-overlay-top)]",
+            hidden && props.rail
+              ? "w-[var(--rail-w)]"
+              : "w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
+            left ? "justify-self-start" : "justify-self-end",
           )}
         >
           {props.footer}
@@ -199,7 +221,8 @@ export function SidebarDrawer(props: {
           aria-orientation="vertical"
           aria-label="Resize sidebar"
           className={cn(
-            "absolute top-0 bottom-0 z-[var(--stack-overlay-top)] w-2 cursor-col-resize touch-none",
+            "absolute top-0 z-[var(--stack-overlay-top)] w-2 cursor-col-resize touch-none",
+            props.rail ? "bottom-[var(--shell-status-height,0px)]" : "bottom-0",
             left ? "-right-1" : "-left-1",
             peeking &&
               (left ? "translate-x-[var(--sidebar-w)]" : "-translate-x-[var(--sidebar-w)]"),

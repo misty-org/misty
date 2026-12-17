@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+pub(crate) mod session_history;
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,7 @@ pub struct EngineProviderStatus {
     pub uninstall_program: Option<String>,
     pub uninstall_args: Vec<String>,
     pub supports_session_import: bool,
+    pub scoped_session_import_version: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -52,9 +53,20 @@ const ACP_REGISTRY_KEY: &str = "acp_custom_servers";
 pub struct DiscoveredNativeSession {
     pub engine: String,
     pub id: String,
-    pub path: String,
     pub title: String,
     pub modified_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bound: Option<BoundSession>,
+    #[serde(skip)]
+    pub(crate) native_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoundSession {
+    pub thread_id: String,
+    pub channel_id: String,
+    pub agent_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,6 +83,8 @@ pub struct ImportedNativeSession {
     pub id: String,
     pub title: String,
     pub messages: Vec<ImportedSessionMessage>,
+    #[serde(default)]
+    pub can_resume: bool,
 }
 
 struct BuiltinSpec {
@@ -295,6 +309,7 @@ pub async fn engine_providers_list() -> Result<Vec<EngineProviderStatus>, String
                     .map(|(_, args)| args.iter().map(|s| (*s).to_owned()).collect())
                     .unwrap_or_default(),
                 supports_session_import: spec.import,
+                scoped_session_import_version: spec.import.then_some(1),
             });
         }
         Ok(out)
@@ -352,8 +367,10 @@ pub async fn engine_provider_uninstall(provider_id: String) -> Result<String, St
 }
 
 pub fn load_acp_custom_servers() -> Result<Vec<AcpCustomServer>, String> {
-    Ok(crate::config::support::load_value::<Vec<AcpCustomServer>>(ACP_REGISTRY_KEY)?
-        .unwrap_or_default())
+    Ok(
+        crate::config::support::load_value::<Vec<AcpCustomServer>>(ACP_REGISTRY_KEY)?
+            .unwrap_or_default(),
+    )
 }
 
 fn save_acp_custom_servers(servers: &[AcpCustomServer]) -> Result<(), String> {
@@ -412,169 +429,72 @@ pub async fn engine_acp_servers_delete(id: String) -> Result<Vec<AcpCustomServer
     .map_err(|err| err.to_string())?
 }
 
-fn collect_jsonl_files(
-    dir: &Path,
-    engine: &str,
-    out: &mut Vec<DiscoveredNativeSession>,
-    limit: usize,
-) {
-    if out.len() >= limit || !dir.is_dir() {
-        return;
-    }
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
+// T3 scan/import are bound to a linked project. The renderer cannot name a transcript path.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn engine_sessions_discover<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    account: String,
+    profile: String,
+    window_id: String,
+    space_id: String,
+    folder: String,
+    remote_key: String,
+    validate_only: Option<bool>,
+    project_id: Option<String>,
+) -> Result<session_history::Listing, String> {
+    let scope = session_history::Scope {
+        account,
+        profile,
+        window_id,
+        space_id,
+        folder,
+        remote_key,
     };
-    for entry in entries.flatten() {
-        if out.len() >= limit {
-            break;
-        }
-        let path = entry.path();
-        if path.is_dir() {
-            collect_jsonl_files(&path, engine, out, limit);
-        } else if path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
-            let modified_ms = entry
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0);
-            let id = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("session")
-                .to_owned();
-            out.push(DiscoveredNativeSession {
-                engine: engine.to_owned(),
-                title: format!("{engine} · {}", &id[..id.len().min(12)]),
-                id,
-                path: path.to_string_lossy().into_owned(),
-                modified_ms,
-            });
-        }
-    }
-}
-
-#[tauri::command]
-pub async fn engine_sessions_discover() -> Result<Vec<DiscoveredNativeSession>, String> {
-    tokio::task::spawn_blocking(|| {
-        let Some(home) = dirs::home_dir() else {
-            return Ok(Vec::new());
-        };
-        let mut sessions = Vec::new();
-        let roots: [(&str, PathBuf); 3] = [
-            ("claude", home.join(".claude").join("projects")),
-            ("codex", home.join(".codex").join("sessions")),
-            ("pi", home.join(".pi").join("sessions")),
-        ];
-        for (engine, root) in roots {
-            collect_jsonl_files(&root, engine, &mut sessions, 60);
-        }
-        sessions.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms));
-        sessions.truncate(50);
-        Ok(sessions)
+    let result = scope
+        .read(&webview, None, validate_only.unwrap_or(false))
+        .await?;
+    #[cfg(desktop)]
+    let result = if let Some(project) = project_id.filter(|_| !result.rows.is_empty()) {
+        crate::engines::thread_workspace::discover_bound(&webview, &scope, &project, result).await?
+    } else {
+        result
+    };
+    #[cfg(not(desktop))]
+    let _ = project_id;
+    Ok(session_history::Listing {
+        version: 1,
+        sessions: result.rows,
     })
-    .await
-    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub async fn engine_session_import(
+#[allow(clippy::too_many_arguments)]
+pub async fn engine_session_import<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    account: String,
+    profile: String,
+    window_id: String,
+    space_id: String,
+    folder: String,
+    remote_key: String,
     engine: String,
-    path: String,
+    id: String,
 ) -> Result<ImportedNativeSession, String> {
-    tokio::task::spawn_blocking(move || {
-        let file_path = Path::new(&path);
-        let raw = std::fs::read_to_string(file_path)
-            .map_err(|err| format!("Couldn't read session file: {err}"))?;
-        let id = file_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("imported")
-            .to_owned();
-        let mut title = format!("{engine} session");
-        let mut messages = Vec::new();
-        for line in raw.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            let Ok(val) = serde_json::from_str::<serde_json::Value>(trimmed) else {
-                continue;
-            };
-            let role = val["role"]
-                .as_str()
-                .or_else(|| val["type"].as_str())
-                .or_else(|| val["message"]["role"].as_str());
-            let mapped = match role {
-                Some("user") => Some("user"),
-                Some("assistant") => Some("assistant"),
-                _ => None,
-            };
-            let text = val["text"]
-                .as_str()
-                .or_else(|| val["content"].as_str())
-                .or_else(|| val["message"]["content"].as_str());
-            if let (Some(r), Some(t)) = (mapped, text) {
-                let clean = t.trim();
-                if !clean.is_empty() {
-                    if messages.is_empty() && r == "user" {
-                        title = clean.chars().take(80).collect();
-                    }
-                    messages.push(ImportedSessionMessage {
-                        role: r.to_owned(),
-                        text: clean.to_owned(),
-                    });
-                }
-            }
-        }
-        Ok(ImportedNativeSession {
-            engine,
-            id,
-            title,
-            messages,
-        })
-    })
-    .await
-    .map_err(|err| err.to_string())?
+    let scope = session_history::Scope {
+        account,
+        profile,
+        window_id,
+        space_id,
+        folder,
+        remote_key,
+    };
+    scope
+        .read(&webview, Some((engine, id)), false)
+        .await?
+        .selected
+        .ok_or_else(|| session_history::CHANGED.into())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn builtin_providers_cover_all_23_herdr_agents() {
-        assert!(BUILTIN_PROVIDERS.len() >= 22);
-        for required in [
-            "claude",
-            "codex",
-            "grok",
-            "agy",
-            "opencode",
-            "cursor",
-            "kiro",
-            "pi",
-            "muse",
-            "fx",
-            "amp",
-            "cline",
-            "devin",
-            "droid",
-            "gemini",
-            "github-copilot",
-            "hermes",
-            "kilo",
-            "kimi",
-            "letta",
-            "maki",
-            "qodercli",
-            "qwen",
-        ] {
-            assert!(
-                BUILTIN_PROVIDERS.iter().any(|spec| spec.id == required),
-                "missing provider {required}"
-            );
-        }
-    }
-}
+mod tests;

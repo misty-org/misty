@@ -20,7 +20,7 @@ crate-type = ["cdylib", "rlib"]
 # runtime. The layout feature is target-gated, so native parity tests retain the
 # deterministic complete bundle.
 default = ["web-host-fonts"]
-web-host-fonts = ["casual-doc-layout/external-web-fonts"]
+web-host-fonts = ["casual-doc-layout/viewer-core-fonts"]
 
 # Modern rustc emits bulk-memory / sign-ext / nontrapping-fptoint instructions by
 # default; `wasm-opt` must be told to accept them, or validation fails. These

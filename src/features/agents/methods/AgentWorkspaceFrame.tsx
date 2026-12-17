@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
+import { readAPISessionGeneration } from "@/api/client/session";
+import { TaskParentContext } from "@/features/agents/conversations/view/side_thread";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { AgentProfile } from "@/shared/schemas";
@@ -11,6 +13,7 @@ import {
   SIDE_PANEL_MIN_WIDTH,
   SIDE_PANEL_WIDTH,
   sidePanelShown,
+  sidePanelWidened,
   useSidePanel,
 } from "@/features/agents/context-panel/side_panel_store";
 import {
@@ -21,6 +24,7 @@ import {
 import { ChatSidePanel, ChatSidePanelHeader } from "@/features/agents/context-panel/ChatSidePanel";
 import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
 import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
+import { TurnReviewOwner } from "@/features/agents/turns/turn_review";
 import { isUnread, markConversationRead } from "./conversation_reads";
 import { FramedPage, type FramedPageColumn } from "@misty/ui";
 
@@ -58,6 +62,7 @@ export function AgentWorkspaceFrame({
   header,
   channelColumn,
   tools = true,
+  reviewOwner,
   children,
 }: {
   agent: AgentProfile;
@@ -68,15 +73,30 @@ export function AgentWorkspaceFrame({
   header?: ReactNode;
   channelColumn?: FramedPageColumn | null;
   tools?: boolean;
+  reviewOwner?: { account: string; spaceId: string; personal: boolean };
   children: ReactNode;
 }) {
-  const chatPageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  useChatToolShortcuts(frameRef, tools);
+  const transcript = useRef<HTMLDivElement>(null);
+  const frameId = useId();
+  const scope = JSON.stringify([
+    frameId,
+    readAPISessionGeneration(),
+    reviewOwner?.account,
+    reviewOwner?.spaceId,
+    channelId,
+    agent.id,
+    conversationId,
+  ]);
+  const taskParent = useMemo(
+    () => ({ scope, conversationId, transcript }),
+    [scope, conversationId],
+  );
+  useChatToolShortcuts(frameRef, tools, conversationId);
   useBrowserPaneSync(conversationId, tools);
-  useSideThreadPanes(conversationId, tools);
+  useSideThreadPanes(conversationId, tools, scope);
   const sideShown = useSidePanel(sidePanelShown) && tools;
-  const widened = useSidePanel((state) => state.widened);
+  const widened = useSidePanel(sidePanelWidened);
   const activity = useSidePanel((state) => state.activity) && tools;
   const activeId = conversationId;
   const latestAt = useMistyStore((state) => latestReply(state.conversations, activeId));
@@ -91,10 +111,6 @@ export function AgentWorkspaceFrame({
     document.addEventListener("visibilitychange", read);
     return () => document.removeEventListener("visibilitychange", read);
   }, [activeId, readable]);
-  useLayoutEffect(() => {
-    const scroll = chatPageRef.current?.querySelector<HTMLElement>(".agent-conversation-scroll");
-    if (scroll) scroll.scrollTop = scroll.scrollHeight;
-  }, [conversationId]);
   return (
     <div
       ref={frameRef}
@@ -135,16 +151,22 @@ export function AgentWorkspaceFrame({
                   narrow: "cover",
                   expanded: widened,
                   header: <ChatSidePanelHeader conversationId={conversationId} />,
-                  content: <ChatSidePanel conversationId={conversationId} agent={agent} />,
+                  content: (
+                    <TaskParentContext.Provider value={taskParent}>
+                      <ChatSidePanel conversationId={conversationId} agent={agent} />
+                    </TaskParentContext.Provider>
+                  ),
                 }
               : (channelColumn ?? null)
         }
       >
         <div className="flex min-h-0 min-w-0 flex-1">
-          <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
-            <div ref={chatPageRef} className="flex h-full min-w-0">
-              {children}
-            </div>
+          <div ref={transcript} className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
+            <TurnReviewOwner.Provider
+              value={tools && reviewOwner ? { ...reviewOwner, conversationId } : undefined}
+            >
+              <TaskParentContext.Provider value={taskParent}>{children}</TaskParentContext.Provider>
+            </TurnReviewOwner.Provider>
           </div>
         </div>
       </FramedPage>

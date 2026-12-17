@@ -7,7 +7,13 @@ import {
   type RefObject,
 } from "react";
 import { TextSelect } from "lucide-react";
-import { FIND_CURRENT_HIGHLIGHT, FIND_MATCH_HIGHLIGHT, FindBar, FindRuler } from "@misty/ui";
+import {
+  commitScrollPosition,
+  FIND_CURRENT_HIGHLIGHT,
+  FIND_MATCH_HIGHLIGHT,
+  FindBar,
+  FindRuler,
+} from "@misty/ui";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { highlightSupported } from "./dom_text_search";
 import { findMessageMatches, type FindMatch } from "./find_matches";
@@ -44,6 +50,7 @@ function reveal(range: Range) {
   const box = scroller.getBoundingClientRect();
   if (rect.top >= box.top + 80 && rect.bottom <= box.bottom - 160) return;
   scroller.scrollTop += rect.top - box.top - box.height / 2;
+  commitScrollPosition(scroller);
 }
 
 function clearHighlights() {

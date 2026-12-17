@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -38,7 +38,10 @@ const ask = (
 });
 
 beforeEach(() => invoke.mockReset());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("a question from an outside engine", () => {
   it("answers only once every question has an answer, sending picks and own words", async () => {
@@ -114,5 +117,146 @@ describe("a question from an outside engine", () => {
       (screen.getByRole("textbox", { name: "Your own answer: Branch name?" }) as HTMLInputElement)
         .disabled,
     ).toBe(true);
+  });
+});
+
+// Adapted from T3 Code ComposerPendingUserInputPanel.navigation.browser.test.tsx
+// (3230a8a3, MIT © 2026 T3 Tools Inc.).
+const guided = ask({
+  questions: [1, 2, 3].map((position) => ({
+    id: `question-${position}`,
+    question: `Choose for question ${position}`,
+    multiple: position === 2,
+    freeText: true,
+    options: [{ label: "Incremental" }, { label: "All changes" }],
+  })),
+});
+const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+const click = (name: string) => fireEvent.click(button(name));
+const advance = (ms = 200) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+
+describe("guided question review", () => {
+  it("advances one single choice after 200 ms, keeps keyboard focus and requires final review", async () => {
+    vi.useFakeTimers();
+    render(<EngineQuestionCard runId="run1" item={guided} />);
+    click("One question at a time");
+    expect(button("Next").disabled).toBe(true);
+    const input = screen.getByRole("textbox");
+    act(() => input.focus());
+    expect(screen.getByText(/^(?:⌥|Alt\+)1$/)).toBeTruthy();
+    fireEvent.keyDown(input, { key: "1", code: "Digit1", altKey: true });
+    advance(199);
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "2", code: "Digit2", altKey: true });
+    advance(199);
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    advance(1);
+    const first = screen.getByRole("checkbox", { name: "Incremental" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: "1" });
+    fireEvent.keyDown(first, { key: "2" });
+    advance();
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+    click("Next");
+    fireEvent.click(screen.getByRole("radio", { name: "Incremental" }));
+    advance();
+    expect(screen.getByText("3 of 3")).toBeTruthy();
+    expect(invoke).not.toHaveBeenCalled();
+    click("Review answers");
+    expect(screen.getAllByRole("textbox")).toHaveLength(3);
+    expect(invoke).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    click("Answer");
+    await screen.findByText("Answered");
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("engine_answer_question", {
+      runId: "run1",
+      requestId: "req1",
+      answers: {
+        "Choose for question 1": "All changes",
+        "Choose for question 2": ["Incremental", "All changes"],
+        "Choose for question 3": "Incremental",
+      },
+    });
+  });
+
+  it("cancels a pending advance when editing, collapsing, navigating or switching requests", () => {
+    vi.useFakeTimers();
+    const view = render(<EngineQuestionCard runId="run1" item={guided} />);
+    click("One question at a time");
+    const choose = () => fireEvent.click(screen.getByRole("radio", { name: "Incremental" }));
+    choose();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Custom" } });
+    advance();
+    expect(screen.getByDisplayValue("Custom")).toBeTruthy();
+    choose();
+    click("Collapse questions");
+    fireEvent.keyDown(screen.getByText("Choose for question 1"), { key: "2" });
+    advance();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    click("Expand questions");
+    expect(screen.getByRole("radio", { name: "Incremental" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    click("Restore typed answer");
+    expect(screen.getByDisplayValue("Custom")).toBeTruthy();
+    choose();
+    click("Next");
+    click("Previous question");
+    advance();
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    choose();
+    click("Show all questions");
+    advance();
+    expect(screen.getAllByRole("textbox")).toHaveLength(3);
+    click("One question at a time");
+    choose();
+    view.rerender(<EngineQuestionCard runId="run1" item={{ ...guided, requestId: "new" }} />);
+    advance();
+    expect(screen.getAllByRole("textbox")).toHaveLength(3);
+    expect(button("Answer").disabled).toBe(true);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("leaves focus on another control if the person tabs away before the timer fires", () => {
+    vi.useFakeTimers();
+    render(<EngineQuestionCard runId="run1" item={guided} />);
+    click("One question at a time");
+    const option = screen.getByRole("radio", { name: "Incremental" });
+    act(() => option.focus());
+    fireEvent.click(option);
+    const outside = button("Skip");
+    act(() => outside.focus());
+    advance();
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+    expect(document.activeElement).toBe(outside);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("displays Markdown beside an option without activating links or sending preview data", async () => {
+    const preview =
+      "**Preview** [link](https://example.org) ![photo](https://example.org/photo) <img src='https://example.org'>\n\n    code";
+    const question = {
+      ...guided.questions[0]!,
+      options: [{ label: "Original", description: "Original", preview }],
+    };
+    const { container } = render(
+      <EngineQuestionCard runId="run1" item={ask({ questions: [question] })} />,
+    );
+    const text = await screen.findByText("Preview", { selector: "strong" }, { timeout: 5000 });
+    expect(screen.getByText("code", { selector: "code" })).toBeTruthy();
+    expect(container.querySelector("a,img,iframe,script")).toBeNull();
+    fireEvent.click(text);
+    expect(button("Answer").disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Original" }));
+    click("Answer");
+    await screen.findByText("Answered");
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("engine_answer_question", {
+      runId: "run1",
+      requestId: "req1",
+      answers: { "Choose for question 1": "Original" },
+    });
   });
 });

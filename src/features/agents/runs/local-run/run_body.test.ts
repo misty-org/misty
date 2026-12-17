@@ -93,6 +93,7 @@ vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
 }));
 
 import { buildRunBody } from "./run_body";
+import { toServerInvocation } from "@/features/agents/runs/invocations/server_invocation";
 
 const input = (patch: Record<string, unknown> = {}) =>
   ({
@@ -138,6 +139,83 @@ beforeEach(() => {
 });
 
 describe("buildRunBody", () => {
+  it("passes the exact prompt ID only to its direct local thread launch", async () => {
+    const turn = {
+      mode: "drawer",
+      executionMode: "user",
+      channelId: "channel",
+      conversationId: "conv",
+      spaceId: "space-1",
+      windowLabel: "main",
+      originDeviceId: "device_here",
+      threadPromptId: "agent_message_9",
+    };
+    expect(toServerInvocation(input(turn))).not.toHaveProperty("thread_prompt_id");
+    expect((await buildRunBody(input(turn), "run", "conv")).body).toMatchObject({
+      thread_prompt_id: "agent_message_9",
+      origin_device_id: "device_here",
+      conversation_id: "conv",
+      engine: { space: "space-1", channel: "channel" },
+    });
+    for (const patch of [
+      { hosted: true },
+      { originDeviceId: undefined },
+      { channelId: undefined },
+      { taskId: "task" },
+      { parentRunId: "parent" },
+      { conversationId: "another" },
+      { trigger: "delegated" },
+      { threadPromptId: undefined },
+    ]) {
+      const { body } = await buildRunBody(input({ ...turn, ...patch }), "run", "conv");
+      expect(body).not.toHaveProperty("thread_prompt_id");
+    }
+  });
+  it.each(["opus", undefined])(
+    "launches a fresh child on the verified CLI with model %s",
+    async (model) => {
+      host.browser = { tabId: "parent-browser" };
+      host.computer = { enabled: true };
+      const result = await buildRunBody(
+        input({
+          trigger: "delegated",
+          parentRunId: "parent",
+          delegatedFrom: "parent",
+          spaceId: "space-1",
+          delegationTarget: {
+            parentRunId: "parent",
+            owner: "acct",
+            spaceId: "space-1",
+            engine: "claude",
+            model,
+            mode: { id: "plan", native: "claude-plan", kind: "plans", label: "Plan" },
+            verify: vi.fn(),
+          },
+        }),
+        "child",
+        "",
+      );
+      expect(result).toMatchObject({
+        engineId: "claude",
+        modelId: model ?? "",
+        permissionMode: "plan",
+        collaborationMode: "plan",
+        body: {
+          account: "acct",
+          parent_run_id: "parent",
+          engine_mode: "claude-plan",
+          permission_mode: "plan",
+          collaboration_mode: "plan",
+          engine: { id: "claude", fresh: true, model: model ?? "", effort: "", space: "space-1" },
+        },
+      });
+      expect(result.body.agent_memory).toBeUndefined();
+      expect(result.body.browser).toBeUndefined();
+      expect(result.body.computer_use).toBeUndefined();
+      expect(JSON.stringify(result.body)).not.toContain("delegationTarget");
+    },
+  );
+
   it("sends the agent, its engine, and the asker's model and effort with the chat's facts", async () => {
     host.receipts = [{ path: "a.md" }];
     host.apps = [{ id: "app" }];
@@ -242,5 +320,40 @@ describe("buildRunBody", () => {
     expect(
       (await buildRunBody(input({ spaceId: "space-1" }), "r", "conv")).body.hub,
     ).toBeUndefined();
+  });
+});
+
+describe("Gemini CLI request", () => {
+  beforeEach(() => {
+    host.agent = { ...host.agent, engine: "gemini" };
+    host.mode = { id: "supervised", kind: "asks", native: "default" };
+  });
+  it("never sends a stale conversation model, effort or thinking preference to Gemini", async () => {
+    const result = await buildRunBody(
+      input({ modelId: "sonnet", reasoningEffort: "high", thinkingMode: "deep" }),
+      "run",
+      "conv",
+    );
+    expect(result).toMatchObject({
+      engineId: "gemini",
+      permissionMode: "supervised",
+      modelId: "",
+      body: { engine: { id: "gemini", model: "", effort: "" }, engine_mode: "default" },
+    });
+    expect(result.body.model_id).toBeUndefined();
+    expect(result.body.reasoning_effort).toBeUndefined();
+    expect(result.body.thinking_mode).toBeUndefined();
+  });
+  it.each([
+    { collaborationMode: "plan" },
+    { permissionMode: "plan" },
+    { hosted: true },
+    { privateScratchRun: { verify: vi.fn() } },
+  ])("refuses unsupported scope or permissions %o", async (patch) => {
+    await expect(buildRunBody(input(patch), "run", "conv")).rejects.toThrow(/supervised/);
+  });
+  it("fails closed when native supervised mode is absent", async () => {
+    host.mode = undefined;
+    await expect(buildRunBody(input(), "run", "conv")).rejects.toThrow(/supervised/);
   });
 });

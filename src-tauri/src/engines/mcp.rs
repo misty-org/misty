@@ -29,6 +29,9 @@ use crate::agents::run_control::local_tools::{
     AppToolHost, LocalToolCall, LocalToolHost, LocalToolOutcome,
 };
 
+#[path = "mcp_domains.rs"]
+mod domains;
+pub(super) use domains::owns_worker;
 #[path = "mcp_tools.rs"]
 mod tools;
 
@@ -86,9 +89,8 @@ browser_request_user_action instead of asking in text.";
 
 const RECALL_INSTRUCTIONS: &str = "The recall tool searches your own memory: your notes and your \
 earlier chat with this person. Use it before saying you don't remember.";
-const GATEWAY_INSTRUCTIONS: &str = "Misty's tools are grouped by domain \
-(docs, sheets, slides, canvas, whiteboard, spaces, library, projects, agents, memory, app, files, \
-apps, integrations, worktree, preview, device, theme, forge). Call any domain with { action, ... }, or call help({ domain, action }) for its schema.";
+const GATEWAY_INSTRUCTIONS: &str = "Call help() to list the Misty domains available to this run. \
+Call a domain with { action, ... }, or call help({ domain, action }) for its schema.";
 const APP_GATEWAY_INSTRUCTIONS: &str = "Third-party apps installed inside Misty are reached via the apps \
 domain: apps({ action: 'list' }), apps({ action: 'tools', app }), and apps({ action: 'call', app, tool, input }).";
 const APPS_INSTRUCTIONS: &str = "External connected apps (Notion, Linear, Gmail, etc.) are reached via the \
@@ -149,7 +151,6 @@ struct Caller {
     run_id: String,
     browser: bool,
     computer: bool,
-    planning: bool,
 }
 
 impl Caller {
@@ -210,13 +211,9 @@ fn caller_of(headers: &HeaderMap) -> Option<Caller> {
             .as_ref()
             .is_some_and(|body| body[name].as_bool() == Some(true))
     };
-    let planning = request.as_ref().is_some_and(|body| {
-        crate::agents::run_control::tool_policy::RunFacts::of_request(&run_id, body).planning
-    });
     Some(Caller {
         browser: flag("browser"),
         computer: flag("computer_use"),
-        planning,
         run_id,
     })
 }
@@ -227,6 +224,9 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     if caller.computer() && name.starts_with("computer_") {
         let arguments = params["arguments"].clone();
         return crate::computer_use::tools::call(app, &caller.run_id, name, arguments).await;
+    }
+    if name == super::secret_request::TOOL {
+        return super::secret_request::ask(app, &caller.run_id, &params["arguments"]).await;
     }
     if name == super::recall::RECALL {
         let Some(body) = super::runs::request_of(&caller.run_id) else {
@@ -346,199 +346,7 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         };
     }
     if super::domain_router::is_domain_tool(name) {
-        let args = params["arguments"].clone();
-        if name == "help" {
-            if let Some(handled) = super::domain_router::rust_help(&args) {
-                return handled;
-            }
-        }
-        let action = args["action"].as_str().unwrap_or("").trim();
-        let strip_action = |val: &Value| -> Value {
-            let mut obj = val.as_object().cloned().unwrap_or_default();
-            obj.remove("action");
-            Value::Object(obj)
-        };
-        let call_id = wire
-            .map(str::to_string)
-            .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple()));
-
-        // Rust-native domains: files, integrations, memory, apps, and hybrid agents actions
-        if name == "files" {
-            if action.is_empty() {
-                return tool_error("Missing required field \"action\" for files.".into());
-            }
-            let wire_name = format!("files_{action}");
-            if !files_offered(app, &wire_name) {
-                return tool_error(format!("files.{action} is not enabled in this session."));
-            }
-            let host = AppToolHost { app: app.clone() };
-            let outcome = host
-                .call(LocalToolCall {
-                    run_id: caller.run_id.clone(),
-                    call_id,
-                    turn: 0,
-                    name: format!("files.{action}"),
-                    input: strip_action(&args),
-                })
-                .await;
-            return match outcome {
-                LocalToolOutcome::Result(value) => result_content(value),
-                LocalToolOutcome::Rejected { code, message } => json!({
-                    "isError": true,
-                    "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-                }),
-            };
-        }
-        if name == "integrations" {
-            if action.is_empty() {
-                return tool_error("Missing required field \"action\" for integrations.".into());
-            }
-            let host = AppToolHost { app: app.clone() };
-            let outcome = host
-                .call(LocalToolCall {
-                    run_id: caller.run_id.clone(),
-                    call_id,
-                    turn: 0,
-                    name: format!("integration.{action}"),
-                    input: strip_action(&args),
-                })
-                .await;
-            return match outcome {
-                LocalToolOutcome::Result(value) => result_content(value),
-                LocalToolOutcome::Rejected { code, message } => json!({
-                    "isError": true,
-                    "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-                }),
-            };
-        }
-        if name == "apps" {
-            let gateway_name = match action {
-                "list" => super::app_gateway::APPS_LIST,
-                "tools" => super::app_gateway::APP_TOOLS,
-                "call" => super::app_gateway::APP_CALL,
-                _ => {
-                    return tool_error(format!(
-                        "Unknown action \"{action}\" for apps. Available: list, tools, call."
-                    ))
-                }
-            };
-            return super::app_gateway::call(
-                app,
-                &caller.run_id,
-                call_id,
-                gateway_name,
-                &strip_action(&args),
-            )
-            .await;
-        }
-        if name == "memory" {
-            if action == "recall" {
-                let inner = json!({ "name": super::recall::RECALL, "arguments": strip_action(&args), "_meta": params["_meta"] });
-                return Box::pin(call_tool(app, caller, &inner)).await;
-            }
-            let mem_wire = match action {
-                "read" => super::agent_memory::MEMORY_READ,
-                "write" => super::agent_memory::MEMORY_WRITE,
-                "edit" => super::agent_memory::MEMORY_EDIT,
-                "forget" => super::agent_memory::MEMORY_FORGET,
-                "space_claims" => super::agent_memory::SPACE_CLAIMS,
-                _ => return tool_error(format!("Unknown action \"{action}\" for memory. Available: recall, read, write, edit, forget, space_claims.")),
-            };
-            let Some(internal) = super::agent_memory::internal_name(&caller.run_id, mem_wire)
-            else {
-                return tool_error("Memory is not available in this run.".into());
-            };
-            let host = AppToolHost { app: app.clone() };
-            let outcome = host
-                .call(LocalToolCall {
-                    run_id: caller.run_id.clone(),
-                    call_id,
-                    turn: 0,
-                    name: internal.to_string(),
-                    input: strip_action(&args),
-                })
-                .await;
-            return match outcome {
-                LocalToolOutcome::Result(value) => result_content(value),
-                LocalToolOutcome::Rejected { code, message } => json!({
-                    "isError": true,
-                    "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-                }),
-            };
-        }
-        if name == "agents"
-            && matches!(
-                action,
-                "delegate" | "delegate_task" | "task_status" | "wait" | "message_send" | "inbox_read"
-            )
-        {
-            let (internal, mapped_input) = match action {
-                "delegate" | "delegate_task" => {
-                    let mut task = json!({ "goal": args["goal"] });
-                    if let Some(ctx) = args["context"].as_str().filter(|t| !t.is_empty()) {
-                        task["context"] = json!(ctx);
-                    }
-                    if let Some(eng) = args["engine"].as_str().filter(|t| !t.is_empty()) {
-                        task["engine"] = json!(eng);
-                    }
-                    if let Some(mdl) = args["model"].as_str().filter(|t| !t.is_empty()) {
-                        task["model"] = json!(mdl);
-                    }
-                    (
-                        "agent.delegate".to_string(),
-                        json!({ "tasks": [task], "browser": true }),
-                    )
-                }
-                "wait" | "task_status" => ("agent.wait".to_string(), strip_action(&args)),
-                "message_send" => ("mailbox.send".to_string(), strip_action(&args)),
-                "inbox_read" => ("mailbox.read".to_string(), strip_action(&args)),
-                _ => unreachable!(),
-            };
-            let host = AppToolHost { app: app.clone() };
-            let outcome = host
-                .call(LocalToolCall {
-                    run_id: caller.run_id.clone(),
-                    call_id,
-                    turn: 0,
-                    name: internal,
-                    input: mapped_input,
-                })
-                .await;
-            return match outcome {
-                LocalToolOutcome::Result(value) => result_content(value),
-                LocalToolOutcome::Rejected { code, message } => json!({
-                    "isError": true,
-                    "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-                }),
-            };
-        }
-
-        if matches!(name, "worktree" | "device" | "forge") {
-            return handle_native_t3_domain(caller, name, action, &args).await;
-        }
-
-        // SDK / frontend-backed domains (docs, sheets, slides, canvas, whiteboard, spaces, library, projects, agents CRUD, app, help)
-        let input = match super::domain_router::hydrate_local_upload(&caller.run_id, name, args) {
-            Ok(hydrated) => hydrated,
-            Err(message) => return tool_error(message),
-        };
-        let host = AppToolHost { app: app.clone() };
-        let outcome = host
-            .call(LocalToolCall {
-                run_id: caller.run_id.clone(),
-                call_id,
-                turn: 0,
-                name: super::domain_router::internal_name(name),
-                input,
-            })
-            .await;
-        return match outcome {
-            LocalToolOutcome::Result(value) => result_content(value),
-            LocalToolOutcome::Rejected { code, message } => json!({
-                "isError": true,
-                "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-            }),
-        };
+        return domains::dispatch(app, caller, name, params, wire).await;
     }
     if super::app_gateway::is_gateway(name) {
         let call_id = wire
@@ -626,11 +434,14 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     }
 }
 
-async fn tools_for(_app: &AppHandle, caller: &Caller) -> Vec<Value> {
-    // 1. Unified Domain Router (help + 14 domains, filtered to read-only actions in Plan mode)
-    let mut tools = super::domain_router::tools(caller.planning);
+async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
+    // Only offer SDK actions registered for the run's account, Space and window.
+    let mut tools = super::domain_router::Catalog::for_run(app, &caller.run_id).await.tools;
     // 2. Top-level reflexive memory search alias
     tools.push(super::recall::tool());
+    if let Some(tool) = super::secret_request::offered(&caller.run_id) {
+        tools.push(tool);
+    }
     // 3. Conditional flat browser loop (when browser is attached to this run)
     if caller.browser {
         tools.extend(
@@ -807,6 +618,11 @@ async fn forward_upstream(
         Ok(m) => m,
         Err(_) => return StatusCode::METHOD_NOT_ALLOWED.into_response(),
     };
+    if let Some(resp) = crate::plugins::gateway::try_forward_connector(
+        &server_id, rest.as_deref(), query.as_deref(), &method, &parts.headers, &body_bytes, &http,
+    ).await {
+        return resp;
+    }
 
     let send_once = |upstream_url: &str, access_token: &str| {
         let mut req = http

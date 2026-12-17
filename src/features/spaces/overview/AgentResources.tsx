@@ -12,9 +12,11 @@ import {
 } from "@misty/ui";
 import { hubAPI } from "@/features/spaces/hub/hub_api";
 import { useSpaceResource } from "@/features/spaces/api/space_resource";
-import { useComputerKit } from "@/features/agents";
 import { skillOptions } from "@/features/spaces/hub/hub_options";
 import { personalRequest, type AgentDraft, type DirectoryAgent } from "./agent_directory";
+import { computerKitPort } from "./section_ports";
+
+const noLocalTools = () => ({ mcp_servers: [], connectors: [] });
 
 export function AgentResources({
   preview,
@@ -29,7 +31,8 @@ export function AgentResources({
   disabled: boolean;
   update(patch: Partial<AgentDraft>): void;
 }) {
-  const inventory = useComputerKit();
+  const useLocalTools = computerKitPort.maybe() ?? noLocalTools;
+  const inventory = useLocalTools();
   const key = page === "Skills" ? "skills" : page === "Tools" ? "mcp_servers" : "connectors";
   const available =
     key === "skills"
@@ -46,7 +49,7 @@ export function AgentResources({
   const logo = (id: string, label: string) => {
     if (page === "Skills") return undefined;
     const mark = [id, label].find(hasMark);
-    return mark ? <Mark of={mark} size={18} /> : undefined;
+    return mark ? <Mark of={mark} /> : undefined;
   };
   const entries = new Map(available.map((item) => [item.value, item.label]));
   const chosen = draft[key];
@@ -112,7 +115,7 @@ async function versions(agentId: string, spaces: boolean, signal: AbortSignal): 
     return own.map((item) => ({
       id: item.publication_id,
       label: item.name,
-      line: "Published · v" + item.revision,
+      line: "Published version " + item.revision,
     }));
   if (!own.length) return [];
   const ids = new Set(own.map((item) => item.publication_id));
@@ -125,7 +128,7 @@ async function versions(agentId: string, spaces: boolean, signal: AbortSignal): 
     .map((item) => ({
       id: item.installation_id,
       label: item.space_name,
-      line: "v" + item.revision + " · " + item.state,
+      line: "v" + item.revision + ", " + item.state,
     }));
 }
 
@@ -159,7 +162,7 @@ export function PublishedVersions({ agent, spaces }: { agent: DirectoryAgent; sp
     <>
       {!spaces && (
         <RowGroup>
-          <ListRow label={agent.agent_name} description={"Current · v" + agent.revision} />
+          <ListRow label={agent.agent_name} description={"Current version " + agent.revision} />
         </RowGroup>
       )}
       {items.length ? (

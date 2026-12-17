@@ -4,8 +4,16 @@ import type {
   ShortcutPlatform,
 } from "./shortcut_types";
 import { callCommands } from "./call_commands";
+import { contextCommands } from "./context_commands";
+import { panelCommands } from "./panel_commands";
+import { composerCommands } from "./composer_commands";
+import { navigationCommands } from "./navigation_commands";
+import { pickerCommands } from "./picker_commands";
 import { chatCommands } from "./chat_commands";
 import { command } from "./factory";
+import { terminalCommands } from "./terminal_commands";
+import { dashboardCommands } from "./dashboard_commands";
+import { workbenchCommands } from "./workbench_commands";
 import { workspaceCommands } from "./workspace_commands";
 export type * from "./shortcut_types";
 const shellCommands: ShortcutCommandDefinition[] = [
@@ -73,6 +81,13 @@ const shellCommands: ShortcutCommandDefinition[] = [
     aliases: ["project", "create project", "repository"],
     mac: null,
     windows: null,
+  }),
+  command("app.previous_mode", "Previous mode", {
+    description: "Return to the previous mode in this Space.",
+    category: "Misty",
+    aliases: ["switch mode", "workbench", "humans", "terminal"],
+    mac: "Cmd+Shift+Y",
+    windows: "Ctrl+Shift+Y",
   }),
   command("app.switch_space", "All Spaces", {
     description: "Open every Space to switch to another.",
@@ -153,8 +168,16 @@ const tabAndToolCommands = [
 export const shortcutCommandRegistry: ShortcutCommandDefinition[] = [
   ...shellCommands,
   ...workspaceCommands,
+  ...workbenchCommands,
   ...tabAndToolCommands,
   ...chatCommands,
+  ...contextCommands,
+  ...panelCommands,
+  ...composerCommands,
+  ...terminalCommands,
+  ...dashboardCommands,
+  ...pickerCommands,
+  ...navigationCommands,
   ...callCommands,
 ];
 

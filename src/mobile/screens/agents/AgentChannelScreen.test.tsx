@@ -205,6 +205,7 @@ beforeEach(() => {
   });
   useRemoteDevicesStore.setState({
     devices: [onlineMac, asleepMac],
+    activeHostId: "",
     loaded: true,
     error: "",
     load: mocks.loadDevices,
@@ -304,9 +305,7 @@ describe("AgentChannelScreen", () => {
     useMobileSpaceAgents.setState({ bySpace: { "space-1": { agents: [] } } });
     renderScreen(makeConversation({ agent_unavailable: "removed" }));
     expect(await screen.findByText("Hello Scout")).toBeTruthy();
-    expect(
-      screen.getByText("This channel's agent was removed, so it can't run here"),
-    ).toBeTruthy();
+    expect(screen.getByText("This channel's agent was removed, so it can't run here")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -318,9 +317,7 @@ describe("AgentChannelScreen", () => {
       load: mocks.loadDevices,
     });
     renderScreen();
-    expect(
-      screen.getByText("Send to a device with Claude Code to use this channel"),
-    ).toBeTruthy();
+    expect(screen.getByText("Send to a device with Claude Code to use this channel")).toBeTruthy();
     const chooseButtons = screen.getAllByRole("button", { name: "Choose remote device" });
     expect(chooseButtons.length).toBeGreaterThan(0);
     const refreshButton = screen.getByRole("button", { name: "Refresh devices" });
@@ -333,9 +330,7 @@ describe("AgentChannelScreen", () => {
 
   it("shows project lock when user is not a member of the agent project", () => {
     renderScreen(makeConversation({ project_member: false, project_name: "Core Ops" }));
-    expect(
-      screen.getByText("You need to be added to Core Ops to use this channel"),
-    ).toBeTruthy();
+    expect(screen.getByText("You need to be added to Core Ops to use this channel")).toBeTruthy();
   });
 
   it("opens remote host picker sheet and lets the user switch hosts", async () => {
@@ -345,11 +340,27 @@ describe("AgentChannelScreen", () => {
     expect(await screen.findByText("Remote execution host")).toBeTruthy();
     fireEvent.click(screen.getByText("Mac Studio (Asleep)"));
     expect(screen.getByText("Mac Studio is asleep")).toBeTruthy();
+    const input = await screen.findByRole("textbox", { name: "Message Scout" });
+    fireEvent.change(input, { target: { value: "On the Studio" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(mocks.threadSend).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() =>
+      expect(mocks.threadSend).toHaveBeenCalledWith(
+        "space-1",
+        "chan-1",
+        "thread-main",
+        expect.objectContaining({ target_device_id: "dev-studio" }),
+      ),
+    );
   });
 
   it("switches threads from the thread switcher sheet", async () => {
     renderScreen();
     await screen.findByText("Hello Scout");
+    const input = () =>
+      screen.getByRole("textbox", { name: "Message Scout" }) as HTMLTextAreaElement;
+    fireEvent.change(input(), { target: { value: "Draft for main" } });
     fireEvent.click(screen.getByRole("button", { name: "Threads" }));
     expect(await screen.findByText("Design review")).toBeTruthy();
     fireEvent.click(screen.getByText("Design review"));
@@ -362,6 +373,20 @@ describe("AgentChannelScreen", () => {
         50,
       );
     });
+    await waitFor(() => expect(input().value).toBe(""));
+    fireEvent.click(screen.getByRole("button", { name: "Threads" }));
+    fireEvent.click(await screen.findByText("Main"));
+    await waitFor(() => expect(input().value).toBe("Draft for main"));
+    expect(mocks.threadSend).not.toHaveBeenCalled();
+  });
+
+  it("keeps an oversized mobile prompt editable and blocks submission", async () => {
+    renderScreen();
+    const input = await screen.findByRole("textbox", { name: "Message Scout" });
+    fireEvent.change(input, { target: { value: "é".repeat(33000) } });
+    expect(screen.getByRole("alert").textContent).toContain("64 KiB");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(mocks.threadSend).not.toHaveBeenCalled();
   });
 
   it("sends a message from the composer", async () => {

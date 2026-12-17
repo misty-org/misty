@@ -3,7 +3,7 @@ import { EditorView, lineNumbers } from "@codemirror/view";
 
 export const editorFrameClass = [
   "context-editor relative flex min-h-0 min-w-0 flex-1 overflow-clip",
-  "[&_.cm-editor]:h-full [&_.cm-theme-dark]:h-full",
+  "[&_.cm-editor]:h-full [&_.cm-theme-dark]:h-full [&_.cm-theme-light]:h-full",
   "in-[.agent-studio-context]:[&_.cm-editor]:bg-transparent!",
   "in-[.agent-studio-context]:[&_.cm-gutters]:bg-transparent!",
 ].join(" ");

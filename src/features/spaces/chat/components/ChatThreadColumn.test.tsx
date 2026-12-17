@@ -84,7 +84,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("a thread beside the chat", () => {
   it("shows the root, the reply count and the replies", () => {
@@ -151,6 +154,17 @@ describe("a thread beside the chat", () => {
     expect(props.onRetry).toHaveBeenCalledWith(failed);
   });
 
+  it("keeps a grouped reply's failure and retry visible without hover", () => {
+    const first = message("r1", { sender_user_id: "me" });
+    const failed = message("r2", { sender_user_id: "me", local_delivery_state: "failed" });
+    const props = column({ replies: [first, failed] });
+    const retry = screen.getByRole("button", { name: "Retry" });
+    expect(retry.closest('[role="status"]')?.textContent).toContain("Not sent");
+    expect(retry.closest('[role="toolbar"]')).toBeNull();
+    fireEvent.click(retry);
+    expect(props.onRetry).toHaveBeenCalledWith(failed);
+  });
+
   it("shows an error once loading has stopped", () => {
     column({ error: "Replies couldn't load." });
     expect(screen.getByText("Replies couldn't load.")).toBeTruthy();
@@ -164,12 +178,21 @@ describe("a thread beside the chat", () => {
           finish = resolve;
         }),
     );
+    // A zero-height jsdom viewport fills itself at mount. Use a scrollable
+    // thread and reader-driven scrolls so the test exercises actual pagination.
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1600);
     column({ hasOlder: true, onLoadOlder });
     const list = screen.getByRole("region", { name: "Thread" }).firstElementChild!;
+    expect(onLoadOlder).not.toHaveBeenCalled();
+    fireEvent.wheel(list, { deltaY: -300 });
+    list.scrollTop = 300;
     fireEvent.scroll(list);
+    list.scrollTop = 100;
     fireEvent.scroll(list);
     expect(onLoadOlder).toHaveBeenCalledTimes(1);
     await act(async () => finish(true));
+    list.scrollTop = 0;
     fireEvent.scroll(list);
     expect(onLoadOlder).toHaveBeenCalledTimes(2);
   });

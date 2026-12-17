@@ -31,6 +31,16 @@ pub fn is_linked(store: &Store, account: &str, folder: &Path) -> Result<bool, St
         return Ok(true);
     }
     let connection = store.connect().map_err(text)?;
+    Ok(in_linked_project(&connection, account, folder)? || is_lent(&connection, folder))
+}
+
+// A Workbench grant must come from the signed-in person's linked projects.
+// T3's own chat and lent paths continue to use is_linked above.
+pub(crate) fn in_linked_project(
+    connection: &rusqlite::Connection,
+    account: &str,
+    folder: &Path,
+) -> Result<bool, String> {
     let mut statement = connection
         .prepare("SELECT path FROM project_folders WHERE account = ?1")
         .map_err(text)?;
@@ -42,7 +52,7 @@ pub fn is_linked(store: &Store, account: &str, folder: &Path) -> Result<bool, St
             return Ok(true);
         }
     }
-    Ok(is_lent(&connection, folder))
+    Ok(false)
 }
 
 fn is_lent(connection: &rusqlite::Connection, folder: &Path) -> bool {
@@ -112,15 +122,18 @@ pub fn remove_project(store: &Store, account: &str, path: &str) -> Result<bool, 
 }
 
 pub fn forget_chat(store: &Store, account: &str, conversation: &str) -> Result<(), String> {
-    store
-        .connect()
-        .map_err(text)?
-        .execute(
-            "DELETE FROM engine_sessions WHERE account = ?1 AND conversation_id = ?2",
-            [account, conversation],
-        )
-        .map(|_| ())
-        .map_err(text)
+    let mut db = store.connect().map_err(text)?;
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(text)?;
+    #[cfg(desktop)]
+    super::thread_workspace::forget(&tx, account, conversation)?;
+    tx.execute(
+        "DELETE FROM engine_sessions WHERE account = ?1 AND conversation_id = ?2",
+        [account, conversation],
+    )
+    .map_err(text)?;
+    tx.commit().map_err(text)
 }
 
 pub fn session(
@@ -164,10 +177,48 @@ pub fn keep_session(
     folder: &str,
     session: &str,
 ) -> Result<(), String> {
-    store
-        .connect()
-        .map_err(text)?
-        .execute(
+    write_session(
+        &store.connect().map_err(text)?,
+        account,
+        conversation,
+        engine,
+        folder,
+        session,
+    )
+}
+
+pub(super) fn keep_run_session(
+    store: &Store,
+    account: &str,
+    conversation: &str,
+    engine: &str,
+    folder: &str,
+    session: &str,
+    _revision: Option<&str>,
+) -> Result<(), String> {
+    let mut db = store.connect().map_err(text)?;
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(text)?;
+    #[cfg(desktop)]
+    if super::thread_workspace::is_native_bound_conn(&tx, account, conversation)
+        || !super::thread_workspace::accepts_session(&tx, account, conversation, _revision)
+    {
+        return Ok(());
+    }
+    write_session(&tx, account, conversation, engine, folder, session)?;
+    tx.commit().map_err(text)
+}
+
+fn write_session(
+    conn: &rusqlite::Connection,
+    account: &str,
+    conversation: &str,
+    engine: &str,
+    folder: &str,
+    session: &str,
+) -> Result<(), String> {
+    conn.execute(
             "INSERT INTO engine_sessions (account, conversation_id, engine, session_id, folder, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (account, conversation_id, engine)

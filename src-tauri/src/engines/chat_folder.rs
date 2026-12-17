@@ -267,11 +267,22 @@ pub async fn chat_folder_show(
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
     conversation: String,
+    account: Option<String>,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     person_window(&webview)?;
     let db = state.environment.store();
-    let folder = blocking(move || working_folder(&db, &conversation)).await?;
+    let folder = blocking(move || {
+        if conversation.starts_with("worker_") {
+            #[cfg(desktop)]
+            return crate::repository::worker_checkout::existing(
+                &db, account.as_deref().ok_or("Select the original account.")?, &conversation,
+            );
+            #[cfg(not(desktop))]
+            return Err("Worker checkouts require Misty desktop.".into());
+        }
+        working_folder(&db, &conversation)
+    }).await?;
     app.opener()
         .reveal_item_in_dir(folder)
         .map_err(|error| error.to_string())

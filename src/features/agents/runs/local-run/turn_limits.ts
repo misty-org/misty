@@ -1,4 +1,11 @@
 import { useSettingsStore } from "@/features/settings";
+import { resolveNestedWorkerMaxDepth } from "./worker_limits";
+
+export function workerLimit() {
+  const agent = useSettingsStore.getState().settings?.document.agent as
+    Record<string, unknown> | undefined;
+  return resolveNestedWorkerMaxDepth(agent?.nested_worker_max_depth);
+}
 
 export interface TurnLimits {
   caps?: { turnTokens?: number; turnCostUsd?: number };

@@ -87,7 +87,7 @@ pub struct BrowserWebviewEvalRequest {
     pub timeout_ms: Option<u64>,
 }
 
-#[tauri::command]
+#[allow(dead_code)]
 pub async fn browser_webview_eval(
     app: AppHandle,
     request: BrowserWebviewEvalRequest,

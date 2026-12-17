@@ -10,6 +10,7 @@ struct Home {
 
 #[derive(Default)]
 struct Sizes {
+    display: HashMap<String, (f64, super::presentation::Appearance)>,
     asked: HashMap<String, (f64, f64)>,
     homes: HashMap<String, Home>,
 }
@@ -68,9 +69,30 @@ pub(crate) fn set(
     Ok(())
 }
 
+pub(super) fn display_for(label: &str) -> Option<(f64, super::presentation::Appearance)> {
+    sizes().lock().ok()?.display.get(label).copied()
+}
+
+pub(super) fn remember_display(
+    label: &str,
+    zoom: f64,
+    appearance: super::presentation::Appearance,
+) {
+    if let Ok(mut sizes) = sizes().lock() {
+        if sizes.homes.contains_key(label) {
+            sizes.display.insert(label.to_owned(), (zoom, appearance));
+        }
+    }
+}
+
+pub(super) fn has_emulation(label: &str) -> bool {
+    sizes().lock().map_or(true, |s| s.asked.contains_key(label))
+}
+
 pub(crate) fn forget(label: &str) {
     if let Ok(mut sizes) = sizes().lock() {
         sizes.asked.remove(label);
         sizes.homes.remove(label);
+        sizes.display.remove(label);
     }
 }

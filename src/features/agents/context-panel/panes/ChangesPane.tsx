@@ -1,4 +1,11 @@
-import { FolderOpen, ListTree, List, MoreHorizontal, SquareArrowOutUpRight } from "lucide-react";
+import {
+  GitGraph,
+  FolderOpen,
+  ListTree,
+  List,
+  MoreHorizontal,
+  SquareArrowOutUpRight,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Button,
@@ -10,7 +17,9 @@ import {
   ErrorState,
   FramedBar,
   IconButton,
-  Input,
+  CommitHistoryMore,
+  GitCommitGraph,
+  GitCommitDetails,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
@@ -19,15 +28,18 @@ import {
   notify,
   PaneLoading,
   SearchField,
+  Surface,
   Text,
   TreeRow,
+  WorkspaceCheckoutScope,
   revertHunk,
   useConfirmDelete,
 } from "@misty/ui";
-import {
-  repositoryForgeAPI,
-  type GitCommitItem,
-} from "@/features/agents/context-panel/repository_forge_api";
+import { useDiffDisplay } from "@/features/settings/diff_display";
+import { useCheckoutHistory } from "@/shared/lib/use_checkout_history";
+import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
+import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { ChatCommitControls } from "./ChatCommitControls";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import {
@@ -70,68 +82,61 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const labels = useTurnLabels(conversationId);
   const [query, setQuery] = useState("");
   const [tree, setTree] = useState(false);
-  const [layout, setLayout] = useState<"auto" | "unified" | "split">("auto");
-  const [wrap, setWrap] = useState(false);
-  const [hideWhitespace, setHideWhitespace] = useState(false);
+  const display = useDiffDisplay();
+  const { layout, wrap, hideWhitespace } = display;
+  const [showGraph, setShowGraph] = useState(false);
+  const [graphSha, setGraphSha] = useState<string>();
   const [section, setSection] = useState<"diffs" | "commits">("diffs");
-  const [commitMessage, setCommitMessage] = useState("");
-  const [committing, setCommitting] = useState(false);
-  const [commits, setCommits] = useState<GitCommitItem[]>([]);
-  const [forgeLoading, setForgeLoading] = useState(false);
-  const [forgeError, setForgeError] = useState<string | null>(null);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [foldedDirs, setFoldedDirs] = useState<Set<string>>(new Set());
   const confirm = useConfirmDelete();
   const data = changes.data;
-  const repoRoot = data?.places[0]?.root ?? "";
+  // A T3 turn can span several Workbench checkouts. Do not infer a Git
+  // target from file order, a search filter or a narrower turn selection.
+  const roots = useMemo(
+    () => [
+      ...new Set(
+        [...(whole.data?.places ?? []), ...(data?.places ?? [])]
+          .map((place) => place.root)
+          .filter(Boolean),
+      ),
+    ],
+    [whole.data, data],
+  );
+  const [selectedRoot, setSelectedRoot] = useState("");
+  const repoRoot =
+    roots.length === 1 ? roots[0]! : roots.includes(selectedRoot) ? selectedRoot : "";
 
-  const loadSection = async (next: "diffs" | "commits") => {
-    setSection(next);
-    if (next === "diffs" || !repoRoot) return;
-    setForgeLoading(true);
-    setForgeError(null);
-    try {
-      setCommits(await repositoryForgeAPI.commits(repoRoot, 100));
-    } catch (cause) {
-      setForgeError(cause instanceof Error ? cause.message : "Could not load commits.");
-    } finally {
-      setForgeLoading(false);
-    }
-  };
-
-  const handleCommit = async (push: boolean) => {
-    if (!repoRoot || !commitMessage.trim()) return;
-    setCommitting(true);
-    try {
-      await repositoryForgeAPI.commitAndPush(repoRoot, commitMessage, push);
-      setCommitMessage("");
-      notify({ message: push ? "Committed and pushed." : "Committed changes." });
-      await changes.reload();
-    } catch (cause) {
-      notify({
-        message: cause instanceof Error ? cause.message : "Commit failed.",
-        tone: "error",
-      });
-    } finally {
-      setCommitting(false);
-    }
-  };
+  const history = useCheckoutHistory(
+    section === "commits" ? repoRoot : "",
+    repositoryForgeAPI.commits,
+  );
+  const { loading: forgeLoading, error: forgeError, commits } = history;
+  const graphCommit = commits.find((commit) => commit.sha === graphSha) ?? commits[0];
+  const graphSupported = Array.isArray(commits[0]?.parentIds);
+  useCheckoutUpdates(roots, () => {
+    void whole.reload();
+    if (turn !== undefined) void scoped.reload();
+  });
   const several = (data?.places.length ?? 0) > 1;
   const files: Shown[] = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (data?.places ?? []).flatMap((place) =>
-      place.files
-        .filter((file) => {
-          if (!q) return true;
-          if (file.relative.toLowerCase().includes(q)) return true;
-          if (file.before?.toLowerCase().includes(q)) return true;
-          if (file.after?.toLowerCase().includes(q)) return true;
-          return false;
-        })
-        .map((file) => ({ place, file, key: `${place.root}\n${file.relative}` })),
-    );
-  }, [data, query]);
-  const isOpen = (key: string) => !(folded[key] ?? Boolean(data?.large));
+    return (data?.places ?? [])
+      .filter((place) => !repoRoot || place.root === repoRoot)
+      .flatMap((place) =>
+        place.files
+          .filter((file) => {
+            if (!q) return true;
+            if (file.relative.toLowerCase().includes(q)) return true;
+            if (file.before?.toLowerCase().includes(q)) return true;
+            if (file.after?.toLowerCase().includes(q)) return true;
+            return false;
+          })
+          .map((file) => ({ place, file, key: `${place.root}\n${file.relative}` })),
+      );
+  }, [data, query, repoRoot]);
+  const isOpen = (key: string) =>
+    !(folded[key] ?? (display.filesCollapsed || Boolean(data?.large)));
   const setAll = (open: boolean) =>
     setFolded(Object.fromEntries(files.map((shown) => [shown.key, !open])));
   const turnName = (n: number, runId: string) => {
@@ -156,8 +161,9 @@ export default function ChangesPane({ conversationId }: { conversationId: string
       await chatActivityAPI.revert(
         conversationId,
         file.path,
-        revertHunk(file.relative, file.before, file.after, hunk),
+        revertHunk(file.relative, file.before, file.after, hunk, hideWhitespace),
       );
+      checkoutChanged(shown.place.root);
       await Promise.all([
         refreshCachedResource(chatChangesKey(conversationId), () =>
           chatActivityAPI.changes(conversationId),
@@ -177,7 +183,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
     const open = isOpen(key);
     const where = several ? `${placeName(place)}/${file.relative}` : file.relative;
     return (
-      <div key={key} className="min-w-0">
+      <div key={key} data-diff-color-scheme={display.colorScheme} className="min-w-0">
         <DiffFileHeader
           path={where}
           added={file.added}
@@ -225,17 +231,9 @@ export default function ChangesPane({ conversationId }: { conversationId: string
               header={false}
               layout={layout}
               wrap={wrap}
-              input={{
-                path: file.relative,
-                before:
-                  hideWhitespace && file.before !== null
-                    ? file.before.replace(/[ \t]+/g, " ")
-                    : file.before,
-                after:
-                  hideWhitespace && file.after !== null
-                    ? file.after.replace(/[ \t]+/g, " ")
-                    : file.after,
-              }}
+              hideWhitespace={hideWhitespace}
+              colorScheme={display.colorScheme}
+              input={{ path: file.relative, before: file.before, after: file.after }}
               hunkActions={
                 place.kind === "lent" && file.before !== null && file.after !== null
                   ? [{ label: "Revert", onSelect: (hunk) => void revert(shown, hunk) }]
@@ -300,7 +298,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
                 size="sm"
                 variant={section === "diffs" ? "secondary" : "quiet"}
                 aria-selected={section === "diffs"}
-                onClick={() => void loadSection("diffs")}
+                onClick={() => setSection("diffs")}
               >
                 Diffs
               </Button>
@@ -309,7 +307,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
                 size="sm"
                 variant={section === "commits" ? "secondary" : "quiet"}
                 aria-selected={section === "commits"}
-                onClick={() => void loadSection("commits")}
+                onClick={() => (section === "commits" ? history.reload() : setSection("commits"))}
               >
                 Commits
               </Button>
@@ -366,7 +364,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
               <DropdownMenuContent align="end">
                 <MenuRadioGroup
                   value={layout}
-                  onValueChange={(value) => setLayout(value as "auto" | "unified" | "split")}
+                  onValueChange={(value) => display.onLayoutChange(value as typeof layout)}
                 >
                   <MenuRadioItem value="auto" label="Auto layout" />
                   <MenuRadioItem value="unified" label="Unified diff" />
@@ -375,11 +373,11 @@ export default function ChangesPane({ conversationId }: { conversationId: string
                 <MenuSeparator />
                 <MenuItem
                   label={wrap ? "Disable word wrap" : "Word wrap"}
-                  onSelect={() => setWrap((v) => !v)}
+                  onSelect={() => display.onWrapChange(!wrap)}
                 />
                 <MenuItem
                   label={hideWhitespace ? "Show whitespace" : "Hide whitespace"}
-                  onSelect={() => setHideWhitespace((v) => !v)}
+                  onSelect={() => display.onHideWhitespaceChange(!hideWhitespace)}
                 />
                 <MenuSeparator />
                 <MenuItem label="Unfold all" onSelect={() => setAll(true)} />
@@ -389,66 +387,98 @@ export default function ChangesPane({ conversationId }: { conversationId: string
               </DropdownMenuContent>
             </DropdownMenu>
           </>
+        ) : graphSupported ? (
+          <IconButton
+            label={showGraph ? "Show commit list" : "Show commit graph"}
+            onClick={() => setShowGraph((prev) => !prev)}
+          >
+            {showGraph ? <List /> : <GitGraph />}
+          </IconButton>
         ) : null}
       </FramedBar>
+      <WorkspaceCheckoutScope
+        roots={roots}
+        value={repoRoot}
+        onChange={(root) => {
+          setSelectedRoot(root);
+          setGraphSha(undefined);
+        }}
+      />
       <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">
+        {roots.map((root) => (
+          <ChatCommitControls
+            key={JSON.stringify([conversationId, root])}
+            repoRoot={root}
+            visible={section === "diffs" && repoRoot === root}
+            canWrite={repoRoot === root && files.some((item) => item.place.root === root)}
+          />
+        ))}
         {section === "diffs" ? (
-          <>
-            {repoRoot && files.length > 0 ? (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void handleCommit(false);
-                }}
-                className="flex items-center gap-2 border-b border-edge px-3 py-2"
-              >
-                <Input
-                  value={commitMessage}
-                  onChange={(event) => setCommitMessage(event.target.value)}
-                  placeholder="Commit message…"
-                  aria-label="Commit message"
-                  className="flex-1"
-                />
-                <Button type="submit" size="sm" disabled={committing || !commitMessage.trim()}>
-                  Commit
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="quiet"
-                  disabled={committing || !commitMessage.trim()}
-                  onClick={() => void handleCommit(true)}
-                >
-                  Commit &amp; push
-                </Button>
-              </form>
-            ) : null}
-            {body()}
-          </>
+          body()
         ) : forgeLoading ? (
           <PaneLoading label="Loading commits" />
-        ) : forgeError ? (
+        ) : forgeError && !commits.length ? (
           <ErrorState
             title="Could not load commits"
             line={forgeError}
-            action={{ label: "Try again", onClick: () => void loadSection("commits") }}
+            action={{ label: "Try again", onClick: history.reload }}
           />
         ) : commits.length === 0 ? (
-          <EmptyState title={repoRoot ? "No commits found" : "No repository for this chat"} />
+          <EmptyState
+            title={
+              repoRoot
+                ? "No commits found"
+                : roots.length > 1
+                  ? "Choose a folder to view commits"
+                  : "No repository for this chat"
+            }
+          />
         ) : (
-          <div className="divide-y divide-edge">
-            {commits.map((commit) => (
-              <div key={commit.sha} className="flex items-center justify-between gap-3 px-3 py-2">
-                <div className="min-w-0">
-                  <Text as="p" bare size="control" className="truncate">
-                    {commit.subject}
+          <div className="flex flex-col">
+            {showGraph && graphSupported && graphCommit ? (
+              <>
+                <Surface tone="page" className="sticky top-0 z-(--stack-raised) border-b pt-2">
+                  <Text className="px-3" size="control" weight="medium" full>
+                    {graphCommit.subject}
                   </Text>
-                  <Text as="p" bare size="meta" tone="muted">
-                    {commit.shortSha} · {commit.author}
-                  </Text>
+                  <GitCommitDetails
+                    commit={graphCommit}
+                    parentLoaded={(sha) => commits.some((item) => item.sha === sha)}
+                    onParent={setGraphSha}
+                  />
+                </Surface>
+                <GitCommitGraph
+                  commits={commits}
+                  selected={graphCommit.sha}
+                  onSelect={setGraphSha}
+                />
+              </>
+            ) : (
+              commits.map((commit) => (
+                <div key={commit.sha} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <div className="min-w-0">
+                    <Text as="p" full size="control">
+                      {commit.subject}
+                    </Text>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Text size="meta" tone="muted" className="shrink-0">
+                        {commit.shortSha}
+                      </Text>
+                      <Text size="meta" tone="muted">
+                        {commit.author}
+                      </Text>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
+            {history.more && (
+              <CommitHistoryMore
+                loading={history.appending}
+                error={forgeError}
+                onLoad={history.loadMore}
+              />
+            )}
           </div>
         )}
       </div>

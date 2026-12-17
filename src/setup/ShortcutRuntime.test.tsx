@@ -66,7 +66,12 @@ describe("the shortcut runtime", () => {
         editable: true,
       },
     });
-    const [event, editable] = host.dispatch.mock.calls.at(-1)! as [KeyboardEvent, boolean];
+    const [event, editable, page] = host.dispatch.mock.calls.at(-1)! as [
+      KeyboardEvent,
+      boolean,
+      string,
+    ];
+    expect(page).toBe("1");
     expect(event.key).toBe("t");
     expect(event.metaKey).toBe(true);
     expect(editable).toBe(true);

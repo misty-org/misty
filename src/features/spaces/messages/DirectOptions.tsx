@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   Button,
   Dialog,
@@ -15,6 +14,7 @@ import {
 import { PersonalFiles } from "@/features/spaces/artifacts/MyLibrary";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { blockPerson } from "@/features/spaces/members/blocks";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { directName, socialAPI, type Direct, type Friend } from "./social_api";
 import { refreshDirectory } from "./social_directory";
 import { blockConsequences } from "./block_consequences";
@@ -67,23 +67,7 @@ export function ConversationMembers({
   leave: () => void;
 }) {
   const { confirm, dialog } = useConfirmDelete();
-  const [agents, setAgents] = useState<
-    { publication_id: string; name: string; revision: number }[]
-  >([]);
   const name = directName(dm, me);
-  useEffect(() => {
-    let live = true;
-    if (!dm.agents?.length)
-      void socialAPI
-        .publications()
-        .then((r) => {
-          if (live) setAgents(r.publications);
-        })
-        .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [dm.agents?.length]);
   const others = friends.filter((f) => !dm.members.some((m) => m.user_id === f.user_id));
   async function ask(
     title: string,
@@ -132,7 +116,6 @@ export function ConversationMembers({
                   trailing={
                     p.user_id !== me ? (
                       <Button
-                        size="sm"
                         variant="quiet"
                         onClick={() =>
                           void ask(
@@ -169,33 +152,27 @@ export function ConversationMembers({
                   ))}
                 </>
               )}
-              {dm.agents?.map((a) => (
-                <ListRow
-                  key={a.publication_id}
-                  label={a.name}
-                  description={"Joined after message " + a.join_seq + ". No earlier context."}
-                />
-              ))}
-              {agents.length > 0 && !dm.agents?.length && (
+              {dm.agents?.length ? (
                 <>
-                  <Text weight="semibold">Invite a published agent</Text>
-                  {agents.map((a) => (
+                  <Text weight="semibold">Linked agents</Text>
+                  {dm.agents.map((a) => (
                     <ListRow
                       key={a.publication_id}
                       label={a.name}
-                      description={"Published revision " + a.revision}
-                      onOpen={() =>
-                        void ask(
-                          "Invite " + a.name + "?",
-                          "The agent can only receive messages sent after it joins. Inviting it won’t start a run.",
-                          "Invite",
-                          () => socialAPI.addAgent(dm.id, a.publication_id, a.revision),
-                        )
-                      }
+                      description={"Joined after message " + a.join_seq + ". No earlier context."}
                     />
                   ))}
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      close();
+                      requestOpenRoute("/home/agents", true);
+                    }}
+                  >
+                    Open agents in Workbench
+                  </Button>
                 </>
-              )}
+              ) : null}
             </div>
           </DialogBody>
           <DialogFooter>

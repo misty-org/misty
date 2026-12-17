@@ -117,4 +117,12 @@ describe("AppearanceSection app zoom", () => {
     expect(screen.queryByRole("switch", { name: "Compact navigation" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Auto-hide navigation" })).toBeNull();
   });
+
+  it("opens the workspace color editor from Appearance and can leave without saving", () => {
+    render(<AppearanceSection {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit colors" }));
+    expect(screen.getByRole("dialog", { name: "Theme editor" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

@@ -8,6 +8,7 @@ export interface LocalToolRequest {
   name: string;
   input: Record<string, unknown>;
   policyCall?: string;
+  nestedParent?: string;
   signal: AbortSignal;
 }
 
@@ -40,6 +41,7 @@ export function unregisterLocalTools(names: string[]) {
 }
 
 interface Asked {
+  nested_parent?: string;
   id: string;
   run_id: string;
   call_id: string;
@@ -54,7 +56,7 @@ function asRecord(input: unknown): Record<string, unknown> {
 }
 
 export async function answerFor(
-  asked: Pick<Asked, "run_id" | "call_id" | "name" | "input"> & { id?: string },
+  asked: Pick<Asked, "run_id" | "call_id" | "name" | "input" | "nested_parent"> & { id?: string },
   signal: AbortSignal,
 ): Promise<Answer> {
   const handler = handlers.get(asked.name);
@@ -72,6 +74,7 @@ export async function answerFor(
       name: asked.name,
       input: asRecord(asked.input),
       policyCall: asked.id,
+      ...(asked.nested_parent ? { nestedParent: asked.nested_parent } : {}),
       signal,
     });
     return { state: "done", result: result ?? {} };

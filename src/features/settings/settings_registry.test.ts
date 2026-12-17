@@ -8,6 +8,7 @@ import {
   settingsPage,
   settingsRegistry,
 } from "./SettingsRegistry";
+import { searchSettings } from "./components/SettingsSearchResults";
 import { preferencesWithoutRows } from "./settings_routing";
 import { settingsSections, type SettingsSection } from "./settings_types";
 
@@ -28,6 +29,27 @@ describe("settings registry", () => {
 });
 
 describe("settings routing", () => {
+  it("routes code writing and review controls to Git", () => {
+    expect(settingsAreaEntry("git")?.id).toBe("source-control");
+    for (const keyword of ["source control", "conventional commits", "review guides", "squash"])
+      expect(searchSettings(keyword).some((item) => item.page === "source-control")).toBe(true);
+  });
+  it("routes snooze and auto-settle searches to Threads", () => {
+    expect(settingsAreaEntry("threads")?.id).toBe("threads");
+    for (const keyword of ["snooze", "auto settle", "presets", "working shelf", "group by label"])
+      expect(searchSettings(keyword).some((item) => item.page === "threads")).toBe(true);
+  });
+  it("routes thread history and restore searches to Archived", () => {
+    expect(settingsAreaEntry("archived")?.id).toBe("archived");
+    for (const keyword of ["restore", "unarchive", "archived threads"])
+      expect(searchSettings(keyword).some((item) => item.page === "archived")).toBe(true);
+  });
+
+  it("opens the local Device hub from Devices and simulator search", () => {
+    expect(settingsAreaEntry("devices")?.id).toBe("device-hub");
+    for (const keyword of ["simulator", "emulator", "adb", "xcode"])
+      expect(searchSettings(keyword).some((item) => item.page === "device-hub")).toBe(true);
+  });
   it("resolves every section id to a block that exists", () => {
     for (const section of settingsSections) expect(settingsPage(section), section).toBeDefined();
   });

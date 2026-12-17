@@ -8,6 +8,7 @@ import {
 import {
   agentThreadEvent,
   decodeBody,
+  personBody,
   spacesGateway,
   threadAPI,
   type PersonBody,
@@ -92,16 +93,23 @@ export interface MobileThreadState {
 }
 
 interface MobileAgentThreadsStoreState {
+  generation: number;
+  drafts: Record<string, { threadId: string; text: string; nonce?: string; sending?: boolean }>;
   channels: Record<string, MobileChannelThreadsState>;
   threads: Record<string, MobileThreadState>;
   reset(): void;
 }
 
 export const useMobileAgentThreadsStore = create<MobileAgentThreadsStoreState>((set) => ({
+  generation: 0,
+  drafts: {},
   channels: {},
   threads: {},
-  reset: () => set({ channels: {}, threads: {} }),
+  reset: () =>
+    set((state) => ({ generation: state.generation + 1, drafts: {}, channels: {}, threads: {} })),
 }));
+
+const session = () => useMobileAgentThreadsStore.getState().generation;
 
 const PAGE_SIZE = 50;
 const ANSWER_TIMEOUT_MS = 10_000;
@@ -198,6 +206,7 @@ export function mobileThreadTitle(thread: MobileThreadRow | undefined): string {
 }
 
 export async function loadMobileChannelThreads(spaceId: string, channelId: string) {
+  const generation = session();
   useMobileAgentThreadsStore.setState((state) => {
     const current = state.channels[channelId];
     return {
@@ -216,6 +225,7 @@ export async function loadMobileChannelThreads(spaceId: string, channelId: strin
   });
   try {
     const { threads } = await threadAPI.list(spaceId, channelId);
+    if (generation !== session()) return [];
     useMobileAgentThreadsStore.setState((state) => ({
       channels: {
         ...state.channels,
@@ -231,6 +241,7 @@ export async function loadMobileChannelThreads(spaceId: string, channelId: strin
     }));
     return threads;
   } catch (reason) {
+    if (generation !== session()) return [];
     const message = errorText(reason);
     useMobileAgentThreadsStore.setState((state) => {
       const current = state.channels[channelId];
@@ -253,6 +264,7 @@ export async function loadMobileChannelThreads(spaceId: string, channelId: strin
 }
 
 export async function loadMobileThread(spaceId: string, channelId: string, threadId: string) {
+  const generation = session();
   useMobileAgentThreadsStore.setState((state) => {
     const current = state.threads[threadId];
     return {
@@ -278,6 +290,7 @@ export async function loadMobileThread(spaceId: string, channelId: string, threa
       threadAPI.messages(spaceId, channelId, threadId, undefined, PAGE_SIZE),
       threadAPI.queue(spaceId, channelId, threadId),
     ]);
+    if (generation !== session()) return;
     const messages = rawMessages.map(openMessageRow).sort((a, b) => a.row.seq - b.row.seq);
     const queue = rawQueue.map(openQueueRow).sort((a, b) => a.row.position - b.row.position);
     useMobileAgentThreadsStore.setState((state) => {
@@ -305,6 +318,7 @@ export async function loadMobileThread(spaceId: string, channelId: string, threa
       void threadAPI.read(spaceId, channelId, threadId, lastSeq).catch(() => undefined);
     }
   } catch (reason) {
+    if (generation !== session()) return;
     const message = errorText(reason);
     useMobileAgentThreadsStore.setState((state) => {
       const current = state.threads[threadId];
@@ -335,6 +349,7 @@ export async function loadOlderMobileMessages(
   threadId: string,
 ) {
   const current = useMobileAgentThreadsStore.getState().threads[threadId];
+  const generation = session();
   const oldest = current?.messages[0]?.row.seq;
   if (!oldest) return;
   const { messages: rawMessages } = await threadAPI.messages(
@@ -345,6 +360,7 @@ export async function loadOlderMobileMessages(
     PAGE_SIZE,
   );
   const opened = rawMessages.map(openMessageRow);
+  if (generation !== session()) return;
   useMobileAgentThreadsStore.setState((state) => {
     const entry = state.threads[threadId];
     if (!entry) return state;
@@ -362,7 +378,9 @@ export async function loadOlderMobileMessages(
 }
 
 export async function refreshMobileQueue(spaceId: string, channelId: string, threadId: string) {
+  const generation = session();
   const { entries } = await threadAPI.queue(spaceId, channelId, threadId);
+  if (generation !== session()) return;
   const queue = entries.map(openQueueRow).sort((a, b) => a.row.position - b.row.position);
   useMobileAgentThreadsStore.setState((state) => {
     const entry = state.threads[threadId];
@@ -381,13 +399,14 @@ export async function createMobileThread(
   channelId: string,
   choice: { title: string; open: boolean; members: string[] },
 ): Promise<MobileThreadRow> {
+  const generation = session();
   const trimmed = choice.title.trim().slice(0, 200);
   const created = await threadAPI.create(spaceId, channelId, {
     open: choice.open,
     ...(trimmed ? { title: trimmed } : {}),
     ...(choice.open ? {} : { members: choice.members }),
   });
-  await loadMobileChannelThreads(spaceId, channelId);
+  if (generation === session()) await loadMobileChannelThreads(spaceId, channelId);
   return created;
 }
 
@@ -397,19 +416,29 @@ export async function renameMobileThread(
   threadId: string,
   title: string,
 ) {
+  const generation = session();
   await threadAPI.update(spaceId, channelId, threadId, {
     title: title.trim().slice(0, 200),
   });
-  await loadMobileChannelThreads(spaceId, channelId);
+  if (generation === session()) await loadMobileChannelThreads(spaceId, channelId);
 }
 
-export async function deleteMobileThread(spaceId: string, channelId: string, threadId: string) {
-  await threadAPI.remove(spaceId, channelId, threadId);
+function forgetMobileThread(threadId: string) {
   useMobileAgentThreadsStore.setState((state) => {
     const threads = { ...state.threads };
     delete threads[threadId];
-    return { threads };
+    const drafts = Object.fromEntries(
+      Object.entries(state.drafts).filter(([, draft]) => draft.threadId !== threadId),
+    );
+    return { threads, drafts };
   });
+}
+
+export async function deleteMobileThread(spaceId: string, channelId: string, threadId: string) {
+  const generation = session();
+  await threadAPI.remove(spaceId, channelId, threadId);
+  if (generation !== session()) return;
+  forgetMobileThread(threadId);
   await loadMobileChannelThreads(spaceId, channelId);
 }
 
@@ -418,14 +447,18 @@ export async function sendMobileThreadMessage(
   channelId: string,
   threadId: string,
   text: string,
+  targetDeviceId?: string,
+  nonce: string = `msg_${crypto.randomUUID()}`,
 ) {
-  const nonce = `msg_${crypto.randomUUID()}`;
+  const generation = session();
   const body: PersonBody = { v: 1, text };
   const sent = await threadAPI.send(spaceId, channelId, threadId, {
     body,
     client_nonce: nonce,
+    ...(targetDeviceId ? { target_device_id: targetDeviceId } : {}),
     connection_id: realtimeConnectionId() || "mobile",
   });
+  if (generation !== session()) return sent;
   if (sent.message) {
     const opened = openMessageRow(sent.message);
     useMobileAgentThreadsStore.setState((state) => {
@@ -451,9 +484,12 @@ export async function editMobileQueuedMessage(
   threadId: string,
   entryId: string,
   text: string,
+  previous?: unknown,
 ) {
-  const body: PersonBody = { v: 1, text };
+  const body = personBody(text, previous);
+  const generation = session();
   await threadAPI.editQueued(spaceId, channelId, threadId, entryId, { body });
+  if (generation !== session()) return;
   await refreshMobileQueue(spaceId, channelId, threadId);
 }
 
@@ -463,7 +499,9 @@ export async function withdrawMobileQueuedMessage(
   threadId: string,
   entryId: string,
 ) {
+  const generation = session();
   await threadAPI.withdrawQueued(spaceId, channelId, threadId, entryId);
+  if (generation !== session()) return;
   await refreshMobileQueue(spaceId, channelId, threadId);
 }
 
@@ -641,13 +679,7 @@ function handleThreadWindowEvent(event: Event) {
       if (channel) void loadMobileChannelThreads(channel.spaceId, channel.channelId);
       return;
     case "agent_thread.deleted":
-      if (threadId) {
-        useMobileAgentThreadsStore.setState((prev) => {
-          const threads = { ...prev.threads };
-          delete threads[threadId];
-          return { threads };
-        });
-      }
+      if (threadId) forgetMobileThread(threadId);
       if (channel) void loadMobileChannelThreads(channel.spaceId, channel.channelId);
       return;
     case "agent_thread.message":

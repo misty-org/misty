@@ -1,42 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Pencil, Square, X } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
   Button,
   ComposerDock,
-  ComposerStatusRow,
   EmptyState,
   ErrorState,
   IconButton,
   MessageComposer,
   PaneLoading,
-  RenameItemDialog,
   Surface,
   Text,
   composerDockClass,
   composerScrollClass,
   notify,
 } from "@misty/ui";
-import { useAccountAvatarUrl, useRemoteDevicesStore } from "@/features/account";
-import { AgentAvatar } from "@/features/agents";
+import { useAccountAvatarUrl } from "@/features/account";
+import { AgentAvatar, ThreadQueue } from "@/features/agents";
 import type { AgentProfile } from "@/shared/schemas";
+import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
 import { errorText } from "@/shared/lib/format";
 import { personInitials } from "@/shared/lib/person_initials";
 import { personTone } from "@/shared/lib/person_tone";
 import { AgentTurnContent } from "./AgentTurnCard";
+import { useMobileThreadDraft } from "./use_mobile_thread_draft";
 import {
   editMobileQueuedMessage,
   loadMobileThread,
   loadOlderMobileMessages,
-  sendMobileThreadMessage,
   stopMobileTurn,
   useMobileAgentThreadsStore,
   withdrawMobileQueuedMessage,
   type MobileLiveTurn,
   type MobileOpenedMessage,
-  type MobileOpenedQueueEntry,
   type MobileThreadRow,
   type MobileTurnItem,
 } from "./mobile_agent_threads";
@@ -50,16 +48,6 @@ function PersonFace({ userId, name, version }: { userId: string; name: string; v
   const picture = useAccountAvatarUrl(userId, version ?? 0);
   return (
     <Avatar size="xs" tone={personTone(userId || name)}>
-      {picture ? <AvatarImage src={picture} alt="" /> : null}
-      <AvatarFallback>{personInitials(name)}</AvatarFallback>
-    </Avatar>
-  );
-}
-
-function QueuedFace({ userId, name, version }: { userId: string; name: string; version?: number }) {
-  const picture = useAccountAvatarUrl(userId, version ?? 0);
-  return (
-    <Avatar size="glyph" tone={personTone(userId || name)}>
       {picture ? <AvatarImage src={picture} alt="" /> : null}
       <AvatarFallback>{personInitials(name)}</AvatarFallback>
     </Avatar>
@@ -184,6 +172,7 @@ function LiveTurnItem({
 export function AgentThreadView({
   spaceId,
   channelId,
+  targetDeviceId,
   thread,
   agent,
   me,
@@ -195,6 +184,7 @@ export function AgentThreadView({
 }: {
   spaceId: string;
   channelId: string;
+  targetDeviceId?: string;
   thread: MobileThreadRow;
   agent: AgentProfile;
   me: string;
@@ -205,11 +195,15 @@ export function AgentThreadView({
   versionOf: (userId: string) => number | undefined;
 }) {
   const entry = useMobileAgentThreadsStore((state) => state.threads[thread.id]);
-  const devices = useRemoteDevicesStore((state) => state.devices);
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  const { draft, setDraft, sending, invalid, send } = useMobileThreadDraft({
+    me,
+    spaceId,
+    channelId,
+    threadId: thread.id,
+    targetDeviceId,
+    canSend: canSend && !unavailable,
+  });
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [editingQueue, setEditingQueue] = useState<MobileOpenedQueueEntry | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -217,6 +211,24 @@ export function AgentThreadView({
   }, [spaceId, channelId, thread.id]);
 
   const liveTurns = useMemo(() => Object.values(entry?.live ?? {}), [entry?.live]);
+  const loadEarlier = async () => {
+    setLoadingOlder(true);
+    try {
+      await loadOlderMobileMessages(spaceId, channelId, thread.id);
+    } catch (reason) {
+      notify({ message: errorText(reason), tone: "error" });
+      throw reason;
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+  const scroll = useChatScroll({
+    memoryKey: `mobile:${me}:${spaceId}:${channelId}:${thread.id}`,
+    ready: Boolean(entry?.loaded && !(entry.error && !entry.messages.length && !liveTurns.length)),
+    size: (entry?.messages.length ?? 0) + liveTurns.length,
+    loadOlder: entry?.hasOlder ? loadEarlier : undefined,
+    manualPaging: true,
+  });
   const isRunning = Boolean(thread.lease_user_id) || liveTurns.length > 0;
   const lastPerson = useMemo(
     () => [...(entry?.messages ?? [])].reverse().find((item) => item.row.kind === "person"),
@@ -227,25 +239,11 @@ export function AgentThreadView({
   );
   const canAnswer = Boolean(
     me &&
-      (canApprove ||
-        thread.lease_user_id === me ||
-        lastPerson?.row.sender_user_id === me ||
-        liveTurns.some((turn) => turn.userId === me)),
+    (canApprove ||
+      thread.lease_user_id === me ||
+      lastPerson?.row.sender_user_id === me ||
+      liveTurns.some((turn) => turn.userId === me)),
   );
-
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || sending || !canSend) return;
-    setSending(true);
-    try {
-      await sendMobileThreadMessage(spaceId, channelId, thread.id, text);
-      setDraft("");
-    } catch (reason) {
-      notify({ message: errorText(reason), tone: "error" });
-    } finally {
-      setSending(false);
-    }
-  };
 
   const stop = (force = false) => {
     const sent = stopMobileTurn(thread.id, force);
@@ -271,62 +269,26 @@ export function AgentThreadView({
     );
   }
 
-  const queueRows = entry.queue.length ? (
-    <div role="list" aria-label="Queued messages" className="contents">
-      {entry.queue.map((item) => {
-        const sender = item.row.sender_user_id;
-        const mine = sender === me;
-        const senderName = nameOf(sender);
-        const targetId = item.row.target_device_id ?? "";
-        const targetDevice = targetId ? devices.find((d) => d.id === targetId) : undefined;
-        const label =
-          targetId && targetDevice && !targetDevice.online
-            ? `Waits for ${targetDevice.name || "device"} to wake`
-            : mine
-              ? "Queued"
-              : `Queued by ${senderName}`;
-        return (
-          <div key={item.row.id} role="listitem" className="contents">
-            <ComposerStatusRow
-              face={<QueuedFace userId={sender} name={senderName} version={versionOf(sender)} />}
-              label={label}
-              actions={
-                mine ? (
-                  <>
-                    <IconButton label="Edit queued message" onClick={() => setEditingQueue(item)}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton
-                      label="Withdraw queued message"
-                      onClick={() =>
-                        void withdrawMobileQueuedMessage(
-                          spaceId,
-                          channelId,
-                          thread.id,
-                          item.row.id,
-                        ).catch((reason: unknown) =>
-                          notify({ message: errorText(reason), tone: "error" }),
-                        )
-                      }
-                    >
-                      <X />
-                    </IconButton>
-                  </>
-                ) : undefined
-              }
-            >
-              {item.text}
-            </ComposerStatusRow>
-          </div>
-        );
-      })}
-    </div>
-  ) : undefined;
+  const queueRows = (
+    <ThreadQueue
+      queue={entry.queue}
+      threadId={thread.id}
+      me={me}
+      nameOf={nameOf}
+      versionOf={versionOf}
+      onEdit={(item, text) =>
+        editMobileQueuedMessage(spaceId, channelId, thread.id, item.row.id, text, item.row.body)
+      }
+      onWithdraw={(item) => withdrawMobileQueuedMessage(spaceId, channelId, thread.id, item.row.id)}
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
-        className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 ${composerScrollClass}`}
+        ref={scroll.scrollRef}
+        onScroll={scroll.onScroll}
+        className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [overflow-anchor:none] px-3 py-3 ${composerScrollClass}`}
       >
         {entry.hasOlder ? (
           <div className="flex justify-center">
@@ -334,14 +296,7 @@ export function AgentThreadView({
               variant="quiet"
               size="sm"
               disabled={loadingOlder}
-              onClick={() => {
-                setLoadingOlder(true);
-                void loadOlderMobileMessages(spaceId, channelId, thread.id)
-                  .catch((reason: unknown) =>
-                    notify({ message: errorText(reason), tone: "error" }),
-                  )
-                  .finally(() => setLoadingOlder(false));
-              }}
+              onClick={() => void loadEarlier().catch(() => undefined)}
             >
               Load earlier messages
             </Button>
@@ -356,26 +311,28 @@ export function AgentThreadView({
         ) : null}
 
         {entry.messages.map((message) => (
-          <MessageItem
-            key={message.row.id}
-            message={message}
-            agent={agent}
-            nameOf={nameOf}
-            versionOf={versionOf}
-            threadId={thread.id}
-            canAnswer={canAnswer}
-          />
+          <div key={message.row.id} data-message-id={message.row.id} className="shrink-0">
+            <MessageItem
+              message={message}
+              agent={agent}
+              nameOf={nameOf}
+              versionOf={versionOf}
+              threadId={thread.id}
+              canAnswer={canAnswer}
+            />
+          </div>
         ))}
 
         {liveTurns.map((turn) => (
-          <LiveTurnItem
-            key={turn.nonce}
-            turn={turn}
-            agent={agent}
-            threadId={thread.id}
-            canAnswer={canAnswer}
-            onForceStop={() => stop(true)}
-          />
+          <div key={turn.nonce} data-message-id={turn.nonce} className="shrink-0">
+            <LiveTurnItem
+              turn={turn}
+              agent={agent}
+              threadId={thread.id}
+              canAnswer={canAnswer}
+              onForceStop={() => stop(true)}
+            />
+          </div>
         ))}
       </div>
 
@@ -391,6 +348,7 @@ export function AgentThreadView({
             variant="dock"
             inputRef={inputRef}
             status={queueRows}
+            validationMessage={invalid}
             inputProps={{
               value: draft,
               disabled: sending,
@@ -398,9 +356,14 @@ export function AgentThreadView({
               "aria-label": `Message ${agent.name}`,
               onChange: (event) => setDraft(event.target.value),
               onKeyDown: (event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing &&
+                  event.nativeEvent.keyCode !== 229
+                ) {
                   event.preventDefault();
-                  void send();
+                  if (!event.repeat) void send();
                 }
               },
             }}
@@ -414,7 +377,7 @@ export function AgentThreadView({
                 <IconButton
                   label="Send message"
                   variant="primary"
-                  disabled={sending || !draft.trim()}
+                  disabled={sending || !draft.trim() || Boolean(invalid)}
                   onClick={() => void send()}
                 >
                   <ArrowUp />
@@ -430,18 +393,6 @@ export function AgentThreadView({
           </Text>
         </div>
       )}
-
-      {editingQueue ? (
-        <RenameItemDialog
-          key={editingQueue.row.id}
-          title="Edit queued message"
-          initialName={editingQueue.text}
-          onConfirm={(next) =>
-            editMobileQueuedMessage(spaceId, channelId, thread.id, editingQueue.row.id, next)
-          }
-          onClose={() => setEditingQueue(null)}
-        />
-      ) : null}
     </div>
   );
 }

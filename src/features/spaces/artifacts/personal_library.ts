@@ -25,12 +25,20 @@ export type NamedGrant = {
   name: string;
   mime: string;
   size: number;
+  recipient_id?: string;
+  owner_id?: string;
+  expires_at?: string | null;
   recipient_name: string;
   owner_name: string;
   version: number;
   pinned: boolean;
 };
 export type LibraryPage = { artifacts: Artifact[]; next_cursor?: string };
+
+function checkedLifetime(seconds: number) {
+  if (![0, 3600, 86400, 604800, 2592000].includes(seconds)) throw Error("Invalid link lifetime.");
+  return seconds;
+}
 
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
 const personal = (id: string) => "/library/personal/" + encodeURIComponent(id);
@@ -77,11 +85,23 @@ export const libraryAPI = {
     spaceRequest<NamedGrant[]>("/library/shared", { signal, cache: "no-store" }),
   grants: (id: string, signal?: AbortSignal) =>
     spaceRequest<NamedGrant[]>(personal(id) + "/grants", { signal, cache: "no-store" }),
-  grant: (id: string, username: string, version: number) =>
-    spaceRequest<NamedGrant>(
-      personal(id) + "/grants",
-      post({ username: username.trim().replace(/^@/, ""), pinned_version: version }),
-    ),
+  grant(id: string, username: string, version: number, seconds = 0) {
+    const ttl = checkedLifetime(seconds);
+    // A legacy /grants endpoint could ignore an unknown expiry field. Never fall back.
+    return spaceRequest<NamedGrant>(
+      personal(id) + (ttl ? "/grants/expiring" : "/grants"),
+      post({
+        username: username.trim().replace(/^@/, ""),
+        pinned_version: version,
+        ...(ttl ? { ttl_seconds: ttl } : {}),
+      }),
+    );
+  },
+  grantExpiry: (id: string, seconds: number) =>
+    spaceRequest<NamedGrant>("/library/grants/" + encodeURIComponent(id), {
+      method: "PATCH",
+      body: JSON.stringify({ ttl_seconds: checkedLifetime(seconds) }),
+    }),
   revoke: (id: string) =>
     spaceRequest("/library/grants/" + encodeURIComponent(id), { method: "DELETE" }),
 

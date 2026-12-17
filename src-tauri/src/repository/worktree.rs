@@ -43,7 +43,7 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-fn owner_of(db: &Store, thread: &str) -> Result<(String, PathBuf), String> {
+pub(super) fn owner_of(db: &Store, thread: &str) -> Result<(String, PathBuf), String> {
     let folder = crate::engines::chat_folder::thread_folder(db, thread)?;
     let owner = crate::engines::chat_folder::chat_of_folder(db, &folder)
         .ok_or("That thread can't have a folder.")?;
@@ -74,6 +74,40 @@ pub(crate) fn recorded(
         )
         .optional()
         .map_err(db_failed)
+}
+
+// A comparison may launch only in the detached checkout made for this exact
+// local conversation, never an ordinary chat folder or its side-chat parent.
+pub(crate) fn comparison_folder(
+    db: &Store,
+    account: &str,
+    thread: &str,
+    base: &str,
+) -> Result<PathBuf, String> {
+    let refused = "The comparison worktree changed. Check its folder and start again.";
+    let base = remote::checked_commit(base)?;
+    let tree = recorded(db, account, thread)?.ok_or(refused)?;
+    let dot_git = tree.folder.join(".git");
+    if tree.thread != thread
+        || tree.base != base
+        || tree.folder != crate::engines::chat_folder::thread_folder(db, thread)?
+        || !clones::list(db, account)?.iter().any(|link| {
+            link.remote_key == tree.remote_key && same_place(Path::new(&link.path), &tree.clone)
+        })
+        || !fs::symlink_metadata(&tree.folder).is_ok_and(|m| m.file_type().is_dir())
+        || !fs::symlink_metadata(&dot_git).is_ok_and(|m| m.file_type().is_file())
+        || !fs::symlink_metadata(&tree.admin).is_ok_and(|m| m.file_type().is_dir())
+        || !tree.admin.parent().is_some_and(|parent| {
+            same_place(parent, &tree.clone.join(".git").join("worktrees"))
+        })
+        || !fs::read_to_string(&dot_git).is_ok_and(|text| {
+            text.trim_end() == format!("gitdir: {}", tree.admin.to_string_lossy())
+        })
+        || !fs::read_to_string(tree.admin.join("HEAD")).is_ok_and(|head| head.trim() == base)
+    {
+        return Err(refused.into());
+    }
+    Ok(tree.folder)
 }
 
 fn record(db: &Store, account: &str, worktree: &ThreadWorktree) -> Result<(), String> {
@@ -247,7 +281,7 @@ fn exclude_misty_folders(common: &Path) -> Result<(), String> {
     fs::write(&file, next).map_err(io_failed)
 }
 
-fn same_place(left: &Path, right: &Path) -> bool {
+pub(super) fn same_place(left: &Path, right: &Path) -> bool {
     match (fs::canonicalize(left), fs::canonicalize(right)) {
         (Ok(left), Ok(right)) => left == right,
         _ => false,
@@ -327,6 +361,20 @@ pub(crate) fn ensure(
     }
     let reaching = remote::host_of(&url).unwrap_or_else(|| "the repository".into());
     fetch_commit(git, &checked, &base, &reaching)?;
+    create(db, git, account, owner, checked, remote_key, base, folder)
+}
+
+// Worker assignments share the detached checkout code but may never fetch.
+pub(super) fn create(
+    db: &Store,
+    git: &Git,
+    account: &str,
+    owner: String,
+    checked: Checked,
+    remote_key: String,
+    base: String,
+    folder: PathBuf,
+) -> Result<ThreadWorktree, String> {
     if !only_misty_files(&folder)? {
         return Err(
             "The thread's folder already holds files, so Misty can't put the repository there."

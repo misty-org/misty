@@ -1,4 +1,5 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { SpaceSidebarLayout } from "./SpaceSidebarLayout";
+import { useEffect, useMemo } from "react";
 import { useAuth } from "@/features/account";
 import {
   agentThreadPath,
@@ -46,9 +47,10 @@ import {
 } from "@misty/ui";
 import { SidebarAgentChannel, type SidebarAgentPlace } from "./SidebarAgentChannel";
 import { SidebarTextChannel } from "./SidebarTextChannel";
+import { TeamChannelFilter } from "./TeamChannelFilter";
 import { SidebarDirectChannel } from "./SidebarDirectChannel";
 import { SidebarPlaces } from "./SidebarPlaces";
-import { SpaceSwitcher } from "./SpaceSwitcher";
+import { WorkbenchViews } from "./ModeSidebar";
 import { SpaceInvitations } from "@/features/spaces";
 import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 import { openSidebarRoute } from "./space_navigation";
@@ -69,7 +71,9 @@ function SpaceSections({
   space,
   route,
   onOpen,
+  mode,
 }: {
+  mode?: "workbench" | "humans";
   space: Space;
   route: string;
   onOpen(view: WorkspaceView): void;
@@ -120,6 +124,7 @@ function SpaceSections({
     const here = openConversation === conversation.id;
     return (
       <SidebarAgentChannel
+        workbench={mode === "workbench"}
         key={conversation.id}
         spaceId={space.id}
         conversation={conversation}
@@ -146,24 +151,30 @@ function SpaceSections({
   };
 
   const voiceRow = (conversation: (typeof conversations)[number]) => {
-    const here = activeVoice?.spaceId === space.id && activeVoice.channelId === conversation.id;
+    const here = path === voicePath(space.id, conversation.id);
+    const connected =
+      activeVoice?.spaceId === space.id && activeVoice.channelId === conversation.id;
     const people = inVoice?.[conversation.id] ?? [];
     const openVoice = (event: React.MouseEvent) => {
       open(voicePath(space.id, conversation.id), event);
     };
     return (
       <div key={conversation.id}>
-        <ChannelRowMenu spaceId={space.id} conversation={conversation} onDeleted={() => undefined}>
+        <ChannelRowMenu
+          spaceId={space.id}
+          conversation={conversation}
+          onDeleted={() => (here ? open(spaceChatPath(space.id)) : undefined)}
+        >
           <NavRow
             current={here}
             muted={noticesMuted(notices, space.id, conversation.id)}
-            className="gap-2.5"
+            className="gap-(--ui-row-gap)"
             onClick={openVoice}
           >
             <span className={sidebarMarkSlotClass}>
               <VoiceIcon aria-hidden="true" />
             </span>
-            <NavRowLabel bright={here} className="flex-1">
+            <NavRowLabel bright={here || connected} className="flex-1">
               {conversation.title}
             </NavRowLabel>
             <VoiceFaces
@@ -172,7 +183,7 @@ function SpaceSections({
                 const name = member?.name ?? "Someone";
                 return {
                   name,
-                  speaking: here && speaking.includes(userId),
+                  speaking: connected && speaking.includes(userId),
                   avatar: (
                     <Avatar size="xs" outline={avatarOutline(member?.avatar_decoration)}>
                       <AvatarFallback>{personInitials(name)}</AvatarFallback>
@@ -211,7 +222,10 @@ function SpaceSections({
     );
   };
 
-  const conversationRow = (conversation: (typeof conversations)[number]) => {
+  const renderChannel = (
+    conversation: (typeof conversations)[number],
+    threads: typeof spaceThreads,
+  ) => {
     if (conversation.kind === "voice") return voiceRow(conversation);
     if (conversation.kind === "agent") return agentRow(conversation);
     if (channelAudience(conversation) === "direct") return directRow(conversation);
@@ -223,7 +237,7 @@ function SpaceSections({
         key={conversation.id}
         current={here}
         muted={muted}
-        className="gap-2.5"
+        className="gap-(--ui-row-gap)"
         onClick={(event) => open(conversationPath(space.id, conversation), event)}
       >
         <span className={sidebarMarkSlotClass}>
@@ -240,7 +254,7 @@ function SpaceSections({
         key={conversation.id}
         spaceId={space.id}
         conversationId={conversation.id}
-        threads={spaceThreads}
+        threads={threads}
         openThread={here ? openThreadId : null}
         row={row}
         menu={(channel, threadAction) => (
@@ -260,11 +274,12 @@ function SpaceSections({
     );
   };
 
+  const conversationRow = (channel: SpaceConversation) => renderChannel(channel, spaceThreads);
   const everyoneMenuRow = (
     <NavRow
       current={everyoneOpen}
       muted={everyoneMuted}
-      className="gap-2.5"
+      className="gap-(--ui-row-gap)"
       onClick={(event) => open(spaceChatPath(space.id), event)}
     >
       <span className={sidebarMarkSlotClass}>
@@ -306,48 +321,82 @@ function SpaceSections({
         }}
       />
     );
-  if (error && !conversations.length)
-    return (
+  const channelError =
+    error && !conversations.length ? (
       <ErrorState
         inline
         title="Channels couldn't load"
         line={error}
         action={{ label: "Try again", variant: "secondary", onClick: retry }}
       />
-    );
+    ) : null;
 
+  if (mode === "workbench") {
+    const sessions = conversations.filter(
+      (c) =>
+        c.space_id === space.id && c.kind === "agent" && c.readable !== false && !c.archived_at,
+    );
+    return (
+      <WorkbenchViews
+        onOpen={onOpen}
+        sessionsNotice={channelError}
+        sessions={sessions.map((c) => ({
+          id: c.id,
+          agentId: c.agent_id,
+          title: c.title,
+          current: c.id === openConversation,
+          content: agentRow(c),
+        }))}
+      />
+    );
+  }
+  if (channelError) return channelError;
   const defaultGroup = layout.categories.find((group) => group.category.default);
+  const focusedVoice = conversations.find(
+    (c) => c.kind === "voice" && path === voicePath(space.id, c.id),
+  );
+  const keepShown = [
+    openConversation,
+    focusedVoice?.id,
+    activeVoice?.spaceId === space.id ? activeVoice.channelId : null,
+  ];
+  const everyoneSearchRow = (
+    <ChannelRowMenu spaceId={space.id}>{everyoneMenuRow}</ChannelRowMenu>
+  );
   return (
-    <>
+    <TeamChannelFilter
+      enabled={mode === "humans"}
+      space={space}
+      me={user?.id}
+      layout={layout}
+      general={everyoneSearchRow}
+      threads={spaceThreads}
+      currentThread={openThreadId}
+      onThread={({ root }, event) =>
+        open(agentThreadPath(space.id, root.conversation_id ?? "", root.id), event)
+      }
+      everyoneUnread={everyoneUnread}
+      openGeneral={() => open(spaceChatPath(space.id))}
+      openCreated={openCreated}
+      row={(channel) => renderChannel(channel, [])}
+    >
       {defaultGroup ? null : everyoneRow}
       {layout.loose.map(conversationRow)}
       <ChannelCategoryList
         spaceId={space.id}
         layout={layout}
-        keepShown={[
-          openConversation,
-          activeVoice?.spaceId === space.id ? activeVoice.channelId : null,
-        ]}
+        keepShown={keepShown}
         className="flex flex-none flex-col gap-3"
         sectionClassName={chatSectionClass}
         slots={(category) =>
-          category.id === defaultGroup?.category.id ? { before: everyoneRow } : {}
+          category.id === defaultGroup?.category.id
+            ? { before: everyoneRow, keepBefore: everyoneOpen }
+            : {}
         }
         row={conversationRow}
         onCreated={openCreated}
       />
-    </>
-  );
-}
-
-function SidebarHead({ children }: { children: ReactNode }) {
-  return (
-    <div
-      className="-mx-3 flex h-(--ui-header) flex-none items-center gap-1.5 px-3"
-      data-misty-window-drag-block="true"
-    >
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    </TeamChannelFilter>
   );
 }
 
@@ -368,7 +417,13 @@ function NoSpace({ onOpen }: { onOpen(view: WorkspaceView): void }) {
   );
 }
 
-export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }) {
+export function SpaceNavigator({
+  onOpen,
+  mode,
+}: {
+  onOpen(view: WorkspaceView): void;
+  mode?: "humans" | "workbench";
+}) {
   const accountId = useAgentAccountId();
   const space = useWindowSpace();
   const hasSpaces = useSpacesStore((state) => state.spaces.length > 0);
@@ -390,51 +445,39 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
 
   if (ready && !hasSpaces) return <NoSpace onOpen={onOpen} />;
 
+  if (mode === "workbench")
+    return (
+      <>
+        <SpaceInvitations />
+        {space ? (
+          <SpaceSections
+            key={JSON.stringify([accountId, space.id, mode])}
+            space={space}
+            route={route}
+            onOpen={onOpen}
+            mode={mode}
+          />
+        ) : (
+          <PaneLoading label="Loading Spaces" inline />
+        )}
+      </>
+    );
   return (
     <SpaceSidebarLayout
-      heading={space ? <SpaceSelector space={space} /> : null}
-      places={<SidebarPlaces onOpen={onOpen} />}
+      heading={!mode && space ? <SpaceSelector space={space} /> : null}
+      places={!mode && <SidebarPlaces onOpen={onOpen} />}
     >
       {space ? (
-        <SpaceSections space={space} route={route} onOpen={onOpen} />
+        <SpaceSections
+          key={JSON.stringify([accountId, space.id, mode])}
+          space={space}
+          route={route}
+          onOpen={onOpen}
+          mode={mode}
+        />
       ) : spacesPending ? (
         <PaneLoading label="Loading Spaces" inline />
       ) : null}
     </SpaceSidebarLayout>
-  );
-}
-
-export function SpaceSidebarLayout({
-  heading,
-  conversationLabel = "Space conversations",
-  places,
-  children,
-}: {
-  heading: ReactNode;
-  conversationLabel?: string;
-  places: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <SidebarHead>{heading}</SidebarHead>
-      <nav
-        className="flex flex-none flex-col gap-0.5"
-        aria-label="Places"
-        data-misty-window-drag-block="true"
-      >
-        {places}
-      </nav>
-      {/* Keep the scroll clip outside the rounded row fills so WebKit clears their edges. */}
-      <nav
-        className="-mx-3 mt-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-3 pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label={conversationLabel}
-        data-misty-window-drag-block="true"
-      >
-        <SpaceInvitations />
-        {children}
-      </nav>
-      <SpaceSwitcher />
-    </>
   );
 }

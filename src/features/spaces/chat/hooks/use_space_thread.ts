@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { mentionRunner } from "@/features/spaces/chat/chat_agent_ports";
 import {
   buildMessageSpans,
   mergeSpaceMessages,
@@ -29,6 +28,7 @@ export function useSpaceThread(options: {
   spaceId: string;
   conversationId: string;
   rootId: string;
+  viewShown?: boolean;
   currentUser: { id: string; name: string } | undefined;
   members: SpaceMember[];
   agents?: MentionableAgent[];
@@ -41,7 +41,7 @@ export function useSpaceThread(options: {
     recentRepliesByThread.clear();
     recentThreadsGeneration = session;
   }
-  const threadKey = `${session}:${spaceId}:${rootId}`;
+  const threadKey = JSON.stringify([session, spaceId, conversationId, rootId]);
   const warmThread = rootId ? recentRepliesByThread.get(threadKey) : undefined;
   const [replies, setReplies] = useState<SpaceMessage[]>(() => warmThread?.messages ?? []);
   const [loading, setLoading] = useState(() => Boolean(rootId && !warmThread));
@@ -54,28 +54,30 @@ export function useSpaceThread(options: {
   const latest = useRef(options);
   latest.current = options;
 
-  const unreadWhileAway = useRef(false);
+  const unreadWhileAway = useRef("");
   const markRead = useCallback(() => {
-    if (!isWindowViewing()) {
-      unreadWhileAway.current = true;
+    if (session !== readAPISessionGeneration() || activeThreadRef.current !== threadKey) return;
+    if (latest.current.viewShown === false || !isWindowViewing()) {
+      unreadWhileAway.current = threadKey;
       return;
     }
-    unreadWhileAway.current = false;
+    unreadWhileAway.current = "";
     void spacesAPI.markThreadRead(spaceId, rootId).catch(() => undefined);
-  }, [spaceId, rootId]);
+  }, [spaceId, rootId, session, threadKey]);
 
   useEffect(() => {
-    if (!rootId) return;
+    if (!rootId || options.viewShown === false) return;
     const back = () => {
-      if (unreadWhileAway.current && isWindowViewing()) markRead();
+      if (unreadWhileAway.current === threadKey) markRead();
     };
+    back();
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
     return () => {
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("focus", back);
     };
-  }, [rootId, markRead]);
+  }, [rootId, threadKey, markRead, options.viewShown]);
 
   useEffect(() => {
     if (!rootId) {
@@ -177,8 +179,10 @@ export function useSpaceThread(options: {
         setError(reason instanceof Error ? reason.message : "Older replies could not be loaded.");
       return false;
     } finally {
-      loadingOlderRef.current = false;
-      if (activeThreadRef.current === threadKey) setLoadingOlder(false);
+      if (activeThreadRef.current === threadKey) {
+        loadingOlderRef.current = false;
+        setLoadingOlder(false);
+      }
     }
   }, [hasOlder, replies, rootId, spaceId, threadKey]);
 
@@ -186,15 +190,31 @@ export function useSpaceThread(options: {
     async (optimistic: SpaceMessage) => {
       const current = latest.current;
       const nonce = optimistic.client_nonce;
-      if (!nonce || !current.currentUser || sending.current.has(nonce)) return;
+      if (
+        !nonce ||
+        !current.currentUser ||
+        sending.current.has(nonce) ||
+        activeThreadRef.current !== threadKey ||
+        session !== readAPISessionGeneration()
+      )
+        return;
       sending.current.add(nonce);
       const content = optimistic.content;
-      setReplies((list) =>
+      // Acknowledgements can arrive after switching threads. Store them with
+      // their original thread so a failed reply can be retried on return.
+      const update = (patch: (list: SpaceMessage[]) => SpaceMessage[]) => {
+        if (session !== readAPISessionGeneration()) return;
+        const cached = recentRepliesByThread.get(threadKey);
+        rememberThreadReplies(threadKey, patch(cached?.messages ?? []), cached?.hasOlder ?? false);
+        if (activeThreadRef.current === threadKey) setReplies(patch);
+      };
+      setError("");
+      update((list) =>
         mergeSpaceMessages(list, [{ ...optimistic, local_delivery_state: "sending" }]),
       );
-      mentionRunner.maybe()?.expectOwnMentions(nonce, current.agents, current.currentUser.id);
       try {
         await current.beforeSend?.(content);
+        if (session !== readAPISessionGeneration()) return;
         const response = conversationId
           ? await spacesAPI.sendConversationMessage(
               spaceId,
@@ -209,13 +229,11 @@ export function useSpaceThread(options: {
             )
           : await spacesAPI.sendMessage(spaceId, content, [], [], "", nonce, rootId);
         response.message.client_nonce ||= nonce;
-        setReplies((list) => mergeSpaceMessages(list, [response.message]));
-        mentionRunner
-          .maybe()
-          ?.runOwnMentions(response.message, current.agents, current.currentUser.id);
+        update((list) => mergeSpaceMessages(list, [response.message]));
       } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "The reply could not be sent.");
-        setReplies((list) =>
+        if (session === readAPISessionGeneration() && activeThreadRef.current === threadKey)
+          setError(reason instanceof Error ? reason.message : "The reply could not be sent.");
+        update((list) =>
           list.map((message) =>
             message.client_nonce === nonce && message.local_delivery_state
               ? { ...message, local_delivery_state: "failed" }
@@ -226,20 +244,22 @@ export function useSpaceThread(options: {
         sending.current.delete(nonce);
       }
     },
-    [spaceId, conversationId, rootId],
+    [spaceId, conversationId, rootId, session, threadKey],
   );
 
   const retry = useCallback(
     (message: SpaceMessage) => {
       if (
         message.local_delivery_state !== "failed" ||
+        message.space_id !== spaceId ||
+        (message.conversation_id ?? "") !== conversationId ||
         message.thread_root_id !== rootId ||
         message.sender_user_id !== latest.current.currentUser?.id
       )
         return;
       return deliver(message);
     },
-    [deliver, rootId],
+    [deliver, rootId, spaceId, conversationId],
   );
 
   const send = useCallback(

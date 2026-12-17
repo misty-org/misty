@@ -36,6 +36,9 @@ import { requestOpenRoute } from "@/shared/lib/open_route";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import { opensInDocs } from "@/features/spaces/docs/docs_route";
 import { prefetchLibraryArtifact, warmLibraryAll } from "@/features/spaces/library/library_warmup";
+import { libraryTarget } from "./artifacts_route";
+import { useArtifactList } from "./artifact_list_view";
+import { LibraryZipButton } from "./LibraryZipButton";
 import { ArtifactDetails } from "./ArtifactDetails";
 import { useArtifactNames } from "./use_artifact_names";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
@@ -81,18 +84,18 @@ type LibraryProps = {
 
 export function ArtifactsPage(props: LibraryProps) {
   const [params] = useSearchParams();
-  const initialId = params.get("artifact");
+  const target = libraryTarget(params);
   return (
     <Library
-      key={`${props.spaceId}:${props.projectId ?? ""}:${initialId ?? ""}`}
+      key={JSON.stringify([props.spaceId, props.projectId, target])}
       {...props}
-      initialId={initialId}
+      target={target}
     />
   );
 }
 
-function Library(props: LibraryProps & { initialId: string | null }) {
-  const { spaceId, projectId, start, docsOnly, room, lead, initialId } = props;
+function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget> }) {
+  const { spaceId, projectId, start, docsOnly, room, lead, target } = props;
   const everyArtifact = useSpaceArtifacts(spaceId);
   const { loaded, error, retry } = everyArtifact;
   const links = useArtifactProjects(spaceId, everyArtifact.artifacts);
@@ -106,18 +109,19 @@ function Library(props: LibraryProps & { initialId: string | null }) {
   }, [everyArtifact.artifacts, projects, projectId, docsOnly, room]);
   const touch = useTouch();
   const [query, setQuery] = useState("");
-  const [kindFilter, setKindFilter] = useState(ALL);
+  const [kindFilter, setKindFilter] = useState<string[]>([]);
   const [agent, setAgent] = useState(ALL);
+  const [updated, setUpdated] = useState(ALL);
   const [project, setProject] = useState(ALL);
   const [order, setOrder] = useState<ArtifactSortOrder>("updated");
   const [direction, setDirection] = useState<CollectionSortDirection>("asc");
   const [view, setView] = useCollectionView("space-artifacts", "list");
   const [renaming, setRenaming] = useState<Artifact | null>(null);
-  const [selection, setSelection] = useState({ id: initialId, section: "artifacts" as Section });
+  const [selection, setSelection] = useState({ ...target, section: "artifacts" as Section });
   const picked = selection.id;
   const setPicked = (id: string | null, section: Section = "artifacts") =>
     setSelection({ id, section });
-  const [linkedDetails, setLinkedDetails] = useState(Boolean(initialId));
+  const [linkedDetails, setLinkedDetails] = useState(Boolean(target.id));
   const remembered = detailsMemory.useEntry("shown") ?? true;
   const detailsShown = linkedDetails || remembered;
   const setDetailsShown = (shown: boolean) => {
@@ -140,23 +144,15 @@ function Library(props: LibraryProps & { initialId: string | null }) {
 
   const thumbs = useArtifactThumbs(artifacts);
   const needle = query.trim().toLocaleLowerCase();
-  const shown = useMemo(
-    () =>
-      sortArtifacts(
-        artifacts.filter(
-          (artifact) =>
-            (kindFilter === ALL || artifactVisualKind(artifact) === kindFilter) &&
-            (agent === ALL || artifact.agent_id === agent) &&
-            (project === ALL || projects.get(artifact.id)?.includes(project)) &&
-            (!needle ||
-              artifact.name.toLocaleLowerCase().includes(needle) ||
-              artifactTypeLabel(artifact).toLocaleLowerCase().includes(needle)),
-        ),
-        order,
-        direction,
-      ),
-    [artifacts, kindFilter, agent, project, projects, needle, order, direction],
-  );
+  const shown = useArtifactList(artifacts, projects, {
+    kindFilter,
+    agent,
+    project,
+    updated,
+    needle,
+    order,
+    direction,
+  });
   const pickedArtifact = shown.find((artifact) => artifact.id === picked);
   useEffect(() => {
     if (loaded && picked && !pickedArtifact && !links.loading)
@@ -218,24 +214,18 @@ function Library(props: LibraryProps & { initialId: string | null }) {
   const toItem =
     (section: Section) =>
     (artifact: Artifact): CollectionItem => {
-      const thumb = thumbs[artifact.id];
       const visualKind = artifactVisualKind(artifact);
       const title = artifactDisplayTitle(artifact.name);
       return {
         id: artifact.id,
         title,
         icon: <LibraryTypeIcon kind={visualKind} />,
-        preview: thumb ? (
-          <img src={thumb} alt="" draggable={false} />
-        ) : visualKind === "file" || visualKind === "video" ? (
-          <span className="flex flex-col items-center gap-2">
-            <LibraryTypeIcon kind={visualKind} />
-            <Text size="meta" tone="muted">
-              {artifactTypeLabel(artifact)} · {formatArtifactBytes(artifact.size)}
-            </Text>
-          </span>
-        ) : (
-          <LibraryVisualPreview kind={visualKind} />
+        preview: (
+          <LibraryVisualPreview
+            kind={visualKind}
+            thumbnail={thumbs[artifact.id]}
+            fileDetails={`${artifactTypeLabel(artifact)} (${formatArtifactBytes(artifact.size)})`}
+          />
         ),
         category: artifactTypeLabel(artifact),
         updated: formatArtifactRelativeDate(artifact.updated_at),
@@ -293,10 +283,9 @@ function Library(props: LibraryProps & { initialId: string | null }) {
       else open();
     };
 
-  const createItems = libraryCreateItems(making, newDocument);
-
-  const filtered = kindFilter !== ALL || agent !== ALL || project !== ALL;
+  const filtered = kindFilter.length > 0 || agent !== ALL || project !== ALL || updated !== ALL;
   const showCreate = canWrite && !projectId && !room && !docsOnly && !filtered && !needle;
+  const createItems = libraryCreateItems(making, newDocument);
   const showRecent = !filtered && !needle && recentItems.length > 0;
   const inRecent =
     showRecent && selection.section === "recent" && recentItems.some((item) => item.id === picked);
@@ -368,7 +357,7 @@ function Library(props: LibraryProps & { initialId: string | null }) {
       placeholder="Search the library"
       containerClassName={touch ? "w-full flex-1" : undefined}
       value={query}
-      onChange={(event) => setQuery(event.target.value)}
+      onChange={(event) => setQuery(event.target.value.slice(0, 2048))}
       onClear={() => setQuery("")}
     />
   );
@@ -389,6 +378,7 @@ function Library(props: LibraryProps & { initialId: string | null }) {
                 <ArtifactDetails
                   key={pickedArtifact.id}
                   artifact={pickedArtifact}
+                  version={selection.version}
                   names={names}
                   projectNames={projectNames(pickedArtifact.id)}
                   manages={manages(pickedArtifact)}
@@ -426,10 +416,13 @@ function Library(props: LibraryProps & { initialId: string | null }) {
                 <Upload />
               </IconButton>
             ) : null}
+            {!touch && loaded && !error && <LibraryZipButton space={spaceId} files={shown} />}
             <ArtifactFilters
               filtered={filtered}
               kindFilter={kindFilter}
               setKindFilter={setKindFilter}
+              updated={updated}
+              setUpdated={setUpdated}
               agent={agent}
               setAgent={setAgent}
               project={project}

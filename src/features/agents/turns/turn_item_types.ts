@@ -50,6 +50,7 @@ export interface QuestionOption {
   id?: string | null;
   label: string;
   description?: string | null;
+  preview?: string | null;
 }
 
 export interface Question {
@@ -75,6 +76,7 @@ export type ApprovalDecision =
 export type ApprovalDecisionName = ApprovalDecision["decision"];
 
 export interface ApprovalOption {
+  warning?: string;
   id: string;
   label: string;
   kind: "allow_once" | "allow_always" | "reject_once" | "reject_always" | "other";

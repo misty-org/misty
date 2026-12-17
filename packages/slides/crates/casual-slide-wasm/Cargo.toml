@@ -19,7 +19,7 @@ wasm-opt = false
 [dependencies]
 # An interim edge until `-sdk` exists (docs/19): the bridge opens and draws a deck
 # through `-render`'s `Deck`, which is where `-sdk` will take it from.
-casual-slide-render = { path = "../casual-slide-render" }
+casual-slide-render = { path = "../casual-slide-render", default-features = false }
 # Save (`VS-04`): the one writer, `SavePlan`, over a package opened from the deck's
 # own bytes; with nothing edited it gives those bytes back. An interim edge until
 # `-sdk` exists, as `-render` is (docs/19).

@@ -1,4 +1,4 @@
-// The wire protocol of the SDK channel, as the host speaks it. misty-sdk (MIT) owns the other end in
+// The wire protocol of the SDK channel, as the host speaks it. The client lives in
 // `packages/sdk/src/protocol.ts`; keep the two in step.
 
 export const PROTOCOL_VERSION = 1;

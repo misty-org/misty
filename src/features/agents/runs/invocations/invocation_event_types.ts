@@ -23,6 +23,8 @@ export interface AgentSubagent {
   goal: string;
   state: string;
   summary?: string;
+  engine?: string;
+  model?: string;
 }
 
 export type AiInvocationEvent =

@@ -862,6 +862,7 @@ pub async fn host_terminal_set_label(
     label: Option<String>,
 ) -> Result<TerminalInfo, String> {
     person_window(&webview)?;
+    if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
     match ask(ClientMessage::TerminalSetLabel { id, label }).await? {
         Reply::Terminal(info) => Ok(info),
         _ => Err("Misty's agents host didn't update the terminal label.".into()),
@@ -874,6 +875,7 @@ pub async fn host_terminal_resume(
     id: String,
 ) -> Result<Vec<String>, String> {
     person_window(&webview)?;
+    if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
     match ask_git(ClientMessage::TerminalResume { id }).await? {
         Reply::Json(raw) => serde_json::from_str(&raw).map_err(|e| e.to_string()),
         _ => Err("Misty's agents host didn't resume the terminal agent.".into()),
@@ -887,6 +889,7 @@ pub async fn host_terminal_read(
     lines: Option<usize>,
 ) -> Result<String, String> {
     person_window(&webview)?;
+    if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
     let lines = lines.unwrap_or(2000).clamp(1, 10_000);
     let bridge = remote_bridges()
         .lock()

@@ -1,10 +1,26 @@
-import { File, FileText, Folder, Globe, ScrollText, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { PaneLoading, SuggestionItem, SuggestionList, Text } from "@misty/ui";
+// T3 model references and key-based highlighting adapted from useComposerMenuItems.ts
+// and ComposerCommandMenu.tsx at 3230a8a3. MIT, Copyright (c) 2026 T3 Tools Inc. See NOTICE.
+import {
+  GitPullRequest,
+  FolderKanban,
+  Cpu,
+  File,
+  FileText,
+  Folder,
+  Globe,
+  MessagesSquare,
+  ScrollText,
+} from "lucide-react";
+import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
+import { hasMark, Mark, PaneLoading, SuggestionItem, SuggestionList, Text } from "@misty/ui";
 import { mistyEngine } from "@/features/agents/engines/engines_api";
 import { commandIcon } from "@/features/agents/conversations/composer/commands/command_icons";
 import { catalogFor } from "@/features/agents/conversations/composer/commands/engine_commands";
 import { matchMentionEntries, mentionIndex, prefetchMentionIndex } from "./mention_files";
+import { useModelMentions } from "./mention_models";
+import { useProjectReferences } from "./project_references";
+import { useThreadMentions } from "./mention_threads";
+import type { ThreadPlace } from "@/features/agents/channel-threads/thread_types";
 import { matchPrompts, promptsFor } from "@/features/engine-config/prompts";
 import { applyTrigger, filterItems, mentionOf, triggerAt, type Trigger } from "./composer_triggers";
 
@@ -13,7 +29,19 @@ interface Suggestion {
   name: string;
   description: string;
   insert: string;
-  icon: "file" | "folder" | "command" | "skill" | "browser" | "prompt";
+  icon:
+    | "file"
+    | "folder"
+    | "command"
+    | "skill"
+    | "browser"
+    | "prompt"
+    | "model"
+    | "thread"
+    | "project"
+    | "pull";
+  current?: () => boolean;
+  engine?: string;
   hint?: string;
   origin?: "builtin" | "user" | "project";
   action?: "browser";
@@ -45,7 +73,9 @@ async function suggestionsFor(
   trigger: Trigger,
   engine: string,
   folder: string,
+  showSkillsInSlashMenu: boolean,
 ): Promise<Suggestion[]> {
+  if (trigger.kind === "pull") return [];
   if (trigger.kind === "prompt") {
     const prompts = await promptsFor(folder).catch(() => []);
     return [
@@ -72,6 +102,14 @@ async function suggestionsFor(
     }));
   }
   const catalog = outside ? await catalogFor(engine, folder) : { commands: [], skills: [] };
+  const skills: Suggestion[] = catalog.skills.map((item) => ({
+    key: `skill:${item.source}:${item.name}`,
+    name: item.name,
+    description: item.description,
+    insert: item.insert,
+    icon: "skill" as const,
+    source: sourceLabel[item.source],
+  }));
   if (trigger.kind === "command") {
     const engineCommands: Suggestion[] = catalog.commands.map((item) => ({
       key: `command:${item.source}:${item.name}`,
@@ -84,29 +122,22 @@ async function suggestionsFor(
       source: sourceLabel[item.source],
     }));
     return filterItems(
-      [...(outside ? [browserCommand, computerCommand] : []), ...engineCommands],
+      [
+        ...(outside ? [browserCommand, computerCommand] : []),
+        ...engineCommands,
+        ...(showSkillsInSlashMenu ? skills : []),
+      ],
       trigger.query,
     );
   }
-  return filterItems(
-    catalog.skills.map((item) => ({
-      key: `skill:${item.source}:${item.name}`,
-      name: item.name,
-      description: item.description,
-      insert: item.insert,
-      icon: "skill" as const,
-      source: sourceLabel[item.source],
-    })),
-    trigger.query,
-  );
+  return filterItems(skills, trigger.query);
 }
 
-const shownLists = new Map<string, Suggestion[]>();
 const MOST_SHOWN_LISTS = 40;
 const listKey = (trigger: Trigger, engine: string, folder: string) =>
   `${trigger.kind}\n${trigger.query}\n${engine}\n${folder}`;
 
-function rememberList(key: string, list: Suggestion[]) {
+function rememberList(shownLists: Map<string, Suggestion[]>, key: string, list: Suggestion[]) {
   shownLists.delete(key);
   shownLists.set(key, list);
   if (shownLists.size > MOST_SHOWN_LISTS) shownLists.delete(shownLists.keys().next().value!);
@@ -118,23 +149,35 @@ const icons = {
   skill: ScrollText,
   browser: Globe,
   prompt: FileText,
+  thread: MessagesSquare,
+  project: FolderKanban,
+  pull: GitPullRequest,
 };
 
-function iconOf(item: Suggestion): LucideIcon {
+function iconOf(item: Suggestion) {
+  if (item.icon === "model") {
+    const id = `engine:${item.engine}`;
+    return hasMark(id) ? <Mark of={id} /> : Cpu;
+  }
   if (item.icon === "command") return commandIcon(item.name, item.origin);
   return icons[item.icon];
 }
 
-const prefixes = { file: "", command: "/", skill: "$", prompt: "!" };
+const prefixes = { file: "", command: "/", skill: "$", prompt: "!", pull: "" };
 
 const emptyText = {
   file: "No matching files in this folder",
   command: "No matching commands",
   skill: "No skills found for this engine",
   prompt: "No prompts yet",
+  pull: "No matching pull requests linked in this thread",
 };
 
 export function useComposerSuggestions(input: {
+  showSkillsInSlashMenu?: boolean;
+  draftScope?: string;
+  threadPlace?: ThreadPlace;
+  projectReferences?: boolean;
   text: string;
   setText(text: string): void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -143,11 +186,29 @@ export function useComposerSuggestions(input: {
   onAction?(action: "browser"): void;
 }) {
   const [trigger, setTrigger] = useState<Trigger>();
-  const [items, setItems] = useState<Suggestion[]>();
-  const [selected, setSelected] = useState(0);
+  const [baseItems, setItems] = useState<Suggestion[]>();
+  const [highlight, setHighlight] = useState<{ key: string; pointer: boolean }>();
   const [dismissed, setDismissed] = useState("");
-  const request = useRef(0);
-  const { text, engine, folder, textareaRef } = input;
+  const [shownLists] = useState(() => new Map<string, Suggestion[]>());
+  const { text, engine, folder, textareaRef, showSkillsInSlashMenu = false } = input;
+  const query = trigger?.kind === "file" ? trigger.query : "";
+  const models = useModelMentions(query, input.draftScope);
+  const threads = useThreadMentions(query, input.draftScope, input.threadPlace);
+  const projects = useProjectReferences(
+    trigger,
+    input.draftScope,
+    input.projectReferences ? input.threadPlace : undefined,
+  );
+  const pending = models.pending || threads.pending || projects.pending;
+  // Thread links, model discovery and file indexing finish independently. Keep any
+  // explicit choice by key when a new group arrives above it.
+  const items: Suggestion[] | undefined =
+    projects.matches.length || threads.matches.length || models.matches.length
+      ? [...projects.matches, ...threads.matches, ...models.matches, ...(baseItems ?? [])]
+      : pending && !baseItems?.length
+        ? undefined
+        : baseItems;
+  const selected = Math.max(0, items?.findIndex((item) => item.key === highlight?.key) ?? 0);
 
   useEffect(() => prefetchMentionIndex(folder), [folder]);
 
@@ -155,26 +216,49 @@ export function useComposerSuggestions(input: {
     const caret = textareaRef.current?.selectionStart ?? text.length;
     const found = triggerAt(text, caret);
     const id = found ? `${found.start}:${found.kind}` : "";
-    if (!found || id === dismissed) {
+    if (
+      !found ||
+      id === dismissed ||
+      (found.kind === "pull" && (!input.projectReferences || !input.threadPlace?.projectId))
+    ) {
       setTrigger(undefined);
       return;
     }
     setTrigger(found);
-    setSelected(0);
-    const key = listKey(found, engine, folder);
+    setHighlight(undefined);
+    const key = JSON.stringify([
+      input.draftScope,
+      listKey(found, engine, folder),
+      showSkillsInSlashMenu,
+    ]);
     const known = shownLists.get(key);
-    if (known) setItems(known);
-    const ask = ++request.current;
+    setItems(known);
+    let cancelled = false;
     const timer = setTimeout(
       () =>
-        void suggestionsFor(found, engine, folder).then((list) => {
-          rememberList(key, list);
-          if (ask === request.current) setItems(list);
+        void suggestionsFor(found, engine, folder, showSkillsInSlashMenu).then((list) => {
+          if (cancelled) return;
+          rememberList(shownLists, key, list);
+          setItems(list);
         }),
       0,
     );
-    return () => clearTimeout(timer);
-  }, [text, engine, folder, textareaRef, dismissed]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    text,
+    engine,
+    folder,
+    textareaRef,
+    dismissed,
+    showSkillsInSlashMenu,
+    shownLists,
+    input.draftScope,
+    input.projectReferences,
+    input.threadPlace?.projectId,
+  ]);
 
   useEffect(() => {
     if (!trigger) setItems(undefined);
@@ -182,14 +266,29 @@ export function useComposerSuggestions(input: {
 
   const choose = (item: Suggestion) => {
     if (!trigger) return;
+    const area = textareaRef.current;
+    if (
+      item.current &&
+      (!item.current() ||
+        area?.value !== text ||
+        area.selectionStart !== trigger.end ||
+        area.selectionEnd !== trigger.end ||
+        text.slice(trigger.start, trigger.end) !==
+          (trigger.kind === "pull" ? "#" : trigger.kind === "prompt" ? "!" : "@") + trigger.query)
+    ) {
+      setTrigger(undefined);
+      return;
+    }
     if (item.action) input.onAction?.(item.action);
-    const next = applyTrigger(text, trigger, item.insert);
+    const range =
+      item.current && text[trigger.end] === " " ? { ...trigger, end: trigger.end + 1 } : trigger;
+    const next = applyTrigger(text, range, item.insert);
     input.setText(next.text);
     setTrigger(undefined);
     requestAnimationFrame(() => {
-      const area = textareaRef.current;
-      area?.focus();
-      area?.setSelectionRange(next.caret, next.caret);
+      if (!area || area !== textareaRef.current || area.value !== next.text) return;
+      area.focus();
+      area.setSelectionRange(next.caret, next.caret);
     });
   };
 
@@ -200,13 +299,15 @@ export function useComposerSuggestions(input: {
       setDismissed(`${trigger.start}:${trigger.kind}`);
       return true;
     }
-    if (!list.length) return false;
+    if (event.nativeEvent.isComposing) return false;
+    if (!list.length) return pending && event.key === "Enter" && !event.shiftKey;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setSelected((current) => (current + step + list.length) % list.length);
+      const next = list[(selected + step + list.length) % list.length];
+      setHighlight({ key: next.key, pointer: false });
       return true;
     }
-    if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+    if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
       choose(list[Math.min(selected, list.length - 1)]);
       return true;
     }
@@ -216,13 +317,22 @@ export function useComposerSuggestions(input: {
   const open = Boolean(trigger);
   const popup = trigger ? (
     <SuggestionList
+      followSelection={!highlight?.pointer}
       className={
         "absolute -right-3 bottom-full -left-3 z-[var(--stack-overlay)] mb-4.5 max-h-70 " +
         "overflow-y-auto"
       }
       aria-label={
         {
-          file: "Files",
+          pull: "Linked pull requests",
+          file:
+            projects.matches.length || threads.matches.length
+              ? "Thread and context references"
+              : models.matches.length
+                ? folder
+                  ? "Models and files"
+                  : "Models"
+                : "Files",
           command: "Commands",
           skill: "Skills",
           prompt: "Prompts",
@@ -237,11 +347,23 @@ export function useComposerSuggestions(input: {
             key={item.key}
             selected={index === selected}
             onPointerDown={() => choose(item)}
-            onPointerEnter={() => setSelected(index)}
+            onPointerMove={() => {
+              if (!highlight?.pointer || highlight.key !== item.key)
+                setHighlight({ key: item.key, pointer: true });
+            }}
             icon={iconOf(item)}
+            aria-label={
+              item.icon === "project" || item.icon === "pull"
+                ? `Reference ${item.source} ${item.name} ${item.description}`
+                : item.icon === "model"
+                  ? `Reference ${item.name} from ${item.source} (${item.key})`
+                  : item.icon === "thread"
+                    ? `Reference thread ${item.name}${item.description ? " " + item.description : ""}`
+                    : undefined
+            }
             label={
               <>
-                {`${prefixes[trigger.kind]}${item.name}`}
+                {`${item.icon === "pull" ? "" : item.icon === "model" || item.icon === "thread" || item.icon === "project" ? "@" : prefixes[item.icon === "skill" ? "skill" : trigger.kind]}${item.name}`}
                 {item.hint ? (
                   <Text as="span" tone="muted" className="ml-1 inline">
                     {item.hint}

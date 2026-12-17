@@ -14,9 +14,13 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { spaceAgentsAPI, type SpaceAgent } from "@/features/agents/api/space_agents";
-import { useDefaultEngine } from "@/features/agents/engines/default_engine";
-import { computerKit, engineNames } from "@/features/agents/kit/agent_kit";
+import {
+  spaceAgentsAPI,
+  type SpaceAgent,
+  useDefaultEngine,
+  computerKit,
+  engineNames,
+} from "@/features/agents";
 import { mcpAPI, useMcpInventory } from "@/features/engine-config/mcp";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { SpaceHub } from "./hub_api";
@@ -60,7 +64,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
   const canEdit = Boolean(agent?.can_edit);
   const addEngine = engine || agent?.engine_id || engines[0]?.id || "";
 
-  const use = async (names: string[]) => {
+  const saveServers = async (names: string[]) => {
     if (!agent) return;
     const saved = await setHubServers(spaceId, hub, names);
     setAgent(saved);
@@ -69,7 +73,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
   const toggle = async (server: string, on: boolean) => {
     setBusy(true);
     try {
-      await use(on ? [...used, server] : used.filter((item) => item !== server));
+      await saveServers(on ? [...used, server] : used.filter((item) => item !== server));
     } catch (error) {
       notify({ message: errorText(error, "Couldn't change Hub's servers"), tone: "error" });
     } finally {
@@ -94,7 +98,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
       setName("");
       setTarget("");
       await Promise.all([reload(), computerKit(true)]);
-      if (canEdit && !used.includes(serverName)) await use([...used, serverName]);
+      if (canEdit && !used.includes(serverName)) await saveServers([...used, serverName]);
     } catch (error) {
       setAddError(errorText(error, "Couldn't add the server"));
     } finally {
@@ -106,7 +110,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
     for (const id of server.engines) await mcpAPI.remove(id, server.name);
     await Promise.all([reload(), computerKit(true)]);
     if (canEdit && used.includes(server.name))
-      await use(used.filter((item) => item !== server.name));
+      await saveServers(used.filter((item) => item !== server.name));
   };
 
   return (
@@ -133,10 +137,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
               }
               menu={
                 server.engines.length ? (
-                  <MenuItem
-                    label="Remove from this device"
-                    onSelect={() => setRemoving(server)}
-                  />
+                  <MenuItem label="Remove from this device" onSelect={() => setRemoving(server)} />
                 ) : undefined
               }
             >

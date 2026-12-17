@@ -11,6 +11,7 @@ import {
   RenameItemDialog,
   RowActions,
   RowTools,
+  Surface,
   notify,
   useTouch,
 } from "@misty/ui";
@@ -178,12 +179,13 @@ export function ChannelRowMenu(props: {
           <ContextMenuContent>{actions()}</ContextMenuContent>
         </ContextMenu>
         {touch ? (
-          <div
-            className="absolute inset-y-0 right-1 flex items-center bg-charcoal-sidebar"
+          <Surface
+            tone="sidebar"
+            className="absolute inset-y-0 right-1 flex items-center"
             data-reorder-ignore=""
           >
             {tools}
-          </div>
+          </Surface>
         ) : (
           tools
         )}

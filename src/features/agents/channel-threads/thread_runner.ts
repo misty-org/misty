@@ -28,7 +28,7 @@ import {
 import { admitLocalTurn } from "@/features/agents/local_run";
 import { turnModes } from "@/features/agents/plans/agent_collaboration";
 import { chatDeviceGrants } from "@/features/agents/personal/device_grants";
-import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
+import { applySession, cachedDeviceId, historyFor, saveSession } from "./thread_session";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { listPersonalAgents } from "@/features/agents/personal/personal_agents_api";
@@ -36,7 +36,7 @@ import { fromSpace } from "@/features/agents/personal/agent_definition";
 import { spaceAgentsAPI } from "@/features/agents/api/space_agents";
 import { computerKit, kitOf, missingKit, missingKitLine } from "@/features/agents/kit/agent_kit";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
-import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
+import type { RunningTurn } from "./running_turn";
 import type { AgentProfile } from "@/shared/schemas";
 import { folderSynced } from "@/features/agents/context-panel/folder_synced";
 import { noteThreadFolderPending, noteThreadFolderPushed } from "./thread_folder_sync";
@@ -44,7 +44,7 @@ import { setTurnsMoving } from "@/features/agents/conversations/view/thread_rewi
 import { forgetSharedSession, pointArtifacts, storeMove, versionOf } from "./thread_folder_move";
 import { threadAPI } from "./thread_api";
 import { useChannelDevicesStore, useHostedRunsStore } from "./channel_hosting";
-import { decodeBody, newNonce } from "./thread_body";
+import { decodeBody, newNonce, personBody } from "./thread_body";
 import {
   addPending,
   dropLive,
@@ -52,6 +52,7 @@ import {
   rememberRow,
   setLive,
   settlePending,
+  threadRowOf,
   useThreadStore,
 } from "./thread_store";
 import { blankTurnMessage, endingEvents, reduceTurnMessage, sharedEvent } from "./turn_reducer";
@@ -62,7 +63,7 @@ import { noteRanThread } from "@/features/agents/threads/last_ran_thread";
 import { storedMessage as itemizedMessage } from "@/features/agents/turns/turn_body";
 import { itemsFromV1 } from "@/features/agents/turns/turn_items";
 import { engineOutputOf, turnItemsOf } from "@/features/agents/turns/turn_items_store";
-import type { EngineOutput, Item } from "@/features/agents/turns/turn_item_types";
+import type { Item } from "@/features/agents/turns/turn_item_types";
 import type {
   AgentQueueEntryRow,
   AgentSent,
@@ -70,7 +71,6 @@ import type {
   LiveBody,
   OpenedQueueEntry,
   PersonBody,
-  SessionBody,
   StoredTurnMessage,
   ThreadPlace,
   TurnBody,
@@ -80,32 +80,6 @@ import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 const liveEvery = 120;
 const storeEvery = 2_000;
 const finishWaitMs = 60_000;
-const historyLimit = 40;
-const historyChars = 60_000;
-
-interface RunningTurn {
-  place: ThreadPlace;
-  agentId: string;
-  nonce: string;
-  connectionId: string;
-  replyTo: string;
-  senderUserId: string;
-  coreTask?: CoreTaskRef;
-  invocationId?: string;
-  storedId?: string;
-  storing?: Promise<void>;
-  stopRequested: boolean;
-  liveSeq: number;
-  waiting: AiInvocationEvent[];
-  outputs: EngineOutput[];
-  itemized: boolean;
-  liveTimer?: ReturnType<typeof setTimeout>;
-  storeTimer?: ReturnType<typeof setTimeout>;
-  sending: Promise<void>;
-  unsubscribe?: () => void;
-  finished: boolean;
-  pulled: boolean;
-}
 
 const running = new Map<string, RunningTurn>();
 
@@ -142,23 +116,6 @@ function stayedList(stayed: readonly ThreadFolderStayed[]): string {
 
 function noteTurn(turn: RunningTurn, note: string) {
   updateLive(turn, (message) => ({ ...message, notes: [...(message.notes ?? []), note] }));
-}
-
-let deviceIdPromise: Promise<string | null> | null = null;
-
-function cachedDeviceId(): Promise<string | null> {
-  if (!deviceIdPromise) {
-    deviceIdPromise = thisComputerDeviceId()
-      .then((id) => {
-        if (!id) deviceIdPromise = null;
-        return id;
-      })
-      .catch(() => {
-        deviceIdPromise = null;
-        return null;
-      });
-  }
-  return deviceIdPromise;
 }
 
 async function agentFor(spaceId: string, agentId: string) {
@@ -290,7 +247,13 @@ async function storeTurn(turn: RunningTurn, done: boolean): Promise<void> {
             turn.storedId,
           )
         : turn.storedId
-          ? await threadAPI.patchTurn(place.spaceId, place.channelId, place.threadId, turn.storedId, payload)
+          ? await threadAPI.patchTurn(
+              place.spaceId,
+              place.channelId,
+              place.threadId,
+              turn.storedId,
+              payload,
+            )
           : await threadAPI.postTurn(place.spaceId, place.channelId, place.threadId, payload);
       turn.storedId = answer.message.id;
       if (done) await rememberRow(place, answer.message);
@@ -319,97 +282,6 @@ function lostRun(turn: RunningTurn, error: unknown) {
   running.delete(turn.place.threadId);
   dropLive(turn.place.threadId, turn.nonce);
   notify({ message: "This device lost the thread's run, so the turn stopped.", tone: "error" });
-}
-
-async function applySession(
-  place: ThreadPlace,
-  engine: string,
-  row: Awaited<ReturnType<typeof threadAPI.session>>,
-  device: string | null,
-): Promise<number> {
-  const account = agentAccountId();
-  if (row.version > 0) {
-    const body = decodeBody<SessionBody>(row.body);
-    if (body && engine && body.engine === engine && device && body.deviceId === device) {
-      const adopted = await invoke("engine_chat_adopt", {
-        account,
-        conversation: place.threadId,
-        engine,
-        sessionId: body.sessionId,
-      })
-        .then(() => true)
-        .catch(() => false);
-      if (adopted) return row.version;
-    }
-  }
-  await invoke("engine_chat_clear", { account, conversation: place.threadId }).catch(
-    () => undefined,
-  );
-  return row.version;
-}
-
-async function saveSession(turn: RunningTurn, version: number) {
-  const { place } = turn;
-  const [session, device] = await Promise.all([
-    invoke<{ engine: string; sessionId: string } | null>("engine_chat_session", {
-      account: agentAccountId(),
-      conversation: place.threadId,
-    }).catch(() => null),
-    cachedDeviceId(),
-  ]);
-  if (!session?.sessionId || !device) return;
-  const body: SessionBody = {
-    v: 1,
-    engine: session.engine,
-    sessionId: session.sessionId,
-    deviceId: device,
-  };
-  await threadAPI
-    .putSession(place.spaceId, place.channelId, place.threadId, {
-      body,
-      version: version + 1,
-      expected: version,
-      connection_id: turn.connectionId,
-    })
-    .catch(() => undefined);
-}
-
-function historyFor(place: ThreadPlace, personId: string) {
-  const entry = useThreadStore.getState().threads[place.threadId];
-  if (!entry) return [];
-  const { unsaid } = threadPositions(entry.messages);
-  const rows = entry.messages.filter(
-    (message) => message.row.id !== personId && !unsaid.has(message.row.id),
-  );
-  const senders = new Set(
-    rows.filter((message) => message.row.kind === "person").map((m) => m.row.sender_user_id),
-  );
-  const named = senders.size > 1;
-  const turns: { prompt: string; reply?: string; created_at: string }[] = [];
-  for (let index = 0; index < rows.length; index += 1) {
-    const message = rows[index]!;
-    if (message.row.kind !== "person" || !message.text?.trim()) continue;
-    const answer = rows
-      .slice(index + 1)
-      .find((next) => next.row.kind === "agent" && next.row.reply_to === message.row.id);
-    turns.push({
-      prompt: named
-        ? `${nameIn(place.spaceId, message.row.sender_user_id)}: ${message.text}`
-        : message.text,
-      reply: answer?.turn?.message.content || undefined,
-      created_at: message.row.created_at,
-    });
-  }
-  const recent = turns.slice(-historyLimit);
-  let size = 0;
-  let start = recent.length;
-  while (start > 0) {
-    const turn = recent[start - 1]!;
-    size += turn.prompt.length + (turn.reply?.length ?? 0);
-    if (size > historyChars) break;
-    start -= 1;
-  }
-  return recent.slice(start);
 }
 
 async function pushFolder(turn: RunningTurn) {
@@ -519,6 +391,7 @@ async function runTurn(
   const nonce = newNonce("turn");
   const turn: RunningTurn = {
     place,
+    runnerUserId: myId(),
     agentId,
     nonce,
     connectionId,
@@ -590,6 +463,7 @@ async function runTurn(
     if (isHosted) {
       useHostedRunsStore.getState().add({
         threadId: place.threadId,
+        promptId: person.id,
         channelId: place.channelId,
         spaceId: place.spaceId,
         requesterUserId: person.senderUserId,
@@ -611,7 +485,6 @@ async function runTurn(
         folderSynced(place.threadId);
       }
     };
-
     const prepare = async () => {
       const [row, device] = await Promise.all([sessionRequest, deviceRequest]);
       return applySession(place, agent.engine ?? "", row, device);
@@ -630,13 +503,10 @@ async function runTurn(
       ]);
     } catch (error) {
       if (!turn.pulled)
-        return fail(
-          `The thread's folder couldn't be brought to this device: ${errorText(error)}`,
-        );
+        return fail(`The thread's folder couldn't be brought to this device: ${errorText(error)}`);
       throw error;
     }
-    if (elsewhere)
-      noteTurn(turn, `These files stayed on the device that made them: ${elsewhere}.`);
+    if (elsewhere) noteTurn(turn, `These files stayed on the device that made them: ${elsewhere}.`);
     const asked =
       person.senderUserId && person.senderUserId !== myId()
         ? `${nameIn(place.spaceId, person.senderUserId)} asked:\n${person.text}`
@@ -655,7 +525,7 @@ async function runTurn(
       surfaceId: "global",
       trigger: "message",
       prompt,
-      historyTurns: historyFor(place, person.id),
+      historyTurns: historyFor(place, person.id, nameIn),
       originDeviceId: originDeviceId ?? undefined,
       context: [],
       deviceContexts,
@@ -663,15 +533,19 @@ async function runTurn(
       permissionMode: modes.permissionMode,
       conversationId: place.threadId,
       channelId: place.channelId,
+      threadPromptId: person.id,
       idempotencyKey: `thread-turn:${nonce}`,
     });
     turn.invocationId = created.invocationId;
-    if (turn.connectionId === hostConnectionId())
-      void holdThroughHost(place, created.invocationId).catch(() => undefined);
+    if (turn.connectionId === hostConnectionId()) {
+      // Queue the first checkpoint behind lease registration so the host can bind
+      // the server-confirmed prompt to this run. Event subscription stays immediate.
+      turn.storing = holdThroughHost(place, created.invocationId).catch(() => undefined);
+    }
     updateLive(turn, (message) => ({ ...message, invocationId: created.invocationId }));
     const live = useThreadStore.getState().threads[place.threadId]?.live[nonce];
     if (live) setLive(place.threadId, { ...live, invocationId: created.invocationId });
-    if (turn.stopRequested) void aiSurfaceAPI.cancelInvocation(created.invocationId);
+    if (turn.stopRequested) cancelLocalInvocation(turn, created.invocationId);
     void storeTurn(turn, false).catch((error: unknown) => lostRun(turn, error));
     const version = sessionVersion;
     turn.unsubscribe = subscribeToAiInvocation(created.eventsUrl, {
@@ -732,10 +606,9 @@ function afterSent(
       place,
       agentId,
       {
+        ...person,
         id: sent.message.id,
-        text: person.text,
-        senderUserId: person.senderUserId,
-        coreTask: person.coreTask,
+        senderUserId: sent.message.sender_user_id || person.senderUserId,
       },
       connectionId,
     );
@@ -745,10 +618,11 @@ export async function sendThreadMessage(
   place: ThreadPlace,
   agentId: string,
   text: string,
-  options?: { targetDeviceId?: string; coreTask?: CoreTaskRef },
+  options?: { targetDeviceId?: string; coreTask?: CoreTaskRef; nonce?: string },
 ) {
-  const nonce = newNonce("msg");
-  addPending(place.threadId, { nonce, text, createdAt: new Date().toISOString() });
+  const nonce = options?.nonce ?? newNonce("msg");
+  const senderUserId = myId();
+  addPending(place.threadId, nonce, text, Boolean(options?.nonce));
   try {
     const connectionId = connectionOrThrow();
     const body: PersonBody = {
@@ -762,15 +636,16 @@ export async function sendThreadMessage(
       connection_id: connectionId,
       ...(options?.targetDeviceId ? { target_device_id: options.targetDeviceId } : {}),
     });
+    if (senderUserId !== myId()) return sent;
     if (!sent.message) settlePending(place.threadId, nonce);
     afterSent(place, agentId, sent, connectionId, {
       text,
-      senderUserId: myId(),
+      senderUserId,
       coreTask: options?.coreTask,
     });
     return sent;
   } catch (error) {
-    settlePending(place.threadId, nonce, errorText(error));
+    if (senderUserId === myId()) settlePending(place.threadId, nonce, errorText(error));
     throw error;
   }
 }
@@ -780,7 +655,7 @@ export async function claimQueued(
   agentId: string,
   entry: Pick<
     AgentQueueEntryRow,
-    "id" | "client_nonce" | "sender_user_id" | "body" | "target_device_id"
+    "id" | "client_nonce" | "sender_user_id" | "body" | "target_device_id" | "revision"
   >,
   text: string,
 ) {
@@ -794,6 +669,7 @@ export async function claimQueued(
   const sent = await threadAPI.claim(place.spaceId, place.channelId, place.threadId, entry.id, {
     body,
     connection_id: connectionId,
+    ...(entry.revision !== undefined ? { expected_revision: entry.revision } : {}),
   });
   afterSent(place, agentId, sent, connectionId, {
     text,
@@ -819,11 +695,17 @@ export async function claimOwnNext(place: ThreadPlace, agentId: string, entryId:
   });
 }
 
-export async function editQueued(place: ThreadPlace, entry: OpenedQueueEntry, text: string) {
-  const body: PersonBody = { v: 1, text };
-  await threadAPI.editQueued(place.spaceId, place.channelId, place.threadId, entry.row.id, {
-    body,
-  });
+export async function editQueued(
+  place: ThreadPlace,
+  entry: OpenedQueueEntry,
+  text: string,
+  current?: () => boolean,
+) {
+  if (!current?.() || entry.row.revision !== undefined)
+    throw Error("Reopen the queued message to edit it.");
+  const { spaceId, channelId, threadId } = place;
+  const body = personBody(text, entry.row.body);
+  await threadAPI.editQueued(spaceId, channelId, threadId, entry.row.id, { body }, current);
   await refreshQueue(place);
 }
 
@@ -862,28 +744,148 @@ export function stopHostedRunsForChannel(channelId: string) {
   }
 }
 
-export function stopThreadTurn(place: ThreadPlace) {
-  const turn = running.get(place.threadId);
-  if (!turn) {
-    sendRealtimeMessage({ type: "agent_stop", thread_id: place.threadId });
-    return;
-  }
-  turn.stopRequested = true;
-  if (turn.invocationId)
-    void aiSurfaceAPI.cancelInvocation(turn.invocationId).catch(() => undefined);
+type StopPlace = Pick<ThreadPlace, "spaceId" | "channelId" | "threadId">;
+
+export function runningPromptId(threadId: string) {
+  return running.get(threadId)?.replyTo;
 }
 
-export function stopAskedBy(threadId: string, byUserId: string) {
-  const turn = running.get(threadId);
-  if (!turn) return;
+function stopUnavailable() {
+  notify({ message: "Couldn’t verify the active prompt. Open the thread and check which turn is running.", tone: "error" });
+  return false;
+}
+
+function cancelLocalInvocation(turn: RunningTurn, invocationId: string) {
+  void aiSurfaceAPI.cancelInvocation(invocationId).catch((error: unknown) => {
+    if (turn.finished || running.get(turn.place.threadId) !== turn) return;
+    turn.stopRequested = false;
+    if (myId() === turn.runnerUserId)
+      notify({ message: `Couldn’t stop the turn. ${errorText(error)}`, tone: "error" });
+  });
+}
+
+function stopLocal(turn: RunningTurn) {
+  if (turn.stopRequested) return true;
   turn.stopRequested = true;
+  if (turn.invocationId) cancelLocalInvocation(turn, turn.invocationId);
+  return true;
+}
+
+// Capture the prompt at render time. A delayed click must never target the next lease.
+export function stopThreadTurn(place: StopPlace, promptId: string | null | undefined) {
+  const me = myId();
+  if (!me || !place.threadId || typeof promptId !== "string" || !promptId.trim())
+    return stopUnavailable();
+  const turn = running.get(place.threadId);
+  if (turn) {
+    if (
+      turn.finished ||
+      turn.runnerUserId !== me ||
+      turn.replyTo !== promptId ||
+      turn.place.spaceId !== place.spaceId ||
+      turn.place.channelId !== place.channelId
+    )
+      return stopUnavailable();
+    return stopLocal(turn);
+  }
+  const row = threadRowOf(place.threadId);
+  const entry = useThreadStore.getState().threads[place.threadId];
+  if (
+    !row ||
+    row.space_id !== place.spaceId ||
+    row.conversation_id !== place.channelId ||
+    row.run_message_id !== promptId ||
+    row.run_sender_user_id !== me ||
+    row.lease_user_id !== me
+  )
+    return stopUnavailable();
+  if (entry) {
+    if (entry.place.spaceId !== place.spaceId || entry.place.channelId !== place.channelId)
+      return stopUnavailable();
+    const prompt = entry.messages.find(({ row }) => row.id === promptId)?.row;
+    if (
+      prompt &&
+      (prompt.kind !== "person" ||
+        prompt.thread_id !== place.threadId ||
+        prompt.sender_user_id !== me)
+    )
+      return stopUnavailable();
+  }
+  const sent = sendRealtimeMessage({ type: "agent_stop", thread_id: place.threadId, message_id: promptId });
+  if (!sent) notify({ message: "You’re offline. The stop request wasn’t sent.", tone: "error" });
+  return sent;
+}
+
+export function stopAskedBy(threadId: string, byUserId: string, promptId: string) {
+  const turn = running.get(threadId);
+  if (
+    !turn ||
+    turn.finished ||
+    turn.stopRequested ||
+    !byUserId ||
+    !promptId ||
+    byUserId !== myId() ||
+    byUserId !== turn.runnerUserId ||
+    byUserId !== turn.senderUserId ||
+    promptId !== turn.replyTo
+  )
+    return;
   updateLive(turn, (message) => ({ ...message, stoppedBy: nameIn(turn.place.spaceId, byUserId) }));
-  if (turn.invocationId)
-    void aiSurfaceAPI.cancelInvocation(turn.invocationId).catch(() => undefined);
+  stopLocal(turn);
+}
+
+// A task ID is not a message ID. Require its link to the actual person prompt.
+export function stopCoreTask(place: StopPlace, taskId: string, requester?: string | null) {
+  if (!taskId || !requester) return stopUnavailable();
+  const turn = running.get(place.threadId);
+  const matches = (task?: CoreTaskRef) =>
+    task?.taskId === taskId &&
+    task.coreSpaceId === place.spaceId &&
+    task.requestedByUserId === requester;
+  if (turn) {
+    if (!matches(turn.coreTask)) return stopUnavailable();
+    return stopThreadTurn(place, turn.replyTo);
+  }
+  if (requester !== myId()) return stopUnavailable();
+  const entry = useThreadStore.getState().threads[place.threadId];
+  const prompts = entry?.messages.filter(
+    ({ row }) =>
+      row.kind === "person" &&
+      row.thread_id === place.threadId &&
+      row.sender_user_id === requester &&
+      matches(decodeBody<PersonBody>(row.body)?.coreTask),
+  );
+  if (prompts?.length !== 1) return stopUnavailable();
+  stopThreadTurn(place, prompts[0]!.row.id);
 }
 
 export function runningRunId(threadId: string): string | undefined {
   return running.get(threadId)?.invocationId;
+}
+
+// Bind server promotion to the precise, local, non-task invocation in this renderer.
+export function queuedSteeringTarget(place: ThreadPlace, invocationId: string, user: string) {
+  const turn = running.get(place.threadId);
+  if (
+    !turn ||
+    !invocationId ||
+    !turn.replyTo ||
+    turn.invocationId !== invocationId ||
+    turn.coreTask ||
+    !maySteerHere(turn, user) ||
+    turn.runnerUserId !== user ||
+    turn.senderUserId !== user ||
+    myId() !== user ||
+    turn.place.spaceId !== place.spaceId ||
+    turn.place.channelId !== place.channelId ||
+    turn.agentId !== place.agentId ||
+    turn.place.projectId !== place.projectId ||
+    !turn.connectionId ||
+    turn.connectionId !== realtimeConnectionId() ||
+    turn.connectionId === hostConnectionId()
+  )
+    return;
+  return { connection_id: turn.connectionId, message_id: turn.replyTo, nonce: turn.nonce };
 }
 
 export async function steerThreadTurn(place: ThreadPlace, text: string): Promise<boolean> {

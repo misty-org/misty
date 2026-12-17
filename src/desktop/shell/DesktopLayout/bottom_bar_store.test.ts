@@ -36,8 +36,27 @@ describe("the bottom bar's layout", () => {
   });
 
   it("starts with the default items", () => {
-    expect(useBottomBar.getState().start).toEqual(["server"]);
-    expect(useBottomBar.getState().end).toEqual(["zoom", "shortcuts"]);
+    expect(useBottomBar.getState().start).toEqual(["usage", "server"]);
+    expect(useBottomBar.getState().end).toEqual([
+      "zoom",
+      "awake",
+      "blame",
+      "resources",
+      "ports",
+      "machines",
+      "floating",
+      "shortcuts",
+      "terminal",
+      "activity",
+      "attention",
+    ]);
+  });
+
+  it("preserves custom actions mixed in with host indicators", async () => {
+    const end = ["resources", "shortcuts", "terminal", "ports", "machines"];
+    device.read.mockResolvedValue({ start: ["usage"], end, known: [...bottomBarItemIds] });
+    await useBottomBar.getState().load();
+    expect(useBottomBar.getState().end).toEqual(end);
   });
 
   it("keeps the defaults when nothing is stored", async () => {
@@ -68,6 +87,38 @@ describe("the bottom bar's layout", () => {
     const { start, end } = useBottomBar.getState();
     expect(start).toEqual(["server"]);
     expect(end).toEqual(["zoom", "shortcuts"]);
+  });
+
+  it("adds the new status controls without restoring previously hidden items", async () => {
+    device.read.mockResolvedValue({
+      start: ["theme"],
+      end: ["shortcuts"],
+      known: bottomBarItemIds.filter((id) => id !== "terminal" && id !== "activity"),
+    });
+    await useBottomBar.getState().load();
+    expect(useBottomBar.getState().start).toEqual(["theme"]);
+    expect(useBottomBar.getState().end).toEqual(["shortcuts", "terminal", "activity"]);
+  });
+
+  it("upgrades the old shell without restoring hidden server and zoom controls", async () => {
+    device.read.mockResolvedValue({
+      start: [],
+      end: ["shortcuts", "activity"],
+      known: ["server", "shortcuts", "activity", "zoom", "terminal"],
+    });
+    await useBottomBar.getState().load();
+    expect(useBottomBar.getState().start).toEqual(["usage"]);
+    expect(useBottomBar.getState().end).toEqual([
+      "awake",
+      "blame",
+      "resources",
+      "ports",
+      "machines",
+      "floating",
+      "shortcuts",
+      "activity",
+      "attention",
+    ]);
   });
 
   it("keeps the bar it has when reading fails", async () => {

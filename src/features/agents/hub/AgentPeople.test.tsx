@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
   deleteConversation: vi.fn<(id: string) => Promise<void>>(async () => undefined),
   openRoute: vi.fn(),
   openHub: vi.fn(),
+  projects: vi.fn(),
+}));
+
+vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
+  spacesGateway: { get: () => ({ spaceRequest: mocks.projects }) },
 }));
 
 vi.mock("@/features/agents/engines/engines_api", () => ({
@@ -93,6 +98,7 @@ const agent = (over: Record<string, unknown>) =>
 const ui = (node: React.ReactNode) => render(<TooltipProvider>{node}</TooltipProvider>);
 
 beforeEach(() => {
+  mocks.projects.mockReset().mockResolvedValue({ projects: [] });
   mocks.engines = [
     { id: "codex", name: "Codex", installed: false },
     { id: "claude", name: "Claude Code", installed: true },
@@ -203,6 +209,35 @@ describe("agent people", () => {
     expect(mocks.save.mock.calls[0]![2]).toEqual({ spaceId: "s1" });
     expect(mocks.openRoute).toHaveBeenCalledWith("/spaces/s1/chat?conversation=made");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("allows creation with no projects and no folder grants", async () => {
+    ui(<NewAgentDialogOpen open onOpenChange={vi.fn()} spaceId="s1" />);
+    expect(await screen.findByText("Project (optional)")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New project" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create agent" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
+    expect(mocks.save.mock.calls[0]![0]).toMatchObject({ project_id: "", engine: "claude" });
+    expect(mocks.projects).toHaveBeenCalledWith("/spaces/s1/projects");
+  });
+
+  it("leaves project access opt-in when there are existing projects", async () => {
+    mocks.projects.mockResolvedValue({ projects: [{ id: "p1", name: "Misty" }] });
+    ui(<NewAgentDialogOpen open onOpenChange={vi.fn()} spaceId="s1" />);
+    const picker = await screen.findByRole("combobox", { name: "Project" });
+    expect(picker.textContent).toContain("No project");
+    fireEvent.click(screen.getByRole("button", { name: "Create agent" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
+    expect(mocks.save.mock.calls[0]![0]).toMatchObject({ project_id: "" });
+  });
+
+  it("keeps creation disabled without a Space and blocks the Enter shortcut too", async () => {
+    ui(<NewAgentDialogOpen open onOpenChange={vi.fn()} spaceId="" />);
+    await screen.findByText("No Spaces yet");
+    const button = screen.getByRole("button", { name: "Create agent" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it("names a new agent as typed, and keeps the dialog open with the error when saving fails", async () => {

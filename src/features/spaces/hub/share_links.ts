@@ -11,20 +11,15 @@ export interface ThreadLinkInput {
 export interface PromptLinkInput {
   spaceId: string;
   channelId?: string;
+  threadId?: string;
   prompt: string;
   origin?: string;
 }
 
 function defaultOrigin(explicit?: string): string {
-  if (explicit) return explicit.replace(/\/$/, "");
-  if (
-    typeof window !== "undefined" &&
-    window.location?.origin &&
-    window.location.origin !== "null"
-  ) {
-    return window.location.origin.replace(/\/$/, "");
-  }
-  return "https://app.misty.local";
+  // The desktop handler accepts misty://open links. A renderer origin may
+  // identify a machine-specific dev server or a private Tauri webview.
+  return explicit?.replace(/\/$/, "") || "misty://open";
 }
 
 export function buildThreadLink(input: ThreadLinkInput): string {
@@ -43,6 +38,7 @@ export function buildPromptLink(input: PromptLinkInput): string {
   const params = new URLSearchParams({ prompt: input.prompt });
   if (input.channelId) {
     params.set("conversation", input.channelId);
+    if (input.threadId) params.set("thread", input.threadId);
     return base + spaceChatPath(input.spaceId, params);
   }
   return `${base}/spaces/${encodeURIComponent(input.spaceId)}/ai?${params}`;

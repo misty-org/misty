@@ -1,7 +1,13 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activeLayoutView, workspaceSurfaceFromRoute } from "@/features/app-windows";
+import {
+  activeLayoutView,
+  allLayoutViews,
+  useSpaceWindowStore,
+  workspaceSurfaceFromRoute,
+} from "@/features/app-windows";
+import { configureStartupPreference } from "@/shell";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { useDesktopRouteEffects } from "./use_desktop_route_effects";
 
@@ -28,8 +34,13 @@ function setup(start: string, previous = "") {
   return { openSettings, at: () => screen.getByTestId("at").textContent };
 }
 
+const originalIdentity = useSpaceWindowStore.getState().identity;
 beforeEach(() => useWorkspaceStore.getState().reset());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem("misty:startup-preference:v1");
+  useSpaceWindowStore.setState({ identity: originalIdentity });
+});
 
 describe("desktop routes", () => {
   it("opens Settings over the page the person was on", () => {
@@ -64,5 +75,40 @@ describe("desktop routes", () => {
     useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/s1/files")!);
     const { at } = setup("/");
     expect(at()).toBe("/spaces/s1/files");
+  });
+
+  it("uses the opted-in blank draft without overwriting a saved draft or another tab", () => {
+    configureStartupPreference({ reopenLastSession: true, openPrivateDraft: true });
+    useSpaceWindowStore.setState({ identity: { key: "s1", spaceId: "s1" } });
+    useWorkspaceStore.setState({ side: "s1" });
+    const saved = "/draft/438626b0-eb1a-4a11-85d6-fd6a2d8d7212";
+    const add = useWorkspaceStore.getState().addSurface;
+    add(workspaceSurfaceFromRoute(saved)!);
+    add(workspaceSurfaceFromRoute("/spaces/s1/files")!);
+    const { at } = setup("/");
+    expect(at()).toBe("/draft");
+    expect(activeLayoutView(useWorkspaceStore.getState().layout)?.route).toBe("/draft");
+    const pages = () => allLayoutViews(useWorkspaceStore.getState().layout).map((v) => v.route);
+    expect(pages()).toEqual(expect.arrayContaining([saved, "/spaces/s1/files", "/draft"]));
+    cleanup();
+    setup("/");
+    expect(pages().filter((path) => path === "/draft")).toHaveLength(1);
+  });
+
+  it("respects explicit pages, mismatched restores and windows without an active Space", () => {
+    configureStartupPreference({ reopenLastSession: false, openPrivateDraft: true });
+    useSpaceWindowStore.setState({ identity: { key: "none", spaceId: null } });
+    useWorkspaceStore.getState().addSurface(workspaceSurfaceFromRoute("/home")!);
+    expect(setup("/").at()).toBe("/home");
+    cleanup();
+    useSpaceWindowStore.setState({ identity: { key: "s1", spaceId: "s1" } });
+    useWorkspaceStore.setState({ side: "s2" });
+    expect(setup("/").at()).toBe("/home");
+    cleanup();
+    useWorkspaceStore.setState({ side: "s1" });
+    expect(setup("/spaces/s1/files").at()).toBe("/spaces/s1/files");
+    expect(
+      allLayoutViews(useWorkspaceStore.getState().layout).some((v) => v.route === "/draft"),
+    ).toBe(false);
   });
 });

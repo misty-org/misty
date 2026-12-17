@@ -1173,6 +1173,12 @@ const MIGRATIONS: &[&str] = &[
          added_at INTEGER NOT NULL,
          PRIMARY KEY (account, thread)
      ) WITHOUT ROWID;",
+    "ALTER TABLE agent_run_ledger ADD COLUMN usage_profile TEXT;
+     ALTER TABLE agent_run_ledger ADD COLUMN usage_space TEXT;
+     ALTER TABLE agent_run_ledger ADD COLUMN usage_model TEXT;
+     ALTER TABLE agent_run_ledger ADD COLUMN usage_snapshot TEXT;
+     CREATE INDEX agent_run_usage ON agent_run_ledger(account, usage_profile, usage_space, started_at DESC)
+         WHERE usage_snapshot IS NOT NULL;",
 ];
 
 #[derive(Debug, Clone)]

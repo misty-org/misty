@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  BookOpen,
-  Laptop,
-  ListTree,
-  MoreHorizontal,
-  SlidersHorizontal,
-} from "lucide-react";
+import { BookOpen, Laptop, ListTree, MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import {
   Badge,
   Button,
@@ -89,7 +83,8 @@ export function AgentChannelScreen({
     conversation.agent_unavailable ?? (conversation.agent_id ? undefined : "removed");
 
   const standIn = useMemo(
-    () => (unavailable && !loadedAgent ? standInAgent(conversation.space_id, conversation) : undefined),
+    () =>
+      unavailable && !loadedAgent ? standInAgent(conversation.space_id, conversation) : undefined,
     [unavailable, loadedAgent, conversation],
   );
   const agent = loadedAgent ?? standIn;
@@ -109,17 +104,20 @@ export function AgentChannelScreen({
     if (conversation.agent_id || unavailable) {
       void loadMobileChannelThreads(conversation.space_id, conversation.id);
     }
-  }, [conversation.readable, conversation.space_id, conversation.id, conversation.agent_id, unavailable]);
+  }, [
+    conversation.readable,
+    conversation.space_id,
+    conversation.id,
+    conversation.agent_id,
+    unavailable,
+  ]);
 
   useEffect(() => {
     if (initialThreadId) setSelectedThreadId(initialThreadId);
   }, [initialThreadId]);
 
   const computers = useMemo(() => computerDevicesOf(devices), [devices]);
-  const activeHost = useMemo(
-    () => activeHostOf(devices, activeHostId),
-    [devices, activeHostId],
-  );
+  const activeHost = useMemo(() => activeHostOf(devices, activeHostId), [devices, activeHostId]);
 
   const onlineComputers = useMemo(
     () => computers.filter((c) => c.online && c.remote_control),
@@ -159,7 +157,9 @@ export function AgentChannelScreen({
   const canApprove = Boolean(
     permissions?.includes("agents.approve") || permissions?.includes("administrator"),
   );
-  const canEditAgent = Boolean(agent && !unavailable && (!agent.owner_user_id || agent.owner_user_id === me));
+  const canEditAgent = Boolean(
+    agent && !unavailable && (!agent.owner_user_id || agent.owner_user_id === me),
+  );
 
   if (!conversation.readable) {
     return (
@@ -184,7 +184,7 @@ export function AgentChannelScreen({
 
   const isLocked = Boolean(
     lockReason &&
-      (lockReason.kind === "project" || (lockReason.kind === "phone" && !canDispatchRemotely)),
+    (lockReason.kind === "project" || (lockReason.kind === "phone" && !canDispatchRemotely)),
   );
 
   const engineLabel = lockReason?.engine ? engineDisplayName(lockReason.engine) : "";
@@ -284,9 +284,7 @@ export function AgentChannelScreen({
       <EmptyState
         title="No threads in this channel"
         action={
-          !unavailable
-            ? { label: "Threads", onClick: () => setThreadsSheetOpen(true) }
-            : undefined
+          !unavailable ? { label: "Threads", onClick: () => setThreadsSheetOpen(true) } : undefined
         }
       />
     );
@@ -296,6 +294,7 @@ export function AgentChannelScreen({
         key={activeThread.id}
         spaceId={conversation.space_id}
         channelId={conversation.id}
+        targetDeviceId={activeHost?.remote_control ? activeHost.id : undefined}
         thread={activeThread}
         agent={agent}
         me={me}

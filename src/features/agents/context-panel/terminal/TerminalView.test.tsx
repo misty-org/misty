@@ -3,155 +3,18 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const apiMocks = vi.hoisted(() => ({
-  open: vi.fn(async () => {}),
-  write: vi.fn(async () => {}),
-  resize: vi.fn(async () => {}),
-  close: vi.fn(async () => {}),
-}));
-vi.mock("./terminal_api", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  terminalAPI: apiMocks,
-}));
-
-vi.mock("@tauri-apps/api/webview", () => ({
-  getCurrentWebview: () => ({ listen: vi.fn(async () => () => {}) }),
-}));
-
-vi.mock("./open_target", () => ({
-  openTerminalPath: vi.fn(),
-  openTerminalUrl: vi.fn(),
-  resolveTerminalPath: () => null,
-}));
-
-const xtermMocks = vi.hoisted(() => {
-  const instances: FakeTerminal[] = [];
-  const fits: FakeFitAddon[] = [];
-
-  class FakeTerminal {
-    cols = 80;
-    rows = 24;
-    writes: string[] = [];
-    openedWith: Element | null = null;
-    disposed = false;
-    element: HTMLElement | undefined = undefined;
-    fontFamilySets: string[] = [];
-    options: Record<string, unknown>;
-    private family: string;
-
-    constructor(options: { fontFamily: string; fontSize: number; theme: unknown }) {
-      this.family = options.fontFamily;
-      // The getter below needs this instance, not the options object it sits on.
-      // eslint-disable-next-line @typescript-eslint/no-this-alias
-      const self = this;
-      this.options = {
-        theme: options.theme,
-        fontSize: options.fontSize,
-        get fontFamily() {
-          return self.family;
-        },
-        set fontFamily(value: string) {
-          if (self.family === value) return;
-          self.family = value;
-          self.fontFamilySets.push(value);
-        },
-      };
-      instances.push(this);
-    }
-
-    loadAddon() {}
-    open(el: Element) {
-      this.openedWith = el;
-    }
-    reset() {
-      this.writes = [];
-    }
-    write(data: string) {
-      this.writes.push(data);
-    }
-    registerLinkProvider() {
-      return { dispose() {} };
-    }
-    onData(handler: (data: string) => void) {
-      this.dataHandler = handler;
-      return {
-        dispose: () => {
-          this.dataHandler = null;
-        },
-      };
-    }
-    dataHandler: ((data: string) => void) | null = null;
-    emitData(data: string) {
-      this.dataHandler?.(data);
-    }
-    getSelection() {
-      return "";
-    }
-    dispose() {
-      this.disposed = true;
-    }
-  }
-
-  class FakeFitAddon {
-    fit = vi.fn();
-    dispose() {}
-    constructor() {
-      fits.push(this);
-    }
-  }
-
-  class FakeWebglAddon {
-    onContextLoss() {}
-    dispose() {}
-  }
-
-  class FakeImageAddon {
-    dispose() {}
-  }
-
-  return { instances, fits, FakeTerminal, FakeFitAddon, FakeWebglAddon, FakeImageAddon };
-});
-
-vi.mock("@/shared/lib/terminal/xterm_loader", () => ({
-  loadXterm: async () => ({
-    Terminal: xtermMocks.FakeTerminal,
-    FitAddon: xtermMocks.FakeFitAddon,
-    WebglAddon: xtermMocks.FakeWebglAddon,
-    ImageAddon: xtermMocks.FakeImageAddon,
-  }),
-}));
-
-const resizeMocks = vi.hoisted(() => {
-  const callbacks: ResizeObserverCallback[] = [];
-  class FakeResizeObserver {
-    constructor(cb: ResizeObserverCallback) {
-      callbacks.push(cb);
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  return { callbacks, FakeResizeObserver };
-});
-
-const fontMocks = vi.hoisted(() => {
-  const pending: Array<{ font: string; resolve: () => void }> = [];
-  const load = vi.fn(
-    (font: string) =>
-      new Promise<void>((resolve) => {
-        pending.push({ font, resolve });
-      }),
-  );
-  return { pending, load };
-});
-
+import { apiMocks, xtermMocks, resizeMocks, fontMocks } from "./terminal_view.fixture";
 import { TerminalView } from "./TerminalView";
 import {
   DEFAULT_MONO_STACK,
   TERMINAL_FONT_SIZE,
   computedMonoFontStack,
 } from "@/shared/lib/terminal/appearance";
-import { clearTerminalSessionState, receiveTerminalOutput } from "./sessions";
+import {
+  clearTerminalSessionState,
+  receiveTerminalClosed,
+  receiveTerminalOutput,
+} from "./sessions";
 import { TERMINAL_GONE } from "./terminal_api";
 
 const ID = "tab-1";
@@ -179,12 +42,21 @@ describe("TerminalView wiring", () => {
     });
   }
 
-  async function mount() {
+  async function mount(attachOnly = false, focused = false, cwd = CWD) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
-      root!.render(<TerminalView id={ID} cwd={CWD} onCloseTab={() => {}} />);
+      root!.render(
+        <TerminalView
+          id={ID}
+          cwd={cwd}
+          focused={focused}
+          attachOnly={attachOnly}
+          modeScope={attachOnly ? "scope" : undefined}
+          onCloseTab={() => {}}
+        />,
+      );
     });
     await flush();
     await flush();
@@ -214,8 +86,11 @@ describe("TerminalView wiring", () => {
     fontMocks.pending.length = 0;
     fontMocks.load.mockClear();
     apiMocks.open.mockClear();
+    apiMocks.claim.mockClear();
+    apiMocks.scrollback.mockClear();
     apiMocks.write.mockClear();
     apiMocks.resize.mockClear();
+    apiMocks.detach.mockClear();
     clearTerminalSessionState(ID);
     vi.stubGlobal("ResizeObserver", resizeMocks.FakeResizeObserver);
     Object.defineProperty(document, "fonts", {
@@ -236,9 +111,11 @@ describe("TerminalView wiring", () => {
     const term = xtermMocks.instances[0];
     expect(term.options.fontFamily).toBe(DEFAULT_MONO_STACK);
     expect(term.options.fontSize).toBe(TERMINAL_FONT_SIZE);
+    expect(term.wheelHandler).toBeUndefined();
+    expect(term.keyHandler).toBeUndefined();
     expect(term.openedWith).not.toBeNull();
     expect(xtermMocks.fits[0].fit).toHaveBeenCalled();
-    expect(apiMocks.open).toHaveBeenCalledWith(ID, CWD, 80, 24, true);
+    expect(apiMocks.open).toHaveBeenCalledWith(ID, CWD, 80, 24, true, false, undefined);
     expect(fontMocks.load).toHaveBeenCalledWith(expect.stringMatching(/^12.5px .*monospace$/));
   });
 
@@ -371,6 +248,237 @@ describe("TerminalView wiring", () => {
       [ID, "ab"],
       [ID, "c"],
     ]);
+  });
+
+  it("keeps plain Ctrl letters in Shells and leaves unassigned desktop combinations available", async () => {
+    await mount(true, true, "");
+    await started();
+    const [host, claim] = apiMocks.claim.mock.calls[0]!;
+    expect(host).toBe(xtermMocks.instances[0]!.openedWith);
+    for (const key of ["b", "j", "w", "c"]) {
+      expect(claim(new KeyboardEvent("keydown", { key, ctrlKey: true }))).toBe(true);
+    }
+    for (const extra of [{ metaKey: true }, { altKey: true }, { shiftKey: true }]) {
+      expect(claim(new KeyboardEvent("keydown", { key: "u", ctrlKey: true, ...extra }))).toBe(
+        false,
+      );
+    }
+    expect(xtermMocks.instances[0]!.registerLinkProvider).toHaveBeenCalledOnce();
+    const release = apiMocks.claim.mock.results[0]!.value;
+    await unmount();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("preserves legacy project links, URL links and keyboard routing in T3 shells", async () => {
+    await mount();
+    await started();
+    expect(xtermMocks.instances[0]!.registerLinkProvider).toHaveBeenCalledTimes(2);
+    expect(apiMocks.claim).not.toHaveBeenCalled();
+  });
+
+  it("does not steal focus after a delayed attach or send input from a hidden mode", async () => {
+    await mount(true, true);
+    const composer = document.createElement("textarea");
+    document.body.appendChild(composer);
+    try {
+      composer.focus();
+      await started();
+      const term = xtermMocks.instances[0]!;
+      expect(term.focus).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(composer);
+      container!.setAttribute("inert", "");
+      await act(async () => term.emitData("ignore me"));
+      expect(apiMocks.write).not.toHaveBeenCalled();
+      container!.removeAttribute("inert");
+      await act(async () => term.emitData("visible"));
+      expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "visible");
+    } finally {
+      composer.remove();
+    }
+  });
+
+  it("keeps paired Herdr input, mouse and resize on the chosen host without local fallback", async () => {
+    const peer = {
+      ready: Promise.resolve(),
+      release: vi.fn(),
+      resize: vi.fn(async () => {}),
+      input: vi.fn(async () => {}),
+    };
+    const id = "tui-paired-" + "a".repeat(32) + "-herdr-" + "b".repeat(32);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <TerminalView
+          id={id}
+          cwd={CWD}
+          connectPeer={() => peer}
+          pairedHerdr
+          focused
+          attachOnly
+          onCloseTab={() => {}}
+        />,
+      );
+    });
+    await flush();
+    await act(async () => vi.advanceTimersByTimeAsync(350).then(() => undefined));
+    const term = xtermMocks.instances[0]!;
+    expect(term.focus).toHaveBeenCalledOnce();
+    vi.spyOn(term.openedWith!, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+    const input = "\x02v\x1b[<0;3;2M";
+    await act(async () => {
+      term.emitData(input);
+      term.cols = 103;
+      term.rows = 35;
+      resizeMocks.callbacks[0]!([], {} as ResizeObserver);
+      await vi.advanceTimersByTimeAsync(175);
+    });
+    expect(peer.input).toHaveBeenCalledExactlyOnceWith(input);
+    expect(peer.resize).toHaveBeenLastCalledWith(103, 35);
+    await unmount();
+    expect(peer.release).toHaveBeenCalledOnce();
+    expect(apiMocks.open).not.toHaveBeenCalled();
+    expect(apiMocks.write).not.toHaveBeenCalled();
+    expect(apiMocks.resize).not.toHaveBeenCalled();
+    expect(apiMocks.detach).not.toHaveBeenCalled();
+  });
+
+  it("passes Herdr's prefix, SGR mouse, bracketed paste and live sizes to the attached PTY", async () => {
+    const id = "tui-" + crypto.randomUUID();
+    const onGone = vi.fn();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <TerminalView
+          id={id}
+          cwd={CWD}
+          modeScope="one"
+          focused
+          attachOnly
+          onGone={onGone}
+          onCloseTab={() => {}}
+        />,
+      );
+    });
+    await flush();
+    await started();
+    expect(apiMocks.open).toHaveBeenCalledExactlyOnceWith(id, CWD, 80, 24, true, true, "one");
+    const term = xtermMocks.instances[0]!;
+    const surface = term.openedWith!;
+    expect(term.focus).toHaveBeenCalledOnce();
+    vi.spyOn(surface, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+    const incoming = "\x1b[?1049h\x1b[?1006h\x1b[?2004h";
+    receiveTerminalOutput([{ id, data: incoming, reset: true }]);
+    expect(term.writes).toEqual([incoming]);
+    const input = ["\x02", "v", "\x1b[<0;3;2M", "\x1b[200~foo\nbar\x1b[201~"];
+    await act(async () => {
+      input.forEach((data) => term.emitData(data));
+      term.cols = 125;
+      term.rows = 40;
+      resizeMocks.callbacks[0]!([], {} as ResizeObserver);
+      await vi.advanceTimersByTimeAsync(170);
+    });
+    expect(apiMocks.write.mock.calls.every(([target]) => target === id)).toBe(true);
+    expect(apiMocks.write.mock.calls.map(([, bytes]) => bytes).join("")).toBe(input.join(""));
+    expect(apiMocks.resize).toHaveBeenLastCalledWith(id, 125, 40);
+    apiMocks.write.mockRejectedValueOnce(new Error(TERMINAL_GONE));
+    await act(async () => term.emitData("q"));
+    await flush();
+    expect(onGone).toHaveBeenCalledOnce();
+    expect(apiMocks.open).toHaveBeenCalledTimes(1);
+    expect(apiMocks.detach).toHaveBeenCalledExactlyOnceWith("one", id);
+    receiveTerminalOutput([{ id, data: "late output" }]);
+    expect(term.writes).toEqual([incoming]);
+    await unmount();
+    expect(apiMocks.detach).toHaveBeenCalledExactlyOnceWith("one", id);
+    clearTerminalSessionState(id);
+  });
+
+  it("reads the scoped PTY without sending copy commands, reopening it or losing live output", async () => {
+    await mount(true);
+    await started();
+    const term = xtermMocks.instances[0];
+    const toggle = async (copyMode: boolean) => {
+      await act(async () => {
+        root!.render(
+          <TerminalView
+            id={ID}
+            cwd={CWD}
+            attachOnly
+            focused
+            modeScope="scope"
+            copyMode={copyMode}
+            onExitCopyMode={() => {}}
+            onCloseTab={() => {}}
+          />,
+        );
+      });
+    };
+    await toggle(true);
+    expect(apiMocks.scrollback).toHaveBeenCalledExactlyOnceWith("scope", ID);
+    expect(container!.querySelector("textarea")?.value).toBe("alpha\nbeta");
+    await act(async () => {
+      term.emitData("y");
+      receiveTerminalOutput([{ id: ID, data: "streaming" }]);
+    });
+    expect(apiMocks.write).not.toHaveBeenCalled();
+    expect(term.writes).toEqual(["streaming"]);
+    await toggle(false);
+    expect(term.focus).toHaveBeenCalledOnce();
+    await act(async () => term.emitData("z"));
+    expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "z");
+    expect(xtermMocks.instances).toHaveLength(1);
+    expect(apiMocks.open).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not restart an attached terminal or resend input after it ended", async () => {
+    await mount(true);
+    await started();
+    apiMocks.write.mockRejectedValueOnce(new Error(TERMINAL_GONE));
+    await act(async () => {
+      xtermMocks.instances[0].emitData("x");
+    });
+    await flush();
+    expect(xtermMocks.instances[0].writes.join("")).toContain("[The shell ended]");
+    expect(container!.querySelector(".terminal-host")?.hasAttribute("hidden")).toBe(false);
+    expect(apiMocks.open).toHaveBeenCalledExactlyOnceWith(ID, CWD, 80, 24, true, true, "scope");
+    expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "x");
+  });
+
+  it("preserves final output and stops forwarding keys after the host closes a mode shell", async () => {
+    await mount(true);
+    await started();
+    const term = xtermMocks.instances[0];
+    receiveTerminalOutput([{ id: ID, data: "result" }]);
+    act(() => receiveTerminalClosed(ID));
+    act(() => receiveTerminalClosed(ID));
+    await act(async () => term.emitData("x"));
+    expect(apiMocks.write).not.toHaveBeenCalled();
+    expect(term.writes).toEqual(["result", "\r\n[The shell ended]\r\n"]);
+    expect(container!.querySelector(".terminal-host")?.hasAttribute("hidden")).toBe(false);
+  });
+
+  it("offers to close the stale pane if a shell ended in another view", async () => {
+    apiMocks.open.mockRejectedValueOnce(new Error(TERMINAL_GONE));
+    await mount(true);
+    await started();
+    expect(container!.textContent).toContain("Close pane");
+    expect(container!.textContent).not.toContain("Retry");
+    expect(apiMocks.open).toHaveBeenCalledOnce();
+  });
+
+  it("shows a denied write and blocks subsequent input until the user reconnects", async () => {
+    await mount(true);
+    await started();
+    apiMocks.write.mockRejectedValueOnce(new Error("Access has changed"));
+    await act(async () => xtermMocks.instances[0].emitData("a"));
+    await act(async () => xtermMocks.instances[0].emitData("b"));
+    expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "a");
+    expect(container!.textContent).toContain("Access has changed");
+    expect(apiMocks.open).toHaveBeenCalledOnce();
   });
 
   it("starts the shell again and resends input after it ended", async () => {

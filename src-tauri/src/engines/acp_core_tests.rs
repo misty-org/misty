@@ -1,7 +1,8 @@
 use super::*;
 
 #[test]
-fn only_grok_and_antigravity_run_through_the_acp_layer() {
+fn acp_adapter_routes_exclude_native_protocols() {
+    assert_eq!(super::flavor_of("gemini"), Some(AcpFlavor::Gemini));
     assert_eq!(super::flavor_of("grok"), Some(AcpFlavor::Grok));
     assert_eq!(super::flavor_of("agy"), Some(AcpFlavor::Agy));
     assert_eq!(super::flavor_of("claude"), None);

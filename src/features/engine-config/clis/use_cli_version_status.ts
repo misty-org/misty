@@ -22,7 +22,7 @@ const keyOf = (engine: string) =>
 async function probe(engine: string): Promise<Probe> {
   const [status, signIn] = await Promise.all([
     cliAPI.status(engine),
-    cliAPI.signedIn(engine).catch(() => null),
+    engine === "gemini" ? null : cliAPI.signedIn(engine).catch(() => null),
   ]);
   return { status, signIn };
 }

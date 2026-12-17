@@ -27,6 +27,7 @@ pub(crate) fn chat_stores() -> Vec<ChatStore> {
         store(super::agy::agy_home()),
     ];
     stores.push(store(super::engine_home(None, ".grok").join("sessions")));
+    stores.push(store(super::engine_home(None, ".gemini").join("tmp")));
     stores
 }
 
@@ -74,6 +75,7 @@ mod tests {
             "/sessions",
             "/archived_sessions",
             ".grok/sessions",
+            ".gemini/tmp",
             "history.jsonl",
             "antigravity-cli",
         ] {

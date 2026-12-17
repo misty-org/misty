@@ -120,7 +120,7 @@ export function useArtifactContent(
   spaceId: string,
   artifactId: string,
   version: number,
-  asText: boolean,
+  asText: boolean | "html",
 ): ArtifactContent & { retry(): void } {
   const [content, setContent] = useState<ArtifactContent>({ state: "loading" });
   const [round, setRound] = useState(0);
@@ -128,14 +128,15 @@ export function useArtifactContent(
     let live = true;
     let url = "";
     setContent({ state: "loading" });
-    void artifactsAPI.content(spaceId, artifactId, version).then(
-      async (blob) => {
-        url = URL.createObjectURL(blob);
-        const text = asText && blob.size <= TEXT_LIMIT ? await blob.text() : undefined;
+    async function open() {
+      try {
+        const blob = await artifactsAPI.content(spaceId, artifactId, version);
+        if (!live) return;
+        if (asText !== "html") url = URL.createObjectURL(blob);
+        const textLimit = asText === "html" ? 1024 * 1024 : TEXT_LIMIT;
+        const text = asText && blob.size <= textLimit ? await blob.text() : undefined;
         if (live) setContent({ state: "ready", url, text });
-        else URL.revokeObjectURL(url);
-      },
-      (cause: unknown) => {
+      } catch (cause) {
         if (live)
           setContent({
             state: "failed",
@@ -144,8 +145,9 @@ export function useArtifactContent(
                 ? cause.message
                 : "The preview couldn't load.",
           });
-      },
-    );
+      }
+    }
+    void open();
     return () => {
       live = false;
       if (url) URL.revokeObjectURL(url);

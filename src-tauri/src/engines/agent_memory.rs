@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
-use storage::store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use storage::store::Store;
 use tauri::{AppHandle, Manager};
 
 use crate::agents::run_control::tool_policy::RunFacts;
@@ -238,8 +238,30 @@ fn scope_schema() -> Value {
 }
 
 pub(crate) fn offered(run_id: &str) -> Vec<Value> {
+    definitions(memory_of(run_id).is_some(), in_space(run_id))
+}
+
+pub(super) fn domain_wire(action: &str) -> Option<&'static str> {
+    match action {
+        "read" => Some(MEMORY_READ),
+        "write" => Some(MEMORY_WRITE),
+        "edit" => Some(MEMORY_EDIT),
+        "forget" => Some(MEMORY_FORGET),
+        "space_claims" => Some(SPACE_CLAIMS),
+        _ => None,
+    }
+}
+
+pub(super) fn domain_schema(action: &str) -> Option<Value> {
+    let wire = domain_wire(action)?;
+    definitions(true, true)
+        .into_iter()
+        .find(|tool| tool["name"] == wire)
+}
+
+fn definitions(has_memory: bool, has_claims: bool) -> Vec<Value> {
     let mut tools = Vec::new();
-    if memory_of(run_id).is_some() {
+    if has_memory {
         tools.push(json!({
             "name": MEMORY_READ,
             "description": "Read this agent's memory, or with scope \"space\" the Space's: without a topic, MEMORY.md (the index, one line per topic) and the topic files; with one, that topic in full.",
@@ -304,7 +326,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
             },
         }));
     }
-    if in_space(run_id) {
+    if has_claims {
         tools.push(json!({
             "name": SPACE_CLAIMS,
             "description": "List the files other members' agents in this Space are changing right now, with whose agent it is and what it is doing. Paths are relative to each agent's own folder.",

@@ -5,11 +5,16 @@ use std::sync::{Arc, Mutex, OnceLock};
 use base64::Engine;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
     AppHandle, Manager, Webview,
 };
 use tokio::io::AsyncWriteExt;
+mod catalog;
+mod stream;
+pub(super) use catalog::multilingual;
+use catalog::WHISPER_MODELS;
 
 use crate::audio::{AudioSource, Capture, SAMPLE_RATE};
 
@@ -18,7 +23,8 @@ const MAX_RECORDING_SAMPLES: usize = SAMPLE_RATE as usize * 300; // 5 minutes ma
 
 struct ActiveDictation {
     owner: String,
-    capture: Capture,
+    capture: Option<Capture>,
+    preview: Option<stream::Active>,
     samples: Arc<Mutex<Vec<i16>>>,
 }
 
@@ -42,9 +48,11 @@ pub struct DictationStopOptions {
     pub mode: Option<String>,
     pub model_id: Option<String>,
     pub language: Option<String>,
+    pub translate_to_english: Option<bool>,
     pub openai_api_key: Option<String>,
     pub openai_base_url: Option<String>,
     pub include_audio: Option<bool>,
+    pub preview_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -68,6 +76,7 @@ pub struct WhisperModelInfo {
     pub installed: bool,
     pub path: String,
     pub binary_available: bool,
+    pub supports_translation: bool,
     pub binary_path: Option<String>,
 }
 
@@ -79,31 +88,6 @@ pub struct DictationDownloadProgress {
     pub total_bytes: Option<u64>,
 }
 
-struct ModelCatalogEntry {
-    id: &'static str,
-    name: &'static str,
-    filename: &'static str,
-    size_mb: u32,
-    url: &'static str,
-}
-
-const WHISPER_MODELS: &[ModelCatalogEntry] = &[
-    ModelCatalogEntry {
-        id: "ggml-base.en",
-        name: "Whisper Base (English)",
-        filename: "ggml-base.en.bin",
-        size_mb: 142,
-        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
-    },
-    ModelCatalogEntry {
-        id: "ggml-small.en",
-        name: "Whisper Small (English)",
-        filename: "ggml-small.en.bin",
-        size_mb: 466,
-        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin",
-    },
-];
-
 fn whisper_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let data_dir = app
         .path()
@@ -112,7 +96,7 @@ fn whisper_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(data_dir.join("models").join("whisper"))
 }
 
-fn find_whisper_binary(app: Option<&AppHandle>) -> Option<PathBuf> {
+pub(crate) fn find_whisper_binary(app: Option<&AppHandle>) -> Option<PathBuf> {
     if let Ok(explicit) = std::env::var("MISTY_WHISPER_BIN") {
         let p = PathBuf::from(explicit.trim());
         if p.is_file() {
@@ -160,11 +144,45 @@ pub(crate) fn encode_wav_pcm16_mono(samples: &[i16], sample_rate: u32) -> Vec<u8
     out
 }
 
+fn local_speech_options<'a>(
+    model: &Path,
+    language: &'a str,
+    translate: bool,
+) -> Result<Vec<&'a str>, String> {
+    let supports = model
+        .file_name()
+        .and_then(|f| f.to_str())
+        .is_some_and(|name| {
+            WHISPER_MODELS
+                .iter()
+                .any(|m| m.filename == name && m.multilingual)
+        });
+    if translate && !supports {
+        return Err("Choose a multilingual model to translate speech.".into());
+    }
+    let lang = if supports {
+        language.split(['-', '_']).next().unwrap_or("auto")
+    } else {
+        "en"
+    };
+    if lang != "auto"
+        && (!(2..=3).contains(&lang.len()) || !lang.bytes().all(|b| b.is_ascii_lowercase()))
+    {
+        return Err("Choose a valid speech language.".into());
+    }
+    let mut options = vec!["-l", lang, "--no-timestamps"];
+    if translate {
+        options.push("--translate");
+    }
+    Ok(options)
+}
+
 fn run_local_whisper(
     binary: &Path,
     model_path: &Path,
     wav_bytes: &[u8],
     language: &str,
+    translate: bool,
 ) -> Result<String, String> {
     let temp = tempfile::Builder::new()
         .prefix("misty-dictation-")
@@ -174,18 +192,12 @@ fn run_local_whisper(
     std::fs::write(temp.path(), wav_bytes)
         .map_err(|err| format!("Couldn't write temporary audio file: {err}"))?;
 
-    let lang = language.split('-').next().unwrap_or("en");
     let output = Command::new(binary)
-        .args([
-            "-m",
-            &model_path.to_string_lossy(),
-            "-f",
-            &temp.path().to_string_lossy(),
-            "-l",
-            lang,
-            "--no-timestamps",
-            "-nt",
-        ])
+        .arg("-m")
+        .arg(model_path)
+        .arg("-f")
+        .arg(temp.path())
+        .args(local_speech_options(model_path, language, translate)?)
         .output()
         .map_err(|err| format!("Couldn't start local Whisper ({}): {err}", binary.display()))?;
 
@@ -206,6 +218,60 @@ fn run_local_whisper(
         .collect::<Vec<_>>()
         .join(" ");
     Ok(cleaned)
+}
+
+pub(crate) fn installed_whisper_model_ids(app: &AppHandle) -> Vec<String> {
+    let Ok(models_dir) = whisper_models_dir(app) else {
+        return Vec::new();
+    };
+    WHISPER_MODELS
+        .iter()
+        .filter(|m| models_dir.join(m.filename).is_file())
+        .map(|m| m.id.to_string())
+        .collect()
+}
+
+pub(crate) fn resolve_installed_model_path(
+    app: &AppHandle,
+    preferred_id: Option<&str>,
+) -> Option<PathBuf> {
+    let models_dir = whisper_models_dir(app).ok()?;
+    preferred_id
+        .and_then(|id| WHISPER_MODELS.iter().find(|m| m.id == id))
+        .map(|m| models_dir.join(m.filename))
+        .filter(|p| p.is_file())
+        .or_else(|| {
+            WHISPER_MODELS
+                .iter()
+                .map(|m| models_dir.join(m.filename))
+                .find(|p| p.is_file())
+        })
+}
+
+pub(crate) fn run_local_whisper_blocking(
+    binary: &Path,
+    model_path: &Path,
+    wav_bytes: &[u8],
+    language: &str,
+) -> Result<String, String> {
+    run_local_whisper(binary, model_path, wav_bytes, language, false)
+}
+
+pub(crate) fn local_whisper_ready(app: &AppHandle) -> bool {
+    if super::whisper_server::warm_server_enabled(app) {
+        return true;
+    }
+    find_whisper_binary(Some(app)).is_some() && resolve_installed_model_path(app, None).is_some()
+}
+
+/// Transcribe mono 16 kHz PCM samples locally using the user's configured Whisper server adapter
+/// (external server, Misty-managed warm `whisper-server`, or `whisper-cli` fallback).
+pub(crate) async fn transcribe_pcm_local(
+    app: &AppHandle,
+    samples: &[i16],
+    language: Option<&str>,
+) -> Result<(String, String), String> {
+    super::whisper_server::transcribe_pcm_with_adapter(app, samples, language).await
 }
 
 async fn transcribe_openai_whisper(
@@ -229,7 +295,10 @@ async fn transcribe_openai_whisper(
         )
         .as_bytes(),
     );
-    if let Some(lang) = language.and_then(|l| l.split('-').next()).filter(|l| !l.is_empty()) {
+    if let Some(lang) = language
+        .and_then(|l| l.split('-').next())
+        .filter(|l| !l.is_empty())
+    {
         body.extend_from_slice(
             format!(
                 "--{boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n{lang}\r\n"
@@ -277,17 +346,37 @@ pub async fn voice_dictation_start(
     webview: Webview,
     audio: Channel<InvokeResponseBody>,
     ended: Channel<String>,
+    preview: Option<tauri::ipc::JavaScriptChannelId>,
+    preview_options: Option<DictationStopOptions>,
 ) -> Result<DictationSessionInfo, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Main Misty window required.".into());
     }
 
+    let preview = match (preview, preview_options) {
+        (Some(channel), Some(opts)) => {
+            // Drop unregisters the renderer callback even if a reservation
+            // fails or the draft disappears during local model verification.
+            let channel = channel.channel_on(webview.clone());
+            let reservation = stream::reserve(webview.label(), opts.preview_id.as_deref())?;
+            let engine = stream::prepare(webview.app_handle(), &opts, &reservation).await?;
+            Some((reservation, engine, channel))
+        }
+        (None, None) => None,
+        _ => return Err("A draft preview requires an owning session.".into()),
+    };
+    let emit_audio = preview.is_none();
     let mut guard = session_lock().lock().map_err(|_| "Dictation is busy.")?;
-    if let Some(previous) = guard.take() {
-        previous.capture.stop();
+    if guard.is_some() || (preview.is_none() && stream::has_pending()) {
+        return Err("Another dictation is active.".into());
     }
 
-    let samples = Arc::new(Mutex::new(Vec::<i16>::with_capacity(SAMPLE_RATE as usize * 15)));
+    let preview = preview
+        .map(|(token, engine, channel)| token.claim().map(|lease| (lease, engine, channel)))
+        .transpose()?;
+    let samples = Arc::new(Mutex::new(Vec::<i16>::with_capacity(
+        SAMPLE_RATE as usize * 15,
+    )));
     let samples_sink = Arc::clone(&samples);
     let pending = Mutex::new(Vec::<u8>::with_capacity(STREAM_CHUNK_SAMPLES * 2));
 
@@ -300,6 +389,9 @@ pub async fn voice_dictation_start(
                     let take = room.min(chunk.samples.len());
                     recorded.extend_from_slice(&chunk.samples[..take]);
                 }
+            }
+            if !emit_audio {
+                return;
             }
             if let Ok(mut buf) = pending.lock() {
                 buf.extend(chunk.samples.iter().flat_map(|sample| sample.to_le_bytes()));
@@ -318,7 +410,10 @@ pub async fn voice_dictation_start(
 
     *guard = Some(ActiveDictation {
         owner: webview.label().to_owned(),
-        capture,
+        capture: Some(capture),
+        preview: preview.map(|(lease, engine, channel)| {
+            stream::Active::start(lease, engine, Arc::clone(&samples), channel)
+        }),
         samples,
     });
 
@@ -340,8 +435,17 @@ pub async fn voice_dictation_stop(
     }
 
     let opts = options.unwrap_or_default();
+    if opts.preview_id.is_some() {
+        return stream::stop(webview.label(), &opts).await;
+    }
     let active = {
         let mut guard = session_lock().lock().map_err(|_| "Dictation is busy.")?;
+        if guard
+            .as_ref()
+            .is_some_and(|session| session.owner != webview.label() || session.preview.is_some())
+        {
+            return Err("Only the recording window can finish dictation.".into());
+        }
         guard.take()
     };
 
@@ -355,7 +459,16 @@ pub async fn voice_dictation_stop(
         });
     };
 
-    session.capture.stop();
+    drop(session.capture);
+    if opts.mode.as_deref() == Some("discard") {
+        return Ok(DictationStopResult {
+            transcript: String::new(),
+            provider: "none".into(),
+            duration_ms: 0,
+            sample_rate: SAMPLE_RATE,
+            audio_wav_base64: None,
+        });
+    }
     let recorded = session
         .samples
         .lock()
@@ -375,6 +488,11 @@ pub async fn voice_dictation_stop(
     let wav_bytes = encode_wav_pcm16_mono(&recorded, SAMPLE_RATE);
     let mode = opts.mode.as_deref().unwrap_or("auto");
 
+    let translate = opts.translate_to_english.unwrap_or(false);
+    if translate && (mode != "local" || !opts.model_id.as_deref().is_some_and(multilingual)) {
+        return Err("Translation requires a local multilingual model.".into());
+    }
+
     if mode == "local" || mode == "auto" {
         if let Some(binary) = find_whisper_binary(Some(&app)) {
             if let Ok(models_dir) = whisper_models_dir(&app) {
@@ -385,6 +503,9 @@ pub async fn voice_dictation_stop(
                     .map(|m| models_dir.join(m.filename))
                     .filter(|p| p.is_file())
                     .or_else(|| {
+                        if translate {
+                            return None;
+                        }
                         WHISPER_MODELS
                             .iter()
                             .map(|m| models_dir.join(m.filename))
@@ -395,7 +516,7 @@ pub async fn voice_dictation_stop(
                     let lang = opts.language.clone().unwrap_or_else(|| "en".into());
                     let wav_clone = wav_bytes.clone();
                     let transcript = tokio::task::spawn_blocking(move || {
-                        run_local_whisper(&binary, &model_path, &wav_clone, &lang)
+                        run_local_whisper(&binary, &model_path, &wav_clone, &lang, translate)
                     })
                     .await
                     .map_err(|err| err.to_string())??;
@@ -414,8 +535,7 @@ pub async fn voice_dictation_stop(
         }
         if mode == "local" {
             return Err(
-                "Local Whisper requires whisper-cli on PATH and a downloaded Whisper model."
-                    .into(),
+                "Local Whisper requires whisper-cli on PATH and a downloaded Whisper model.".into(),
             );
         }
     }
@@ -424,7 +544,11 @@ pub async fn voice_dictation_stop(
         .openai_api_key
         .clone()
         .filter(|k| !k.trim().is_empty())
-        .or_else(|| std::env::var("OPENAI_API_KEY").ok().filter(|k| !k.trim().is_empty()));
+        .or_else(|| {
+            std::env::var("OPENAI_API_KEY")
+                .ok()
+                .filter(|k| !k.trim().is_empty())
+        });
 
     if (mode == "openai" || mode == "auto") && openai_key.is_some() {
         let transcript = transcribe_openai_whisper(
@@ -471,6 +595,7 @@ pub async fn voice_dictation_models(app: AppHandle) -> Result<Vec<WhisperModelIn
                 name: entry.name.to_owned(),
                 filename: entry.filename.to_owned(),
                 size_mb: entry.size_mb,
+                supports_translation: entry.multilingual,
                 download_url: entry.url.to_owned(),
                 installed: path.is_file(),
                 path: path.to_string_lossy().into_owned(),
@@ -498,7 +623,10 @@ pub async fn voice_dictation_download_model(
         .map_err(|err| format!("Couldn't create models directory: {err}"))?;
 
     let target = models_dir.join(entry.filename);
-    let partial = models_dir.join(format!("{}.part", entry.filename));
+    // Concurrent windows must never share a partial file. Drop cleans up on
+    // interrupted transfers, failed verification and task cancellation.
+    let partial = tempfile::NamedTempFile::new_in(&models_dir)
+        .map_err(|_| "Could not create a temporary speech model.".to_owned())?;
 
     let client = reqwest::Client::new();
     let response = client
@@ -514,15 +642,28 @@ pub async fn voice_dictation_download_model(
         ));
     }
 
-    let total_bytes = response.content_length();
-    let mut file = tokio::fs::File::create(&partial)
-        .await
-        .map_err(|err| format!("Couldn't create model file: {err}"))?;
+    if response
+        .content_length()
+        .is_some_and(|size| size != entry.bytes)
+    {
+        return Err("Unexpected speech model size.".into());
+    }
+    let total_bytes = Some(entry.bytes);
+    let mut hash = Sha256::new();
+    let mut file = tokio::fs::File::from_std(
+        partial
+            .reopen()
+            .map_err(|_| "Could not open speech model.")?,
+    );
     let mut stream = response.bytes_stream();
     let mut downloaded_bytes: u64 = 0;
 
     while let Some(chunk) = stream.next().await {
         let bytes = chunk.map_err(|err| format!("Download interrupted: {err}"))?;
+        if bytes.len() as u64 > entry.bytes - downloaded_bytes {
+            return Err("Unexpected speech model size.".into());
+        }
+        hash.update(&bytes);
         file.write_all(&bytes)
             .await
             .map_err(|err| format!("Failed writing model chunk: {err}"))?;
@@ -538,8 +679,9 @@ pub async fn voice_dictation_download_model(
         .map_err(|err| format!("Failed flushing model file: {err}"))?;
     drop(file);
 
-    tokio::fs::rename(&partial, &target)
-        .await
+    catalog::verify_download(entry, downloaded_bytes, hash)?;
+    partial
+        .persist_noclobber(&target)
         .map_err(|err| format!("Couldn't finalize downloaded model: {err}"))?;
 
     let binary = find_whisper_binary(Some(&app));
@@ -548,6 +690,7 @@ pub async fn voice_dictation_download_model(
         name: entry.name.to_owned(),
         filename: entry.filename.to_owned(),
         size_mb: entry.size_mb,
+        supports_translation: entry.multilingual,
         download_url: entry.url.to_owned(),
         installed: true,
         path: target.to_string_lossy().into_owned(),
@@ -560,9 +703,10 @@ pub fn close_dictation_window(label: &str) {
     let Ok(mut guard) = session_lock().lock() else {
         return;
     };
+    stream::revoke_pending(label, None);
     if guard.as_ref().is_some_and(|session| session.owner == label) {
         if let Some(session) = guard.take() {
-            session.capture.stop();
+            drop(session.capture);
         }
     }
 }
@@ -570,6 +714,26 @@ pub fn close_dictation_window(label: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn translation_is_local_and_requires_a_multilingual_model() {
+        let multi = Path::new("ggml-base.bin");
+        let english = Path::new("ggml-small.en.bin");
+        assert_eq!(
+            local_speech_options(multi, "fr-FR", true).unwrap(),
+            ["-l", "fr", "--no-timestamps", "--translate"]
+        );
+        assert_eq!(
+            local_speech_options(multi, "auto", false).unwrap(),
+            ["-l", "auto", "--no-timestamps"]
+        );
+        assert_eq!(
+            local_speech_options(english, "auto", false).unwrap()[1],
+            "en"
+        );
+        assert!(local_speech_options(english, "auto", true).is_err());
+        assert!(local_speech_options(multi, "--translate", false).is_err());
+    }
 
     #[test]
     fn encodes_valid_16khz_mono_wav_header() {

@@ -27,6 +27,14 @@ Third-party code
 Parts of Misty are adapted from other open-source projects. Each adapted file names its source in
 a header, and the notices below are preserved as their licenses require.
 
+Freefall (https://github.com/walidboulanouar/freefall)
+  Adapted in src-tauri/src/computer_use/safety_gate.rs, clocks.rs, annotations.rs, overlay.rs,
+  speech_reply.rs, local_commands.rs, and copilot.rs: four-mode desktop control policy
+  (Background, Drive, Dry-run, Guide), rule-based safety gate, double-Escape kill switch,
+  human-takeover input arbiter, Six Clocks telemetry, 7-state companion cursor, on-device spoken
+  replies, and visual drawing overlay.
+  MIT License, Copyright (c) 2026 Walid Boulanouar.
+
 desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
   Adapted in src-tauri/src/engines, src-tauri/crates/engine/src/acp,
   src-tauri/crates/engine/src/codex and
@@ -354,6 +362,9 @@ Herdr (https://github.com/herdrdev/herdr)
   (herdr/persist/writer.rs) and run journal, platform process inspection and daemon launch, its
   API's waits, subscriptions and Herdr-manifest-compatible plugin runtime, and its SSH remote
   transport with agent forwarding.
+  packages/terminal-tui/ contains Herdr's CLI, daemon, layout, renderer, client, schemas,
+  integrations and tests with Misty-specific changes. Its README.md describes modifications.
+  Its upstream Apache-2.0 license is in packages/terminal-tui/LICENSE.
   Misty also builds, from Herdr's repository at commit fc0f99a5 (pinned in src-tauri/Cargo.toml):
   Herdr's patched portable-pty 0.9.0 (itself MIT, Copyright (c) 2018 Wez Furlong) and Herdr's
   binding to libghostty-vt (Ghostty, MIT, Copyright (c) 2024 Mitchell Hashimoto, Ghostty
@@ -425,6 +436,48 @@ OpenPresent (https://github.com/CasualOffice/openpresent)
   http://www.apache.org/licenses/LICENSE-2.0
 
 T3 Code source code (https://github.com/pingdotgg/t3code)
+  Local child engine and model selection adapts resolveTarget in
+  apps/server/src/mcp/OrchestratorMcpService.ts at revision 3230a8a3.
+  The connected agent review adapts apps/web/src/components/auth/ConnectAgentSurface
+  and its access decisions at revision 3230a8a3.
+  The local workflow editor adapts apps/web/src/components/workflows/WorkflowDefinitionEditor,
+  its logic and tests, the WorkflowRuntime filename rules and the agent and review forms
+  from skills/t3-workflows at revision 3230a8a3. Workflow search adapts the action in
+  apps/web/src/components/CommandPalette.tsx at the same revision.
+  Incoming private draft links adapt packages/shared/src/{promptLinks,model}.ts and
+  apps/web/src/components/promptLinks/NewThreadLinkView.tsx at revision 3230a8a3.
+  The desktop notices index adapts scripts/lib/third-party-licenses.ts and
+  packages/shared/src/thirdPartyLicenses.ts at revision 3230a8a3 for Misty's desktop build.
+  Usage history adapts usageAggregation, usagePricing, usageMerge, usageFormat, usage contracts
+  and usagePagePreferences from the same 3230a8a3 revision.
+  Draft dictation adapts apps/web/src/speech/useDictationShortcut.ts at 3230a8a3
+  to Misty's scoped shortcut registry and local Whisper capture. Local language selection,
+  translation and model progress use packages/shared/src/speech.ts and
+  apps/web/src/components/settings/{VoiceSettingsPanel,SpeechLanguageSelect}.tsx.
+  At 3230a8a3cb87f8d260c184c7c3d135ac8966488b, Misty adapts apps/web/src/
+  proposedPlan.ts, promptStashStore.ts, components/chat/useComposerStash.ts,
+  reviewCommentContext.ts and packages/shared/src/{path,proposedPlanText,
+  diffExcerpt,reviewCommentFormat}.ts for conversation plans, drafts and diff review.
+  Clipboard intake adapts packages/client-runtime/src/textPaste.ts and
+  apps/web/src/components/chat/{ChatComposer.tsx,composerAttachmentFiles.ts,
+  useComposerAttachmentIntake.ts} at the same revision.
+  Composer list editing adapts apps/web/src/composer-list-continuation.ts,
+  its tests and components/chat/composerCommandKey.ts at the same revision.
+  Thread prompt recall adapts apps/web/src/components/chat/{composerPromptHistory,
+  composerCommandKey}.ts and the history tests at the same revision.
+  Prompt recovery adapts apps/web/src/components/chat/useComposerSend.ts at this revision.
+  Assistant selection and citations adapt apps/web/src/lib/{selectionActions,
+  assistantTextSelection}.ts, apps/web/src/components/chat/{AssistantSelectionToolbar.tsx,
+  AssistantCitationCommentEditor.tsx,assistantCitationCommentDismissal.ts} and
+  packages/shared/src/assistantCitations.ts at the same revision. Misty keeps
+  source links in the local draft and passes only excerpts and user notes to the agent.
+  Browser settings and page display adapt apps/web/src/components/settings/
+  IntegrationsSettings.tsx, packages/shared/src/{previewViewport,preview}.ts and
+  packages/contracts/src/preview.ts at the same revision.
+  Thread previews adapt apps/web/src/components/chat/timelineMinimapItems.ts.
+  The shared thread queue adapts apps/web/src/components/chat/QueuedRunsControl.tsx
+  and packages/client-runtime/src/state/threadWorkflows.ts at the same revision,
+  using Misty's existing account and channel permissions.
   Parts of Misty are based on the T3 Code source code (unofficial, not affiliated with T3 Tools).
   The engine approval gate in src-tauri/src/engines/gate_policy.rs follows its request kinds,
   its Claude tool classification and its check that the paths a request touches stay in the run's
@@ -469,3 +522,688 @@ T3 Code source code (https://github.com/pingdotgg/t3code)
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+Orca (https://github.com/stablyai/orca, 298e05870a0f34c81df87ab1a85e7afc39380ea3)
+The terminal-only agent names, aliases and launch argument lists adapt
+src/shared/agent-launch/catalog/tui-agent-config.ts and tui-agent-display-names.ts.
+Claude Agent Teams in-process mode adapts src/main/runtime/terminal/launch/
+claude-agent-teams-shim-env.ts and src/shared/agent-launch/startup/claude-agent-teams-tmux-compat.ts.
+Gemini CLI launch and session handling adapt src/main/gemini/gemini-acp-launch-spec.ts,
+src/main/acp/acp-dialects/gemini-dialect.ts and src/main/acp/protocol/acp-session-runtime.ts.
+Misty restricts the desktop launcher to the local supervised account.
+The Runs dashboard adapts src/main/automations/run-history/automation-run-cancel.ts
+to end tracking of a specific attempt without stopping its agent.
+src/features/spaces/tasks/review_view_key.ts
+use Orca's src/renderer/src/components/github-item-dialog/inspect-pull-request/
+pr-files-combined-diff-signature.ts, pull-request-page/files/view-restore.ts,
+editor/combined-diff/remember-view and browse-files, editor/model-lifetime/
+retention/editor-view-state-cache.ts and src/shared/source-control/diff/
+combined-diff-file-tree-width.ts for tab-scoped review navigation.
+src/features/agents/turns/turn_working_file.ts adapts the open-file action in
+src/renderer/src/components/editor/combined-diff/review-controls/
+use-combined-diff-section-actions.ts and T3 Code apps/web/src/components/
+DiffPanel.tsx to Misty's scoped turn review.
+packages/plugin-protocol/ adapts src/shared/plugins, schema, text, keybindings,
+bot-tools and the TUI agent type. Host API modules retain schema version
+constants. Bot tools and keybinding normalization retain the manifest parser's
+dependencies. The release catalog includes the upstream V2 catalog,
+marketplace, file-type, install lock and publisher schemas. plugins/api/catalog.ts adapts
+src/main/plugins/artifacts/plugin-content-hash.ts and release selection.
+packages/plugin-protocol/grammar adapts the renderer monaco-languages plugin
+worker, tokenization, legend, client, protocol and syntax-highlighting/textmate-core.
+Misty uses its bundled Shiki Oniguruma engine and a CodeMirror adapter.
+Icon packs adapt src/main/plugins/contributions/plugin-icon-theme-registry.ts.
+PluginNewFiles.tsx adapts src/renderer/src/store/plugins/
+file-creation/plugin-new-files.ts and components/tab-bar/create-menu/
+tab-create-menu-options.ts. src/features/plugins uses Misty's local settings and shortcuts.
+Workbench sidebar sorting, search and worktree navigation adapt src/shared/
+sidebar-list, bots and src/renderer/src/components/sidebar, including
+worktree-list/drag/worktree-manual-order.ts. Task workspace suggestions adapt
+src/shared/workspace/naming/{workspace-name,workspace-name-text-scanner}.ts
+and src/shared/text/latin-accent-folding.ts. The task actions adapt task-page/
+use-task-page-workspace-actions.ts and task-page/github/listing/Rows.tsx.
+The local CLI picker adapts src/renderer/src/components/onboarding/
+AgentPickerButton.tsx and AgentSectionHeader.
+Project admission adapts sidebar/project-admission/dialog/{AddRepoStartSteps,
+AddRepoDialogChrome}. Issues adapt task-page/github/listing/
+use-task-page-github-list-projection, issue-creation/IssueDialog and
+lib/keyboard/screen-submit-shortcut. Native diff parsing adapts
+src/shared/native-chat/tools/native-chat-unified-patch.ts and
+src/shared/source-control/ai/generation/commit-message-prompt.ts.
+Issue and pull request pagination adapts task-page/github/listing/
+use-task-page-github-search-pagination.ts and src/main/github/client/list/
+{work-item-issue-page,work-item-search-page}.ts.
+Private diff notes adapt store/slices/diff-comments/diff-comment-owner and
+src/shared/file-review/diff-comments-format.ts.
+Review threads adapt src/main/github/client/fetch/pr-review-threads-query.ts
+and src/main/github/client/update/resolve-review-thread.ts.
+File review adapts src/main/github/pull-requests/files/pull-request-detail-context.ts,
+src/main/github/client/update/pr-file-viewed.ts, src/main/github/client/create/
+add-pr-review-comment.ts and components/pull-request-page/files/line-comment.ts.
+Jump adapts worktree-jump/{tabs/worktree-jump-palette-recent-inclusion.ts,
+results/use-worktree-jump-palette-sections.ts,worktree-jump-palette-surface.tsx}
+and file-actions/quick-open/use-quick-open-interaction.ts.
+History adapts components/right-sidebar/source-control/sync/
+{git-history-commit-compare,use-git-history-commit-actions,explain-commit-with-agent}.
+Workspace actions and editing adapt sidebar/workspace-card/surface/worktree-card-surface,
+worktree-card-status-lane, activity/WorktreeCardAgentMarkStack, new-workspace/composer
+and tab-bar/editor-tabs/EditorFileTabContextMenu.
+The working tree adapts components/right-sidebar/source-control/listing/file-filter.ts
+and its tests. It shares the upstream Unicode matching code with Quick Open.
+Explorer search adapts components/right-sidebar/file-explorer/panel/FileExplorerToolbar,
+combined-search/{CombinedSearchStrip,CombinedSearchResults,CombinedSearchRowView,
+name-match-results}, content-search/SearchQueryRow and shared/file-listing/file-name-filter-tokens.
+Workspace files reuse src/shared/quick-open/{quick-open-path-search,
+quick-open-result-heap,quick-open-identifier-boundaries,quick-open-separator-match,
+quick-open-history-ranking,quick-open-query-target}, file-listing/file-name-sort
+and shared/file-links/file-link-location.
+Workspace editor cursor history and keyboard and mouse navigation adapt
+src/renderer/src/lib/editor/navigation/navigation-history.ts and
+src/renderer/src/components/editor/commands/{editor-navigation-shortcuts,
+editor-shortcuts}.ts. Contextual copy adapts editor/contextual-copy/
+{selection-copy,line-copy-path,setup-contextual-copy}.ts. Markdown preview
+adapts editor/view-mode/useMarkdownPreviewShortcut.ts. Editor commands use
+Misty's CodeMirror surface.
+Workspace external change handling adapts src/renderer/src/components/editor/
+external-changes/{ExternalFileChangeBanner,ExternalFileChangeCompareDialog}.tsx and
+{editor-watcher-reload-coalescer,editor-clean-tab-disk-baseline,useEditorPanelExternalContentEvents}.ts.
+The Workbench HTML source and preview actions adapt Orca src/renderer/src/
+components/browser-pane/workspace-doc/doc-preview-toolbar.tsx. Misty renders
+a static document directly from the current workspace buffer.
+The Workbench table view uses Orca src/renderer/src/components/editor/csv/
+CsvViewer.tsx, editing/useCsvPendingCell.ts, preview/CsvPagedViewer.tsx and
+grid/columns/csv-column-width-preferences.ts. It retains serialized data in
+the same scoped draft as the Source editor. See also the misty-ui NOTICE.
+Editor review notes adapt Orca src/renderer/src/components/editor/
+markdown-source-tools/monaco/monaco-markdown-selection-annotation.ts and
+markdown-preview/review/MarkdownPreviewAnnotationComposer.tsx, src/renderer/src/lib/
+editor/markdown/review-notes/markdown-review-notes.ts and source-control/review/
+comments/diff-comment-compat.ts, and src/shared/file-review/diff-comments-format.ts.
+Workspace symbol navigation adapts src/renderer/src/lib/editor/navigation/
+{definition-candidate-ranking,workspace-symbol-resolver,symbol-references-resolver,
+import-candidate-paths,import-path-resolver,direct-import-definition-resolver,
+tree-sitter-document-queries,same-file-definition-scan,barrel-reexport-resolver,
+ecmascript-module-exports,named-reexport-specifiers}.ts and
+src/renderer/src/components/file-actions/quick-open/use-quick-open-workspace-symbols.ts.
+Misty uses its own authorized file index and bundled CodeMirror grammars.
+Workbench restart recovery adapts src/renderer/src/lib/workspace/persistence/
+{workspace-session-browser-tabs,workspace-session-staged-browser-tabs}.ts,
+src/renderer/src/store/slices/browser/hydration/
+browser-hydration-state.ts and src/renderer/src/store/slices/tabs/
+legacy-editor-tab-hydration.ts. Preview tabs remain paused until requested.
+New-tab suggestions adapt src/renderer/src/lib/browser/history/browser-history-match.ts
+and components/browser-pane/new-tab/BrowserNewTabPage.tsx. Search and display controls
+adapt src/shared/browser/{navigation/browser-url,site-settings/browser-page-zoom}.ts
+and components/settings/browser/{BrowserSearchEngineSetting,BrowserDefaultZoomSetting}.
+Browser controls adapt Orca src/renderer/src/components/browser-pane/
+{navigate/browser-reload-action,host-guest/input/use-browser-page-webview-shortcuts,
+annotate/use-browser-grab-shortcuts,annotate/use-browser-guest-annotate-tools}.ts
+and src/main/browser/element-grab/grab-guest-{overlay,element-context,pick-control}-script.ts.
+The WebKit picker returns a positional selector only. New browser in right split
+adapts src/renderer/src/components/terminal/{keyboard-shortcuts/terminal-workspace-keydown,
+tab-lifecycle/use-terminal-create-actions}.ts and src/shared/keybindings/definitions-core-2.ts.
+Agent item review adapts Orca src/renderer/src/components/bots/items/
+{BotItemPane,BotItemsList,use-bot-item-chords} and src/shared/keybindings/
+definitions-core-4.ts to read-only thread previews and private local drafts.
+Find in page adapts Orca src/renderer/src/components/browser-pane/
+assemble-chrome/find/{BrowserFind.tsx,use-browser-page-find-shortcuts.ts}
+and src/renderer/src/lib/text-search/find-query-bounds.ts.
+Local preview commands adapt src/renderer/src/components/browser-pane/
+{host-guest/input/use-browser-page-webview-shortcuts,history/use-browser-history-shortcut}.ts
+and src/shared/keybindings/definitions-core-{2,3}.ts. Private pages use a
+dedicated native command relay.
+Workspace creation and session rows adapt new-workspace/branch-selection,
+repo/CreateFromPicker, shared/git/refs/branch-ref-label, sidebar/workspace-actions/context-menu,
+sidebar/workspace-card/activity and tab-bar/editor-tabs.
+Resource usage adapts status-bar/resources/popover/resource-usage-chat-row.tsx.
+Workspace size checks adapt workspace-space-scan-control and workspace-space-entry-traversal
+from src/main/workspaces/space-analysis and src/shared/workspace-disk-space.
+Read-only maintenance review adapts Orca's shared/workspace-cleanup/
+{workspace-cleanup-evaluation,workspace-cleanup-policy,workspace-last-active},
+workspace-cleanup-scan-method and settings/workspace-cleanup preview rows.
+Misty only reads local evidence from approved folders and this window's sessions.
+Desktop status bar adaptations from src/renderer/src/components/status-bar,
+including the surface, visibility menu, provider usage, alerts, keep-awake,
+resource, connection and focused-line controls. Misty uses its local Tauri
+services, account scopes, update flow and @misty/ui components.
+The terminal width provider adapts src/shared/terminal/appearance/terminal-unicode-provider.ts.
+The desktop also adapts the resource manager, floating terminal, provider usage
+(src/main/rate-limits/providers including Grok and Antigravity), onboarding,
+task-page, automation and skill flows. Workbench Automations adapts
+components/automations/runs/{use-automation-runs-dashboard,automation-runs-dashboard-model,
+AutomationRunsDashboardSurface,automation-run-actions} for Misty's schedule history.
+The scoped scheduled thread read adapts components/automations/runs/use-full-automation-run.ts.
+Pull request checks use the existing
+Misty repository service and the Orca check presentation in @misty/ui.
+The private check-fix draft adapts src/shared/source-control/checks/pr-checks-fix-prompt.ts
+and src/renderer/src/components/github-item-dialog/inspect-pull-request/checks-tab-actions.ts.
+src-tauri/src/repository/review.rs adapts the head commit check in
+src/main/github/client/merge/merge-pr.ts and the merge preferences query in
+src/main/github/client/detect/repository-merge-metadata.ts.
+
+Delegated task controls adapt the dispatch checks and outcome handling from
+src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-stop-check.ts,
+src/renderer/src/components/native-chat/tools/tasks/dock/use-worker-dock-owner-actions.ts
+and src/renderer/src/lib/stop-orchestration-worker.ts.
+Local orchestration uses src/shared/orchestration task display, summary and
+request receipts, src/shared/markdown plain lines and code spans, and adapts
+coordinator runs, tasks, lifecycle, gates and dispatches from
+src/main/runtime/orchestration/db and src/cli/orchestration. Worker follow-ups
+use src/main/runtime/orchestration/db/dispatch-context/worker-follow-up-plan.ts
+and adapt src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up.ts
+and src/main/runtime/orchestration/workers/reports/dispatch-report-mailbox.ts.
+Worker transcript
+paging adapts src/main/runtime/orchestration/workers/transcripts/worker-output-cursor.ts,
+src/shared/orchestration/workers/orchestration-worker-output.ts and
+src/main/runtime/rpc/methods/orchestration/structured-workers/orchestration-structured-worker-lifecycle.ts.
+
+Supervised worker checkouts adapt Orca's local-worker-start.ts,
+admission/worker-start-authority.ts, launch/worker-start-validation.ts and
+placement/worker-worktree-creation.ts under
+src/main/runtime/rpc/methods/orchestration/worker/start/. Misty limits
+new-child placement to the parent thread's detached local checkout.
+
+External issue lookup adapts Orca's src/main/linear/issues/linear-issue-query-documents,
+linear-token-store, src/main/jira/{authenticated-request,credential-verification,
+cloud-gateway,gateway-base-url,jira-issue-search,jira-issue-mapping,site-credential-store},
+src/shared/{linear/links,jira/jira-issue-url}, TaskPageSourceBar, JiraLinkedWorkspaceAction
+and linear-issue-workspace-open. Misty uses local, scoped credential storage
+and explicitly reviewed workspace creation.
+
+Local terminal agent discovery and workspace launch selections adapt
+Orca src/shared/agent-launch/picker/{agent-launch-picker-rows,agent-launch-picker-listing}
+and src/renderer/src/components/agent/{agent-picker-inventory-source,
+use-agent-launch-picker-inventory}. The picker rechecks the local workspace
+before handing a selected CLI to the terminal host.
+
+GitLab discussion reads, replies, resolution and line comments adapt Orca’s
+src/main/gitlab/merge-requests/{mr-discussion-notes,mr-file-diffs,
+merge-request-review-mutations}.ts, src/shared/gitlab/mr-inline-comment-position.ts
+and src/renderer/src/components/gitlab-item-dialog/use-gitlab-review-actions.ts
+at revision 298e0587.
+
+Linear and Jira issue editing adapts Orca’s src/main/linear/requests/
+linear-graphql-client.ts, src/main/linear/issues/linear-issue-mutations.ts
+and linear-issue-write-support.ts, src/main/jira/jira-issue-mutations.ts and
+jira-issue-create-metadata.ts, and the Linear and Jira task-page creation
+hooks at revision 298e0587.
+
+GitHub code-review reactions adapt Orca’s src/main/github/client/fetch/
+pr-review-threads-query.ts, client/update/pr-comment-reaction.ts,
+comments/comment-reactions.ts and renderer use-checks-panel-comment-mutations.tsx
+at revision 298e0587.
+
+The local worker results and acknowledgements adapt Orca’s
+src/main/runtime/orchestration/dock/worker-dock-acknowledgment.ts,
+worker-dock-result.ts and worker-dock-read.ts at revision 298e0587.
+Misty saves a person’s review of an exact settled assignment in
+the existing private coordinator document.
+
+SessionMcpStatus and session_mcp adapt the read-only status operation from
+Orca’s src/main/runtime/rpc/methods/structured-sessions/catalog/
+structured-agent-session-mcp.ts, src/shared/agent-session/view/
+use-agent-session-mcp-panel.ts and src/renderer/src/components/native-chat/
+mcp/NativeChatMcpTray.tsx at revision 298e0587. The local session supplies
+the report without launching an agent or probing a server.
+
+Workbench skill review and new project skill placement adapt Orca's
+src/main/skills/discovery/skill-discovery-summary.ts, src/main/skills/install/
+skill-install-destinations.ts and skill-install-preview.ts and src/renderer/
+src/components/skills/SkillsPage.tsx at revision 298e0587. Misty reads
+local manifests as text and limits creation to linked project folders.
+
+GitLab issue and merge request metadata adapt Orca's src/main/gitlab/
+issues/issue-update, merge-requests/{merge-request-update,merge-request-draft-title}
+and projects/{project-label-and-member-lookup,project-path-encoding}.
+Misty targets linked GitLab.com origins only. It verifies the item and local
+viewer, uses JSON stdin for content and preserves incremental assignment.
+
+Existing-item editing and issue status controls adapt Orca's
+src/main/github/{issues/issue-update,project-view/mutations}.ts and
+task-page/github/issue-status/task-page-github-status-actions.ts.
+Changes use the selected repository, a verified local viewer and a fresh
+snapshot of the item. Title and description patches use JSON on stdin.
+
+Issue and pull request fields adapt Orca's src/main/github/issues/
+{issue-field-options,issue-update}.ts and github-item-dialog/edit-item-fields/
+gh-edit-section-mutations.ts. Each person-confirmed operation updates one
+GitHub label or assignee using the explicitly scoped local CLI.
+
+Review requests adapt Orca's src/main/github/client/update/pr-reviewers.ts,
+github/issues/issue-field-options.ts, gitlab/projects/project-label-and-member-lookup.ts
+and gitlab/merge-requests/merge-request-review-mutations.ts under src/main/.
+The desktop rechecks the linked checkout, request, reviewer list and CLI user.
+
+Pull request CI review adapts Orca's src/main/github/client/check/
+check-job-log-download.ts and rerun-pr-checks.ts, src/shared/source-control/
+checks/logs/check-job-log-excerpt.ts and check-job-log-tail-slice.ts, and
+src/renderer/src/components/github-item-dialog/inspect-pull-request/
+checks-tab-request-details.ts. Job logs stay in the local desktop review.
+
+Workbench Simulator adapts tab reuse and local ownership from Orca's
+src/renderer/src/lib/simulator/tabs/ensure-simulator-tab.ts with the existing
+Misty simulator controller. Opening or restoring a tab does not attach a device.
+
+Paged run inspection follows Orca's components/automations/hosts/
+automation-row-action-dispatch.ts, components/automations/runs/
+use-selected-automation-run-history.ts and use-automation-runs-dashboard.ts.
+The current desktop uses versioned reads against each schedule's own history.
+
+The Simulator controls follow Orca's src/main/emulator/android/
+android-input-commands.ts and android-input-mapping.ts, backends/
+ios-emulator-backend.ts and the local serve-sim-execution.ts fallback.
+Controls require the selected local virtual device and an existing host tool.
+
+Private group history adapts Orca's src/shared/bots/bot-group.ts,
+src/shared/quoted-text-fence.ts and src/main/bots/bot-group-turn-body.ts.
+src/main/bots/bot-group-mention-handoffs.ts informs recipient suggestions.
+A person reviews each handoff and starts a fresh local request.
+
+Desktop commands adapt Orca's src/shared/keybindings/definitions-core-{1,2,3,4}.ts,
+effective.ts, and src/renderer/src/lib/workspace/tabs/{workspace-tab-commands,
+tab-type-cycle,ipc-tab-switch}.ts. Sidebar, file and review dispatch adapt
+lib/app-commands/app-command-handlers.ts, hooks/app-commands/use-global-keybindings.ts
+and components/right-sidebar/file-explorer/selection/useFileExplorerKeys.ts.
+The private notes command opens the existing review menu.
+
+Local tab naming and terminal cycling also adapt Orca's renderer sources
+lib/app-commands/active-tab-rename-target.ts, components/tab-bar/terminal-tabs/
+{terminal-tab-rename-request.ts,SortableTabContextMenu.tsx}, and
+components/floating-terminal/shortcuts/{floating-workspace-shortcut-policy,
+use-floating-terminal-global-shortcut-listeners}.ts.
+
+The Workbench Explorer adapts Orca's src/renderer/src/components/right-sidebar/
+file-explorer/panel/{FileExplorerBackgroundMenu,file-explorer-row-context-menu}.tsx,
+tree/FileExplorerFilesTreePane.tsx, mutations/{useFileExplorerInlineInput,
+file-explorer-deletion-editors}.ts and navigation/file-explorer-paths.ts.
+The desktop asks before moving items to Trash and blocks moves of open editors.
+Native file changes adapt Orca's src/main/filesystem/{file-stat-signature,
+destination-serialized-local-rename,windows-entry-name,filesystem-rename-collision}.ts
+and src/main/runtime/rpc/methods/files/files-mutation-methods.ts. Misty
+checks the window, linked checkout and listed entry before moving files.
+
+The desktop reviewer picker adapts Orca's src/shared/github/pull-requests/
+pr-reviewer-display.ts and src/renderer/src/components/github-item-dialog/
+land-pull-request/pr-reviewers-{panel,picker-row,requested-list}.tsx,
+pr-reviewers-request-actions.ts and gitlab-item-dialog/use-gitlab-review-actions.ts.
+It uses a separate confirmation for each change to the reviewed request.
+
+Local branch creation, cherry-pick, revert and conflict recovery adapt
+Orca's src/main/git/worktrees/checkout/commit-actions.ts and
+src/main/git/source-control/mutations/operation-run-identity.ts
+at 298e0587. Copyright (c) 2026 Lovecast Inc. MIT license below.
+
+Desktop queued-message editing adapts Orca's src/shared/native-chat/input/
+queued-messages/queued-message-edit-lease.ts, src/shared/agent-session/requests/
+agent-session-queued-message-wire.ts, and src/renderer/src/components/native-chat/
+queue/editing/{structured-agent-session-queued-edit-lease,
+use-structured-agent-session-queued-edit,native-chat-queued-edit-session}.ts.
+Misty uses its existing thread queue with server-issued opaque revisions.
+
+MIT License
+
+Copyright (c) 2026 Lovecast Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Parallel workflow results
+The static Effect.map join and completed-reply reader adapt Workflows.test.ts
+and workflowAgent.ts from T3 Code (3230a8a3, https://github.com/pingdotgg/t3code).
+Copyright (c) 2026 T3 Tools Inc. See the MIT license above.
+
+T3 Code adaptations for Tasks pane, child task selection and parent navigation
+https://github.com/pingdotgg/t3code/tree/3230a8a3cb87f8d260c184c7c3d135ac8966488b
+apps/web/src/components/chat/ThreadSubagentsPanel.tsx
+apps/web/src/components/chat/BackgroundWorkDetails.tsx
+apps/web/src/components/chat/RightPanelSurfaceContent.tsx
+packages/client-runtime/src/state/threadSubagents.ts
+
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The desktop model, usage and active reply shortcuts adapt T3 Code
+packages/shared/src/keybindings.ts and apps/web/src/components/{ChatView.tsx,
+chat/ModelPickerContent.tsx,usage/usageShortcuts.ts} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Supervised independent worktree placement adapts Orca 298e0587,
+src/main/runtime/rpc/methods/orchestration/worker/start/
+{placement/worker-worktree-creation,worker-keep-open-default}.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Agent thread shortcuts and workspace focus navigation adapt T3 Code
+packages/shared/src/keybindings.ts, apps/web/src/lib/workspaceFocus.ts
+and apps/web/src/components/{AppSidebarLayout.tsx,Sidebar.tsx,Sidebar.logic.ts,
+ChatView.tsx,chat/useThreadLifecycle.tsx} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Provider approval actions and warnings adapt T3 Code 3230a8a3
+apps/web/src/components/chat/ComposerPendingApprovalActions.tsx and
+apps/server/src/provider/acp/AntigravityProtocol.ts. Workflow result
+formats adapt Workflows.test.ts and WorkflowRunFeed.tsx.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Composer and agent panel shortcuts adapt T3 Code packages/shared/src/keybindings.ts,
+apps/web/src/components/{ChatView.tsx,RightPanelTabs.tsx} and chat/{ChatComposer.tsx,
+QueuedRunsControl.tsx,composerProviderState.tsx,composerShortcuts.ts,
+useChatShortcuts.ts,useRightPanelActions.ts} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Activity sections and machine load adapt T3 Code 3230a8a3
+apps/web/src/components/chat/{threadDetailsItems.ts,ThreadDetailsMachineLoad.tsx,ThreadDetailsMachineLoad.logic.ts}.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Appearance, citation, pull request number and archive undo shortcuts adapt T3 Code
+packages/shared/src/keybindings.ts and apps/web/src/{shortcuts/commandPaletteCommands.ts,
+hooks/showThreadUndoNotice.ts,components/{AppSidebarLayout.tsx,CommandPaletteThemeItems.tsx,
+chat/AssistantSelectionToolbar.tsx,pullRequest/PullRequestDetailPanel.tsx}} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+The channel New thread shortcut adapts T3 Code apps/web/src/shortcuts/chatRouteCommands.ts
+at 3230a8a3. Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Workflow branch navigation and scoped side controls adapt T3 Code
+apps/web/src/components/chat/{SideThreadPane.tsx,ThreadSubagentsPanel.tsx,threadSubagentsPanel.logic.ts},
+apps/web/src/hooks/useSideThreadTrigger.ts and packages/client-runtime/src/state/threadSubagents.ts
+at 3230a8a3. Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Reviewed send, thread advance and draft device shortcuts adapt T3 Code
+packages/shared/src/keybindings.ts and apps/web/src/{composer-logic.ts,
+composer-logic.test.ts,advanceToNextThread.ts,components/{ChatView.tsx,
+Sidebar.tsx,chat/useComposerSend.ts}} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Workbench file duplication adapts Orca 298e0587, src/renderer/src/components/
+right-sidebar/file-explorer/mutations/useFileDuplicate.ts and its tests, plus
+src/shared/{file-import/import-copy-name,file-names/bounded-filename-suffix}.ts.
+MIT, Copyright (c) 2026 Lovecast Inc. License reproduced above.
+
+Recent thread navigation, read indicators, popout routing and switcher tests
+adapt T3 Code apps/web/src/{components/recentThreads,components/chat/useThreadLifecycle.tsx,
+uiStateStore.ts,threadPopoutActions.ts,threadPopoutStore.ts} and
+apps/desktop/src/{window/DesktopWindow.ts,ipc/methods/window.ts} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Workbench file history adapts Orca 298e0587, src/renderer/src/components/
+right-sidebar/file-explorer/mutations/{fileExplorerUndoRedo,fileExplorerUndoRedo.test,
+useFileExplorerInlineInput}.ts. MIT, Copyright (c) 2026 Lovecast Inc.
+The local account checks adapt packages/secret-provider-onepassword/src/
+{shared/definition,server/driver}.ts in T3 Code 3230a8a3.
+MIT, Copyright (c) 2026 T3 Tools Inc.
+
+New local and projectless draft shortcuts and reviewed private titles adapt T3 Code
+apps/web/src/{shortcuts/chatRouteCommands.ts,lib/chatThreadActions.ts,
+hooks/useScratchProject.ts,components/chat/useThreadLifecycle.tsx} and
+packages/provider-core/src/server/textGenerationPrompts.ts at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Local helper depth and the associated boundary tests adapt Orca 298e0587
+src/shared/orchestration/workers/nested-worker-depth.ts.
+MIT, Copyright (c) 2026 Lovecast Inc. License reproduced above.
+
+The desktop palette editor adapts T3 Code apps/web/src/shortcuts/
+commandPaletteCommands.ts and components/settings/{themeEditorStore.ts,
+ThemeEditorHost.tsx,ThemeSettings.tsx} at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+The Agents limit setting adapts the same pin's src/renderer/src/components/
+settings/orchestration/{nested-worker-depth-copy.ts,OrchestrationHostWorkerSettings.tsx}.
+
+Reviewed local editor selection adapts T3 Code apps/web/src/editorPreferences.ts
+and apps/web/src/components/chat/{OpenInPicker.tsx,OpenInPickerShortcut.ts}
+with their browser and unit fixtures at 3230a8a3.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Workspace history, numbered navigation, sidebar focus and project folding
+adapt Orca 298e0587 src/renderer/src/{store/slices/ui/workspace-navigation-history.ts,
+components/worktree-jump/worktree-jump-palette-model.ts,lib/app-commands/app-command-handlers.ts}.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Reviewed local queue steering adapts T3 Code 3230a8a3
+apps/web/src/components/{ChatView.tsx,chat/QueuedRunsControl.tsx}
+and packages/client-runtime/src/operations/commands.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Private draft workspaces adapt T3 Code 3230a8a3
+apps/web/src/components/{BranchToolbar.tsx,BranchToolbar.logic.ts,chat/composerShortcuts.ts}.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Shells Quick Commands adapts Orca 298e0587
+src/renderer/src/components/tab-bar/quick-commands, src/renderer/src/lib/terminal/quick-commands,
+src/shared/terminal/quick-commands and src/shared/keybindings/definitions-core-2.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Workbench navigation, lineage, search, Markdown, reload and editor actions
+adapt Orca 298e0587 app-command-handlers, window-shortcut-policy,
+rail-page-search-shortcut, use-settings-keyboard-navigation,
+tab-bar-static-create-menu, worktree-lineage-projection,
+child-workspaces-toggle-target, sleeping-workspaces-visibility,
+terminal-workspace-editor-shortcuts and terminal-workspace-keydown.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Guest comment review adapts T3 Code 3230a8a3 apps/web/src/components/ChatView.tsx,
+chat/GuestShareControls.tsx, chat/GuestMessageAttachments.tsx,
+apps/server/src/guest/guestAttachments.ts and apps/server/src/orchestration-v2/GuestShareDecider.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Workbench project pins and checkout review adapt T3 Code 3230a8a3
+apps/web/src/components/{CommandPalette,ProjectPinButton}.tsx,
+packages/client-runtime/src/operations/projects.ts and
+apps/server/src/project/ProjectCloneTracker.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Linear states and Jira status actions adapt Orca 298e0587
+src/main/{linear/teams/linear-team-pages.ts,jira/jira-transition-queries.ts},
+src/renderer/src/{runtime/{linear,jira},components/task-page/jira/issue-workspace}.
+Private agent item triage adapts src/renderer/src/components/bots/items/
+{bot-item-bulk-writes.ts,use-bot-items.ts} at the same pin.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+GitHub Projects adapts Orca 298e0587 src/main/github/project-view
+(reference, config, query fragments, item page, normalization and field mutations)
+and src/renderer/src/components/github-project (ProjectViewWrapper, ProjectCell,
+useProjectViewTable and useProjectRowMutations).
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Workflow generator joins and pre-approval replies adapt T3 Code 3230a8a3
+apps/server/src/workflows/{Workflows.test,workflowAgent}.ts and
+apps/web/src/components/workflows/WorkflowRunFeed.tsx.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Supervised local checkout selection adapts Orca 298e0587
+src/main/runtime/rpc/methods/orchestration/worker/start/
+{admission/worker-start-authority,launch/worker-start-validation,
+placement/worker-worktree-creation}.ts and
+src/cli/orchestration/workers/worker-launch-handler.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Temporary WebKit tab profiles adapt Orca 298e0587
+src/main/runtime/browser/commands/browser-profiles.ts,
+src/main/runtime/rpc/methods/browser/browser-profile-rpc-methods.ts,
+src/main/browser/sessions/profiles/browser-session-registry.ts and
+src/renderer/src/store/slices/browser/profiles/browser-profile-{list-actions,switch-actions,guest-reconciliation}.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Reopening closed browser tabs adapts Orca 298e0587
+src/renderer/src/store/slices/browser/pages/browser-page-{create,conversion}-actions.ts
+and src/shared/keybindings/definitions-core-2.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+GitHub issue and comment reactions adapt T3 Code 3230a8a3
+apps/web/src/components/issue/IssueDetailPanel.tsx, apps/server/src/issue/IssueService.ts
+and packages/source-control-github/src/server/{issues.graphql,gitHubIssueJson.ts,GitHubIssueTracker.ts}.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Window snapshot access checks and focused draft keyboard shortcuts adapt
+T3 Code 3230a8a3 apps/web/src/components/settings/{SnapShotSettings.tsx,
+SnapShotSetupDialog.logic.ts,useSnapShotShortcutRecorder.tsx} and
+packages/contracts/src/settings.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+GitHub Projects discovery adapts Orca 298e0587
+src/main/github/project-view/project-view-discovery.ts and the renderer
+github-project/picker/{project-picker-runtime,useProjectPickerBrowse}.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Artifact filters, static preview, checked downloads and chat output links
+adapt Orca 298e0587 src/renderer/src/components/artifacts/{ArtifactPreview,
+ArtifactCollection,ArtifactListFilterMenu,ArtifactDetailDrawer,ArtifactListSelectionBar}.tsx,
+{artifact-list-view,artifact-list-search,artifact-delete-batch}.ts and
+src/renderer/src/components/native-chat/media/visuals/NativeChatInlineVisual.tsx.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Review and issue comment editing adapts
+Orca 298e0587 src/main/github/project-view/issue-comment-mutations.ts
+and src/renderer/src/components/github-project/slug-dialog/Comments.tsx,
+and T3 Code 3230a8a3 apps/server/src/pullRequest/PullRequestService.ts
+and apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx.
+Copyright (c) 2026 Lovecast Inc. and T3 Tools Inc. MIT licenses above.
+
+Workbench issue and pull request search adapts T3 Code 3230a8a3
+apps/web/src/components/{issue/IssuesPage,pullRequest/PullRequestsPage}.tsx,
+apps/web/src/routes/_chat.pull-requests.tsx and issue/issuesSearch.logic.ts,
+apps/server/src/pullRequest/PullRequestService.ts and packages/
+source-control-github/src/server/pullRequestBatches.graphql.ts and
+source-control-gitlab/src/server/{gitLabMergeRequestJson,GitLabPullRequestCli}.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+The desktop reviewer lookup adapts T3 Code 3230a8a3
+packages/client-runtime/src/pullRequestReviewers.ts for team and user identities.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Team reviewer handling adapts packages/source-control-github/src/server/
+{gitHubPullRequestJson,GitHubPullRequestApi,GitHubPullRequestProvider.test}.ts.
+SnapShot cues adapt apps/web/src/lib/snapShotSound.ts and the Sound option
+in apps/web/src/components/settings/SnapShotSettings.tsx.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+The bundled T3 snap-shot audio files are from CC0 1.0 Universal originals.
+snap-shot-whoosh.mp3 derives from Folder_Whoosh.wav by BaggoNotes
+https://freesound.org/people/BaggoNotes/sounds/704258/
+snap-shot-click.mp3 derives from Contarex camera shutter.wav by Tonik1105
+https://freesound.org/people/Tonik1105/sounds/520684/
+
+Private tracker and thread linking adapts T3 Code 3230a8a3
+apps/web/src/components/{issue/IssueThreadLinks,pullRequest/PullRequestThreadLinks,
+ThreadLinkPicker}.tsx and apps/server/src/{issue,pullRequest}/linkedThreads.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Read-only CLI session discovery and transcript projection adapt T3 Code
+apps/server/src/project/{AgentSessionImporter,AgentSessionScanner}.ts
+and their tests. Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Setup folder selection and retry behavior adapt T3 Code 3230a8a3
+apps/web/src/components/onboarding/WelcomePage.tsx.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Personal checkout CLI history and session import controls adapt T3 Code 3230a8a3
+apps/web/src/components/onboarding/WelcomePage.tsx,
+apps/web/src/onboarding/useProjectScans.ts and apps/web/src/state/agentSessions.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+GitHub stack review and merge checks adapt T3 Code
+packages/source-control-github/src/server/{githubStackActions,
+githubStackActions.test,gitHubPullRequestJson,GitHubPullRequestApi}.ts
+and packages/client-runtime/src/pullRequestStack.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Private guided diff review adapts T3 Code 3230a8a3
+apps/web/src/components/pullRequest/PullRequestGuideTab.tsx,
+guide/{GuideTour.tsx,guideRunStore.ts,useGuideDiffFiles.ts} and
+packages/contracts/src/pullRequestReviewGuide.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Desktop stack discovery, review, rebase, merge and auto-merge adapt T3 Code 3230a8a3
+apps/web/src/components/pullRequest/{PullRequestDetailPanel,PullRequestStackMenu}.tsx,
+their browser tests, apps/web/src/state/{pullRequests,usePullRequestStack}.ts,
+packages/client-runtime/src/pullRequestStack.ts and
+packages/source-control-github/src/server/{GitHubPullRequestApi,githubStackActions,
+githubStackActions.test}.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Native GitHub stack updates adapt T3 Code 3230a8a3
+packages/source-control-github/src/server/{githubStackRebase,
+githubStackRebase.test,githubStackActions,GitHubPullRequestApi}.ts,
+stackActions.graphql and pullRequestMutations.graphql.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Scoped Workbench Explorer operations adapt Orca 298e0587
+src/renderer/src/components/right-sidebar/file-explorer/
+selection/file-explorer-selection.ts and mutations/{file-explorer-batch-deletion,
+useFileDeletion,useFileDeletion.test,useFileDuplicate,use-file-explorer-node-commands,
+useFileExplorerMoveDrop,file-explorer-delete-undo-snapshot}.ts and
+navigation/file-explorer-operation-owner.ts. The native move and duplicate
+checks also adapt src/main/filesystem/{real-folder-under-root,file-stat-signature,
+destination-serialized-local-rename,filesystem-rename-collision}.ts and
+src/main/providers/filesystem/local-provider.ts.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+First-remote publishing adapts T3 Code 3230a8a3
+apps/server/src/sourceControl/{SourceControlRepositoryService,
+SourceControlRepositoryService.test}.ts, packages/contracts/src/sourceControl.ts,
+packages/source-control-github/src/server/GitHubSourceControlProvider.ts
+and packages/source-control-gitlab/src/server/GitLabCli.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Desktop repository publication and review adapt T3 Code 3230a8a3
+apps/web/src/components/{GitActionsControl.tsx,GitActionsControl.logic.ts},
+apps/web/src/state/sourceControlActions{,.test}.ts,
+packages/contracts/src/sourceControl.ts and
+apps/server/src/sourceControl/SourceControlRepositoryService.test.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Private Library share links and access periods adapt Orca 298e0587
+src/shared/artifacts/artifacts.ts and src/renderer/src/components/artifacts/
+{ArtifactPublishButton,ArtifactPublishedLinkPanel,ArtifactDetailHeader,
+ArtifactListRow,ArtifactListFilterMenu}.tsx and {artifact-link-actions,
+artifact-published-link-client,artifact-list-view,artifact-list-view.test,
+artifact-display-labels}.ts. Misty resolves links with recipient-only grants.
+Copyright (c) 2026 Lovecast Inc. MIT license above.
+
+Desktop Personal thread folder changes adapt T3 Code 3230a8a3
+apps/web/src/{components/threadActionMenu.logic{,.test},hooks/useThreadActionMenu{,.test},
+state/projects,state/threadWorkspace}.ts, apps/server/src/project/ThreadWorkspaceService.ts,
+apps/server/src/orchestration-v2/runtimeLayer.test.ts, packages/contracts/src/{rpc,orchestrationV2}.ts
+and packages/client-runtime/src/state/projectCommands.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.
+
+Personal thread promotion adapts T3 Code 3230a8a3
+apps/server/src/{project/ThreadWorkspaceService.ts,orchestration-v2/runtimeLayer.test.ts},
+apps/web/src/{components/threadActionMenu.logic{,.test},hooks/useThreadActions,hooks/useThreadActionMenu}.ts,
+packages/contracts/src/{project,rpc,orchestrationV2}.ts and
+packages/client-runtime/src/state/projectCommands.ts.
+Copyright (c) 2026 T3 Tools Inc. MIT license above.

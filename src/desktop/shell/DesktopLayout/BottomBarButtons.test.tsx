@@ -15,6 +15,9 @@ const host = vi.hoisted(() => ({
   opened: [] as string[],
 }));
 
+vi.mock("@/features/app-windows", () => ({
+  useWindowDockingLayout: () => ({ tabs: "right" }),
+}));
 vi.mock("@/features/agents", () => ({
   useMistyPanelStore: Object.assign(
     (select: (state: { chatOpen: boolean }) => unknown) => select({ chatOpen: host.panelOpen }),
@@ -95,11 +98,19 @@ describe("the window bar's buttons", () => {
     expect(screen.getByRole("button", { name: "Hide the Misty panel" })).toBeTruthy();
   });
 
-  it("shows or hides the sidebar", () => {
-    show(<buttons.SidebarButton />);
+  it.each(["left", "right"] as const)("points toward the next action on the %s", (side) => {
+    show(<buttons.SidebarButton side={side} />);
+    const button = screen.getByRole("button", { name: "Hide the sidebar" });
+    expect(button.querySelector(`.lucide-panel-${side}-close`)).toBeTruthy();
     act(() => press("Hide the sidebar"));
     expect(useSidebarCollapsedStore.getState().collapsed).toBe(true);
-    expect(screen.getByRole("button", { name: "Show the sidebar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show the sidebar" })).toBe(button);
+    expect(button.querySelector(`.lucide-panel-${side}-open`)).toBeTruthy();
+  });
+
+  it("uses the window docking side in the bottom bar", () => {
+    show(<buttons.SidebarButton />);
+    expect(screen.getByRole("button").querySelector(".lucide-panel-right-close")).toBeTruthy();
   });
 
   it("switches the theme to the other one", () => {

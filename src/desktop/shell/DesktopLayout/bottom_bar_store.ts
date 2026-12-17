@@ -3,6 +3,14 @@ import { readDeviceState, updateDeviceState } from "@/features/agents";
 import { announceDeviceSetting, onDeviceSettingChange } from "@/shared/lib/device_setting";
 
 export const bottomBarItemIds = [
+  "usage",
+  "awake",
+  "blame",
+  "resources",
+  "ports",
+  "machines",
+  "floating",
+  "attention",
   "server",
   "connection",
   "space",
@@ -14,6 +22,8 @@ export const bottomBarItemIds = [
   "theme",
   "zoom",
   "shortcuts",
+  "terminal",
+  "activity",
 ] as const;
 export type BottomBarItemId = (typeof bottomBarItemIds)[number];
 
@@ -25,8 +35,20 @@ export interface BottomBarLayout {
 
 const scope = "bottom-bar";
 export const bottomBarDefaults: BottomBarLayout = {
-  start: ["server"],
-  end: ["zoom", "shortcuts"],
+  start: ["usage", "server"],
+  end: [
+    "zoom",
+    "awake",
+    "blame",
+    "resources",
+    "ports",
+    "machines",
+    "floating",
+    "shortcuts",
+    "terminal",
+    "activity",
+    "attention",
+  ],
   known: [...bottomBarItemIds],
 };
 

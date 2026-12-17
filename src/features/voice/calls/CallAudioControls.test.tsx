@@ -10,6 +10,7 @@ vi.mock("./call_store", async () => {
   return { useCallStore: create(() => ({ audio: null as unknown })) };
 });
 
+import { RailAudioControls } from "@misty/ui";
 import { useSavedInputDevice } from "@/features/voice/input_device";
 import { CallAudioControls } from "./CallAudioControls";
 import { useSavedCallAudio, useSavedNoiseReduction, useSavedSpeaker } from "./call_devices";
@@ -92,4 +93,48 @@ it("drives the live call's audio while a call is on", () => {
   expect(live.toggleMic).toHaveBeenCalled();
   expect(live.toggleDeafen).toHaveBeenCalled();
   expect(useSavedCallAudio.getState().value).toEqual({ muted: false, deafened: false });
+});
+
+it("toggles directly on the rail and keeps device selection on right click and Shift+F10", async () => {
+  render(
+    <RailAudioControls>
+      <CallAudioControls quiet />
+    </RailAudioControls>,
+  );
+  expect(screen.getAllByRole("button")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Mute" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deafen" }));
+  expect(useSavedCallAudio.getState().value).toEqual({ muted: true, deafened: true });
+  fireEvent.contextMenu(screen.getByRole("button", { name: "Unmute" }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Studio mic" }));
+  expect(useSavedInputDevice.getState().value).toBe("mic-1");
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Undeafen" }), {
+    key: "F10",
+    shiftKey: true,
+  });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Desk speakers" }));
+  await waitFor(() => expect(useSavedSpeaker.getState().value).toBe("spk-1"));
+  expect(useSavedCallAudio.getState().value).toEqual({ muted: true, deafened: true });
+});
+
+it("orders Mute before Deafen by default and flips them when reversed", () => {
+  render(
+    <RailAudioControls>
+      <CallAudioControls quiet />
+    </RailAudioControls>,
+  );
+  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Mute",
+    "Deafen",
+  ]);
+  cleanup();
+  render(
+    <RailAudioControls>
+      <CallAudioControls quiet reverse />
+    </RailAudioControls>,
+  );
+  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Deafen",
+    "Mute",
+  ]);
 });

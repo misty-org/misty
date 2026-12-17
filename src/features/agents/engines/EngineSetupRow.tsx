@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect } from "react";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { hasMark, LogoInitial, Mark, PaneLoading, Surface, Text } from "@misty/ui";
+import { glyphSize, hasMark, LogoInitial, Mark, PaneLoading, Surface, Text } from "@misty/ui";
 import { useEngineReadiness } from "./engine_readiness";
 import { EngineNextStep } from "./EngineNextStep";
 
@@ -20,11 +20,11 @@ export function EngineSetupRow({
   useEffect(() => onState(engine, state), [engine, state, onState]);
   return (
     <Surface as="li" tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">
-      <Text bare tone="bright" className="flex size-8 shrink-0 items-center justify-center">
+      <Text bare tone="bright" className="flex size-5 shrink-0 items-center justify-center">
         {hasMark(`engine:${engine}`) ? (
-          <Mark of={`engine:${engine}`} size={24} />
+          <Mark of={`engine:${engine}`} size={glyphSize.leading} />
         ) : (
-          <LogoInitial name={name} size={24} />
+          <LogoInitial name={name} size={glyphSize.leading} />
         )}
       </Text>
       <Text bare size="control" weight="medium" tone="bright" full className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ export function EngineSetupRow({
           className="inline-flex h-8 shrink-0 items-center gap-1.5 px-2"
         >
           <Check aria-hidden="true" />
-          Ready
+          {engine === "gemini" ? "Installed" : "Ready"}
         </Text>
       ) : null}
       <EngineNextStep engine={engine} view={view} state={state} />

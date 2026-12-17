@@ -36,6 +36,7 @@ export function serializeBounds(bounds: BrowserBounds, nativeLiveResize = false)
   ]
     .map((value) => String(Math.round(value * 2) / 2))
     .concat(bounds.cornerColor ? [bounds.cornerColor] : [])
+    .concat(bounds.presentation ? [JSON.stringify(bounds.presentation)] : [])
     .join(":");
 }
 

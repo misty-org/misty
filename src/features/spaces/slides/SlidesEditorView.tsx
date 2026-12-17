@@ -98,11 +98,16 @@ export function SlidesEditorView({ artifact }: { artifact: Artifact }) {
   const [round, setRound] = useState(0);
   const [liveRev, setLiveRev] = useState(0);
   const [liveBytes, setLiveBytes] = useState<Uint8Array | null>(null);
+  const remoteBytesRef = useRef<((bytes: Uint8Array) => void | Promise<void>) | null>(null);
   const { peers, broadcastBytes } = useOfficeLiveRoom(
     artifact.space_id,
     artifact.id,
     "slides",
     (bytes) => {
+      if (remoteBytesRef.current) {
+        void remoteBytesRef.current(bytes);
+        return;
+      }
       setLiveBytes(bytes);
       setLiveRev((value) => value + 1);
     },
@@ -115,7 +120,15 @@ export function SlidesEditorView({ artifact }: { artifact: Artifact }) {
   latest.current = artifact;
   const saveRef = useRef<(() => void) | null>(null);
   const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        window.clearTimeout(timer.current);
+        saveRef.current?.();
+      }
+    },
+    [],
+  );
 
   const host = useMemo<SlidesHost | null>(() => {
     if (loaded.state !== "ready") return null;
@@ -124,9 +137,15 @@ export function SlidesEditorView({ artifact }: { artifact: Artifact }) {
       bindSave: (save) => {
         saveRef.current = save;
       },
+      bindRemoteBytes: (apply) => {
+        remoteBytesRef.current = apply;
+      },
       changed: () => {
         window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => saveRef.current?.(), SAVE_AFTER_MS);
+        timer.current = window.setTimeout(() => {
+          timer.current = 0;
+          saveRef.current?.();
+        }, SAVE_AFTER_MS);
       },
       save: async ({ bytes, mimeType }) => {
         try {

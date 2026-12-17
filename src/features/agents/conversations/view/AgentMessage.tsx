@@ -1,4 +1,5 @@
-import { memo, useMemo } from "react";
+import { ChatActivityVisibility, visibleActivity } from "./chat_activity";
+import { memo, useContext, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Flag } from "lucide-react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
@@ -22,8 +23,8 @@ import { AgentRunOutcome } from "./AgentRunOutcome";
 import { GrantCards } from "./grants/GrantCard";
 import { EngineThinking } from "./engine/EngineThinking";
 import { EngineAsks } from "./engine/EngineTurnParts";
-import { EngineHelpers, mistyHelper } from "./engine/EngineHelpers";
-import { useSideThread } from "./side_thread";
+import { EngineHelpers, helpersForRun } from "./engine/EngineHelpers";
+import { TaskParentContext, useSideThread } from "./side_thread";
 import { turnPhrase } from "@/features/agents/progress/turn_model";
 import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
@@ -31,7 +32,7 @@ import { visibleConversationContent } from "./conversation_turns";
 import { currentFailureWords, splitFailure } from "./failure_summary";
 import { splitReplyQuote } from "./reply_quote";
 import { replyOpened } from "./agent_typing";
-import { TurnItemsBody } from "@/features/agents/turns/TurnItemsBody";
+import { TurnItemsBody, useTurnItemsView } from "@/features/agents/turns/TurnItemsBody";
 import { useTurnView } from "@/features/agents/turns/turn_items_store";
 import { answerOf } from "@/features/agents/turns/turn_items";
 import { ForceStopCard } from "@/features/agents/turns/ForceStopCard";
@@ -65,7 +66,12 @@ export const AgentMessage = memo(AgentMessageView, (previous, next) => {
 
 function AgentMessageView(props: AgentMessageProps) {
   const message = props.message;
+  const visibility = useContext(ChatActivityVisibility);
   const progress = useMessageProgress(message);
+  const activity = useMemo(
+    () => progress && visibleActivity(progress, visibility),
+    [progress, visibility],
+  );
   const shown = visibleConversationContent(message.content, message.role);
   const visible = message.state === "failed" ? currentFailureWords(shown) : shown;
   const ledger = useMemo(
@@ -88,27 +94,52 @@ function AgentMessageView(props: AgentMessageProps) {
   const live = message.state === "pending" || message.state === "streaming";
   const view = useTurnView(message.role === "assistant" ? message.invocationId : undefined, live);
   const sideThread = useSideThread((state) => state.open);
+  const taskParent = useContext(TaskParentContext);
   const items = useMemo(() => view?.items ?? [], [view]);
+  const body = useTurnItemsView(items, visibility, message.state === "completed");
   const itemized = items.length > 0 && Boolean(message.invocationId);
-  const engineHelpers = view?.helpers.length ? view.helpers : undefined;
-  const helpers = engineHelpers ?? (message.subagents ?? []).map(mistyHelper);
+  const helpers = helpersForRun(view?.helpers, message.subagents);
   const openHelperId =
-    sideThread?.kind === "helper" && sideThread.messageId === message.id
+    sideThread?.kind === "helper" &&
+    sideThread.frame === taskParent?.scope &&
+    sideThread.conversationId === props.conversationId &&
+    sideThread.runId === message.invocationId &&
+    sideThread.messageId === message.id
       ? sideThread.helperId
       : undefined;
+  const helperRows = (
+    <EngineHelpers
+      helpers={helpers}
+      openId={openHelperId}
+      onOpen={(helper, alternate) =>
+        useSideThread.getState().show(
+          {
+            kind: "helper",
+            frame: taskParent?.scope,
+            conversationId: props.conversationId ?? "",
+            messageId: message.id,
+            runId: message.invocationId,
+            helperId: helper.id,
+          },
+          alternate,
+        )
+      }
+    />
+  );
   const shownProgress = helpers.length
-    ? progress?.filter(
+    ? activity?.filter(
         (item) => item.type !== "tool" || !helpers.some((helper) => helper.id === item.id),
       )
-    : progress;
+    : activity;
   const itemAnswer = useMemo(
     () => (itemized && !live ? answerOf(items) : ""),
     [itemized, live, items],
   );
-  const thinking = view?.thinking.trim() ? view.thinking : (message.reasoning ?? "");
+  const thinking =
+    visibility === "zen" ? "" : view?.thinking.trim() ? view.thinking : (message.reasoning ?? "");
   const answering = view ? view.answering || !live : true;
   const status = turnPhrase({
-    progress,
+    progress: activity,
     engine: view,
     writing: Boolean(content),
     waitingOnApp: message.appRequest?.state === "pending",
@@ -144,7 +175,18 @@ function AgentMessageView(props: AgentMessageProps) {
     const reply = splitReplyQuote(content);
     return <YouMessage {...props} content={content} reply={reply} />;
   }
-  if (live && !itemized && !props.steps?.length && !replyOpened(message, view)) return null;
+  const ready =
+    !live ||
+    helpers.length > 0 ||
+    Boolean(
+      props.steps?.some(
+        (step) => step.progress?.length || visibleConversationContent(step.content, step.role),
+      ) ||
+      (itemized
+        ? body.segments.length || body.cards.length || body.thinking
+        : content || thinking.trim()) ||
+      replyOpened(message, view),
+    );
   const stamp = messageStamp(message.createdAt);
   const turnExtras = (
     <>
@@ -181,8 +223,10 @@ function AgentMessageView(props: AgentMessageProps) {
       live={live}
       render={(bar, active, reactions) => (
         <ChannelMessage
+          ready={ready}
           className="agent-message-assistant"
-          data-state={message.state}
+          data-parent-run={message.invocationId}
+          data-state={message.state ?? "completed"}
           data-message-id={message.id}
           avatar={<AgentAvatar agent={props.agent} />}
           name={props.agent?.name || "Misty"}
@@ -198,27 +242,14 @@ function AgentMessageView(props: AgentMessageProps) {
             ))}
             {itemized && message.invocationId ? (
               <TurnItemsBody
+                conversationId={props.conversationId}
                 runId={message.invocationId}
-                items={items}
+                view={body}
                 live={live}
                 engine={view}
                 runBy={message.runBy}
                 tokens={message.usage?.output}
-                helpers={
-                  <EngineHelpers
-                    helpers={helpers}
-                    openId={openHelperId}
-                    onOpen={(helper) =>
-                      useSideThread.getState().show({
-                        kind: "helper",
-                        conversationId: props.conversationId ?? "",
-                        messageId: message.id,
-                        runId: engineHelpers ? message.invocationId : undefined,
-                        helperId: helper.id,
-                      })
-                    }
-                  />
-                }
+                helpers={helperRows}
                 asks={
                   view ? (
                     <EngineAsks
@@ -247,19 +278,7 @@ function AgentMessageView(props: AgentMessageProps) {
                 ) : thinking ? (
                   <EngineThinking text={thinking} answering={answering} />
                 ) : null}
-                <EngineHelpers
-                  helpers={helpers}
-                  openId={openHelperId}
-                  onOpen={(helper) =>
-                    useSideThread.getState().show({
-                      kind: "helper",
-                      conversationId: props.conversationId ?? "",
-                      messageId: message.id,
-                      runId: engineHelpers ? message.invocationId : undefined,
-                      helperId: helper.id,
-                    })
-                  }
-                />
+                {helperRows}
                 {view && message.invocationId ? (
                   <EngineAsks
                     runId={message.invocationId}
@@ -271,10 +290,12 @@ function AgentMessageView(props: AgentMessageProps) {
               </>
             )}
             {itemized ? null : turnExtras}
-            {content && !live && !itemized ? (
+            {content && !itemized ? (
               <Text bare as="div" tone="default" className="mt-3 first:mt-0">
-                <MistyMarkdown size="body">{content}</MistyMarkdown>
-                <LinkPreviews text={content} />
+                <div data-assistant-citation-source="reply">
+                  <MistyMarkdown size="body">{content}</MistyMarkdown>
+                </div>
+                {!live && <LinkPreviews text={content} />}
               </Text>
             ) : null}
             {itemAnswer ? <LinkPreviews text={itemAnswer} /> : null}
@@ -294,7 +315,7 @@ function AgentMessageView(props: AgentMessageProps) {
                 waiting={status.waiting}
                 since={status.since}
                 tokens={message.usage?.output}
-                output={runningOutput(progress)}
+                output={runningOutput(activity)}
               />
             ) : null}
             <ForceStopCard

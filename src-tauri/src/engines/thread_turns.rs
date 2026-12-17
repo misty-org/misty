@@ -2,13 +2,16 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use storage::store::Store;
 use serde::{Deserialize, Serialize};
+use storage::store::Store;
 use tauri::{AppHandle, Manager, State, Webview};
 
 use crate::agents::run_control::turn_rewind;
 use crate::agents::run_control::windows::account_of_window;
 use crate::app::runtime::MistyRuntime;
+
+mod working_file;
+pub use working_file::WorkingFileRequest;
 
 const ROOT: &str = "threads";
 const TURNS: &str = "turns";
@@ -516,6 +519,8 @@ pub struct ChatChanges {
     turns: Vec<TurnScope>,
     places: Vec<PlaceChanges>,
     large: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    working_file: Option<working_file::WorkingFile>,
 }
 
 pub(crate) fn file_change(
@@ -643,11 +648,18 @@ pub async fn chat_changes(
     state: State<'_, MistyRuntime>,
     conversation_id: String,
     turn: Option<u64>,
+    working_file: Option<WorkingFileRequest>,
 ) -> Result<ChatChanges, String> {
     let account = window_account(&webview)?;
     let db = state.environment.store();
     let dir = turns_dir(&db, &conversation_id)?;
-    tokio::task::spawn_blocking(move || {
+    let owner = account.clone();
+    let _held = if working_file.is_some() {
+        Some(thread_lock(&conversation_id).lock_owned().await)
+    } else {
+        None
+    };
+    let changes = tokio::task::spawn_blocking(move || {
         let state = progress(&dir);
         if !owned_by(&dir, &account, state.last) {
             return Err("This thread isn't yours.".to_string());
@@ -706,15 +718,25 @@ pub async fn chat_changes(
                 }
             }
         }
-        Ok(ChatChanges {
+        let mut changes = ChatChanges {
             current: state.current,
             turns,
             places,
             large,
-        })
+            working_file: None,
+        };
+        if let (Some(turn), Some(request)) = (turn, working_file) {
+            changes.working_file =
+                working_file::resolve(&db, &conversation_id, &account, &changes, turn, request);
+        }
+        Ok::<_, String>(changes)
     })
     .await
-    .map_err(text)?
+    .map_err(text)??;
+    if window_account(&webview)? != owner {
+        return Err("This thread isn't yours.".into());
+    }
+    Ok(changes)
 }
 
 #[cfg(test)]

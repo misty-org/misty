@@ -588,3 +588,56 @@ fn an_approved_grok_plan_marks_later_asks_as_after_the_plan() {
     let (_, ask) = gate_of(&state.on_fs_write(&json!(7), &write_params("/w/x.txt"), false));
     assert!(ask.plan_approved);
 }
+
+#[test]
+fn approval_options_include_only_bounded_provider_warning_text() {
+    let mut state = state(AcpFlavor::Generic);
+    let mut params = permission("make build");
+    params["options"][0]["_meta"] = json!({
+        "agy.security.warning": {"message":"  Untrusted files could re-run this action without asking. ", "title": "ignored"},
+        "private": "not for display"
+    });
+    let (native, _) =
+        gate_of(&state.on_agent_request(&json!(9), "session/request_permission", &params, 2));
+    let out = outputs(state.gate_result(&native, GateVerdict::Ask, 3));
+    let item = items(&out)
+        .into_iter()
+        .find(|item| item.kind() == "approval_request")
+        .unwrap();
+    let ItemBody::ApprovalRequest { options, .. } = item.body else {
+        panic!()
+    };
+    assert_eq!(
+        options[0].warning.as_deref(),
+        Some("Untrusted files could re-run this action without asking.")
+    );
+    assert!(options[1].warning.is_none());
+    assert!(!serde_json::to_string(&options)
+        .unwrap()
+        .contains("not for display"));
+    params["options"][0]["_meta"]["agy.security.warning"] =
+        json!({"message":" ", "title":"🌍".repeat(320)});
+    let bounded = options_of(&params)[0].warning.clone().unwrap();
+    assert!(bounded.ends_with("...") && bounded.encode_utf16().count() <= 512);
+    params["options"][0]["_meta"]["agy.security.warning"] = json!({"title":42});
+    assert!(options_of(&params)[0].warning.is_none());
+}
+
+#[test]
+fn permission_without_an_unambiguous_once_choice_cannot_record_a_grant() {
+    for options in [
+        json!([{"kind":"allow_always","optionId":"allow"}]),
+        json!([{"kind":"allow_once","optionId":" "}]),
+        json!([{"kind":"allow_once","optionId":"x"},{"kind":"allow_always","optionId":"x"}]),
+    ] {
+        let mut state = state(AcpFlavor::Generic);
+        let mut params = permission("make build");
+        params["options"] = options;
+        let effects = state.on_agent_request(&json!(20), "session/request_permission", &params, 3);
+        assert_eq!(effects.len(), 1);
+        assert_eq!(
+            writes(&effects)[0]["result"]["outcome"]["outcome"],
+            "cancelled"
+        );
+    }
+}

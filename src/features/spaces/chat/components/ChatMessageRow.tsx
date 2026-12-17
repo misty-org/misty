@@ -5,6 +5,7 @@ import {
   ChannelMessage,
   ChannelMessageText,
   ChannelReactions,
+  commitScrollPosition,
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
@@ -25,7 +26,7 @@ import { AgentReplySteps } from "./AgentReplySteps";
 import { usePersonalAgentsStore } from "@/features/agents";
 import { usePinTool } from "./pin_tool";
 import { isAgentAuthoredMessage, spansToText } from "./message_text";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { SpacePostCard } from "@/features/spaces/handoffs/SpacePostCard";
 import { readSpacePost } from "@/features/spaces/handoffs/space_posts";
 import { ChatEmojiPicker, isJumbo } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
@@ -160,7 +161,8 @@ function MessageRowView({
         message.content.map((span) => (span.type === "text" ? span.text : span.label)).join(""),
       )
       .catch(() => props.onError("Could not copy this message. Try selecting its text."));
-  const openThread = () => useChatSidePanel.getState().openThread(message.id);
+  const open = useScopedChatPanel((panel) => panel.openThread);
+  const openThread = () => open(message.id);
   const edit = () => requestAnimationFrame(() => props.onBeginEditing(message));
   const tools: MessageTool[] = [];
   if (canReact)
@@ -272,8 +274,10 @@ function MessageRowView({
             onOpen={() => {
               const id = message.reply_to_message_id ?? "";
               const target = document.getElementById(`message-${id}`);
-              if (target) target.scrollIntoView({ block: "center" });
-              else if (id && props.hasOlderMessages) props.onJumpToMessage?.(id);
+              if (target) {
+                target.scrollIntoView({ block: "center" });
+                commitScrollPosition(target);
+              } else if (id && props.hasOlderMessages) props.onJumpToMessage?.(id);
             }}
           />
         ) : undefined

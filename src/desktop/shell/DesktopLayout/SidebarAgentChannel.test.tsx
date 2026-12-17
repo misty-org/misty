@@ -1,108 +1,116 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { AgentProfile } from "@/shared/schemas";
 import type { SpaceConversation } from "@/features/spaces";
-import type { AgentThreadRow } from "@/features/agents/channel-threads/thread_types";
-
-const api = vi.hoisted(() => ({ list: vi.fn() }));
-
-vi.mock("@/features/agents/channel-threads/thread_api", async (original) => {
-  const real = await original<{ threadAPI: object }>();
-  return { ...real, threadAPI: { ...real.threadAPI, list: api.list } };
-});
-
-import { useThreadStore } from "@/features/agents";
 import { SidebarAgentChannel } from "./SidebarAgentChannel";
+import { WorkbenchBotProfile } from "./workbench/WorkbenchBotProfile";
 
-const thread = (id: string, patch: Partial<AgentThreadRow> = {}): AgentThreadRow => ({
-  id,
-  space_id: "team",
-  conversation_id: "scout",
-  maker_user_id: "me",
-  main: false,
-  open: true,
-  title: id,
-  title_by: null,
-  session_version: 0,
-  last_seq: 0,
-  read_seq: 0,
-  lease_user_id: null,
-  queued: 0,
-  members: [],
-  created_at: "2026-12-01",
-  updated_at: "2026-12-01",
-  ...patch,
+const world = vi.hoisted(() => ({
+  open: vi.fn(),
+  settings: vi.fn(),
+  readOnly: false,
+  visible: true,
+}));
+vi.mock("@/features/agents", () => ({
+  AgentAvatar: () => <span>Avatar</span>,
+  engineDisplayName: (id: string) => id,
+  useAgentAccountId: () => "owner",
+  usePersonalAgentsStore: () => "owner",
+  useAgentChannelThreads: () => ({
+    place: world.visible ? { spaceId: "s" } : null,
+    threads: [
+      { id: "child", main: false, last_seq: 2, read_seq: 1, updated_at: "2026-12-15T11:00:00Z" },
+    ],
+    working: false,
+    unread: true,
+    titles: { child: "Check release" },
+  }),
+  SidebarAgentThreads: ({ canManage }: { canManage: boolean }) => (
+    <span>{canManage ? "Manage threads" : "View threads"}</span>
+  ),
+  NewThreadDialog: () => <span>New thread dialog</span>,
+}));
+vi.mock("@/features/spaces", () => ({
+  channelAudience: () => "single",
+  useSpacesStore: () => world.readOnly,
+}));
+vi.mock("@/shared/lib/open_agent_settings", () => ({ requestAgentSettings: world.settings }));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  world.readOnly = false;
+  world.visible = true;
 });
-
-const single = (patch: Partial<SpaceConversation>) =>
-  ({
-    id: "scout",
-    kind: "agent",
-    audience: "single",
-    title: "Scout and me",
-    readable: true,
-    agent_id: "scout-agent",
-    project_id: null,
-    created_at: "2026-12-01",
-    updated_at: "2026-12-01",
-    participants: [],
-    permissions: ["messages.read", "channels.manage"],
-    ...patch,
-  }) as SpaceConversation;
-
-function show(conversation: SpaceConversation) {
-  render(
-    <TooltipProvider>
-      <SidebarAgentChannel
-        spaceId="team"
-        conversation={conversation}
-        here={{ conversation: null, thread: null }}
-        menu={(row, threadAction) => (
-          <>
-            {row}
-            {threadAction}
-          </>
-        )}
-        onOpen={vi.fn()}
-        onOpenClosed={vi.fn()}
-      />
-    </TooltipProvider>,
+const agent = {
+  id: "bot",
+  name: "Milo",
+  space_id: "s",
+  owner_user_id: "owner",
+  engine: "codex",
+} as AgentProfile;
+function row(workbench = true, profile = agent) {
+  return (
+    <SidebarAgentChannel
+      workbench={workbench}
+      agent={profile}
+      spaceId="s"
+      conversation={
+        {
+          id: "c",
+          agent_id: "bot",
+          title: "Milo",
+          permissions: ["messages.write", "channels.manage"],
+        } as SpaceConversation
+      }
+      here={{ conversation: "c", thread: null }}
+      menu={(value, tools) => (
+        <div>
+          {value}
+          {tools}
+          <span>Channel menu</span>
+        </div>
+      )}
+      onOpen={world.open}
+      onOpenClosed={vi.fn()}
+    />
   );
 }
-
-beforeEach(() => {
-  useThreadStore.setState({ channels: {} });
-  api.list.mockReset();
-  api.list.mockResolvedValue({
-    threads: [
-      thread("main", { main: true }),
-      thread("Pricing", { last_seq: 3, read_seq: 1, updated_at: "2026-12-02" }),
-    ],
-  });
+it("keeps channel and thread actions, open modifiers, unread and keyboard folds in Workbench", () => {
+  render(row());
+  expect(screen.getByText("Channel menu")).toBeTruthy();
+  expect(screen.getByText("Manage threads")).toBeTruthy();
+  expect(screen.getByLabelText("Unread")).toBeTruthy();
+  const button = screen.getByRole("button", { name: /Milo.*Check release/ });
+  fireEvent.click(button, { metaKey: true });
+  expect(world.open).toHaveBeenCalledWith(undefined, expect.objectContaining({ metaKey: true }));
+  fireEvent.keyDown(button, { key: "ArrowLeft" });
+  expect(screen.queryByText("Manage threads")).toBeNull();
+  fireEvent.keyDown(button, { key: "ArrowRight" });
+  expect(screen.getByText("Manage threads")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Agent settings" }));
+  expect(world.settings).toHaveBeenCalledWith("bot");
+  fireEvent.click(screen.getByRole("button", { name: "New thread" }));
+  expect(screen.getByText("New thread dialog")).toBeTruthy();
 });
-
-afterEach(cleanup);
-
-describe("SidebarAgentChannel", () => {
-  it("keeps a single whose agent's Project was deleted reachable, with its threads", async () => {
-    show(single({ project_id: null }));
-    expect(await screen.findByText("Pricing")).toBeTruthy();
-    expect(api.list).toHaveBeenCalledWith("team", "scout", expect.any(Function));
-    expect(screen.getByLabelText("Only you")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New thread" })).toBeTruthy();
-  });
-
-  it("keeps a single whose agent was removed reachable, with no new thread to start", async () => {
-    show(single({ agent_id: null, agent_unavailable: "removed" }));
-    expect(await screen.findByText("Pricing")).toBeTruthy();
-    expect(screen.getByLabelText("Only you")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New thread" })).toBeNull();
-  });
-
-  it("marks a single it can't read as its maker's own, and loads nothing", () => {
-    show(single({ readable: false }));
-    expect(screen.getByText("Scout and me")).toBeTruthy();
-    expect(screen.getByLabelText("Only you")).toBeTruthy();
-    expect(api.list).not.toHaveBeenCalled();
-  });
+it("never offers personal settings for a different agent or a different owner and respects restricted channels", () => {
+  const { rerender } = render(row(true, { ...agent, id: "other" }));
+  expect(screen.queryByLabelText("Agent settings")).toBeNull();
+  rerender(row(true, { ...agent, owner_user_id: "other" }));
+  expect(screen.queryByLabelText("Agent settings")).toBeNull();
+  world.readOnly = true;
+  rerender(row());
+  expect(screen.queryByLabelText("Agent settings")).toBeNull();
+  expect(screen.queryByLabelText("New thread")).toBeNull();
+  expect(screen.getByText("View threads")).toBeTruthy();
+  world.visible = false;
+  rerender(row());
+  expect(screen.queryByText("Check release")).toBeNull();
+});
+it("keeps old row markup outside Workbench and does not duplicate profile names", () => {
+  const { rerender } = render(row(false));
+  expect(screen.queryByText("Check release")).toBeNull();
+  expect(screen.getByText("Manage threads")).toBeTruthy();
+  rerender(<WorkbenchBotProfile agent={agent} />);
+  expect(screen.getAllByText("Milo")).toHaveLength(1);
+  expect(screen.getByText("codex")).toBeTruthy();
 });

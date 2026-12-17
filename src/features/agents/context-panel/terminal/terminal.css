@@ -1,9 +1,10 @@
 .terminal-panel {
   display: flex;
   min-height: 0;
+  min-width: 0;
   flex: 1;
   flex-direction: column;
-  overflow: clip;
+  overflow: hidden;
 }
 .terminal-tabs {
   display: flex;
@@ -61,12 +62,26 @@
 .terminal-view {
   position: relative;
   min-height: 0;
+  min-width: 0;
   flex: 1;
-  overflow: clip;
+  overflow: hidden;
 }
 .terminal-host {
   position: absolute;
   inset: calc(var(--spacing) * 2) var(--spacing) 0 calc(var(--spacing) * 3);
+}
+
+.terminal-view[data-terminal-renderer="herdr"] > .terminal-host {
+  background: var(--misty-terminal-background, var(--misty-theme-bg));
+  color: var(--misty-terminal-foreground, var(--misty-theme-text));
+  inset: 0;
+  padding: 0;
+  /* The DOM renderer needs individual cells when WebGL isn't available. */
+  font-variant-ligatures: none;
+  font-kerning: none;
+}
+.terminal-view[data-terminal-renderer="herdr"] > .terminal-host .xterm {
+  padding: 0;
 }
 .terminal-host .xterm,
 .terminal-host .xterm-viewport {

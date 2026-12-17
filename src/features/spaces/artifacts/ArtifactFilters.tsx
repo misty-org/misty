@@ -30,18 +30,22 @@ export function ArtifactFilters({
   setAgent,
   project,
   setProject,
+  updated,
+  setUpdated,
   kindOptions,
   agentOptions,
   projectOptions,
   names,
 }: {
   filtered: boolean;
-  kindFilter: string;
-  setKindFilter(value: string): void;
+  kindFilter: string[];
+  setKindFilter(value: string[]): void;
   agent: string;
   setAgent(value: string): void;
   project: string;
   setProject(value: string): void;
+  updated: string;
+  setUpdated(value: string): void;
   kindOptions: ArtifactVisualKind[];
   agentOptions: string[];
   projectOptions: string[];
@@ -52,22 +56,40 @@ export function ArtifactFilters({
       label="Filter artifacts"
       active={filtered}
       onReset={() => {
-        setKindFilter(ALL);
+        setKindFilter([]);
         setAgent(ALL);
         setProject(ALL);
+        setUpdated(ALL);
       }}
       groups={[
         {
           label: "Type",
-          value: kindFilter,
+          value: ALL,
+          picked: kindFilter,
           defaultValue: ALL,
-          onChange: setKindFilter,
+          onChange: () => setKindFilter([]),
+          onToggle: (kind, on) =>
+            setKindFilter(
+              kind === ALL ? [] : on ? [...kindFilter, kind] : kindFilter.filter((k) => k !== kind),
+            ),
           options: [
             { value: ALL, label: "All types" },
             ...kindOptions.map((k) => ({
               value: k,
               label: ARTIFACT_VISUAL_LABELS[k],
             })),
+          ],
+        },
+        {
+          label: "Updated",
+          value: updated,
+          defaultValue: ALL,
+          onChange: setUpdated,
+          options: [
+            { value: ALL, label: "Any time" },
+            { value: "today", label: "Today" },
+            { value: "week", label: "Last 7 days" },
+            { value: "month", label: "Last 30 days" },
           ],
         },
         {

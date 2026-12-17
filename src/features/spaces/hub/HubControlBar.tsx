@@ -2,7 +2,7 @@ import {
   Bell,
   Bot,
   Brain,
-  ChevronDown,
+  Network,
   Clock,
   FolderKanban,
   Inbox,
@@ -11,7 +11,6 @@ import {
   Plug,
   Plus,
   RotateCcw,
-  Sparkles,
   Terminal as TerminalIcon,
   Trash2,
   Wrench,
@@ -19,6 +18,16 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  Button,
+  ConfirmDeleteDialog,
+  FramedBar,
+  ListRow,
+  MenuTrigger,
+  PopoverBody,
+  PopoverHeader,
+  PopoverText,
+  Surface,
+  OverflowFadeText,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
@@ -30,11 +39,8 @@ import {
   PopoverContent,
   PopoverTrigger,
   RenameItemDialog,
-  StateMark,
   Text,
-  cn,
 } from "@misty/ui";
-import { useRemoteDevicesStore } from "@/features/account";
 import { useTerminalLive, type KeptTerminal } from "@/features/agents";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import { platform } from "@/shared/platform/os";
@@ -49,7 +55,7 @@ import {
 
 export const PANE_ICONS: Record<TileId, LucideIcon> = {
   terminal: TerminalIcon,
-  orchestrator: Sparkles,
+  orchestrator: Network,
   projects: FolderKanban,
   needs_you: Inbox,
   agents: Bot,
@@ -70,7 +76,7 @@ function formatClock(now: Date, iso: boolean): string {
   const hh = String(now.getHours()).padStart(2, "0");
   const mm = String(now.getMinutes()).padStart(2, "0");
   const day = now.toLocaleDateString(undefined, { weekday: "short" });
-  return `${hh}:${mm} · ${day} ${now.getDate()}`;
+  return `${hh}:${mm}, ${day} ${now.getDate()}`;
 }
 
 function shortFolder(folder: string): string {
@@ -114,8 +120,10 @@ export function HubControlBar({
 }) {
   const [now, setNow] = useState(() => new Date());
   const [isoClock, setIsoClock] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const devices = useRemoteDevicesStore((state) => state.devices);
+  const [rename, setRename] = useState<HubWorkspace | null>(null);
+  const [deleting, setDeleting] = useState<HubWorkspace | null>(null);
+  const [notifications, setNotifications] = useState(false);
+  const [terminalPicker, setTerminalPicker] = useState(false);
   const liveById = useTerminalLive((state) => state.byId);
 
   useEffect(() => {
@@ -123,251 +131,192 @@ export function HubControlBar({
     return () => window.clearInterval(timer);
   }, []);
 
-  const primaryDevice = devices.find((d) => d.online) ?? devices[0];
-  const deviceLabel =
-    primaryDevice?.name ||
-    (navigator.userAgent.toLowerCase().includes("win") ? "PC" : "Mac");
+  // This picker comes from terminalAPI.list(): local project shells only.
+  // The Devices tile handles other computers and Herdr keeps its own scope.
+  const deviceLabel = "This computer";
   const isMac = platform() === "macos";
   const paneTitle = (kind: TileId) =>
     kind === "orchestrator" ? orchestratorName || "Orchestrator" : TILE_TITLES[kind];
   const paneShortcut = (kind: TileId) =>
     isMac ? `⌥${PANE_SHORTCUT_KEYS[kind]}` : `Alt+${PANE_SHORTCUT_KEYS[kind]}`;
 
+  const shells = `${terminals.length} shell${terminals.length === 1 ? "" : "s"}`;
   return (
-    <header
-      className={cn(
-        "flex h-(--ui-header) shrink-0 select-none items-center justify-between gap-2 border-b border-charcoal-border px-3 text-control",
-        hasBackdrop ? "bg-charcoal-bg/90" : "bg-charcoal-bg",
-      )}
-      aria-label="Hub control bar"
+    <Surface
+      as="header"
+      className="@container min-w-0 shrink-0"
+      tone={hasBackdrop ? "workspace" : "page"}
     >
-      {/* modules-left: workspace dropdown + focused pane */}
-      <div className="flex min-w-0 items-center gap-1.5">
-        <MobileBackSlot />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex h-7 items-center gap-1 rounded px-1.5 text-control font-medium text-ink-bright transition-colors hover:bg-row-hover"
-            >
-              <span className="max-w-32 truncate">{activeWorkspace.name}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {workspaces.map((ws) => (
-              <MenuCheckItem
-                key={ws.id}
-                checked={ws.id === activeWorkspace.id}
-                closeOnSelect
-                label={ws.name}
-                onSelect={() => onSelectWorkspace(ws.id)}
+      <FramedBar
+        aria-label="Hub control bar"
+        start={
+          <>
+            <MobileBackSlot />
+            <DropdownMenu>
+              <MenuTrigger
+                label={`Workspace: ${activeWorkspace.name}`}
+                value={activeWorkspace.name}
+                className="max-w-44 shrink"
               />
-            ))}
-            <MenuSeparator />
-            <MenuItem icon={Plus} label="New workspace" onSelect={onCreateWorkspace} />
-            <MenuItem icon={Pencil} label="Rename workspace" onSelect={() => setRenaming(true)} />
-            <MenuItem icon={RotateCcw} label="Reset layout" onSelect={onResetWorkspace} />
-            {workspaces.length > 1 ? (
-              <>
+              <DropdownMenuContent align="start">
+                {workspaces.map((ws) => (
+                  <MenuCheckItem
+                    key={ws.id}
+                    checked={ws.id === activeWorkspace.id}
+                    closeOnSelect
+                    label={ws.name}
+                    onSelect={() => onSelectWorkspace(ws.id)}
+                  />
+                ))}
                 <MenuSeparator />
+                <MenuItem icon={Plus} label="New workspace" onSelect={onCreateWorkspace} />
                 <MenuItem
-                  icon={Trash2}
-                  label="Delete workspace"
-                  danger
-                  onSelect={() => onDeleteWorkspace(activeWorkspace.id)}
+                  icon={Pencil}
+                  label="Rename workspace"
+                  onSelect={() => setRename(activeWorkspace)}
                 />
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {renaming ? (
-          <RenameItemDialog
-            title="Rename workspace"
-            initialName={activeWorkspace.name}
-            onConfirm={async (nextName) => {
-              onRenameWorkspace(activeWorkspace.id, nextName);
-            }}
-            onClose={() => setRenaming(false)}
-          />
-        ) : null}
-
-        <span className="h-3.5 w-px bg-charcoal-border" aria-hidden="true" />
-
-        <Text
-          as="span"
-          bare
-          size="control"
-          tone="muted"
-          className="max-w-44 truncate"
-        >
-          {focusedLabel}
-        </Text>
-      </div>
-
-      {/* modules-center: clock + notifications */}
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
+                <MenuItem icon={RotateCcw} label="Reset layout" onSelect={onResetWorkspace} />
+                {workspaces.length > 1 ? (
+                  <>
+                    <MenuSeparator />
+                    <MenuItem
+                      icon={Trash2}
+                      label="Delete workspace"
+                      danger
+                      onSelect={() => setDeleting(activeWorkspace)}
+                    />
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Text size="control" tone="muted" className="hidden min-w-0 max-w-44 @xl:block" full>
+              {focusedLabel}
+            </Text>
+          </>
+        }
+      >
+        <Button
+          variant="quiet"
+          className="hidden tabular-nums @lg:inline-flex"
+          aria-label={`Change date format, ${formatClock(now, isoClock)}`}
           onClick={() => setIsoClock((v) => !v)}
-          className="rounded px-1.5 py-0.5 text-control font-medium tabular-nums text-ink-bright transition-colors hover:bg-row-hover"
-          title="Click to toggle date format"
         >
           {formatClock(now, isoClock)}
-        </button>
+        </Button>
 
-        <Popover>
+        <Popover open={notifications} onOpenChange={setNotifications}>
           <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={
-                needsYouThreads.length
-                  ? `${needsYouThreads.length} notifications`
-                  : "Notifications"
+            <IconButton
+              label={
+                needsYouThreads.length ? `${needsYouThreads.length} notifications` : "Notifications"
               }
-              className="relative inline-flex h-7 w-7 items-center justify-center rounded text-ink-muted transition-colors hover:bg-row-hover hover:text-ink-bright"
+              state={needsYouThreads.length ? "waiting" : undefined}
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {needsYouThreads.length > 0 ? (
-                <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400" />
-              ) : null}
-            </button>
+              <Bell />
+            </IconButton>
           </PopoverTrigger>
-          <PopoverContent align="center">
-            <div className="flex min-w-64 flex-col gap-2 p-2.5 text-control">
-              <div className="flex items-center justify-between border-b border-charcoal-border pb-1.5">
-                <Text as="span" bare size="control" tone="bright" className="font-medium">
-                  Notifications
-                </Text>
-                <Text as="span" bare size="meta" tone="muted">
-                  {needsYouThreads.length > 0 ? `${needsYouThreads.length} waiting` : "All clear"}
-                </Text>
-              </div>
+          <PopoverContent align="end" aria-label="Notifications">
+            <PopoverHeader
+              title="Notifications"
+              detail={needsYouThreads.length ? `${needsYouThreads.length} waiting` : "All clear"}
+            />
+            <PopoverBody>
+              <Button
+                variant="quiet"
+                className="tabular-nums @lg:hidden"
+                onClick={() => setIsoClock((v) => !v)}
+              >
+                {formatClock(now, isoClock)}
+              </Button>
               {needsYouThreads.length === 0 && recentThreads.length === 0 ? (
-                <Text as="p" bare size="meta" tone="muted" className="py-2 text-center">
-                  No notifications right now
-                </Text>
+                <PopoverText>No notifications right now</PopoverText>
               ) : (
-                <div className="flex flex-col gap-1">
-                  {needsYouThreads.slice(0, 4).map((thread) => (
-                    <button
+                <div className="flex min-w-0 flex-col gap-0.5 overflow-y-auto">
+                  {[...needsYouThreads.slice(0, 4), ...recentThreads.slice(0, 3)].map((thread) => (
+                    <ListRow
                       key={thread.id}
-                      type="button"
-                      onClick={() => onOpenThread(thread)}
-                      className="flex items-center justify-between gap-2 rounded border border-charcoal-border bg-charcoal-bg px-2.5 py-1.5 text-left hover:bg-row-hover"
-                    >
-                      <span className="min-w-0 truncate text-ink-bright">
-                        {thread.title || "Untitled thread"}
-                      </span>
-                      <StateMark kind="waiting" label="Waiting for you" />
-                    </button>
-                  ))}
-                  {recentThreads.slice(0, 3).map((thread) => (
-                    <button
-                      key={thread.id}
-                      type="button"
-                      onClick={() => onOpenThread(thread)}
-                      className="flex items-center justify-between gap-2 rounded px-2.5 py-1.5 text-left hover:bg-row-hover"
-                    >
-                      <span className="min-w-0 truncate text-ink-muted">
-                        {thread.title || "Untitled thread"}
-                      </span>
-                      <StateMark kind="done" label="Finished" />
-                    </button>
+                      label={thread.title || "Untitled thread"}
+                      state={
+                        needsYouThreads.includes(thread)
+                          ? { kind: "waiting", label: "Waiting for you" }
+                          : { kind: "done", label: "Finished" }
+                      }
+                      onOpen={() => {
+                        setNotifications(false);
+                        onOpenThread(thread);
+                      }}
+                    />
                   ))}
                 </div>
               )}
-            </div>
+            </PopoverBody>
           </PopoverContent>
         </Popover>
-      </div>
-
-      {/* modules-right: herdr status dropdown + add pane (+) */}
-      <div className="flex shrink-0 items-center gap-1">
-        <Popover>
+        <Popover open={terminalPicker} onOpenChange={setTerminalPicker}>
           <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex h-7 items-center gap-1.5 rounded px-1.5 text-control text-ink-bright transition-colors hover:bg-row-hover"
+            <Button
+              variant="quiet"
+              aria-label={`Terminals on ${deviceLabel}, ${shells}`}
+              className="gap-1.5"
             >
-              <StateMark kind="online" label="Online" />
-              <span className="max-w-28 truncate">{deviceLabel}</span>
-              <span className="tabular-nums text-ink-muted">{terminals.length} sh</span>
-            </button>
+              <Laptop aria-hidden />
+              <OverflowFadeText className="hidden max-w-28 @2xl:block">
+                {deviceLabel}
+              </OverflowFadeText>
+              <Text size="meta" tone="muted" className="hidden tabular-nums @md:block">
+                {shells}
+              </Text>
+            </Button>
           </PopoverTrigger>
-          <PopoverContent align="end">
-            <div className="flex min-w-64 flex-col gap-2 p-2.5 text-control">
-              <div className="flex items-center justify-between border-b border-charcoal-border pb-1.5">
-                <span className="inline-flex items-center gap-1.5 font-medium text-ink-bright">
-                  <Laptop className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                  <span>{deviceLabel}</span>
-                </span>
-                <Text as="span" bare size="meta" tone="muted" className="tabular-nums">
-                  {terminals.length} shell{terminals.length === 1 ? "" : "s"}
-                </Text>
-              </div>
+          <PopoverContent align="end" aria-label="Terminals">
+            <PopoverHeader title={deviceLabel} detail={shells} />
+            <PopoverBody>
               {terminals.length === 0 ? (
-                <Text as="p" bare size="meta" tone="muted" className="py-1.5">
-                  No open Herdr terminals yet.
-                </Text>
+                <PopoverText>No open project shells on this computer.</PopoverText>
               ) : (
-                <div className="flex flex-col gap-1">
+                <div className="flex max-h-72 min-w-0 flex-col gap-0.5 overflow-y-auto">
                   {terminals.map((term) => {
                     const live = liveById[term.id];
-                    const state =
+                    const kind =
                       live?.state === "blocked"
                         ? "waiting"
                         : live?.state === "working" || term.running
                           ? "working"
                           : "done";
                     return (
-                      <button
+                      <ListRow
                         key={term.id}
-                        type="button"
-                        onClick={() => onAttachTerminal(term)}
-                        className="flex items-center justify-between gap-2 rounded border border-transparent px-2 py-1.5 text-left hover:border-charcoal-border hover:bg-row-hover"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <TerminalIcon
-                            className="h-3.5 w-3.5 shrink-0 text-ink-muted"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0">
-                            <span className="block truncate font-mono text-ink-bright">
-                              {term.title || shortFolder(term.folder)}
-                            </span>
-                            <span className="block truncate text-ink-muted">
-                              {live?.agent ? `${live.agent} · ` : ""}
-                              {shortFolder(term.folder)}
-                            </span>
-                          </span>
-                        </span>
-                        <StateMark
-                          kind={state}
-                          label={live?.state ?? (term.running ? "running" : "idle")}
-                        />
-                      </button>
+                        leading={TerminalIcon}
+                        label={term.title || shortFolder(term.folder)}
+                        description={[live?.agent, shortFolder(term.folder)]
+                          .filter(Boolean)
+                          .join(", ")}
+                        state={{ kind, label: live?.state ?? (term.running ? "Running" : "Idle") }}
+                        onOpen={() => {
+                          setTerminalPicker(false);
+                          onAttachTerminal(term);
+                        }}
+                      />
                     );
                   })}
                 </div>
               )}
-              <div className="flex items-center justify-end border-t border-charcoal-border pt-1.5">
-                <button
-                  type="button"
-                  onClick={() => onAddPane("terminal")}
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-ink-bright hover:bg-row-hover"
-                >
-                  <Plus className="h-3 w-3" aria-hidden="true" />
-                  <span>Add terminal pane</span>
-                </button>
-              </div>
-            </div>
+              <Button
+                variant="quiet"
+                icon={Plus}
+                onClick={() => {
+                  setTerminalPicker(false);
+                  onAddPane("terminal");
+                }}
+              >
+                Add terminal pane
+              </Button>
+            </PopoverBody>
           </PopoverContent>
         </Popover>
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label="Add pane" size="sm">
+            <IconButton label="Add pane">
               <Plus />
             </IconButton>
           </DropdownMenuTrigger>
@@ -383,7 +332,26 @@ export function HubControlBar({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-    </header>
+      </FramedBar>
+      {rename && (
+        <RenameItemDialog
+          title="Rename workspace"
+          initialName={rename.name}
+          onConfirm={async (name) => onRenameWorkspace(rename.id, name)}
+          onClose={() => setRename(null)}
+        />
+      )}
+      {deleting && (
+        <ConfirmDeleteDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null);
+          }}
+          title={`Delete "${deleting.name}"?`}
+          what="This removes the workspace layout. Your projects, threads and terminal sessions stay available."
+          onConfirm={() => onDeleteWorkspace(deleting.id)}
+        />
+      )}
+    </Surface>
   );
 }

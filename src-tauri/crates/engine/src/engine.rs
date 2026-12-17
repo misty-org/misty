@@ -11,6 +11,7 @@ pub enum AcpFlavor {
     Generic,
     Grok,
     Agy,
+    Gemini,
     #[serde(rename = "opencode")]
     OpenCode,
     Cursor,
@@ -26,6 +27,7 @@ impl AcpFlavor {
             Self::Generic => "acp",
             Self::Grok => "grok",
             Self::Agy => "agy",
+            Self::Gemini => "gemini",
             Self::OpenCode => "opencode",
             Self::Cursor => "cursor-agent",
             Self::Kiro => "kiro-cli",
@@ -40,6 +42,8 @@ impl AcpFlavor {
             Self::Generic => &[],
             Self::Grok => &["acp"],
             Self::Agy => &["acp"],
+            // Orca's gemini-acp-launch-spec.ts overrides any saved defaultApprovalMode.
+            Self::Gemini => &["--acp", "--approval-mode", "default"],
             Self::OpenCode => &["acp"],
             Self::Cursor => &["acp"],
             Self::Kiro => &["acp"],
@@ -61,6 +65,7 @@ pub enum EngineKind {
 impl EngineKind {
     pub const GROK: Self = Self::Acp(AcpFlavor::Grok);
     pub const AGY: Self = Self::Acp(AcpFlavor::Agy);
+    pub const GEMINI: Self = Self::Acp(AcpFlavor::Gemini);
     pub const OPENCODE: Self = Self::Acp(AcpFlavor::OpenCode);
     pub const CURSOR: Self = Self::Acp(AcpFlavor::Cursor);
     pub const KIRO: Self = Self::Acp(AcpFlavor::Kiro);
@@ -69,11 +74,12 @@ impl EngineKind {
     pub const FX: Self = Self::Acp(AcpFlavor::Fx);
     pub const ACP: Self = Self::Acp(AcpFlavor::Generic);
 
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Claude,
         Self::Codex,
         Self::GROK,
         Self::AGY,
+        Self::GEMINI,
         Self::OPENCODE,
         Self::CURSOR,
         Self::KIRO,
@@ -89,6 +95,7 @@ impl EngineKind {
             Self::Codex => "codex",
             Self::Acp(AcpFlavor::Grok) => "grok",
             Self::Acp(AcpFlavor::Agy) => "agy",
+            Self::Acp(AcpFlavor::Gemini) => "gemini",
             Self::Acp(AcpFlavor::OpenCode) => "opencode",
             Self::Acp(AcpFlavor::Cursor) => "cursor",
             Self::Acp(AcpFlavor::Kiro) => "kiro",
@@ -105,6 +112,7 @@ impl EngineKind {
             Self::Codex => "Codex",
             Self::Acp(AcpFlavor::Grok) => "Grok Build",
             Self::Acp(AcpFlavor::Agy) => "Antigravity",
+            Self::Acp(AcpFlavor::Gemini) => "Gemini CLI",
             Self::Acp(AcpFlavor::OpenCode) => "OpenCode",
             Self::Acp(AcpFlavor::Cursor) => "Cursor",
             Self::Acp(AcpFlavor::Kiro) => "Kiro",
@@ -156,6 +164,7 @@ impl EngineKind {
             "codex" => Some(Self::Codex),
             "grok" => Some(Self::GROK),
             "agy" => Some(Self::AGY),
+            "gemini" => Some(Self::GEMINI),
             "opencode" => Some(Self::OPENCODE),
             "cursor" => Some(Self::CURSOR),
             "kiro" => Some(Self::KIRO),

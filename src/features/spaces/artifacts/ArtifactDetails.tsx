@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
 import {
   ActivityItem,
+  ArtifactHtmlPreview,
   CodeText,
   LibraryVisualPreview,
   ListRow,
@@ -24,6 +25,7 @@ import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { announceArtifact } from "./artifact_events";
 import {
   artifactKind,
+  htmlArtifact,
   artifactVisualKind,
   artifactKindIcons,
   artifactTypeLabel,
@@ -81,14 +83,32 @@ function ArtifactPreview({
         )}
       </div>
     );
-  return <ArtifactContentPreview artifact={artifact} version={version} />;
+  if (shown && htmlArtifact(artifact) && shown.size > 1024 * 1024)
+    return (
+      <Text tone="muted" wrap>
+        Download this file to read it. HTML previews support files up to 1 MB.
+      </Text>
+    );
+  return (
+    <ArtifactContentPreview
+      key={JSON.stringify([artifact.space_id, artifact.id, version])}
+      artifact={artifact}
+      version={version}
+    />
+  );
 }
 
 function ArtifactContentPreview(props: { artifact: Artifact; version: number }) {
   const { artifact, version } = props;
   const kind = artifactKind(artifact);
   const asText = textKinds.has(kind);
-  const content = useArtifactContent(artifact.space_id, artifact.id, version, asText);
+  const html = htmlArtifact(artifact);
+  const content = useArtifactContent(
+    artifact.space_id,
+    artifact.id,
+    version,
+    html ? "html" : asText,
+  );
   if (!previewKinds.has(kind))
     return (
       <div className="grid h-40 place-items-center">
@@ -118,12 +138,19 @@ function ArtifactContentPreview(props: { artifact: Artifact; version: number }) 
     );
   if (kind === "video") return <video src={content.url} controls className="max-h-80 w-full" />;
   if (kind === "audio") return <audio src={content.url} controls className="w-full" />;
+  if (html && content.text === undefined)
+    return (
+      <Text tone="muted" wrap>
+        Download this file to read it. HTML previews support files up to 1 MB.
+      </Text>
+    );
   if (content.text === undefined)
     return (
       <div className="grid h-40 place-items-center">
         <PlaceholderIcon icon={artifactKindIcons[kind]} />
       </div>
     );
+  if (html) return <ArtifactHtmlPreview name={artifact.name} text={content.text} />;
   if (kind === "text")
     return (
       <Text size="meta" wrap className="max-h-80 overflow-y-auto whitespace-pre-wrap">

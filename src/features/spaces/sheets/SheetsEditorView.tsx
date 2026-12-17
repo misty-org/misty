@@ -98,13 +98,22 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
   const [round, setRound] = useState(0);
   const [liveRev, setLiveRev] = useState(0);
   const [liveBytes, setLiveBytes] = useState<Uint8Array | null>(null);
-  const { peers, broadcastBytes } = useOfficeLiveRoom(
+  const remoteBytesRef = useRef<((bytes: Uint8Array) => void | Promise<void>) | null>(null);
+  const remoteOpRef = useRef<((wire: string, rev: number) => void | Promise<void>) | null>(null);
+  const { peers, broadcastBytes, broadcastOp } = useOfficeLiveRoom(
     artifact.space_id,
     artifact.id,
     "sheets",
     (bytes) => {
+      if (remoteBytesRef.current) {
+        void remoteBytesRef.current(bytes);
+        return;
+      }
       setLiveBytes(bytes);
       setLiveRev((value) => value + 1);
+    },
+    (wire, seq) => {
+      void remoteOpRef.current?.(wire, seq);
     },
   );
   useEffect(() => {
@@ -115,7 +124,15 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
   latest.current = artifact;
   const saveRef = useRef<(() => void) | null>(null);
   const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        window.clearTimeout(timer.current);
+        saveRef.current?.();
+      }
+    },
+    [],
+  );
 
   const host = useMemo<SheetsHost | null>(() => {
     if (loaded.state !== "ready") return null;
@@ -124,9 +141,21 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
       bindSave: (save) => {
         saveRef.current = save;
       },
+      bindRemoteBytes: (apply) => {
+        remoteBytesRef.current = apply;
+      },
+      bindRemoteOp: (apply) => {
+        remoteOpRef.current = apply;
+      },
+      emitCollabOp: (wire) => {
+        void broadcastOp(wire);
+      },
       changed: () => {
         window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => saveRef.current?.(), SAVE_AFTER_MS);
+        timer.current = window.setTimeout(() => {
+          timer.current = 0;
+          saveRef.current?.();
+        }, SAVE_AFTER_MS);
       },
       save: async ({ bytes, mimeType }) => {
         try {
@@ -150,7 +179,7 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
         }
       },
     };
-  }, [loaded, liveBytes, broadcastBytes]);
+  }, [loaded, liveBytes, broadcastBytes, broadcastOp]);
 
   if (loaded.state !== "ready" || !host) {
     return (

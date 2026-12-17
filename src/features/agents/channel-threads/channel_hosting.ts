@@ -145,6 +145,7 @@ export const useChannelDevicesStore = create<ChannelDevicesState>((set, get) => 
 
 export interface HostedRunInfo {
   threadId: string;
+  promptId?: string;
   channelId: string;
   spaceId: string;
   requesterUserId: string;

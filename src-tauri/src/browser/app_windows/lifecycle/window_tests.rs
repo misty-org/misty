@@ -5,13 +5,7 @@ use tauri::Listener;
 
 use super::*;
 
-static SERIAL: StdMutex<()> = StdMutex::new(());
-
-fn serial() -> std::sync::MutexGuard<'static, ()> {
-    SERIAL
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
+use crate::browser::app_windows::serial_windows as serial;
 
 fn app() -> tauri::App<MockRuntime> {
     let mut context = tauri::test::mock_context(tauri::test::noop_assets());
@@ -273,4 +267,98 @@ fn the_host_moves_to_the_next_window_when_it_closes() {
     for (label, _) in windows_of(&key) {
         note_closed(handle, &label, &key);
     }
+}
+
+struct ScopeGuard(String);
+impl ScopeGuard {
+    fn enter(scope: &str) -> Self {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let reset = Self(current_scope());
+        set_scope(scope);
+        reset
+    }
+}
+impl Drop for ScopeGuard {
+    fn drop(&mut self) {
+        set_scope(&self.0);
+    }
+}
+
+#[test]
+fn thread_popout_binds_origin_once_and_rejects_changed_windows() {
+    let _serial = serial();
+    let app = app();
+    let handle = app.handle();
+    let _scope = ScopeGuard::enter("https://thread-popout.test.invalid|me");
+    let url = url::Url::parse("https://thread-popout.test.invalid").unwrap();
+    crate::account::session::sign_in_for_tests(&url, "me");
+    let key = new_profile("Scoped thread");
+    open_profile_window(handle, &key).unwrap();
+    let (source, window) = windows_of(&key).remove(0);
+    set_window_space(&source, Some("space".into()));
+    let request =
+        |caller: &str, id: &str, returning: bool, account: &str, space: &str, thread: &str| {
+            let body = serde_json::json!({
+                "windowId":id,"ticket":"opaque-ticket","returning":returning,
+                "route":{"profile":key,"account":account,"spaceId":space,"projectId":"project",
+                         "agentId":"agent","channelId":"channel","threadId":thread}
+            });
+            thread_window::request(handle, caller, serde_json::from_value(body).unwrap())
+        };
+    for (id, account, space, thread) in [
+        ("other", "me", "space", "thread"),
+        (&*window.window_id, "other", "space", "thread"),
+        (&*window.window_id, "me", "other", "thread"),
+        (&*window.window_id, "me", "space", "../secret"),
+    ] {
+        assert!(request(&source, id, false, account, space, thread).is_err());
+    }
+    assert_eq!(windows_of(&key).len(), 1);
+    request(&source, &window.window_id, false, "me", "space", "thread").unwrap();
+    let (child, opened) = windows_of(&key)
+        .into_iter()
+        .find(|(label, _)| *label != source)
+        .unwrap();
+    assert_ne!(opened.window_id, window.window_id);
+    assert_eq!(opened.space.as_deref(), Some("space"));
+    assert!(thread_window::take(&source).is_none());
+    assert!(thread_window::take(&child).is_some());
+    assert!(thread_window::take(&child).is_none());
+    assert!(request(&child, &opened.window_id, true, "me", "space", "different").is_err());
+    request(&child, &opened.window_id, true, "me", "space", "thread").unwrap();
+    set_window_space(&source, Some("other".into()));
+    set_window_space(&source, Some("space".into()));
+    assert!(request(&child, &opened.window_id, true, "me", "space", "thread").is_err());
+    note_closed(handle, &child, &key);
+    note_closed(handle, &source, &key);
+}
+
+#[test]
+fn thread_popout_never_accepts_content_or_unverified_accounts() {
+    let _serial = serial();
+    let mut body = serde_json::json!({
+         "windowId":"window","ticket":"ticket","returning":false,
+         "route":{"profile":"profile","account":"unverified","spaceId":"space","projectId":"project",
+         "agentId":"agent","channelId":"channel","threadId":"thread"}
+    });
+    let app = app();
+    let _scope = ScopeGuard::enter("https://thread-popout-signed-out.test.invalid|unverified");
+    let label = new_label();
+    set_current(
+        &label,
+        WindowState {
+            window_id: "window".into(),
+            profile: "profile".into(),
+            space: Some("space".into()),
+        },
+    );
+    assert!(thread_window::request(
+        app.handle(),
+        &label,
+        serde_json::from_value(body.clone()).unwrap()
+    )
+    .is_err());
+    forget_current(&label);
+    body["route"]["prompt"] = serde_json::json!("unsent draft");
+    assert!(serde_json::from_value::<thread_window::ThreadWindowRequest>(body).is_err());
 }

@@ -69,3 +69,46 @@ describe("My Library", () => {
     });
   });
 });
+
+describe("timed Library grants", () => {
+  beforeEach(() => vi.clearAllMocks());
+  it.each([3600, 86400, 604800, 2592000])(
+    "creates a bounded grant for %d seconds without using the legacy endpoint",
+    async (ttl) => {
+      await libraryAPI.grant("a/b", " @ana ", 0, ttl);
+      expect(api.request).toHaveBeenCalledExactlyOnceWith(
+        "/library/personal/a%2Fb/grants/expiring",
+        {
+          method: "POST",
+          body: JSON.stringify({ username: "ana", pinned_version: 0, ttl_seconds: ttl }),
+        },
+      );
+    },
+  );
+  it("does not silently grant permanent access when a server lacks expiring grants", async () => {
+    api.request.mockRejectedValueOnce(Error("unsupported"));
+    await expect(libraryAPI.grant("doc", "@ana", 3, 3600)).rejects.toThrow("unsupported");
+    expect(api.request).toHaveBeenCalledExactlyOnceWith("/library/personal/doc/grants/expiring", {
+      method: "POST",
+      body: JSON.stringify({ username: "ana", pinned_version: 3, ttl_seconds: 3600 }),
+    });
+  });
+  it("updates expiry separately from revocation, and only passes zero for an explicit removal", async () => {
+    await libraryAPI.grantExpiry("id/1", 3600);
+    await libraryAPI.grantExpiry("id/1", 0);
+    expect(api.request.mock.calls).toEqual(
+      [3600, 0].map((ttl_seconds) => [
+        "/library/grants/id%2F1",
+        { method: "PATCH", body: JSON.stringify({ ttl_seconds }) },
+      ]),
+    );
+  });
+  it.each([-1, 1, 3601, Number.NaN, Infinity])(
+    "rejects unsupported durations before sharing",
+    (ttl) => {
+      expect(() => libraryAPI.grant("f", "@ana", 0, ttl)).toThrow();
+      expect(() => libraryAPI.grantExpiry("id", ttl)).toThrow();
+      expect(api.request).not.toHaveBeenCalled();
+    },
+  );
+});

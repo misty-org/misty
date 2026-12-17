@@ -15,6 +15,7 @@ pub(crate) struct RunFacts {
     pub(crate) planning: bool,
     pub(crate) person_prompt: String,
     pub(crate) parent_run_id: String,
+    pub(crate) nested_worker_max_depth: Option<usize>,
     pub(crate) engine: bool,
     pub(crate) allowed_tools: Vec<String>,
     pub(crate) computer_use: bool,
@@ -49,6 +50,11 @@ impl RunFacts {
                 text("prompt")
             },
             parent_run_id: text("parent_run_id"),
+            // Set by the local desktop when launching the CLI, never by a tool argument.
+            nested_worker_max_depth: body["engine"]["nested_worker_max_depth"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .filter(|n| *n > 0),
             conversation_id: text("conversation_id"),
             engine: body["engine"]["id"]
                 .as_str()
@@ -232,6 +238,9 @@ pub(crate) const COMPUTER_READS: &[&str] = &[
     "computer.list_displays",
     "computer.get_app_state",
     "computer.wait",
+    "computer.annotate",
+    "computer.clear_annotations",
+    "computer.say",
 ];
 
 pub(crate) const COMPUTER_ACTS: &[&str] = &[
@@ -246,6 +255,7 @@ pub(crate) const COMPUTER_ACTS: &[&str] = &[
     "computer.press_key",
     "computer.press_element",
     "computer.set_element_value",
+    "computer.open_app",
     "computer.sequence",
 ];
 
@@ -354,7 +364,7 @@ fn private_address_refusal(facts: &RunFacts, url: &str) -> Option<Decision> {
 }
 
 fn skill_of(name: &str, input: &Value) -> Option<&'static str> {
-    let action = text(input, "action");
+    let action = crate::engines::domain_router::sdk_action(input);
     match name.strip_prefix("app.misty.") {
         Some("docs" | "canvas") => Some("docs"),
         Some("sheets") => Some("sheets"),
@@ -400,6 +410,23 @@ fn hub_decision(facts: &RunFacts, name: &str, input: &Value) -> Option<Decision>
     })
 }
 
+pub(crate) fn sdk_offered(facts: &RunFacts, domain: &str, action: &str) -> bool {
+    let name = crate::engines::domain_router::internal_name(domain);
+    allowed_by_list(facts, &name)
+        && hub_decision(facts, &name, &serde_json::json!({ "action": action })).is_none()
+}
+
+pub(crate) fn orchestration_offered(facts: &RunFacts, action: &str) -> bool {
+    let Some(schema) = crate::engines::domain_router::orchestration_schema(action) else {
+        return false;
+    };
+    allowed_by_list(facts, "agent.orchestration")
+        && (facts.parent_run_id.is_empty() || schema["worker"] == true)
+        && (!facts.planning || schema["read"] == true)
+        && (!matches!(action, "worker-start" | "dispatch") || allowed_by_list(facts, "agent.delegate"))
+        && (action != "worker-stop" || allowed_by_list(facts, "agent.stop"))
+}
+
 pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
     if !allowed_by_list(facts, name) {
         return Decision::Refuse {
@@ -410,9 +437,85 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
     if let Some(decision) = hub_decision(facts, name, input) {
         return decision;
     }
+    if name == "agent.orchestration" {
+        let action = crate::engines::domain_router::sdk_action(input);
+        if !orchestration_offered(facts, action) {
+            return Decision::Refuse {
+                code: "orchestration_not_allowed",
+                message: "This coordination action is unavailable in this run.".into(),
+            };
+        }
+        return match action {
+            "send" if input["followUp"] == true => {
+                if !orchestration_offered(facts, "worker-start") {
+                    return Decision::Refuse {
+                        code: "orchestration_not_allowed",
+                        message: "Only a coordinator with delegation can request a follow-up.".into(),
+                    };
+                }
+                match decide(facts, taint, "agent.delegate", input) {
+                    Decision::Run => ask("Send a follow-up? A finished worker will start a new local session with its earlier answer."),
+                    decision => decision,
+                }
+            }
+            "worker-stop" => ask("Stop this run's delegated worker?"),
+            "worker-abandon" => ask("Abandon this assignment? Its local worker may continue running."),
+            "reset" => ask("Clear the selected local coordination records from this run?"),
+            "dispatch" | "worker-start" if input.get("repo").is_some() || input.get("baseBranch").is_some() => {
+                let Ok(Some(target)) = super::worker_target::Selection::requested(input) else {
+                    return Decision::Refuse { code: "invalid_worktree", message: super::worker_target::INVALID.into() };
+                };
+                if input["browser"] == true {
+                    return Decision::Refuse { code: "invalid_worktree", message: "Disable the browser for a detached checkout.".into() };
+                }
+                match decide(facts, taint, "agent.delegate", input) {
+                    denied @ Decision::Refuse { .. } => denied,
+                    _ => ask(&target.prompt()),
+                }
+            }
+            "dispatch" | "worker-start" if input.get("worktree").is_some() => {
+                if !matches!(input["worktree"].as_str(), Some("new-child" | "new-top-level")) || input["browser"] == true {
+                    return Decision::Refuse {
+                        code: "invalid_worktree",
+                        message: "Use new-child or new-top-level with browser disabled for a detached checkout.".into(),
+                    };
+                }
+                match decide(facts, taint, "agent.delegate", input) {
+                    denied @ Decision::Refuse { .. } => denied,
+                    _ if input["worktree"] == "new-top-level" => ask("Start a supervised worker in a top-level worktree? It starts at the parent repository's base commit and stays on this computer."),
+                    _ => ask("Start a supervised worker in a separate local checkout? It starts at the parent repository's base commit and leaves a worktree on this computer."),
+                }
+            }
+            "dispatch" | "worker-start" => decide(facts, taint, "agent.delegate", input),
+            _ => Decision::Run,
+        };
+    }
+    if name == "agent.delegate" && !facts.parent_run_id.is_empty() {
+        // Only a direct scoped delegation, never the coordinator's wider
+        // dispatch or lifecycle powers. Even auto mode requires a decision.
+        if facts.planning || !facts.engine || facts.computer_use || input["browser"] != false
+            || !input["tasks"].as_array().is_some_and(|tasks| {
+                (1..=3).contains(&tasks.len()) && tasks.iter().all(|t| t.is_object() && t.get("worktree").is_none())
+            }) {
+            return Decision::Refuse {
+                code: "nested_worker_not_allowed",
+                message: "Nested workers require local acting mode and browser false without a new checkout.".into(),
+            };
+        }
+        return ask("Allow this worker to start local helpers for the listed tasks?");
+    }
+    if name == "agent.stop" {
+        if facts.planning || !facts.parent_run_id.is_empty() {
+            return Decision::Refuse {
+                code: "stop_not_allowed",
+                message: "Only an acting parent may stop its own delegated task.".into(),
+            };
+        }
+        return ask("Stop this run's delegated task?");
+    }
     if let Some(domain) = name.strip_prefix("app.misty.") {
         use crate::engines::domain_router::{action_safety, ActionSafety};
-        let action = text(input, "action");
+        let action = crate::engines::domain_router::sdk_action(input);
         match action_safety(domain, action) {
             ActionSafety::Read => return Decision::Run,
             ActionSafety::Write => {

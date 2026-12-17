@@ -6,7 +6,7 @@ import {
   trafficLightRestY,
 } from "@/native";
 import { useWindowDockingLayout } from "@/features/app-windows";
-import { dockingMetrics } from "./docking_geometry";
+import { dockingMetrics, windowToolbarCenter } from "./docking_geometry";
 import { uiPx } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -38,17 +38,7 @@ export function useWindowStyleSetup() {
     let disposed = false;
     const configureWindow = async () => {
       const shell = document.querySelector<HTMLElement>(".misty-docking-frame");
-      const drawerButton =
-        tabs === "left" ? shell?.querySelector<HTMLElement>(".misty-sidebar-head button") : null;
-      const shellBounds = shell?.getBoundingClientRect();
-      const scale = shell?.offsetHeight
-        ? (shellBounds?.height ?? shell.offsetHeight) / shell.offsetHeight
-        : 1;
-      const drawerButtonBounds = drawerButton?.getBoundingClientRect();
-      const drawerButtonCenter =
-        shellBounds && drawerButtonBounds
-          ? (drawerButtonBounds.top + drawerButtonBounds.height / 2 - shellBounds.top) / scale
-          : null;
+      const drawerButtonCenter = tabs === "left" ? windowToolbarCenter(shell) : null;
       const verticalDrawerOffset =
         drawerButtonCenter !== null ? drawerButtonCenter - trafficLightRestY : sideTabInset;
       const verticalOffset =

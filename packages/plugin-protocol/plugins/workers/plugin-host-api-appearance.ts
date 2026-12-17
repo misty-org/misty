@@ -1,0 +1,1 @@
+export const PLUGIN_APPEARANCE_SINCE = '1.4.251'

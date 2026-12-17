@@ -84,6 +84,8 @@ it("shows existing Everyone messages when opening Misty without a conversation s
   );
   expect(ui.getByRole("heading", { name: "general" })).toBeTruthy();
   expect(ui.getByText("Our earlier Space conversation")).toBeTruthy();
+  const chat = ui.container.querySelector('[data-panel-id="chat"]');
+  expect(Number(chat?.getAttribute("data-panel-size"))).toBe(100);
   expect(ui.queryByText("No Misty conversations yet")).toBeNull();
   expect(conversations).not.toHaveBeenCalled();
   fireEvent.click(ui.getByRole("button", { name: "Request delete" }));

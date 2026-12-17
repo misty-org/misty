@@ -36,6 +36,7 @@ export function ShortcutRuntime(): null {
       }),
       listen<ForwardedShortcutEvent>("misty://browser-shortcut", (event) => {
         const forwarded = event.payload;
+        if (disposed || !forwarded.id) return;
         dispatchShortcutEvent(
           new KeyboardEvent("keydown", {
             key: forwarded.key,
@@ -48,6 +49,7 @@ export function ShortcutRuntime(): null {
             cancelable: true,
           }),
           forwarded.editable,
+          forwarded.id,
         );
       }),
     ]).then((next) => {

@@ -13,6 +13,7 @@ import {
 import { requestOpenProjects } from "@/shared/lib/open_projects";
 import { requestNewSpace } from "@/shared/lib/new_space";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
+import { useAgentAccountId } from "./agent_account";
 
 interface AgentProject {
   id: string;
@@ -22,37 +23,38 @@ interface AgentProject {
 
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-const projectsCache = new Map<string, AgentProject[]>();
+const noProject = "__no_project__";
 
 export function useAgentProjects(spaceId: string) {
-  const [projects, setProjects] = useState<AgentProject[] | undefined>(() =>
-    spaceId ? projectsCache.get(spaceId) : undefined,
-  );
-  const [error, setError] = useState("");
+  const account = useAgentAccountId();
+  const scope = JSON.stringify([account, spaceId]);
+  const [result, setResult] = useState<{
+    scope: string;
+    projects?: AgentProject[];
+    error?: string;
+  }>();
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!spaceId) return;
-    const cached = projectsCache.get(spaceId);
-    if (cached) setProjects(cached);
     let live = true;
-    setError("");
+    setResult(undefined);
     spacesGateway
       .get()
       .spaceRequest<{ projects: AgentProject[] }>(`/spaces/${encodeURIComponent(spaceId)}/projects`)
       .then((found) => {
         const active = found.projects.filter((project) => !project.archived_at);
-        projectsCache.set(spaceId, active);
-        if (live) setProjects(active);
+        if (live) setResult({ scope, projects: active });
       })
       .catch((reason) => {
-        if (live && !projectsCache.has(spaceId)) setError(message(reason));
+        if (live) setResult({ scope, error: message(reason) });
       });
     return () => {
       live = false;
     };
-  }, [spaceId, tick]);
+  }, [spaceId, tick, scope]);
   const retry = useCallback(() => setTick((now) => now + 1), []);
-  return { projects, error, retry };
+  const current = result?.scope === scope ? result : undefined;
+  return { projects: current?.projects, error: current?.error ?? "", retry };
 }
 
 export function NoSpaceForAgent(props: { onNewSpace(): void }) {
@@ -79,10 +81,6 @@ export function AgentProjectField(props: {
 }) {
   const { projects, error, retry } = useAgentProjects(props.spaceId);
   const { value, onChange } = props;
-  useEffect(() => {
-    const first = projects?.[0];
-    if (projects && first && !projects.some((project) => project.id === value)) onChange(first.id);
-  }, [projects, value, onChange]);
   if (!props.spaceId) return <NoSpaceForAgent onNewSpace={props.onNewProject} />;
   if (error)
     return (
@@ -91,8 +89,9 @@ export function AgentProjectField(props: {
   if (!projects) return <PaneLoading row label="Loading projects" />;
   if (!projects.length)
     return (
-      <Field label="Project">
+      <Field label="Project (optional)">
         <Button
+          aria-label="New project"
           variant="secondary"
           onClick={() => {
             props.onNewProject();
@@ -104,12 +103,16 @@ export function AgentProjectField(props: {
       </Field>
     );
   return (
-    <Field label="Project">
-      <Select value={value} onValueChange={onChange}>
+    <Field label="Project (optional)">
+      <Select
+        value={value || noProject}
+        onValueChange={(id) => onChange(id === noProject ? "" : id)}
+      >
         <SelectTrigger aria-label="Project">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
+          <SelectItem value={noProject} label="No project" />
           {projects.map((project) => (
             <SelectItem key={project.id} value={project.id} label={project.name} />
           ))}

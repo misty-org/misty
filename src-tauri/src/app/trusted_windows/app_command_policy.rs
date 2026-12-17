@@ -4,6 +4,16 @@ pub fn allows(label: &str) -> bool {
     app_windows::is_app_window(label)
 }
 
+pub fn allows_command(label: &str, command: &str) -> bool {
+    if allows(label) {
+        return true;
+    }
+    matches!(
+        label,
+        "misty-desktop-copilot" | "misty-computer-annotations"
+    ) && (command.starts_with("computer_use_") || command.starts_with("voice_whisper_server_"))
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::{BTreeMap, BTreeSet};
@@ -16,10 +26,11 @@ mod tests {
         include_str!("../handlers.rs"),
         include_str!("../handlers/more_commands.rs"),
     ];
-    const CAPABILITIES: [&str; 3] = [
+    const CAPABILITIES: [&str; 4] = [
         include_str!("../../../capabilities/default.json"),
         include_str!("../../../capabilities/person-window-actions.json"),
         include_str!("../../../capabilities/web_api.json"),
+        include_str!("../../../capabilities/plugin_bridge.json"),
     ];
 
     fn capability(identifier: &str) -> serde_json::Value {
@@ -126,6 +137,36 @@ mod tests {
         ] {
             assert!(!allows(label), "{label}");
         }
+        assert!(allows_command("misty-desktop-copilot", "computer_use_copilot_run"));
+        assert!(allows_command("misty-desktop-copilot", "voice_whisper_server_status"));
+        assert!(allows_command("misty-computer-annotations", "computer_use_annotations_snapshot"));
+        assert!(!allows_command("misty-desktop-copilot", "device_shell_job"));
+        assert!(!allows_command("misty-desktop-copilot", "files_read_bytes"));
+        assert!(!allows_command("misty-browser-a", "computer_use_copilot_run"));
+        assert!(!allows("misty-plugin-abc"));
+        assert!(!allows_command("misty-plugin-abc", "device_shell_job"));
+        assert!(!allows_command("misty-plugin-abc", "files_read_bytes"));
+        assert!(!allows_command("misty-plugin-abc", "plugin_frame_open"));
+    }
+
+    #[test]
+    fn private_browser_profiles_are_for_person_windows_only() {
+        let command = "browser_private_profiles";
+        assert!(commands_for("person-window-actions").contains(command));
+        assert!(!commands_for("web-api-pages").contains(command));
+        for label in ["misty-browser-a","misty-desktop-copilot","misty-computer-annotations"] {
+            assert!(!allows_command(label,command));
+        }
+    }
+
+    #[test]
+    fn element_picker_is_only_for_person_windows() {
+        let command = "browser_webview_pick_element";
+        assert!(commands_for("person-window-actions").contains(command));
+        assert!(!commands_for("web-api-pages").contains(command));
+        for label in ["misty-browser-a","misty-desktop-copilot", "misty-computer-annotations"] {
+            assert!(!allows_command(label, command));
+        }
     }
 
     #[test]
@@ -152,6 +193,17 @@ mod tests {
                 assert_eq!(
                     capability["remote"]["urls"],
                     serde_json::json!(["https://*:*", "http://*:*"])
+                );
+                continue;
+            }
+            if name == "plugin-bridge" {
+                assert_eq!(
+                    capability["permissions"],
+                    serde_json::json!(["plugin-bridge:default"])
+                );
+                assert_eq!(
+                    capability["webviews"],
+                    serde_json::json!(["misty-plugin-*"])
                 );
                 continue;
             }

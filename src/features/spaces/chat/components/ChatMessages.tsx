@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode, RefObject, UIEventHandler } from "react";
+import type { FormEvent, ReactNode, Ref, RefObject, UIEventHandler } from "react";
 import type { SpaceMessage, SpaceNode } from "@/features/spaces/api/dto/entities";
 
 export type SpaceChatStarter = "mention" | "files" | "space";
@@ -19,7 +19,7 @@ export interface SpaceChatMessagesProps {
   nodes: SpaceNode[];
   spaceId: string;
   endRef: RefObject<HTMLDivElement | null>;
-  scrollRef: RefObject<HTMLDivElement | null>;
+  scrollRef: Ref<HTMLDivElement>;
   onScroll: UIEventHandler<HTMLDivElement>;
   hasOlderMessages?: boolean;
   onJumpToMessage?: (messageId: string) => void;

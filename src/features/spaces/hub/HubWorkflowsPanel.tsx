@@ -1,11 +1,11 @@
 import { agentThreadPath } from "@/features/agents";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { HubAutomation } from "./HubAutomation";
-import { Clock, Workflow } from "lucide-react";
+import { Clock, History, Workflow } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@misty/ui";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-type TabId = "workflows" | "schedules";
+type TabId = "workflows" | "schedules" | "runs";
 
 export function HubWorkflowsPanel({
   spaceId,
@@ -26,6 +26,7 @@ export function HubWorkflowsPanel({
           [
             { id: "workflows", label: "Workflows", icon: Workflow },
             { id: "schedules", label: "Schedules", icon: Clock },
+            { id: "runs", label: "Runs", icon: History },
           ] as const
         ).map((item) => {
           const active = tab === item.id;

@@ -1,13 +1,17 @@
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { useMemberPicture } from "@/features/spaces/members/member_pictures";
+import { FriendFace } from "./FriendFace";
 import { useAccountPresence } from "@/shared/lib/account_presence";
 import {
   Button,
   ChoiceGroup,
+  DropdownMenu,
+  DropdownMenuContent,
   EmptyState,
   FramedBar,
   FramedPage,
   MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
   PersonRow,
   RowGroup,
   SearchField,
@@ -24,11 +28,19 @@ import {
   IconButton,
   Input,
   ListRow,
-  PresenceFace,
   Text,
   useConfirmDelete,
 } from "@misty/ui";
-import { Ban, Check, MessageCircle, MessageCirclePlus, UserPlus, UserMinus, X } from "lucide-react";
+import {
+  Ban,
+  Check,
+  ListFilter,
+  MessageCircle,
+  MessageCirclePlus,
+  UserPlus,
+  UserMinus,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { socialAPI, type Friend, type Friends } from "./social_api";
 import { blockPerson } from "@/features/spaces/members/blocks";
@@ -36,26 +48,7 @@ import { AddFriend } from "./AddFriend";
 import { blockConsequences } from "./block_consequences";
 import { refreshDirectory } from "./social_directory";
 
-export function FriendFace({
-  person,
-  size = "default",
-}: {
-  person: Friend;
-  size?: "default" | "lg" | "sm" | "xs";
-}) {
-  const url = useMemberPicture(person.user_id, person.avatar_version);
-  const presence = useAccountPresence((state) => state.byUser[person.user_id]);
-  const face = (
-    <ChatAvatar id={person.user_id} name={person.username} src={url ?? undefined} size={size} />
-  );
-  return presence ? (
-    <PresenceFace face={size} presence={presence}>
-      {face}
-    </PresenceFace>
-  ) : (
-    face
-  );
-}
+export { FriendFace } from "./FriendFace";
 
 type View = "online" | "all" | "requests";
 
@@ -89,6 +82,15 @@ export function People({
   const outgoing = friends.outgoing.filter(matches);
   const requests = view === "requests";
   const empty = requests ? !incoming.length && !outgoing.length : !visible.length;
+  const views: { value: View; label: string }[] = [
+    { value: "online", label: "Online" },
+    { value: "all", label: "All" },
+    {
+      value: "requests",
+      label: friends.incoming.length ? "Requests (" + friends.incoming.length + ")" : "Requests",
+    },
+  ];
+  const selectedView = views.find((item) => item.value === view)!.label;
 
   function switchView(next: View) {
     setView(next);
@@ -191,22 +193,37 @@ export function People({
                 <Text size="page" weight="semibold" className="shrink-0">
                   Friends
                 </Text>
-                <SidewaysScroll fade>
+                <div className="min-w-0 @xl:hidden">
+                  <DropdownMenu>
+                    <MenuTrigger
+                      label={"Friends view, " + selectedView}
+                      value={
+                        <>
+                          <ListFilter className="@xs:hidden" aria-hidden />
+                          <span className="hidden @xs:inline">{selectedView}</span>
+                        </>
+                      }
+                      className="max-w-full gap-1"
+                    />
+                    <DropdownMenuContent align="start">
+                      <MenuRadioGroup
+                        value={view}
+                        onValueChange={(value) => switchView(value as View)}
+                      >
+                        {views.map((option) => (
+                          <MenuRadioItem key={option.value} {...option} />
+                        ))}
+                      </MenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <SidewaysScroll fade className="hidden @xl:flex">
                   <ChoiceGroup<View>
                     label="Friends view"
                     track="bare"
                     value={view}
                     onChange={switchView}
-                    options={[
-                      { value: "online", label: "Online" },
-                      { value: "all", label: "All" },
-                      {
-                        value: "requests",
-                        label: friends.incoming.length
-                          ? "Requests (" + friends.incoming.length + ")"
-                          : "Requests",
-                      },
-                    ]}
+                    options={views}
                   />
                 </SidewaysScroll>
                 <div className="hidden shrink-0 @md:block">
@@ -241,10 +258,10 @@ export function People({
           content: (
             <aside
               className="flex h-full flex-col gap-3 overflow-y-auto p-4"
-              aria-label="Active Now"
+              aria-label="Active now"
             >
               <Text size="title" weight="semibold">
-                Active Now
+                Active now
               </Text>
               {active.length ? (
                 active.map((person) => (
@@ -269,6 +286,7 @@ export function People({
         <div className="flex h-full min-h-0 flex-col gap-4 px-4 pt-3">
           <SearchField
             framed
+            findScope="page"
             aria-label={requests ? "Search requests" : "Search friends"}
             placeholder={requests ? "Search requests" : "Search friends"}
             value={query}
@@ -371,9 +389,14 @@ export function StartGroup({
   close: () => void;
   create: (ids: string[], name: string, confirmed: boolean) => Promise<void>;
 }) {
-  const [ids, setIds] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState("");
+  const [query, setQuery] = useState("");
+  const ids = selected.filter((id) => friends.some((friend) => friend.user_id === id));
+  const search = query.trim().replace(/^@/, "").toLowerCase();
+  const visible = friends.filter((friend) => friend.username.toLowerCase().includes(search));
   const group = ids.length > 1;
+  const full = ids.length >= 23;
   return (
     <Dialog
       open
@@ -383,46 +406,74 @@ export function StartGroup({
     >
       <DialogContent layout="scroll" size="sm">
         <DialogHeader>
-          <DialogTitle>New conversation</DialogTitle>
+          <DialogTitle>{group ? "New group" : "New message"}</DialogTitle>
           <DialogDescription>
             {group
-              ? "Everyone you add now or later can see the full history, including files and reactions. Private Library links still need permission."
+              ? "New members see the full history, files and reactions. Private Library links need permission."
               : "Choose one friend, or several to make a group."}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
+        <DialogBody className="grid auto-rows-max gap-2">
+          <SearchField
+            aria-label="Search recipients"
+            placeholder="Search friends"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            disabled={busy}
+          />
           {group && (
             <Input
               aria-label="Group name"
               placeholder="Group name"
               value={title}
+              disabled={busy}
               onChange={(e) => setTitle(e.target.value)}
             />
           )}
-          {friends.map((person) => (
-            <ListRow
-              key={person.user_id}
-              leading={<FriendFace person={person} />}
-              label={person.username}
-              trailing={ids.includes(person.user_id) ? <Check aria-label="Selected" /> : null}
-              onOpen={() =>
-                setIds((prev) =>
-                  prev.includes(person.user_id)
-                    ? prev.filter((id) => id !== person.user_id)
-                    : [...prev, person.user_id],
-                )
-              }
-            />
-          ))}
+          {ids.length > 0 && (
+            <Text role="status" size="meta" tone="muted" wrap>
+              {full
+                ? "Group limit reached. Remove someone to add another friend."
+                : `${ids.length} selected`}{" "}
+              {friends
+                .filter((person) => ids.includes(person.user_id))
+                .map((person) => person.username)
+                .join(", ")}
+            </Text>
+          )}
+          {!visible.length && <Text tone="muted">No matching friends</Text>}
+          {visible.length > 0 && (
+            <RowGroup>
+              {visible.map((person) => {
+                const picked = ids.includes(person.user_id);
+                return (
+                  <ListRow
+                    key={person.user_id}
+                    leading={<FriendFace person={person} size="sm" />}
+                    label={person.username}
+                    checked={picked}
+                    disabled={busy || (!picked && full)}
+                    onOpen={() =>
+                      setSelected(
+                        picked
+                          ? ids.filter((id) => id !== person.user_id)
+                          : [...ids, person.user_id],
+                      )
+                    }
+                  />
+                );
+              })}
+            </RowGroup>
+          )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="quiet" onClick={close}>
+          <Button variant="quiet" onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button
             variant="primary"
-            disabled={busy || !ids.length || ids.length > 23}
-            onClick={() => void create(ids, title, group)}
+            disabled={busy || !ids.length}
+            onClick={() => void create(ids, group ? title : "", group)}
           >
             {group ? "Create group" : "Message"}
           </Button>

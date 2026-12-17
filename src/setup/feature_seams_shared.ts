@@ -12,10 +12,12 @@ import {
   voiceChannelPage,
   resetSpacesAccountState,
   spaceRequest,
+  spaceCan,
   nativeEditorsPort,
   spacesAPI,
   spaceChatPath,
   useSpacesStore,
+  useProjectRepositoryStore,
   useAgentPaceStore,
   projectArtifacts,
   projectNameIn,
@@ -91,6 +93,22 @@ spacesGateway.provide({
   ...artifactGateway,
   spaceRequest,
   conversations: spacesAPI.conversations,
+  personalProjectFolder({ account, profile, spaceId }, projectId) {
+    const links = useProjectRepositoryStore.getState();
+    if (!links.owns(account, spaceId, profile) || !Object.hasOwn(links.byProjectId, projectId))
+      return;
+    return { folder: links.byProjectId[projectId], generation: links.generation };
+  },
+  canCreatePrivateChannel: (spaceId) => {
+    const { spaces, referenceOnly } = useSpacesStore.getState();
+    return (
+      !referenceOnly &&
+      spaceCan(
+        spaces.find((space) => space.id === spaceId),
+        "channels.create_single",
+      )
+    );
+  },
   createConversation: spacesAPI.createConversation,
   chatPath: spaceChatPath,
   store: useSpacesStore,

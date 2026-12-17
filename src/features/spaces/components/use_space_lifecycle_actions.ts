@@ -24,7 +24,8 @@ export function useSpaceLifecycleActions(spaceId: string) {
   const canLeave = !isOwner && canManageSpaceLifecycle(space, "leave");
   const canDelete = isOwner && canManageSpaceLifecycle(space, "delete");
   const openFallbackSpace = () => {
-    const fallback = useSpacesStore.getState().spaces.find((item) => item.id !== spaceId);
+    const remaining = useSpacesStore.getState().spaces.filter((item) => item.id !== spaceId);
+    const fallback = remaining.find((item) => item.is_personal) ?? remaining[0];
     navigate(fallback ? defaultSpaceRoute(fallback.id) : "/spaces", {
       replace: true,
       state: {

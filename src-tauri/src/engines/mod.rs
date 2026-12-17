@@ -43,6 +43,7 @@ mod fake_acp;
 pub mod folder_grant;
 pub(crate) mod gate_policy;
 pub(crate) mod hosted;
+pub(crate) mod gemini;
 pub mod grok;
 pub mod images;
 mod item_projection;
@@ -53,6 +54,8 @@ pub mod models;
 pub mod modes;
 pub mod plan_review;
 pub mod providers;
+pub(crate) mod secret_request;
+pub mod skill_manifest;
 pub mod skills_secrets;
 mod reader;
 pub(crate) mod recall;
@@ -68,6 +71,8 @@ pub mod support;
 #[cfg(all(test, unix))]
 mod test_support;
 pub mod thread_turns;
+#[cfg(desktop)]
+pub(crate) mod thread_workspace;
 pub(crate) mod transcripts;
 pub mod turn;
 
@@ -286,13 +291,13 @@ impl Engine for AcpEngine {
             mode("default", "Supervised", Asks, "manual"),
             mode("accept-edits", "Accept edits", Edits, "auto"),
             mode("plan", "Plan", Plans, "plan"),
-            mode("auto", "Full access", NoAsking, "bypass"),
         ];
         MODES
     }
 
+    // The generic ACP command has no provider-specific folder sandbox flag.
     fn folder_sandbox(&self) -> bool {
-        cfg!(target_os = "macos")
+        false
     }
 }
 
@@ -302,6 +307,7 @@ pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
         "codex" => Some(Box::new(codex::CodexEngine)),
         "agy" => Some(Box::new(agy::AgyEngine)),
         "grok" => Some(Box::new(grok::GrokEngine)),
+        "gemini" => Some(Box::new(gemini::GeminiEngine)),
         other => acp_core::flavor_of(other).map(|flavor| Box::new(AcpEngine(flavor)) as Box<dyn Engine>),
     }
 }
@@ -363,6 +369,13 @@ pub struct EngineInfo {
     pub installed: bool,
     pub version: Option<String>,
     pub supports_images: bool,
+    pub supports_private_attachments: bool,
+    pub supports_private_worktrees: bool,
+    pub supports_private_comparison_files: bool,
+    pub supports_worker_worktrees: bool,
+    pub supports_top_level_worker_worktrees: bool,
+    pub supports_worker_repository_selection: bool,
+    pub supports_private_scratch: bool,
     pub supports_mcp: bool,
     pub supports_effort: bool,
     pub supports_web_search: bool,
@@ -509,6 +522,14 @@ fn list_engines_blocking() -> Vec<(EngineInfo, String)> {
                 installed,
                 version: None,
                 supports_images: engine.supports_images(),
+                supports_private_attachments: run_prompt::supports_private_attachments(id),
+                supports_private_scratch: cfg!(desktop) && run_prompt::supports_private_attachments(id),
+                supports_private_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
+                supports_private_comparison_files: cfg!(desktop)
+                    && run_prompt::supports_private_attachments(id),
+                supports_worker_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
+                supports_top_level_worker_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
+                supports_worker_repository_selection: cfg!(desktop) && matches!(*id, "codex" | "claude"),
                 supports_mcp: engine.supports_mcp(),
                 supports_effort: engine.supports_effort(),
                 supports_web_search: engine.supports_web_search(),
@@ -526,6 +547,7 @@ pub fn engine_name(id: &str) -> &'static str {
         "codex" => "Codex",
         "agy" => "Antigravity",
         "grok" => "Grok CLI",
+        "gemini" => "Gemini CLI",
         "opencode" => "OpenCode",
         "cursor" => "Cursor",
         "kiro" => "Kiro",
@@ -751,7 +773,7 @@ fn prepare_launch(
                 .as_ref()
                 .and_then(|p| crate::config::provider_files::channel_field(engine, p, "model"))
         })
-        .or_else(|| settings.default_models.get(engine).cloned())
+        .or_else(|| settings.default_models.get(engine).filter(|_| engine != "gemini").cloned())
         .filter(|m| !m.trim().is_empty());
     let model = if engine == "claude" {
         claude_channel::resolve_model(model.as_deref(), provider.as_ref(), &channel_env)
@@ -760,7 +782,7 @@ fn prepare_launch(
     };
     let effort = effort
         .filter(|e| !e.trim().is_empty())
-        .or_else(|| settings.default_efforts.get(engine).cloned())
+        .or_else(|| settings.default_efforts.get(engine).filter(|_| engine != "gemini").cloned())
         .filter(|e| !e.trim().is_empty());
     for choice in [model.as_deref(), effort.as_deref()].into_iter().flatten() {
         if !plain_choice(choice) {

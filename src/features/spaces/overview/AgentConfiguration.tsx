@@ -12,7 +12,7 @@ import {
   Monitor,
   Pencil,
   Plug,
-  Sparkles,
+  ScrollText,
   Wrench,
   X,
 } from "lucide-react";
@@ -155,7 +155,7 @@ export function AgentConfiguration({
   const engines = [...new Set([...OFFERED_ENGINES, draft.engine_id])].map((value) => ({
     value,
     label: engineLabel(value),
-    icon: hasMark("engine:" + value) ? <Mark of={"engine:" + value} size={16} /> : undefined,
+    icon: hasMark("engine:" + value) ? <Mark of={"engine:" + value} /> : undefined,
   }));
   function link(label: Panel, icon: typeof AlignLeft, value?: string | number) {
     return (
@@ -273,7 +273,7 @@ export function AgentConfiguration({
                 <ConfigurationField
                   label="Engine"
                   icon={Cpu}
-                  mark={<Mark of={"engine:" + draft.engine_id} size={16} />}
+                  mark={<Mark of={"engine:" + draft.engine_id} />}
                   value={engineLabel(draft.engine_id)}
                 />
               )}
@@ -283,7 +283,7 @@ export function AgentConfiguration({
                 value={shared?.engine_model || "Default"}
                 mark={
                   shared?.engine_model && hasMark("engine:" + draft.engine_id) ? (
-                    <Mark of={"engine:" + draft.engine_id} size={16} />
+                    <Mark of={"engine:" + draft.engine_id} />
                   ) : undefined
                 }
               />
@@ -322,7 +322,7 @@ export function AgentConfiguration({
             </ConfigurationGroup>
             <ConfigurationGroup>
               {link("Instructions", AlignLeft)}
-              {link("Skills", Sparkles, spaceId ? draft.skills.length : undefined)}
+              {link("Skills", ScrollText, spaceId ? draft.skills.length : undefined)}
               {link("Tools", Wrench, spaceId ? draft.mcp_servers.length : undefined)}
               {link("Connectors", Plug, spaceId ? draft.connectors.length : undefined)}
               {agent && link("Folders", Folder)}
@@ -401,7 +401,7 @@ export function AgentConfiguration({
                 page === "Versions" ? (
                   <ListRow
                     label={shared.agent_name}
-                    description={"Current · v" + shared.revision}
+                    description={"Current version " + shared.revision}
                   />
                 ) : (
                   <ListRow

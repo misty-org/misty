@@ -1,5 +1,5 @@
-import { Activity, Check, History, Laptop, Square, Star, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Activity, Check, Laptop, Square, Star, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Badge,
   Button,
@@ -13,19 +13,13 @@ import {
   ListRow,
   MenuItem,
   PropertyList,
-  Switch,
+  PaneLoading,
   Text,
   notify,
 } from "@misty/ui";
-import {
-  DesktopSettingsRow as Row,
-  resolveSetting,
-  useDevicePreferences,
-} from "@/features/settings";
-import {
-  readHostRemoteControlAudit,
-  setHostRemoteControl,
-} from "@/features/account/devices/host_remote_control";
+import { DesktopSettingsRow as Row } from "@/features/settings";
+import { RemoteAccessRows } from "./RemoteAccessRows";
+import type { AccountDeviceRow } from "@/features/account/api/account_types";
 import {
   computerDevicesOf,
   installRemoteControlRealtime,
@@ -35,7 +29,6 @@ import {
   type HostStatusResult,
   type HostStreamHandle,
   type HostSubscribeInitial,
-  type RemoteAuditEntry,
 } from "@/features/account/devices/remote_control";
 import {
   hostAnswerApproval,
@@ -44,68 +37,8 @@ import {
   hostSubscribe,
 } from "@/features/account/devices/host_transport";
 import { errorText } from "@/shared/lib/format";
-import { isMobileApp } from "@/shared/platform/mobile";
 
-function formatAuditTime(atMs: number): string {
-  if (!atMs) return "";
-  return new Date(atMs).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function ControlLogDialog({ open, onClose }: { open: boolean; onClose(): void }) {
-  const [entries, setEntries] = useState<RemoteAuditEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setLoading(true);
-    void readHostRemoteControlAudit(100)
-      .then((list) => setEntries(list))
-      .catch(() => setEntries([]))
-      .finally(() => setLoading(false));
-  }, [open]);
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent tone="page">
-        <DialogHeader>
-          <DialogTitle>Control log</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          {!loading && entries.length === 0 ? (
-            <EmptyState title="No remote control requests recorded on this device yet" />
-          ) : (
-            <div className="flex flex-col">
-              {entries.map((entry, index) => (
-                <ListRow
-                  key={`${entry.at_ms}-${index}`}
-                  label={`${entry.op} (${entry.outcome})`}
-                  description={entry.subject || entry.detail || entry.from_device_id}
-                  trailing={
-                    <Text size="meta" tone="muted">
-                      {formatAuditTime(entry.at_ms)}
-                    </Text>
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function LiveHostDialog({
+export function LiveHostDialog({
   hostId,
   name,
   onClose,
@@ -142,7 +75,13 @@ function LiveHostDialog({
         }
       },
       onClose: () => {
-        if (active) setStreaming(false);
+        if (!active) return;
+        active = false;
+        setStreaming(false);
+        setStatus(null);
+        setRuns([]);
+        setEngines([]);
+        setError("The connection closed. Check this computer again to see current activity.");
       },
     })
       .then((stream) => {
@@ -288,20 +227,21 @@ function LiveHostDialog({
   );
 }
 
-export function ComputersSection() {
+export function ComputersSection({
+  check,
+  listOnly = false,
+}: {
+  check?(row: AccountDeviceRow): ReactNode;
+  listOnly?: boolean;
+} = {}) {
+  const loaded = useHostsStore((state) => state.loaded);
+  const failed = useHostsStore((state) => !!state.error);
   const devices = useHostsStore((state) => state.devices);
   const activeHostId = useHostsStore((state) => state.activeHostId);
   const setActiveHost = useHostsStore((state) => state.setActiveHost);
   const load = useHostsStore((state) => state.load);
   const makeMain = useHostsStore((state) => state.makeMain);
-  const prefs = useDevicePreferences((state) => state.state);
-  const editPreference = useDevicePreferences((state) => state.edit);
-  const allowRemote = prefs ? Boolean(resolveSetting(prefs, "remote.allow_control").value) : false;
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
   const [inspecting, setInspecting] = useState<{ id: string; name: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const desktop = !isMobileApp();
 
   useEffect(() => {
     installRemoteControlRealtime();
@@ -310,129 +250,93 @@ export function ComputersSection() {
 
   const computers = computerDevicesOf(devices);
 
-  const applyRemoteControl = async (enabled: boolean) => {
-    setBusy(true);
-    try {
-      await setHostRemoteControl(enabled);
-      await editPreference("remote.allow_control", enabled);
-      setConfirmOpen(false);
-    } catch (error) {
-      notify({ message: errorText(error), tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  // Never retain the inspector for an offline, revoked or removed device.
+  const live =
+    inspecting && !failed
+      ? computers.find((row) => row.id === inspecting.id && row.online && row.remote_control)
+      : undefined;
+  useEffect(() => {
+    if (inspecting && !live) setInspecting(null);
+  }, [inspecting, live]);
   return (
     <>
-      {desktop ? (
-        <>
-          <Row
-            label="Allow control from my other devices"
-            description="Let your phone and other devices run agents and use terminals here"
-          >
-            <Switch
-              aria-label="Allow control from my other devices"
-              checked={Boolean(allowRemote)}
-              disabled={busy}
-              onCheckedChange={(next) => {
-                if (next) setConfirmOpen(true);
-                else void applyRemoteControl(false);
-              }}
-            />
-          </Row>
-          <Row
-            label="Control log"
-            description="Every remote control request received on this device"
-          >
-            <Button variant="secondary" onClick={() => setLogOpen(true)}>
-              <History />
-              View log
-            </Button>
-          </Row>
-        </>
-      ) : null}
-      {computers.map((computer) => (
+      {!listOnly && <RemoteAccessRows />}
+      {failed ? (
+        <Row label="Couldn’t refresh computers">
+          <Button variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </Row>
+      ) : !loaded ? (
+        <PaneLoading label="Reading computers" inline />
+      ) : !computers.length && listOnly ? (
         <Row
-          key={computer.id}
-          label={computer.name || "Device"}
-          description={
-            [
+          label="No connected computers"
+          description="Sign in to Misty on another supported computer to see it here."
+        >
+          {null}
+        </Row>
+      ) : null}
+      {!failed &&
+        computers.map((computer) => (
+          <Row
+            key={computer.id}
+            label={computer.name || "Device"}
+            description={[
               computer.is_main ? "Main device" : computer.platform,
               activeHostId === computer.id ? "Active remote host" : null,
             ]
               .filter(Boolean)
-              .join(", ")
-          }
-          menu={
-            <>
-              {computer.online && computer.remote_control ? (
+              .join(", ")}
+            menu={
+              <>
+                {computer.online && computer.remote_control ? (
+                  <MenuItem
+                    icon={Activity}
+                    label="Inspect live host"
+                    onSelect={() =>
+                      setInspecting({ id: computer.id, name: computer.name || "Device" })
+                    }
+                  />
+                ) : null}
+                {computer.online && computer.remote_control ? (
+                  <MenuItem
+                    icon={Laptop}
+                    label="Use as active remote host"
+                    disabled={activeHostId === computer.id}
+                    onSelect={() => {
+                      setActiveHost(computer.id);
+                      notify({ message: `Using ${computer.name || "Device"} for remote actions` });
+                    }}
+                  />
+                ) : null}
                 <MenuItem
-                  icon={Activity}
-                  label="Inspect live host"
-                  onSelect={() =>
-                    setInspecting({ id: computer.id, name: computer.name || "Device" })
-                  }
-                />
-              ) : null}
-              {computer.online && computer.remote_control ? (
-                <MenuItem
-                  icon={Laptop}
-                  label="Use as active remote host"
-                  disabled={activeHostId === computer.id}
+                  icon={computer.is_main ? Check : Star}
+                  label="Make main"
+                  disabled={computer.is_main}
                   onSelect={() => {
-                    setActiveHost(computer.id);
-                    notify({ message: `Using ${computer.name || "Device"} for remote actions` });
+                    void makeMain(computer.id).catch((error: unknown) =>
+                      notify({ message: errorText(error), tone: "error" }),
+                    );
                   }}
                 />
-              ) : null}
-              <MenuItem
-                icon={computer.is_main ? Check : Star}
-                label="Make main"
-                disabled={computer.is_main}
-                onSelect={() => {
-                  void makeMain(computer.id).catch((error: unknown) =>
-                    notify({ message: errorText(error), tone: "error" }),
-                  );
-                }}
-              />
-            </>
-          }
-        >
-          <Text size="meta" tone="muted">
-            {!computer.remote_control
-              ? "Remote control off"
-              : computer.online
-                ? "Online"
-                : "Asleep"}
-          </Text>
-        </Row>
-      ))}
-      <Dialog open={confirmOpen} onOpenChange={(next) => (next ? undefined : setConfirmOpen(false))}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>Allow control from your other devices?</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <Text as="p" size="body" tone="muted" wrap className="m-0">
-              Your phone and other devices signed in to your account can run your agents here,
-              answer approvals, use your terminals and read the folders your agents use.
+              </>
+            }
+          >
+            <Text size="meta" tone="muted">
+              {!computer.remote_control
+                ? "Remote control off"
+                : computer.online
+                  ? "Online"
+                  : "Asleep"}
             </Text>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="quiet" disabled={busy} onClick={() => setConfirmOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" disabled={busy} onClick={() => void applyRemoteControl(true)}>
-              Turn on
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <ControlLogDialog open={logOpen} onClose={() => setLogOpen(false)} />
+            {check?.(computer)}
+          </Row>
+        ))}
       <LiveHostDialog
-        hostId={inspecting?.id ?? null}
-        name={inspecting?.name ?? ""}
+        key={live?.id ?? ""}
+        hostId={live?.id ?? null}
+        name={live?.name || "Device"}
         onClose={() => setInspecting(null)}
       />
     </>

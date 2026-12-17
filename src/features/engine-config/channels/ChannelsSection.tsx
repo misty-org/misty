@@ -25,9 +25,11 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
+  Text,
   type SectionHeadingAction,
 } from "@misty/ui";
 import { EngineSetupSections } from "@/features/engine-config/engine-setup/EngineSetupSections";
+import { geminiMinimum, geminiSignIn } from "@/features/engine-config/gemini";
 import { channelsAPI } from "./api";
 import { ChannelRow } from "./ChannelRow";
 import { OFFERED_ENGINES, ENGINE_NAMES, OFFICIAL_EDITABLE_ENGINES, type EngineId } from "./engines";
@@ -105,7 +107,7 @@ function useDragOrder(cli: CliConfigState) {
 }
 
 function channelsAction(cli: CliConfigState): SectionHeadingAction | undefined {
-  if (!cli.sections || !cli.enabled) return undefined;
+  if (!cli.sections || !cli.enabled || cli.engine === "gemini") return undefined;
   const base = { label: "Add channel", icon: Plus, showLabel: true, disabled: cli.busy };
   return { ...base, onSelect: () => cli.setDialog({}) };
 }
@@ -127,12 +129,22 @@ function ChannelsRows({ cli }: { cli: CliConfigState }) {
           onCheckedChange={(on) => void cli.mutate(() => channelsAPI.setEnabled(engine, on))}
         />
       </DesktopSettingsRow>
-      {enabled ? (
+      {enabled && engine === "gemini" ? (
+        <DesktopSettingsRow
+          label={`${name}’s own config`}
+          leading={<Mark of="engine:gemini" label={name} aria-hidden />}
+          description={`Use Gemini CLI ${geminiMinimum} or newer. ${geminiSignIn}`}
+        >
+          <Text size="meta" tone="muted">
+            Supervised sessions
+          </Text>
+        </DesktopSettingsRow>
+      ) : enabled ? (
         <>
           <DesktopSettingsRow
             label={`${name}'s own config`}
             description="Its own sign-in and config files"
-            leading={<Mark of={`engine:${engine}`} size={16} label={name} aria-hidden />}
+            leading={<Mark of={`engine:${engine}`} label={name} aria-hidden />}
           >
             {OFFICIAL_EDITABLE_ENGINES.includes(engine) ? (
               <Button type="button" disabled={busy} onClick={() => cli.setOfficialEditing(true)}>
@@ -187,9 +199,11 @@ export function ChannelsSection() {
           <PaneLoading label="Reading channels" inline />
         )}
       </DesktopSettingsSection>
-      {cli.sections && cli.enabled ? <EngineSetupSections engine={engine} /> : null}
+      {cli.sections && cli.enabled && engine !== "gemini" ? (
+        <EngineSetupSections engine={engine} />
+      ) : null}
 
-      {cli.dialog ? (
+      {cli.dialog && engine !== "gemini" ? (
         <ProviderDialog
           key={editing?.id ?? "new"}
           engine={engine}
@@ -201,7 +215,7 @@ export function ChannelsSection() {
           onCancel={() => cli.setDialog(null)}
         />
       ) : null}
-      <OfficialEditDialog cli={cli} />
+      {engine !== "gemini" && <OfficialEditDialog cli={cli} />}
       <AlertDialog
         open={cli.pendingDelete != null}
         onOpenChange={(open) => (open ? undefined : cli.setPendingDelete(null))}

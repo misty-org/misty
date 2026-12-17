@@ -1,25 +1,22 @@
+import { useState } from "react";
+import { isMobileApp } from "@/shared/platform/mobile";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, ErrorState, PaneLoading, useNotice } from "@misty/ui";
 import { mcpAPI } from "./api";
 import { readonlyReasonText } from "./copy";
-import type { McpConfigEntry, McpEngineId } from "./types";
+import type { McpConfigEntry } from "./types";
 import { useMcpInventory } from "./use_mcp_inventory";
-
-const engineLabel: Record<McpEngineId, string> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  grok: "Grok",
-  agy: "Antigravity",
-};
+import { McpSecretDialog } from "./McpSecretDialog";
+import { engineLabel } from "./secret_reference";
 
 function shortTarget(entry: McpConfigEntry): string | null {
   if (entry.url) {
     try {
       return new URL(entry.url).hostname;
     } catch {
-      return entry.url;
+      return entry.transport;
     }
   }
   if (entry.command) {
@@ -40,9 +37,10 @@ function entrySummary(entry: McpConfigEntry): string {
 }
 
 export function McpServersSection() {
+  const [secret, setSecret] = useState(false);
   const native = hasTauriInternals();
   const { inventory, loading, error, reload, setEnabled, pendingId } = useMcpInventory(null);
-  const errorMessage = error ? (typeof error === "string" ? error : error.message) : "";
+  const errorMessage = error ? "Check your CLI configuration and try again." : "";
   useNotice(Boolean(errorMessage && inventory), { message: errorMessage, tone: "error" });
 
   if (!native) return null;
@@ -59,19 +57,38 @@ export function McpServersSection() {
   }
 
   const entries = (inventory?.engines ?? []).flatMap((engine) => engine.config.entries);
-  if (!entries.length) {
-    return (
-      <Row
-        label="No MCP servers configured"
-        description="Add servers in your engine's config file and they will appear here."
-      >
-        {null}
-      </Row>
-    );
-  }
-
   return (
     <>
+      {!isMobileApp() && (
+        <>
+          <Row
+            label="1Password references"
+            description="Check a vault reference or use one with a new local MCP server."
+          >
+            <Button variant="quiet" onClick={() => setSecret(true)}>
+              Set up 1Password
+            </Button>
+          </Row>
+          {secret && (
+            <McpSecretDialog
+              inventory={inventory}
+              onClose={() => setSecret(false)}
+              onAdded={() => {
+                setSecret(false);
+                void reload().catch(() => undefined);
+              }}
+            />
+          )}
+        </>
+      )}
+      {!entries.length && (
+        <Row
+          label="No MCP servers configured"
+          description="Servers added in your engine's config file also appear here."
+        >
+          {null}
+        </Row>
+      )}
       {entries.map((entry) => (
         <Row key={entry.id} label={entry.name} description={entrySummary(entry)}>
           <Button

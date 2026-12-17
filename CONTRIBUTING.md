@@ -12,6 +12,7 @@ Thanks for helping build Misty! Whether you're polishing a UI surface in `@misty
 | Path | What lives there |
 | --- | --- |
 | `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
+| `packages/sdk/` | The private `@misty/sdk` workspace supplies Space APIs, document tools and the MCP router. A root install links it automatically. |
 | `src-tauri/` | Rust Tauri 2 host, native commands, permissions/ACLs (`src-tauri/permissions/`), and worker binaries. |
 | `src-tauri/crates/web-api/` | Native web API layer for embedded browser webviews. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
@@ -28,6 +29,7 @@ Thanks for helping build Misty! Whether you're polishing a UI surface in `@misty
 ## Get started
 
 ```sh
+git clone https://github.com/misty-org/misty-ui.git
 git clone https://github.com/misty-org/misty.git
 cd misty
 npm ci
@@ -66,7 +68,8 @@ Everything visible in `misty` is built from `@misty/ui`:
 
 ```sh
 # Frontend typecheck & tests
-npx tsc --noEmit
+npm run typecheck
+npm run check:sdk
 npm test
 
 # Rust compilation & ACL policy test

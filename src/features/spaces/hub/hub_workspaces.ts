@@ -89,13 +89,13 @@ export function defaultWorkspaceState(): HubWorkspaceState {
   };
 }
 
-function storageKey(spaceId: string): string {
+export function workspaceStorageKey(spaceId: string): string {
   return `misty.hubWorkspaces.v2.${spaceId}`;
 }
 
 export function readWorkspaces(spaceId: string): HubWorkspaceState {
   try {
-    const raw = localStorage.getItem(storageKey(spaceId));
+    const raw = localStorage.getItem(workspaceStorageKey(spaceId));
     if (!raw) return defaultWorkspaceState();
     const parsed = JSON.parse(raw) as Partial<HubWorkspaceState>;
     if (!Array.isArray(parsed.workspaces) || parsed.workspaces.length === 0) {
@@ -104,9 +104,8 @@ export function readWorkspaces(spaceId: string): HubWorkspaceState {
     const workspaces: HubWorkspace[] = parsed.workspaces
       .map((ws, index) => {
         const panes: HubPaneItem[] = Array.isArray(ws?.panes)
-          ? ws.panes.filter(
-              (pane): pane is HubPaneItem =>
-                Boolean(pane && typeof pane.key === "string" && VALID_TILES.has(pane.kind)),
+          ? ws.panes.filter((pane): pane is HubPaneItem =>
+              Boolean(pane && typeof pane.key === "string" && VALID_TILES.has(pane.kind)),
             )
           : [];
         return {
@@ -115,9 +114,7 @@ export function readWorkspaces(spaceId: string): HubWorkspaceState {
             typeof ws?.name === "string" && ws.name.trim()
               ? ws.name.trim()
               : `Workspace ${index + 1}`,
-          panes: panes.length
-            ? panes
-            : [{ key: `p-terminal-${index}`, kind: "terminal" as const }],
+          panes: panes.length ? panes : [{ key: `p-terminal-${index}`, kind: "terminal" as const }],
         };
       })
       .filter((ws) => ws.panes.length > 0);
@@ -134,7 +131,7 @@ export function readWorkspaces(spaceId: string): HubWorkspaceState {
 
 export function saveWorkspaces(spaceId: string, state: HubWorkspaceState): void {
   try {
-    localStorage.setItem(storageKey(spaceId), JSON.stringify(state));
+    localStorage.setItem(workspaceStorageKey(spaceId), JSON.stringify(state));
   } catch {
     return;
   }

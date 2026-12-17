@@ -6,6 +6,7 @@ import { useMentionableAgents } from "./own_agents";
 vi.mock("@/features/agents", async () => {
   const { create: createStore } = await import("zustand");
   const usePersonalAgentsStore = createStore(() => ({
+    accountId:"acct",
     agents: [] as {
       id: string;
       name: string;

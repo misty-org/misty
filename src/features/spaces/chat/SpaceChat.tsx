@@ -4,19 +4,18 @@ import { SpaceChatHeader } from "./components/SpaceChatHeader";
 import { SpaceChatComposer } from "./composer/SpaceChatComposer";
 import { ChatStageSplit } from "./components/ChatStageSplit";
 import { ChatFind, spaceChatFindKey } from "@/features/chat-find";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { spaceCan, useMemberColors, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
+import { useChatMemberRoles } from "./hooks/use_chat_member_roles";
 import { useChatSidebarPreferences } from "./sidebar/chat_sidebar_preferences";
 import { useSpaceEveryoneUnread } from "./space_conversations_resource";
 import { useAuth, useNativeSessionStore } from "@/features/account";
 import { useSpaceChatDraft } from "./composer/use_space_chat_draft";
 import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
 import { SpaceSetupCards } from "@/features/spaces/components/SpaceSetupCards";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { spaceChatPath } from "./chat_route";
 import { DeleteMessageDialog } from "./components/ChatMessages";
-import { conversationName, isPrivateChannel } from "./sidebar/conversation_groups";
+import { conversationName } from "./sidebar/conversation_groups";
 import { SpaceChatThread } from "./components/SpaceChatThread";
 import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
 import { useChatSuggestions } from "./hooks/use_chat_suggestions";
@@ -40,7 +39,7 @@ import { chatSideColumn } from "./ChatSideColumn";
 import { useSpaceThread } from "./hooks/use_space_thread";
 import { useJumpToMessage } from "./hooks/use_jump_to_message";
 import { useFirstUnreadId } from "./hooks/use_first_unread";
-import { useChatSidePanel } from "./chat_side_panel_store";
+import { useScopedChatPanel } from "./chat_side_panel_store";
 export function SpaceChat({
   spaceId,
   spaceName,
@@ -79,7 +78,7 @@ export function SpaceChat({
   stage?: ReactNode;
   header?: ReactNode;
 }) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
   const setupUser = useNativeSessionStore((state) => state.status?.current_user ?? null);
@@ -87,14 +86,28 @@ export function SpaceChat({
   const viewShown = useWorkspaceViewShown();
   const conversationId = openConversationId ?? searchParams.get("conversation") ?? "";
   const chatRootRef = useRef<HTMLDivElement>(null);
-  const threadRootId = useChatSidePanel((panel) => panel.threadRootId);
-  const threadSnapshot = useChatSidePanel((panel) => panel.threadRoot);
-  const pinnedOpen = useChatSidePanel((panel) => panel.pinnedOpen);
-  useEffect(() => useChatSidePanel.getState().reset(), [spaceId, conversationId]);
-  const threadParam = searchParams.get("thread") ?? "";
+  const {
+    threadRootId,
+    threadRoot: threadSnapshot,
+    pinnedOpen,
+    reset,
+    openThread,
+    closeThread,
+    closePinned,
+  } = useScopedChatPanel((state) => state);
+  useEffect(() => reset(), [spaceId, conversationId, reset]);
+  const threadParam = panel ? "" : (searchParams.get("thread") ?? "");
   useEffect(() => {
-    if (threadParam) useChatSidePanel.getState().openThread(threadParam);
-  }, [spaceId, conversationId, threadParam]);
+    if (threadParam) openThread(threadParam);
+  }, [spaceId, conversationId, threadParam, openThread]);
+  const handleCloseThread = useCallback(() => {
+    closeThread();
+    if (searchParams.has("thread")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("thread");
+      setSearchParams(next, { replace: true });
+    }
+  }, [closeThread, searchParams, setSearchParams]);
   const endRef = useRef<HTMLDivElement | null>(null);
   const store = useSpaceChatStore();
   const conversationChat = useSpaceConversationChat(spaceId, conversationId);
@@ -115,18 +128,8 @@ export function SpaceChat({
     members: scope.members,
     agents: agentsHere.typing.map((entry) => entry.name),
   });
-  const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
-  const roles = useSpaceRoles(spaceId);
-  const myRoleIds = useSpacesStore(
-    (state) =>
-      state.membersBySpace[spaceId]?.find((member) => member.user_id === user?.id)?.role_ids,
-  );
-  const mentionableRoles = useMemo(() => {
-    if (space?.is_personal) return [];
-    const anyRole = space?.role === "owner" || spaceCan(space, "administrator");
-    return (roles ?? []).filter((role) => !role.is_default && (role.mentionable || anyRole));
-  }, [roles, space]);
-  const memberColors = useMemberColors(spaceId);
+  const { space, myRoleIds, mentionableRoles, memberColors, privateChannel, canManageMessages } =
+    useChatMemberRoles(spaceId, user?.id, scope.activeConversation);
   const everyoneUnread = useSpaceEveryoneUnread(spaceId);
   const preferences = useChatSidebarPreferences((state) => state.value);
   const membersShown = !space?.is_personal && !preferences.hideMembers;
@@ -137,14 +140,7 @@ export function SpaceChat({
     (conversation
       ? conversationName(conversation, user?.id)
       : space?.general_channel_name || "general");
-  const defaultRoleId = roles?.find((role) => role.is_default)?.id;
-  const privateChannel = Boolean(conversation && isPrivateChannel(conversation, defaultRoleId));
-  const canManageMessages = conversation?.permissions
-    ? conversation.permissions.includes("messages.manage") ||
-      spaceCan(space, "administrator") ||
-      space?.role === "owner"
-    : spaceCan(space, "messages.manage");
-  const chatTitle = isDirect ? channelName + " · " + (space?.name || spaceName) : channelName;
+  const chatTitle = isDirect ? channelName + " in " + (space?.name || spaceName) : channelName;
   useWorkspaceViewTitle(workspaceTabId, chatTitle);
   const firstUnreadId = useFirstUnreadId({
     spaceId,
@@ -161,6 +157,7 @@ export function SpaceChat({
     spaceId,
     conversationId,
     rootId: threadRootId,
+    viewShown: viewShown && !store.referenceOnly,
     currentUser: user ? { id: user.id, name: user.username } : undefined,
     members: scope.members,
     agents,
@@ -239,7 +236,7 @@ export function SpaceChat({
   const { targetMessageId, setJumpTargetId } = useJumpToMessage({
     spaceId,
     conversationId,
-    linked: searchParams.get("message") || "",
+    linked: panel ? "" : searchParams.get("message") || "",
     loaded: (id) => scope.messages.some((message) => message.id === id),
     historyReady,
     history,
@@ -303,6 +300,18 @@ export function SpaceChat({
       />,
     );
   const shownName = isDirect ? `@${channelName}` : `#${channelName}`;
+  const team =
+    !dm && !space?.is_personal && user && access.canWriteMessages && conversation?.kind !== "agent"
+      ? {
+          spaceId,
+          conversationId,
+          sender: user.id,
+          channelName: shownName,
+          members: scope.members,
+          roles: mentionableRoles,
+          agents,
+        }
+      : undefined;
   const hasReplies = threadState.replies.length > 0;
   const threadColumn: FramedPageColumn | null = threadRootId
     ? {
@@ -311,10 +320,11 @@ export function SpaceChat({
         width: 360,
         narrow: "cover",
         touch: "push",
-        onClose: () => useChatSidePanel.getState().closeThread(),
-        header: <ChatThreadHeader channelName={shownName} />,
+        onClose: handleCloseThread,
+        header: <ChatThreadHeader channelName={shownName} onClose={handleCloseThread} />,
         content: (
           <ChatThreadColumn
+            team={team}
             spaceId={spaceId}
             threadId={threadRootId}
             root={scope.messages.find((message) => message.id === threadRootId) ?? threadSnapshot}
@@ -351,53 +361,52 @@ export function SpaceChat({
         <SpaceSetupCards
           spaceId={spaceId}
           isOwner={access.isOwner}
-          showInvitation={!space?.is_personal && searchParams.get("created") === "1"}
+          showInvitation={!panel && !space?.is_personal && searchParams.get("created") === "1"}
           dismissible
         />
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <SpaceChatThread
-          spaceId={spaceId}
-          access={access}
-          scope={scope}
-          store={store}
-          editing={editing}
-          actions={actions}
-          suggestions={suggestions}
-          currentUserId={user?.id}
-          error={messagesError}
-          setError={conversationChat.setError}
-          loading={messagesLoading}
-          endRef={endRef}
-          scrollRef={chatScroll.scrollRef}
-          onScroll={chatScroll.onScroll}
-          hasOlderMessages={history !== "complete"}
-          onJumpToMessage={setJumpTargetId}
-          memberColors={memberColors}
-          myRoleIds={myRoleIds}
-          canManageMessages={canManageMessages}
-          firstUnreadId={firstUnreadId}
-          channel={isDirect ? undefined : { name: channelName, private: privateChannel }}
-          welcome={dm?.welcome}
-          onOpenPicker={openPicker}
-          onBeginMention={input.beginMention}
-          onReply={(id) => {
-            draft.setReplyToMessageId(id);
-            requestAnimationFrame(() => chatRootRef.current?.querySelector("textarea")?.focus());
-          }}
-          onDelete={deleting.request}
-          onReload={() => {
-            if (conversationId) conversationChat.reload();
-            else void store.loadMessages(spaceId);
-          }}
-        />
-      </div>
+      <SpaceChatThread
+        spaceId={spaceId}
+        access={access}
+        scope={scope}
+        store={store}
+        editing={editing}
+        actions={actions}
+        suggestions={suggestions}
+        currentUserId={user?.id}
+        error={messagesError}
+        setError={conversationChat.setError}
+        loading={messagesLoading}
+        endRef={endRef}
+        scrollRef={chatScroll.scrollRef}
+        onScroll={chatScroll.onScroll}
+        hasOlderMessages={history !== "complete"}
+        onJumpToMessage={setJumpTargetId}
+        memberColors={memberColors}
+        myRoleIds={myRoleIds}
+        canManageMessages={canManageMessages}
+        firstUnreadId={firstUnreadId}
+        channel={isDirect ? undefined : { name: channelName, private: privateChannel }}
+        welcome={dm?.welcome}
+        onOpenPicker={openPicker}
+        onBeginMention={input.beginMention}
+        onReply={(id) => {
+          draft.setReplyToMessageId(id);
+          requestAnimationFrame(() => chatRootRef.current?.querySelector("textarea")?.focus());
+        }}
+        onDelete={deleting.request}
+        onReload={() => {
+          if (conversationId) conversationChat.reload();
+          else void store.loadMessages(spaceId);
+        }}
+      />
 
       {dm?.readOnly ? (
         (dm.footer ?? null)
       ) : (
         <SpaceChatComposer
+          team={team}
           spaceId={spaceId}
           canWrite={access.canWriteMessages}
           canUpload={access.canUploadAttachments}
@@ -469,6 +478,7 @@ export function SpaceChat({
     dm,
     thread: threadColumn,
     pinnedOpen,
+    closePinned,
   });
   const header = (
     <SpaceChatHeader
@@ -476,7 +486,7 @@ export function SpaceChat({
       face={dm?.face}
       group={Boolean(dm?.group)}
       locked={privateChannel}
-      name={chatTitle}
+      name={channelName}
       actions={barActions}
       end={barEnd}
     />

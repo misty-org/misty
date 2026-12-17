@@ -1,13 +1,27 @@
 import {
+  Activity,
+  Archive,
   Bell,
   Cpu,
+  FileDiff,
+  FlaskConical,
+  FolderGit2,
+  GitBranch,
+  GitFork,
   Keyboard,
+  KeyRound,
+  ListTree,
+  MessagesSquare,
   Mic,
+  Network,
   Palette,
   Plug,
+  Scan,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   UserCircle,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { lazy, type ComponentType } from "react";
@@ -18,12 +32,26 @@ import type { SettingsContentProps, SettingsSection } from "./settings_types";
 type SettingsArea =
   | "profile"
   | "security"
+  | "connections"
+  | "access"
   | "general"
   | "notifications"
   | "appearance"
+  | "git"
+  | "projects"
+  | "diffs"
+  | "worktrees"
+  | "chat"
+  | "snap-shot"
+  | "labs"
+  | "threads"
+  | "archived"
   | "voice"
   | "shortcuts"
   | "engines"
+  | "maintenance"
+  | "diagnostics"
+  | "devices"
   | "agents"
   | "integrations";
 
@@ -35,12 +63,26 @@ interface SettingsAreaInfo {
 export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   profile: { label: "Profile", icon: UserCircle },
   security: { label: "Security", icon: Shield },
+  connections: { label: "Connections", icon: Network },
+  access: { label: "Access", icon: KeyRound },
   general: { label: "General", icon: SlidersHorizontal },
   notifications: { label: "Notifications", icon: Bell },
   appearance: { label: "Appearance", icon: Palette },
+  git: { label: "Git", icon: GitBranch },
+  projects: { label: "Projects", icon: FolderGit2 },
+  diffs: { label: "Diffs", icon: FileDiff },
+  worktrees: { label: "Worktrees", icon: GitFork },
+  chat: { label: "Chat", icon: MessagesSquare },
+  "snap-shot": { label: "SnapShots", icon: Scan },
+  labs: { label: "Labs", icon: FlaskConical },
+  threads: { label: "Threads", icon: ListTree },
+  archived: { label: "Archived", icon: Archive },
   voice: { label: "Voice", icon: Mic },
   shortcuts: { label: "Shortcuts", icon: Keyboard },
   engines: { label: "Engines", icon: Cpu },
+  maintenance: { label: "Maintenance", icon: Wrench },
+  diagnostics: { label: "Diagnostics", icon: Activity },
+  devices: { label: "Devices", icon: Smartphone },
   agents: { label: "Agents", icon: spaceIcons.agents },
   integrations: { label: "Apps", icon: Plug },
 };
@@ -48,12 +90,26 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
 export const settingsAreaOrder: readonly SettingsArea[] = [
   "profile",
   "security",
+  "connections",
+  "access",
   "general",
   "notifications",
   "appearance",
+  "git",
+  "projects",
+  "diffs",
+  "worktrees",
+  "chat",
+  "snap-shot",
+  "labs",
+  "threads",
+  "archived",
   "voice",
   "shortcuts",
   "engines",
+  "maintenance",
+  "diagnostics",
+  "devices",
   "agents",
   "integrations",
 ];
@@ -94,21 +150,39 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("security", "password", "Password", resource),
   section("security", "blocked", "Blocked", resource),
   section("security", "website-data", "Storage & cache"),
+  section("connections", "connections", undefined, resource),
+  section("access", "access", undefined, resource),
   section("general", "general", "Startup", { also: ["menu-bar"] }),
   section("general", "updates", "Updates"),
   section("general", "server", "Connection"),
   section("general", "network", "Network"),
-  section("general", "diagnostics", "Diagnostics"),
+  section("general", "browser", "Browser"),
+  section("general", "about", "About Misty"),
+  section("general", "open-source-licenses", "Open-source licenses"),
   section("notifications", "notifications", undefined),
   section("appearance", "appearance", "Theme"),
   section("appearance", "display", "Display", { also: ["accessibility"] }),
   section("appearance", "editor", "Editor & composer"),
+  section("git", "source-control", "Source control"),
+  section("projects", "projects", undefined, resource),
+  section("diffs", "diffs", undefined),
+  section("worktrees", "worktrees", undefined),
+  section("chat", "chat", undefined),
+  section("snap-shot", "snap-shot", undefined),
+  section("labs", "labs", undefined, { also: ["beta"] }),
+  section("threads", "threads", undefined),
+  section("archived", "archived", undefined, resource),
   section("voice", "voice-audio", "Audio"),
+  section("voice", "voice-transcription", "Transcription"),
   section("voice", "voice-video", "Video"),
   section("shortcuts", "shortcuts", undefined),
   section("engines", "models", "Default engine"),
   section("engines", "engines-clis", "Installed", resource),
   section("engines", "engines-channels", "Channels", resource),
+  section("maintenance", "maintenance", undefined),
+  section("diagnostics", "diagnostics", undefined, resource),
+  section("devices", "device-hub", undefined, resource),
+  section("agents", "agents-computer-use", "Desktop Copilot"),
   section("agents", "agents-behavior", "Behavior", { also: ["agents-screens"] }),
   section("agents", "agents-permissions", "Limits", resource),
   section("agents", "agents-approvals", "Approvals", resource),
@@ -116,7 +190,7 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("agents", "agents-lending", "Folder grants", resource),
   section("agents", "agents-versions", "Versions"),
   section("agents", "agents-sandbox", "Permissions", {
-    also: ["agents-disk", "agents-computer-use"],
+    also: ["agents-disk"],
   }),
   section("integrations", "connected-apps", "Connected apps", resource),
   section("integrations", "mcp-servers", "MCP servers", resource),

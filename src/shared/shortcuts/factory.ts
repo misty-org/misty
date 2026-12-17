@@ -12,6 +12,7 @@ interface CommandOptions {
   allowInEditable?: boolean;
   repeatable?: boolean;
   nativeMenu?: boolean;
+  desktopOnly?: boolean;
   allowShadowing?: boolean;
 }
 
@@ -39,6 +40,7 @@ export function command(
     allowInEditable: options.allowInEditable ?? false,
     repeatable: options.repeatable ?? false,
     nativeMenu: options.nativeMenu ?? false,
+    ...(options.desktopOnly ? { desktopOnly: true } : {}),
     allowShadowing: options.allowShadowing ?? false,
   };
 }

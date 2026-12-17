@@ -612,6 +612,9 @@ fn a_skill_that_is_off_refuses_hubs_tools_for_it() {
         ("app.misty.slides", "slide_add"),
         ("app.misty.projects", "task_create"),
         ("app.misty.agents", "run_start"),
+        ("app.misty.agents", "run_status"),
+        ("app.misty.agents", " run_status "),
+        ("app.misty.agents", "run_read"),
         ("app.misty.spaces", "channel_create"),
         ("task.create", ""),
         ("browser.navigate", ""),
@@ -630,7 +633,7 @@ fn a_skill_that_is_off_refuses_hubs_tools_for_it() {
         Decision::Run
     );
     assert_eq!(
-        decide(&none, &taint, "app.misty.agents", &json!({ "action": "run_status" })),
+        decide(&hub(&["channels"]), &taint, "app.misty.agents", &json!({ "action": "run_status" })),
         Decision::Run
     );
 }
@@ -640,4 +643,92 @@ fn only_hub_runs_carry_skills() {
     let hub = RunFacts::of_request("r", &json!({ "hub": { "skills": ["docs"] } }));
     assert_eq!(hub.hub_skills, Some(vec!["docs".to_string()]));
     assert_eq!(RunFacts::of_request("r", &json!({})).hub_skills, None);
+}
+
+#[test]
+fn nested_worker_requires_review_even_in_bypass_and_cannot_request_broader_access() {
+    let mut child = no_asking();
+    child.engine = true;
+    child.parent_run_id = "root".into();
+    let choose = |facts: &RunFacts, input:Value| decide(facts,&Taint::default(),"agent.delegate",&input);
+    let input = json!({"browser":false,"tasks":[{"goal":"review","engine":"codex"}]});
+    assert!(asks(&choose(&child,input.clone())));
+    for invalid in [
+        json!({"browser":true,"tasks":[{"goal":"read"}]}),
+        json!({"browser":false,"tasks":[{"goal":"read","worktree":"new-child"}]}),
+        json!({"tasks":[{"goal":"read"}]}),
+    ] { assert!(matches!(choose(&child, invalid), Decision::Refuse {..})); }
+    child.planning = true;
+    assert!(matches!(choose(&child, input.clone()), Decision::Refuse {..}));
+    child.planning = false;
+    child.allowed_tools = vec!["agent.wait".into()];
+    assert!(matches!(choose(&child,input), Decision::Refuse {..}));
+}
+
+#[test]
+fn delegated_stop_requires_a_person_and_an_acting_parent() {
+    let choose = |facts: &RunFacts| decide(facts, &Taint::default(), "agent.stop", &json!({}));
+    let mut parent = no_asking();
+    assert!(asks(&choose(&parent)));
+    parent.planning = true;
+    assert!(matches!(choose(&parent), Decision::Refuse { .. }));
+    parent.planning = false;
+    parent.parent_run_id = "other".into();
+    assert!(matches!(choose(&parent), Decision::Refuse { .. }));
+}
+
+#[test]
+fn coordinator_read_write_and_worker_boundaries() {
+    let choose = |facts: &RunFacts, action: &str| {
+        decide(facts, &Taint::default(), "agent.orchestration", &json!({"action":action}))
+    };
+    let mut parent = no_asking();
+    let follow_up = |facts: &RunFacts| {
+        decide(facts, &Taint::default(), "agent.orchestration", &json!({"action":"send","followUp":true}))
+    };
+    let checkout = |target: &str| {
+        decide(&parent, &Taint::default(), "agent.orchestration",
+            &json!({"action":"worker-start","worktree":target}))
+    };
+    assert!(asks(&checkout("new-child")));
+    assert!(asks(&checkout("new-top-level")));
+    assert!(matches!(checkout("/tmp/untrusted"), Decision::Refuse { .. }));
+    assert!(asks(&follow_up(&parent)));
+    assert!(asks(&choose(&parent, "reset")));
+    assert!(asks(&choose(&parent, "worker-stop")));
+    assert!(matches!(choose(&parent, "made-up"), Decision::Refuse { .. }));
+    parent.planning = true;
+    assert!(matches!(choose(&parent, "dispatch"), Decision::Refuse { .. }));
+    assert!(matches!(choose(&parent, "check"), Decision::Refuse { .. }));
+    assert!(matches!(choose(&parent, "inbox"), Decision::Run));
+    parent.planning = false;
+    parent.parent_run_id = "parent".into();
+    assert!(matches!(choose(&parent, "send"), Decision::Run));
+    assert!(matches!(follow_up(&parent), Decision::Refuse { .. }));
+    for action in ["run-list", "worker-start", "worker-stop", "gate-resolve", "reset"] {
+        assert!(matches!(choose(&parent, action), Decision::Refuse { .. }));
+    }
+    parent.parent_run_id.clear();
+    parent.allowed_tools = vec!["agent.orchestration".into()];
+    assert!(matches!(follow_up(&parent), Decision::Refuse { .. }));
+    assert!(matches!(choose(&parent, "worker-start"), Decision::Refuse { .. }));
+    assert!(matches!(choose(&parent, "worker-stop"), Decision::Refuse { .. }));
+}
+
+#[test]
+fn coordinator_placement_requires_review_of_the_exact_branch_and_repo() {
+    let choose = |input: Value| decide(&no_asking(), &Taint::default(), "agent.orchestration", &input);
+    let task = json!({"action":"dispatch","worktree":"new-top-level","repo":"github.com/team/project","baseBranch":"next/setup"});
+    let Decision::Ask{why,..} = choose(task.clone()) else { panic!("missing review"); };
+    assert!(why.contains("github.com/team/project") && why.contains("next/setup"));
+    for (key, value) in [
+        ("worktree",json!("new-child")),
+        ("repo",json!("../project")),
+        ("baseBranch",json!("HEAD~1")),
+        ("browser",json!(true))
+    ] {
+        let mut bad = task.clone();
+        bad[key] = value;
+        assert!(matches!(choose(bad), Decision::Refuse{..}));
+    }
 }

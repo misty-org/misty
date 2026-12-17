@@ -124,11 +124,17 @@ pub fn browser_shortcuts_update(
         .lock()
         .map_err(|_| "Browser shortcut state is unavailable.")? = bindings;
     for (label, webview) in app.webviews() {
-        if label.starts_with("misty-browser-") {
+        if receives_shortcut_bindings(&label) {
             apply(&webview, &state)?;
         }
     }
     Ok(())
+}
+
+// Private local previews have no shortcut script or BrowserSession. Do
+// not evaluate the ordinary browser binding callback in untrusted pages.
+fn receives_shortcut_bindings(label: &str) -> bool {
+    label.starts_with("misty-browser-") && !label.starts_with("misty-browser-preview-")
 }
 
 pub(crate) fn apply(webview: &Webview, state: &BrowserSessionState) -> Result<(), String> {
