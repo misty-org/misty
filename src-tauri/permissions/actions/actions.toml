@@ -292,6 +292,8 @@ permissions = [
   "allow-browser-webview-close",
   "allow-browser-webview-create",
   "allow-browser-private-profiles",
+  "allow-browser-cookies-sources",
+  "allow-browser-cookies-import",
   "allow-browser-webview-find",
   "allow-browser-webview-pick-element",
   "allow-browser-webview-forward",

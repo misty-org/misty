@@ -160,6 +160,22 @@ mod tests {
     }
 
     #[test]
+    fn cookie_import_is_for_person_windows_only() {
+        for command in ["browser_cookies_sources", "browser_cookies_import"] {
+            assert!(commands_for("person-window-actions").contains(command));
+            assert!(!commands_for("web-api-pages").contains(command));
+            for label in [
+                "misty-browser-a",
+                "misty-desktop-copilot",
+                "misty-computer-annotations",
+                "misty-plugin-abc",
+            ] {
+                assert!(!allows_command(label, command));
+            }
+        }
+    }
+
+    #[test]
     fn element_picker_is_only_for_person_windows() {
         let command = "browser_webview_pick_element";
         assert!(commands_for("person-window-actions").contains(command));

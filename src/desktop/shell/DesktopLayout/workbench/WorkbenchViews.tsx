@@ -53,7 +53,12 @@ import { WorkbenchOnboarding } from "./WorkbenchOnboarding";
 import { WorkbenchBotProfile } from "./WorkbenchBotProfile";
 import { WorkbenchBotTools } from "./WorkbenchBotTools";
 import { WorktreeDialog } from "./WorktreeDialog";
-import { useRepositoryRegistry } from "./repository_registry";
+import {
+  updateLocalRepository,
+  useRepositoryRegistry,
+  type LocalRepositoryEntry,
+} from "./repository_registry";
+import { HostPickerDialog } from "./HostPicker";
 import {
   admitLocalFolder,
   CloneRepositoryDialog,
@@ -100,6 +105,7 @@ function WorkbenchList({
   const state = preferences.useEntry(scope) ?? defaults;
   const [addingBot, setAddingBot] = useState(false);
   const [cloning, setCloning] = useState(false);
+  const [hostRepo, setHostRepo] = useState<LocalRepositoryEntry | null>(null);
   const [rename, setRename] = useState<Rename>();
   const [creating, setCreating] = useState<LinkedRepository>();
   const [pendingHook, setPendingHook] = useState<PendingWorktreeHook | null>(null);
@@ -216,6 +222,7 @@ function WorkbenchList({
     onVisitFolder: visitFolder,
     onCreateWorktree: setCreating,
     onOpenClone: () => setCloning(true),
+    onPickHost: setHostRepo,
   });
 
   const sections: WorkbenchSection[] = [];
@@ -338,6 +345,15 @@ function WorkbenchList({
         scope={scope}
         onClose={() => setCloning(false)}
         onCloned={() => trees.refresh()}
+      />
+      <HostPickerDialog
+        open={Boolean(hostRepo)}
+        title={hostRepo ? `Execution host for ${hostRepo.name}` : "Execution host"}
+        selectedHostId={hostRepo?.executionHostId ?? "local"}
+        onSelect={(executionHostId) => {
+          if (hostRepo) updateLocalRepository(scope, hostRepo.id, { executionHostId });
+        }}
+        onClose={() => setHostRepo(null)}
       />
       <WorkbenchSidebar
         focusWorkspacesRef={focusWorkspacesRef}

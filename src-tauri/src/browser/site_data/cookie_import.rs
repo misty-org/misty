@@ -198,18 +198,28 @@ fn collect_firefox_profiles(out: &mut Vec<CookieBrowserSource>, root: &Path) {
     }
 }
 
-#[allow(dead_code)]
-pub async fn browser_cookies_sources() -> Result<Vec<CookieBrowserSource>, String> {
+#[tauri::command]
+pub async fn browser_cookies_sources(
+    caller: tauri::Webview,
+) -> Result<Vec<CookieBrowserSource>, String> {
+    crate::project::person_window(&caller)?;
     tokio::task::spawn_blocking(discover_sources)
         .await
         .map_err(|err| err.to_string())
 }
 
-#[allow(dead_code)]
+#[tauri::command]
 pub async fn browser_cookies_import(
+    caller: tauri::Webview,
     app: AppHandle,
     request: BrowserCookieImportRequest,
 ) -> Result<CookieImportResult, String> {
+    crate::project::person_window(&caller)?;
+    if let Some(ref profile_id) = request.profile_id {
+        if !profile_id.trim().is_empty() {
+            webkit_store_identifier(Some(profile_id))?;
+        }
+    }
     let sources = tokio::task::spawn_blocking(discover_sources)
         .await
         .map_err(|err| err.to_string())?;

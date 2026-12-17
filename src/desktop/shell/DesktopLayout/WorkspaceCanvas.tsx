@@ -39,6 +39,7 @@ import { openWorkspaceRoute, openWorkspaceRouteIn } from "./space_navigation";
 import {
   AgentSettingsDialog,
   openAgentThread,
+  ThreadPreviewMiniPlayer,
   TrayAgentsSync,
   useTerminalSurface,
 } from "@/features/agents";
@@ -356,6 +357,7 @@ export function WorkspaceCanvas(props: {
         }
       />
       <AgentSettingsDialog />
+      <ThreadPreviewMiniPlayer onOpenRoute={(route) => openWorkspaceRoute(route, openTab)} />
     </AppWorkspaceShell>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, CommitPushNotice, Input, notify } from "@misty/ui";
+import { Button, Checkbox, CommitPushNotice, Input, Text, notify } from "@misty/ui";
 import { checkoutChanged, committedBeforePushFailed } from "@/shared/lib/checkout_updates";
 import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
 
@@ -13,6 +13,7 @@ export function ChatCommitControls({
   visible?: boolean;
 }) {
   const [commitMessage, setCommitMessage] = useState("");
+  const [signed, setSigned] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [pushError, setPushError] = useState<string>();
 
@@ -25,7 +26,11 @@ export function ChatCommitControls({
         await repositoryForgeAPI.push(repoRoot);
       } else {
         // Keep T3's staged-first commit behavior for existing chat changes.
-        await repositoryForgeAPI.commitAndPush(repoRoot, commitMessage, push);
+        if (signed) {
+          await repositoryForgeAPI.commitAndPush(repoRoot, commitMessage, push, undefined, true);
+        } else {
+          await repositoryForgeAPI.commitAndPush(repoRoot, commitMessage, push);
+        }
         setCommitMessage("");
       }
       if (push) setPushError(undefined);
@@ -75,6 +80,16 @@ export function ChatCommitControls({
             aria-label="Commit message"
             className="flex-1"
           />
+          <label className="flex items-center gap-1.5">
+            <Checkbox
+              checked={signed}
+              disabled={committing}
+              onCheckedChange={(value) => setSigned(Boolean(value))}
+            />
+            <Text size="meta" tone="muted">
+              Sign
+            </Text>
+          </label>
           <Button type="submit" size="sm" disabled={committing || !commitMessage.trim()}>
             Commit
           </Button>

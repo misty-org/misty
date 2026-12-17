@@ -137,6 +137,9 @@ vi.mock("@/features/agents/personal/personal_agents_store", () => ({
 }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: env.open }));
 vi.mock("@/native/invoke", () => ({ invoke: env.invoke }));
+vi.mock("@/features/settings", () => ({
+  readDeviceState: vi.fn(async () => ({ state: null })),
+}));
 vi.mock("@/shared/lib/file_pick", () => ({ pickPaths: env.pick }));
 vi.mock("@/features/agents/engines/engines_api", () => ({ listEngines: vi.fn() }));
 vi.mock("@/features/agents/conversations/ask/local_agent_draft", () => ({

@@ -269,3 +269,21 @@ export {
   useAgentPageGeometry as useLocalPageGeometry,
   agentPageKey as localPageKey,
 } from "./agent-browser/use_agent_page_geometry";
+
+export {
+  ThreadPreviewMiniPlayer,
+  usePreviewMiniPlayer,
+} from "./channel-threads/ThreadPreviewMiniPlayer";
+export {
+  bindThreadWorktree,
+  dispatchCommand,
+  forceStopThread,
+  forkThread,
+  getThreadFamily,
+  launchThread,
+  threadsForWorktree,
+} from "./channel-threads/thread_orchestration";
+export {
+  indexSettledMessages,
+  searchIndexedTranscripts,
+} from "./channel-threads/thread_history_search";

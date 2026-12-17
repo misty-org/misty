@@ -25,6 +25,8 @@ import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { botRooms, type Room, type RoomSummary } from "./room_records";
 import { ownRoomBot, roomAgents } from "./room_runs";
+import { botRoomEngineLabel } from "./provider_capabilities";
+import { EngineSupportMatrix } from "./EngineSupportMatrix";
 import { useRoomTurn } from "./use_room_turn";
 import { RoomHistory } from "./RoomHistory";
 import { RoomTranscript } from "./RoomTranscript";
@@ -243,10 +245,7 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
                     ids: turn.review.ids,
                     recipients: turn.review.agents
                       .filter((bot) => turn.review?.ids.includes(bot.id))
-                      .map(
-                        (bot) =>
-                          bot.name + " via " + (bot.engine === "claude" ? "Claude Code" : "Codex"),
-                      )
+                      .map((bot) => bot.name + " via " + botRoomEngineLabel(bot.engine))
                       .join(", "),
                     remove: () => {
                       turn.setReview(undefined);
@@ -275,18 +274,24 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
             )}
           </>
         ) : rooms.length ? (
-          rooms.map((row) => (
-            <BotGroupTurn key={row.id} label={row.name} detail={row.botIds.length + " bots"}>
-              <Button onClick={() => change(row.id)} disabled={actionsDisabled}>
-                Open group
-              </Button>
-            </BotGroupTurn>
-          ))
+          <>
+            {rooms.map((row) => (
+              <BotGroupTurn key={row.id} label={row.name} detail={row.botIds.length + " bots"}>
+                <Button onClick={() => change(row.id)} disabled={actionsDisabled}>
+                  Open group
+                </Button>
+              </BotGroupTurn>
+            ))}
+            <EngineSupportMatrix />
+          </>
         ) : (
-          <EmptyState
-            title="Bot groups"
-            line="Ask several of your local agents in parallel. Only you can see your groups on this computer."
-          />
+          <div className="flex flex-col gap-4">
+            <EmptyState
+              title="Bot groups"
+              line="Ask several of your local agents in parallel. Only you can see your groups on this computer."
+            />
+            <EngineSupportMatrix />
+          </div>
         )}
       </BotGroupRoom>
       {turn.history && room && (

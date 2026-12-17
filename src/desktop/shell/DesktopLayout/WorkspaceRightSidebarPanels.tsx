@@ -25,6 +25,7 @@ import {
 import { openRouteEvent } from "@/shared/lib/open_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useWindowSpace } from "@/features/spaces";
+import { searchIndexedTranscripts } from "@/features/agents";
 import { usePluginPanels } from "@/features/plugins/plugin_surfaces";
 import { PluginPanelHost } from "@/features/plugins/PluginPanelHost";
 import { globalPagePath } from "./shell_modes";
@@ -37,6 +38,7 @@ import {
 import { useWorkspaceFolder } from "./workbench/workspaces/workspace_folder";
 import { useCheckoutReports } from "./workbench/workspaces/workspace_checkout_status";
 import { WorkspaceInspectorPanel } from "./workbench/workspaces/WorkspaceInspectorPanel";
+import { RemotePortsSummary } from "./workbench/RemotePortsSummary";
 
 function navigateRoute(route: string) {
   window.dispatchEvent(new CustomEvent(openRouteEvent, { detail: { route } }));
@@ -65,14 +67,17 @@ export function RightSidebarPortsPanel({
     );
   }
   return (
-    <WorkspaceInspectorPanel
-      inline
-      scope={scope}
-      entries={catalog.items}
-      active={activeWorkspaceId}
-      spaceId={space?.id ?? null}
-      onClose={onClose}
-    />
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <WorkspaceInspectorPanel
+        inline
+        scope={scope}
+        entries={catalog.items}
+        active={activeWorkspaceId}
+        spaceId={space?.id ?? null}
+        onClose={onClose}
+      />
+      <RemotePortsSummary scope={scope} />
+    </div>
   );
 }
 
@@ -131,6 +136,11 @@ export function RightSidebarAiVaultPanel({ scope }: { scope: string }) {
     [catalog.items, needle],
   );
 
+  const transcriptHits = useMemo(
+    () => (needle ? searchIndexedTranscripts(scope, needle, 10) : []),
+    [scope, needle],
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
       <SearchField
@@ -139,7 +149,7 @@ export function RightSidebarAiVaultPanel({ scope }: { scope: string }) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      {entries.length === 0 ? (
+      {entries.length === 0 && transcriptHits.length === 0 ? (
         <EmptyState
           icon={Archive}
           title={needle ? "No matching sessions" : "AI Vault is empty"}
@@ -147,6 +157,17 @@ export function RightSidebarAiVaultPanel({ scope }: { scope: string }) {
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+          {transcriptHits.map((hit) => (
+            <div
+              key={`${hit.threadId}:${hit.messageId}`}
+              className="flex flex-col gap-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-2"
+            >
+              <OverflowFadeText className="text-caption font-medium">{hit.title}</OverflowFadeText>
+              <Text size="meta" tone="muted" wrap>
+                {hit.excerpt}
+              </Text>
+            </div>
+          ))}
           {entries.map((item) => (
             <NavRow
               key={item.id}

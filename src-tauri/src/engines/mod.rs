@@ -523,11 +523,12 @@ fn list_engines_blocking() -> Vec<(EngineInfo, String)> {
                 version: None,
                 supports_images: engine.supports_images(),
                 supports_private_attachments: run_prompt::supports_private_attachments(id),
-                supports_private_scratch: cfg!(desktop) && run_prompt::supports_private_attachments(id),
+                supports_private_scratch: cfg!(desktop) && run_prompt::supports_private_scratch(id),
                 supports_private_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
                 supports_private_comparison_files: cfg!(desktop)
                     && run_prompt::supports_private_attachments(id),
-                supports_worker_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
+                supports_worker_worktrees: cfg!(desktop)
+                    && matches!(*id, "codex" | "claude" | "gemini" | "grok" | "agy"),
                 supports_top_level_worker_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
                 supports_worker_repository_selection: cfg!(desktop) && matches!(*id, "codex" | "claude"),
                 supports_mcp: engine.supports_mcp(),

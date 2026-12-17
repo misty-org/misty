@@ -10,6 +10,7 @@ import {
 import { digest } from "./workspace_recovery";
 import { linkedTrackerWorkspace } from "./catalog";
 import { invoke } from "@/native/invoke";
+import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   trackerLookup,
@@ -269,24 +270,34 @@ function ScopedTracker({
     };
   }
   return (
-    <ExternalTracker
-      editor={editorActions()}
-      provider={provider}
-      personal={personal}
-      onProvider={onProvider}
-      ready={!!connection}
-      busy={busy}
-      error={error}
-      issues={issues}
-      account={connection?.connected ? connection.accountName || "Connected" : undefined}
-      site={connection?.siteUrl ?? undefined}
-      onConnect={connect}
-      onDisconnect={() => connect()}
-      onRefresh={refresh}
-      onSearch={search}
-      onCreate={(issue) => select(issue, "create")}
-      onOpen={(issue) => select(issue, "open")}
-      onClose={onClose}
-    />
+    <div className="flex min-h-0 flex-1 flex-col">
+      {connection && !connection.connected && (
+        <OAuthBrokerConnect
+          provider={provider}
+          compact
+          deferLoad
+          onConnected={() => void refresh()}
+        />
+      )}
+      <ExternalTracker
+        editor={editorActions()}
+        provider={provider}
+        personal={personal}
+        onProvider={onProvider}
+        ready={!!connection}
+        busy={busy}
+        error={error}
+        issues={issues}
+        account={connection?.connected ? connection.accountName || "Connected" : undefined}
+        site={connection?.siteUrl ?? undefined}
+        onConnect={connect}
+        onDisconnect={() => connect()}
+        onRefresh={refresh}
+        onSearch={search}
+        onCreate={(issue) => select(issue, "create")}
+        onOpen={(issue) => select(issue, "open")}
+        onClose={onClose}
+      />
+    </div>
   );
 }

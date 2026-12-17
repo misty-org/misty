@@ -40,8 +40,8 @@ it("offers only Gemini's supervised capability without probing or affecting othe
     supportsMcp: true,
     supportsEffort: false,
     supportsPrivateAttachments: false,
-    supportsPrivateScratch: false,
-    supportsWorkerWorktrees: false,
+    supportsPrivateScratch: true,
+    supportsWorkerWorktrees: true,
     supportsWorkerRepositorySelection: false,
     supportsPrivateWorktrees: false,
   });
@@ -54,6 +54,8 @@ it("disables Gemini modes when the binary is installed but too old", async () =>
     installed: true,
     modes: [],
     supportsMcp: false,
+    supportsPrivateScratch: false,
+    supportsWorkerWorktrees: false,
   });
 });
 
