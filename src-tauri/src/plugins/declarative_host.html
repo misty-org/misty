@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script type="importmap">{"imports":{"orca":"/__orca/orca-runtime.mjs","orca/jsx-runtime":"/__orca/orca-runtime.mjs","orca/jsx-dev-runtime":"/__orca/orca-runtime.mjs"}}</script>
+</head>
+<body>
+<script type="module">
+const entryPath = __MISTY_ENTRY__;
+const documentId = __MISTY_DOCUMENT__;
+let runtime = null;
+try {
+  const orca = await import("/__orca/orca-runtime.mjs");
+  runtime = orca.installOrcaDeclarativeRuntime({ documentId, awaitHydration: true });
+  await runtime.boot(await import(entryPath));
+} catch (error) {
+  if (runtime && typeof runtime.report === "function") {
+    runtime.report(error);
+  } else {
+    console.error((error && error.stack) || String(error));
+  }
+}
+</script>
+</body>
+</html>

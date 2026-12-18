@@ -10,6 +10,7 @@ export interface ComponentsHostState {
 export interface ComponentsHostController {
   handleGuestMessage(message: unknown): {
     ack?: { evt: typeof PLUGIN_DECLARATIVE_MESSAGES.ack; document: string; revision: number; accepted: boolean };
+    hydrateNeeded?: boolean;
     state: ComponentsHostState;
   };
   createEventMessage(callback: string, args: unknown[]): {
@@ -24,7 +25,28 @@ export interface ComponentsHostController {
     document: string;
     context: Record<string, unknown>;
   };
+  createVisibilityMessage(visible: boolean): {
+    evt: typeof PLUGIN_DECLARATIVE_MESSAGES.visibility;
+    document: string;
+    visible: boolean;
+  };
   getState(): ComponentsHostState;
+}
+
+function normalizeGuestMessage(raw: unknown): { evt: string; body: Record<string, unknown> } | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.kind === "evt" && typeof obj.event === "string") {
+    const payload =
+      obj.payload && typeof obj.payload === "object" && !Array.isArray(obj.payload)
+        ? (obj.payload as Record<string, unknown>)
+        : {};
+    return { evt: obj.event, body: payload };
+  }
+  if (typeof obj.evt === "string") {
+    return { evt: obj.evt, body: obj };
+  }
+  return null;
 }
 
 export function createComponentsHost(documentId: string): ComponentsHostController {
@@ -39,6 +61,13 @@ export function createComponentsHost(documentId: string): ComponentsHostControll
         context,
       };
     },
+    createVisibilityMessage(visible) {
+      return {
+        evt: PLUGIN_DECLARATIVE_MESSAGES.visibility,
+        document: documentId,
+        visible,
+      };
+    },
     createEventMessage(callback, args) {
       return {
         evt: PLUGIN_DECLARATIVE_MESSAGES.event,
@@ -49,19 +78,24 @@ export function createComponentsHost(documentId: string): ComponentsHostControll
       };
     },
     handleGuestMessage(raw) {
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { state };
-      const msg = raw as Record<string, unknown>;
-      if (msg.document !== documentId) return { state };
+      const normalized = normalizeGuestMessage(raw);
+      if (!normalized) return { state };
+      const { evt, body } = normalized;
+      if (body.document !== documentId) return { state };
 
-      if (msg.evt === PLUGIN_DECLARATIVE_MESSAGES.error) {
-        const message = typeof msg.message === "string" ? msg.message : "Plugin panel threw an error.";
+      if (evt === PLUGIN_DECLARATIVE_MESSAGES.ready) {
+        return { state, hydrateNeeded: true };
+      }
+
+      if (evt === PLUGIN_DECLARATIVE_MESSAGES.error) {
+        const message = typeof body.message === "string" ? body.message : "Plugin panel threw an error.";
         state = { ...state, error: message };
         return { state };
       }
 
-      if (msg.evt === PLUGIN_DECLARATIVE_MESSAGES.render) {
-        const revision = typeof msg.revision === "number" ? msg.revision : state.revision + 1;
-        const checked = validatePluginUiTree(msg.tree);
+      if (evt === PLUGIN_DECLARATIVE_MESSAGES.render) {
+        const revision = typeof body.revision === "number" ? body.revision : state.revision + 1;
+        const checked = validatePluginUiTree(body.tree);
         if (!checked.ok) {
           state = { ...state, error: checked.error };
           return {
