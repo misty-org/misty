@@ -1,7 +1,7 @@
 use crate::agents::local_drafts::{self, Owner};
 use crate::browser::profiles;
 use base64::Engine as _;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
 const CHANGED: &str = "The selected window changed. Choose it again.";
@@ -100,7 +100,7 @@ fn check_target(
 }
 
 #[tauri::command]
-pub async fn misty_list_os_windows(
+pub(crate) async fn misty_list_os_windows(
     window: tauri::Webview,
     owner: Owner,
 ) -> Result<Vec<OsWindowInfo>, String> {
@@ -162,7 +162,7 @@ pub async fn misty_list_os_windows(
 }
 
 #[tauri::command]
-pub async fn misty_capture_window_snapshot(
+pub(crate) async fn misty_capture_window_snapshot(
     window: tauri::Webview,
     request: CaptureWindowSnapshotRequest,
     owner: Owner,

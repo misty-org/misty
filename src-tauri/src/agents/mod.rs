@@ -1,4 +1,4 @@
-use ::files::{self, fs};
+use ::files::fs;
 pub mod chats;
 pub mod commands;
 pub mod file_grants;

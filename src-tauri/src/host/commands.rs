@@ -5,10 +5,9 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, PluginInfo,
+    AgentState, ClientMessage, GitInfo, HostError, HostSettingsPatch, PluginInfo,
     RemoteAuditEntry, Reply, TerminalInfo, ThreadRef, WorktreeInfo, WorktreeRequest,
 };
-use tauri::Emitter as _;
 
 use super::{current, failed};
 
@@ -636,7 +635,7 @@ pub async fn host_remote_attach(
         )
         .await
         .map_err(host_said)?;
-        let mut events = remote.client().events();
+        let events = remote.client().events();
         let opened = remote
             .client()
             .request(ClientMessage::TerminalOpen {

@@ -111,7 +111,7 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             | ("app", "tabs_list" | "ui_state" | "settings_get")
             | (
                 "files",
-                "info" | "stat" | "glob" | "grep" | "search_content" | "history"
+                "stat" | "glob" | "grep" | "search_content" | "history"
             )
             | ("apps", "tools")
             | ("integrations", "schemas" | "connected")

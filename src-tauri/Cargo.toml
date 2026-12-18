@@ -7,6 +7,9 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 default-run = "misty-desktop"
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
+
 # One workspace for Misty and its misty-agents program: one Cargo.lock, one target/ and one feature
 # resolution, so a dependency they share compiles once. `cargo build` builds the app; misty-agents is a
 # package of its own (crates/agents), so the app never links the agents host or needs Zig for it:

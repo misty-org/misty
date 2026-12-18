@@ -1,6 +1,6 @@
 #[path = "snapshots.rs"]
 pub mod snapshots;
-pub use snapshots::{misty_capture_window_snapshot, misty_list_os_windows};
+pub(crate) use snapshots::{misty_capture_window_snapshot, misty_list_os_windows};
 
 #[cfg(target_os = "macos")]
 use base64::Engine as _;

@@ -1,5 +1,5 @@
 use crate::browser::*;
-use ::files::{self, fs};
+use ::files::fs;
 
 pub(crate) mod control;
 #[cfg(target_os = "macos")]
