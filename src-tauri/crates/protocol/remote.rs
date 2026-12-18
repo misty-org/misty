@@ -292,6 +292,52 @@ pub fn ssh_args_with_options(
     args
 }
 
+pub fn ssh_args_with_identity(
+    target: &str,
+    command: &str,
+    identity_file: &Path,
+    known_hosts_file: Option<&Path>,
+) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "-T",
+        "-C",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "NumberOfPasswordPrompts=0",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        "IdentitiesOnly=yes",
+        "-o",
+        "ForwardAgent=no",
+        "-o",
+        "ControlMaster=no",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=4",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    args.extend(["-i".to_owned(), identity_file.display().to_string()]);
+    if let Some(kh) = known_hosts_file {
+        args.extend([
+            "-o".to_owned(),
+            format!("UserKnownHostsFile={}", kh.display()),
+            "-o".to_owned(),
+            "GlobalKnownHostsFile=/dev/null".to_owned(),
+        ]);
+    }
+    args.extend(["--".to_owned(), target.to_owned(), command.to_owned()]);
+    args
+}
+
 pub fn explain(stderr: &str) -> Option<&'static str> {
     let lower = stderr.to_ascii_lowercase();
     if lower.contains("host key verification failed")
@@ -380,13 +426,36 @@ pub async fn connect_with_options(
     };
     #[cfg(not(unix))]
     let control: Option<PathBuf> = None;
+    let args = ssh_args_with_options(target, control.as_deref(), &command, forward_agent);
+    connect_with_args(ssh, &args, app_version).await
+}
+
+pub async fn connect_with_identity(
+    ssh: &Path,
+    local: &SessionPaths,
+    target: &str,
+    app_version: &str,
+    identity_file: &Path,
+    known_hosts_file: Option<&Path>,
+    session_override: Option<&str>,
+) -> Result<RemoteHost, HostError> {
+    validate_target(target).map_err(HostError::Denied)?;
+    let session = session_override
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(local.session.as_str());
+    let command = bridge_command(&local.channel, session).map_err(HostError::Denied)?;
+    let args = ssh_args_with_identity(target, &command, identity_file, known_hosts_file);
+    connect_with_args(ssh, &args, app_version).await
+}
+
+async fn connect_with_args(
+    ssh: &Path,
+    args: &[String],
+    app_version: &str,
+) -> Result<RemoteHost, HostError> {
     let mut child = tokio::process::Command::new(ssh)
-        .args(ssh_args_with_options(
-            target,
-            control.as_deref(),
-            &command,
-            forward_agent,
-        ))
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
