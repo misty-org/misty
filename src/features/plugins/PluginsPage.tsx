@@ -25,7 +25,15 @@ import {
   remoteMcpCard,
   type UnifiedReviewTarget,
 } from "./unified_cards";
-import { browseCatalog, downloadRelease, type CatalogListing } from "./api/catalog";
+import { confirmAction } from "@/shared/lib/confirm_action";
+import {
+  browseEnabledCatalogs,
+  downloadRelease,
+  fetchKillList,
+  type CatalogListing,
+} from "./api/catalog";
+import { CatalogSourcesBar } from "./CatalogSourcesBar";
+import { useCatalogPreferences } from "./catalog_preferences";
 import {
   fetchSpaceExtensionBundle,
   spaceIdFromScope,
@@ -50,6 +58,7 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
     ? registeredPanels.find((p) => p.panelKey === activePanelKey)
     : undefined;
   const [remote, setRemote] = useState<CatalogListing[]>();
+  const catalogPrefs = useCatalogPreferences(scope);
   const spaceId = spaceIdFromScope(scope);
   const [spaceBundle, setSpaceBundle] = useState<SpaceBundleItem[]>([]);
   useEffect(() => {
@@ -85,14 +94,14 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
   const cards = new Map(
     Array.from(catalog, ([key, release]) => [key, card(release, records.get(key))]),
   );
-  for (const { key, release: listing, description, id } of remote ?? []) {
+  for (const { key, release: listing, description, id, sourceId } of remote ?? []) {
     const row = records.get(key);
     cards.set(key, {
       id: key,
       name: listing.name ?? id,
       description,
       version: listing.version,
-      source: "Orca catalog",
+      source: sourceId === "community" ? "Community catalog" : "Orca catalog",
       enabled: row?.enabled,
       update: !!row && row.release.pin?.contentHash !== listing.contentHash,
       tags: [...new Set(listing.contributes?.map((item) => label(item.kind)))],
@@ -120,11 +129,20 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
     setBusy(true);
     setFailure(undefined);
     try {
+      const killList = await fetchKillList(controller.signal).catch(() => null);
       if (listing) {
-        const release = await downloadRelease(listing, controller.signal);
+        const release = await downloadRelease(listing, controller.signal, {
+          killList,
+          allowExecutables: catalogPrefs.includeOfficialExecutables,
+          allowCommunity: catalogPrefs.includeCommunity,
+        });
         if (fetching.current === controller) open(release);
       } else {
-        const next = await browseCatalog(controller.signal);
+        const next = await browseEnabledCatalogs(controller.signal, {
+          includeOfficialExecutables: catalogPrefs.includeOfficialExecutables,
+          includeCommunity: catalogPrefs.includeCommunity,
+          killList,
+        });
         if (fetching.current === controller) setRemote(next);
       }
     } catch (cause) {
@@ -297,6 +315,7 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
             else void fetchCatalog();
           }}
         />
+        <CatalogSourcesBar scope={scope} prefs={catalogPrefs} onChanged={() => setRemote(undefined)} />
         <PluginCatalog
           entries={Array.from(cards.values())}
           onBrowse={!remote ? () => void fetchCatalog() : undefined}
@@ -428,17 +447,26 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
           previousVersion={current?.previous?.manifest.version}
           onInstall={
             changed
-              ? () =>
-                  void apply({ install: release }).then((ok) => {
-                    if (ok) {
-                      void grantExtensionConsent({
-                        installId: release.key,
-                        executionProfile: release.profile,
-                        workerRuntime: release.workerSpec?.runtime,
-                        capabilities: releasePermissions,
-                      });
-                    }
-                  })
+              ? async () => {
+                  const needsPrompt =
+                    release.key.startsWith("community.") ||
+                    (release.key.startsWith("catalog.") && release.profile !== "data");
+                  if (needsPrompt) {
+                    const ok = await confirmAction(
+                      `Install ${release.manifest.name} (${release.profile}) from the plugin catalog?`,
+                    );
+                    if (!ok) return;
+                  }
+                  const ok = await apply({ install: release });
+                  if (ok) {
+                    void grantExtensionConsent({
+                      installId: release.key,
+                      executionProfile: release.profile,
+                      workerRuntime: release.workerSpec?.runtime,
+                      capabilities: releasePermissions,
+                    });
+                  }
+                }
               : undefined
           }
           onToggle={!changed ? () => void apply({ toggle: release.key }) : undefined}

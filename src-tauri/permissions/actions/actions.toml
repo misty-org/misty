@@ -677,6 +677,7 @@ permissions = [
   "allow-ext-secret-set",
   "allow-ext-secret-get",
   "allow-ext-secret-delete",
+  "allow-ext-files-save-as",
   "allow-ext-consent-check",
   "allow-ext-consent-grant",
   "allow-ext-consent-revoke",

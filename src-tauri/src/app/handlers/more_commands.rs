@@ -555,6 +555,7 @@ macro_rules! with_more_commands {
             crate::plugins::secrets::ext_secret_set,
             crate::plugins::secrets::ext_secret_get,
             crate::plugins::secrets::ext_secret_delete,
+            crate::plugins::save_as::ext_files_save_as,
             crate::plugins::consent::ext_consent_check,
             crate::plugins::consent::ext_consent_grant,
             crate::plugins::consent::ext_consent_revoke,

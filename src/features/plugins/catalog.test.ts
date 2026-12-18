@@ -4,7 +4,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { pluginCatalogReleaseEntry } from "@plugin-protocol/plugins/catalog/plugin-catalog-release";
 import { inspect } from "./manifest";
 import { change, restore } from "./library";
-import { browseCatalog, catalogEntries, downloadRelease, treeDigest } from "./api/catalog";
+import {
+  CATALOG_SOURCES,
+  PLUGIN_KILL_LIST_URL,
+  browseCatalog,
+  catalogEntries,
+  downloadRelease,
+  fetchKillList,
+  treeDigest,
+} from "./api/catalog";
 
 const root = "plugins/notes";
 const name = "stablyai.notes";
@@ -124,6 +132,70 @@ it("rejects symlinks, path aliases and oversized files before requesting any blo
     expect(read).toHaveBeenCalledTimes(1);
   }
 });
+it("filters kill-listed releases, enforces opt-in for executables/community, and rejects far-future kill-lists", async () => {
+  const killList = {
+    version: 1 as const,
+    generatedAt: new Date().toISOString(),
+    plugins: [{ pluginKey: name, reason: "Compromised release" }],
+  };
+  expect(catalogEntries(listing, { killList })).toEqual([]);
+  await expect(
+    downloadRelease(catalogEntries(listing)[0]!, signal, { killList }),
+  ).rejects.toThrow(/revoked: Compromised release/);
+
+  // Far-future kill-list is rejected
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      expect(url).toBe(PLUGIN_KILL_LIST_URL);
+      return Response.json({
+        version: 1,
+        generatedAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+        plugins: [],
+      });
+    }),
+  );
+  await expect(fetchKillList(signal)).rejects.toThrow(/future/);
+  vi.unstubAllGlobals();
+
+  // Opt-in official executables flag requires consent metadata
+  const execPlugin = {
+    ...plugin,
+    releases: [{ ...release, execution: "trusted-worker" as const }],
+  };
+  expect(catalogEntries({ ...listing, plugins: [execPlugin] })).toEqual([]);
+  const optedIn = catalogEntries(
+    { ...listing, plugins: [execPlugin] },
+    { includeExecutables: true },
+  );
+  expect(optedIn).toHaveLength(1);
+  expect(optedIn[0]?.requiresConsent).toBe(true);
+  expect(optedIn[0]?.elevatedTrust).toBe(true);
+
+  // Community catalog requires allowCommunity and rejects reserved publishers
+  const communityDoc = {
+    catalogVersion: 2,
+    name: "Community",
+    owner: "stablyai",
+    plugins: [
+      {
+        id: "alice.notes",
+        source: { kind: "git", url: CATALOG_SOURCES.community.gitUrl, ref: "main", path: root },
+        releases: [release],
+      },
+      {
+        id: "stablyai.spoof",
+        source: { kind: "git", url: CATALOG_SOURCES.community.gitUrl, ref: "main", path: root },
+        releases: [release],
+      },
+    ],
+  };
+  expect(catalogEntries(communityDoc, { source: "community" })).toEqual([]);
+  const comm = catalogEntries(communityDoc, { source: "community", allowCommunity: true });
+  expect(comm.map((c) => c.key)).toEqual(["community.alice.notes"]);
+  expect(comm[0]?.requiresConsent).toBe(true);
+});
+
 it.runIf(process.env.MISTY_TEST_PLUGIN_CATALOG === "1")(
   "verifies a pinned release against the public catalog without installing it",
   async () => {

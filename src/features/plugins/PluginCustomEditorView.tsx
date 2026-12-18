@@ -10,7 +10,13 @@ import {
 } from "@misty/ui";
 import { invoke } from "@/shared/platform/native_invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { createPluginBridgeDispatcher } from "./bridge_rpc";
 import { createCustomEditorSession } from "./custom_editor_session";
+import {
+  clearPluginEventSubscriptions,
+  createDefaultHostServices,
+  dispatchPluginHostCall,
+} from "./host_api";
 import type { PluginCustomEditorEntry } from "./plugin_surfaces";
 
 const PACE_STORAGE_KEY = "misty.agent_pace_mode";
@@ -172,21 +178,41 @@ export function PluginCustomEditorView({
     [session, paused, onSave, postToFrame],
   );
 
+  const hostServices = useMemo(() => createDefaultHostServices(), []);
+
   useEffect(() => {
     if (!active || !hasTauriInternals() || !nativeReady) return;
     let alive = true;
-    const pending = listen<{ frameId?: string; method?: string; params?: Record<string, unknown> }>(
-      "misty://plugin-bridge",
-      (event) => {
-        if (!alive || event.payload?.frameId !== frameId || !event.payload?.method) return;
-        handleMessage({ type: event.payload.method, ...(event.payload.params ?? {}) });
+    const dispatch = createPluginBridgeDispatcher({
+      frameId,
+      onRequest: async (req) =>
+        dispatchPluginHostCall(req.method, req.params, {
+          installId: editor.pluginKey,
+          pluginName: editor.pluginName,
+          frameId,
+          surface: "editor",
+          userActivation: Boolean(req.userActivation),
+          hasCapability: () => true,
+          services: hostServices,
+        }),
+      onEvent: (evt) => {
+        const body =
+          evt.payload && typeof evt.payload === "object"
+            ? (evt.payload as Record<string, unknown>)
+            : {};
+        handleMessage({ type: evt.event, ...body });
       },
-    );
+    });
+    const pending = listen<unknown>("misty://plugin-bridge", (event) => {
+      if (!alive) return;
+      void dispatch(event.payload);
+    });
     return () => {
       alive = false;
+      clearPluginEventSubscriptions(frameId);
       void pending.then((unlisten) => unlisten()).catch(() => undefined);
     };
-  }, [active, nativeReady, frameId, handleMessage]);
+  }, [active, nativeReady, frameId, editor.pluginKey, editor.pluginName, handleMessage, hostServices]);
 
   const handleBoundsChange = useCallback(
     (rect: { x: number; y: number; width: number; height: number }) => {
