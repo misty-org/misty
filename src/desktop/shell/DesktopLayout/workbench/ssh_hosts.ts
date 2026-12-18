@@ -143,6 +143,9 @@ export function executionHostLabel(
     const match = computers.find((c) => c.id === id);
     return match?.name?.trim() || "Paired computer";
   }
+  if (hostId.startsWith("cloud:")) {
+    return "Cloud VM";
+  }
   return hostId;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cloud, Laptop, Monitor, Plus, RefreshCw, Server, Trash2 } from "lucide-react";
+import { Laptop, Monitor, Plus, RefreshCw, Server, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -27,6 +27,7 @@ import {
   validateSshTarget,
   type RemoteMachineStatus,
 } from "./ssh_hosts";
+import { CloudVmsSection } from "./CloudVmsSection";
 
 const fallbackLocal: RemoteMachineStatus = {
   name: "This machine",
@@ -46,6 +47,7 @@ export function HostPickerDialog({
   selectedHostId = "local",
   title = "Execution host",
   manageOnly = false,
+  worktreeId,
   onSelect,
   onClose,
 }: {
@@ -53,6 +55,7 @@ export function HostPickerDialog({
   selectedHostId?: string;
   title?: string;
   manageOnly?: boolean;
+  worktreeId?: string;
   onSelect?(hostId: string): void;
   onClose(): void;
 }) {
@@ -333,28 +336,13 @@ export function HostPickerDialog({
               </div>
             )}
 
-            <div className="flex flex-col gap-1.5">
-              <Text size="meta" tone="muted" weight="medium">
-                Cloud
-              </Text>
-              <div
-                aria-disabled="true"
-                className="flex items-center justify-between gap-2 rounded-lg border border-edge/60 bg-surface-subtle/30 px-3 py-2 opacity-70"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <Cloud />
-                  <div className="min-w-0">
-                    <Text size="body" weight="medium">
-                      Cloud VMs
-                    </Text>
-                    <Text size="meta" tone="muted">
-                      Ephemeral cloud VMs per worktree arrive after beta.
-                    </Text>
-                  </div>
-                </div>
-                <Badge>Coming soon</Badge>
-              </div>
-            </div>
+            <CloudVmsSection
+              open={open}
+              selectedHostId={selectedHostId}
+              manageOnly={manageOnly}
+              worktreeId={worktreeId}
+              onPick={pick}
+            />
           </div>
         </DialogBody>
         <DialogFooter>

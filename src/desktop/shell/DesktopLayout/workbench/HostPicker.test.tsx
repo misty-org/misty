@@ -5,6 +5,9 @@ import { HostPickerDialog } from "./HostPicker";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   devices: [{ id: "dev-2", name: "Mac Studio", online: true, remote_control: true }],
+  listCloudVMs: vi.fn(),
+  createCloudVM: vi.fn(),
+  deleteCloudVM: vi.fn(),
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
@@ -13,9 +16,16 @@ vi.mock("@/features/account", () => ({
   useHostsStore: (selector: (s: { devices: typeof mocks.devices }) => unknown) =>
     selector({ devices: mocks.devices }),
 }));
+vi.mock("./cloud_vms", () => ({
+  cloudVMHostId: (id: string) => `cloud:${id}`,
+  listCloudVMs: mocks.listCloudVMs,
+  createCloudVM: mocks.createCloudVM,
+  deleteCloudVM: mocks.deleteCloudVM,
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listCloudVMs.mockResolvedValue({ vms: [], configured: false });
   mocks.invoke.mockImplementation(async (command: string) => {
     if (command === "host_remotes_status") {
       return [
@@ -53,7 +63,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("HostPickerDialog", () => {
-  it("renders local, SSH remotes, paired computers, and a disabled Coming soon Cloud VMs entry", async () => {
+  it("renders local, SSH remotes, paired computers, and unconfigured Cloud VMs without Coming soon", async () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
     render(
@@ -64,12 +74,58 @@ describe("HostPickerDialog", () => {
     expect(screen.getByText("This machine")).toBeTruthy();
     expect(screen.getByText("Mac Studio")).toBeTruthy();
     expect(screen.getByText("Cloud VMs")).toBeTruthy();
-    expect(screen.getByText("Coming soon")).toBeTruthy();
+    expect(screen.queryByText("Coming soon")).toBeNull();
+    await waitFor(() => expect(screen.getByText(/MISTY_VM_DRIVER/)).toBeTruthy());
 
     const useButtons = screen.getAllByRole("button", { name: "Use" });
     fireEvent.click(useButtons[0]);
     expect(onSelect).toHaveBeenCalledWith("ssh:Buildbox");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("launches and selects an ephemeral cloud VM when configured", async () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    mocks.listCloudVMs.mockResolvedValue({ vms: [], configured: true });
+    mocks.createCloudVM.mockResolvedValue({
+      id: "vm_0123456789abcdef01234567",
+      label: "PR Sandbox",
+      driver: "fly",
+      region: "sjc",
+      ssh_host: "vm.internal",
+      ssh_port: 22,
+      ssh_user: "misty",
+      status: "running",
+    });
+
+    render(
+      <HostPickerDialog
+        open
+        selectedHostId="local"
+        worktreeId="repo-1/feat"
+        onSelect={onSelect}
+        onClose={onClose}
+      />,
+    );
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /New cloud VM/i }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByRole("button", { name: /New cloud VM/i }));
+    fireEvent.change(screen.getByPlaceholderText("Feature sandbox"), {
+      target: { value: "PR Sandbox" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Launch VM" }));
+
+    await waitFor(() => {
+      expect(mocks.createCloudVM).toHaveBeenCalledWith({
+        worktreeId: "repo-1/feat",
+        label: "PR Sandbox",
+        region: "",
+      });
+      expect(onSelect).toHaveBeenCalledWith("cloud:vm_0123456789abcdef01234567");
+    });
   });
 
   it("rejects SSH flag injection when adding a host", async () => {

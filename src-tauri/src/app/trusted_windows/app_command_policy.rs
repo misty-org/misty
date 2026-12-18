@@ -181,6 +181,9 @@ mod tests {
             "host_remote_forward_start",
             "host_remote_forward_stop",
             "host_remote_forward_list",
+            "host_cloud_vm_key_create",
+            "host_cloud_vm_key_discard",
+            "host_cloud_vm_attach",
         ] {
             assert!(commands_for("person-window-actions").contains(command));
             assert!(!commands_for("web-api-pages").contains(command));

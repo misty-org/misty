@@ -51,6 +51,29 @@ fn ssh_runs_without_prompts_on_a_known_host_and_shares_one_connection() {
 }
 
 #[test]
+fn ssh_identity_args_pin_key_and_disable_forwarding() {
+    let args = ssh_args_with_identity(
+        "ssh://misty@127.0.0.1:49222",
+        "bridge",
+        Path::new("/tmp/key"),
+        Some(Path::new("/tmp/kh")),
+    );
+    let joined = args.join(" ");
+    for option in [
+        "IdentitiesOnly=yes",
+        "ForwardAgent=no",
+        "ControlMaster=no",
+        "StrictHostKeyChecking=yes",
+        "-i /tmp/key",
+        "UserKnownHostsFile=/tmp/kh",
+        "GlobalKnownHostsFile=/dev/null",
+    ] {
+        assert!(joined.contains(option), "missing {option} in {joined}");
+    }
+    assert_eq!(&args[args.len() - 3..], ["--", "ssh://misty@127.0.0.1:49222", "bridge"]);
+}
+
+#[test]
 fn the_bridge_runs_the_other_computers_own_host_of_this_account() {
     let command = bridge_command("rel", "a-0123456789abcdef").unwrap();
     assert_eq!(
