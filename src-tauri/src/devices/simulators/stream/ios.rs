@@ -1,6 +1,7 @@
 // Orca's iOS backend and use-emulator-frame-stream.ts deliver one JPEG per
-// frame. Misty asks CoreSimulator directly and owns only its short-lived
-// readers. No shared serve-sim daemon, boot, file, port or global screenshot.
+// frame. Misty asks CoreSimulator directly and writes each frame into a
+// private temporary directory removed on drop, since `simctl io screenshot`
+// treats `-` as a literal filename rather than stdout on macOS/Xcode.
 use super::Requests;
 use crate::devices::simulators::controls;
 use std::{future::Future, io::Cursor, time::Duration};
@@ -10,8 +11,76 @@ const FRAME_LIMIT: usize = 4 * 1024 * 1024;
 const RATE: Duration = Duration::from_millis(200);
 const START: &[u8] = b"ios-jpg1";
 
-fn args(id: &str) -> Option<[&str; 6]> {
-    controls::ios_id(id).then_some(["simctl", "io", id, "screenshot", "--type=jpeg", "-"])
+fn args<'a>(id: &'a str, out: &'a str) -> Option<[&'a str; 7]> {
+    (controls::ios_id(id) && !out.is_empty() && !out.starts_with('-')).then_some([
+        "simctl",
+        "io",
+        id,
+        "screenshot",
+        "--type=jpeg",
+        "--display=internal",
+        out,
+    ])
+}
+
+#[cfg(target_os = "macos")]
+struct TempDir(std::path::PathBuf);
+
+#[cfg(target_os = "macos")]
+impl TempDir {
+    fn new() -> std::io::Result<Self> {
+        use std::os::unix::fs::DirBuilderExt;
+        let path = std::env::temp_dir().join(format!(
+            "misty-sim-stream-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+        Ok(Self(path))
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[cfg(target_os = "macos")]
+struct FileGuard(std::path::PathBuf);
+
+#[cfg(target_os = "macos")]
+impl Drop for FileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+#[cfg(target_os = "macos")]
+async fn capture_frame(
+    tool: &std::path::Path,
+    id: &str,
+    dir: &std::path::Path,
+    seq: u64,
+) -> Result<Vec<u8>, String> {
+    use tokio::io::AsyncReadExt;
+    let path = dir.join(format!("frame-{seq}.jpg"));
+    let out = path.to_str().ok_or("Invalid frame path.")?;
+    let words = args(id, out).ok_or("Invalid simulator target.")?;
+    let _guard = FileGuard(path.clone());
+    controls::invoke(tool, &words).await?;
+    let file = tokio::fs::File::open(&path)
+        .await
+        .map_err(|err| format!("Failed to read simulator frame: {err}"))?;
+    let mut bytes = Vec::new();
+    file.take((FRAME_LIMIT + 1) as u64)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|err| format!("Failed to read simulator frame: {err}"))?;
+    if bytes.len() > FRAME_LIMIT {
+        return Err("Frame exceeded limit.".into());
+    }
+    Ok(bytes)
 }
 
 fn packet(bytes: &[u8]) -> Option<Vec<u8>> {
@@ -63,17 +132,28 @@ where
 
 #[cfg(target_os = "macos")]
 pub(super) async fn record(id: &str, mut requests: Requests) -> Option<()> {
+    if !controls::ios_id(id) {
+        return None;
+    }
     let first = requests.recv().await?;
     let tool = std::path::Path::new("/usr/bin/xcrun");
-    let words = args(id)?;
     let inventory = controls::invoke(tool, &["simctl", "list", "devices", "--json"])
         .await
         .ok()?;
     controls::check_ios(&inventory, id).ok()?;
+    let dir = TempDir::new().ok()?;
+    let dir_path = dir.0.clone();
+    let mut seq: u64 = 0;
     first.send(START.to_vec()).ok()?;
     // invoke() is stdin-null, byte-limited and kill-on-drop, including stop
     // while a capture is blocked. The selected UDID is never substituted.
-    pump(requests, || controls::invoke(tool, &words)).await
+    pump(requests, || {
+        seq += 1;
+        let current = seq;
+        let path = dir_path.clone();
+        async move { capture_frame(tool, id, &path, current).await }
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -95,14 +175,24 @@ mod tests {
         data
     }
     #[test]
-    fn ios_preview_pins_booted_virtual_udid_and_stdout_only() {
+    fn ios_preview_pins_booted_virtual_udid_and_output_path() {
         assert_eq!(START.len(), 8);
         assert_eq!(
-            args(ID),
-            Some(["simctl", "io", ID, "screenshot", "--type=jpeg", "-"])
+            args(ID, "/tmp/frame.jpg"),
+            Some([
+                "simctl",
+                "io",
+                ID,
+                "screenshot",
+                "--type=jpeg",
+                "--display=internal",
+                "/tmp/frame.jpg",
+            ])
         );
+        assert!(args(ID, "-").is_none());
+        assert!(args(ID, "").is_none());
         for id in ["booted", "--help", "emulator-5554", "127.0.0.1:1234"] {
-            assert!(args(id).is_none());
+            assert!(args(id, "/tmp/frame.jpg").is_none());
         }
         let inventory = serde_json::json!({"devices":{"iOS":[
             {"udid":ID,"name":"Test","state":"Booted"},
