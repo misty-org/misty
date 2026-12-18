@@ -16,7 +16,11 @@ export const terminalAgentHandlers: Record<
   PluginHostHandler
 > = {
   "terminal.sendText": async (raw, ctx) => {
-    const { terminalId, text, enter = false } = raw as {
+    const {
+      terminalId,
+      text,
+      enter = false,
+    } = raw as {
       terminalId: string;
       text: string;
       enter?: boolean;

@@ -46,6 +46,7 @@ export function McpServersSection() {
   const { inventory, loading, error, reload, setEnabled, pendingId } = useMcpInventory(null);
   const errorMessage = error ? "Check your CLI configuration and try again." : "";
   useNotice(Boolean(errorMessage && inventory), { message: errorMessage, tone: "error" });
+  const savedOnePasswordAccount = useOnePasswordAccount("default");
 
   if (!native) return null;
   if (loading && !inventory) return <PaneLoading label="MCP servers" inline />;
@@ -60,7 +61,6 @@ export function McpServersSection() {
     );
   }
 
-  const savedOnePasswordAccount = useOnePasswordAccount("default");
   const entries = (inventory?.engines ?? []).flatMap((engine) => engine.config.entries);
   return (
     <>

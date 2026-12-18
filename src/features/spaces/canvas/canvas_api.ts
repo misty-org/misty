@@ -4,9 +4,8 @@ import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 
 export const canvasNativeRoutesPort = createPort<CanvasApiRoute[]>("canvasNativeRoutes");
 
-export const canvasExportPort = createPort<
-  (format: string, doc: Y.Doc, title: string) => Promise<void>
->("canvasExport");
+export const canvasExportPort =
+  createPort<(format: string, doc: Y.Doc, title: string) => Promise<void>>("canvasExport");
 
 export interface CanvasApiContext {
   spaceId: string;

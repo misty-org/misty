@@ -239,7 +239,7 @@ export function SearchScreen() {
     if (scope === "all" || scope === "agents" || scope === "space") {
       for (const space of targetSpaces) {
         const spaceName = spaceNavigationName(space);
-        const spaceConversations = space.is_personal ? [] : channels[space.id] ?? [];
+        const spaceConversations = space.is_personal ? [] : (channels[space.id] ?? []);
         const representedChannels = new Set<string>();
         const agentEntry = agentsBySpace[space.id];
         const agents = agentEntry && "agents" in agentEntry ? agentEntry.agents : [];

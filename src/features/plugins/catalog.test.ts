@@ -139,9 +139,9 @@ it("filters kill-listed releases, enforces opt-in for executables/community, and
     plugins: [{ pluginKey: name, reason: "Compromised release" }],
   };
   expect(catalogEntries(listing, { killList })).toEqual([]);
-  await expect(
-    downloadRelease(catalogEntries(listing)[0]!, signal, { killList }),
-  ).rejects.toThrow(/revoked: Compromised release/);
+  await expect(downloadRelease(catalogEntries(listing)[0]!, signal, { killList })).rejects.toThrow(
+    /revoked: Compromised release/,
+  );
 
   // Far-future kill-list is rejected
   vi.stubGlobal(

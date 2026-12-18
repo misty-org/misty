@@ -9,7 +9,7 @@ import { isSafeBrowserMatchPattern } from "./browser_scripts";
 import { ENV_RECIPE_WARNING, listEnvRecipeCommands, parseEnvRecipeArtifact } from "./env_recipes";
 import { loadPluginFolder } from "./folder";
 import { inspect } from "./manifest";
-import { ORCA_PARITY_OAUTH_PROVIDERS } from "./mcp_directory";
+import { EXTERNAL_OAUTH_PROVIDERS } from "./mcp_directory";
 import { activatePlugins } from "./PluginRuntime";
 import { SpaceBundleBanner } from "./SpaceBundleBanner";
 
@@ -29,7 +29,8 @@ const VALID_DOCKER_RECIPE = JSON.stringify({
   name: "Docker Dev",
   description: "Isolated Ubuntu dev container",
   checkoutMode: "orca-worktree",
-  create: "docker run -d --name misty-dev -v ${MISTY_WORKSPACE_DIR}:/workspace ubuntu:24.04 sleep infinity",
+  create:
+    "docker run -d --name misty-dev -v ${MISTY_WORKSPACE_DIR}:/workspace ubuntu:24.04 sleep infinity",
   suspend: "docker pause misty-dev",
   resume: "docker unpause misty-dev",
   destroy: "docker rm -f misty-dev",
@@ -46,7 +47,7 @@ afterEach(() => {
   setBrowserExtensionActions([]);
 });
 
-describe("Phase 4 browser extensions, Docker envRecipes, OAuth parity & Space bundles", () => {
+describe("Browser extensions, Docker envRecipes, OAuth providers, and Space bundles", () => {
   it("unlocks all 17/17 Orca points via envRecipes/vmRecipes and extracts verbatim commands", () => {
     const manifest = JSON.stringify({
       manifestVersion: 1,
@@ -146,7 +147,10 @@ describe("Phase 4 browser extensions, Docker envRecipes, OAuth parity & Space bu
     expect(release.unsupported).toEqual([]);
     expect(release.pageScripts).toHaveLength(1);
     expect(release.browserActions).toHaveLength(1);
-    expect(release.browserScriptHosts).toEqual(["https://github.com/*", "https://github.com/*/pull/*"]);
+    expect(release.browserScriptHosts).toEqual([
+      "https://github.com/*",
+      "https://github.com/*/pull/*",
+    ]);
     expect(release.envRecipes).toHaveLength(1);
 
     // activatePlugins syncs pageScripts and clears them on dispose (Space switch)
@@ -268,8 +272,8 @@ describe("Phase 4 browser extensions, Docker envRecipes, OAuth parity & Space bu
     expect(onReview).toHaveBeenCalledWith(items[0]);
   });
 
-  it("aligns ORCA_PARITY_OAUTH_PROVIDERS with all 12 spec & server providers", () => {
-    expect(ORCA_PARITY_OAUTH_PROVIDERS.map((p) => p.id)).toEqual([
+  it("aligns EXTERNAL_OAUTH_PROVIDERS with all 12 server providers", () => {
+    expect(EXTERNAL_OAUTH_PROVIDERS.map((p) => p.id)).toEqual([
       "github",
       "gitlab",
       "bitbucket",

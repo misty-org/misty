@@ -12,10 +12,7 @@ import {
 import { RightSidebar, type RightSidebarPanel } from "@misty/ui";
 import { activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import {
-  requestWorkspace,
-  workspaceRouteId,
-} from "./workbench/workspaces/catalog";
+import { requestWorkspace, workspaceRouteId } from "./workbench/workspaces/catalog";
 import {
   RightSidebarActivityPanel,
   RightSidebarAiVaultPanel,
@@ -28,14 +25,7 @@ import {
 } from "./WorkspaceRightSidebarPanels";
 
 export type RightSidebarPanelId =
-  | "files"
-  | "source-control"
-  | "checks"
-  | "ports"
-  | "tasks"
-  | "activity"
-  | "ai-vault"
-  | "plugins";
+  "files" | "source-control" | "checks" | "ports" | "tasks" | "activity" | "ai-vault" | "plugins";
 
 export const RIGHT_SIDEBAR_PANELS: readonly (RightSidebarPanel & { id: RightSidebarPanelId })[] = [
   { id: "files", label: "Files", icon: Files },
@@ -111,13 +101,7 @@ export function toggleRightSidebar(scope: string, panel?: RightSidebarPanelId): 
   });
 }
 
-export function WorkspaceRightSidebar({
-  scope,
-  className,
-}: {
-  scope: string;
-  className?: string;
-}) {
+export function WorkspaceRightSidebar({ scope, className }: { scope: string; className?: string }) {
   const state = useRightSidebarState(scope);
   const activeRoute = useWorkspaceStore((s) => activeLayoutView(s.layout)?.route);
   const activeWorkspaceId = workspaceRouteId(activeRoute);

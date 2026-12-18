@@ -93,8 +93,7 @@ export async function loadPluginFolder(files: readonly Entry[], pin?: CatalogPin
     for (const face of font.faces) {
       const file = entries.get(face.path.replaceAll("\\", "/"));
       if (!file) throw new Error(`Missing font file ${face.path}.`);
-      if (file.size > PLUGIN_FONT_FILE_MAX_BYTES)
-        throw new Error("Font files cannot exceed 2 MB.");
+      if (file.size > PLUGIN_FONT_FILE_MAX_BYTES) throw new Error("Font files cannot exceed 2 MB.");
       fontTotalBytes += file.size;
       if (fontTotalBytes > PLUGIN_FONTS_TOTAL_MAX_BYTES)
         throw new Error("Font files exceed 8 MB in total.");
@@ -110,7 +109,8 @@ export async function loadPluginFolder(files: readonly Entry[], pin?: CatalogPin
   for (const { path } of inspected.declaredSkills) {
     await readText(path, SKILL_MD_MAX_BYTES, "skill");
   }
-  const workerEntry = inspected.workerSpec?.entry ?? (inspected.profile === "trusted-worker" ? m.main : undefined);
+  const workerEntry =
+    inspected.workerSpec?.entry ?? (inspected.profile === "trusted-worker" ? m.main : undefined);
   if (workerEntry) {
     const file = entries.get(workerEntry.replaceAll("\\", "/"));
     if (!file) throw new Error(`Missing worker file ${workerEntry}.`);

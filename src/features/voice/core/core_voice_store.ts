@@ -82,11 +82,7 @@ export function acquireCoreVoiceTurn(spaceId: string, channelId: string) {
   sendRealtimeMessage({ type: "core.voice.acquire", space_id: spaceId, channel_id: channelId });
 }
 
-export function setCoreVoiceTurnState(
-  spaceId: string,
-  channelId: string,
-  state: CoreVoiceState,
-) {
+export function setCoreVoiceTurnState(spaceId: string, channelId: string, state: CoreVoiceState) {
   sendRealtimeMessage({
     type: "core.voice.state",
     space_id: spaceId,

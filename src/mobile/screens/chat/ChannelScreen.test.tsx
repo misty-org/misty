@@ -21,11 +21,7 @@ const PersonOpenerContextMock = createContext<((member: SpaceMember) => void) | 
 
 vi.mock("@/features/spaces", () => ({
   PersonOpenerContext: PersonOpenerContextMock,
-  SpaceChat: (props: {
-    spaceId: string;
-    spaceName: string;
-    conversationId: string;
-  }) => (
+  SpaceChat: (props: { spaceId: string; spaceName: string; conversationId: string }) => (
     <div
       data-testid="space-chat"
       data-space-id={props.spaceId}
@@ -46,13 +42,15 @@ vi.mock("@/features/spaces", () => ({
     error: mocks.error,
     retry: mocks.retry,
   }),
-  useSpacesStore: (pick: (state: {
-    spaces: Space[];
-    snapshotReady: boolean;
-    error: string | null;
-    load: () => Promise<void>;
-    membersBySpace: Record<string, SpaceMember[]>;
-  }) => unknown) =>
+  useSpacesStore: (
+    pick: (state: {
+      spaces: Space[];
+      snapshotReady: boolean;
+      error: string | null;
+      load: () => Promise<void>;
+      membersBySpace: Record<string, SpaceMember[]>;
+    }) => unknown,
+  ) =>
     pick({
       spaces: mocks.spaces,
       snapshotReady: true,

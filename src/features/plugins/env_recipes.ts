@@ -77,7 +77,11 @@ export function parseEnvRecipeArtifact(raw: string): ParsedEnvRecipe {
   }
   let description: string | undefined;
   if (obj.description !== undefined) {
-    if (typeof obj.description !== "string" || !obj.description.trim() || obj.description.trim().length > 1024) {
+    if (
+      typeof obj.description !== "string" ||
+      !obj.description.trim() ||
+      obj.description.trim().length > 1024
+    ) {
       throw new Error("Environment recipe description must be 1..1024 chars.");
     }
     description = obj.description.trim();

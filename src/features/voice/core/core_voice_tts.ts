@@ -45,7 +45,8 @@ export async function openCoreSpeechStream(options: {
 
   const AudioCtx =
     typeof window !== "undefined"
-      ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      ? window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
       : undefined;
   const ctx = AudioCtx ? new AudioCtx({ sampleRate: 24_000 }) : null;
   const dest = ctx ? ctx.createMediaStreamDestination() : null;
@@ -57,7 +58,9 @@ export async function openCoreSpeechStream(options: {
   const ws = new WebSocket(wsUrl);
   const ready = new Promise<void>((resolve, reject) => {
     ws.onopen = () => {
-      ws.send(JSON.stringify({ text: " ", voice_settings: { stability: 0.5, similarity_boost: 0.75 } }));
+      ws.send(
+        JSON.stringify({ text: " ", voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
+      );
       resolve();
     };
     ws.onerror = () => reject(new Error("Could not connect to ElevenLabs speech stream."));

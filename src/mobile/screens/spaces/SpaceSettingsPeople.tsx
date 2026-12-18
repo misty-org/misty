@@ -42,9 +42,12 @@ type SpaceJoinRequest = {
   created_at: string;
 };
 
-type InvitationItem = Awaited<ReturnType<typeof spacesAPI.pendingInvitations>>["invitations"][number];
+type InvitationItem = Awaited<
+  ReturnType<typeof spacesAPI.pendingInvitations>
+>["invitations"][number];
 
-const joinRequestsPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/join-requests`;
+const joinRequestsPath = (spaceId: string) =>
+  `/spaces/${encodeURIComponent(spaceId)}/join-requests`;
 const invitationsPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/invitations`;
 
 const errorLine = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -88,10 +91,10 @@ export function SpacePeopleSettingsPage({ space }: { space: Space }) {
     if (deciding) return;
     setDeciding(request.user_id);
     try {
-      await spaceRequest(
-        `${joinRequestsPath(space.id)}/${encodeURIComponent(request.user_id)}`,
-        { method: "POST", body: JSON.stringify({ approve }) },
-      );
+      await spaceRequest(`${joinRequestsPath(space.id)}/${encodeURIComponent(request.user_id)}`, {
+        method: "POST",
+        body: JSON.stringify({ approve }),
+      });
       setRequests((current) => (current ?? []).filter((item) => item.user_id !== request.user_id));
       if (approve) reloadMembers();
       notify({
@@ -140,7 +143,9 @@ export function SpacePeopleSettingsPage({ space }: { space: Space }) {
                 key={request.user_id}
                 name={request.name}
                 line={request.invited_by_name ? `Invited by ${request.invited_by_name}` : undefined}
-                face={<MemberFace spaceId={space.id} userId={request.user_id} name={request.name} />}
+                face={
+                  <MemberFace spaceId={space.id} userId={request.user_id} name={request.name} />
+                }
                 actions={
                   <div className="flex items-center gap-1">
                     <IconButton
@@ -186,7 +191,9 @@ export function SpacePeopleSettingsPage({ space }: { space: Space }) {
                   key={member.user_id}
                   name={member.name}
                   line={member.role === "owner" ? "Owner" : undefined}
-                  face={<MemberFace spaceId={space.id} userId={member.user_id} name={member.name} />}
+                  face={
+                    <MemberFace spaceId={space.id} userId={member.user_id} name={member.name} />
+                  }
                   onOpen={() =>
                     openMobilePlace(
                       { kind: "person", spaceId: space.id, userId: member.user_id },
@@ -281,7 +288,11 @@ export function SpaceInvitationsSettingsPage({ space }: { space: Space }) {
             inline
             icon={Link2}
             title="No pending invitations"
-            action={{ label: "Invite people", variant: "secondary", onClick: () => setInviteOpen(true) }}
+            action={{
+              label: "Invite people",
+              variant: "secondary",
+              onClick: () => setInviteOpen(true),
+            }}
           />
         ) : (
           <RowGroupSection title={`Pending (${invitations.data.length})`}>
@@ -297,7 +308,9 @@ export function SpaceInvitationsSettingsPage({ space }: { space: Space }) {
                         icon={Copy}
                         label="Copy invite link"
                         onSelect={() => {
-                          void navigator.clipboard?.writeText(invitation.link!).catch(() => undefined);
+                          void navigator.clipboard
+                            ?.writeText(invitation.link!)
+                            .catch(() => undefined);
                           notify({ message: "Invite link copied." });
                         }}
                       />

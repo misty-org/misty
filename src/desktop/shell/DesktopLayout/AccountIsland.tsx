@@ -63,11 +63,7 @@ export function AccountIsland(props: {
         <LogIn />
       </IconButton>
     ) : expired ? (
-      <Button
-        variant="quiet"
-        className="mr-auto border-0"
-        onClick={() => props.onSignIn(expired)}
-      >
+      <Button variant="quiet" className="mr-auto border-0" onClick={() => props.onSignIn(expired)}>
         <Text bare tone="default">
           Sign in
         </Text>

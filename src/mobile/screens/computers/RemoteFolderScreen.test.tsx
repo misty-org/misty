@@ -58,7 +58,9 @@ describe("RemoteFolderScreen", () => {
 
     await waitFor(() => expect(screen.getByText("README.md")).toBeTruthy());
     fireEvent.click(screen.getByRole("radio", { name: "Git changes" }));
-    await waitFor(() => expect(mocks.hostGetChanges).toHaveBeenCalledWith("mac-1", "/Users/dev/misty"));
+    await waitFor(() =>
+      expect(mocks.hostGetChanges).toHaveBeenCalledWith("mac-1", "/Users/dev/misty"),
+    );
     await waitFor(() => expect(screen.getByText("main")).toBeTruthy());
   });
 });

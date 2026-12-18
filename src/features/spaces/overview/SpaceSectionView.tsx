@@ -19,7 +19,6 @@ async function loadAgents() {
   const { SpaceAgentsPage } = await import("./SpaceAgentsPage");
   return { default: SpaceAgentsPage };
 }
-const Agents = lazyTool(loadAgents);
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };

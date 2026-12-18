@@ -3,7 +3,6 @@ import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
 import {
   ActivityItem,
   ArtifactHtmlPreview,
-  Button,
   CodeText,
   LibraryVisualPreview,
   ListRow,

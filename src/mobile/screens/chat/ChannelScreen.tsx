@@ -1,6 +1,13 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChannelHeader, FramedPage, PaneLoading, ErrorState, EmptyState, useHideTabBar } from "@misty/ui";
+import {
+  ChannelHeader,
+  FramedPage,
+  PaneLoading,
+  ErrorState,
+  EmptyState,
+  useHideTabBar,
+} from "@misty/ui";
 import {
   PersonOpenerContext,
   SpaceChat,

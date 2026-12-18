@@ -96,7 +96,8 @@ function CheckoutEditor({ folder, busy }: { folder: string; busy: boolean }) {
       available &&
       useFileTarget.getState().source === source &&
       (globalScopeKey(source.account, currentProfile().id, currentWindowId()) === source.scope ||
-        navigationKey(source.account, currentProfile().id, currentWindowId(), space) === source.scope)
+        navigationKey(source.account, currentProfile().id, currentWindowId(), space) ===
+          source.scope)
     );
   const editor = useFavoriteEditor({
     account: source?.account ?? "",

@@ -6,7 +6,7 @@ import { useMentionableAgents } from "./own_agents";
 vi.mock("@/features/agents", async () => {
   const { create: createStore } = await import("zustand");
   const usePersonalAgentsStore = createStore(() => ({
-    accountId:"acct",
+    accountId: "acct",
     agents: [] as {
       id: string;
       name: string;
@@ -46,9 +46,7 @@ describe("agents to mention", () => {
         ],
       });
     });
-    expect(result.current).toEqual([
-      { agent_id: "a1", agent_name: "Scout", owner_user_id: "me" },
-    ]);
+    expect(result.current).toEqual([{ agent_id: "a1", agent_name: "Scout", owner_user_id: "me" }]);
   });
 
   it("offers nobody while signed out", () => {

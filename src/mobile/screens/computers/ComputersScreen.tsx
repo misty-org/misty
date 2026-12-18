@@ -1,13 +1,4 @@
-import {
-  Check,
-  Folder,
-  Plus,
-  RefreshCw,
-  Square,
-  Star,
-  Terminal,
-  X,
-} from "lucide-react";
+import { Check, Folder, Plus, RefreshCw, Square, Star, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -212,10 +203,7 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
               <Surface tone="card" radius="xl" className="flex flex-col gap-2 p-3">
                 {waitingEngines.map((engine) =>
                   engine.waiting.map((reqId) => (
-                    <div
-                      key={`${engine.session}-${reqId}`}
-                      className="flex flex-col gap-2"
-                    >
+                    <div key={`${engine.session}-${reqId}`} className="flex flex-col gap-2">
                       <Text size="control" weight="medium">
                         {engine.request || `${engine.engine} approval`}
                       </Text>

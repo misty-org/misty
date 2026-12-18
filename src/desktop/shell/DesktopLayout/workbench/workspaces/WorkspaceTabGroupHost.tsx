@@ -59,8 +59,7 @@ function TabGroupPane({
   renderTab(tab: WorktreeTab, groupId: string): ReactNode;
 }) {
   const pluginPanels = usePluginPanels();
-  const activeTab =
-    group.tabs.find((tab) => tab.id === group.activeTabId) ?? group.tabs[0] ?? null;
+  const activeTab = group.tabs.find((tab) => tab.id === group.activeTabId) ?? group.tabs[0] ?? null;
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
     const raw = event.dataTransfer.getData(TAB_DRAG_MIME);
@@ -129,9 +128,7 @@ function TabGroupPane({
                 }
               >
                 <Icon aria-hidden="true" />
-                <OverflowFadeText
-                  className={tab.preview ? "max-w-36 italic" : "max-w-36"}
-                >
+                <OverflowFadeText className={tab.preview ? "max-w-36 italic" : "max-w-36"}>
                   {tab.title}
                 </OverflowFadeText>
                 {tab.pinned && <Pin aria-hidden="true" />}
@@ -298,7 +295,9 @@ function SplitTreeNode({
       </SplitPane>
       <SplitHandle
         direction={node.direction}
-        label={node.direction === "horizontal" ? "Resize horizontal split" : "Resize vertical split"}
+        label={
+          node.direction === "horizontal" ? "Resize horizontal split" : "Resize vertical split"
+        }
         seam
         onDoubleClick={() => resizeWorktreeSplit(scope, workspaceId, node.id, 0.5)}
       />

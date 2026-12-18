@@ -35,7 +35,7 @@ describe.skipIf(!liveAcceptanceEnabled)("sub-agents and the notebook on the loca
     const notebooks = run.events.filter((event) => event.type === "notebook.updated") as Array<{
       notebook?: { plan: string; findings: string; noteId?: string };
     }>;
-    writeAcceptanceReport("phase4-subagents", {
+    writeAcceptanceReport("subagents", {
       prompt,
       terminal: run.terminal,
       text: run.text,

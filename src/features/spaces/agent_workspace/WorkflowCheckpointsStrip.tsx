@@ -1,13 +1,7 @@
 import { Button, OverflowFadeText, Text } from "@misty/ui";
 import { clearWorkflowCheckpoints, useWorkflowCheckpoints } from "./workflow_checkpoints";
 
-export function WorkflowCheckpointsStrip({
-  scope,
-  runId,
-}: {
-  scope: string;
-  runId?: string;
-}) {
+export function WorkflowCheckpointsStrip({ scope, runId }: { scope: string; runId?: string }) {
   const checkpoints = useWorkflowCheckpoints(scope, runId);
   if (!runId || checkpoints.length === 0) return null;
 

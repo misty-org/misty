@@ -79,9 +79,7 @@ export function usePluginServers(scope: string, review: Target | undefined, stal
       const request = serverRequest(server, engine);
       submitted = true;
       await mcpAPI.add(request);
-      void import("@/features/agents")
-        .then(({ computerKit }) => computerKit(true))
-        .catch(() => {});
+      void import("@/features/agents").then(({ computerKit }) => computerKit(true)).catch(() => {});
       void import("@/api/cache/cached_resource")
         .then(({ refreshWatchedCachedResources }) =>
           refreshWatchedCachedResources("engine-config/mcp:"),

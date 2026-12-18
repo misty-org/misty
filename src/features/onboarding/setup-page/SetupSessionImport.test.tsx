@@ -330,7 +330,9 @@ it("skips without scanning when closed, and imports via onOpenThread instead of 
 
   await waitFor(() => {
     expect(onOpenThread).toHaveBeenCalledTimes(1);
-    expect(onOpenThread).toHaveBeenCalledWith("/spaces/mine/chat?conversation=ch-a&thread=thread-1");
+    expect(onOpenThread).toHaveBeenCalledWith(
+      "/spaces/mine/chat?conversation=ch-a&thread=thread-1",
+    );
   });
   expect(env.openRoute).not.toHaveBeenCalled();
 });

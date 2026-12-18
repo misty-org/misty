@@ -71,13 +71,7 @@ const themes: { value: AppThemeMode; label: string }[] = [
   { value: "light", label: "Light" },
 ];
 
-function LoadedAccountGate({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+function LoadedAccountGate({ label, children }: { label: string; children: ReactNode }) {
   const { user } = useAuth();
   const me = useUserStore((state) => state.me);
   const ready = Boolean(user && me?.id === user.id);
@@ -100,14 +94,7 @@ function LoadedAccountGate({
 
   if (!user) return null;
   if (!ready) {
-    return (
-      <PaneLoading
-        label={label}
-        inline
-        error={error || null}
-        onRetry={load}
-      />
-    );
+    return <PaneLoading label={label} inline error={error || null} onRetry={load} />;
   }
   return <>{children}</>;
 }
@@ -272,9 +259,7 @@ export function YouScreen() {
             label="Notifications & push"
             leading={Bell}
             trailing="Manage"
-            onSelect={() =>
-              openSection("notifications", "Notifications", <NotificationsSection />)
-            }
+            onSelect={() => openSection("notifications", "Notifications", <NotificationsSection />)}
           />
           <NavigationRow
             label="Audio & video"

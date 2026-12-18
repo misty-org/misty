@@ -58,7 +58,12 @@ describe("office_agent_sync", () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith(
-      expect.objectContaining({ spaceId: "sp-1", domain: "docs", artifactId: "doc-1", action: "replace" }),
+      expect.objectContaining({
+        spaceId: "sp-1",
+        domain: "docs",
+        artifactId: "doc-1",
+        action: "replace",
+      }),
     );
 
     unsub();

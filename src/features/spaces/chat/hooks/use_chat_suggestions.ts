@@ -35,17 +35,17 @@ export function useChatSuggestions(options: {
         detail: member.email,
       }));
     const agents: ChatComposerSuggestion[] = (options.agents ?? [])
-      .filter((agent) =>
-        Boolean(currentUserId) &&
-        (!agent.owner_user_id || agent.owner_user_id === currentUserId),
+      .filter(
+        (agent) =>
+          Boolean(currentUserId) && (!agent.owner_user_id || agent.owner_user_id === currentUserId),
       )
       .map((agent) => ({
-      kind: "agent",
-      id: agent.agent_id,
-      label: agent.agent_name,
-      detail:
-        notReady(agent.agent_id) || (teamHandoff.maybe() ? "Private Workbench draft" : "Agent"),
-    }));
+        kind: "agent",
+        id: agent.agent_id,
+        label: agent.agent_name,
+        detail:
+          notReady(agent.agent_id) || (teamHandoff.maybe() ? "Private Workbench draft" : "Agent"),
+      }));
     const roles: ChatComposerSuggestion[] = (options.roles ?? []).map((role) => ({
       kind: "role",
       id: role.id,

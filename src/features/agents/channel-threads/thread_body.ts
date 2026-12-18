@@ -1,4 +1,6 @@
-import type { PersonBody } from "./thread_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import type { ThreadFolderStayed } from "./thread_folder";
+import type { PersonBody, StoredTurnMessage } from "./thread_types";
 
 const encoder = new TextEncoder();
 
@@ -53,3 +55,24 @@ export function shrinkToFit<T>(value: T, budget: number): T | null {
 export const newNonce = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
 
 export const threadTitle = (title: string) => title.trim().slice(0, 200);
+
+export function stayedList(stayed: readonly ThreadFolderStayed[]): string {
+  const names = stayed.map((item) => item.path);
+  if (names.length <= 3) return names.join(", ");
+  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+}
+
+export function storedMessage(message: GlobalAiMessage): StoredTurnMessage {
+  const {
+    id: _id,
+    appRequest: _appRequest,
+    screenRequest: _screenRequest,
+    folderGrants: _folderGrants,
+    artifact: _artifact,
+    author: _author,
+    runBy: _runBy,
+    stoppedBy: _stoppedBy,
+    ...kept
+  } = message;
+  return kept;
+}

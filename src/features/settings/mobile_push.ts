@@ -45,10 +45,13 @@ export async function syncMobilePushTargets(): Promise<void> {
   const targets = await invoke<PushTarget[]>("push_targets");
   for (const target of targets) {
     if (target.kind === "apns_activity") {
-      await apiRequest(`/v1/me/sessions/current/push/activities/${encodeURIComponent(target.thread)}`, {
-        method: "PUT",
-        body: JSON.stringify({ environment: target.environment, token: target.token }),
-      });
+      await apiRequest(
+        `/v1/me/sessions/current/push/activities/${encodeURIComponent(target.thread)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ environment: target.environment, token: target.token }),
+        },
+      );
     } else {
       await apiRequest("/v1/me/sessions/current/push", {
         method: "PUT",

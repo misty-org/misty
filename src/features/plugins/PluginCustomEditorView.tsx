@@ -23,7 +23,9 @@ const PACE_STORAGE_KEY = "misty.agent_pace_mode";
 
 function readPaceFast(): boolean {
   try {
-    return typeof window !== "undefined" && window.localStorage.getItem(PACE_STORAGE_KEY) === "fast";
+    return (
+      typeof window !== "undefined" && window.localStorage.getItem(PACE_STORAGE_KEY) === "fast"
+    );
   } catch {
     return false;
   }
@@ -85,7 +87,10 @@ export function PluginCustomEditorView({
   }, [session, readOnly]);
 
   const effectiveIsolated = isolatedAvailable ?? (hasTauriInternals() && nativeReady);
-  const frameId = useMemo(() => `editor:${editor.editorKey}:${session.fileName}`, [editor.editorKey, session.fileName]);
+  const frameId = useMemo(
+    () => `editor:${editor.editorKey}:${session.fileName}`,
+    [editor.editorKey, session.fileName],
+  );
 
   const postToFrame = useCallback(
     (message: unknown) => {
@@ -212,7 +217,15 @@ export function PluginCustomEditorView({
       clearPluginEventSubscriptions(frameId);
       void pending.then((unlisten) => unlisten()).catch(() => undefined);
     };
-  }, [active, nativeReady, frameId, editor.pluginKey, editor.pluginName, handleMessage, hostServices]);
+  }, [
+    active,
+    nativeReady,
+    frameId,
+    editor.pluginKey,
+    editor.pluginName,
+    handleMessage,
+    hostServices,
+  ]);
 
   const handleBoundsChange = useCallback(
     (rect: { x: number; y: number; width: number; height: number }) => {
@@ -299,7 +312,9 @@ export function PluginCustomEditorView({
           )}
           <PluginSandboxFrame
             title={editor.contribution.title}
-            mode={editor.frame === "isolated" ? "isolated" : effectiveIsolated ? "isolated" : "iframe"}
+            mode={
+              editor.frame === "isolated" ? "isolated" : effectiveIsolated ? "isolated" : "iframe"
+            }
             requiredFrame={editor.frame}
             isolatedAvailable={effectiveIsolated}
             sandboxUrl={sandboxUrl}

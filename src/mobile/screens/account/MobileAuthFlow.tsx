@@ -174,8 +174,7 @@ function MobileRegisterScreen({ onSuccess }: { onSuccess: () => void }) {
         <Separator />
         <div className="flex justify-center">
           <Text bare size="control" tone="muted">
-            Already have an account?{" "}
-            <InlineLink onClick={() => stack?.pop()}>Sign in</InlineLink>
+            Already have an account? <InlineLink onClick={() => stack?.pop()}>Sign in</InlineLink>
           </Text>
         </div>
       </div>
@@ -407,8 +406,7 @@ function MobileSignInScreen({ onSuccess }: { onSuccess: () => void }) {
         <Separator />
         <div className="flex justify-center">
           <Text bare size="control" tone="muted">
-            New to Misty?{" "}
-            <InlineLink onClick={openRegister}>Create an account</InlineLink>
+            New to Misty? <InlineLink onClick={openRegister}>Create an account</InlineLink>
           </Text>
         </div>
         <SettingsSection>

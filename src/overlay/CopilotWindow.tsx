@@ -83,10 +83,16 @@ function CopilotApp() {
       if (event.key !== "Escape") return;
       event.preventDefault();
       if (snapshot.busy || snapshot.listening || snapshot.pendingConfirmation) {
-        void desktopCopilotAPI.escape().then(applySnapshot).catch(() => undefined);
+        void desktopCopilotAPI
+          .escape()
+          .then(applySnapshot)
+          .catch(() => undefined);
       } else {
         void desktopCopilotAPI.escape().catch(() => undefined);
-        void desktopCopilotAPI.hide().then(applySnapshot).catch(() => undefined);
+        void desktopCopilotAPI
+          .hide()
+          .then(applySnapshot)
+          .catch(() => undefined);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -153,27 +159,45 @@ function CopilotApp() {
   };
 
   const handleClearAnnotations = () => {
-    void desktopCopilotAPI.clearAnnotations().then(applySnapshot).catch(() => undefined);
+    void desktopCopilotAPI
+      .clearAnnotations()
+      .then(applySnapshot)
+      .catch(() => undefined);
   };
 
   const handleEngineChange = (engineId: string) => {
-    void desktopCopilotAPI.setConfig({ engineId }).then(applySnapshot).catch(() => undefined);
+    void desktopCopilotAPI
+      .setConfig({ engineId })
+      .then(applySnapshot)
+      .catch(() => undefined);
   };
 
   const handleModeChange = (mode: FreefallMode) => {
-    void desktopCopilotAPI.setConfig({ mode }).then(applySnapshot).catch(() => undefined);
+    void desktopCopilotAPI
+      .setConfig({ mode })
+      .then(applySnapshot)
+      .catch(() => undefined);
   };
 
   const handlePrivateModeChange = (privateMode: boolean) => {
-    void desktopCopilotAPI.setConfig({ privateMode }).then(applySnapshot).catch(() => undefined);
+    void desktopCopilotAPI
+      .setConfig({ privateMode })
+      .then(applySnapshot)
+      .catch(() => undefined);
   };
 
   const handleSpeakRepliesChange = (speakReplies: boolean) => {
-    void desktopCopilotAPI.setConfig({ speakReplies }).then(applySnapshot).catch(() => undefined);
+    void desktopCopilotAPI
+      .setConfig({ speakReplies })
+      .then(applySnapshot)
+      .catch(() => undefined);
   };
 
   const handleHide = () => {
-    void desktopCopilotAPI.hide().then(applySnapshot).catch(() => undefined);
+    void desktopCopilotAPI
+      .hide()
+      .then(applySnapshot)
+      .catch(() => undefined);
   };
 
   const handleOpenPermissionSettings = (kind: "screenRecording" | "accessibility") => {
@@ -185,7 +209,9 @@ function CopilotApp() {
   const handleDragMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
-    void getCurrentWindow().startDragging().catch(() => undefined);
+    void getCurrentWindow()
+      .startDragging()
+      .catch(() => undefined);
   };
 
   const responseKey = `${snapshot.status}|${snapshot.answer}|${snapshot.error}`;

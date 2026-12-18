@@ -152,7 +152,8 @@ export function MobileChannelDialog({
   const visibleAgents = useMemo(() => {
     if (!agents) return undefined;
     return agents.filter(
-      (agent) => mode !== "multi" || agent.visibility !== "private" || agent.owner_user_id === user?.id,
+      (agent) =>
+        mode !== "multi" || agent.visibility !== "private" || agent.owner_user_id === user?.id,
     );
   }, [agents, mode, user?.id]);
 

@@ -153,10 +153,12 @@ export async function runCommitQueue(
       committedIds.push(item.id);
     } catch (cause) {
       const error =
-        cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "Commit failed.";
-      const remaining = items
-        .slice(i)
-        .map((row, idx) => (idx === 0 ? { ...row, error } : row));
+        cause instanceof Error
+          ? cause.message
+          : typeof cause === "string"
+            ? cause
+            : "Commit failed.";
+      const remaining = items.slice(i).map((row, idx) => (idx === 0 ? { ...row, error } : row));
       storage.set(key, () => remaining);
       checkoutChanged(repoRoot);
       return {

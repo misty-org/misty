@@ -66,7 +66,9 @@ export function SpaceGeneralSettingsPage({ space }: { space: Space }) {
     spaceRequest<SpaceSecurity>(securityPath(space.id))
       .then(setSecurity)
       .catch((cause: unknown) =>
-        setSecurityError(cause instanceof Error ? cause.message : "Couldn’t load security settings."),
+        setSecurityError(
+          cause instanceof Error ? cause.message : "Couldn’t load security settings.",
+        ),
       );
   }, [canSecurity, space.id]);
 
@@ -191,7 +193,9 @@ export function SpaceGeneralSettingsPage({ space }: { space: Space }) {
                   <Switch
                     aria-label="Require two-factor authentication"
                     checked={security.require_second_factor}
-                    disabled={savingSecurity || (!hasSecondFactor && !security.require_second_factor)}
+                    disabled={
+                      savingSecurity || (!hasSecondFactor && !security.require_second_factor)
+                    }
                     onCheckedChange={(checked) =>
                       void updateSecurity({ require_second_factor: checked })
                     }

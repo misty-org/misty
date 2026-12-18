@@ -7,9 +7,8 @@ import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { readCanvasFile } from "./canvas_codec";
 import { indexCanvasStateJs } from "./canvas_index_js";
 
-export const canvasLinksIndexerPort = createPort<(state: Uint8Array) => Promise<CanvasIndexEntry>>(
-  "canvasLinksIndexer",
-);
+export const canvasLinksIndexerPort =
+  createPort<(state: Uint8Array) => Promise<CanvasIndexEntry>>("canvasLinksIndexer");
 
 export type CanvasLinkKind = "link" | "embed" | "relation";
 

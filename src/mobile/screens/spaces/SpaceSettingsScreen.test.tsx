@@ -75,7 +75,13 @@ vi.mock("@/features/spaces", () => ({
       return {
         data: [
           { id: "r-everyone", name: "Everyone", color: "", is_default: true, permissions: [] },
-          { id: "r-admin", name: "Admins", color: "#4488ff", is_default: false, permissions: ["administrator"] },
+          {
+            id: "r-admin",
+            name: "Admins",
+            color: "#4488ff",
+            is_default: false,
+            permissions: ["administrator"],
+          },
         ],
         error: null,
       };
@@ -83,15 +89,17 @@ vi.mock("@/features/spaces", () => ({
     return { data: [], error: null };
   },
   useSpacesStore: Object.assign(
-    (pick: (state: {
-      spaces: Space[];
-      snapshotReady: boolean;
-      error: null;
-      membersBySpace: Record<string, SpaceMember[]>;
-      renameSpace: typeof mocks.renameSpace;
-      deleteSpace: typeof mocks.deleteSpace;
-      load: () => Promise<void>;
-    }) => unknown) =>
+    (
+      pick: (state: {
+        spaces: Space[];
+        snapshotReady: boolean;
+        error: null;
+        membersBySpace: Record<string, SpaceMember[]>;
+        renameSpace: typeof mocks.renameSpace;
+        deleteSpace: typeof mocks.deleteSpace;
+        load: () => Promise<void>;
+      }) => unknown,
+    ) =>
       pick({
         spaces: mocks.spaces,
         snapshotReady: true,
@@ -117,10 +125,9 @@ vi.mock("@/features/spaces", () => ({
 
 vi.mock("@/mobile/shell/mobile_navigation", () => ({
   openMobilePlace: nav.openMobilePlace,
-  useMobileNavigation: Object.assign(
-    (pick: (state: typeof nav) => unknown) => pick(nav),
-    { getState: () => nav },
-  ),
+  useMobileNavigation: Object.assign((pick: (state: typeof nav) => unknown) => pick(nav), {
+    getState: () => nav,
+  }),
 }));
 
 const { SpaceSettingsScreen } = await import("./SpaceSettingsScreen");
@@ -162,7 +169,13 @@ describe("SpaceSettingsScreen", () => {
       "sp-1": [{ user_id: "u-1", name: "Alice", role: "owner" } as SpaceMember],
     };
     mocks.conversations = [
-      { id: "ch-1", space_id: "sp-1", title: "general", kind: "text", audience: "space" } as SpaceConversation,
+      {
+        id: "ch-1",
+        space_id: "sp-1",
+        title: "general",
+        kind: "text",
+        audience: "space",
+      } as SpaceConversation,
     ];
     mocks.spaceRequest.mockResolvedValue({
       approve_joins: false,

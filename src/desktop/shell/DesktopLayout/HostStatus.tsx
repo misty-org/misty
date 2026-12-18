@@ -106,15 +106,11 @@ function Resources({
   useLayoutEffect(() => {
     if (dashboard?.open) setOpen(false);
   }, [dashboard?.open]);
-  const chats = useResourceChats(
-    account,
-    open ? spaceId : null,
-    (route) => {
-      if (!active.current) return;
-      setOpen(false);
-      revealDestination(route, openView);
-    },
-  );
+  const chats = useResourceChats(account, open ? spaceId : null, (route) => {
+    if (!active.current) return;
+    setOpen(false);
+    revealDestination(route, openView);
+  });
   const value = host.value;
   return (
     <ResourceManager
@@ -176,7 +172,6 @@ async function readPorts(scope: string, device: boolean) {
 }
 
 function ScopedPorts({ scope }: { scope: string }) {
-  const navigation = useContext(BottomBarModeContext);
   const [open, setOpen] = useState(false);
   const [device, setDevice] = useState(false);
   const read = useCallback(() => readPorts(scope, false), [scope]);

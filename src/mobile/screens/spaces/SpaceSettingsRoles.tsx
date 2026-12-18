@@ -38,14 +38,38 @@ const errorLine = (cause: unknown) => (cause instanceof Error ? cause.message : 
 
 const rolePermissionRows: { permission: PermissionKey; label: string; description: string }[] = [
   { permission: "administrator", label: "Administrator", description: "Full access to this Space" },
-  { permission: "channels.manage", label: "Manage channels", description: "Create, edit and delete channels" },
+  {
+    permission: "channels.manage",
+    label: "Manage channels",
+    description: "Create, edit and delete channels",
+  },
   { permission: "roles.manage", label: "Manage roles", description: "Create and edit lower roles" },
-  { permission: "space.invite", label: "Invite people", description: "Send invitations to this Space" },
-  { permission: "members.remove", label: "Remove members", description: "Remove members and review join requests" },
+  {
+    permission: "space.invite",
+    label: "Invite people",
+    description: "Send invitations to this Space",
+  },
+  {
+    permission: "members.remove",
+    label: "Remove members",
+    description: "Remove members and review join requests",
+  },
   { permission: "messages.write", label: "Send messages", description: "Write in channels" },
-  { permission: "messages.manage", label: "Manage messages", description: "Delete and pin others’ messages" },
-  { permission: "agents.approve", label: "Approve agent actions", description: "Answer agent approval cards" },
-  { permission: "projects.create", label: "Create projects", description: "Start new projects in this Space" },
+  {
+    permission: "messages.manage",
+    label: "Manage messages",
+    description: "Delete and pin others’ messages",
+  },
+  {
+    permission: "agents.approve",
+    label: "Approve agent actions",
+    description: "Answer agent approval cards",
+  },
+  {
+    permission: "projects.create",
+    label: "Create projects",
+    description: "Start new projects in this Space",
+  },
 ];
 
 export function SpaceRolesSettingsPage({ space }: { space: Space }) {

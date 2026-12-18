@@ -45,7 +45,8 @@ export function ChannelRowContainer({
   const [sharing, setSharing] = useState(false);
 
   const audience = channelAudience(conversation);
-  const canManage = !referenceOnly && (space.role === "owner" || spaceCan(space, "channels.manage"));
+  const canManage =
+    !referenceOnly && (space.role === "owner" || spaceCan(space, "channels.manage"));
   const mine = Boolean(conversation.permissions?.includes("channels.manage"));
   const canEdit =
     !conversation.is_orchestrator &&
@@ -145,7 +146,11 @@ export function ChannelRowContainer({
                   {canEdit ? (
                     <>
                       <MenuSeparator />
-                      <MenuItem icon={SlidersHorizontal} label="Edit channel" onSelect={() => setEditing(true)} />
+                      <MenuItem
+                        icon={SlidersHorizontal}
+                        label="Edit channel"
+                        onSelect={() => setEditing(true)}
+                      />
                       {audience === "space" ? (
                         <MenuItem
                           icon={ShieldCheck}

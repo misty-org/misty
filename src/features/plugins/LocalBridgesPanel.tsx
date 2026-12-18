@@ -3,11 +3,7 @@ import { Badge, Button, Input, Surface, Switch, Text, notify } from "@misty/ui";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { invoke } from "@/shared/platform/native_invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import {
-  disconnectTwilioByo,
-  getTwilioByoStatus,
-  saveTwilioByoCredentials,
-} from "./phone_adapter";
+import { disconnectTwilioByo, getTwilioByoStatus, saveTwilioByoCredentials } from "./phone_adapter";
 
 const IMESSAGE_OPT_IN_KEY = "misty.plugins.imessage.opt_in";
 
@@ -143,7 +139,9 @@ export function LocalBridgesPanel() {
       setTwilioStored(false);
       notify({ message: "Removed Twilio BYO credentials from your OS keyring." });
     } catch (cause) {
-      setTwilioError(cause instanceof Error ? cause.message : "Could not remove Twilio credentials.");
+      setTwilioError(
+        cause instanceof Error ? cause.message : "Could not remove Twilio credentials.",
+      );
     } finally {
       setTwilioBusy(false);
     }
@@ -163,7 +161,8 @@ export function LocalBridgesPanel() {
           />
         </div>
         <Text size="meta" tone="muted" wrap>
-          Opt-in local bridge with read-only chat.db access and draft-and-confirm AppleScript sending.
+          Opt-in local bridge with read-only chat.db access and draft-and-confirm AppleScript
+          sending.
         </Text>
         {imessageEnabled ? (
           <>
@@ -234,7 +233,8 @@ export function LocalBridgesPanel() {
           </Badge>
         </div>
         <Text size="meta" tone="muted" wrap>
-          Bring your own Twilio Account SID and Auth Token for SMS and VoIP callbacks, stored in your OS keyring.
+          Bring your own Twilio Account SID and Auth Token for SMS and VoIP callbacks, stored in
+          your OS keyring.
         </Text>
         <Input
           aria-label="Twilio Account SID"

@@ -57,13 +57,11 @@ afterEach(() => {
 });
 
 it("records one safe span for a deduplicated real API call with its actual generated ID", async () => {
-  const fetch = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(
-      new Response('{"body":"private"}', {
-        headers: { "X-Request-ID": "server-private", "Set-Cookie": "private" },
-      }),
-    );
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response('{"body":"private"}', {
+      headers: { "X-Request-ID": "server-private", "Set-Cookie": "private" },
+    }),
+  );
   const result = await Promise.all([apiRequest(path), apiRequest(path)]);
   expect(result).toEqual([{ body: "private" }, { body: "private" }]);
   expect(fetch).toHaveBeenCalledOnce();

@@ -4,6 +4,7 @@ import { MarkdownManager } from "@tiptap/markdown";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { canvasExtensions, resolveAsset } from "@canvas-engine/pages";
+import { readAssetBytes } from "@/features/spaces/api/bundled_assets";
 import { saveCanvas } from "./canvas_codec";
 
 const escapeHtml = (text: string) =>
@@ -111,7 +112,9 @@ export function downloadText(name: string, text: string, mime: string) {
   downloadBlob(name, new Blob([text], { type: mime }));
 }
 
-async function collectDocxImages(docJson: Record<string, unknown>): Promise<Record<string, number[]>> {
+async function collectDocxImages(
+  docJson: Record<string, unknown>,
+): Promise<Record<string, number[]>> {
   const srcs = new Set<string>();
   const walk = (node: unknown) => {
     if (!node || typeof node !== "object") return;
@@ -131,9 +134,9 @@ async function collectDocxImages(docJson: Record<string, unknown>): Promise<Reco
   for (const src of srcs) {
     try {
       const resolved = resolveAsset(src);
-      const res = await fetch(resolved);
-      if (res.ok) {
-        out[src] = Array.from(new Uint8Array(await res.arrayBuffer()));
+      const bytes = await readAssetBytes(resolved);
+      if (bytes) {
+        out[src] = bytes;
       }
     } catch {
       // Skip unreachable images rather than failing the whole export.

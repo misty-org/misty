@@ -19,11 +19,23 @@ describe("thread_history_search", () => {
 
     const readDiff = vi.fn(async (from: string, to: string) => `${from}..${to}`);
     expect(
-      await getTurnDiff({ scope, threadId: "t-1", fromTurnId: "turn-1", toTurnId: "turn-2", readDiff }),
+      await getTurnDiff({
+        scope,
+        threadId: "t-1",
+        fromTurnId: "turn-1",
+        toTurnId: "turn-2",
+        readDiff,
+      }),
     ).toBe("sha-100..sha-200");
     expect(await getFullThreadDiff({ scope, threadId: "t-1", readDiff })).toBe("sha-100..sha-300");
     expect(
-      await getTurnDiff({ scope, threadId: "t-1", fromTurnId: "missing", toTurnId: "turn-2", readDiff }),
+      await getTurnDiff({
+        scope,
+        threadId: "t-1",
+        fromTurnId: "missing",
+        toTurnId: "turn-2",
+        readDiff,
+      }),
     ).toBeNull();
   });
 

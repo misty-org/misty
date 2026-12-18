@@ -124,7 +124,14 @@ function FirstBot({ owner, progress, spaceId }: Context) {
   );
 }
 
-function Checklist({ owner, progress, spaceId, space, worktreeCount = 0, onOpen }: Context & Props) {
+function Checklist({
+  owner,
+  progress,
+  spaceId,
+  space,
+  worktreeCount = 0,
+  onOpen,
+}: Context & Props) {
   const { account, profile, windowId } = useNavigationOwner();
   const projects = useProjectListResource(spaceId ?? "");
   const repoStore = useProjectRepositoryStore();
@@ -236,9 +243,7 @@ function Checklist({ owner, progress, spaceId, space, worktreeCount = 0, onOpen 
     space.owner_user_id === account &&
     repoStore.owns(account, spaceId, profile)
       ? linked
-          .filter(
-            (p) => p.owner_user_id === account && !!projectRemote(p.repository_url ?? ""),
-          )
+          .filter((p) => p.owner_user_id === account && !!projectRemote(p.repository_url ?? ""))
           .map((p) => ({
             project: p,
             folder: paths[p.id]!,

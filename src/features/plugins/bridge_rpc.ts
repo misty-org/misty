@@ -36,7 +36,8 @@ export function parseBridgeIncoming(raw: unknown): PluginBridgeIncoming | null {
   if (!frameId) return null;
 
   const rawId = obj.id ?? obj.requestId;
-  const id = typeof rawId === "number" && Number.isSafeInteger(rawId) && rawId >= 0 ? rawId : undefined;
+  const id =
+    typeof rawId === "number" && Number.isSafeInteger(rawId) && rawId >= 0 ? rawId : undefined;
   const kind = obj.kind === "evt" || obj.kind === "cancel" ? obj.kind : "req";
   const method = typeof obj.method === "string" && obj.method.trim() ? obj.method : undefined;
   const event = typeof obj.event === "string" && obj.event.trim() ? obj.event : method;
@@ -129,10 +130,4 @@ export function createPluginBridgeDispatcher(options: PluginBridgeDispatcherOpti
   };
 }
 
-export {
-  PLUGIN_PROTOCOL_VERSION,
-  pluginError,
-  pluginFailure,
-  pluginResult,
-  readPluginEnvelope,
-};
+export { PLUGIN_PROTOCOL_VERSION, pluginError, pluginFailure, pluginResult, readPluginEnvelope };

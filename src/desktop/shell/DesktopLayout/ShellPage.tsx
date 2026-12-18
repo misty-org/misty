@@ -1,6 +1,5 @@
 import {
   Bell,
-  Bot,
   FolderOpen,
   FolderPlus,
   GitBranchPlus,
@@ -380,11 +379,7 @@ function Workbench({ space, scope }: { space?: Space; scope: string }) {
             : [openTasks]
       }
       moreActions={
-        space
-          ? [openTasks, ...(desktop ? workspaces : [])]
-          : desktop
-            ? workspaces
-            : undefined
+        space ? [openTasks, ...(desktop ? workspaces : [])] : desktop ? workspaces : undefined
       }
       shortcuts={
         desktop

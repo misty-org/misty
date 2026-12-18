@@ -9,11 +9,19 @@ export interface ComponentsHostState {
 
 export interface ComponentsHostController {
   handleGuestMessage(message: unknown): {
-    ack?: { evt: typeof PLUGIN_DECLARATIVE_MESSAGES.ack; document: string; revision: number; accepted: boolean };
+    ack?: {
+      evt: typeof PLUGIN_DECLARATIVE_MESSAGES.ack;
+      document: string;
+      revision: number;
+      accepted: boolean;
+    };
     hydrateNeeded?: boolean;
     state: ComponentsHostState;
   };
-  createEventMessage(callback: string, args: unknown[]): {
+  createEventMessage(
+    callback: string,
+    args: unknown[],
+  ): {
     evt: typeof PLUGIN_DECLARATIVE_MESSAGES.event;
     document: string;
     revision: number;
@@ -33,7 +41,9 @@ export interface ComponentsHostController {
   getState(): ComponentsHostState;
 }
 
-function normalizeGuestMessage(raw: unknown): { evt: string; body: Record<string, unknown> } | null {
+function normalizeGuestMessage(
+  raw: unknown,
+): { evt: string; body: Record<string, unknown> } | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   if (obj.kind === "evt" && typeof obj.event === "string") {
@@ -88,7 +98,8 @@ export function createComponentsHost(documentId: string): ComponentsHostControll
       }
 
       if (evt === PLUGIN_DECLARATIVE_MESSAGES.error) {
-        const message = typeof body.message === "string" ? body.message : "Plugin panel threw an error.";
+        const message =
+          typeof body.message === "string" ? body.message : "Plugin panel threw an error.";
         state = { ...state, error: message };
         return { state };
       }

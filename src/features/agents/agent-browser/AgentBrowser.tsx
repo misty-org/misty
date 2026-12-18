@@ -336,7 +336,10 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
           else if (target.page === page) picker.start?.(target.mode);
         }}
       >
-        <BrowserPageIdentity profile={shown?.namedProfile ? shown.namedProfile.name : recents.profileName} privateName={profile?.name} />
+        <BrowserPageIdentity
+          profile={shown?.namedProfile ? shown.namedProfile.name : recents.profileName}
+          privateName={profile?.name}
+        />
         {profileKey && (
           <MenuItem
             icon={UserRound}

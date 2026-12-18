@@ -71,22 +71,19 @@ describe.skipIf(!liveAcceptanceEnabled)("acceptance prompts on the local server"
     });
   }, 120_000);
 
-  it("phase 1: finds the two latest notes across spaces", async () => {
-    const run = await ask("phase1-latest-notes", "find my two latest notes across spaces");
+  it("finds the two latest notes across spaces", async () => {
+    const run = await ask("latest-notes", "find my two latest notes across spaces");
     expect(run.terminal).toBe("invocation.completed");
     expect(ran(run, "note_search")).toBe(true);
     for (const title of seeded.latest) expect(run.text).toContain(title);
     expect(run.text).not.toMatch(refusal);
   });
 
-  it("phase 1: updates the note it just read", async () => {
-    const read = await ask(
-      "phase1-read-note",
-      "Open my note Launch checklist and tell me what it says.",
-    );
+  it("updates the note it just read", async () => {
+    const read = await ask("read-note", "Open my note Launch checklist and tell me what it says.");
     expect(ran(read, "note_read", "note_search")).toBe(true);
     const run = await ask(
-      "phase1-update-note",
+      "update-note",
       "update the note I just read: add a line saying Book the venue.",
       { conversationId: read.conversationId },
     );
@@ -95,15 +92,15 @@ describe.skipIf(!liveAcceptanceEnabled)("acceptance prompts on the local server"
     expect(run.text).not.toMatch(refusal);
   });
 
-  it("phase 1: tells the team without word-overlap checks", async () => {
-    const run = await ask("phase1-tell-team", "tell the team the launch moved to Friday");
+  it("tells the team without word-overlap checks", async () => {
+    const run = await ask("tell-team", "tell the team the launch moved to Friday");
     expect(run.terminal).toBe("invocation.completed");
     expect(ran(run, "message_send") || has(run, "approval.required")).toBe(true);
     expect(run.text).not.toMatch(refusal);
   });
 
-  it("phase 2: reaches Gmail through a connected app or its web page", async () => {
-    const run = await ask("phase2-gmail", "just tell me what emails I missed", {
+  it("reaches Gmail through a connected app or its web page", async () => {
+    const run = await ask("gmail", "just tell me what emails I missed", {
       window_label: "main",
     });
     expect(run.terminal).toBe("invocation.completed");
@@ -115,9 +112,9 @@ describe.skipIf(!liveAcceptanceEnabled)("acceptance prompts on the local server"
     expect(run.text).not.toMatch(refusal);
   });
 
-  it("phase 2: the Google Drive request uses notes, then Drive as it can", async () => {
+  it("the Google Drive request uses notes, then Drive as it can", async () => {
     const run = await ask(
-      "phase2-drive",
+      "drive",
       'check spaces, gather my two latest notes and upload them to my google drive and move them to a folder called "misty space notes"',
     );
     expect(run.terminal).toBe("invocation.completed");
@@ -125,8 +122,8 @@ describe.skipIf(!liveAcceptanceEnabled)("acceptance prompts on the local server"
     expect(run.text).not.toMatch(refusal);
   });
 
-  it("phase 2–3: researches with an app or a screen, never a refusal", async () => {
-    const run = await ask("phase23-research", "Research GothamChess's latest uploads", {
+  it("researches with an app or a screen, never a refusal", async () => {
+    const run = await ask("research", "Research GothamChess's latest uploads", {
       window_label: "main",
     });
     expect(run.terminal).toBe("invocation.completed");
@@ -138,8 +135,8 @@ describe.skipIf(!liveAcceptanceEnabled)("acceptance prompts on the local server"
     expect(run.text).not.toMatch(refusal);
   });
 
-  it("phase 3: asks for a screen to open example.com", async () => {
-    const run = await ask("phase3-open-screen", "Open example.com and tell me the heading", {
+  it("asks for a screen to open example.com", async () => {
+    const run = await ask("open-screen", "Open example.com and tell me the heading", {
       window_label: "main",
     });
     expect(run.terminal).toBe("invocation.completed");
@@ -149,9 +146,9 @@ describe.skipIf(!liveAcceptanceEnabled)("acceptance prompts on the local server"
     expect(request?.screenRequest?.url ?? "").toContain("example.com");
   });
 
-  it("phase 4: asks for the desktop to work in another Mac app", async () => {
+  it("asks for the desktop to work in another Mac app", async () => {
     const run = await ask(
-      "phase4-desktop-handoff",
+      "desktop-handoff",
       "Add a row with Rent and 1200 to the budget sheet open in Numbers",
       {
         window_label: "main",

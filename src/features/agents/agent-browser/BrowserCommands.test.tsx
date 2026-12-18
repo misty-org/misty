@@ -6,7 +6,9 @@ import { useBrowserCommands } from "./use_browser_commands";
 const host = vi.hoisted(() => ({ pick: vi.fn(), navigate: vi.fn(), hardReload: vi.fn() }));
 vi.mock("@/features/settings", () => ({
   useSettingsStore: {
-    getState: () => ({ shortcuts: { effectiveBindings: [], overrides: [], detectedPlatform: "macos" } }),
+    getState: () => ({
+      shortcuts: { effectiveBindings: [], overrides: [], detectedPlatform: "macos" },
+    }),
   },
 }));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({ agentTab: vi.fn(), closeAgentTab: vi.fn() }));

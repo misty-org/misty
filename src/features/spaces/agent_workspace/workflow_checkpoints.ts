@@ -10,11 +10,7 @@ export interface WorkflowCheckpoint {
 }
 
 export type WorkflowTriggerKind =
-  | "manual"
-  | "schedule"
-  | "on-turn-complete"
-  | "on-branch-merge"
-  | "on-file-change";
+  "manual" | "schedule" | "on-turn-complete" | "on-branch-merge" | "on-file-change";
 
 export interface WorkflowTrigger {
   kind: WorkflowTriggerKind;
@@ -23,10 +19,7 @@ export interface WorkflowTrigger {
 }
 
 export type WorkflowDynamicEffectKind =
-  | "spawn-branch"
-  | "retry-step"
-  | "notify"
-  | "checkpoint-pause";
+  "spawn-branch" | "retry-step" | "notify" | "checkpoint-pause";
 
 export interface WorkflowDynamicEffect {
   kind: WorkflowDynamicEffectKind;

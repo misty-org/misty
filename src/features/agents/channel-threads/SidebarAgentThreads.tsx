@@ -98,7 +98,8 @@ export function SidebarAgentThreads({
   );
   const place = state.place;
   if (!threads.length || !place) return null;
-  const promotableCount = canManage && place.agentId ? eligibleThreadsForPromotion(threads).length : 0;
+  const promotableCount =
+    canManage && place.agentId ? eligibleThreadsForPromotion(threads).length : 0;
   const shown = all ? threads : threads.slice(0, firstThreads);
   const titleOf = (thread: AgentThreadRow) => threadTitleOf(state.titles[thread.id], thread.main);
   return (
@@ -109,7 +110,10 @@ export function SidebarAgentThreads({
           const editable = thread.maker_user_id === me || canManage;
           const leavable =
             !thread.open && thread.maker_user_id !== me && thread.members.includes(me);
-          const family = getThreadFamily(JSON.stringify([place.spaceId, place.channelId]), thread.id);
+          const family = getThreadFamily(
+            JSON.stringify([place.spaceId, place.channelId]),
+            thread.id,
+          );
           const familyLabel = family.parentId
             ? "Fork"
             : family.children.length > 0

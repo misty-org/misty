@@ -32,7 +32,10 @@ function removeRetiredStorage() {
 }
 async function bootstrap() {
   removeRetiredStorage();
-  const appModules = Promise.all([import("@/desktop/shell/DesktopApp"), import("@/styles/styles.css")]);
+  const appModules = Promise.all([
+    import("@/desktop/shell/DesktopApp"),
+    import("@/styles/styles.css"),
+  ]);
   void import("@/desktop/shell/DesktopLayout").catch(() => undefined);
   await loadServerChoice();
   const [{ App }] = await appModules;

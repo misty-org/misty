@@ -275,7 +275,10 @@ export function HostPickerDialog({
                     />
                   </Field>
                   <label className="flex items-center gap-2">
-                    <Checkbox checked={forwardAgent} onCheckedChange={(v) => setForwardAgent(Boolean(v))} />
+                    <Checkbox
+                      checked={forwardAgent}
+                      onCheckedChange={(v) => setForwardAgent(Boolean(v))}
+                    />
                     <Text size="meta">Forward SSH agent</Text>
                   </label>
                   {formError && (

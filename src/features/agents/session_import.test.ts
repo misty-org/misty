@@ -278,12 +278,17 @@ it("prepares eligible Personal targets, binds Codex, detects duplicate imports, 
   expect(host.loadChannel).toHaveBeenCalledOnce();
 
   // Duplicate import detected on prepare when discover returns bound
-  host.invoke.mockImplementationOnce(async () => providers).mockImplementationOnce(async () => ({
-    version: 1,
-    sessions: [
-      { ...extra, bound: { threadId: "thread-1", channelId: "ch-codex", agentId: "agent-codex" } },
-    ],
-  }));
+  host.invoke
+    .mockImplementationOnce(async () => providers)
+    .mockImplementationOnce(async () => ({
+      version: 1,
+      sessions: [
+        {
+          ...extra,
+          bound: { threadId: "thread-1", channelId: "ch-codex", agentId: "agent-codex" },
+        },
+      ],
+    }));
   const duplicate = await prepareSessionResume(access, codexItem);
   expect(duplicate).toEqual({
     targets: [],
@@ -308,18 +313,24 @@ it("prepares eligible Personal targets, binds Codex, detects duplicate imports, 
 
   // Strict 3-key validator still rejects 4-field bind/imported replies at runtime
   await expect(
-    openBoundSessionThread(access, bound as unknown as {
-      threadId: string;
-      channelId: string;
-      agentId: string;
-    }),
+    openBoundSessionThread(
+      access,
+      bound as unknown as {
+        threadId: string;
+        channelId: string;
+        agentId: string;
+      },
+    ),
   ).rejects.toThrow();
   await expect(
-    openBoundSessionThread(access, duplicate.imported! as unknown as {
-      threadId: string;
-      channelId: string;
-      agentId: string;
-    }),
+    openBoundSessionThread(
+      access,
+      duplicate.imported! as unknown as {
+        threadId: string;
+        channelId: string;
+        agentId: string;
+      },
+    ),
   ).rejects.toThrow();
 
   // Verified bound agent name falls back when channel does not match agent

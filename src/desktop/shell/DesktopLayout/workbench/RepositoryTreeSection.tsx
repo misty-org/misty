@@ -268,11 +268,7 @@ export function useRepositoryTreeSection({
           onSelect={() => void onVisitFolder(repo.path, true)}
         />
         {onPickHost && (
-          <MenuItem
-            icon={Server}
-            label="Execution host"
-            onSelect={() => onPickHost(repo)}
-          />
+          <MenuItem icon={Server} label="Execution host" onSelect={() => onPickHost(repo)} />
         )}
         <MenuSeparator />
         <MenuItem

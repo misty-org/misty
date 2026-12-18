@@ -169,11 +169,7 @@ export function RightSidebarAiVaultPanel({ scope }: { scope: string }) {
             </div>
           ))}
           {entries.map((item) => (
-            <NavRow
-              key={item.id}
-              tall
-              onClick={() => navigateRoute(workspacePath(null, item.id))}
-            >
+            <NavRow key={item.id} tall onClick={() => navigateRoute(workspacePath(null, item.id))}>
               <span className="flex min-w-0 flex-1 flex-col">
                 <NavRowLabel>{item.name}</NavRowLabel>
                 <Text size="meta" tone="muted">
@@ -252,7 +248,9 @@ export function RightSidebarSourceControlPanel({
   const activeReport = useMemo(
     () =>
       [...reports.values()].find(
-        (report) => report.scope === scope && (!activeWorkspaceId || report.workspaceId === activeWorkspaceId),
+        (report) =>
+          report.scope === scope &&
+          (!activeWorkspaceId || report.workspaceId === activeWorkspaceId),
       ),
     [reports, scope, activeWorkspaceId],
   );
@@ -303,7 +301,9 @@ export function RightSidebarChecksPanel({
   const activeReport = useMemo(
     () =>
       [...reports.values()].find(
-        (report) => report.scope === scope && (!activeWorkspaceId || report.workspaceId === activeWorkspaceId),
+        (report) =>
+          report.scope === scope &&
+          (!activeWorkspaceId || report.workspaceId === activeWorkspaceId),
       ),
     [reports, scope, activeWorkspaceId],
   );
@@ -331,7 +331,11 @@ export function RightSidebarTasksPanel({ scope }: { scope: string }) {
         <Text size="meta" tone="muted">
           Workspaces ({active.length})
         </Text>
-        <Button variant="quiet" size="sm" onClick={() => navigateRoute(globalPagePath("agent-tasks"))}>
+        <Button
+          variant="quiet"
+          size="sm"
+          onClick={() => navigateRoute(globalPagePath("agent-tasks"))}
+        >
           All tasks
         </Button>
       </div>

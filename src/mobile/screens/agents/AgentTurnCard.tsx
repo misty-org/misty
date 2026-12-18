@@ -336,11 +336,7 @@ export function AgentTurnContent({
         <div className="flex items-center gap-2 pt-1">
           <Spinner />
           <Text size="meta" tone="muted">
-            {stopRequested
-              ? "Stopping"
-              : approvals.length > 0
-                ? "Waiting for you"
-                : "Working"}
+            {stopRequested ? "Stopping" : approvals.length > 0 ? "Waiting for you" : "Working"}
           </Text>
         </div>
       ) : null}

@@ -92,7 +92,12 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
 
   const refresh = useCallback(async () => {
     const session = active.current;
-    if (!session || !live.current || getDraft()?.saving || movingPath(workspaceAbsolutePath(owner, path)))
+    if (
+      !session ||
+      !live.current ||
+      getDraft()?.saving ||
+      movingPath(workspaceAbsolutePath(owner, path))
+    )
       return;
     const token = ++sequence.current;
     const file = await readWorkspaceVersion(owner, path).catch(() => null);

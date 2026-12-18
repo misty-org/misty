@@ -169,7 +169,12 @@ it("allows immediate Undo after createFile and closes the clean auto-opened tab"
   await waitFor(() => {
     expect(calls()).toHaveLength(2);
     expect(calls()[1]![1]).toMatchObject({
-      request: { action: "undoCreate", relative: "fresh.txt", expected: "next-rev", directory: false },
+      request: {
+        action: "undoCreate",
+        relative: "fresh.txt",
+        expected: "next-rev",
+        directory: false,
+      },
     });
     expect(screen.queryByRole("tab", { name: "fresh.txt" })).toBeNull();
   });
@@ -227,20 +232,22 @@ it("blocks rename on dirty source, dirty source descendant, clean open destinati
 
 it("keeps restoreTrash Undo retryable on AlreadyExists refusal", async () => {
   let restoreCalls = 0;
-  local.invoke.mockImplementation(async (id: string, args: { path?: string; request?: { action: string } }) => {
-    if (id === "project_list_dir") return args.path === owner.root ? rootEntries : srcEntries;
-    if (id === "project_read_file")
-      return { kind: "text", text: "File contents", truncated: false, size: 13 };
-    if (id === command) {
-      if (args.request?.action === "trash") return "receipt-1";
-      if (args.request?.action === "restoreTrash") {
-        restoreCalls += 1;
-        if (restoreCalls === 1) throw Error("An item with that name already exists.");
-        return "rev-restored";
+  local.invoke.mockImplementation(
+    async (id: string, args: { path?: string; request?: { action: string } }) => {
+      if (id === "project_list_dir") return args.path === owner.root ? rootEntries : srcEntries;
+      if (id === "project_read_file")
+        return { kind: "text", text: "File contents", truncated: false, size: 13 };
+      if (id === command) {
+        if (args.request?.action === "trash") return "receipt-1";
+        if (args.request?.action === "restoreTrash") {
+          restoreCalls += 1;
+          if (restoreCalls === 1) throw Error("An item with that name already exists.");
+          return "rev-restored";
+        }
       }
-    }
-    return "next-rev";
-  });
+      return "next-rev";
+    },
+  );
   renderExplorer();
   const dialog = await choose("Move to Trash", "file.txt");
   fireEvent.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
@@ -257,21 +264,27 @@ it("keeps restoreTrash Undo retryable on AlreadyExists refusal", async () => {
 });
 
 it("retargets confirmed folder descendant on partial bulk move and leaves failed item untouched", async () => {
-  local.invoke.mockImplementation(async (id: string, args: { path?: string; request?: { action: string } }) => {
-    if (id === "project_list_dir") return args.path === owner.root ? rootEntries : srcEntries;
-    if (id === "project_read_file")
-      return { kind: "text", text: "File contents", truncated: false, size: 13 };
-    if (id === command && args.request?.action === "move") {
-      return { revisions: ["rev-src-moved"], error: "An item with that name already exists." };
-    }
-    return "next-rev";
-  });
+  local.invoke.mockImplementation(
+    async (id: string, args: { path?: string; request?: { action: string } }) => {
+      if (id === "project_list_dir") return args.path === owner.root ? rootEntries : srcEntries;
+      if (id === "project_read_file")
+        return { kind: "text", text: "File contents", truncated: false, size: 13 };
+      if (id === command && args.request?.action === "move") {
+        return { revisions: ["rev-src-moved"], error: "An item with that name already exists." };
+      }
+      return "next-rev";
+    },
+  );
   renderExplorer("src/child.txt");
   await screen.findByText("File contents");
 
   const registeredOwner = [...editors.keys()][0]!;
   const history = createFileHistory();
-  const move = prepareExplorerMove(registeredOwner, 0, history)([
+  const move = prepareExplorerMove(
+    registeredOwner,
+    0,
+    history,
+  )([
     { relative: "src", isDir: true, expected: "rev-src" },
     { relative: "src/child.txt", isDir: false, expected: "rev-child" },
     { relative: "other.txt", isDir: false, expected: "rev-other" },

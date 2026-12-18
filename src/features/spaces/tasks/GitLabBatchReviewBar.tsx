@@ -31,13 +31,7 @@ export function GitLabBatchReviewBar({
         </label>
         {pending.length > 0 && (
           <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant="quiet"
-              disabled={submitting}
-              onClick={onClear}
-            >
+            <Button type="button" size="sm" variant="quiet" disabled={submitting} onClick={onClear}>
               Clear
             </Button>
             <Button

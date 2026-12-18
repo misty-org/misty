@@ -69,11 +69,7 @@ const MAX_PAGE_SCRIPT_BYTES = 256 * 1024;
 const MAX_WASM_ENTRY_BYTES = 16 * 1024 * 1024;
 const WASM_DATA_URI_PREFIX = "data:application/wasm;base64,";
 
-function unsupported(
-  manifest: PluginManifest,
-  source: Source,
-  extraCount: number,
-) {
+function unsupported(manifest: PluginManifest, source: Source, extraCount: number) {
   const reasons: string[] = [];
   if (!satisfiesOrcaEngineRange(PLUGIN_SCHEMA_NEWEST_SINCE, manifest.engines.orca))
     reasons.push("Requires a newer manifest format.");
@@ -227,7 +223,10 @@ export function inspect(
     const code = Object.hasOwn(files, ps.entry) ? files[ps.entry] : undefined;
     if (typeof code !== "string") {
       issues.push(`Page script ${ps.id} needs ${ps.entry}. Import the plugin folder.`);
-    } else if (code.includes("\0") || new TextEncoder().encode(code).length > MAX_PAGE_SCRIPT_BYTES) {
+    } else if (
+      code.includes("\0") ||
+      new TextEncoder().encode(code).length > MAX_PAGE_SCRIPT_BYTES
+    ) {
       issues.push(`Page script ${ps.id} must be UTF-8 text up to 256 KB.`);
     } else {
       assets[ps.entry] = code;
@@ -236,7 +235,10 @@ export function inspect(
       const css = Object.hasOwn(files, ps.css) ? files[ps.css] : undefined;
       if (typeof css !== "string") {
         issues.push(`Page script ${ps.id} needs ${ps.css}. Import the plugin folder.`);
-      } else if (css.includes("\0") || new TextEncoder().encode(css).length > MAX_PAGE_SCRIPT_BYTES) {
+      } else if (
+        css.includes("\0") ||
+        new TextEncoder().encode(css).length > MAX_PAGE_SCRIPT_BYTES
+      ) {
         issues.push(`Page script CSS ${ps.css} must be UTF-8 text up to 256 KB.`);
       } else {
         assets[ps.css] = css;
@@ -247,7 +249,10 @@ export function inspect(
     const popup = Object.hasOwn(files, action.popup) ? files[action.popup] : undefined;
     if (typeof popup !== "string") {
       issues.push(`${action.title} needs ${action.popup}. Import the plugin folder.`);
-    } else if (popup.includes("\0") || new TextEncoder().encode(popup).length > MAX_UI_ENTRY_BYTES) {
+    } else if (
+      popup.includes("\0") ||
+      new TextEncoder().encode(popup).length > MAX_UI_ENTRY_BYTES
+    ) {
       issues.push(`${action.title} popup ${action.popup} must be UTF-8 text up to 2 MB.`);
     } else {
       assets[action.popup] = popup;

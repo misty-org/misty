@@ -9,7 +9,12 @@ describe("rich_draft_context", () => {
   it("sanitizes context records, caps at 8 chips, rejects traversal, and strips secret excerpts", () => {
     const input = [
       { kind: "file", id: "../etc/passwd", label: "bad" },
-      { kind: "image-ocr", id: "img-1", label: "Screenshot", excerpt: "Error: token sk-live1234567890" },
+      {
+        kind: "image-ocr",
+        id: "img-1",
+        label: "Screenshot",
+        excerpt: "Error: token sk-live1234567890",
+      },
       ...Array.from({ length: 10 }, (_, idx) => ({
         kind: "thread",
         id: `t-${idx}`,
@@ -38,8 +43,8 @@ describe("rich_draft_context", () => {
       ).ok,
     ).toBe(false);
 
-    expect(
-      validateSharedThreadAttachments([{ name: "huge.bin", size: 20 * 1024 * 1024 }]).ok,
-    ).toBe(false);
+    expect(validateSharedThreadAttachments([{ name: "huge.bin", size: 20 * 1024 * 1024 }]).ok).toBe(
+      false,
+    );
   });
 });

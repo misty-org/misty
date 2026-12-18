@@ -332,7 +332,10 @@ export function usePrivateThreadActions({
                 .read(new AbortController().signal)
                 .then((info) => {
                   const candidate =
-                    info && typeof info === "object" && "folder" in info && typeof info.folder === "string"
+                    info &&
+                    typeof info === "object" &&
+                    "folder" in info &&
+                    typeof info.folder === "string"
                       ? info.folder
                       : project;
                   if (candidate) {

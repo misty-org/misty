@@ -122,7 +122,12 @@ export function useBrowserPicker({
               notify({ message: "This element changed. Select it again.", tone: "error" });
               return;
             }
-            await onSendToChat({ selector, url, mode, ...(note?.trim() ? { note: note.trim() } : {}) });
+            await onSendToChat({
+              selector,
+              url,
+              mode,
+              ...(note?.trim() ? { note: note.trim() } : {}),
+            });
             if (!current(session)) return;
             close();
             notify({ message: "Sent selected element to chat." });
@@ -170,5 +175,10 @@ export function useBrowserPicker({
         }
       : undefined;
 
-  return { start: available ? start : undefined, token: selection?.session.token, panel, sendToChat };
+  return {
+    start: available ? start : undefined,
+    token: selection?.session.token,
+    panel,
+    sendToChat,
+  };
 }

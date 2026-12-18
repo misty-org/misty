@@ -39,7 +39,7 @@ const connectPairedShellMock = vi.fn();
 const closePairedShellMock = vi.fn();
 
 vi.mock("@/features/agents", async () => {
-  const actual = await vi.importActual<typeof import("@/features/agents")>("@/features/agents");
+  const actual = await vi.importActual<Record<string, unknown>>("@/features/agents");
   return {
     ...actual,
     openPairedShell: (...args: unknown[]) => openPairedShellMock(...args),

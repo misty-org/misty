@@ -7,9 +7,7 @@ import type {
 } from "./use_unified_extensions";
 
 export type UnifiedReviewTarget =
-  | { kind: "host"; name: string }
-  | { kind: "skill"; id: string }
-  | { kind: "mcp"; id: string };
+  { kind: "host"; name: string } | { kind: "skill"; id: string } | { kind: "mcp"; id: string };
 
 export function hostPluginCard(plugin: HostPluginInfo): PluginCardEntry {
   const tags = [plugin.runtime ?? "herdr"];

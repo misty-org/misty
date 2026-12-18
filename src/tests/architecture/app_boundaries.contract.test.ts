@@ -7,8 +7,7 @@ const sourceFiles = walk("src", new Set([".ts", ".tsx", ".mts"]))
   .map(repositoryPath)
   .filter((file) => !/\.test\.tsx?$/.test(file));
 
-const importSpec =
-  /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\1/g;
+const importSpec = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\1/g;
 
 function importsOf(file: string): string[] {
   const text = readFileSync(file, "utf8");
@@ -35,8 +34,6 @@ describe("app boundaries contract", () => {
   });
 
   it("keeps features/ from importing desktop/ or mobile/", () => {
-    expect(
-      violations("src/features/", [/^@\/desktop(\/|$)/, /^@\/mobile(\/|$)/]),
-    ).toEqual([]);
+    expect(violations("src/features/", [/^@\/desktop(\/|$)/, /^@\/mobile(\/|$)/])).toEqual([]);
   });
 });

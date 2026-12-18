@@ -17,13 +17,7 @@ vi.mock("@/features/agents", () => ({
     control: null,
     view: <div data-testid="chat-projection">Chat projection</div>,
   }),
-  TerminalView: ({
-    id,
-    projection,
-  }: {
-    id: string;
-    projection?: React.ReactNode;
-  }) => {
+  TerminalView: ({ id, projection }: { id: string; projection?: React.ReactNode }) => {
     return (
       <div data-testid="terminal-view" data-terminal-id={id}>
         {projection ?? <span>Raw PTY</span>}
@@ -41,7 +35,12 @@ describe("WorkspaceTabContent", () => {
     const tab = openWorktreeTab(scope, workspaceId, { kind: "terminal", title: "Terminal" });
     const groupId = getWorktreeTabLayout(scope, workspaceId).focusedGroupId;
     const sessions: ResourceSession[] = [
-      { id: "mode-terminal-1", label: "Build shell", state: "working", kind: "terminal" } as unknown as ResourceSession,
+      {
+        id: "mode-terminal-1",
+        label: "Build shell",
+        state: "working",
+        kind: "terminal",
+      } as unknown as ResourceSession,
     ];
 
     const { rerender } = render(

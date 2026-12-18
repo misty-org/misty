@@ -1,16 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, PluginCatalog, PluginReview, Text } from "@misty/ui";
 import { revokeBrowserHost } from "./browser_scripts";
-import {
-  canonicalConsentKey,
-  ESCALATION_WARNING,
-  grantExtensionConsent,
-} from "./consent";
+import { canonicalConsentKey, ESCALATION_WARNING, grantExtensionConsent } from "./consent";
 import { usePluginLibrary, type Installation } from "./library";
 import { bundled, inspect, maxManifestBytes, type Release } from "./manifest";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "./mcp_directory";
 import { PluginPanelHost } from "./PluginPanelHost";
-import { PluginPhase4Sections } from "./PluginPhase4Sections";
+import { PluginApprovalSections } from "./PluginApprovalSections";
 import { ExternalConnectorsSection } from "./ExternalConnectorsSection";
 import { HerdrPluginInstallDialog } from "./HerdrPluginInstallDialog";
 import { card, contributionDetails, label } from "./plugin_labels";
@@ -52,8 +48,7 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
   const [openPanelKey, setOpenPanelKey] = useState<string | null>(null);
   const [dismissedRoutePanel, setDismissedRoutePanel] = useState<string | null>(null);
   const activePanelKey =
-    openPanelKey ??
-    (routePanelKey && routePanelKey !== dismissedRoutePanel ? routePanelKey : null);
+    openPanelKey ?? (routePanelKey && routePanelKey !== dismissedRoutePanel ? routePanelKey : null);
   const activePanel: PluginPanelEntry | undefined = activePanelKey
     ? registeredPanels.find((p) => p.panelKey === activePanelKey)
     : undefined;
@@ -315,7 +310,11 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
             else void fetchCatalog();
           }}
         />
-        <CatalogSourcesBar scope={scope} prefs={catalogPrefs} onChanged={() => setRemote(undefined)} />
+        <CatalogSourcesBar
+          scope={scope}
+          prefs={catalogPrefs}
+          onChanged={() => setRemote(undefined)}
+        />
         <PluginCatalog
           entries={Array.from(cards.values())}
           onBrowse={!remote ? () => void fetchCatalog() : undefined}
@@ -391,104 +390,104 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
             </div>
           )}
           <PluginReview
-          entry={card(release, current)}
-          profile={release.profile}
-          pin={release.pin}
-          onReviewUpdate={
-            current && !changed && cards.get(release.key)?.update
-              ? () => void fetchCatalog(remote?.find((e) => e.key === release.key))
-              : undefined
-          }
-          warnings={reviewWarnings}
-          permissions={releasePermissions}
-          installLabel={escalated ? "Approve & Update" : undefined}
-          blocked={[
-            ...release.unsupported,
-            ...(stale ? ["The library changed. Close this review and open it again."] : []),
-          ]}
-          contributions={contributionDetails(release)}
-          settings={release.manifest.contributes.settings.map((field) => ({
-            key: field.key,
-            title: field.title,
-            description: field.description,
-            type: field.type,
-            value: current?.settings?.[field.key],
-            defaultValue: field.default,
-            enumValues: field.enum,
-            enumLabels: field.enumLabels,
-            minimum: field.minimum,
-            maximum: field.maximum,
-            maxLength: field.maxLength,
-            multiline: field.multiline,
-            placeholder: field.placeholder,
-            onChange:
-              current && !changed && !stale
-                ? (value) => void apply({ setSetting: release.key, key: field.key, value }, true)
-                : undefined,
-          }))}
-          palettes={release.palettes.map(({ kind, title, mode, id }) => ({
-            title,
-            type: [
-              kind === "icons" ? "File icons" : kind === "terminal" ? "Terminal" : "App",
-              mode !== "unknown" && mode,
-            ]
-              .filter(Boolean)
-              .join(" / "),
-            active: current?.selected?.[kind] === id,
-            onChoose:
-              !changed && current?.enabled
-                ? () => void apply({ choose: release.key, kind, id })
-                : undefined,
-          }))}
-          busy={busy || setup.pending}
-          servers={setup.servers}
-          error={error ?? failure}
-          installedVersion={current?.release.manifest.version}
-          previousVersion={current?.previous?.manifest.version}
-          onInstall={
-            changed
-              ? async () => {
-                  const needsPrompt =
-                    release.key.startsWith("community.") ||
-                    (release.key.startsWith("catalog.") && release.profile !== "data");
-                  if (needsPrompt) {
-                    const ok = await confirmAction(
-                      `Install ${release.manifest.name} (${release.profile}) from the plugin catalog?`,
-                    );
-                    if (!ok) return;
+            entry={card(release, current)}
+            profile={release.profile}
+            pin={release.pin}
+            onReviewUpdate={
+              current && !changed && cards.get(release.key)?.update
+                ? () => void fetchCatalog(remote?.find((e) => e.key === release.key))
+                : undefined
+            }
+            warnings={reviewWarnings}
+            permissions={releasePermissions}
+            installLabel={escalated ? "Approve & Update" : undefined}
+            blocked={[
+              ...release.unsupported,
+              ...(stale ? ["The library changed. Close this review and open it again."] : []),
+            ]}
+            contributions={contributionDetails(release)}
+            settings={release.manifest.contributes.settings.map((field) => ({
+              key: field.key,
+              title: field.title,
+              description: field.description,
+              type: field.type,
+              value: current?.settings?.[field.key],
+              defaultValue: field.default,
+              enumValues: field.enum,
+              enumLabels: field.enumLabels,
+              minimum: field.minimum,
+              maximum: field.maximum,
+              maxLength: field.maxLength,
+              multiline: field.multiline,
+              placeholder: field.placeholder,
+              onChange:
+                current && !changed && !stale
+                  ? (value) => void apply({ setSetting: release.key, key: field.key, value }, true)
+                  : undefined,
+            }))}
+            palettes={release.palettes.map(({ kind, title, mode, id }) => ({
+              title,
+              type: [
+                kind === "icons" ? "File icons" : kind === "terminal" ? "Terminal" : "App",
+                mode !== "unknown" && mode,
+              ]
+                .filter(Boolean)
+                .join(" / "),
+              active: current?.selected?.[kind] === id,
+              onChoose:
+                !changed && current?.enabled
+                  ? () => void apply({ choose: release.key, kind, id })
+                  : undefined,
+            }))}
+            busy={busy || setup.pending}
+            servers={setup.servers}
+            error={error ?? failure}
+            installedVersion={current?.release.manifest.version}
+            previousVersion={current?.previous?.manifest.version}
+            onInstall={
+              changed
+                ? async () => {
+                    const needsPrompt =
+                      release.key.startsWith("community.") ||
+                      (release.key.startsWith("catalog.") && release.profile !== "data");
+                    if (needsPrompt) {
+                      const ok = await confirmAction(
+                        `Install ${release.manifest.name} (${release.profile}) from the plugin catalog?`,
+                      );
+                      if (!ok) return;
+                    }
+                    const ok = await apply({ install: release });
+                    if (ok) {
+                      void grantExtensionConsent({
+                        installId: release.key,
+                        executionProfile: release.profile,
+                        workerRuntime: release.workerSpec?.runtime,
+                        capabilities: releasePermissions,
+                      });
+                    }
                   }
-                  const ok = await apply({ install: release });
-                  if (ok) {
-                    void grantExtensionConsent({
-                      installId: release.key,
-                      executionProfile: release.profile,
-                      workerRuntime: release.workerSpec?.runtime,
-                      capabilities: releasePermissions,
-                    });
+                : undefined
+            }
+            onToggle={!changed ? () => void apply({ toggle: release.key }) : undefined}
+            onRemove={
+              current && !stale
+                ? async () => {
+                    const ok = await apply({ remove: release.key });
+                    if (ok) void revokeBrowserHost(release.key);
                   }
-                }
-              : undefined
-          }
-          onToggle={!changed ? () => void apply({ toggle: release.key }) : undefined}
-          onRemove={
-            current && !stale
-              ? async () => {
-                  const ok = await apply({ remove: release.key });
-                  if (ok) void revokeBrowserHost(release.key);
-                }
-              : undefined
-          }
-          onRollback={
-            current?.previous && !changed && !stale
-              ? () => void apply({ rollback: release.key })
-              : undefined
-          }
-          onClose={() => {
-            setFailure(undefined);
-            setReview(undefined);
-          }}
-        />
-          <PluginPhase4Sections release={release} installed={Boolean(current && !changed)} />
+                : undefined
+            }
+            onRollback={
+              current?.previous && !changed && !stale
+                ? () => void apply({ rollback: release.key })
+                : undefined
+            }
+            onClose={() => {
+              setFailure(undefined);
+              setReview(undefined);
+            }}
+          />
+          <PluginApprovalSections release={release} installed={Boolean(current && !changed)} />
         </>
       )}
     </div>

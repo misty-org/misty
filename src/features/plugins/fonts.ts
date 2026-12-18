@@ -75,7 +75,9 @@ export function readFonts(
     for (const face of contribution.faces) {
       const raw = Object.hasOwn(files, face.path) ? files[face.path] : undefined;
       if (typeof raw !== "string") {
-        issues.push(`${contribution.family} needs font file ${face.path}. Import the plugin folder.`);
+        issues.push(
+          `${contribution.family} needs font file ${face.path}. Import the plugin folder.`,
+        );
         continue;
       }
       const decoded = decodeFontDataUri(raw);
@@ -94,7 +96,9 @@ export function readFonts(
       }
       const verifiedFormat = pluginFontFormat(face.path, decoded.bytes);
       if (!verifiedFormat || verifiedFormat !== decoded.format) {
-        issues.push(`${contribution.family} font ${face.path} has an invalid WOFF/WOFF2 signature.`);
+        issues.push(
+          `${contribution.family} font ${face.path} has an invalid WOFF/WOFF2 signature.`,
+        );
         continue;
       }
       assets[face.path] = raw;
@@ -148,7 +152,10 @@ function syncFontStyleElement(entries: readonly PluginFontEntry[]) {
 }
 
 export function registerPluginFonts(
-  installed: readonly { enabled: boolean; release: { unsupported: readonly string[]; fonts: readonly PluginFontEntry[] } }[],
+  installed: readonly {
+    enabled: boolean;
+    release: { unsupported: readonly string[]; fonts: readonly PluginFontEntry[] };
+  }[],
 ): () => void {
   const next = installed.flatMap((row) =>
     row.enabled && !row.release.unsupported.length ? row.release.fonts : [],

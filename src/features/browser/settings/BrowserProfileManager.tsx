@@ -204,10 +204,7 @@ export function BrowserProfileManager({
                   {profile.lastCookieImport?.imported ? <RefreshCw /> : <Cookie />}
                   {profile.lastCookieImport?.imported ? "Refresh cookies" : "Import cookies"}
                 </Button>
-                <IconButton
-                  label={`Clone ${profile.name}`}
-                  onClick={() => handleClone(profile)}
-                >
+                <IconButton label={`Clone ${profile.name}`} onClick={() => handleClone(profile)}>
                   <Copy />
                 </IconButton>
                 <IconButton
@@ -270,11 +267,7 @@ export function BrowserProfileManager({
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button
-              variant="secondary"
-              disabled={importing}
-              onClick={() => setImportTarget(null)}
-            >
+            <Button variant="secondary" disabled={importing} onClick={() => setImportTarget(null)}>
               Cancel
             </Button>
             <Button

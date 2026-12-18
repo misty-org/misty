@@ -61,7 +61,9 @@ function renderComputers() {
       <TooltipProvider shortcutHints={false}>
         <StackNavigator
           label="Devices"
-          initialRoutes={[{ key: "computers", title: "Devices", render: () => <ComputersScreen /> }]}
+          initialRoutes={[
+            { key: "computers", title: "Devices", render: () => <ComputersScreen /> },
+          ]}
         />
       </TooltipProvider>
     </FormFactorProvider>,

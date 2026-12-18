@@ -32,12 +32,7 @@ function DesktopDashboard({ children }: { children: ReactNode }) {
   const { account, profile, windowId } = useNavigationOwner();
   const spaceId = useSpaceWindowStore((s) => s.identity.spaceId);
   const space = useWindowSpace();
-  const navigation = useContext(BottomBarModeContext);
-  const enabled =
-    !!account &&
-    !!profile &&
-    !!windowId &&
-    (!spaceId || spaceId === space?.id);
+  const enabled = !!account && !!profile && !!windowId && (!spaceId || spaceId === space?.id);
   const scope = globalScopeKey(account, profile, windowId);
   const [opened, setOpened] = useState<string>();
   const open = enabled && opened === scope;
@@ -136,8 +131,7 @@ function OpenDashboard({
       await controlResourceSession(scope, session, "reveal", () => active.current);
       if (!active.current) return;
       close();
-      if (navigation?.mode === "terminal")
-        revealDestination(globalPagePath("terminal"), openView);
+      if (navigation?.mode === "terminal") revealDestination(globalPagePath("terminal"), openView);
       else navigation?.openSurface("terminal");
     } catch {
       if (active.current) {

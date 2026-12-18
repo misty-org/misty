@@ -116,9 +116,9 @@ export function FeatureRail({
     (personal && path === "/home/library") ||
     (!personal &&
       Boolean(id) &&
-      new RegExp(`^/spaces/${encodeURIComponent(id!)}/(?:docs|slides|sheets|canvas|whiteboard)(?:/|$)`).test(
-        path,
-      ));
+      new RegExp(
+        `^/spaces/${encodeURIComponent(id!)}/(?:docs|slides|sheets|canvas|whiteboard)(?:/|$)`,
+      ).test(path));
 
   const items: AppRailItem[] = [];
   const add = (key: string, label: string, icon: React.ReactNode, route: string) => {

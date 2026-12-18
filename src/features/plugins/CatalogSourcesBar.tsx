@@ -11,7 +11,12 @@ export function CatalogSourcesBar({
   onChanged?: () => void;
 }) {
   return (
-    <Surface tone="card" edge="hairline" radius="lg" className="mx-6 mb-4 flex flex-col gap-3 p-3.5">
+    <Surface
+      tone="card"
+      edge="hairline"
+      radius="lg"
+      className="mx-6 mb-4 flex flex-col gap-3 p-3.5"
+    >
       <Text size="caption" weight="semibold" tone="bright">
         Catalog sources
       </Text>
@@ -19,7 +24,8 @@ export function CatalogSourcesBar({
         <div className="flex min-w-0 flex-col">
           <Text size="body">Official plugins with panels or workers</Text>
           <Text size="meta" tone="muted" wrap>
-            Opt in to sandboxed UI panels and workers from stablyai/orca-plugins (explicit consent required).
+            Opt in to sandboxed UI panels and workers from stablyai/orca-plugins (explicit consent
+            required).
           </Text>
         </div>
         <Switch

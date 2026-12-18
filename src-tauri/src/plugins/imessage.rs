@@ -241,7 +241,7 @@ mod tests {
             "CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
              CREATE TABLE message (ROWID INTEGER PRIMARY KEY, handle_id INTEGER, text TEXT, is_from_me INTEGER, date INTEGER);
              INSERT INTO handle (ROWID, id) VALUES (1, '+15559990000');
-             INSERT INTO message (ROWID, handle_id, text, is_from_me, date) VALUES (10, 1, 'Ship Batch 7', 0, 700000000000000000);",
+             INSERT INTO message (ROWID, handle_id, text, is_from_me, date) VALUES (10, 1, 'See you at standup', 0, 700000000000000000);",
         )
         .unwrap();
         drop(conn);
@@ -249,7 +249,7 @@ mod tests {
         let rows = read_recent_from_db(&db_path, 10).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].handle, "+15559990000");
-        assert_eq!(rows[0].text, "Ship Batch 7");
+        assert_eq!(rows[0].text, "See you at standup");
         assert!(!rows[0].is_from_me);
     }
 }

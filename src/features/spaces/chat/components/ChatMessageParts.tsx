@@ -127,11 +127,7 @@ export function EditBox(props: {
         >
           Cancel
         </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={props.saving || !props.text.trim()}
-        >
+        <Button type="submit" variant="primary" disabled={props.saving || !props.text.trim()}>
           Save
         </Button>
       </div>

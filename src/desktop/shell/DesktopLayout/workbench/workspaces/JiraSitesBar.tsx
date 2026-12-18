@@ -1,12 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Badge, Button, IconButton, Input, OverflowFadeText, Text } from "@misty/ui";
-import {
-  addJiraSite,
-  removeJiraSite,
-  selectJiraSite,
-  useJiraSites,
-} from "./jira_helpers";
+import { addJiraSite, removeJiraSite, selectJiraSite, useJiraSites } from "./jira_helpers";
 
 export function JiraSitesBar({
   scope,

@@ -22,7 +22,7 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import { showFloatingTerminal } from "@/desktop/shell/DesktopLayout/floating_terminal_open";
-import { globalScopeKey, navigationKey } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { globalScopeKey } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { bindWorkspaceFolder, useWorkspaceFolder } from "./workspace_folder";
 import { WorkspaceCommands } from "./WorkspaceCommands";
 import { WorkspaceHome } from "./WorkspaceHome";

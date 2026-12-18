@@ -177,7 +177,9 @@ export async function readProjectSession(access: SessionAccess, picked: SessionC
     session.id !== picked.id ||
     session.engine !== picked.engine ||
     !title(session.title) ||
-    (hasCanResume ? keys.length !== 5 || typeof session.canResume !== "boolean" : keys.length !== 4) ||
+    (hasCanResume
+      ? keys.length !== 5 || typeof session.canResume !== "boolean"
+      : keys.length !== 4) ||
     !Array.isArray(session.messages) ||
     session.messages.length > 200
   )
@@ -228,9 +230,7 @@ function findOwnedAgentName(
 ): string | undefined {
   const matches = agents.filter(
     (agent) =>
-      agent.id === agentId &&
-      agent.space_id === spaceId &&
-      agent.owner_user_id === account,
+      agent.id === agentId && agent.space_id === spaceId && agent.owner_user_id === account,
   );
   return matches.length === 1 ? matches[0].name?.trim() || undefined : undefined;
 }
@@ -410,7 +410,12 @@ export async function openBoundSessionThread(
       privateAgentChannel(item, spaceId, account),
   );
   if (!channel) fail();
-  const { threads } = await threadAPI.list(spaceId, bound.channelId, undefined, new AbortController().signal);
+  const { threads } = await threadAPI.list(
+    spaceId,
+    bound.channelId,
+    undefined,
+    new AbortController().signal,
+  );
   check(access);
   const matches = threads.filter((row) => row.id === bound.threadId);
   if (

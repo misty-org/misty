@@ -45,7 +45,12 @@ describe("oauth_broker_client", () => {
     expect(buildGoogleWorkspaceScope(["calendar", "gmail_readonly"])).toBe(
       "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.readonly",
     );
-    mocks.invoke.mockResolvedValueOnce({ provider: "whatsapp", connected: true, mode: "byo", protection: "os-keyring" });
+    mocks.invoke.mockResolvedValueOnce({
+      provider: "whatsapp",
+      connected: true,
+      mode: "byo",
+      protection: "os-keyring",
+    });
     await setByoProviderToken("whatsapp", "wa-token");
     expect(mocks.invoke).toHaveBeenCalledWith("ext_oauth_provider_set_token", {
       provider: "whatsapp",
@@ -84,16 +89,18 @@ describe("oauth_broker_client", () => {
   });
 
   it("validates callback URL origin, state match, and error params", () => {
-    expect(
-      parseOAuthCallbackUrl("misty://oauth/callback?code=xyz&state=s1", "s1"),
-    ).toEqual({ code: "xyz", state: "s1" });
-    expect(
-      parseOAuthCallbackUrl("http://127.0.0.1:4321/cb?code=abc&state=s2", "s2"),
-    ).toEqual({ code: "abc", state: "s2" });
+    expect(parseOAuthCallbackUrl("misty://oauth/callback?code=xyz&state=s1", "s1")).toEqual({
+      code: "xyz",
+      state: "s1",
+    });
+    expect(parseOAuthCallbackUrl("http://127.0.0.1:4321/cb?code=abc&state=s2", "s2")).toEqual({
+      code: "abc",
+      state: "s2",
+    });
 
-    expect(() =>
-      parseOAuthCallbackUrl("https://evil.example/cb?code=abc&state=s1", "s1"),
-    ).toThrow(/Callback URL must use/);
+    expect(() => parseOAuthCallbackUrl("https://evil.example/cb?code=abc&state=s1", "s1")).toThrow(
+      /Callback URL must use/,
+    );
     expect(() =>
       parseOAuthCallbackUrl("misty://oauth/callback?code=abc&state=wrong", "s1"),
     ).toThrow(/state mismatch/i);

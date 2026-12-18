@@ -29,9 +29,7 @@ vi.mock("@/features/spaces", async () => {
 });
 
 const room = vi.hoisted(() => ({
-  checkCallRoom: vi.fn(() =>
-    Promise.resolve<{ full: boolean }>({ full: false }),
-  ),
+  checkCallRoom: vi.fn(() => Promise.resolve<{ full: boolean }>({ full: false })),
 }));
 vi.mock("./call_room", () => room);
 
@@ -154,9 +152,7 @@ it("drops an older join when another one starts", async () => {
 
 it("leaves a channel that filled up before the call went live, but not a live one", () => {
   const full = realtime.handlers.get("voice.full")!;
-  useCallStore
-    .getState()
-    .join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
+  useCallStore.getState().join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
   full({ space_id: "sp_1", channel_id: "ch_2" });
   expect(useCallStore.getState().active).not.toBeNull();
   useCallStore.getState().setLive();
@@ -173,17 +169,13 @@ it("leaves a channel that filled up before the call went live, but not a live on
 it("says where it is again when the realtime connection comes back", () => {
   for (const open of realtime.opens) open();
   expect(realtime.sent).toHaveLength(0);
-  useCallStore
-    .getState()
-    .join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
+  useCallStore.getState().join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
   for (const open of realtime.opens) open();
   expect(realtime.sent).toContainEqual({ type: "voice", space_id: "sp_1", channel_id: "ch_1" });
 });
 
 it("tells everyone when the person leaves a voice channel", () => {
-  useCallStore
-    .getState()
-    .join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
+  useCallStore.getState().join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
   useCallStore.getState().leave();
   expect(realtime.sent).toEqual([{ type: "voice", space_id: "sp_1", channel_id: "" }]);
 });
@@ -231,9 +223,7 @@ it("gives screens the voice channel the person is in and who is speaking", () =>
   const speaking = renderHook(() => useCallSpeaking());
   expect(channel.result.current).toBeUndefined();
   act(() => {
-    useCallStore
-      .getState()
-      .join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
+    useCallStore.getState().join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
     useCallStore.getState().setSpeaking(["ana", "ben"]);
   });
   expect(channel.result.current).toEqual(general);

@@ -41,11 +41,7 @@ describe("named persistent browser profiles on tabs", () => {
     const scopeId = addPersonTab("conv-1", view, "https://example.com");
     const storeId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    await switchNamedProfile(
-      scopeId,
-      { id: "bp-1", name: "Work", storeId },
-      () => true,
-    );
+    await switchNamedProfile(scopeId, { id: "bp-1", name: "Work", storeId }, () => true);
     expect(useAgentBrowser.getState().tabs[scopeId]?.namedProfile?.name).toBe("Work");
 
     const ok = await wakeAgentTab(scopeId);

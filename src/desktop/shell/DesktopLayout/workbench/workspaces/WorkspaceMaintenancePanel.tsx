@@ -172,7 +172,13 @@ export function WorkspaceMaintenancePanel(props: Props) {
     for (const wt of ev.staleWorktrees) {
       const id = root + "\0" + wt.name;
       if (!staleMap.has(id)) {
-        staleMap.set(id, { id, name: wt.name, repoRoot: root, path: wt.path, project: projectName });
+        staleMap.set(id, {
+          id,
+          name: wt.name,
+          repoRoot: root,
+          path: wt.path,
+          project: projectName,
+        });
       }
     }
   }
@@ -203,7 +209,8 @@ export function WorkspaceMaintenancePanel(props: Props) {
       ports = "unknown";
     }
     const shared =
-      !!verified && rootPairs.some(([id, other]) => id !== entry.id && rootsOverlap(verified, other));
+      !!verified &&
+      rootPairs.some(([id, other]) => id !== entry.id && rootsOverlap(verified, other));
     return {
       entry,
       git,

@@ -115,7 +115,9 @@ export function OAuthBrokerConnect({
         notify({ message: `Connected ${displayName} via OAuth.` });
         onConnected?.();
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : `Could not complete ${displayName} OAuth.`);
+        setError(
+          cause instanceof Error ? cause.message : `Could not complete ${displayName} OAuth.`,
+        );
       } finally {
         completingRef.current = false;
         setBusy(false);

@@ -15,9 +15,7 @@ describe("GitLabBatchReviewBar", () => {
       <GitLabBatchReviewBar
         batchMode={true}
         onBatchModeChange={onBatchModeChange}
-        pending={[
-          { path: "src/app.ts", line: 42, left: false, body: "Guard null" },
-        ]}
+        pending={[{ path: "src/app.ts", line: 42, left: false, body: "Guard null" }]}
         submitting={false}
         onRemove={onRemove}
         onClear={onClear}

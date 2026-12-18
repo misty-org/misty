@@ -15,8 +15,7 @@ export function mentionedAgents(
   return ids
     .flatMap((id) => {
       const agent = agents.find(
-        (item) =>
-          item.agent_id === id && (!ownerUserId || item.owner_user_id === ownerUserId),
+        (item) => item.agent_id === id && (!ownerUserId || item.owner_user_id === ownerUserId),
       );
       return agent ? [agent] : [];
     })

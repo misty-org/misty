@@ -40,7 +40,8 @@ export function SpaceBundleBanner({
               Space recommended extensions ({pending.length})
             </Text>
             <Text size="meta" tone="muted" wrap>
-              Review each pinned extension locally before installing. Nothing is installed automatically.
+              Review each pinned extension locally before installing. Nothing is installed
+              automatically.
             </Text>
           </div>
           <Button

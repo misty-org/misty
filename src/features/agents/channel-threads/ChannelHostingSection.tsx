@@ -96,9 +96,7 @@ export function ChannelHostingSection({
               <OptionSelect
                 value={hostingMode}
                 disabled={saving}
-                onValueChange={(value) =>
-                  void updateHosting(takeRuns, value as HostingMode)
-                }
+                onValueChange={(value) => void updateHosting(takeRuns, value as HostingMode)}
                 options={[
                   { value: "supervised", label: "Supervised" },
                   { value: "accept_edits", label: "Accept edits" },

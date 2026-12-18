@@ -85,9 +85,9 @@ describe("Herdr plugin management & external connectors", () => {
     const card = await screen.findByRole("button", { name: "herdr.git-panel, Herdr Shell" });
     fireEvent.click(card);
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
-    const confirmRemove = await screen.findByRole("button", { name: "Remove plugin" }).catch(() =>
-      screen.getAllByRole("button", { name: "Remove" }).pop()!,
-    );
+    const confirmRemove = await screen
+      .findByRole("button", { name: "Remove plugin" })
+      .catch(() => screen.getAllByRole("button", { name: "Remove" }).pop()!);
     fireEvent.click(confirmRemove);
 
     await waitFor(() =>

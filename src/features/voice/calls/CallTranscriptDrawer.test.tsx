@@ -3,14 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUserStore } from "@/features/account";
 import { useMemberAgents } from "@/features/spaces";
 import { useCallSession } from "./call_session_store";
-import {
-  publishCallTranscriptLine,
-  useCallTranscriptStore,
-} from "./call_transcript_store";
+import { publishCallTranscriptLine, useCallTranscriptStore } from "./call_transcript_store";
 import { CallTranscriptDrawer, callTranscriptKey } from "./CallTranscriptDrawer";
 
 vi.mock("@misty/ui", async (original) => {
-  const ui = await original<typeof import("@misty/ui")>();
+  const ui = await original<Record<string, unknown>>();
   return {
     ...ui,
     notify: vi.fn(),
@@ -39,12 +36,16 @@ describe("CallTranscriptDrawer", () => {
       isHome: () => true,
     };
     useCallSession.setState({ where });
-    useMemberAgents.getState().receive("space-1", "user-1", [
-      { id: "agent-owned", name: "Scout", state: "resting", doing: "" },
-    ]);
-    useMemberAgents.getState().receive("space-1", "user-2", [
-      { id: "agent-other", name: "OtherBot", state: "resting", doing: "" },
-    ]);
+    useMemberAgents
+      .getState()
+      .receive("space-1", "user-1", [
+        { id: "agent-owned", name: "Scout", state: "resting", doing: "" },
+      ]);
+    useMemberAgents
+      .getState()
+      .receive("space-1", "user-2", [
+        { id: "agent-other", name: "OtherBot", state: "resting", doing: "" },
+      ]);
 
     const { rerender } = render(<CallTranscriptDrawer />);
     expect(screen.queryByRole("complementary", { name: "Call transcript" })).toBeNull();
@@ -63,12 +64,12 @@ describe("CallTranscriptDrawer", () => {
         speakerId: "user-1",
         speakerName: "Maya",
         kind: "person",
-        text: "Let us ship Batch 4 today.",
+        text: "Let us review the release notes today.",
         timestamp: 1000,
       });
     });
 
-    expect(screen.getByText("Let us ship Batch 4 today.")).toBeTruthy();
+    expect(screen.getByText("Let us review the release notes today.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Summon agent/i }));
     expect(screen.getByText("Joined the call transcript (text only).")).toBeTruthy();

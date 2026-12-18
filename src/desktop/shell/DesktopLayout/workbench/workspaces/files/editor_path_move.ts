@@ -8,15 +8,19 @@ export type Retarget = (moves: readonly EditorMove[], remapped?: WeakSet<object>
 export const PREVIEWABLE = /\.(?:md|mdx|markdown|html?|csv|tsv)$/i;
 
 export function sameCheckout(owner: EditorOwner, other: EditorOwner) {
-  return owner.account === other.account && owner.scope === other.scope &&
-    owner.root === other.root && owner.workspaceId === other.workspaceId;
+  return (
+    owner.account === other.account &&
+    owner.scope === other.scope &&
+    owner.root === other.root &&
+    owner.workspaceId === other.workspaceId
+  );
 }
 
 // Misty's native API takes exact, slash-delimited relative paths. Folding
 // case here could accidentally grant a similarly named sibling a new tab.
 export const inside = (root: string, path: string) => path === root || path.startsWith(root + "/");
 export function movedPath(path: string, moves: readonly EditorMove[]) {
-  const move = moves.find(({from}) => inside(from, path));
+  const move = moves.find(({ from }) => inside(from, path));
   return move ? move.to + path.slice(move.from.length) : path;
 }
 
@@ -37,7 +41,7 @@ export function remapOpenEditorTabs(tabs: EditorTabs, moves: readonly EditorMove
   const seen = new Set(fileSeen);
   // A stale closed entry at a destination must not reappear next to its
   // moved editor. Keep at most one closed entry in its existing MRU order.
-  const closed = tabs.closed.map(map).filter(file => {
+  const closed = tabs.closed.map(map).filter((file) => {
     if (seen.has(file.relative)) return false;
     seen.add(file.relative);
     return true;
@@ -49,11 +53,12 @@ export function remapOpenEditorTabs(tabs: EditorTabs, moves: readonly EditorMove
 // checkout. Never publish paths or promises across windows. The native save
 // lock and other-window dirty guard still decide whether a write may run.
 const moving = new Set<readonly string[]>();
-export const comparisonKey = (path: string) => path.replaceAll("\\", "/").normalize("NFC").toLowerCase();
+export const comparisonKey = (path: string) =>
+  path.replaceAll("\\", "/").normalize("NFC").toLowerCase();
 export function movingPath(absolute: string) {
   const path = comparisonKey(absolute);
   for (const roots of moving) {
-    if (roots.some(root => inside(root, path) || inside(path, root))) return true;
+    if (roots.some((root) => inside(root, path) || inside(path, root))) return true;
   }
   return false;
 }

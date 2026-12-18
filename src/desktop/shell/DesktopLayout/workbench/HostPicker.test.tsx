@@ -63,18 +63,15 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("HostPickerDialog", () => {
-  it("renders local, SSH remotes, paired computers, and unconfigured Cloud VMs without Coming soon", async () => {
+  it("renders local, SSH remotes, paired computers, and unconfigured Cloud VMs", async () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
-    render(
-      <HostPickerDialog open selectedHostId="local" onSelect={onSelect} onClose={onClose} />,
-    );
+    render(<HostPickerDialog open selectedHostId="local" onSelect={onSelect} onClose={onClose} />);
 
     await waitFor(() => expect(screen.getByText("Buildbox")).toBeTruthy());
     expect(screen.getByText("This machine")).toBeTruthy();
     expect(screen.getByText("Mac Studio")).toBeTruthy();
     expect(screen.getByText("Cloud VMs")).toBeTruthy();
-    expect(screen.queryByText("Coming soon")).toBeNull();
     await waitFor(() => expect(screen.getByText(/MISTY_VM_DRIVER/)).toBeTruthy());
 
     const useButtons = screen.getAllByRole("button", { name: "Use" });

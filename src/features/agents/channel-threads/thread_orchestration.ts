@@ -30,11 +30,7 @@ export interface ThreadWorktreeBinding {
 }
 
 export type ForceStopOutcome =
-  | "stopped"
-  | "already-idle"
-  | "unauthorized"
-  | "unconfirmed"
-  | "failed";
+  "stopped" | "already-idle" | "unauthorized" | "unconfirmed" | "failed";
 
 type FamilyMap = Record<string, ThreadFamilyNode>;
 type CursorMap = Record<string, number>;
@@ -56,7 +52,11 @@ function normalizeFamilies(raw: unknown): FamilyMap | undefined {
       rootId: item.rootId,
       parentId: typeof item.parentId === "string" && item.parentId ? item.parentId : null,
       childIds: Array.isArray(item.childIds)
-        ? [...new Set(item.childIds.filter((c): c is string => typeof c === "string" && Boolean(c)))]
+        ? [
+            ...new Set(
+              item.childIds.filter((c): c is string => typeof c === "string" && Boolean(c)),
+            ),
+          ]
         : [],
       createdAt:
         typeof item.createdAt === "number" && Number.isFinite(item.createdAt) ? item.createdAt : 0,
@@ -183,7 +183,10 @@ export function unbindThreadWorktree(scope: string, threadId: string): void {
   });
 }
 
-export function worktreeForThread(scope: string, threadId: string): ThreadWorktreeBinding | undefined {
+export function worktreeForThread(
+  scope: string,
+  threadId: string,
+): ThreadWorktreeBinding | undefined {
   return worktreeIndexStorage.get(scope)?.[threadId];
 }
 
@@ -291,11 +294,7 @@ export function registerThreadFork(scope: string, parentId: string, childId: str
   });
 }
 
-export function recordThreadMerge(
-  scope: string,
-  childId: string,
-  mergeSummaryId?: string,
-): void {
+export function recordThreadMerge(scope: string, childId: string, mergeSummaryId?: string): void {
   familyStorage.set(scope, (prev) => {
     const existing = prev?.[childId];
     if (!existing) return prev ?? {};

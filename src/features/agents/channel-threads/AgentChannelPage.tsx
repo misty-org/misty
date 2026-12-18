@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Link2, Wrench } from "lucide-react";
-import { ChannelHeader, composerViewportClass, EmptyState, ErrorState, PaneLoading, Surface } from "@misty/ui";
+import {
+  ChannelHeader,
+  composerViewportClass,
+  EmptyState,
+  ErrorState,
+  PaneLoading,
+  Surface,
+} from "@misty/ui";
 import { spaceChatParts } from "@/features/agents/spaces-gateway/space_chat_parts";
 import {
   useSpaceInfo,

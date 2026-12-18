@@ -205,8 +205,7 @@ describe("moving local agent channels into Single channels", () => {
     ) as { channels?: Record<string, { agentId?: string }> };
     expect(stored.channels?.local_channel_1?.agentId).toBeUndefined();
     expect(ui.notify).toHaveBeenCalledWith({
-      message:
-        "Misty couldn't make a single agent channel for Scout, so it stays on this device.",
+      message: "Misty couldn't make a single agent channel for Scout, so it stays on this device.",
     });
   });
 

@@ -71,7 +71,9 @@ describe("ExplorerTransferBar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
     await waitFor(() =>
-      expect(screen.getByText("/Users/alice/repo-a/src/index.ts -> /Users/alice/repo-b/src/index.ts")).toBeTruthy(),
+      expect(
+        screen.getByText("/Users/alice/repo-a/src/index.ts -> /Users/alice/repo-b/src/index.ts"),
+      ).toBeTruthy(),
     );
     fireEvent.click(screen.getByRole("button", { name: "Confirm transfer" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledOnce());

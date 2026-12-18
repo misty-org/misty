@@ -1,3 +1,4 @@
+import { fetchCloudVM } from "@/api/cloud_vms";
 import { invoke } from "@/native/invoke";
 
 export interface CloudVM {
@@ -88,7 +89,7 @@ async function cloudFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(`${resolveCloudVMBaseUrl()}${path}`, {
+  const response = await fetchCloudVM(`${resolveCloudVMBaseUrl()}${path}`, {
     ...init,
     headers,
   });
@@ -107,7 +108,9 @@ async function cloudFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (response.status === 429 && parsed?.code === "vm_quota_exceeded") {
       throw new Error("Cloud VM limit reached. Stop an existing VM before launching another.");
     }
-    throw new Error(parsed?.error || parsed?.code || `Cloud VM request failed (${response.status}).`);
+    throw new Error(
+      parsed?.error || parsed?.code || `Cloud VM request failed (${response.status}).`,
+    );
   }
   return (parsed ?? {}) as T;
 }
@@ -150,9 +153,12 @@ export async function createCloudVM(input: {
 }
 
 export async function heartbeatCloudVM(vmId: string): Promise<CloudVM> {
-  const result = await cloudFetch<{ vm: CloudVM }>(`/v1/vms/${encodeURIComponent(vmId)}/heartbeat`, {
-    method: "POST",
-  });
+  const result = await cloudFetch<{ vm: CloudVM }>(
+    `/v1/vms/${encodeURIComponent(vmId)}/heartbeat`,
+    {
+      method: "POST",
+    },
+  );
   const cached = sessionCache.get(vmId);
   if (cached) {
     sessionCache.set(vmId, { ...cached, vm: result.vm });

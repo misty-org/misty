@@ -1,10 +1,4 @@
-export const OFFICE_AGENT_DOMAINS = [
-  "docs",
-  "sheets",
-  "slides",
-  "canvas",
-  "whiteboard",
-] as const;
+export const OFFICE_AGENT_DOMAINS = ["docs", "sheets", "slides", "canvas", "whiteboard"] as const;
 
 export type OfficeAgentDomain = (typeof OFFICE_AGENT_DOMAINS)[number];
 
@@ -39,7 +33,9 @@ export function isOfficeMutatingAction(domain: OfficeAgentDomain, action: string
 
 export function publishOfficeEditEvent(event: OfficeEditEvent): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<OfficeEditEvent>(OFFICE_ARTIFACT_UPDATED_EVENT, { detail: event }));
+  window.dispatchEvent(
+    new CustomEvent<OfficeEditEvent>(OFFICE_ARTIFACT_UPDATED_EVENT, { detail: event }),
+  );
 }
 
 export function subscribeOfficeEditEvents(

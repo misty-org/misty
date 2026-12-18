@@ -8,9 +8,18 @@ export type SyncPageScriptInput = {
   css?: string;
 };
 
+function hasWhitespaceOrControl(value: string): boolean {
+  if (/\s/.test(value)) return true;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 export function isSafeBrowserMatchPattern(pattern: string): boolean {
   const trimmed = pattern.trim();
-  if (!trimmed || /[\s\x00-\x1f\x7f]/.test(trimmed) || trimmed.toLowerCase() === "<all_urls>") {
+  if (!trimmed || hasWhitespaceOrControl(trimmed) || trimmed.toLowerCase() === "<all_urls>") {
     return false;
   }
   const idx = trimmed.indexOf("://");
@@ -43,10 +52,7 @@ export async function syncExtensionPageScripts(
   }
 }
 
-export async function grantBrowserHost(
-  installId: string,
-  hostPattern: string,
-): Promise<string[]> {
+export async function grantBrowserHost(installId: string, hostPattern: string): Promise<string[]> {
   try {
     return await invoke<string[]>("ext_browser_host_grant", { installId, hostPattern });
   } catch {

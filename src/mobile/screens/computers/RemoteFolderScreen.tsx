@@ -53,7 +53,10 @@ function RemoteFileScreen({ hostId, path }: { hostId: string; path: string }) {
 
   return (
     <StackPage>
-      <MobilePageWrapper title={baseName(path)} end={truncated ? <Badge>Truncated</Badge> : undefined}>
+      <MobilePageWrapper
+        title={baseName(path)}
+        end={truncated ? <Badge>Truncated</Badge> : undefined}
+      >
         <div className="px-3 pt-2 pb-8">
           {error ? (
             <EmptyState title="File couldn't open" line={error} />
@@ -88,7 +91,8 @@ export function RemoteFolderScreen({ hostId, path }: { hostId: string; path: str
         .then((res) => {
           if (!active) return;
           const sorted = [...res.entries].sort(
-            (a, b) => Number(b.kind === "dir") - Number(a.kind === "dir") || a.name.localeCompare(b.name),
+            (a, b) =>
+              Number(b.kind === "dir") - Number(a.kind === "dir") || a.name.localeCompare(b.name),
           );
           setEntries(sorted);
         })
@@ -162,7 +166,11 @@ export function RemoteFolderScreen({ hostId, path }: { hostId: string; path: str
           ) : (
             <div className="flex flex-col gap-3">
               {changes.git ? (
-                <Surface tone="card" radius="xl" className="flex items-center justify-between gap-2 p-3">
+                <Surface
+                  tone="card"
+                  radius="xl"
+                  className="flex items-center justify-between gap-2 p-3"
+                >
                   <div className="flex min-w-0 items-center gap-2">
                     <GitBranch aria-hidden />
                     <Text size="control" weight="medium">

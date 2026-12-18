@@ -144,7 +144,11 @@ export function DirectMessageRow({
               {emoji.length ? (
                 <ChannelReactions
                   add={
-                    <ChatEmojiPicker side="right" align="start" onSelect={(val) => void toggle(val)}>
+                    <ChatEmojiPicker
+                      side="right"
+                      align="start"
+                      onSelect={(val) => void toggle(val)}
+                    >
                       <AddReactionButton />
                     </ChatEmojiPicker>
                   }

@@ -79,13 +79,9 @@ it("shows the account button while signed in, and no Sync button", () => {
   expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Sync" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
-  expect(screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label"))).toEqual([
-    "Account",
-    "Edit picture",
-    "Mute",
-    "Deafen",
-    "Settings",
-  ]);
+  expect(
+    screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
+  ).toEqual(["Account", "Edit picture", "Mute", "Deafen", "Settings"]);
 });
 
 it("removes the account and says to sign in while the session is expired", async () => {

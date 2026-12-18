@@ -77,12 +77,7 @@ function fileKey(file: Pick<ChannelMemoryFile, "owner_handle" | "name">): string
   return `${file.owner_handle}/${file.name}`;
 }
 
-export function MemoryModal({
-  open,
-  onOpenChange,
-  spaceId,
-  channelId,
-}: MemoryModalProps) {
+export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryModalProps) {
   const me = useUserStore((state) => state.me);
   const myHandle = useMemo(() => normalizeHandle(me?.username), [me?.username]);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
@@ -270,9 +265,7 @@ export function MemoryModal({
                 chevron
                 expanded={!isCollapsed}
                 icon={<Folder />}
-                onOpen={() =>
-                  setCollapsed((prev) => ({ ...prev, [folder.handle]: !isCollapsed }))
-                }
+                onOpen={() => setCollapsed((prev) => ({ ...prev, [folder.handle]: !isCollapsed }))}
                 end={
                   <Text size="meta" tone="muted">
                     {folder.files.length}

@@ -98,7 +98,9 @@ export function RemotePortsSummary({ scope }: { scope: string }) {
       } else {
         const started = await startPortForward(rule);
         setActiveForwards((prev) => ({ ...prev, [started.id]: started }));
-        notify({ message: `Forwarding localhost:${rule.localPort} to ${rule.target}:${rule.remotePort}.` });
+        notify({
+          message: `Forwarding localhost:${rule.localPort} to ${rule.target}:${rule.remotePort}.`,
+        });
       }
     } catch (cause) {
       notify({

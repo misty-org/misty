@@ -98,10 +98,7 @@ export function planCrossCheckoutTransfer(input: {
       throw new Error(`Invalid relative path: ${rawRel}`);
     }
     const parts = rel.split(/[\\/]/).filter(Boolean);
-    if (
-      parts.length === 0 ||
-      parts.some((p) => p === "." || p === ".." || p === ".git")
-    ) {
+    if (parts.length === 0 || parts.some((p) => p === "." || p === ".." || p === ".git")) {
       throw new Error(`Unsafe transfer path rejected: ${rawRel}`);
     }
     const normalizedRel = parts.join("/");
@@ -115,7 +112,9 @@ export function planCrossCheckoutTransfer(input: {
       from,
       to,
       mode: input.mode,
-      conflict: Boolean(input.existingTargetPaths?.has(normalizedRel) || input.existingTargetPaths?.has(to)),
+      conflict: Boolean(
+        input.existingTargetPaths?.has(normalizedRel) || input.existingTargetPaths?.has(to),
+      ),
     });
   }
 

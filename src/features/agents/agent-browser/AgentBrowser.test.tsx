@@ -1,12 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-function openMore() {
-  fireEvent.pointerDown(screen.getByRole("button", { name: "More browser actions" }), {
-    button: 0,
-    ctrlKey: false,
-    pointerType: "mouse",
-  });
-}
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findRequest, openMore } from "./agent_browser.test_fixtures";
 
 const m = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -27,7 +21,12 @@ vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { pauseInvocation: m.pause, resumeInvocation: m.resume },
 }));
-vi.mock("@/features/browser", async () => ({ ...(await import("@/features/browser/webviews/BrowserNavigationButtons")), browserProfileScope: () => "scope", isValidDataStoreIdentifier: () => false, useBrowserProfiles: () => [] }));
+vi.mock("@/features/browser", async () => ({
+  ...(await import("@/features/browser/webviews/BrowserNavigationButtons")),
+  browserProfileScope: () => "scope",
+  isValidDataStoreIdentifier: () => false,
+  useBrowserProfiles: () => [],
+}));
 vi.mock("@/shared/platform/desktop_os", () => ({ desktopOs: () => "macos" }));
 vi.mock("./AgentBrowserStage", () => ({
   AgentBrowserStage: (props: { locked: boolean; newTab?: React.ReactNode }) => (
@@ -485,14 +484,9 @@ it("routes Find to the active person page only and stops on Space changes", asyn
   const search = screen.getByLabelText("Find in page");
   fireEvent.change(search, { target: { value: "name" } });
   fireEvent.keyDown(search, { key: "Enter" });
-  const route = { id: "page-1", scopeId: "s1" };
-  expect(m.invoke).toHaveBeenLastCalledWith("browser_webview_find", {
-    request: { ...route, operation: "start", query: "name" },
-  });
+  expect(m.invoke).toHaveBeenLastCalledWith("browser_webview_find", findRequest("start", "name"));
   m.space = "other";
   act(() => seed("done"));
   expect(screen.queryByLabelText("Find in page")).toBeNull();
-  expect(m.invoke).toHaveBeenLastCalledWith("browser_webview_find", {
-    request: { ...route, operation: "stop", query: "" },
-  });
+  expect(m.invoke).toHaveBeenLastCalledWith("browser_webview_find", findRequest("stop", ""));
 });

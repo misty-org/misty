@@ -1,11 +1,5 @@
 import type { HubLayerId } from "./hub_sprites";
-import type {
-  HubAccessory,
-  HubColorTheme,
-  HubEyeStyle,
-  HubMouthStyle,
-  HubShape,
-} from "./hub_api";
+import type { HubAccessory, HubColorTheme, HubEyeStyle, HubMouthStyle, HubShape } from "./hub_api";
 
 export const shapeOptions: { value: HubShape; label: string }[] = [
   { value: "cloud", label: "Cloud" },
@@ -51,9 +45,7 @@ export const accessoryOptions: { value: HubAccessory; label: string }[] = [
   { value: "none", label: "None" },
 ];
 
-export const sttOptions = [
-  { value: "scribe_v2_realtime", label: "ElevenLabs Scribe v2 Realtime" },
-];
+export const sttOptions = [{ value: "scribe_v2_realtime", label: "ElevenLabs Scribe v2 Realtime" }];
 
 export const defaultHubSpeechModel = sttOptions[0].value;
 

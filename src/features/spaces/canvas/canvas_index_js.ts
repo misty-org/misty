@@ -56,7 +56,10 @@ function walkXml(
 
     if (tag === "heading" || tag === "paragraph" || tag === "listItem" || tag === "blockquote") {
       collectInline(child);
-      const plain = parts.map(([words]) => words).join("").trim();
+      const plain = parts
+        .map(([words]) => words)
+        .join("")
+        .trim();
       if (tag === "heading" && plain) {
         state.section = plain;
         const level = Number(attrs.level) || 1;

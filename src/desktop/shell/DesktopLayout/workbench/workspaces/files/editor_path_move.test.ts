@@ -148,7 +148,14 @@ it("does not double-remap shared sessionStorage snapshots across sibling views",
     histB.memory.remember(histB.key, { tabs: initialTabs(["c.ts"]) });
     histA.remember("a.ts");
     const remapped = new WeakSet<object>();
-    retargetHistories(ownerA, [{ from: "a.ts", to: "b.ts" }, { from: "b.ts", to: "z.ts" }], remapped);
+    retargetHistories(
+      ownerA,
+      [
+        { from: "a.ts", to: "b.ts" },
+        { from: "b.ts", to: "z.ts" },
+      ],
+      remapped,
+    );
     expect(histA.recent()).toEqual(["b.ts"]);
     expect(histA.memory.read(histA.key)?.tabs?.files.map((f) => f.relative)).toEqual(["b.ts"]);
   } finally {

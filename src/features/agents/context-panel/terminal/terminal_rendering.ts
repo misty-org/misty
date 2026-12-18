@@ -270,7 +270,7 @@ function herdrControlLetter(event: KeyboardEvent) {
     if (/^[cv]$/.test(layout) || /^Key[CV]$/.test(event.code)) return;
     return code;
   }
-  // Report the layout character and the physical key together. The donor's
+  // Report the layout character and the physical key together. The terminal's
   // parser decides which scripts and chords can use the physical shortcut.
   // Preserve xterm's ordinary ASCII control bytes, including Ctrl+B.
   if (code < 128 || !/^Key[A-Z]$/.test(event.code)) return;

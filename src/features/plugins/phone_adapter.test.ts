@@ -6,11 +6,7 @@ vi.mock("@/native/invoke", () => ({
   invoke: invokeMock,
 }));
 
-import {
-  createTwilioByoAdapter,
-  saveTwilioByoCredentials,
-  validateE164,
-} from "./phone_adapter";
+import { createTwilioByoAdapter, saveTwilioByoCredentials, validateE164 } from "./phone_adapter";
 
 describe("phone_adapter (Twilio BYO)", () => {
   beforeEach(() => {
@@ -56,9 +52,9 @@ describe("phone_adapter (Twilio BYO)", () => {
 
   it("returns clean unconfigured errors and sends SMS when credentials are provided", async () => {
     const unconfigured = createTwilioByoAdapter();
-    await expect(
-      unconfigured.sendSms({ to: "+15559990000", body: "Hello" }),
-    ).rejects.toThrow(/not configured/);
+    await expect(unconfigured.sendSms({ to: "+15559990000", body: "Hello" })).rejects.toThrow(
+      /not configured/,
+    );
 
     const fetchImpl = vi.fn(async () =>
       Response.json({ sid: "SM12345", status: "queued" }),

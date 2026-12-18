@@ -77,7 +77,10 @@ export interface PluginHostServices {
   confirm(message: string): Promise<boolean>;
   notify(title: string, body?: string): void;
   openExternal(url: string): Promise<void>;
-  saveAs(suggestedName: string | undefined, data: string | Uint8Array): Promise<"saved" | "cancelled">;
+  saveAs(
+    suggestedName: string | undefined,
+    data: string | Uint8Array,
+  ): Promise<"saved" | "cancelled">;
 
   storageRead(installId: string): Record<string, PluginJsonValue>;
   storageWrite(installId: string, next: Record<string, PluginJsonValue>): void;
@@ -104,7 +107,13 @@ export interface PluginHostServices {
     app: string;
     terminal: string;
   }): Promise<
-    | { ok: true; revision: string; themeId: `plugin:${string}`; mode: "dark" | "light"; delivery: "published" }
+    | {
+        ok: true;
+        revision: string;
+        themeId: `plugin:${string}`;
+        mode: "dark" | "light";
+        delivery: "published";
+      }
     | { ok: false; code: "conflict" | "action_failed"; error: string }
   >;
 

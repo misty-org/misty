@@ -100,7 +100,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
     if (typed) {
       for (const place of places) {
-        const match = fieldScore(words,place.label,...(place.keywords??[]));
+        const match = fieldScore(words, place.label, ...(place.keywords ?? []));
         if (!match) continue;
         hits.push({
           id: `place:${place.id}`,

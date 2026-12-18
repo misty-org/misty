@@ -41,7 +41,11 @@ vi.mock("@/features/settings", () => ({
   useSettingsStore: () => "",
 }));
 vi.mock("@/features/spaces", () => ({
-  useWindowSpace: () => ({ id: world.space, is_personal: world.personal, owner_user_id: world.account }),
+  useWindowSpace: () => ({
+    id: world.space,
+    is_personal: world.personal,
+    owner_user_id: world.account,
+  }),
   useSpacesStore: {
     getState: () => ({
       snapshotReady: true,

@@ -32,9 +32,7 @@ export type MaintenanceSession = {
 export type MaintenanceEvidence = MaintenanceGit | "unknown" | "folder";
 
 type HostCleanupOutcome =
-  | { status: "done" }
-  | { status: "kept"; reason: string }
-  | { status: "cancelled" };
+  { status: "done" } | { status: "kept"; reason: string } | { status: "cancelled" };
 
 export interface CleanupController {
   cancelled: boolean;
@@ -191,7 +189,8 @@ function resolveBinding(
   byProject: Record<string, string>,
 ) {
   const id = entry.projectId;
-  const fallback = id && projects.has(id) && Object.hasOwn(byProject, id) ? byProject[id] : undefined;
+  const fallback =
+    id && projects.has(id) && Object.hasOwn(byProject, id) ? byProject[id] : undefined;
   return folders && Object.hasOwn(folders, entry.id) ? folders[entry.id] : fallback;
 }
 

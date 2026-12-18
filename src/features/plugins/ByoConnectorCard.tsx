@@ -105,12 +105,7 @@ export function ByoConnectorCard({
           Save token
         </Button>
         {stored ? (
-          <Button
-            size="sm"
-            variant="quiet"
-            disabled={busy}
-            onClick={() => void handleDisconnect()}
-          >
+          <Button size="sm" variant="quiet" disabled={busy} onClick={() => void handleDisconnect()}>
             Disconnect
           </Button>
         ) : null}

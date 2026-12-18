@@ -82,7 +82,9 @@ export function createDefaultHostServices(): PluginHostServices {
       }
       if (typeof document !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL) {
         const blobPart: BlobPart =
-          typeof data === "string" ? data : new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice();
+          typeof data === "string"
+            ? data
+            : new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice();
         const blob = new Blob([blobPart]);
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");

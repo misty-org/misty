@@ -58,7 +58,6 @@ import { workspaceViewTitlePort } from "@/shared/lib/workspace_title_port";
 import { shellNavigationPort } from "@/shell/shell_navigation_port";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useAttentionCounts } from "@/desktop/shell/DesktopLayout/attention";
-import { navigationKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";

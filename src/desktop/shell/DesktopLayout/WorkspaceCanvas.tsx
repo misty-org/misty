@@ -41,7 +41,6 @@ import {
   openAgentThread,
   ThreadPreviewMiniPlayer,
   TrayAgentsSync,
-  useTerminalSurface,
 } from "@/features/agents";
 import { useThreadWindowRoutes } from "@/features/agents";
 import { openRouteEvent } from "@/shared/lib/open_route";
@@ -66,7 +65,7 @@ import {
   WorkspaceRightSidebar,
 } from "./WorkspaceRightSidebar";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
-import { RailAccount, SidebarAccountBar } from "./SidebarAccountBar";
+import { RailAccount } from "./SidebarAccountBar";
 import { SidebarNowPlaying } from "./SidebarNowPlaying";
 
 export function WorkspaceCanvas(props: {
@@ -157,7 +156,6 @@ export function WorkspaceCanvas(props: {
   const railOnly = navigation.terminalFocused;
   const [terminalTitle, setTerminalTitle] = useState<HTMLDivElement | null>(null);
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
-  const workbench = navigation.mode === "workbench";
   const railAutoHide = useRailAutoHide(navigation.mode);
   const compactSidebar = collapsed || railOnly;
   const accountInRail = true;

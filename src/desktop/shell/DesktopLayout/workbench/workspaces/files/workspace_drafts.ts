@@ -161,8 +161,7 @@ export async function saveFile(
   change(owner, relative, { ...draft, saving: true, error: undefined });
   try {
     const absolute = workspaceAbsolutePath(owner, relative);
-    if (movingPath(absolute))
-      throw new Error("Wait for the file move to finish before saving.");
+    if (movingPath(absolute)) throw new Error("Wait for the file move to finish before saving.");
     if (isChatEditorDirty(absolute))
       throw new Error(
         "This file has unsaved changes in the chat editor. Finish those edits first.",

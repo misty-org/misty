@@ -118,9 +118,7 @@ export function useShellNavigation(onOpen: Open) {
         });
       }
       const readable = (channel: string) =>
-        conversations?.some(
-          (c) => c.id === channel && c.readable !== false && !c.archived_at,
-        );
+        conversations?.some((c) => c.id === channel && c.readable !== false && !c.archived_at);
       if (next === "humans" && id && !personal && useMistyPanelStore.getState().chatOpen) {
         const channel = getPanelConversation(id);
         useMistyPanelStore.getState().close();

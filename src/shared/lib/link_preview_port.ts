@@ -6,9 +6,8 @@ export interface LinkPreviewResult {
   siteName: string;
 }
 
-export const linkPreviewPort = createPort<(url: string) => Promise<LinkPreviewResult | null>>(
-  "linkPreview",
-);
+export const linkPreviewPort =
+  createPort<(url: string) => Promise<LinkPreviewResult | null>>("linkPreview");
 
 export async function loadLinkPreviewSafe(url: string): Promise<LinkPreviewResult | null> {
   const loader = linkPreviewPort.maybe();

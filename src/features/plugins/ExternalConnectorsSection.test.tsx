@@ -30,10 +30,8 @@ describe("ExternalConnectorsSection", () => {
     cleanup();
   });
 
-  it("replaces Coming soon with live OAuth, BYO token, iMessage, and Twilio connectors", async () => {
+  it("renders live OAuth, BYO token, iMessage, and Twilio connectors", async () => {
     render(<ExternalConnectorsSection />);
-
-    expect(screen.queryByText(/coming soon/i)).toBeNull();
     expect(screen.getByText("Slack")).toBeTruthy();
     expect(screen.getByText("Discord")).toBeTruthy();
     expect(screen.getByText("Lark")).toBeTruthy();

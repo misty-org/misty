@@ -5,7 +5,7 @@ const getArtifact = vi.hoisted(() => vi.fn());
 const announceArtifact = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/app-windows", async (original) => ({
-  ...(await original<typeof import("@/features/app-windows")>()),
+  ...(await original<Record<string, unknown>>()),
   useWorkspaceViewTitle: () => undefined,
 }));
 
@@ -89,7 +89,9 @@ describe("Office live edit event refresh", () => {
       expect(screen.getByTestId("room-view").textContent).toBe("Budget v2.xlsx");
     });
     expect(getArtifact).toHaveBeenCalledTimes(2);
-    expect(announceArtifact).toHaveBeenCalledWith(expect.objectContaining({ name: "Budget v2.xlsx" }));
+    expect(announceArtifact).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Budget v2.xlsx" }),
+    );
   });
 
   it("refreshes DocsPage when a matching docs office edit arrives", async () => {

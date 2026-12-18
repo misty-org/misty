@@ -3,15 +3,9 @@ import { notify } from "@misty/ui";
 import { useUserStore } from "@/features/account";
 import { memberAgentsIn, useMemberAgents } from "@/features/spaces";
 import { CallTranscriptPanel } from "./CallTranscriptPanel";
-import {
-  formatAgentTranscriptLine,
-  type SummonableCallAgent,
-} from "./call_transcript_actions";
+import { formatAgentTranscriptLine, type SummonableCallAgent } from "./call_transcript_actions";
 import { useCallSession } from "./call_session_store";
-import {
-  subscribeCallTranscriptLines,
-  useCallTranscriptStore,
-} from "./call_transcript_store";
+import { subscribeCallTranscriptLines, useCallTranscriptStore } from "./call_transcript_store";
 
 const EMPTY_LINES: never[] = [];
 

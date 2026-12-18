@@ -29,7 +29,10 @@ function spaceIdFromScope(scope: string): string | null {
   }
 }
 
-export function registerExtensionTools(installed: readonly Installation[], scope: string): () => void {
+export function registerExtensionTools(
+  installed: readonly Installation[],
+  scope: string,
+): () => void {
   const spaceId = spaceIdFromScope(scope);
   const registered: string[] = [];
 

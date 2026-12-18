@@ -422,7 +422,8 @@ it("retargets clean open tabs on confirmed partial moves, supports undo, and lea
   // Denied permissions: zero retargeting
   local.invoke.mockImplementationOnce(async (id, args) => read(id, args));
   local.invoke.mockImplementation(async (id, args) => {
-    if (id === command) throw Error("Couldn't change this item. Check its name and folder permissions.");
+    if (id === command)
+      throw Error("Couldn't change this item. Check its name and folder permissions.");
     return read(id, args);
   });
   await expect(move(entries)("src", "directory")).rejects.toThrow(/permissions/);

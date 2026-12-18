@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canStopHubTask, collectHubTasks, findIdleHubChannels } from "./hub_tasks";
 import type { SpaceHubMessage } from "./hub_api";
 
-describe("Phase 4 multi-user Core tasks", () => {
+describe("Multi-user agent workspace tasks", () => {
   it("tracks three concurrent orders from three people without losing or overwriting any", () => {
     const messages: SpaceHubMessage[] = [
       {
@@ -116,7 +116,9 @@ describe("Phase 4 multi-user Core tasks", () => {
     // Claire (neither requester nor host) cannot stop it.
     expect(canStopHubTask(activeTask, "u_claire", "Claire", new Set())).toBe(false);
     // Completed tasks cannot be stopped.
-    expect(canStopHubTask({ ...activeTask, state: "done" }, "u_ben", "Ben", new Set(["thr_hosted"]))).toBe(false);
+    expect(
+      canStopHubTask({ ...activeTask, state: "done" }, "u_ben", "Ben", new Set(["thr_hosted"])),
+    ).toBe(false);
   });
 
   it("suggests archiving agent channels idle for 30+ days", () => {

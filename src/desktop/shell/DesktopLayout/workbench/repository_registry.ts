@@ -120,7 +120,12 @@ export function addLocalRepository(
 export function updateLocalRepository(
   scope: string,
   id: string,
-  patch: Partial<Pick<LocalRepositoryEntry, "name" | "isGit" | "executionHostId" | "pinned" | "hidden" | "folded">>,
+  patch: Partial<
+    Pick<
+      LocalRepositoryEntry,
+      "name" | "isGit" | "executionHostId" | "pinned" | "hidden" | "folded"
+    >
+  >,
 ) {
   storage.set(scope, (prev = empty) =>
     prev.map((item) =>

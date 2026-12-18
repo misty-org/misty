@@ -76,7 +76,11 @@ describe("cloud_vms client", () => {
       return new Response(null, { status: 204 });
     }) as unknown as typeof fetch;
 
-    const created = await createCloudVM({ worktreeId: "repo/main", label: "Sandbox", region: "sjc" });
+    const created = await createCloudVM({
+      worktreeId: "repo/main",
+      label: "Sandbox",
+      region: "sjc",
+    });
     expect(created.id).toBe(vm.id);
     expect(cloudVMHostId(created.id)).toBe(`cloud:${vm.id}`);
     expect(cloudVMTarget(created)).toBe("ssh://misty@vm.internal:22");

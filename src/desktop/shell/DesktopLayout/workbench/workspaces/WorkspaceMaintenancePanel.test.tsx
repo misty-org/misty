@@ -30,10 +30,9 @@ vi.mock("@/features/agents/project_repository", () => ({
   useDirtyChatPaths: () => ({}),
 }));
 vi.mock("@/features/spaces", () => ({
-  useProjectRepositoryStore: Object.assign(
-    (pick: (state: typeof host) => unknown) => pick(host),
-    { getState: () => host },
-  ),
+  useProjectRepositoryStore: Object.assign((pick: (state: typeof host) => unknown) => pick(host), {
+    getState: () => host,
+  }),
 }));
 vi.mock("./catalog", () => ({
   getWorkspaceCatalog: () => ({ items: host.catalogItems, groupBy: "none" }),
@@ -47,10 +46,9 @@ vi.mock("./workspace_folder", () => ({
   bindWorkspaceFolder: host.bindFolder,
 }));
 vi.mock("./files/workspace_drafts", () => ({
-  useWorkspaceDrafts: Object.assign(
-    (pick: (state: typeof host) => unknown) => pick(host),
-    { getState: () => host },
-  ),
+  useWorkspaceDrafts: Object.assign((pick: (state: typeof host) => unknown) => pick(host), {
+    getState: () => host,
+  }),
 }));
 
 const scope = JSON.stringify(["owner", "profile", "window-400", "team"]);

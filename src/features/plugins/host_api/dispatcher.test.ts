@@ -126,7 +126,7 @@ function createMockServices(): PluginHostServices {
         state: "working",
         stateStartedAt: 1_700_000_000_000,
         sessionId: "sess-1",
-        task: { title: "Ship Batch 6" },
+        task: { title: "Review pull request" },
       },
     ],
     launchAgent: async () => ({ terminalId: "term-agent" }),
@@ -136,7 +136,7 @@ function createMockServices(): PluginHostServices {
         {
           sessionId: "sess-1",
           agent: "claude",
-          title: "Batch 6",
+          title: "Release review",
           workspaceId: "worktree:demo",
           hostId: "local",
           branch: "main",
@@ -190,7 +190,8 @@ describe("Orca Plugin Host API 1.10 — all 42 methods", () => {
       makeCtx({ services, surface: "worker" }),
     );
     expect(createdAuto.ok).toBe(true);
-    const automationId = (createdAuto as { ok: true; value: { automationId: string } }).value.automationId;
+    const automationId = (createdAuto as { ok: true; value: { automationId: string } }).value
+      .automationId;
 
     const sampleParams: Record<PluginHostMethodName, unknown> = {
       "workspace.readContext": {},

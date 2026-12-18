@@ -1,12 +1,5 @@
 import { useCallback, useMemo } from "react";
-import {
-  ChevronRight,
-  Hash,
-  Link2,
-  ShieldCheck,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react";
+import { ChevronRight, Hash, Link2, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 import {
   LargeTitleHeader,
   NavList,
@@ -31,15 +24,9 @@ import {
 } from "@/features/spaces";
 import { MissingSpace } from "./MissingSpace";
 import { SpaceGeneralSettingsPage } from "./SpaceSettingsGeneral";
-import {
-  SpaceInvitationsSettingsPage,
-  SpacePeopleSettingsPage,
-} from "./SpaceSettingsPeople";
+import { SpaceInvitationsSettingsPage, SpacePeopleSettingsPage } from "./SpaceSettingsPeople";
 import { SpaceRolesSettingsPage } from "./SpaceSettingsRoles";
-import {
-  ChannelAccessPage,
-  SpaceChannelsSettingsPage,
-} from "./SpaceSettingsChannels";
+import { ChannelAccessPage, SpaceChannelsSettingsPage } from "./SpaceSettingsChannels";
 
 export type SpaceSettingsSection =
   | "root"
@@ -147,9 +134,7 @@ function SpaceSettingsIndex({ space }: { space: Space }) {
   const { conversations } = useSpaceConversations(space.id);
 
   const canGeneral =
-    spaceCan(space, "space.rename") ||
-    spaceCan(space, "administrator") ||
-    space.role === "owner";
+    spaceCan(space, "space.rename") || spaceCan(space, "administrator") || space.role === "owner";
   const canInvite = spaceCan(space, "space.invite");
   const canRoles = space.role === "owner" || spaceCan(space, "roles.manage");
   const canChannels = space.role === "owner" || spaceCan(space, "channels.manage");
@@ -175,19 +160,13 @@ function SpaceSettingsIndex({ space }: { space: Space }) {
         <RowGroupSection title="Preferences">
           <NavList>
             {canGeneral ? (
-              <NavRow
-                tone="page"
-                onClick={() => pushSpaceSettingsSection(stack, space, "general")}
-              >
+              <NavRow tone="page" onClick={() => pushSpaceSettingsSection(stack, space, "general")}>
                 <SlidersHorizontal aria-hidden="true" />
                 <NavRowLabel className="min-w-0 flex-1">General & security</NavRowLabel>
                 <ChevronRight aria-hidden="true" />
               </NavRow>
             ) : null}
-            <NavRow
-              tone="page"
-              onClick={() => pushSpaceSettingsSection(stack, space, "people")}
-            >
+            <NavRow tone="page" onClick={() => pushSpaceSettingsSection(stack, space, "people")}>
               <Users aria-hidden="true" />
               <NavRowLabel className="min-w-0 flex-1">People & join requests</NavRowLabel>
               {members ? (
@@ -219,10 +198,7 @@ function SpaceSettingsIndex({ space }: { space: Space }) {
           <RowGroupSection title="Access">
             <NavList>
               {canRoles ? (
-                <NavRow
-                  tone="page"
-                  onClick={() => pushSpaceSettingsSection(stack, space, "roles")}
-                >
+                <NavRow tone="page" onClick={() => pushSpaceSettingsSection(stack, space, "roles")}>
                   <ShieldCheck aria-hidden="true" />
                   <NavRowLabel className="min-w-0 flex-1">Roles & access</NavRowLabel>
                   <ChevronRight aria-hidden="true" />

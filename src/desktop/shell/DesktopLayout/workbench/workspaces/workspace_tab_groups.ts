@@ -1,6 +1,6 @@
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 
-export const ORCA_TAB_KINDS = [
+export const WORKBENCH_TAB_KINDS = [
   "terminal",
   "editor",
   "diff",
@@ -25,7 +25,7 @@ export const MISTY_TAB_KINDS = [
   "dm",
 ] as const;
 
-export const WORKTREE_TAB_KINDS = [...ORCA_TAB_KINDS, ...MISTY_TAB_KINDS] as const;
+export const WORKTREE_TAB_KINDS = [...WORKBENCH_TAB_KINDS, ...MISTY_TAB_KINDS] as const;
 export type WorktreeTabKind = (typeof WORKTREE_TAB_KINDS)[number];
 export type AgentTabViewMode = "chat" | "terminal";
 export type TabSplitDirection = "horizontal" | "vertical";
@@ -139,11 +139,16 @@ function normalizeLayout(raw: unknown): TabGroupLayout | null {
       tabs.push({
         id: item.id,
         kind: item.kind as WorktreeTabKind,
-        title: typeof item.title === "string" && item.title.trim() ? item.title.trim().slice(0, 120) : item.kind,
+        title:
+          typeof item.title === "string" && item.title.trim()
+            ? item.title.trim().slice(0, 120)
+            : item.kind,
         ...(typeof item.target === "string" && item.target ? { target: item.target } : {}),
         ...(item.pinned === true ? { pinned: true } : {}),
         ...(item.preview === true && item.pinned !== true ? { preview: true } : {}),
-        ...(item.viewMode === "chat" || item.viewMode === "terminal" ? { viewMode: item.viewMode } : {}),
+        ...(item.viewMode === "chat" || item.viewMode === "terminal"
+          ? { viewMode: item.viewMode }
+          : {}),
         lastFocusedAt:
           typeof item.lastFocusedAt === "number" && Number.isFinite(item.lastFocusedAt)
             ? item.lastFocusedAt
@@ -156,7 +161,7 @@ function normalizeLayout(raw: unknown): TabGroupLayout | null {
     const activeTabId =
       typeof g.activeTabId === "string" && seen.has(g.activeTabId)
         ? g.activeTabId
-        : mru[0] ?? tabs[0]?.id ?? null;
+        : (mru[0] ?? tabs[0]?.id ?? null);
     groups[id] = { id, tabs, activeTabId, mru };
   }
   const groupIds = new Set(Object.keys(groups));
@@ -275,9 +280,7 @@ export function openWorktreeTab(
     // Dedupe by kind + target when target is provided and not splitting explicitly.
     if (draft.target && !options?.split) {
       for (const group of Object.values(layout.groups)) {
-        const existing = group.tabs.find(
-          (t) => t.kind === draft.kind && t.target === draft.target,
-        );
+        const existing = group.tabs.find((t) => t.kind === draft.kind && t.target === draft.target);
         if (existing) {
           const promoted: WorktreeTab = {
             ...existing,
@@ -304,9 +307,7 @@ export function openWorktreeTab(
     }
 
     const baseGroupId =
-      options?.groupId && layout.groups[options.groupId]
-        ? options.groupId
-        : layout.focusedGroupId;
+      options?.groupId && layout.groups[options.groupId] ? options.groupId : layout.focusedGroupId;
     const tab: WorktreeTab = {
       id: uid("wtab"),
       kind: draft.kind,
@@ -412,7 +413,7 @@ export function closeWorktreeTab(
       };
     }
     const nextActive =
-      group.activeTabId === tabId ? nextMru[0] ?? remaining[0]?.id ?? null : group.activeTabId;
+      group.activeTabId === tabId ? (nextMru[0] ?? remaining[0]?.id ?? null) : group.activeTabId;
     return {
       ...layout,
       groups: {
@@ -513,7 +514,7 @@ export function splitWorktreeGroup(
     if (!group) return layout;
     const moved = tabId
       ? group.tabs.find((t) => t.id === tabId)
-      : group.tabs.find((t) => t.id === group.activeTabId) ?? group.tabs[0];
+      : (group.tabs.find((t) => t.id === group.activeTabId) ?? group.tabs[0]);
     if (!moved) return layout;
     nextGroupId = uid("group");
     const remaining = group.tabs.filter((t) => t.id !== moved.id);

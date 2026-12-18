@@ -141,12 +141,7 @@ export function PublishArtifactDialog({
             : "Only HTML and Markdown artifacts can be published to a public web link."}
         </Text>
         <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!canOpen}
-            onClick={() => setOpen(true)}
-          >
+          <Button size="sm" variant="secondary" disabled={!canOpen} onClick={() => setOpen(true)}>
             Publish to web
           </Button>
         </div>

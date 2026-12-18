@@ -58,7 +58,8 @@ export function ExternalConnectorsSection() {
     <section className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-5 pb-8">
       <SectionHeading title="External bot connectors" />
       <Text size="meta" tone="muted" wrap>
-        Connect OAuth messaging platforms, Google Workspace with least-privilege scopes, BYO bot tokens, or opt-in local bridges. All tokens are stored only in your OS keyring.
+        Connect OAuth messaging platforms, Google Workspace with least-privilege scopes, BYO bot
+        tokens, or opt-in local bridges. All tokens are stored only in your OS keyring.
       </Text>
 
       <div className="flex flex-col gap-2.5">

@@ -1,10 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatPickedElementPrompt, useBrowserPicker } from "./use_browser_picker";
-import {
-  sendPickedElementToChat,
-  useBrowserElementToChatListener,
-} from "./browser_chat_bridge";
+import { sendPickedElementToChat, useBrowserElementToChatListener } from "./browser_chat_bridge";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),

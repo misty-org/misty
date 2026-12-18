@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isScriptConfigTrusted,
-  revokeScriptConfigTrust,
-  trustScriptConfig,
-} from "./script_trust";
+import { isScriptConfigTrusted, revokeScriptConfigTrust, trustScriptConfig } from "./script_trust";
 
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);

@@ -12,10 +12,7 @@ import {
   type TerminalOutputChunk,
 } from "@/features/agents";
 import { invoke } from "@/native/invoke";
-import {
-  cloudVMTarget,
-  getCachedCloudVM,
-} from "@/desktop/shell/DesktopLayout/workbench/cloud_vms";
+import { cloudVMTarget, getCachedCloudVM } from "@/desktop/shell/DesktopLayout/workbench/cloud_vms";
 import {
   getRepositoryRegistry,
   normalizeRepositoryPath,
@@ -47,10 +44,7 @@ export type ExecutionPeerConnector = {
   pairedHerdr: boolean;
 };
 
-function matchExecutionHostId(
-  repos: readonly LocalRepositoryEntry[],
-  folder?: string,
-): string {
+function matchExecutionHostId(repos: readonly LocalRepositoryEntry[], folder?: string): string {
   const normalized = folder ? normalizeRepositoryPath(folder) : "";
   if (!normalized) return "local";
   let best: LocalRepositoryEntry | undefined;
@@ -80,9 +74,7 @@ export function isSshBridgeTarget(target?: string): boolean {
   return Boolean(target && target.startsWith("bridge-"));
 }
 
-export function encodePairedTarget(
-  shell: Pick<PairedShell, "machine" | "id" | "folder">,
-): string {
+export function encodePairedTarget(shell: Pick<PairedShell, "machine" | "id" | "folder">): string {
   return `paired:${encodeURIComponent(shell.machine.id)}:${encodeURIComponent(shell.id)}:${encodeURIComponent(shell.folder)}`;
 }
 

@@ -49,19 +49,22 @@ describe("call_transcript_actions", () => {
       agentLine,
     ];
 
-    expect(buildTranscriptArtifactDraft("task", { callTitle: "Release Sync", lines })).toMatchObject({
+    expect(
+      buildTranscriptArtifactDraft("task", { callTitle: "Release Sync", lines }),
+    ).toMatchObject({
       kind: "task",
       title: "Follow-up from Release Sync",
     });
-    expect(buildTranscriptArtifactDraft("doc", { callTitle: "Release Sync", lines }).body).toContain(
-      "# Release Sync Notes",
-    );
+    expect(
+      buildTranscriptArtifactDraft("doc", { callTitle: "Release Sync", lines }).body,
+    ).toContain("# Release Sync Notes");
     expect(buildTranscriptArtifactDraft("pr", { callTitle: "Release Sync", lines })).toMatchObject({
       kind: "pr",
       suggestedBranch: "call/release-sync",
     });
     expect(
-      buildTranscriptArtifactDraft("worktree", { callTitle: "Release Sync", lines }).suggestedBranch,
+      buildTranscriptArtifactDraft("worktree", { callTitle: "Release Sync", lines })
+        .suggestedBranch,
     ).toBe("call/release-sync");
 
     expect(() => buildTranscriptArtifactDraft("task", { callTitle: "Empty", lines: [] })).toThrow(

@@ -168,7 +168,8 @@ export function TaskWork({
               label={`${assigneeName(current, people)}'s thread`}
               onOpen={() => {
                 const open = openAgentThreadPort.maybe();
-                if (open) open(current.assignee_agent_id ?? "", current.agent_thread_id ?? undefined);
+                if (open)
+                  open(current.assignee_agent_id ?? "", current.agent_thread_id ?? undefined);
                 else notify({ message: "Open the agent channel to view this thread" });
               }}
             />

@@ -37,7 +37,8 @@ const COMPONENTS_PANEL: PluginPanelEntry = {
   entry: "dist/panel.mjs",
   whenHidden: "close",
   assets: {
-    "dist/panel.mjs": "import { Button, h } from 'orca'; export default () => h(Button, {}, 'Run');",
+    "dist/panel.mjs":
+      "import { Button, h } from 'orca'; export default () => h(Button, {}, 'Run');",
   },
 };
 

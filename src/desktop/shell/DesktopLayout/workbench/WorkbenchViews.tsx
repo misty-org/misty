@@ -196,7 +196,9 @@ function WorkbenchList({
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     if (!desktop) return;
     const files = Array.from(event.dataTransfer?.files ?? []) as Array<File & { path?: string }>;
-    const droppedPaths = files.map((file) => file.path?.trim()).filter((p): p is string => Boolean(p));
+    const droppedPaths = files
+      .map((file) => file.path?.trim())
+      .filter((p): p is string => Boolean(p));
     if (!droppedPaths.length) {
       const text = event.dataTransfer?.getData("text/plain")?.trim();
       if (text && (text.startsWith("/") || text.startsWith("~/"))) droppedPaths.push(text);

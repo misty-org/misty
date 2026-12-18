@@ -116,7 +116,10 @@ export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
 export { useProjectListResource } from "./tasks/use_tasks";
 export { ProjectDiffsView } from "./tasks/ProjectDiffsView";
-export { followProjectCheckouts, useProjectRepositoryStore } from "./tasks/project_repository_store";
+export {
+  followProjectCheckouts,
+  useProjectRepositoryStore,
+} from "./tasks/project_repository_store";
 export type { SpaceProject } from "./tasks/task_types";
 export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
 export {
@@ -171,7 +174,12 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 export { SpaceRailNav } from "./rail/SpaceRailNav";
 export { hubRunSenderPort } from "./agent_workspace/hub_run_host";
 export { spaceCoreEvent } from "./list/apply_realtime_event";
-export { hubAPI, type HubTaskReport, type SpaceHub, type SpaceHubMessage } from "./agent_workspace/hub_api";
+export {
+  hubAPI,
+  type HubTaskReport,
+  type SpaceHub,
+  type SpaceHubMessage,
+} from "./agent_workspace/hub_api";
 export {
   hubSpeechToken,
   hubTranscriptionToken,

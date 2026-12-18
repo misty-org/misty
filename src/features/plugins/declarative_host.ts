@@ -103,9 +103,9 @@ export function buildIframeDeclarativeHtml(documentId: string, entrySource: stri
     },
   });
   return [
-    "<!doctype html><html><head><meta charset=\"utf-8\">",
+    '<!doctype html><html><head><meta charset="utf-8">',
     `<script type="importmap">${importMap}</script>`,
-    "</head><body><script type=\"module\">",
+    '</head><body><script type="module">',
     `const docId = ${escapeScriptJson(documentId)};`,
     `const runtimeMod = await import(${escapeScriptJson(runtimeUrl)});`,
     "const rt = runtimeMod.installOrcaDeclarativeRuntime({ documentId: docId, awaitHydration: true });",

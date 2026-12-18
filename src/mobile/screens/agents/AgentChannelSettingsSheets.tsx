@@ -77,7 +77,7 @@ export function ChannelMemorySheet({
   }, [open, spaceId, channelId]);
 
   const save = async () => {
-    const trimmedName = (creating ? name : selected?.name ?? "").trim();
+    const trimmedName = (creating ? name : (selected?.name ?? "")).trim();
     if (!trimmedName || saving) return;
     setSaving(true);
     try {

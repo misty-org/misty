@@ -260,9 +260,10 @@ export function useMistyDomainTools(spaceId: string | undefined) {
     for (const def of defs) {
       handlers[`app.misty.${def.name}`] = async ({ input, runId, signal }) => {
         const action = typeof input.action === "string" ? input.action.trim() : "";
-        const draftMessage = def.name === "spaces" && action === "message_send"
-          ? draftForRun(runId, spaceId, signal, lifetime.signal)
-          : undefined;
+        const draftMessage =
+          def.name === "spaces" && action === "message_send"
+            ? draftForRun(runId, spaceId, signal, lifetime.signal)
+            : undefined;
         const current = await checkDomainOwner(runId, spaceId, signal, lifetime.signal);
         const agent = await agentOfRun(runId).catch(() => null);
         const apiBase = await resolveRequiredAPIBase();
@@ -296,7 +297,11 @@ export function useMistyDomainTools(spaceId: string | undefined) {
             whiteboard: createWhiteboardRouterHandler(runId),
           },
         });
-        if (!result.isError && isOfficeAgentDomain(def.name) && isOfficeMutatingAction(def.name, action)) {
+        if (
+          !result.isError &&
+          isOfficeAgentDomain(def.name) &&
+          isOfficeMutatingAction(def.name, action)
+        ) {
           const artifactId =
             typeof input.document === "string"
               ? input.document

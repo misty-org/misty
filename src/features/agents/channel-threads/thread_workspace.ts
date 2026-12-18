@@ -207,13 +207,15 @@ export function reviewThreadWorkspace(input: PrivateThreadTarget, deviceId: stri
     guard(signal);
     const archived = await readDeviceState<{
       threads?: { id?: string; conversation_id?: string }[];
-    }>("thread-archive.v1:" + JSON.stringify([account, pane.profile, spaceId, true])).catch(
-      () => ({ state: null }),
-    );
+    }>("thread-archive.v1:" + JSON.stringify([account, pane.profile, spaceId, true])).catch(() => ({
+      state: null,
+    }));
     guard(signal);
     if (
       Array.isArray(archived.state?.threads) &&
-      archived.state.threads.some((item) => item?.id === threadId && item?.conversation_id === channelId)
+      archived.state.threads.some(
+        (item) => item?.id === threadId && item?.conversation_id === channelId,
+      )
     )
       throw Error("Restore this archived thread before moving or promoting it.");
     await refreshPrivateThread(input);

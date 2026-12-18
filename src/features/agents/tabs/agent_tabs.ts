@@ -143,12 +143,14 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
   const tab = tabs.get(scopeId);
   if (!tab) return false;
   const profile = tab.privateProfile;
-  const named = !profile && tab.byPerson && !tab.taskId && !tab.runId ? tab.namedProfile : undefined;
+  const named =
+    !profile && tab.byPerson && !tab.taskId && !tab.runId ? tab.namedProfile : undefined;
   if (profile && (!tab.url || !privatePageEligible(tab, profile))) return false;
   if (tab.viewId) return true;
   await makeRoom(scopeId);
   if (profile && (tabs.get(scopeId) !== tab || !privatePageEligible(tab, profile))) return false;
-  const id = (profile ? "agent-private-" : named ? "person-profile-" : "agent-") + crypto.randomUUID();
+  const id =
+    (profile ? "agent-private-" : named ? "person-profile-" : "agent-") + crypto.randomUUID();
   const finished = viewOfTab(scopeId)?.view.status === "done";
   const shown = shownPageBox(host);
   try {

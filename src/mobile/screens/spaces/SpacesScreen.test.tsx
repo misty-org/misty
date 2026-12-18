@@ -37,10 +37,9 @@ vi.mock("@/features/spaces", () => ({
 
 vi.mock("@/mobile/shell/mobile_navigation", () => ({
   openMobilePlace: nav.openMobilePlace,
-  useMobileNavigation: Object.assign(
-    (pick: (state: typeof nav) => unknown) => pick(nav),
-    { getState: () => nav },
-  ),
+  useMobileNavigation: Object.assign((pick: (state: typeof nav) => unknown) => pick(nav), {
+    getState: () => nav,
+  }),
 }));
 
 vi.mock("./SpaceScreen", () => ({

@@ -6,7 +6,10 @@ import { deliverGoogleSignInCode } from "@/features/account";
 import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@/features/account";
 import { isLinkTargetWindow } from "@/features/app-windows";
 import { isSettingsSection, openSettings } from "@/features/settings";
-import { OAUTH_CALLBACK_EVENT, type OAuthCallbackEventDetail } from "@/features/plugins/oauth_broker_client";
+import {
+  OAUTH_CALLBACK_EVENT,
+  type OAuthCallbackEventDetail,
+} from "@/features/plugins/oauth_broker_client";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";

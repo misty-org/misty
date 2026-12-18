@@ -196,7 +196,6 @@ export function catalogEntries(
     const dot = id.indexOf(".");
     if (dot <= 0 || dot >= id.length - 1) return [];
     const publisher = id.slice(0, dot);
-    const pluginId = id.slice(dot + 1);
     if (publisher === "stablyai" || isReservedPluginIdentity(id)) {
       return [];
     }

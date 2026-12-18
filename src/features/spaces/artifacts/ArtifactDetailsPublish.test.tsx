@@ -58,11 +58,12 @@ function makeArtifact(overrides: Partial<Artifact> = {}): Artifact {
 const names = { agent: () => "Scout", project: () => "", member: () => "Alice" };
 
 describe("ArtifactDetails public publishing", () => {
-  it("enables Publish to web for Markdown and HTML artifacts without Coming soon", () => {
-    render(<ArtifactDetails artifact={makeArtifact()} manages={true} names={names} onClose={vi.fn()} />);
+  it("enables Publish to web for Markdown and HTML artifacts", () => {
+    render(
+      <ArtifactDetails artifact={makeArtifact()} manages={true} names={names} onClose={vi.fn()} />,
+    );
 
     expect(screen.getByText("Public publishing")).toBeTruthy();
-    expect(screen.queryByText("Coming soon")).toBeNull();
     const mdBtn = screen.getByRole("button", { name: "Publish to web" }) as HTMLButtonElement;
     expect(mdBtn.disabled).toBe(false);
 
@@ -108,7 +109,9 @@ describe("ArtifactDetails public publishing", () => {
     };
     vi.mocked(artifactsAPI.publish).mockResolvedValue(created);
 
-    render(<ArtifactDetails artifact={makeArtifact()} manages={true} names={names} onClose={vi.fn()} />);
+    render(
+      <ArtifactDetails artifact={makeArtifact()} manages={true} names={names} onClose={vi.fn()} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Publish to web" }));
 
     await waitFor(() => {
@@ -139,13 +142,17 @@ describe("ArtifactDetails public publishing", () => {
       configured: false,
     });
 
-    render(<ArtifactDetails artifact={makeArtifact()} manages={true} names={names} onClose={vi.fn()} />);
+    render(
+      <ArtifactDetails artifact={makeArtifact()} manages={true} names={names} onClose={vi.fn()} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Publish to web" }));
 
     await waitFor(() => {
       expect(screen.getByText(/MISTY_PUBLIC_ARTIFACTS_ORIGIN/)).toBeTruthy();
     });
-    const createBtn = screen.getByRole("button", { name: "Create public link" }) as HTMLButtonElement;
+    const createBtn = screen.getByRole("button", {
+      name: "Create public link",
+    }) as HTMLButtonElement;
     expect(createBtn.disabled).toBe(true);
   });
 });

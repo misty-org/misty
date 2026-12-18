@@ -25,11 +25,47 @@ const WASM_ADD_B64 =
   "data:application/wasm;base64," +
   btoa(
     String.fromCharCode(
-      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-      0x01, 0x07, 0x01, 0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f,
-      0x03, 0x02, 0x01, 0x00,
-      0x07, 0x07, 0x01, 0x03, 0x61, 0x64, 0x64, 0x00, 0x00,
-      0x0a, 0x09, 0x01, 0x07, 0x00, 0x20, 0x00, 0x20, 0x01, 0x6a, 0x0b,
+      0x00,
+      0x61,
+      0x73,
+      0x6d,
+      0x01,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x07,
+      0x01,
+      0x60,
+      0x02,
+      0x7f,
+      0x7f,
+      0x01,
+      0x7f,
+      0x03,
+      0x02,
+      0x01,
+      0x00,
+      0x07,
+      0x07,
+      0x01,
+      0x03,
+      0x61,
+      0x64,
+      0x64,
+      0x00,
+      0x00,
+      0x0a,
+      0x09,
+      0x01,
+      0x07,
+      0x00,
+      0x20,
+      0x00,
+      0x20,
+      0x01,
+      0x6a,
+      0x0b,
     ),
   );
 
@@ -75,7 +111,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("Phase 3 Wasmtime workers, hooks, connectors, and consent escalation", () => {
+describe("Wasmtime plugin workers, hooks, connectors, and consent escalation", () => {
   it("unlocks Wasmtime workers, hooks, events, and OpenAPI connectors without Elevated Trust warning", () => {
     const manifest = JSON.stringify({
       manifestVersion: 1,
@@ -115,7 +151,9 @@ describe("Phase 3 Wasmtime workers, hooks, connectors, and consent escalation", 
     });
     expect(release.unsupported).toEqual([]);
     expect(release.workerSpec).toEqual({ runtime: "wasm", entry: "dist/worker.wasm" });
-    expect(release.mistyHooks).toEqual([{ event: "link.open.before", onError: "deny", timeoutMs: undefined }]);
+    expect(release.mistyHooks).toEqual([
+      { event: "link.open.before", onError: "deny", timeoutMs: undefined },
+    ]);
     expect(release.mistyEvents).toEqual(["pane.opened", "space.changed"]);
     expect(release.connectors).toHaveLength(1);
     expect(release.warnings).not.toContain(ELEVATED_TRUST_WARNING);

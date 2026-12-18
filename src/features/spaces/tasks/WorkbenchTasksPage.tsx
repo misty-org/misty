@@ -59,17 +59,17 @@ function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "spaceId">) {
 
   useEffect(() => {
     let active = true;
-    const list = spaces.filter((s) => !spaceFilter || s.id === spaceFilter);
+    const list = ids ? ids.split(",").filter((id) => !spaceFilter || id === spaceFilter) : [];
     if (!list.length) {
       setState({ ready: true, error: false, projects: [], tasks: [] });
       return;
     }
     setState((prev) => ({ ...prev, error: false }));
     void Promise.all(
-      list.map(async (space) => {
+      list.map(async (spaceId) => {
         const [projRes, taskRes] = await Promise.all([
-          tasksAPI.projects(space.id),
-          tasksAPI.openTasks(space.id),
+          tasksAPI.projects(spaceId),
+          tasksAPI.openTasks(spaceId),
         ]);
         return { projects: projRes.projects ?? [], tasks: taskRes.tasks ?? [] };
       }),
@@ -200,11 +200,7 @@ function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "spaceId">) {
               name: item.title,
               icon: <TaskStatusMark status={item.status} bare />,
               status: taskStatusName(item.status),
-              subtitle: [
-                item.key,
-                projectNames.get(item.project_id),
-                spaceNames.get(item.space_id),
-              ]
+              subtitle: [item.key, projectNames.get(item.project_id), spaceNames.get(item.space_id)]
                 .filter(Boolean)
                 .join(" — "),
               keywords: item.description,

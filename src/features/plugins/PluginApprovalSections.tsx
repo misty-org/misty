@@ -4,7 +4,7 @@ import { grantBrowserHost, listBrowserHosts, revokeBrowserHost } from "./browser
 import { approveEnvRecipe, listEnvRecipeCommands, sha256Hex } from "./env_recipes";
 import type { Release } from "./manifest";
 
-export function PluginPhase4Sections({
+export function PluginApprovalSections({
   release,
   installed,
 }: {
@@ -39,7 +39,8 @@ export function PluginPhase4Sections({
             Environment recipe commands
           </Text>
           <Text size="meta" tone="muted" wrap>
-            Approve verbatim commands before running container or VM lifecycle phases. Approvals are bound to the recipe content hash.
+            Approve verbatim commands before running container or VM lifecycle phases. Approvals are
+            bound to the recipe content hash.
           </Text>
           {release.envRecipes.map(({ path, raw, recipe }) => {
             const cmds = listEnvRecipeCommands(recipe);
@@ -94,10 +95,7 @@ export function PluginPhase4Sections({
           {release.browserScriptHosts.map((pattern) => {
             const allowed = grantedHosts.includes(pattern);
             return (
-              <div
-                key={pattern}
-                className="flex items-center justify-between gap-2 border-t pt-2"
-              >
+              <div key={pattern} className="flex items-center justify-between gap-2 border-t pt-2">
                 <Text size="meta" className="break-all">
                   {pattern}
                 </Text>
@@ -111,9 +109,7 @@ export function PluginPhase4Sections({
                       const op = allowed
                         ? revokeBrowserHost(release.key, pattern)
                         : grantBrowserHost(release.key, pattern);
-                      void op
-                        .then((next) => setGrantedHosts(next))
-                        .finally(() => setBusyKey(null));
+                      void op.then((next) => setGrantedHosts(next)).finally(() => setBusyKey(null));
                     }}
                   >
                     {allowed ? "Revoke host" : "Allow host"}

@@ -5,10 +5,7 @@ import { loadPluginFolder } from "./folder";
 import { registerLanguagePacks, translatePluginString } from "./language_packs";
 import { change, restore } from "./library";
 import { actionIds, inspect } from "./manifest";
-import {
-  OFFICIAL_REMOTE_MCP_DIRECTORY,
-  ORCA_PARITY_OAUTH_PROVIDERS,
-} from "./mcp_directory";
+import { OFFICIAL_REMOTE_MCP_DIRECTORY, EXTERNAL_OAUTH_PROVIDERS } from "./mcp_directory";
 import { PluginsPage } from "./PluginsPage";
 import { pluginScope } from "./index";
 
@@ -28,7 +25,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("Phase 1 declarative extensions", () => {
+describe("Declarative extensions", () => {
   it("maps all 15 Orca declarative command actions", () => {
     expect(actionIds.size).toBe(15);
     for (const action of [
@@ -127,7 +124,14 @@ describe("Phase 1 declarative extensions", () => {
         contributes: {
           settings: [
             { key: "autoSync", title: "Auto sync", type: "boolean", default: false },
-            { key: "retries", title: "Retries", type: "integer", minimum: 1, maximum: 5, default: 2 },
+            {
+              key: "retries",
+              title: "Retries",
+              type: "integer",
+              minimum: 1,
+              maximum: 5,
+              default: 2,
+            },
           ],
         },
       });
@@ -161,7 +165,8 @@ describe("Phase 1 declarative extensions", () => {
         skills: [{ id: "deploy-check", path: "skills/deploy/SKILL.md" }],
       },
     });
-    const skillText = "---\nname: Deploy Check\ndescription: Verify release gates\n---\nRun checks.";
+    const skillText =
+      "---\nname: Deploy Check\ndescription: Verify release gates\n---\nRun checks.";
     const entries = [
       { path: "misty-extension.json", text: nativeManifest },
       { path: "skills/deploy/SKILL.md", text: skillText },
@@ -208,7 +213,7 @@ describe("Phase 1 declarative extensions", () => {
     for (const entry of OFFICIAL_REMOTE_MCP_DIRECTORY) {
       expect(entry.url.startsWith("https://")).toBe(true);
     }
-    expect(ORCA_PARITY_OAUTH_PROVIDERS).toHaveLength(12);
+    expect(EXTERNAL_OAUTH_PROVIDERS).toHaveLength(12);
   });
 });
 

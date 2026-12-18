@@ -38,7 +38,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("Phase 2 Tier 2 UI & SDK multiplayer editors", () => {
+describe("Plugin tier-2 UI and SDK multiplayer editors", () => {
   it("unlocks sandboxed-ui panels, customEditors, tui panes, and tools while blocking worker/hooks/vmRecipes", () => {
     const manifest = JSON.stringify({
       manifestVersion: 1,
@@ -52,7 +52,13 @@ describe("Phase 2 Tier 2 UI & SDK multiplayer editors", () => {
       contributes: {
         panels: [
           { id: "summary", title: "Summary", ui: "components", entry: "dist/panel.mjs" },
-          { id: "tui-view", title: "Board TUI", ui: "tui", placement: "popup", command: ["gh", "dash"] },
+          {
+            id: "tui-view",
+            title: "Board TUI",
+            ui: "tui",
+            placement: "popup",
+            command: ["gh", "dash"],
+          },
         ],
         customEditors: [
           {

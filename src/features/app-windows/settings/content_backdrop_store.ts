@@ -171,7 +171,8 @@ export function hydrateContentBackdrop(): Promise<void> {
     const blob = meta.kind ? await readBlob() : null;
     if (blob && meta.kind) {
       const resolvedType = blob.type || meta.mimeType || inferMimeType(meta.name, meta.kind);
-      const typedBlob = !blob.type && resolvedType ? new Blob([blob], { type: resolvedType }) : blob;
+      const typedBlob =
+        !blob.type && resolvedType ? new Blob([blob], { type: resolvedType }) : blob;
       const url = URL.createObjectURL(typedBlob);
       useContentBackdrop.setState({
         url,

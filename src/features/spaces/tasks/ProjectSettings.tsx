@@ -266,11 +266,7 @@ export function ProjectSettings({
                     />
                   </SettingsRow>
                 </SettingsSection>
-                <ProjectRepositorySection
-                  spaceId={spaceId}
-                  project={project}
-                  manage={manage}
-                />
+                <ProjectRepositorySection spaceId={spaceId} project={project} manage={manage} />
                 {manage ? (
                   <SettingsSection title="Danger zone">
                     <SettingsRow label="Archive project">

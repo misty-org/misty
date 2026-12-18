@@ -114,7 +114,9 @@ export function createHubRunHost(): HubRunHost {
 
       const sender = hubRunSenderPort.maybe() ?? defaultMobileHubRunSender;
       const [devicesResult, ownDeviceId] = await Promise.all([
-        channelHostingAPI.devices(spaceId, channelId).catch(() => ({ devices: [] as ChannelDevice[] })),
+        channelHostingAPI
+          .devices(spaceId, channelId)
+          .catch(() => ({ devices: [] as ChannelDevice[] })),
         sender.ownDeviceId().catch(() => null),
       ]);
 
@@ -165,11 +167,7 @@ export function createHubRunHost(): HubRunHost {
       });
 
       const status: HubStartRunResult["status"] =
-        decision.status === "none"
-          ? "waiting"
-          : sent?.lease
-            ? "started"
-            : "queued";
+        decision.status === "none" ? "waiting" : sent?.lease ? "started" : "queued";
 
       return {
         taskId: resolvedTaskId,

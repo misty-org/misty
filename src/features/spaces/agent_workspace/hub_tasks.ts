@@ -2,13 +2,7 @@ import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import type { SpaceHubMessage } from "./hub_api";
 
 export type HubTaskState =
-  | "started"
-  | "queued"
-  | "waiting"
-  | "done"
-  | "failed"
-  | "stopped"
-  | "limited";
+  "started" | "queued" | "waiting" | "done" | "failed" | "stopped" | "limited";
 
 export interface HubTaskItem {
   taskId: string;
@@ -78,7 +72,12 @@ export function canStopHubTask(
   _myName: string,
   hostedThreadIds: ReadonlySet<string>,
 ): boolean {
-  if (task.state === "done" || task.state === "failed" || task.state === "stopped" || task.state === "limited") {
+  if (
+    task.state === "done" ||
+    task.state === "failed" ||
+    task.state === "stopped" ||
+    task.state === "limited"
+  ) {
     return false;
   }
   if (!myUserId) return false;

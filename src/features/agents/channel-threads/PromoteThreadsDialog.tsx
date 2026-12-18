@@ -20,9 +20,7 @@ import type { AgentThreadRow } from "./thread_types";
 
 const MAX_PROMOTE_THREADS = 20;
 
-export function eligibleThreadsForPromotion(
-  threads: readonly AgentThreadRow[],
-): AgentThreadRow[] {
+export function eligibleThreadsForPromotion(threads: readonly AgentThreadRow[]): AgentThreadRow[] {
   return threads.filter(
     (thread) =>
       !thread.imported &&
@@ -134,7 +132,10 @@ export function PromoteThreadsDialog({
               {eligible.map((thread) => {
                 const checked = selectedIds.includes(thread.id);
                 const disabled = busy || (!checked && selectedIds.length >= MAX_PROMOTE_THREADS);
-                const label = threadTitleOf(titles[thread.id] ?? thread.title ?? undefined, thread.main);
+                const label = threadTitleOf(
+                  titles[thread.id] ?? thread.title ?? undefined,
+                  thread.main,
+                );
                 return (
                   <label
                     key={thread.id}

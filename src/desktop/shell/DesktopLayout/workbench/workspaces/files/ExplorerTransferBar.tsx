@@ -12,11 +12,10 @@ import {
   Input,
   OptionSelect,
   OverflowFadeText,
-  Text,
   notify,
 } from "@misty/ui";
 import { confirmAction } from "@/shared/lib/confirm_action";
-import { filesAPI } from "@/features/agents/context-panel/files/files_api";
+import { filesAPI } from "@/features/agents";
 import {
   normalizeRepositoryPath,
   useRepositoryRegistry,
@@ -119,9 +118,7 @@ export function ExplorerTransferBar({
         }
       }
       notify({
-        message: `Transferred ${plan.length} ${
-          plan.length === 1 ? "item" : "items"
-        }.`,
+        message: `Transferred ${plan.length} ${plan.length === 1 ? "item" : "items"}.`,
       });
       setOpen(false);
       onDone();
@@ -184,7 +181,12 @@ export function ExplorerTransferBar({
             ))}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
               Cancel
             </Button>
             <Button

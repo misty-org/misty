@@ -18,7 +18,6 @@ import {
   threadFolderPush,
   threadFolderRestore,
   threadFolderVersions,
-  type ThreadFolderStayed,
   type ThreadFolderTarget,
 } from "./thread_folder";
 import {
@@ -44,7 +43,7 @@ import { setTurnsMoving } from "@/features/agents/conversations/view/thread_rewi
 import { forgetSharedSession, pointArtifacts, storeMove, versionOf } from "./thread_folder_move";
 import { threadAPI } from "./thread_api";
 import { useChannelDevicesStore, useHostedRunsStore } from "./channel_hosting";
-import { decodeBody, newNonce, personBody } from "./thread_body";
+import { decodeBody, newNonce, personBody, stayedList, storedMessage } from "./thread_body";
 import {
   addPending,
   dropLive,
@@ -71,7 +70,6 @@ import type {
   LiveBody,
   OpenedQueueEntry,
   PersonBody,
-  StoredTurnMessage,
   ThreadPlace,
   TurnBody,
 } from "./thread_types";
@@ -108,12 +106,6 @@ const folderOf = (place: ThreadPlace): ThreadFolderTarget => ({
   threadId: place.threadId,
 });
 
-function stayedList(stayed: readonly ThreadFolderStayed[]): string {
-  const names = stayed.map((item) => item.path);
-  if (names.length <= 3) return names.join(", ");
-  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
-}
-
 function noteTurn(turn: RunningTurn, note: string) {
   updateLive(turn, (message) => ({ ...message, notes: [...(message.notes ?? []), note] }));
 }
@@ -137,21 +129,6 @@ function updateLive(turn: RunningTurn, change: (message: GlobalAiMessage) => Glo
   const live = useThreadStore.getState().threads[turn.place.threadId]?.live[turn.nonce];
   if (!live) return;
   setLive(turn.place.threadId, { ...live, message: change(live.message) });
-}
-
-function storedMessage(message: GlobalAiMessage): StoredTurnMessage {
-  const {
-    id: _id,
-    appRequest: _appRequest,
-    screenRequest: _screenRequest,
-    folderGrants: _folderGrants,
-    artifact: _artifact,
-    author: _author,
-    runBy: _runBy,
-    stoppedBy: _stoppedBy,
-    ...kept
-  } = message;
-  return kept;
 }
 
 function turnItems(turn: RunningTurn, message: GlobalAiMessage, done: boolean): Item[] {
@@ -751,7 +728,10 @@ export function runningPromptId(threadId: string) {
 }
 
 function stopUnavailable() {
-  notify({ message: "Couldn’t verify the active prompt. Open the thread and check which turn is running.", tone: "error" });
+  notify({
+    message: "Couldn’t verify the active prompt. Open the thread and check which turn is running.",
+    tone: "error",
+  });
   return false;
 }
 
@@ -811,7 +791,11 @@ export function stopThreadTurn(place: StopPlace, promptId: string | null | undef
     )
       return stopUnavailable();
   }
-  const sent = sendRealtimeMessage({ type: "agent_stop", thread_id: place.threadId, message_id: promptId });
+  const sent = sendRealtimeMessage({
+    type: "agent_stop",
+    thread_id: place.threadId,
+    message_id: promptId,
+  });
   if (!sent) notify({ message: "You’re offline. The stop request wasn’t sent.", tone: "error" });
   return sent;
 }

@@ -138,8 +138,7 @@ function remember(
   const replay = async (command: Request) => {
     if (!stillHere() || !receipt.current)
       throw new FileWriteRefusedError("Return to the original workspace before trying again.");
-    const renamed =
-      command.action === "rename" ? nameWithin(parent, command.name) : undefined;
+    const renamed = command.action === "rename" ? nameWithin(parent, command.name) : undefined;
     try {
       if (renamed !== undefined) requireMovable(owner, command.relative, renamed);
       else if (command.action === "undoCreate") requireUndoCreatable(owner, command.relative);

@@ -156,15 +156,13 @@ it("matches both parent run and nonce for a reused child ID, clearing detail on 
   });
   host.store.threads = { thread };
   host.inspect.mockResolvedValue({ state: "completed", answer: "Verified" });
-  useSideThread
-    .getState()
-    .show({
-      kind: "helper",
-      conversationId: "thread",
-      runId: "parent",
-      messageId: "nonce",
-      helperId: "worker",
-    });
+  useSideThread.getState().show({
+    kind: "helper",
+    conversationId: "thread",
+    runId: "parent",
+    messageId: "nonce",
+    helperId: "worker",
+  });
   const view = render(page());
   expect(await screen.findByText("Verified")).toBeTruthy();
   expect(host.inspect).toHaveBeenCalledExactlyOnceWith(

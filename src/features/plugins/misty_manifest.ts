@@ -58,19 +58,10 @@ export type MistyBrowserActionContribution = {
 };
 
 export type MistyNativeCapability =
-  | "sdk:room"
-  | "tui:pane"
-  | "space:read"
-  | "network:http"
-  | "browser:pageScript";
+  "sdk:room" | "tui:pane" | "space:read" | "network:http" | "browser:pageScript";
 
 const MISTY_ONLY_HOOKS = new Set(["link.open.before"]);
-const MISTY_ONLY_EVENTS = new Set([
-  "pane.opened",
-  "pane.closed",
-  "pane.focused",
-  "space.changed",
-]);
+const MISTY_ONLY_EVENTS = new Set(["pane.opened", "pane.closed", "pane.focused", "space.changed"]);
 const WORKER_RUNTIMES = new Set<MistyWorkerRuntime>(["wasm", "js-wasm", "node", "native"]);
 
 const RESERVED_PUBLISHERS = new Set([
@@ -335,10 +326,7 @@ function parsePageScripts(raw: unknown): MistyPageScriptContribution[] {
     if (!isSafeRelativePath(entry)) {
       throw new Error(`Invalid pageScript entry path: ${entry || "(empty)"}`);
     }
-    const css =
-      typeof obj.css === "string" && obj.css.trim()
-        ? obj.css.trim()
-        : undefined;
+    const css = typeof obj.css === "string" && obj.css.trim() ? obj.css.trim() : undefined;
     if (css && !isSafeRelativePath(css)) {
       throw new Error(`Invalid pageScript css path: ${css}`);
     }

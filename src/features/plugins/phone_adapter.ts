@@ -1,3 +1,4 @@
+import { pluginFetch } from "./api/phone_transport";
 import {
   disconnectByoProvider,
   getByoProviderStatus,
@@ -41,10 +42,7 @@ export async function saveTwilioByoCredentials(
   if (!validateE164(fromNumber)) {
     throw new Error("From number must be in E.164 format (e.g. +15551234567).");
   }
-  return setByoProviderToken(
-    "twilio",
-    JSON.stringify({ accountSid, authToken, fromNumber }),
-  );
+  return setByoProviderToken("twilio", JSON.stringify({ accountSid, authToken, fromNumber }));
 }
 
 export function getTwilioByoStatus(): Promise<OAuthKeyringStatus> {
@@ -59,10 +57,8 @@ export function createTwilioByoAdapter(deps?: {
   fetchImpl?: typeof fetch;
   readCredentials?: () => Promise<TwilioByoCredentials | null>;
 }): PhoneAdapter {
-  const fetchImpl = deps?.fetchImpl ?? fetch;
-  const readCredentials =
-    deps?.readCredentials ??
-    (async () => null);
+  const fetchImpl = deps?.fetchImpl ?? pluginFetch;
+  const readCredentials = deps?.readCredentials ?? (async () => null);
 
   return {
     id: "twilio",

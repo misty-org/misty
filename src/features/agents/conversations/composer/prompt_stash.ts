@@ -49,7 +49,12 @@ interface StashTarget {
   conversationId: string;
 }
 type StashAction =
-  | { kind: "stash"; prompt: string; reply?: PromptStashEntry["reply"]; context?: readonly unknown[] }
+  | {
+      kind: "stash";
+      prompt: string;
+      reply?: PromptStashEntry["reply"];
+      context?: readonly unknown[];
+    }
   | { kind: "restore"; id: string; prompt: string; reply?: PromptStashEntry["reply"] }
   | { kind: "delete"; id: string };
 type Result =

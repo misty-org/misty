@@ -10,14 +10,15 @@ const mocks = vi.hoisted(() => ({
   agentsBySpace: {} as Record<string, { agents: AgentProfile[] } | { error: string }>,
   loadAgents: vi.fn<(spaceId: string) => Promise<void>>(),
   conversations: vi.fn<(spaceId: string) => Promise<{ conversations: SpaceConversation[] }>>(),
-  searchSpaceText: vi.fn<
-    (
-      spaceId: string,
-      query: string,
-      signal?: AbortSignal,
-      options?: { tasks?: boolean; limit?: number },
-    ) => Promise<SpaceSearchHit[]>
-  >(),
+  searchSpaceText:
+    vi.fn<
+      (
+        spaceId: string,
+        query: string,
+        signal?: AbortSignal,
+        options?: { tasks?: boolean; limit?: number },
+      ) => Promise<SpaceSearchHit[]>
+    >(),
   nav: {
     tab: "search" as "spaces" | "search" | "computers" | "you",
     activeSpaceId: "space-1",

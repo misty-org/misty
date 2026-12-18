@@ -9,7 +9,9 @@ export interface BrowserElementToChatDetail {
 }
 
 export function dispatchBrowserElementToChat(detail: BrowserElementToChatDetail): void {
-  window.dispatchEvent(new CustomEvent<BrowserElementToChatDetail>(BROWSER_ELEMENT_TO_CHAT_EVENT, { detail }));
+  window.dispatchEvent(
+    new CustomEvent<BrowserElementToChatDetail>(BROWSER_ELEMENT_TO_CHAT_EVENT, { detail }),
+  );
 }
 
 export function sendPickedElementToChat(
@@ -31,7 +33,8 @@ export function useBrowserElementToChatListener(
     const onPrompt = (event: Event) => {
       const detail = (event as CustomEvent<BrowserElementToChatDetail>).detail;
       if (!detail?.prompt) return;
-      if (detail.conversationId && conversationId && detail.conversationId !== conversationId) return;
+      if (detail.conversationId && conversationId && detail.conversationId !== conversationId)
+        return;
       setDraft((prev) => [prev.trimEnd(), detail.prompt].filter(Boolean).join("\n\n"));
       textareaRef?.current?.focus();
     };

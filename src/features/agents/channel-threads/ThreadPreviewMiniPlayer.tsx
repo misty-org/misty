@@ -52,11 +52,7 @@ export const usePreviewMiniPlayer = create<MiniPlayerState>((set) => ({
   },
 }));
 
-export function ThreadPreviewMiniPlayer({
-  onOpenRoute,
-}: {
-  onOpenRoute(route: string): void;
-}) {
+export function ThreadPreviewMiniPlayer({ onOpenRoute }: { onOpenRoute(route: string): void }) {
   const item = usePreviewMiniPlayer((state) => state.item);
   const corner = usePreviewMiniPlayer((state) => state.corner);
   const setCorner = usePreviewMiniPlayer((state) => state.setCorner);

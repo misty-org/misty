@@ -101,11 +101,14 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
     };
   }, [panel, frameId, documentId, tauriDesktop]);
 
-  const handleOpenExternal = useCallback(async (href: string): Promise<boolean> => {
-    const ok = await confirmAction(`${panel.pluginName} wants to open ${href}.`);
-    if (ok) await openExternalLink(href);
-    return ok;
-  }, [panel.pluginName]);
+  const handleOpenExternal = useCallback(
+    async (href: string): Promise<boolean> => {
+      const ok = await confirmAction(`${panel.pluginName} wants to open ${href}.`);
+      if (ok) await openExternalLink(href);
+      return ok;
+    },
+    [panel.pluginName],
+  );
 
   const handleBoundsChange = useCallback(
     (rect: { x: number; y: number; width: number; height: number }) => {
@@ -149,7 +152,11 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
         if (res.ack) sendToGuest(pluginEvent("ui.ack", res.ack));
         return;
       }
-      if (msg && typeof msg === "object" && (msg as { method?: string }).method === "shell.openExternal") {
+      if (
+        msg &&
+        typeof msg === "object" &&
+        (msg as { method?: string }).method === "shell.openExternal"
+      ) {
         const url = (msg as { params?: { url?: string } }).params?.url;
         if (typeof url === "string") void handleOpenExternal(url);
       }
@@ -160,7 +167,8 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
   const hostServices = useMemo(() => createDefaultHostServices(), []);
 
   useEffect(() => {
-    if ((panel.ui !== "html" && panel.ui !== "components") || !tauriDesktop || !isolatedReady) return;
+    if ((panel.ui !== "html" && panel.ui !== "components") || !tauriDesktop || !isolatedReady)
+      return;
     let alive = true;
     const dispatch = createPluginBridgeDispatcher({
       frameId,
@@ -257,7 +265,9 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
 
   if (panel.ui === "components") {
     const entrySource = panel.assets[panel.entry];
-    const iframeHtml = entrySource ? buildIframeDeclarativeHtml(documentId, entrySource) : undefined;
+    const iframeHtml = entrySource
+      ? buildIframeDeclarativeHtml(documentId, entrySource)
+      : undefined;
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         <PluginSandboxFrame
@@ -280,7 +290,9 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
             tree={uiState.tree}
             onEvent={(callbackId, args) => {
               onGuestEvent?.(callbackId, args);
-              sendToGuest(pluginEvent("ui.event", componentsHost.createEventMessage(callbackId, args)));
+              sendToGuest(
+                pluginEvent("ui.event", componentsHost.createEventMessage(callbackId, args)),
+              );
             }}
             onOpenExternal={(href) => void handleOpenExternal(href)}
           />

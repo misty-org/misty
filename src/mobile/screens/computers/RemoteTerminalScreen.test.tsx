@@ -32,7 +32,11 @@ describe("RemoteTerminalScreen", () => {
     const emitter: { send?: (event: TerminalStreamEvent) => void } = {};
     const close = vi.fn();
     mocks.hostAttachTerminal.mockImplementation(
-      async (_hostId: string, _termId: string, handlers: { onData: (ev: TerminalStreamEvent) => void }) => {
+      async (
+        _hostId: string,
+        _termId: string,
+        handlers: { onData: (ev: TerminalStreamEvent) => void },
+      ) => {
         emitter.send = handlers.onData;
         return { initial: { id: "t1", seq: 0 }, streamId: "str_1", close };
       },
@@ -55,13 +59,22 @@ describe("RemoteTerminalScreen", () => {
       </FormFactorProvider>,
     );
 
-    await waitFor(() => expect(mocks.hostAttachTerminal).toHaveBeenCalledWith("mac-1", "t1", expect.any(Object)));
-    emitter.send?.({ event: "snapshot", id: "t1", terminal_seq: 1, data: btoa("hello from host\n") });
+    await waitFor(() =>
+      expect(mocks.hostAttachTerminal).toHaveBeenCalledWith("mac-1", "t1", expect.any(Object)),
+    );
+    emitter.send?.({
+      event: "snapshot",
+      id: "t1",
+      terminal_seq: 1,
+      data: btoa("hello from host\n"),
+    });
     await waitFor(() => expect(screen.getByText(/hello from host/)).toBeTruthy());
 
     const input = screen.getByLabelText("Terminal command");
     fireEvent.change(input, { target: { value: "ls" } });
     fireEvent.click(screen.getByLabelText("Run command"));
-    await waitFor(() => expect(mocks.hostTerminalInput).toHaveBeenCalledWith("mac-1", "t1", "ls\n"));
+    await waitFor(() =>
+      expect(mocks.hostTerminalInput).toHaveBeenCalledWith("mac-1", "t1", "ls\n"),
+    );
   });
 });

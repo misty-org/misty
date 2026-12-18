@@ -360,9 +360,7 @@ function SpaceSections({
     focusedVoice?.id,
     activeVoice?.spaceId === space.id ? activeVoice.channelId : null,
   ];
-  const everyoneSearchRow = (
-    <ChannelRowMenu spaceId={space.id}>{everyoneMenuRow}</ChannelRowMenu>
-  );
+  const everyoneSearchRow = <ChannelRowMenu spaceId={space.id}>{everyoneMenuRow}</ChannelRowMenu>;
   return (
     <TeamChannelFilter
       enabled={mode === "humans"}

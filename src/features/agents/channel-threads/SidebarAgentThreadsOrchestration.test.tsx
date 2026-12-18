@@ -15,7 +15,7 @@ vi.mock("@/features/account/core", () => ({
 }));
 
 vi.mock("./thread_orchestration", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./thread_orchestration")>();
+  const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     forkThread: (...args: unknown[]) => mocks.forkThread(...args),
@@ -24,7 +24,7 @@ vi.mock("./thread_orchestration", async (importOriginal) => {
 });
 
 vi.mock("./thread_store", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./thread_store")>();
+  const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     loadChannel: (...args: unknown[]) => mocks.loadChannel(...args),

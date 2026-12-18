@@ -210,12 +210,7 @@ export function CloudVmsSection({
             >
               Cancel
             </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={busy}
-              onClick={() => void handleLaunch()}
-            >
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void handleLaunch()}>
               Launch VM
             </Button>
           </div>

@@ -274,7 +274,12 @@ export function WorkspaceTabContent({
           )}
           <div className="flex gap-2">
             {(onStartTerminal || isRemoteHost) && (
-              <Button variant="primary" icon={SquareTerminal} disabled={busy} onClick={() => void startTerminal()}>
+              <Button
+                variant="primary"
+                icon={SquareTerminal}
+                disabled={busy}
+                onClick={() => void startTerminal()}
+              >
                 New terminal
               </Button>
             )}
@@ -282,7 +287,9 @@ export function WorkspaceTabContent({
               variant="secondary"
               onClick={() =>
                 window.dispatchEvent(
-                  new CustomEvent(openRouteEvent, { detail: { route: globalPagePath("terminal") } }),
+                  new CustomEvent(openRouteEvent, {
+                    detail: { route: globalPagePath("terminal") },
+                  }),
                 )
               }
             >

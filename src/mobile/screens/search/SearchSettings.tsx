@@ -8,13 +8,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import {
-  RowGroupStack,
-  StackPage,
-  appIcons,
-  type IconSource,
-  type StackApi,
-} from "@misty/ui";
+import { RowGroupStack, StackPage, appIcons, type IconSource, type StackApi } from "@misty/ui";
 import {
   AccountSection,
   PasswordSection,

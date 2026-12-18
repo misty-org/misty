@@ -1,7 +1,12 @@
 // Adapted from Orca files/search/quick-open-file-history, quick-open-recent-candidates
 // and workspace-layout/editor-tabs/saved-editor-tab-restore.
 // MIT, Copyright (c) 2026 Lovecast Inc.
-import { movedPath, remapOpenEditorTabs, trackEditorHistory, type EditorMove } from "./editor_path_move";
+import {
+  movedPath,
+  remapOpenEditorTabs,
+  trackEditorHistory,
+  type EditorMove,
+} from "./editor_path_move";
 import { notify } from "@misty/ui";
 import {
   prepareEditorRecovery,
@@ -119,7 +124,7 @@ export async function createEditorHistory(owner: EditorOwner) {
   let recent = entry?.recent ?? [];
   let resizing: ReturnType<typeof setTimeout> | undefined;
 
-const remappedWorkspaces = new WeakMap<WeakSet<object>, Set<string>>();
+  const remappedWorkspaces = new WeakMap<WeakSet<object>, Set<string>>();
 
   function save(visit?: string | null, moves?: readonly EditorMove[], remapped?: WeakSet<object>) {
     if (!keys) return;

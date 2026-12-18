@@ -21,9 +21,9 @@ export {
 } from "./language_packs";
 export {
   OFFICIAL_REMOTE_MCP_DIRECTORY,
-  ORCA_PARITY_OAUTH_PROVIDERS,
+  EXTERNAL_OAUTH_PROVIDERS,
   type RemoteMcpDirectoryEntry,
-  type OrcaParityOAuthProvider,
+  type ExternalOAuthProvider,
 } from "./mcp_directory";
 
 // Installation belongs to the local profile and Space. Contributions are

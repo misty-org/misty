@@ -50,9 +50,7 @@ vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
         getState: () => ({
           snapshotReady: true,
           referenceOnly: false,
-          spaces: [
-            { id: "mine", is_personal: host.personal, owner_user_id: host.ownerUserId },
-          ],
+          spaces: [{ id: "mine", is_personal: host.personal, owner_user_id: host.ownerUserId }],
         }),
       },
       conversations: async () => ({ conversations: host.conversations }),
@@ -218,7 +216,8 @@ beforeEach(() => {
         return { version: 1, sessions: [] };
       }
       host.discoverCount += 1;
-      const bound = host.discoverCount === 1 ? host.scanBound : host.prepareBound ?? host.scanBound;
+      const bound =
+        host.discoverCount === 1 ? host.scanBound : (host.prepareBound ?? host.scanBound);
       return {
         version: 1,
         sessions: [

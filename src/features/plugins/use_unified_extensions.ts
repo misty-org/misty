@@ -103,20 +103,17 @@ export function useUnifiedExtensions(scope: string) {
     if (Array.isArray(updated)) setHostPlugins(updated);
   }, []);
 
-  const connectRemoteMcp = useCallback(
-    async (entry: RemoteMcpDirectoryEntry) => {
-      const started = await invoke<{ url?: string }>("direct_apps_connect", {
-        name: entry.name,
-        url: entry.url,
-      });
-      if (started?.url) {
-        await openExternalLink(started.url);
-      }
-      const apps = await invoke<DirectAppConnection[]>("direct_apps_list", {}).catch(() => null);
-      if (Array.isArray(apps)) setConnectedApps(apps);
-    },
-    [],
-  );
+  const connectRemoteMcp = useCallback(async (entry: RemoteMcpDirectoryEntry) => {
+    const started = await invoke<{ url?: string }>("direct_apps_connect", {
+      name: entry.name,
+      url: entry.url,
+    });
+    if (started?.url) {
+      await openExternalLink(started.url);
+    }
+    const apps = await invoke<DirectAppConnection[]>("direct_apps_list", {}).catch(() => null);
+    if (Array.isArray(apps)) setConnectedApps(apps);
+  }, []);
 
   const disconnectRemoteMcp = useCallback(async (id: string) => {
     await invoke<void>("direct_apps_disconnect", { id });

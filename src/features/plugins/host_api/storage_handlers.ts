@@ -6,7 +6,8 @@ import {
 } from "@plugin-protocol/plugins/workers/plugin-host-api";
 import type { PluginHostHandler } from "./types";
 
-const utf8Bytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).byteLength;
+const utf8Bytes = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
 export const storageHandlers: Record<
   | "storage.get"

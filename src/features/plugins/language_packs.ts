@@ -46,7 +46,9 @@ export function readLanguagePacks(
     }
     const entries = Object.entries(parsed as Record<string, unknown>);
     if (entries.length > LANGUAGE_PACK_MAX_KEYS) {
-      issues.push(`Language pack ${pack.locale} exceeds ${LANGUAGE_PACK_MAX_KEYS} translation keys.`);
+      issues.push(
+        `Language pack ${pack.locale} exceeds ${LANGUAGE_PACK_MAX_KEYS} translation keys.`,
+      );
       continue;
     }
     const strings: Record<string, string> = Object.create(null);

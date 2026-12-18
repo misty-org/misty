@@ -186,7 +186,11 @@ describe("thread_orchestration", () => {
 
   it("returns explicit settlement outcomes for forceStopThread", async () => {
     expect(
-      await forceStopThread({ me: "", thread: makeThread({ lease_user_id: "alice" }), local: false }),
+      await forceStopThread({
+        me: "",
+        thread: makeThread({ lease_user_id: "alice" }),
+        local: false,
+      }),
     ).toBe("unauthorized");
 
     expect(

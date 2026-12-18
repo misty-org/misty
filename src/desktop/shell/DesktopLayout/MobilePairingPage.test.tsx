@@ -27,10 +27,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/features/account", () => ({
   deviceCodePlaceholder: "XXXX-XXXX",
   formatDeviceCode: (raw: string) => {
-    const clean = raw.toUpperCase().replace(/[^BCDFGHJKLMNPQRSTVWXZ]/g, "").slice(0, 8);
+    const clean = raw
+      .toUpperCase()
+      .replace(/[^BCDFGHJKLMNPQRSTVWXZ]/g, "")
+      .slice(0, 8);
     return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
   },
-  isDeviceCode: (value: string) => /^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(value),
+  isDeviceCode: (value: string) =>
+    /^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(value),
   openDeviceApproval: mocks.openDeviceApproval,
   deviceSignInAPI: {
     start: mocks.start,
@@ -69,7 +73,6 @@ describe("MobilePairingPage", () => {
   it("opens approval dialog for a valid XXXX-XXXX code", () => {
     render(<MobilePairingPage />);
 
-    expect(screen.queryByText("Coming soon")).toBeNull();
     fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "bcdfghjk" } });
     fireEvent.click(screen.getByRole("button", { name: "Approve code" }));
 

@@ -283,7 +283,7 @@ export function IssueList({
               return (
                 <Pressable
                   key={issue.number}
-                  aria-label={"Issue #"+issue.number+" "+issue.title}
+                  aria-label={"Issue #" + issue.number + " " + issue.title}
                   wash="row"
                   selected={activeNumber === issue.number}
                   aria-current={activeNumber === issue.number || undefined}

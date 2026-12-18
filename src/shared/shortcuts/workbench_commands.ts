@@ -1,5 +1,5 @@
 // Adapted from Orca src/shared/keybindings/definitions-core-{1,2,3,4}.ts,
-// MIT, Copyright (c) 2026 Lovecast Inc. Keep donor IDs searchable. A null
+// MIT, Copyright (c) 2026 Lovecast Inc. Keep upstream Orca command IDs searchable. A null
 // binding leaves a command available to the launcher and custom assignments.
 import { command } from "./factory";
 import type { ShortcutCommandDefinition } from "./shortcut_types";
