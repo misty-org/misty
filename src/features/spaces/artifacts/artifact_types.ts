@@ -32,3 +32,20 @@ export interface ArtifactTags {
 }
 
 export type ArtifactBytes = Blob | ArrayBuffer | Uint8Array;
+
+export interface PublishedArtifact {
+  slug: string;
+  space_id: string;
+  artifact_id: string;
+  version: number;
+  title: string;
+  mime: string;
+  published_by: string;
+  created_at: string;
+  url: string;
+}
+
+export interface PublishedArtifactsList {
+  publications: PublishedArtifact[];
+  configured: boolean;
+}

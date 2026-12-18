@@ -9,6 +9,8 @@ import type {
   ArtifactBytes,
   ArtifactTags,
   ArtifactVersion,
+  PublishedArtifact,
+  PublishedArtifactsList,
 } from "@/features/spaces/artifacts/artifact_types";
 import { seedArtifact, seedArtifacts } from "@/features/spaces/artifacts/artifact_handoff";
 
@@ -21,6 +23,9 @@ export { readDeviceHeaders };
 const knownFailures: Record<string, string> = {
   storage_limit: "This Space is out of storage. Delete some artifacts or versions to make room.",
   current_version: "The current version can't be deleted. Restore another version first.",
+  public_artifacts_not_configured: "Public publishing is not configured on this server.",
+  unsupported_artifact_type: "Only HTML and Markdown artifacts can be published.",
+  publication_limit: "Revoke an existing public link before creating another.",
 };
 
 async function request<T>(path: string, init?: SpaceRequestInit): Promise<T> {
@@ -180,6 +185,17 @@ export const artifactsAPI = {
     request(`${artifactPath(spaceId, id)}/versions/${version}`, { method: "DELETE" }),
   clearHistory: (spaceId: string, id: string) =>
     request<unknown>(`${artifactPath(spaceId, id)}/versions/clear`, { method: "POST" }).then(open),
+  listPublications: (spaceId: string, id: string) =>
+    request<PublishedArtifactsList>(`${artifactPath(spaceId, id)}/publications`),
+  publish: (spaceId: string, id: string, input: { version?: number; title?: string } = {}) =>
+    request<{ publication: PublishedArtifact }>(`${artifactPath(spaceId, id)}/publications`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }).then((answer) => answer.publication),
+  revokePublication: (spaceId: string, id: string, slug: string) =>
+    request<void>(`${artifactPath(spaceId, id)}/publications/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    }),
   async bytes(spaceId: string, id: string, version?: number): Promise<Uint8Array> {
     const raw = await native<ArrayBuffer>("project_artifact_content", {
       spaceId,
