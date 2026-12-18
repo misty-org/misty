@@ -1,4 +1,5 @@
 pub mod bridge;
+pub mod bridge_policy;
 pub mod browser_ext;
 pub mod consent;
 pub mod connectors;

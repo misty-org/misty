@@ -119,6 +119,7 @@ export function PluginCustomEditorView({
       height: 400,
       visible: true,
       assets: editor.assets,
+      surface: "editor",
     })
       .then(() => {
         if (live) setNativeReady(true);

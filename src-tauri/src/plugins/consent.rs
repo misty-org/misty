@@ -18,6 +18,8 @@ pub struct ConsentGrant {
     pub worker_runtime: Option<String>,
     pub elevated_trust: bool,
     pub granted_at: i64,
+    #[serde(default)]
+    pub capabilities: Vec<Value>,
 }
 
 static CONSENTS: LazyLock<Mutex<HashMap<String, ConsentGrant>>> =
@@ -114,6 +116,44 @@ pub fn check_in_map(
     }
 }
 
+pub fn has_grant_in_map(map: &HashMap<String, ConsentGrant>, install_id: &str) -> bool {
+    map.contains_key(install_id)
+}
+
+pub fn has_capability_in_map(
+    map: &HashMap<String, ConsentGrant>,
+    install_id: &str,
+    capability: &str,
+) -> bool {
+    let Some(grant) = map.get(install_id) else {
+        return false;
+    };
+    grant.capabilities.iter().any(|cap| match cap {
+        Value::String(kind) => kind == capability,
+        Value::Object(obj) => obj
+            .get("kind")
+            .and_then(Value::as_str)
+            .is_some_and(|kind| kind == capability),
+        _ => false,
+    })
+}
+
+pub fn has_grant(install_id: &str) -> bool {
+    let Some(id) = protocol::sanitize_install_id(install_id) else {
+        return false;
+    };
+    let map = consents();
+    has_grant_in_map(&map, &id)
+}
+
+pub fn has_capability(install_id: &str, capability: &str) -> bool {
+    let Some(id) = protocol::sanitize_install_id(install_id) else {
+        return false;
+    };
+    let map = consents();
+    has_capability_in_map(&map, &id, capability)
+}
+
 #[tauri::command]
 pub fn ext_consent_check(
     webview: Webview,
@@ -160,6 +200,7 @@ pub fn ext_consent_grant(
         worker_runtime,
         elevated_trust,
         granted_at: chrono::Utc::now().timestamp(),
+        capabilities,
     };
     let mut map = consents();
     map.insert(id, grant);
@@ -210,8 +251,16 @@ mod tests {
                 worker_runtime: Some("wasm".into()),
                 elevated_trust: false,
                 granted_at: 0,
+                capabilities: caps_a.clone(),
             },
         );
+
+        assert!(has_grant_in_map(&map, "acme-ext"));
+        assert!(!has_grant_in_map(&map, "other-ext"));
+        assert!(has_capability_in_map(&map, "acme-ext", "workspace:read"));
+        assert!(has_capability_in_map(&map, "acme-ext", "secrets:own"));
+        assert!(!has_capability_in_map(&map, "acme-ext", "terminal:send"));
+        assert!(!has_capability_in_map(&map, "other-ext", "workspace:read"));
 
         let (granted, reconsent, elevated, _) =
             check_in_map(&map, "acme-ext", "worker", Some("wasm"), &caps_b);
