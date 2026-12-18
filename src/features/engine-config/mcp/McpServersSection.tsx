@@ -9,6 +9,10 @@ import { readonlyReasonText } from "./copy";
 import type { McpConfigEntry } from "./types";
 import { useMcpInventory } from "./use_mcp_inventory";
 import { McpSecretDialog } from "./McpSecretDialog";
+import {
+  setOnePasswordAccount,
+  useOnePasswordAccount,
+} from "@/features/engine-config/onepassword_account";
 import { engineLabel } from "./secret_reference";
 
 function shortTarget(entry: McpConfigEntry): string | null {
@@ -56,6 +60,7 @@ export function McpServersSection() {
     );
   }
 
+  const savedOnePasswordAccount = useOnePasswordAccount("default");
   const entries = (inventory?.engines ?? []).flatMap((engine) => engine.config.entries);
   return (
     <>
@@ -63,8 +68,21 @@ export function McpServersSection() {
         <>
           <Row
             label="1Password references"
-            description="Check a vault reference or use one with a new local MCP server."
+            description={
+              savedOnePasswordAccount
+                ? `Saved 1Password account: ${savedOnePasswordAccount}`
+                : "Check a vault reference or use one with a new local MCP server."
+            }
           >
+            {savedOnePasswordAccount && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => setOnePasswordAccount("default", null)}
+              >
+                Clear saved account
+              </Button>
+            )}
             <Button variant="quiet" onClick={() => setSecret(true)}>
               Set up 1Password
             </Button>
@@ -72,6 +90,7 @@ export function McpServersSection() {
           {secret && (
             <McpSecretDialog
               inventory={inventory}
+              scope="default"
               onClose={() => setSecret(false)}
               onAdded={() => {
                 setSecret(false);

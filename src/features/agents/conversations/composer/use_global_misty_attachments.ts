@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
 import { deleteMistyImage, uploadMistyImage } from "./misty_image_attachments";
 import { maxMistyDraftAttachments } from "./misty_image_values";
+import { validateSharedThreadAttachments } from "./rich_draft_context";
 import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 import {
   readMistyDraftAttachments,
@@ -110,12 +111,22 @@ export function useGlobalMistyAttachments(input: {
     if (!conversationId) conversationId = await input.newConversation();
     if (!currentAccount()) return;
     const room = Math.max(0, maxMistyDraftAttachments - read(conversationId).length);
+    const selected = files.slice(0, room);
+    const sharedCheck = selected.length
+      ? validateSharedThreadAttachments(
+          selected.map((file) => ({ name: file.name, size: file.size, mime: file.type })),
+        )
+      : { ok: true as const };
     if (currentThread.current === conversationId)
       input.onError(
-        files.length > room ? `You can attach up to ${maxMistyDraftAttachments} files.` : "",
+        files.length > room
+          ? `You can attach up to ${maxMistyDraftAttachments} files.`
+          : !sharedCheck.ok
+            ? sharedCheck.reason
+            : "",
       );
-    if (!room) return;
-    const batch = files.slice(0, room).map((file) => ({
+    if (!room || !sharedCheck.ok) return;
+    const batch = selected.map((file) => ({
       file,
       placeholder: {
         id: `draft-${crypto.randomUUID()}`,

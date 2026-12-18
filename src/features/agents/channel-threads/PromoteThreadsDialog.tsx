@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Checkbox,
@@ -15,6 +15,7 @@ import {
 } from "@misty/ui";
 import { threadTitleOf } from "./thread_actions";
 import { threadAPI } from "./thread_api";
+import { dispatchCommand } from "./thread_orchestration";
 import type { AgentThreadRow } from "./thread_types";
 
 const MAX_PROMOTE_THREADS = 20;
@@ -55,6 +56,11 @@ export function PromoteThreadsDialog({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const submitKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open) submitKeyRef.current = null;
+  }, [open]);
 
   function toggle(id: string) {
     setSelectedIds((prev) => {
@@ -71,17 +77,20 @@ export function PromoteThreadsDialog({
     if (!chosen.length) return;
     setBusy(true);
     setError(undefined);
+    const key = (submitKeyRef.current ??= `promote:${spaceId}:${channelId}:${crypto.randomUUID()}`);
     try {
-      const result = await threadAPI.promoteThreads(spaceId, {
-        name: trimmed,
-        threads: chosen.map((thread) => ({
-          conversation_id: channelId,
-          thread_id: thread.id,
-          agent_id: agentId,
-          last_seq: thread.last_seq,
-          session_version: thread.session_version,
-        })),
-      });
+      const result = await dispatchCommand(key, () =>
+        threadAPI.promoteThreads(spaceId, {
+          name: trimmed,
+          threads: chosen.map((thread) => ({
+            conversation_id: channelId,
+            thread_id: thread.id,
+            agent_id: agentId,
+            last_seq: thread.last_seq,
+            session_version: thread.session_version,
+          })),
+        }),
+      );
       setName("");
       setSelectedIds([]);
       onPromoted?.(result.project_id);
@@ -89,6 +98,7 @@ export function PromoteThreadsDialog({
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : String(issue));
     } finally {
+      submitKeyRef.current = null;
       setBusy(false);
     }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { DoorOpen, FolderPlus, Pencil, Trash2, Users } from "lucide-react";
+import { DoorOpen, FolderPlus, GitFork, Pencil, Square, Trash2, Users } from "lucide-react";
 import {
+  Badge,
   ClosedMark,
   DisclosureButton,
   MenuItem,
@@ -21,6 +22,7 @@ import { loadChannel, threadPlaceOf, useThreadStore, type ChannelPlace } from ".
 import type { AgentThreadRow } from "./thread_types";
 import { ThreadMembersDialog } from "./ThreadMembersDialog";
 import { PromoteThreadsDialog, eligibleThreadsForPromotion } from "./PromoteThreadsDialog";
+import { forceStopThread, forkThread, getThreadFamily } from "./thread_orchestration";
 
 const firstThreads = 5;
 
@@ -107,6 +109,13 @@ export function SidebarAgentThreads({
           const editable = thread.maker_user_id === me || canManage;
           const leavable =
             !thread.open && thread.maker_user_id !== me && thread.members.includes(me);
+          const family = getThreadFamily(JSON.stringify([place.spaceId, place.channelId]), thread.id);
+          const familyLabel = family.parentId
+            ? "Fork"
+            : family.children.length > 0
+              ? `${family.children.length} ${family.children.length === 1 ? "fork" : "forks"}`
+              : null;
+          const scopeKey = JSON.stringify([place.spaceId, place.channelId]);
           return (
             <div key={thread.id} className="group/row relative flex flex-col">
               <NavRow
@@ -122,6 +131,7 @@ export function SidebarAgentThreads({
                 >
                   {titleOf(thread)}
                 </NavRowLabel>
+                {familyLabel ? <Badge>{familyLabel}</Badge> : null}
                 {thread.open ? null : <ClosedMark />}
                 <span className="flex-1" />
                 <ThreadRowMark thread={thread} unread={unread(thread, place.projectId)} />
@@ -152,12 +162,60 @@ export function SidebarAgentThreads({
                             onSelect={() => setMembersOf(thread)}
                           />
                         ) : null}
+                        {editable ? (
+                          <MenuItem
+                            icon={GitFork}
+                            label="Fork thread"
+                            onSelect={() =>
+                              void forkThread({
+                                scope: scopeKey,
+                                spaceId: place.spaceId,
+                                channelId: place.channelId,
+                                parentId: thread.id,
+                                title: `${titleOf(thread)} (fork)`,
+                                open: thread.open,
+                              })
+                                .then(async () => {
+                                  await loadChannel(place);
+                                  notify({ message: "Forked thread." });
+                                })
+                                .catch((error: unknown) => {
+                                  notify({
+                                    message: `Couldn't fork the thread: ${error instanceof Error ? error.message : String(error)}`,
+                                    tone: "error",
+                                  });
+                                })
+                            }
+                          />
+                        ) : null}
+                        {thread.lease_user_id ? (
+                          <MenuItem
+                            icon={Square}
+                            label="Force stop"
+                            onSelect={() =>
+                              void forceStopThread({
+                                me,
+                                thread,
+                                local: false,
+                              }).then((outcome) => {
+                                notify({
+                                  message:
+                                    outcome === "stopped"
+                                      ? "Stopped thread run."
+                                      : outcome === "unauthorized"
+                                        ? "You cannot stop this run."
+                                        : `Run stop outcome: ${outcome}.`,
+                                });
+                              })
+                            }
+                          />
+                        ) : null}
                         {leavable ? (
                           <MenuItem
                             icon={DoorOpen}
                             label="Leave thread"
                             onSelect={() =>
-                              void leaveThread(threadPlaceOf(thread, place), me).catch(
+                              void leaveThread(threadPlaceOf(thread, place), me, scopeKey).catch(
                                 (error: unknown) => {
                                   notify({
                                     message: `Couldn't leave the thread: ${error instanceof Error ? error.message : String(error)}`,
@@ -178,7 +236,7 @@ export function SidebarAgentThreads({
                                 title: `Delete "${titleOf(thread)}"?`,
                                 what: "Its messages are deleted for everyone in the channel. This can't be undone.",
                                 onConfirm: () =>
-                                  deleteThread(threadPlaceOf(thread, place)).catch(
+                                  deleteThread(threadPlaceOf(thread, place), scopeKey).catch(
                                     (error: unknown) => {
                                       notify({
                                         message: `Couldn't delete the thread: ${error instanceof Error ? error.message : String(error)}`,

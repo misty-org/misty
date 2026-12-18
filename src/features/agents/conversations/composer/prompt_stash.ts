@@ -5,6 +5,7 @@ import type { ThreadPlace } from "@/features/agents/channel-threads/thread_types
 import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 import type { MistyState } from "@/features/agents/conversations/state/misty_state";
 import { useMistyDraftAttachments } from "./draft_attachments";
+import { sanitizeDraftContext, type DraftContextRecord } from "./rich_draft_context";
 
 export const MAX_STASH_ENTRIES = 100;
 export interface PromptStashEntry {
@@ -13,6 +14,7 @@ export interface PromptStashEntry {
   createdAt: string;
   attachments: MistyImageAttachment[];
   reply?: { text: string; mine: boolean; quotes?: readonly DraftQuote[] };
+  context?: DraftContextRecord[];
 }
 export const emptyStash: readonly PromptStashEntry[] = [];
 
@@ -47,12 +49,12 @@ interface StashTarget {
   conversationId: string;
 }
 type StashAction =
-  | { kind: "stash"; prompt: string; reply?: PromptStashEntry["reply"] }
+  | { kind: "stash"; prompt: string; reply?: PromptStashEntry["reply"]; context?: readonly unknown[] }
   | { kind: "restore"; id: string; prompt: string; reply?: PromptStashEntry["reply"] }
   | { kind: "delete"; id: string };
 type Result =
   | { error: string }
-  | { prompt: string; reply?: PromptStashEntry["reply"] }
+  | { prompt: string; reply?: PromptStashEntry["reply"]; context?: DraftContextRecord[] }
   | { deleted: MistyImageAttachment[] };
 
 // Move handles to already prepared local files. No second upload, cross-window
@@ -87,6 +89,7 @@ export function updatePromptStash(target: StashTarget, action: StashAction): Res
       return { error: "Write a prompt, quote an excerpt or attach a file first." };
     if (entries.length >= MAX_STASH_ENTRIES)
       return { error: "Restore or delete a stashed prompt to make room." };
+    const sanitizedContext = action.context ? sanitizeDraftContext(action.context) : [];
     commit(
       [
         {
@@ -95,6 +98,7 @@ export function updatePromptStash(target: StashTarget, action: StashAction): Res
           prompt,
           attachments,
           reply: action.reply,
+          ...(sanitizedContext.length ? { context: sanitizedContext } : {}),
         },
         ...entries,
       ],
@@ -127,6 +131,11 @@ export function updatePromptStash(target: StashTarget, action: StashAction): Res
       : currentPrompt.trim().length
         ? `${currentPrompt.trimEnd()}\n\n${restoredPrompt}`
         : restoredPrompt;
+  const restoredContext = entry.context ? sanitizeDraftContext(entry.context) : [];
   commit(remaining, [...attachments, ...entry.attachments]);
-  return { prompt: nextPrompt, reply: entry.reply ?? action.reply };
+  return {
+    prompt: nextPrompt,
+    reply: entry.reply ?? action.reply,
+    ...(restoredContext.length ? { context: restoredContext } : {}),
+  };
 }

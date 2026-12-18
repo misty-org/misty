@@ -13,8 +13,13 @@ import {
   OnePasswordReference,
   OptionSelect,
   Text,
+  isOnePasswordAccount,
   type OnePasswordCheck,
 } from "@misty/ui";
+import {
+  setOnePasswordAccount,
+  useOnePasswordAccount,
+} from "@/features/engine-config/onepassword_account";
 import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,
@@ -33,13 +38,16 @@ import type { McpInventory } from "./types";
 
 export function McpSecretDialog({
   inventory,
+  scope = "default",
   onClose,
   onAdded,
 }: {
   inventory: McpInventory | null;
+  scope?: string;
   onClose: () => void;
   onAdded: () => void;
 }) {
+  const savedAccount = useOnePasswordAccount(scope);
   const [session] = useState(readAPISessionGeneration);
   const mounted = useRef(false);
   const [fields, setFields] = useState<SecretServer>(() => ({
@@ -183,6 +191,38 @@ export function McpSecretDialog({
                 onChange={(reference) => change({ reference })}
                 onCheck={() => void check()}
               />
+              {savedAccount && !account.trim() && (
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="quiet"
+                    disabled={busy}
+                    onClick={() => {
+                      setAccount(savedAccount);
+                      setStatus(undefined);
+                      setError("");
+                    }}
+                  >
+                    {`Use saved account (${savedAccount})`}
+                  </Button>
+                </div>
+              )}
+              {account.trim() &&
+                isOnePasswordAccount(account.trim()) &&
+                account.trim() !== savedAccount && (
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="quiet"
+                      disabled={busy}
+                      onClick={() => setOnePasswordAccount(scope, account.trim())}
+                    >
+                      Remember account
+                    </Button>
+                  </div>
+                )}
               {account ? (
                 <Text tone="muted" wrap size="meta">
                   This check uses the named account once. Saved MCP references use the active CLI

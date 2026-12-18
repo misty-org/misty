@@ -10,6 +10,7 @@ import {
 } from "@/features/spaces/artifacts/artifact_handoff";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { roomKinds, type RoomKind } from "./room_kinds";
+import { subscribeOfficeEditEvents } from "./office_agent_sync";
 import { roomTitle } from "./RoomBar";
 
 type Opened =
@@ -94,10 +95,12 @@ export function RoomArtifactPage(props: {
       return;
     }
 
-    setOpened({ state: "loading" });
+    setOpened((prev) => (prev.state === "ready" && round > 0 ? prev : { state: "loading" }));
     artifactsAPI.get(spaceId, artifactId).then(
       (artifact) => {
-        if (current) setOpened({ state: "ready", artifact });
+        if (!current) return;
+        if (round > 0) announceArtifact(artifact);
+        setOpened({ state: "ready", artifact });
       },
       (cause: unknown) => {
         if (current)
@@ -114,6 +117,14 @@ export function RoomArtifactPage(props: {
       current = false;
     };
   }, [spaceId, artifactId, round, info.noun, kind]);
+
+  useEffect(
+    () =>
+      subscribeOfficeEditEvents({ spaceId, domain: kind, artifactId }, () => {
+        setRound((value) => value + 1);
+      }),
+    [spaceId, kind, artifactId],
+  );
 
   if (opened.state !== "ready")
     return (

@@ -408,6 +408,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
         {roots.map((root) => (
           <ChatCommitControls
             key={JSON.stringify([conversationId, root])}
+            scope={conversationId}
             repoRoot={root}
             visible={section === "diffs" && repoRoot === root}
             canWrite={repoRoot === root && files.some((item) => item.place.root === root)}

@@ -8,10 +8,13 @@ import {
   type WorkflowRun,
 } from "./hub_automation";
 import type { useAutomationHistory, useAutomationTargets, AutomationProps } from "./use_automation";
+import { saveWorkflowCheckpoint } from "./workflow_checkpoints";
 
 type Context = Pick<AutomationProps, "spaceId" | "openThread"> &
   Pick<ReturnType<typeof useAutomationHistory>, "act" | "update"> &
-  Pick<ReturnType<typeof useAutomationTargets>, "canQueue" | "destination">;
+  Pick<ReturnType<typeof useAutomationTargets>, "canQueue" | "destination"> & {
+    checkpointScope?: string;
+  };
 
 export function workflowInboxRun(run: WorkflowRun, context: Context): WorkflowInboxRun {
   const { spaceId, canQueue, destination, openThread, act, update } = context;
@@ -76,6 +79,15 @@ export function workflowInboxRun(run: WorkflowRun, context: Context): WorkflowIn
         )
           throw new Error("Workflow changed. Refresh to review it.");
         update(result);
+        if (context.checkpointScope) {
+          saveWorkflowCheckpoint(context.checkpointScope, {
+            runId: run.id,
+            stepId: pending.step_id,
+            branchId: "main",
+            outputHash: approved ? "approved" : "rejected",
+            outputPreview: approved ? "Approved in inbox" : "Rejected in inbox",
+          });
+        }
         succeeded = true;
       });
       return succeeded;

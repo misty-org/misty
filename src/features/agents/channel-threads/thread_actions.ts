@@ -2,6 +2,7 @@ import { threadAPI } from "./thread_api";
 import { threadTitle } from "./thread_body";
 import { forgetThreadRecall } from "./thread_recall";
 import { forgetThread, loadChannel, type ChannelPlace } from "./thread_store";
+import { unbindThreadWorktree } from "./thread_orchestration";
 import type { AgentThreadRow, ThreadPlace } from "./thread_types";
 
 export async function createThread(
@@ -25,17 +26,19 @@ export async function renameThread(place: ThreadPlace, title: string) {
   await loadChannel(place);
 }
 
-export async function deleteThread(place: ThreadPlace) {
+export async function deleteThread(place: ThreadPlace, scope?: string) {
   await threadAPI.remove(place.spaceId, place.channelId, place.threadId);
   forgetThread(place.threadId);
   forgetThreadRecall(place.threadId);
+  if (scope) unbindThreadWorktree(scope, place.threadId);
   await loadChannel(place);
 }
 
-export async function leaveThread(place: ThreadPlace, me: string) {
+export async function leaveThread(place: ThreadPlace, me: string, scope?: string) {
   await threadAPI.setMember(place.spaceId, place.channelId, place.threadId, me, false);
   forgetThread(place.threadId);
   forgetThreadRecall(place.threadId);
+  if (scope) unbindThreadWorktree(scope, place.threadId);
   await loadChannel(place);
 }
 

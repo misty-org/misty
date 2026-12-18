@@ -11,6 +11,8 @@ import { digest } from "./workspace_recovery";
 import { linkedTrackerWorkspace } from "./catalog";
 import { invoke } from "@/native/invoke";
 import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
+import { addJiraSite, validateRequiredJiraFields } from "./jira_helpers";
+import { JiraSitesBar } from "./JiraSitesBar";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   trackerLookup,
@@ -132,7 +134,16 @@ function ScopedTracker({
         : { provider, action: "disconnect", connectionId: connection.connectionId },
     }).then(
       () => {
-        if (active(id)) void refresh();
+        if (active(id)) {
+          if (provider === "jira" && input?.siteUrl) {
+            try {
+              addJiraSite(scope, input.siteUrl);
+            } catch {
+              // Ignore duplicate or non-canonical site label errors.
+            }
+          }
+          void refresh();
+        }
       },
       () => finish(id, failure),
     );
@@ -248,6 +259,15 @@ function ScopedTracker({
       },
       async save(change) {
         allowed(change.target);
+        if (provider === "jira" && change.target.kind === "create") {
+          const check = validateRequiredJiraFields(
+            [{ key: "title", name: "Summary", required: true, type: "string" }],
+            { title: change.title },
+          );
+          if (!check.valid) {
+            throw Error(check.missing.map((item) => item.message).join(" "));
+          }
+        }
         const latest = await read();
         allowed(change.target);
         if (
@@ -279,6 +299,7 @@ function ScopedTracker({
           onConnected={() => void refresh()}
         />
       )}
+      {provider === "jira" && <JiraSitesBar scope={scope} connectedSite={connection?.siteUrl} />}
       <ExternalTracker
         editor={editorActions()}
         provider={provider}

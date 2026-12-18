@@ -18,6 +18,7 @@ import {
   type ActionBarItem,
 } from "@misty/ui";
 import { ImagePlus, Plus, ScanLine } from "lucide-react";
+import { MAX_CONTEXT_CHIPS } from "./rich_draft_context";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useId, useMemo, useRef, useState } from "react";
 import type { AttachmentAccess } from "@/features/agents/channel-threads/attachment_access";
@@ -299,7 +300,7 @@ export function MistyComposer(props: {
           attachments.length || props.attachedChips || references.length ? (
             <>
               {props.attachedChips}
-              {references.slice(0, 8).map((record) => (
+              {references.slice(0, MAX_CONTEXT_CHIPS).map((record) => (
                 <ComposerReferenceChip
                   key={record.contextId + ":" + record.start}
                   label={record.label}

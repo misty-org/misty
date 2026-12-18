@@ -226,6 +226,13 @@ export { listEngines } from "./engines/engines_api";
 export { thisComputerDeviceId } from "./personal/use_agents_store";
 export { TerminalConnectionCheck } from "./context-panel/terminal/TerminalConnectionCheck";
 export { useChatFolder } from "./shared-folders/chat_folder";
+export {
+  MAX_CONTEXT_CHIPS,
+  MAX_SHARED_ATTACHMENTS,
+  sanitizeDraftContext,
+  validateSharedThreadAttachments,
+  type DraftContextRecord,
+} from "./conversations/composer/rich_draft_context";
 export { TerminalView } from "./context-panel/terminal/TerminalView";
 export {
   closePairedShell,

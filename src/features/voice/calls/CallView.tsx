@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import {
   Bot,
   BotOff,
+  Captions,
   EyeOff,
   Hand,
   Headphones,
@@ -53,6 +54,8 @@ import { MicrophoneMenu, SpeakerMenu } from "./CallAudioControls";
 import { callReactions } from "./call_reactions";
 import { CallPersonMenu } from "./CallPersonMenu";
 import { featured, useStableOrder } from "./call_stage_order";
+import { CallTranscriptDrawer } from "./CallTranscriptDrawer";
+import { useCallTranscriptStore } from "./call_transcript_store";
 
 const playing = new Map<CallVideo, HTMLVideoElement>();
 
@@ -101,6 +104,8 @@ export function CallStageView() {
   });
   const ownName = useOwnCallName();
   const orchestrator = useCallSession((state) => state.orchestrator);
+  const transcriptOpen = useCallTranscriptStore((state) => state.open);
+  const toggleTranscript = useCallTranscriptStore((state) => state.toggleOpen);
   const live = Boolean(where?.live);
   const canShow = where?.canShow ?? true;
   const voiceSpaceId = where?.voiceSpaceId;
@@ -236,21 +241,26 @@ export function CallStageView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col p-3">
-      <CallStage focus={focus} pip={pipTile} dimmed={controls.reconnecting}>
-        {rest.map((person) => tile(person, false))}
-        {orchestrator?.joined ? (
-          <CallTile
-            key="orchestrator"
-            name={orchestrator.status}
-            speaking={orchestrator.speaking}
-            face={
-              <Avatar size="xl">
-                <AvatarFallback>{personInitials(orchestrator.name)}</AvatarFallback>
-              </Avatar>
-            }
-          />
-        ) : null}
-      </CallStage>
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <CallStage focus={focus} pip={pipTile} dimmed={controls.reconnecting}>
+            {rest.map((person) => tile(person, false))}
+            {orchestrator?.joined ? (
+              <CallTile
+                key="orchestrator"
+                name={orchestrator.status}
+                speaking={orchestrator.speaking}
+                face={
+                  <Avatar size="xl">
+                    <AvatarFallback>{personInitials(orchestrator.name)}</AvatarFallback>
+                  </Avatar>
+                }
+              />
+            ) : null}
+          </CallStage>
+        </div>
+        <CallTranscriptDrawer />
+      </div>
       <CallBar>
         <CallControl
           label={controls.micOn ? "Mute" : "Unmute"}
@@ -391,6 +401,14 @@ export function CallStageView() {
             </IconButton>
           </>
         ) : null}
+        <IconButton
+          label={transcriptOpen ? "Hide transcript" : "Transcript"}
+          variant={transcriptOpen ? "primary" : "secondary"}
+          aria-pressed={transcriptOpen}
+          onClick={toggleTranscript}
+        >
+          <Captions />
+        </IconButton>
         {pictureInPicture ? (
           <IconButton label="Picture in picture" onClick={pictureInPicture}>
             <PictureInPicture2 />
