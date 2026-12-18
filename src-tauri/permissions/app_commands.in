@@ -576,4 +576,8 @@
     "ext_oauth_provider_set_token",
     "ext_oauth_provider_status",
     "ext_oauth_provider_disconnect",
+    "ext_webhook_normalize",
+    "ext_imessage_status",
+    "ext_imessage_recent",
+    "ext_imessage_send_draft",
 ]

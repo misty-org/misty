@@ -694,4 +694,8 @@ permissions = [
   "allow-ext-oauth-provider-set-token",
   "allow-ext-oauth-provider-status",
   "allow-ext-oauth-provider-disconnect",
+  "allow-ext-webhook-normalize",
+  "allow-ext-imessage-status",
+  "allow-ext-imessage-recent",
+  "allow-ext-imessage-send-draft",
 ]

@@ -6,6 +6,7 @@ pub mod connectors;
 pub mod env_recipes;
 pub mod frames;
 pub mod gateway;
+pub mod imessage;
 pub mod protocol;
 pub mod save_as;
 pub mod secrets;

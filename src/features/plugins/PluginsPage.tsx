@@ -11,7 +11,7 @@ import { bundled, inspect, maxManifestBytes, type Release } from "./manifest";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "./mcp_directory";
 import { PluginPanelHost } from "./PluginPanelHost";
 import { PluginPhase4Sections } from "./PluginPhase4Sections";
-import { ExternalConnectorsComingSoon } from "./ExternalConnectorsComingSoon";
+import { ExternalConnectorsSection } from "./ExternalConnectorsSection";
 import { HerdrPluginInstallDialog } from "./HerdrPluginInstallDialog";
 import { card, contributionDetails, label } from "./plugin_labels";
 import { SpaceBundleBanner } from "./SpaceBundleBanner";
@@ -357,7 +357,7 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
             Install Herdr plugin
           </Button>
         </div>
-        <ExternalConnectorsComingSoon />
+        <ExternalConnectorsSection />
       </div>
       <HerdrPluginInstallDialog
         open={installingHerdr}

@@ -572,6 +572,10 @@ macro_rules! with_more_commands {
             crate::plugins::gateway::ext_oauth_provider_set_token,
             crate::plugins::gateway::ext_oauth_provider_status,
             crate::plugins::gateway::ext_oauth_provider_disconnect,
+            crate::plugins::gateway::ext_webhook_normalize,
+            crate::plugins::imessage::ext_imessage_status,
+            crate::plugins::imessage::ext_imessage_recent,
+            crate::plugins::imessage::ext_imessage_send_draft,
         ]
     };
 }

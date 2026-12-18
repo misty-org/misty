@@ -29,6 +29,7 @@ interface PendingAuth {
 export function OAuthBrokerConnect({
   provider,
   label,
+  scope,
   compact = false,
   deferLoad = false,
   onConnected,
@@ -36,6 +37,7 @@ export function OAuthBrokerConnect({
 }: {
   provider: OAuthBrokerProviderId;
   label?: string;
+  scope?: string;
   compact?: boolean;
   deferLoad?: boolean;
   onConnected?(): void;
@@ -79,6 +81,7 @@ export function OAuthBrokerConnect({
       const started = await startOAuthBrokerFlow(provider, {
         redirectUri: DEFAULT_OAUTH_REDIRECT_URI,
         codeChallenge: pkce?.challenge,
+        scope,
       });
       setPending({
         state: started.state,

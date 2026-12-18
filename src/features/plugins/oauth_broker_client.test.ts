@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_OAUTH_REDIRECT_URI,
   OAUTH_BROKER_PROVIDERS,
+  buildGoogleWorkspaceScope,
   disconnectOAuthProvider,
   exchangeOAuthBrokerCode,
   generatePkcePair,
@@ -9,6 +10,7 @@ import {
   listOAuthBrokerProviders,
   parseOAuthCallbackUrl,
   refreshOAuthBrokerToken,
+  setByoProviderToken,
   startOAuthBrokerFlow,
 } from "./oauth_broker_client";
 
@@ -25,8 +27,31 @@ beforeEach(() => {
 });
 
 describe("oauth_broker_client", () => {
-  it("lists all five beta providers from /oauth/providers", async () => {
-    expect(OAUTH_BROKER_PROVIDERS).toEqual(["github", "gitlab", "bitbucket", "linear", "jira"]);
+  it("lists all twelve OAuth broker providers from /oauth/providers and builds Google Workspace scopes", async () => {
+    expect(OAUTH_BROKER_PROVIDERS).toEqual([
+      "github",
+      "gitlab",
+      "bitbucket",
+      "azure_devops",
+      "gitea",
+      "linear",
+      "jira",
+      "slack",
+      "discord",
+      "telegram",
+      "lark",
+      "google",
+    ]);
+    expect(buildGoogleWorkspaceScope(["calendar", "gmail_readonly"])).toBe(
+      "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.readonly",
+    );
+    mocks.invoke.mockResolvedValueOnce({ provider: "whatsapp", connected: true, mode: "byo", protection: "os-keyring" });
+    await setByoProviderToken("whatsapp", "wa-token");
+    expect(mocks.invoke).toHaveBeenCalledWith("ext_oauth_provider_set_token", {
+      provider: "whatsapp",
+      accessToken: "wa-token",
+      refreshToken: null,
+    });
     mocks.apiRequest.mockResolvedValueOnce({
       providers: [{ id: "github", name: "GitHub", configured: true }],
     });
