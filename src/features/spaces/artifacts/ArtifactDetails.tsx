@@ -3,7 +3,6 @@ import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
 import {
   ActivityItem,
   ArtifactHtmlPreview,
-  Badge,
   Button,
   CodeText,
   LibraryVisualPreview,
@@ -39,6 +38,7 @@ import {
 import type { Artifact, ArtifactVersion } from "./artifact_types";
 import { useArtifactContent, useArtifactThumbs } from "./use_artifact_content";
 import { PersonOrAgentFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+import { PublishArtifactDialog } from "./PublishArtifactDialog";
 
 export interface ArtifactNames {
   agent(id: string): string;
@@ -395,22 +395,7 @@ export function ArtifactDetails(props: {
             size={versions?.find((item) => item.version === shown)?.size}
           />
           <PropertyList layout="grouped" label="Artifact details" items={facts} />
-          <div className="flex flex-col gap-2 rounded-lg border border-edge bg-surface-subtle/40 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <Text size="meta" weight="medium">
-                Public publishing
-              </Text>
-              <Badge>Coming soon</Badge>
-            </div>
-            <Text size="meta" tone="muted" wrap>
-              Public HTML and Markdown artifact hosting on an isolated origin arrives after beta.
-            </Text>
-            <div>
-              <Button size="sm" variant="secondary" disabled>
-                Publish to web
-              </Button>
-            </div>
-          </div>
+          <PublishArtifactDialog artifact={artifact} version={shown} manages={manages} />
         </RowGroupStack>
       )}
       {dialog}
