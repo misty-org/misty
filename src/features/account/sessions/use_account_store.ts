@@ -46,6 +46,19 @@ export async function accountSignIn(email: string, password: string): Promise<Ac
   return persistLogin(await accountAPI.signIn(email, password), "Sign-in");
 }
 
+export async function accountCompleteDeviceSignIn(): Promise<AccountAuthUser> {
+  const me = await accountAPI.me();
+  return persistLogin(
+    {
+      user_id: me.id,
+      username: me.username,
+      email: me.email,
+      provider: me.provider,
+    },
+    "Device pairing",
+  );
+}
+
 export async function accountAnswerSecondFactor(
   challenge: string,
   code: string,

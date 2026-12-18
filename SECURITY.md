@@ -23,8 +23,8 @@ and denial of service through volume alone.
 
 Contributors working on `misty` must preserve these core boundaries:
 
-- **Local-only agent execution:** Agent engines run strictly on the user's own machine under their own sign-in. Misty's server never holds model API keys or receives local prompts.
+- **Local-first agent execution:** Agent engines run on the user's own machine by default under their own sign-in, with optional user-configured SSH remotes or ephemeral cloud VMs. Misty's server never holds model API keys or receives local prompts.
 - **Device-bound sessions:** Auth sessions use device-bound proof-of-possession keys stored in the platform keychain. Never log tokens, cookies, or private keys.
 - **Strict Tauri 2 command ACLs:** Every `#[tauri::command]` must be allowlisted in `src-tauri/permissions/app_commands.in` and `src-tauri/permissions/actions/actions.toml` (enforced by `build.rs` and `app_command_policy`). Untrusted browser webviews (`misty-browser-*`) only receive `web-api:default` and cannot call desktop app commands.
-- **Host sandbox & safe subprocesses:** Agents operate only inside user-granted folders/worktrees with explicit approval cards for privileged actions. Subprocesses (`git`, `gh`, `glab`) use argument arrays with `GIT_TERMINAL_PROMPT=0` and reject leading-dash flags or path traversal (`..`) — never shell interpolation.
+- **Host sandbox & safe subprocesses:** Agents operate only inside user-granted folders/worktrees with explicit approval cards for privileged actions. Subprocesses (`git`, `gh`, `glab`) use argument arrays with `GIT_TERMINAL_PROMPT=0` and reject leading-dash flags or path traversal (`..`); never use shell interpolation.
 - **Personal vs. Space isolation:** Personal folders, memory, and private threads never broadcast to shared Spaces; Space permissions are enforced server-side in `misty-server`.

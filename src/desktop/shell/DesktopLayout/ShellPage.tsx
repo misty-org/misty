@@ -8,10 +8,9 @@ import {
   PanelRight,
   Hash,
   MessagesSquare,
-  Smartphone,
   SquareTerminal,
 } from "lucide-react";
-import { ComingSoonPage } from "./ComingSoonPage";
+import { MobilePairingPage } from "./MobilePairingPage";
 import { ContinueInWorkbench } from "./ContinueInWorkbench";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BottomBarModeContext } from "./bottom_bar_open_context";
@@ -212,11 +211,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   return (
     <Surface tone="page" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {page === "mobile" ? (
-        <ComingSoonPage
-          title="Mobile"
-          icon={Smartphone}
-          line="Pair your phone with Misty Desktop via QR code and manage connected devices."
-        />
+        <MobilePairingPage />
       ) : page === "skills" ? (
         <SkillsPage key={scope} scope={scope} />
       ) : page === "automations" && space ? (

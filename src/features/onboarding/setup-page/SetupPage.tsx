@@ -477,7 +477,7 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
               tone="muted"
               className="inline-flex h-8 shrink-0 items-center px-2"
             >
-              Coming soon
+              Pair from Mobile
             </Text>
           </Surface>
         </RowGroupSection>

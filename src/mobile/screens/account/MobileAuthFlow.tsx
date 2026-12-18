@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ChevronRight, Server } from "lucide-react";
+import { ChevronRight, Server, Smartphone } from "lucide-react";
 import {
   Button,
   ChoiceGroup,
@@ -8,6 +8,8 @@ import {
   InlineLink,
   Input,
   LargeTitleHeader,
+  PaneLoading,
+  QrCode,
   RowGroupStack,
   Separator,
   SettingsRow,
@@ -30,10 +32,13 @@ import {
 import {
   ServerSection,
   SignInForm,
+  accountCompleteDeviceSignIn,
   accountRegister,
   accountSignIn,
   accountWaitForConfirmation,
+  deviceSignInAPI,
   useAuth,
+  type DeviceSignInStart,
 } from "@/features/account";
 
 export interface MobileAuthFlowProps {
@@ -270,6 +275,86 @@ function MobileServerScreen() {
   );
 }
 
+function MobilePairDesktopScreen({ onSuccess }: { onSuccess: () => void }) {
+  const { authenticateAccount } = useAuth();
+  const [attempt, setAttempt] = useState(0);
+  const [started, setStarted] = useState<DeviceSignInStart | null>(null);
+  const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setStarted(null);
+    setError("");
+    setWaiting(true);
+    void (async () => {
+      try {
+        const next = await deviceSignInAPI.start({ name: "Misty Mobile", client: "mobile" });
+        if (!active || controller.signal.aborted) return;
+        setStarted(next);
+        const result = await deviceSignInAPI.wait(next.id, controller.signal);
+        if (!active || controller.signal.aborted) return;
+        if (result.status === "approved") {
+          await authenticateAccount(() => accountCompleteDeviceSignIn());
+          onSuccess();
+          return;
+        }
+        setWaiting(false);
+        setError(
+          result.status === "refused"
+            ? "Pairing was declined on desktop."
+            : "This pairing code expired. Generate a new code to try again.",
+        );
+      } catch (cause: unknown) {
+        if (!active || controller.signal.aborted) return;
+        setWaiting(false);
+        setError(
+          cause instanceof Error && cause.message
+            ? cause.message
+            : "Could not start desktop pairing.",
+        );
+      }
+    })();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [attempt, authenticateAccount, onSuccess]);
+
+  return (
+    <StackPage>
+      <LargeTitleHeader title="Pair with desktop" />
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-5 px-4 py-4">
+        <Text wrap size="control" tone="muted" className="m-0 text-center">
+          Open Misty Desktop, go to Mobile, and enter this code or scan the QR code.
+        </Text>
+        {started ? (
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-edge bg-surface p-4">
+            <QrCode value={started.verification_url} label="Pair with Misty Desktop" />
+            <Text size="body" weight="semibold">
+              {started.user_code}
+            </Text>
+          </div>
+        ) : waiting ? (
+          <PaneLoading inline label="Starting desktop pairing" />
+        ) : null}
+        {error ? <FieldError message={error} /> : null}
+        {!waiting ? (
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Generate new code
+          </Button>
+        ) : null}
+      </div>
+    </StackPage>
+  );
+}
+
 function MobileSignInScreen({ onSuccess }: { onSuccess: () => void }) {
   const stack = useStack();
   const [email, setEmail] = useState("");
@@ -296,6 +381,14 @@ function MobileSignInScreen({ onSuccess }: { onSuccess: () => void }) {
     });
   };
 
+  const openPairDesktop = () => {
+    stack?.push({
+      key: "auth:pair-desktop",
+      title: "Pair with desktop",
+      render: () => <MobilePairDesktopScreen onSuccess={onSuccess} />,
+    });
+  };
+
   return (
     <StackPage>
       <LargeTitleHeader title="Sign in" />
@@ -307,6 +400,10 @@ function MobileSignInScreen({ onSuccess }: { onSuccess: () => void }) {
           onErrorChange={setError}
           onSuccess={onSuccess}
         />
+        <Button type="button" variant="secondary" size="lg" onClick={openPairDesktop}>
+          <Smartphone aria-hidden="true" />
+          Pair with desktop
+        </Button>
         <Separator />
         <div className="flex justify-center">
           <Text bare size="control" tone="muted">

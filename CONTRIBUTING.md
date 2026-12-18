@@ -1,6 +1,6 @@
 # Contributing to Misty
 
-Thanks for helping build Misty! Whether you're polishing a UI surface in `@misty/ui`, tightening Rust/Tauri host commands, or fixing a small bug, this guide gets you from clone to working PR quickly.
+Thanks for helping build Misty. This guide covers local setup, project layout, UI and ACL rules, and PR verification.
 
 ## Picking something to work on
 
@@ -13,10 +13,14 @@ Thanks for helping build Misty! Whether you're polishing a UI surface in `@misty
 | --- | --- |
 | `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
 | `packages/sdk/` | The private `@misty/sdk` workspace supplies Space APIs, document tools and the MCP router. A root install links it automatically. |
+| `packages/plugin-protocol/` | Plugin host API protocol definitions and manifest validation rules. |
+| `packages/terminal-tui/` | Terminal multiplexer crate and TUI (`misty-tui`). |
+| `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
 | `src-tauri/` | Rust Tauri 2 host, native commands, permissions/ACLs (`src-tauri/permissions/`), and worker binaries. |
 | `src-tauri/crates/web-api/` | Native web API layer for embedded browser webviews. |
+| `harness/` | Standalone WKWebView browser harness and tests. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
-| `.githooks/` | Local git hooks (secret scanning via `gitleaks`, Conventional Commits, checks). |
+| `.githooks/` | Public-history audit script (`check_public_history.py`). |
 
 ## Prerequisites
 
@@ -57,7 +61,7 @@ Commands missing from the ACL files will compile but be rejected at runtime.
 Everything visible in `misty` is built from `@misty/ui`:
 
 - Update or extend `@misty/ui` first instead of styling raw HTML controls or picking one-off colors inside `misty`.
-- Use standard `md` (`h-8`, 32px) buttons — avoid `size="sm"` buttons in toolbars, settings rows, and dialogs.
+- Use standard `md` (`h-8`, 32px) buttons; avoid `size="sm"` buttons in toolbars, settings rows, and dialogs.
 - No keyboard shortcut hints (`<Kbd>`) inside popups or dialogs.
 - Use semantic tokens (`text-tone-green`, `text-tone-violet`, `text-tone-red`, `text-tone-amber`, `text-tone-blue`, `Badge tone/color`) instead of raw Tailwind palette colors or hardcoded hex strings.
 - Sentence case for labels, buttons, and headings; fade overflowing labels with `OverflowFadeText` instead of CSS ellipsis.
@@ -67,7 +71,9 @@ Everything visible in `misty` is built from `@misty/ui`:
 ## Verification before opening a PR
 
 ```sh
-# Frontend typecheck & tests
+# Frontend format, lint, typecheck & tests
+npm run check:format
+npm run lint
 npm run typecheck
 npm run check:sdk
 npm test
@@ -87,4 +93,4 @@ Keep files focused (~300 lines where practical), extend existing components rath
 ## License & Security
 
 - Misty is licensed under [GNU AGPL-3.0-or-later](LICENSE) with the attribution term in [NOTICE](NOTICE). By opening a PR you agree your contribution is licensed under the same terms.
-- Report security issues privately — see [SECURITY.md](SECURITY.md).
+- Report security issues privately; see [SECURITY.md](SECURITY.md).

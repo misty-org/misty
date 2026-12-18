@@ -72,7 +72,18 @@ export {
 export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
 export { openDeviceApproval } from "./devices/device_approval_store";
-export { deviceCodeFromLink } from "./devices/device_code";
+export {
+  deviceCodeFromLink,
+  deviceCodePlaceholder,
+  formatDeviceCode,
+  isDeviceCode,
+} from "./devices/device_code";
+export {
+  deviceSignInAPI,
+  type DeviceSignInStart,
+  type DeviceSignInWaitResult,
+} from "./devices/device_sign_in_api";
+export { useSessionsStore } from "./settings/sessions_store";
 export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
 export { SecurityNotices } from "./SecurityNotices";
 export { accountResets, deviceDataErasers } from "./account_seams";

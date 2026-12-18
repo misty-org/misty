@@ -8,7 +8,10 @@ const mocks = vi.hoisted(() => ({
   authenticateAccount: vi.fn(),
   accountRegister: vi.fn(),
   accountSignIn: vi.fn(),
+  accountCompleteDeviceSignIn: vi.fn(),
   accountWaitForConfirmation: vi.fn(),
+  deviceStart: vi.fn(),
+  deviceWait: vi.fn(),
 }));
 
 vi.mock("@/features/account", () => ({
@@ -38,7 +41,12 @@ vi.mock("@/features/account", () => ({
   ServerSection: () => <div data-testid="server-section">Server details</div>,
   accountRegister: mocks.accountRegister,
   accountSignIn: mocks.accountSignIn,
+  accountCompleteDeviceSignIn: mocks.accountCompleteDeviceSignIn,
   accountWaitForConfirmation: mocks.accountWaitForConfirmation,
+  deviceSignInAPI: {
+    start: mocks.deviceStart,
+    wait: mocks.deviceWait,
+  },
 }));
 
 function renderAuthFlow(onSuccess?: () => void) {
@@ -75,6 +83,19 @@ describe("MobileAuthFlow", () => {
       email: "alex@example.com",
       provider: "password",
     });
+    mocks.accountCompleteDeviceSignIn.mockResolvedValue({
+      id: "user-1",
+      username: "alex",
+      email: "alex@example.com",
+      provider: "misty",
+    });
+    mocks.deviceStart.mockResolvedValue({
+      id: "dsi_mobile_1",
+      user_code: "BCDF-GHJK",
+      verification_url: "misty://device?code=BCDF-GHJK",
+      expires_in: 600,
+    });
+    mocks.deviceWait.mockReturnValue(new Promise(() => undefined));
     mocks.accountWaitForConfirmation.mockReturnValue(new Promise(() => undefined));
   });
 
@@ -146,6 +167,21 @@ describe("MobileAuthFlow", () => {
     expect(useServerChoice.getState().choice).toEqual({
       mode: "server",
       url: "https://misty.example.com/v1",
+    });
+  });
+
+  it("pairs with desktop via QR code and completes sign-in on approval", async () => {
+    const onSuccess = vi.fn();
+    mocks.deviceWait.mockResolvedValueOnce({ status: "approved", session_id: "ses_1" });
+    renderAuthFlow(onSuccess);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pair with desktop" }));
+
+    await waitFor(() => {
+      expect(mocks.deviceStart).toHaveBeenCalledWith({ name: "Misty Mobile", client: "mobile" });
+      expect(screen.getByText("BCDF-GHJK")).toBeTruthy();
+      expect(mocks.accountCompleteDeviceSignIn).toHaveBeenCalledTimes(1);
+      expect(onSuccess).toHaveBeenCalledTimes(1);
     });
   });
 });

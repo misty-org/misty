@@ -1,11 +1,12 @@
 use super::*;
 
-pub(super) const LOGIN_PATHS: [&str; 5] = [
+pub(super) const LOGIN_PATHS: [&str; 6] = [
     "/login",
     "/register",
     "/auth/google/complete",
     "/auth/confirm-email/sign-in",
     "/auth/second-factor",
+    "/auth/device",
 ];
 
 pub(super) fn body_from_json(value: &Value) -> Result<Vec<u8>, String> {
@@ -304,21 +305,63 @@ pub(super) fn capture(origin: &str, headers: &reqwest::header::HeaderMap) -> Cap
     ) else {
         return Captured::Nothing;
     };
-    if !paired(&access, &refresh) {
-        eprintln!("misty: the server sent session tokens that don't belong together");
+    if !capture_pair(origin, &access, &refresh) {
         return Captured::Nothing;
+    }
+    Captured::Signed
+}
+
+pub(super) fn capture_pair(origin: &str, access: &str, refresh: &str) -> bool {
+    if !paired(access, refresh) {
+        eprintln!("misty: the server sent session tokens that don't belong together");
+        return false;
     }
     if let Ok(mut store) = sessions().lock() {
         store.tokens.insert(
             origin.to_owned(),
             StoredTokens {
-                access: Some(access),
-                refresh: Some(refresh),
+                access: Some(access.to_owned()),
+                refresh: Some(refresh.to_owned()),
             },
         );
         store.save_secret(Secret::Tokens);
     }
-    Captured::Signed
+    true
+}
+
+pub(super) fn filter_device_wait_chunk(origin: &str, bytes: Vec<u8>) -> Vec<u8> {
+    let Ok(text) = String::from_utf8(bytes.clone()) else {
+        return bytes;
+    };
+    if !text.contains("event: approved") {
+        return bytes;
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        if let Some(rest) = line.strip_prefix("data:") {
+            if let Ok(mut payload) = serde_json::from_str::<serde_json::Map<String, Value>>(rest.trim()) {
+                let access = payload
+                    .remove("access_token")
+                    .and_then(|v| v.as_str().map(str::to_owned));
+                let refresh = payload
+                    .remove("refresh_token")
+                    .and_then(|v| v.as_str().map(str::to_owned));
+                if let (Some(a), Some(r)) = (access, refresh) {
+                    capture_pair(origin, &a, &r);
+                }
+                if let Ok(sanitized) = serde_json::to_string(&payload) {
+                    out.push_str("data: ");
+                    out.push_str(&sanitized);
+                    if line.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    continue;
+                }
+            }
+        }
+        out.push_str(line);
+    }
+    out.into_bytes()
 }
 
 pub(super) async fn read_limited(mut response: reqwest::Response) -> Vec<u8> {

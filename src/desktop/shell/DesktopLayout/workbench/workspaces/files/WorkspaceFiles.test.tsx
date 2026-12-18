@@ -19,6 +19,7 @@ vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
 vi.mock("@/features/app-windows", () => ({
   setWorkspaceFileDirty: local.setDirty,
   useWorkspaceViewFocused: () => true,
+  useSpaceWindowStore: { subscribe: () => () => {} },
 }));
 vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: local.confirm }));
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
