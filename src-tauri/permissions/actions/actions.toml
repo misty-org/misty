@@ -617,7 +617,6 @@ permissions = [
   "allow-engine-prompts-update",
   "allow-engine-proxy-get",
   "allow-engine-proxy-set",
-  "allow-engine-proxy-status",
   "allow-engine-usage-limits",
   "allow-engine-cached-usage-limits",
   "allow-engine-check-cli-usage",

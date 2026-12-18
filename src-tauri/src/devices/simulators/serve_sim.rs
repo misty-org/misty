@@ -58,7 +58,6 @@ pub(super) enum Executable {
 pub(super) struct ServeSimSession {
     pub udid: String,
     pub stream_url: String,
-    pub ws_url: String,
     pub token: u64,
 }
 
@@ -375,7 +374,6 @@ pub(super) async fn start_session(udid: &str) -> Result<ServeSimSession, String>
     Ok(ServeSimSession {
         udid: device,
         stream_url,
-        ws_url,
         token,
     })
 }

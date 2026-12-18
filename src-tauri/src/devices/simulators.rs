@@ -218,7 +218,7 @@ pub async fn devices_simulators_list() -> Result<Vec<SimulatorDevice>, String> {
         let mut errors = Vec::new();
         #[cfg(target_os = "macos")]
         {
-            let has_serve_sim = serve_sim::is_available();
+            let has_serve_sim = controls::ios_available();
             match discovery_output(
                 Command::new("xcrun").args(["simctl", "list", "devices", "--json"]),
                 "Xcode simctl",

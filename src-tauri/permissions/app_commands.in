@@ -365,7 +365,6 @@
     "engine_prompts_update",
     "engine_proxy_get",
     "engine_proxy_set",
-    "engine_proxy_status",
     "engine_settings_get",
     "engine_settings_set",
     "engine_usage_limits",

@@ -352,7 +352,6 @@ macro_rules! with_more_commands {
             crate::config::provider_models::engine_channels_models,
             crate::config::proxy::engine_proxy_get,
             crate::config::proxy::engine_proxy_set,
-            crate::config::proxy::engine_proxy_status,
             crate::config::usage_limits::engine_usage_limits,
             crate::config::usage_limits::engine_cached_usage_limits,
             crate::config::usage_limits::cli_usage::engine_check_cli_usage,
