@@ -15,6 +15,7 @@ import { invoke } from "@/shared/platform/native_invoke";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { createPluginBridgeDispatcher } from "./bridge_rpc";
 import { createComponentsHost } from "./components_host";
 import type { PluginPanelEntry } from "./plugin_surfaces";
 
@@ -76,6 +77,7 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
       height: 400,
       visible: true,
       assets: panel.assets,
+      surface: "panel",
     })
       .then(() => {
         if (active) setIsolatedReady(true);
@@ -89,9 +91,10 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
     };
   }, [panel, frameId, tauriDesktop]);
 
-  const handleOpenExternal = useCallback(async (href: string) => {
+  const handleOpenExternal = useCallback(async (href: string): Promise<boolean> => {
     const ok = await confirmAction(`${panel.pluginName} wants to open ${href}.`);
     if (ok) await openExternalLink(href);
+    return ok;
   }, [panel.pluginName]);
 
   const handleBoundsChange = useCallback(
@@ -128,18 +131,36 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
   useEffect(() => {
     if (panel.ui !== "html" || !tauriDesktop || !isolatedReady) return;
     let alive = true;
-    const pending = listen<{ frameId?: string; method?: string; params?: Record<string, unknown> }>(
-      "misty://plugin-bridge",
-      (event) => {
-        if (!alive || event.payload?.frameId !== frameId) return;
-        handleFrameMessage(event.payload);
+    const dispatch = createPluginBridgeDispatcher({
+      frameId,
+      onRequest: async (req) => {
+        if (req.method === "shell.openExternal") {
+          const url = (req.params as { url?: string } | undefined)?.url;
+          if (typeof url !== "string") {
+            return { ok: false, code: "invalid_params", error: "shell.openExternal requires a url." };
+          }
+          const opened = await handleOpenExternal(url);
+          return { ok: true, value: opened ? { opened: true } : { opened: false, reason: "cancelled" } };
+        }
+        return {
+          ok: false,
+          code: "unavailable",
+          error: `Host handler for '${req.method}' is not registered yet.`,
+        };
       },
-    );
+      onEvent: (evt) => {
+        handleFrameMessage(evt);
+      },
+    });
+    const pending = listen<unknown>("misty://plugin-bridge", (event) => {
+      if (!alive) return;
+      void dispatch(event.payload);
+    });
     return () => {
       alive = false;
       void pending.then((unlisten) => unlisten()).catch(() => undefined);
     };
-  }, [panel.ui, tauriDesktop, isolatedReady, frameId, handleFrameMessage]);
+  }, [panel.ui, tauriDesktop, isolatedReady, frameId, handleFrameMessage, handleOpenExternal]);
 
   const handleThemeChange = useCallback(
     (theme: PluginFrameTheme) => {

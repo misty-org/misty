@@ -13,6 +13,40 @@ use crate::project::person_window;
 pub const MAX_KEPT_FRAMES: usize = 3;
 const PARKED_POS: LogicalPosition<f64> = LogicalPosition::new(-10000.0, -10000.0);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameSurface {
+    Panel,
+    Editor,
+    Worker,
+}
+
+impl FrameSurface {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Panel => "panel",
+            Self::Editor => "editor",
+            Self::Worker => "worker",
+        }
+    }
+
+    pub fn parse(raw: Option<&str>) -> Result<Self, String> {
+        match raw.map(str::trim) {
+            None | Some("") | Some("panel") => Ok(Self::Panel),
+            Some("editor") => Ok(Self::Editor),
+            Some("worker") => Ok(Self::Worker),
+            Some(other) => Err(format!("Unsupported plugin frame surface: {other}")),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct FrameMeta {
+    pub frame_id: String,
+    pub install_id: String,
+    pub owner_label: String,
+    pub surface: FrameSurface,
+}
+
 #[derive(Clone, Debug)]
 pub struct FrameRecord {
     pub frame_id: String,
@@ -20,6 +54,7 @@ pub struct FrameRecord {
     pub owner_label: String,
     pub webview_label: String,
     pub entry_path: String,
+    pub surface: FrameSurface,
     pub when_hidden_keep: bool,
     pub visible: bool,
     pub last_used_seq: u64,
@@ -42,7 +77,7 @@ fn next_seq() -> u64 {
 pub fn evict_hidden_lru(
     records: &mut HashMap<String, FrameRecord>,
     max_kept: usize,
-) -> Vec<String> {
+) -> Vec<(String, String)> {
     let mut hidden: Vec<(u64, String, String)> = records
         .iter()
         .filter(|(_, rec)| !rec.visible && rec.when_hidden_keep)
@@ -56,7 +91,7 @@ pub fn evict_hidden_lru(
     let mut evicted = Vec::with_capacity(to_evict);
     for (_, frame_id, label) in hidden.into_iter().take(to_evict) {
         records.remove(&frame_id);
-        evicted.push(label);
+        evicted.push((frame_id, label));
     }
     evicted
 }
@@ -67,11 +102,19 @@ pub fn frame_matches_install(webview_label: &str, install_id: &str) -> bool {
         .any(|rec| rec.webview_label == webview_label && rec.install_id == install_id)
 }
 
-pub fn owner_of(webview_label: &str) -> Option<(String, String, String)> {
+pub fn meta_of(webview_label: &str) -> Option<FrameMeta> {
     frames().values().find_map(|rec| {
-        (rec.webview_label == webview_label)
-            .then(|| (rec.frame_id.clone(), rec.install_id.clone(), rec.owner_label.clone()))
+        (rec.webview_label == webview_label).then(|| FrameMeta {
+            frame_id: rec.frame_id.clone(),
+            install_id: rec.install_id.clone(),
+            owner_label: rec.owner_label.clone(),
+            surface: rec.surface,
+        })
     })
+}
+
+pub fn owner_of(webview_label: &str) -> Option<(String, String, String)> {
+    meta_of(webview_label).map(|m| (m.frame_id, m.install_id, m.owner_label))
 }
 
 pub fn allowed_origin(webview_label: &str, url: &url::Url) -> bool {
@@ -99,17 +142,18 @@ pub fn origin_matches_install(install_id: &str, url: &url::Url) -> bool {
 }
 
 pub fn close_window_frames(app: &AppHandle, window_label: &str) {
-    let to_close: Vec<String> = {
+    let to_close: Vec<(String, String)> = {
         let mut map = frames();
-        let labels: Vec<String> = map
+        let entries: Vec<(String, String)> = map
             .values()
             .filter(|rec| rec.owner_label == window_label)
-            .map(|rec| rec.webview_label.clone())
+            .map(|rec| (rec.frame_id.clone(), rec.webview_label.clone()))
             .collect();
         map.retain(|_, rec| rec.owner_label != window_label);
-        labels
+        entries
     };
-    for label in to_close {
+    for (frame_id, label) in to_close {
+        super::bridge::cancel_frame_pending(&frame_id);
         if let Some(wv) = app.get_webview(&label) {
             let _ = wv.close();
         }
@@ -150,8 +194,10 @@ pub fn plugin_frame_open(
     height: f64,
     visible: bool,
     assets: Option<HashMap<String, String>>,
+    surface: Option<String>,
 ) -> Result<String, String> {
     person_window(&webview)?;
+    let parsed_surface = FrameSurface::parse(surface.as_deref())?;
     let owner_label = webview.label().to_owned();
     let id = if let Some(files) = assets {
         protocol::stage_bundle(&owner_label, &install_id, &files)?
@@ -213,6 +259,7 @@ pub fn plugin_frame_open(
                 owner_label,
                 webview_label: wv_label.clone(),
                 entry_path: entry,
+                surface: parsed_surface,
                 when_hidden_keep: keep,
                 visible,
                 last_used_seq: next_seq(),
@@ -220,7 +267,8 @@ pub fn plugin_frame_open(
         );
         evict_hidden_lru(&mut map, MAX_KEPT_FRAMES)
     };
-    for old_label in evicted {
+    for (old_frame_id, old_label) in evicted {
+        super::bridge::cancel_frame_pending(&old_frame_id);
         if let Some(old_wv) = app.get_webview(&old_label) {
             let _ = old_wv.close();
         }
@@ -268,7 +316,8 @@ pub fn plugin_frame_bounds(
         let _ = child.set_position(pos);
         let _ = child.set_size(LogicalSize::new(width.max(1.0), height.max(1.0)));
     }
-    for old_label in evicted {
+    for (old_frame_id, old_label) in evicted {
+        super::bridge::cancel_frame_pending(&old_frame_id);
         if let Some(old_wv) = app.get_webview(&old_label) {
             let _ = old_wv.close();
         }
@@ -291,6 +340,7 @@ pub fn plugin_frame_close(webview: Webview, app: AppHandle, frame_id: String) ->
         }
     };
     if let Some(rec) = removed {
+        super::bridge::cancel_frame_pending(&rec.frame_id);
         if let Some(child) = app.get_webview(&rec.webview_label) {
             let _ = child.close();
         }
@@ -306,20 +356,27 @@ pub fn plugin_frame_post(
     message: serde_json::Value,
 ) -> Result<(), String> {
     person_window(&webview)?;
+    let owner_label = webview.label();
     let label = {
         let map = frames();
         let Some(rec) = map.get(&frame_id) else {
             return Err("Plugin frame not found.".into());
         };
-        if rec.owner_label != webview.label() {
+        if rec.owner_label != owner_label {
             return Err("Frame belongs to another window.".into());
         }
         rec.webview_label.clone()
     };
+    if super::bridge::try_resolve_response(owner_label, &frame_id, &message) {
+        return Ok(());
+    }
     let child = app
         .get_webview(&label)
         .ok_or_else(|| "Plugin frame is closed.".to_owned())?;
-    let json = serde_json::to_string(&message).map_err(|_| "Invalid JSON message.".to_owned())?;
+    let json = serde_json::to_string(&message)
+        .map_err(|_| "Invalid JSON message.".to_owned())?
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029");
     child
         .eval(&format!(
             "window.__mistyPluginReceive && window.__mistyPluginReceive({json});"
@@ -338,6 +395,7 @@ mod tests {
             owner_label: "window-1".into(),
             webview_label: format!("misty-plugin-{id}"),
             entry_path: "index.html".into(),
+            surface: FrameSurface::Panel,
             when_hidden_keep: keep,
             visible,
             last_used_seq: seq,
@@ -354,7 +412,7 @@ mod tests {
         map.insert("vis".into(), mk("vis", 5, true, true));
 
         let evicted = evict_hidden_lru(&mut map, MAX_KEPT_FRAMES);
-        assert_eq!(evicted, vec!["misty-plugin-f1"]);
+        assert_eq!(evicted, vec![("f1".to_owned(), "misty-plugin-f1".to_owned())]);
         assert!(!map.contains_key("f1"));
         assert!(map.contains_key("vis"));
         assert_eq!(map.len(), 4);
