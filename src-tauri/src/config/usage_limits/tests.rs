@@ -8,9 +8,44 @@ use std::sync::Mutex;
 
 use serde_json::{json, Value};
 
+use super::claude::{ClaudeFailure, ClaudeLimits, ClaudeSource};
 use super::codex::{BoxFuture, CodexFailure, CodexSource};
 use super::store::Store;
 use super::*;
+
+struct FakeClaude {
+    answers: Mutex<Vec<Result<ClaudeLimits, ClaudeFailure>>>,
+    calls: AtomicUsize,
+}
+
+impl FakeClaude {
+    fn new(answers: Vec<Result<ClaudeLimits, ClaudeFailure>>) -> Self {
+        Self {
+            answers: Mutex::new(answers),
+            calls: AtomicUsize::new(0),
+        }
+    }
+
+    fn no_credentials() -> Self {
+        Self::new(vec![Err(ClaudeFailure::NoCredentials)])
+    }
+}
+
+impl ClaudeSource for FakeClaude {
+    fn read_rate_limits(&self) -> BoxFuture<'_, Result<ClaudeLimits, ClaudeFailure>> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        let mut answers = self.answers.lock().unwrap();
+        let answer = if answers.len() > 1 {
+            answers.remove(0)
+        } else {
+            answers[0].clone()
+        };
+        Box::pin(async move {
+            tokio::task::yield_now().await;
+            answer
+        })
+    }
+}
 
 struct FakeCodex {
     answers: Mutex<Vec<Result<Value, CodexFailure>>>,
@@ -47,6 +82,7 @@ impl CodexSource for FakeCodex {
 }
 
 struct Harness {
+    claude: FakeClaude,
     codex: FakeCodex,
     store: Store,
     clock: AtomicI64,
@@ -56,7 +92,12 @@ const T0: i64 = 1_790_000_000_000;
 
 impl Harness {
     fn new(answers: Vec<Result<Value, CodexFailure>>) -> Self {
+        Self::with_claude(FakeClaude::no_credentials(), answers)
+    }
+
+    fn with_claude(claude: FakeClaude, answers: Vec<Result<Value, CodexFailure>>) -> Self {
         Self {
+            claude,
             codex: FakeCodex::new(answers),
             store: Store::new(false),
             clock: AtomicI64::new(T0),
@@ -71,6 +112,7 @@ impl Harness {
     async fn get(&self, ids: &[ProviderId], refresh: bool) -> LimitsResponse {
         let now = || self.clock.load(Ordering::SeqCst);
         let env = Env {
+            claude: &self.claude,
             codex: &self.codex,
             now: &now,
         };
@@ -113,7 +155,7 @@ async fn codex_failures_map_to_statuses() {
     for (failure, status) in [
         (CodexFailure::NotInstalled, "notInstalled"),
         (CodexFailure::SignedOut, "signedOut"),
-        (CodexFailure::Offline, "offline"),
+        (CodexFailure::Offline(None), "offline"),
         (CodexFailure::Error("boom".into()), "error"),
     ] {
         let harness = Harness::new(vec![Err(failure)]);
@@ -133,7 +175,7 @@ async fn codex_failures_map_to_statuses() {
 async fn failures_keep_last_good_data() {
     let harness = Harness::new(vec![
         Ok(codex_body()),
-        Err(CodexFailure::Offline),
+        Err(CodexFailure::Offline(None)),
         Err(CodexFailure::Error("bad".into())),
     ]);
     assert_eq!(harness.codex(false).await.status, "ok");
@@ -266,14 +308,81 @@ fn passive_snapshots_read_cli_events_without_fetching() {
 
 #[tokio::test]
 async fn providers_keep_order_and_fail_independently() {
-    let harness = Harness::new(vec![Err(CodexFailure::Offline)]);
+    let harness = Harness::new(vec![Err(CodexFailure::Offline(Some(
+        "Could not reach proxy http://127.0.0.1:7890. Check Settings → Network.".into(),
+    )))]);
     let response = harness
         .get(&[ProviderId::Codex, ProviderId::Claude], false)
         .await;
     let ids: Vec<&str> = response.providers.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["codex", "claude"]);
     assert_eq!(response.providers[0].status, "offline");
+    assert_eq!(
+        response.providers[0].error.as_deref(),
+        Some("Could not reach proxy http://127.0.0.1:7890. Check Settings → Network.")
+    );
     assert_eq!(response.providers[1].status, "noData");
+}
+
+#[tokio::test]
+async fn active_claude_oauth_fetches_and_persists_limits() {
+    let claude = FakeClaude::new(vec![Ok(ClaudeLimits {
+        plan: Some("Max 20x".into()),
+        windows: vec![LimitWindow {
+            id: "five_hour".into(),
+            kind: KIND_SESSION.into(),
+            label: None,
+            used_percent: 42.0,
+            window_seconds: Some(SESSION_WINDOW_SECONDS),
+            resets_at: Some(T0 + 3_600_000),
+            status: None,
+        }],
+        using_overage: Some(true),
+    })]);
+    let harness = Harness::with_claude(claude, vec![Err(CodexFailure::NotInstalled)]);
+    let row = harness
+        .get(&[ProviderId::Claude], false)
+        .await
+        .providers
+        .remove(0);
+    assert_eq!(row.status, "ok");
+    assert_eq!(row.plan.as_deref(), Some("Max 20x"));
+    assert_eq!(row.windows[0].used_percent, 42.0);
+    assert_eq!(row.using_overage, Some(true));
+    assert_eq!(row.source, "Claude OAuth");
+}
+
+#[tokio::test]
+async fn persists_grok_and_agy_snapshots_across_restart() {
+    let home = std::env::temp_dir().join(format!(
+        "misty-usage-cli-persist-{}",
+        uuid::Uuid::new_v4().simple()
+    ));
+    std::fs::create_dir_all(&home).unwrap();
+    let _guard = crate::config::support::TestHome::set(&home);
+    let first = Store::new(true);
+    let good = GoodData {
+        plan: Some("Pro".into()),
+        windows: vec![LimitWindow {
+            id: "weekly".into(),
+            kind: KIND_WEEKLY.into(),
+            label: Some("Weekly".into()),
+            used_percent: 33.0,
+            window_seconds: Some(WEEKLY_WINDOW_SECONDS),
+            resets_at: None,
+            status: None,
+        }],
+        credits: None,
+        using_overage: None,
+        fetched_at: T0,
+    };
+    first.replace_key("grok", &good);
+    first.replace_key("agy", &good);
+    let restarted = Store::new(true);
+    assert_eq!(restarted.last_good_key("grok").unwrap().windows[0].used_percent, 33.0);
+    assert_eq!(restarted.last_good_key("agy").unwrap().plan.as_deref(), Some("Pro"));
+    drop(_guard);
+    let _ = std::fs::remove_dir_all(&home);
 }
 
 #[tokio::test]

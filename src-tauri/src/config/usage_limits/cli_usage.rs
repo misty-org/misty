@@ -2,11 +2,15 @@
 // (antigravity-usage-command, antigravity-usage-response, grok-cli-usage, grok-usage-result).
 // Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 //
-// Reads use only the installed CLI's dedicated usage subcommand after a person confirms.
-// No tokens, login flows, session imports, model prompts, fallback endpoints or timers.
+// Reads use each installed CLI's dedicated usage subcommand after a person confirms.
+// When `grok usage --json` reports unsupported, Grok falls back to the local xAI billing
+// session in `~/.grok/auth.json`. Last-good window percentages persist locally in `misty.db`
+// without any account emails or tokens.
+use super::store::GoodData;
 use super::{
-    clamp_f64, system_now_ms, timestamp_ms, LimitWindow, ProviderLimits, KIND_OTHER, KIND_SESSION,
-    KIND_WEEKLY, REFRESH_MIN_INTERVAL_MS, SESSION_WINDOW_SECONDS, WEEKLY_WINDOW_SECONDS,
+    clamp_f64, grok, net, system_now_ms, timestamp_ms, LimitWindow, ProviderLimits, KIND_OTHER,
+    KIND_SESSION, KIND_WEEKLY, REFRESH_MIN_INTERVAL_MS, SESSION_WINDOW_SECONDS,
+    WEEKLY_WINDOW_SECONDS,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -51,6 +55,12 @@ impl Provider {
             error: None,
             source: format!("{} usage", self.id()),
         }
+    }
+
+    fn report_error(self, status: &str, error: Option<String>) -> ProviderLimits {
+        let mut row = self.report(status);
+        row.error = error;
+        row
     }
 }
 
@@ -256,6 +266,7 @@ async fn run(
     program: &Path,
     args: &[&str],
     seconds: u64,
+    strip_proxy: bool,
 ) -> Result<(String, String, bool), &'static str> {
     let mut command = tokio::process::Command::new(program);
     command
@@ -269,6 +280,9 @@ async fn run(
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
         .env("NO_COLOR", "1");
+    if strip_proxy {
+        net::strip_proxy_env(&mut command);
+    }
     #[cfg(windows)]
     command.creation_flags(0x08000000);
     tokio::time::timeout(Duration::from_secs(seconds), async move {
@@ -294,50 +308,141 @@ async fn run(
     .map_err(|_| "offline")?
 }
 
-async fn read(provider: Provider) -> Result<ProviderLimits, &'static str> {
-    let program = crate::config::support::find_program(provider.id()).ok_or("notInstalled")?;
+async fn run_with_proxy_policy(
+    provider: Provider,
+    program: &Path,
+    args: &[&str],
+    seconds: u64,
+) -> Result<(String, String), ProviderLimits> {
+    let explicit = net::active_explicit_proxy();
+    let attempt = run(program, args, seconds, false).await;
+    match attempt {
+        Ok((out, err, true)) => Ok((out, err)),
+        Ok((out, err, false)) => {
+            let combined = format!("{out}\n{err}");
+            if net::is_proxy_auth_error(&combined) {
+                return Err(provider.report_error("error", Some(net::PROXY_AUTH_MESSAGE.into())));
+            }
+            let status = classify_failure(provider, &out, &err);
+            if status == "offline" {
+                if let Some(host) = explicit {
+                    return Err(provider.report_error(
+                        "offline",
+                        Some(net::explicit_proxy_offline_message(&host)),
+                    ));
+                }
+                if net::has_inherited_proxy() {
+                    if let Ok((out2, err2, ok2)) = run(program, args, seconds, true).await {
+                        if ok2 {
+                            return Ok((out2, err2));
+                        }
+                        let status2 = classify_failure(provider, &out2, &err2);
+                        return Err(provider.report(status2));
+                    }
+                }
+            }
+            Err(provider.report(status))
+        }
+        Err(status) => {
+            if status == "offline" {
+                if let Some(host) = explicit {
+                    return Err(provider.report_error(
+                        "offline",
+                        Some(net::explicit_proxy_offline_message(&host)),
+                    ));
+                }
+            }
+            Err(provider.report(status))
+        }
+    }
+}
+
+async fn grok_billing_fallback() -> ProviderLimits {
+    let now = system_now_ms();
+    match grok::read_auth(now) {
+        grok::GrokAuthRead::Ok(session) => {
+            if !grok::is_fresh(&session, now) {
+                return Provider::Grok.report_error(
+                    "signedOut",
+                    Some("Grok sign-in expired. Run grok to refresh your session.".into()),
+                );
+            }
+            grok::fetch_billing(&session).await
+        }
+        grok::GrokAuthRead::CursorIssued => Provider::Grok.report_error(
+            "unsupported",
+            Some("Grok usage is not available for Grok Build sign-ins yet.".into()),
+        ),
+        grok::GrokAuthRead::Missing => Provider::Grok.report_error(
+            "signedOut",
+            Some("Not signed in to Grok. Run grok to sign in.".into()),
+        ),
+        grok::GrokAuthRead::Error(msg) => Provider::Grok.report_error("error", Some(msg)),
+    }
+}
+
+async fn read(provider: Provider) -> ProviderLimits {
+    let Some(program) = crate::config::support::find_program(provider.id()) else {
+        return provider.report("notInstalled");
+    };
     if !program.is_absolute() {
-        return Err("notInstalled");
+        return provider.report("notInstalled");
     }
     #[cfg(windows)]
     if !program
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
     {
-        return Err("unsupported");
+        return provider.report("unsupported");
     }
     let mut row = match provider {
         Provider::Grok => {
-            let (help, help_err, help_ok) = run(&program, &["--help"], 5).await?;
-            if !help_ok {
-                return Err(classify_failure(provider, &help, &help_err));
+            let cli_row = match run_with_proxy_policy(provider, &program, &["--help"], 5).await {
+                Err(err_row) => err_row,
+                Ok((help, _)) if !grok_supports_usage(&help) => provider.report("unsupported"),
+                Ok(_) => match run_with_proxy_policy(provider, &program, &["usage", "--json"], 8).await {
+                    Err(err_row) => err_row,
+                    Ok((out, err)) => match parse_grok(&out) {
+                        Some(parsed) => parsed,
+                        None => provider.report(classify_failure(provider, &out, &err)),
+                    },
+                },
+            };
+            if cli_row.status == "unsupported" {
+                return grok_billing_fallback().await;
             }
-            if !grok_supports_usage(&help) {
-                return Err("unsupported");
-            }
-            let (out, err, ok) = run(&program, &["usage", "--json"], 8).await?;
-            if !ok {
-                return Err(classify_failure(provider, &out, &err));
-            }
-            parse_grok(&out).ok_or_else(|| classify_failure(provider, &out, &err))?
+            cli_row
         }
         Provider::Antigravity => {
-            let (ver, ver_err, ver_ok) = run(&program, &["--version"], 5).await?;
-            if !ver_ok {
-                return Err(classify_failure(provider, &ver, &ver_err));
-            }
+            let (ver, _) = match run_with_proxy_policy(provider, &program, &["--version"], 5).await
+            {
+                Ok(pair) => pair,
+                Err(err_row) => return err_row,
+            };
             if !agy_supports_usage(&ver) {
-                return Err("unsupported");
+                return provider.report("unsupported");
             }
-            let (out, err, ok) = run(&program, &["usage", "--output-format", "json"], 30).await?;
-            if !ok {
-                return Err(classify_failure(provider, &out, &err));
+            let (out, err) = match run_with_proxy_policy(
+                provider,
+                &program,
+                &["usage", "--output-format", "json"],
+                30,
+            )
+            .await
+            {
+                Ok(pair) => pair,
+                Err(err_row) => return err_row,
+            };
+            match parse_agy(&out) {
+                Some(parsed) => parsed,
+                None => return provider.report(classify_failure(provider, &out, &err)),
             }
-            parse_agy(&out).ok_or_else(|| classify_failure(provider, &out, &err))?
         }
     };
-    row.fetched_at = Some(system_now_ms());
-    Ok(row)
+    if row.status == "ok" || row.status == "noQuota" {
+        row.fetched_at = Some(system_now_ms());
+    }
+    row
 }
 
 // Usage belongs to the CLI on this device. Don't persist extra account metadata
@@ -361,10 +466,28 @@ pub(super) fn cached(window: &str) -> Vec<ProviderLimits> {
     [Provider::Antigravity, Provider::Grok]
         .into_iter()
         .map(|provider| {
-            cache
-                .get(&(owner.clone(), provider))
-                .map(|(_, row)| row.clone())
-                .unwrap_or_else(|| provider.report("noData"))
+            if let Some((_, row)) = cache.get(&(owner.clone(), provider)) {
+                return row.clone();
+            }
+            if let Some(good) = super::load_cli_good(provider.id()) {
+                let status = if good.windows.is_empty() {
+                    "noQuota"
+                } else {
+                    "ok"
+                };
+                return ProviderLimits {
+                    id: provider.id().into(),
+                    status: status.into(),
+                    plan: good.plan,
+                    windows: good.windows,
+                    credits: good.credits,
+                    using_overage: good.using_overage,
+                    fetched_at: Some(good.fetched_at),
+                    error: None,
+                    source: format!("{} usage", provider.id()),
+                };
+            }
+            provider.report("noData")
         })
         .collect()
 }
@@ -394,11 +517,21 @@ pub async fn engine_check_cli_usage<R: tauri::Runtime>(
             return Ok(row.clone());
         }
     }
-    let row = read(provider)
-        .await
-        .unwrap_or_else(|status| provider.report(status));
+    let row = read(provider).await;
     if owner(window).as_ref() != Some(&key.0) {
         return Err("The active profile changed.".into());
+    }
+    if row.status == "ok" || row.status == "noQuota" {
+        super::save_cli_good(
+            provider.id(),
+            &GoodData {
+                plan: row.plan.clone(),
+                windows: row.windows.clone(),
+                credits: row.credits.clone(),
+                using_overage: row.using_overage,
+                fetched_at: row.fetched_at.unwrap_or_else(system_now_ms),
+            },
+        );
     }
     let mut cache = CACHE.lock();
     if cache.len() >= 64 {

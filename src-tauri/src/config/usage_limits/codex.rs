@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{
-    clamp_percent, timestamp_ms, title_case, Credits, LimitWindow, KIND_OTHER, KIND_SESSION,
+    clamp_percent, net, timestamp_ms, title_case, Credits, LimitWindow, KIND_OTHER, KIND_SESSION,
     KIND_WEEKLY, SESSION_WINDOW_SECONDS, WEEKLY_WINDOW_SECONDS,
 };
 
@@ -21,7 +21,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub enum CodexFailure {
     NotInstalled,
     SignedOut,
-    Offline,
+    Offline(Option<String>),
     Error(String),
 }
 
@@ -55,22 +55,55 @@ fn command_for(program: &std::path::Path) -> tokio::process::Command {
     tokio::process::Command::new(program)
 }
 
-async fn read_through_app_server() -> Result<Value, CodexFailure> {
+async fn invoke_codex(
+    program: &std::path::Path,
+    strip_proxy: bool,
+) -> Result<Value, CodexFailure> {
     use crate::config::host::AppServerError;
-    let program = crate::config::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
-    let mut command = command_for(&program);
+    let mut command = command_for(program);
     command
         .arg("app-server")
         .envs(crate::config::support::child_env())
         .env("GIT_TERMINAL_PROMPT", "0");
+    if strip_proxy {
+        net::strip_proxy_env(&mut command);
+    }
     let call = crate::config::host::host().codex_app_server_call;
     call(command, "account/rateLimits/read", READ_TIMEOUT)
         .await
         .map_err(|error| match error {
             AppServerError::NotInstalled => CodexFailure::NotInstalled,
             AppServerError::Refused { message } => classify_error(&json!({ "message": message })),
-            AppServerError::Failed(reason) => CodexFailure::Error(reason),
+            AppServerError::Failed(reason) => {
+                if net::is_proxy_auth_error(&reason) {
+                    CodexFailure::Error(net::PROXY_AUTH_MESSAGE.into())
+                } else if net::is_proxy_connect_error(&reason) {
+                    CodexFailure::Offline(None)
+                } else {
+                    CodexFailure::Error(net::sanitize_error(&reason))
+                }
+            }
         })
+}
+
+async fn read_through_app_server() -> Result<Value, CodexFailure> {
+    let program = crate::config::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
+    let explicit = net::active_explicit_proxy();
+    match invoke_codex(&program, false).await {
+        Ok(body) => Ok(body),
+        Err(CodexFailure::Offline(_)) => {
+            if let Some(host) = explicit {
+                return Err(CodexFailure::Offline(Some(
+                    net::explicit_proxy_offline_message(&host),
+                )));
+            }
+            if net::has_inherited_proxy() {
+                return invoke_codex(&program, true).await;
+            }
+            Err(CodexFailure::Offline(None))
+        }
+        Err(other) => Err(other),
+    }
 }
 
 pub fn classify_error(error: &Value) -> CodexFailure {
@@ -79,6 +112,9 @@ pub fn classify_error(error: &Value) -> CodexFailure {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .trim();
+    if net::is_proxy_auth_error(message) {
+        return CodexFailure::Error(net::PROXY_AUTH_MESSAGE.into());
+    }
     let lower = message.to_ascii_lowercase();
     let signed_out = [
         "auth",
@@ -107,9 +143,9 @@ pub fn classify_error(error: &Value) -> CodexFailure {
         "no such host",
     ];
     if offline.iter().any(|needle| lower.contains(needle)) {
-        return CodexFailure::Offline;
+        return CodexFailure::Offline(None);
     }
-    let short: String = message.chars().take(120).collect();
+    let short = net::sanitize_error(message);
     CodexFailure::Error(if short.is_empty() {
         "Codex couldn't read the limits.".into()
     } else {
@@ -383,13 +419,17 @@ mod tests {
         );
         assert_eq!(
             classify_error(&json!({ "message": "error sending request: connection refused" })),
-            CodexFailure::Offline
+            CodexFailure::Offline(None)
         );
         assert_eq!(
             classify_error(&json!({
                 "message": "failed to fetch codex rate limits: error sending request for url (https://chatgpt.com/backend-api/wham/usage)"
             })),
-            CodexFailure::Offline
+            CodexFailure::Offline(None)
+        );
+        assert_eq!(
+            classify_error(&json!({ "message": "HTTP 407 Proxy Authentication Required" })),
+            CodexFailure::Error(net::PROXY_AUTH_MESSAGE.into())
         );
         assert_eq!(
             classify_error(&json!({ "message": "" })),

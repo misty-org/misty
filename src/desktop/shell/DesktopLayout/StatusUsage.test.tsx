@@ -50,7 +50,7 @@ beforeEach(() => {
         fetchedAt: Date.now(),
         windows: [{ id: "primary", usedPercent: 24, windowSeconds: 18_000, kind: "session" }],
       },
-      { id: "claude", status: "noData", windows: [] },
+      { id: "claude", status: "noData", fetchedAt: Date.now(), windows: [] },
     ],
   });
 });
@@ -68,7 +68,7 @@ it("uses a fresh snapshot on mount and asks Codex for live limits on refresh", a
   expect(world.read.mock.calls).toEqual([
     ["engine_cached_usage_limits"],
     ["engine_cached_usage_limits"],
-    ["engine_usage_limits", { providers: ["codex"], refresh: true }],
+    ["engine_usage_limits", { providers: ["claude", "codex"], refresh: true }],
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Manage CLIs" }));
   expect(world.settings).toHaveBeenCalledWith("engines-clis");
@@ -276,7 +276,12 @@ it("fills an empty Codex cache from the account RPC without dropping other provi
   const cache = {
     providers: [
       { id: "codex", status: "noData", windows: [], fetchedAt: null },
-      { id: "claude", status: "ok", windows: [{ id: "week", kind: "weekly", usedPercent: 8 }] },
+      {
+        id: "claude",
+        status: "ok",
+        fetchedAt: Date.now(),
+        windows: [{ id: "week", kind: "weekly", usedPercent: 8 }],
+      },
     ],
   };
   world.read
@@ -340,9 +345,65 @@ it("skips the live Codex read when the provider is hidden", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Usage, Codex 24% used" }));
   fireEvent.click(await screen.findByRole("switch", { name: /Show Codex/ }));
   fireEvent.click(screen.getByRole("button", { name: "Refresh usage" }));
-  await waitFor(() => expect(world.read).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(world.read).toHaveBeenCalledTimes(3));
   expect(world.read.mock.calls).toEqual([
     ["engine_cached_usage_limits"],
     ["engine_cached_usage_limits"],
+    ["engine_usage_limits", { providers: ["claude"], refresh: true }],
   ]);
+});
+
+it("fetches empty Claude and Codex together on mount and links Network settings on proxy errors", async () => {
+  world.profile = "proxy-error";
+  world.read
+    .mockResolvedValueOnce({
+      providers: [
+        { id: "claude", status: "noData", windows: [], fetchedAt: null },
+        { id: "codex", status: "noData", windows: [], fetchedAt: null },
+      ],
+    })
+    .mockResolvedValueOnce({
+      providers: [
+        {
+          id: "claude",
+          status: "offline",
+          windows: [],
+          error: "Could not reach proxy http://127.0.0.1:7890. Check Settings → Network.",
+        },
+        {
+          id: "codex",
+          status: "ok",
+          fetchedAt: Date.now(),
+          windows: [{ id: "session", kind: "session", usedPercent: 15 }],
+        },
+      ],
+    });
+  render(<StatusUsage />);
+  const trigger = await screen.findByRole("button", { name: /Codex 15% used/ });
+  expect(world.read.mock.calls).toEqual([
+    ["engine_cached_usage_limits"],
+    ["engine_usage_limits", { providers: ["claude", "codex"], refresh: false }],
+  ]);
+  fireEvent.click(trigger);
+  expect(
+    await screen.findByText(
+      "Could not reach proxy http://127.0.0.1:7890. Check Settings → Network.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Network settings" }));
+  expect(world.settings).toHaveBeenCalledWith("network");
+});
+
+it("does not echo rejected native errors from live usage reads", async () => {
+  world.profile = "live-reject";
+  world.read
+    .mockResolvedValueOnce({
+      providers: [{ id: "claude", status: "noData", windows: [], fetchedAt: null }],
+    })
+    .mockRejectedValueOnce(new Error("secret native stack trace"));
+  render(<StatusUsage />);
+  const trigger = await screen.findByRole("button", { name: /Claude Code/ });
+  fireEvent.click(trigger);
+  expect(await screen.findByText("The CLI could not report usage.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("secret native stack trace");
 });

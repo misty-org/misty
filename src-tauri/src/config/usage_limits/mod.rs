@@ -1,19 +1,18 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
+// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong)
+// and Orca (MIT, Copyright (c) 2026 Lovecast Inc.). See NOTICE.
 
-//! Plan limits for Claude Code and Codex, read through each CLI.
-//!
-//! desktop-cc-gui reads the person's sign-in from the Keychain and credential files and asks the
-//! vendors' usage endpoints itself. Misty never does: Misty never reads, reuses or proxies a
-//! person's subscription tokens. Instead:
+//! Plan limits for Claude Code, Codex, Grok, and Antigravity.
 //!
 //! * Codex: Misty starts the person's own `codex app-server` and asks it
-//!   `account/rateLimits/read`; the CLI answers from its own sign-in. While a run is going, the
-//!   engine adapter hands over each `account/rateLimits/updated` notification
-//!   ([`record_codex_rate_limits`]).
-//! * Claude Code: it reports its limits in its own stream-json output as `rate_limit_event`
-//!   lines, which the engine adapter hands over ([`record_claude_rate_limit`]). Claude Code has
-//!   no command that only reads them, so they appear after its first turn.
+//!   `account/rateLimits/read`; during runs, the engine adapter also hands over each
+//!   `account/rateLimits/updated` notification ([`record_codex_rate_limits`]).
+//! * Claude Code: Misty reads the local Claude Code OAuth credential (macOS Keychain or
+//!   `~/.claude/.credentials.json`) to query Anthropic's usage endpoint directly, and falls back
+//!   to passive `rate_limit_event` stream-json events ([`record_claude_rate_limit`]) when no
+//!   OAuth credential is present. Credentials stay strictly local and are never logged, sent to
+//!   Misty servers, or returned to the renderer.
+//! * Grok & Antigravity: checked via each local CLI's usage subcommand (with local xAI billing
+//!   fallback for Grok when `grok usage --json` reports unsupported).
 //!
 //! Callers see plan labels, window percentages and reset times only. Each provider has a 60 s
 //! result cache, and its last good result is kept in `misty.db` on this computer.
@@ -25,7 +24,9 @@
 mod claude;
 pub mod cli_usage;
 mod codex;
+mod grok;
 mod iso_time;
+mod net;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -35,6 +36,7 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use claude::{ClaudeFailure, ClaudeOAuthSource, ClaudeSource};
 use codex::{CodexAppServer, CodexFailure, CodexSource};
 use store::{GoodData, Store, CACHE_TTL_MS, REFRESH_MIN_INTERVAL_MS};
 
@@ -138,11 +140,20 @@ impl Status {
 }
 
 pub struct Env<'a> {
+    pub claude: &'a dyn ClaudeSource,
     pub codex: &'a dyn CodexSource,
     pub now: &'a (dyn Fn() -> i64 + Send + Sync),
 }
 
 static STORE: LazyLock<Store> = LazyLock::new(|| Store::new(true));
+
+pub(super) fn load_cli_good(id: &str) -> Option<GoodData> {
+    STORE.last_good_key(id)
+}
+
+pub(super) fn save_cli_good(id: &str, good: &GoodData) {
+    STORE.replace_key(id, good);
+}
 
 #[tauri::command]
 pub async fn engine_usage_limits(
@@ -167,6 +178,7 @@ pub async fn engine_cached_usage_limits<R: tauri::Runtime>(
 pub async fn get(providers: Option<Vec<String>>, refresh: bool) -> Result<LimitsResponse, String> {
     let ids = resolve_ids(providers)?;
     let env = Env {
+        claude: &ClaudeOAuthSource,
         codex: &CodexAppServer,
         now: &system_now_ms,
     };
@@ -258,13 +270,7 @@ async fn resolve(
     provider: ProviderId,
     refresh: bool,
 ) -> ProviderLimits {
-    if provider == ProviderId::Claude {
-        return match store.last_good(provider) {
-            Some(good) => View::new(provider, Status::Ok).data(Some(&good)).build(),
-            None => View::new(provider, Status::NoData).build(),
-        };
-    }
-    let slot = store.slot();
+    let slot = store.slot(provider);
     let seen_generation = slot.generation();
     let mut state = slot.state.lock().await;
     let now = (env.now)();
@@ -281,7 +287,10 @@ async fn resolve(
     if let Some(cached) = cached_result(store, provider, &state.last_result, now, max_age) {
         return cached;
     }
-    let result = fetch_codex(env, store).await;
+    let result = match provider {
+        ProviderId::Claude => fetch_claude(env, store).await,
+        ProviderId::Codex => fetch_codex(env, store).await,
+    };
     state.last_result = Some((result.clone(), (env.now)()));
     slot.bump();
     result
@@ -296,12 +305,57 @@ fn cached_result(
 ) -> Option<ProviderLimits> {
     let fresh = |at: i64| now >= at && now - at < max_age_ms;
     match last_result {
-        Some((result, at)) => fresh(*at).then(|| result.clone()),
+        Some((result, at)) => {
+            if store
+                .last_good(provider)
+                .is_some_and(|good| good.fetched_at > *at)
+            {
+                return None;
+            }
+            fresh(*at).then(|| result.clone())
+        }
         None => store
             .last_good(provider)
             .filter(|good| fresh(good.fetched_at))
             .map(|good| View::new(provider, Status::Ok).data(Some(&good)).build()),
     }
+}
+
+async fn fetch_claude(env: &Env<'_>, store: &Store) -> ProviderLimits {
+    let provider = ProviderId::Claude;
+    let last_good = store.last_good(provider);
+    let stale = |status: Status| View::new(provider, status).data(last_good.as_ref());
+    let parsed = match env.claude.read_rate_limits().await {
+        Ok(parsed) => parsed,
+        Err(ClaudeFailure::NoCredentials) => {
+            return match last_good {
+                Some(good) => View::new(provider, Status::Ok).data(Some(&good)).build(),
+                None => View::new(provider, Status::NoData).build(),
+            };
+        }
+        Err(ClaudeFailure::SignedOut(detail)) => {
+            return View::new(provider, Status::SignedOut)
+                .error_opt(detail)
+                .build();
+        }
+        Err(ClaudeFailure::Offline(detail)) => {
+            return stale(Status::Offline).error_opt(detail).build();
+        }
+        Err(ClaudeFailure::Error(reason)) => return stale(Status::Error).error(&reason).build(),
+    };
+    let now = (env.now)();
+    let good = GoodData {
+        plan: parsed.plan,
+        windows: parsed.windows,
+        credits: None,
+        using_overage: parsed.using_overage,
+        fetched_at: now,
+    };
+    store.replace(provider, &good);
+    View::new(provider, Status::Ok)
+        .data(Some(&good))
+        .source("Claude OAuth")
+        .build()
 }
 
 async fn fetch_codex(env: &Env<'_>, store: &Store) -> ProviderLimits {
@@ -314,7 +368,9 @@ async fn fetch_codex(env: &Env<'_>, store: &Store) -> ProviderLimits {
             return View::new(provider, Status::NotInstalled).build()
         }
         Err(CodexFailure::SignedOut) => return View::new(provider, Status::SignedOut).build(),
-        Err(CodexFailure::Offline) => return stale(Status::Offline).build(),
+        Err(CodexFailure::Offline(detail)) => {
+            return stale(Status::Offline).error_opt(detail).build()
+        }
         Err(CodexFailure::Error(reason)) => return stale(Status::Error).error(&reason).build(),
     };
     let now = (env.now)();
@@ -337,6 +393,7 @@ struct View<'a> {
     status: Status,
     data: Option<&'a GoodData>,
     error: Option<String>,
+    source: Option<String>,
 }
 
 impl<'a> View<'a> {
@@ -346,6 +403,7 @@ impl<'a> View<'a> {
             status,
             data: None,
             error: None,
+            source: None,
         }
     }
 
@@ -360,6 +418,20 @@ impl<'a> View<'a> {
         }
     }
 
+    fn error_opt(self, reason: Option<String>) -> Self {
+        Self {
+            error: reason,
+            ..self
+        }
+    }
+
+    fn source(self, source: &str) -> Self {
+        Self {
+            source: Some(source.to_string()),
+            ..self
+        }
+    }
+
     fn build(self) -> ProviderLimits {
         ProviderLimits {
             id: self.provider.as_str().to_string(),
@@ -370,7 +442,9 @@ impl<'a> View<'a> {
             using_overage: self.data.and_then(|d| d.using_overage),
             fetched_at: self.data.map(|d| d.fetched_at),
             error: self.error,
-            source: self.provider.source().to_string(),
+            source: self
+                .source
+                .unwrap_or_else(|| self.provider.source().to_string()),
         }
     }
 }

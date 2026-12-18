@@ -55,6 +55,7 @@ impl Slot {
 }
 
 pub struct Store {
+    claude: Slot,
     codex: Slot,
     snapshot: parking_lot::Mutex<Snapshot>,
 }
@@ -62,6 +63,7 @@ pub struct Store {
 impl Store {
     pub fn new(persist: bool) -> Self {
         Self {
+            claude: Slot::new(),
             codex: Slot::new(),
             snapshot: parking_lot::Mutex::new(Snapshot {
                 persist,
@@ -71,16 +73,27 @@ impl Store {
         }
     }
 
-    pub fn slot(&self) -> &Slot {
-        &self.codex
+    pub fn slot(&self, provider: ProviderId) -> &Slot {
+        match provider {
+            ProviderId::Claude => &self.claude,
+            ProviderId::Codex => &self.codex,
+        }
     }
 
     pub fn last_good(&self, provider: ProviderId) -> Option<GoodData> {
-        self.snapshot.lock().get(provider.as_str())
+        self.last_good_key(provider.as_str())
+    }
+
+    pub fn last_good_key(&self, id: &str) -> Option<GoodData> {
+        self.snapshot.lock().get(id)
     }
 
     pub fn replace(&self, provider: ProviderId, good: &GoodData) {
-        self.snapshot.lock().put(provider.as_str(), good.clone());
+        self.replace_key(provider.as_str(), good);
+    }
+
+    pub fn replace_key(&self, id: &str, good: &GoodData) {
+        self.snapshot.lock().put(id, good.clone());
     }
 
     pub fn merge(
@@ -164,7 +177,9 @@ impl Snapshot {
         self.entries = row
             .providers
             .into_iter()
-            .filter(|(id, _)| ProviderId::parse(id).is_some())
+            .filter(|(id, _)| {
+                ProviderId::parse(id).is_some() || matches!(id.as_str(), "grok" | "agy")
+            })
             .map(|(id, good)| (id, sanitize(good)))
             .collect();
     }

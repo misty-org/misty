@@ -23,7 +23,9 @@ import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { RunUsageDashboard } from "./RunUsageDashboard";
 import { useNavigationOwner } from "./shell_modes";
 
-const CODEX_REFRESH_MS = 5 * 60_000;
+const LIVE_REFRESH_MS = 5 * 60_000;
+const liveProviders = ["claude", "codex"] as const;
+type LiveProvider = (typeof liveProviders)[number];
 
 const providerNames = {
   claude: "Claude Code",
@@ -99,7 +101,10 @@ function providerRow(
     plan: snapshot?.plan,
     creditsLabel,
     fetchedAt: snapshot?.fetchedAt,
-    error: status === "ok" || status === "noData" ? undefined : errors[status],
+    error:
+      status === "ok" || status === "noData"
+        ? undefined
+        : snapshot?.error?.trim() || errors[status],
     note:
       status === "noData"
         ? check
@@ -127,7 +132,7 @@ function LocalUsage({ owner }: { owner: string }) {
   const running = useRef(false);
   const sequence = useRef(0);
   // A failed live read must not be replaced with a stale "ok" snapshot on focus.
-  const lastCodex = useRef<{ at: number; row: ProviderLimits } | null>(null);
+  const lastLive = useRef<Partial<Record<LiveProvider, { at: number; row: ProviderLimits }>>>({});
   const check = async (id: CheckableProvider) => {
     if (running.current) return;
     running.current = true;
@@ -156,41 +161,65 @@ function LocalUsage({ owner }: { owner: string }) {
       try {
         const result = await cachedUsageLimits();
         if (request !== sequence.current) return;
-        const cached = result.providers.find((row) => row.id === "codex");
-        const enabled = !preferences.get(owner)?.hidden.includes("codex");
+        const hidden = preferences.get(owner)?.hidden ?? [];
         const now = Date.now();
-        const previous = lastCodex.current;
-        let codex = cached;
-        if (cached && enabled) {
-          const since = Math.max(cached.fetchedAt ?? 0, previous?.at ?? 0);
-          if (manual || now < since || now - since >= CODEX_REFRESH_MS) {
-            // Keep the other providers usable while the account RPC is in flight.
-            setSnapshots((current) => {
-              const existing = current.find((row) => row.id === "codex");
-              return result.providers.map((row) =>
-                row.id === "codex" ? (existing ?? cached) : row,
-              );
-            });
-            setBusy(true);
-            try {
-              // Only Codex has a read-only account RPC. The other providers
-              // keep their event reports and explicitly confirmed CLI checks.
-              const live = await usageLimits({ providers: ["codex"], refresh: manual });
-              if (request !== sequence.current) return;
-              codex = live.providers.find((row) => row.id === "codex");
-              if (!codex) throw new Error("Missing Codex limits");
-            } catch {
-              if (request !== sequence.current) return;
-              const fallback =
-                previous && previous.at >= (cached.fetchedAt ?? 0) ? previous.row : cached;
-              codex = { ...fallback, status: "error" };
+        const resolved = new Map<LiveProvider, ProviderLimits>();
+        const toFetch: LiveProvider[] = [];
+        const fallbacks = new Map<LiveProvider, ProviderLimits>();
+        for (const id of liveProviders) {
+          const cached = result.providers.find((row) => row.id === id);
+          if (!cached) continue;
+          const previous = lastLive.current[id];
+          const fallback =
+            previous && previous.at >= (cached.fetchedAt ?? 0) ? previous.row : cached;
+          fallbacks.set(id, fallback);
+          if (!hidden.includes(id)) {
+            const since = Math.max(cached.fetchedAt ?? 0, previous?.at ?? 0);
+            if (manual || now < since || now - since >= LIVE_REFRESH_MS) {
+              toFetch.push(id);
+            } else {
+              resolved.set(id, fallback);
             }
-            lastCodex.current = { at: now, row: codex };
-          } else if (previous && previous.at >= (cached.fetchedAt ?? 0)) {
-            codex = previous.row;
+          } else {
+            resolved.set(id, cached);
           }
         }
-        setSnapshots(result.providers.map((row) => (row.id === "codex" && codex ? codex : row)));
+        if (toFetch.length > 0) {
+          // Keep the other providers usable while live usage reads are in flight.
+          setSnapshots((current) =>
+            result.providers.map((row) => {
+              if (toFetch.includes(row.id as LiveProvider)) {
+                return current.find((item) => item.id === row.id) ?? row;
+              }
+              return row;
+            }),
+          );
+          setBusy(true);
+          try {
+            const live = await usageLimits({ providers: toFetch, refresh: manual });
+            if (request !== sequence.current) return;
+            for (const id of toFetch) {
+              const fallback = fallbacks.get(id)!;
+              const found = live.providers.find((row) => row.id === id);
+              const next: ProviderLimits = found ?? { ...fallback, status: "error", error: null };
+              resolved.set(id, next);
+              lastLive.current[id] = { at: now, row: next };
+            }
+          } catch {
+            if (request !== sequence.current) return;
+            for (const id of toFetch) {
+              const fallback = fallbacks.get(id)!;
+              const next: ProviderLimits = { ...fallback, status: "error", error: null };
+              resolved.set(id, next);
+              lastLive.current[id] = { at: now, row: next };
+            }
+          }
+        }
+        setSnapshots(
+          result.providers.map((row) =>
+            row.id === "claude" || row.id === "codex" ? (resolved.get(row.id) ?? row) : row,
+          ),
+        );
         setError(undefined);
       } catch {
         if (request !== sequence.current) return;
@@ -224,11 +253,16 @@ function LocalUsage({ owner }: { owner: string }) {
       check,
     ),
   );
+  const hasProxyError = snapshots.some(
+    (row) =>
+      (row.status === "offline" || row.status === "error") && /\bproxy\b/i.test(row.error ?? ""),
+  );
   return (
     <>
       <StatusBarUsageArea
         providers={providers}
         onDashboard={() => setDashboard(true)}
+        onNetworkSettings={hasProxyError ? () => openSettings("network") : undefined}
         display={choice.display}
         showMeters={choice.showMeters}
         hidden={choice.hidden}
