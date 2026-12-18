@@ -14,6 +14,7 @@ import {
   Text,
   type ResourceSession,
 } from "@misty/ui";
+import { usePluginPanels } from "@/features/plugins";
 import { WorkspaceTabContent, worktreeTabIcon } from "./WorkspaceTabContent";
 import { closeExecutionHostTerminal, useExecutionHostId } from "./execution_host_terminal";
 import {
@@ -57,6 +58,7 @@ function TabGroupPane({
   focused: boolean;
   renderTab(tab: WorktreeTab, groupId: string): ReactNode;
 }) {
+  const pluginPanels = usePluginPanels();
   const activeTab =
     group.tabs.find((tab) => tab.id === group.activeTabId) ?? group.tabs[0] ?? null;
 
@@ -202,6 +204,29 @@ function TabGroupPane({
                   />
                 </div>
               ))}
+              {pluginPanels.length > 0 && (
+                <>
+                  <MenuSeparator />
+                  {pluginPanels.map((panel) => (
+                    <MenuItem
+                      key={panel.panelKey}
+                      label={panel.title}
+                      onSelect={() =>
+                        openWorktreeTab(
+                          scope,
+                          workspaceId,
+                          {
+                            kind: "plugin-panel",
+                            title: panel.title,
+                            target: panel.panelKey,
+                          },
+                          { groupId: group.id },
+                        )
+                      }
+                    />
+                  ))}
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -8,26 +8,93 @@ import {
   pluginCatalogReleaseError,
   type PluginCatalogRelease,
 } from "@plugin-protocol/plugins/catalog/plugin-catalog-release";
-import { OFFICIAL_MARKETPLACE_GIT_SOURCE } from "@plugin-protocol/plugins/catalog/plugin-marketplace";
+import {
+  findKilledPlugin,
+  isPluginKillListTooFarInFuture,
+  pluginKillListSchema,
+  type PluginKillList,
+  type PluginKillListEntry,
+} from "@plugin-protocol/plugins/catalog/plugin-kill-list";
+import {
+  isReservedPluginIdentity,
+  OFFICIAL_MARKETPLACE_GIT_SOURCE,
+} from "@plugin-protocol/plugins/catalog/plugin-marketplace";
 import { PLUGIN_SCHEMA_NEWEST_SINCE } from "@plugin-protocol/plugins/installation/plugin-host-version";
 import { isPluginRepositoryPath } from "@plugin-protocol/plugins/installation/plugin-path-safety";
 import { loadPluginFolder } from "@/features/plugins/folder";
 
-const repository = "stablyai/orca-plugins";
-const raw = "https://raw.githubusercontent.com/" + repository + "/";
+export type CatalogSourceId = "official" | "community";
+
+export const CATALOG_SOURCES: Readonly<
+  Record<
+    CatalogSourceId,
+    { id: CatalogSourceId; label: string; owner: string; repository: string; gitUrl: string }
+  >
+> = {
+  official: {
+    id: "official",
+    label: "Official Orca catalog",
+    owner: "stablyai",
+    repository: "stablyai/orca-plugins",
+    gitUrl: OFFICIAL_MARKETPLACE_GIT_SOURCE.url,
+  },
+  community: {
+    id: "community",
+    label: "Orca community catalog",
+    owner: "stablyai",
+    repository: "stablyai/orca-community-plugins",
+    gitUrl: "https://github.com/stablyai/orca-community-plugins.git",
+  },
+};
+
+export const PLUGIN_KILL_LIST_URL = "https://orca.dev/plugins/kill-list.json";
+
+const DATA_PACK_CONTRIBUTION_KINDS = new Set([
+  "themes",
+  "terminalThemes",
+  "newFiles",
+  "syntaxes",
+  "iconThemes",
+  "fonts",
+  "languagePacks",
+]);
+
+const ALLOWED_REPOSITORIES = new Set<string>([
+  CATALOG_SOURCES.official.repository,
+  CATALOG_SOURCES.community.repository,
+]);
+
 const maxSize = 50 * 1024 * 1024;
 const encoder = new TextEncoder();
 const decode = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+
 export type CatalogListing = {
   key: string;
   id: string;
   description?: string;
   root: string;
   release: PluginCatalogRelease;
+  sourceId?: CatalogSourceId;
+  repository?: string;
+  requiresConsent?: boolean;
+  elevatedTrust?: boolean;
+};
+
+export type CatalogBrowseOptions = {
+  source?: CatalogSourceId;
+  includeExecutables?: boolean;
+  allowCommunity?: boolean;
+  killList?: PluginKillList | null;
+};
+
+export type CatalogDownloadOptions = {
+  killList?: PluginKillList | null;
+  allowExecutables?: boolean;
+  allowCommunity?: boolean;
 };
 
 async function bytes(url: string, limit: number, signal: AbortSignal) {
-  // Only the two fixed GitHub endpoints below are reachable. Do not forward a
+  // Only the fixed GitHub / kill-list endpoints below are reachable. Do not forward a
   // Misty session, send the window URL, or follow a catalog-controlled redirect.
   const response = await fetch(url, {
     signal,
@@ -61,52 +128,132 @@ async function bytes(url: string, limit: number, signal: AbortSignal) {
   return output;
 }
 
-export function catalogEntries(document: unknown): CatalogListing[] {
+export async function fetchKillList(signal: AbortSignal): Promise<PluginKillList> {
+  const rawBytes = await bytes(PLUGIN_KILL_LIST_URL, 2 * 1024 * 1024, signal);
+  const parsed = pluginKillListSchema.safeParse(JSON.parse(decode(rawBytes)));
+  if (!parsed.success) throw Error("The plugin kill-list has an unsupported format.");
+  if (isPluginKillListTooFarInFuture(parsed.data)) {
+    throw Error("The plugin kill-list timestamp is too far in the future.");
+  }
+  return parsed.data;
+}
+
+export function isListingKilled(
+  killList: PluginKillList | null | undefined,
+  id: string,
+): PluginKillListEntry | null {
+  return killList ? findKilledPlugin(killList, id) : null;
+}
+
+export function catalogEntries(
+  document: unknown,
+  options: CatalogBrowseOptions = {},
+): CatalogListing[] {
+  const sourceId: CatalogSourceId = options.source ?? "official";
+  if (sourceId === "community" && !options.allowCommunity) return [];
+  const cfg = CATALOG_SOURCES[sourceId];
   const parsed = pluginCatalogSchema.safeParse(document);
-  if (!parsed.success || parsed.data.owner !== "stablyai")
+  if (!parsed.success || parsed.data.owner !== cfg.owner)
     throw Error("The official catalog has an unsupported format.");
-  return parsed.data.plugins.flatMap(({ id, description, source, releases }) => {
+
+  return parsed.data.plugins.flatMap<CatalogListing>(({ id, description, source, releases }) => {
+    if (options.killList && findKilledPlugin(options.killList, id)) return [];
     const release = selectPluginCatalogRelease(releases, PLUGIN_SCHEMA_NEWEST_SINCE);
-    // Limit remote installations to verified data packs. A catalog entry never
-    // causes an executable, command, hook or CLI configuration to be installed.
+    if (!release || !release.contributes?.length) return [];
     if (
-      !release ||
-      release.execution !== "data" ||
-      !release.contributes?.length ||
-      !release.contributes.every((item) =>
-        [
-          "themes",
-          "terminalThemes",
-          "newFiles",
-          "syntaxes",
-          "iconThemes",
-          "fonts",
-          "languagePacks",
-        ].includes(item.kind),
-      ) ||
-      !id.startsWith("stablyai.") ||
-      source.url !== OFFICIAL_MARKETPLACE_GIT_SOURCE.url ||
+      source.url !== cfg.gitUrl ||
       !source.path?.startsWith("plugins/") ||
       !isPluginRepositoryPath(source.path)
-    )
+    ) {
       return [];
+    }
+
+    const isDataPack =
+      release.execution === "data" &&
+      release.contributes.every((item) => DATA_PACK_CONTRIBUTION_KINDS.has(item.kind));
+
+    if (sourceId === "official") {
+      if (!id.startsWith("stablyai.")) return [];
+      if (!isDataPack && !options.includeExecutables) return [];
+      const requiresConsent = !isDataPack;
+      const elevatedTrust = release.execution === "trusted-worker";
+      return [
+        {
+          key: "catalog." + id.slice("stablyai.".length),
+          id,
+          description,
+          root: source.path,
+          release,
+          sourceId: "official",
+          repository: cfg.repository,
+          requiresConsent,
+          elevatedTrust,
+        },
+      ];
+    }
+
+    // Community catalog: reject reserved official publisher/prefix impersonation.
+    const dot = id.indexOf(".");
+    if (dot <= 0 || dot >= id.length - 1) return [];
+    const publisher = id.slice(0, dot);
+    const pluginId = id.slice(dot + 1);
+    if (publisher === "stablyai" || isReservedPluginIdentity(id)) {
+      return [];
+    }
+    if (!isDataPack && !options.includeExecutables) return [];
     return [
       {
-        key: "catalog." + id.slice("stablyai.".length),
+        key: "community." + id,
         id,
         description,
         root: source.path,
         release,
+        sourceId: "community",
+        repository: cfg.repository,
+        requiresConsent: true,
+        elevatedTrust: release.execution === "trusted-worker",
       },
     ];
   });
 }
 
-export async function browseCatalog(signal: AbortSignal) {
-  const listing = await bytes(raw + "main/orca-catalog.json", 4 * 1024 * 1024, signal);
-  const entries = catalogEntries(JSON.parse(decode(listing)));
-  if (!entries.length) throw Error("No compatible plugins found in the catalog.");
+export async function browseCatalog(
+  signal: AbortSignal,
+  options: CatalogBrowseOptions = {},
+): Promise<CatalogListing[]> {
+  const sourceId: CatalogSourceId = options.source ?? "official";
+  const cfg = CATALOG_SOURCES[sourceId];
+  const rawBase = "https://raw.githubusercontent.com/" + cfg.repository + "/";
+  const listing = await bytes(rawBase + "main/orca-catalog.json", 4 * 1024 * 1024, signal);
+  const entries = catalogEntries(JSON.parse(decode(listing)), options);
+  if (!entries.length && sourceId === "official") {
+    throw Error("No compatible plugins found in the catalog.");
+  }
   return entries;
+}
+
+export async function browseEnabledCatalogs(
+  signal: AbortSignal,
+  opts: {
+    includeOfficialExecutables: boolean;
+    includeCommunity: boolean;
+    killList?: PluginKillList | null;
+  },
+): Promise<CatalogListing[]> {
+  const official = await browseCatalog(signal, {
+    source: "official",
+    includeExecutables: opts.includeOfficialExecutables,
+    killList: opts.killList,
+  });
+  if (!opts.includeCommunity) return official;
+  const community = await browseCatalog(signal, {
+    source: "community",
+    allowCommunity: true,
+    includeExecutables: opts.includeOfficialExecutables,
+    killList: opts.killList,
+  }).catch(() => [] as CatalogListing[]);
+  const seen = new Set(official.map((item) => item.key));
+  return [...official, ...community.filter((item) => !seen.has(item.key))];
 }
 
 // Orca visits sorted directory entries depth first, comparing each segment in
@@ -134,15 +281,32 @@ export async function treeDigest(files: ReadonlyMap<string, Uint8Array>) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function downloadRelease({ id, root, release }: CatalogListing, signal: AbortSignal) {
+export async function downloadRelease(
+  listing: CatalogListing,
+  signal: AbortSignal,
+  options: CatalogDownloadOptions = {},
+) {
+  const { id, root, release } = listing;
+  const sourceId: CatalogSourceId = listing.sourceId ?? "official";
+  const repo = listing.repository ?? CATALOG_SOURCES[sourceId].repository;
+  if (!ALLOWED_REPOSITORIES.has(repo)) throw Error("Invalid plugin source.");
+  if (sourceId === "community" && !options.allowCommunity) {
+    throw Error("Enable the community catalog before installing community plugins.");
+  }
+  const killed = isListingKilled(options.killList, id);
+  if (killed) {
+    throw Error(`This plugin has been revoked: ${killed.reason}`);
+  }
   if (
     !root.startsWith("plugins/") ||
     !isPluginRepositoryPath(root) ||
     !/^[a-f0-9]{40}$/.test(release.commit)
   )
     throw Error("Invalid plugin source.");
+
+  const rawBase = "https://raw.githubusercontent.com/" + repo + "/";
   const index = await bytes(
-    "https://api.github.com/repos/" + repository + "/git/trees/" + release.commit + "?recursive=1",
+    "https://api.github.com/repos/" + repo + "/git/trees/" + release.commit + "?recursive=1",
     8 * 1024 * 1024,
     signal,
   );
@@ -169,7 +333,7 @@ export async function downloadRelease({ id, root, release }: CatalogListing, sig
     wanted.push({
       path,
       size: item.size,
-      url: raw + release.commit + "/" + item.path.split("/").map(encodeURIComponent).join("/"),
+      url: rawBase + release.commit + "/" + item.path.split("/").map(encodeURIComponent).join("/"),
     });
   }
   const files = new Map<string, Uint8Array>();
@@ -196,9 +360,14 @@ export async function downloadRelease({ id, root, release }: CatalogListing, sig
     })),
     { commit: release.commit, contentHash },
   );
+  const expectedIdMatches =
+    sourceId === "official"
+      ? "stablyai." + result.manifest.id === id
+      : id.endsWith("." + result.manifest.id);
+  const profileAllowed = result.profile === "data" || Boolean(options.allowExecutables);
   if (
-    "stablyai." + result.manifest.id !== id ||
-    result.profile !== "data" ||
+    !expectedIdMatches ||
+    !profileAllowed ||
     result.unsupported.length ||
     pluginCatalogReleaseError({
       release,
@@ -208,5 +377,5 @@ export async function downloadRelease({ id, root, release }: CatalogListing, sig
     })
   )
     throw Error("The plugin manifest does not match this supported release.");
-  return result;
+  return sourceId === "community" ? { ...result, key: listing.key } : result;
 }

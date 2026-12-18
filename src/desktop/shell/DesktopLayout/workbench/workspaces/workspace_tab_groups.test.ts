@@ -14,24 +14,37 @@ import {
 } from "./workspace_tab_groups";
 
 describe("workspace_tab_groups", () => {
-  it("supports all 18 Orca + Misty tab kinds and persists per worktree", () => {
+  it("supports all 19 Orca + Misty tab kinds and persists per worktree", () => {
     const scope = "acct:default:win:tabs-1";
-    expect(WORKTREE_TAB_KINDS).toHaveLength(18);
+    expect(WORKTREE_TAB_KINDS).toHaveLength(19);
+    expect(WORKTREE_TAB_KINDS).toContain("plugin-panel");
 
     const a = openWorktreeTab(scope, "wt-a", { kind: "editor", title: "App.tsx", target: "src/App.tsx" });
     const b = openWorktreeTab(scope, "wt-a", { kind: "doc", title: "Spec.md", target: "doc-1" });
+    const p = openWorktreeTab(scope, "wt-a", {
+      kind: "plugin-panel",
+      title: "PR Radar",
+      target: "file.pr-radar:summary",
+    });
     openWorktreeTab(scope, "wt-b", { kind: "terminal", title: "Shell" });
 
     const layoutA = getWorktreeTabLayout(scope, "wt-a");
     const layoutB = getWorktreeTabLayout(scope, "wt-b");
-    expect(totalWorktreeTabs(layoutA)).toBe(2);
+    expect(totalWorktreeTabs(layoutA)).toBe(3);
     expect(totalWorktreeTabs(layoutB)).toBe(1);
-    expect(layoutA.groups[layoutA.focusedGroupId]!.activeTabId).toBe(b.id);
+    expect(layoutA.groups[layoutA.focusedGroupId]!.activeTabId).toBe(p.id);
+    expect(b.kind).toBe("doc");
 
     // Reopening the same target focuses the existing tab instead of duplicating.
     const reopened = openWorktreeTab(scope, "wt-a", { kind: "editor", title: "App.tsx", target: "src/App.tsx" });
     expect(reopened.id).toBe(a.id);
-    expect(totalWorktreeTabs(getWorktreeTabLayout(scope, "wt-a"))).toBe(2);
+    const reopenedPanel = openWorktreeTab(scope, "wt-a", {
+      kind: "plugin-panel",
+      title: "PR Radar",
+      target: "file.pr-radar:summary",
+    });
+    expect(reopenedPanel.id).toBe(p.id);
+    expect(totalWorktreeTabs(getWorktreeTabLayout(scope, "wt-a"))).toBe(3);
   });
 
   it("replaces preview tabs, promotes pinned tabs, and restores MRU on close", () => {

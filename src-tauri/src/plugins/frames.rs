@@ -55,6 +55,7 @@ pub struct FrameRecord {
     pub webview_label: String,
     pub entry_path: String,
     pub surface: FrameSurface,
+    pub is_declarative: bool,
     pub when_hidden_keep: bool,
     pub visible: bool,
     pub last_used_seq: u64,
@@ -80,7 +81,7 @@ pub fn evict_hidden_lru(
 ) -> Vec<(String, String)> {
     let mut hidden: Vec<(u64, String, String)> = records
         .iter()
-        .filter(|(_, rec)| !rec.visible && rec.when_hidden_keep)
+        .filter(|(_, rec)| !rec.visible && rec.when_hidden_keep && !rec.is_declarative)
         .map(|(id, rec)| (rec.last_used_seq, id.clone(), rec.webview_label.clone()))
         .collect();
     if hidden.len() <= max_kept {
@@ -195,9 +196,13 @@ pub fn plugin_frame_open(
     visible: bool,
     assets: Option<HashMap<String, String>>,
     surface: Option<String>,
+    declarative: Option<bool>,
+    document_id: Option<String>,
 ) -> Result<String, String> {
     person_window(&webview)?;
     let parsed_surface = FrameSurface::parse(surface.as_deref())?;
+    let is_declarative = declarative.unwrap_or(false);
+    let effective_visible = if is_declarative { false } else { visible };
     let owner_label = webview.label().to_owned();
     let id = if let Some(files) = assets {
         protocol::stage_bundle(&owner_label, &install_id, &files)?
@@ -205,7 +210,11 @@ pub fn plugin_frame_open(
         protocol::sanitize_install_id(&install_id)
             .ok_or_else(|| "Invalid plugin install identifier.".to_owned())?
     };
-    let target_str = protocol::entry_url(&id, &entry)?;
+    let target_str = if is_declarative {
+        protocol::declarative_host_url(&id, &entry, document_id.as_deref().unwrap_or(&frame_id))?
+    } else {
+        protocol::entry_url(&id, &entry)?
+    };
     let target_url = url::Url::parse(&target_str).map_err(|_| "Invalid plugin URL.".to_owned())?;
 
     let existing = frames().get(&frame_id).cloned();
@@ -214,7 +223,7 @@ pub fn plugin_frame_open(
             return Err("Frame belongs to another window.".into());
         }
         if let Some(child) = app.get_webview(&rec.webview_label) {
-            let pos = if visible {
+            let pos = if effective_visible {
                 LogicalPosition::new(x, y)
             } else {
                 PARKED_POS
@@ -237,12 +246,16 @@ pub fn plugin_frame_open(
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_download(|_, _| false);
 
-    let pos = if visible {
+    let pos = if effective_visible {
         LogicalPosition::new(x, y)
     } else {
         PARKED_POS
     };
-    let size = LogicalSize::new(width.max(1.0), height.max(1.0));
+    let size = if is_declarative {
+        LogicalSize::new(1.0, 1.0)
+    } else {
+        LogicalSize::new(width.max(1.0), height.max(1.0))
+    };
     webview
         .window()
         .add_child(builder, pos, size)
@@ -260,8 +273,9 @@ pub fn plugin_frame_open(
                 webview_label: wv_label.clone(),
                 entry_path: entry,
                 surface: parsed_surface,
+                is_declarative,
                 when_hidden_keep: keep,
-                visible,
+                visible: effective_visible,
                 last_used_seq: next_seq(),
             },
         );
@@ -396,6 +410,7 @@ mod tests {
             webview_label: format!("misty-plugin-{id}"),
             entry_path: "index.html".into(),
             surface: FrameSurface::Panel,
+            is_declarative: false,
             when_hidden_keep: keep,
             visible,
             last_used_seq: seq,
@@ -410,12 +425,16 @@ mod tests {
         map.insert("f3".into(), mk("f3", 30, false, true));
         map.insert("f4".into(), mk("f4", 40, false, true));
         map.insert("vis".into(), mk("vis", 5, true, true));
+        let mut decl = mk("decl", 1, false, true);
+        decl.is_declarative = true;
+        map.insert("decl".into(), decl);
 
         let evicted = evict_hidden_lru(&mut map, MAX_KEPT_FRAMES);
         assert_eq!(evicted, vec![("f1".to_owned(), "misty-plugin-f1".to_owned())]);
         assert!(!map.contains_key("f1"));
         assert!(map.contains_key("vis"));
-        assert_eq!(map.len(), 4);
+        assert!(map.contains_key("decl"));
+        assert_eq!(map.len(), 5);
     }
 
     #[test]

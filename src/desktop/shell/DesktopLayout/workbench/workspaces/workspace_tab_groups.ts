@@ -12,6 +12,7 @@ export const ORCA_TAB_KINDS = [
   "browser",
   "simulator",
   "room",
+  "plugin-panel",
 ] as const;
 
 export const MISTY_TAB_KINDS = [

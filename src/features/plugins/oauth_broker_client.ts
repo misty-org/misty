@@ -5,27 +5,121 @@ export const OAUTH_BROKER_PROVIDERS = [
   "github",
   "gitlab",
   "bitbucket",
+  "azure_devops",
+  "gitea",
+  "linear",
+  "jira",
+  "slack",
+  "discord",
+  "telegram",
+  "lark",
+  "google",
+] as const;
+
+export type OAuthBrokerProviderId = (typeof OAUTH_BROKER_PROVIDERS)[number];
+
+export const FORGE_OAUTH_PROVIDERS = [
+  "github",
+  "gitlab",
+  "bitbucket",
+  "azure_devops",
+  "gitea",
   "linear",
   "jira",
 ] as const;
 
-export type OAuthBrokerProviderId = (typeof OAUTH_BROKER_PROVIDERS)[number];
+export const BOT_OAUTH_PROVIDERS = ["slack", "discord", "lark", "google"] as const;
+
+export const BYO_CONNECTOR_PROVIDERS = ["telegram", "whatsapp", "teams"] as const;
+export type ByoConnectorProviderId = (typeof BYO_CONNECTOR_PROVIDERS)[number] | "twilio";
 
 export const OAUTH_BROKER_PROVIDER_LABELS: Record<OAuthBrokerProviderId, string> = {
   github: "GitHub",
   gitlab: "GitLab",
   bitbucket: "Bitbucket",
+  azure_devops: "Azure DevOps",
+  gitea: "Gitea",
   linear: "Linear",
   jira: "Jira",
+  slack: "Slack",
+  discord: "Discord",
+  telegram: "Telegram",
+  lark: "Lark",
+  google: "Google Workspace",
 };
 
 export const OAUTH_BROKER_ENV_PREFIXES: Record<OAuthBrokerProviderId, string> = {
   github: "MISTY_OAUTH_GITHUB",
   gitlab: "MISTY_OAUTH_GITLAB",
   bitbucket: "MISTY_OAUTH_BITBUCKET",
+  azure_devops: "MISTY_OAUTH_AZURE_DEVOPS",
+  gitea: "MISTY_OAUTH_GITEA",
   linear: "MISTY_OAUTH_LINEAR",
   jira: "MISTY_OAUTH_JIRA",
+  slack: "MISTY_OAUTH_SLACK",
+  discord: "MISTY_OAUTH_DISCORD",
+  telegram: "MISTY_OAUTH_TELEGRAM",
+  lark: "MISTY_OAUTH_LARK",
+  google: "MISTY_OAUTH_GOOGLE",
 };
+
+export const GOOGLE_WORKSPACE_SCOPE_GROUPS = {
+  profile: {
+    label: "Profile",
+    description: "Email address and basic profile",
+    scopes: ["openid", "email", "profile"] as const,
+    required: true,
+  },
+  gmail_readonly: {
+    label: "Gmail (read)",
+    description: "Read incoming emails and threads",
+    scopes: ["https://www.googleapis.com/auth/gmail.readonly"] as const,
+    required: false,
+  },
+  gmail_compose: {
+    label: "Gmail (drafts)",
+    description: "Create draft replies without sending automatically",
+    scopes: ["https://www.googleapis.com/auth/gmail.compose"] as const,
+    required: false,
+  },
+  calendar: {
+    label: "Calendar",
+    description: "Read and manage calendar events",
+    scopes: ["https://www.googleapis.com/auth/calendar.events"] as const,
+    required: false,
+  },
+  drive_readonly: {
+    label: "Drive (read)",
+    description: "Read files shared with you",
+    scopes: ["https://www.googleapis.com/auth/drive.readonly"] as const,
+    required: false,
+  },
+} as const;
+
+export type GoogleWorkspaceScopeGroupId = keyof typeof GOOGLE_WORKSPACE_SCOPE_GROUPS;
+
+export const GOOGLE_WORKSPACE_CONNECTOR_SPEC = {
+  id: "google_workspace",
+  provider: "google" as const,
+  allowedHosts: [
+    "gmail.googleapis.com",
+    "www.googleapis.com",
+    "calendar.googleapis.com",
+    "docs.googleapis.com",
+  ] as const,
+};
+
+export function buildGoogleWorkspaceScope(
+  selected: readonly GoogleWorkspaceScopeGroupId[],
+): string {
+  const scopes = new Set<string>(GOOGLE_WORKSPACE_SCOPE_GROUPS.profile.scopes);
+  for (const id of selected) {
+    const group = GOOGLE_WORKSPACE_SCOPE_GROUPS[id];
+    if (!group) continue;
+    for (const scope of group.scopes) scopes.add(scope);
+  }
+  return Array.from(scopes).join(" ");
+}
 
 export const DEFAULT_OAUTH_REDIRECT_URI = "misty://oauth/callback";
 export const OAUTH_CALLBACK_EVENT = "misty:oauth-callback";
@@ -231,5 +325,25 @@ export function getOAuthProviderStatus(
 }
 
 export function disconnectOAuthProvider(provider: OAuthBrokerProviderId): Promise<void> {
+  return invoke<void>("ext_oauth_provider_disconnect", { provider });
+}
+
+export function setByoProviderToken(
+  provider: string,
+  accessToken: string,
+  refreshToken?: string | null,
+): Promise<OAuthKeyringStatus> {
+  return invoke<OAuthKeyringStatus>("ext_oauth_provider_set_token", {
+    provider,
+    accessToken,
+    refreshToken: refreshToken ?? null,
+  });
+}
+
+export function getByoProviderStatus(provider: string): Promise<OAuthKeyringStatus> {
+  return invoke<OAuthKeyringStatus>("ext_oauth_provider_status", { provider });
+}
+
+export function disconnectByoProvider(provider: string): Promise<void> {
   return invoke<void>("ext_oauth_provider_disconnect", { provider });
 }

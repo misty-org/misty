@@ -677,6 +677,7 @@ permissions = [
   "allow-ext-secret-set",
   "allow-ext-secret-get",
   "allow-ext-secret-delete",
+  "allow-ext-files-save-as",
   "allow-ext-consent-check",
   "allow-ext-consent-grant",
   "allow-ext-consent-revoke",
@@ -693,4 +694,8 @@ permissions = [
   "allow-ext-oauth-provider-set-token",
   "allow-ext-oauth-provider-status",
   "allow-ext-oauth-provider-disconnect",
+  "allow-ext-webhook-normalize",
+  "allow-ext-imessage-status",
+  "allow-ext-imessage-recent",
+  "allow-ext-imessage-send-draft",
 ]

@@ -256,6 +256,118 @@ pub fn normalize_inbound_webhook(
             let id = body["d"]["id"].as_str().unwrap_or("").to_owned();
             (et.clone(), id, format!("Discord {et}"))
         }
+        "telegram" => {
+            let id = body["update_id"]
+                .as_i64()
+                .map(|n| n.to_string())
+                .or_else(|| body["update_id"].as_str().map(str::to_owned))
+                .unwrap_or_default();
+            let (et, msg) = if !body["message"].is_null() {
+                ("message", &body["message"])
+            } else if !body["edited_message"].is_null() {
+                ("edited_message", &body["edited_message"])
+            } else if !body["channel_post"].is_null() {
+                ("channel_post", &body["channel_post"])
+            } else if !body["callback_query"].is_null() {
+                ("callback_query", &body["callback_query"])
+            } else {
+                ("telegram.update", body)
+            };
+            let who = msg["chat"]["title"]
+                .as_str()
+                .or_else(|| msg["from"]["username"].as_str())
+                .unwrap_or("telegram");
+            let snippet: String = msg["text"]
+                .as_str()
+                .or_else(|| msg["data"].as_str())
+                .unwrap_or(et)
+                .chars()
+                .take(80)
+                .collect();
+            (et.to_owned(), id, format!("Telegram {who}: {snippet}"))
+        }
+        "whatsapp" => {
+            let change = &body["entry"][0]["changes"][0];
+            let field = change["field"].as_str().unwrap_or("messages");
+            let msg = &change["value"]["messages"][0];
+            let id = msg["id"].as_str().unwrap_or("").to_owned();
+            let from = msg["from"].as_str().unwrap_or("whatsapp");
+            let kind = msg["type"].as_str().unwrap_or("event");
+            (field.to_owned(), id, format!("WhatsApp {from}: {kind}"))
+        }
+        "teams" => {
+            let et = body["type"].as_str().unwrap_or("teams.activity").to_owned();
+            let id = body["id"].as_str().unwrap_or("").to_owned();
+            let from = body["from"]["name"].as_str().unwrap_or("teams");
+            let channel = body["channelId"].as_str().unwrap_or("msteams");
+            (et.clone(), id, format!("Teams {from} ({channel}): {et}"))
+        }
+        "lark" => {
+            let et = body["header"]["event_type"]
+                .as_str()
+                .or_else(|| body["event"]["type"].as_str())
+                .unwrap_or("lark.event")
+                .to_owned();
+            let id = body["header"]["event_id"]
+                .as_str()
+                .or_else(|| body["uuid"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            (et.clone(), id, format!("Lark {et}"))
+        }
+        "gitlab" => {
+            let kind = body["object_kind"]
+                .as_str()
+                .or_else(|| header_value(headers, "x-gitlab-event"))
+                .unwrap_or("gitlab.event");
+            let action = body["object_attributes"]["action"].as_str();
+            let et = match action {
+                Some(a) if !a.is_empty() => format!("{kind}.{a}"),
+                _ => kind.to_owned(),
+            };
+            let id = body["object_attributes"]["iid"]
+                .as_i64()
+                .or_else(|| body["object_attributes"]["id"].as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default();
+            let project = body["project"]["path_with_namespace"]
+                .as_str()
+                .unwrap_or("gitlab");
+            (et.clone(), id, format!("{project}: {et}"))
+        }
+        "google" => {
+            let state = header_value(headers, "x-goog-resource-state").unwrap_or("update");
+            let id = header_value(headers, "x-goog-message-number")
+                .or_else(|| header_value(headers, "x-goog-resource-id"))
+                .unwrap_or("")
+                .to_owned();
+            let channel = header_value(headers, "x-goog-channel-id").unwrap_or("google");
+            (
+                format!("google.{state}"),
+                id,
+                format!("Google {channel}: {state}"),
+            )
+        }
+        "twilio" => {
+            let id = body["MessageSid"]
+                .as_str()
+                .or_else(|| body["CallSid"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let et = body["CallStatus"]
+                .as_str()
+                .or_else(|| body["SmsStatus"].as_str())
+                .unwrap_or("sms.received")
+                .to_owned();
+            let from = body["From"].as_str().unwrap_or("twilio");
+            let snippet: String = body["Body"]
+                .as_str()
+                .unwrap_or(&et)
+                .chars()
+                .take(80)
+                .collect();
+            (et, id, format!("Twilio {from}: {snippet}"))
+        }
         _ => {
             let et = body["event"]
                 .as_str()
@@ -273,6 +385,29 @@ pub fn normalize_inbound_webhook(
         summary,
         payload: body.clone(),
     }
+}
+
+#[tauri::command]
+pub fn ext_webhook_normalize(
+    webview: Webview,
+    provider: String,
+    headers: Vec<(String, String)>,
+    body: Value,
+    hmac_secret: Option<String>,
+    signature: Option<String>,
+) -> Result<Value, String> {
+    person_window(&webview)?;
+    if hmac_secret.is_some() || signature.is_some() {
+        let (Some(secret), Some(sig)) = (hmac_secret.as_deref(), signature.as_deref()) else {
+            return Err("Both hmacSecret and signature are required for verification.".into());
+        };
+        let raw = serde_json::to_vec(&body).map_err(|_| "Invalid webhook payload.".to_owned())?;
+        if !verify_hmac_sha256(secret.as_bytes(), &raw, sig) {
+            return Err("Invalid webhook HMAC signature.".into());
+        }
+    }
+    serde_json::to_value(normalize_inbound_webhook(&provider, &headers, &body))
+        .map_err(|_| "Could not serialize normalized webhook event.".to_owned())
 }
 
 #[tauri::command]
@@ -372,6 +507,67 @@ mod tests {
         );
         assert_eq!(lin.event_type, "issue.create");
         assert_eq!(lin.source_id, "LIN-9");
+
+        let tg = normalize_inbound_webhook(
+            "telegram",
+            &[],
+            &json!({"update_id": 42, "message": {"from": {"username": "alice"}, "text": "deploy now"}}),
+        );
+        assert_eq!(tg.event_type, "message");
+        assert_eq!(tg.source_id, "42");
+        assert!(tg.summary.contains("alice"));
+
+        let wa = normalize_inbound_webhook(
+            "whatsapp",
+            &[],
+            &json!({"entry": [{"changes": [{"field": "messages", "value": {"messages": [{"id": "wamid.1", "from": "15551234", "type": "text"}]}}]}]}),
+        );
+        assert_eq!(wa.event_type, "messages");
+        assert_eq!(wa.source_id, "wamid.1");
+
+        let teams = normalize_inbound_webhook(
+            "teams",
+            &[],
+            &json!({"type": "message", "id": "tm-1", "channelId": "msteams", "from": {"name": "Bob"}}),
+        );
+        assert_eq!(teams.event_type, "message");
+        assert_eq!(teams.source_id, "tm-1");
+
+        let lark = normalize_inbound_webhook(
+            "lark",
+            &[],
+            &json!({"header": {"event_type": "im.message.receive_v1", "event_id": "lk-7"}}),
+        );
+        assert_eq!(lark.event_type, "im.message.receive_v1");
+        assert_eq!(lark.source_id, "lk-7");
+
+        let gl = normalize_inbound_webhook(
+            "gitlab",
+            &[("X-Gitlab-Event".into(), "Merge Request Hook".into())],
+            &json!({"object_kind": "merge_request", "object_attributes": {"iid": 12, "action": "open"}, "project": {"path_with_namespace": "org/app"}}),
+        );
+        assert_eq!(gl.event_type, "merge_request.open");
+        assert_eq!(gl.source_id, "12");
+
+        let goog = normalize_inbound_webhook(
+            "google",
+            &[
+                ("X-Goog-Resource-State".into(), "exists".into()),
+                ("X-Goog-Message-Number".into(), "99".into()),
+                ("X-Goog-Channel-Id".into(), "cal-ch".into()),
+            ],
+            &json!({}),
+        );
+        assert_eq!(goog.event_type, "google.exists");
+        assert_eq!(goog.source_id, "99");
+
+        let tw = normalize_inbound_webhook(
+            "twilio",
+            &[],
+            &json!({"MessageSid": "SM123", "SmsStatus": "received", "From": "+15550001111", "Body": "hi"}),
+        );
+        assert_eq!(tw.event_type, "received");
+        assert_eq!(tw.source_id, "SM123");
     }
 
     #[test]

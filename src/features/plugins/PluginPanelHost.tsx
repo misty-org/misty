@@ -15,8 +15,15 @@ import { invoke } from "@/shared/platform/native_invoke";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { pluginEvent } from "@plugin-protocol/plugins/frames/plugin-protocol";
 import { createPluginBridgeDispatcher } from "./bridge_rpc";
 import { createComponentsHost } from "./components_host";
+import { buildIframeDeclarativeHtml, createDeclarativeHydrateContext } from "./declarative_host";
+import {
+  clearPluginEventSubscriptions,
+  createDefaultHostServices,
+  dispatchPluginHostCall,
+} from "./host_api";
 import type { PluginPanelEntry } from "./plugin_surfaces";
 
 export interface PluginPanelHostProps {
@@ -56,8 +63,9 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
   const frameId = useMemo(() => `panel:${panel.panelKey}`, [panel.panelKey]);
 
   useEffect(() => {
-    if (panel.ui !== "html" || !tauriDesktop) return;
+    if ((panel.ui !== "html" && panel.ui !== "components") || !tauriDesktop) return;
     let active = true;
+    const isComponents = panel.ui === "components";
     void invoke<string>("plugin_stage_bundle", {
       installId: panel.pluginKey,
       assets: panel.assets,
@@ -73,11 +81,13 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
       whenHidden: panel.whenHidden,
       x: 0,
       y: 0,
-      width: 600,
-      height: 400,
-      visible: true,
+      width: isComponents ? 1 : 600,
+      height: isComponents ? 1 : 400,
+      visible: !isComponents,
       assets: panel.assets,
       surface: "panel",
+      declarative: isComponents,
+      documentId: isComponents ? documentId : undefined,
     })
       .then(() => {
         if (active) setIsolatedReady(true);
@@ -89,7 +99,7 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
       active = false;
       void invoke("plugin_frame_close", { frameId }).catch(() => undefined);
     };
-  }, [panel, frameId, tauriDesktop]);
+  }, [panel, frameId, documentId, tauriDesktop]);
 
   const handleOpenExternal = useCallback(async (href: string): Promise<boolean> => {
     const ok = await confirmAction(`${panel.pluginName} wants to open ${href}.`);
@@ -112,12 +122,31 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
     [frameId, isolatedReady],
   );
 
+  const sendToGuest = useCallback(
+    (message: unknown) => {
+      if (tauriDesktop && isolatedReady) {
+        void invoke("plugin_frame_post", { frameId, message }).catch(() => undefined);
+      } else {
+        frameRef.current?.postMessage(message);
+      }
+    },
+    [tauriDesktop, isolatedReady, frameId],
+  );
+
   const handleFrameMessage = useCallback(
     (msg: unknown) => {
       if (panel.ui === "components") {
         const res = componentsHost.handleGuestMessage(msg);
         setUiState({ tree: res.state.tree, error: res.state.error });
-        if (res.ack) frameRef.current?.postMessage(res.ack);
+        if (res.hydrateNeeded) {
+          sendToGuest(
+            pluginEvent(
+              "ui.hydrate",
+              componentsHost.createHydrateMessage(createDeclarativeHydrateContext(panel)),
+            ),
+          );
+        }
+        if (res.ack) sendToGuest(pluginEvent("ui.ack", res.ack));
         return;
       }
       if (msg && typeof msg === "object" && (msg as { method?: string }).method === "shell.openExternal") {
@@ -125,29 +154,27 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
         if (typeof url === "string") void handleOpenExternal(url);
       }
     },
-    [panel.ui, componentsHost, handleOpenExternal],
+    [panel, componentsHost, handleOpenExternal, sendToGuest],
   );
 
+  const hostServices = useMemo(() => createDefaultHostServices(), []);
+
   useEffect(() => {
-    if (panel.ui !== "html" || !tauriDesktop || !isolatedReady) return;
+    if ((panel.ui !== "html" && panel.ui !== "components") || !tauriDesktop || !isolatedReady) return;
     let alive = true;
     const dispatch = createPluginBridgeDispatcher({
       frameId,
-      onRequest: async (req) => {
-        if (req.method === "shell.openExternal") {
-          const url = (req.params as { url?: string } | undefined)?.url;
-          if (typeof url !== "string") {
-            return { ok: false, code: "invalid_params", error: "shell.openExternal requires a url." };
-          }
-          const opened = await handleOpenExternal(url);
-          return { ok: true, value: opened ? { opened: true } : { opened: false, reason: "cancelled" } };
-        }
-        return {
-          ok: false,
-          code: "unavailable",
-          error: `Host handler for '${req.method}' is not registered yet.`,
-        };
-      },
+      onRequest: async (req) =>
+        dispatchPluginHostCall(req.method, req.params, {
+          installId: panel.pluginKey,
+          pluginName: panel.pluginName,
+          frameId,
+          surface: "panel",
+          userActivation: Boolean(req.userActivation),
+          // Rust bridge.rs has already enforced OS-persisted consent capabilities for isolated frames.
+          hasCapability: () => true,
+          services: hostServices,
+        }),
       onEvent: (evt) => {
         handleFrameMessage(evt);
       },
@@ -158,9 +185,19 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
     });
     return () => {
       alive = false;
+      clearPluginEventSubscriptions(frameId);
       void pending.then((unlisten) => unlisten()).catch(() => undefined);
     };
-  }, [panel.ui, tauriDesktop, isolatedReady, frameId, handleFrameMessage, handleOpenExternal]);
+  }, [
+    panel.ui,
+    panel.pluginKey,
+    panel.pluginName,
+    tauriDesktop,
+    isolatedReady,
+    frameId,
+    handleFrameMessage,
+    hostServices,
+  ]);
 
   const handleThemeChange = useCallback(
     (theme: PluginFrameTheme) => {
@@ -219,8 +256,20 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
   }
 
   if (panel.ui === "components") {
+    const entrySource = panel.assets[panel.entry];
+    const iframeHtml = entrySource ? buildIframeDeclarativeHtml(documentId, entrySource) : undefined;
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <PluginSandboxFrame
+          hidden
+          title={panel.title}
+          mode={isolatedReady ? "isolated" : "iframe"}
+          isolatedAvailable={isolatedReady}
+          sandboxUrl={sandboxUrl}
+          html={iframeHtml}
+          onMessage={handleFrameMessage}
+          frameRef={frameRef}
+        />
         {uiState.error && (
           <Text size="meta" tone="danger" role="alert" className="px-3 pt-2">
             {uiState.error}
@@ -231,7 +280,7 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
             tree={uiState.tree}
             onEvent={(callbackId, args) => {
               onGuestEvent?.(callbackId, args);
-              frameRef.current?.postMessage(componentsHost.createEventMessage(callbackId, args));
+              sendToGuest(pluginEvent("ui.event", componentsHost.createEventMessage(callbackId, args)));
             }}
             onOpenExternal={(href) => void handleOpenExternal(href)}
           />

@@ -17,8 +17,14 @@ pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_FILES: usize = 256;
 
 const SANDBOX_PATH: &str = "/sandbox";
+pub const ORCA_RUNTIME_PATH: &str = "/__orca/orca-runtime.mjs";
+pub const ORCA_DECLARATIVE_HOST_PATH: &str = "/__orca/declarative-host.html";
 const SANDBOX_HTML: &str = include_str!("sandbox.html");
+const ORCA_RUNTIME_JS: &str = include_str!("orca_runtime.mjs");
+const DECLARATIVE_HOST_HTML: &str = include_str!("declarative_host.html");
 const HOST_MARK: &str = "__MISTY_HOST__";
+const ENTRY_MARK: &str = "__MISTY_ENTRY__";
+const DOCUMENT_MARK: &str = "__MISTY_DOCUMENT__";
 
 const WINDOWS_RESERVED_NAMES: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
@@ -100,6 +106,50 @@ pub fn entry_url(install_id: &str, entry: &str) -> Result<String, String> {
         return Err("Plugin entry path is unsafe.".into());
     }
     Ok(format!("{}/{entry}", base_origin(install_id)))
+}
+
+fn script_json(value: &str) -> String {
+    Value::String(value.to_owned())
+        .to_string()
+        .replace('<', "\\u003c")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
+}
+
+pub fn declarative_host_url(
+    install_id: &str,
+    entry: &str,
+    document_id: &str,
+) -> Result<String, String> {
+    if !is_safe_asset_path(entry) {
+        return Err("Plugin entry path is unsafe.".into());
+    }
+    let base = format!("{}{ORCA_DECLARATIVE_HOST_PATH}", base_origin(install_id));
+    let mut url = url::Url::parse(&base).map_err(|_| "Invalid declarative host URL.".to_owned())?;
+    let doc: String = document_id.chars().take(256).collect();
+    url.query_pairs_mut()
+        .append_pair("entry", entry)
+        .append_pair("document", if doc.is_empty() { "doc" } else { &doc });
+    Ok(url.into())
+}
+
+pub fn render_declarative_host_html(entry: &str, document_id: &str) -> Result<String, String> {
+    if !is_safe_asset_path(entry) {
+        return Err("Plugin entry path is unsafe.".into());
+    }
+    let encoded_entry = format!(
+        "/{}",
+        entry
+            .split('/')
+            .map(|seg| url::form_urlencoded::byte_serialize(seg.as_bytes()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("/")
+    );
+    let doc: String = document_id.chars().take(256).collect();
+    let doc = if doc.is_empty() { "doc" } else { doc.as_str() };
+    Ok(DECLARATIVE_HOST_HTML
+        .replace(ENTRY_MARK, &script_json(&encoded_entry))
+        .replace(DOCUMENT_MARK, &script_json(doc)))
 }
 
 pub fn csp_header(frame_parent: Option<&str>) -> String {
@@ -277,6 +327,65 @@ pub fn handle(
         return;
     }
 
+    if path == ORCA_RUNTIME_PATH {
+        if !(is_person || is_bound_frame) {
+            responder.respond(refused(StatusCode::FORBIDDEN));
+            return;
+        }
+        let csp = if is_person {
+            csp_header(Some(&host))
+        } else {
+            csp_header(None)
+        };
+        let response = Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "application/javascript; charset=utf-8")
+            .header(header::CONTENT_SECURITY_POLICY, csp)
+            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+            .header(header::CACHE_CONTROL, "no-store")
+            .header("Referrer-Policy", "no-referrer")
+            .body(Cow::Borrowed(ORCA_RUNTIME_JS.as_bytes()))
+            .unwrap_or_else(|_| refused(StatusCode::INTERNAL_SERVER_ERROR));
+        responder.respond(response);
+        return;
+    }
+
+    if path == ORCA_DECLARATIVE_HOST_PATH {
+        if !(is_person || is_bound_frame) {
+            responder.respond(refused(StatusCode::FORBIDDEN));
+            return;
+        }
+        let parsed = url::Url::parse(&request.uri().to_string()).ok();
+        let entry = parsed
+            .as_ref()
+            .and_then(|u| u.query_pairs().find(|(k, _)| k == "entry").map(|(_, v)| v.into_owned()))
+            .unwrap_or_default();
+        let document = parsed
+            .as_ref()
+            .and_then(|u| u.query_pairs().find(|(k, _)| k == "document").map(|(_, v)| v.into_owned()))
+            .unwrap_or_else(|| "doc".to_owned());
+        let Ok(html) = render_declarative_host_html(&entry, &document) else {
+            responder.respond(refused(StatusCode::BAD_REQUEST));
+            return;
+        };
+        let csp = if is_person {
+            csp_header(Some(&host))
+        } else {
+            csp_header(None)
+        };
+        let response = Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .header(header::CONTENT_SECURITY_POLICY, csp)
+            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+            .header(header::CACHE_CONTROL, "no-store")
+            .header("Referrer-Policy", "no-referrer")
+            .body(Cow::Owned(html.into_bytes()))
+            .unwrap_or_else(|_| refused(StatusCode::INTERNAL_SERVER_ERROR));
+        responder.respond(response);
+        return;
+    }
+
     let rel = path.trim_start_matches('/');
     let rel = if rel.is_empty() { "index.html" } else { rel };
     if !is_safe_asset_path(rel) {
@@ -362,5 +471,19 @@ mod tests {
         assert!(header.contains("connect-src 'none'"));
         assert!(header.contains("object-src 'none'"));
         assert!(header.contains("frame-ancestors tauri://localhost"));
+    }
+
+    #[test]
+    fn declarative_host_validates_entry_and_escapes_script_breakouts() {
+        let url = declarative_host_url("demo-ext", "dist/panel.mjs", "doc:1").unwrap();
+        assert!(url.contains("/__orca/declarative-host.html?"));
+        assert!(url.contains("entry=dist%2Fpanel.mjs"));
+        assert!(declarative_host_url("demo-ext", "../evil.mjs", "doc:1").is_err());
+
+        let html = render_declarative_host_html("dist/panel.mjs", "doc</script><img").unwrap();
+        assert!(html.contains("\"orca\":\"/__orca/orca-runtime.mjs\""));
+        assert!(!html.contains("doc</script>"));
+        assert!(html.contains("doc\\u003c/script>"));
+        assert!(render_declarative_host_html("../secret.mjs", "doc").is_err());
     }
 }

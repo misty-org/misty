@@ -14,6 +14,7 @@ import {
   MessageSquare,
   PenTool,
   Presentation,
+  Puzzle,
   ShieldCheck,
   Smartphone,
   SquareTerminal,
@@ -35,6 +36,7 @@ import {
   useTerminalChat,
   type TerminalAgentId,
 } from "@/features/agents";
+import { PluginPanelHost, usePluginPanels } from "@/features/plugins";
 import { openRouteEvent } from "@/shared/lib/open_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { globalPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
@@ -75,6 +77,8 @@ export function worktreeTabIcon(kind: WorktreeTabKind) {
       return Smartphone;
     case "room":
       return Users;
+    case "plugin-panel":
+      return Puzzle;
     case "doc":
       return FileText;
     case "sheet":
@@ -179,6 +183,7 @@ export function WorkspaceTabContent({
   onOpenSimulator?(): void;
 }) {
   const [busy, setBusy] = useState(false);
+  const pluginPanels = usePluginPanels();
   const mounted = useRef(false);
   const executionPeer = useMemo(
     () => createExecutionPeerConnector(scope, tab.target),
@@ -383,6 +388,24 @@ export function WorkspaceTabContent({
           )}
         </div>
       </div>
+    );
+  }
+
+  if (tab.kind === "plugin-panel") {
+    const panel = pluginPanels.find((entry) => entry.panelKey === tab.target);
+    if (panel) {
+      return (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PluginPanelHost panel={panel} />
+        </div>
+      );
+    }
+    return (
+      <EmptyState
+        icon={Puzzle}
+        title={tab.title}
+        line="Install or enable this plugin to view its panel."
+      />
     );
   }
 

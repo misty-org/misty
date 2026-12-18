@@ -24,7 +24,7 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { readAPISessionGeneration } from "@/api/client/session";
 import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
 import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
-import { OAUTH_BROKER_PROVIDERS } from "@/features/plugins/oauth_broker_client";
+import { FORGE_OAUTH_PROVIDERS } from "@/features/plugins/oauth_broker_client";
 import { HostPickerDialog } from "./workbench/HostPicker";
 
 function ComputerList({
@@ -156,7 +156,7 @@ export function ConnectionsSection({ onOpenResource }: SettingsContentProps) {
         description="Sign in through the stateless OAuth broker. Tokens are stored only in your OS keyring."
       >
         <div className="flex flex-col gap-2">
-          {OAUTH_BROKER_PROVIDERS.map((provider) => (
+          {FORGE_OAUTH_PROVIDERS.map((provider) => (
             <OAuthBrokerConnect key={provider} provider={provider} />
           ))}
         </div>

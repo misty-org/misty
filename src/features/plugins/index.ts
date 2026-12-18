@@ -2,6 +2,7 @@ export { usePluginNewFiles } from "./PluginNewFiles";
 export { PluginsPage } from "./PluginsPage";
 export { PluginPanelHost } from "./PluginPanelHost";
 export { PluginCustomEditorView } from "./PluginCustomEditorView";
+export { usePluginStatusBarStore, type PluginStatusBarItem } from "./host_api";
 export { InstalledPluginStatus, PluginRuntime } from "./PluginRuntime";
 export {
   usePluginPanels,
