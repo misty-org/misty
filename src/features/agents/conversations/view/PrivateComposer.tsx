@@ -300,7 +300,7 @@ export function usePrivateComposer({
       <>
         {workspace && workspaceHere && models && (
           <DraftWorkspace
-            key={draftScope}
+            key={`workspace:${draftScope}`}
             workspace={workspace.draft}
             action={workspace.action}
             models={models}
@@ -310,7 +310,7 @@ export function usePrivateComposer({
         )}
         {review && sameDraft && (
           <PrivateFileReview
-            key={draftScope}
+            key={`review:${draftScope}`}
             review={review}
             agentName={agentName}
             onClose={() => setReview(undefined)}
@@ -319,7 +319,7 @@ export function usePrivateComposer({
         )}
         {handoff && handoffHere && (
           <PortableHandoff
-            key={draftScope}
+            key={`handoff:${draftScope}`}
             review={handoff}
             visible={shown}
             onClose={() => setHandoff(undefined)}

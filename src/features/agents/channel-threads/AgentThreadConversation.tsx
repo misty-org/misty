@@ -352,7 +352,7 @@ export function AgentThreadConversation({
         >
           {canSend && !denies && !composer && !moving && (
             <AssistantSelectionToolbar
-              key={draftScope}
+              key={`selection:${draftScope}`}
               root={findRoot}
               onAskInSideChat={onAskInSideChat}
               onCite={(source) => {
@@ -366,7 +366,7 @@ export function AgentThreadConversation({
             />
           )}
           <ThreadActivityAnnouncer
-            key={draftScope}
+            key={`activity:${draftScope}`}
             messages={conversation?.messages}
             working={working}
             awaitingApproval={!!waitingCard}
