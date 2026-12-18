@@ -54,6 +54,7 @@ enum Answer {
 struct RequestSlot {
     cancel: Notify,
     response: AsyncMutex<Option<Answer>>,
+    device_wait_origin: Option<String>,
 }
 
 #[derive(Default)]
@@ -131,9 +132,12 @@ async fn auth_http_start(request: tauri::ipc::Request<'_>) -> Result<ResponseHea
     let origin = SessionStore::origin_key(&raw_url);
     let posted = |path: &str| method == reqwest::Method::POST && parsed_url.path().ends_with(path);
     let is_login = LOGIN_PATHS.iter().any(|p| posted(p));
+    let is_device_wait = method == reqwest::Method::GET
+        && parsed_url.path().contains("/auth/device/")
+        && !parsed_url.path().ends_with("/lookup");
     let is_refresh = posted("/auth/refresh");
     let is_logout = posted("/logout");
-    let token = if is_login {
+    let token = if is_login || is_device_wait {
         Token::Neither
     } else if is_refresh || (is_logout && has_refresh(&origin)) {
         Token::Refresh
@@ -153,6 +157,7 @@ async fn auth_http_start(request: tauri::ipc::Request<'_>) -> Result<ResponseHea
     let slot = Arc::new(RequestSlot {
         cancel: Notify::new(),
         response: AsyncMutex::new(None),
+        device_wait_origin: is_device_wait.then(|| origin.clone()),
     });
     {
         let mut map = requests()
@@ -237,7 +242,13 @@ async fn auth_http_read(request_id: String) -> Result<tauri::ipc::Response, Stri
             };
             match next {
                 Some(bytes) if bytes.is_empty() => continue,
-                Some(bytes) => return Ok(Some(bytes.to_vec())),
+                Some(bytes) => {
+                    let out = match slot.device_wait_origin.as_deref() {
+                        Some(origin) => filter_device_wait_chunk(origin, bytes.to_vec()),
+                        None => bytes.to_vec(),
+                    };
+                    return Ok(Some(out));
+                }
                 None => return Ok(None),
             }
         }

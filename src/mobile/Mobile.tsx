@@ -26,6 +26,8 @@ import {
   SecurityNotices,
   ServerAlertsNotice,
   deliverGoogleSignInCode,
+  deviceCodeFromLink,
+  openDeviceApproval,
   useAuth,
 } from "@/features/account";
 import { MobilePresenceRoot } from "@/features/presence";
@@ -254,6 +256,11 @@ function handleMobileDeepLinks(urls: string[] | null | undefined) {
       const path = [url.hostname, ...url.pathname.split("/").filter(Boolean)].join("/");
       if (path === "auth/google/complete") {
         deliverGoogleSignInCode(url.searchParams.get("code") ?? "");
+        continue;
+      }
+      if (path === "device") {
+        const code = deviceCodeFromLink(url);
+        if (code !== null) openDeviceApproval(code);
         continue;
       }
       const place = mobileLinkPlace(path);

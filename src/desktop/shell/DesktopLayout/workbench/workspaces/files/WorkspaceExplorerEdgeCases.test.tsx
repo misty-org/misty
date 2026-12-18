@@ -23,6 +23,7 @@ vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
 vi.mock("@/features/app-windows", () => ({
   setWorkspaceFileDirty: () => {},
   useWorkspaceViewFocused: () => true,
+  useSpaceWindowStore: { subscribe: () => () => {} },
 }));
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/shortcuts", () => ({ useShortcutLabel: () => "" }));

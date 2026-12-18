@@ -95,6 +95,7 @@ fn slot() -> RequestSlot {
     RequestSlot {
         cancel: Notify::new(),
         response: AsyncMutex::new(None),
+        device_wait_origin: None,
     }
 }
 
