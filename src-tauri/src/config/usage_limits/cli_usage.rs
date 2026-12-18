@@ -197,14 +197,72 @@ fn agy_supports_usage(version: &str) -> bool {
 }
 
 const MAX_BYTES: u64 = 512 * 1024;
+const MAX_STDERR_BYTES: u64 = 16 * 1024;
 
-async fn run(program: &Path, args: &[&str], seconds: u64) -> Result<String, &'static str> {
+fn classify_failure(provider: Provider, stdout: &str, stderr: &str) -> &'static str {
+    let lower = format!("{stdout}\n{stderr}").to_ascii_lowercase();
+    let offline = [
+        "proxyconnect",
+        "connection refused",
+        "tcp connect",
+        "failed to connect",
+        "error sending request",
+        "no such host",
+        "network is unreachable",
+        "timed out",
+        "timeout",
+        "dns",
+        "offline",
+        "proxy error",
+    ];
+    if offline.iter().any(|needle| lower.contains(needle)) {
+        return "offline";
+    }
+    let unsupported = match provider {
+        Provider::Grok => &[
+            "can't show your plan's usage",
+            "cannot show your plan's usage",
+            "unknown command",
+            "unknown subcommand",
+            "unknown flag",
+            "unrecognized",
+        ][..],
+        Provider::Antigravity => &[
+            "unknown command",
+            "unknown subcommand",
+            "unknown flag",
+            "unrecognized",
+        ][..],
+    };
+    if unsupported.iter().any(|needle| lower.contains(needle)) {
+        return "unsupported";
+    }
+    let signed_out = [
+        "not signed in",
+        "not logged in",
+        "sign in",
+        "logged out",
+        "login required",
+        "authentication required",
+        "unauthenticated",
+    ];
+    if signed_out.iter().any(|needle| lower.contains(needle)) {
+        return "signedOut";
+    }
+    "error"
+}
+
+async fn run(
+    program: &Path,
+    args: &[&str],
+    seconds: u64,
+) -> Result<(String, String, bool), &'static str> {
     let mut command = tokio::process::Command::new(program);
     command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .kill_on_drop(true)
         .current_dir(dirs::home_dir().ok_or("error")?)
         .envs(crate::config::support::child_env())
@@ -215,19 +273,22 @@ async fn run(program: &Path, args: &[&str], seconds: u64) -> Result<String, &'st
     command.creation_flags(0x08000000);
     tokio::time::timeout(Duration::from_secs(seconds), async move {
         let mut child = command.spawn().map_err(|_| "error")?;
-        let mut output = String::new();
         let mut stdout = child.stdout.take().ok_or("error")?.take(MAX_BYTES + 1);
-        stdout
-            .read_to_string(&mut output)
-            .await
-            .map_err(|_| "error")?;
+        let mut stderr = child.stderr.take().ok_or("error")?.take(MAX_STDERR_BYTES);
+        let mut output = String::new();
+        let mut err_bytes = Vec::new();
+        let (out_res, err_res) = tokio::join!(
+            stdout.read_to_string(&mut output),
+            stderr.read_to_end(&mut err_bytes),
+        );
+        out_res.map_err(|_| "error")?;
+        let _ = err_res;
         if output.len() > MAX_BYTES as usize {
             return Err("error");
         }
-        if !child.wait().await.map_err(|_| "error")?.success() {
-            return Err("error");
-        }
-        Ok(output)
+        let ok = child.wait().await.map_err(|_| "error")?.success();
+        let err_text = String::from_utf8_lossy(&err_bytes).into_owned();
+        Ok((output, err_text, ok))
     })
     .await
     .map_err(|_| "offline")?
@@ -247,19 +308,34 @@ async fn read(provider: Provider) -> Result<ProviderLimits, &'static str> {
     }
     let mut row = match provider {
         Provider::Grok => {
-            if !grok_supports_usage(&run(&program, &["--help"], 5).await?) {
+            let (help, help_err, help_ok) = run(&program, &["--help"], 5).await?;
+            if !help_ok {
+                return Err(classify_failure(provider, &help, &help_err));
+            }
+            if !grok_supports_usage(&help) {
                 return Err("unsupported");
             }
-            parse_grok(&run(&program, &["usage", "--json"], 8).await?)
+            let (out, err, ok) = run(&program, &["usage", "--json"], 8).await?;
+            if !ok {
+                return Err(classify_failure(provider, &out, &err));
+            }
+            parse_grok(&out).ok_or_else(|| classify_failure(provider, &out, &err))?
         }
         Provider::Antigravity => {
-            if !agy_supports_usage(&run(&program, &["--version"], 5).await?) {
+            let (ver, ver_err, ver_ok) = run(&program, &["--version"], 5).await?;
+            if !ver_ok {
+                return Err(classify_failure(provider, &ver, &ver_err));
+            }
+            if !agy_supports_usage(&ver) {
                 return Err("unsupported");
             }
-            parse_agy(&run(&program, &["usage", "--output-format", "json"], 30).await?)
+            let (out, err, ok) = run(&program, &["usage", "--output-format", "json"], 30).await?;
+            if !ok {
+                return Err(classify_failure(provider, &out, &err));
+            }
+            parse_agy(&out).ok_or_else(|| classify_failure(provider, &out, &err))?
         }
-    }
-    .ok_or("error")?;
+    };
     row.fetched_at = Some(system_now_ms());
     Ok(row)
 }

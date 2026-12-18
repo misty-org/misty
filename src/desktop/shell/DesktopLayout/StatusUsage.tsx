@@ -63,7 +63,7 @@ function label(window: LimitWindow) {
 const errors = {
   signedOut: "Sign in to the CLI to see usage.",
   notInstalled: "This CLI is not installed.",
-  offline: "The CLI was offline at its last check.",
+  offline: "Could not reach the provider. Check your connection or proxy settings.",
   error: "The CLI could not report usage.",
   unsupported: "Update this CLI to a version with a usage command.",
   noQuota: "The CLI reported no active quota windows.",

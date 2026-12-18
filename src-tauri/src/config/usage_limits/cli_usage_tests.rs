@@ -68,3 +68,39 @@ fn antigravity_preserves_groups_unknown_windows_and_drops_unmetered_or_unverifie
     assert_eq!(empty.status, "noQuota");
     assert!(empty.windows.is_empty());
 }
+
+#[test]
+fn classifies_proxy_unsupported_and_signed_out_cli_failures() {
+    assert_eq!(
+        classify_failure(
+            Provider::Antigravity,
+            "",
+            "proxyconnect tcp: dial tcp 127.0.0.1:7890: connect: connection refused"
+        ),
+        "offline"
+    );
+    assert_eq!(
+        classify_failure(
+            Provider::Grok,
+            "",
+            "Error: `grok usage` can't show your plan's usage here yet. Run /usage inside grok instead."
+        ),
+        "unsupported"
+    );
+    assert_eq!(
+        classify_failure(
+            Provider::Grok,
+            "",
+            "error: unrecognized subcommand 'usage'"
+        ),
+        "unsupported"
+    );
+    assert_eq!(
+        classify_failure(Provider::Antigravity, "", "Please sign in first"),
+        "signedOut"
+    );
+    assert_eq!(
+        classify_failure(Provider::Antigravity, "", "something unexpected"),
+        "error"
+    );
+}

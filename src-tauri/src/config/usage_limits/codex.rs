@@ -98,6 +98,13 @@ pub fn classify_error(error: &Value) -> CodexFailure {
         "timeout",
         "dns",
         "offline",
+        "error sending request",
+        "proxyconnect",
+        "connection refused",
+        "tcp connect",
+        "failed to connect",
+        "network is unreachable",
+        "no such host",
     ];
     if offline.iter().any(|needle| lower.contains(needle)) {
         return CodexFailure::Offline;
@@ -376,6 +383,12 @@ mod tests {
         );
         assert_eq!(
             classify_error(&json!({ "message": "error sending request: connection refused" })),
+            CodexFailure::Offline
+        );
+        assert_eq!(
+            classify_error(&json!({
+                "message": "failed to fetch codex rate limits: error sending request for url (https://chatgpt.com/backend-api/wham/usage)"
+            })),
             CodexFailure::Offline
         );
         assert_eq!(
