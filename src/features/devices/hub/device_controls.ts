@@ -66,7 +66,7 @@ export function deviceRow(device: SimulatorDevice): HubDevice {
       ? "Physical iOS devices support capture and app launch only."
       : device.supportsTouch === undefined
         ? "Update the desktop app to enable verified touch controls."
-        : "Install idb and its companion for iOS Simulator gestures, then refresh devices.";
+        : "Install serve-sim (or idb) for iOS Simulator gestures, then refresh devices.";
   return {
     key: deviceKey(device),
     name: device.name || device.id,

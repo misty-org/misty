@@ -375,3 +375,17 @@ it.each(["format", "geometry", "identity", "timeout", "decoder"])(
     });
   },
 );
+it("ignores empty iOS idle heartbeats without dropping the preview", async () => {
+  const options = opts();
+  const bitmap = { width: 1, height: 2, close: vi.fn() };
+  vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+  invoke
+    .mockResolvedValueOnce(jpegHeader())
+    .mockResolvedValueOnce(new ArrayBuffer(0))
+    .mockResolvedValueOnce(jpegPacket());
+  const stop = startSimulatorStream(ios, options);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(options.frame).toHaveBeenCalledExactlyOnceWith(bitmap);
+  expect(options.unavailable).not.toHaveBeenCalled();
+  stop();
+});

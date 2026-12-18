@@ -1,4 +1,5 @@
 mod controls;
+pub(crate) mod serve_sim;
 pub(crate) mod stream;
 
 use base64::Engine as _;
@@ -20,6 +21,8 @@ pub struct SimulatorDevice {
     pub supports_navigation: bool,
     #[serde(default)]
     pub supports_frame_preview: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serve_sim_installed: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transport_id: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -103,6 +106,7 @@ fn detect_physical_ios_devices(devices: &mut Vec<SimulatorDevice>) {
                                 supports_touch: false,
                                 supports_navigation: false,
                                 supports_frame_preview: false,
+                                serve_sim_installed: None,
                                 transport_id: None,
                                 host_device_id: None,
                             });
@@ -141,6 +145,7 @@ fn android_devices(text: &str) -> Vec<SimulatorDevice> {
                 supports_touch: true,
                 supports_navigation: controls::android_id(id) && state == "booted",
                 supports_frame_preview: false,
+                serve_sim_installed: None,
                 transport_id: if controls::android_id(id) && state == "booted" {
                     line.split_whitespace().find_map(|field| {
                         field
@@ -188,6 +193,7 @@ fn ios_simulators(bytes: &[u8], supports_touch: bool) -> Result<Vec<SimulatorDev
                 supports_navigation: false,
                 supports_frame_preview: state.eq_ignore_ascii_case("booted")
                     && controls::ios_id(id),
+                serve_sim_installed: None,
                 transport_id: None,
                 host_device_id: None,
             });
@@ -212,17 +218,18 @@ pub async fn devices_simulators_list() -> Result<Vec<SimulatorDevice>, String> {
         let mut errors = Vec::new();
         #[cfg(target_os = "macos")]
         {
+            let has_serve_sim = serve_sim::is_available();
             match discovery_output(
                 Command::new("xcrun").args(["simctl", "list", "devices", "--json"]),
                 "Xcode simctl",
             )
-            .and_then(|bytes| ios_simulators(&bytes, which::which("idb").is_ok()))
+            .and_then(|bytes| ios_simulators(&bytes, has_serve_sim || which::which("idb").is_ok()))
             {
                 Ok(mut found) => {
-                    let navigation = controls::ios_available();
                     for row in &mut found {
+                        row.serve_sim_installed = Some(has_serve_sim);
                         row.supports_navigation =
-                            navigation && row.state == "booted" && controls::ios_id(&row.id);
+                            has_serve_sim && row.state == "booted" && controls::ios_id(&row.id);
                     }
                     available = true;
                     devices.extend(found);
@@ -444,6 +451,27 @@ pub async fn devices_simulator_action(
         )
         .await;
     }
+    #[cfg(target_os = "macos")]
+    if platform == "ios_simulator"
+        && matches!(action.as_str(), "tap" | "swipe")
+        && serve_sim::is_available()
+    {
+        if action == "tap" {
+            let coords = parse_coords(value.as_deref(), 2)?;
+            return serve_sim::tap(&device_id, coords[0], coords[1]).await;
+        }
+        let coords = parse_coords(value.as_deref(), 4)?;
+        let dur = coords.get(4).copied().unwrap_or(250).clamp(50, 5000);
+        return serve_sim::swipe(
+            &device_id,
+            coords[0],
+            coords[1],
+            coords[2],
+            coords[3],
+            dur,
+        )
+        .await;
+    }
     tokio::task::spawn_blocking(move || {
         if action == "screenshot" {
             let bytes = capture_device_screenshot_bytes(&platform, &device_id)?;
@@ -481,7 +509,7 @@ pub async fn devices_simulator_action(
                     }
                     return Err(tool_failure(&output, "Simulator tap"));
                 }
-                return Err("Install idb and its companion for iOS Simulator gestures.".into());
+                return Err("Install serve-sim (or idb) for iOS Simulator gestures.".into());
             }
             if platform == "ios_physical" {
                 return Err(
@@ -531,7 +559,7 @@ pub async fn devices_simulator_action(
                     }
                     return Err(tool_failure(&output, "Simulator swipe"));
                 }
-                return Err("Install idb and its companion for iOS Simulator gestures.".into());
+                return Err("Install serve-sim (or idb) for iOS Simulator gestures.".into());
             }
             if platform == "ios_physical" {
                 return Err(

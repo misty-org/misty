@@ -332,8 +332,26 @@ function DeviceController({ simulator }: { simulator?: SimulatorContext }) {
           };
         }
       : undefined;
+  const onInstallServeSim =
+    selected?.platform === "ios_simulator" && selected.serveSimInstalled === false && !unavailable
+      ? () => {
+          stream.current?.();
+          stream.current = undefined;
+          void run("Installing serve-sim", async (valid) => {
+            const message = await simulatorsAPI.installServeSim();
+            if (!valid()) return {};
+            const devices = await discover();
+            return {
+              devices,
+              selected: state.selected,
+              notice: message || "serve-sim installed.",
+            };
+          });
+        }
+      : undefined;
   const props: DeviceHubProps = {
     onStream,
+    onInstallServeSim,
     previewTarget,
     unavailable,
     devices: state.devices && Array.from(state.devices.values(), deviceRow),

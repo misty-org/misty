@@ -230,7 +230,13 @@ fn open(windows: &mut Windows, window: String, target: Target) -> Result<(), Str
         tokio::select! {
             biased;
             _ = stopped => (),
-            _ = timeout(Duration::from_secs(125), record(&target, requests)) => (),
+            _ = async {
+                if target.transport.is_some() {
+                    let _ = timeout(Duration::from_secs(125), record(&target, requests)).await;
+                } else {
+                    let _ = record(&target, requests).await;
+                }
+            } => (),
         }
         if let Ok(mut windows) = STREAMS.lock() {
             if windows

@@ -11,6 +11,7 @@ export interface SimulatorDevice {
   supportsNavigation?: boolean;
   transportId?: number;
   supportsFramePreview?: boolean;
+  serveSimInstalled?: boolean;
 }
 export type SimulatorAction =
   | "boot"
@@ -26,6 +27,7 @@ export type SimulatorAction =
 
 export const simulatorsAPI = {
   list: () => invoke<SimulatorDevice[]>("devices_simulators_list"),
+  installServeSim: () => invoke<string>("devices_install_serve_sim"),
   action: (
     platform: SimulatorDevice["platform"],
     deviceId: string,

@@ -217,7 +217,7 @@ it("drops stale controls after a failed rediscovery", async () => {
 it("reports missing iOS gesture support and real tool errors", async () => {
   await list([{ ...sim, state: "booted", supportsTouch: false }]);
   click("Open iPhone 16");
-  expect(screen.getByText(/Install idb/)).toBeTruthy();
+  expect(screen.getByText(/Install serve-sim/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tap" })).toBeNull();
   host.invoke.mockRejectedValueOnce("simctl failed to capture the frame");
   click("Show snapshot");

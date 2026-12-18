@@ -90,8 +90,9 @@ export function startSimulatorStream(device: SimulatorDevice, options: Options) 
         4 * 1024 * 1024 + 8,
       );
       if (!current()) return;
+      if (!bytes) return fail(false);
+      if (!bytes.length) continue;
       if (
-        !bytes ||
         bytes.length < 12 ||
         bytes[8] !== 0xff ||
         bytes[9] !== 0xd8 ||

@@ -67,7 +67,7 @@ pub(super) fn local_tool(name: &str) -> Option<PathBuf> {
 
 #[cfg(target_os = "macos")]
 pub(super) fn ios_available() -> bool {
-    local_tool("serve-sim").is_some()
+    super::serve_sim::is_available()
 }
 
 pub(super) fn command(program: &Path, args: &[&str]) -> Result<Command, String> {
@@ -137,7 +137,9 @@ pub(super) fn check_ios(bytes: &[u8], id: &str) -> Result<(), String> {
 
 #[cfg(target_os = "macos")]
 async fn ios(id: &str, control: Control) -> Result<(), String> {
-    let tool = local_tool("serve-sim").ok_or(TOOL)?;
+    if !super::serve_sim::is_available() {
+        return Err(TOOL.into());
+    }
     // A UUID obtained elsewhere is insufficient. Recheck CoreSimulator,
     // independent of the webview's device type and displayed inventory.
     let inventory = invoke(
@@ -146,7 +148,9 @@ async fn ios(id: &str, control: Control) -> Result<(), String> {
     )
     .await?;
     check_ios(&inventory, id)?;
-    invoke(&tool, &ios_args(id, &control)?).await?;
+    super::serve_sim::run(&ios_args(id, &control)?, Duration::from_secs(12))
+        .await
+        .map_err(|_| FAILED.to_owned())?;
     Ok(())
 }
 
