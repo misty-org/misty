@@ -24,7 +24,6 @@ export { PasswordSection } from "./settings/PasswordSection";
 export { ServerSection } from "./settings/ServerSection";
 export { ComputersSection, LiveHostDialog } from "./settings/ComputersSection";
 export { RemoteAccessRows } from "./settings/RemoteAccessRows";
-export { ConnectedAgentsSection } from "./settings/ConnectedAgentsSection";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
   computerDevicesOf,

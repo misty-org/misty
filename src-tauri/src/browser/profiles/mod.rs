@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use storage::tabs::{
     document::ViewRecord,
-    local::{LocalKey, LocalStore},
-    secure_store,
+    local::LocalStore,
+    sealed,
 };
 use sha2::{Digest, Sha256};
 use tokio::sync::{RwLock, RwLockReadGuard};
@@ -71,21 +71,6 @@ fn set_aside(path: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-fn open_key(identity: &str, path: &std::path::Path) -> Result<LocalKey, String> {
-    match secure_store::local_records_key(identity)
-        .map_err(|_| "This device's key storage is unavailable.")?
-    {
-        Some(key) => Ok(key),
-        None => {
-            if fs::exists(path) {
-                set_aside(path)?;
-            }
-            secure_store::create_local_records_key(identity)
-                .map_err(|_| "This device's key storage is unavailable.".to_owned())
-        }
-    }
-}
-
 pub(crate) fn local_store() -> Result<Arc<Mutex<LocalStore>>, String> {
     let scope = app_windows::current_scope();
     let mut open = OPEN.lock().map_err(|_| "Local storage is unavailable.")?;
@@ -95,10 +80,17 @@ pub(crate) fn local_store() -> Result<Arc<Mutex<LocalStore>>, String> {
     let directory = account_dir(&scope)?;
     let path = directory.join("records.sqlite");
     let lock = lock_database(&path)?;
-    let key = open_key(&account_identity(&scope), &path)?;
-    let store = Arc::new(Mutex::new(
-        LocalStore::open(&path, &key).map_err(|_| "Local storage is unavailable.")?,
-    ));
+    let open_records =
+        || LocalStore::open(&path, || sealed::records_key(&account_identity(&scope)));
+    let records = match open_records() {
+        Err(storage::tabs::Error::Unlock) => {
+            set_aside(&path)?;
+            open_records()
+        }
+        opened => opened,
+    }
+    .map_err(|_| "Local storage is unavailable.")?;
+    let store = Arc::new(Mutex::new(records));
     *open = Some(OpenStore {
         scope,
         store: store.clone(),

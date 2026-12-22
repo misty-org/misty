@@ -1,7 +1,6 @@
 use storage::tabs::{
-    crypto::RecoveryScope,
     recovery::{RecoveryRecord, RecoveryStore},
-    secure_store,
+    sealed,
 };
 use ::files::fs;
 use serde::Serialize;
@@ -105,12 +104,6 @@ pub async fn browser_recovery_forget(
     tauri::async_runtime::spawn_blocking(move || {
         let _lifetime = lifetime;
         let deployment = recovery_deployment(&api_base, &account_id)?;
-        let scope = RecoveryScope {
-            deployment: deployment.clone(),
-            account_id: account_id.clone(),
-            id: "d32b3d14-d7b6-4d4c-a674-d36bb5aefb74".into(),
-        };
-        scope.validate().map_err(error)?;
         let current = client()
             .lock()
             .map_err(|_| "Workspace recovery is unavailable")?;
@@ -130,8 +123,7 @@ pub async fn browser_recovery_forget(
         } else {
             None
         };
-        remove_recovery_files(&directory)?;
-        secure_store::forget_workspace_recovery_root(&scope).map_err(error)
+        remove_recovery_files(&directory)
     })
     .await
     .map_err(|_| "Removing workspace recovery was interrupted")?
@@ -166,11 +158,6 @@ pub async fn browser_recovery_open(
                 pending: active.store.pending_keys().unwrap_or_default(),
             });
         }
-        let scope = RecoveryScope {
-            deployment: deployment.clone(),
-            account_id: account_id.clone(),
-            id: "d32b3d14-d7b6-4d4c-a674-d36bb5aefb74".into(),
-        };
         let directory = recovery_directory(&app, &deployment, &account_id)?;
         let mut builder = fs::DirBuilder::new();
         builder.recursive(true);
@@ -181,9 +168,8 @@ pub async fn browser_recovery_open(
             .map_err(|_| "Could not create workspace storage")?;
         let path = directory.join("recovery.sqlite");
         let lock = crate::browser::profiles::lock_database(&path)?;
-        let key =
-            secure_store::workspace_recovery_root(&scope, !fs::exists(&path)).map_err(error)?;
-        let store = RecoveryStore::open(&path, scope, key).map_err(error)?;
+        let store = RecoveryStore::open(&path, || sealed::recovery_key(&deployment, &account_id))
+            .map_err(error)?;
         let pending = store.pending_keys().unwrap_or_default();
         let id = uuid::Uuid::new_v4().to_string();
         *current = Some(Client {

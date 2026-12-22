@@ -1,11 +1,7 @@
-use crate::tabs::{
-    crypto::{RecoveryKey, RecoveryScope},
-    Error, Result,
-};
+use crate::tabs::{sealed::OldRecovery, Error, Result};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use zeroize::Zeroizing;
 
 pub(crate) const MAX_BYTES: usize = 16 << 20;
 const MAX_TOTAL_BYTES: u64 = 128 << 20;
@@ -24,8 +20,6 @@ pub struct RecoveryRecord {
 
 pub struct RecoveryStore {
     connection: Connection,
-    pub(crate) scope: RecoveryScope,
-    pub(crate) root: RecoveryKey,
     pub(crate) pending: PathBuf,
 }
 
@@ -40,13 +34,12 @@ pub(crate) fn validate_key(key: &str) -> Result<()> {
     }
     Ok(())
 }
-fn aad(key: &str, revision: u64) -> String {
-    format!("workspace-recovery:v1:{key}:{revision}")
-}
-
 impl RecoveryStore {
-    pub fn open(path: &Path, scope: RecoveryScope, root: RecoveryKey) -> Result<Self> {
-        scope.validate()?;
+    /// `old_key` is asked for only when an older version sealed this file.
+    pub fn open(
+        path: &Path,
+        old_key: impl FnOnce() -> Result<Option<OldRecovery>>,
+    ) -> Result<Self> {
         let mut options = std::fs::OpenOptions::new();
         options.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
@@ -55,51 +48,45 @@ impl RecoveryStore {
             options.mode(0o600);
         }
         options.open(path).map_err(|_| Error::Recovery)?;
-        let mut connection = Connection::open(path)?;
+        let connection = Connection::open(path)?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
-        connection.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
-          CREATE TABLE IF NOT EXISTS recovery_identity(singleton INTEGER PRIMARY KEY CHECK(singleton=1), proof TEXT NOT NULL);
-          CREATE TABLE IF NOT EXISTS recovery_records(record_key TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK(revision>0), envelope TEXT NOT NULL);")?;
-        let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let proof: Option<String> = tx
-            .query_row(
-                "SELECT proof FROM recovery_identity WHERE singleton=1",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if let Some(proof) = proof {
-            let bytes = root.open_local(
-                &scope,
-                &scope.id,
-                "workspace-recovery:identity:v1",
-                &serde_json::from_str(&proof)?,
-            )?;
-            if bytes.as_slice() != b"misty-workspace-recovery-v1" {
-                return Err(Error::Identity);
-            }
-        } else {
-            let proof = root.seal_local(
-                &scope,
-                &scope.id,
-                "workspace-recovery:identity:v1",
-                b"misty-workspace-recovery-v1",
-            )?;
-            tx.execute(
-                "INSERT INTO recovery_identity VALUES(1,?1)",
-                [serde_json::to_string(&proof)?],
-            )?;
-        }
-        tx.commit()?;
-        let pending = path.with_file_name("recovery-pending");
+        connection.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;")?;
         let mut store = Self {
             connection,
-            scope,
-            root,
-            pending,
+            pending: path.with_file_name("recovery-pending"),
         };
+        store.unseal(old_key)?;
+        store.connection.execute_batch("CREATE TABLE IF NOT EXISTS recovery_records(record_key TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK(revision>0), value TEXT NOT NULL);")?;
         let _ = store.replay_pending();
         Ok(store)
+    }
+
+    /// Saves what an older version sealed as plain records, once.
+    fn unseal(&mut self, old_key: impl FnOnce() -> Result<Option<OldRecovery>>) -> Result<()> {
+        if !crate::tabs::has_column(&self.connection, "recovery_records", "envelope")? {
+            return Ok(());
+        }
+        let old = old_key()?.ok_or(Error::Unlock)?;
+        let tx = self.connection.transaction()?;
+        let rows: Vec<(String, u64, String)> = tx
+            .prepare("SELECT record_key,revision,envelope FROM recovery_records")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<std::result::Result<_, _>>()?;
+        for (key, revision, envelope) in rows {
+            let value = old.open(&format!("workspace-recovery:v1:{key}:{revision}"), &envelope)?;
+            tx.execute(
+                "UPDATE recovery_records SET envelope=?2 WHERE record_key=?1",
+                params![key, value],
+            )?;
+        }
+        tx.execute_batch(
+            "ALTER TABLE recovery_records RENAME COLUMN envelope TO value;
+             DROP TABLE IF EXISTS recovery_identity;",
+        )?;
+        crate::tabs::recovery_pending::unseal_slots(&self.pending, &old)?;
+        tx.commit()?;
+        old.key.forget();
+        Ok(())
     }
 
     pub(crate) fn read_saved(&self, key: &str) -> Result<Option<RecoveryRecord>> {
@@ -107,24 +94,17 @@ impl RecoveryStore {
         let row: Option<(u64, String)> = self
             .connection
             .query_row(
-                "SELECT revision,envelope FROM recovery_records WHERE record_key=?1",
+                "SELECT revision,value FROM recovery_records WHERE record_key=?1",
                 [key],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        let Some((revision, envelope)) = row else {
+        let Some((revision, value)) = row else {
             return Ok(None);
         };
-        if revision > MAX_REVISION || envelope.len() > MAX_BYTES * 2 {
+        if revision > MAX_REVISION || value.len() > MAX_BYTES {
             return Err(Error::TooLarge);
         }
-        let raw = self.root.open_local(
-            &self.scope,
-            &self.scope.id,
-            &aad(key, revision),
-            &serde_json::from_str(&envelope)?,
-        )?;
-        let value = String::from_utf8(raw.to_vec()).map_err(|_| Error::Invalid)?;
         Ok(Some(RecoveryRecord {
             revision,
             value,
@@ -156,13 +136,6 @@ impl RecoveryStore {
             .checked_add(1)
             .filter(|v| *v <= MAX_REVISION)
             .ok_or(Error::TooLarge)?;
-        let raw = Zeroizing::new(value.as_bytes().to_vec());
-        let encrypted = serde_json::to_string(&self.root.seal_local(
-            &self.scope,
-            &self.scope.id,
-            &aad(key, revision),
-            &raw,
-        )?)?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -183,11 +156,11 @@ impl RecoveryStore {
                 [keep],
             )?;
         }
-        let (count, bytes): (u64, u64) = tx.query_row("SELECT count(*),coalesce(sum(length(envelope)),0) FROM recovery_records WHERE record_key<>?1", [key], |r| Ok((r.get(0)?,r.get(1)?)))?;
-        if count >= MAX_RECORDS || bytes + encrypted.len() as u64 > MAX_TOTAL_BYTES {
+        let (count, bytes): (u64, u64) = tx.query_row("SELECT count(*),coalesce(sum(length(CAST(value AS BLOB))),0) FROM recovery_records WHERE record_key<>?1", [key], |r| Ok((r.get(0)?,r.get(1)?)))?;
+        if count >= MAX_RECORDS || bytes + value.len() as u64 > MAX_TOTAL_BYTES {
             return Err(Error::TooLarge);
         }
-        tx.execute("INSERT INTO recovery_records VALUES(?1,?2,?3) ON CONFLICT(record_key) DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope", params![key,revision,encrypted])?;
+        tx.execute("INSERT INTO recovery_records VALUES(?1,?2,?3) ON CONFLICT(record_key) DO UPDATE SET revision=excluded.revision,value=excluded.value", params![key,revision,value])?;
         tx.commit()?;
         Ok(RecoveryRecord {
             revision,

@@ -1,23 +1,12 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
-use storage::tabs::{
-    crypto::{RecoveryKey, RecoveryScope},
-    recovery::RecoveryStore,
-};
-
-fn scope() -> RecoveryScope {
-    RecoveryScope {
-        deployment: "https://example.test".into(),
-        account_id: "owner".into(),
-        id: "d32b3d14-d7b6-4d4c-a674-d36bb5aefb74".into(),
-    }
-}
+use storage::tabs::recovery::RecoveryStore;
 
 #[test]
-fn recovery_encrypts_database_and_wal_and_skips_unchanged_writes() {
+fn unchanged_writes_are_skipped_and_failed_ones_wait() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recovery.sqlite");
-    let mut store = RecoveryStore::open(&path, scope(), RecoveryKey::generate()).unwrap();
+    let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     let secret = "private-workspace-url-and-title-0123456789";
     assert_eq!(store.write("workspace", 0, secret).unwrap().revision, 1);
     let db = rusqlite::Connection::open(&path).unwrap();
@@ -28,27 +17,18 @@ fn recovery_encrypts_database_and_wal_and_skips_unchanged_writes() {
     assert!(waiting.pending);
     assert_eq!(waiting.revision, 1);
     assert_eq!(store.read("workspace").unwrap().unwrap().value, "new value");
-    for name in ["recovery.sqlite", "recovery.sqlite-wal"] {
-        if let Ok(bytes) = std::fs::read(dir.path().join(name)) {
-            assert!(!bytes.windows(secret.len()).any(|v| v == secret.as_bytes()));
-        }
-    }
 }
 
 #[test]
-fn restart_requires_same_key_and_account_and_retries_lost_ack() {
+fn a_repeated_write_after_a_restart_is_accepted_and_a_stale_one_is_not() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recovery.sqlite");
-    let s = scope();
-    let root = RecoveryKey::generate();
-    let mut store = RecoveryStore::open(&path, s.clone(), root.duplicate()).unwrap();
+    let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     store.write("workspace", 0, "first").unwrap();
+    store.write("archive:original", 0, "raw").unwrap();
+    assert!(store.write("archive:original", 1, "replacement").is_err());
     drop(store);
-    assert!(RecoveryStore::open(&path, s.clone(), RecoveryKey::generate()).is_err());
-    let mut other = s.clone();
-    other.account_id = "other-account".into();
-    assert!(RecoveryStore::open(&path, other, root.duplicate()).is_err());
-    let mut store = RecoveryStore::open(&path, s.clone(), root.duplicate()).unwrap();
+    let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     assert_eq!(store.write("workspace", 0, "first").unwrap().revision, 1);
     store.write("workspace", 1, "second").unwrap();
     assert!(store.write("workspace", 0, "stale").is_err());
@@ -56,29 +36,10 @@ fn restart_requires_same_key_and_account_and_retries_lost_ack() {
 }
 
 #[test]
-fn ciphertext_cannot_be_moved_between_records_or_revisions_and_archives_are_immutable() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("recovery.sqlite");
-    let mut store = RecoveryStore::open(&path, scope(), RecoveryKey::generate()).unwrap();
-    store.write("workspace", 0, "private").unwrap();
-    store.write("archive:original", 0, "legacy raw").unwrap();
-    assert!(store.write("archive:original", 1, "replacement").is_err());
-    let db = rusqlite::Connection::open(&path).unwrap();
-    db.execute("INSERT INTO recovery_records SELECT 'other',revision,envelope FROM recovery_records WHERE record_key='workspace'", []).unwrap();
-    assert!(store.read("other").is_err());
-    db.execute(
-        "UPDATE recovery_records SET revision=revision+1 WHERE record_key='workspace'",
-        [],
-    )
-    .unwrap();
-    assert!(store.read("workspace").is_err());
-}
-
-#[test]
 fn old_archives_are_retired_so_saving_never_stops_at_the_record_cap() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recovery.sqlite");
-    let mut store = RecoveryStore::open(&path, scope(), RecoveryKey::generate()).unwrap();
+    let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     store.write("workspace", 0, "first").unwrap();
     for n in 0..300 {
         store
@@ -118,10 +79,10 @@ fn slots(dir: &std::path::Path) -> usize {
 }
 
 #[test]
-fn failed_saves_wait_in_one_encrypted_slot_per_key_and_replay_once() {
+fn failed_saves_wait_in_one_slot_per_key_and_replay_once() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recovery.sqlite");
-    let mut store = RecoveryStore::open(&path, scope(), RecoveryKey::generate()).unwrap();
+    let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     store.write("workspace", 0, "first").unwrap();
     failing_inserts(&path, true);
     let secret = "pending-private-url-0123456789";
@@ -132,12 +93,6 @@ fn failed_saves_wait_in_one_encrypted_slot_per_key_and_replay_once() {
     }
     assert_eq!(slots(dir.path()), 1);
     assert_eq!(store.pending_keys().unwrap(), vec!["workspace".to_string()]);
-    let bytes = std::fs::read_dir(dir.path().join("recovery-pending"))
-        .unwrap()
-        .map(|e| std::fs::read(e.unwrap().path()).unwrap())
-        .next()
-        .unwrap();
-    assert!(!bytes.windows(secret.len()).any(|v| v == secret.as_bytes()));
     let read = store.read("workspace").unwrap().unwrap();
     assert!(read.pending);
     assert_eq!((read.revision, read.value.as_str()), (1, secret));
@@ -153,14 +108,13 @@ fn failed_saves_wait_in_one_encrypted_slot_per_key_and_replay_once() {
 fn pending_saves_replay_when_the_store_reopens() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recovery.sqlite");
-    let root = RecoveryKey::generate();
-    let mut store = RecoveryStore::open(&path, scope(), root.duplicate()).unwrap();
+    let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     store.write("workspace", 0, "saved").unwrap();
     failing_inserts(&path, true);
     assert!(store.write("workspace", 1, "waiting").unwrap().pending);
     drop(store);
     failing_inserts(&path, false);
-    let store = RecoveryStore::open(&path, scope(), root).unwrap();
+    let store = RecoveryStore::open(&path, || Ok(None)).unwrap();
     let read = store.read("workspace").unwrap().unwrap();
     assert_eq!(
         (read.revision, read.value.as_str(), read.pending),

@@ -1,22 +1,18 @@
 use crate::tabs::{
+    sealed::OldRecovery,
     recovery::{validate_key, RecoveryRecord, RecoveryStore, MAX_BYTES},
     Error, Result,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{fs, io::Write, path::PathBuf};
-use zeroize::Zeroizing;
+use std::{fs, io::Write, path::{Path, PathBuf}};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Slot {
     key: String,
     base: u64,
-    envelope: serde_json::Value,
-}
-
-fn aad(key: &str, base: u64) -> String {
-    format!("workspace-recovery:pending:v1:{key}:{base}")
+    value: String,
 }
 
 fn retryable(error: &Error) -> bool {
@@ -68,7 +64,7 @@ impl RecoveryStore {
 
     pub fn pending_keys(&self) -> Result<Vec<String>> {
         let mut keys = Vec::new();
-        for path in self.slot_paths()? {
+        for path in slot_paths(&self.pending)? {
             if let Some(slot) = read_slot(&path)? {
                 keys.push(slot.key);
             }
@@ -78,11 +74,12 @@ impl RecoveryStore {
     }
 
     pub(crate) fn replay_pending(&mut self) -> Result<()> {
-        for path in self.slot_paths()? {
+        for path in slot_paths(&self.pending)? {
             let Some(slot) = read_slot(&path)? else {
                 continue;
             };
-            let value = self.open_slot(&slot)?;
+            validate_key(&slot.key)?;
+            let value = slot.value;
             let saved = self.read_saved(&slot.key)?;
             let revision = saved.as_ref().map_or(0, |r| r.revision);
             let landed = saved.as_ref().is_some_and(|r| r.value == value);
@@ -100,90 +97,92 @@ impl RecoveryStore {
     }
 
     fn pending_slot(&self, key: &str) -> Result<Option<(u64, String)>> {
-        let Some(slot) = read_slot(&self.slot_path(key))? else {
+        let Some(slot) = read_slot(&slot_path(&self.pending, key))? else {
             return Ok(None);
         };
         if slot.key != key {
             return Err(Error::Identity);
         }
-        Ok(Some((slot.base, self.open_slot(&slot)?)))
-    }
-
-    fn open_slot(&self, slot: &Slot) -> Result<String> {
-        validate_key(&slot.key)?;
-        let raw = self.root.open_local(
-            &self.scope,
-            &self.scope.id,
-            &aad(&slot.key, slot.base),
-            &serde_json::from_value(slot.envelope.clone())?,
-        )?;
-        String::from_utf8(raw.to_vec()).map_err(|_| Error::Invalid)
+        Ok(Some((slot.base, slot.value)))
     }
 
     fn save_slot(&self, key: &str, base: u64, value: &str) -> Result<()> {
-        let raw = Zeroizing::new(value.as_bytes().to_vec());
-        let envelope = serde_json::to_value(self.root.seal_local(
-            &self.scope,
-            &self.scope.id,
-            &aad(key, base),
-            &raw,
-        )?)?;
-        let slot = serde_json::to_vec(&Slot {
-            key: key.into(),
-            base,
-            envelope,
-        })?;
-        let mut builder = fs::DirBuilder::new();
-        builder.recursive(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
-        builder.create(&self.pending).map_err(|_| Error::Recovery)?;
-        let path = self.slot_path(key);
-        let partial = path.with_extension("partial");
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(&partial).map_err(|_| Error::Recovery)?;
-        file.write_all(&slot).map_err(|_| Error::Recovery)?;
-        file.sync_all().map_err(|_| Error::Recovery)?;
-        fs::rename(&partial, &path).map_err(|_| Error::Recovery)
+        save(&self.pending, key, base, value)
     }
 
     fn remove_slot(&self, key: &str) -> Result<()> {
-        remove(&self.slot_path(key))
-    }
-
-    fn slot_path(&self, key: &str) -> PathBuf {
-        let digest = Sha256::digest(key.as_bytes());
-        let name: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-        self.pending.join(format!("{name}.slot"))
-    }
-
-    fn slot_paths(&self) -> Result<Vec<PathBuf>> {
-        let entries = match fs::read_dir(&self.pending) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(_) => return Err(Error::Recovery),
-        };
-        let mut paths = Vec::new();
-        for entry in entries.take(1024) {
-            let path = entry.map_err(|_| Error::Recovery)?.path();
-            if path.extension().is_some_and(|ext| ext == "slot") {
-                paths.push(path);
-            }
-        }
-        Ok(paths)
+        remove(&slot_path(&self.pending, key))
     }
 }
 
-fn read_slot(path: &std::path::Path) -> Result<Option<Slot>> {
+fn save(pending: &Path, key: &str, base: u64, value: &str) -> Result<()> {
+    let slot = serde_json::to_vec(&Slot {
+        key: key.into(),
+        base,
+        value: value.into(),
+    })?;
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(pending).map_err(|_| Error::Recovery)?;
+    let path = slot_path(pending, key);
+    let partial = path.with_extension("partial");
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&partial).map_err(|_| Error::Recovery)?;
+    file.write_all(&slot).map_err(|_| Error::Recovery)?;
+    file.sync_all().map_err(|_| Error::Recovery)?;
+    fs::rename(&partial, &path).map_err(|_| Error::Recovery)
+}
+
+fn slot_path(pending: &Path, key: &str) -> PathBuf {
+    pending.join(format!("{}.slot", hex::encode(Sha256::digest(key.as_bytes()))))
+}
+
+fn slot_paths(pending: &Path) -> Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(pending) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err(Error::Recovery),
+    };
+    let mut paths = Vec::new();
+    for entry in entries.take(1024) {
+        let path = entry.map_err(|_| Error::Recovery)?.path();
+        if path.extension().is_some_and(|ext| ext == "slot") {
+            paths.push(path);
+        }
+    }
+    Ok(paths)
+}
+
+pub(crate) fn unseal_slots(pending: &Path, old: &OldRecovery) -> Result<()> {
+    #[derive(Deserialize)]
+    struct Sealed {
+        key: String,
+        base: u64,
+        envelope: serde_json::Value,
+    }
+    for path in slot_paths(pending)? {
+        let bytes = fs::read(&path).map_err(|_| Error::Recovery)?;
+        // A slot already converted by an interrupted run is plain.
+        if let Ok(Sealed { key, base, envelope }) = serde_json::from_slice(&bytes) {
+            let record = format!("workspace-recovery:pending:v1:{key}:{base}");
+            save(pending, &key, base, &old.open(&record, &envelope.to_string())?)?;
+        }
+    }
+    Ok(())
+}
+
+fn read_slot(path: &Path) -> Result<Option<Slot>> {
     match fs::metadata(path) {
         Ok(meta) if meta.len() > (MAX_BYTES * 2) as u64 => return Err(Error::TooLarge),
         Ok(_) => {}
@@ -194,7 +193,7 @@ fn read_slot(path: &std::path::Path) -> Result<Option<Slot>> {
     Ok(Some(serde_json::from_slice(&bytes)?))
 }
 
-fn remove(path: &std::path::Path) -> Result<()> {
+fn remove(path: &Path) -> Result<()> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -205,18 +204,12 @@ fn remove(path: &std::path::Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tabs::crypto::{RecoveryKey, RecoveryScope};
 
     #[test]
     fn a_slot_behind_the_database_is_dropped_not_replayed() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("recovery.sqlite");
-        let scope = RecoveryScope {
-            deployment: "https://example.test".into(),
-            account_id: "owner".into(),
-            id: "d32b3d14-d7b6-4d4c-a674-d36bb5aefb74".into(),
-        };
-        let mut store = RecoveryStore::open(&path, scope, RecoveryKey::generate()).unwrap();
+        let mut store = RecoveryStore::open(&path, || Ok(None)).unwrap();
         store.write("workspace", 0, "first").unwrap();
         store.save_slot("workspace", 1, "older pending").unwrap();
         store.write_saved("workspace", 1, "newer").unwrap();

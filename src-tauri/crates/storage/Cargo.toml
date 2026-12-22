@@ -22,14 +22,12 @@ libc = "0.2"
 zeroize = "1"
 chacha20poly1305 = "0.10"
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
-aes-gcm = { version = "0.10", features = ["zeroize"] }
+aes-gcm = "0.10"
 base64 = "0.22"
 hkdf = "0.12"
-rand = "0.10"
 sha2 = "0.10"
 thiserror = "2"
 url = "2"
-uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 ctor = "0.8"

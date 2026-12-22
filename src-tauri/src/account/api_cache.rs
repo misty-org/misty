@@ -5,27 +5,17 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use aes_gcm::{
-    aead::{Aead, Payload},
-    Aes256Gcm, KeyInit, Nonce,
-};
-use rand::Rng;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use tauri::State;
 
-use crate::account::credential_store;
 use crate::app::runtime::MistyRuntime;
 
-const KEY_SERVICE: &str = "com.mistysys.desktop";
-const KEY_ACCOUNT: &str = "api-cache/key";
 const MAX_BYTES: i64 = 128 * 1024 * 1024;
 const MAX_ENTRY_BYTES: usize = 8 * 1024 * 1024;
-const NONCE_LEN: usize = 12;
 
 struct Cache {
     connection: Connection,
-    cipher: Aes256Gcm,
     total_bytes: i64,
 }
 
@@ -45,24 +35,13 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-fn cipher() -> Result<Aes256Gcm, String> {
-    let stored = credential_store::load(KEY_SERVICE, KEY_ACCOUNT).map_err(|e| e.to_string())?;
-    let key = match stored.and_then(|hex_key| hex::decode(hex_key).ok()) {
-        Some(bytes) if bytes.len() == 32 => bytes,
-        _ => {
-            let mut bytes = vec![0u8; 32];
-            rand::rng().fill_bytes(&mut bytes);
-            credential_store::store(KEY_SERVICE, KEY_ACCOUNT, &hex::encode(&bytes))
-                .map_err(|e| e.to_string())?;
-            bytes
-        }
-    };
-    Aes256Gcm::new_from_slice(&key).map_err(|e| e.to_string())
-}
-
 fn open(dir: PathBuf) -> Result<Cache, String> {
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join("cache.sqlite");
+    // An older version's sealed cache; everything in it can be fetched again.
+    for old in ["cache.sqlite", "cache.sqlite-wal", "cache.sqlite-shm"] {
+        let _ = fs::remove_file(dir.join(old));
+    }
+    let path = dir.join("responses.sqlite");
     let connection = fs::open_sqlite(&path).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
@@ -75,7 +54,7 @@ fn open(dir: PathBuf) -> Result<Cache, String> {
              CREATE TABLE IF NOT EXISTS entries(
                account TEXT NOT NULL,
                key TEXT NOT NULL,
-               body BLOB NOT NULL,
+               body TEXT NOT NULL,
                fetched_at INTEGER NOT NULL,
                size INTEGER NOT NULL,
                PRIMARY KEY(account, key)
@@ -90,7 +69,6 @@ fn open(dir: PathBuf) -> Result<Cache, String> {
         .unwrap_or(0);
     Ok(Cache {
         connection,
-        cipher: cipher()?,
         total_bytes,
     })
 }
@@ -109,58 +87,27 @@ fn with_cache<T>(
     work(guard.as_mut().expect("opened above"))
 }
 
-fn aad(account: &str, key: &str) -> Vec<u8> {
-    format!("{account}\n{key}").into_bytes()
-}
-
 fn get(cache: &Cache, account: &str, key: &str) -> Result<Option<APICacheHit>, String> {
-    let row: Option<(Vec<u8>, i64)> = cache
+    Ok(cache
         .connection
         .query_row(
             "SELECT body, fetched_at FROM entries WHERE account=?1 AND key=?2",
             params![account, key],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| {
+                Ok(APICacheHit {
+                    body: row.get(0)?,
+                    fetched_at: row.get(1)?,
+                })
+            },
         )
-        .ok();
-    let Some((sealed, fetched_at)) = row else {
-        return Ok(None);
-    };
-    if sealed.len() <= NONCE_LEN {
-        return Ok(None);
-    }
-    let (nonce, ciphertext) = sealed.split_at(NONCE_LEN);
-    let opened = cache.cipher.decrypt(
-        Nonce::from_slice(nonce),
-        Payload {
-            msg: ciphertext,
-            aad: &aad(account, key),
-        },
-    );
-    Ok(opened
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .map(|body| APICacheHit { body, fetched_at }))
+        .ok())
 }
 
 fn put(cache: &mut Cache, account: &str, key: &str, body: &str) -> Result<(), String> {
     if body.len() > MAX_ENTRY_BYTES {
         return Ok(());
     }
-    let mut nonce = [0u8; NONCE_LEN];
-    rand::rng().fill_bytes(&mut nonce);
-    let sealed = cache
-        .cipher
-        .encrypt(
-            Nonce::from_slice(&nonce),
-            Payload {
-                msg: body.as_bytes(),
-                aad: &aad(account, key),
-            },
-        )
-        .map_err(|_| "The cache entry could not be sealed".to_string())?;
-    let mut stored = nonce.to_vec();
-    stored.extend_from_slice(&sealed);
-    let size = stored.len() as i64;
+    let size = body.len() as i64;
     let previous_size: i64 = cache
         .connection
         .query_row(
@@ -174,7 +121,7 @@ fn put(cache: &mut Cache, account: &str, key: &str, body: &str) -> Result<(), St
         .execute(
             "INSERT INTO entries(account, key, body, fetched_at, size) VALUES(?1,?2,?3,?4,?5)
              ON CONFLICT(account, key) DO UPDATE SET body=?3, fetched_at=?4, size=?5",
-            params![account, key, stored, now_ms(), size],
+            params![account, key, body, now_ms(), size],
         )
         .map_err(|e| e.to_string())?;
     cache.total_bytes = (cache.total_bytes - previous_size + size).max(0);
@@ -333,13 +280,12 @@ mod tests {
         let connection = Connection::open_in_memory().unwrap();
         connection
             .execute_batch(
-                "CREATE TABLE entries(account TEXT NOT NULL, key TEXT NOT NULL, body BLOB NOT NULL,
+                "CREATE TABLE entries(account TEXT NOT NULL, key TEXT NOT NULL, body TEXT NOT NULL,
                  fetched_at INTEGER NOT NULL, size INTEGER NOT NULL, PRIMARY KEY(account, key));",
             )
             .unwrap();
         Cache {
             connection,
-            cipher: Aes256Gcm::new_from_slice(&[7u8; 32]).unwrap(),
             total_bytes: 0,
         }
     }
@@ -353,16 +299,5 @@ mod tests {
             "{\"spaces\":[]}"
         );
         assert!(get(&cache, "b", "/spaces").unwrap().is_none());
-    }
-
-    #[test]
-    fn a_body_moved_to_another_key_does_not_open() {
-        let mut cache = test_cache();
-        put(&mut cache, "a", "/one", "secret").unwrap();
-        cache
-            .connection
-            .execute("UPDATE entries SET key='/two' WHERE key='/one'", [])
-            .unwrap();
-        assert!(get(&cache, "a", "/two").unwrap().is_none());
     }
 }

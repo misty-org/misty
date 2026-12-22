@@ -59,7 +59,6 @@ dependencies = [
  "ctr",
  "ghash",
  "subtle",
- "zeroize",
 ]
 
 [[package]]
@@ -9737,7 +9736,6 @@ dependencies = [
  "hkdf",
  "keyring",
  "libc",
- "rand 0.10.2",
  "rusqlite",
  "serde",
  "serde_json",
@@ -9745,7 +9743,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "url",
- "uuid",
  "windows-sys 0.59.0",
  "zeroize",
 ]
