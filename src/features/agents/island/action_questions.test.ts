@@ -1,4 +1,3 @@
-import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -34,11 +33,8 @@ const {
   actionQuestionText,
   actionQuestionVerb,
   answerActionQuestion,
-  dockQuestionsFor,
   listenForActionQuestions,
   useActionQuestions,
-  useDockedQuestionAgents,
-  useIslandQuestions,
 } = await import("./action_questions");
 type Question = Parameters<typeof actionQuestionText>[0];
 
@@ -57,7 +53,6 @@ const question = (over: Partial<Question> = {}): Question => ({
 
 beforeEach(() => {
   useActionQuestions.setState({ items: [] });
-  useDockedQuestionAgents.setState({ counts: {} });
   mocks.invoke.mockClear();
   mocks.remember.mockClear();
 });
@@ -78,21 +73,6 @@ describe("action questions", () => {
     expect(mocks.attention).toHaveBeenCalled();
     mocks.listeners.get("misty://agent-action-confirm-closed")!({ payload: { id: "q1" } });
     expect(useActionQuestions.getState().items.map((item) => item.id)).toEqual(["q2"]);
-  });
-
-  it("leaves a question out of the island while its agent's chat shows it", () => {
-    useActionQuestions.setState({ items: [question(), question({ id: "q2", agentId: "a2" })] });
-    const { result } = renderHook(() => useIslandQuestions());
-    expect(result.current.map((item) => item.id)).toEqual(["q1", "q2"]);
-    let undock = () => undefined as void;
-    act(() => {
-      undock = dockQuestionsFor("a1");
-      dockQuestionsFor("a1")();
-    });
-    expect(result.current.map((item) => item.id)).toEqual(["q2"]);
-    act(() => undock());
-    expect(result.current.map((item) => item.id)).toEqual(["q1", "q2"]);
-    expect(useDockedQuestionAgents.getState().counts).toEqual({});
   });
 
   it("remembers the site when allowed always, then answers native", async () => {

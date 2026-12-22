@@ -15,7 +15,6 @@ export function useChannelCreation(spaceId: string) {
   const manage = live && spaceCan(space, "channels.manage");
   return {
     manage,
-    single: live && spaceCan(space, "channels.create_single"),
     direct: live && spaceCan(space, "direct.start"),
   };
 }

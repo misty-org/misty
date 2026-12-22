@@ -11,7 +11,7 @@ vi.mock("./client/session", () => ({
   readAPIAuthToken: async () => "",
   readAPISessionGeneration: () => mocks.generation,
 }));
-import { observeAccountChanges, subscribeAccountEvents } from "./account_events";
+import { subscribeAccountEvents } from "./account_events";
 
 const stops: Array<() => void> = [];
 afterEach(async () => {
@@ -78,32 +78,6 @@ it("honors Retry-After before attempting another connection", async () => {
   mocks.http.mockResolvedValue(new Response("expired", { status: 401 }));
   await vi.advanceTimersByTimeAsync(1);
   expect(mocks.http).toHaveBeenCalledTimes(2);
-});
-
-it("coalesces bursts and reconciles again when a notification arrives during a snapshot", async () => {
-  vi.useFakeTimers();
-  const push = liveStream();
-  let finish!: () => void;
-  const refresh = vi
-    .fn()
-    .mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    )
-    .mockResolvedValue(undefined);
-  stops.push(observeAccountChanges("snapshots", ["runs"], refresh));
-  await vi.advanceTimersByTimeAsync(250);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  push('data: {"topic":"runs","id":"1"}\n\ndata: {"topic":"runs","id":"2"}\n\n');
-  await vi.advanceTimersByTimeAsync(500);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  finish();
-  await vi.advanceTimersByTimeAsync(250);
-  expect(refresh).toHaveBeenCalledTimes(2);
-  await vi.advanceTimersByTimeAsync(60_000);
-  expect(refresh).toHaveBeenCalledTimes(2);
 });
 
 it("hands the shared stream to a waiting window when its leader closes", async () => {

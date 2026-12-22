@@ -1,4 +1,4 @@
-import { Folder, Smartphone } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiSessionInvalidEvent, readAPISessionGeneration } from "@/api/client/session";
@@ -8,35 +8,38 @@ import {
   agentAccountId,
   EnginesStep,
   useAgentAccountId,
-  usePersonalAgentsStore,
   type EngineSetupState,
 } from "@/features/agents";
-import { useProfileWindowStore, useSpaceWindowStore } from "@/features/app-windows";
 import {
-  giveSelectedFolders,
-  setupAgents,
-  setupOwner,
-  type SetupRecipient,
-  type FolderApproval,
-} from "./folder_access";
-import { SetupSessionImport } from "./SetupSessionImport";
+  currentProfile,
+  currentWindowId,
+  spaceWindow,
+  useProfileWindowStore,
+  useSpaceWindowStore,
+} from "@/features/app-windows";
 import type { EngineId } from "@/features/engine-config/channels";
-import { disk, type RecentFolder } from "@/features/files";
 import { inviteToken, useSpacesStore } from "@/features/spaces";
 import {
   Button,
-  Checkbox,
   FieldError,
   Input,
   PaneLoading,
   RowGroupLabel,
   RowGroupSection,
   RowGroupStack,
-  SetupFolderAccess,
   StepPage,
   Surface,
   Text,
 } from "@misty/ui";
+
+const setupOwner = () =>
+  JSON.stringify([
+    agentAccountId(),
+    readAPISessionGeneration(),
+    currentProfile().id,
+    currentWindowId(),
+    spaceWindow().key,
+  ]);
 
 export function SetupPage() {
   const account = useAgentAccountId();
@@ -106,21 +109,10 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
     });
   }, []);
 
-  const [scanningFolders, setScanningFolders] = useState(false);
-  const [foldersScanned, setFoldersScanned] = useState(false);
-  const [scanError, setScanError] = useState(false);
-  const [folders, setFolders] = useState<RecentFolder[]>([]);
-  const [selectedFolders, setSelectedFolders] = useState<string[]>([]);
-  const [recipients, setRecipients] = useState<SetupRecipient[]>();
-  const [failed, setFailed] = useState<FolderApproval[]>([]);
   const [created, setCreated] = useState("");
   const [owner] = useState(setupOwner);
   const live = useRef(false);
   const lock = useRef(false);
-  const engines = useRef(ready);
-  useLayoutEffect(() => {
-    engines.current = ready;
-  }, [ready]);
   useLayoutEffect(() => {
     live.current = true;
     return () => {
@@ -135,33 +127,6 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
   };
   const [finishing, setFinishing] = useState(false);
 
-  const scanFolders = async () => {
-    if (scanningFolders || lock.current || !current()) return;
-    setScanningFolders(true);
-    setScanError(false);
-    setSelectedFolders([]);
-    try {
-      const found = await disk.recentFolders();
-      if (!current()) return;
-      setFolders(found);
-      setFoldersScanned(true);
-    } catch {
-      if (!current()) return;
-      setFolders([]);
-      setScanError(true);
-      setFoldersScanned(true);
-    } finally {
-      setScanningFolders(false);
-    }
-  };
-
-  const toggleFolder = (path: string) => {
-    if (lock.current || recipients || !current()) return;
-    setSelectedFolders((current) =>
-      current.includes(path) ? current.filter((item) => item !== path) : [...current, path],
-    );
-  };
-
   const joinWithInvite = () => {
     const token = inviteToken(inviteLink);
     if (!token) {
@@ -175,60 +140,30 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
   const canFinish =
     ready.length > 0 && (!asksSpace || !!created || (needsSpaceName && Boolean(spaceName.trim())));
 
-  const complete = (destination?: string) => {
+  const complete = () => {
     if (!current()) return;
     const setup = useSetupStore.getState();
     if (!setup.welcomed) setup.askTabSide();
     setup.finishWelcome();
-    navigate(destination ?? from ?? routes.agents, { replace: true });
+    navigate(from ?? routes.agents, { replace: true });
   };
 
-  const finish = async (skip = false) => {
+  const finish = async () => {
     if (!canFinish || lock.current || !current()) return;
     lock.current = true;
     setFinishing(true);
     setSpaceError("");
     try {
-      let space = created;
       if (asksSpace && !created) {
         const result = await createSpace({ name: spaceName.trim() });
         if (!current()) return;
-        space = result.space.id;
-        setCreated(space);
+        setCreated(result.space.id);
       }
-      const agents = usePersonalAgentsStore.getState();
-      const loaded = await agents.load(agentAccountId()).then(
-        () => true,
-        () => false,
-      );
-      if (!current()) return;
-      const readyAgents = loaded ? setupAgents(engines.current, space) : [];
-      if (readyAgents[0]) {
-        usePersonalAgentsStore.getState().select("global", readyAgents[0].id);
-      }
-      if (!skip && selectedFolders.length) setRecipients(readyAgents);
-      else complete();
+      complete();
     } catch (cause) {
       setSpaceError(
         cause instanceof Error ? cause.message : "The Space couldn't be made. Try again.",
       );
-    } finally {
-      lock.current = false;
-      if (live.current) setFinishing(false);
-    }
-  };
-
-  const grant = async (requests: FolderApproval[]) => {
-    if (!requests.length || lock.current || !current()) return;
-    lock.current = true;
-    setFinishing(true);
-    try {
-      const remaining = await giveSelectedFolders(requests, current, () =>
-        setupAgents(engines.current, created),
-      );
-      if (!current()) return;
-      if (remaining.length) setFailed(remaining);
-      else complete();
     } finally {
       lock.current = false;
       if (live.current) setFinishing(false);
@@ -243,28 +178,9 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
       current={0}
       title="Welcome to Misty"
       actions={
-        <>
-          {!!selectedFolders.length && (
-            <Button
-              variant="quiet"
-              disabled={!canFinish || finishing}
-              onClick={() => void finish(true)}
-            >
-              Skip folders
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            disabled={!canFinish || finishing}
-            onClick={() => void finish()}
-          >
-            {selectedFolders.length
-              ? needsSpaceName
-                ? "Create Space and review"
-                : "Review folder access"
-              : "Done"}
-          </Button>
-        </>
+        <Button variant="primary" disabled={!canFinish || finishing} onClick={() => void finish()}>
+          Done
+        </Button>
       }
     >
       <RowGroupStack>
@@ -332,136 +248,6 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
           <RowGroupLabel title="Engines" />
           <EnginesStep onState={onEngineState} />
         </section>
-
-        <RowGroupSection title="Folders">
-          {!foldersScanned ? (
-            <Surface tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">
-              <Text bare tone="muted" className="flex shrink-0">
-                <Folder aria-hidden="true" />
-              </Text>
-              <Text
-                bare
-                size="control"
-                weight="medium"
-                tone="bright"
-                full
-                wrap
-                className="min-w-0 flex-1"
-              >
-                Find recent folders. You choose which agents get access.
-              </Text>
-              <Button disabled={scanningFolders} onClick={() => void scanFolders()}>
-                Find folders
-              </Button>
-            </Surface>
-          ) : folders.length === 0 ? (
-            <Surface tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">
-              <Text bare tone="muted" className="flex shrink-0">
-                <Folder aria-hidden="true" />
-              </Text>
-              <Text bare size="control" tone="muted" full className="min-w-0 flex-1">
-                {scanError ? "Couldn’t find recent folders." : "No recent folders found"}
-              </Text>
-              <Button disabled={scanningFolders} onClick={() => void scanFolders()}>
-                Try again
-              </Button>
-            </Surface>
-          ) : (
-            <>
-              <Surface
-                tone="none"
-                radius="lg"
-                className="flex min-h-12 items-center gap-3 px-4 py-2"
-              >
-                <Text
-                  bare
-                  size="control"
-                  weight="medium"
-                  tone="bright"
-                  full
-                  className="min-w-0 flex-1"
-                >
-                  {selectedFolders.length} selected
-                </Text>
-                <Button
-                  variant="quiet"
-                  disabled={finishing}
-                  onClick={() => {
-                    setFoldersScanned(false);
-                    setFolders([]);
-                    setSelectedFolders([]);
-                  }}
-                >
-                  Clear
-                </Button>
-              </Surface>
-              {folders.map((folder) => {
-                const checked = selectedFolders.includes(folder.path);
-                return (
-                  <Surface
-                    key={folder.path}
-                    tone="none"
-                    radius="lg"
-                    wash="card"
-                    className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2"
-                    onClick={() => toggleFolder(folder.path)}
-                  >
-                    <Checkbox
-                      checked={checked}
-                      aria-label={folder.name}
-                      onCheckedChange={() => toggleFolder(folder.path)}
-                      onClick={(event) => event.stopPropagation()}
-                    />
-                    <Text
-                      bare
-                      size="control"
-                      weight="medium"
-                      tone="bright"
-                      full
-                      className="min-w-0 flex-1"
-                    >
-                      {folder.name}
-                    </Text>
-                    <Text bare size="meta" tone="muted" className="max-w-44 shrink-0">
-                      {folder.path}
-                    </Text>
-                  </Surface>
-                );
-              })}
-            </>
-          )}
-        </RowGroupSection>
-        {recipients && (
-          <SetupFolderAccess
-            folders={selectedFolders}
-            agents={recipients}
-            busy={finishing}
-            failed={failed.map(({ agent, path }) => ({ name: agent.name, path }))}
-            onBack={() => {
-              if (!lock.current) {
-                setRecipients(undefined);
-                setFailed([]);
-              }
-            }}
-            onSkip={() => {
-              if (!lock.current) complete();
-            }}
-            onRetry={() => void (failed.length ? grant(failed) : finish())}
-            onGrant={(ids, writes) =>
-              void grant(
-                recipients
-                  .filter((agent) => ids.includes(agent.id))
-                  .flatMap((agent) => selectedFolders.map((path) => ({ agent, path, writes }))),
-              )
-            }
-          />
-        )}
-
-        <SetupSessionImport
-          ready={ready.length > 0}
-          disabled={finishing || !!recipients}
-          onOpenThread={(route) => complete(route)}
-        />
 
         <RowGroupSection title="Phone">
           <Surface tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">

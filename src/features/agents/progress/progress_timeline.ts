@@ -74,27 +74,6 @@ function pathOf(args: unknown): string | undefined {
   return typeof path === "string" && path ? path : undefined;
 }
 
-export function withAnswer(
-  message: { progress?: AiProgressItem[] },
-  text: string,
-): { content: string; progress?: AiProgressItem[] } {
-  const progress = message.progress ?? [];
-  let index = progress.length - 1;
-  while (index >= 0 && progress[index].type === "tool" && isFinishTool(progress[index])) index -= 1;
-  const note = progress[index];
-  const answer = text.trim();
-  const repeated =
-    index < progress.length - 1 &&
-    note?.type === "note" &&
-    (answer === note.text.trim() || answer.startsWith(`${note.text.trim()}\n\nStill incomplete:`));
-  if (!repeated) return { content: text, progress: message.progress };
-  return { content: text, progress: progress.filter((_, position) => position !== index) };
-}
-
-function isFinishTool(item: AiProgressItem) {
-  return item.type === "tool" && /finish[._]task$|^agent[._]finish$/.test(item.name);
-}
-
 export function settleProgress(progress: AiProgressItem[] | undefined) {
   return progress?.map((item) =>
     item.type === "tool" && item.state === "running" ? { ...item, state: "failed" as const } : item,

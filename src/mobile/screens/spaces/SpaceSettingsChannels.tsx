@@ -44,7 +44,6 @@ const channelPermissionRows: { permission: PermissionKey; label: string }[] = [
   { permission: "attachments.upload", label: "Upload files" },
   { permission: "messages.react", label: "Add reactions" },
   { permission: "messages.manage", label: "Manage messages" },
-  { permission: "agents.approve", label: "Approve agent actions" },
 ];
 
 function overwriteChoice(

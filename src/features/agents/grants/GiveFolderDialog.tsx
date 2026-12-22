@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   Dialog,
@@ -11,8 +11,7 @@ import {
   notify,
   SearchablePicker,
 } from "@misty/ui";
-import { useAgentAccountId } from "@/features/agents/personal/agent_account";
-import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { liveAgents } from "@/shared/lib/live_agents_port";
 import { disk } from "@/features/files";
 
 const nameOf = (path: string) => {
@@ -33,18 +32,8 @@ export function GiveFolderDialog({
   onClose(): void;
   onGiven?(): void;
 }) {
-  const accountId = useAgentAccountId();
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  useEffect(() => {
-    if (accountId && !usePersonalAgentsStore.getState().agents.length)
-      void usePersonalAgentsStore.getState().load(accountId);
-  }, [accountId]);
-  const options = useMemo(
-    () =>
-      agents
-        .filter((agent) => agent.enabled)
-        .map((agent) => ({ value: agent.id, label: agent.name })),
-    [agents],
+  const [options] = useState(() =>
+    liveAgents().map((agent) => ({ value: agent.id, label: agent.name })),
   );
   const [agentId, setAgentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +68,7 @@ export function GiveFolderDialog({
             <SearchablePicker
               label="Agent"
               placeholder="Pick an agent"
-              options={accountId ? options : undefined}
+              options={options}
               value={agentId}
               searchLabel="Search agents"
               emptyLabel="No agents match"

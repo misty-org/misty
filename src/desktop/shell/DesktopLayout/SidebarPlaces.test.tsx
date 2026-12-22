@@ -38,18 +38,7 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
     "artifacts",
     "browser",
     "agents",
-    "agent-threads",
-    "workflows",
-    "automations",
-    "automation-runs",
   ]);
-  for (const [id, route] of [
-    ["agent-threads", "agent-threads"],
-    ["workflows", "automations?view=workflows"],
-    ["automations", "automations"],
-    ["automation-runs", "automations?view=runs"],
-  ]) {
-    result.current.find((place) => place.id === id)?.open();
-    expect(openWorkspaceRoute).toHaveBeenLastCalledWith("/spaces/mine/" + route, open);
-  }
+  result.current.find((place) => place.id === "artifacts")?.open();
+  expect(openWorkspaceRoute).toHaveBeenLastCalledWith("/spaces/mine/artifacts", open);
 });

@@ -182,11 +182,7 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
     !referenceOnly &&
     (space.role === "owner" || spaceCan(space, "channels.manage"));
   const canCreateChannel =
-    !space.is_personal &&
-    !referenceOnly &&
-    (canManageChannels ||
-      spaceCan(space, "channels.create_single") ||
-      spaceCan(space, "direct.start"));
+    !space.is_personal && !referenceOnly && (canManageChannels || spaceCan(space, "direct.start"));
 
   const layout = useMemo(
     () => channelLayout(conversations, categories),

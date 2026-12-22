@@ -10,10 +10,6 @@ export function extensionAppId(pluginId: string): string {
   return `ext-${slug || "plugin"}`;
 }
 
-export function extensionToolInternalName(pluginId: string, toolName: string): string {
-  return `app.misty.ext.${pluginId}.${toolName}`;
-}
-
 function spaceIdFromScope(scope: string): string | null {
   if (!scope) return null;
   try {

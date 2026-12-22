@@ -54,17 +54,6 @@ const host = vi.hoisted(() => ({
   openPane: vi.fn(),
   shortcuts: new Map<string, () => unknown>(),
   engines: [] as Array<{ id: string; name: string; installed: boolean; version?: string | null }>,
-  conversations: [] as Array<{
-    id: string;
-    kind: string;
-    title: string;
-    agent_id?: string;
-    project_id?: string;
-    readable?: boolean;
-    archived_at?: string | null;
-  }>,
-  agentChannelPage: undefined as
-    ((props: { spaceId: string; channel: { id: string; title: string } }) => ReactNode) | undefined,
 }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ listen: async () => () => {} }),
@@ -175,8 +164,6 @@ vi.mock("@/features/agents", async () => ({
 }));
 vi.mock("@/features/spaces", () => ({
   ProjectDiffsView: ({ checkout }: { checkout: string }) => <div>Reviewing {checkout}</div>,
-  agentChannelPagePort: { maybe: () => host.agentChannelPage },
-  useSpaceConversationList: () => ({ data: host.conversations, error: null }),
   useSpacesStore: (select: (state: { spaces: Space[] }) => unknown) => select({ spaces: [] }),
   useWindowSpace: () => {
     const id = spaceWindow().spaceId;
@@ -258,8 +245,6 @@ beforeEach(() => {
   host.shortcuts.clear();
   host.engines = [];
   host.extras.mockResolvedValue([]);
-  host.conversations = [];
-  host.agentChannelPage = undefined;
   host.write.mockReset().mockResolvedValue(undefined);
   host.account = "me-" + ++count;
   host.open.mockResolvedValue("mode-terminal-scratch-new");
@@ -634,79 +619,6 @@ it("provides Simulator in Toolkit without creating a page tab or requiring a che
   expect(screen.getAllByTestId("simulator-tool")).toHaveLength(1);
   expect(allLayoutViews(store().layout).map((view) => view.id)).toEqual([original.id]);
   expect(host.selectFolder).not.toHaveBeenCalled();
-});
-it("mounts the real AgentChannelPage when the space has a readable agent channel", () => {
-  const id = start("App", "valid");
-  host.conversations = [
-    { id: "ch-main", kind: "agent", title: "main", agent_id: "agent-main", readable: true },
-    {
-      id: "ch-proj",
-      kind: "agent",
-      title: "website",
-      agent_id: "agent-web",
-      project_id: "valid",
-      readable: true,
-    },
-  ];
-  host.agentChannelPage = ({ spaceId, channel }) => (
-    <div data-testid="real-agent-channel">
-      {spaceId}:{channel.id}:{channel.title}
-    </div>
-  );
-  render(
-    <MemoryRouter>
-      <WorkspaceHome id={id} scope={scope()} space={{ id: "alpha" } as Space} />
-    </MemoryRouter>,
-  );
-  expect(screen.getByTestId("real-agent-channel").textContent).toBe("alpha:ch-proj:website");
-});
-it("keeps unlinked local workspaces isolated instead of falling back to the main agent channel", () => {
-  host.engines = [{ id: "codex", name: "Codex", installed: true }];
-  const mistyUi = start("misty-ui");
-  const moray = start("moray");
-  host.conversations = [
-    { id: "ch-main", kind: "agent", title: "main", agent_id: "agent-main", readable: true },
-  ];
-  host.agentChannelPage = ({ spaceId, channel }) => (
-    <div data-testid="real-agent-channel">
-      {spaceId}:{channel.id}:{channel.title}
-    </div>
-  );
-  const first = render(
-    <MemoryRouter>
-      <WorkspaceHome id={mistyUi} scope={scope()} space={{ id: "alpha" } as Space} />
-    </MemoryRouter>,
-  );
-  expect(screen.queryByTestId("real-agent-channel")).toBeNull();
-  expect(screen.getByRole("tablist", { name: "misty-ui chats" })).toBeTruthy();
-  first.unmount();
-
-  render(
-    <MemoryRouter>
-      <WorkspaceHome id={moray} scope={scope()} />
-    </MemoryRouter>,
-  );
-  expect(screen.queryByTestId("real-agent-channel")).toBeNull();
-  expect(screen.getByRole("tablist", { name: "moray chats" })).toBeTruthy();
-});
-it("does not fall back to main when a workspace project has no matching agent channel", () => {
-  host.engines = [{ id: "codex", name: "Codex", installed: true }];
-  const id = start("Other", "missing-project");
-  host.conversations = [
-    { id: "ch-main", kind: "agent", title: "main", agent_id: "agent-main", readable: true },
-  ];
-  host.agentChannelPage = ({ spaceId, channel }) => (
-    <div data-testid="real-agent-channel">
-      {spaceId}:{channel.id}:{channel.title}
-    </div>
-  );
-  render(
-    <MemoryRouter>
-      <WorkspaceHome id={id} scope={scope()} space={{ id: "alpha" } as Space} />
-    </MemoryRouter>,
-  );
-  expect(screen.queryByTestId("real-agent-channel")).toBeNull();
-  expect(screen.getByRole("tablist", { name: "Other chats" })).toBeTruthy();
 });
 it("blocks launch with no installed engines and preserves submitted prompts when launching a workspace agent", async () => {
   const id = start("misty-ui");

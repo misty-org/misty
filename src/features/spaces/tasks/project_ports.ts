@@ -3,12 +3,6 @@ import type { ProjectRepositoryViews } from "./ProjectRepositoryViews";
 import type { ComponentType, ComponentProps } from "react";
 import { createPort } from "@/shared/lib/seams";
 
-export const taskDispatchPort = createPort<{
-  confirmAndQueueTaskDispatch: typeof import("./task_dispatch").confirmAndQueueTaskDispatch;
-  getLastCheckouts: typeof import("./task_dispatch").getLastCheckouts;
-  listSessions(): { sessionId: string; agentName: string; workspaceName: string }[];
-}>("desktop task dispatch");
-
 export interface ProjectPartProps {
   spaceId: string;
   projectId: string;

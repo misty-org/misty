@@ -272,39 +272,6 @@ export async function exchangeOAuthBrokerCode(
   };
 }
 
-export async function refreshOAuthBrokerToken(
-  provider: OAuthBrokerProviderId,
-  input: {
-    refreshToken: string;
-    scope?: string;
-  },
-): Promise<OAuthExchangeResult> {
-  const token = await apiRequest<NormalizedOAuthToken>(
-    `/oauth/providers/${encodeURIComponent(provider)}/refresh`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        refresh_token: input.refreshToken.trim(),
-        ...(input.scope?.trim() ? { scope: input.scope.trim() } : {}),
-      }),
-    },
-  );
-  if (!token?.access_token) {
-    throw new Error("OAuth broker did not return a refreshed access token.");
-  }
-  const status = await invoke<OAuthKeyringStatus>("ext_oauth_provider_set_token", {
-    provider,
-    accessToken: token.access_token,
-    refreshToken: token.refresh_token ?? input.refreshToken,
-  });
-  return {
-    status,
-    tokenType: token.token_type || "Bearer",
-    expiresIn: token.expires_in,
-    scope: token.scope,
-  };
-}
-
 export function getOAuthProviderStatus(
   provider: OAuthBrokerProviderId,
 ): Promise<OAuthKeyringStatus> {

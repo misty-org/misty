@@ -14,10 +14,6 @@ export function spaceResourceKey(path: string): string {
 
 let epoch = 0;
 
-export function forgetSpaceResources() {
-  epoch += 1;
-}
-
 export function useSpaceResource<T>(
   path: string | null,
   loader: () => Promise<T>,
@@ -43,4 +39,8 @@ export function peekSpaceResource<T>(path: string): T | undefined {
 
 export function refreshWatchedSpaceResources(): Promise<void> {
   return refreshWatchedCachedResources(spaceResourceKey(""));
+}
+
+export function forgetSpaceResources() {
+  epoch += 1;
 }

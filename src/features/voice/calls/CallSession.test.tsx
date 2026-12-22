@@ -207,38 +207,6 @@ it("clears the session when the call closes", () => {
   expect(useCallSession.getState().where).toBeNull();
 });
 
-it("ignores a previous space's late Hub and waits for an explicit join", async () => {
-  let resolveOld!: (value: object) => void;
-  const details = { enabled: true, conversation_id: "chat", voice_key_saved: true };
-  hub.get
-    .mockReturnValueOnce(
-      new Promise((resolve) => {
-        resolveOld = resolve;
-      }),
-    )
-    .mockResolvedValueOnce({ ...details, space_id: "sp_2", name: "Second" });
-  const { rerender } = show(liveCall);
-  const next = { ...liveCall, place: { ...liveCall.place, spaceId: "sp_2", channelId: "ch_3" } };
-  await act(async () => {
-    rerender(
-      <MemoryRouter>
-        <CallSession call={next} maxPeople={8} />
-      </MemoryRouter>,
-    );
-  });
-  expect(useCallSession.getState().orchestrator?.name).toBe("Second");
-  await act(async () => resolveOld({ ...details, space_id: "sp_1", name: "First" }));
-  const active = useCallSession.getState().orchestrator;
-  expect(active?.name).toBe("Second");
-  expect(hub.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "core.voice.join" }));
-  active?.join();
-  expect(hub.send).toHaveBeenLastCalledWith({
-    type: "core.voice.join",
-    space_id: "sp_2",
-    channel_id: "ch_3",
-  });
-});
-
 it("says when it is reconnecting, when your hand is up while talking, and when the microphone is silent", () => {
   live.controls = controls({ reconnecting: false, offerLowerHand: true, silentMic: true });
   show(liveCall);

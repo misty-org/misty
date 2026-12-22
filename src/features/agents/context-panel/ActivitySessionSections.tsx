@@ -6,22 +6,16 @@ import {
   FoldVertical,
   Gauge,
   Layers,
-  Plug,
   RefreshCw,
-  ScrollText,
-  Settings,
   Timer,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActionBar,
-  ActivityMore,
   ActivityRow,
   ActivitySection,
   ContextUsage,
   type ContextUsageTone,
-  IconButton,
-  LetterTile,
   MenuItem,
   iconBarItem,
   Mark,
@@ -29,11 +23,9 @@ import {
   notify,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
 import { useChatChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
 import { effortLabel } from "@/features/agents/conversations/composer/controls/engine_options";
-import { kitItemName, useComputerKit } from "@/features/agents/kit/agent_kit";
 import { helperEnded } from "@/features/agents/turns/turn_items";
 import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
 import {
@@ -156,11 +148,11 @@ export function SessionSection({
   const engineName = outside
     ? (engines?.find((item) => item.id === engineId)?.name ?? engineId)
     : "Misty";
-  const turn = useLatestTurn(conversationId);
+  const turn = useLatestTurn();
   const choices = useChatChoices(conversationId);
-  const usage = useChatUsage(conversationId);
+  const usage = useChatUsage();
   const limits = useEngineLimits(outside ? engineId : "");
-  const liveLimits = useLatestTurnLimits(conversationId);
+  const liveLimits = useLatestTurnLimits();
   const reportsLimits = engineId === "claude" || engineId === "codex" || liveLimits.length > 0;
   const model = turn?.model || choices.model;
   const helpers = turn?.helpers.filter((helper) => !helperEnded(helper.state)).length ?? 0;
@@ -168,7 +160,6 @@ export function SessionSection({
     (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
   );
   const memory = !agent.system_managed;
-  const settings = () => requestAgentSettings(agent.id);
   return (
     <ActivitySection
       title="Session"
@@ -179,7 +170,6 @@ export function SessionSection({
         </span>
       }
     >
-      <ActivityRow icon={ScrollText} label="Instructions" onOpen={settings} />
       {memory ? <SessionMemoryRow conversationId={conversationId} /> : null}
       {usage.replies ? (
         <ActivityRow
@@ -245,47 +235,6 @@ export function SessionSection({
   );
 }
 
-const MOST_CONNECTORS = 3;
-
-export function ConnectorsSection({ agent }: { agent: AgentProfile }) {
-  const here = useComputerKit();
-  const [all, setAll] = useState(false);
-  const chosen = agent.connectors ?? [];
-  const choose = () => useChatDialog.getState().show({ kind: "connectors" });
-  const shown = all ? chosen : chosen.slice(0, MOST_CONNECTORS);
-  return (
-    <ActivitySection
-      title="Connectors"
-      end={
-        <IconButton label="Choose connectors" onClick={choose}>
-          <Settings />
-        </IconButton>
-      }
-    >
-      {chosen.length ? null : <ActivityRow icon={Plug} label="Add connectors" onOpen={choose} />}
-      {shown.map((id) => {
-        const name = kitItemName("connectors", id, here);
-        const present = Boolean(here?.connectors.some((item) => item.id === id));
-        return (
-          <ActivityRow
-            key={id}
-            leading={<LetterTile name={name} size="glyph" />}
-            label={name}
-            action={here && !present ? { label: "Sign in", onSelect: choose } : undefined}
-          />
-        );
-      })}
-      {chosen.length > MOST_CONNECTORS ? (
-        <ActivityMore
-          label={all ? "Show less" : "Show more"}
-          expanded={all}
-          onSelect={() => setAll((value) => !value)}
-        />
-      ) : null}
-    </ActivitySection>
-  );
-}
-
 const partTones: ContextUsageTone[] = ["blue", "orange", "cyan", "purple", "pink"];
 
 export function ContextSection({
@@ -295,7 +244,7 @@ export function ContextSection({
   conversationId: string;
   agent: AgentProfile;
 }) {
-  const usage = useChatUsage(conversationId);
+  const usage = useChatUsage();
   const breakdown = useContextBreakdown(conversationId, agent.engine || "", usage.replies);
   const used = breakdown?.used || usage.used;
   const window = breakdown?.window || usage.window;

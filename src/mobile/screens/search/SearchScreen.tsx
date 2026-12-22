@@ -17,7 +17,6 @@ import { grouped, rankHits } from "@/features/search/search_groups";
 import type { SearchHit as Hit } from "@/features/search/search_types";
 import { icon, spaceGroups, spaceIcons as resultIcons } from "@/features/search/SearchIcons";
 import { useAuth } from "@/features/account";
-import { AgentAvatar } from "@/features/agents";
 import { useBotsStore } from "@/features/sessions/bots_store";
 import {
   SpaceAvatar,
@@ -31,7 +30,6 @@ import {
 } from "@/features/spaces";
 import { excerpt, fieldScore, matchScore } from "@/features/search";
 import { openMobilePlace, useMobileNavigation } from "@/mobile/shell/mobile_navigation";
-import { useMobileSpaceAgents } from "@/mobile/shell/space_agents";
 import { mobileFilters, parseMobileSearch, type MobileSearchScope } from "./mobile_search_query";
 import { mobileSettingEntries, openMobileSettingTarget } from "./SearchSettings";
 
@@ -63,18 +61,6 @@ function useChannels(spaces: Space[], wanted: boolean) {
     return () => {
       live = false;
     };
-  }, [wanted, missingKey]);
-  return bySpace;
-}
-
-function useSpaceAgentsForSearch(spaces: Space[], wanted: boolean) {
-  const bySpace = useMobileSpaceAgents((state) => state.bySpace);
-  const missing = spaces.filter((space) => !bySpace[space.id]).map((space) => space.id);
-  const missingKey = missing.join(",");
-  useEffect(() => {
-    if (!wanted || !missingKey) return;
-    const store = useMobileSpaceAgents.getState();
-    for (const spaceId of missingKey.split(",")) void store.load(spaceId);
   }, [wanted, missingKey]);
   return bySpace;
 }
@@ -204,19 +190,19 @@ export function SearchScreen() {
   );
 
   const needsSpaceData =
-    active &&
-    parsed.typed &&
-    (parsed.scope === "all" || parsed.scope === "agents" || parsed.scope === "space");
+    active && parsed.typed && (parsed.scope === "all" || parsed.scope === "space");
   const channels = useChannels(targetSpaces, needsSpaceData);
-  const agentsBySpace = useSpaceAgentsForSearch(targetSpaces, needsSpaceData);
   const remote = useRemoteHits(targetSpaces, active ? parsed.text : "", parsed.scope);
 
   useEffect(() => {
     const accountId = user?.id ?? "";
     if (!active || !parsed.typed || !accountId) return;
-    if (parsed.scope !== "all" && parsed.scope !== "agents") return;
+    if (parsed.scope !== "all" && parsed.scope !== "bots") return;
     if (!botsHydrated || botAccount !== accountId) {
-      void useBotsStore.getState().hydrate(accountId).catch(() => undefined);
+      void useBotsStore
+        .getState()
+        .hydrate(accountId)
+        .catch(() => undefined);
     }
   }, [active, parsed.typed, parsed.scope, user?.id, botsHydrated, botAccount]);
 
@@ -248,7 +234,7 @@ export function SearchScreen() {
       }
     }
 
-    if (scope === "all" || scope === "agents") {
+    if (scope === "all" || scope === "bots") {
       const accountId = user?.id ?? "";
       for (const bot of Object.values(botsById)) {
         if (bot.archived) continue;
@@ -270,69 +256,13 @@ export function SearchScreen() {
       }
     }
 
-    if (scope === "all" || scope === "agents" || scope === "space") {
+    if (scope === "all" || scope === "space") {
       for (const space of targetSpaces) {
         const spaceName = spaceNavigationName(space);
         const spaceConversations = space.is_personal ? [] : (channels[space.id] ?? []);
-        const representedChannels = new Set<string>();
-        const agentEntry = agentsBySpace[space.id];
-        const agents = agentEntry && "agents" in agentEntry ? agentEntry.agents : [];
-
-        for (const agent of agents) {
-          const match = text ? fieldScore(text, agent.name, agent.description) : 1;
-          if (!match) continue;
-          const channel = spaceConversations.find(
-            (conversation) =>
-              conversation.readable !== false &&
-              !conversation.archived_at &&
-              conversation.kind === "agent" &&
-              conversation.agent_id === agent.id,
-          );
-          if (channel) representedChannels.add(channel.id);
-          hits.push({
-            id: `agent:${space.id}:${agent.id}`,
-            kind: "chats",
-            also: ["space"],
-            group: "Agents",
-            title: agent.name,
-            detail: spaceName,
-            icon: <AgentAvatar agent={agent} face />,
-            match,
-            open: () =>
-              openMobilePlace(
-                channel
-                  ? { kind: "channel", spaceId: space.id, conversationId: channel.id }
-                  : { kind: "space", spaceId: space.id },
-              ),
-          });
-        }
-
         for (const conversation of spaceConversations) {
-          if (conversation.archived_at || conversation.readable === false) continue;
+          if (conversation.readable === false) continue;
           const title = conversationName(conversation, user?.id);
-          if (conversation.kind === "agent") {
-            if (representedChannels.has(conversation.id)) continue;
-            const match = text ? matchScore(title, text) : 1;
-            if (!match) continue;
-            hits.push({
-              id: `agent-channel:${conversation.id}`,
-              kind: "chats",
-              also: ["space"],
-              group: "Agents",
-              title,
-              detail: spaceName,
-              icon: <AgentAvatar agent={undefined} face />,
-              match,
-              open: () =>
-                openMobilePlace({
-                  kind: "channel",
-                  spaceId: space.id,
-                  conversationId: conversation.id,
-                }),
-            });
-            continue;
-          }
-          if (scope === "agents") continue;
           const match = text ? matchScore(title, text) : 1;
           if (!match) continue;
           hits.push({
@@ -376,9 +306,9 @@ export function SearchScreen() {
     }
 
     return hits;
-  }, [parsed, spaces, targetSpaces, channels, agentsBySpace, botsById, user?.id, stack]);
+  }, [parsed, spaces, targetSpaces, channels, botsById, user?.id, stack]);
 
-  const kind = parsed.scope === "agents" ? "chats" : parsed.scope;
+  const kind = parsed.scope === "bots" ? "chats" : parsed.scope;
   const shown = useMemo(() => {
     const { ranked } = rankHits([...local, ...remote.hits], kind, parsed.text);
     return grouped(ranked, kind, parsed.typed);

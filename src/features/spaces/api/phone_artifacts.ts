@@ -33,8 +33,6 @@ function opened(wire: Wire): Artifact {
     size: 0,
     current_version: 0,
     version_count: 0,
-    agent_id: "",
-    thread_id: "",
     path: "",
     created_by: "",
     updated_by: "",
@@ -49,16 +47,11 @@ const json = (method: string, body: unknown): SpaceRequestInit => ({
   body: JSON.stringify(body),
 });
 
-async function list(
-  request: Request,
-  spaceId: string,
-  filter: Record<string, string | null>,
-): Promise<Artifact[]> {
+async function list(request: Request, spaceId: string): Promise<Artifact[]> {
   const found: Artifact[] = [];
   let cursor = "";
   for (let page = 0; page < MOST_PAGES; page += 1) {
     const query = new URLSearchParams({ limit: "200" });
-    for (const [name, value] of Object.entries(filter)) if (value) query.set(name, value);
     if (cursor) query.set("cursor", cursor);
     const answer = await request<{ artifacts?: Wire[]; next_cursor?: string }>(
       `${spacePath(spaceId)}?${query}`,
@@ -133,7 +126,6 @@ async function create(
       mime: header("x-mime"),
       path: header("x-path"),
       upload_id: uploadId,
-      ...named({ agent_id: header("x-agent"), thread_id: header("x-thread") }),
     }),
   );
   return opened(wire);
@@ -156,7 +148,6 @@ async function saveVersion(
         json("POST", {
           upload_id: uploadId,
           version,
-          ...named({ agent_id: header("x-agent"), thread_id: header("x-thread") }),
         }),
       );
       return opened(wire);
@@ -177,10 +168,7 @@ export async function phoneArtifactCommand(
   const header = (name: string) => decodeURIComponent(headers[name] ?? "");
   switch (command) {
     case "project_artifacts_list":
-      return list(request, values.spaceId, {
-        agent_id: values.agentId,
-        thread_id: values.threadId,
-      });
+      return list(request, values.spaceId);
     case "project_artifact_get":
       return opened(await request<Wire>(artifactPath(values.spaceId, values.artifactId)));
     case "project_artifact_open":

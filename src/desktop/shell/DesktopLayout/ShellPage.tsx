@@ -1,20 +1,13 @@
-import {
-  FolderOpen,
-  FolderPlus,
-  GitBranchPlus,
-  Columns3,
-  PanelRight,
-} from "lucide-react";
+import { FolderOpen, FolderPlus, GitBranchPlus, Columns3 } from "lucide-react";
 import { MobileSettingsRedirect } from "./MobilePairingPage";
 import { HubPage } from "./HubPage";
-import { ShellTasksHost, SpaceAutomations, SpaceThreadsPage } from "./ShellTasksHost";
+import { ShellTasksHost } from "./ShellTasksHost";
 import { BotThreadView } from "./workbench/workspaces/BotThreadView";
 import { remoteBotRouteId } from "./workbench/bot_registry";
 import { parseBotWorkspaceId, useBotsStore } from "@/features/sessions";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { EmptyState, Surface, WorkbenchLanding } from "@misty/ui";
-import { WorkbenchBotRooms } from "@/features/agents";
 import { pluginScope } from "@/features/plugins";
 import {
   useSpaceWindowStore,
@@ -26,7 +19,6 @@ import {
   WorkbenchHandoff,
   spaceCan,
   spaceTasksPath,
-  useSpacesStore,
   useWindowSpace,
   type Space,
 } from "@/features/spaces";
@@ -43,13 +35,7 @@ import {
   workspaceRouteId,
   useWorkspaceCatalog,
 } from "./workbench/workspaces/catalog";
-import {
-  globalPagePath,
-  globalScopeKey,
-  localPagePath,
-  navigationKey,
-  useNavigationOwner,
-} from "./shell_modes";
+import { globalPagePath, globalScopeKey, navigationKey, useNavigationOwner } from "./shell_modes";
 
 const BrowserPage = lazy(() =>
   import("@/features/browser/place").then((place) => ({ default: place.BrowserPage })),
@@ -59,24 +45,13 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const { account, profile, windowId } = useNavigationOwner();
   const id = useSpaceWindowStore((state) => state.identity.spaceId);
   const space = useWindowSpace();
-  const personalSpace = useSpacesStore(
-    (s) => s.spaces.find((item) => item.is_personal) ?? s.spaces[0],
-  );
-  const automationSpace = space ?? personalSpace;
   const shown = useWorkspaceViewShown();
   const navigate = useNavigate();
-  const [roomBusy, setRoomBusy] = useState(false);
-  const botRoom =
-    page === "workbench" && hasTauriInternals()
-      ? new URLSearchParams(tab.route.split("?")[1]).get("botRoom")
-      : null;
-  const [editingAutomation, setEditingAutomation] = useState(false);
   const globalPages = new Set<DesktopPage>([
     "workbench",
     "agent-tasks",
     "plugins",
     "skills",
-    "automations",
     "hub",
     "browser",
     "mobile",
@@ -116,37 +91,26 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   useWorkspaceViewTitleSafe(
     tab.id,
     {
-      workbench: botRoom
-        ? "Bot groups"
-        : handoff
-          ? "Private request"
-          : botId
-            ? (unifiedBot?.name ?? "Bot")
-            : (local?.name ?? "Work"),
+      workbench: handoff
+        ? "Private request"
+        : botId
+          ? (unifiedBot?.name ?? "Bot")
+          : (local?.name ?? "Work"),
       plugins: "Plugins",
       skills: "Skills",
-      automations: "Automations",
       "agent-tasks": "Tasks",
-      "agent-threads": "Agent threads",
       hub: "Hub",
       browser: "Browser",
       mobile: "Mobile",
     }[page],
   );
-  if (!shown && !keptPages.has(page) && !(botRoom && roomBusy) && !editingAutomation) return null;
+  if (!shown && !keptPages.has(page)) return null;
   const tabPath = tab.route.split(/[?#]/)[0];
   // Work also answers for the pages it replaced, so a saved tab from before still opens.
   const validPath =
-    tabPath === localPagePath(id, page) ||
     tabPath === globalPagePath(page) ||
     (page === "workbench" && /\/(?:workbench|terminal|activity)$/.test(tabPath ?? ""));
-  if (
-    !account ||
-    ((page === "agent-threads" || botRoom) && (!id || space?.id !== id)) ||
-    (!automationSpace && page === "automations") ||
-    (id && !space && tabPath !== globalPagePath(page)) ||
-    !validPath
-  ) {
+  if (!account || (id && !space && tabPath !== globalPagePath(page)) || !validPath) {
     return <EmptyState title="This page isn’t available in this Space" />;
   }
   return (
@@ -165,15 +129,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
           route={tab.route}
           initialTab={page === "skills" ? "skills" : page === "plugins" ? "installed" : undefined}
         />
-      ) : page === "automations" && automationSpace ? (
-        <SpaceAutomations
-          key={scope}
-          spaceId={automationSpace.id}
-          route={tab.route}
-          onEditingChange={setEditingAutomation}
-        />
-      ) : page === "agent-threads" && id && space?.id === id ? (
-        <SpaceThreadsPage key={scope} spaceId={id} route={tab.route} />
       ) : page === "agent-tasks" ? (
         <ShellTasksHost
           key={scope}
@@ -189,30 +144,12 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
             taskWorkspaces ? repositoryWorkspaceActions(scope, catalog) : undefined
           }
         />
-      ) : botRoom && id ? (
-        <WorkbenchBotRooms
-          key={scope}
-          account={account}
-          profile={profile}
-          spaceId={id}
-          roomId={botRoom}
-          onBusyChange={setRoomBusy}
-          onOpen={(next) => navigate(localPagePath(id, "workbench") + "?botRoom=" + next)}
-        />
       ) : handoff && handoffSpaceId ? (
         <WorkbenchHandoff id={handoff} spaceId={handoffSpaceId} />
       ) : botId ? (
         <BotThreadView key={`bot:${botId}`} botId={botId} />
       ) : workspaceId ? (
-        <WorkspaceHome
-          key={scope}
-          id={workspaceId}
-          scope={scope}
-          space={space}
-          tabId={tab.id}
-          automationSpaceId={automationSpace?.id}
-          onEditingChange={setEditingAutomation}
-        />
+        <WorkspaceHome key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
       ) : (
         <Workbench key={scope} scope={scope} space={space} />
       )}
@@ -220,7 +157,14 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   );
 }
 
-const keptPages = new Set<DesktopPage>(["workbench", "browser", "agent-tasks", "hub", "plugins", "skills"]);
+const keptPages = new Set<DesktopPage>([
+  "workbench",
+  "browser",
+  "agent-tasks",
+  "hub",
+  "plugins",
+  "skills",
+]);
 
 function Workbench({ space, scope }: { space?: Space; scope: string }) {
   const navigate = useNavigate();

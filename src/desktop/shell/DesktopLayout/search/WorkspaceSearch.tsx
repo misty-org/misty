@@ -7,21 +7,12 @@ import {
   PanelLeft,
   PanelRight,
   PanelTop,
-  Plus,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import {
-  AgentAvatar,
-  agentThreadPath,
-  askAgentInThread,
-  defaultAgentOf,
-  usePersonalAgentsStore,
-} from "@/features/agents";
 import type { WorkspaceView } from "@/features/app-windows";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { CommandPalette, Dialog, DialogContent, DialogTitle, Separator, Text } from "@misty/ui";
-import { useWindowSpace } from "@/features/spaces";
 import {
   openWorkspaceRoute,
   openWorkspaceRouteIn,
@@ -44,7 +35,7 @@ import {
 } from "./quick_open";
 import { useScopedSearch } from "@/shared/lib/scoped_search";
 
-const IDLE_QUERY = readQuery("", []);
+const IDLE_QUERY = readQuery("");
 
 function pageKind(path = ""): SearchKind | undefined {
   if (path.startsWith("/settings")) return "settings";
@@ -146,18 +137,9 @@ function SearchBody({
   const [raw, setRaw] = useState(initial);
   const [running, setRunning] = useState("");
   const [error, setError] = useState("");
-  const agents = usePersonalAgentsStore((state) => state.agents);
   useEffect(() => void useSearchUses.getState().load(), []);
 
-  const query = useMemo(
-    () =>
-      readQuery(
-        raw,
-        agents.filter((agent) => agent.enabled || agent.system_managed),
-        !!jump,
-      ),
-    [raw, agents, jump],
-  );
+  const query = useMemo(() => readQuery(raw, !!jump), [raw, jump]);
   const scope = useSearchDialog((state) => state.scope);
   const interaction = useQuickOpenInteraction(scope);
   const close = () => {
@@ -186,11 +168,10 @@ function SearchBody({
   const [splitting, setSplitting] = useState<false | "direct" | "list">(false);
   const [actionText, setActionText] = useState("");
   const places = useSearchPlaces(onOpen);
-  const space = useWindowSpace();
   const launching = !scope && !typed && !query.kind;
   const quickOnly = kind === "workspaces";
   const quickHits = useQuickOpenRows(
-    !scope && !query.ask && (quickOnly || kind === "all") ? jump : undefined,
+    !scope && (quickOnly || kind === "all") ? jump : undefined,
     text,
     onOpen,
     openRoute,
@@ -276,10 +257,6 @@ function SearchBody({
     run,
   );
   const current = shown.find((hit) => hit.id.toLowerCase() === active.toLowerCase()) ?? shown[0];
-  const defaultAgent = useMemo(
-    () => defaultAgentOf(agents) ?? agents.find((agent) => agent.enabled),
-    [agents],
-  );
   const openHitIn = (hit: SearchHit, place: OpenIn) => {
     if (running || !interaction.current()) return;
     if (!hit.openIn) return void run(hit);
@@ -307,20 +284,6 @@ function SearchBody({
         mark: icon(Copy),
         run: async () => {
           await navigator.clipboard.writeText(hit.link!);
-          close();
-        },
-      });
-    if (!hit.localOnly && defaultAgent && !hit.id.startsWith("action:"))
-      list.push({
-        id: "ask",
-        label: `Ask ${defaultAgent.name} about it`,
-        mark: <AgentAvatar agent={defaultAgent} compact />,
-        run: async () => {
-          const where = hit.link ?? hit.detail;
-          const about = where ? `${hit.title} (${where})` : hit.title;
-          const prompt = text ? `${text}\n\nAbout: ${about}` : `Tell me about ${about}`;
-          const place = await askAgentInThread(defaultAgent.id, prompt, space?.id);
-          openRoute(agentThreadPath(place.spaceId, place.channelId, place.threadId));
           close();
         },
       });

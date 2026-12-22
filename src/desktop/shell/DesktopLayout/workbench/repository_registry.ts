@@ -77,10 +77,6 @@ export function useRepositoryRegistry(scope: string | undefined): LocalRepositor
   return storage.useEntry(scope) ?? empty;
 }
 
-export function getRepositoryRegistry(scope: string): LocalRepositoryEntry[] {
-  return storage.get(scope) ?? empty;
-}
-
 export function addLocalRepository(
   scope: string,
   input: {

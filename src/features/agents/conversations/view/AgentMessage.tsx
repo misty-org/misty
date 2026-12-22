@@ -1,16 +1,13 @@
 import { ChatActivityVisibility, visibleActivity } from "./chat_activity";
 import { memo, useContext, useMemo } from "react";
-import { Link } from "react-router-dom";
-import { Flag } from "lucide-react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { LinkPreviews } from "@/features/files";
-import { Button, ChannelMessage, Text, isOutgoingConversationMessage } from "@misty/ui";
+import { ChannelMessage, Text, isOutgoingConversationMessage } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
 import { messageStamp, PersonFace, useYou, YouFace } from "./AgentChatFaces";
-import { splitLedger, type LedgerRow } from "@/features/agents/checkpoints/ledger";
 import { AgentAnsweredQuestions } from "@/features/agents/plans/AgentAnsweredQuestions";
 import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
@@ -18,13 +15,11 @@ import { continuationEvent } from "@/features/agents/progress/continuation_event
 import { splitUnfinished } from "@/features/agents/progress/unfinished";
 import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
 import { AgentMessageFrame, replyDetails } from "./AgentMessageActions";
-import { AgentNotebookCard } from "./AgentNotebookCard";
 import { AgentRunOutcome } from "./AgentRunOutcome";
-import { GrantCards } from "./grants/GrantCard";
 import { EngineThinking } from "./engine/EngineThinking";
 import { EngineAsks } from "./engine/EngineTurnParts";
-import { EngineHelpers, helpersForRun } from "./engine/EngineHelpers";
-import { TaskParentContext, useSideThread } from "./side_thread";
+import { EngineHelpers } from "./engine/EngineHelpers";
+import { TaskParentContext, useOpenHelper } from "./open_helper";
 import { turnPhrase } from "@/features/agents/progress/turn_model";
 import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
@@ -47,8 +42,6 @@ type AgentMessageProps = {
   retryPrompt?: string;
   working: boolean;
   onRetry: (prompt: string) => void;
-  onResume?: (messageId: string, rows: LedgerRow[], only?: string[]) => void;
-  onLedgerChange?: (messageId: string, rows: LedgerRow[]) => void;
   onEdit?: (text: string) => void;
   onReply?: (quote: string, mine: boolean) => void;
 };
@@ -75,10 +68,6 @@ function AgentMessageView(props: AgentMessageProps) {
   );
   const shown = visibleConversationContent(message.content, message.role);
   const visible = message.state === "failed" ? currentFailureWords(shown) : shown;
-  const ledger = useMemo(
-    () => (message.role === "assistant" ? splitLedger(message.content).rows : []),
-    [message.content, message.role],
-  );
   const ended =
     message.role === "assistant" && (message.state === "failed" || message.state === "canceled");
   const { answer, remaining } = ended
@@ -94,28 +83,27 @@ function AgentMessageView(props: AgentMessageProps) {
   const failure = failed ? failed.reason : "";
   const live = message.state === "pending" || message.state === "streaming";
   const view = useTurnView(message.role === "assistant" ? message.invocationId : undefined, live);
-  const sideThread = useSideThread((state) => state.open);
+  const opened = useOpenHelper((state) => state.open);
   const taskParent = useContext(TaskParentContext);
   const items = useMemo(() => view?.items ?? [], [view]);
   const body = useTurnItemsView(items, visibility, message.state === "completed");
   const itemized = items.length > 0 && Boolean(message.invocationId);
-  const helpers = helpersForRun(view?.helpers, message.subagents);
+  const helpers = view?.helpers ?? [];
   const openHelperId =
-    sideThread?.kind === "helper" &&
-    sideThread.frame === taskParent?.scope &&
-    sideThread.conversationId === props.conversationId &&
-    sideThread.runId === message.invocationId &&
-    sideThread.messageId === message.id
-      ? sideThread.helperId
+    opened &&
+    opened.frame === taskParent?.scope &&
+    opened.conversationId === props.conversationId &&
+    opened.runId === message.invocationId &&
+    opened.messageId === message.id
+      ? opened.helperId
       : undefined;
   const helperRows = (
     <EngineHelpers
       helpers={helpers}
       openId={openHelperId}
       onOpen={(helper, alternate) =>
-        useSideThread.getState().show(
+        useOpenHelper.getState().show(
           {
-            kind: "helper",
             frame: taskParent?.scope,
             conversationId: props.conversationId ?? "",
             messageId: message.id,
@@ -143,7 +131,6 @@ function AgentMessageView(props: AgentMessageProps) {
     progress: activity,
     engine: view,
     writing: Boolean(content),
-    waitingOnApp: message.appRequest?.state === "pending",
   });
   if (
     !itemized &&
@@ -151,27 +138,11 @@ function AgentMessageView(props: AgentMessageProps) {
     !ended &&
     !progress?.length &&
     !message.reasoning &&
-    !message.appRequest &&
-    !message.notebook &&
-    !message.subagents?.length &&
     message.state !== "pending" &&
     message.state !== "streaming"
   )
     return null;
   if (message.role === "user") {
-    if (message.source === "goal_continuation")
-      return (
-        <Text
-          as="p"
-          bare
-          size="caption"
-          tone="muted"
-          className="mt-4 flex items-center justify-center gap-1.5"
-        >
-          <Flag aria-hidden="true" />
-          Continued toward the goal
-        </Text>
-      );
     if (continuationEvent(content, message.source)) return null;
     const reply = splitReplyQuote(content);
     return <YouMessage {...props} content={content} reply={reply} />;
@@ -189,26 +160,11 @@ function AgentMessageView(props: AgentMessageProps) {
       replyOpened(message, view),
     );
   const stamp = messageStamp(message.createdAt);
-  const turnExtras = (
-    <>
-      {message.folderGrants?.length ? (
-        <GrantCards
-          conversationId={props.conversationId}
-          message={message}
-          working={props.working}
-          retryPrompt={props.retryPrompt}
-          onRetry={props.onRetry}
-        />
-      ) : null}
-      {message.notebook ? <AgentNotebookCard notebook={message.notebook} /> : null}
-    </>
-  );
   const checklist = (
     <AgentMessageChecklist
       conversationId={props.conversationId}
       invocationId={message.invocationId}
       running={live}
-      hold={message.appRequest?.state === "pending" ? "waiting_for_you" : undefined}
     />
   );
   return (
@@ -222,7 +178,7 @@ function AgentMessageView(props: AgentMessageProps) {
       onRetry={props.onRetry}
       onReply={props.onReply}
       live={live}
-      render={(bar, active, reactions) => (
+      render={(bar, active) => (
         <ChannelMessage
           ready={ready}
           outgoing={isOutgoingConversationMessage(
@@ -252,7 +208,6 @@ function AgentMessageView(props: AgentMessageProps) {
                 view={body}
                 live={live}
                 engine={view}
-                runBy={message.runBy}
                 tokens={message.usage?.output}
                 helpers={helperRows}
                 asks={
@@ -265,12 +220,7 @@ function AgentMessageView(props: AgentMessageProps) {
                     />
                   ) : null
                 }
-                extras={
-                  <>
-                    {turnExtras}
-                    {checklist}
-                  </>
-                }
+                extras={checklist}
               />
             ) : (
               <>
@@ -294,7 +244,6 @@ function AgentMessageView(props: AgentMessageProps) {
                 ) : null}
               </>
             )}
-            {itemized ? null : turnExtras}
             {content && !itemized ? (
               <Text bare as="div" tone="default" className="mt-3 first:mt-0">
                 <div data-assistant-citation-source="reply">
@@ -304,19 +253,10 @@ function AgentMessageView(props: AgentMessageProps) {
               </Text>
             ) : null}
             {itemAnswer && !ended ? <LinkPreviews text={itemAnswer} /> : null}
-            {message.notes?.length && !live
-              ? message.notes.map((note) => (
-                  <Text key={note} as="p" bare size="meta" tone="muted" wrap className="mt-2">
-                    {note}
-                  </Text>
-                ))
-              : null}
             {itemized ? null : checklist}
             {live && !itemized && !status.talking ? (
               <LiveStatus
-                phrase={
-                  message.runBy ? `${status.phrase} on ${message.runBy}'s device` : status.phrase
-                }
+                phrase={status.phrase}
                 waiting={status.waiting}
                 retrying={Boolean(view?.retry)}
                 since={status.since}
@@ -338,24 +278,7 @@ function AgentMessageView(props: AgentMessageProps) {
                 retryPrompt={props.retryPrompt}
                 working={props.working}
                 onRetry={props.onRetry}
-                ledger={ledger}
-                conversationId={props.conversationId}
-                onResume={
-                  props.onResume && ((rows, only) => props.onResume?.(message.id, rows, only))
-                }
-                onLedgerChange={
-                  props.onLedgerChange && ((rows) => props.onLedgerChange?.(message.id, rows))
-                }
               />
-            ) : null}
-            {message.citations?.length ? (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {message.citations.map((citation) => (
-                  <Button key={citation.id} asChild size="sm" className="font-normal">
-                    <Link to={citation.href}>{citation.title}</Link>
-                  </Button>
-                ))}
-              </div>
             ) : null}
             {props.conversationId ? (
               <AgentAnsweredQuestions
@@ -363,7 +286,6 @@ function AgentMessageView(props: AgentMessageProps) {
                 invocationId={message.invocationId}
               />
             ) : null}
-            {reactions}
           </div>
         </ChannelMessage>
       )}
@@ -397,18 +319,12 @@ function YouMessage(
       onRetry={props.onRetry}
       onEdit={someoneElse ? undefined : props.onEdit}
       onReply={props.onReply}
-      render={(bar, active, reactions) => (
+      render={(bar, active) => (
         <ChannelMessage
           className="agent-message-user"
           outgoing={outgoing}
           data-message-id={message.id}
-          avatar={
-            someoneElse ? (
-              <PersonFace person={someoneElse} />
-            ) : (
-              <YouFace you={you} />
-            )
-          }
+          avatar={someoneElse ? <PersonFace person={someoneElse} /> : <YouFace you={you} />}
           name={someoneElse ? someoneElse.name : you.name}
           time={stamp.time}
           timeFull={stamp.full}
@@ -416,13 +332,7 @@ function YouMessage(
           tools={bar}
           active={active}
         >
-          <Text
-            bare
-            as="div"
-            size="body"
-            tone="default"
-            className="max-w-[72ch]"
-          >
+          <Text bare as="div" size="body" tone="default" className="max-w-[72ch]">
             <MistyMessageAttachments attachments={message.attachments} />
             {reply.quote ? (
               <blockquote className="m-0 mb-2 border-l-2 pl-2.5">
@@ -439,7 +349,6 @@ function YouMessage(
             ) : null}
             <CollapsibleText text={reply.body} />
           </Text>
-          {reactions}
         </ChannelMessage>
       )}
     />

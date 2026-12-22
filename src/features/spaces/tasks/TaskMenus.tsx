@@ -30,7 +30,7 @@ import {
   dayString,
   weekStartOf,
 } from "@misty/ui";
-import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import type {
   SpaceProject,
   SpaceTask,
@@ -82,17 +82,13 @@ export function PriorityMenuItems({
   );
 }
 
-export function assigneeValue(task: Pick<SpaceTask, "assignee_user_id" | "assignee_agent_id">) {
-  if (task.assignee_agent_id) return `agent:${task.assignee_agent_id}`;
+export function assigneeValue(task: Pick<SpaceTask, "assignee_user_id">) {
   if (task.assignee_user_id) return `user:${task.assignee_user_id}`;
   return "";
 }
 
 export function assigneeChange(value: string): TaskChange {
-  if (value.startsWith("agent:"))
-    return { assignee_agent_id: value.slice(6), assignee_user_id: "" };
-  if (value.startsWith("user:")) return { assignee_user_id: value.slice(5), assignee_agent_id: "" };
-  return { assignee_user_id: "", assignee_agent_id: "" };
+  return { assignee_user_id: value.startsWith("user:") ? value.slice(5) : "" };
 }
 
 export function AssigneeMenuItems({
@@ -111,16 +107,8 @@ export function AssigneeMenuItems({
         <MenuRadioItem
           key={member.user_id}
           value={`user:${member.user_id}`}
-          icon={<PersonOrAgentFace userId={member.user_id} people={people} size="glyph" />}
+          icon={<TaskPersonFace userId={member.user_id} people={people} size="glyph" />}
           label={member.name}
-        />
-      ))}
-      {people.agents.map((agent) => (
-        <MenuRadioItem
-          key={agent.id}
-          value={`agent:${agent.id}`}
-          icon={<PersonOrAgentFace agentId={agent.id} people={people} size="glyph" />}
-          label={agent.name}
         />
       ))}
     </MenuRadioGroup>
@@ -234,14 +222,7 @@ export function TaskMenuItems({
         <PriorityMenuItems value={task.priority} onPick={(priority) => onChange({ priority })} />
       </MenuSubmenu>
       <MenuSubmenu
-        icon={
-          <PersonOrAgentFace
-            userId={task.assignee_user_id}
-            agentId={task.assignee_agent_id}
-            people={people}
-            size="glyph"
-          />
-        }
+        icon={<TaskPersonFace userId={task.assignee_user_id} people={people} size="glyph" />}
         label="Assignee"
       >
         <AssigneeMenuItems

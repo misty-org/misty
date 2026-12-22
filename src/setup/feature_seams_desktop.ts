@@ -1,20 +1,12 @@
 import "./feature_seams_shared";
-import { channelHostingPort } from "@/features/spaces/chat/chat_agent_ports";
-import { ChannelHostingSection } from "@/features/agents";
-import { taskDispatchPort } from "@/features/spaces/tasks/project_ports";
-import {
-  confirmAndQueueTaskDispatch,
-  getLastCheckouts,
-} from "@/features/spaces/tasks/task_dispatch";
-import { useSessionRegistry } from "@/features/sessions";
 import { botsPersistencePort, sessionsPersistencePort } from "@/features/sessions/persistence_port";
-import { desktopBotsPersistence, desktopSessionsPersistence } from "@/features/sessions/desktop_persistence";
-import { workflowFamilyPort } from "@/shared/lib/workflow_family_port";
+import {
+  desktopBotsPersistence,
+  desktopSessionsPersistence,
+} from "@/features/sessions/desktop_persistence";
 import { clearRequestTraces, followRequestTraces } from "@/api/client/request_traces";
 import { useUserStore } from "@/features/account/core";
 import { invoke } from "@tauri-apps/api/core";
-import { createElement } from "react";
-import { Navigate } from "react-router-dom";
 import {
   accountResets,
   deviceDataErasers,
@@ -22,23 +14,7 @@ import {
   openSignOutSheet,
   relayHostTransport,
 } from "@/features/account";
-import {
-  MistyMarkdown,
-  deviceReadinessProbePort,
-  draftRequestForAgent,
-  listEngines,
-  loadAgentChannelPage,
-  loadAgentChannel,
-  loadAgentThread,
-  useThreadStore,
-  useComputerKit,
-  openAgentThread,
-  resetAiSurfaceAccountState,
-  sendThreadMessage,
-  startTaskThread,
-  thisComputerDeviceId,
-  useAiSurfaceAdapter,
-} from "@/features/agents";
+import { MistyMarkdown } from "@/features/agents";
 import { repositoryForgeAPI, skillsAndProjectAPI } from "@/features/agents/project_repository";
 import { signOutSheetPort } from "@/features/account/account_seams";
 import { lazyTool } from "@misty/ui";
@@ -52,7 +28,7 @@ import {
   handleLinks,
   type CanvasIndexEntry,
 } from "@/features/spaces/canvas";
-import { cliAPI, engineConfigHost } from "@/features/engine-config/host";
+import { engineConfigHost } from "@/features/engine-config/host";
 import {
   dockLeaves,
   spacesDirectory,
@@ -67,8 +43,17 @@ import { linkPreviewPort } from "@/shared/lib/link_preview_port";
 import { workspaceViewTitlePort } from "@/shared/lib/workspace_title_port";
 import { shellNavigationPort } from "@/shell/shell_navigation_port";
 import { requestOpenRoute } from "@/shared/lib/open_route";
+import { liveAgentsPort } from "@/shared/lib/live_agents_port";
+import {
+  listLiveAgents,
+  liveAgentRoute,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces/live_agents";
+import { workDraftPort } from "@/shared/lib/work_draft_port";
+import {
+  openWorkDraft,
+  workDraftTargets,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
 import { useAttentionCounts } from "@/desktop/shell/DesktopLayout/attention";
-import { LibrarySpaceSwitcher } from "@/desktop/shell/DesktopLayout/LibrarySpaceSwitcher";
 import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
 import { remoteBotPath, useRemoteBots } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { shortcutScope } from "@/features/shortcuts";
@@ -79,31 +64,20 @@ import {
   clearBrowsingData,
   personStore,
 } from "@/features/browser";
-import { screenAudioPort, shareScreenAudio, voiceThreadPort } from "@/features/voice";
+import { screenAudioPort, shareScreenAudio } from "@/features/voice";
 import {
-  agentChannelPagePort,
-  desktopHubPort,
-  computerKitPort,
-  librarySpaceSwitcherPort,
   projectRepositoryPort,
   followProjectCheckouts,
-  agentReadiness,
-  agentRequests,
   blankOfficeFilesPort,
-  chatAiSurface,
-  hubRunSenderPort,
   beginTeamHandoff,
-  mentionRunAsks,
   remoteBotsPort,
   teamHandoff,
-  openAgentThreadPort,
-  startTaskThreadPort,
-  useAgentsNotReady,
-  useMentionRunAsks,
   useSpacesStore,
   useWindowSpace,
 } from "@/features/spaces";
 
+liveAgentsPort.provide({ list: listLiveAgents, route: liveAgentRoute });
+workDraftPort.provide({ targets: workDraftTargets, open: openWorkDraft });
 shellNavigationPort.provide({
   switchSpace: switchSpaceWindow,
   openRoute: (route) => requestOpenRoute(route),
@@ -113,18 +87,6 @@ shellNavigationPort.provide({
 });
 workspaceViewTitlePort.provide(useWorkspaceViewTitle);
 linkPreviewPort.provide(loadLinkPreview);
-const loadHub = async () => ({
-  default: function RetiredHubRedirect(_props: { spaceId: string }) {
-    return createElement(Navigate, { to: "/work", replace: true });
-  },
-});
-desktopHubPort.provide({ Page: lazyTool(loadHub), preload: loadHub });
-channelHostingPort.provide(ChannelHostingSection);
-taskDispatchPort.provide({
-  confirmAndQueueTaskDispatch,
-  getLastCheckouts,
-  listSessions: () => useSessionRegistry.getState().listAgentSessions(),
-});
 projectRepositoryPort.provide({
   Views: lazyTool(async () => ({
     default: (await import("@/features/spaces/tasks/ProjectRepositoryViews"))
@@ -162,34 +124,8 @@ if (import.meta.hot)
     diagnostics.stop();
     checkouts.stop();
   });
-const DesktopAgentChannelPage = lazyTool(loadAgentChannelPage);
-agentChannelPagePort.provide((props) => createElement(DesktopAgentChannelPage, props));
-librarySpaceSwitcherPort.provide((props) => createElement(LibrarySpaceSwitcher, props));
-openAgentThreadPort.provide((agentId, threadId) => openAgentThread(agentId, threadId));
-startTaskThreadPort.provide(startTaskThread);
-workflowFamilyPort.provide(async (query, signal) => {
-  const { readWorkflowFamily } = await import("@/features/spaces/agent_workspace/workflow_family");
-  return readWorkflowFamily(query, signal);
-});
 signOutSheetPort.provide(openSignOutSheet);
 screenAudioPort.provide(shareScreenAudio);
-computerKitPort.provide(useComputerKit);
-voiceThreadPort.provide({
-  async open(channel) {
-    await loadAgentChannel(channel);
-    const thread = useThreadStore
-      .getState()
-      .channels[channel.channelId]?.threads.find((item) => item.main);
-    if (!thread) return;
-    await loadAgentThread({ ...channel, threadId: thread.id });
-    return thread.id;
-  },
-  ownDeviceId: thisComputerDeviceId,
-  send: (place, text, targetDeviceId) =>
-    sendThreadMessage(place, place.agentId, text, targetDeviceId ? { targetDeviceId } : undefined),
-  messages: (threadId) => useThreadStore.getState().threads[threadId]?.messages ?? [],
-  subscribe: useThreadStore.subscribe,
-});
 canvasLinksIndexerPort.provide((state) => invoke<CanvasIndexEntry>("canvas_links_index", state));
 canvasNativeRoutesPort.provide([handleImport, handleHistory, handleLinks]);
 canvasExportPort.provide((format, doc, title) =>
@@ -208,15 +144,8 @@ remoteBotsPort.provide({
   useBots: useRemoteBots,
   routeFor: (botId) => remoteBotPath(botId),
 });
-mentionRunAsks.provide(useMentionRunAsks);
-chatAiSurface.provide(useAiSurfaceAdapter);
-agentRequests.provide(draftRequestForAgent);
-agentReadiness.provide(useAgentsNotReady);
 
-accountResets.listen((previousAccountId) => {
-  clearRequestTraces();
-  resetAiSurfaceAccountState(previousAccountId);
-});
+accountResets.listen(clearRequestTraces);
 
 deviceDataErasers.listen(async () => {
   if (personStore()) await clearBrowsingData(allBrowsingData);
@@ -241,25 +170,6 @@ shortcutScope.provide(focusedShortcutScope);
 
 engineConfigHost.provide({
   Markdown: MistyMarkdown,
-});
-
-deviceReadinessProbePort.provide(async () => {
-  const engines = await listEngines();
-  // Gemini sign-in stays inside the CLI. An installed binary alone cannot
-  // attest that this device is ready to handle requests from another device.
-  const installed = engines.filter((engine) => engine.installed && engine.id !== "gemini");
-  const checks = await Promise.all(
-    installed.map(async (engine) => {
-      const status = await cliAPI.signedIn(engine.id).catch(() => null);
-      return status?.signedIn === false ? null : engine.id.toLowerCase();
-    }),
-  );
-  return checks.filter((id): id is string => Boolean(id));
-});
-
-hubRunSenderPort.provide({
-  ownDeviceId: () => thisComputerDeviceId(),
-  send: (place, agentId, prompt, options) => sendThreadMessage(place, agentId, prompt, options),
 });
 
 hostTransportPort.provide(relayHostTransport);

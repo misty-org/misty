@@ -1,14 +1,8 @@
 import { useEffect, useRef } from "react";
 import { apiResponse } from "@/api/client/request";
 import { readAPIAuthToken } from "@/api/client/session";
-import type {
-  WorkspaceDockNode,
-  WorkspacePane,
-  WorkspaceTab,
-  WorkspaceView,
-} from "@/features/app-windows";
 import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
-import { isValidRemoteBotHostId, useCurrentDeviceId, type RemoteBotEntry } from "./bot_registry";
+import { useCurrentDeviceId, type RemoteBotEntry } from "./bot_registry";
 import {
   useEnvironmentStore,
   type EnvironmentPreset,
@@ -57,107 +51,8 @@ export interface WorkSyncSnapshot extends WorkSyncPayload {
 export type PushWorkSyncResult =
   { ok: true; snapshot: WorkSyncSnapshot } | { ok: false; conflict: WorkSyncSnapshot };
 
-const WORK_SYNC_ROUTE_PREFIXES = ["/work", "/tasks", "/hub", "/automations"] as const;
-
-const MAX_SYNCED_TABS = 50;
-
 const PUSH_DEBOUNCE_MS = 2_500;
 const FOCUS_REFRESH_MIN_MS = 15_000;
-
-export function isSyncableWorkRoute(route: string): boolean {
-  const trimmed = route.trim();
-  if (!trimmed || trimmed.startsWith("/spaces/")) return false;
-  return WORK_SYNC_ROUTE_PREFIXES.some(
-    (prefix) =>
-      trimmed === prefix ||
-      trimmed.startsWith(`${prefix}?`) ||
-      trimmed.startsWith(`${prefix}#`) ||
-      trimmed.startsWith(`${prefix}/`),
-  );
-}
-
-function findLeafPane(node: WorkspaceDockNode, id: string): WorkspacePane | undefined {
-  if (node.type === "leaf") return node.id === id ? node : undefined;
-  return findLeafPane(node.first, id) ?? findLeafPane(node.second, id);
-}
-
-function firstLeafPane(node: WorkspaceDockNode): WorkspacePane {
-  return node.type === "leaf" ? node : firstLeafPane(node.first);
-}
-
-function activeViewOfTab(tab: WorkspaceTab): WorkspaceView | undefined {
-  const pane = findLeafPane(tab.root, tab.focusedPaneId) ?? firstLeafPane(tab.root);
-  return pane.views.find((v) => v.id === pane.activeViewId) ?? pane.views[0];
-}
-
-export function extractWorkTabs(tabs: readonly WorkspaceTab[]): SyncedWorkTab[] {
-  const seenRoutes = new Set<string>();
-  const out: SyncedWorkTab[] = [];
-  for (const tab of tabs) {
-    const view = tab?.root ? activeViewOfTab(tab) : undefined;
-    const route = view?.route;
-    if (!route || !isSyncableWorkRoute(route) || seenRoutes.has(route)) continue;
-    seenRoutes.add(route);
-    const title = (tab.title || view.title || "").trim();
-    out.push({
-      id: tab.id,
-      route,
-      ...(title ? { title: title.slice(0, 120) } : {}),
-      updatedAt:
-        typeof view.lastFocusedAt === "number" && Number.isFinite(view.lastFocusedAt)
-          ? view.lastFocusedAt
-          : 0,
-    });
-    if (out.length >= MAX_SYNCED_TABS) break;
-  }
-  return out;
-}
-
-function botFreshness(entry: RemoteBotEntry): number {
-  return Math.max(entry.lastOpenedAt || 0, entry.createdAt || 0);
-}
-
-export function mergeRemoteBots(
-  local: readonly RemoteBotEntry[],
-  remote: readonly RemoteBotEntry[],
-  currentDeviceId?: string | null,
-): RemoteBotEntry[] {
-  const byId = new Map<string, RemoteBotEntry>();
-  for (const item of local) {
-    if (isValidRemoteBotHostId(item.hostId, currentDeviceId)) byId.set(item.id, item);
-  }
-  for (const item of remote) {
-    if (!item || typeof item.id !== "string" || !item.id.trim()) continue;
-    if (!isValidRemoteBotHostId(item.hostId, currentDeviceId)) continue;
-    const existing = byId.get(item.id);
-    if (!existing || botFreshness(item) > botFreshness(existing)) {
-      byId.set(item.id, item);
-    }
-  }
-  return [...byId.values()]
-    .sort((a, b) => botFreshness(b) - botFreshness(a))
-    .slice(0, MAX_SYNCED_ITEMS);
-}
-
-export function mergeWorkTabs(
-  local: readonly SyncedWorkTab[],
-  remote: readonly SyncedWorkTab[],
-): SyncedWorkTab[] {
-  const byRoute = new Map<string, SyncedWorkTab>();
-  for (const tab of local) {
-    if (isSyncableWorkRoute(tab.route)) byRoute.set(tab.route, tab);
-  }
-  for (const tab of remote) {
-    if (!tab || typeof tab.route !== "string" || !isSyncableWorkRoute(tab.route)) continue;
-    const existing = byRoute.get(tab.route);
-    if (!existing || (tab.updatedAt || 0) > (existing.updatedAt || 0)) {
-      byRoute.set(tab.route, tab);
-    }
-  }
-  return [...byRoute.values()]
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-    .slice(0, MAX_SYNCED_TABS);
-}
 
 export function mergeEnvironmentPresets(
   local: readonly EnvironmentPreset[],

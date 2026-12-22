@@ -16,11 +16,6 @@ export function replyOpened(message: GlobalAiMessage, engine: TurnView | undefin
   return Boolean(
     (!engine?.items.length &&
       message.progress?.some((item) => item.type !== "note" || item.text.trim())) ||
-    message.citations?.length ||
-    message.appRequest?.state === "pending" ||
-    message.notebook ||
-    message.subagents?.length ||
-    message.folderGrants?.length ||
     engine?.questions.length ||
     engine?.approvals.length ||
     engine?.todos.length ||
@@ -37,7 +32,6 @@ export function replyTalking(message: GlobalAiMessage, engine: TurnView | undefi
     progress: engine?.items.length ? itemsToProgress(engine.items) : message.progress,
     engine,
     writing: Boolean(message.content.trim()),
-    waitingOnApp: message.appRequest?.state === "pending",
   }).talking;
 }
 

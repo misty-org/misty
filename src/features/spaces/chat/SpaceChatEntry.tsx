@@ -1,14 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { EmptyState, FramedPage, ToolSuspense } from "@misty/ui";
-import { agentChannelPagePort } from "@/features/spaces/overview/section_ports";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatBar } from "./components/ChatBarButtons";
-import {
-  AgentChannelClosed,
-  ConversationLoadState,
-  ConversationUnavailable,
-} from "./components/ConversationStates";
+import { ConversationLoadState, ConversationUnavailable } from "./components/ConversationStates";
 import { spaceChatPath } from "./chat_route";
 import { useSpaceConversationList } from "./space_conversations_resource";
 import { useSpaceThreads } from "./sidebar/use_space_threads";
@@ -27,20 +21,12 @@ export function SpaceChatEntry(props: EntryProps) {
     props.assistantChannel ?? props.conversationId ?? params.get("conversation") ?? "";
   return (
     <ChatPanelScope spaceId={props.spaceId} conversationId={conversationId}>
-      <Conversation
-        {...props}
-        conversationId={conversationId}
-        threadId={params.get("thread") ?? undefined}
-      />
+      <Conversation {...props} conversationId={conversationId} />
     </ChatPanelScope>
   );
 }
 
-function Conversation({
-  assistantChannel,
-  threadId,
-  ...props
-}: EntryProps & { conversationId: string; threadId?: string }) {
+function Conversation({ assistantChannel, ...props }: EntryProps & { conversationId: string }) {
   const { spaceId } = props;
   const conversationId = assistantChannel ?? props.conversationId;
   const navigate = useNavigate();
@@ -49,7 +35,6 @@ function Conversation({
   const openConversation = conversationId
     ? listed.data?.find((item) => item.id === conversationId)
     : undefined;
-  const agentChannel = openConversation?.kind === "agent" ? openConversation : undefined;
   const members = useSpacesStore((s) => s.membersBySpace[spaceId]);
   const nodesLoaded = useSpacesStore((s) => Boolean(s.nodesBySpace[spaceId]));
   const loadNodes = useSpacesStore((s) => s.loadNodes);
@@ -76,7 +61,7 @@ function Conversation({
     conversationId,
     muteId: chatMuteId(spaceId, conversationId),
     threads:
-      !direct && !agentChannel && (channelThreads.length > 0 || Boolean(threadPanel.threadRootId))
+      !direct && (channelThreads.length > 0 || Boolean(threadPanel.threadRootId))
         ? {
             unread: threadUnread,
             open: Boolean(threadPanel.threadRootId),
@@ -95,7 +80,6 @@ function Conversation({
           }
         : undefined,
   });
-  const AgentChannelPage = agentChannelPagePort.maybe();
   const backToChat = () => navigate(spaceChatPath(spaceId), { replace: true });
   if (conversationId && !listed.data)
     return (
@@ -107,48 +91,9 @@ function Conversation({
   if (
     conversationId &&
     (!openConversation ||
-      openConversation.archived_at ||
       openConversation.space_id !== spaceId ||
-      (!agentChannel && openConversation.readable === false))
+      openConversation.readable === false)
   )
     return <ConversationUnavailable onBack={backToChat} />;
-  const inWork = params.get("work") === "1" || params.has("thread");
-  if (
-    AgentChannelPage &&
-    agentChannel?.readable &&
-    (agentChannel.agent_id || agentChannel.agent_unavailable)
-  ) {
-    if (!inWork) {
-      const workParams = new URLSearchParams({ conversation: agentChannel.id, work: "1" });
-      if (threadId) workParams.set("thread", threadId);
-      return (
-        <FramedPage>
-          <EmptyState
-            title="Agent channels open in Work"
-            line="Chats is for conversations. Open this agent session in Work to run tools and view threads."
-            action={{
-              label: "Open in Work",
-              onClick: () => navigate(spaceChatPath(spaceId, workParams), { replace: true }),
-            }}
-          />
-        </FramedPage>
-      );
-    }
-    return (
-      <ToolSuspense label="Loading the agent channel" what="the agent channel">
-        <AgentChannelPage spaceId={spaceId} channel={agentChannel} threadId={threadId} />
-      </ToolSuspense>
-    );
-  }
-  if (agentChannel)
-    return (
-      <FramedPage>
-        {agentChannel.readable ? (
-          <ConversationUnavailable onBack={backToChat} />
-        ) : (
-          <AgentChannelClosed projectName={agentChannel.project_name} onBack={backToChat} />
-        )}
-      </FramedPage>
-    );
   return <SpaceChat {...props} dm={direct} actions={bar.actions} search={bar.search} />;
 }

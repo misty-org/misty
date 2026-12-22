@@ -40,7 +40,7 @@ import { useCheckoutHistory } from "@/shared/lib/use_checkout_history";
 import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
 import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import { ChatCommitControls } from "./ChatCommitControls";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import {
   chatActivityAPI,
@@ -54,14 +54,12 @@ import { refreshCachedResource } from "@/api/cache/cached_resource";
 
 type Shown = { place: ChatPlaceChanges; file: ChatFileChange; key: string };
 
-function useTurnLabels(conversationId: string) {
-  const messages = useMistyStore(
-    (state) => state.conversations.find((chat) => chat.id === conversationId)?.messages,
-  );
+function useTurnLabels() {
+  const messages = useChatMessages();
   return useMemo(() => {
     const labels = new Map<string, string>();
     let asked = "";
-    for (const message of messages ?? []) {
+    for (const message of messages) {
       if (message.role === "user") asked = message.content.trim().split("\n")[0] ?? "";
       else if (message.invocationId && asked) labels.set(message.invocationId, asked);
     }
@@ -79,7 +77,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const whole = useChatChanges(conversationId);
   const scoped = useChatChanges(conversationId, turn);
   const changes = turn === undefined ? whole : scoped;
-  const labels = useTurnLabels(conversationId);
+  const labels = useTurnLabels();
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [tree, setTree] = useState(false);

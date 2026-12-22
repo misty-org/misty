@@ -1,4 +1,3 @@
-import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
 import type { OpenWorkspaceSurfaceRequest, WorkspaceSurfaceId } from "./workspace_views";
 
 export function isRetiredWebRoute(pathname: string): boolean {
@@ -21,24 +20,12 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
     path === "/register"
   )
     return null;
-  const draft = agentDraftRoute(pathname);
-  if (draft)
-    return request(
-      "agents",
-      "app:drafts",
-      draft.id ? "Local draft" : "Drafts",
-      pathname,
-      draft.id ? "draft:" + draft.id : "drafts",
-      "single",
-    );
   const local = desktopPageFromRoute(path);
   if (local && !path.startsWith("/spaces/")) {
     return request("work", `app:${local}`, spaceToolTitles[local], pathname, local, "single");
   }
   if (path === "/chats" || path.startsWith("/chats/"))
     return request("chats", "tool:chats", "Chats", pathname, "chats", "single");
-  if (path === "/library" || path.startsWith("/library/"))
-    return request("chats", "app:library", "Library", pathname, "library", "single");
   if (path === "/scheduled")
     return request("agents", "tool:agents", "Agents", "/agents", "agents", "single");
   if (path === "/spaces" || path.startsWith("/spaces/")) {
@@ -119,15 +106,7 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
 }
 
 export type DesktopPage =
-  | "workbench"
-  | "plugins"
-  | "skills"
-  | "automations"
-  | "agent-tasks"
-  | "agent-threads"
-  | "hub"
-  | "browser"
-  | "mobile";
+  "workbench" | "plugins" | "skills" | "agent-tasks" | "hub" | "browser" | "mobile";
 const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/work": "workbench",
   "/workbench": "workbench",
@@ -138,7 +117,7 @@ const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/agent-tasks": "agent-tasks",
   "/hub": "hub",
   "/activity": "workbench",
-  "/automations": "automations",
+  "/automations": "workbench",
   "/plugins": "plugins",
   "/skills": "skills",
   "/mobile": "mobile",
@@ -147,9 +126,8 @@ const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
 export function desktopPageFromRoute(route: string): DesktopPage | null {
   const path = route.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";
   if (TOP_LEVEL_DESKTOP_PAGES[path]) return TOP_LEVEL_DESKTOP_PAGES[path];
-  if (/^\/spaces\/[^/]+\/agent-threads$/.test(path)) return "agent-threads";
   const match =
-    /^\/spaces\/[^/]+\/(terminal|workbench|activity|plugins|skills|automations|agent-tasks|hub|mobile)$/.exec(
+    /^\/spaces\/[^/]+\/(terminal|workbench|activity|plugins|skills|agent-tasks|hub|mobile)$/.exec(
       path,
     );
   if (!match) return null;
@@ -164,9 +142,7 @@ const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   workbench: "Work",
   plugins: "Plugins",
   skills: "Skills",
-  automations: "Automations",
   "agent-tasks": "Tasks",
-  "agent-threads": "Agent threads",
   mobile: "Mobile",
   hub: "Hub",
   browser: "Browser",
@@ -206,9 +182,7 @@ function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
   if (
     section === "plugins" ||
     section === "skills" ||
-    section === "automations" ||
     section === "agent-tasks" ||
-    section === "agent-threads" ||
     section === "workbench" ||
     section === "mobile" ||
     section === "hub"

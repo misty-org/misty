@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { searchSpaceMessages, searchSpaceText } from "./space_search";
+import { searchSpaceText } from "./space_search";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("@/features/spaces/api/api", () => ({ spaceRequest: request }));
@@ -19,21 +19,6 @@ function said(id: string, patch: Record<string, unknown> = {}) {
 
 describe("searching a Space", () => {
   beforeEach(() => request.mockReset());
-
-  it("asks nothing for an empty search or no Space", async () => {
-    expect(await searchSpaceMessages("s1", "   ")).toEqual([]);
-    expect(await searchSpaceMessages("", "hi")).toEqual([]);
-    expect(await searchSpaceText("s1", "")).toEqual([]);
-    expect(await searchSpaceText("", "hi")).toEqual([]);
-    expect(request).not.toHaveBeenCalled();
-  });
-
-  it("finds messages by their words", async () => {
-    request.mockResolvedValueOnce({ messages: [said("m1")] }).mockResolvedValueOnce({});
-    expect(await searchSpaceMessages("s 1", " launch plan ")).toEqual([said("m1")]);
-    expect(request.mock.calls[0][0]).toBe("/spaces/s%201/messages/search?q=launch+plan&limit=25");
-    expect(await searchSpaceMessages("s1", "x")).toEqual([]);
-  });
 
   it("finds notebooks, messages and tasks together, each opening where it lives", async () => {
     request.mockImplementation(async (...args: unknown[]) => {

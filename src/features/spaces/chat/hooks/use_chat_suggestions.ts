@@ -1,14 +1,9 @@
 import type { SpaceMember } from "@/features/spaces/api/dto/entities";
 import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
 import type { MentionableAgent } from "@/features/spaces/chat/use_space_message_spans_store";
-import { useCallback, useMemo, useState } from "react";
-import { agentReadiness, teamHandoff } from "@/features/spaces/chat/chat_agent_ports";
+import { useMemo, useState } from "react";
 
 const MAX_SUGGESTIONS = 24;
-
-function useAlwaysReady() {
-  return useCallback((_agentId: string) => "", []);
-}
 
 export function useChatSuggestions(options: {
   spaceId: string;
@@ -21,8 +16,6 @@ export function useChatSuggestions(options: {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const useNotReady = agentReadiness.maybe() ?? useAlwaysReady;
-  const notReady = useNotReady();
 
   const suggestions = useMemo<ChatComposerSuggestion[]>(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -43,10 +36,7 @@ export function useChatSuggestions(options: {
         kind: "agent",
         id: agent.agent_id,
         label: agent.agent_name,
-        detail:
-          agent.kind === "bot"
-            ? agent.detail || "Bot in Work"
-            : notReady(agent.agent_id) || (teamHandoff.maybe() ? "Work agent" : "Agent"),
+        detail: agent.detail || "Bot in Work",
       }));
     const roles: ChatComposerSuggestion[] = (options.roles ?? []).map((role) => ({
       kind: "role",
@@ -60,7 +50,7 @@ export function useChatSuggestions(options: {
         (item) => !needle || `${item.label} ${item.detail}`.toLocaleLowerCase().includes(needle),
       )
       .slice(0, MAX_SUGGESTIONS);
-  }, [currentUserId, members, options.agents, options.roles, query, notReady]);
+  }, [currentUserId, members, options.agents, options.roles, query]);
 
   return {
     suggestions,

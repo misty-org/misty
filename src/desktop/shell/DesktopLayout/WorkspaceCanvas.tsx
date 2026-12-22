@@ -1,5 +1,4 @@
 import { useAuth } from "@/features/account";
-import { useDirectorySync } from "@/features/spaces/messages";
 import { FeatureRail, useRailAutoHide } from "./FeatureRail";
 import { ChatsViewToggle } from "./ModeSidebar";
 import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
@@ -7,8 +6,7 @@ import { useNavigationOwner, useStatusBarVisibility } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 import { PromptLinkHost } from "./PromptLinkHost";
 import { PaneSwapMode } from "./PaneSwapMode";
-import { routes, startsWithLocalDraft } from "@/shell";
-import { agentDraftRoute, agentDraftsPath } from "@/shared/lib/agent_draft_route";
+import { routes } from "@/shell";
 import type { TabSide } from "@/shell/docking_layout";
 import {
   dockLeaves,
@@ -36,13 +34,6 @@ import { WorkspaceCommands } from "./workbench/workspaces/WorkspaceCommands";
 import { WindowBar } from "./WindowBar";
 import { WorkspaceSearch } from "./search/WorkspaceSearch";
 import { openWorkspaceRoute } from "./space_navigation";
-import {
-  AgentSettingsDialog,
-  openAgentThread,
-  ThreadPreviewMiniPlayer,
-  TrayAgentsSync,
-} from "@/features/agents";
-import { useThreadWindowRoutes } from "@/features/agents";
 import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
 import {
   spaceArtifactsPath,
@@ -56,7 +47,6 @@ import {
 import type { WorkspaceTab } from "@/features/app-windows";
 import { useWorkspaceCanvasShortcuts } from "./use_workspace_canvas_shortcuts";
 import { useSpaceLanding } from "./use_space_landing";
-import { useProjectlessDraftShortcut } from "./use_projectless_draft_shortcut";
 import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
 import { disposeWorkspaceTab, workspaceTabsById } from "./workspace_view_lifecycle";
 import { AppWorkspaceShell, PaneFrame } from "@misty/ui";
@@ -113,13 +103,11 @@ export function WorkspaceCanvas(props: {
   }, [location.pathname, location.search, navigate]);
 
   const followedSavedPages = useRef(false);
-  const draftFirst = location.pathname === routes.root && startsWithLocalDraft();
   useEffect(() => {
     if (followedSavedPages.current) return;
     followedSavedPages.current = true;
-    if (draftFirst || agentDraftRoute(location.pathname)) return;
     if (allLayoutViews(useWorkspaceStore.getState().layout).length) navigateToActiveLayoutTab();
-  }, [navigateToActiveLayoutTab, location.pathname, draftFirst]);
+  }, [navigateToActiveLayoutTab]);
 
   useEffect(() => {
     window.addEventListener("misty:workspace-projection-applied", navigateToActiveLayoutTab);
@@ -165,7 +153,6 @@ export function WorkspaceCanvas(props: {
 
   const { user } = useAuth();
   const { account, profile, windowId } = useNavigationOwner();
-  useDirectorySync(user?.id ?? "");
   const windowSpace = useWindowSpace();
   const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const navigation = useShellNavigation(openTab);
@@ -190,7 +177,7 @@ export function WorkspaceCanvas(props: {
     openTab,
     Boolean(windowSpace?.is_personal),
     Boolean(user),
-    draftFirst && windowSpace?.id ? agentDraftsPath : navigation.fallback,
+    navigation.fallback,
   );
   useCanvasTools(windowSpace?.id);
   useWhiteboardTools(windowSpace?.id);
@@ -208,9 +195,6 @@ export function WorkspaceCanvas(props: {
     window.addEventListener(openRouteEvent, open);
     return () => window.removeEventListener(openRouteEvent, open);
   }, [openTab]);
-
-  useProjectlessDraftShortcut(user?.id ?? "", windowSpace?.id ?? "");
-  useThreadWindowRoutes(user?.id ?? "", windowSpace?.id ?? "");
 
   const closeWorkspaceTab = useCallback(
     (tab: WorkspaceView) => {
@@ -256,7 +240,7 @@ export function WorkspaceCanvas(props: {
       const key = account ? pageContextKey(account, profile, windowId) : "";
       if (navigation.section === "library") {
         if (key) updatePageSpaceContext(key, { librarySpaceId: target });
-        openWorkspaceRoute(target ? spaceArtifactsPath(target) : "/library", openTab);
+        if (target) openWorkspaceRoute(spaceArtifactsPath(target), openTab);
       } else {
         if (key) updatePageSpaceContext(key, { chatsSpaceId: target, chatsView: "channels" });
         openWorkspaceRoute(target ? spaceChatPath(target) : "/chats", openTab);
@@ -360,11 +344,9 @@ export function WorkspaceCanvas(props: {
       </BottomBarModeContext.Provider>
       <ContentBackdropLayer side={side} />
       <BottomBarModeContext.Provider value={navigation}>
-      </BottomBarModeContext.Provider>
-      <BottomBarModeContext.Provider value={navigation}>
         <WorkspaceCommands onOpen={openTab} />
       </BottomBarModeContext.Provider>
-      <PromptLinkHost account={user?.id} space={windowSpace} />
+      <PromptLinkHost account={user?.id} spaceId={windowSpace?.id} />
       <PaneSwapMode />
       <WorkspaceSearch
         onOpen={openTab}
@@ -377,13 +359,6 @@ export function WorkspaceCanvas(props: {
         }}
       />
       <AppBadgeSync />
-      <TrayAgentsSync
-        onOpenChat={(agentId, chatId) =>
-          openAgentThread(agentId, chatId, (route) => openWorkspaceRoute(route, openTab))
-        }
-      />
-      <AgentSettingsDialog />
-      <ThreadPreviewMiniPlayer onOpenRoute={(route) => openWorkspaceRoute(route, openTab)} />
     </AppWorkspaceShell>
   );
 }

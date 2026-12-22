@@ -42,8 +42,6 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ),
   isJumbo: (text: string) => text === "🎉",
 }));
-
-import { useMemberAgents } from "@/features/spaces/list/member_agents";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatMessageList } from "./ChatMessageList";
@@ -84,7 +82,6 @@ beforeEach(() => {
   ui.useNotice.mockReset();
   ui.notify.mockReset();
   usePinnedStore.setState({ byChat: {} });
-  useMemberAgents.setState({ bySpace: {} });
   useChatSidePanel.getState().reset();
   useSpacesStore.setState({
     spaces: [{ id: "sp", name: "Crew", role: "member", permissions: [] } as unknown as Space],

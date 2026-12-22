@@ -9,8 +9,6 @@ export function applyTaskChange(task: SpaceTask, change: TaskChange): SpaceTask 
   if (change.priority !== undefined) next.priority = change.priority;
   if (change.assignee_user_id !== undefined)
     next.assignee_user_id = change.assignee_user_id || undefined;
-  if (change.assignee_agent_id !== undefined)
-    next.assignee_agent_id = change.assignee_agent_id || undefined;
   if (change.column_id !== undefined) next.column_id = change.column_id || undefined;
   if (change.recurrence !== undefined) next.recurrence = change.recurrence ?? undefined;
   if (change.fields) next.fields = { ...task.fields, ...change.fields };
@@ -31,7 +29,6 @@ function unchanged(task: SpaceTask, change: TaskChange): TaskChange {
     "status",
     "priority",
     "assignee_user_id",
-    "assignee_agent_id",
     "column_id",
     "recurrence",
     "start_on",

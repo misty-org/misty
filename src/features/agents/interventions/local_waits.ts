@@ -45,14 +45,6 @@ export function listenForLocalWaits() {
     .catch(() => undefined);
 }
 
-export const localWaits = () => [...known.values()];
-
-export function decideLocalWait(id: string, ready: boolean) {
-  const holder = held.get(id);
-  if (holder) holder(ready ? "ready" : "declined");
-  else send(decided, { id, ready });
-}
-
 export function holdLocalWait(wait: AgentInterventionWait, signal: AbortSignal): Promise<Answer> {
   listenForLocalWaits();
   return new Promise((resolve) => {

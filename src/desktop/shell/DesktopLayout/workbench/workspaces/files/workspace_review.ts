@@ -1,8 +1,9 @@
 // Orca targets the exact worktree copy. In Misty, mint a local-only intent
 // at the editor gesture and recheck ownership around each asynchronous step.
-import { assertDraftOwner, currentDraftOwner, saveAndShowLocalDraft } from "@/features/agents";
-import { currentWindowId } from "@/features/app-windows";
-import { navigationKey } from "@/desktop/shell/DesktopLayout/shell_modes";
+import {
+  currentWorkScope,
+  openWorkDraft,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
 import {
   documentKey,
   normalizedText,
@@ -21,12 +22,10 @@ export function beginWorkspaceReview(
   revision: string | undefined,
   text: string,
 ) {
-  const target = currentDraftOwner();
   const source = useFileTarget.getState().source;
   const key = documentKey(owner, path);
   const draft = useWorkspaceDrafts.getState().drafts.get(key);
   const verify = () => {
-    assertDraftOwner(target);
     if (
       !validRelative(path) ||
       !source ||
@@ -36,9 +35,7 @@ export function beginWorkspaceReview(
       source.viewId !== owner.viewId ||
       source.root !== owner.root ||
       source.scope !== owner.scope ||
-      owner.account !== target.account ||
-      owner.scope !==
-        navigationKey(target.account, target.profile, currentWindowId(), target.spaceId) ||
+      owner.scope !== currentWorkScope() ||
       useWorkspaceDrafts.getState().drafts.get(key) !== draft ||
       draft?.external ||
       draft?.saving ||
@@ -65,8 +62,6 @@ export function beginWorkspaceReview(
     ) {
       throw Error(stale);
     }
-    // An independent encrypted record. The route contains only its opaque id.
-    // Do not create a thread, choose an agent, or forward any launch action.
-    await saveAndShowLocalDraft(target, prompt, verifySource);
+    openWorkDraft(owner.workspaceId, prompt);
   };
 }

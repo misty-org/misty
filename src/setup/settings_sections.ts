@@ -32,7 +32,6 @@ export const settingsSectionIds = [
   "snap-shot",
   "labs",
   "threads",
-  "archived",
   "voice-audio",
   "voice-transcription",
   "voice-video",

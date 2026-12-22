@@ -17,7 +17,7 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
   },
 }));
 vi.mock("@/features/spaces/tasks/TaskFace", () => ({
-  PersonOrAgentFace: () => null,
+  TaskPersonFace: () => null,
   useTaskPeople: () => ({ members: [{ user_id: "u1", name: "Ana" }], agents: [] }),
 }));
 
@@ -37,8 +37,6 @@ function artifact(more: Partial<Artifact> = {}): Artifact {
     size: 1_500,
     current_version: 2,
     version_count: 2,
-    agent_id: "",
-    thread_id: "",
     project_id: "",
     path: "",
     created_by: "u1",
@@ -55,7 +53,6 @@ function version(number: number, more: Partial<ArtifactVersion> = {}): ArtifactV
     size: 100 * number,
     sha256: `sha${number}`,
     saved_by_user_id: "u1",
-    saved_by_agent_id: "",
     created_at: "",
     ...more,
   };
@@ -129,11 +126,6 @@ describe("ArtifactDetails", () => {
     ]);
     expect(screen.getByText("Version 2")).toBeTruthy();
     expect(screen.getAllByText("Ana").length).toBe(2);
-  });
-
-  it("names the agent that made it", async () => {
-    show({ agent_id: "ag1" });
-    expect(await screen.findByText("Scout")).toBeTruthy();
   });
 
   it("restores an earlier version and tells the Space", async () => {
@@ -245,7 +237,7 @@ it("opens the requested agent artifact version as isolated HTML and keeps its ra
   render(
     <TooltipProvider>
       <ArtifactDetails
-        artifact={artifact({ agent_id: "ag1", name: "report.html", mime: "text/html" })}
+        artifact={artifact({ name: "report.html", mime: "text/html" })}
         version={1}
         names={names}
         manages={false}

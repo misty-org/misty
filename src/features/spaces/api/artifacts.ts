@@ -9,8 +9,6 @@ import type {
   ArtifactBytes,
   ArtifactTags,
   ArtifactVersion,
-  PublishedArtifact,
-  PublishedArtifactsList,
 } from "@/features/spaces/artifacts/artifact_types";
 import { seedArtifact, seedArtifacts } from "@/features/spaces/artifacts/artifact_handoff";
 
@@ -107,14 +105,9 @@ const mimeByExtension: Record<string, string> = {
 };
 
 export const artifactsAPI = {
-  list: (
-    spaceId: string,
-    filter: { agent_id?: string; thread_id?: string } = {},
-  ): Promise<Artifact[]> =>
+  list: (spaceId: string): Promise<Artifact[]> =>
     native<Artifact[]>("project_artifacts_list", {
       spaceId,
-      agentId: filter.agent_id || null,
-      threadId: filter.thread_id || null,
     }).then((items) => {
       seedArtifacts(items);
       return items;
@@ -136,8 +129,6 @@ export const artifactsAPI = {
     const made = await native<Artifact>("project_artifact_create", raw, {
       headers: {
         "x-space": header(spaceId),
-        "x-agent": header(options.agent_id),
-        "x-thread": header(options.thread_id),
         "x-path": header(options.path),
         "x-name": header(name),
         "x-mime": header(mime),
@@ -146,19 +137,12 @@ export const artifactsAPI = {
     seedArtifact(made, raw);
     return made;
   },
-  async saveVersion(
-    spaceId: string,
-    id: string,
-    bytes: ArtifactBytes,
-    tags: { agent_id?: string; thread_id?: string } = {},
-  ): Promise<Artifact> {
+  async saveVersion(spaceId: string, id: string, bytes: ArtifactBytes): Promise<Artifact> {
     const raw = await bytesOf(bytes);
     const saved = await native<Artifact>("project_artifact_save_version", raw, {
       headers: {
         "x-space": header(spaceId),
         "x-artifact": header(id),
-        "x-agent": header(tags.agent_id),
-        "x-thread": header(tags.thread_id),
       },
     });
     seedArtifact(saved, raw);
@@ -183,17 +167,6 @@ export const artifactsAPI = {
     request(`${artifactPath(spaceId, id)}/versions/${version}`, { method: "DELETE" }),
   clearHistory: (spaceId: string, id: string) =>
     request<unknown>(`${artifactPath(spaceId, id)}/versions/clear`, { method: "POST" }).then(open),
-  listPublications: (spaceId: string, id: string) =>
-    request<PublishedArtifactsList>(`${artifactPath(spaceId, id)}/publications`),
-  publish: (spaceId: string, id: string, input: { version?: number; title?: string } = {}) =>
-    request<{ publication: PublishedArtifact }>(`${artifactPath(spaceId, id)}/publications`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    }).then((answer) => answer.publication),
-  revokePublication: (spaceId: string, id: string, slug: string) =>
-    request<void>(`${artifactPath(spaceId, id)}/publications/${encodeURIComponent(slug)}`, {
-      method: "DELETE",
-    }),
   async bytes(spaceId: string, id: string, version?: number): Promise<Uint8Array> {
     const raw = await native<ArrayBuffer>("project_artifact_content", {
       spaceId,

@@ -81,8 +81,6 @@ it("opens the retired Scheduled link as Agents", () => {
 
 it.each([
   ["agent-tasks", "Tasks"],
-  ["agent-threads", "Agent threads"],
-  ["automations", "Automations"],
   ["skills", "Skills"],
 ])("separates %s from Projects and preserves scope", (tool, title) => {
   const route = "/spaces/team/" + tool;
@@ -99,19 +97,4 @@ it("supports top-level skills route", () => {
     groupKey: "app:skills",
     title: "Skills",
   });
-});
-
-it("identifies private draft records without displaying any draft data in tab metadata", () => {
-  const id = "438626b0-eb1a-4a11-85d6-fd6a2d8d7212";
-  expect(workspaceSurfaceFromRoute("/draft")).toMatchObject({
-    title: "Drafts",
-    surfaceId: "agents",
-  });
-  expect(workspaceSurfaceFromRoute("/draft/" + id)).toMatchObject({
-    title: "Local draft",
-    instanceKey: "draft:" + id,
-    groupKey: "app:drafts",
-  });
-  for (const suffix of ["/text", "?prompt=hello", "#title"])
-    expect(workspaceSurfaceFromRoute("/draft/" + id + suffix)).toBeNull();
 });

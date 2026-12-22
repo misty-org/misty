@@ -16,3 +16,6 @@ export function spaceChatConversationPath(spaceId: string, conversationId: strin
 export function conversationPath(spaceId: string, conversation: { id: string }): string {
   return spaceChatConversationPath(spaceId, conversation.id);
 }
+
+export const spaceThreadPath = (spaceId: string, conversationId: string, rootId: string) =>
+  spaceChatPath(spaceId, new URLSearchParams({ conversation: conversationId, thread: rootId }));

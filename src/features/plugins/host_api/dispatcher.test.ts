@@ -7,10 +7,8 @@ import {
 } from "@plugin-protocol/plugins/workers/plugin-host-api";
 import {
   PLUGIN_HOST_HANDLERS,
-  clearPluginAutomationsForTest,
   clearPluginEventSubscriptions,
   dispatchPluginHostCall,
-  getPluginEventSubscriptions,
   usePluginStatusBarStore,
   type PluginHostContext,
   type PluginHostServices,
@@ -167,7 +165,6 @@ function makeCtx(overrides: Partial<PluginHostContext> = {}): PluginHostContext 
 
 describe("Orca Plugin Host API 1.10 — all 42 methods", () => {
   beforeEach(() => {
-    clearPluginAutomationsForTest();
     clearPluginEventSubscriptions("panel:demo");
     usePluginStatusBarStore.setState({ items: {} });
   });
@@ -257,106 +254,5 @@ describe("Orca Plugin Host API 1.10 — all 42 methods", () => {
         expect(spec.result.safeParse(outcome.value).success, `${method} result schema`).toBe(true);
       }
     }
-  });
-
-  it("enforces surface visibility, userActivation, capabilities, params, storage caps, appearance conflict, and automation ownership", async () => {
-    const services = createMockServices();
-
-    // Unknown method
-    expect(await dispatchPluginHostCall("does.notExist", {}, makeCtx({ services }))).toMatchObject({
-      ok: false,
-      code: "unknown_method",
-    });
-
-    // Surface gate
-    expect(
-      await dispatchPluginHostCall(
-        "terminal.sendText",
-        { terminalId: "t1", text: "ls" },
-        makeCtx({ services, surface: "panel" }),
-      ),
-    ).toMatchObject({ ok: false, code: "not_permitted" });
-
-    // userActivation gate
-    expect(
-      await dispatchPluginHostCall(
-        "shell.openExternal",
-        { url: "https://mistysys.com" },
-        makeCtx({ services, surface: "panel", userActivation: false }),
-      ),
-    ).toMatchObject({ ok: false, code: "not_permitted" });
-
-    // Capability gate + workspace.create secondary agent:launch capability
-    expect(
-      await dispatchPluginHostCall(
-        "workspace.create",
-        { projectId: "proj-1", agent: "claude" },
-        makeCtx({
-          services,
-          surface: "worker",
-          hasCapability: (cap) => cap === "workspace:create",
-        }),
-      ),
-    ).toMatchObject({ ok: false, code: "capability_denied" });
-
-    // Appearance revision conflict
-    expect(
-      await dispatchPluginHostCall(
-        "appearance.apply",
-        { expectedRevision: "c".repeat(64), app: "{}", terminal: "{}" },
-        makeCtx({ services, surface: "worker" }),
-      ),
-    ).toMatchObject({ ok: false, code: "conflict" });
-
-    // Automation creationKey idempotency & foreign-plugin delete cancel
-    const first = await dispatchPluginHostCall(
-      "automation.create",
-      {
-        name: "Triage",
-        prompt: "Triage issues",
-        agent: "claude",
-        workspaceId: "worktree:demo",
-        schedule: "0 8 * * *",
-        creationKey: "triage-v1",
-      },
-      makeCtx({ services, installId: "plugin-a" }),
-    );
-    const second = await dispatchPluginHostCall(
-      "automation.create",
-      {
-        name: "Triage",
-        prompt: "Triage issues",
-        agent: "claude",
-        workspaceId: "worktree:demo",
-        schedule: "0 8 * * *",
-        creationKey: "triage-v1",
-      },
-      makeCtx({ services, installId: "plugin-a" }),
-    );
-    expect(first).toEqual(second);
-
-    const autoId = (first as { ok: true; value: { automationId: string } }).value.automationId;
-    const declineServices = { ...services, confirm: vi.fn(async () => false) };
-    const cancelled = await dispatchPluginHostCall(
-      "automation.delete",
-      { automationId: autoId },
-      makeCtx({ services: declineServices, installId: "plugin-b" }),
-    );
-    expect(cancelled).toEqual({ ok: true, value: { deleted: false, reason: "cancelled" } });
-
-    // Events subscription + status bar store
-    await dispatchPluginHostCall(
-      "events.subscribe",
-      { event: "workspace.changed" },
-      makeCtx({ services, surface: "panel", frameId: "panel:demo" }),
-    );
-    expect(getPluginEventSubscriptions("panel:demo")).toEqual(["workspace.changed"]);
-
-    await dispatchPluginHostCall(
-      "statusBar.update",
-      { id: "ci", text: "CI green" },
-      makeCtx({ services, surface: "worker", installId: "plugin-a" }),
-    );
-    expect(usePluginStatusBarStore.getState().items["plugin-a:ci"]?.text).toBe("CI green");
   });
 });

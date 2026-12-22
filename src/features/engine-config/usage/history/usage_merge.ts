@@ -23,16 +23,6 @@ export interface ModelTotals {
   readonly tokenShare: number;
 }
 
-/** When every record lacks rates, costUsd is unknown and must not be displayed as a dollar figure. */
-export function isModelCostUnknown(model: ModelTotals): boolean {
-  return model.records > 0 && model.unpricedRecords >= model.records;
-}
-
-export function splitOutputTokens({ outputTokens, reasoningTokens }: UsageTokenTotals) {
-  const thinking = Math.min(outputTokens, reasoningTokens);
-  return { thinking, otherOutput: outputTokens - thinking };
-}
-
 export interface DailyTotals {
   readonly day: string;
   readonly costUsd: number;

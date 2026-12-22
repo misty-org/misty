@@ -51,7 +51,6 @@ vi.mock("./engines_api", () => ({
 }));
 vi.mock("./default_engine", () => ({
   resolveDefaultEngine: () => ({ engine: host.defaultId ? { id: host.defaultId } : undefined }),
-  defaultEngineAgent: (id: string) => `agent-of-${id}`,
 }));
 
 const load = async () => {
@@ -95,7 +94,6 @@ describe("runOnEngine", () => {
       mode: "quick",
       prompt: "Summarize",
       engineId: "claude",
-      agentId: "agent-of-claude",
       conversationId: "misty_page_read_1",
       deviceContexts: [],
       idempotencyKey: "misty:page:read/1:acct",
@@ -176,13 +174,5 @@ describe("followEngineRun", () => {
     controller.abort();
     await expect(result).resolves.toEqual({ runId: "r4", text: "", error: "Stopped." });
     expect(host.canceled).toEqual(["r4"]);
-  });
-});
-
-describe("stopEngineRun", () => {
-  it("cancels a run by its id", async () => {
-    const { stopEngineRun } = await load();
-    await stopEngineRun("r5");
-    expect(host.canceled).toEqual(["r5"]);
   });
 });

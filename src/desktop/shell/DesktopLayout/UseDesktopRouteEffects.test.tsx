@@ -77,26 +77,8 @@ describe("desktop routes", () => {
     expect(at()).toBe("/spaces/s1/files");
   });
 
-  it("uses the opted-in blank draft without overwriting a saved draft or another tab", () => {
-    configureStartupPreference({ reopenLastSession: true, openPrivateDraft: true });
-    useSpaceWindowStore.setState({ identity: { key: "s1", spaceId: "s1" } });
-    useWorkspaceStore.setState({ side: "s1" });
-    const saved = "/draft/438626b0-eb1a-4a11-85d6-fd6a2d8d7212";
-    const add = useWorkspaceStore.getState().addSurface;
-    add(workspaceSurfaceFromRoute(saved)!);
-    add(workspaceSurfaceFromRoute("/spaces/s1/files")!);
-    const { at } = setup("/");
-    expect(at()).toBe("/draft");
-    expect(activeLayoutView(useWorkspaceStore.getState().layout)?.route).toBe("/draft");
-    const pages = () => allLayoutViews(useWorkspaceStore.getState().layout).map((v) => v.route);
-    expect(pages()).toEqual(expect.arrayContaining([saved, "/spaces/s1/files", "/draft"]));
-    cleanup();
-    setup("/");
-    expect(pages().filter((path) => path === "/draft")).toHaveLength(1);
-  });
-
   it("respects explicit pages, mismatched restores and windows without an active Space", () => {
-    configureStartupPreference({ reopenLastSession: false, openPrivateDraft: true });
+    configureStartupPreference({ reopenLastSession: false });
     useSpaceWindowStore.setState({ identity: { key: "none", spaceId: null } });
     useWorkspaceStore.getState().addSurface(workspaceSurfaceFromRoute("/chats")!);
     expect(setup("/").at()).toBe("/chats");

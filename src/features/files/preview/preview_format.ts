@@ -97,16 +97,3 @@ function typeFamily(extension: string, mimeType?: string | null): string {
   if (archiveExtensions.has(extension)) return "archive";
   return "file";
 }
-
-type PreviewKind = "image" | "video" | "audio" | "pdf" | "text" | "document" | "other";
-
-export function previewKind(name: string, mimeType: string): PreviewKind {
-  const extension = sourceExtension({ path: "", name });
-  if (mimeType.startsWith("image/") || imageMimeTypes[extension]) return "image";
-  if (mimeType.startsWith("video/") || videoMimeTypes[extension]) return "video";
-  if (mimeType.startsWith("audio/") || audioMimeTypes[extension]) return "audio";
-  if (mimeType === "application/pdf" || extension === "pdf") return "pdf";
-  if (textExtensions.has(extension)) return "text";
-  if (officeExtensions.has(extension)) return "document";
-  return "other";
-}

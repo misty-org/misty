@@ -4,7 +4,6 @@ import { personPortrait } from "@/shared/lib/person_portrait";
 import { memberPicture } from "@/features/spaces/members/member_pictures";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { isAgentAuthoredMessage } from "./message_text";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { usePicturePreviews } from "@/shared/lib/picture_previews";
 import { readyPicture } from "@/shared/lib/versioned_picture";
@@ -64,11 +63,7 @@ function sameLocalDate(left: string, right: string): boolean {
 }
 
 function messageIdentity(message: SpaceMessage): string {
-  if (message.origin?.kind === "misty_assistant") return "misty:managed";
-  return [
-    isAgentAuthoredMessage(message) ? "agent" : message.sender_kind,
-    message.sender_agent_id || message.sender_user_id || message.sender_name,
-  ].join(":");
+  return [message.sender_kind, message.sender_user_id || message.sender_name].join(":");
 }
 
 export function messageSenderOutline(message: SpaceMessage): string | undefined {

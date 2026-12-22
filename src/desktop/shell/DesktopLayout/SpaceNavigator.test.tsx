@@ -8,9 +8,9 @@ import { useMessageNotices } from "@/shared/lib/message_notices";
 type Conversation = {
   id: string;
   title: string;
-  kind: "text" | "voice" | "agent";
+  kind: "text" | "voice";
   space_id?: string;
-  audience?: "space" | "single" | "direct";
+  audience?: "space" | "direct" | "group";
   agent_id?: string;
   readable?: boolean;
   is_orchestrator?: boolean;
@@ -61,42 +61,7 @@ vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "me" }, sessionExpired: false }),
 }));
 
-vi.mock("@/features/agents", () => {
-  const chatsStore = Object.assign(
-    (select: (state: Record<string, unknown>) => unknown) =>
-      select({
-        conversations: world.chats,
-        conversationsLoading: world.chatsLoading,
-        conversationsError: world.chatsError,
-        activeConversationId: world.activeConversationId,
-      }),
-    {
-      getState: () => ({ setAccount: () => undefined, loadConversations: world.loadChats }),
-    },
-  );
-  const loadable = (state: Record<string, unknown>) =>
-    Object.assign((select: (value: Record<string, unknown>) => unknown) => select(state), {
-      getState: () => ({ ...state, load: async () => undefined }),
-    });
-  return {
-    agentThreadPath: (space: string, conversation: string, thread?: string) =>
-      thread
-        ? `/spaces/${space}/social/misty?conversation=${conversation}&thread=${thread}`
-        : `/spaces/${space}/social/misty?conversation=${conversation}`,
-    NewThreadDialog: () => null,
-    placeChatsWithoutSpace: () => undefined,
-    useChatStatuses: () => ({}),
-    useAgentAccountId: () => "me",
-    useChatSectionsStore: loadable({}),
-    useMistyStore: chatsStore,
-    usePersonalAgentsStore: Object.assign(
-      (select: (state: Record<string, unknown>) => unknown) => select({ agents: world.agents }),
-      { getState: () => ({ load: async () => undefined }) },
-    ),
-    readDeviceState: async () => null,
-    updateDeviceState: async () => undefined,
-  };
-});
+vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "me" }));
 
 vi.mock("@/features/voice", () => ({
   joinVoiceChannel: world.join,
@@ -199,19 +164,6 @@ vi.mock("@/features/spaces", () => ({
   watchVoicePresence: () => () => undefined,
 }));
 
-vi.mock("@/features/spaces/chat/sidebar/SidebarDirectChannel", () => ({
-  SidebarDirectChannel: ({
-    conversation,
-    onOpen,
-  }: {
-    conversation: Conversation;
-    onOpen(): void;
-  }) => (
-    <button type="button" data-direct="" onClick={onOpen}>
-      {conversation.title}
-    </button>
-  ),
-}));
 vi.mock("./SidebarPlaces", () => ({ SidebarPlaces: () => <span>Places</span> }));
 vi.mock("./SpaceSwitcher", () => ({
   SpaceSwitcher: () => null,
@@ -252,13 +204,8 @@ beforeEach(() => {
   world.activeVoice = null;
   world.speaking = [];
   world.opened.length = 0;
-  world.agents = [];
-  world.chats = [];
-  world.chatsLoading = false;
-  world.chatsError = "";
   world.join.mockClear();
   world.retry.mockClear();
-  world.loadChats.mockClear();
   world.route = "/spaces/team/social/misty";
   useMessageNotices.setState({
     value: { spaces: "mentions", sound: true, badge: true, muted: [] },
@@ -272,15 +219,15 @@ describe("a Space in the sidebar", () => {
     expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
   });
 
-  it("lists a direct chat among the channels and opens it like a text channel", () => {
+  it("leaves direct chats and groups to the Space's Direct Messages list", () => {
     world.conversations = [
+      { id: "c1", title: "design", kind: "text" },
       { id: "d1", title: "Ana Lima", kind: "text", audience: "direct", unread_count: 1 },
+      { id: "g1", title: "Weekend", kind: "text", audience: "group" },
     ];
     show();
-    const direct = row(/Ana Lima/);
-    expect(direct.hasAttribute("data-direct")).toBe(true);
-    fireEvent.click(direct);
-    expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=d1"]);
+    expect(row(/design/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Ana Lima|Weekend/ })).toBeNull();
   });
 
   it("names the Space and lists general and its channels with their unread counts", () => {
@@ -350,20 +297,6 @@ describe("a Space in the sidebar", () => {
     expect(screen.getByText("Team asks for two-factor authentication")).toBeTruthy();
   });
 
-  it("shows only text and voice channels in Chat mode and hides agent channels", () => {
-    world.conversations = [
-      { id: "c1", title: "design", kind: "text" },
-      { id: "v1", title: "Lounge", kind: "voice" },
-      { id: "a1", title: "research", kind: "agent" },
-      { id: "a2", title: "main", kind: "agent", is_orchestrator: true },
-    ];
-    show("humans");
-    expect(row(/design/)).toBeTruthy();
-    expect(row(/Lounge/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /research/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^main$/ })).toBeNull();
-  });
-
   it("says a Space that asks for two-factor won't open until the person turns it on", () => {
     world.channelsError = "Forbidden";
     world.needsSecondFactor = true;
@@ -372,41 +305,6 @@ describe("a Space in the sidebar", () => {
     expect(screen.queryByText("Channels couldn't load")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(world.turnOnSecondFactor).toHaveBeenCalled();
-  });
-
-  it("keeps legacy Space threads out of both Chats and Workbench", () => {
-    world.agents = [
-      { id: "scout", name: "Scout", enabled: true, space_id: "team", updated_at: "2026-11-30" },
-    ];
-    world.conversations = [
-      {
-        id: "a1",
-        title: "launch-scout",
-        kind: "agent",
-        space_id: "team",
-        agent_id: "scout",
-        readable: true,
-      },
-      {
-        id: "a2",
-        title: "main",
-        kind: "agent",
-        space_id: "team",
-        agent_id: "main-1",
-        readable: true,
-        is_orchestrator: true,
-      },
-    ];
-    show("humans");
-    expect(screen.queryByRole("region", { name: "Agents" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /launch-scout/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^main$/ })).toBeNull();
-
-    cleanup();
-    show("workbench");
-    expect(screen.getByRole("navigation", { name: "Workbench" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /launch-scout/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^main$/ })).toBeNull();
   });
 
   it.each(["/new", ""])("keeps the Space navigable at %s", (route) => {

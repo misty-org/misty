@@ -1,10 +1,8 @@
-import { useSidePanel } from "@/features/agents";
 import { useEffect, useMemo, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
   Bot,
-  CalendarClock,
   FolderOpen,
   FolderSearch,
   GitBranch,
@@ -135,17 +133,6 @@ export function useWorkspacesSection({
   const consumedWsIds = new Set<string>();
   const treesByRepo = new Map(trees.map((row) => [row.id, row]));
 
-  const automations = (id: string) => (
-    <MenuItem
-      icon={CalendarClock}
-      label="Automations"
-      onSelect={() => {
-        openWorkPage(workspacePath(null, id), onOpen);
-        useSidePanel.getState().open("automations");
-      }}
-    />
-  );
-
   const threadsByWorkspace = useWorkspaceThreadsStore((s) => s.threadsByWorkspace);
   const activeThreadByWorkspace = useWorkspaceThreadsStore((s) => s.activeThreadByWorkspace);
   const threadBySession = useWorkspaceThreadsStore((s) => s.threadBySession);
@@ -221,7 +208,6 @@ export function useWorkspacesSection({
             }
           />
         )}
-        {matchedRepo && automations(matchedRepo.id)}
         <MenuItem
           icon={FolderOpen}
           label="Show in folder"
@@ -276,7 +262,11 @@ export function useWorkspacesSection({
                 for (const tree of worktrees) {
                   const key = canonicalWorkspacePath(tree.path);
                   const linked = key ? wsByPath.get(key) : undefined;
-                  if (linked && linked.id !== matchedRepo?.id && canArchiveWorkspace(scope, linked.id))
+                  if (
+                    linked &&
+                    linked.id !== matchedRepo?.id &&
+                    canArchiveWorkspace(scope, linked.id)
+                  )
                     removeLocalWorkspace(scope, linked.id);
                 }
                 removeLocalRepository(scope, repo.id);
@@ -301,7 +291,7 @@ export function useWorkspacesSection({
       icon: <WorkspaceDot seed={repo.name || repo.id} />,
       current: Boolean(matchedRepo && matchedRepo.id === activeWorkspaceId),
       statusDot: repoDot,
-      count: matchedRepo ? workspaceCounts.get(matchedRepo.id) ?? 0 : 0,
+      count: matchedRepo ? (workspaceCounts.get(matchedRepo.id) ?? 0) : 0,
       onOpen: (event) => {
         if (matchedRepo) {
           openWorkPage(workspacePath(null, matchedRepo.id), onOpen);
@@ -356,12 +346,10 @@ export function useWorkspacesSection({
           : waiting
             ? "waiting"
             : undefined;
-        const sessionCount = matched ? workspaceCounts.get(matched.id) ?? 0 : 0;
+        const sessionCount = matched ? (workspaceCounts.get(matched.id) ?? 0) : 0;
         const terminal = !tree.prunable && !tree.bare;
         const worktreeTitle =
-          matched?.name && matched.name !== `${repo.name}, ${branch}`
-            ? matched.name
-            : branch;
+          matched?.name && matched.name !== `${repo.name}, ${branch}` ? matched.name : branch;
         rows.push({
           id: `tree:${repo.id}:${tree.path}`,
           depth: 1,
@@ -401,7 +389,6 @@ export function useWorkspacesSection({
                   }
                 />
               )}
-              {matched && automations(matched.id)}
               <MenuItem
                 icon={FolderOpen}
                 label="Show in folder"
@@ -497,7 +484,6 @@ export function useWorkspacesSection({
               }
             />
           )}
-          {automations(entry.id)}
           <OpenElsewhere route={route} onOpen={onOpen} />
           <MenuSeparator />
           <MenuItem
@@ -517,8 +503,7 @@ export function useWorkspacesSection({
                 title: `Delete “${entry.name}”?`,
                 what: "This removes the workspace entry from Misty. Files on disk are not deleted.",
                 onConfirm: () => {
-                  if (canArchiveWorkspace(scope, entry.id))
-                    removeLocalWorkspace(scope, entry.id);
+                  if (canArchiveWorkspace(scope, entry.id)) removeLocalWorkspace(scope, entry.id);
                 },
               });
             }}

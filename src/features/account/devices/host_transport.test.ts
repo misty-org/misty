@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  dispatchRealtimeExtra,
-  setRealtimeSender,
-} from "@/api/realtime/realtime_extras";
+import { dispatchRealtimeExtra, setRealtimeSender } from "@/api/realtime/realtime_extras";
 import {
   hostAnswerApproval,
   hostRemoteTurnAnswer,
@@ -10,7 +7,6 @@ import {
   normalizeRequestAnswer,
   type RequestAnswer,
 } from "./host_transport";
-import { hostBridgeTurnAnswer, hostBridgeTurnStart } from "./host_bridge_transport";
 import {
   canonicalJsonStringify,
   computerDevicesOf,
@@ -314,65 +310,6 @@ describe("host_transport & canonical host proofs", () => {
       answer: canonicalPlan,
     });
     expect(sentArgs[4].answer).toEqual(canonicalPlan);
-  });
-
-  it("forwards SSH bridge turns and answers using the same HostRemoteTurnAck and RequestAnswer contract", async () => {
-    invokeMock.mockImplementation(async (cmd: string) => {
-      if (cmd === "host_bridge_turn_start") {
-        return {
-          accepted: true,
-          session: "sess_ssh",
-          run_id: "run_ssh",
-          request_id: "req_ssh_1",
-          outcome: "started",
-        };
-      }
-      if (cmd === "host_bridge_turn_answer") {
-        return { ok: true, session: "sess_ssh", request_id: "ask_ssh_1" };
-      }
-      return undefined;
-    });
-
-    const ack = await hostBridgeTurnStart("bridge-buildbox-1", {
-      session: "sess_ssh",
-      run_id: "run_ssh",
-      request_id: "req_ssh_1",
-      provider: "claude",
-      prompt: "Check build",
-      location: "/srv/app",
-    });
-    expect(ack).toEqual({
-      accepted: true,
-      session: "sess_ssh",
-      run_id: "run_ssh",
-      request_id: "req_ssh_1",
-      outcome: "started",
-    });
-    expect(invokeMock).toHaveBeenCalledWith("host_bridge_turn_start", {
-      bridgeId: "bridge-buildbox-1",
-      session: "sess_ssh",
-      runId: "run_ssh",
-      provider: "claude",
-      prompt: "Check build",
-      model: null,
-      location: "/srv/app",
-      instructions: null,
-      requestId: "req_ssh_1",
-      clientMessageId: "req_ssh_1",
-    });
-
-    const answerAck = await hostBridgeTurnAnswer("bridge-buildbox-1", {
-      session: "sess_ssh",
-      request_id: "ask_ssh_1",
-      answer: { kind: "allow" },
-    });
-    expect(answerAck).toEqual({ ok: true, session: "sess_ssh", request_id: "ask_ssh_1" });
-    expect(invokeMock).toHaveBeenCalledWith("host_bridge_turn_answer", {
-      bridgeId: "bridge-buildbox-1",
-      session: "sess_ssh",
-      requestId: "ask_ssh_1",
-      answer: { kind: "approval", answer: { decision: "allow_once" } },
-    });
   });
 
   it("canonicalizes unsorted sendHostRequest args before signing", async () => {

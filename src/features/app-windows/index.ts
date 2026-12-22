@@ -39,13 +39,11 @@ export {
   firstProfileId,
   isHostWindow,
   isLinkTargetWindow,
-  isProfileWindowLabel,
   onHostWindow,
   openNewWindow,
   useProfileWindowStore,
   type ProfileEntry,
 } from "./profiles/profile_window";
-export { currentWindows } from "./profiles/windows";
 export { UnsavedQuitGuard } from "./recovery/UnsavedQuitGuard";
 export {
   continueWithTemporaryWorkspace,
@@ -69,7 +67,6 @@ export {
 } from "./tabs/WorkspaceViewRouteScope";
 export { accountScopeFor, localAccountScope } from "./tabs/account_scope";
 export {
-  browserFaviconUrl,
   type DockSplitDirection,
   type WorkspaceDockNode,
   type WorkspaceLayout,
@@ -146,7 +143,6 @@ export { browserHomeUrl } from "./addresses/browser_home";
 export {
   spacesDirectory,
   spacesSnapshot,
-  useSpacesDirectory,
   windowSpace,
   type SpaceSummary,
 } from "./space-directory/space_directory";

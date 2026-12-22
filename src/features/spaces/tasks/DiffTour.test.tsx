@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { useDevicePreferences } from "@/features/settings";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
+import { workDraftPort } from "@/shared/lib/work_draft_port";
 
 const api = vi.hoisted(() => ({
   profile: "work",
@@ -21,8 +22,6 @@ vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,
-  listLocalAgentDraftTargets: api.list,
-  draftRequestForLocalAgent: api.open,
 }));
 vi.mock("@/features/app-windows", () => ({
   currentProfile: () => ({ id: api.profile }),
@@ -63,14 +62,7 @@ const pr = {
   isDraft: false,
   url: webUrl + "/pull/9",
 };
-const target = {
-  spaceId: "team",
-  threadId: "thread",
-  channelId: "channel",
-  agentId: "agent",
-  threadName: "Private",
-  agentName: "A",
-};
+const target = { id: "w1", name: "Launch" };
 const path = "src/one.ts";
 const other = "src/two.ts";
 const files = [path, other].map((name) => ({
@@ -93,6 +85,7 @@ const page = { viewer: "viewer", baseSha, next: null, files: { [path]: false, [o
 const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 beforeEach(() => {
   vi.resetAllMocks();
+  workDraftPort.provide({ targets: api.list, open: api.open });
   useDevicePreferences.setState({
     ready: true,
     state: { version: 3, values: { "app.git.review_guides": true } },
@@ -101,8 +94,7 @@ beforeEach(() => {
   api.pullRequests.mockResolvedValue([pr]);
   api.pullRequestDiff.mockResolvedValue({ files });
   api.viewedPage.mockResolvedValue(page);
-  api.list.mockResolvedValue([target]);
-  api.open.mockImplementation(async (_target, _text, guard) => guard());
+  api.list.mockReturnValue([target]);
   Element.prototype.scrollIntoView ??= () => undefined;
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => undefined;
@@ -182,7 +174,7 @@ it("accepts only a reviewed reply and hands off a manually edited private questi
   fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "My question" } });
   await click("Open draft");
   await waitFor(() =>
-    expect(api.open).toHaveBeenCalledExactlyOnceWith(target, "My question", expect.any(Function)),
+    expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", "My question"),
   );
   expect(api.pullRequestDiff).toHaveBeenCalledTimes(2);
 });

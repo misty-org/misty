@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildPromptLink,
-  incomingPrompt,
-  matchesPromptRepository,
-  sanitizeLinkedPrompt,
-} from "./prompt_links";
+import { buildPromptLink, incomingPrompt, sanitizeLinkedPrompt } from "./prompt_links";
 
 describe("private prompt links", () => {
   it("round-trips text without interpreting query characters or exporting any local identifiers", () => {
@@ -71,20 +66,4 @@ describe("private prompt links", () => {
     expect(incomingPrompt("?prompt=" + "a".repeat(8000)).ok).toBe(true);
     expect(incomingPrompt("?prompt=" + "a".repeat(8000) + "\u200e").ok).toBe(false);
   });
-});
-
-it.each([
-  ["github.com", "org/name", "git@github.com:ORG/Name.git", true],
-  ["github.com", "org/name", "https://github.com/org/name.git/", true],
-  ["gitlab.com", "org/group/name", "ssh://git@gitlab.com/org/group/name", true],
-  ["gitlab.com", "org/name", "git@github.com:org/name.git", false],
-  ["github.com", "org/name", "git@github.com.evil:org/name.git", false],
-  ["github.com", "org/name", "https://token@github.com/org/name", false],
-  ["github.com", "org/name", "https://github.com/org/name/pull/1", false],
-  ["gitlab.com", "org/name", "https://gitlab.com/org/../name", false],
-  ["gitlab.com", "org/name", "file:///org/name", false],
-] as const)("compares the whole %s/%s identity with %s", (host, path, url, match) => {
-  expect(matchesPromptRepository({ host, path, url: "https://" + host + "/" + path }, url)).toBe(
-    match,
-  );
 });

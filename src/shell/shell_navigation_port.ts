@@ -18,19 +18,9 @@ export const shellNavigationPort = createPort<ShellNavigationHost>("shellNavigat
 
 const EMPTY_COUNTS: { bySpace: Map<string, SpaceAttentionMark> } = { bySpace: new Map() };
 
-export function useShellFocusedRoute(): string {
-  const host = shellNavigationPort.maybe();
-  return host ? host.useFocusedRoute() : "";
-}
-
 export function useShellAttentionCounts(): { bySpace: Map<string, SpaceAttentionMark> } {
   const host = shellNavigationPort.maybe();
   return host ? host.useAttentionCounts() : EMPTY_COUNTS;
-}
-
-export function useShellActiveSpace(): Space | undefined {
-  const host = shellNavigationPort.maybe();
-  return host ? host.useActiveSpace() : undefined;
 }
 
 export function shellSwitchSpace(spaceId: string): void {

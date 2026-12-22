@@ -59,7 +59,6 @@ it.each([
   ["social", "Chat"],
   ["tasks", "Projects"],
   ["artifacts", "Artifacts"],
-  ["ai", "main"],
 ])("opens %s as %s directly without an installed app", async (section, label) => {
   render(
     <MemoryRouter

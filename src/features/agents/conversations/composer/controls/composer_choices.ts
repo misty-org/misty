@@ -123,9 +123,6 @@ export const useBrowserAttachment = create<{
     set((state) => ({ attached: { ...state.attached, [conversationId || "draft"]: attached } })),
 }));
 
-export const useBrowserAttached = (conversationId: string | undefined) =>
-  useBrowserAttachment((state) => Boolean(state.attached[conversationId || "draft"]));
-
 export function takeBrowserAttachment(conversationId: string): boolean {
   const { attached } = useBrowserAttachment.getState();
   const used = Boolean(attached[conversationId] || attached.draft);

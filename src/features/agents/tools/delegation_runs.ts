@@ -267,25 +267,8 @@ async function targetsFor(
   if (!tasks.some(explicit)) return [];
   const { resolveDelegationTargets, assertDelegationScope } =
     await import("@/features/agents/runs/local-run/delegation_target");
-  const root = await workerRoot(entry);
-  const origin = root.coordinatorOrigin;
-  let verifyOrigin = () => {};
-  if (origin) {
-    const { currentCoordinator, onlineCoordinator } =
-      await import("@/features/agents/runs/local-run/channel_coordinator");
-    if (
-      origin.account !== entry.account ||
-      origin.space !== entry.spaceId ||
-      origin.windowLabel !== entry.windowLabel ||
-      origin.thread !== root.conversationId ||
-      origin.agent !== entry.agentId ||
-      !(await onlineCoordinator(origin))
-    )
-      throw invalid("The local coordinator is no longer available on this computer.");
-    verifyOrigin = () => {
-      if (!currentCoordinator(origin)) throw invalid("Return to the original account and Space.");
-    };
-  }
+  // Refuse too-deep or unverified nesting before looking for a CLI.
+  await workerRoot(entry);
   const targets = await resolveDelegationTargets(entry, tasks);
   return tasks.map((task, index) => {
     const target = targets[index];
@@ -303,10 +286,7 @@ async function targetsFor(
       throw invalid("The selected delegation target is unavailable.");
     return {
       ...target,
-      verify: () => {
-        assertDelegationScope(target);
-        verifyOrigin();
-      },
+      verify: () => assertDelegationScope(target),
     };
   });
 }
@@ -419,8 +399,7 @@ export async function launchDelegation(request: LocalToolRequest, coordinated = 
         (!coordinated ||
           !!entry.parentRunId ||
           request.input.browser !== false ||
-          !validWorkerSelection(task) ||
-          (task.repo !== undefined && !!entry.coordinatorOrigin)),
+          !validWorkerSelection(task)),
     )
   )
     throw invalid(

@@ -39,11 +39,6 @@ describe("settings routing", () => {
     for (const keyword of ["snooze", "auto settle", "presets", "working shelf", "group by label"])
       expect(searchSettings(keyword).some((item) => item.page === "threads")).toBe(true);
   });
-  it("routes thread history and restore searches to Archived", () => {
-    expect(settingsAreaEntry("archived")?.id).toBe("archived");
-    for (const keyword of ["restore", "unarchive", "archived threads"])
-      expect(searchSettings(keyword).some((item) => item.page === "archived")).toBe(true);
-  });
 
   it("opens the local Device hub from Devices and simulator search", () => {
     expect(settingsAreaEntry("devices")?.id).toBe("device-hub");

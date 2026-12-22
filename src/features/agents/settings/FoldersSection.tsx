@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FolderPlus } from "lucide-react";
 import { Button, PaneLoading, useNotice } from "@misty/ui";
 import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cached_resource";
 import { GiveFolderDialog } from "@/features/agents/grants/GiveFolderDialog";
-import { useAgentAccountId } from "@/features/agents/personal/agent_account";
-import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { liveAgentName } from "@/shared/lib/live_agents_port";
 import { disk, type FolderGrant } from "@/features/files";
 import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
 import { pickPaths } from "@/shared/lib/file_pick";
@@ -21,12 +20,6 @@ export function FoldersSection() {
   const listing = useCachedResource(native ? "agents/folder-grants:all" : null, () =>
     disk.folderGrants(),
   );
-  const accountId = useAgentAccountId();
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  useEffect(() => {
-    if (accountId && !usePersonalAgentsStore.getState().agents.length)
-      void usePersonalAgentsStore.getState().load(accountId);
-  }, [accountId]);
   const [adding, setAdding] = useState<string | null>(null);
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
@@ -66,10 +59,7 @@ export function FoldersSection() {
         <Row
           key={grant.id}
           label={nameOf(grant.root)}
-          description={grantLine(
-            grant,
-            agents.find((agent) => agent.id === grant.agentId)?.name ?? "An agent",
-          )}
+          description={grantLine(grant, liveAgentName(grant.agentId) || "An agent")}
         >
           <Button disabled={Boolean(working)} onClick={() => void remove(grant)}>
             Remove

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { cn, Surface } from "@misty/ui";
 import { AgentActionQuestions } from "./AgentActionQuestions";
-import { listenForActionQuestions, useIslandQuestions } from "./action_questions";
+import { listenForActionQuestions, useActionQuestions } from "./action_questions";
 
 const islandClass = cn(
   "pointer-events-auto fixed inset-x-0 bottom-4 layer-workspace-overlay mx-auto flex flex-col gap-2",
@@ -9,7 +9,7 @@ const islandClass = cn(
 );
 
 export function AgentControlQuestions() {
-  const questions = useIslandQuestions().length;
+  const questions = useActionQuestions((state) => state.items).length;
   useEffect(() => listenForActionQuestions(), []);
   if (!questions) return null;
   return (

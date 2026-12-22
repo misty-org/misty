@@ -13,9 +13,6 @@ export interface SpaceArtifactFile {
 export type SpaceArtifactBytes = ArrayBuffer | Uint8Array | Blob;
 
 export interface SpaceArtifactTags {
-  agent_id?: string;
-  thread_id?: string;
-  project_id?: string;
   path?: string;
 }
 
@@ -35,16 +32,11 @@ export interface SpaceMemberInfo {
 export interface SpaceChannelInfo {
   id: string;
   space_id?: string;
-  audience?: "space" | "single" | "direct" | "group";
+  audience?: "space" | "direct" | "group";
   created_by_user_id?: string;
   archived_at?: string | null;
   kind: string;
   title: string;
-  agent_id?: string | null;
-  agent_unavailable?: "removed" | "private";
-  project_id?: string | null;
-  project_name?: string;
-  project_member?: boolean;
   readable?: boolean;
   permissions?: string[];
   participants: { user_id?: string }[];
@@ -99,17 +91,6 @@ interface SpacesGateway {
     init?: RequestInit & { onCached?: (value: never) => void },
   ): Promise<T>;
   conversations(spaceId: string): Promise<SpaceChannelListing>;
-  canCreatePrivateChannel(spaceId: string): boolean;
-  createConversation(
-    spaceId: string,
-    title: string,
-    options: {
-      kind: "agent";
-      audience?: "space" | "single";
-      agentId: string;
-      categoryId: string | null;
-    },
-  ): Promise<SpaceChannelInfo>;
   chatPath(spaceId: string, query?: string | URLSearchParams): string;
   store: ReadableStore<SpacesState>;
   pace: ReadableStore<AgentPaceState>;
@@ -117,51 +98,8 @@ interface SpacesGateway {
 
 export const spacesGateway = createPort<SpacesGateway>("Spaces for agents");
 
-export interface SpaceProjectSummary {
-  id: string;
-  space_id?: string;
-  owner_user_id?: string;
-  revision?: number;
-  role?: "admin" | "member";
-  repository_url?: string;
-  key: string;
-  name: string;
-  archived_at?: string | null;
-}
-
-export const spaceProjects = (spaceId: string, signal?: AbortSignal) =>
-  spacesGateway
-    .get()
-    .spaceRequest<{ projects: SpaceProjectSummary[] }>(
-      `/spaces/${encodeURIComponent(spaceId)}/projects`,
-      signal ? { signal, cache: "no-store" } : undefined,
-    );
-
 export const spaceMembers = (spaceId: string) =>
   spacesGateway.get().store.getState().membersBySpace[spaceId];
-
-export const spaceIds = () =>
-  spacesGateway
-    .get()
-    .store.getState()
-    .spaces.map((space) => space.id);
-
-export function useSpaceMembers(spaceId: string) {
-  return useStore(spacesGateway.get().store, (state) => state.membersBySpace[spaceId]);
-}
-
-export function useSpaceInfo(spaceId: string) {
-  return useStore(spacesGateway.get().store, (state) =>
-    state.spaces.find((space) => space.id === spaceId),
-  );
-}
-
-export function useSpacesReady() {
-  return useStore(
-    spacesGateway.get().store,
-    (state) => state.snapshotReady && !state.referenceOnly,
-  );
-}
 
 export function useAgentPace<T>(select: (state: AgentPaceState) => T) {
   return useStore(spacesGateway.get().pace, select);

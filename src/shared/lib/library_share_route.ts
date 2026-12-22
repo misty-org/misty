@@ -16,8 +16,3 @@ export function libraryShareRoute(link: string) {
   const route = link.slice(scheme.length);
   if (libraryShareId(route)) return route;
 }
-
-export function libraryShareLink(id: string) {
-  if (typeof id !== "string" || id.length !== 36 || !uuid.test(id)) return;
-  return scheme + prefix + id;
-}

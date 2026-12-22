@@ -1,6 +1,6 @@
 import { Badge, Button, Text } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { usePrivateRequests } from "@/features/spaces/chat/private_requests_store";
+import { usePrivateRequests } from "@/features/spaces/chat/mention_runs";
 
 export function DelegationStatusCards({
   spaceId,
@@ -29,20 +29,8 @@ export function DelegationStatusCards({
               <Text size="control" weight="medium">
                 Delegated to {entry.agent.agent_name}
               </Text>
-              <Badge
-                tone={
-                  entry.status === "review"
-                    ? "amber"
-                    : entry.status === "running"
-                      ? "blue"
-                      : undefined
-                }
-              >
-                {entry.status === "review"
-                  ? "Ready to review"
-                  : entry.status === "running"
-                    ? "Running in Work"
-                    : "Draft"}
+              <Badge tone={entry.status === "review" ? "amber" : undefined}>
+                {entry.status === "review" ? "Ready to review" : "Draft"}
               </Badge>
             </div>
             <Text size="caption" tone="muted">

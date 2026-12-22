@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import * as Y from "yjs";
-import { usePersonalAgentsStore } from "@/features/agents";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import type { ArtifactVersion } from "@/features/spaces/artifacts/artifact_types";
@@ -86,12 +85,7 @@ async function authorsOf(spaceId: string) {
   const store = useSpacesStore.getState();
   if (!store.membersBySpace[spaceId]) await store.loadMembers(spaceId).catch(() => undefined);
   const members = useSpacesStore.getState().membersBySpace[spaceId] ?? [];
-  const agents = usePersonalAgentsStore
-    .getState()
-    .agents.filter((agent) => agent.space_id === spaceId);
   return (version: ArtifactVersion): string[] => {
-    if (version.saved_by_agent_id)
-      return [agents.find((agent) => agent.id === version.saved_by_agent_id)?.name ?? "An agent"];
     if (version.saved_by_user_id)
       return [
         members.some((member) => member.user_id === version.saved_by_user_id)

@@ -14,20 +14,13 @@ import {
 import { detectShortcutPlatform, dispatchShortcutEvent } from "@/features/shortcuts";
 import type { SpaceConversation } from "@/features/spaces";
 import { spaceChatPath } from "@/features/spaces/chat/chat_route";
-import {
-  dedicatedMode,
-  globalPagePath,
-  lastSocialSection,
-  localPagePath,
-  socialSectionKey,
-  type ShellMode,
-} from "./shell_modes";
+import { lastSocialSection, socialSectionKey, type ShellMode } from "./shell_modes";
 import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
 import { useShellNavigation } from "./use_shell_navigation";
 
 const world = vi.hoisted(() => ({
   account: "",
-  channels: [] as Pick<SpaceConversation, "id" | "readable" | "archived_at" | "kind">[],
+  channels: [] as Pick<SpaceConversation, "id" | "readable" | "kind">[],
 }));
 
 vi.mock("@/features/agents", () => ({
@@ -86,24 +79,6 @@ afterEach(() => {
 });
 
 describe("shell navigation (route-driven, no modes)", () => {
-  it("derives surface strictly from route and defaults startup fallback to Work", () => {
-    expect(localPagePath("a/b", "automations")).toBe("/spaces/a%2Fb/automations");
-    expect(globalPagePath("workbench")).toBe("/work");
-    expect(dedicatedMode("/work?from=menu")).toBe("workbench");
-    expect(dedicatedMode("/mobile")).toBe("workbench");
-    expect(dedicatedMode("/tasks")).toBe("workbench");
-    expect(dedicatedMode("/activity")).toBe("workbench");
-    expect(dedicatedMode("/spaces/alpha/terminal#pane")).toBe("workbench");
-    expect(dedicatedMode("/terminal")).toBe("workbench");
-    expect(dedicatedMode("/chats")).toBe("humans");
-    expect(dedicatedMode("/spaces/alpha/social/misty")).toBe("humans");
-    expect(dedicatedMode("/spaces/alpha/artifacts")).toBe("humans");
-    expect(dedicatedMode("/spaces/alpha/docs/1")).toBe("humans");
-    const { result } = setup();
-    expect(result.current.mode).toBe("workbench");
-    expect(result.current.fallback).toBe("/work");
-  });
-
   it("opens global Work routes and Space-scoped Chats routes cleanly", () => {
     const { result, openSurface } = setup();
     openSurface("workbench");

@@ -1,12 +1,10 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { avatarOutline, readAvatarDecoration } from "./avatar_decoration";
-import { avatarColorClass, avatarTone } from "./avatar_palette";
 import { confirmAction, useConfirmRequest } from "./confirm_action";
 import { createDeviceSettingMap } from "./device_setting_map";
 import { openRouteEvent, requestOpenRoute } from "./open_route";
 import { personInitials } from "./person_initials";
-import { personColor, personTone } from "./person_tone";
 import { runtimeProperty } from "./runtime_property";
 import { useScopedSearch } from "./scoped_search";
 
@@ -18,14 +16,6 @@ describe("a person's face", () => {
     expect(personInitials("  sam ")).toBe("S");
     expect(personInitials(null)).toBe("?");
     expect(personInitials("")).toBe("?");
-  });
-
-  it("keeps the same tone for the same person", () => {
-    expect(personTone("user-1")).toBe(personTone("user-1"));
-    expect(personColor("user-1")).toBe(`var(--color-tone-${personTone("user-1")})`);
-    const tones = new Set(Array.from({ length: 40 }, (_, i) => personTone(`u${i}`)));
-    expect(tones.size).toBeGreaterThan(3);
-    expect(avatarColorClass("ana")).toBe(`bg-avatar-${avatarTone("ana")}`);
   });
 
   it("reads only a proper outline color from a stored decoration", () => {

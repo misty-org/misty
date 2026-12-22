@@ -1,8 +1,6 @@
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export const setupStorageKey = "misty-first-run-setup";
-
 interface SetupChoices {
   welcomed: boolean;
   tabSidePending: boolean;

@@ -10,7 +10,6 @@ import { LocalToolRejected, type LocalToolRequest } from "@/features/agents/tool
 import { childrenOf, clip, type Child } from "@/features/agents/tools/delegation_tools";
 import { delegatedWorker, launchDelegation } from "@/features/agents/tools/delegation_runs";
 import { archiveMessages, archiveBudget, pageMessages } from "./worker_output";
-import { reviewWorkers, workerResults, type WorkerReview } from "./worker_dock";
 import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatch_recovery";
 import { sameWorkerSelection, selectedWorkerRef } from "./worker_selection";
 import { commands, reads, workerActions, type Command } from "./contract";
@@ -21,7 +20,6 @@ import {
   deny,
   empty,
   requested,
-  resolveGate,
   settle,
   workerInfo,
   workerForRead,
@@ -180,7 +178,7 @@ async function refresh(store: Store, owner: Owner, requestingWorker?: string) {
         if (
           !sameScope(member) ||
           member?.parentRunId !== row.parentId ||
-          !matchesPlacement(row, member, parent)
+          !matchesPlacement(row, member)
         )
           return;
         store.verify();
@@ -280,7 +278,7 @@ async function callerFor(request: LocalToolRequest, command: Command) {
               active(d) &&
               d.parentId === parent.runId &&
               d.workerId === entry.runId &&
-              matchesPlacement(d, entry, parent) &&
+              matchesPlacement(d, entry) &&
               callFor(d) === row.callId,
           )?.id,
       false,
@@ -486,85 +484,4 @@ export async function coordinate(request: LocalToolRequest) {
   if (!request.callId.trim() || requestId.length > 200) throw deny("Supply a valid request ID.");
   const fingerprint = await digest({ ...command, requestId });
   return execute(store, caller, parent, request, command, requestId, fingerprint);
-}
-
-// The Tasks pane binds to the selected thread through a recorded invocation.
-// The person may resolve a coordination decision, never a provider approval.
-export async function threadRuns(
-  parentId: string,
-  conversationId: string,
-  signal: AbortSignal,
-  decision?: { run: string; gate: string; resolution: string } | WorkerReview,
-  expected?: { account: string; spaceId: string; agentId?: string; channelId?: string },
-) {
-  const parent = (await recordedRuns([parentId])).get(parentId);
-  // Invocation contexts expire after a day. Read the durable thread history
-  // from its full owner key, without restoring access to any engine.
-  const owner =
-    parent ??
-    (expected?.agentId && !decision
-      ? { ...expected, agentId: expected.agentId, conversationId, runId: parentId }
-      : undefined);
-  if (
-    !parentId ||
-    !conversationId ||
-    !owner ||
-    (expected?.channelId &&
-      parent?.coordinatorOrigin &&
-      parent.coordinatorOrigin.channel !== expected.channelId) ||
-    (expected &&
-      (owner.account !== expected.account ||
-        owner.spaceId !== expected.spaceId ||
-        (expected.agentId && owner.agentId !== expected.agentId))) ||
-    parent?.parentRunId ||
-    owner.runId !== parentId ||
-    owner.conversationId !== conversationId
-  )
-    throw deny("No local coordinator for this conversation.");
-  const store = await repository(owner, signal);
-  const waiting = parent ? await refresh(store, parent) : new Set<string>();
-  return store.access((state) => {
-    if (decision && "settlements" in decision) {
-      reviewWorkers(state.runs, decision);
-    } else if (decision) {
-      const run = state.runs.find((r) => r.id === decision.run);
-      const value = decision.resolution.trim();
-      if (!run || !value || value.length > 4000) throw deny("Choose a decision for this task.");
-      resolveGate(run, decision.gate, value);
-    }
-    return {
-      current: state.current,
-      runs: state.runs.map(({ id, objective, gates, tasks, dispatches }) => ({
-        id,
-        historical: !parent,
-        objective,
-        gates,
-        tasks,
-        results: workerResults(id, tasks, dispatches),
-        retained: dispatches
-          .filter((d) => d.keepOpen || (d.worktree && d.workerId && !d.released))
-          .map((d) => ({
-            id: d.id,
-            title: tasks.find((t) => t.id === d.task)?.displayName ?? "Worker",
-            worktree: d.worktree,
-            worktreeId:
-              d.worktree && /^invocation_[a-f0-9-]{36}$/.test(d.workerId ?? "")
-                ? d.workerId?.replace(/^invocation_/, "worker_")
-                : undefined,
-            engine: d.engine,
-            model: d.model,
-            effort: d.effort,
-            state: d.abandoned ? "Abandoned" : (d.state ?? d.status),
-            result: d.transcript?.messages.at(-1) || d.answer || d.error,
-            earlier: d.transcript?.messages.slice(0, -1),
-            partial: d.transcript?.omitted ?? (!!d.answer && d.answer.endsWith("…")),
-          })),
-        waiting: dispatches.flatMap((d) =>
-          d.workerId && waiting.has(d.workerId) && active(d) && d.prompts?.length
-            ? [{ workerId: d.workerId, prompts: d.prompts, advice: d.advice }]
-            : [],
-        ),
-      })),
-    };
-  }, !!decision);
 }

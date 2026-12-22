@@ -145,10 +145,6 @@ export function displayedPlanMarkdown(planMarkdown: string): {
   return { markdown: body ? `${preamble}\n\n${body}` : preamble };
 }
 
-export function stripDisplayedPlanMarkdown(planMarkdown: string): string {
-  return displayedPlanMarkdown(planMarkdown).markdown;
-}
-
 /**
  * The fence that closes the code block still open after `line` (a zero-based index into
  * `markdown`, which uses "\n" line endings), or null when a cut there is outside fenced code.

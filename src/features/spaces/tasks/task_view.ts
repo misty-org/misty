@@ -70,8 +70,7 @@ const priorityOrder: Record<TaskPriority, number> = {
   none: 4,
 };
 
-export function assigneeKey(task: Pick<SpaceTask, "assignee_user_id" | "assignee_agent_id">) {
-  if (task.assignee_agent_id) return `agent:${task.assignee_agent_id}`;
+export function assigneeKey(task: Pick<SpaceTask, "assignee_user_id">) {
   if (task.assignee_user_id) return `user:${task.assignee_user_id}`;
   return "none";
 }

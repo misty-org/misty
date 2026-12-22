@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  Bot,
-  BotOff,
-  Captions,
   EyeOff,
   Hand,
   Headphones,
@@ -12,7 +9,6 @@ import {
   Mic,
   MicOff,
   Minimize,
-  MessageCircle,
   MonitorUp,
   PictureInPicture2,
   Video,
@@ -55,8 +51,6 @@ import { MicrophoneMenu, SpeakerMenu } from "./CallAudioControls";
 import { callReactions } from "./call_reactions";
 import { CallPersonMenu } from "./CallPersonMenu";
 import { featured, useStableOrder } from "./call_stage_order";
-import { CallTranscriptDrawer } from "./CallTranscriptDrawer";
-import { useCallTranscriptStore } from "./call_transcript_store";
 
 const playing = new Map<CallVideo, HTMLVideoElement>();
 
@@ -105,9 +99,6 @@ export function CallStageView() {
     audio: true,
   });
   const ownName = useOwnCallName();
-  const orchestrator = useCallSession((state) => state.orchestrator);
-  const transcriptOpen = useCallTranscriptStore((state) => state.open);
-  const toggleTranscript = useCallTranscriptStore((state) => state.toggleOpen);
   const live = Boolean(where?.live);
   const canShow = where?.canShow ?? true;
   const voiceSpaceId = where?.voiceSpaceId;
@@ -244,26 +235,11 @@ export function CallStageView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col p-3">
       <div className="flex min-h-0 min-w-0 flex-1 gap-3">
-        <div
-          className={touch && transcriptOpen ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}
-        >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <CallStage focus={focus} pip={pipTile} dimmed={controls.reconnecting}>
             {rest.map((person) => tile(person, false))}
-            {orchestrator?.joined ? (
-              <CallTile
-                key="orchestrator"
-                name={orchestrator.status}
-                speaking={orchestrator.speaking}
-                face={
-                  <Avatar size="xl">
-                    <AvatarFallback>{personInitials(orchestrator.name)}</AvatarFallback>
-                  </Avatar>
-                }
-              />
-            ) : null}
           </CallStage>
         </div>
-        <CallTranscriptDrawer />
       </div>
       <CallBar className={touch ? "flex-wrap" : undefined}>
         <CallControl
@@ -377,44 +353,6 @@ export function CallStageView() {
         </IconButton>
         <CallReactions reactions={callReactions} onPick={controls.react} disabled={!live} />
         {!touch && <ToolbarDivider />}
-        {orchestrator ? (
-          <>
-            {orchestrator.joined ? (
-              <IconButton
-                label={
-                  orchestrator.talking
-                    ? `Done talking to ${orchestrator.name}`
-                    : `Talk to ${orchestrator.name}`
-                }
-                variant={orchestrator.talking ? "primary" : "secondary"}
-                aria-pressed={orchestrator.talking}
-                disabled={!live}
-                onClick={orchestrator.talk}
-              >
-                <MessageCircle />
-              </IconButton>
-            ) : null}
-            <IconButton
-              label={
-                orchestrator.joined
-                  ? `Remove ${orchestrator.name}`
-                  : `Add ${orchestrator.name} to the call`
-              }
-              disabled={!live}
-              onClick={orchestrator.joined ? orchestrator.leave : orchestrator.join}
-            >
-              {orchestrator.joined ? <BotOff /> : <Bot />}
-            </IconButton>
-          </>
-        ) : null}
-        <IconButton
-          label={transcriptOpen ? "Hide transcript" : "Transcript"}
-          variant={transcriptOpen ? "primary" : "secondary"}
-          aria-pressed={transcriptOpen}
-          onClick={toggleTranscript}
-        >
-          <Captions />
-        </IconButton>
         {!touch && pictureInPicture ? (
           <IconButton label="Picture in picture" onClick={pictureInPicture}>
             <PictureInPicture2 />

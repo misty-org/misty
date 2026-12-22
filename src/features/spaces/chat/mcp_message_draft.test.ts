@@ -29,10 +29,8 @@ vi.mock("@/features/app-windows", () => ({
 vi.mock("@/features/agents", () => ({
   agentAccountId: () => host.user,
   loadRunEntry: host.entry,
-  usePersonalAgentsStore: {
-    getState: () => ({ accountId: host.user, agents: [{ id: "a", name: "Scout" }] }),
-  },
 }));
+vi.mock("@/shared/lib/live_agents_port", () => ({ liveAgentName: () => "Scout" }));
 vi.mock("@/features/spaces/list/use_spaces_store", () => ({
   useSpacesStore: { getState: () => ({ spaces: [{ id: "team" }] }) },
 }));
@@ -105,11 +103,10 @@ it.each([
   expect(host.open).not.toHaveBeenCalled();
 });
 it.each([
-  { kind: "agent" },
+  { kind: "voice" },
   { readable: false },
   { permissions: [] },
   { space_id: "another" },
-  { archived_at: "today" },
   { left_at: "today" },
 ])("rejects invalid channels %o", async (patch) => {
   host.conversations.mockResolvedValue({ conversations: [{ ...chat, ...patch }] });

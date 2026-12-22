@@ -1,4 +1,3 @@
-import type { AgentProfile } from "@/shared/schemas";
 import type { DelegationTarget } from "@/features/agents/runs/local-run/delegation_target";
 import type { AiInvocationState } from "./invocation_event_types";
 
@@ -95,69 +94,19 @@ export interface AiCitation {
   revision?: string | number;
   excerpt?: string;
 }
-export interface AiSuggestedAction {
-  id: string;
-  label: string;
-  prompt: string;
-  trigger?: AiTrigger;
-  requestedArtifactKind?: AiArtifactKind;
-}
-export interface MistyApprovalPrompt {
-  artifact: AiArtifact;
-  title: string;
-  summary: string;
-  confirmLabel: string;
-}
 export interface MistyUndoReceipt {
   id: string;
   artifactId: string;
   title: string;
   expiresAt: string;
 }
-interface AiCompanionRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface AiCompanionAnchor {
-  kind: "pointer" | "selection" | "object" | "element" | "focus";
-  paneId: string;
-  x?: number;
-  y?: number;
-  rect?: AiCompanionRect;
-  surfaceRevision?: string | number;
-}
-export interface AiSurfaceAdapter {
-  surfaceId: AiSurfaceId;
-  label: string;
-  getContext: () => AiContextReference[];
-  getSelection?: () => AiSelectionSnapshot | null;
-  getAnchor?: () => Omit<AiCompanionAnchor, "paneId"> | null;
-  getSuggestedActions?: () => AiSuggestedAction[];
-  canApply?: (artifact: AiArtifact) => boolean;
-  applyArtifact?: (artifact: AiArtifact) => Promise<void>;
-  undoArtifact?: (artifact: AiArtifact) => void | Promise<void>;
-  highlightArtifactTarget?: (artifact: AiArtifact) => void | (() => void);
-  onArtifactApplied?: (artifact: AiArtifact, result?: unknown) => void | Promise<void>;
-  openCitation?: (citation: AiCitation) => void;
-}
 export interface AiInvocationRequest {
   engineId?: string;
   images?: { mimeType: string; dataUrl: string }[];
   spaceId?: string;
   profile?: string;
-  originDeviceId?: string;
   historyTurns?: { invocation_id?: string; prompt: string; reply?: string; created_at: string }[];
-  historyNotes?: unknown;
   agentId?: string;
-  agentDefinition?: AgentProfile;
-  hosted?: boolean;
-  memoryConversationId?: string;
-  channelId?: string;
-  /** Server-issued person message for native thread lease checks only. */
-  threadPromptId?: string;
   taskId?: string;
   executionMode?: "user" | "agent";
   windowLabel?: string;
@@ -170,18 +119,6 @@ export interface AiInvocationRequest {
   capture?: AiCaptureAttachment;
   attachmentIds?: string[];
   attachmentNames?: Record<string, string>;
-  /** Desktop only. Never serialized. Guards the account, selected files and Space up to native launch. */
-  privateAttachmentRun?: { accountId: string; verify(): void };
-  /** Guarded local text only. No Space tools, hosted jobs or reused sessions. */
-  privateScratchRun?: { accountId: string; verify(): void };
-  /** A dedicated checkout. Optional file delivery must match the reviewed attachment IDs in order. */
-  privateWorktreeRun?: {
-    accountId: string;
-    base: string;
-    effort: string;
-    reviewedFileIds?: readonly string[];
-    verify(): void;
-  };
   deviceContexts?: AiInvocationDeviceContext[];
   thinkingMode?: "normal" | "deep";
   modelId?: string;

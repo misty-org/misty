@@ -6,9 +6,8 @@ import { createDeviceSetting } from "@/shared/lib/device_setting";
 const sections = {
   environment: "Environment",
   session: "Session",
-  connectors: "Connectors",
   context: "Context",
-  tasks: "Goals and tasks",
+  tasks: "Tasks",
   outputs: "Outputs",
   changes: "Changes",
   turns: "Turns",

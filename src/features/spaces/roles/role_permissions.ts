@@ -8,7 +8,7 @@ export interface PermissionInfo {
 
 export interface PermissionGroup {
   title: string;
-  channel?: "text" | "voice" | "agent";
+  channel?: "text" | "voice";
   permissions: PermissionInfo[];
 }
 
@@ -64,16 +64,7 @@ export const permissionGroups: PermissionGroup[] = [
   },
   {
     title: "Agents",
-    permissions: [
-      { permission: "ask.run", label: "Mention agents in channels" },
-      { permission: "agents.make", label: "Make agents" },
-      { permission: "channels.create_single", label: "Create single agent channels" },
-    ],
-  },
-  {
-    title: "Agent actions",
-    channel: "agent",
-    permissions: [{ permission: "agents.approve", label: "Approve agent actions" }],
+    permissions: [{ permission: "ask.run", label: "Mention agents in channels" }],
   },
   {
     title: "Projects and artifacts",
@@ -86,7 +77,7 @@ export const permissionGroups: PermissionGroup[] = [
   },
 ];
 
-export function channelPermissionGroups(kind: "text" | "voice" | "agent"): PermissionGroup[] {
+export function channelPermissionGroups(kind: "text" | "voice"): PermissionGroup[] {
   return permissionGroups.filter(
     (group) => group.channel === "text" || (group.channel !== undefined && group.channel === kind),
   );

@@ -12,37 +12,25 @@ import {
   Hourglass,
   MessagesSquare,
   Receipt,
-  RefreshCw,
-  SlidersHorizontal,
   SquareArrowOutUpRight,
   TimerReset,
   Upload,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityDetailsMenu,
   ActivityPanel,
   ActivityRow,
   ActivitySection,
-  IconButton,
   MenuItem,
-  Mark,
-  hasMark,
   notify,
   OverflowFadeText,
-  Spinner,
   spaceIcons,
   ToolLines,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { FileNameIcon } from "@/features/files";
-import { projectNames } from "@/features/agents/personal/project_names";
-import { agentAccountId, useAgentAccountId } from "@/features/agents/personal/agent_account";
-import { spaceWindow, useSpaceWindowStore } from "@/features/app-windows";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { MOST_TURNS, useSessionGoals } from "@/features/agents/goals/session_goals";
-import { chatKey } from "@/features/agents/conversations/state/draft_chat";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
 import type { EngineTodo } from "@/features/agents/runs/invocations/invocation_event_types";
 import { filesAPI } from "./files/files_api";
 import { useFilesStore } from "./files/files_store";
@@ -53,21 +41,13 @@ import {
   type ChatOutput,
   type ChatPlaceChanges,
 } from "./chat_activity_api";
-import { ThreadTrackerLinks } from "./TrackerThreadLinks";
 import { useSavedOutput } from "./use_saved_output";
 import { useLatestTurn } from "./chat_session";
 import { formatCost, turnStats } from "./chat_usage";
 import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
-import {
-  formatSyncTooltip,
-  hasThreadFolderSync,
-  syncThreadById,
-  useThreadFolderSyncState,
-} from "@/features/agents/channel-threads/thread_folder_sync";
 import { useSidePanel } from "./side_panel_store";
-import { ConnectorsSection, ContextSection, SessionSection } from "./ActivitySessionSections";
+import { ContextSection, SessionSection } from "./ActivitySessionSections";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 
 import { ActivityLoad } from "./ActivityLoad";
 import {
@@ -78,8 +58,6 @@ import {
   useActivityLayout,
   type ActivityId,
 } from "./activity_details";
-import { AlwaysGrantRows } from "./AlwaysGrantRows";
-import { EnvironmentSettings } from "./EnvironmentSettings";
 import { ResolvedEnvironmentRows } from "./ResolvedEnvironmentOverview";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
 export { useFolderGrants } from "./AgentFolders";
@@ -95,51 +73,6 @@ const visibleFolderName = (path: string | undefined) => {
 
 const failed = (cause: unknown, fallback: string) =>
   notify({ message: cause instanceof Error ? cause.message : fallback, tone: "error" });
-
-function ActivityProject({ spaceId, projectId }: { spaceId: string; projectId: string }) {
-  const account = useAgentAccountId();
-  const currentSpace = useSpaceWindowStore((state) => state.identity.spaceId);
-  const [loaded, setLoaded] = useState<{ key: string; name: string }>();
-  const scope =
-    account && spaceId && currentSpace === spaceId
-      ? JSON.stringify([account, spaceId, projectId])
-      : "";
-  useEffect(() => {
-    const lookup = projectNames.maybe();
-    if (!scope || !lookup) return;
-    let active = true;
-    void lookup(spaceId, projectId).then(
-      (name) => {
-        if (active && name) setLoaded({ key: scope, name });
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [scope, spaceId, projectId]);
-  const name = loaded?.key === scope ? loaded.name : "";
-  const open = () => {
-    if (!name || !scope || agentAccountId() !== account || spaceWindow().spaceId !== spaceId)
-      return;
-    // Same destination as Workbench Projects. The Tasks view checks access
-    // again and consumes the project filter without replacing this chat.
-    requestOpenRoute(
-      "/spaces/" +
-        encodeURIComponent(spaceId) +
-        "/tasks?" +
-        new URLSearchParams({ project: projectId }),
-      true,
-    );
-  };
-  return (
-    <ActivityRow
-      icon={spaceIcons.projects}
-      label={name || "Project"}
-      onOpen={name ? open : undefined}
-    />
-  );
-}
 
 const todoIcons = {
   complete: Check,
@@ -170,19 +103,9 @@ function TasksSection({ todos }: { todos: EngineTodo[] }) {
   );
 }
 
-function PlanSections({ conversationId }: { conversationId: string }) {
-  const turn = useLatestTurn(conversationId);
-  const goal = useSessionGoals((state) => state.goals[chatKey(conversationId)]);
-  return (
-    <>
-      {turn?.todos.length ? <TasksSection todos={turn.todos} /> : null}
-      {goal ? (
-        <ActivitySection title="Goal" subject={`${goal.turns}/${MOST_TURNS}`}>
-          <ActivityRow label={goal.text} />
-        </ActivitySection>
-      ) : null}
-    </>
-  );
+function PlanSections() {
+  const turn = useLatestTurn();
+  return <>{turn?.todos.length ? <TasksSection todos={turn.todos} /> : null}</>;
 }
 
 const showChatFolder = (conversationId: string) =>
@@ -194,48 +117,17 @@ function EnvironmentSection({
   conversationId,
   agent,
   workingFolder,
-  onConfigure,
 }: {
   conversationId: string;
   agent: AgentProfile;
   workingFolder?: string;
-  onConfigure(): void;
 }) {
   const { folder } = useChatFolder(conversationId);
   const effectiveFolder =
     workingFolder || (folder && !SESSION_ID_FOLDER.test(nameOf(folder)) ? folder : undefined);
   const grants = useFolderGrants(agent.id);
-  const sync = useThreadFolderSyncState(conversationId);
-  const canSyncFolder = hasThreadFolderSync(conversationId);
-  const syncing = sync?.phase === "syncing";
   return (
-    <ActivitySection
-      title="Environment"
-      end={
-        <div className="flex items-center gap-1">
-          {canSyncFolder ? (
-            syncing ? (
-              <span aria-label="Syncing folder" className="flex size-8 items-center justify-center">
-                <Spinner />
-              </span>
-            ) : (
-              <IconButton
-                label={formatSyncTooltip(sync)}
-                onClick={() => void syncThreadById(conversationId)}
-              >
-                <RefreshCw />
-              </IconButton>
-            )
-          ) : null}
-          <IconButton label="Configure" onClick={onConfigure}>
-            <SlidersHorizontal />
-          </IconButton>
-        </div>
-      }
-    >
-      {agent.project_id ? (
-        <ActivityProject spaceId={agent.space_id} projectId={agent.project_id} />
-      ) : null}
+    <ActivitySection title="Environment">
       <ActivityRow
         icon={FolderOpen}
         label="Folder"
@@ -258,7 +150,6 @@ function EnvironmentSection({
         />
       ))}
       <ActivityRow icon={FolderPlus} label="Add" onOpen={() => void addFolder(agent.id)} />
-      <AlwaysGrantRows conversationId={conversationId} />
       <ResolvedEnvironmentRows
         conversationId={conversationId}
         agent={agent}
@@ -268,12 +159,10 @@ function EnvironmentSection({
   );
 }
 
-function TurnStatsSection({ conversationId }: { conversationId: string }) {
+function TurnStatsSection() {
   const [open, setOpen] = useState(false);
-  const messages = useMistyStore(
-    (state) => state.conversations.find((chat) => chat.id === conversationId)?.messages,
-  );
-  const stats = useMemo(() => turnStats(messages ?? []), [messages]);
+  const messages = useChatMessages();
+  const stats = useMemo(() => turnStats(messages), [messages]);
   if (!stats.finished && !stats.stopped) return null;
   const turns = stats.finished + stats.stopped;
   return (
@@ -454,19 +343,16 @@ export function ChatActivity(props: {
   channelId?: string;
   workingFolder?: string;
 }) {
-  const [configuring, setConfiguring] = useState(false);
   const { value, set } = useActivityLayout();
-  if (configuring) return <EnvironmentSettings {...props} onBack={() => setConfiguring(false)} />;
   const items = activityItems(value);
   const sections: Record<ActivityId, ReactNode> = {
-    environment: <EnvironmentSection {...props} onConfigure={() => setConfiguring(true)} />,
+    environment: <EnvironmentSection {...props} />,
     session: <SessionSection {...props} />,
-    connectors: <ConnectorsSection agent={props.agent} />,
     context: <ContextSection {...props} />,
-    tasks: <PlanSections conversationId={props.conversationId} />,
+    tasks: <PlanSections />,
     outputs: <OutputSection {...props} />,
     changes: <ChangeSection conversationId={props.conversationId} />,
-    turns: <TurnStatsSection conversationId={props.conversationId} />,
+    turns: <TurnStatsSection />,
     machineLoad: <ActivityLoad />,
   };
   return (
@@ -475,11 +361,6 @@ export function ChatActivity(props: {
       {items.map(({ id, visible }) =>
         visible ? <Fragment key={id}>{sections[id]}</Fragment> : null,
       )}
-      <ThreadTrackerLinks
-        channelId={props.channelId}
-        conversationId={props.conversationId}
-        agentId={props.agent.id}
-      />
       <ActivityDetailsMenu
         items={items}
         onVisibility={(id, visible) => set((layout) => showActivitySection(layout, id, visible))}

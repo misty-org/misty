@@ -27,8 +27,6 @@ beforeEach(() => {
 describe("saving artifacts", () => {
   it("hands the bytes to Misty's native side, which uploads them", async () => {
     await artifactsAPI.create("team", "Q3 plan.md", new Blob(["hello"]), {
-      agent_id: "scout",
-      thread_id: "th 1",
       path: "out/plan.md",
     });
     const [command, bytes, options] = mocks.invoke.mock.calls[0]!;
@@ -36,8 +34,6 @@ describe("saving artifacts", () => {
     expect(new TextDecoder().decode(bytes as Uint8Array)).toBe("hello");
     expect((options as { headers: Record<string, string> }).headers).toEqual({
       "x-space": "team",
-      "x-agent": "scout",
-      "x-thread": "th%201",
       "x-path": "out%2Fplan.md",
       "x-name": "Q3%20plan.md",
       "x-mime": "text%2Fmarkdown",
@@ -46,15 +42,13 @@ describe("saving artifacts", () => {
   });
 
   it("saves a new version through the native side too", async () => {
-    await artifactsAPI.saveVersion("team", "art_1", new Uint8Array([1, 2]), { agent_id: "scout" });
+    await artifactsAPI.saveVersion("team", "art_1", new Uint8Array([1, 2]));
     const [command, bytes, options] = mocks.invoke.mock.calls[0]!;
     expect(command).toBe("project_artifact_save_version");
     expect(Array.from(bytes as Uint8Array)).toEqual([1, 2]);
     expect((options as { headers: Record<string, string> }).headers).toMatchObject({
       "x-space": "team",
       "x-artifact": "art_1",
-      "x-agent": "scout",
-      "x-thread": "",
     });
   });
 
@@ -82,13 +76,11 @@ describe("saving artifacts", () => {
 });
 
 describe("reading artifacts", () => {
-  it("lists a Space's artifacts with the chosen filter, opened on this computer", async () => {
+  it("lists a Space's artifacts opened on this computer", async () => {
     mocks.invoke.mockResolvedValue([opened]);
-    await expect(artifactsAPI.list("team", { agent_id: "scout" })).resolves.toEqual([opened]);
+    await expect(artifactsAPI.list("team")).resolves.toEqual([opened]);
     expect(mocks.invoke).toHaveBeenCalledWith("project_artifacts_list", {
       spaceId: "team",
-      agentId: "scout",
-      threadId: null,
     });
   });
 

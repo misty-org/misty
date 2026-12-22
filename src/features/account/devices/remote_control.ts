@@ -264,23 +264,6 @@ export function computerDevicesOf(devices: AccountDeviceRow[]): AccountDeviceRow
   return sortDevices(devices.filter(isComputer));
 }
 
-export function mainComputerOf(devices: AccountDeviceRow[]): AccountDeviceRow | undefined {
-  const computers = computerDevicesOf(devices);
-  return computers.find((device) => device.is_main) ?? computers[0];
-}
-
-export function activeHostOf(
-  devices: AccountDeviceRow[],
-  activeHostId?: string,
-): AccountDeviceRow | undefined {
-  const computers = computerDevicesOf(devices);
-  if (activeHostId) {
-    const picked = computers.find((device) => device.id === activeHostId);
-    if (picked) return picked;
-  }
-  return mainComputerOf(devices);
-}
-
 export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
   devices: [],
   activeHostId: "",

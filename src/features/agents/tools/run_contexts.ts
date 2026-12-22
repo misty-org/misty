@@ -11,7 +11,6 @@ import type {
 import { invoke } from "@/native/invoke";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { CoordinatorOrigin } from "@/features/agents/runs/local-run/channel_coordinator";
 
 const scope = "device:agent-run-contexts";
 const contextLifetimeMs = 6 * 3_600_000;
@@ -41,7 +40,6 @@ export interface RunEntry {
   /** Effective local engine after profile and composer selection. */
   engineId?: string;
   nestedWorkerMaxDepth?: number;
-  coordinatorOrigin?: CoordinatorOrigin;
   workerWorktree?: WorkerPlacement;
   workerRepo?: string;
   workerBaseBranch?: string;
@@ -107,13 +105,7 @@ export function asContext(context: AiInvocationDeviceContext, now: number): RunD
 
 type RunOwnership = Pick<
   RunEntry,
-  | "account"
-  | "parentRunId"
-  | "notebookKey"
-  | "engineId"
-  | "nestedWorkerMaxDepth"
-  | "modelId"
-  | "coordinatorOrigin"
+  "account" | "parentRunId" | "notebookKey" | "engineId" | "nestedWorkerMaxDepth" | "modelId"
 >;
 
 export async function rememberRun(
@@ -182,30 +174,6 @@ export interface RunContextOfChat {
 
 const known = new Map<string, RunContextOfChat>();
 
-export async function noteRunOwner(runId: string, context: RunContextOfChat) {
-  const now = Date.now();
-  await change((runs) => {
-    const blank: RunEntry = {
-      runId,
-      agentId: "",
-      taskId: "",
-      windowLabel: "",
-      conversationId: "",
-      spaceId: "",
-      executionMode: "",
-      permissionMode: "ask",
-      collaborationMode: "",
-      account: context.account,
-      captureAttached: false,
-      attachments: [],
-      contexts: [],
-      updatedAt: now,
-    };
-    runs[runId] = { ...blank, ...runs[runId], ...context };
-  });
-  known.set(runId, context);
-}
-
 const lookupAttempts = 30;
 const lookupPauseMs = 100;
 
@@ -230,10 +198,6 @@ export async function runContext(
     }
   }
   return null;
-}
-
-export function forgetKnownRunsForTests() {
-  known.clear();
 }
 
 // History and worker rosters read already-recorded contexts in one snapshot.
@@ -263,3 +227,31 @@ export async function runSpaceId(runId: string): Promise<string | null> {
 }
 
 export * from "./run_context_scopes";
+
+export function forgetKnownRunsForTests() {
+  known.clear();
+}
+
+export async function noteRunOwner(runId: string, context: RunContextOfChat) {
+  const now = Date.now();
+  await change((runs) => {
+    const blank: RunEntry = {
+      runId,
+      agentId: "",
+      taskId: "",
+      windowLabel: "",
+      conversationId: "",
+      spaceId: "",
+      executionMode: "",
+      permissionMode: "ask",
+      collaborationMode: "",
+      account: context.account,
+      captureAttached: false,
+      attachments: [],
+      contexts: [],
+      updatedAt: now,
+    };
+    runs[runId] = { ...blank, ...runs[runId], ...context };
+  });
+  known.set(runId, context);
+}

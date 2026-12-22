@@ -17,14 +17,6 @@ export interface RemoteBotEntry {
   lastOpenedAt: number;
 }
 
-export interface AddRemoteBotInput {
-  name: string;
-  hostId: string;
-  hostLabel: string;
-  folder?: string;
-  engine?: string;
-}
-
 const LOOPBACK_HOSTS = new Set(["local", "localhost", "127.0.0.1", "::1", "0.0.0.0"]);
 const EMPTY_BOTS: RemoteBotEntry[] = [];
 
@@ -53,15 +45,6 @@ export function isValidRemoteBotHostId(
     return !isLoopbackSshHost(name);
   }
   return false;
-}
-
-export function filterRemoteBotDevices(
-  devices: readonly AccountDeviceRow[],
-  currentDeviceId?: string | null,
-): AccountDeviceRow[] {
-  return computerDevicesOf([...devices]).filter(
-    (device) => !currentDeviceId || device.id !== currentDeviceId,
-  );
 }
 
 export function useCurrentDeviceId(): string | null {
@@ -121,79 +104,6 @@ const remoteBotStorage = createDeviceSettingMap<RemoteBotEntry[]>({
 
 export function useRemoteBots(scope: string | undefined): RemoteBotEntry[] {
   return remoteBotStorage.useEntry(scope) ?? EMPTY_BOTS;
-}
-
-export function getRemoteBots(scope: string): RemoteBotEntry[] {
-  return remoteBotStorage.get(scope) ?? EMPTY_BOTS;
-}
-
-export function replaceRemoteBots(scope: string, bots: RemoteBotEntry[]): void {
-  remoteBotStorage.set(scope, bots);
-}
-
-export function subscribeRemoteBots(listener: () => void): () => void {
-  return remoteBotStorage.subscribe(listener);
-}
-
-export function addRemoteBot(
-  scope: string,
-  input: AddRemoteBotInput,
-  currentDeviceId?: string | null,
-): RemoteBotEntry {
-  const name = input.name.trim().slice(0, 80);
-  if (!name) throw new Error("Enter a name for this bot.");
-  if (!isValidRemoteBotHostId(input.hostId, currentDeviceId)) {
-    throw new Error("Bots must run on a separate remote host, never this device.");
-  }
-  const folder = input.folder?.trim() || "~";
-  const now = Date.now();
-  const id =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? `bot-${crypto.randomUUID()}`
-      : `bot-${now}-${Math.random().toString(36).slice(2, 10)}`;
-  const entry: RemoteBotEntry = {
-    id,
-    name,
-    hostId: input.hostId,
-    hostLabel: input.hostLabel.trim().slice(0, 80) || input.hostId.replace(/^(?:device|ssh):/, ""),
-    folder,
-    ...(input.engine?.trim() ? { engine: input.engine.trim() } : {}),
-    createdAt: now,
-    lastOpenedAt: now,
-  };
-  remoteBotStorage.set(scope, (previous = []) => [entry, ...previous]);
-  return entry;
-}
-
-export function updateRemoteBot(
-  scope: string,
-  id: string,
-  patch: Partial<Pick<RemoteBotEntry, "name" | "folder" | "engine" | "hostLabel" | "lastOpenedAt">>,
-): void {
-  remoteBotStorage.set(scope, (previous = []) =>
-    previous.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            ...(patch.name !== undefined && patch.name.trim()
-              ? { name: patch.name.trim().slice(0, 80) }
-              : {}),
-            ...(patch.folder !== undefined && patch.folder.trim()
-              ? { folder: patch.folder.trim() }
-              : {}),
-            ...(patch.hostLabel !== undefined && patch.hostLabel.trim()
-              ? { hostLabel: patch.hostLabel.trim().slice(0, 80) }
-              : {}),
-            ...(patch.engine !== undefined ? { engine: patch.engine.trim() || undefined } : {}),
-            ...(patch.lastOpenedAt !== undefined ? { lastOpenedAt: patch.lastOpenedAt } : {}),
-          }
-        : item,
-    ),
-  );
-}
-
-export function removeRemoteBot(scope: string, id: string): void {
-  remoteBotStorage.set(scope, (previous = []) => previous.filter((item) => item.id !== id));
 }
 
 export function remoteBotPath(botId: string, connect = false): string {

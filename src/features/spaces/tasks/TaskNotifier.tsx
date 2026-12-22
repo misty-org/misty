@@ -7,7 +7,6 @@ import { dueReminderDays, useTaskNotices } from "@/shared/lib/task_notices";
 import type { SpaceEvent } from "@/features/spaces/api/dto/core";
 import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { wakeAgentThread } from "@/features/agents";
 import { tasksAPI } from "./tasks_api";
 import { spaceTasksPath } from "./tasks_route";
 import type { SpaceTask, TaskComment } from "./task_types";
@@ -166,14 +165,6 @@ async function remind(accountId: string) {
   }
 }
 
-function onWake(event: SpaceEvent, accountId: string) {
-  const agentId = typeof event.payload.to_agent_id === "string" ? event.payload.to_agent_id : "";
-  const projectId = typeof event.payload.project_id === "string" ? event.payload.project_id : "";
-  const messageId = typeof event.payload.id === "number" ? event.payload.id : 0;
-  if (!agentId || !projectId || !messageId || event.payload.owner_user_id !== accountId) return;
-  void wakeAgentThread({ agentId, projectId, messageId }).catch(() => undefined);
-}
-
 export function TaskNotifier({ accountId }: { accountId: string }) {
   useEffect(() => {
     const listen = (raw: Event) => {
@@ -183,7 +174,6 @@ export function TaskNotifier({ accountId }: { accountId: string }) {
       if (seenEvents.size > 2000) seenEvents.delete(seenEvents.values().next().value as number);
       if (event.type.startsWith("task.")) onTask(event, accountId);
       else if (event.type.startsWith("task_comment.")) onComment(event, accountId);
-      else if (event.type === "project.mail_wake") onWake(event, accountId);
     };
     window.addEventListener(spaceTaskEvent, listen);
     return () => window.removeEventListener(spaceTaskEvent, listen);

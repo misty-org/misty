@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  addLocalRepository,
-  removeLocalRepository,
-} from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
+import { removeLocalRepository } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 import {
   closeExecutionHostTerminal,
   connectSshBridgePeer,
@@ -10,7 +7,6 @@ import {
   encodePairedTarget,
   openExecutionHostTerminal,
   parsePairedTarget,
-  resolveExecutionHostId,
 } from "./execution_host_terminal";
 
 const invokeMock = vi.fn();
@@ -85,29 +81,6 @@ describe("execution_host_terminal", () => {
     for (const id of createdIds.splice(0)) {
       removeLocalRepository(scope, id);
     }
-  });
-
-  it("resolves exact and nested worktree executionHostId from repository registry", () => {
-    const parent = addLocalRepository(scope, {
-      path: "/Users/alice/code/misty",
-      executionHostId: "ssh:buildbox",
-    });
-    const nested = addLocalRepository(scope, {
-      path: "/Users/alice/code/misty/subrepo",
-      executionHostId: "device:mac-studio",
-    });
-    if (parent) createdIds.push(parent.id);
-    if (nested) createdIds.push(nested.id);
-
-    expect(resolveExecutionHostId(scope, "/Users/alice/code/misty")).toBe("ssh:buildbox");
-    expect(resolveExecutionHostId(scope, "/Users/alice/code/misty/.worktrees/feat-1")).toBe(
-      "ssh:buildbox",
-    );
-    expect(resolveExecutionHostId(scope, "/Users/alice/code/misty/subrepo/pkg")).toBe(
-      "device:mac-studio",
-    );
-    expect(resolveExecutionHostId(scope, "/Users/alice/other")).toBe("local");
-    expect(resolveExecutionHostId(scope, undefined)).toBe("local");
   });
 
   it("routes ssh:<name> terminals through host_remote_attach and bridge RPCs", async () => {

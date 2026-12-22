@@ -246,7 +246,7 @@ export function WindowBar(props: {
             </PopoverContent>
           </Popover>
         ) : null}
-        <StatusAttention popoverSide="bottom" onOpen={props.onOpen} />
+        <StatusAttention popoverSide="bottom" />
         {props.tray}
         {props.captionSlot ? <div id={windowsCaptionSlotId} className="flex items-center" /> : null}
       </div>

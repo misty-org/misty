@@ -11,7 +11,6 @@ import {
   tab,
   workspace,
 } from "./device_tools.test_fixtures";
-import { decideLocalWait, localWaits } from "@/features/agents/interventions/local_waits";
 import { followLocalRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import type {
   AiInvocationDeviceContext,
@@ -69,54 +68,6 @@ describe("screen requests", () => {
 
 describe("waiting for the person", () => {
   const input = { scopeId: scope, action: "sign_in", reason: "Sign in to continue" };
-
-  const pending = () => localWaits().find((item) => item.runId === "run");
-
-  it("holds the call until they continue, with no trip to the server", async () => {
-    await start();
-    const statuses: string[] = [];
-    followLocalRunEvents("run", (event) => {
-      if (event.type === "assistant.status") statuses.push(event.phase ?? "");
-    });
-    let settled = false;
-    const held = call("browser.request_user_action", input).finally(() => {
-      settled = true;
-    });
-    await vi.waitFor(() => expect(pending()).toBeTruthy());
-    expect(pending()).toMatchObject({ action: "sign_in", targetLabel: "Browser" });
-    expect(settled).toBe(false);
-    mocks.apiRequest.mockClear();
-    decideLocalWait(pending()!.id, true);
-    await expect(held).resolves.toMatchObject({
-      ready: true,
-      scopeId: scope,
-      requiresFreshInspection: true,
-    });
-    expect(mocks.apiRequest).not.toHaveBeenCalled();
-    expect(pending()).toBeUndefined();
-    expect(statuses).toEqual(["awaiting_intervention", "intervention_resume_pending"]);
-  });
-
-  it("tells the model when they stop", async () => {
-    await start();
-    const held = call("browser.request_user_action", input);
-    await vi.waitFor(() => expect(pending()).toBeTruthy());
-    decideLocalWait(pending()!.id, false);
-    await expect(held).resolves.toMatchObject({
-      denied: true,
-      reason: "user_action_declined_or_expired",
-    });
-  });
-
-  it("closes the card when the run stops waiting", async () => {
-    await start();
-    const stop = new AbortController();
-    const held = call("browser.request_user_action", input, stop.signal);
-    await vi.waitFor(() => expect(pending()).toBeTruthy());
-    stop.abort();
-    await expect(held).resolves.toMatchObject({ denied: true });
-    expect(pending()).toBeUndefined();
-  });
 
   it("refuses to wait on a screen the run can't see", async () => {
     await start({}, [{ ...tab(), capabilities: ["browser.navigate"] }]);

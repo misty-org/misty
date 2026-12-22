@@ -12,7 +12,7 @@ import {
   RenameItemDialog,
   notify,
 } from "@misty/ui";
-import { PersonOrAgentFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 import type { RoomPerson } from "./room_presence";
 
 export function roomTitle(name: string): string {
@@ -89,7 +89,7 @@ export function RoomPresence({
           id: person.key,
           name: tip,
           face: (
-            <PersonOrAgentFace
+            <TaskPersonFace
               {...(person.userId ? { userId: person.userId } : {})}
               {...(person.agentId ? { agentId: person.agentId } : {})}
               people={known}

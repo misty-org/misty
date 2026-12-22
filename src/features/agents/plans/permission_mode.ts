@@ -55,20 +55,3 @@ export function usePermissionMode(conversationId?: string) {
   const draft = useCollaborationStore((s) => s.draftPermissionMode);
   return effectivePermissionMode(state, draft);
 }
-
-export function turnModes(conversationId: string, startsConversation: boolean) {
-  const collaboration = useCollaborationStore.getState();
-  const current = collaboration.byConversation[conversationId];
-  const loaded = Boolean(current);
-  const own = current?.permissionMode || undefined;
-  return {
-    collaborationMode: loaded
-      ? collaboration.modeFor(conversationId)
-      : startsConversation
-        ? collaboration.draftMode
-        : undefined,
-    permissionMode:
-      own ??
-      (!loaded && startsConversation ? collaboration.draftPermissionMode || undefined : undefined),
-  };
-}

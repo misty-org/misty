@@ -6,8 +6,6 @@ import {
   insertDockSplit,
 } from "@/features/app-windows/panes/dock_tree";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
-import { currentWindows } from "./windows";
-import { currentWindowId } from "./profile_window";
 import { followSpaceWindow, spaceWindow } from "@/features/app-windows/tabs/space_window";
 import { parseWorkspaceRecord } from "@/features/app-windows/tabs/workspace_record";
 import {
@@ -24,13 +22,6 @@ describe("a window of one profile", () => {
   beforeEach(() => {
     useWorkspaceStore.persist.clearStorage();
     useWorkspaceStore.getState().reset();
-  });
-
-  it("holds exactly one window, under the native window's id", () => {
-    const state = useWorkspaceStore.getState();
-    expect(state.activeWindowId).toBe(currentWindowId());
-    expect(currentWindows(state)).toHaveLength(1);
-    expect(currentWindows(state)[0].id).toBe(state.activeWindowId);
   });
 
   it("keeps the window's identity through a save and restore", () => {

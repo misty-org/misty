@@ -1,4 +1,3 @@
-import { clearMemberAgents, useMemberAgents, type MemberAgentStatus } from "./member_agents";
 import {
   dispatchRealtimeExtra,
   setRealtimeConnectionId,
@@ -196,10 +195,6 @@ export function createSpacesRealtimeActions(
                     [envelope.space_id]: envelope.viewers,
                   },
                 }));
-              } else if (envelope.type === "agents") {
-                useMemberAgents
-                  .getState()
-                  .receive(envelope.space_id, envelope.user_id, envelope.agents);
               } else if (envelope.type === "typing") {
                 const key = spaceTypingScopeKey(
                   envelope.space_id,
@@ -389,7 +384,6 @@ function forgetLiveValues(set: SpacesSet) {
   clearTypingTimers();
   set({ presenceBySpace: {}, typingByConversation: {} });
   clearVoicePresence();
-  clearMemberAgents();
 }
 
 export function resetSpacesRealtimeRuntime(): void {
@@ -400,7 +394,6 @@ export function resetSpacesRealtimeRuntime(): void {
   resetRealtimeCursors();
   forgetDeletedSpaceMessages();
   resetVoicePresence();
-  clearMemberAgents();
   clearTypingTimers();
   reconnectAttempt = 0;
   realtimeConnectPromise = null;
@@ -451,13 +444,6 @@ function stopRealtimeConnection() {
   socket?.close();
 }
 
-export function sendAgentStatuses(spaceId: string, agents: MemberAgentStatus[]): void {
-  if (realtimeSocket?.readyState !== WebSocket.OPEN) return;
-  try {
-    realtimeSocket.send(JSON.stringify({ type: "agents", space_id: spaceId, agents }));
-  } catch {}
-}
-
 let currentPlace: { spaceId: string; place: PresencePlace; itemId?: string } | null = null;
 
 export function setViewingPlace(
@@ -470,12 +456,6 @@ export function setViewingPlace(
   if (same) return;
   currentPlace = next;
   sendViewing();
-}
-
-export function leaveViewingPlace(place: PresencePlace, itemId?: string): void {
-  if (currentPlace?.place !== place) return;
-  if (itemId !== undefined && (currentPlace.itemId ?? "") !== itemId) return;
-  setViewingPlace(null);
 }
 
 function checkRealtimeAfterWake(): void {

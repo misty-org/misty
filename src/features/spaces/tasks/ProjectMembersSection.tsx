@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { UserMinus } from "lucide-react";
 import { IconButton, OptionSelect, SettingsRow, SettingsSection, notify } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
-import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import type { ProjectMember, ProjectRole, SpaceProject } from "./task_types";
 
 const roleOptions = [
@@ -69,7 +69,7 @@ export function ProjectMembersSection({
           label={member.user_id === me ? `${nameOf(member.user_id)} (you)` : nameOf(member.user_id)}
         >
           <span className="flex items-center gap-3">
-            <PersonOrAgentFace userId={member.user_id} people={people} size="xs" />
+            <TaskPersonFace userId={member.user_id} people={people} size="xs" />
             <OptionSelect
               value={member.role}
               disabled={!admin}

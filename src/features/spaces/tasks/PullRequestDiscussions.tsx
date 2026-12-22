@@ -13,7 +13,6 @@ import {
   type ReviewReactionAction,
   type GithubCommentEdit,
 } from "@misty/ui";
-import { TrackerThreadLinks } from "@/features/agents/tracker_links";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { ForgeMarkdown, relativeTime, formatForgeError } from "./ForgeVisuals";
@@ -25,25 +24,6 @@ import { matchingThread, type ThreadDrafts, type FocusedThread } from "./inline_
 type Row = PullRequestThread & { cursor: string | null; revision?: string };
 
 export function ProjectDiscussions({
-  projectId,
-  ...props
-}: {
-  projectId?: string;
-  source: Parameters<typeof pullRequestScope>;
-  drafts: ThreadDrafts;
-}) {
-  const [pr, , , spaceId, disabled] = props.source;
-  return (
-    <>
-      {!disabled && (
-        <TrackerThreadLinks spaceId={spaceId} projectId={projectId} kind="pr" item={pr} />
-      )}
-      <ForgeDiscussions {...props} />
-    </>
-  );
-}
-
-function ForgeDiscussions({
   source,
   drafts,
 }: {

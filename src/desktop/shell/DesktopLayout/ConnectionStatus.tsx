@@ -133,17 +133,6 @@ export function MachinesStatus() {
   return account ? <ComputerMenu key={account} /> : null;
 }
 
-export function InspectorComputers({ onClose }: { onClose(): void }) {
-  const account = useUserStore((state) => state.me?.id);
-  if (!account)
-    return (
-      <Text tone="muted" wrap>
-        Sign in to see your paired computers.
-      </Text>
-    );
-  return <ComputerMenu key={account} onCloseInspector={onClose} />;
-}
-
 function ComputerMenu({ onCloseInspector }: { onCloseInspector?: () => void }) {
   const connected = useSpacesConnection((state) => state.state === "connected");
   const devices = useHostsStore((state) => state.devices);

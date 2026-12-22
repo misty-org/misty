@@ -14,4 +14,3 @@ export { CallHost } from "./calls/CallHost";
 export { playCallSound, previewSound } from "./calls/call_sounds";
 export { screenAudioPort } from "./calls/screen_audio_port";
 export { shareScreenAudio } from "./calls/screen_audio";
-export { voiceThreadPort } from "./core/voice_thread";

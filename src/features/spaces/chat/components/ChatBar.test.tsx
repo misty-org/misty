@@ -32,7 +32,6 @@ import { useChatBar } from "./ChatBarButtons";
 import { messageSenderOutline, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
 import { ConversationLoadState, ConversationUnavailable } from "./ConversationStates";
 import { DeleteMessageDialog } from "./DeleteMessageDialog";
-import { hasAnyAttachment, threadRootOf } from "./message_text";
 
 function message(id: string, extra: Partial<SpaceMessage> = {}): SpaceMessage {
   return {
@@ -143,38 +142,6 @@ describe("deleting a message", () => {
 });
 
 describe("faces and stamps beside messages", () => {
-  it("takes a face's outline from the member, or the message when they've left", () => {
-    useSpacesStore.setState({
-      membersBySpace: {
-        sp: [
-          {
-            user_id: "ana",
-            name: "Ana",
-            avatar_decoration: { outline: "#112233" },
-          } as unknown as SpaceMember,
-        ],
-      },
-    });
-    const messages = [
-      message("m1"),
-      message("m2", {
-        sender_user_id: "gone",
-        sender_avatar_decoration: { outline: "#445566" },
-      } as Partial<SpaceMessage>),
-      message("m3", { sender_user_id: "plain" }),
-      message("m4", { sender_kind: "agent", sender_user_id: "bot" }),
-    ];
-    const { result } = renderHook(() => useMemberOutlines("sp", messages));
-    expect(result.current.get("ana")).toBe("#112233");
-    expect(result.current.get("gone")).toBe("#445566");
-    expect(result.current.has("plain")).toBe(false);
-    expect(
-      messageSenderOutline(
-        message("x", { origin: { author_avatar_url: "u" } } as Partial<SpaceMessage>),
-      ),
-    ).toBeUndefined();
-  });
-
   it("fetches each sender's picture once by version and prefers a fresh preview", async () => {
     api.personAvatar.mockResolvedValue(new Blob(["face"]));
     Object.assign(URL, { createObjectURL: vi.fn(() => "blob:pic"), revokeObjectURL: vi.fn() });
@@ -207,22 +174,5 @@ describe("faces and stamps beside messages", () => {
     expect(result.current.get("none")).toBe("blob:temp");
     act(() => showPicturePreview("person:ana", "blob:preview"));
     expect(result.current.get("ana")).toBe("blob:preview");
-  });
-
-  it("knows a message's attachments and its thread's root", () => {
-    expect(hasAnyAttachment(undefined)).toBe(false);
-    expect(
-      hasAnyAttachment(message("a", { attachments: [{ id: "x" }] } as Partial<SpaceMessage>)),
-    ).toBe(true);
-    const byId = new Map([
-      ["a", { id: "a" }],
-      ["b", { id: "b", reply_to_message_id: "a" }],
-    ]);
-    expect(threadRootOf({ id: "c", reply_to_message_id: "b" }, byId)).toBe("a");
-    const loop = new Map([
-      ["x", { id: "x", reply_to_message_id: "y" }],
-      ["y", { id: "y", reply_to_message_id: "x" }],
-    ]);
-    expect(["x", "y"]).toContain(threadRootOf({ id: "x", reply_to_message_id: "y" }, loop));
   });
 });

@@ -13,8 +13,6 @@ export interface SpaceTask {
   priority: TaskPriority;
   rank: string;
   assignee_user_id?: string;
-  assignee_agent_id?: string;
-  agent_thread_id?: string;
   column_id?: string;
   recurrence?: TaskRecurrence;
   fields: Record<string, string>;
@@ -22,7 +20,6 @@ export interface SpaceTask {
   due_on?: string;
   parent_task_id?: string;
   created_by_user_id?: string;
-  created_by_agent_id?: string;
   label_ids: string[];
   subtask_count: number;
   subtasks_done: number;
@@ -66,7 +63,6 @@ export interface TaskComment {
   id: string;
   task_id: string;
   author_user_id?: string;
-  author_agent_id?: string;
   body: string;
   can_edit: boolean;
   edited_at?: string;
@@ -76,7 +72,6 @@ export interface TaskComment {
 export interface TaskActivity {
   id: number;
   actor_user_id?: string;
-  actor_agent_id?: string;
   actor_github?: string;
   kind: string;
   data: Record<string, unknown>;
@@ -90,7 +85,6 @@ export interface TaskSummary {
   status: TaskStatus;
   priority: TaskPriority;
   assignee_user_id?: string;
-  assignee_agent_id?: string;
 }
 
 export type TaskRelationKind = "blocks" | "blocked_by" | "related";
@@ -113,7 +107,6 @@ export interface TaskLink {
   url: string;
   title: string;
   created_by_user_id?: string;
-  created_by_agent_id?: string;
   created_at: string;
 }
 
@@ -211,8 +204,6 @@ export interface TaskChange {
   status?: TaskStatus;
   priority?: TaskPriority;
   assignee_user_id?: string;
-  assignee_agent_id?: string;
-  agent_thread_id?: string;
   column_id?: string;
   recurrence?: TaskRecurrence | null;
   fields?: Record<string, string>;
@@ -222,7 +213,6 @@ export interface TaskChange {
   label_ids?: string[];
   after?: string;
   archived?: boolean;
-  as_agent?: string;
   revision?: number;
 }
 
@@ -235,7 +225,6 @@ export interface TaskFeedItem {
   kind: string;
   task: TaskSummary;
   actor_user_id?: string;
-  actor_agent_id?: string;
   actor_github?: string;
   data?: Record<string, unknown>;
   body?: string;

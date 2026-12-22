@@ -260,13 +260,12 @@ describe("writing a message", () => {
 });
 
 describe("mentioning someone", () => {
-  it("lists people, roles and agents under their headings and picks one with the keyboard", async () => {
+  it("lists people and roles under their headings and picks one with the keyboard", async () => {
     const view = setup();
     view.type("hi @");
     const list = screen.getByRole("listbox", { name: "Suggestions" });
     expect(list.textContent).toContain("Members");
     expect(list.textContent).toContain("Roles");
-    expect(list.textContent).toContain("Agents");
     expect(list.textContent).toContain("@Mods");
     expect(list.textContent).not.toContain("me@example.com");
     expect(view.box().getAttribute("aria-expanded")).toBe("true");

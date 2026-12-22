@@ -7,7 +7,6 @@ import { openExternalLink } from "@/shared/platform/open_external_link";
 import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/project_repository";
 import { IssueStateIcon, forgeKindFromUrl, forgeLabelName, formatForgeError } from "./ForgeVisuals";
 import { IssueList, type IssueStateFilter } from "./IssueList";
-import { TrackerThreadLinks } from "@/features/agents/tracker_links";
 import { IssueOverview } from "./IssueOverview";
 import { IssueDialog } from "./IssueDialog";
 import { trackerFieldLookup } from "./tracker_field_lookup";
@@ -240,17 +239,6 @@ function RepositoryIssues({
               />
               <IssueOverview
                 issue={active}
-                privateLinks={
-                  !loading &&
-                  !error && (
-                    <TrackerThreadLinks
-                      spaceId={spaceId}
-                      projectId={trackerProject?.id ?? initialItem?.projectId}
-                      kind="issue"
-                      item={active}
-                    />
-                  )
-                }
                 fields={trackerFieldLookup(
                   "issue",
                   active,

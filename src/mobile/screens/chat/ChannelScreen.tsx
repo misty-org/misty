@@ -23,7 +23,6 @@ import {
 } from "@/features/spaces";
 import { chatMuteId } from "@/shared/lib/message_notices";
 import { openMobilePlace } from "@/mobile/shell/mobile_navigation";
-import { AgentChannelScreen } from "@/mobile/screens/agents/AgentChannelScreen";
 import { MissingSpace } from "@/mobile/screens/spaces/MissingSpace";
 
 export function ChannelScreen(props: {
@@ -63,8 +62,6 @@ export function ChannelScreen(props: {
         )}
       </FramedPage>
     );
-  if (conversation?.kind === "agent")
-    return <AgentChannelScreen conversation={conversation} threadId={props.threadId} />;
   return (
     <TextChannelScreen
       space={space}

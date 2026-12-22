@@ -38,15 +38,6 @@ export function resetVoicePresence(): void {
   clearVoicePresence();
 }
 
-export function voiceChannelOf(
-  state: VoicePresenceState,
-  spaceId: string,
-  userId: string,
-): string | undefined {
-  const channels = state.bySpace[spaceId] ?? {};
-  return Object.keys(channels).find((channelId) => channels[channelId]?.includes(userId));
-}
-
 onRealtimeMessage("voice", (message) => {
   const spaceId = typeof message.space_id === "string" ? message.space_id : "";
   if (!spaceId || !Array.isArray(message.channels)) return;

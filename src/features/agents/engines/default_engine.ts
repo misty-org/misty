@@ -1,6 +1,4 @@
 import { useSettingsStore } from "@/features/settings";
-import { agentAccountId } from "@/features/agents/personal/agent_account";
-import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { useEnginesList, type EngineInfo } from "./engines_api";
 
 export const canBeDefault = (engine: EngineInfo) =>
@@ -58,13 +56,4 @@ export function useDefaultEngine() {
     failed: !engines.data && !engines.loading && Boolean(engines.error),
     retry: () => void engines.reload(),
   };
-}
-
-export function defaultEngineAgent(engineId: string): string | undefined {
-  const account = agentAccountId();
-  const all = usePersonalAgentsStore.getState().agents;
-  const own = all.filter((agent) => !agent.owner_user_id || agent.owner_user_id === account);
-  const agents = own.length ? own : all;
-  const named = agents.find((agent) => agent.id === `personal_engine_${engineId}` && agent.enabled);
-  return (named ?? agents.find((agent) => agent.engine === engineId && agent.enabled))?.id;
 }

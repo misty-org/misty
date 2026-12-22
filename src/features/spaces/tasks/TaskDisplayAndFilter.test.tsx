@@ -61,7 +61,7 @@ it("announces the active filter count on TaskFilterMenu trigger", () => {
       <TaskFilterMenu
         filter={filter}
         tasks={[]}
-        people={{ members: [], agents: [] }}
+        people={{ members: [] }}
         labels={[]}
         me="u1"
         onFilter={() => {}}

@@ -193,8 +193,6 @@ export function useTasksData(spaceId: string) {
       if (change.start_on !== undefined) optimistic.start_on = change.start_on || undefined;
       if (change.assignee_user_id !== undefined)
         optimistic.assignee_user_id = change.assignee_user_id;
-      if (change.assignee_agent_id !== undefined)
-        optimistic.assignee_agent_id = change.assignee_agent_id;
       if (Object.keys(optimistic).length) patchLocal(task.id, optimistic);
       try {
         const saved = await tasksAPI.updateTask(spaceId, task.id, change);
@@ -250,19 +248,4 @@ export function useProjectListResource(spaceId: string) {
 export function useSpaceProjects(spaceId: string): SpaceProject[] {
   const projects = useProjectListResource(spaceId);
   return projects.data ?? noProjects;
-}
-
-export async function projectNameIn(spaceId: string, projectId: string): Promise<string> {
-  if (!spaceId || !projectId) return "";
-  const known = peekSpaceResource<SpaceProject[]>(projectsKey(spaceId));
-  const projects =
-    known ??
-    (await refreshSpaceResource(projectsKey(spaceId), () =>
-      tasksAPI.projects(spaceId).then((result) => result.projects),
-    ).catch(() => noProjects));
-  return (
-    projects.find(
-      (project) => project.id === projectId && project.space_id === spaceId && !project.archived_at,
-    )?.name ?? ""
-  );
 }

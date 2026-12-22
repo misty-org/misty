@@ -79,18 +79,3 @@ export function incomingHandoffs(messages: readonly SpaceMessage[], me: string):
       };
     });
 }
-
-export function pendingHandoffs(
-  handoffs: readonly IncomingHandoff[],
-  handled: readonly string[],
-): IncomingHandoff[] {
-  const done = new Set(handled);
-  const seen = new Set<string>();
-  return handoffs
-    .filter((handoff) => {
-      if (done.has(handoff.id) || seen.has(handoff.id)) return false;
-      seen.add(handoff.id);
-      return true;
-    })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}

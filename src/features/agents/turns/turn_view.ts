@@ -96,10 +96,3 @@ export const questionWaiting = (item: ItemOf<"input_request">) =>
 
 export const planWaiting = (plan: ItemOf<"proposed_plan"> | undefined) =>
   Boolean(plan && !plan.streaming && plan.review.state === "waiting");
-
-export const turnWaiting = (view: TurnView | undefined) =>
-  Boolean(
-    view &&
-    ((!view.ended && (view.approvals.length || view.questions.some(questionWaiting))) ||
-      planWaiting(view.plan)),
-  );

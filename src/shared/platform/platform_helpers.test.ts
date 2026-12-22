@@ -134,16 +134,7 @@ describe("the debug events kept in development", () => {
   });
 });
 
-describe("files dragged out of Misty's own lists", () => {
-  it("hands over the held files only for the current drag", async () => {
-    const dragged = await import("./dragged_files");
-    const token = dragged.holdDraggedFiles([{ name: "a", read: async () => new File([], "a") }]);
-    expect(dragged.draggedFiles(token)).toHaveLength(1);
-    const next = dragged.holdDraggedFiles([]);
-    expect(dragged.draggedFiles(token)).toEqual([]);
-    expect(await dragged.readDraggedFiles(next)).toEqual({ files: [], failed: [] });
-  });
-});
+describe("files dragged out of Misty's own lists", () => {});
 
 describe("what this computer runs", () => {
   afterEach(() => {

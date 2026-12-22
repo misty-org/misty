@@ -1,20 +1,20 @@
 import { readQuery } from "@/features/search/search_query";
 
-// The phone only offers settings under / and never resolves @ into a local prompt.
+// The phone only offers settings under / and uses @ for Bots.
 export const mobileFilters = [
-  { prefix: "@", label: "Agents" },
+  { prefix: "@", label: "Bots" },
   { prefix: "/", label: "Settings" },
   { prefix: "#", label: "This Space" },
   { prefix: "!", label: "Messages" },
 ];
 
 export function parseMobileSearch(raw: string) {
-  const query = readQuery(raw, []);
+  const query = readQuery(raw);
   const scope =
     query.kind === "commands"
       ? "settings"
       : query.kind === "chats"
-        ? "agents"
+        ? "bots"
         : query.kind === "space" || query.kind === "messages"
           ? query.kind
           : "all";

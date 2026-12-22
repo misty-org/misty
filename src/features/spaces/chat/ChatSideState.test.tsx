@@ -1,5 +1,4 @@
 import { cleanup, renderHook } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
@@ -7,7 +6,6 @@ import { chatSideColumn } from "./ChatSideColumn";
 import { useChatSidePanel } from "./chat_side_panel_store";
 import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
 import { loadSpaceMembers } from "./load_space_members";
-import { homeChatSpace, useOpenSpaceChat } from "./use_open_space_chat";
 import type * as ReactRouterDomModule from "react-router-dom";
 
 const windows = vi.hoisted(() => ({
@@ -90,35 +88,6 @@ describe("the chat's side panel", () => {
     ).props.visibleTo;
     expect(visibleTo?.({ user_id: "ana" })).toBe(true);
     expect(visibleTo?.({ user_id: "bo" })).toBe(false);
-  });
-});
-
-describe("the home chat", () => {
-  it("prefers the Space the window shows, then the first Space", () => {
-    expect(homeChatSpace([])).toBeUndefined();
-    expect(homeChatSpace([space("other")], "revoked")).toBeUndefined();
-    expect(homeChatSpace([space("a"), space("p")], "p")?.id).toBe("p");
-    expect(homeChatSpace([space("a"), space("b")], null)?.id).toBe("a");
-  });
-
-  it("opens the home chat or one of its conversations as a tab", () => {
-    useSpacesStore.setState({ spaces: [space("home", { role: "owner" })] });
-    const { result } = renderHook(() => useOpenSpaceChat(), { wrapper: MemoryRouter });
-    result.current();
-    expect(navigate).toHaveBeenLastCalledWith("/spaces/home/social/misty", { replace: true });
-    result.current("c1");
-    expect(navigate).toHaveBeenLastCalledWith("/spaces/home/social/misty?conversation=c1", {
-      replace: true,
-    });
-  });
-
-  it("does nothing with no Space or a route it can't open", () => {
-    useSpacesStore.setState({ spaces: [] });
-    const { result } = renderHook(() => useOpenSpaceChat(), { wrapper: MemoryRouter });
-    result.current();
-    useSpacesStore.setState({ spaces: [space("bad")] });
-    result.current();
-    expect(navigate).not.toHaveBeenCalled();
   });
 });
 

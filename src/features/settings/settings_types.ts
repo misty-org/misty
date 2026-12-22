@@ -42,7 +42,6 @@ export const settingsSections = [
   "labs",
   "beta",
   "threads",
-  "archived",
   "voice-audio",
   "voice-transcription",
   "voice-video",

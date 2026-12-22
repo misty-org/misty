@@ -36,15 +36,3 @@ export function dockPaneBounds(
   };
   return dockPaneBounds(node.first, paneId, first) ?? dockPaneBounds(node.second, paneId, second);
 }
-
-export function dockPaneCloseDirection(
-  node: WorkspaceDockNode,
-  paneId: string,
-): DockSplitDirection | null {
-  if (node.type === "leaf") return null;
-  if (node.first.type === "leaf" && node.first.id === paneId)
-    return node.direction === "horizontal" ? "right" : "down";
-  if (node.second.type === "leaf" && node.second.id === paneId)
-    return node.direction === "horizontal" ? "left" : "up";
-  return dockPaneCloseDirection(node.first, paneId) ?? dockPaneCloseDirection(node.second, paneId);
-}

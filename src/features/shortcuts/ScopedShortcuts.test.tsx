@@ -1,10 +1,8 @@
-import { useRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ModelPicker } from "@misty/ui";
 import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
 import { hydrateShortcutsSnapshot } from "@/native/settings_plugins";
-import { useComposerStopShortcut } from "@/features/agents/conversations/composer/use_composer_stop_shortcut";
 import { dispatchShortcutEvent, registerShortcutHandler } from "./Runtime";
 import { registerModelShortcuts, registerShortcutSurface } from "./shortcut_surface";
 
@@ -30,87 +28,6 @@ afterEach(() => {
   cleanup();
   useSettingsStore.setState({ shortcuts: null });
   delete document.documentElement.dataset.shortcutCapture;
-});
-
-function Draft({ stop }: { stop?: () => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const shortcut = useComposerStopShortcut(ref, stop);
-  return <textarea ref={ref} onKeyDown={shortcut.onKeyDown} />;
-}
-const escape = { key: "Escape", code: "Escape" };
-it("stops only the focused empty draft and keeps Escape for other layers and editing", () => {
-  const stop = vi.fn(),
-    other = vi.fn();
-  const { rerender } = render(
-    <>
-      <Draft stop={other} />
-      <Draft stop={stop} />
-    </>,
-  );
-  const field = screen.getAllByRole("textbox")[1];
-  fireEvent.keyDown(field, escape);
-  field.focus();
-  for (const extra of [
-    { repeat: true },
-    { isComposing: true },
-    { keyCode: 229 },
-    { shiftKey: true },
-  ]) {
-    fireEvent.keyDown(field, { ...escape, ...extra });
-  }
-  fireEvent.change(field, { target: { value: " " } });
-  fireEvent.keyDown(field, escape);
-  fireEvent.change(field, { target: { value: "" } });
-  const popup = document.createElement("div");
-  document.body.append(popup);
-  popup.setAttribute("role", "dialog");
-  fireEvent.keyDown(field, escape);
-  popup.removeAttribute("role");
-  popup.dataset.mistyDictating = "";
-  fireEvent.keyDown(field, escape);
-  popup.remove();
-  document.documentElement.dataset.shortcutCapture = "true";
-  fireEvent.keyDown(field, escape);
-  delete document.documentElement.dataset.shortcutCapture;
-  field.dataset.tabKept = "";
-  fireEvent.keyDown(field, escape);
-  delete field.dataset.tabKept;
-  expect(stop).not.toHaveBeenCalled();
-  expect(fireEvent.keyDown(field, escape)).toBe(false);
-  expect(stop).toHaveBeenCalledOnce();
-  rerender(
-    <>
-      <Draft stop={other} />
-      <Draft />
-    </>,
-  );
-  fireEvent.keyDown(field, escape);
-  expect(stop).toHaveBeenCalledOnce();
-  expect(other).not.toHaveBeenCalled();
-});
-it("honors custom cancellation and unbinding without typing into the wrong tab", () => {
-  const stop = vi.fn();
-  render(<Draft stop={stop} />);
-  const field = screen.getByRole("textbox");
-  field.focus();
-  const remap = (primary: string | null) =>
-    useSettingsStore.setState({
-      shortcuts: hydrateShortcutsSnapshot({
-        path: "test",
-        overrides: [{ commandId: "chat.stop_run", primary }],
-      }),
-    });
-  remap("Cmd+Alt+X");
-  const custom = { key: "x", code: "KeyX", metaKey: true, altKey: true };
-  fireEvent.keyDown(field, escape);
-  fireEvent.keyDown(document.body, custom);
-  expect(stop).not.toHaveBeenCalled();
-  fireEvent.keyDown(field, custom);
-  expect(stop).toHaveBeenCalledOnce();
-  remap(null);
-  fireEvent.keyDown(field, custom);
-  fireEvent.keyDown(field, escape);
-  expect(stop).toHaveBeenCalledOnce();
 });
 it("uses the visible filtered model order, shields empty slots and releases workspace digits after close", async () => {
   Element.prototype.scrollIntoView = () => {};

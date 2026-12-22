@@ -220,11 +220,7 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
               keywords: item.description,
               facets: {
                 Priority: taskPriorityName(item.priority),
-                Assignment: item.assignee_agent_id
-                  ? "Agent"
-                  : item.assignee_user_id
-                    ? "Person"
-                    : "Unassigned",
+                Assignment: item.assignee_user_id ? "Person" : "Unassigned",
               },
               timestamp: Date.parse(item.updated_at),
               dateLabel: new Date(item.updated_at).toLocaleDateString(),
@@ -407,11 +403,7 @@ export function SingleSpaceWorkbenchTasksPage({
               keywords: item.description,
               facets: {
                 Priority: taskPriorityName(item.priority),
-                Assignment: item.assignee_agent_id
-                  ? "Agent"
-                  : item.assignee_user_id
-                    ? "Person"
-                    : "Unassigned",
+                Assignment: item.assignee_user_id ? "Person" : "Unassigned",
               },
               timestamp: Date.parse(item.updated_at),
               dateLabel: new Date(item.updated_at).toLocaleDateString(),

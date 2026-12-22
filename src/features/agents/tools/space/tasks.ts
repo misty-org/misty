@@ -1,5 +1,5 @@
 import type { LocalToolHandler, LocalToolRequest } from "@/features/agents/tools/host";
-import { loadRunEntry } from "@/features/agents/tools/run_contexts";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import {
   BAD_SCHEMA,
   readRoute,
@@ -36,8 +36,6 @@ interface Task {
   status: string;
   priority: string;
   assignee_user_id?: string;
-  assignee_agent_id?: string;
-  agent_thread_id?: string;
   start_on?: string;
   due_on?: string;
   column_id?: string;
@@ -83,14 +81,12 @@ interface Detail {
   subtasks: Task[];
   comments: {
     author_user_id?: string;
-    author_agent_id?: string;
     body: string;
     created_at: string;
   }[];
   activity: {
     kind: string;
     actor_user_id?: string;
-    actor_agent_id?: string;
     data: unknown;
     created_at: string;
   }[];
@@ -104,11 +100,6 @@ interface Detail {
   attachments?: { id: string; name: string; mime_type: string; byte_size: number }[];
   time_entries?: { user_id?: string; started_at: string; ended_at?: string; note: string }[];
   ancestors?: { key: string; title: string }[];
-}
-
-async function runIdentity(request: LocalToolRequest) {
-  const entry = await loadRunEntry(request.runId).catch(() => null);
-  return { agentId: entry?.agentId ?? "", threadId: entry?.conversationId ?? "" };
 }
 
 const projects = (request: LocalToolRequest, space: SpaceRow) =>
@@ -180,11 +171,7 @@ function brief(task: Task, projectKeys: Map<string, string>) {
     status: task.status,
     priority: task.priority,
     project: projectKeys.get(task.project_id) ?? "",
-    assignee: task.assignee_agent_id
-      ? { agent_id: task.assignee_agent_id }
-      : task.assignee_user_id
-        ? { user_id: task.assignee_user_id }
-        : null,
+    assignee: task.assignee_user_id ? { user_id: task.assignee_user_id } : null,
     start_on: task.start_on ?? null,
     due_on: task.due_on ?? null,
     ...(task.recurrence ? { repeats: task.recurrence } : {}),
@@ -214,29 +201,11 @@ async function labelIds(request: LocalToolRequest, space: SpaceRow, names: strin
   return ids;
 }
 
-async function assigneeChange(request: LocalToolRequest, raw: string) {
+function assigneeChange(raw: string) {
   const value = raw.trim();
   if (!value) return {};
-  if (value === "nobody") return { assignee_user_id: "", assignee_agent_id: "" };
-  if (value === "me") {
-    const { agentId, threadId } = await runIdentity(request);
-    if (!agentId)
-      throw refuse("this run has no agent to give the task to; pass a member's user id");
-    return { assignee_agent_id: agentId, assignee_user_id: "", agent_thread_id: threadId };
-  }
-  return value.startsWith("agent:")
-    ? { assignee_agent_id: value.slice(6), assignee_user_id: "" }
-    : { assignee_user_id: value, assignee_agent_id: "" };
-}
-
-async function asAgent(request: LocalToolRequest, space: SpaceRow) {
-  const { agentId } = await runIdentity(request);
-  if (!agentId) return {};
-  const { agents } = await readRoute<{ agents: { agent_id: string }[] }>(
-    request,
-    spacePath(space.id, "/agents"),
-  );
-  return agents.some((agent) => agent.agent_id === agentId) ? { as_agent: agentId } : {};
+  if (value === "me") return { assignee_user_id: agentAccountId() };
+  return { assignee_user_id: value === "nobody" ? "" : value };
 }
 
 const refusedChange = (refused: { status: number; code?: string }) =>
@@ -279,17 +248,13 @@ const taskList = routedTool("read", async (request, space) => {
     request,
     spacePath(space.id, `/tasks?${query}`),
   );
-  const me = assignee === "me" ? (await runIdentity(request)).agentId : "";
   const shown = tasks.filter(
     (task) =>
       (status === "open" || status === "closed" || task.status === status) &&
       (!assignee ||
-        (assignee === "me"
-          ? task.assignee_agent_id === me
-          : assignee === "nobody"
-            ? !task.assignee_agent_id && !task.assignee_user_id
-            : task.assignee_user_id === assignee ||
-              task.assignee_agent_id === assignee.replace(/^agent:/, ""))),
+        (assignee === "nobody"
+          ? !task.assignee_user_id
+          : task.assignee_user_id === (assignee === "me" ? agentAccountId() : assignee))),
   );
   return {
     tasks: shown.slice(0, LIST_LIMIT).map((task) => brief(task, keys)),
@@ -317,9 +282,7 @@ const taskGet = routedTool("read", async (request, space) => {
     },
     subtasks: detail.subtasks.map((task) => brief(task, keys)),
     comments: detail.comments.slice(-30).map((comment) => ({
-      by: comment.author_agent_id
-        ? { agent_id: comment.author_agent_id }
-        : { user_id: comment.author_user_id },
+      by: { user_id: comment.author_user_id },
       text: clipText(comment.body, 2000),
       at: comment.created_at,
     })),
@@ -360,9 +323,7 @@ const taskGet = routedTool("read", async (request, space) => {
     ),
     activity: detail.activity.slice(-20).map((entry) => ({
       kind: entry.kind,
-      by: entry.actor_agent_id
-        ? { agent_id: entry.actor_agent_id }
-        : { user_id: entry.actor_user_id },
+      by: { user_id: entry.actor_user_id },
       data: entry.data,
       at: entry.created_at,
     })),
@@ -475,8 +436,7 @@ async function changeOf(
     ...(input.priority ? { priority: input.priority } : {}),
     ...(input.due ? { due_on: input.due } : {}),
     ...(input.labels ? { label_ids: await labelIds(request, space, input.labels) } : {}),
-    ...(await assigneeChange(request, input.assignee)),
-    ...(await asAgent(request, space)),
+    ...assigneeChange(input.assignee),
   };
 }
 
@@ -554,7 +514,7 @@ const taskUpdate = routedTool("change", async (request, space) => {
     ...(await columnAndFields(request, space, found.project_id, input)),
     ...(parentRef ? { parent_task_id: parent?.id ?? "" } : {}),
   };
-  if (Object.keys(change).every((key) => key === "as_agent")) throw refuse(BAD_SCHEMA);
+  if (!Object.keys(change).length) throw refuse(BAD_SCHEMA);
   const updated = await rewordRefusal(
     () =>
       writeRoute<Task>(request, spacePath(space.id, `/tasks/${segment(found.id)}`), "PATCH", {
@@ -579,7 +539,6 @@ const taskComment = routedTool("change", async (request, space) => {
     async () =>
       writeRoute(request, spacePath(space.id, `/tasks/${segment(found.id)}/comments`), "POST", {
         body: message,
-        ...(await asAgent(request, space)),
       }),
     refusedChange,
   );
@@ -654,7 +613,6 @@ const taskRelate = routedTool("change", async (request, space) => {
       writeRoute(request, spacePath(space.id, `/tasks/${segment(found.id)}/relations`), "POST", {
         task_id: other.id,
         kind,
-        ...(await asAgent(request, space)),
       }),
     (refused) =>
       refused.status === 409 ? "these tasks are already linked" : refusedChange(refused),
@@ -676,7 +634,6 @@ const taskAddLink = routedTool("change", async (request, space) => {
       writeRoute(request, spacePath(space.id, `/tasks/${segment(found.id)}/links`), "POST", {
         url,
         title,
-        ...(await asAgent(request, space)),
       }),
     refusedChange,
   );
@@ -701,7 +658,6 @@ const taskMove = routedTool("change", async (request, space) => {
       writeRoute<Task>(request, spacePath(space.id, `/tasks/${segment(found.id)}/move`), "POST", {
         project_id: project.id,
         ...(status ? { status } : {}),
-        ...(await asAgent(request, space)),
       }),
     refusedChange,
   );
@@ -724,7 +680,6 @@ const taskDuplicate = routedTool("create", async (request, space) => {
         "POST",
         {
           ...(title ? { title } : {}),
-          ...(await asAgent(request, space)),
         },
       ),
     refusedChange,

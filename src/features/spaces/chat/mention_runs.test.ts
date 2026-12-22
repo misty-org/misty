@@ -1,13 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { useBotsStore } from "@/features/sessions/bots_store";
-import {
-  beginTeamHandoff,
-  openBotHandoff,
-  runPrivateRequest,
-  usePrivateRequests,
-  editRequest,
-  currentOwner,
-} from "./mention_runs";
+import { beginTeamHandoff, openBotHandoff, usePrivateRequests } from "./mention_runs";
 import { mentionedAgents } from "./mentioned_agents";
 
 const m = vi.hoisted(() => ({
@@ -142,54 +135,5 @@ describe("private Team mention", () => {
 
     expect(openBotHandoff(row)).toBe(true);
     expect(m.open).toHaveBeenLastCalledWith("/work?workspace=bot%3Abot-1", false);
-  });
-  it("uses only reviewed text on one local run and leaves the answer private even with another mention", async () => {
-    beginTeamHandoff(input);
-    editRequest(draft(), "prompt", "only this");
-    await Promise.all([runPrivateRequest(draft().id), runPrivateRequest(draft().id)]);
-    await runPrivateRequest(draft().id);
-    expect(m.engines).toHaveBeenCalledTimes(1);
-    expect(m.engines.mock.calls[0][0]).toMatchObject({
-      prompt: "only this",
-      spaceId: "s1",
-      agent: { id: "scout", engine: "claude" },
-    });
-    expect(JSON.stringify(m.engines.mock.calls[0][0])).not.toContain("summarize launch");
-    expect(m.engines.mock.calls[0][0]).not.toHaveProperty("conversationId");
-    expect(draft()).toMatchObject({ result: "@Scout finished!", status: "review" });
-    expect(m.agentReply).not.toHaveBeenCalled();
-  });
-  it.each([{ profile: "elsewhere" }, { window: "other" }, { user: "other" }, { session: 2 }])(
-    "won’t resume in another scope %s",
-    async (other) => {
-      beginTeamHandoff(input);
-      Object.assign(m, other);
-      expect(currentOwner(draft())).toBe(false);
-      await runPrivateRequest(draft().id);
-      expect(m.engines).not.toHaveBeenCalled();
-    },
-  );
-  it("rechecks identity when computer kit returns", async () => {
-    beginTeamHandoff(input);
-    m.kit.mockImplementationOnce(async () => {
-      m.user = "other";
-      return {};
-    });
-    await runPrivateRequest(draft().id);
-    expect(m.engines).not.toHaveBeenCalled();
-  });
-  it("refuses missing dependencies before running", async () => {
-    beginTeamHandoff(input);
-    m.missing.mockReturnValue([{}]);
-    await runPrivateRequest(draft().id);
-    expect(draft().error).toContain("Needs Linear");
-    expect(m.engines).not.toHaveBeenCalled();
-  });
-  it("keeps the prompt on failure and never posts an error to the chat", async () => {
-    beginTeamHandoff(input);
-    m.engines.mockRejectedValueOnce("No engine");
-    await runPrivateRequest(draft().id);
-    expect(draft()).toMatchObject({ status: "draft", error: "No engine", prompt: input.text });
-    expect(m.agentReply).not.toHaveBeenCalled();
   });
 });

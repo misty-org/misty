@@ -3,17 +3,8 @@ import { Button } from "@misty/ui";
 import { AgentPlanCard } from "@/features/agents/plans/AgentPlanCard";
 import type { AgentPlan, AgentPlanVersion } from "@/features/agents/plans/plan_types";
 import { AgentConversationView } from "./AgentConversationView";
-import { MessageDeleteHost } from "./MessageDeleteHost";
 
-export function AgentConversationTranscript(props: ComponentProps<typeof TranscriptContent>) {
-  return (
-    <MessageDeleteHost>
-      <TranscriptContent {...props} />
-    </MessageDeleteHost>
-  );
-}
-
-function TranscriptContent({
+export function AgentConversationTranscript({
   view,
   plan,
   planHistory,

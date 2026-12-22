@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations";
+import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations/invocation_types";
 import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
 export interface Execution {

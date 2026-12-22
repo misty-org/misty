@@ -3,22 +3,6 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import type { BrowserDownloadItem } from "@misty/ui";
 
-export interface CefRuntimeStatus {
-  initialized: boolean;
-  frameworkAvailable: boolean;
-  cdpProxyAddr: string | null;
-  activeTabs: number;
-  profilesRoot: string;
-}
-
-export interface ScopedCdpGrant {
-  token: string;
-  agentId: string;
-  runId: string;
-  allowedTabIds: string[];
-  wsUrl: string;
-}
-
 function isTauriDesktop(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -83,30 +67,6 @@ export function useCefDownloads(store: string) {
   };
 }
 
-export async function setAgentTakeControl(tabId: string, humanInControl: boolean) {
-  return invoke("browser_agent_take_control", { tabId, humanInControl });
-}
-
-export async function toggleBrowserDevTools(tabId: string, open: boolean) {
-  return invoke("browser_devtools_toggle", { tabId, open });
-}
-
-export async function createScopedCdpGrant(
-  agentId: string,
-  runId: string,
-  allowedTabIds: string[],
-): Promise<ScopedCdpGrant> {
-  return invoke<ScopedCdpGrant>("browser_cdp_grant_create", {
-    agentId,
-    runId,
-    allowedTabIds,
-  });
-}
-
-export async function revokeScopedCdpGrant(token: string) {
-  return invoke("browser_cdp_grant_revoke", { token });
-}
-
 /**
  * Detect whether a browser URL is a Chrome Web Store extension detail page
  * (`https://chromewebstore.google.com/detail/<slug>/<32-char-id>` or legacy
@@ -135,8 +95,4 @@ export function parseChromeWebStorePage(
   } catch {
     return null;
   }
-}
-
-export async function getCefRuntimeStatus(): Promise<CefRuntimeStatus> {
-  return invoke<CefRuntimeStatus>("browser_cef_status");
 }

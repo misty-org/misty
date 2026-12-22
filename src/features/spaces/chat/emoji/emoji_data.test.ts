@@ -1,7 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
-  allNames,
   findEmoji,
   loadEmojiData,
   rememberEmoji,
@@ -9,7 +8,6 @@ import {
   useEmojiData,
   useFrequentEmoji,
   useSkinTone,
-  withSkinTone,
   type ChatEmoji,
   type EmojiData,
 } from "./emoji_data";
@@ -60,13 +58,6 @@ describe("finding emoji", () => {
     expect(findEmoji(data, "😄")).toBe(smile);
     expect(findEmoji(data, "x")).toBeUndefined();
     expect(findEmoji(null, "😄")).toBeUndefined();
-  });
-
-  it("shows the chosen skin tone where the emoji has one", () => {
-    expect(withSkinTone(thumbs, 1)).toBe("👍🏻");
-    expect(withSkinTone(thumbs, 3)).toBe("👍");
-    expect(withSkinTone(smile, 0)).toBe("😄");
-    expect(allNames(thumbs)).toBe(":thumbs_up: :+1:");
   });
 });
 

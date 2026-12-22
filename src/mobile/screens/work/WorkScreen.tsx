@@ -23,7 +23,7 @@ import {
   useHostsStore,
 } from "@/features/account/devices/remote_control";
 import { LiveHostPanel, useLiveHost } from "@/features/account/devices/LiveHost";
-import { isDedicatedBotHost, useBotsStore, type BotRecord } from "@/features/sessions/bots_store";
+import { useBotsStore, type BotRecord } from "@/features/sessions/bots_store";
 import { useSessionRegistry } from "@/features/sessions/session_registry";
 import {
   fetchWorkMetadata,
@@ -100,7 +100,13 @@ export function MobileWorkspaceTargetScreen({
     <StackPage className="flex min-h-0 flex-col">
       <MobilePageWrapper title="Workspace">
         <EmptyState
-          title={!targetHost ? "Workspace unavailable" : !reachable ? "Computer offline" : "Workspace unavailable"}
+          title={
+            !targetHost
+              ? "Workspace unavailable"
+              : !reachable
+                ? "Computer offline"
+                : "Workspace unavailable"
+          }
           line={
             !targetHost
               ? `Workspace "${workspaceId}" is not available on any enrolled computer for this account.`

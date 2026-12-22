@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChannelMessage, ChannelMessageText, ErrorState, PaneLoading } from "@misty/ui";
 import { spaceRequest } from "@/features/spaces/api/api";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { ChatAgentAvatar, ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
+import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
 import { Span } from "@/features/spaces/chat/components/ChatMessageParts";
 import { useMemberAvatarUrls } from "@/features/spaces/chat/components/ChatDisplay";
-import { isAgentAuthoredMessage } from "@/features/spaces/chat/components/message_text";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const fullDateTime = new Intl.DateTimeFormat(undefined, {
@@ -76,20 +75,12 @@ export function MessageContextPreview({
               grouped={grouped}
               editing={message.id === messageId}
               avatar={
-                isAgentAuthoredMessage(message) ? (
-                  <ChatAgentAvatar
-                    agentId={message.sender_agent_id}
-                    name={message.sender_name}
-                    size="lg"
-                  />
-                ) : (
-                  <ChatAvatar
-                    id={message.sender_user_id || message.sender_name}
-                    name={message.sender_name}
-                    src={avatars.get(message.sender_user_id) || undefined}
-                    size="lg"
-                  />
-                )
+                <ChatAvatar
+                  id={message.sender_user_id || message.sender_name}
+                  name={message.sender_name}
+                  src={avatars.get(message.sender_user_id) || undefined}
+                  size="lg"
+                />
               }
               time={time.format(at)}
               shortTime={time.format(at)}
@@ -98,7 +89,7 @@ export function MessageContextPreview({
             >
               <ChannelMessageText>
                 {message.content.map((span, spanIndex) => (
-                  <Span key={spanIndex} span={span} plainMentions={false} />
+                  <Span key={spanIndex} span={span} />
                 ))}
               </ChannelMessageText>
             </ChannelMessage>

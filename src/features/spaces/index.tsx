@@ -7,7 +7,6 @@ export * from "./list/use_spaces_store";
 export { useSpacesConnection } from "./list/spaces_connection";
 export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemption";
 
-
 export { handoffGateway } from "./handoffs/handoff_gateway";
 export { artifactGateway } from "./artifacts/artifact_gateway";
 export { spaceRequest, spacesAPI } from "./api/api";
@@ -21,7 +20,6 @@ export {
 } from "@/api/realtime/realtime_extras";
 export { useVoicePresence, watchVoicePresence } from "./list/voice_presence";
 export { memberCan, prepareMemberCan, spaceCan, useSpaceCan } from "./roles/use_space_roles";
-export { memberAgentsIn, useMemberAgents } from "./list/member_agents";
 export { SpaceChat } from "./chat/SpaceChat";
 export {
   ChatSearchBox,
@@ -33,7 +31,6 @@ export {
   useChatBar,
 } from "./chat/components/ChatBarButtons";
 export { PinnedHeaderBar } from "./chat/components/ChatPinnedList";
-export { ChatThreadsHeader } from "./chat/components/ChatThreadsHeader";
 export { ChatMemberList } from "./chat/components/ChatMemberList";
 export { useSpaceChatTyping } from "./chat/hooks/use_space_chat_typing";
 export { appCallsHost, voiceChannelPage } from "./apps/app_calls";
@@ -43,8 +40,6 @@ export { setViewingPlace } from "./list/create_spaces_realtime_actions";
 export { useWindowSpace } from "./components/space-row/use_window_space";
 export { SpaceAvatar, spaceTone } from "./components/SpaceAvatar";
 export { SpaceBarMenu, SpacePresence } from "./components/space-row/SpaceBarItems";
-export { useSpaceGallery } from "./agent_workspace/use_space_gallery";
-export { kindIcon } from "./agent_workspace/GalleryPreview";
 export { searchSpaceText, type SpaceSearchHit } from "./search/space_search";
 export { MessageContextPreview } from "./search/MessageContextPreview";
 
@@ -75,7 +70,6 @@ export {
 } from "./chat/space_conversations_resource";
 export { ChatAvatar } from "./chat/components/ChatAvatar";
 export { useDirectChat } from "./chat/components/DirectChat";
-export { AgentChannelClosed } from "./chat/components/ConversationStates";
 export { hideChatMembers } from "./chat/sidebar/chat_sidebar_preferences";
 export { PersonOpenerContext } from "./members/person_opener";
 export { useMemberPicture } from "./members/member_pictures";
@@ -99,18 +93,12 @@ export {
 } from "./tasks/project_repository_store";
 export type { SpaceProject } from "./tasks/task_types";
 export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
-export {
-  agentReadiness,
-  agentRequests,
-  chatAiSurface,
-  mentionRunAsks,
-  remoteBotsPort,
-  teamHandoff,
-} from "./chat/chat_agent_ports";
-export { useMentionRunAsks } from "./chat/MentionRunAsks";
-export { useAgentsNotReady } from "./chat/hooks/use_agents_not_ready";
+export { remoteBotsPort, teamHandoff } from "./chat/chat_agent_ports";
 export { beginTeamHandoff } from "./chat/mention_runs";
 export { WorkbenchHandoff } from "./chat/WorkbenchHandoff";
+export { WorkDraftDialog } from "./tasks/WorkDraftDialog";
+export { useSpaceGallery } from "./search/use_space_gallery";
+export { kindIcon } from "./search/gallery_icons";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
 export { spaceAgentsPath } from "./routes/space_route";
@@ -128,7 +116,6 @@ export type {
 provideReactionPicker(ChatEmojiPicker);
 export { isChatOnScreen } from "./chat/hooks/window_viewing";
 export { TaskPreview } from "./tasks/TaskPreview";
-export { projectNameIn } from "./tasks/use_tasks";
 export {
   blockedBySecondFactor,
   notifyJoinPending,
@@ -136,38 +123,9 @@ export {
   turnOnSecondFactor,
   useBlockedBySecondFactor,
 } from "./settings/space_security";
-export {
-  agentChannelPagePort,
-  desktopHubPort,
-  computerKitPort,
-  librarySpaceSwitcherPort,
-  blankOfficeFilesPort,
-  nativeEditorsPort,
-  openAgentThreadPort,
-  startTaskThreadPort,
-} from "./overview/section_ports";
+export { blankOfficeFilesPort, nativeEditorsPort } from "./overview/section_ports";
 export { SpaceInvitations } from "./components/SpaceInvitations";
-export { SpaceRailNav } from "./rail/SpaceRailNav";
-export { hubRunSenderPort } from "./agent_workspace/hub_run_host";
-export { spaceCoreEvent } from "./list/apply_realtime_event";
-export {
-  hubAPI,
-  type HubTaskReport,
-  type SpaceHub,
-  type SpaceHubMessage,
-} from "./agent_workspace/hub_api";
-export {
-  hubSpeechToken,
-  hubTranscriptionToken,
-  elevenLabsTtsWsUrl,
-  scribeRealtimeUrl,
-} from "./agent_workspace/voice_tokens";
 
 export { projectRepositoryPort } from "./tasks/project_ports";
 export { UnifiedTasksPage } from "./tasks/UnifiedTasksPage";
 export { SourceControlSection } from "./tasks/SourceControlSection";
-export { ArchivedThreadsSection } from "./agent_workspace/ArchivedThreadsSection";
-export { WorkbenchThreadsPage } from "./agent_workspace/WorkbenchThreadsPage";
-export { useDashboardThreads } from "./agent_workspace/dashboard_threads";
-export { WorkbenchAutomationsPage } from "./agent_workspace/WorkbenchAutomationsPage";
-export { usePrivateRequests, type PrivateRequest } from "./chat/private_requests_store";

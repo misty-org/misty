@@ -279,30 +279,6 @@ describe("SpaceScreen", () => {
     );
   });
 
-  it("never renders legacy agent channels as sidebar rows in shared or personal Spaces", () => {
-    mocks.spaces = [{ id: "sp-1", name: "Acme", role: "owner" } as Space];
-    mocks.categories = [{ id: "cat-1", name: "Channels", default: true }];
-    mocks.conversations = [
-      {
-        id: "ch-main",
-        title: "main",
-        kind: "agent",
-        agent_id: "agent-main",
-        category_id: "cat-1",
-        is_orchestrator: true,
-        audience: "space",
-      } as SpaceConversation,
-    ];
-    renderSpace("sp-1");
-    expect(screen.queryByText("AI chat")).toBeNull();
-    expect(screen.queryByText("main")).toBeNull();
-    cleanup();
-    mocks.spaces = [{ ...mocks.spaces[0]!, is_personal: true }];
-    renderSpace("sp-1");
-    expect(screen.queryByText("Channels")).toBeNull();
-    expect(screen.queryByText("main")).toBeNull();
-  });
-
   it("opens channel row actions menu for editable channels", () => {
     mocks.spaces = [{ id: "sp-1", name: "Acme", role: "owner" } as Space];
     mocks.categories = [{ id: "cat-1", name: "General", default: true }];

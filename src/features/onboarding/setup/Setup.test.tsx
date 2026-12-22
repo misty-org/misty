@@ -1,7 +1,7 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { settleDeviceSettings } from "@/tests/fake_device_settings";
-import { setupStorageKey, useSetupStore } from "@/features/account/setup/use_setup_store";
+import { useSetupStore } from "@/features/account/setup/use_setup_store";
 
 const mocks = vi.hoisted(() => ({ native: false, setLayout: vi.fn() }));
 const db = await vi.hoisted(async () =>
@@ -44,22 +44,4 @@ it("keeps asking for the tab side after a restart until it has been asked", asyn
   await settleDeviceSettings();
   localStorage.clear();
   expect((await restart()).getState().tabSidePending).toBe(false);
-});
-
-it("does not ask a device that finished the old setup for its tab side", async () => {
-  localStorage.setItem(
-    setupStorageKey,
-    JSON.stringify({ state: { completedAccounts: { guest: true } }, version: 0 }),
-  );
-  expect((await restart()).getState().tabSidePending).toBe(false);
-});
-
-it("treats a device that finished the old setup as welcomed and moves it into misty.db", async () => {
-  localStorage.setItem(
-    setupStorageKey,
-    JSON.stringify({ state: { completedAccounts: { guest: true } }, version: 0 }),
-  );
-  expect((await restart()).getState().welcomed).toBe(true);
-  expect(db.read("first-run-setup")).toEqual({ welcomed: true, tabSidePending: false });
-  expect(localStorage.getItem(setupStorageKey)).toBeNull();
 });

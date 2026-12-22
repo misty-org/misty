@@ -2,8 +2,6 @@ import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { clearMemberAgents, useMemberAgents } from "@/features/spaces/list/member_agents";
-import { useAgentsInChannel } from "./use_agents_in_channel";
 import { useChatReadReceipts } from "./use_chat_read_receipts";
 import { isChatOnScreen, isWindowViewing, showChat, useWindowViewing } from "./window_viewing";
 
@@ -147,33 +145,5 @@ describe("read receipts", () => {
     );
     expect(markSpaceRead).not.toHaveBeenCalled();
     expect(api.markConversationRead).not.toHaveBeenCalled();
-  });
-});
-
-describe("agents in a channel", () => {
-  afterEach(clearMemberAgents);
-
-  it("shows only agents asked here, talking apart from working, and none resting", () => {
-    useMemberAgents.getState().receive("s", "ana", [
-      { id: "a1", name: "Scout", state: "working", doing: "thinking" },
-      { id: "a2", name: "", state: "working", doing: "browser" },
-      { id: "a3", name: "Idle", state: "resting", doing: "" },
-      { id: "a4", name: "Stranger", state: "working", doing: "" },
-      { id: "a5", name: "Writer", state: "working", doing: "", files: ["a.md"] },
-    ]);
-    const messages = [
-      message(1, { sender_kind: "agent", sender_agent_id: "a1", sender_name: "Scout" }),
-      message(2, {
-        content: [
-          { type: "mention", agent_id: "a2", label: "@Finder" },
-          { type: "mention", agent_id: "a3", label: "Idle" },
-          { type: "mention", agent_id: "a5", label: "Writer" },
-        ],
-      } as Partial<SpaceMessage>),
-      message(3, { sender_user_id: "" }),
-    ];
-    const { result } = renderHook(() => useAgentsInChannel("s", messages));
-    expect(result.current.typing.map((agent) => agent.name)).toEqual(["Scout"]);
-    expect(result.current.working.map((agent) => agent.name)).toEqual(["Finder", "Writer"]);
   });
 });

@@ -14,9 +14,8 @@ export function useSpaceChatTyping(options: {
   threadId?: string;
   currentUserId?: string;
   members: SpaceMember[];
-  agents?: string[];
 }) {
-  const { spaceId, conversationId, threadId, currentUserId, members, agents } = options;
+  const { spaceId, conversationId, threadId, currentUserId, members } = options;
   const sendScoped = useSpacesStore((state) => state.sendTyping);
   const sendTyping = useCallback(
     (space: string, conversation: string, active: boolean, thread?: string) =>
@@ -78,10 +77,7 @@ export function useSpaceChatTyping(options: {
         .map((member) => ({ userId: member.user_id, name: member.name })),
     [currentUserId, members, now, typingByUser],
   );
-  const label = useMemo(
-    () => typingLabel([...(agents ?? []), ...names.map((person) => person.name)]),
-    [agents, names],
-  );
+  const label = useMemo(() => typingLabel(names.map((person) => person.name)), [names]);
 
   return { label, names, onTextInput, stop };
 }

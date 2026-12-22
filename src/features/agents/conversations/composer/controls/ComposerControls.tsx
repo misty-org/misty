@@ -1,37 +1,21 @@
 import { registerComposerControl } from "@/features/agents/conversations/composer/use_composer_controls_shortcuts";
 import { registerModelShortcuts } from "@/features/shortcuts";
-import {
-  ClipboardList,
-  Cpu,
-  Globe,
-  Keyboard,
-  Shield,
-  ShieldCheck,
-  ShieldOff,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ClipboardList, Cpu, Shield, ShieldCheck, ShieldOff, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   hasMark,
-  IconButton,
   Mark,
-  MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
   ModelPicker,
-  Surface,
-  Text,
   type ActionBarItem,
   type ActionBarMode,
   type ButtonIcon,
 } from "@misty/ui";
-import { invoke } from "@/native/invoke";
-import { captureAttachmentFromDataUrl } from "@/features/agents/runs/invocations/capture_attachment";
 import { EngineFastItem } from "@/features/agents/conversations/view/engine/EngineFastItem";
 import { chooseEngineMode } from "@/features/agents/plans/permission_mode";
 import type { EngineModeKind, EngineModeOption } from "@/features/agents/engines/engine_modes";
@@ -45,20 +29,6 @@ import {
 import { modelName } from "@/features/agents/engines/model_names";
 import { useComposerChoices, useModelEfforts, type ComposerChoices } from "./composer_choices";
 import { effectiveEffort, effortLabel, effortNote, modelEfforts } from "./engine_options";
-import { useComposerVim } from "./composer_vim";
-import type { VimMode } from "./vim_keys";
-
-export async function captureRegionFile(): Promise<File | null> {
-  const shot = await invoke<{ dataUrl: string; width: number; height: number } | null>(
-    "misty_capture_region",
-  );
-  if (!shot) return null;
-  const capture = await captureAttachmentFromDataUrl(shot.dataUrl, shot.width, shot.height);
-  const [head, data] = capture.dataUrl.split(",", 2);
-  const type = /^data:([^;]+)/.exec(head)?.[1] ?? "image/jpeg";
-  const bytes = Uint8Array.from(window.atob(data), (character) => character.charCodeAt(0));
-  return new File([bytes], "Screen capture.jpg", { type });
-}
 
 type Picker = {
   id: string;
@@ -169,25 +139,6 @@ export function engineModeItem(props: {
     priority: 5,
     rows,
     disabled: props.disabled,
-  });
-}
-
-export function vimItem(props: { on: boolean; mode: VimMode }): ActionBarItem | null {
-  if (!props.on) return null;
-  return composerPicker({
-    id: "vim",
-    icon: Keyboard,
-    name: "Vim",
-    value: props.mode === "normal" ? "Normal" : "Insert",
-    priority: 2,
-    rows: (
-      <>
-        <MenuItem
-          label="Turn off Vim keys"
-          onSelect={() => useComposerVim.getState().toggle(false)}
-        />
-      </>
-    ),
   });
 }
 
@@ -336,23 +287,4 @@ export function modelEffortItem(props: {
       />
     ),
   };
-}
-
-export function BrowserChip(props: { onRemove(): void }) {
-  return (
-    <Surface
-      as="span"
-      tone="well"
-      radius="md"
-      className="inline-flex h-7 shrink-0 items-center gap-1.5 pr-1 pl-2.5"
-    >
-      <Text bare size="meta" tone="default" className="inline-flex items-center gap-1.5">
-        <Globe aria-hidden className="shrink-0" />
-        <span>Misty's browser</span>
-      </Text>
-      <IconButton label="Remove Misty's browser" size="sm" onClick={props.onRemove}>
-        <X />
-      </IconButton>
-    </Surface>
-  );
 }

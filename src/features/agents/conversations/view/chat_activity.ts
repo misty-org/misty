@@ -5,7 +5,6 @@ import { createContext } from "react";
 import type { ToolCallVisibility } from "@/features/settings/chat_options";
 import type { TurnSegment } from "@/features/agents/turns/turn_items";
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
-import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 
 export const ChatActivityVisibility = createContext<ToolCallVisibility>("showAll");
 
@@ -40,11 +39,4 @@ export function visibleSegments(
     const steps = visibleActivity(segment.steps ?? [], visibility);
     return steps.length ? [{ ...segment, steps }] : [];
   });
-}
-
-export function lastOwnPrompt(messages: readonly GlobalAiMessage[] | undefined, enabled = true) {
-  if (!enabled) return;
-  return messages?.findLast(
-    (message) => message.role === "user" && message.author?.mine && !message.source,
-  )?.id;
 }

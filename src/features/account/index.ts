@@ -27,7 +27,6 @@ export { RemoteAccessRows } from "./settings/RemoteAccessRows";
 export { ConnectedAgentsSection } from "./settings/ConnectedAgentsSection";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
-  activeHostOf,
   computerDevicesOf,
   installRemoteControlRealtime,
   sendHostRequest,
@@ -57,7 +56,6 @@ export {
   hostAttachTerminal,
   hostGetChanges,
   hostListFolder,
-  hostOpenTerminal,
   hostReadFile,
   hostStopTurn,
   hostSubscribe,

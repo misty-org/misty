@@ -23,9 +23,7 @@ export type SpacePermission =
   | "administrator"
   | "roles.manage"
   | "channels.manage"
-  | "channels.create_single"
   | "direct.start"
-  | "agents.approve"
   | "messages.manage"
   | "members.remove"
   | "space.invite"
@@ -47,7 +45,6 @@ export type SpacePermission =
   | "artifacts.manage"
   | "tasks.manage"
   | "projects.create"
-  | "agents.make"
   | "space.leave"
   | "space.transfer"
   | "space.delete";

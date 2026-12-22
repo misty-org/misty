@@ -202,21 +202,6 @@ describe("a thread beside the chat", () => {
     fireEvent.scroll(screen.getByRole("region", { name: "Thread" }).firstElementChild!);
     expect(props.onLoadOlder).not.toHaveBeenCalled();
   });
-
-  it("shows an agent's reply under the agent's name", () => {
-    column({
-      replies: [
-        message("r9", {
-          sender_kind: "agent",
-          sender_agent_id: "a1",
-          sender_name: "Scout",
-          content: [{ type: "text", text: "hi @Ana" }],
-        }),
-      ],
-    });
-    expect(screen.getByText("Scout")).toBeTruthy();
-    expect(screen.getByText("@Ana")).toBeTruthy();
-  });
 });
 
 describe("the thread's header", () => {

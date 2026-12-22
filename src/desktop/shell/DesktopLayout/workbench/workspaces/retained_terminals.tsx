@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { TerminalView } from "@/features/agents";
@@ -22,13 +22,6 @@ const useProjections = create<Projections>((set) => ({
       return { byId: { ...state.byId, [id]: node } };
     }),
 }));
-
-export function useProjectionPublisher(id: string, node: ReactNode | undefined) {
-  useLayoutEffect(() => {
-    useProjections.getState().set(id, node);
-  }, [id, node]);
-  useLayoutEffect(() => () => useProjections.getState().set(id, undefined), [id]);
-}
 
 export function createTerminalDock() {
   const dock = document.createElement("div");
@@ -72,10 +65,7 @@ function RetainedTerminal({
   if (!isScopedTerminalId(id)) return null;
   if (!folder && id.startsWith("mode-terminal-agent-")) return null;
   return (
-    <div
-      hidden={!active}
-      className={active ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"}
-    >
+    <div hidden={!active} className={active ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"}>
       <TerminalView
         id={id}
         cwd={folder}

@@ -1,9 +1,12 @@
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { desktopDeviceGrants } from "@/features/agents/personal/device_grants";
 import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
-import type { AiInvocationEvent, AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_types";
+import type {
+  AiInvocationEvent,
+  AiInvocationRequest,
+} from "@/features/agents/runs/invocations/invocation_types";
 import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
-import { defaultEngineAgent, resolveDefaultEngine } from "./default_engine";
+import { resolveDefaultEngine } from "./default_engine";
 import { listEngines, mistyEngine } from "./engines_api";
 
 export const noDefaultEngine = "Pick a default engine in Settings › Agents.";
@@ -61,7 +64,7 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     prompt: input.prompt,
     context: [],
     engineId,
-    agentId: input.agent?.id ?? defaultEngineAgent(engineId),
+    agentId: input.agent?.id,
     spaceId: input.spaceId,
     conversationId:
       input.conversationId ??
@@ -116,6 +119,3 @@ export function followEngineRun(
     });
   });
 }
-
-export const stopEngineRun = (runId: string) =>
-  aiSurfaceAPI.cancelInvocation(runId).catch(() => undefined);

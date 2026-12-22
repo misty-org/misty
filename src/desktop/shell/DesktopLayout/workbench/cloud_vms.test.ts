@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  clearCachedCloudVMs,
   cloudVMHostId,
   cloudVMTarget,
   createCloudVM,
@@ -21,7 +20,6 @@ const originalFetch = globalThis.fetch;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clearCachedCloudVMs();
   mocks.apiRequest.mockResolvedValue({ proof: "proof-1" });
 });
 

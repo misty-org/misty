@@ -69,10 +69,6 @@ export function getCachedCloudVM(vmId: string): CachedCloudVM | undefined {
   return sessionCache.get(vmId);
 }
 
-export function clearCachedCloudVMs(): void {
-  sessionCache.clear();
-}
-
 export async function fetchAccountProof(): Promise<string> {
   const { apiRequest } = await import("@/api/client");
   const result = await apiRequest<{ proof: string }>("/me/account-proof", { method: "POST" });

@@ -2,12 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { resetSpacesAccountState, useSpacesStore } from "./use_spaces_store";
 import { readRealtimeCursor } from "@/features/spaces/api/realtime_cursor";
-import {
-  leaveViewingPlace,
-  sendAgentStatuses,
-  setViewingPlace,
-} from "./create_spaces_realtime_actions";
-import { useMemberAgents } from "./member_agents";
+import { setViewingPlace } from "./create_spaces_realtime_actions";
 import {
   onRealtimeMessage,
   onRealtimeOpen,
@@ -162,13 +157,6 @@ describe("the Spaces realtime connection", () => {
       viewers: [{ user_id: "u2", active: true }],
     });
     expect(useSpacesStore.getState().presenceBySpace.s1).toEqual([{ user_id: "u2", active: true }]);
-  });
-
-  it("keeps what each member's agents are doing", async () => {
-    const socket = await connected();
-    const agents = [{ id: "a1", name: "Scout", state: "working", doing: "web" }];
-    socket.message({ type: "agents", space_id: "s1", user_id: "u2", agents });
-    expect(useMemberAgents.getState().bySpace.s1.u2.agents).toEqual(agents);
   });
 
   it("shows someone typing until they stop or a few seconds pass", async () => {
@@ -371,30 +359,6 @@ describe("the Spaces realtime connection", () => {
     expect(socket.sentOf("typing")).toEqual([
       { type: "typing", space_id: "s1", conversation_id: "c1", active: true },
     ]);
-  });
-
-  it("sends the person's agents' statuses only while connected", async () => {
-    const agents = [{ id: "a1", name: "Scout", state: "resting" as const, doing: "" }];
-    sendAgentStatuses("s1", agents);
-    const socket = await connected();
-    sendAgentStatuses("s1", agents);
-    expect(socket.sentOf("agents")).toEqual([{ type: "agents", space_id: "s1", agents }]);
-  });
-
-  it("says which Space and place the person is viewing", async () => {
-    const socket = await connected();
-    useSpacesStore.getState().setViewingSpace("s1");
-    useSpacesStore.getState().setViewingSpace("s1");
-    setViewingPlace({ spaceId: "s1", place: "app", itemId: "doc" });
-    setViewingPlace({ spaceId: "s1", place: "app", itemId: "doc" });
-    leaveViewingPlace("app", "other-doc");
-    leaveViewingPlace("app", "doc");
-    const viewing = socket.sentOf("viewing");
-    expect(viewing).toHaveLength(3);
-    expect(viewing[0]).toMatchObject({ space_id: "s1" });
-    expect(viewing[0]).not.toHaveProperty("place");
-    expect(viewing[1]).toMatchObject({ space_id: "s1", place: "app", item_id: "doc" });
-    expect(viewing[2]).not.toHaveProperty("place");
   });
 
   it("re-sends what the person is viewing when a socket opens", async () => {

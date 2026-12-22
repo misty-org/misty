@@ -201,7 +201,3 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
     },
   };
 });
-
-export function pendingQuestionSet(state: ConversationCollaboration | undefined) {
-  return state?.questionSets.find((set) => set.state === "pending");
-}

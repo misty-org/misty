@@ -3,13 +3,7 @@ import {
   DEFAULT_PERMISSION_MODE,
   effectivePermissionMode,
 } from "@/features/agents/plans/permission_mode";
-import {
-  migrateSavedMode,
-  mistyModesOf,
-  modeFromCommand,
-  resolveEngineMode,
-  type EngineModeOption,
-} from "./engine_modes";
+import { migrateSavedMode, mistyModesOf, resolveEngineMode } from "./engine_modes";
 
 const claude = mistyModesOf([
   { id: "default", label: "Manual", kind: "asks" },
@@ -74,14 +68,4 @@ it("starts a thread with nothing saved in Accept edits", () => {
   expect(resolveEngineMode(agy, unsaved)?.id).toBe("accept-edits");
   expect(resolveEngineMode(agy, DEFAULT_PERMISSION_MODE)?.id).toBe("accept-edits");
   expect(resolveEngineMode(claude, unsaved)?.id).toBe("accept-edits");
-});
-
-it("picks a mode with /permissions, by name or the next one", () => {
-  const current: EngineModeOption | undefined = claude[1];
-  expect(modeFromCommand("hello", claude, current)).toBeUndefined();
-  expect(modeFromCommand("/permissions", claude, current)?.id).toBe("plan");
-  expect(modeFromCommand("/permissions full access", claude, current)?.id).toBe("full-access");
-  expect(modeFromCommand("/permissions supervised", claude, current)?.id).toBe("supervised");
-  expect(modeFromCommand("/permissions yolo", claude, current)).toBeNull();
-  expect(modeFromCommand("/permissions", claude, claude[3])?.id).toBe("supervised");
 });

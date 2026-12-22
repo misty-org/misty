@@ -25,7 +25,6 @@ import type {
 } from "@/features/spaces/api/dto/entities";
 import { channelLayout } from "@/features/spaces/chat/sidebar/channel_layout";
 import { channelAudience } from "@/features/spaces/api/channel_audience";
-import { AgentAvatar, usePersonalAgentsStore } from "@/features/agents";
 import { useSpaceConversations } from "@/features/spaces/chat/sidebar/use_space_conversations";
 import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
 import { isPrivate } from "@/features/spaces/roles/channel_access";
@@ -68,7 +67,6 @@ export function SpaceSettings(props: {
   const rolesState = useSpaceRolesState(space);
   const { conversations, categories, upsert, reload } = useSpaceConversations(space.id);
   const channels = conversations.filter((item) => channelAudience(item) === "space");
-  const agents = usePersonalAgentsStore((state) => state.agents);
   const layout = channelLayout(channels, categories);
   const invitations = useSpaceInvitations(space.id, open && canInvite);
 
@@ -294,10 +292,6 @@ export function SpaceSettings(props: {
           <NavList>
             {orderedChannels.map((item) => {
               const Glyph = item.kind === "voice" ? spaceIcons.voice : spaceIcons.channel;
-              const agent =
-                item.kind === "agent"
-                  ? agents.find((candidate) => candidate.id === item.agent_id)
-                  : undefined;
               return (
                 <NavRow
                   key={item.id}
@@ -306,7 +300,7 @@ export function SpaceSettings(props: {
                   current={resolvedRoute.kind === "channel" && resolvedRoute.id === item.id}
                   onClick={() => select({ kind: "channel", id: item.id })}
                 >
-                  {agent ? <AgentAvatar agent={agent} glyph /> : <Glyph aria-hidden="true" />}
+                  <Glyph aria-hidden="true" />
                   <NavRowLabel className="flex-1">{item.title}</NavRowLabel>
                   {isPrivate(item, rolesState.everyone?.id) ? (
                     <Text bare tone="muted">

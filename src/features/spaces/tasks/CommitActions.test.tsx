@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 import { explainCommitPrompt, openRemoteCommit } from "./commit_actions";
 import { reviewRemote } from "./review_remote";
+import { workDraftPort } from "@/shared/lib/work_draft_port";
 
 const api = vi.hoisted(() => ({
   commits: vi.fn(),
@@ -16,19 +17,10 @@ vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,
-  listLocalAgentDraftTargets: api.list,
-  draftRequestForLocalAgent: api.draft,
 }));
 vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: api.open }));
 const sha = "a".repeat(40);
-const target = {
-  spaceId: "s1",
-  agentId: "private-agent",
-  channelId: "ch",
-  threadId: "t1",
-  agentName: "Local",
-  threadName: "Planning",
-};
+const target = { id: "w1", name: "Launch" };
 const view = (
   <ProjectCommitsView
     spaceId="s1"
@@ -40,6 +32,7 @@ const view = (
 );
 beforeEach(() => {
   vi.resetAllMocks();
+  workDraftPort.provide({ targets: api.list, open: api.draft });
   api.commits.mockResolvedValue([
     {
       sha,
@@ -52,8 +45,7 @@ beforeEach(() => {
     },
   ]);
   api.commitDiff.mockResolvedValue({ files: [] });
-  api.list.mockResolvedValue([target]);
-  api.draft.mockResolvedValue(undefined);
+  api.list.mockReturnValue([target]);
 });
 afterEach(cleanup);
 
@@ -64,10 +56,10 @@ async function explain() {
   fireEvent.click(await screen.findByRole("menuitem", { name: "Explain commit with agent" }));
   await screen.findByRole("dialog");
 }
-it("proposes a hash-only prompt to an explicitly chosen private agent", async () => {
+it("proposes a hash-only prompt to the chosen workspace", async () => {
   await explain();
-  await screen.findByLabelText("Private agent thread");
-  expect(api.list).toHaveBeenCalledExactlyOnceWith("s1");
+  await screen.findByLabelText("Workspace");
+  expect(api.list).toHaveBeenCalledOnce();
   expect(api.draft).not.toHaveBeenCalled();
   const draft = screen.getByLabelText("Draft") as HTMLTextAreaElement;
   expect(draft.value).toContain(sha);
@@ -75,25 +67,20 @@ it("proposes a hash-only prompt to an explicitly chosen private agent", async ()
   fireEvent.change(draft, { target: { value: "Please summarize." } });
   fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
   await waitFor(() =>
-    expect(api.draft).toHaveBeenCalledExactlyOnceWith(target, "Please summarize."),
+    expect(api.draft).toHaveBeenCalledExactlyOnceWith("w1", "Please summarize."),
   );
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 it("keeps a draft after failed revalidation, with no other destination", async () => {
-  api.draft.mockRejectedValueOnce(new Error("Access changed."));
+  api.draft.mockImplementationOnce(() => {
+    throw new Error("Access changed.");
+  });
   await explain();
-  await screen.findByLabelText("Private agent thread");
+  await screen.findByLabelText("Workspace");
   fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
   await screen.findByText("Access changed.");
   expect((screen.getByLabelText("Draft") as HTMLTextAreaElement).value).toContain(sha);
   expect(api.draft).toHaveBeenCalledTimes(1);
-});
-it("does not fall back to a channel when no threads are private", async () => {
-  api.list.mockResolvedValue([]);
-  await explain();
-  await screen.findByText(/Open a private thread/);
-  expect(screen.queryByRole("button", { name: "Open draft" })).toBeNull();
-  expect(api.draft).not.toHaveBeenCalled();
 });
 it("validates commit hashes and uses the selected origin for the commit link", async () => {
   expect(explainCommitPrompt("HEAD --all")).toBeUndefined();

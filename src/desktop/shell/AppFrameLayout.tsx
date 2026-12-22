@@ -2,12 +2,7 @@ import { nativeWorkspaceRecoveryEnabled } from "@/features/app-windows";
 import { useWorkspaceRecoveryState } from "@/features/app-windows";
 import { useWorkspaceRecoveryRetry } from "@/features/app-windows";
 import { SpacesRealtimeBridge } from "@/features/spaces/SpacesRealtimeBridge";
-import {
-  AgentControlQuestions,
-  ChannelThreadsBridge,
-  defaultChoices,
-  useEnginesList,
-} from "@/features/agents";
+import { AgentControlQuestions, defaultChoices, useEnginesList } from "@/features/agents";
 import { SignedOutUpdateCheck, UpdateNotices } from "@/features/updater/UpdateNotices";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
@@ -95,7 +90,6 @@ export function AppFrameLayout() {
         <DesktopLayout getRouteId={desktopRouteIdFromPath} />
       </Suspense>
       <SpacesRealtimeBridge />
-      <ChannelThreadsBridge />
       <SpaceWindowBridge />
       <NewSpaceRequests />
       <AgentControlQuestions />

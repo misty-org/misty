@@ -15,8 +15,6 @@ const host = vi.hoisted(() => ({
   activity: 0,
   dnd: false,
   setting: true as boolean | undefined,
-  chats: [] as { id: string; title?: string }[],
-  stored: undefined as string | undefined | Error,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -55,29 +53,12 @@ vi.mock("@/features/agents/agents_runtime", () => ({
     }),
   },
 }));
-vi.mock("@/features/agents/conversations/state/local_chats", () => ({
-  localDocuments: {
-    get: vi.fn(async () => {
-      if (host.stored instanceof Error) throw host.stored;
-      return host.stored;
-    }),
-  },
-}));
-vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
-  useMistyStore: { getState: () => ({ conversations: host.chats }) },
-}));
 vi.mock("@/features/agents/personal/agent_account", () => ({
   useAgentAccountId: () => host.account,
 }));
-vi.mock("@/features/agents/personal/personal_agents_store", () => ({
-  usePersonalAgentsStore: {
-    getState: () => ({
-      agents: [
-        { id: "ada", name: "Ada" },
-        { id: "misty", name: "Misty", system_managed: true },
-      ],
-    }),
-  },
+vi.mock("@/shared/lib/live_agents_port", () => ({
+  liveAgentName: (id: string) => (id === "ada" ? "Ada" : ""),
+  liveAgentsPort: { maybe: () => ({ route: (id: string) => `/work?workspace=${id}` }) },
 }));
 vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (listener: (runId: string, event: unknown) => void) => {
@@ -100,10 +81,6 @@ vi.mock("./run_notices", () => ({
   },
   noticeTitle: (agent: string, kind: string) => `${agent || "Agent"} ${kind}`,
 }));
-vi.mock("@/features/agents/threads/open_agent_thread", () => ({
-  resolveAgentThreadRoute: async (agent: string, thread: string) =>
-    `/spaces/s1/chat?conversation=${agent}&thread=${thread}`,
-}));
 
 import { RunNotifier } from "./RunNotifier";
 
@@ -121,8 +98,6 @@ beforeEach(() => {
   host.activity = 0;
   host.dnd = false;
   host.setting = true;
-  host.chats = [];
-  host.stored = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -130,8 +105,7 @@ afterEach(() => {
 });
 
 describe("RunNotifier", () => {
-  it("tells the person when an agent's run finishes, naming the agent and the chat", async () => {
-    host.chats = [{ id: "c1", title: " Launch prep " }];
+  it("tells the person when an agent's run finishes, naming the agent and opening its chat", async () => {
     host.pending = [{ runId: "r1", kind: "done", agentId: "ada", conversationId: "c1" }];
     render(<RunNotifier />);
     await vi.waitFor(() => expect(host.notified).toHaveLength(1));
@@ -139,25 +113,9 @@ describe("RunNotifier", () => {
       runId: "r1",
       kind: "done",
       title: "Ada done",
-      body: "Launch prep",
-      route: "/spaces/s1/chat?conversation=ada&thread=c1",
+      body: "",
+      route: "/work?workspace=ada",
     });
-  });
-
-  it("reads a chat's title from the saved chat, and names Misty's own runs", async () => {
-    host.stored = JSON.stringify({ title: " Saved title " });
-    host.pending = [{ runId: "r1", kind: "failed", agentId: "", conversationId: "c9" }];
-    render(<RunNotifier />);
-    await vi.waitFor(() => expect(host.notified).toHaveLength(1));
-    expect(host.notified[0]).toMatchObject({ title: "Misty failed", body: "Saved title" });
-  });
-
-  it("sends an empty body when the chat can't be read", async () => {
-    host.stored = new Error("db");
-    host.pending = [{ runId: "r1", kind: "done", agentId: "ghost", conversationId: "c9" }];
-    render(<RunNotifier />);
-    await vi.waitFor(() => expect(host.notified).toHaveLength(1));
-    expect(host.notified[0]).toMatchObject({ title: "Agent done", body: "" });
   });
 
   it("stays quiet with notices off or do not disturb on", async () => {
@@ -194,8 +152,8 @@ describe("RunNotifier", () => {
   it("opens only Misty's own pages from a notice", async () => {
     const view = render(<RunNotifier />);
     await vi.waitFor(() => expect(host.openListener).toBeDefined());
-    host.openListener!({ payload: { route: "/agents?agent=ada" } });
     host.openListener!({ payload: { route: "/spaces/s1/chat" } });
+    host.openListener!({ payload: { route: "//evil.test" } });
     host.openListener!({ payload: { route: "https://evil.test" } });
     host.openListener!({ payload: {} });
     expect(host.navigated).toEqual(["/spaces/s1/chat"]);

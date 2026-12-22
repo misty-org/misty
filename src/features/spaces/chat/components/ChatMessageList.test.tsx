@@ -42,8 +42,6 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ),
   isJumbo: (text: string) => text === "🎉",
 }));
-
-import { useMemberAgents } from "@/features/spaces/list/member_agents";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { openRouteEvent } from "@/shared/lib/open_route";
@@ -87,7 +85,6 @@ beforeEach(() => {
   ui.useNotice.mockReset();
   ui.notify.mockReset();
   usePinnedStore.setState({ byChat: {} });
-  useMemberAgents.setState({ bySpace: {} });
   useChatSidePanel.getState().reset();
   useSpacesStore.setState({
     spaces: [{ id: "sp", name: "Crew", role: "member", permissions: [] } as unknown as Space],
@@ -153,42 +150,6 @@ describe("a chat's messages", () => {
     expect(props.onReload).toHaveBeenCalled();
     expect(screen.queryByText("Start the conversation")).toBeNull();
   });
-
-  it("shows an agent at work in the channel it was asked in", () => {
-    useMemberAgents.setState({
-      bySpace: {
-        sp: {
-          ana: {
-            at: Date.now(),
-            agents: [
-              {
-                id: "a1",
-                name: "Scout",
-                state: "working",
-                doing: "files",
-                files: ["src/a.ts", "src/b.ts", "c.ts"],
-              },
-              { id: "a2", name: "", state: "needs-you", doing: "" },
-              { id: "a3", name: "Idle", state: "resting", doing: "" },
-            ],
-          },
-        },
-      },
-    });
-    list({
-      messages: [
-        message("m1", {
-          content: [
-            { type: "mention", label: "@Scout", agent_id: "a1" },
-            { type: "mention", label: "@Helper", agent_id: "a2" },
-          ] as SpaceMessage["content"],
-        }),
-      ],
-    });
-    expect(screen.getByText("Changing a.ts, b.ts and 1 more")).toBeTruthy();
-    expect(screen.getByText("Helper")).toBeTruthy();
-    expect(screen.getByText("Waiting for its person")).toBeTruthy();
-  });
 });
 
 describe("replies and what a message says", () => {
@@ -214,22 +175,7 @@ describe("replies and what a message says", () => {
     expect(props.onJumpToMessage).toHaveBeenCalledWith("gone");
   });
 
-  it("names a reply to an agent's message", () => {
-    list({
-      messages: [
-        message("a1", {
-          sender_kind: "agent",
-          sender_agent_id: "bot",
-          sender_name: "Scout",
-          content: [{ type: "text", text: "found it" }],
-        }),
-        message("m2", { reply_to_message_id: "a1" }),
-      ],
-    });
-    expect(screen.getByText("@Scout")).toBeTruthy();
-  });
-
-  it("draws links, user and role mentions, and an agent's @names", () => {
+  it("draws links, user and role mentions", () => {
     useSpaceRolesStore.setState({
       bySpace: {
         sp: [{ id: "mods", name: "Moderators", color: "#ff0000", permissions: [] } as never],
@@ -246,19 +192,12 @@ describe("replies and what a message says", () => {
             { type: "mention", label: "mods", role_id: "mods" },
           ] as SpaceMessage["content"],
         }),
-        message("a1", {
-          sender_kind: "agent",
-          sender_agent_id: "bot",
-          sender_name: "Scout",
-          content: [{ type: "text", text: "thanks @Ana Lopez for that" }],
-        }),
       ],
     });
     expect(screen.getByRole("link", { name: "the doc" }).getAttribute("href")).toBe(
       "/spaces/sp/doc",
     );
     expect(screen.getByText("@Moderators")).toBeTruthy();
-    expect(screen.getByText("@Ana Lopez")).toBeTruthy();
   });
 
   it("shows a handoff post as its card and an edited message as edited", () => {

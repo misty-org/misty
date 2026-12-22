@@ -15,12 +15,10 @@ import {
   Button,
   ConfirmDeleteDialog,
   EmptyState,
-  ErrorState,
   NavRow,
   NavRowLabel,
   PaneLoading,
   Text,
-  ToolSuspense,
   WorkspaceSessionList,
   notify,
   type ResourceSession,
@@ -40,10 +38,8 @@ import {
 } from "@/features/agents";
 import {
   ProjectDiffsView,
-  agentChannelPagePort,
   useProjectListResource,
   useProjectRepositoryStore,
-  useSpaceConversationList,
   type Space,
 } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
@@ -65,7 +61,6 @@ import {
   parsePairedTarget,
   useExecutionHostId,
 } from "./execution_host_terminal";
-import { WorkspaceAutomations } from "./WorkspaceAutomations";
 import { WorkspaceTerminal } from "./WorkspaceTerminal";
 import {
   dropWorkspaceShell,
@@ -81,6 +76,7 @@ import {
 } from "./workspace_session_view";
 import { useWorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import { useChatDrafts } from "./use_chat_drafts";
+import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { WorkspaceChatTabs } from "./WorkspaceChatTabs";
 import {
   DockSlot,
@@ -97,30 +93,14 @@ export function WorkspaceBody({
   scope,
   space,
   tabId,
-  automationSpaceId,
-  onEditingAutomation,
 }: {
   tabId?: string;
-  automationSpaceId?: string;
-  onEditingAutomation?(editing: boolean): void;
   entry: WorkspaceEntry;
   entries: readonly WorkspaceEntry[];
   scope: string;
   space?: Space;
 }) {
   const spaceId = space?.id ?? "";
-  const conversations = useSpaceConversationList(entry.projectId ? spaceId : "");
-  const AgentChannelPage = agentChannelPagePort.maybe();
-  const agentChannel = entry.projectId
-    ? (conversations.data ?? []).find(
-        (row) =>
-          row.kind === "agent" &&
-          !row.archived_at &&
-          row.readable !== false &&
-          Boolean(row.agent_id || row.agent_unavailable) &&
-          row.project_id === entry.projectId,
-      )
-    : undefined;
   const project = (useProjectListResource(spaceId).data ?? []).find(
     (item) =>
       !!space && item.space_id === space.id && item.id === entry.projectId && !item.archived_at,
@@ -174,7 +154,6 @@ export function WorkspaceBody({
     verified.folder?.path,
     entry.name,
   );
-  const [review, setReview] = useState<string>();
   const preview = useWorkspacePreview(
     scope,
     entry.id,
@@ -204,6 +183,14 @@ export function WorkspaceBody({
   const { sessions, error, refresh, stop } = useWorkspaceSessions(scope, key);
   const session = useWorkspaceSession(scope, entry.id);
   const chats = useChatDrafts(key, launcher.options[0]?.value, session?.target);
+  const waitingDraft = useWaitingDraft(scope, entry.id);
+  const composing = Boolean(chats.current);
+  const { setPrompt } = chats;
+  useLayoutEffect(() => {
+    if (waitingDraft === undefined || !composing) return;
+    const text = takeWaitingDraft(scope, entry.id);
+    if (text) setPrompt((before) => (before.trim() ? `${before}\n\n${text}` : text));
+  }, [waitingDraft, composing, setPrompt, scope, entry.id]);
   const shells = useWorkspaceShells(scope, entry.id);
   const focused = useWorkspaceViewFocused();
   const widened = useSidePanel(sidePanelWidened);
@@ -211,7 +198,6 @@ export function WorkspaceBody({
   const changesOpen = useSidePanel((state) => state.panes.includes("changes"));
   const request = explorer.request;
   const terminalOpen = useSidePanel((state) => state.panes.includes("terminal"));
-  const [ownShell, setOwnShell] = useState(false);
   useEffect(() => {
     if (request) useSidePanel.getState().open("files");
   }, [request]);
@@ -221,8 +207,6 @@ export function WorkspaceBody({
     opened.current = { files: filesOpen, changes: changesOpen, terminal: terminalOpen };
     // Unsaved edits bring Files back by themselves, so closing it can't lose them.
     if (before.files && !filesOpen && !explorer.pending) explorer.close();
-    if (before.changes && !changesOpen) setReview(undefined);
-    if (before.terminal && !terminalOpen) setOwnShell(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a tool is closed
   }, [filesOpen, changesOpen, terminalOpen]);
   const folder = verified.folder?.path ?? checkout;
@@ -233,7 +217,6 @@ export function WorkspaceBody({
       title,
       folder: modeTerminalFolder(scope, id) ?? fallback,
     });
-    setOwnShell(true);
     useSidePanel.getState().open("terminal");
   };
   const [killing, setKilling] = useState<string | null>(null);
@@ -270,7 +253,6 @@ export function WorkspaceBody({
         if (!current()) return;
         if (action === "review") {
           if (!live.git) throw new Error("The checkout is no longer available.");
-          setReview(checkout);
           useSidePanel.getState().open("changes");
           return;
         }
@@ -319,9 +301,6 @@ export function WorkspaceBody({
     }
   }
   const live = session && hasTauriInternals() ? session : undefined;
-  // An agent's chat has its own Files, Changes and Terminal, in the folder that agent works in.
-  // The workspace's take their place only when the person asks for the workspace's.
-  const inChannel = !live && !!(spaceId && entry.projectId && AgentChannelPage && agentChannel);
   const noFolder = (what: string) =>
     verified.busy ? (
       <PaneLoading label="Checking the folder" />
@@ -354,11 +333,7 @@ export function WorkspaceBody({
         account={account}
         name={entry.name}
         stacked={!widened}
-        review={
-          space?.id && (!space.is_personal || space.owner_user_id === account)
-            ? beginWorkspaceReview
-            : undefined
-        }
+        review={beginWorkspaceReview}
         memory={isExtra ? undefined : explorer.history.memory}
         history={explorer.history}
         target={isExtra ? undefined : request.target}
@@ -403,9 +378,9 @@ export function WorkspaceBody({
     isScopedTerminalId(agentTab.target);
   const showingAgent = agentHasPty && (selectedAgentTerminal === agentTab.target || !shells.active);
   const tools: WorkspaceTools = {
-    ...(!inChannel || request ? { files: { render: files } } : {}),
-    ...(!inChannel || (review && review === checkout) ? { changes: { render: changes } } : {}),
-    ...(hasTauriInternals() && (!inChannel || (ownShell && shells.items.length))
+    files: { render: files },
+    changes: { render: changes },
+    ...(hasTauriInternals()
       ? {
           terminal: {
             render: () =>
@@ -461,21 +436,6 @@ export function WorkspaceBody({
           },
         }
       : {}),
-    automations: {
-      keep: true,
-      render: () => (
-        <WorkspaceAutomations
-          workspace={{
-            id: entry.id,
-            name: entry.name,
-            projectId: entry.projectId,
-            open: entries.filter((item) => !item.archived).map((item) => item.id),
-          }}
-          spaceId={automationSpaceId}
-          onEditingChange={onEditingAutomation}
-        />
-      ),
-    },
   };
   const tabs = (
     <WorkspaceChatTabs
@@ -544,24 +504,6 @@ export function WorkspaceBody({
           overview={overview}
         />
       );
-    if (spaceId && entry.projectId && AgentChannelPage) {
-      if (conversations.error) {
-        return (
-          <ErrorState
-            title="Couldn’t load the agent channel"
-            line={typeof conversations.error === "string" ? conversations.error : undefined}
-          />
-        );
-      }
-      if (!conversations.data) return <PaneLoading label="Loading agent chat" />;
-      if (agentChannel) {
-        return (
-          <ToolSuspense label="Loading the agent channel" what="the agent channel">
-            <AgentChannelPage key={agentChannel.id} spaceId={spaceId} channel={agentChannel} />
-          </ToolSuspense>
-        );
-      }
-    }
     return (
       <WorkspaceAgentChat
         tabs={tabs}

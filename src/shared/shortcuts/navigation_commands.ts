@@ -56,13 +56,6 @@ export const navigationCommands = [
     windows: "Ctrl+Alt+ArrowDown",
     description: "Review the next agent item.",
   }),
-  command("chat.newWithoutProject", "New draft without a project", {
-    ...inThread,
-    category: "Chat",
-    description: "Open an empty local draft in a new tab in this Space.",
-    mac: "Cmd+Option+N",
-    windows: "Ctrl+Alt+N",
-  }),
   command("chat.newLocal", "New local thread in this project", {
     ...inThread,
     category: "Chat",

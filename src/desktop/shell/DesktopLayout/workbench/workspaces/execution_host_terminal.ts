@@ -14,7 +14,6 @@ import {
 import { invoke } from "@/native/invoke";
 import { cloudVMTarget, getCachedCloudVM } from "@/desktop/shell/DesktopLayout/workbench/cloud_vms";
 import {
-  getRepositoryRegistry,
   normalizeRepositoryPath,
   useRepositoryRegistry,
   type LocalRepositoryEntry,
@@ -97,10 +96,6 @@ function matchExecutionHostId(repos: readonly LocalRepositoryEntry[], folder?: s
     }
   }
   return best?.executionHostId || "local";
-}
-
-export function resolveExecutionHostId(scope: string, folder?: string): string {
-  return matchExecutionHostId(getRepositoryRegistry(scope), folder);
 }
 
 export function useExecutionHostId(scope: string | undefined, folder?: string): string {

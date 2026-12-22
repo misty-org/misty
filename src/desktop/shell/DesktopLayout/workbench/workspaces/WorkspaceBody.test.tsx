@@ -87,6 +87,7 @@ vi.mock("@/desktop/shell/DesktopLayout/shell_modes", () => ({
 vi.mock("@/features/app-windows", () => ({
   useWorkspaceViewShown: () => true,
   useWorkspaceViewFocused: () => true,
+  spaceWindow: () => ({ spaceId: null }),
   useSpaceWindowStore: Object.assign(
     (selector: (s: { identity: { spaceId: null } }) => unknown) =>
       selector({ identity: { spaceId: null } }),

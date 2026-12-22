@@ -35,7 +35,6 @@ const memberDefaults: SpacePermission[] = [
   "storage.view_own_usage",
   "ask.run",
   "space.leave",
-  "channels.create_single",
   "direct.start",
 ];
 

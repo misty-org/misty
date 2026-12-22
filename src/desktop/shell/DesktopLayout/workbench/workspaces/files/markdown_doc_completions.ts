@@ -150,10 +150,3 @@ export function getMarkdownDocCompletionMatches(
   }
   return collectCompletionMatches(entries, normalizedPartial.replaceAll("\\", "/"));
 }
-
-export function getMarkdownDocCompletionDocuments(
-  documents: readonly MarkdownDocument[],
-  partial: string,
-): MarkdownDocument[] {
-  return getMarkdownDocCompletionMatches(documents, partial).map((entry) => entry.document);
-}

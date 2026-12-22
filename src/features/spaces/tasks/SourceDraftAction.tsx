@@ -3,9 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button, IconButton, Text, notify } from "@misty/ui";
 import type { ForgePullRequest } from "@/features/agents/project_repository";
 import { useSourceControl } from "@/features/settings/source_control";
-import { readWriters, writerKey } from "./source_writers";
 import { reviewGuideKey, type useReviewNotebook } from "./use_review_notebook";
-import { ReviewAgentDraft } from "./ReviewAgentDraft";
+import { WorkDraftDialog } from "./WorkDraftDialog";
 import { canGuide, draftTitles, sourcePrompt, type DraftContext } from "./source_drafts";
 import { readInstructions, useInstructionScope } from "./source_instructions";
 
@@ -28,7 +27,7 @@ function ScopedAction({
   onOpened,
 }: DraftProps & { scope?: string }) {
   const settings = useSourceControl();
-  const [draft, setDraft] = useState<{ text: string; preferred?: string; unknown: boolean }>();
+  const [draft, setDraft] = useState<{ text: string }>();
   const [pending, setPending] = useState(false);
   const request = useRef<symbol | null>(null);
   const title = draftTitles[context.kind];
@@ -60,17 +59,11 @@ function ScopedAction({
         });
         return;
       }
-      const defaults = await readWriters(writerKey(scope, spaceId)).catch(() => undefined);
-      if (token !== request.current) return;
-      setDraft({
-        text: sourcePrompt(context, settings, instructions),
-        preferred: context.kind === "guide" ? defaults?.guide : defaults?.writer,
-        unknown: !defaults,
-      });
+      setDraft({ text: sourcePrompt(context, settings, instructions) });
     } catch {
       if (token === request.current)
         notify({
-          message: "Couldn’t prepare the private draft. Check your Git settings and try again.",
+          message: "Couldn’t prepare the draft. Check your Git settings and try again.",
           tone: "error",
         });
     } finally {
@@ -96,11 +89,10 @@ function ScopedAction({
         </Button>
       )}
       {draft && (
-        <ReviewAgentDraft
+        <WorkDraftDialog
           spaceId={spaceId}
           title={title}
           prompt={draft.text}
-          defaultTarget={draft.unknown ? "unavailable" : draft.preferred}
           checkOwner={() => {
             if (!mounted.current) throw Error("Reopen this draft in the original profile.");
           }}
@@ -131,7 +123,7 @@ export function ReviewGuide({
       </Text>
       <Text size="control" tone="muted" wrap>
         Walk through the changed files using J and K. To add explanations, review and send a draft
-        to a private agent thread, then paste the reply under Use agent guide in the tour.
+        to an agent in Work, then paste the reply under Use agent guide in the tour.
       </Text>
       {startTour && notebook?.guides && (
         <Button

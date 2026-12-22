@@ -7,7 +7,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ArrowLeft, Copy, Send, Square, Wrench, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Send,
+  Square,
+  SquareArrowOutUpRight,
+  Wrench,
+  X,
+} from "lucide-react";
 import {
   Button,
   ChannelHeader,
@@ -29,13 +37,16 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
-import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
 import { engineDisplayName } from "@/features/agents/personal/engine_display_name";
 import { AgentTypingLine } from "@/features/agents/conversations/view/AgentTypingLine";
 import { AgentConversationTranscript } from "@/features/agents/conversations/view/AgentConversationTranscript";
 import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turn_answers";
+import { useFavoriteEditor } from "@/features/agents/project_repository";
+import { spaceWindow, useWorkspaceViewFocused } from "@/features/app-windows";
 import { useSessionRegistry, type AgentSession } from "@/features/sessions";
 import { parsePairedTarget } from "./execution_host_terminal";
+import { useSlashCommandMenu } from "@/features/agents/conversations/composer/controls/use_slash_command_menu";
 import { useWorkComposerControls } from "./use_work_composer_controls";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
 import {
@@ -170,6 +181,14 @@ export function WorkspaceSessionView({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
   const [draft, setDraft] = useState("");
+  const slashMenu = useSlashCommandMenu({
+    value: draft,
+    onChange: setDraft,
+    textareaRef,
+    engine,
+    folder: folder ?? "",
+    disabled: !structuredSupported,
+  });
   const [, refreshPrompt] = useState(0);
   const pendingPrompt = readWorkspacePrompt(target);
   const [sendingPending, setSendingPending] = useState(false);
@@ -261,8 +280,30 @@ export function WorkspaceSessionView({
     [structured],
   );
 
+  // Only the workspace on screen may open its folder, so a hidden tab never answers the shortcut.
+  const viewFocused = useWorkspaceViewFocused();
+  const editorFolder = agent && !paired && viewFocused ? folder : undefined;
+  const editor = useFavoriteEditor({
+    account: account ?? "",
+    space: spaceWindow().spaceId,
+    scope: editorFolder ? JSON.stringify([scope, workspaceId, editorFolder]) : "",
+    focused: () => !!editorFolder,
+    current: () => !!editorFolder,
+    resolve: async () => editorFolder ?? "",
+  });
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+
   const headerActions = useMemo<ActionBarItem[]>(() => {
     const items: ActionBarItem[] = [];
+    if (editorFolder)
+      items.push({
+        id: "editor",
+        icon: SquareArrowOutUpRight,
+        label: "Open checkout in editor",
+        priority: 2,
+        onSelect: () => editorRef.current.begin(),
+      });
     items.push({
       id: "activity",
       icon: chatToolInfo.activity.icon,
@@ -282,7 +323,7 @@ export function WorkspaceSessionView({
       });
     }
     return items;
-  }, [overviewOpen, sideShown]);
+  }, [editorFolder, overviewOpen, sideShown]);
 
   const localDevice = useMemo(() => localPlatformInfo(), []);
   const { items: composerItems, deviceControl } = useWorkComposerControls({
@@ -366,7 +407,7 @@ export function WorkspaceSessionView({
   return (
     <AgentWorkspaceFrame
       agent={profile}
-      conversations={[]}
+      messages={structured.conversation?.messages}
       conversationId={effectiveConversationId}
       channelId={effectiveConversationId}
       channelName={registrySession?.agentName || name}
@@ -376,6 +417,7 @@ export function WorkspaceSessionView({
       header={header}
       overview={overview}
     >
+      {editor.dialog}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-pane text-[var(--workbench-foreground)]">
         {inChat ? (
           <>
@@ -414,7 +456,11 @@ export function WorkspaceSessionView({
               </div>
             </div>
             <ComposerDock>
-              <AgentTypingLine conversation={structured.conversation} agent={profile} working={structured.working} />
+              <AgentTypingLine
+                conversation={structured.conversation}
+                agent={profile}
+                working={structured.working}
+              />
               {pendingBar}
               <WorkspacePromptQueue
                 conversationId={effectiveConversationId}
@@ -429,6 +475,8 @@ export function WorkspaceSessionView({
                 value={draft}
                 onChange={setDraft}
                 textareaRef={textareaRef}
+                onKeyDown={slashMenu.onKeyDown}
+                popup={slashMenu.popup}
                 onSubmit={submitDraft}
                 onQueue={structured.working ? submitDraft : undefined}
                 submitLabel={structured.working ? "Queue" : undefined}

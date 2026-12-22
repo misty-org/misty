@@ -8,11 +8,6 @@ export interface DraggedFile {
 let held: { token: string; files: DraggedFile[] } | null = null;
 let sequence = 0;
 
-export function holdDraggedFiles(files: DraggedFile[]): string {
-  held = { token: `files-${++sequence}`, files };
-  return held.token;
-}
-
 export function draggedFiles(token: string): DraggedFile[] {
   return held?.token === token ? held.files : [];
 }

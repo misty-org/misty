@@ -6,26 +6,12 @@ const db = await vi.hoisted(async () =>
 );
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
 
-import {
-  defaultDockingLayout,
-  rememberDockingLayout,
-  useDockingLayoutStore,
-} from "./docking_layout";
+import { defaultDockingLayout, useDockingLayoutStore } from "./docking_layout";
 
 beforeEach(async () => {
   await settleDeviceSettings();
   db.reset();
   localStorage.clear();
-});
-
-it("opens new windows with the tab side last chosen, kept in misty.db", async () => {
-  rememberDockingLayout({ navigation: "left", tabs: "right" });
-  expect(useDockingLayoutStore.getState().initialLayout).toEqual({
-    navigation: "left",
-    tabs: "right",
-  });
-  await settleDeviceSettings();
-  expect(db.read("docking-layout")).toEqual({ navigation: "left", tabs: "right" });
 });
 
 it("starts a new window from the side another window saved, reading an old layout as the left", async () => {

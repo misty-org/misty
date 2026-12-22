@@ -1,6 +1,5 @@
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { localDocuments } from "@/features/agents/conversations/state/local_chats";
-import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 interface RunAttachment {
   id: string;
@@ -40,17 +39,9 @@ function blobOfDataUrl(url: string, mimeType: string): Blob {
   return new Blob([bytes], { type: mimeType });
 }
 
-export async function saveLocalAttachment(row: Stored): Promise<void> {
-  await localDocuments.swap(agentAccountId(), "attachment", row.id, null, JSON.stringify(row));
-}
-
 async function read(account: string, id: string): Promise<Stored | null> {
   const raw = await localDocuments.get(account, "attachment", id);
   return raw ? (JSON.parse(raw) as Stored) : null;
-}
-
-export async function deleteLocalAttachment(attachment: Pick<MistyImageAttachment, "id">) {
-  await localDocuments.remove(agentAccountId(), "attachment", attachment.id);
 }
 
 export async function localAttachmentsForRun(

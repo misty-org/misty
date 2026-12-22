@@ -6,7 +6,7 @@ import {
 } from "@/features/settings";
 import { EmptyState } from "@misty/ui";
 import { DropdownControl } from "@/features/settings/SettingsControls";
-import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
+import { openSettings } from "@/features/settings";
 import { setDefaultEngine, useDefaultEngine } from "./default_engine";
 
 export function EngineSection() {
@@ -22,7 +22,7 @@ export function EngineSection() {
         action={{
           label: "Install an engine",
           icon: Download,
-          onClick: () => openAgentsHub("clis"),
+          onClick: () => openSettings("engines-clis"),
         }}
       />
     );

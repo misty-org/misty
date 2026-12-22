@@ -1,5 +1,5 @@
 // Orca 298e0587 components/artifacts/artifact-list-view.ts and artifact-list-search.ts.
-// MIT © 2026 Lovecast Inc. Keep existing Misty project, kind and agent filters.
+// MIT © 2026 Lovecast Inc. Keep existing Misty project and kind filters.
 import { useEffect, useMemo, useState } from "react";
 import {
   artifactTypeLabel,
@@ -28,10 +28,8 @@ export function updatedSince(filter: string, now: number): number | null {
 
 export function useArtifactList(
   rows: Artifact[],
-  projects: Map<string, string[]>,
   options: {
     kindFilter: string[];
-    agent: string;
     project: string;
     updated: string;
     needle: string;
@@ -39,7 +37,7 @@ export function useArtifactList(
     direction: "asc" | "desc";
   },
 ) {
-  const { kindFilter, agent, project, updated, needle, order, direction } = options;
+  const { kindFilter, project, updated, needle, order, direction } = options;
   const [now, refresh] = useState(Date.now);
   useEffect(() => {
     if (updated === "all") return;
@@ -59,8 +57,7 @@ export function useArtifactList(
         rows.filter(
           (file) =>
             (!kindFilter.length || kindFilter.includes(artifactVisualKind(file))) &&
-            (agent === "all" || file.agent_id === agent) &&
-            (project === "all" || projects.get(file.id)?.includes(project)) &&
+            (project === "all" || file.project_id === project) &&
             (start === null || Date.parse(file.updated_at) >= start) &&
             (!needle ||
               file.name.toLocaleLowerCase().includes(needle) ||
@@ -69,6 +66,6 @@ export function useArtifactList(
         order,
         direction,
       ),
-    [rows, projects, kindFilter, agent, project, start, needle, order, direction],
+    [rows, kindFilter, project, start, needle, order, direction],
   );
 }

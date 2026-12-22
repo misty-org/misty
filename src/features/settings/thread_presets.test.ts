@@ -6,12 +6,7 @@ import {
   migratePreferencesState,
 } from "./device-preferences/setting_resolution";
 import { defaultSnoozes, readThreadOptions } from "./thread_options";
-import {
-  indefiniteSnooze,
-  isSnoozeList,
-  pickThreadSnooze,
-  threadSnoozeChoices,
-} from "./thread_presets";
+import { isSnoozeList } from "./thread_presets";
 
 it("keeps automatic placement disabled until the reader opts in and validates saved values", () => {
   expect(readThreadOptions(undefined)).toEqual({
@@ -48,33 +43,4 @@ it("keeps automatic placement disabled until the reader opts in and validates sa
     ).toBe(false);
   }
   expect(isSnoozeList(Array(9).fill({ kind: "after", minutes: 10 }))).toBe(false);
-});
-it("sorts by wake time, deduplicates to the minute, hides expired today times, and keeps indefinite available", () => {
-  const sunday = new Date(2026, 0, 4, 15, 0, 45);
-  const choices = threadSnoozeChoices(
-    [...defaultSnoozes, { kind: "at", day: "today", time: "14:00" }],
-    sunday,
-  );
-  expect(choices.map((c) => c.label)).toEqual([
-    "Snooze 1 hour",
-    "Snooze 3 hours",
-    "Snooze until tomorrow",
-    "Snooze indefinitely",
-  ]);
-  expect(threadSnoozeChoices([], sunday).map((c) => c.until)).toEqual([indefiniteSnooze]);
-});
-it("uses local calendar days, starts durations on selection and never rolls an expired fixed choice to tomorrow", () => {
-  const monday = new Date(2026, 2, 2, 10, 10);
-  const [duration, fixed, weekly] = threadSnoozeChoices(
-    [
-      { kind: "after", minutes: 1 },
-      { kind: "at", day: "today", time: "13:00" },
-      { kind: "at", day: "monday", time: "09:00" },
-    ],
-    monday,
-  );
-  const later = new Date(2026, 2, 2, 13, 0);
-  expect(pickThreadSnooze(duration, later)).toBe(new Date(2026, 2, 2, 13, 1).toISOString());
-  expect(pickThreadSnooze(fixed, later)).toBeUndefined();
-  expect(pickThreadSnooze(weekly, later)).toBe(new Date(2026, 2, 9, 9).toISOString());
 });

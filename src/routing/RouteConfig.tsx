@@ -1,6 +1,5 @@
 import { resolveStartupRoute, routes, useAppRouteMemoryStore } from "@/shell";
 import { RegisterPage, SignInPage, useAuth } from "@/features/account";
-import { spaceWindow } from "@/features/app-windows";
 import { useSetupStore } from "@/features/account";
 import { SetupPage, WelcomePage } from "@/features/onboarding";
 import { SpaceInvitationRedemption } from "@/features/spaces";
@@ -15,9 +14,7 @@ function StartupRedirect() {
   const welcomed = useSetupStore((state) => state.welcomed);
   const lastAppRoute = useAppRouteMemoryStore((state) => state.lastAppRoute);
   if (!user) return <Navigate to={welcomed ? routes.signIn : routes.welcome} replace />;
-  return (
-    <Navigate to={resolveStartupRoute(lastAppRoute, Boolean(spaceWindow().spaceId))} replace />
-  );
+  return <Navigate to={resolveStartupRoute(lastAppRoute)} replace />;
 }
 export const router = createBrowserRouter([
   {

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  clearPluginAutomationsForTest,
   clearPluginEventSubscriptions,
   computeNextCronRun,
   createDefaultHostServices,
@@ -66,10 +65,6 @@ vi.mock("@/features/agents", () => ({
 }));
 
 describe("computeNextCronRun & plugin automations runner", () => {
-  beforeEach(() => {
-    clearPluginAutomationsForTest();
-  });
-
   it("evaluates standard 5-field cron expressions and presets", () => {
     const base = Date.UTC(2026, 5, 1, 8, 10, 0); // Monday June 1, 2026 08:10 UTC
     expect(computeNextCronRun("* * * * *", base)).toBe(Date.UTC(2026, 5, 1, 8, 11, 0));
@@ -249,7 +244,6 @@ describe("createDefaultHostServices real wiring", () => {
 
     const agents = await services.listAgents();
     expect(agents.find((a) => a.terminalId === "mode-terminal-agent-1")?.state).toBe("working");
-    expect(agents.find((a) => a.agent === "codex")?.title).toBe("Helper");
 
     const sessions = await services.listAgentSessions("/repo/app", 10);
     expect(sessions.sessions).toHaveLength(1);

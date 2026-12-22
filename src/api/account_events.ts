@@ -9,7 +9,6 @@ import {
 } from "./client/session";
 import { readDeploymentScope, resolveAPIBase } from "./deployment/api";
 import { validEvent, type AccountEvent, type Subscriber } from "./account_event_model";
-import { onWindowFocus } from "@/shared/platform/window_focus";
 interface Subscription {
   listeners: Set<Subscriber>;
   controller: AbortController;
@@ -148,48 +147,4 @@ function waitForEventRetry(ms: number, signal: AbortSignal): Promise<void> {
     const timer = setTimeout(finish, ms);
     signal.addEventListener("abort", finish, { once: true });
   });
-}
-
-export function observeAccountChanges(
-  accountId: string,
-  topics: string[],
-  refresh: () => Promise<unknown>,
-): () => void {
-  let disposed = false,
-    busy = false,
-    dirty = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const run = async () => {
-    if (disposed || busy) return;
-    busy = true;
-    dirty = false;
-    try {
-      await refresh();
-    } catch {
-    } finally {
-      busy = false;
-      if (dirty && !disposed) schedule();
-    }
-  };
-  const schedule = () => {
-    dirty = true;
-    if (!busy && !timer)
-      timer = setTimeout(() => {
-        timer = undefined;
-        void run();
-      }, 250);
-  };
-  const remove = subscribeAccountEvents(accountId, (event) => {
-    if (event.topic === "reset" || topics.includes(event.topic)) schedule();
-  });
-  window.addEventListener("online", schedule);
-  const stopFocus = onWindowFocus(schedule);
-  if (accountId) void run();
-  return () => {
-    disposed = true;
-    clearTimeout(timer);
-    window.removeEventListener("online", schedule);
-    stopFocus();
-    remove();
-  };
 }

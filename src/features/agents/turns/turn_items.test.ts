@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { byteSize } from "@/features/agents/channel-threads/thread_body";
 import type { EngineOutput, Item, ItemDelta } from "./turn_item_types";
 import {
   applyOutput,
   changedFiles,
-  coalesceOutputs,
   emptyTurnItems,
-  fitItem,
   helpersOf,
   itemList,
-  itemsFromV1,
   itemsToProgress,
   reasoningOf,
   todosOf,
@@ -103,36 +99,6 @@ describe("a turn's items", () => {
     expect(state.limits?.[0]?.usedPercent).toBe(40);
     expect(state.ended).toBe(true);
   });
-
-  it("coalesces a live batch to each item's last state and the deltas after it", () => {
-    const { upserts, deltas } = coalesceOutputs([
-      upsert(text("a", 0, "He", true)),
-      delta("a", "l"),
-      upsert(text("a", 0, "Hel", true)),
-      delta("a", "l"),
-      delta("a", "o"),
-      upsert(command("b", 1, "running")),
-      delta("b", "x", "output"),
-    ]);
-    expect(
-      upserts.map((item) => [item.id, item.type === "assistant_message" && item.text]),
-    ).toEqual([
-      ["a", "Hel"],
-      ["b", false],
-    ]);
-    expect(deltas).toEqual([
-      { itemId: "a", field: "text", chunk: "lo" },
-      { itemId: "b", field: "output", chunk: "x" },
-    ]);
-  });
-
-  it("shrinks an item that would not fit the relay budget", () => {
-    const huge = command("c", 2, "completed", "x".repeat(80_000));
-    const fitted = fitItem(huge, 13_600);
-    expect(fitted).not.toBeNull();
-    expect(byteSize(fitted)).toBeLessThanOrEqual(13_600);
-    expect(fitted?.id).toBe("c");
-  });
 });
 
 describe("what a turn shows", () => {
@@ -212,65 +178,5 @@ describe("what a turn shows", () => {
     expect(helper).toMatchObject({ id: "toolu_h", state: "working", title: "Look around" });
     expect(helper!.steps.map((step) => step.name)).toEqual(["Read"]);
     expect(changedFiles(items, () => null)).toEqual([{ path: "notes.txt", added: 2, removed: 1 }]);
-  });
-});
-
-describe("an old stored turn", () => {
-  it("reads into items: its thinking, notes, steps, answer and tasks", () => {
-    const items = itemsFromV1({
-      turnId: "run0",
-      threadId: "thread",
-      content: "Done, 4 files.",
-      progress: [
-        { type: "note", text: "Counting." },
-        {
-          type: "tool",
-          id: "toolu_1",
-          name: "Bash",
-          state: "completed",
-          args: { command: "ls" },
-          result: { stdout: "4" },
-        },
-        { type: "tool", id: "toolu_2", name: "Read", state: "failed", error: "No such file" },
-        { type: "tool", id: "toolu_3", name: "Grep", state: "running" },
-      ],
-      engine: {
-        thinking: "Hmm",
-        todos: [{ content: "Count", status: "complete" }],
-      },
-      done: true,
-    });
-    expect(items.map((item) => item.type)).toEqual([
-      "reasoning",
-      "assistant_message",
-      "tool",
-      "tool",
-      "tool",
-      "assistant_message",
-      "todo_list",
-    ]);
-    expect(items.map((item) => item.status)).toEqual([
-      "completed",
-      "completed",
-      "completed",
-      "failed",
-      "failed",
-      "completed",
-      "completed",
-    ]);
-    const progress = itemsToProgress(items);
-    expect(progress[1]).toMatchObject({ type: "tool", id: "toolu_1", result: { stdout: "4" } });
-    expect(progress[2]).toMatchObject({ type: "tool", state: "failed", error: "No such file" });
-  });
-
-  it("doesn't repeat an answer that its last note already said", () => {
-    const items = itemsFromV1({
-      turnId: "run0",
-      threadId: "thread",
-      content: "Here it is.",
-      progress: [{ type: "note", text: "Here it is." }],
-      done: true,
-    });
-    expect(items.filter((item) => item.type === "assistant_message")).toHaveLength(1);
   });
 });

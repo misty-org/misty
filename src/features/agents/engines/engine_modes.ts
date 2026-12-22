@@ -126,26 +126,3 @@ export function resolveEngineMode(
   if (kind) return of(kind) ?? of("asks") ?? modes[0];
   return of("edits") ?? of("asks") ?? modes[0];
 }
-
-export function modeFromCommand(
-  text: string,
-  modes: readonly EngineModeOption[],
-  current: EngineModeOption | undefined,
-): EngineModeOption | null | undefined {
-  const match = /^\/permissions(?:\s+(.*))?$/i.exec(text.trim());
-  if (!match) return undefined;
-  if (!modes.length) return null;
-  const wanted = match[1]?.trim().toLowerCase() ?? "";
-  if (!wanted) {
-    const at = current ? modes.findIndex((mode) => mode.id === current.id) : -1;
-    return modes[(at + 1) % modes.length] ?? null;
-  }
-  return (
-    modes.find(
-      (mode) =>
-        mode.id === wanted ||
-        mode.label.toLowerCase() === wanted ||
-        mode.label.toLowerCase().replace(/\s+/g, "-") === wanted,
-    ) ?? null
-  );
-}

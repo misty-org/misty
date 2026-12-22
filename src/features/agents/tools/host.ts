@@ -36,10 +36,6 @@ export function registerLocalTools(tools: Record<string, LocalToolHandler>) {
   for (const [name, handler] of Object.entries(tools)) handlers.set(name, handler);
 }
 
-export function unregisterLocalTools(names: string[]) {
-  for (const name of names) handlers.delete(name);
-}
-
 interface Asked {
   nested_parent?: string;
   id: string;

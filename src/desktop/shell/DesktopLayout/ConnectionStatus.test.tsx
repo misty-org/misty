@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { useHostsStore } from "@/features/account/devices/remote_control";
-import { InspectorComputers, KeepAwakeStatus, MachinesStatus } from "./ConnectionStatus";
+import { KeepAwakeStatus, MachinesStatus } from "./ConnectionStatus";
 
 const mocks = vi.hoisted(() => ({
   devices: vi.fn(),
@@ -122,34 +122,6 @@ describe("Keep awake", () => {
 });
 
 describe("Computers", () => {
-  it("requires a signed-in identity to show the inspector even with a cached account ID", () => {
-    render(<InspectorComputers onClose={vi.fn()} />);
-    expect(screen.getByText("Sign in to see your paired computers.")).toBeTruthy();
-    expect(mocks.devices).not.toHaveBeenCalled();
-  });
-  it("shows verified computers inline and leaves inspection and management to explicit user actions", async () => {
-    mocks.signedIn = true;
-    const close = vi.fn();
-    render(
-      <TooltipProvider>
-        <InspectorComputers onClose={close} />
-      </TooltipProvider>,
-    );
-    expect(await screen.findByText("1 connected")).toBeTruthy();
-    expect(screen.queryByText("Inspect Studio")).toBeNull();
-    expect(screen.queryByText("LOCAL")).toBeNull();
-    expect(screen.queryByText("Phone")).toBeNull();
-    fireEvent.click(screen.getByText("Laptop"));
-    fireEvent.click(screen.getByText("Mini"));
-    expect(screen.queryByText(/^Inspect /)).toBeNull();
-    fireEvent.click(screen.getByText("Studio"));
-    expect(screen.getByText("Inspect Studio")).toBeTruthy();
-    expect(close).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Manage computers"));
-    expect(close).toHaveBeenCalledOnce();
-    expect(mocks.open).toHaveBeenCalledWith("sessions");
-    expect(mocks.invoke).not.toHaveBeenCalled();
-  });
   const show = () =>
     render(
       <TooltipProvider>

@@ -10,20 +10,18 @@ it("uses local day boundaries plus seven and thirty rolling days", () => {
   expect(updatedSince("month", now)).toBe(now - 30 * 86400000);
   expect(updatedSince("all", now)).toBeNull();
 });
-it("combines checked types with existing project, agent, name, and sort filters", () => {
+it("combines checked types with existing project, name, and sort filters", () => {
   const rows = ["brief.txt", "brief.csv", "brief.png", "work.md", "brief.md"].map(
     (name, i) =>
       ({
         id: String(i),
         name,
         mime: name.endsWith("png") ? "image/png" : "text/plain",
-        agent_id: i === 4 ? "other" : "writer",
+        project_id: i === 4 ? "other" : "project",
       }) as Artifact,
   );
-  const projects = new Map(rows.map((item) => [item.id, ["project"]]));
   const { result } = renderHook(() =>
-    useArtifactList(rows, projects, {
-      agent: "writer",
+    useArtifactList(rows, {
       project: "project",
       needle: "brief",
       kindFilter: ["note", "sheets"],

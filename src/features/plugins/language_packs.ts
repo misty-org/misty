@@ -100,14 +100,3 @@ export function registerLanguagePacks(
     }
   };
 }
-
-export function translatePluginString(locale: string, key: string, fallback: string): string {
-  if (FORBIDDEN_KEYS.has(key)) return fallback;
-  const normalized = locale.trim().toLowerCase();
-  for (const pack of activePacks) {
-    if (pack.locale.toLowerCase() !== normalized) continue;
-    const hit = pack.strings[key];
-    if (typeof hit === "string") return hit;
-  }
-  return fallback;
-}

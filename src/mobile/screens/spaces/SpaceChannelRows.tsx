@@ -88,7 +88,6 @@ export function ChannelRow({
   threads: SpaceThread[];
 }) {
   if (conversation.kind === "voice") return <VoiceRow space={space} conversation={conversation} />;
-  if (conversation.kind === "agent") return null;
   if (channelAudience(conversation) === "direct")
     return <DirectRow space={space} conversation={conversation} />;
   return <GroupRow space={space} conversation={conversation} threads={threads} />;

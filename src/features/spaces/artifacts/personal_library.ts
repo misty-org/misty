@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { onRealtimeMessage } from "@/api/realtime/realtime_extras";
 import { spaceRequest } from "@/features/spaces/api/api";
 import { mimeOfName, newArtifactId } from "@/features/spaces/api/artifacts";
 import {
@@ -115,73 +113,4 @@ function contentPath(item: Artifact | NamedGrant, version: number) {
   return "pinned" in item
     ? "/library/shared/" + encodeURIComponent(item.id) + "/content"
     : personal(item.id) + "/content?version=" + version;
-}
-
-export function usePersonalFiles() {
-  const [query, setQuery] = useState("");
-  const [cursor, setCursor] = useState("");
-  const [next, setNext] = useState("");
-  const [files, setFiles] = useState<Artifact[]>();
-  const [error, setError] = useState(false);
-  const [revision, setRevision] = useState(0);
-  useEffect(
-    () =>
-      onRealtimeMessage("control", (event) => {
-        if (event.action === "library.changed") {
-          setCursor("");
-          setRevision((n) => n + 1);
-        }
-      }),
-    [],
-  );
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setNext("");
-    setError(false);
-    const timer = window.setTimeout(
-      () => {
-        void libraryAPI
-          .list(query, cursor, signal)
-          .then((page) => {
-            if (signal.aborted) return;
-            if (!Array.isArray(page.artifacts)) throw new Error("Invalid file list");
-            setFiles((previous) =>
-              cursor
-                ? Array.from(
-                    new Map(
-                      [...(previous ?? []), ...page.artifacts].map((item) => [item.id, item]),
-                    ).values(),
-                  )
-                : page.artifacts,
-            );
-            setNext(page.next_cursor ?? "");
-          })
-          .catch(() => {
-            if (!signal.aborted) setError(true);
-          });
-      },
-      query && !cursor ? 180 : 0,
-    );
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [query, cursor, revision]);
-  return {
-    files,
-    error,
-    query,
-    search(value: string) {
-      if (value === query) return;
-      setFiles(undefined);
-      setCursor("");
-      setQuery(value);
-    },
-    more: next ? () => setCursor(next) : undefined,
-    reload() {
-      setCursor("");
-      setRevision((n) => n + 1);
-    },
-  };
 }

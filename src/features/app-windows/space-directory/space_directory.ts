@@ -24,10 +24,6 @@ interface SpacesDirectory {
 
 export const spacesDirectory = createPort<SpacesDirectory>("the list of Spaces");
 
-export function useSpacesDirectory<T>(selector: (state: SpacesView) => T): T {
-  return spacesDirectory.get()(selector);
-}
-
 export function spacesSnapshot(): SpacesView {
   return spacesDirectory.get().getState();
 }

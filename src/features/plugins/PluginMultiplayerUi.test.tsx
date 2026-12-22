@@ -1,24 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commandRegistry } from "@/features/commands";
 import { createComponentsHost } from "./components_host";
 import { createCustomEditorSession } from "./custom_editor_session";
 import { inspect } from "./manifest";
 import { PluginCustomEditorView } from "./PluginCustomEditorView";
 import { PluginPanelHost } from "./PluginPanelHost";
-import { activatePlugins } from "./PluginRuntime";
 import {
   findPluginCustomEditor,
   registerPluginSurfaces,
   type PluginCustomEditorEntry,
   type PluginPanelEntry,
 } from "./plugin_surfaces";
-import {
-  extensionAppId,
-  extensionToolInternalName,
-  registerExtensionTools,
-} from "./plugin_tools_bridge";
-import { pluginScope } from "./index";
 
 const env = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -244,55 +236,5 @@ describe("Plugin tier-2 UI and SDK multiplayer editors", () => {
         paramsJson: JSON.stringify({ placement: "popup", command: ["gh", "dash"] }),
       }),
     );
-  });
-
-  it("registers app.misty.ext.* tools via space_app_tools_standby and exposes panels in Command Palette", () => {
-    const release = inspect(
-      JSON.stringify({
-        manifestVersion: 1,
-        id: "pr-radar",
-        publisher: "acme",
-        name: "PR Radar",
-        version: "1.0.0",
-        engines: { misty: ">=0.2.0" },
-        execution: "sandboxed-ui",
-        capabilities: [{ kind: "sdk:room" }],
-        contributes: {
-          panels: [{ id: "inbox", title: "PR Inbox", ui: "html", entry: "index.html" }],
-          tools: [{ name: "refresh", summary: "Refresh PRs", safety: "read" }],
-        },
-      }),
-      "file",
-      { "index.html": "<h1>PRs</h1>" },
-    );
-    expect(extensionAppId("pr-radar")).toBe("ext-pr-radar");
-    expect(extensionToolInternalName("pr-radar", "refresh")).toBe("app.misty.ext.pr-radar.refresh");
-
-    const scope = pluginScope("user-1", "default", "space-9");
-    const disposeTools = registerExtensionTools([{ enabled: true, release }], scope);
-    expect(env.invoke).toHaveBeenCalledWith("space_app_tools_standby", {
-      appId: "ext-pr-radar",
-      spaceId: "space-9",
-      tools: [
-        {
-          name: "refresh",
-          description: "Refresh PRs",
-          inputSchema: { type: "object", properties: {} },
-          annotations: { readOnlyHint: true },
-        },
-      ],
-    });
-    disposeTools();
-    expect(env.invoke).toHaveBeenCalledWith("space_app_tools_withdraw", { appId: "ext-pr-radar" });
-
-    const disposeRuntime = activatePlugins([{ enabled: true, release }], true, scope);
-    try {
-      const panelCmd = commandRegistry
-        .getSnapshot()
-        .find((c) => c.id === "plugin:panel:file.pr-radar:inbox");
-      expect(panelCmd).toBeTruthy();
-    } finally {
-      disposeRuntime();
-    }
   });
 });

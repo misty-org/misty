@@ -47,13 +47,11 @@ import {
 } from "./side_panel_store";
 import { WorkspaceToolsContext } from "./workspace_tools";
 import { isToolkitExtraPane, useToolkitExtraHost } from "./toolkit_extra_panes";
-import { SideChatAccess } from "@/features/agents/conversations/view/side_chat_drafts";
 
 const ChangesPane = lazyTool(() => import("./panes/ChangesPane"));
 const BrowserPane = lazyTool(() => import("./panes/BrowserPane"));
 const FilesPane = lazyTool(() => import("./panes/FilesPane"));
 const TerminalPane = lazyTool(() => import("./panes/TerminalPane"));
-const SideChatPane = lazyTool(() => import("./panes/SideChatPane"));
 const TasksPane = lazyTool(() => import("./panes/TasksPane"));
 
 const TERMINAL_TAB = "terminal:";
@@ -71,11 +69,9 @@ const toolTab = (id: string) => {
 function usePaneAvailable() {
   const extraHost = useToolkitExtraHost((state) => state.host);
   const tools = useContext(WorkspaceToolsContext);
-  const sideChatAccess = useContext(SideChatAccess);
   return (pane: ChatPane) => {
     if (tools[pane]) return true;
-    if (pane === "simulator" || pane === "automations") return false;
-    if (pane === "sideChat" && !sideChatAccess) return false;
+    if (pane === "simulator") return false;
     if (!isToolkitExtraPane(pane)) return true;
     return !!extraHost && (pane !== "plugins" || extraHost.hasPluginPanels);
   };
@@ -209,18 +205,9 @@ function OpenPane(props: {
         );
       case "terminal":
         return <TerminalPane conversationId={props.conversationId} />;
-      case "sideChat":
-        return (
-          <SideChatPane
-            key={props.tabId}
-            conversationId={props.conversationId}
-            agent={props.agent}
-          />
-        );
       case "tasks":
         return <TasksPane key={props.tabId} conversationId={props.conversationId} />;
       case "simulator":
-      case "automations":
         return null;
       case "plugins":
         return extraHost

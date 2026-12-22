@@ -363,8 +363,6 @@ describe("SearchScreen", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(screen.getByRole("option", { name: "Atlas" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Nova" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Harbor" })).toBeNull();
     expect(screen.queryByRole("option", { name: "Profile" })).toBeNull();
 
@@ -381,7 +379,6 @@ describe("SearchScreen", () => {
       await vi.advanceTimersByTimeAsync(20);
     });
     expect(screen.getByRole("option", { name: "design-crit" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Atlas" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "soundcheck" })).toBeNull();
     expect(screen.queryByRole("option", { name: "Nova" })).toBeNull();
 

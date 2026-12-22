@@ -2,14 +2,13 @@
 import { revealInSystem } from "@/shared/platform/open_external_link";
 import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useChatId } from "@/features/agents/conversations/state/chat_messages";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { resolveChatFileLink } from "./file_link_resolution";
 import { notify } from "@misty/ui";
 
 export function useReplyFolder(): string {
-  const conversationId = useMistyStore((state) => state.activeConversationId);
-  return useChatFolder(conversationId).folder;
+  return useChatFolder(useChatId()).folder;
 }
 
 export function openChatFilePath(rawPath: string, folder: string): void {

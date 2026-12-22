@@ -1,6 +1,5 @@
 import type { TerminalWorkspace } from "@misty/ui";
 import { create } from "zustand";
-import type { TerminalPane } from "./terminal_store";
 
 // Renderer hints only. Never persist folder paths or take a remembered id as
 // evidence of ownership. The host lists live clients for this window and Space.
@@ -74,21 +73,4 @@ export function selectTerminalSurface(
   shellsDetached = false,
 ) {
   useTerminalSurface.setState((state) => ({ [scope]: { ...state[scope], view, shellsDetached } }));
-}
-
-export function selectHerdrClient(
-  scope: string,
-  pane: string | TerminalPane,
-  detached = false,
-  preserveView = false,
-) {
-  const { id, folder } = typeof pane === "string" ? { id: pane, folder: undefined } : pane;
-  useTerminalSurface.setState((state) => ({
-    [scope]: {
-      view: preserveView ? state[scope]?.view : "herdr",
-      client: id,
-      folder,
-      detached,
-    },
-  }));
 }

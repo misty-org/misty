@@ -99,8 +99,6 @@ async function reloadSpacesSnapshot(get: () => SpacesStore) {
 
 export const spaceTaskEvent = "misty:space-task-event";
 
-export const spaceCoreEvent = "misty:space-core-event";
-
 async function applyRealtimeEvent(
   event: SpaceEvent,
   accountId: string,
@@ -112,18 +110,6 @@ async function applyRealtimeEvent(
   if (accountId !== scope.currentAccountId()) return;
   const generation = scope.accountGeneration();
   if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
-  if (
-    event.type.startsWith("agent_thread.") ||
-    event.type === "read.agent_thread" ||
-    event.type === "channel.devices_changed"
-  ) {
-    window.dispatchEvent(new CustomEvent("misty:agent-thread-event", { detail: event }));
-    return;
-  }
-  if (event.type.startsWith("core.") || event.type === "orchestrator.updated") {
-    window.dispatchEvent(new CustomEvent(spaceCoreEvent, { detail: event }));
-    return;
-  }
   if (
     event.type.startsWith("project.") ||
     event.type.startsWith("task.") ||

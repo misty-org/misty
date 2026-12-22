@@ -63,7 +63,7 @@ function makeChatProps(currentUserId: string): SpaceChatMessagesProps {
 }
 
 describe("ChatMessageRow unified authorship alignment", () => {
-  it("aligns the viewer, peers and agent posts on the left", () => {
+  it("aligns the viewer and peers on the left", () => {
     const viewerId = "usr_alex";
     const chatProps = makeChatProps(viewerId);
 
@@ -81,18 +81,9 @@ describe("ChatMessageRow unified authorship alignment", () => {
       content: [{ type: "text", text: "Hello from Sam" }],
     });
 
-    const viewerAgentMsg = message("m-agent", {
-      sender_kind: "agent",
-      sender_user_id: viewerId,
-      sender_agent_id: "agent_claude_orbit_a",
-      sender_name: "Claude",
-      sender: { kind: "agent", display_name: "Claude", run_by_name: "Alex" },
-      content: [{ type: "text", text: "Automated summary from Alex's agent" }],
-    });
-
     render(
       <MemoryRouter>
-        {[viewerHumanMsg, otherHumanMsg, viewerAgentMsg].map((msg) => (
+        {[viewerHumanMsg, otherHumanMsg].map((msg) => (
           <MessageRow
             key={msg.id}
             message={msg}
@@ -114,10 +105,5 @@ describe("ChatMessageRow unified authorship alignment", () => {
     // Another human's message -> left-aligned (outgoing=false)
     const otherArticle = screen.getByRole("article", { name: "Message from Sam" });
     expect(otherArticle.querySelector(".justify-self-end")).toBeNull();
-
-    // Viewer's own badged agent post -> ALWAYS left-aligned (outgoing=false)
-    const agentArticle = screen.getByRole("article", { name: "Message from Claude" });
-    expect(agentArticle.querySelector(".justify-self-end")).toBeNull();
-    expect(agentArticle.textContent).toContain("@Alex's agent");
   });
 });

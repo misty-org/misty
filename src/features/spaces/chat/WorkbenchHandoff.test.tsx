@@ -9,19 +9,18 @@ const model = vi.hoisted(() => ({
     conversationId: "launch",
     threadId: "",
     channelName: "#launch",
-    agent: { agent_id: "scout-1", agent_name: "Scout", kind: "agent" as "agent" | "bot" },
+    agent: { agent_id: "scout-1", agent_name: "Scout", kind: "bot" },
     text: "@Scout summarize the change",
     prompt: "Summarize the change",
     result: "A reviewable draft",
     status: "review" as "draft" | "running" | "review",
   },
-  channel: { id: "launch", space_id: "design", kind: "text", readable: true, archived_at: "" },
+  channel: { id: "launch", space_id: "design", kind: "text", readable: true },
   owner: true,
   writable: true,
   setText: vi.fn(),
   draft: vi.fn(),
   navigate: vi.fn(),
-  run: vi.fn(),
   openBot: vi.fn(),
 }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: model.navigate }));
@@ -32,12 +31,10 @@ vi.mock("./hooks/use_space_chat_access", () => ({
 vi.mock("./space_conversations_resource", () => ({
   useSpaceConversationList: () => ({ data: [model.channel] }),
 }));
-vi.mock("./MentionRunAsks", () => ({ useMentionRunAsks: () => ({ cards: null }) }));
 vi.mock("./mention_runs", () => ({
   usePrivateRequests: (select: (state: unknown) => unknown) =>
     select({ entries: { private: model.request } }),
   currentOwner: () => model.owner,
-  runPrivateRequest: model.run,
   openBotHandoff: model.openBot,
 }));
 
@@ -46,13 +43,11 @@ beforeEach(() => {
   model.owner = true;
   model.request.threadId = "";
   model.request.status = "review";
-  model.request.agent = { agent_id: "scout-1", agent_name: "Scout", kind: "agent" };
+  model.request.agent = { agent_id: "scout-1", agent_name: "Scout", kind: "bot" };
   Object.assign(model.channel, {
     readable: true,
     kind: "text",
-    archived_at: "",
     left_at: "",
-    project_member: true,
     space_id: "design",
   });
   model.draft.mockReturnValue({ text: model.request.text, setText: model.setText });
@@ -76,18 +71,14 @@ it.each(["", "thread-1"])(
     expect(model.navigate).toHaveBeenCalledWith(
       "/spaces/design/social/misty?conversation=launch" + (threadId ? "&thread=thread-1" : ""),
     );
-    expect(model.run).not.toHaveBeenCalled();
   },
 );
 
 it.each([
   { readable: false },
   { space_id: "other" },
-  { archived_at: "2026-12-15" },
   { left_at: "2026-12-15" },
-  { project_member: false },
   { kind: "voice" },
-  { kind: "agent" },
 ])("does not write back into an unavailable destination %s", (change) => {
   Object.assign(model.channel, change);
   render(<WorkbenchHandoff id="private" spaceId="design" />);
@@ -112,19 +103,10 @@ it("checks ownership again at click time", () => {
   expect(model.navigate).not.toHaveBeenCalled();
 });
 
-it("shows review preview with source, stable destination ID, and routes Bot mentions only on confirmation", () => {
+it("hands a draft request to the Bot only on confirmation", () => {
   model.request.status = "draft";
-  model.request.agent = { agent_id: "bot_build_1", agent_name: "BuildBot", kind: "bot" };
   render(<WorkbenchHandoff id="private" spaceId="design" />);
-  const preview = screen.getByTestId("mention-handoff-preview");
-  expect(preview.textContent).toContain("#launch");
-  expect(preview.textContent).toContain("design");
-  expect(preview.textContent).toContain("BuildBot");
-  expect(preview.textContent).toContain("Bot · bot_build_1");
-  expect(preview.textContent).toContain("Draft");
   expect(model.openBot).not.toHaveBeenCalled();
-  expect(model.run).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Run|Ask|Continue/i }));
   expect(model.openBot).toHaveBeenCalledWith(model.request);
-  expect(model.run).not.toHaveBeenCalled();
 });

@@ -4,11 +4,9 @@ export { usePluginStatusBarStore } from "./desktop_handlers";
 export {
   clearPluginEventSubscriptions,
   emitPluginHostEvent,
-  getPluginEventSubscriptions,
   registerPluginEventSink,
 } from "./panel_handlers";
 export {
-  clearPluginAutomationsForTest,
   computeNextCronRun,
   setPluginAutomationRunner,
   tickDuePluginAutomations,

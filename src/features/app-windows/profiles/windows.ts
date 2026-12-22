@@ -17,10 +17,9 @@ import {
 import {
   maxWorkspacePanes,
   type WorkspaceLayout,
-  type WorkspaceWindow,
 } from "@/features/app-windows/tabs/workspace_views";
 import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspace_default_view";
-import { currentWindowId, useProfileWindowStore } from "./profile_window";
+import { currentWindowId } from "./profile_window";
 import type { DockingLayout } from "@/shell/docking_layout";
 
 export interface WorkspaceWindowsState {
@@ -69,22 +68,6 @@ export function initialWorkspaceWindow(): WorkspaceWindowsState {
     layout: normalizeWorkspaceLayout(initialWorkspaceLayout()),
     activeWindowId: currentWindowId(),
   };
-}
-
-function currentWindow(state: WorkspaceWindowsState): WorkspaceWindow {
-  const { profile } = useProfileWindowStore.getState();
-  return {
-    id: state.activeWindowId,
-    title: profile.name,
-    ...(state.dockingLayout ? { dockingLayout: state.dockingLayout } : {}),
-    layout: state.layout,
-    createdAt: 0,
-    lastFocusedAt: 0,
-  };
-}
-
-export function currentWindows(state: WorkspaceWindowsState): WorkspaceWindow[] {
-  return [currentWindow(state)];
 }
 
 export function withActiveWindowLayout(layout: WorkspaceLayout): WorkspaceWindowsUpdate {

@@ -28,12 +28,8 @@ export const assignment = (row: Dispatch, spec: string, parent: RunEntry) => ({
   ...workerSelection(row),
 });
 
-export function matchesPlacement(row: Dispatch, member: RunEntry, parent: RunEntry) {
-  return (
-    validWorkerSelection(row) &&
-    sameWorkerSelection(row, recordedSelection(member)) &&
-    (row.repo === undefined || !parent.coordinatorOrigin)
-  );
+export function matchesPlacement(row: Dispatch, member: RunEntry) {
+  return validWorkerSelection(row) && sameWorkerSelection(row, recordedSelection(member));
 }
 
 export async function recoverChild(
@@ -65,7 +61,7 @@ export async function recoverChild(
     member.account !== parent.account ||
     member.spaceId !== parent.spaceId ||
     member.engineId !== task.engine ||
-    !matchesPlacement(row, member, parent) ||
+    !matchesPlacement(row, member) ||
     (task.model && member.modelId !== task.model)
   )
     return;

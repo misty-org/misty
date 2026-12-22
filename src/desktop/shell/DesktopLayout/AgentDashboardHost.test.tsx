@@ -18,7 +18,6 @@ const state = vi.hoisted(() => ({
   read: vi.fn(),
   control: vi.fn(),
   mode: vi.fn(),
-  threads: vi.fn(),
   suspend: vi.fn(),
   reveal: vi.fn(),
 }));
@@ -28,7 +27,6 @@ vi.mock("@/features/agents", () => ({
 }));
 vi.mock("@/features/spaces", () => ({
   useWindowSpace: () => ({ id: "space" }),
-  useDashboardThreads: state.threads,
 }));
 vi.mock("@/features/app-windows", () => ({
   setBrowserWebviewsSuspended: state.suspend,
@@ -39,7 +37,6 @@ vi.mock("./shell_modes", () => ({
   navigationKey: (...args: string[]) => args.join("-"),
   globalScopeKey: (a: string, p: string, w: string) => [a, p, w, state.identity.spaceId].join("-"),
   globalPagePath: (page: string) => state.identity.spaceId + "/" + page,
-  localPagePath: (space: string, page: string) => space + "/" + page,
   useNavigationOwner: () => ({ account: state.account, profile: "profile", windowId: "window" }),
 }));
 vi.mock("./use_shell_navigation", () => ({ revealDestination: state.reveal }));
@@ -91,22 +88,6 @@ beforeEach(() => {
     { ...shell, id: "other", label: "Private", agent: null },
     { ...shell, id: "unknown", label: "Inactive", state: "unknown" },
   ]);
-  state.threads.mockImplementation(
-    (_account: string, _space: string, reveal: (r: string) => void) => ({
-      cards: [
-        {
-          id: "thread",
-          source: "thread",
-          title: "Build",
-          detail: "Pending",
-          agent: "Codex",
-          lane: "attention",
-          onOpen: () => reveal("space/agent/thread"),
-        },
-      ],
-      loading: false,
-    }),
-  );
   window.addEventListener("keydown", runtime, true);
 });
 afterEach(() => {
@@ -118,11 +99,9 @@ afterEach(() => {
 it("opens on the customized key without a status item, filters scoped sessions and closes in the field", async () => {
   render(fixture("workbench", true));
   expect(state.read).not.toHaveBeenCalled();
-  expect(state.threads).not.toHaveBeenCalled();
   expect(fireEvent.keyDown(document.body, key)).toBe(false);
   await screen.findByText("Review");
   expect(state.read).toHaveBeenCalledExactlyOnceWith("account-profile-window-space");
-  expect(state.threads).toHaveBeenCalledWith("account", "space", expect.any(Function));
   expect(screen.queryByText("Private")).toBeNull();
   expect(screen.queryByText("Inactive")).toBeNull();
   const field = screen.getByLabelText("Find agent sessions");
@@ -137,7 +116,7 @@ it("opens on the customized key without a status item, filters scoped sessions a
   expect(state.control).not.toHaveBeenCalled();
 });
 
-it("rechecks the precise shell before revealing and opens an existing thread by its route", async () => {
+it("rechecks the precise shell before revealing", async () => {
   render(fixture());
   fireEvent.click(screen.getByText("Review agents"));
   fireEvent.click(await screen.findByText("Review"));
@@ -151,12 +130,7 @@ it("rechecks the precise shell before revealing and opens an existing thread by 
     expect(sessionDestination).toHaveBeenCalledExactlyOnceWith("account-profile-window-space", shell),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
-  act(() => {
-    expect(invokeShortcutCommand("dashboard.toggle")).toBe(true);
-  });
-  fireEvent.click(await screen.findByText("Build"));
-  expect(state.reveal).toHaveBeenLastCalledWith("space/agent/thread", expect.any(Function));
-  expect(state.control).toHaveBeenCalledOnce();
+  expect(state.reveal).toHaveBeenLastCalledWith("/work?workspace=task", expect.any(Function));
 });
 
 it("drops pending shell navigation after a switch and clears an open dashboard on sign-out", async () => {
@@ -187,5 +161,4 @@ it("stays available across social views and disables controls with incomplete Sp
   expect(invokeShortcutCommand("dashboard.toggle")).toBe(false);
   fireEvent.click(screen.getByText("Review agents"));
   expect(state.read).not.toHaveBeenCalled();
-  expect(state.threads).not.toHaveBeenCalled();
 });

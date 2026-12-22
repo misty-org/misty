@@ -1,24 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useAuth } from "@/features/account";
 import { create } from "zustand";
-import { useThreadStore } from "@/features/agents";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces";
 import { invoke } from "@/native/invoke";
 import { useMessageNotices } from "@/shared/lib/message_notices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
-export type AgentAttention = { count: number; waiting: boolean };
-
-export type PlaceMark = {
-  count: number;
-  state?: "waiting" | "results";
-};
-
-function placeState(attention: AgentAttention | undefined): PlaceMark["state"] {
-  if (!attention?.count) return undefined;
-  return attention.waiting ? "waiting" : "results";
-}
+export type PlaceMark = { count: number };
 
 export const useSpaceMentions = create<{ bySpace: Record<string, number> }>(() => ({
   bySpace: {},
@@ -66,42 +55,19 @@ export function useSpaceMentionCounting(): void {
   }, [user?.id]);
 }
 
-function useAgentAttentionBySpace(): Map<string, AgentAttention> {
-  const channels = useThreadStore((state) => state.channels);
-  return useMemo(() => {
-    const bySpace = new Map<string, AgentAttention>();
-    for (const channel of Object.values(channels)) {
-      const unread = channel.threads.filter((thread) => thread.last_seq > thread.read_seq).length;
-      if (!unread) continue;
-      const held = bySpace.get(channel.place.spaceId) ?? { count: 0, waiting: false };
-      held.count += unread;
-      bySpace.set(channel.place.spaceId, held);
-    }
-    return bySpace;
-  }, [channels]);
-}
-
 export function useAttentionCounts(): {
   bySpace: Map<string, PlaceMark>;
   total: number;
 } {
   const invitations = useSpacesStore((state) => state.invitations.length);
   const mentions = useSpaceMentions((state) => state.bySpace);
-  const agents = useAgentAttentionBySpace();
   const bySpace = new Map<string, PlaceMark>();
-  const ids = new Set([...agents.keys(), ...Object.keys(mentions)]);
-  let agentThreads = 0;
-  let mentionTotal = 0;
-  for (const id of ids) {
-    const attention = agents.get(id);
-    agentThreads += attention?.count ?? 0;
-    mentionTotal += mentions[id] ?? 0;
-    bySpace.set(id, { count: mentions[id] ?? 0, state: placeState(attention) });
+  let total = invitations;
+  for (const [id, count] of Object.entries(mentions)) {
+    total += count;
+    bySpace.set(id, { count });
   }
-  return {
-    bySpace,
-    total: agentThreads + mentionTotal + invitations,
-  };
+  return { bySpace, total };
 }
 
 export function useAppBadge(): void {

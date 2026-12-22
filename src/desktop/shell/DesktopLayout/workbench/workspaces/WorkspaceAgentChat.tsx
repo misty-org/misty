@@ -4,8 +4,6 @@ import {
   Button,
   ChannelHeader,
   ComposerDock,
-  MenuRadioGroup,
-  MenuRadioItem,
   Text,
   devicePlatform,
   type ActionBarItem,
@@ -22,8 +20,8 @@ import {
 } from "@/features/agents";
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import { useSlashCommandMenu } from "@/features/agents/conversations/composer/controls/use_slash_command_menu";
 import { useWorkComposerControls } from "./use_work_composer_controls";
-import { engineIcon } from "./workspace_engine_icon";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useVerifiedFolder } from "./workspace_folder";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
@@ -62,32 +60,6 @@ function localPlatformInfo(): { platform: ReturnType<typeof devicePlatform>; lab
   return { platform: devicePlatform("linux"), label: "Linux" };
 }
 
-function EngineRadioList({
-  value,
-  options,
-  onChange,
-}: {
-  value: TerminalAgentId;
-  options: readonly { value: TerminalAgentId; label: string }[];
-  onChange(next: TerminalAgentId): void;
-}) {
-  return (
-    <MenuRadioGroup
-      value={value}
-      onValueChange={(next: string) => onChange(next as TerminalAgentId)}
-    >
-      {options.map((option) => (
-        <MenuRadioItem
-          key={option.value}
-          value={option.value}
-          icon={engineIcon(option.value)}
-          label={option.label}
-        />
-      ))}
-    </MenuRadioGroup>
-  );
-}
-
 export function WorkspaceAgentChat({
   tabs,
   textareaRef,
@@ -117,6 +89,14 @@ export function WorkspaceAgentChat({
   const activeOption = engineOptions.find((option) => option.value === selectedEngine);
   const activeEngine = activeOption?.value;
   const activeEngineLabel = activeOption?.label;
+  const slashMenu = useSlashCommandMenu({
+    value: prompt,
+    onChange: setPrompt,
+    textareaRef,
+    engine: activeEngine,
+    folder: folder?.path ?? "",
+    disabled: !selectedEngine,
+  });
 
   const conversationId = workspaceChatId(entry.id);
   const sideShown = useSidePanel(sidePanelShown);
@@ -207,7 +187,6 @@ export function WorkspaceAgentChat({
   return (
     <AgentWorkspaceFrame
       agent={agentProfile}
-      conversations={[]}
       conversationId={conversationId}
       channelId={conversationId}
       channelName={entry.name}
@@ -268,6 +247,8 @@ export function WorkspaceAgentChat({
               value={prompt}
               onChange={setPrompt}
               textareaRef={textareaRef}
+              onKeyDown={slashMenu.onKeyDown}
+              popup={slashMenu.popup}
               onSubmit={() => void submitPrompt()}
               busy={launching || busy || verifiedBusy}
               sendBlocked={!folder?.path || !activeEngine || Boolean(launcher.loading)}

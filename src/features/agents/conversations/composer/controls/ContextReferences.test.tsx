@@ -1,42 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
 import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
-import { linkedThreadFor, linkedThreadLink } from "@/shared/lib/linked_thread_route";
-import {
-  composerContextRecords,
-  encodeContextFragment,
-  matchesContextFragment,
-  CONTEXT_MIME,
-  withoutReference,
-} from "./context_references";
+import { composerContextRecords, encodeContextFragment, CONTEXT_MIME } from "./context_references";
 
 afterEach(cleanup);
-it("round trips only complete, displayed references and removes the requested occurrence", async () => {
-  const target = await linkedThreadFor("me", { spaceId: "s", channelId: "c", threadId: "a" });
-  const text =
-    "Check Thread “Release” (" +
-    linkedThreadLink(target) +
-    ") with model:codex/gpt-5 Project “Project” (APP) https://github.com/org/repo/pull/42 @src/app.ts and model:codex/gpt-5";
-  const records = composerContextRecords(text);
-  expect(records.map((item) => item.kind)).toEqual([
-    "thread",
-    "model",
-    "project",
-    "pull",
-    "mention",
-    "model",
-  ]);
-  expect(records[1].contextId).toBe(records[5].contextId);
-  const expected = withoutReference(text, records[1]);
-  expect(expected).toContain("with Project");
-  expect(expected.endsWith("model:codex/gpt-5")).toBe(true);
-  const raw = encodeContextFragment(text, "scope")!;
-  expect(matchesContextFragment(raw, text, "scope")).toBe(true);
-  expect(matchesContextFragment(raw, text, "changed")).toBe(false);
-  expect(matchesContextFragment(raw, text.replace("Release", "Edited"), "scope")).toBe(false);
-  expect(matchesContextFragment(raw.replace("Release", "Hidden"), text, "scope")).toBe(false);
-  expect(matchesContextFragment("x".repeat(65537), text, "scope")).toBe(false);
-});
 it("never attaches metadata for credentials, hidden content, path traversal, or credentialed URLs", () => {
   expect(encodeContextFragment("api_key=FAKE model:codex/one", "scope")).toBeNull();
   expect(

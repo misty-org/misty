@@ -27,9 +27,8 @@ import {
   useMemberAvatarUrls,
   useMemberOutlines,
 } from "./ChatDisplay";
-import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
+import { ChatAvatar } from "./ChatAvatar";
 import { Span } from "./ChatMessageParts";
-import { isAgentAuthoredMessage } from "./message_text";
 import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
@@ -156,13 +155,9 @@ export function ChatThreadColumn({
       area.setSelectionRange(area.value.length, area.value.length);
     });
   const entry = (message: SpaceMessage, grouped: boolean): ReactNode => {
-    const agent = isAgentAuthoredMessage(message);
     const outgoing = isOutgoingConversationMessage(
       {
-        role:
-          agent || message.sender_kind === "agent" || Boolean(message.sender_agent_id)
-            ? "agent"
-            : "human",
+        role: "human",
         userId: message.sender_user_id,
       },
       viewerUserId,
@@ -176,24 +171,16 @@ export function ChatThreadColumn({
         data-message-id={message.id}
         data-delivery={message.local_delivery_state}
         name={message.sender_name}
-        color={agent ? undefined : memberColors?.get(message.sender_user_id)}
+        color={memberColors?.get(message.sender_user_id)}
         grouped={grouped}
         avatar={
-          agent ? (
-            <ChatAgentAvatar
-              agentId={message.sender_agent_id}
-              name={message.sender_name}
-              size="lg"
-            />
-          ) : (
-            <ChatAvatar
-              id={message.sender_user_id || message.sender_name}
-              name={message.sender_name}
-              src={avatarUrl || undefined}
-              size="lg"
-              outline={memberOutlineFor(outlines, message)}
-            />
-          )
+          <ChatAvatar
+            id={message.sender_user_id || message.sender_name}
+            name={message.sender_name}
+            src={avatarUrl || undefined}
+            size="lg"
+            outline={memberOutlineFor(outlines, message)}
+          />
         }
         time={time.format(new Date(message.created_at))}
         timeFull={fullDateTime.format(new Date(message.created_at))}
@@ -216,7 +203,7 @@ export function ChatThreadColumn({
       >
         <ChannelMessageText failed={failed}>
           {message.content.map((span, index) => (
-            <Span key={index} span={span} plainMentions={agent} />
+            <Span key={index} span={span} />
           ))}
         </ChannelMessageText>
       </ChannelMessage>

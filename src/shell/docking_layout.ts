@@ -60,8 +60,3 @@ const newWindowLayout = createDeviceSetting<DockingLayout>({
 newWindowLayout.subscribe((state) => {
   if (state.loaded) useDockingLayoutStore.setState({ initialLayout: state.value });
 });
-
-export function rememberDockingLayout(layout: DockingLayout) {
-  useDockingLayoutStore.setState({ initialLayout: layout });
-  newWindowLayout.getState().set(layout);
-}

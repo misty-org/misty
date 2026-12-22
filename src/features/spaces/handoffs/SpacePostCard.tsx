@@ -46,18 +46,7 @@ export function SpacePostCard(props: {
           Answered
         </Text>
       ) : (
-        <HandoffActions
-          spaceId={props.spaceId}
-          me={me}
-          handoffId={message.id}
-          text={text}
-          agentId={
-            message.content.find(
-              (span): span is Extract<typeof span, { agent_id: string }> => "agent_id" in span,
-            )?.agent_id
-          }
-          onError={props.onError}
-        />
+        <HandoffActions spaceId={props.spaceId} me={me} handoffId={message.id} text={text} />
       )}
     </Surface>
   );

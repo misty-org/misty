@@ -1,6 +1,5 @@
 import {
   Activity,
-  Archive,
   Bell,
   Cpu,
   FileDiff,
@@ -45,7 +44,6 @@ type SettingsArea =
   | "snap-shot"
   | "labs"
   | "threads"
-  | "archived"
   | "voice"
   | "shortcuts"
   | "engines"
@@ -74,7 +72,6 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   worktrees: { label: "Worktrees", icon: GitFork, group: "Workspace" },
   chat: { label: "Chat", icon: MessagesSquare, group: "Workspace" },
   threads: { label: "Threads", icon: ListTree, group: "Workspace" },
-  archived: { label: "Archived", icon: Archive, group: "Workspace" },
   agents: { label: "Agents", icon: spaceIcons.agents, group: "Automation" },
   engines: { label: "Engines", icon: Cpu, group: "Automation" },
   integrations: { label: "Apps", icon: Plug, group: "Automation" },
@@ -101,7 +98,6 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "worktrees",
   "chat",
   "threads",
-  "archived",
   "agents",
   "engines",
   "integrations",
@@ -172,7 +168,6 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("snap-shot", "snap-shot", undefined),
   section("labs", "labs", undefined, { also: ["beta"] }),
   section("threads", "threads", undefined),
-  section("archived", "archived", undefined, resource),
   section("voice", "voice-audio", "Audio"),
   section("voice", "voice-transcription", "Transcription"),
   section("voice", "voice-video", "Video"),

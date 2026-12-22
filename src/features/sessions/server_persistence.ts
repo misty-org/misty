@@ -1,7 +1,6 @@
 import { apiRequest } from "@/api/client/request";
 import type { BotsPersistence, SessionsPersistence } from "./persistence_port";
-import type { BotRecord } from "./bot_identity";
-import { classifySessionStatus, type AgentSession } from "./types";
+import { classifySessionStatus } from "./types";
 
 interface ServerOwnerBot {
   id: string;

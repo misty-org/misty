@@ -13,7 +13,6 @@ import { modeTerminalKey, terminalPanes, useTerminalStore } from "./terminal_sto
 import { useTerminalSurface } from "./terminal_surface";
 import { useTerminalLive } from "./terminal_live";
 import { terminalAPI } from "./terminal_api";
-import { openQuickTerminal } from "./mode_launch";
 
 type List = { commands: readonly Entry[]; recent?: string };
 export interface CommandOwner {
@@ -62,44 +61,6 @@ function ownerMatches(scope: string, generation: number) {
       JSON.stringify([account, currentProfile().id, currentWindowId(), spaceWindow().spaceId])
   );
 }
-export function commandOwner(scope: string): CommandOwner | undefined {
-  const generation = readAPISessionGeneration();
-  if (!ownerMatches(scope, generation)) return;
-  const { source, folder } = sourcePosition(scope);
-  return {
-    scope,
-    generation,
-    source,
-    folder,
-    key: JSON.stringify(["local", scope, generation, folder]),
-  };
-}
-export function isSource(owner: CommandOwner) {
-  return (
-    ownerMatches(owner.scope, owner.generation) &&
-    sourcePosition(owner.scope).source === owner.source
-  );
-}
-export function readCommands(owner: CommandOwner) {
-  return isSource(owner) ? (saved.get(owner.key) ?? none) : none;
-}
-export function updateCommands(owner: CommandOwner, list: List, entry: Entry, remove = false) {
-  if (!isSource(owner) || readCommands(owner) !== list || quickCommandIssue(entry) || !entry.id)
-    return;
-  const index = list.commands.findIndex((c) => c.id === entry.id);
-  const commands = list.commands.slice();
-  if (remove) {
-    if (index < 0 || commands[index] !== entry) return;
-    commands.splice(index, 1);
-  } else {
-    const next = Object.freeze({ id: entry.id, label: entry.label.trim(), command: entry.command });
-    if (index >= 0) commands[index] = next;
-    else commands.push(next);
-  }
-  const value = { commands, recent: remove && entry.id === list.recent ? undefined : list.recent };
-  saved.set(owner.key, value);
-  return value;
-}
 export function stagedHere(stage: StagedCommand) {
   const { owner, id, row } = stage;
   const chat = modeTerminalKey(owner.scope);
@@ -119,28 +80,6 @@ export function stagedHere(stage: StagedCommand) {
     !quickCommandIssue(row) &&
     saved.get(owner.key)?.commands.includes(row) === true
   );
-}
-export async function stageCommand(owner: CommandOwner, entry: Entry, here: () => boolean) {
-  const list = readCommands(owner);
-  let valid = true;
-  const current = () =>
-    valid &&
-    here() &&
-    isSource(owner) &&
-    readCommands(owner) === list &&
-    list.commands.includes(entry) &&
-    !quickCommandIssue(entry);
-  if (!current()) return;
-  // Moving away and returning during startup cannot revive this review.
-  const unlisten = useTerminalStore.subscribe(() => {
-    if (!isSource(owner)) valid = false;
-  });
-  const id = await openQuickTerminal(owner.scope, current).finally(unlisten);
-  if (!id || !here() || saved.get(owner.key) !== list) return;
-  const stage = { owner, id, row: entry };
-  if (!stagedHere(stage)) return;
-  saved.set(owner.key, { ...list, recent: entry.id });
-  return stage;
 }
 
 export async function checkFreshTab(stage: StagedCommand) {

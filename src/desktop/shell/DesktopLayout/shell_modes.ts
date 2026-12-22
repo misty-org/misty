@@ -1,4 +1,3 @@
-import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import {
   desktopPageFromRoute,
@@ -54,38 +53,17 @@ export function globalPagePath(page: DesktopPage) {
   return `/${page}`;
 }
 
-export function localPagePath(spaceId: string | null, page: DesktopPage) {
-  return spaceId ? `/spaces/${encodeURIComponent(spaceId)}/${page}` : globalPagePath(page);
-}
-
 export function isLibraryRoute(route: string): boolean {
   const path = route.split(/[?#]/)[0]!;
-  return (
-    path === "/library" ||
-    /^\/spaces\/[^/]+\/(?:artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(path)
-  );
-}
-
-export function isChatRoute(route: string): boolean {
-  const [path = "", rawQuery = ""] = route.split(/[?#]/);
-  const query = new URLSearchParams(rawQuery);
-  if (query.get("work") === "1" || query.has("thread")) return false;
-  return (
-    path === "/chats" ||
-    path.startsWith("/chats/") ||
-    /^\/spaces\/[^/]+\/(?:social|chat|voice)(?:\/|$)/.test(path)
-  );
+  return /^\/spaces\/[^/]+\/(?:artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(path);
 }
 
 export function dedicatedMode(route: string): ShellMode | null {
-  if (agentDraftRoute(route)) return "workbench";
   const page = desktopPageFromRoute(route);
   if (
     page === "workbench" ||
-    page === "agent-threads" ||
     page === "plugins" ||
     page === "skills" ||
-    page === "automations" ||
     page === "agent-tasks" ||
     page === "hub" ||
     page === "browser" ||
@@ -98,7 +76,6 @@ export function dedicatedMode(route: string): ShellMode | null {
   if (
     path === "/chats" ||
     path.startsWith("/chats/") ||
-    path === "/library" ||
     /^\/spaces\/[^/]+\/(?:social|chat|voice|artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(
       path,
     )

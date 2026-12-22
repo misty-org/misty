@@ -14,10 +14,9 @@ vi.mock("@/features/agents/grants/local_site_grants", () => ({
 vi.mock("@/features/agents/personal/agent_account", () => ({
   startTellingNativeTheAccount: vi.fn(),
 }));
-vi.mock("@/features/agents/personal/personal_agents_store", async () => {
-  const { create } = await import("zustand");
-  return { usePersonalAgentsStore: create(() => ({ agents: [{ id: "a1", name: "Scout" }] })) };
-});
+vi.mock("@/shared/lib/live_agents_port", () => ({
+  liveAgentName: (id: string) => (id === "a1" ? "Scout" : ""),
+}));
 
 const { useActionQuestions } = await import("./action_questions");
 const { AgentActionQuestions } = await import("./AgentActionQuestions");

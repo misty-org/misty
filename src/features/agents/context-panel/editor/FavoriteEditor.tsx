@@ -1,6 +1,4 @@
-// T3 Code editorPreferences.ts, OpenInPicker.tsx and OpenInPickerShortcut.ts,
-// 3230a8a3 (MIT © 2026 T3 Tools Inc.). Scope the preference to this profile,
-// revalidate the approved local Git checkout and require explicit review.
+// Scope the preference to this profile, recheck the approved local Git checkout and ask before opening.
 import { useLayoutEffect, useRef, useState } from "react";
 import { FavoriteEditorDialog } from "@misty/ui";
 import {

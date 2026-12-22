@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Plus, Users } from "lucide-react";
 import {
   Button,
@@ -14,35 +14,39 @@ import {
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
 
-import { conversationPath, spacesAPI, useSpacesStore } from "@/features/spaces";
 import {
-  directName,
-  SocialFace,
-  refreshDirectory,
-  StartGroup,
-  useAccountDirectory,
-  type SocialPerson,
-} from "@/features/spaces/messages";
+  channelAudience,
+  ChannelRowMenu,
+  conversationName,
+  conversationPath,
+  spacesAPI,
+  useSpaceConversations,
+  useSpacesStore,
+  type SpaceConversation,
+} from "@/features/spaces";
+import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
+import { directConversations } from "./direct_conversations";
+import type { ChatPerson } from "./PersonFace";
+import { SidebarDirectChannel } from "./SidebarDirectChannel";
+import { StartGroup } from "./StartGroup";
 
 import { SpaceSidebarLayout } from "./SpaceSidebarLayout";
 
-import { chatSectionClass, faceSlotClass, sidebarMarkSlotClass } from "./styles";
-import { directMessagePath } from "./use_start_conversation";
+import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 
 export function DirectMessagesSidebar({
   spaceId,
   open,
   route,
-  windowKey,
 }: {
   spaceId: string | null;
   open(path: string): void;
   route: string;
-  windowKey?: () => string;
 }) {
   const { user } = useAuth();
   const me = user?.id ?? "";
-  const { conversations, owner, error } = useAccountDirectory(me);
+  const { conversations, error, retry } = useSpaceConversations(spaceId ?? "");
+  const notices = useMessageNotices((state) => state.value);
   const membersBySpace = useSpacesStore((s) => s.membersBySpace);
   const loadMembers = useSpacesStore((s) => s.loadMembers);
   const [expanded, setExpanded] = useState({ direct: true, group: true });
@@ -54,9 +58,9 @@ export function DirectMessagesSidebar({
     }
   }, [loadMembers, membersBySpace, spaceId]);
 
-  const people = useMemo<SocialPerson[]>(() => {
+  const people = useMemo<ChatPerson[]>(() => {
     if (!spaceId) return [];
-    const byId = new Map<string, SocialPerson>();
+    const byId = new Map<string, ChatPerson>();
     const sourceMembers = membersBySpace[spaceId] ?? [];
     for (const member of sourceMembers) {
       if (!member.user_id || member.user_id === me || byId.has(member.user_id)) continue;
@@ -95,28 +99,74 @@ export function DirectMessagesSidebar({
     }
   };
 
-  const visible = conversations ?? [];
+  const direct = useMemo(() => directConversations(conversations), [conversations]);
+  const openId = new URLSearchParams(route.split("?")[1] ?? "").get("conversation");
   const sections = (["direct", "group"] as const).map((kind) => ({
     kind,
-    items: visible.filter((dm) => dm.kind === kind),
+    items: direct.filter((dm) => channelAudience(dm) === kind),
   }));
+
+  const row = (dm: SpaceConversation) => {
+    if (!spaceId) return null;
+    const muted = noticesMuted(notices, spaceId, dm.id);
+    const here = openId === dm.id;
+    const onOpen = () => open(conversationPath(spaceId, dm));
+    const menu = (content: ReactNode) => (
+      <ChannelRowMenu
+        spaceId={spaceId}
+        conversation={dm}
+        onDeleted={() => (here ? open("/chats") : undefined)}
+      >
+        {content}
+      </ChannelRowMenu>
+    );
+    if (channelAudience(dm) === "direct")
+      return (
+        <SidebarDirectChannel
+          key={dm.id}
+          spaceId={spaceId}
+          conversation={dm}
+          me={me}
+          here={here}
+          muted={muted}
+          menu={menu}
+          onOpen={onOpen}
+        />
+      );
+    const unread = muted ? 0 : (dm.unread_count ?? 0);
+    return (
+      <Fragment key={dm.id}>
+        {menu(
+          <NavRow current={here} muted={muted} className="gap-(--ui-row-gap)" onClick={onOpen}>
+            <span className={sidebarMarkSlotClass}>
+              <Users aria-hidden="true" />
+            </span>
+            <NavRowLabel bright={unread > 0 || here} className="min-w-0 flex-1">
+              {conversationName(dm, me)}
+            </NavRowLabel>
+            <CountMark count={unread} label={unread + " unread"} />
+          </NavRow>,
+        )}
+      </Fragment>
+    );
+  };
 
   return (
     <SpaceSidebarLayout heading={null} conversationLabel="Direct messages" places={null}>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {error ? (
+          {error && !conversations.length ? (
             <ErrorState
               inline
               title="Messages couldn't load"
-              action={{ label: "Try again", onClick: () => void refreshDirectory() }}
+              action={{ label: "Try again", onClick: retry }}
             />
           ) : (
             sections.map(({ kind, items }) => {
               if (!items.length && kind === "group") return null;
               const shown = expanded[kind];
               const label = kind === "direct" ? "Direct messages" : "Groups";
-              const unread = items.reduce((n, dm) => n + Math.max(0, dm.last_seq - dm.read_seq), 0);
+              const unread = items.reduce((n, dm) => n + (dm.unread_count ?? 0), 0);
               return (
                 <section key={kind} className={chatSectionClass} aria-label={label}>
                   <NavGroupHeading
@@ -139,7 +189,7 @@ export function DirectMessagesSidebar({
                       </IconButton>
                     </RowTools>
                   </NavGroupHeading>
-                  {shown && conversations && !items.length && (
+                  {shown && !items.length && (
                     <div className="flex flex-col items-start gap-2 px-2 py-1">
                       <Text size="meta" tone="muted" wrap>
                         {people.length
@@ -153,36 +203,7 @@ export function DirectMessagesSidebar({
                       )}
                     </div>
                   )}
-                  {shown &&
-                    items.map((dm) => {
-                      const path = directMessagePath(dm.id);
-                      const here = route.split(/[?#]/)[0] === path;
-                      const peer = dm.kind === "direct" && dm.members.find((p) => p.user_id !== me);
-                      const dmUnread = Math.max(0, dm.last_seq - dm.read_seq);
-                      return (
-                        <NavRow
-                          key={dm.id}
-                          face
-                          current={here}
-                          className="gap-(--ui-row-gap)"
-                          onClick={() => open(path)}
-                        >
-                          {peer ? (
-                            <span className={faceSlotClass}>
-                              <SocialFace person={peer} size="xs" />
-                            </span>
-                          ) : (
-                            <span className={sidebarMarkSlotClass}>
-                              <Users />
-                            </span>
-                          )}
-                          <NavRowLabel bright={dmUnread > 0 || here} className="min-w-0 flex-1">
-                            {directName(dm, me)}
-                          </NavRowLabel>
-                          <CountMark count={dmUnread} label={dmUnread + " unread"} />
-                        </NavRow>
-                      );
-                    })}
+                  {shown && items.map(row)}
                 </section>
               );
             })
@@ -190,7 +211,7 @@ export function DirectMessagesSidebar({
         </div>
         {creating && (
           <StartGroup
-            key={owner}
+            key={spaceId}
             people={people}
             busy={busy}
             close={() => setCreating(false)}

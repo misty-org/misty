@@ -90,10 +90,6 @@ export function withSkinTone(emoji: ChatEmoji, tone: number): string {
   return (tone > 0 && emoji.skins?.[tone - 1]?.surrogates) || emoji.surrogates;
 }
 
-export function allNames(emoji: ChatEmoji): string {
-  return emoji.names.map((name) => `:${name}:`).join(" ");
-}
-
 function matchRank(emoji: ChatEmoji, query: string): number | undefined {
   const ranks: (number | undefined)[] = emoji.names.map((name) =>
     name === query

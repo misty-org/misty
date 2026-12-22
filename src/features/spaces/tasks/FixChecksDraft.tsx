@@ -9,7 +9,7 @@ import {
   readAPISessionGeneration,
 } from "@/api/client/session";
 import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
-import { ReviewAgentDraft } from "./ReviewAgentDraft";
+import { WorkDraftDialog } from "./WorkDraftDialog";
 import { buildFixBrokenChecksPrompt, checkFixTarget } from "./check_fix_prompt";
 
 type Props = {
@@ -106,7 +106,7 @@ function ScopedAction({
         Draft check fix
       </Button>
       {open && (
-        <ReviewAgentDraft
+        <WorkDraftDialog
           title={"Draft a fix for checks on #" + target.number}
           spaceId={spaceId}
           prompt={buildFixBrokenChecksPrompt(target)}

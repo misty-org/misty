@@ -14,11 +14,6 @@ let wasm = wasmLocation;
 const quickjs = () =>
   (engine ??= newQuickJSWASMModuleFromVariant(newVariant(releaseVariant, { wasmLocation: wasm })));
 
-export function setSandboxWasm(location: string) {
-  wasm = location;
-  engine = undefined;
-}
-
 interface SandboxLimits {
   deadline: number;
   memoryBytes?: number;
@@ -163,4 +158,9 @@ function failed(
           .filter(Boolean)
           .join("\n");
   return { ok: false, error: text.slice(0, 2_000), logs };
+}
+
+export function setSandboxWasm(location: string) {
+  wasm = location;
+  engine = undefined;
 }

@@ -65,8 +65,6 @@ export function useNewLibraryDocument(options: {
       size: 0,
       current_version: 1,
       version_count: 1,
-      agent_id: "",
-      thread_id: "",
       path: "",
       created_by: "",
       updated_by: "",

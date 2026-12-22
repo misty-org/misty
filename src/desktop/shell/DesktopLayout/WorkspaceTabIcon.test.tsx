@@ -1,19 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const world = vi.hoisted(() => ({
-  agents: [] as { id: string; name: string; enabled: boolean; engine?: string }[],
-  selected: "",
-}));
-
-vi.mock("@/features/agents", () => ({
-  AgentAvatar: ({ agent }: { agent?: { name: string } }) => (
-    <i data-icon="agent">{agent?.name ?? "none"}</i>
-  ),
-  defaultAgentOf: (agents: { id: string }[]) => agents[0],
-  usePersonalAgentsStore: (select: (state: Record<string, unknown>) => unknown) =>
-    select({ agents: world.agents, selected: { global: world.selected } }),
-}));
+import { afterEach, describe, expect, it } from "vitest";
 
 const { WorkspaceTabIcon } = await import("./WorkspaceTabIcon");
 
@@ -28,13 +14,6 @@ function icon(surfaceId: string, route: string, placeholder = false) {
   };
 }
 
-beforeEach(() => {
-  world.agents = [
-    { id: "plain", name: "Plain", enabled: true },
-    { id: "coder", name: "Coder", enabled: true, engine: "claude" },
-  ];
-  world.selected = "";
-});
 afterEach(cleanup);
 
 describe("a tab's icon", () => {
@@ -48,22 +27,11 @@ describe("a tab's icon", () => {
     expect(empty.container.textContent).toBe("");
   });
 
-  it("wears the face of the tab's agent, or the agent a new chat would use", () => {
-    expect(icon("agents", "/agents?agent=plain").text).toBe("Plain");
-    cleanup();
-    expect(icon("agents", "/agents").text).toBe("Coder");
-    cleanup();
-    world.selected = "plain";
-    expect(icon("agents", "/agents").text).toBe("Plain");
+  it("wears the agents glyph for an agent page", () => {
+    expect(icon("agents", "/agents?agent=plain").kind).toBe("glyph");
   });
 
-  it("wears an agent page's own glyph, or none for a page with no subject", () => {
-    expect(icon("agents", "/agents?view=memory").kind).toBe("glyph");
-    cleanup();
-    expect(icon("agents", "/agents?view=hub").kind).toBeUndefined();
-  });
-
-  it("wears a Space page's glyph, ", () => {
+  it("wears a Space page's glyph", () => {
     for (const route of [
       "/spaces",
       "/spaces/team/voice/v1",

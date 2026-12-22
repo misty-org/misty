@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
-import {
-  groupProgress,
-  stepMeta,
-  stepsOf,
-  toolLabel,
-  withAnswer,
-  withToolEvent,
-} from "./progress_timeline";
+import { groupProgress, stepMeta, stepsOf, toolLabel, withToolEvent } from "./progress_timeline";
 
 describe("progress timeline", () => {
   it("keeps what a step acted on once its output arrives", () => {
@@ -96,59 +89,6 @@ describe("progress timeline", () => {
         error: undefined,
       },
     ]);
-  });
-
-  it("shows a text answer once when the run wraps up with the same answer", () => {
-    const answer = "The capital of France is Paris.";
-    let message: { content: string; progress?: AiProgressItem[] } = { content: "" };
-    message = withToolEvent(message, {
-      id: "1",
-      type: "tool.started",
-      toolCallId: "a",
-      toolName: "web_search",
-    });
-    message = withToolEvent(message, {
-      id: "2",
-      type: "tool.completed",
-      toolCallId: "a",
-      toolName: "web_search",
-    });
-    message = withAnswer(message, answer);
-    message = withToolEvent(message, {
-      id: "3",
-      type: "tool.started",
-      toolCallId: "f",
-      toolName: "agent_finish",
-    });
-    message = withToolEvent(message, {
-      id: "4",
-      type: "tool.completed",
-      toolCallId: "f",
-      toolName: "agent_finish",
-    });
-    expect(message.content).toBe("");
-    message = withAnswer(message, answer);
-    expect(message.content).toBe(answer);
-    const groups = groupProgress(message.progress ?? []);
-    expect(groups.map((group) => group.type)).toEqual(["tools"]);
-    expect(groups.some((group) => group.type === "note" && group.text === answer)).toBe(false);
-  });
-
-  it("drops the note for a partial answer and keeps notes the answer does not repeat", () => {
-    const progress: AiProgressItem[] = [
-      { type: "note", text: "Found two of three." },
-      { type: "tool", id: "f", name: "agent_finish", state: "completed" },
-    ];
-    expect(
-      withAnswer({ progress }, "Found two of three.\n\nStill incomplete:\n- Third: no source")
-        .progress,
-    ).toEqual([progress[1]]);
-    expect(withAnswer({ progress }, "A different summary.").progress).toEqual(progress);
-    const narrated: AiProgressItem[] = [
-      { type: "note", text: "Let me check." },
-      { type: "tool", id: "a", name: "web_search", state: "completed" },
-    ];
-    expect(withAnswer({ progress: narrated }, "Let me check.").progress).toEqual(narrated);
   });
 
   it("turns text before a tool into a note and tracks the tool", () => {

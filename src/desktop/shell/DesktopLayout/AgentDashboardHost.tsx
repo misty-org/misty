@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { AgentDashboard, notify, type DashboardAgent, type ResourceSession } from "@misty/ui";
 import { controlResourceSession, readResourceSessions } from "@/features/agents";
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@/features/app-windows";
-import { useDashboardThreads, useWindowSpace } from "@/features/spaces";
+import { useWindowSpace } from "@/features/spaces";
 import { claimShortcuts, shortcutBindingMatches, useShortcutHandler } from "@/features/shortcuts";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -38,41 +38,18 @@ function DesktopDashboard({ children }: { children: ReactNode }) {
   return (
     <AgentDashboardContext.Provider value={enabled ? { show, open } : undefined}>
       {children}
-      {open && (
-        <OpenDashboard
-          key={scope}
-          scope={scope}
-          account={account}
-          spaceId={spaceId}
-          close={close}
-        />
-      )}
+      {open && <OpenDashboard key={scope} scope={scope} close={close} />}
     </AgentDashboardContext.Provider>
   );
 }
 
-function OpenDashboard({
-  scope,
-  account,
-  spaceId,
-  close,
-}: {
-  scope: string;
-  account: string;
-  spaceId: string | null;
-  close(): void;
-}) {
+function OpenDashboard({ scope, close }: { scope: string; close(): void }) {
   const active = useRef(false);
   const openView = useBottomBarOpen();
   const [waiting, setWaiting] = useState(false);
   const [sessions, setSessions] = useState<ResourceSession[]>();
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
-  const threads = useDashboardThreads(account, spaceId, (route) => {
-    if (!active.current) return;
-    close();
-    revealDestination(route, openView);
-  });
   useLayoutEffect(() => {
     active.current = true;
     setBrowserWebviewsSuspended(true, "agent-dashboard");
@@ -134,7 +111,7 @@ function OpenDashboard({
     }
   }
 
-  const cards: DashboardAgent[] = [...threads.cards];
+  const cards: DashboardAgent[] = [];
   for (const session of sessions ?? []) {
     if (!session.agent || session.state === "unknown") continue;
     cards.push({
@@ -184,22 +161,10 @@ function OpenDashboard({
     <AgentDashboard
       shortcutRef={shortcutRef}
       cards={cards}
-      busy={!sessions || threads.loading}
+      busy={!sessions}
       blocked={waiting}
-      failed={
-        failed && threads.failed
-          ? "Session status is unavailable."
-          : failed
-            ? "Terminal status is unavailable."
-            : threads.failed
-              ? "Thread status is unavailable."
-              : undefined
-      }
-      onRefresh={() => {
-        setRevision((value) => value + 1);
-        threads.reload();
-      }}
-      onMore={threads.more}
+      failed={failed ? "Terminal status is unavailable." : undefined}
+      onRefresh={() => setRevision((value) => value + 1)}
       onClose={close}
     />
   );

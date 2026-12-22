@@ -27,7 +27,7 @@ import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useCheckoutHistory } from "@/shared/lib/use_checkout_history";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { ForgeUserAvatar, forgeKindFromUrl, relativeTime } from "./ForgeVisuals";
-import { ReviewAgentDraft } from "./ReviewAgentDraft";
+import { WorkDraftDialog } from "./WorkDraftDialog";
 import { explainCommitPrompt, openRemoteCommit } from "./commit_actions";
 import { commitCompareKey, createCommitCompareReads } from "./git_history_commit_compare";
 import { useDiffDisplay } from "@/features/settings/diff_display";
@@ -323,7 +323,7 @@ function CheckoutCommits({
         </SplitPanes>
       )}
       {explain && spaceId && (
-        <ReviewAgentDraft
+        <WorkDraftDialog
           title="Explain commit with agent"
           spaceId={spaceId}
           prompt={explain}

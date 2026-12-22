@@ -163,12 +163,6 @@ describe("Space requests", () => {
       { title: "Chat", kind: "text" },
     ],
     [
-      () => spacesAPI.createConversation("s1", "Scout", { kind: "agent", agentId: "scout" }),
-      "POST",
-      "/spaces/s1/conversations",
-      { title: "Scout", kind: "agent", agent_id: "scout" },
-    ],
-    [
       () => spacesAPI.placeConversation("s1", "c1", null, "c0"),
       "PUT",
       "/spaces/s1/conversations/c1/place",

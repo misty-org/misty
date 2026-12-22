@@ -19,7 +19,3 @@ export function avatarColorClass(seed: string): string {
 }
 
 type AvatarTone = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
-
-export function avatarTone(seed: string): AvatarTone {
-  return avatarColorClass(seed).slice("bg-avatar-".length) as AvatarTone;
-}

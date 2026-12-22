@@ -21,7 +21,6 @@ import {
   spacesAPI,
   useSpacesStore,
   type Space,
-  type SpaceConversation,
 } from "@/features/spaces";
 import { openMobilePlace, useMobileNavigation } from "@/mobile/shell/mobile_navigation";
 
@@ -242,70 +241,6 @@ export function LeaveSpaceConfirmDialog({
           </Button>
           <Button variant="danger" size="lg" disabled={busy} onClick={() => void submit()}>
             Leave
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function ShareSingleChannelDialog({
-  spaceId,
-  conversation,
-  open,
-  onOpenChange,
-  onShared,
-}: {
-  spaceId: string;
-  conversation: SpaceConversation;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onShared: (conversation: SpaceConversation) => void;
-}) {
-  const [sharing, setSharing] = useState(false);
-  const [error, setError] = useState("");
-
-  const close = () => {
-    if (sharing) return;
-    setError("");
-    onOpenChange(false);
-  };
-
-  const share = async () => {
-    if (sharing) return;
-    setSharing(true);
-    setError("");
-    try {
-      const updated = await spacesAPI.shareWithSpace(spaceId, conversation.id);
-      onShared(updated);
-      onOpenChange(false);
-      notify({ message: `Shared ${updated.title} with the Space.` });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn’t share this channel. Try again.");
-    } finally {
-      setSharing(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>{`Share ${conversation.title}?`}</DialogTitle>
-        </DialogHeader>
-        <DialogBody className="grid gap-2">
-          <Text as="p" size="control" tone="muted" wrap>
-            Everyone who can see {conversation.title} will read its whole history, every thread.
-            This can’t be undone.
-          </Text>
-          <FieldError message={error || undefined} />
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" size="lg" disabled={sharing} onClick={close}>
-            Cancel
-          </Button>
-          <Button variant="primary" size="lg" disabled={sharing} onClick={() => void share()}>
-            Share with the Space
           </Button>
         </DialogFooter>
       </DialogContent>

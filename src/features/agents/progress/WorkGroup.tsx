@@ -1,5 +1,5 @@
-import { cn, OverflowFadeText, Pressable, Text } from "@misty/ui";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { cn } from "@misty/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export const REVEAL_FOLD_EVENT = "misty-reveal-fold";
 
@@ -46,60 +46,6 @@ export function Fold({
       <div className="min-h-0 overflow-hidden" hidden={!open && shut}>
         {children}
       </div>
-    </div>
-  );
-}
-
-export function Chevron({ open = false }: { open?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "mx-0.5 size-2 shrink-0 border-r-[1.5px] border-b-[1.5px] border-current",
-        "transition-transform duration-200 motion-reduce:transition-none",
-        open ? "-translate-y-0.5 rotate-45" : "-rotate-45",
-      )}
-    />
-  );
-}
-
-export function WorkGroup({
-  summary,
-  running,
-  openAtStart,
-  autoOpen = true,
-  shimmer = running,
-  children,
-}: {
-  summary: ReactNode;
-  running: boolean;
-  openAtStart?: boolean;
-  autoOpen?: boolean;
-  shimmer?: boolean;
-  children: ReactNode;
-}) {
-  const [chosen, setChosen] = useState<boolean>();
-  const open = chosen ?? (openAtStart || (autoOpen && running));
-  const listId = useId();
-  return (
-    <div data-open={open || undefined}>
-      <Text bare tone="muted">
-        <Pressable
-          wash="text"
-          className="inline-flex max-w-full items-center gap-1.5 py-1.5 pr-2 pl-px text-meta leading-5"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setChosen(!open)}
-        >
-          <OverflowFadeText className={shimmer ? "misty-shimmer" : undefined} aria-live="polite">
-            {summary}
-          </OverflowFadeText>
-          <Chevron open={open} />
-        </Pressable>
-      </Text>
-      <Fold id={listId} open={open} onReveal={() => setChosen(true)}>
-        {children}
-      </Fold>
     </div>
   );
 }

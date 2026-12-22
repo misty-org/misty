@@ -40,30 +40,6 @@ export function createSpaceChatAPI(request: SpaceRequest) {
           client_nonce: clientNonce,
         }),
       }),
-    agentReply: (
-      spaceId: string,
-      conversationId: string,
-      reply: {
-        agent_id: string;
-        reply_to_message_id: string;
-        content: MessageSpan[];
-        steps: string[];
-        model: string;
-        client_nonce: string;
-      },
-      headers: Record<string, string> = {},
-    ) =>
-      request<{ message: SpaceMessage }>(
-        conversationId
-          ? `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/messages/agent-replies`
-          : `/spaces/${encodeURIComponent(spaceId)}/messages/agent-replies`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...headers },
-          signal: AbortSignal.timeout(spaceMessageSendTimeoutMs),
-          body: JSON.stringify(reply),
-        },
-      ),
     messagesAround: (spaceId: string, messageId: string, each = 1) =>
       request<{ messages: SpaceMessage[] }>(
         `/spaces/${encodeURIComponent(spaceId)}/messages/${encodeURIComponent(messageId)}/around?each=${each}`,

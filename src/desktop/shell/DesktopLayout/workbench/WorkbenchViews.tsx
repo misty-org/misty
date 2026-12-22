@@ -8,14 +8,7 @@ import {
   worktreesChanged,
 } from "./workspaces/catalog";
 import { useWorkspacesSection } from "./WorkspacesSection";
-import {
-  type DragEvent,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type DragEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { BotIcon, ConfirmDeleteDialog, IconButton, MenuItem, notify } from "@misty/ui";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
@@ -426,7 +419,6 @@ function WorkbenchList({
       <WorkSidebarList
         checklist={
           <WorkbenchOnboarding
-            slot="checklist"
             worktreeCount={trees.rows.reduce((n, r) => n + r.worktrees.length, 0)}
             onOpen={onOpen}
           />
@@ -474,12 +466,5 @@ function WorkbenchList({
 export function WorkbenchViews({ onOpen }: { onOpen: Open }) {
   const { account, profile, windowId } = useNavigationOwner();
   const scope = globalScopeKey(account, profile, windowId);
-  return (
-    <WorkbenchList
-      key={scope}
-      account={account}
-      scope={scope}
-      onOpen={onOpen}
-    />
-  );
+  return <WorkbenchList key={scope} account={account} scope={scope} onOpen={onOpen} />;
 }

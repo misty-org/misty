@@ -39,8 +39,6 @@ vi.mock("@misty/ui", async (original) => ({
     drops.pointer = { target, options };
   },
 }));
-
-import { holdDraggedFiles } from "@/shared/platform/dragged_files";
 import { FILE_DROP_AREA_ATTRIBUTE, useFileDropZone } from "./use_file_drop_zone";
 
 function Zone({
@@ -68,7 +66,6 @@ function Zone({
 
 const files = [new File(["a"], "a.txt", { type: "text/plain" })];
 const carrying = { types: ["Files"], files };
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("a place files are dropped onto", () => {
   beforeEach(() => {
@@ -126,29 +123,6 @@ describe("a place files are dropped onto", () => {
     expect(onFiles).toHaveBeenCalledWith(files);
     zone.error("Misty couldn't read b.pdf.");
     expect(onError).toHaveBeenCalledWith("Misty couldn't read b.pdf.");
-  });
-
-  it("takes files dragged out of Misty's own Files, saying which couldn't be read", async () => {
-    const onFiles = vi.fn();
-    const onError = vi.fn();
-    render(<Zone onFiles={onFiles} onError={onError} />);
-    const { options, target } = drops.pointer!;
-    expect(target.current).toBe(screen.getByTestId("zone"));
-    expect(options.hit(0, 0, { id: "nothing" })).toBeNull();
-    const token = holdDraggedFiles([
-      { name: "a.txt", read: async () => files[0]! },
-      {
-        name: "gone.txt",
-        read: async () => {
-          throw new Error("gone");
-        },
-      },
-    ]);
-    expect(options.hit(0, 0, { id: token })).toMatchObject({ id: token, box: true });
-    options.drop({ id: token });
-    await flush();
-    expect(onError).toHaveBeenCalledWith("Misty couldn't read gone.txt.");
-    expect(onFiles).toHaveBeenCalledWith([files[0]]);
   });
 
   it("lets a whole area around it take the drop and marks the area while files hover", () => {

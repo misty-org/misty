@@ -1,4 +1,4 @@
-import { canFitDockSplit, dockPaneBounds, dockPaneCloseDirection } from "./dock_geometry";
+import { canFitDockSplit, dockPaneBounds } from "./dock_geometry";
 import type {
   DockSplitDirection,
   WorkspaceDockNode,
@@ -294,7 +294,7 @@ export function mapDockLeafForView(
   return pane ? mapDockLeaf(root, pane.id, update) : root;
 }
 
-export { canFitDockSplit, dockPaneBounds, dockPaneCloseDirection };
+export { canFitDockSplit, dockPaneBounds };
 
 export function isGridLayout(node: WorkspaceDockNode, parentDirection?: string): boolean {
   if (node.type === "leaf") return true;

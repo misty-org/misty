@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { modeTerminalKey, useTerminalStore } from "./terminal_store";
+import { useTerminalStore } from "./terminal_store";
 import {
   activePaneId,
   activatePane,
@@ -7,8 +7,6 @@ import {
   rememberPaneSizes,
   paneSizes,
 } from "./terminal_groups";
-import { addSplit, editLayout } from "./mode_sessions";
-import { swapPanes } from "./tile_layout";
 
 const state = useTerminalStore.getState;
 
@@ -41,25 +39,6 @@ it("cycles through T3 tabs and panes in order and preserves selection per group"
   cycleTerminal("absent", 1);
   expect(state()).toBe(before);
   expect(state().activeByChat.other).toBe(foreign);
-});
-
-it("cycles Shells in current visual order, keeping zoomed focus and other spaces intact", () => {
-  const chat = modeTerminalKey("space");
-  const other = modeTerminalKey("other");
-  state().reopenTab(chat, "a", "/repo");
-  addSplit(chat, "a", "a", { id: "b", folder: "/repo" }, "horizontal");
-  editLayout(chat, "a", (layout) => ({ ...swapPanes(layout, "a", "b"), zoomed: true }));
-  state().reopenTab(chat, "c", "");
-  state().reopenTab(other, "private", "");
-  cycleTerminal(chat, 1);
-  expect(state().activeByChat[chat]).toBe("a");
-  expect(state().tabsByChat[chat]![0]!.layout?.focus).toBe("b");
-  cycleTerminal(chat, 1);
-  expect(state().tabsByChat[chat]![0]!.layout).toMatchObject({ focus: "a", zoomed: true });
-  cycleTerminal(chat, 1);
-  expect(state().activeByChat[chat]).toBe("c");
-  expect(state().activeByChat[other]).toBe("private");
-  expect(localStorage.getItem("misty.chatTerminalTabs")).not.toContain("private");
 });
 
 it("persists only complete valid splits and real pane focus in the existing chat record", () => {

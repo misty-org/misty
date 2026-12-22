@@ -105,10 +105,6 @@ function resolveCandidate(term: Terminal, raw: string, cwd: string): Promise<Res
   return cached;
 }
 
-export function clearLinkCache(): void {
-  probeCaches = new WeakMap();
-}
-
 function logicalLineAt(term: Terminal, y: number): LogicalLine | null {
   const buffer = term.buffer.active;
   let first = y - 1;
@@ -275,4 +271,8 @@ export function createUrlLinkProvider(options: {
       callback(links.length > 0 ? links : undefined);
     },
   };
+}
+
+export function clearLinkCache(): void {
+  probeCaches = new WeakMap();
 }

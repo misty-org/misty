@@ -1,6 +1,6 @@
 import { ChannelWelcome } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
 
 export function AgentWelcome({ agent, line }: { agent?: AgentProfile; line: string }) {
   return (

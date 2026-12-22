@@ -9,7 +9,6 @@ import type { ActiveCall } from "./call_store";
 import { callPath, useCallSession } from "./call_session_store";
 import { useLiveKitCall } from "./use_live_kit_call";
 import { useCallShortcuts } from "./use_call_shortcuts";
-import { useCallOrchestrator } from "./use_call_orchestrator";
 
 function TrackAudio({ track, muted }: { track: Track; muted: boolean }) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -41,7 +40,6 @@ export function CallSession({ call, maxPeople }: { call: ActiveCall; maxPeople: 
   );
   const live = call.state === "live";
   useCallShortcuts(controls, live);
-  useCallOrchestrator(call, controls, live, nameOf);
   const touch = useTouch();
   const navigate = useNavigate();
   const title = call.place.name;

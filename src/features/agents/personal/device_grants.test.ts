@@ -17,8 +17,7 @@ vi.mock("./use_agent_device_store", () => ({
   ensureAgentDevice: vi.fn(async () => ({ id: "device_1" })),
 }));
 
-import { chatDeviceGrants, desktopDeviceGrants } from "./device_grants";
-import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
+import { desktopDeviceGrants } from "./device_grants";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -44,16 +43,4 @@ it("gives the shell to the workspace grant, never to a folder", async () => {
   const contexts = await desktopDeviceGrants("scope_docs");
   expect(contexts[0]!.capabilities).not.toContain("shell.run");
   expect(contexts[1]!.capabilities).toContain("shell.run");
-});
-
-it("sends a new chat's folder and hands the choice to the new conversation", async () => {
-  useConversationFolder.setState({ byConversation: {}, draft: "scope_blog" });
-  const contexts = await chatDeviceGrants("conversation-new", true);
-  expect(kinds(contexts)[0]).toBe("local_folder:scope_blog");
-  expect(useConversationFolder.getState().folder("conversation-new")).toBe("scope_blog");
-  expect(useConversationFolder.getState().draft).toBeNull();
-  expect(adoptFolderChanges).toHaveBeenCalledWith("draft", "conversation-new");
-  expect(kinds(await chatDeviceGrants("conversation-other", false))).toEqual([
-    "workspace:workspace:device_1",
-  ]);
 });

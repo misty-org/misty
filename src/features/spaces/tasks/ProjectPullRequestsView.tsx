@@ -356,7 +356,6 @@ function CheckoutPullRequests({
                   }
                   discussions={
                     <ProjectDiscussions
-                      projectId={trackerProject?.id ?? initialItem?.projectId}
                       key={discussionKey}
                       source={[activePr, ...sourceArgs]}
                       drafts={threadDrafts}

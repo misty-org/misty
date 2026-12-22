@@ -3,7 +3,7 @@ import { turnPhrase } from "@/features/agents/progress/turn_model";
 import type { EngineOutput, Item } from "./turn_item_types";
 import { applyOutput, emptyTurnItems, itemsToProgress, type TurnItems } from "./turn_items";
 import { itemsOfEvents } from "./turn_items_store";
-import { planWaiting, questionWaiting, turnView, turnWaiting } from "./turn_view";
+import { turnView } from "./turn_view";
 
 const base = (id: string, ordinal: number, status: Item["status"] = "completed") => ({
   id,
@@ -26,39 +26,10 @@ const question: Item = {
   ],
 };
 
-const plan = (review: Extract<Item, { type: "proposed_plan" }>["review"]): Item => ({
-  ...base("p", 3, "completed"),
-  type: "proposed_plan",
-  planId: "codex/p",
-  markdown: "# Ship\n1. Build",
-  streaming: false,
-  review,
-});
-
 describe("a turn read from its items", () => {
   it("knows nothing of a run that sent no items", () => {
     expect(turnView(undefined)).toBeUndefined();
     expect(turnView(emptyTurnItems())).toBeUndefined();
-  });
-
-  it("gathers thinking, the answer, the model and a question that waits", () => {
-    const view = turnView(
-      fold([
-        { type: "session_updated", data: { model: "sonnet", effort: "high" } },
-        upsert({ ...base("r", 0), type: "reasoning", text: "Hmm", streaming: false }),
-        upsert({ ...base("a", 1), type: "assistant_message", text: "Here.", streaming: false }),
-        upsert(question),
-      ]),
-    )!;
-    expect(view.thinking).toBe("Hmm");
-    expect(view.answering).toBe(true);
-    expect(view.model).toBe("sonnet");
-    expect(view.effort).toBe("high");
-    expect(view.questions.filter(questionWaiting)).toHaveLength(1);
-    expect(turnWaiting(view)).toBe(true);
-    expect(turnPhrase({ progress: [], engine: view, writing: true }).phrase).toBe(
-      "Waiting for you",
-    );
   });
 
   it("says a retry while its error is the last thing, and forgets it once the turn ends", () => {
@@ -85,20 +56,6 @@ describe("a turn read from its items", () => {
     );
     const ended = turnView({ ...fold([upsert(retry)]), ended: true })!;
     expect(ended.retry).toBeUndefined();
-  });
-
-  it("keeps a plan waiting after its turn ended, as Codex's does, until it is answered", () => {
-    const waiting = turnView({
-      ...fold([upsert(plan({ state: "waiting", requestId: "r" }))]),
-      ended: true,
-    })!;
-    expect(planWaiting(waiting.plan)).toBe(true);
-    expect(turnWaiting(waiting)).toBe(true);
-    expect(turnPhrase({ progress: [], engine: waiting, writing: false }).phrase).toBe(
-      "Waiting for you to review the plan",
-    );
-    const approved = turnView(fold([upsert(plan({ state: "approved" }))]))!;
-    expect(planWaiting(approved.plan)).toBe(false);
   });
 
   it("marks compacting and background work only while the turn runs", () => {

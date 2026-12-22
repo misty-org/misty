@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./api", () => ({ collaborationAPI: api }));
 
-import { pendingQuestionSet, useCollaborationStore } from "./store";
+import { useCollaborationStore } from "./store";
 
 const plan = (version: number, state: AgentPlan["state"] = "proposed"): AgentPlan => ({
   id: `plan_${version}`,
@@ -86,30 +86,6 @@ it("rolls a mode change back when the server refuses it", async () => {
   await useCollaborationStore.getState().setMode("c1", "plan");
   expect(useCollaborationStore.getState().modeFor("c1")).toBe("act");
   expect(useCollaborationStore.getState().error).toBe("Conversation not found");
-});
-
-it("applies question and plan events, ignoring a stale plan version", () => {
-  const store = useCollaborationStore.getState();
-  store.applyEvent("c1", { type: "question.requested", questionSet: questionSet("pending") });
-  expect(pendingQuestionSet(useCollaborationStore.getState().byConversation.c1)?.id).toBe(
-    "question_1",
-  );
-  store.applyEvent("c1", { type: "question.answered", questionSet: questionSet("answered") });
-  expect(pendingQuestionSet(useCollaborationStore.getState().byConversation.c1)).toBeUndefined();
-  store.applyEvent("c1", { type: "plan.proposed", plan: plan(2) });
-  store.applyEvent("c1", { type: "plan.proposed", plan: plan(1) });
-  const state = useCollaborationStore.getState().byConversation.c1!;
-  expect(state.plan?.version).toBe(2);
-  expect(state.planHistory.map((item) => item.version)).toEqual([2]);
-  store.applyEvent("c1", { type: "plan.proposed", plan: plan(3) });
-  expect(
-    useCollaborationStore
-      .getState()
-      .byConversation.c1!.planHistory.map((item) => [item.version, item.state]),
-  ).toEqual([
-    [3, "proposed"],
-    [2, "superseded"],
-  ]);
 });
 
 it("drops another account's state and answers", async () => {

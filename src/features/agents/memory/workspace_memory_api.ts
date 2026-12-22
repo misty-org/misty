@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { memoryAPI } from "./memory_api";
 
 export interface WorkspaceMemoryFile {
   name: string;
@@ -47,11 +46,7 @@ export const workspaceMemoryAPI = {
       relativePath,
     });
   },
-  search(
-    workspaceId: string,
-    query: string,
-    limit = 20,
-  ): Promise<WorkspaceMemorySearchHit[]> {
+  search(workspaceId: string, query: string, limit = 20): Promise<WorkspaceMemorySearchHit[]> {
     if (!hasTauriInternals()) return Promise.resolve([]);
     return invoke<WorkspaceMemorySearchHit[]>("workspace_memory_search", {
       workspaceId,
@@ -66,24 +61,3 @@ export const workspaceMemoryAPI = {
     });
   },
 };
-
-/**
- * Non-destructive migration helper: exports legacy server-backed Space/Channel memory
- * files into `<workspace-root>/.misty/memory/imported/<name>` without deleting server data.
- */
-export async function exportLegacyMemoriesToWorkspace(
-  spaceId: string,
-  channelId: string,
-  workspaceId: string,
-  workspaceFolder: string,
-): Promise<{ exported: number; files: string[] }> {
-  const legacy = await memoryAPI.list(spaceId, channelId);
-  const exportedFiles: string[] = [];
-  for (const file of legacy) {
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const relPath = `imported/${safeName.endsWith(".md") ? safeName : `${safeName}.md`}`;
-    await workspaceMemoryAPI.write(workspaceId, workspaceFolder, relPath, file.content);
-    exportedFiles.push(relPath);
-  }
-  return { exported: exportedFiles.length, files: exportedFiles };
-}

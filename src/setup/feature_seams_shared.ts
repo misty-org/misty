@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { lazyTool } from "@misty/ui";
 import { accountResets } from "@/features/account";
 import { withMobileAttachment } from "@/shared/platform/MobileSurface";
-import { projectNames, spaceChatParts, spacesGateway } from "@/features/agents";
+import { spacesGateway } from "@/features/agents";
 import { soundPreviewPort } from "@/features/settings/sound_previews";
 import { callsForApps, endCallsForAccountReset, previewSound } from "@/features/voice";
 import {
@@ -12,7 +12,6 @@ import {
   voiceChannelPage,
   resetSpacesAccountState,
   spaceRequest,
-  spaceCan,
   nativeEditorsPort,
   spacesAPI,
   spaceChatPath,
@@ -20,20 +19,7 @@ import {
   useProjectRepositoryStore,
   useAgentPaceStore,
   projectArtifacts,
-  projectNameIn,
   type ProjectPartProps,
-  ChatAvatar,
-  ChatMemberList,
-  ChatSearchBox,
-  ChatThreadsHeader,
-  PinnedHeaderBar,
-  chatBarActions,
-  chatMembersItem,
-  chatMuteItem,
-  chatPinnedItem,
-  chatThreadsItem,
-  useMemberPicture,
-  useSpaceChatTyping,
 } from "@/features/spaces";
 import { lazyPart } from "./LazyPart";
 
@@ -82,7 +68,6 @@ accountResets.listen(() => {
   resetSpacesAccountState();
 });
 
-projectNames.provide(projectNameIn);
 soundPreviewPort.provide(previewSound);
 
 appCallsHost.provide(callsForApps);
@@ -99,33 +84,7 @@ spacesGateway.provide({
       return;
     return { folder: links.byProjectId[projectId], generation: links.generation };
   },
-  canCreatePrivateChannel: (spaceId) => {
-    const { spaces, referenceOnly } = useSpacesStore.getState();
-    return (
-      !referenceOnly &&
-      spaceCan(
-        spaces.find((space) => space.id === spaceId),
-        "channels.create_single",
-      )
-    );
-  },
-  createConversation: spacesAPI.createConversation,
   chatPath: spaceChatPath,
   store: useSpacesStore,
   pace: useAgentPaceStore,
-});
-
-spaceChatParts.provide({
-  ChatAvatar,
-  ChatMemberList,
-  ChatSearchBox,
-  ChatThreadsHeader,
-  PinnedHeaderBar,
-  chatBarActions,
-  chatMembersItem,
-  chatMuteItem,
-  chatPinnedItem,
-  chatThreadsItem,
-  useMemberPicture,
-  useChatTyping: useSpaceChatTyping,
 });

@@ -1,7 +1,5 @@
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { Button, Text } from "@misty/ui";
-import { LedgerTable } from "@/features/agents/checkpoints/LedgerTable";
-import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 import type { UnfinishedItem } from "@/features/agents/progress/unfinished";
 
@@ -13,10 +11,6 @@ export function AgentRunOutcome({
   retryPrompt,
   working,
   onRetry,
-  ledger = [],
-  conversationId,
-  onResume,
-  onLedgerChange,
 }: {
   compact?: boolean;
   message: GlobalAiMessage;
@@ -25,21 +19,7 @@ export function AgentRunOutcome({
   retryPrompt?: string;
   working: boolean;
   onRetry: (prompt: string) => void;
-  ledger?: LedgerRow[];
-  conversationId?: string;
-  onResume?: (rows: LedgerRow[], only?: string[]) => void;
-  onLedgerChange?: (rows: LedgerRow[]) => void;
 }) {
-  if (ledger.length && onResume && onLedgerChange && message.state !== "canceled")
-    return (
-      <LedgerTable
-        rows={ledger}
-        conversationId={conversationId}
-        working={working}
-        onResume={onResume}
-        onChange={onLedgerChange}
-      />
-    );
   const retry =
     retryPrompt && message.retryable !== false ? (
       <Button variant="primary" disabled={working} onClick={() => onRetry(retryPrompt)}>
@@ -60,7 +40,7 @@ export function AgentRunOutcome({
     return (
       <StatusTable label="Stopped">
         <StatusRow state="stopped" verb="Stopped" sub="Changes already made were not undone.">
-          {message.stoppedBy ? `${message.stoppedBy} stopped this task` : "You stopped this task"}
+          You stopped this task
         </StatusRow>
       </StatusTable>
     );

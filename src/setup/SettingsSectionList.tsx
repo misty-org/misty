@@ -31,7 +31,7 @@ import {
   MenuBarSection,
   WindowSection,
 } from "@/features/app-windows";
-import { ArchivedThreadsSection, SourceControlSection, useSpacesStore } from "@/features/spaces";
+import { SourceControlSection, useSpacesStore } from "@/features/spaces";
 import { DeviceHubSection } from "@/features/devices/hub";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
 import { ComputerUseSection } from "@/features/computer-use";
@@ -144,7 +144,6 @@ export const settingsSections = {
   "snap-shot": SnapShotSection,
   labs: LabsSection,
   threads: ThreadsSection,
-  archived: ArchivedThreadsSection,
   "voice-audio": () => (
     <>
       <VoiceAudioSection />

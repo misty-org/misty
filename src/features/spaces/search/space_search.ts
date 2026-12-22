@@ -14,20 +14,6 @@ export interface SpaceSearchHit {
 
 const base = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}`;
 
-export async function searchSpaceMessages(
-  spaceId: string,
-  query: string,
-  signal?: AbortSignal,
-): Promise<SpaceMessage[]> {
-  const words = query.trim();
-  if (!spaceId || !words) return [];
-  const found = await spaceRequest<{ messages: SpaceMessage[] }>(
-    `${base(spaceId)}/messages/search?${new URLSearchParams({ q: words, limit: "25" })}`,
-    { signal },
-  );
-  return found.messages ?? [];
-}
-
 export async function searchSpaceText(
   spaceId: string,
   query: string,

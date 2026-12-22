@@ -1,13 +1,6 @@
 import { SpaceSidebarLayout } from "./SpaceSidebarLayout";
-import { useEffect } from "react";
 import { useAuth } from "@/features/account";
-import {
-  placeChatsWithoutSpace,
-  useAgentAccountId,
-  useChatSectionsStore,
-  useMistyStore,
-  usePersonalAgentsStore,
-} from "@/features/agents";
+import { useAgentAccountId } from "@/features/agents";
 import { dockLeaves, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import type { Space } from "@/features/spaces";
 import {
@@ -34,13 +27,7 @@ export function useFocusedRoute(): string {
   });
 }
 
-function WorkbenchSections({
-  space,
-  onOpen,
-}: {
-  space: Space;
-  onOpen(view: WorkspaceView): void;
-}) {
+function WorkbenchSections({ space, onOpen }: { space: Space; onOpen(view: WorkspaceView): void }) {
   const { conversations, error, retry } = useSpaceConversations(space.id);
   const needsSecondFactor = useBlockedBySecondFactor(
     space.id,
@@ -115,17 +102,6 @@ export function SpaceNavigator({
   const { sessionExpired } = useAuth();
   const spacesPending = useSpacesStore((state) => !sessionExpired && state.loading && !state.error);
   const route = useFocusedRoute();
-  useEffect(() => {
-    void useChatSectionsStore
-      .getState()
-      .load(accountId)
-      .catch(() => undefined);
-    const chats = useMistyStore.getState();
-    chats.setAccount(accountId);
-    void Promise.all([usePersonalAgentsStore.getState().load(accountId), chats.loadConversations()])
-      .then(() => placeChatsWithoutSpace())
-      .catch(() => undefined);
-  }, [accountId]);
 
   if (ready && !hasSpaces) return <NoSpace onOpen={onOpen} />;
 

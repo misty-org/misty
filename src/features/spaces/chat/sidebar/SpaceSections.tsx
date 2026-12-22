@@ -1,14 +1,11 @@
 import { useEffect, useMemo } from "react";
-import { Users } from "lucide-react";
 import { useAuth } from "@/features/account";
-import { agentThreadPath } from "@/features/agents";
 import { useActiveVoiceChannel, useCallSpeaking, voicePath } from "@/features/voice";
 import { personInitials } from "@/shared/lib/person_initials";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import type { Space, SpaceConversation } from "@/features/spaces";
 import {
-  channelAudience,
   ChannelRowMenu,
   conversationName,
   conversationPath,
@@ -35,7 +32,8 @@ import {
   VoiceFaces,
 } from "@misty/ui";
 import { SidebarTextChannel } from "./SidebarTextChannel";
-import { SidebarDirectChannel } from "./SidebarDirectChannel";
+import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
+import { spaceThreadPath } from "@/features/spaces/chat/chat_route";
 import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 
 const ChannelIcon = spaceIcons.channel;
@@ -58,7 +56,7 @@ export function SpaceSections({
     retry,
   );
   const visibleConversations = useMemo(
-    () => conversations.filter((conversation) => conversation.kind !== "agent"),
+    () => conversations.filter((conversation) => !isPrivateAudience(conversation)),
     [conversations],
   );
   const layout = useMemo(
@@ -73,9 +71,7 @@ export function SpaceSections({
     open(
       created.kind === "voice"
         ? voicePath(space.id, created.id)
-        : created.kind === "agent"
-          ? agentThreadPath(space.id, created.id)
-          : conversationPath(space.id, created),
+        : conversationPath(space.id, created),
     );
   const notices = useMessageNotices((state) => state.value);
   const everyoneMuted = noticesMuted(notices, space.id, "");
@@ -137,37 +133,11 @@ export function SpaceSections({
     );
   };
 
-  const directRow = (conversation: SpaceConversation) => {
-    const here = openConversation === conversation.id;
-    return (
-      <SidebarDirectChannel
-        key={conversation.id}
-        spaceId={space.id}
-        conversation={conversation}
-        me={user?.id}
-        here={here}
-        muted={noticesMuted(notices, space.id, conversation.id)}
-        menu={(row) => (
-          <ChannelRowMenu
-            spaceId={space.id}
-            conversation={conversation}
-            onDeleted={() => (here ? open(spaceChatPath(space.id)) : undefined)}
-          >
-            {row}
-          </ChannelRowMenu>
-        )}
-        onOpen={(event) => open(conversationPath(space.id, conversation), event)}
-      />
-    );
-  };
-
   const renderChannel = (
     conversation: (typeof conversations)[number],
     threads: typeof spaceThreads,
   ) => {
     if (conversation.kind === "voice") return voiceRow(conversation);
-    if (conversation.kind === "agent") return null;
-    if (channelAudience(conversation) === "direct") return directRow(conversation);
     const muted = noticesMuted(notices, space.id, conversation.id);
     const unread = muted ? 0 : (conversation.unread_count ?? 0);
     const here = openConversation === conversation.id;
@@ -180,11 +150,7 @@ export function SpaceSections({
         onClick={(event) => open(conversationPath(space.id, conversation), event)}
       >
         <span className={sidebarMarkSlotClass}>
-          {channelAudience(conversation) === "group" ? (
-            <Users aria-hidden="true" />
-          ) : (
-            <ChannelIcon aria-hidden="true" />
-          )}
+          <ChannelIcon aria-hidden="true" />
         </span>
         <NavRowLabel bright={unread > 0 || here} className="flex-1">
           {conversationName(conversation, user?.id)}
@@ -195,23 +161,20 @@ export function SpaceSections({
     return (
       <SidebarTextChannel
         key={conversation.id}
-        spaceId={space.id}
         conversationId={conversation.id}
         threads={threads}
         openThread={here ? openThreadId : null}
-        row={row}
-        menu={(channel, threadAction) => (
+        row={
           <ChannelRowMenu
             spaceId={space.id}
             conversation={conversation}
-            threadAction={threadAction}
             onDeleted={() => (here ? open(spaceChatPath(space.id)) : undefined)}
           >
-            {channel}
+            {row}
           </ChannelRowMenu>
-        )}
+        }
         onOpenThread={(rootId, event) =>
-          open(agentThreadPath(space.id, conversation.id, rootId), event)
+          open(spaceThreadPath(space.id, conversation.id, rootId), event)
         }
       />
     );
@@ -237,17 +200,11 @@ export function SpaceSections({
 
   const everyoneRow = (
     <SidebarTextChannel
-      spaceId={space.id}
       conversationId=""
       threads={spaceThreads}
       openThread={everyoneOpen ? openThreadId : null}
-      onOpenThread={(rootId, event) => open(agentThreadPath(space.id, "", rootId), event)}
-      row={everyoneMenuRow}
-      menu={(channel, threadAction) => (
-        <ChannelRowMenu spaceId={space.id} threadAction={threadAction}>
-          {channel}
-        </ChannelRowMenu>
-      )}
+      onOpenThread={(rootId, event) => open(spaceThreadPath(space.id, "", rootId), event)}
+      row={<ChannelRowMenu spaceId={space.id}>{everyoneMenuRow}</ChannelRowMenu>}
     />
   );
 

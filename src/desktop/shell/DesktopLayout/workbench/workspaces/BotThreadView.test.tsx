@@ -1,9 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  useHostsStore,
-  type HostStreamEvent,
-} from "@/features/account/devices/remote_control";
+import { useHostsStore, type HostStreamEvent } from "@/features/account/devices/remote_control";
 import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { useBotControllerStore } from "./bot_controller";
@@ -27,7 +24,10 @@ const mocks = vi.hoisted(() => ({
   hostBotScheduleEvaluate: vi.fn(),
   invoke: vi.fn(),
   notify: vi.fn(),
-  streamHandlers: new Map<string, { onData: (ev: HostStreamEvent) => void; onClose?: (reason: string) => void }>(),
+  streamHandlers: new Map<
+    string,
+    { onData: (ev: HostStreamEvent) => void; onClose?: (reason: string) => void }
+  >(),
 }));
 
 vi.mock("@misty/ui", async (original) => ({
@@ -134,9 +134,8 @@ vi.mock("@/features/agents", async () => {
 
 vi.mock("@/features/agents/conversations/view/AgentConversationTranscript", async () => {
   const { useTurnAnswers } = await import("@/features/agents/turns/turn_answers");
-  const { useTurnItemsStore: turnStore, turnItemsOf } = await import(
-    "@/features/agents/turns/turn_items_store"
-  );
+  const { useTurnItemsStore: turnStore } = await import("@/features/agents/turns/turn_items_store");
+  const { itemList } = await import("@/features/agents/turns/turn_items");
   return {
     AgentConversationTranscript: ({
       view,
@@ -157,14 +156,17 @@ vi.mock("@/features/agents/conversations/view/AgentConversationTranscript", asyn
       emptyContent?: React.ReactNode;
     }) => {
       const turnAnswers = useTurnAnswers();
-      turnStore((s) => s.byRun);
+      const byRun = turnStore((s) => s.byRun);
       if (!view.conversation?.messages.length) {
         return <div data-testid="agent-transcript-empty">{emptyContent}</div>;
       }
       return (
-        <div data-testid="agent-conversation-transcript" data-working={String(Boolean(view.working))}>
+        <div
+          data-testid="agent-conversation-transcript"
+          data-working={String(Boolean(view.working))}
+        >
           {view.conversation.messages.map((msg) => {
-            const items = turnItemsOf(msg.invocationId);
+            const items = itemList(msg.invocationId ? byRun[msg.invocationId] : undefined);
             const approvals = items.filter((item) => item.type === "approval_request");
             return (
               <div key={msg.id} data-role={msg.role} data-state={msg.state}>
@@ -432,7 +434,11 @@ describe("BotThreadView", () => {
   });
 
   it("blocks execution read-only for legacy local Bots and offline dedicated computers without fallback", () => {
-    const legacyBot = makeBot({ botId: "bot_local", deviceId: "local", deviceName: "This computer" });
+    const legacyBot = makeBot({
+      botId: "bot_local",
+      deviceId: "local",
+      deviceName: "This computer",
+    });
     useBotsStore.setState({ botsById: { [legacyBot.botId]: legacyBot } });
 
     const { rerender } = render(<BotThreadView botId={legacyBot.botId} />);
@@ -441,7 +447,11 @@ describe("BotThreadView", () => {
     expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
 
     // Offline dedicated computer
-    const offlineBot = makeBot({ botId: "bot_off", deviceId: "offline-dev", deviceName: "Mac Studio" });
+    const offlineBot = makeBot({
+      botId: "bot_off",
+      deviceId: "offline-dev",
+      deviceName: "Mac Studio",
+    });
     useBotsStore.setState({ botsById: { [offlineBot.botId]: offlineBot } });
     rerender(<BotThreadView botId={offlineBot.botId} />);
     expect(screen.getByText(/is offline \(read-only\)/i)).toBeTruthy();
@@ -450,13 +460,15 @@ describe("BotThreadView", () => {
   });
 
   it("wires Delegate and Schedule controls directly to authoritative BotWorker RPCs on dedicated host C", async () => {
-    const bot = makeBot({ botId: "bot_harbor", name: "Harbor", deviceId: "dev_c", deviceName: "Bot Host C" });
+    const bot = makeBot({
+      botId: "bot_harbor",
+      name: "Harbor",
+      deviceId: "dev_c",
+      deviceName: "Bot Host C",
+    });
     useBotsStore.setState({ botsById: { [bot.botId]: bot } });
     useHostsStore.setState({
-      devices: [
-        makeOnlineHost("dev_c", "Bot Host C"),
-        makeOnlineHost("dev_a", "Desktop A"),
-      ],
+      devices: [makeOnlineHost("dev_c", "Bot Host C"), makeOnlineHost("dev_a", "Desktop A")],
       loaded: true,
       load: vi.fn().mockResolvedValue([]),
     });

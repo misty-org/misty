@@ -2,8 +2,6 @@ import type {
   AiProgressItem,
   EngineTodo,
 } from "@/features/agents/runs/invocations/invocation_types";
-import type { StoredEngineV1 } from "@/features/agents/channel-threads/thread_types";
-import { byteSize, shrinkToFit } from "@/features/agents/channel-threads/thread_body";
 import { stepTarget } from "@/features/agents/progress/progress_timeline";
 import type {
   DeltaField,
@@ -155,62 +153,6 @@ export function itemList(state: TurnItems | undefined): Item[] {
     const item = state.items[id];
     return item ? [withLive(item, state.live[id])] : [];
   });
-}
-
-export function coalesceOutputs(outputs: readonly EngineOutput[]): {
-  upserts: Item[];
-  deltas: ItemDelta[];
-} {
-  const latest = new Map<string, Item>();
-  const pending = new Map<string, ItemDelta[]>();
-  for (const output of outputs) {
-    if (output.type === "item_upserted") {
-      latest.delete(output.data.id);
-      latest.set(output.data.id, output.data);
-      pending.delete(output.data.id);
-    } else if (output.type === "item_delta" && output.data.chunk) {
-      const list = pending.get(output.data.itemId) ?? [];
-      const last = list[list.length - 1];
-      if (last && last.field === output.data.field)
-        list[list.length - 1] = { ...last, chunk: `${last.chunk}${output.data.chunk}` };
-      else list.push({ ...output.data });
-      pending.set(output.data.itemId, list);
-    }
-  }
-  return { upserts: [...latest.values()], deltas: [...pending.values()].flat() };
-}
-
-const outputSteps = [32_000, 8_000, 2_000, 500, 120];
-
-export const keepTail = (text: string, most: number) =>
-  text.length > most ? text.slice(text.length - most) : text;
-
-function tailOutput(item: Item, most: number): Item {
-  if (item.type === "command" && typeof item.output === "string" && item.output.length > most)
-    return { ...item, output: keepTail(item.output, most), outputTruncated: true };
-  if (item.type === "tool" && typeof item.output === "string" && item.output.length > most)
-    return { ...item, output: keepTail(item.output, most) };
-  return item;
-}
-
-export function fitItem(item: Item, budget: number): Item | null {
-  if (byteSize(item) <= budget) return item;
-  let tailed = item;
-  for (const most of outputSteps) {
-    tailed = tailOutput(item, most);
-    if (byteSize(tailed) <= budget) return tailed;
-  }
-  return shrinkToFit(tailed, budget);
-}
-
-export function fitDelta(delta: ItemDelta, budget: number): ItemDelta | null {
-  if (byteSize(delta) <= budget) return delta;
-  if (delta.field === "output")
-    for (const most of outputSteps) {
-      const tailed = { ...delta, chunk: keepTail(delta.chunk, most) };
-      if (byteSize(tailed) <= budget) return tailed;
-    }
-  return shrinkToFit(delta, budget);
 }
 
 const textOf = (value: unknown): string | undefined => {
@@ -501,101 +443,4 @@ export function changedFiles(
     }
   }
   return [...byPath.values()];
-}
-
-const v1Status = (state: "running" | "completed" | "failed", done: boolean): ItemStatus =>
-  state === "completed" ? "completed" : state === "failed" ? "failed" : done ? "failed" : "running";
-
-export function itemsFromV1(input: {
-  turnId: string;
-  threadId: string;
-  content: string;
-  reasoning?: string;
-  progress?: AiProgressItem[];
-  engine?: StoredEngineV1;
-  done: boolean;
-}): Item[] {
-  const items: Item[] = [];
-  const base = (kind: string, ordinal: number, status: ItemStatus) => ({
-    id: `item:${input.turnId}:${kind}:#${ordinal}`,
-    threadId: input.threadId,
-    turnId: input.turnId,
-    ordinal,
-    status,
-  });
-  const push = (make: (ordinal: number) => Item) => items.push(make(items.length));
-  const thinking = input.engine?.thinking?.trim() || input.reasoning?.trim();
-  if (thinking)
-    push((ordinal) => ({
-      ...base("reasoning", ordinal, "completed"),
-      type: "reasoning",
-      text: thinking,
-      streaming: false,
-    }));
-  let lastNote = "";
-  for (const step of input.progress ?? []) {
-    if (step.type === "note") {
-      const text = step.text.trim();
-      if (!text) continue;
-      lastNote = text;
-      push((ordinal) => ({
-        ...base("assistant_message", ordinal, "completed"),
-        type: "assistant_message",
-        text,
-        streaming: false,
-      }));
-      continue;
-    }
-    const failed = step.state === "failed";
-    const output =
-      step.result !== undefined
-        ? step.result
-        : failed
-          ? { isError: true, content: step.error ?? step.activity?.output ?? "" }
-          : (step.activity?.output ?? undefined);
-    push((ordinal) => ({
-      ...base("tool", ordinal, v1Status(step.state, input.done)),
-      native: step.id ? { strength: "weak", id: step.id } : undefined,
-      startedAtMs: step.startedAt,
-      completedAtMs:
-        step.startedAt && step.durationMs ? step.startedAt + step.durationMs : undefined,
-      type: "tool",
-      name: step.name,
-      input: step.args ?? null,
-      output:
-        failed && step.error && !failedOutput(output)
-          ? { isError: true, content: step.error }
-          : output,
-      pictures: step.pictures ?? [],
-    }));
-  }
-  const answer = input.content.trim();
-  if (answer && answer !== lastNote && !answer.startsWith(`${lastNote}\n\nStill incomplete:`))
-    push((ordinal) => ({
-      ...base("assistant_message", ordinal, "completed"),
-      type: "assistant_message",
-      text: answer,
-      streaming: false,
-    }));
-  const todos = input.engine?.todos ?? [];
-  if (todos.length)
-    push((ordinal) => ({
-      ...base("todo_list", ordinal, "completed"),
-      type: "todo_list",
-      explanation: input.engine?.todosNote ?? null,
-      steps: todos.map((todo, index) => ({
-        id: todo.id ?? String(index),
-        text: todo.content,
-        status:
-          todo.status === "complete"
-            ? "completed"
-            : todo.status === "active"
-              ? "running"
-              : todo.status === "blocked"
-                ? "failed"
-                : "pending",
-        depth: 0,
-      })),
-    }));
-  return items;
 }

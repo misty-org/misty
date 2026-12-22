@@ -12,15 +12,11 @@ export function WorkspaceHome({
   id,
   space,
   tabId,
-  automationSpaceId,
-  onEditingChange,
 }: {
   scope: string;
   id: string;
   space?: Space;
   tabId?: string;
-  automationSpaceId?: string;
-  onEditingChange?(editing: boolean): void;
 }) {
   const { items } = useWorkspaceCatalog(scope);
   const botId = parseBotWorkspaceId(id);
@@ -54,8 +50,6 @@ export function WorkspaceHome({
       scope={scope}
       space={space}
       tabId={tabId}
-      automationSpaceId={automationSpaceId}
-      onEditingAutomation={onEditingChange}
     />
   );
 }

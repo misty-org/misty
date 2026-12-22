@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ErrorState, FramedBar, FramedPage, PaneLoading, Text, notify } from "@misty/ui";
-import { takeLinkedTracker } from "@/features/agents/tracker_links";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
@@ -42,7 +41,6 @@ export function TasksPage({
   const a = useTaskPageActions(s, g);
   const onPageKeyDown = taskPageKeys(s, g, a);
   const [repoSurface, setRepoSurface] = useState<ProjectSurface>("tasks");
-  const [linked, setLinked] = useState<ReturnType<typeof takeLinkedTracker>>();
   const [pendingSurface, setPendingSurface] = useState<ProjectSurface | null>(null);
   const {
     me,
@@ -81,7 +79,6 @@ export function TasksPage({
     candidates,
   } = s;
   const {
-    giveToAgent,
     change,
     quietChange,
     taskLink,
@@ -157,7 +154,6 @@ export function TasksPage({
       setPendingSurface(next);
       return;
     }
-    setLinked(undefined);
     setRepoSurface(next);
   };
   const noProjects = data.projectsReady && projects.length === 0;
@@ -214,7 +210,6 @@ export function TasksPage({
   useEffect(() => {
     setRepoSurface("tasks");
     setPendingSurface(null);
-    setLinked(undefined);
   }, [project?.id]);
 
   // Consume a Workbench destination once. The project picker and toolbar then
@@ -245,16 +240,7 @@ export function TasksPage({
         requested === "commits" ||
         requested === "issues" ||
         requested === "prs";
-      const nonce = query.get("linkedItem");
-      const destination = nonce ? takeLinkedTracker(nonce, spaceId, requested, target) : undefined;
-      setLinked(destination);
-      if (nonce && !destination) {
-        notify({
-          tone: "error",
-          message: "This private link expired. Open it again from the original thread.",
-        });
-        setRepoSurface("tasks");
-      } else setRepoSurface(repo && (target.repository_url || checkout) ? requested : "tasks");
+      setRepoSurface(repo && (target.repository_url || checkout) ? requested : "tasks");
     } else if (!linkedTask && mayCreate && query.get("newProject") === "1") {
       setGuided(false);
       setMakingProject(true);
@@ -387,11 +373,6 @@ export function TasksPage({
             />
           ) : project && repoSurface !== "tasks" ? (
             <ProjectRepositorySurface
-              initialItem={
-                linked?.projectId === project.id && linked.tracker.remote === project.repository_url
-                  ? linked
-                  : undefined
-              }
               spaceId={spaceId}
               project={project}
               surface={repoSurface}
@@ -453,7 +434,6 @@ export function TasksPage({
           onClose={() => setCreating(null)}
           onCreated={(task) => {
             setFocusId(task.id);
-            if (task.assignee_agent_id) giveToAgent(task);
             if (creating.parent) setOpenId(creating.parent.id);
           }}
         />

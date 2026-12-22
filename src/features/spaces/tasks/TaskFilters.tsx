@@ -26,7 +26,7 @@ import {
   taskStatuses,
   taskStatusName,
 } from "@misty/ui";
-import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { DateConditionDialog, conditionWords } from "./TaskDateFilterDialog";
 import {
   assigneeKey,
@@ -130,7 +130,7 @@ function options(
         {
           value: "none",
           label: "No one",
-          icon: <PersonOrAgentFace people={people} size="glyph" />,
+          icon: <TaskPersonFace people={people} size="glyph" />,
         },
         ...people.members
           .slice()
@@ -138,13 +138,8 @@ function options(
           .map((member) => ({
             value: `user:${member.user_id}`,
             label: member.user_id === me ? `${member.name} (you)` : member.name,
-            icon: <PersonOrAgentFace userId={member.user_id} people={people} size="glyph" />,
+            icon: <TaskPersonFace userId={member.user_id} people={people} size="glyph" />,
           })),
-        ...people.agents.map((agent) => ({
-          value: `agent:${agent.id}`,
-          label: agent.name,
-          icon: <PersonOrAgentFace agentId={agent.id} people={people} size="glyph" />,
-        })),
       ];
     case "labels":
       return labels.map((label) => ({

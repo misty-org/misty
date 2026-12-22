@@ -28,9 +28,7 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
     rename: vi.fn(),
   },
 }));
-vi.mock("@/features/agents", () => ({
-  spaceAgentsAPI: { list: vi.fn() },
-}));
+vi.mock("@/features/agents", () => ({}));
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/spaces/tasks/tasks_api", () => ({ tasksAPI: { projects: vi.fn() } }));
 vi.mock("@/features/spaces/list/use_spaces_store", async () => {
@@ -48,7 +46,6 @@ vi.mock("@/features/account/core", async () => {
   return { useUserStore: stores.user };
 });
 
-import { spaceAgentsAPI } from "@/features/agents";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
 import { ArtifactsPage } from "./ArtifactsPage";
@@ -67,8 +64,6 @@ function artifact(id: string, more: Partial<Artifact> = {}): Artifact {
     size: 10,
     current_version: 1,
     version_count: 1,
-    agent_id: "",
-    thread_id: "",
     project_id: "",
     path: "",
     created_by: "u1",
@@ -103,9 +98,6 @@ beforeEach(() => {
     membersBySpace: { s1: [{ user_id: "u1", name: "Ana" }] },
   });
   stores.user.setState({ me: { id: "u1" } });
-  vi.mocked(spaceAgentsAPI.list).mockResolvedValue({
-    agents: [{ agent_id: "ag1", agent_name: "Scout" }],
-  } as never);
   vi.mocked(tasksAPI.projects).mockResolvedValue({
     projects: [{ id: "p1", name: "Website" }],
   } as never);
@@ -147,7 +139,7 @@ describe("ArtifactsPage", () => {
 
   it("lists the artifacts and narrows them by search", async () => {
     api.list.mockResolvedValue([
-      artifact("plan", { agent_id: "ag1", project_id: "p1" }),
+      artifact("plan", { project_id: "p1" }),
       artifact("budget", { size: 500 }),
     ]);
     show();
@@ -281,7 +273,6 @@ it("opens a linked output at its saved version, leaving the current copy intact"
     artifact("chart", {
       name: "chart.html",
       mime: "text/html",
-      agent_id: "ag1",
       current_version: 4,
       version_count: 4,
     }),

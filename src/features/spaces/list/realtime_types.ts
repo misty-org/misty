@@ -1,5 +1,4 @@
 import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
-import type { MemberAgentStatus } from "./member_agents";
 
 export type PresencePlace = "app" | "channel" | "thread" | "hub" | "project" | "file";
 
@@ -32,7 +31,6 @@ export type RealtimeEnvelope =
       space_id: string;
     }
   | { type: "presence"; space_id: string; viewers: SpacePresenceViewer[] }
-  | { type: "agents"; space_id: string; user_id: string; agents: MemberAgentStatus[] }
   | SpaceTypingEnvelope;
 
 export type SpaceTypingEnvelope = {

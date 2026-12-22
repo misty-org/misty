@@ -174,11 +174,6 @@ export function refreshCachedResource<T>(
   return load(key, loader, persist, options.join ?? false);
 }
 
-export function clearCachedResources() {
-  entries.clear();
-  for (const set of listeners.values()) for (const listener of set) listener();
-}
-
 export interface CachedResource<T> {
   data: T | undefined;
   fetchedAt: number | undefined;
@@ -265,4 +260,9 @@ function useLatest<T>(value: T) {
     ref.current = value;
   });
   return ref;
+}
+
+export function clearCachedResources() {
+  entries.clear();
+  for (const set of listeners.values()) for (const listener of set) listener();
 }

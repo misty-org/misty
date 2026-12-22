@@ -29,10 +29,6 @@ export function useOnePasswordAccount(scope: string): string | null {
   return storage.useEntry(scope)?.account ?? null;
 }
 
-export function getOnePasswordAccount(scope: string): string | null {
-  return storage.get(scope)?.account ?? null;
-}
-
 export function setOnePasswordAccount(scope: string, account: string | null): boolean {
   if (account === null) {
     storage.set(scope, null);
@@ -42,10 +38,4 @@ export function setOnePasswordAccount(scope: string, account: string | null): bo
   if (!VALID_ACCOUNT_RE.test(trimmed)) return false;
   storage.set(scope, { account: trimmed, updatedAt: Date.now() });
   return true;
-}
-
-export function maskSecretValue(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed.length < 8) return "••••••••";
-  return `••••••••${trimmed.slice(-4)}`;
 }

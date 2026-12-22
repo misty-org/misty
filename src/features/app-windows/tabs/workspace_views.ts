@@ -1,5 +1,4 @@
 import type { TabGroupColor } from "@misty/ui";
-import type { DockingLayout } from "@/shell/docking_layout";
 
 export { browserHomeUrl } from "@/features/app-windows/addresses/browser_home";
 
@@ -10,17 +9,6 @@ type WorkspaceInstancePolicy = "multiple" | "single";
 type DockMountPolicy = "keep-alive" | "suspend" | "unmount";
 export type DockSplitDirection = "left" | "right" | "up" | "down";
 export type DockDropZone = "center" | DockSplitDirection;
-
-export function browserFaviconUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? `${url.origin}/favicon.ico`
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 export interface DockWidgetDescriptor<TState = unknown> {
   kind: WorkspaceSurfaceId;
@@ -90,15 +78,6 @@ export interface WorkspaceTabGroup {
   title: string;
   color: TabGroupColor;
   collapsed?: boolean;
-}
-
-export interface WorkspaceWindow {
-  dockingLayout?: DockingLayout;
-  id: string;
-  title: string;
-  layout: WorkspaceLayout;
-  createdAt: number;
-  lastFocusedAt: number;
 }
 
 export interface OpenWorkspaceSurfaceRequest {

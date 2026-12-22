@@ -14,7 +14,7 @@ import {
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
 import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
-import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
+import { ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
 import { spansToText } from "./message_text";
 import { pinnedChatKey, useCanPin, usePinnedStore } from "./pinned_store";
@@ -155,25 +155,17 @@ export function ChatPinnedList({
           key={message.id}
           name={message.sender_name}
           avatar={
-            message.sender_agent_id ? (
-              <ChatAgentAvatar
-                agentId={message.sender_agent_id}
-                name={message.sender_name}
-                size="xs"
-              />
-            ) : (
-              <ChatAvatar
-                id={message.sender_user_id || message.sender_name}
-                name={message.sender_name}
-                size="xs"
-                src={
-                  message.origin?.author_avatar_url ||
-                  avatars.get(message.sender_user_id) ||
-                  undefined
-                }
-                outline={memberOutlineFor(outlines, message)}
-              />
-            )
+            <ChatAvatar
+              id={message.sender_user_id || message.sender_name}
+              name={message.sender_name}
+              size="xs"
+              src={
+                message.origin?.author_avatar_url ||
+                avatars.get(message.sender_user_id) ||
+                undefined
+              }
+              outline={memberOutlineFor(outlines, message)}
+            />
           }
           time={formatPinTime(message.created_at)}
           dateTime={message.created_at}

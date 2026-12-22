@@ -17,17 +17,12 @@ vi.mock("@/api/client", async (actual) => ({
 }));
 vi.mock("@/api/cache/cached_request", () => ({ cachedRequest: client.cachedRequest }));
 
-import {
-  changeConversationState,
-  readConversationState,
-} from "@/features/agents/tools/run-state/conversation_state";
+import { changeConversationState } from "@/features/agents/tools/run-state/conversation_state";
 import { rows, settings } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
 import { openQuestionSet } from "@/features/agents/tools/run-state/questions";
 import { forgetKnownRunsForTests } from "@/features/agents/tools/run_contexts";
 import { collaborationAPI } from "./api";
-import { admitLocalTurn } from "./local_turns";
-import { turnModes } from "./permission_mode";
-import { pendingQuestionSet, useCollaborationStore } from "./store";
+import { useCollaborationStore } from "./store";
 
 const open = (runId = "run") =>
   changeConversationState("me", "chat", (state) =>
@@ -62,34 +57,6 @@ it("reads and writes misty.db, and never the server", async () => {
   await expect(collaborationAPI.get("chat")).resolves.toMatchObject({ mode: "plan" });
   expect(client.apiRequest).not.toHaveBeenCalled();
   expect(client.cachedRequest).not.toHaveBeenCalled();
-});
-
-it("a typed turn keeps its modes and answers open questions", async () => {
-  await open();
-  await useCollaborationStore.getState().load("chat");
-  expect(pendingQuestionSet(useCollaborationStore.getState().byConversation.chat)).toBeDefined();
-  await admitLocalTurn("me", "chat", { mode: "plan", permissionMode: "auto" });
-  const state = await readConversationState("me", "chat");
-  expect(state).toMatchObject({ mode: "plan", permissionMode: "auto" });
-  expect(state.questionSets[0]!.state).toBe("superseded");
-  expect(pendingQuestionSet(useCollaborationStore.getState().byConversation.chat)).toBeUndefined();
-});
-
-it("sends a chat's own mode, which only this computer now knows, under its new name", async () => {
-  await collaborationAPI.setPermissionMode("chat", "auto");
-  await useCollaborationStore.getState().load("chat");
-  expect(turnModes("chat", false)).toEqual({
-    collaborationMode: "act",
-    permissionMode: "accept-edits",
-  });
-});
-
-it("a chat with nothing saved keeps the draft mode for its first turn", async () => {
-  const store = useCollaborationStore.getState();
-  await store.setMode(undefined, "plan");
-  await store.load("new");
-  expect(useCollaborationStore.getState().byConversation.new).toBeUndefined();
-  expect(turnModes("new", true).collaborationMode).toBe("plan");
 });
 
 it("answering through the store passes the continuation on", async () => {

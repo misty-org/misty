@@ -3,15 +3,8 @@ import { create } from "zustand";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
-import type { EngineOutput, Item, ItemDelta } from "./turn_item_types";
-import {
-  applyBatch,
-  applyOutput,
-  emptyTurnItems,
-  itemList,
-  seedItems,
-  type TurnItems,
-} from "./turn_items";
+import type { EngineOutput, Item } from "./turn_item_types";
+import { applyOutput, emptyTurnItems, seedItems, type TurnItems } from "./turn_items";
 import { turnView, type TurnView } from "./turn_view";
 
 interface TurnItemsStore {
@@ -33,15 +26,6 @@ export function applyTurnOutput(runId: string, output: EngineOutput) {
   change(runId, (current) => applyOutput(current, output));
 }
 
-export function applyTurnBatch(
-  runId: string,
-  upserts: readonly Item[],
-  deltas: readonly ItemDelta[],
-) {
-  if (!upserts.length && !deltas.length) return;
-  change(runId, (current) => applyBatch(current, upserts, deltas));
-}
-
 export function seedTurnItems(runId: string, items: readonly Item[]) {
   if (!runId || !items.length) return;
   useTurnItemsStore.setState((state) => ({
@@ -54,10 +38,6 @@ export function baseTurnItems(runId: string, items: readonly Item[]) {
   useTurnItemsStore.setState((state) => ({
     byRun: { ...state.byRun, [runId]: seedItems(items) },
   }));
-}
-
-export function turnItemsOf(runId: string | undefined): Item[] {
-  return runId ? itemList(useTurnItemsStore.getState().byRun[runId]) : [];
 }
 
 export function useTurnItems(runId: string | undefined): TurnItems | undefined {

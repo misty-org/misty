@@ -6,14 +6,13 @@ import {
   actionQuestionRemembers,
   actionQuestionText,
   answerActionQuestion,
-  useIslandQuestions,
+  useActionQuestions,
 } from "./action_questions";
-import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { liveAgentName } from "@/shared/lib/live_agents_port";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 
 export function AgentActionQuestions() {
-  const questions = useIslandQuestions();
-  const agents = usePersonalAgentsStore((state) => state.agents);
+  const questions = useActionQuestions((state) => state.items);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   if (!questions.length) return null;
@@ -33,7 +32,7 @@ export function AgentActionQuestions() {
   return (
     <div className="grid gap-1" role="group" aria-label="Agent needs your OK">
       {questions.map((question) => {
-        const name = agents.find((agent) => agent.id === question.agentId)?.name ?? "Your agent";
+        const name = liveAgentName(question.agentId) || "Your agent";
         const closed = busy === question.id;
         return (
           <StatusTable

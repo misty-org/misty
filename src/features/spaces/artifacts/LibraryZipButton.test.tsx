@@ -1,11 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 import { TooltipProvider } from "@misty/ui";
 import { LibraryZipButton } from "./LibraryZipButton";
 import { downloadLibraryZip, exportScope } from "./library_zip";
 import type { Artifact } from "./artifact_types";
-import { PersonalFileDetails } from "./PersonalFileDetails";
 
 const host = vi.hoisted(() => ({
   space: "alpha" as string | null,
@@ -45,8 +44,6 @@ function file(id: string, name: string, space = "alpha"): Artifact {
     current_version: 3,
     version_count: 3,
     size: 2,
-    agent_id: "",
-    thread_id: "",
     path: "",
     created_by: "",
     updated_by: "",
@@ -182,37 +179,4 @@ it("does not read mismatched server versions, unbounded sizes or unrelated rows"
   await expect(download([{ ...host.rows[1]!, size: 64 * 1024 * 1024 }])).rejects.toThrow();
   expect(host.bytes).not.toHaveBeenCalled();
   expect(click).not.toHaveBeenCalled();
-});
-
-it("drops even an already rendered HTML preview immediately when the named grant expires", async () => {
-  host.personal.mockResolvedValue(new Blob(["<h1>Report</h1>"]));
-  const access = new AbortController();
-  const item = {
-    id: "grant",
-    name: "shared.html",
-    mime: "text/html",
-    size: 15,
-    recipient_name: "customer",
-    owner_name: "owner",
-    version: 3,
-    pinned: true,
-  };
-  render(
-    <TooltipProvider>
-      <PersonalFileDetails
-        item={item}
-        close={vi.fn()}
-        upload={vi.fn()}
-        busy={false}
-        sharingDisabled={false}
-        access={access.signal}
-      />
-    </TooltipProvider>,
-  );
-  expect((await screen.findByTitle("shared.html")).getAttribute("srcdoc")).toContain("Report");
-  expect(host.personal).toHaveBeenCalledWith(item, 3, expect.any(AbortSignal));
-  act(() => access.abort());
-  expect(document.querySelector("iframe")).toBeNull();
-  expect(screen.queryByRole("radio", { name: "Source" })).toBeNull();
-  expect(host.get).not.toHaveBeenCalled();
 });

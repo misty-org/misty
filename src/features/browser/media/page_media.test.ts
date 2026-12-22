@@ -16,7 +16,6 @@ import {
   actOnPageMedia,
   closePageMedia,
   followPageMedia,
-  forgetPageMedia,
   pageMediaKey,
   setPageMuted,
   usePageMedia,
@@ -102,11 +101,4 @@ it("mutes and unmutes once the page has done it", async () => {
   setPageMuted(page, true);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(usePageMedia.getState().muted).toEqual({});
-});
-
-it("forgets everything about a closed page", () => {
-  heard({ ...page, media: media() });
-  usePageMedia.setState({ muted: { "browser:page-1": true }, closed: { "browser:page-1": true } });
-  forgetPageMedia(page);
-  expect(usePageMedia.getState()).toMatchObject({ pages: {}, muted: {}, closed: {} });
 });

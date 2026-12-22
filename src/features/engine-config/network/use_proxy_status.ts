@@ -71,15 +71,6 @@ export function notifyProxyChanged() {
   }
 }
 
-export function resetProxyStatusForTests() {
-  listeners.clear();
-  syncWindowListeners();
-  snapshot = null;
-  loaded = false;
-  inflight = null;
-  generation = 0;
-}
-
 export function useProxyStatus(active = true, options?: { refresh?: boolean }): ProxyStatus | null {
   const native = active && isDesktopNative();
   const refresh = options?.refresh ?? false;
@@ -100,4 +91,13 @@ export function useProxyStatus(active = true, options?: { refresh?: boolean }): 
   }, [native, refresh]);
 
   return native ? snapshot : null;
+}
+
+export function resetProxyStatusForTests() {
+  listeners.clear();
+  syncWindowListeners();
+  snapshot = null;
+  loaded = false;
+  inflight = null;
+  generation = 0;
 }

@@ -1,6 +1,5 @@
 import { linkedThreadFromLink, linkedThreadPath } from "@/shared/lib/linked_thread_route";
 import { libraryShareRoute } from "@/shared/lib/library_share_route";
-import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
 import { openPromptLink } from "./prompt_deep_link";
 import { deliverGoogleSignInCode } from "@/features/account";
 import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@/features/account";
@@ -102,11 +101,6 @@ export function routeForMistyDeepLink(
     // A prompt is a review request. Never forward its query to the general router.
     if (url.search) openPromptLink(url);
     return null;
-  }
-  if (first === "draft" || (first === "open" && rest[0] === "draft")) {
-    if (url.search || url.hash) return null;
-    const route = "/" + (first === "open" ? rest : parts).join("/");
-    return agentDraftRoute(route)?.id && isRouteAllowed(route) ? route : null;
   }
   if (first === "pair" || first === "device" || (first === "open" && rest[0] === "pair")) {
     if (rest.length !== (first === "open" ? 1 : 0)) return null;

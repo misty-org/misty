@@ -1,14 +1,11 @@
-import { Fragment, memo, useMemo, type ReactNode } from "react";
-import { ChannelDivider, Text } from "@misty/ui";
+import { Fragment, memo, useMemo } from "react";
+import { Text } from "@misty/ui";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
-import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
 import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@/shared/schemas";
 import { SummarizedDivider } from "./AgentTranscriptParts";
 import { conversationTurns } from "./conversation_turns";
-import { keptMessages, rewound, useThreadTurns } from "./thread_rewind";
-import { MessageDeleteHost } from "./MessageDeleteHost";
 
 const transcriptClass = [
   "agent-transcript flex min-h-full w-full flex-col pt-4 pb-6",
@@ -21,93 +18,69 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
   agent?: AgentProfile;
   working: boolean;
   onRetry: (prompt: string) => void;
-  onResume?: (messageId: string, rows: LedgerRow[], only?: string[]) => void;
-  onLedgerChange?: (messageId: string, rows: LedgerRow[]) => void;
   onEdit?: (text: string) => void;
   onReply?: (quote: string, mine: boolean) => void;
-  /** Non-turn discussion before the first message and after each visible row. */
-  renderAfter?: (messageId?: string) => ReactNode;
 }) {
   const messages = props.conversation?.messages;
   const turns = useMemo(() => conversationTurns(messages ?? []), [messages]);
-  const conversationId = props.conversation?.id ?? "";
-  const threadTurns = useThreadTurns((state) => state.byThread[conversationId]);
-  const rewoundFrom = rewound(threadTurns)
-    ? messages?.[keptMessages(messages ?? [], threadTurns).length]
-    : undefined;
   if (!props.conversation?.messages.length) {
     return (
-      <MessageDeleteHost>
-        <div className="grid min-h-full place-items-center px-8 py-20 text-center">
-          <div className="max-w-sm">
-            <Text
-              weight="semibold"
-              size="title"
-              bare
-              as="h3"
-              tone="bright"
-              className="m-0 tracking-tight"
-            >
-              What can I help with?
-            </Text>
-            <Text size="control" bare as="p" tone="muted" className="mb-0 mt-2 leading-relaxed">
-              Ask a question, create a drawing, update a task, or hand Misty a larger piece of work.
-            </Text>
-          </div>
+      <div className="grid min-h-full place-items-center px-8 py-20 text-center">
+        <div className="max-w-sm">
+          <Text
+            weight="semibold"
+            size="title"
+            bare
+            as="h3"
+            tone="bright"
+            className="m-0 tracking-tight"
+          >
+            What can I help with?
+          </Text>
+          <Text size="control" bare as="p" tone="muted" className="mb-0 mt-2 leading-relaxed">
+            Ask a question, create a drawing, update a task, or hand Misty a larger piece of work.
+          </Text>
         </div>
-      </MessageDeleteHost>
+      </div>
     );
   }
 
   return (
-    <MessageDeleteHost>
-      <div className={`${transcriptClass} ${props.personal ? "justify-start" : "justify-end"}`}>
-        {props.personal || props.conversation.hasOlderMessages ? null : (
-          <AgentWelcome agent={props.agent} line="This is the start of the conversation." />
-        )}
-        <div className="flex flex-col">
-          {props.renderAfter?.()}
-          {turns.map((turn) => {
-            const handlers = {
-              personal: props.personal,
-              conversationId: props.conversation?.id,
-              agent: props.agent,
-              working: props.working,
-              onRetry: props.onRetry,
-              onResume: props.onResume,
-              onLedgerChange: props.onLedgerChange,
-              onEdit: props.onEdit,
-              onReply: props.onReply,
-            };
-            return (
-              <Fragment key={turn.key}>
-                {rewoundFrom &&
-                (turn.prompt?.id === rewoundFrom.id || turn.answer?.id === rewoundFrom.id) ? (
-                  <div className="px-4">
-                    <ChannelDivider label="Rewound to here" />
-                  </div>
-                ) : null}
-                {turn.prompt && <AgentMessage message={turn.prompt} {...handlers} />}
-                {turn.prompt && props.renderAfter?.(turn.prompt.id)}
-                {turn.answer && (
-                  <AgentMessage
-                    message={turn.answer}
-                    steps={turn.steps}
-                    retryPrompt={turn.prompt?.content}
-                    {...handlers}
-                  />
-                )}
-                {turn.answer && props.renderAfter?.(turn.answer.id)}
-                {turn.compacted && (
-                  <div className="mt-4 px-4">
-                    <SummarizedDivider />
-                  </div>
-                )}
-              </Fragment>
-            );
-          })}
-        </div>
+    <div className={`${transcriptClass} ${props.personal ? "justify-start" : "justify-end"}`}>
+      {props.personal ? null : (
+        <AgentWelcome agent={props.agent} line="This is the start of the conversation." />
+      )}
+      <div className="flex flex-col">
+        {turns.map((turn) => {
+          const handlers = {
+            personal: props.personal,
+            conversationId: props.conversation?.id,
+            agent: props.agent,
+            working: props.working,
+            onRetry: props.onRetry,
+            onEdit: props.onEdit,
+            onReply: props.onReply,
+          };
+          return (
+            <Fragment key={turn.key}>
+              {turn.prompt && <AgentMessage message={turn.prompt} {...handlers} />}
+              {turn.answer && (
+                <AgentMessage
+                  message={turn.answer}
+                  steps={turn.steps}
+                  retryPrompt={turn.prompt?.content}
+                  {...handlers}
+                />
+              )}
+              {turn.compacted && (
+                <div className="mt-4 px-4">
+                  <SummarizedDivider />
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
       </div>
-    </MessageDeleteHost>
+    </div>
   );
 });

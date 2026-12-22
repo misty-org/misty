@@ -5,7 +5,6 @@ import {
   type HostChangesResult,
   type HostFolderListResult,
   type HostFolderReadResult,
-  type HostRunsResult,
   type HostStatusResult,
   type HostStreamEvent,
   type HostStreamHandle,
@@ -42,10 +41,6 @@ export function hostStatus(hostId: string): Promise<HostStatusResult> {
   return hostTransport().request<HostStatusResult>(hostId, "status.get", {});
 }
 
-export function hostRuns(hostId: string): Promise<HostRunsResult> {
-  return hostTransport().request<HostRunsResult>(hostId, "runs.list", {});
-}
-
 export function hostSubscribe(
   hostId: string,
   handlers: {
@@ -59,13 +54,6 @@ export function hostSubscribe(
     {},
     handlers,
   );
-}
-
-export function hostOpenTerminal(
-  hostId: string,
-  options: { folder?: string; cols?: number; rows?: number } = {},
-): Promise<HostTerminalInfo> {
-  return hostTransport().request<HostTerminalInfo>(hostId, "terminal.open", options);
 }
 
 export function hostAttachTerminal(
@@ -171,12 +159,7 @@ export interface HostRemoteTurnAck {
 }
 
 export type ApprovalDecisionValue =
-  | "allow_once"
-  | "allow_thread"
-  | "allow_always"
-  | "deny"
-  | "deny_with_note"
-  | "cancel";
+  "allow_once" | "allow_thread" | "allow_always" | "deny" | "deny_with_note" | "cancel";
 
 export type RequestAnswer =
   | {
@@ -269,13 +252,6 @@ export function hostRemoteTurnAnswer(
       answer: normalizeRequestAnswer(params.answer),
     },
   );
-}
-
-export function hostSteerTurn(
-  hostId: string,
-  params: { session?: string; run_id?: string; text: string },
-) {
-  return hostTransport().request<unknown>(hostId, "turn.steer", params);
 }
 
 export function hostStopTurn(

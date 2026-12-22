@@ -31,13 +31,6 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     keywords: ["git", "github", "gitlab", "gh", "glab", "source control", "authentication", "cli"],
   },
   {
-    key: "archived.threads",
-    label: "Archived threads",
-    page: "archived",
-    focus: "",
-    keywords: ["archive", "restore", "unarchive", "agent threads", "threads", "history"],
-  },
-  {
     key: "profile.username",
     label: "Username",
     page: "account",

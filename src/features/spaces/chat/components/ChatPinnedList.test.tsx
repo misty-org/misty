@@ -205,10 +205,7 @@ describe("the pinned messages panel", () => {
 
   it("lists the pins with their count and jumps to one", async () => {
     setSpace(["messages.manage"]);
-    api.pinnedMessages.mockResolvedValue([
-      message("m1"),
-      message("m2", { sender_agent_id: "bot", sender_kind: "agent", sender_name: "Scout" }),
-    ]);
+    api.pinnedMessages.mockResolvedValue([message("m1"), message("m2", { sender_name: "Scout" })]);
     show();
     expect(await screen.findByText("said m1")).toBeTruthy();
     expect(screen.getByText("Scout")).toBeTruthy();

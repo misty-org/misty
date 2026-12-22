@@ -264,14 +264,6 @@ export function getMarkdownDocLinkTarget(rawTarget: string): string | null {
   return parseMarkdownDocLink(rawTarget)?.target ?? null;
 }
 
-function formatMarkdownDocLinkBody(target: string, alias?: string | null): string {
-  return alias ? `${target}|${alias}` : target;
-}
-
-export function formatMarkdownDocLink(target: string, alias?: string | null): string {
-  return `[[${formatMarkdownDocLinkBody(target, alias)}]]`;
-}
-
 export function splitMarkdownDocLinkText(value: string): MarkdownDocLinkTextPart[] {
   const parts: MarkdownDocLinkTextPart[] = [];
   let position = 0;

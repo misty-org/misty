@@ -6,7 +6,7 @@ import {
   useChatContextUsage,
   watchContextUsage,
 } from "@/features/agents/conversations/composer/controls/context_usage";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
 import { chatUsage, type ChatUsage } from "./chat_usage";
 import { useTurnItemsStore, useTurnView } from "@/features/agents/turns/turn_items_store";
 import type { TurnView } from "@/features/agents/turns/turn_view";
@@ -38,41 +38,30 @@ export function mergeLimitWindows(
   return [...byId.values()];
 }
 
-function useLatestRunId(conversationId: string): string | undefined {
-  return useMistyStore((state) => {
-    const messages = state.conversations.find((chat) => chat.id === conversationId)?.messages;
-    for (let index = (messages?.length ?? 0) - 1; index >= 0; index -= 1) {
-      const message = messages![index]!;
-      if (message.role === "assistant" && message.invocationId) return message.invocationId;
-    }
-    return undefined;
-  });
+function useLatestRunId(): string | undefined {
+  return useChatMessages().findLast(
+    (message) => message.role === "assistant" && message.invocationId,
+  )?.invocationId;
 }
 
-export function useLatestTurnLimits(conversationId: string): TurnLimitWindow[] {
-  const runId = useLatestRunId(conversationId);
+export function useLatestTurnLimits(): TurnLimitWindow[] {
+  const runId = useLatestRunId();
   return useTurnItemsStore(
     (state) => (runId ? state.byRun[runId]?.limits : undefined) ?? noWindows,
   );
 }
 
-export function useLatestTurn(conversationId: string): TurnView | undefined {
-  const runId = useLatestRunId(conversationId);
+export function useLatestTurn(): TurnView | undefined {
+  const runId = useLatestRunId();
   return useTurnView(runId, false);
 }
 
-export function useChatUsage(conversationId: string): ChatUsage {
+export function useChatUsage(): ChatUsage {
   useEffect(() => watchContextUsage(), []);
-  const messages = useMistyStore(
-    (state) => state.conversations.find((chat) => chat.id === conversationId)?.messages,
-  );
-  const summary = useMemo(
-    () => chatUsage((messages ?? []).map((message) => message.usage)),
-    [messages],
-  );
+  const messages = useChatMessages();
+  const summary = useMemo(() => chatUsage(messages.map((message) => message.usage)), [messages]);
   const runIds = useMemo(
-    () =>
-      (messages ?? []).flatMap((message) => (message.invocationId ? [message.invocationId] : [])),
+    () => messages.flatMap((message) => (message.invocationId ? [message.invocationId] : [])),
     [messages],
   );
   const live = useChatContextUsage(runIds);

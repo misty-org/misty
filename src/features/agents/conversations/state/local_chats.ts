@@ -73,63 +73,6 @@ function messageDocuments(conversation: GlobalAiConversation): Map<string, strin
   return new Map(conversation.messages.map((message) => [message.id, messageDocument(message)]));
 }
 
-export function markStoredChats(conversations: GlobalAiConversation[], account?: string): void {
-  for (const conversation of conversations) {
-    stored.add(conversation);
-    if (account)
-      storedMessageDocuments.set(chatKey(account, conversation.id), messageDocuments(conversation));
-  }
-}
-
-function sameMessage(a: GlobalAiMessage, b: GlobalAiMessage): boolean {
-  return a === b || (a.activity === b.activity && messageDocument(a) === messageDocument(b));
-}
-
-export function keepUnchangedChats(
-  previous: GlobalAiConversation[],
-  next: GlobalAiConversation[],
-): GlobalAiConversation[] {
-  if (!previous.length) return next;
-  const before = new Map(previous.map((conversation) => [conversation.id, conversation]));
-  let changed = previous.length !== next.length;
-  const kept = next.map((conversation, index) => {
-    const old = before.get(conversation.id);
-    if (!old) {
-      changed = true;
-      return conversation;
-    }
-    const oldMessages = new Map(old.messages.map((message) => [message.id, message]));
-    let messagesChanged = old.messages.length !== conversation.messages.length;
-    const messages = conversation.messages.map((message, at) => {
-      const match = oldMessages.get(message.id);
-      if (match && sameMessage(match, message)) {
-        if (old.messages[at] !== match) messagesChanged = true;
-        return match;
-      }
-      messagesChanged = true;
-      return message;
-    });
-    const same =
-      !messagesChanged &&
-      old.messageBeforeSeq === conversation.messageBeforeSeq &&
-      Boolean(old.hasOlderMessages) === Boolean(conversation.hasOlderMessages) &&
-      JSON.stringify(storable(old)) === JSON.stringify(storable(conversation));
-    if (same) {
-      if (previous[index] !== old) changed = true;
-      return old;
-    }
-    changed = true;
-    return messagesChanged
-      ? { ...conversation, messages }
-      : { ...conversation, messages: old.messages };
-  });
-  return changed ? kept : previous;
-}
-
-export function isStoredChat(conversation: GlobalAiConversation): boolean {
-  return stored.has(conversation);
-}
-
 function storable(conversation: GlobalAiConversation): GlobalAiConversation {
   const {
     messages: _messages,

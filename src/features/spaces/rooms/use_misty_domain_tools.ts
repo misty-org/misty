@@ -44,7 +44,6 @@ import { draftForRun } from "@/features/spaces/chat/mcp_message_draft";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { agentOfRun } from "@/features/spaces/apps/app_agents";
-import { hubRunContext } from "@/features/spaces/agent_workspace/hub_orchestrator";
 import {
   isOfficeAgentDomain,
   isOfficeMutatingAction,
@@ -424,10 +423,7 @@ export function useMistyDomainTools(spaceId: string | undefined) {
             return readDeviceHeaders();
           },
         });
-        const hub = agent ? await hubRunContext(spaceId, agent.id, def.name, input) : null;
-        current();
         const result = await router.call(def.name, input, {
-          ...(hub ? { orchestrator: hub } : {}),
           spaceId,
           agent,
           draftMessage,

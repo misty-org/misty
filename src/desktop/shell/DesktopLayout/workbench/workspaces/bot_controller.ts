@@ -35,17 +35,11 @@ import {
   type AgentSession,
   type UnifiedSessionStatus,
 } from "@/features/sessions";
-import type { RemoteBotEntry } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 
 const STORAGE_KEY = "misty.bot-controller.v1";
 
 export type BotRunLifecycleStatus =
-  | "accepted"
-  | "streaming"
-  | "needs_input"
-  | "completed"
-  | "failed"
-  | "canceled";
+  "accepted" | "streaming" | "needs_input" | "completed" | "failed" | "canceled";
 
 export interface BotThreadRun {
   run: StructuredRunDescriptor;
@@ -63,13 +57,7 @@ export interface BotThreadState {
 }
 
 export type BotDelegationStatus =
-  | "accepted"
-  | "running"
-  | "needs_input"
-  | "completed"
-  | "failed"
-  | "canceled"
-  | "offline_blocked";
+  "accepted" | "running" | "needs_input" | "completed" | "failed" | "canceled" | "offline_blocked";
 
 export interface BotDelegationApproval {
   requestId: string;
@@ -290,7 +278,8 @@ function mirrorDelegationToServer(record: BotDelegationRecord): void {
       child_session_id: record.targetSessionId,
       child_run_id: record.runId,
       status: record.status,
-      error_code: record.status === "offline_blocked" ? "offline_blocked" : record.error ? "failed" : "",
+      error_code:
+        record.status === "offline_blocked" ? "offline_blocked" : record.error ? "failed" : "",
       pending_approvals: record.pendingApprovals.map((a) => ({
         request_id: a.requestId,
         tool: a.tool,
@@ -389,7 +378,11 @@ export function mapHostStreamEventToStructured(
   targetRunId: string | undefined,
   ownerUserId: string,
 ): MappedHostStructuredEvent | null {
-  if (ev.event === "terminal.state" || ev.event === "terminal.closed" || ev.event === "runs.changed") {
+  if (
+    ev.event === "terminal.state" ||
+    ev.event === "terminal.closed" ||
+    ev.event === "runs.changed"
+  ) {
     return null;
   }
 
@@ -512,10 +505,7 @@ export function mapHostStreamEventToStructured(
               tool: asString(data.name) || "tool",
               arguments: data.input ?? null,
               result: status === "failed" ? undefined : data.output,
-              error:
-                status === "failed"
-                  ? asString(outObj?.content) || "Tool failed"
-                  : undefined,
+              error: status === "failed" ? asString(outObj?.content) || "Tool failed" : undefined,
             },
           };
         }
@@ -585,8 +575,7 @@ export function mapHostStreamEventToStructured(
     }
 
     if (eventType === "approval_request" || eventType === "approval") {
-      const requestId =
-        asString(obj.approval_id) || asString(obj.request_id) || makeId("apr");
+      const requestId = asString(obj.approval_id) || asString(obj.request_id) || makeId("apr");
       return {
         kind: "approval_request",
         payload: {
@@ -779,9 +768,7 @@ export function discoverBotCatalog(input: {
     .filter((s) => !s.archived)
     .map((s) => {
       const isShellOnly =
-        s.bindings.length > 0 &&
-        s.bindings.every((b) => b.kind === "herdr_pty") &&
-        !s.provider;
+        s.bindings.length > 0 && s.bindings.every((b) => b.kind === "herdr_pty") && !s.provider;
       return {
         sessionId: s.sessionId,
         workspaceId: s.workspaceId,
@@ -885,10 +872,7 @@ interface BotControllerStoreState {
 
   // Recurring schedules (authoritative on Bot host C when botHostDeviceId is set)
   upsertSchedule: (
-    input: Omit<
-      BotScheduleRecord,
-      "id" | "completedOccurrenceIds" | "createdAt" | "updatedAt"
-    > & {
+    input: Omit<BotScheduleRecord, "id" | "completedOccurrenceIds" | "createdAt" | "updatedAt"> & {
       id?: string;
       completedOccurrenceIds?: string[];
     },
@@ -903,25 +887,19 @@ interface BotControllerStoreState {
   triggerScheduleOccurrence: (
     scheduleId: string,
     dueIso: string,
-    executor: (
-      schedule: BotScheduleRecord,
-      occurrenceId: string,
-      dueIso: string,
-    ) => Promise<void>,
+    executor: (schedule: BotScheduleRecord, occurrenceId: string, dueIso: string) => Promise<void>,
   ) => Promise<{ executed: boolean; occurrenceId: string; skippedReason?: string }>;
   evaluateDueSchedules: (
     botId: string,
     fromMs: number,
     nowMs: number,
-    executor: (
-      schedule: BotScheduleRecord,
-      occurrenceId: string,
-      dueIso: string,
-    ) => Promise<void>,
+    executor: (schedule: BotScheduleRecord, occurrenceId: string, dueIso: string) => Promise<void>,
   ) => Promise<Array<{ scheduleId: string; occurrenceId: string; executed: boolean }>>;
 }
 
-function persistStore(state: Pick<BotControllerStoreState, "threadsByBotId" | "delegationsById" | "schedulesById">) {
+function persistStore(
+  state: Pick<BotControllerStoreState, "threadsByBotId" | "delegationsById" | "schedulesById">,
+) {
   writePersistedSnapshot({
     threadsByBotId: state.threadsByBotId,
     delegationsById: state.delegationsById,
@@ -1164,7 +1142,8 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     const runId = makeId("drun");
     const hosts = computerDevicesOf(useHostsStore.getState().devices);
     const targetHost = hosts.find((h) => h.id === input.targetDeviceId);
-    const targetDeviceName = input.targetDeviceName?.trim() || targetHost?.name || input.targetDeviceId;
+    const targetDeviceName =
+      input.targetDeviceName?.trim() || targetHost?.name || input.targetDeviceId;
     const isOnline = Boolean(targetHost?.online && targetHost?.remote_control);
 
     // If target device is offline or revoked, record offline_blocked cleanly with NO fallback.
@@ -1431,15 +1410,13 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
           nextRecord.status = "needs_input";
           nextRecord.pendingApprovals = already
             ? latest.pendingApprovals
-            : [
-                ...latest.pendingApprovals,
-                { requestId, tool, summary, status: "pending" },
-              ];
+            : [...latest.pendingApprovals, { requestId, tool, summary, status: "pending" }];
           break;
         }
         case "approval_decision": {
           const requestId = asString(mapped.payload.approval_id);
-          const decision = (asString(mapped.payload.decision) ?? "allow_once") as ApprovalDecisionValue;
+          const decision = (asString(mapped.payload.decision) ??
+            "allow_once") as ApprovalDecisionValue;
           nextRecord.pendingApprovals = latest.pendingApprovals.map((a) =>
             a.requestId === requestId ? { ...a, status: "decided", decision } : a,
           );
@@ -1483,7 +1460,13 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
         payload: mapped.payload,
       }).catch(() => undefined);
     }
-    if (latestAfter && (mapped.kind === "approval_request" || mapped.kind === "completed" || mapped.kind === "failed" || mapped.kind === "canceled")) {
+    if (
+      latestAfter &&
+      (mapped.kind === "approval_request" ||
+        mapped.kind === "completed" ||
+        mapped.kind === "failed" ||
+        mapped.kind === "canceled")
+    ) {
       mirrorDelegationToServer(latestAfter);
     }
   },
@@ -1542,7 +1525,9 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     if (!delegation) return;
     closeDelegationStream(delegationId);
     if (delegation.botHostDeviceId) {
-      await hostBotDelegationCancel(delegation.botHostDeviceId, delegationId).catch(() => undefined);
+      await hostBotDelegationCancel(delegation.botHostDeviceId, delegationId).catch(
+        () => undefined,
+      );
     }
     await hostStopTurn(delegation.targetDeviceId, {
       session: delegation.targetSessionId,
@@ -1659,7 +1644,9 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
 
   async evaluateDueSchedulesOnHost(botId, botHostDeviceId) {
     const res = await hostBotScheduleEvaluate(botHostDeviceId, { bot_id: botId });
-    await get().syncFromBotHost(botId, botHostDeviceId).catch(() => undefined);
+    await get()
+      .syncFromBotHost(botId, botHostDeviceId)
+      .catch(() => undefined);
     return (res.outcomes ?? []).map((o) => ({
       scheduleId: o.schedule_id,
       occurrenceId: o.occurrence_id,

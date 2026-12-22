@@ -27,7 +27,6 @@ import {
 
 interface Parent {
   parentRunId?: string;
-  coordinatorOrigin?: unknown;
   engineId?: string;
   modelId?: string;
   permissionMode?: string;
@@ -79,11 +78,7 @@ export async function resolveDelegationTargets(
     selectedWorkerRef(task);
   if (
     tasks.some(
-      (task) =>
-        selectedWorkerRef(task) &&
-        (!validWorkerSelection(task) ||
-          !!entry.parentRunId ||
-          (task.repo !== undefined && !!entry.coordinatorOrigin)),
+      (task) => selectedWorkerRef(task) && (!validWorkerSelection(task) || !!entry.parentRunId),
     )
   )
     throw invalid("Select a valid local branch and detached worktree in the original workspace.");

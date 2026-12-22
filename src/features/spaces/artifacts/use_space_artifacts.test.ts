@@ -39,8 +39,6 @@ function artifact(id: string, more: Partial<Artifact> = {}): Artifact {
     size: 10,
     current_version: 1,
     version_count: 1,
-    agent_id: "",
-    thread_id: "",
     project_id: "",
     path: "",
     created_by: "u1",
@@ -265,12 +263,10 @@ describe("artifactGateway", () => {
     const seen: ArtifactChange[] = [];
     const stop = onArtifactChange((change) => seen.push(change));
     await expect(
-      artifactGateway.saveArtifact("s1", "made.png", new Uint8Array([1]), { agent_id: "ag" }),
+      artifactGateway.saveArtifact("s1", "made.png", new Uint8Array([1]), {}),
     ).resolves.toBe(made);
     stop();
-    expect(api.create).toHaveBeenCalledWith("s1", "made.png", new Uint8Array([1]), {
-      agent_id: "ag",
-    });
+    expect(api.create).toHaveBeenCalledWith("s1", "made.png", new Uint8Array([1]), {});
     expect(seen).toEqual([{ kind: "changed", spaceId: "s1", artifact: made }]);
   });
 

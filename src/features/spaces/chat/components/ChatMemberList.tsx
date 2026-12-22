@@ -3,8 +3,6 @@ import { Users } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
-  MemberAgentRow,
-  MemberAgents,
   MemberGroupHeading,
   MemberList,
   MemberListHeader,
@@ -15,18 +13,12 @@ import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
 import { MemberRolesMenu } from "@/features/spaces/roles/MemberRolesMenu";
 import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
-import {
-  doingLabel,
-  memberAgentsIn,
-  useMemberAgents,
-  type MemberAgentStatus,
-} from "@/features/spaces/list/member_agents";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { memberColor, memberRoles, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { useMemberPicture } from "@/features/spaces/members/member_pictures";
 import { usePersonOpener } from "@/features/spaces/members/person_opener";
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
+import { ChatAvatar } from "./ChatAvatar";
 
 interface Row {
   key: string;
@@ -69,21 +61,6 @@ export function ChatMemberList(props: {
   const customStatuses = useAccountPresence((state) => state.customByUser);
   const myCustom = useAccountPresence((state) => state.myCustom);
   const roles = useSpaceRoles(spaceId);
-  const spaceMemberAgents = useMemberAgents((state) => state.bySpace[spaceId]);
-  const activeAgentsByUser = useMemo(() => {
-    const memberAgents = memberAgentsIn(
-      { bySpace: spaceMemberAgents ? { [spaceId]: spaceMemberAgents } : {} },
-      spaceId,
-    );
-    const byUser = new Map<string, MemberAgentStatus[]>();
-    for (const { userId, agent } of memberAgents) {
-      if (agent.state === "resting") continue;
-      const list = byUser.get(userId);
-      if (list) list.push(agent);
-      else byUser.set(userId, [agent]);
-    }
-    return byUser;
-  }, [spaceMemberAgents, spaceId]);
 
   const visibleTo = props.visibleTo;
   const visiblePeople = useMemo(
@@ -179,35 +156,17 @@ export function ChatMemberList(props: {
         groups.map((group) => (
           <Fragment key={group.title}>
             <MemberGroupHeading title={group.title} count={group.rows.length} />
-            {group.rows.map((item) => {
-              const activeAgents =
-                item.presence === "offline" ? [] : (activeAgentsByUser.get(item.key) ?? []);
-              return (
-                <Fragment key={item.key}>
-                  <MemberItem
-                    space={props.space}
-                    member={item.member}
-                    presence={item.presence}
-                    line={item.line}
-                    color={memberColor(item.member, roles)}
-                    isMe={item.member.user_id === props.currentUserId}
-                  />
-                  {activeAgents.length > 0 ? (
-                    <MemberAgents>
-                      {activeAgents.map((agent) => (
-                        <MemberAgentRow
-                          key={agent.id}
-                          face={<ChatAgentAvatar agentId={agent.id} name={agent.name} size="xs" />}
-                          name={agent.name}
-                          state={agent.state === "needs-you" ? "waiting" : "working"}
-                          doing={doingLabel(agent.doing, agent.state) || undefined}
-                        />
-                      ))}
-                    </MemberAgents>
-                  ) : null}
-                </Fragment>
-              );
-            })}
+            {group.rows.map((item) => (
+              <MemberItem
+                key={item.key}
+                space={props.space}
+                member={item.member}
+                presence={item.presence}
+                line={item.line}
+                color={memberColor(item.member, roles)}
+                isMe={item.member.user_id === props.currentUserId}
+              />
+            ))}
           </Fragment>
         ))
       )}

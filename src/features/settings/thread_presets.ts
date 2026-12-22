@@ -3,7 +3,6 @@
 import type { ThreadSnoozeSetting } from "@misty/ui";
 
 const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-export const indefiniteSnooze = "9999-12-31T23:59:59.000Z";
 
 export function isSnoozeList(input: unknown): input is ThreadSnoozeSetting[] {
   if (!Array.isArray(input) || input.length > 8) return false;
@@ -76,25 +75,4 @@ function resolve(setting: ThreadSnoozeSetting, now: Date): Choice | undefined {
     hint,
     minutes: setting.kind === "after" ? setting.minutes : undefined,
   };
-}
-
-export function threadSnoozeChoices(presets: readonly ThreadSnoozeSetting[], now: Date) {
-  const minute = (entry: Choice) => Math.floor(Date.parse(entry.until) / 60_000);
-  const seen = new Set<number>();
-  return presets
-    .flatMap((setting) => resolve(setting, now) ?? [])
-    .sort((left, right) => minute(left) - minute(right))
-    .filter((entry) => {
-      if (seen.has(minute(entry))) return false;
-      seen.add(minute(entry));
-      return true;
-    })
-    .concat({ id: "indefinite", label: "Snooze indefinitely", until: indefiniteSnooze, hint: "" });
-}
-
-// Durations start at selection; absolute times keep the date shown when the
-// menu opened. A stale fixed option must never snooze for another day.
-export function pickThreadSnooze(choice: Choice, now = new Date()) {
-  if (choice.minutes) return new Date(now.getTime() + choice.minutes * 60_000).toISOString();
-  return Date.parse(choice.until) > now.getTime() ? choice.until : undefined;
 }

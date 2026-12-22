@@ -59,13 +59,7 @@ vi.mock("./shell_modes", () => ({
   localPagePath: (id: string, route: string) => `/spaces/${id}/${route}`,
 }));
 import { AgentDashboardContext, BottomBarModeContext } from "./bottom_bar_open_context";
-import { PortsStatus, ResourceStatus } from "./HostStatus";
-
-const showPorts = () => (
-  <TooltipProvider>
-    <PortsStatus />
-  </TooltipProvider>
-);
+import { ResourceStatus } from "./HostStatus";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -133,7 +127,10 @@ describe("local host status", () => {
     };
     await select();
     await waitFor(() =>
-      expect(sessionDestination).toHaveBeenCalledExactlyOnceWith('["alice","p","w","one"]', session),
+      expect(sessionDestination).toHaveBeenCalledExactlyOnceWith(
+        '["alice","p","w","one"]',
+        session,
+      ),
     );
     expect(host.control).toHaveBeenCalledWith(
       '["alice","p","w","one"]',
@@ -180,115 +177,4 @@ describe("local host status", () => {
     fireEvent.click(refresh);
     expect(await screen.findByRole("button", { name: /50% CPU.*50% RAM/ })).toBeTruthy();
   });
-
-  it("loads only scoped terminal links until This computer is requested and drops them on a Space switch", async () => {
-    host.invoke.mockImplementation(async (_, { device }) =>
-      device
-        ? ["http://localhost:8888"]
-        : [
-            "http://localhost:5173",
-            "http://10.1.1.1:9999",
-            "file:///tmp/path",
-            "http://localhost:8090?secret",
-            "https://localhost:99999",
-          ],
-    );
-    const view = render(showPorts());
-    fireEvent.click(await screen.findByRole("button", { name: "Ports, 1 reported in Terminal" }));
-    const origin = "http://localhost:5173";
-    fireEvent.click(await screen.findByRole("button", { name: `Copy ${origin}` }));
-    await waitFor(() => expect(host.copy).toHaveBeenCalledWith(origin));
-    fireEvent.click(screen.getByRole("button", { name: `Open ${origin}` }));
-    await waitFor(() => expect(host.open).toHaveBeenCalledWith(origin));
-    expect(
-      host.invoke.mock.calls.every(
-        ([, args]) => args.device === false && args.modeScope === '["alice","p","w","one"]',
-      ),
-    ).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "This computer" }));
-    expect(await screen.findByText("http://localhost:8888")).toBeTruthy();
-    host.space = "two";
-    host.invoke.mockResolvedValue([]);
-    view.rerender(showPorts());
-    expect(screen.queryByText("http://localhost:8888")).toBeNull();
-    await screen.findByRole("button", { name: "Ports, 0 reported in Terminal" });
-    expect(host.invoke.mock.lastCall?.[1]).toEqual({
-      device: false,
-      modeScope: '["alice","p","w","two"]',
-    });
-  });
-
-  it("rechecks a reported link before use and fails closed on revocation", async () => {
-    host.invoke.mockResolvedValue(["http://127.0.0.1:3000"]);
-    render(showPorts());
-    fireEvent.click(await screen.findByRole("button", { name: /1 reported in Terminal/ }));
-    const button = await screen.findByRole("button", { name: "Open http://127.0.0.1:3000" });
-    host.invoke.mockResolvedValue([]);
-    fireEvent.click(button);
-    await screen.findByText("No local ports reported.");
-    expect(host.open).not.toHaveBeenCalled();
-  });
-
-  it("does not call native APIs outside the app", () => {
-    host.desktop = false;
-    render(
-      <>
-        <ResourceStatus />
-        <PortsStatus />
-      </>,
-    );
-    expect(host.invoke).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
-
-it("jumps to locally running, readable agent threads without exposing other people, remote turns or history", async () => {
-  const sample = (id: string, turn = {}, channel = {}, context = {}) => {
-    const place = {
-      spaceId: "one",
-      channelId: id,
-      projectId: "alpha",
-      agentId: "bot",
-      threadId: id,
-    };
-    host.conversations.push({ id, kind: "agent", title: "Agent", space_id: "one", ...channel });
-    host.channels[id] = {
-      place,
-      threads: [{ id, space_id: "one", conversation_id: id, open: true, title: id }],
-      titles: {},
-    };
-    host.threads[id] = {
-      place: { ...place, ...context },
-      live: {
-        abc: {
-          mine: true,
-          userId: "alice",
-          message: { state: "streaming", content: "private prompt" },
-          ...turn,
-        },
-      },
-    };
-  };
-  sample("Mine");
-  sample("Wrong owner", { userId: "elsewhere" });
-  sample("Finished", { message: { state: "completed" } });
-  sample("Other computer", { mine: false });
-  sample("Revoked", {}, { readable: false });
-  sample("Archived", {}, { archived_at: "then" });
-  sample("Other Space", {}, { space_id: "two" });
-  sample("Human chat", {}, { kind: "text" });
-  sample("Moved", {}, {}, { channelId: "missing" });
-  render(
-    <BottomBarModeContext.Provider value={{ mode: "workbench", openSurface: host.openSurface }}>
-      <ResourceStatus />
-    </BottomBarModeContext.Provider>,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: /0 running terminals/ }));
-  const chats = await screen.findAllByRole("button", { name: /Open agent thread/ });
-  expect(chats).toHaveLength(1);
-  expect(screen.queryByText("private prompt")).toBeNull();
-  expect(screen.queryByRole("button", { name: "End Mine" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Open agent thread Mine" }));
-  expect(host.reveal).toHaveBeenCalledWith("one/Mine/Mine", expect.any(Function));
-  expect(host.control).not.toHaveBeenCalled();
 });

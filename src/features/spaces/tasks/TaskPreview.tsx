@@ -10,7 +10,7 @@ import {
   taskStatusName,
 } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents";
-import { PersonOrAgentFace, assigneeName, useTaskPeople } from "./TaskFace";
+import { TaskPersonFace, assigneeName, useTaskPeople } from "./TaskFace";
 import { fullDay } from "./task_dates";
 import { tasksAPI } from "./tasks_api";
 import type { TaskDetail } from "./task_types";
@@ -82,12 +82,7 @@ export function TaskPreview({ spaceId, taskId }: { spaceId: string; taskId: stri
                   label: "Assignee",
                   value: (
                     <span className="flex items-center gap-2">
-                      <PersonOrAgentFace
-                        userId={task.assignee_user_id}
-                        agentId={task.assignee_agent_id}
-                        people={people}
-                        size="glyph"
-                      />
+                      <TaskPersonFace userId={task.assignee_user_id} people={people} size="glyph" />
                       {assignee}
                     </span>
                   ),

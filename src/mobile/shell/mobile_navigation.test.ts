@@ -65,8 +65,7 @@ describe("the phone's places", () => {
     expect(placePath({ kind: "spaces" }).map(placeKey)).toEqual(["spaces"]);
   });
 
-  it("keeps DMs, default channels and voice rooms on the Chats stack", () => {
-    expect(routeToMobilePlace("/chats/dm1")).toEqual({ kind: "direct", id: "dm1" });
+  it("keeps default channels and voice rooms on the Chats stack", () => {
     expect(routeToMobilePlace("/spaces/s1/social/misty")).toMatchObject({
       kind: "channel",
       spaceId: "s1",

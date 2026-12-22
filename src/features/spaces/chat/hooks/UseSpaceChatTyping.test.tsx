@@ -76,24 +76,4 @@ describe("who else is typing", () => {
     act(() => vi.advanceTimersByTime(1_100));
     expect(result.current.label).toBe("");
   });
-
-  it("puts agents first and counts the rest", () => {
-    const { result, rerender } = renderHook(
-      (agents: string[]) =>
-        useSpaceChatTyping({
-          spaceId: "s",
-          conversationId: "c",
-          currentUserId: "me",
-          members,
-          agents,
-        }),
-      { initialProps: ["Scout"] },
-    );
-    typing({ ana: Date.now() + 5_000 });
-    expect(result.current.label).toBe("Scout and Ana are typing…");
-    typing({ ana: Date.now() + 5_000, bo: Date.now() + 5_000, cy: Date.now() + 5_000 });
-    expect(result.current.label).toBe("Scout, Ana and 2 others are typing…");
-    rerender([]);
-    expect(result.current.label).toBe("Ana, Bo and 1 others are typing…");
-  });
 });

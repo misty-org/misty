@@ -2,10 +2,7 @@
 // See NOTICE.
 
 import { useCallback } from "react";
-import {
-  refreshCachedResource,
-  useCachedResource,
-} from "@/api/cache/cached_resource";
+import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_resource";
 import { cliAPI, type CliSignInStatus, type CliVersionStatus } from "./api";
 import { errorText } from "@/shared/lib/format";
 

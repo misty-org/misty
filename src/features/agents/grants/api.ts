@@ -4,7 +4,7 @@ import {
   localAppsAPI,
   localGrantHolder,
 } from "@/features/agents/connected-apps/local_api";
-import { personalAgentsAPI } from "@/features/agents/personal/personal_agents_api";
+import { liveAgents } from "@/shared/lib/live_agents_port";
 import {
   localSiteGrants,
   namedGrants,
@@ -32,18 +32,10 @@ async function localGrants(): Promise<AgentGrant[]> {
 
 export const grantsAPI = {
   list: async () => {
-    const [sites, local, agents] = await Promise.allSettled([
-      localSiteGrants(),
-      localGrants(),
-      personalAgentsAPI.list(),
-    ]);
+    const [sites, local] = await Promise.allSettled([localSiteGrants(), localGrants()]);
     const here = local.status === "fulfilled" ? local.value : [];
     if (sites.status === "rejected" && !here.length) throw sites.reason;
-    const names = new Map(
-      agents.status === "fulfilled"
-        ? agents.value.agents.map((agent) => [agent.id, agent.name])
-        : [],
-    );
+    const names = new Map(liveAgents().map((agent) => [agent.id, agent.name]));
     return {
       grants: [...namedGrants(sites.status === "fulfilled" ? sites.value : [], names), ...here],
     };

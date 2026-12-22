@@ -1,1 +1,1 @@
-export { useNow, type ClockStep } from "@misty/ui";
+export { useNow } from "@misty/ui";

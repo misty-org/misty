@@ -18,20 +18,6 @@ function forgetPresentation(id: string) {
   if (previous) useTerminalPresentation.setState(rest, true);
 }
 
-export function choosePresentation(
-  scope: string,
-  id: string,
-  owner: TerminalState | undefined,
-  mode: TerminalPresentation,
-) {
-  if (useTerminalLive.getState().byId[id] !== owner || (mode === "chat" && !owner?.agent)) return;
-  if (mode === "auto") forgetPresentation(id);
-  else
-    useTerminalPresentation.setState({
-      [id]: { scope, agent: mode === "chat" ? (owner?.agent ?? undefined) : undefined, mode },
-    });
-}
-
 export function receiveTerminalState(state: TerminalState): void {
   const prior = useTerminalPresentation.getState()[state.id];
   if (prior?.agent && state.agent !== prior.agent) forgetPresentation(state.id);

@@ -9,7 +9,6 @@ import { isSafeBrowserMatchPattern } from "./browser_scripts";
 import { ENV_RECIPE_WARNING, listEnvRecipeCommands, parseEnvRecipeArtifact } from "./env_recipes";
 import { loadPluginFolder } from "./folder";
 import { inspect } from "./manifest";
-import { EXTERNAL_OAUTH_PROVIDERS } from "./mcp_directory";
 import { activatePlugins } from "./PluginRuntime";
 import { SpaceBundleBanner } from "./SpaceBundleBanner";
 
@@ -267,22 +266,5 @@ describe("Browser extensions, Docker envRecipes, OAuth providers, and Space bund
 
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(onReview).toHaveBeenCalledWith(items[0]);
-  });
-
-  it("aligns EXTERNAL_OAUTH_PROVIDERS with all 12 server providers", () => {
-    expect(EXTERNAL_OAUTH_PROVIDERS.map((p) => p.id)).toEqual([
-      "github",
-      "gitlab",
-      "bitbucket",
-      "azure_devops",
-      "gitea",
-      "linear",
-      "jira",
-      "slack",
-      "discord",
-      "telegram",
-      "lark",
-      "google",
-    ]);
   });
 });

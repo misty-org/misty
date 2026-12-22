@@ -12,14 +12,12 @@ import {
   DropdownMenuContent,
   EmptyState,
   FramedBar,
-  IconButton,
   MenuItem,
   MenuSeparator,
   MenuTrigger,
   notify,
   PaneLoading,
   SearchField,
-  Spinner,
   SplitHandle,
   SplitPane,
   SplitPanes,
@@ -43,17 +41,10 @@ import {
   useFilesStore,
   useFilesStoreApi,
 } from "@/features/agents/context-panel/files/files_store";
-import { isUnder, joinPath } from "@/features/agents/context-panel/files/paths";
+import { joinPath } from "@/features/agents/context-panel/files/paths";
 import { chatActivityAPI } from "@/features/agents/context-panel/chat_activity_api";
 import { nameOf, useFolderGrants } from "@/features/agents/context-panel/ChatActivity";
 import { useChatDialog } from "@/features/agents/context-panel/side_panel_store";
-import { useFolderRound } from "@/features/agents/context-panel/folder_synced";
-import {
-  formatSyncTooltip,
-  hasThreadFolderSync,
-  syncThreadById,
-  useThreadFolderSyncState,
-} from "@/features/agents/channel-threads/thread_folder_sync";
 import { PaneFolder } from "./PaneFolder";
 
 const EditorPane = lazyTool(() => import("@/features/agents/context-panel/editor/EditorPane"));
@@ -168,8 +159,8 @@ function Tree(props: { roots: Root[]; query: string; collapse: number }) {
   const { roots } = props;
   const { listed, load } = useListings(roots);
   const [open, setOpen] = useState<Set<string>>(() => new Set(roots.map((root) => root.path)));
-  const filesStore = useFilesStoreApi();
   const active = useFilesStore((state) => state.activeFilePath);
+  const filesStore = useFilesStoreApi();
   const found = useFound(roots, props.query);
   const confirm = useConfirmDelete();
   useEffect(() => {
@@ -322,25 +313,11 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
     ],
     [props.folder, grants.data],
   );
-  const filesStore = useFilesStoreApi();
   const active = useFilesStore((state) => state.activeFilePath);
   const [query, setQuery] = useState("");
   const [collapse, setCollapse] = useState(0);
   const [round, setRound] = useState(0);
-  const synced = useFolderRound(props.conversationId);
-  const folderSync = useThreadFolderSyncState(props.conversationId);
-  const canSyncFolder = hasThreadFolderSync(props.conversationId);
-  const syncing = folderSync?.phase === "syncing";
-  const refresh = () => {
-    if (canSyncFolder) void syncThreadById(props.conversationId);
-    setRound((n) => n + 1);
-  };
-  useEffect(() => {
-    if (!synced) return;
-    const files = filesStore.getState();
-    for (const path of files.openFiles)
-      if (!files.dirtyPaths[path] && isUnder(path, props.folder)) void files.reloadFile(path);
-  }, [synced, props.folder, filesStore]);
+  const refresh = () => setRound((n) => n + 1);
   return (
     <SplitPanes direction="horizontal" autoSaveId="chat-files" className="min-h-0 min-w-0 flex-1">
       {active ? (
@@ -367,17 +344,6 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
             />
           }
         >
-          {canSyncFolder ? (
-            syncing ? (
-              <span aria-label="Syncing folder" className="flex size-8 items-center justify-center">
-                <Spinner />
-              </span>
-            ) : (
-              <IconButton label={formatSyncTooltip(folderSync)} onClick={refresh}>
-                <RefreshCw />
-              </IconButton>
-            )
-          ) : null}
           <DropdownMenu>
             <MenuTrigger iconOnly icon={MoreHorizontal} label="More file actions" />
             <DropdownMenuContent align="end">
@@ -400,7 +366,7 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
           </DropdownMenu>
         </FramedBar>
         <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">
-          <Tree key={`${round}:${synced}`} roots={roots} query={query} collapse={collapse} />
+          <Tree key={round} roots={roots} query={query} collapse={collapse} />
         </div>
       </SplitPane>
     </SplitPanes>

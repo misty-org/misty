@@ -37,19 +37,6 @@ export interface OwnerBotSchedule {
   updated_at: string;
 }
 
-export interface OwnerBotScheduleRun {
-  id: string;
-  workflow_id: string;
-  owner_user_id: string;
-  occurrence_id: string;
-  status: string;
-  attempts: number;
-  result_blob_id: string;
-  error_code: string;
-  created_at: string;
-  updated_at: string;
-}
-
 /**
  * Records an owner-only Bot @mention in a Space chat.
  * Private by default: never auto-posts a reply to the Space.
@@ -88,14 +75,17 @@ export async function updateOwnerBotMention(input: {
   draftBody?: string;
   expectedRevision?: number;
 }): Promise<OwnerBotMention> {
-  return apiRequest(`/me/bots/${encodeURIComponent(input.botId)}/mentions/${encodeURIComponent(input.mentionId)}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      status: input.status,
-      draft_body: input.draftBody,
-      expected_revision: input.expectedRevision ?? 0,
-    }),
-  });
+  return apiRequest(
+    `/me/bots/${encodeURIComponent(input.botId)}/mentions/${encodeURIComponent(input.mentionId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: input.status,
+        draft_body: input.draftBody,
+        expected_revision: input.expectedRevision ?? 0,
+      }),
+    },
+  );
 }
 
 /**
@@ -117,13 +107,6 @@ export async function publishOwnerBotMention(input: {
       }),
     },
   );
-}
-
-export async function listOwnerBotSchedules(botId: string): Promise<OwnerBotSchedule[]> {
-  const data = await apiRequest<{ schedules: OwnerBotSchedule[] }>(
-    `/me/bots/${encodeURIComponent(botId)}/schedules`,
-  );
-  return data.schedules ?? [];
 }
 
 export async function upsertOwnerBotSchedule(input: {
@@ -156,28 +139,4 @@ export async function upsertOwnerBotSchedule(input: {
       expected_revision: input.expectedRevision ?? 0,
     }),
   });
-}
-
-export async function claimOwnerBotScheduleRun(input: {
-  botId: string;
-  scheduleId: string;
-  id: string;
-  occurrenceId: string;
-  status?: string;
-  resultBlobId?: string;
-  errorCode?: string;
-}): Promise<{ run: OwnerBotScheduleRun; created: boolean }> {
-  return apiRequest(
-    `/me/bots/${encodeURIComponent(input.botId)}/schedules/${encodeURIComponent(input.scheduleId)}/claim`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        id: input.id,
-        occurrence_id: input.occurrenceId,
-        status: input.status ?? "running",
-        result_blob_id: input.resultBlobId ?? "",
-        error_code: input.errorCode ?? "",
-      }),
-    },
-  );
 }

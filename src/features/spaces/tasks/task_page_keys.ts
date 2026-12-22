@@ -421,11 +421,11 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
         return;
       case "i": {
         done();
-        if (pickedTasks.length) bulk({ assignee_user_id: me, assignee_agent_id: "" });
+        if (pickedTasks.length) bulk({ assignee_user_id: me });
         else {
           const task = focused();
           if (task) {
-            quietChange(task, { assignee_user_id: me, assignee_agent_id: "" });
+            quietChange(task, { assignee_user_id: me });
             notify({ message: "Assigned to you" });
           }
         }

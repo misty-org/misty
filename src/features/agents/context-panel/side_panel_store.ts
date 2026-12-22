@@ -8,9 +8,7 @@ export const chatPanes = [
   "files",
   "terminal",
   "simulator",
-  "sideChat",
   "tasks",
-  "automations",
   "plugins",
 ] as const;
 export type ChatPane = (typeof chatPanes)[number];
@@ -44,18 +42,14 @@ export function sidePanelTabs(
     uniqueFromTabs.every((pane, i) => pane === state.panes[i]);
   if (samePanes) {
     const activeTab =
-      (state.activeTabId
-        ? state.tabs.find((tab) => tab.id === state.activeTabId)
-        : undefined) ??
+      (state.activeTabId ? state.tabs.find((tab) => tab.id === state.activeTabId) : undefined) ??
       (state.active ? state.tabs.find((tab) => tab.pane === state.active) : undefined) ??
       state.tabs[0] ??
       null;
     if (activeTab && (!state.active || activeTab.pane === state.active)) {
       return { tabs: state.tabs, activeTabId: activeTab.id };
     }
-    const matching = state.active
-      ? state.tabs.find((tab) => tab.pane === state.active)
-      : undefined;
+    const matching = state.active ? state.tabs.find((tab) => tab.pane === state.active) : undefined;
     return { tabs: state.tabs, activeTabId: matching?.id ?? activeTab?.id ?? null };
   }
   const tabs = state.panes.map((pane) => ({ id: pane, pane }));
@@ -122,14 +116,7 @@ interface SidePanelState {
 // T3 Code resolveSideThreadOpenTarget (3230a8a3, MIT © 2026 T3 Tools Inc.).
 // Main uses the existing expanded chat area so the source stays mounted.
 function threadWidth(state: SidePanelState, pane: ChatPane, alternate?: boolean) {
-  if (pane !== "sideChat" && !(pane === "tasks" && alternate !== undefined)) return;
-  if (
-    state.active === pane &&
-    !state.parked &&
-    alternate === undefined &&
-    state.threadWide !== undefined
-  )
-    return state.threadWide;
+  if (pane !== "tasks" || alternate === undefined) return;
   const target = chatOptions().sideThreadOpenTarget;
   return alternate ? target === "panel" : target === "main";
 }
@@ -380,8 +367,7 @@ useSidePanel.subscribe((state, previous) => {
   }, 250);
 });
 
-export type ChatDialog =
-  { kind: "memory" } | { kind: "connectors" } | { kind: "versions"; path: string };
+export type ChatDialog = { kind: "memory" } | { kind: "versions"; path: string };
 
 export const useChatDialog = create<{
   open: ChatDialog | null;

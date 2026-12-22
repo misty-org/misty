@@ -1,6 +1,6 @@
 // T3 Code ClientSettings at 3230a8a3. MIT © 2026 T3 Tools Inc.
 // Only presentation and interaction defaults live on this device.
-import { useMemo } from "react";
+
 import type { ComposerSendShortcut, FollowUpBehavior } from "@misty/ui";
 import { useDevicePreferences } from "./device-preferences/store";
 
@@ -63,8 +63,4 @@ function fromDevice(values: ReturnType<typeof readValues>) {
 }
 export function chatOptions() {
   return fromDevice(readValues(useDevicePreferences.getState()));
-}
-export function useChatOptions() {
-  const values = useDevicePreferences(readValues);
-  return useMemo(() => fromDevice(values), [values]);
 }

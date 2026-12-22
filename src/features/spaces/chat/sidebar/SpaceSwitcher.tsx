@@ -2,7 +2,6 @@ import type { SpaceAttentionMark } from "@/shell/shell_navigation_port";
 import { Layers, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
-import { useAuth } from "@/features/account";
 import {
   canChangeSpacePicture,
   GlobalCreateSpaceDialog,
@@ -17,7 +16,6 @@ import {
   type Space,
   type SpaceDialog,
 } from "@/features/spaces";
-import { useAccountDirectory } from "@/features/spaces/messages";
 import { useShortcutHandler } from "@/features/shortcuts";
 import {
   CountMark,
@@ -112,13 +110,7 @@ export function SpaceSwitcher({
       ? alternative.label
       : "Spaces";
   const label = `Switch Space, ${name}`;
-  const { user } = useAuth();
-  const { conversations } = useAccountDirectory(user?.id ?? "");
-  const dmUnread = (conversations ?? []).reduce(
-    (n, dm) => n + Math.max(0, dm.last_seq - dm.read_seq),
-    0,
-  );
-  const activity = counts.total + dmUnread > 0;
+  const activity = counts.total > 0;
   useShortcutHandler("app.switch_space", () => setOpen(!open), !isolated);
 
   // An invitation can switch the window without selecting a picker row.

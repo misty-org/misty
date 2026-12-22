@@ -100,12 +100,6 @@ describe("dragging channels", () => {
     expect(api.placeConversation).toHaveBeenLastCalledWith(spaceId, "d1", null, "d2");
   });
 
-  it("lets anyone drag their own private channels, and only managers the Space's", () => {
-    expect(canDragChannel(channel("g"), false)).toBe(false);
-    expect(canDragChannel(channel("g"), true)).toBe(true);
-    expect(canDragChannel(channel("s", { audience: "single", kind: "agent" }), false)).toBe(true);
-  });
-
   it("does nothing when the channel lands where it already was", async () => {
     const hook = await mount();
     act(() => dropChannel(spaceId, null, hook.result.current.conversations, "b", "a", true));

@@ -1,8 +1,7 @@
 import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations/invocation_types";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { adoptFolderChanges, agentsDeviceSnapshot } from "./use_agents_store";
+import { agentsDeviceSnapshot } from "./use_agents_store";
 import { ensureAgentDevice } from "./use_agent_device_store";
-import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 const workspaceGrantRef = (deviceId: string) => `workspace:${deviceId}`;
 
@@ -39,20 +38,4 @@ export async function desktopDeviceGrants(
       metadata: { source: "desktop" },
     },
   ];
-}
-
-export async function chatDeviceGrants(
-  conversationId: string,
-  startsConversation: boolean,
-): Promise<AiInvocationDeviceContext[]> {
-  const folders = useConversationFolder.getState();
-  const folder = folders.folder(conversationId) ?? (startsConversation ? folders.draft : null);
-  if (startsConversation) {
-    await adoptFolderChanges("draft", conversationId).catch(() => undefined);
-    folders.adoptDraft(conversationId);
-  }
-  return desktopDeviceGrants(
-    folder,
-    folder ? folders.writable(folder, conversationId) : false,
-  ).catch(() => []);
 }

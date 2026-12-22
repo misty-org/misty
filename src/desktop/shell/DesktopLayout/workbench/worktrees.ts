@@ -1,7 +1,6 @@
 import { isSimpleBranch } from "@/shared/lib/worktree_branch";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@/native/invoke";
-import type { SpaceProject } from "@/features/spaces";
 
 export interface LinkedRepository {
   id: string;
@@ -22,19 +21,6 @@ type RepositoryState = LinkedRepository & { worktrees: WorktreeInfo[]; error?: s
 
 export const failureText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
-
-export function linkedRepositories(
-  spaceId: string,
-  projects: readonly SpaceProject[],
-  paths: Record<string, string>,
-) {
-  return projects.flatMap((project) => {
-    const path = Object.hasOwn(paths, project.id) ? paths[project.id]?.trim() : undefined;
-    return !spaceId || !path || project.archived_at || project.space_id !== spaceId
-      ? []
-      : [{ id: project.id, name: project.name, path }];
-  });
-}
 
 // The branch picker advertises exactly what the existing worktree action accepts.
 export function allowedWorkspaceRef(value: string, mode: "base" | "existing") {

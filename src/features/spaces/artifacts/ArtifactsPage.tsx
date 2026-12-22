@@ -59,7 +59,6 @@ import { useArtifactManage } from "./artifact_access";
 import { useArtifactThumbs } from "./use_artifact_content";
 import { roomKinds, roomOf, roomPath, type RoomKind } from "@/features/spaces/rooms/room_kinds";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
-import { useArtifactProjects } from "./use_artifact_projects";
 import { useLibraryUpload } from "./use_library_upload";
 import { useSpaceArtifacts } from "./use_space_artifacts";
 import { failureText, useNewLibraryDocument } from "./use_new_library_document";
@@ -98,19 +97,16 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
   const { spaceId, projectId, start, docsOnly, room, lead, target } = props;
   const everyArtifact = useSpaceArtifacts(spaceId);
   const { loaded, error, retry } = everyArtifact;
-  const links = useArtifactProjects(spaceId, everyArtifact.artifacts);
-  const { projects } = links;
   const artifacts = useMemo(() => {
     const inProject = projectId
-      ? everyArtifact.artifacts.filter((item) => projects.get(item.id)?.includes(projectId))
+      ? everyArtifact.artifacts.filter((item) => item.project_id === projectId)
       : everyArtifact.artifacts;
     if (room) return inProject.filter((artifact) => roomKinds[room].opens(artifact.name));
     return docsOnly ? inProject.filter(opensInDocs) : inProject;
-  }, [everyArtifact.artifacts, projects, projectId, docsOnly, room]);
+  }, [everyArtifact.artifacts, projectId, docsOnly, room]);
   const touch = useTouch();
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<string[]>([]);
-  const [agent, setAgent] = useState(ALL);
   const [updated, setUpdated] = useState(ALL);
   const [project, setProject] = useState(ALL);
   const [order, setOrder] = useState<ArtifactSortOrder>("updated");
@@ -133,8 +129,6 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
   const manages = useArtifactManage(spaceId);
 
   const names = useArtifactNames(spaceId);
-  const projectNames = (id: string) =>
-    projects.get(id)?.map(names.project).filter(Boolean).join(", ") ?? "";
   const canWrite = useSpaceCan(spaceId, "artifacts.write");
   const upload = useLibraryUpload(spaceId, setPicked);
 
@@ -144,9 +138,8 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
 
   const thumbs = useArtifactThumbs(artifacts);
   const needle = query.trim().toLocaleLowerCase();
-  const shown = useArtifactList(artifacts, projects, {
+  const shown = useArtifactList(artifacts, {
     kindFilter,
-    agent,
     project,
     updated,
     needle,
@@ -155,9 +148,8 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
   });
   const pickedArtifact = shown.find((artifact) => artifact.id === picked);
   useEffect(() => {
-    if (loaded && picked && !pickedArtifact && !links.loading)
-      setSelection({ id: null, section: "artifacts" });
-  }, [loaded, picked, pickedArtifact, links.loading]);
+    if (loaded && picked && !pickedArtifact) setSelection({ id: null, section: "artifacts" });
+  }, [loaded, picked, pickedArtifact]);
   const [recentPerRow, setRecentPerRow] = useState(5);
   const { making, newDocument } = useNewLibraryDocument({
     spaceId,
@@ -185,9 +177,8 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
       ] as ArtifactVisualKind[],
     [artifacts],
   );
-  const agentOptions = [...new Set(artifacts.map((artifact) => artifact.agent_id).filter(Boolean))];
   const projectOptions = [
-    ...new Set(artifacts.flatMap((artifact) => projects.get(artifact.id) ?? [])),
+    ...new Set(artifacts.map((artifact) => artifact.project_id ?? "").filter(Boolean)),
   ];
 
   const download = (artifact: Artifact) =>
@@ -208,8 +199,7 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
     announceArtifactDeleted(spaceId, artifact.id);
   };
 
-  const madeBy = (artifact: Artifact) =>
-    artifact.agent_id ? names.agent(artifact.agent_id) : names.member(artifact.created_by);
+  const madeBy = (artifact: Artifact) => names.member(artifact.created_by);
 
   const toItem =
     (section: Section) =>
@@ -234,7 +224,7 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
         metadata: {
           Size: formatArtifactBytes(artifact.size),
           Versions: artifactVersionsText(artifact.version_count),
-          Project: projectNames(artifact.id) || "—",
+          Project: names.project(artifact.project_id ?? "") || "—",
         },
         sortValues: { Size: artifact.size, Versions: artifact.version_count },
         menuLabel: `Actions for ${title}`,
@@ -283,7 +273,7 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
       else open();
     };
 
-  const filtered = kindFilter.length > 0 || agent !== ALL || project !== ALL || updated !== ALL;
+  const filtered = kindFilter.length > 0 || project !== ALL || updated !== ALL;
   const showCreate = canWrite && !projectId && !room && !docsOnly && !filtered && !needle;
   const createItems = libraryCreateItems(making, newDocument);
   const showRecent = !filtered && !needle && recentItems.length > 0;
@@ -299,13 +289,6 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
     ) : (
       <PaneLoading label="Loading the library" />
     )
-  ) : projectId && links.error ? (
-    <ErrorState
-      title="Project files couldn’t load"
-      action={{ label: "Try again", onClick: () => void links.retry({ force: true }) }}
-    />
-  ) : projectId && links.loading ? (
-    <PaneLoading label="Loading project files" />
   ) : !artifacts.length ? (
     <>
       {showCreate ? <LibraryCreateShelf items={createItems} /> : null}
@@ -380,7 +363,6 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
                   artifact={pickedArtifact}
                   version={selection.version}
                   names={names}
-                  projectNames={projectNames(pickedArtifact.id)}
                   manages={manages(pickedArtifact)}
                   onClose={closeDetails}
                 />
@@ -423,12 +405,9 @@ function Library(props: LibraryProps & { target: ReturnType<typeof libraryTarget
               setKindFilter={setKindFilter}
               updated={updated}
               setUpdated={setUpdated}
-              agent={agent}
-              setAgent={setAgent}
               project={project}
               setProject={setProject}
               kindOptions={kindOptions}
-              agentOptions={agentOptions}
               projectOptions={projectId ? [] : projectOptions}
               names={names}
             />

@@ -23,7 +23,7 @@ import type { ThreadDrafts } from "./inline_review_threads";
 import { PullRequestDiscussions } from "./PullRequestDiscussions";
 import { pullRequestScope } from "./pull_request_scope";
 import { useDiffTour } from "./use_diff_tour";
-import { ReviewAgentDraft } from "./ReviewAgentDraft";
+import { WorkDraftDialog } from "./WorkDraftDialog";
 import { useFileReview } from "./use_file_review";
 import { formatMultilineCommentBody } from "./gitlab_inline_review";
 import { GitLabBatchReviewBar } from "./GitLabBatchReviewBar";
@@ -146,7 +146,7 @@ export function RepositoryDiffFiles({
           {...threadDrafts}
         />
       )}
-      {tour?.question && <ReviewAgentDraft {...tour.question} />}
+      {tour?.question && <WorkDraftDialog {...tour.question} />}
       {review.controls?.onCommentBatch && (
         <GitLabBatchReviewBar
           batchMode={batchMode}

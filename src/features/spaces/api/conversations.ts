@@ -24,7 +24,6 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
       options: {
         kind?: ChannelKind;
         audience?: ChannelAudience;
-        agentId?: string;
         categoryId?: string | null;
         userId?: string;
         participantUserIds?: string[];
@@ -158,7 +157,6 @@ function conversationBody(
   options: {
     kind?: ChannelKind;
     audience?: ChannelAudience;
-    agentId?: string;
     categoryId?: string | null;
     userId?: string;
     participantUserIds?: string[];
@@ -176,12 +174,10 @@ function conversationBody(
       participant_user_ids: options.participantUserIds ?? [],
       ...category,
     };
-  const kind = audience === "single" ? "agent" : (options.kind ?? "text");
+  const kind = options.kind ?? "text";
   return {
     title,
     kind,
-    ...(audience === "space" ? {} : { audience }),
-    ...(kind === "agent" && options.agentId ? { agent_id: options.agentId } : {}),
     ...category,
   };
 }

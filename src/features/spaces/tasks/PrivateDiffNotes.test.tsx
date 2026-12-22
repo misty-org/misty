@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { canInvokeShortcutCommand, invokeShortcutCommand } from "@/features/shortcuts";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
+import { workDraftPort } from "@/shared/lib/work_draft_port";
 
 const api = vi.hoisted(() => ({
   profile: "work",
@@ -21,8 +22,6 @@ vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,
-  listLocalAgentDraftTargets: api.list,
-  draftRequestForLocalAgent: api.open,
 }));
 vi.mock("@/features/app-windows", () => ({
   currentProfile: () => ({ id: api.profile }),
@@ -63,14 +62,7 @@ const pr = {
   isDraft: false,
   url: webUrl + "/pull/9",
 };
-const target = {
-  spaceId: "team",
-  threadId: "thread",
-  channelId: "channel",
-  agentId: "agent",
-  threadName: "Private",
-  agentName: "A",
-};
+const target = { id: "w1", name: "Launch" };
 const path = "src/one.ts";
 const other = "src/two.ts";
 const files = [path, other].map((name) => ({
@@ -93,12 +85,12 @@ const page = { viewer: "viewer", baseSha, next: null, files: { [path]: false, [o
 const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 beforeEach(() => {
   vi.resetAllMocks();
+  workDraftPort.provide({ targets: api.list, open: api.open });
   Object.assign(api, { profile: "work", generation: 7, space: "team" });
   api.pullRequests.mockResolvedValue([pr]);
   api.pullRequestDiff.mockResolvedValue({ files });
   api.viewedPage.mockResolvedValue(page);
-  api.list.mockResolvedValue([target]);
-  api.open.mockImplementation(async (_target, _text, guard) => guard());
+  api.list.mockReturnValue([target]);
   api.copy.mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -137,7 +129,7 @@ async function start() {
   await add();
   await click("Private notes (1)");
   await click("Prepare private draft");
-  await screen.findByLabelText("Private agent thread");
+  await screen.findByLabelText("Workspace");
   return screen.getByLabelText<HTMLTextAreaElement>("Draft");
 }
 
@@ -166,16 +158,12 @@ it("collects separate old and new line ranges, restores them across Overview, an
   expect(text).not.toContain("const data");
   expect(api.open).not.toHaveBeenCalled();
   await click("Prepare private draft");
-  await screen.findByLabelText("Private agent thread");
+  await screen.findByLabelText("Workspace");
   expect(screen.getByLabelText<HTMLTextAreaElement>("Draft").value).toBe(text);
   fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "Reviewed request" } });
   await click("Open draft");
   await waitFor(() =>
-    expect(api.open).toHaveBeenCalledExactlyOnceWith(
-      target,
-      "Reviewed request",
-      expect.any(Function),
-    ),
+    expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", "Reviewed request"),
   );
   expect(api.viewedPage).toHaveBeenLastCalledWith(props.checkout, {
     number: 9,

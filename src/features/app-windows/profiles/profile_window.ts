@@ -22,10 +22,6 @@ interface OpeningWindow {
   space?: unknown;
 }
 
-export function isProfileWindowLabel(label: string): boolean {
-  return /^window-[1-9][0-9]*$/.test(label);
-}
-
 export function parseProfileEntry(value: unknown): ProfileEntry | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
@@ -122,40 +118,4 @@ export function openNewWindow() {
 
 export function closeWindow() {
   return invoke("profile_window_close");
-}
-
-// T3 Code threadPopoutStore.ts (3230a8a3, MIT). No draft text, folder,
-// credentials, query strings or general URLs can be passed across windows.
-export interface ThreadWindowRoute {
-  profile: string;
-  account: string;
-  spaceId: string;
-  projectId: string;
-  channelId: string;
-  threadId: string;
-  agentId: string;
-}
-
-export async function takeThreadWindow() {
-  const info = await invoke<{
-    thread?: ThreadWindowRoute;
-    windowId: string;
-    profile: ProfileEntry;
-    space?: string;
-  }>("profile_window_info", { takeThread: true });
-  if (
-    info?.thread &&
-    info.windowId === currentWindowId() &&
-    info.profile.id === currentProfile().id &&
-    info.thread.spaceId === info.space
-  )
-    return info.thread;
-}
-export function changeThreadWindow(route: ThreadWindowRoute, ticket: string, returning: boolean) {
-  return invoke<void>("profile_window_new", {
-    thread: { route, ticket, returning, windowId: currentWindowId() },
-  });
-}
-export function onThreadReturn(accept: (ticket: string) => void) {
-  return listen<string>("misty://thread-return", (event) => accept(event.payload));
 }

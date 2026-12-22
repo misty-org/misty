@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { channelLayout, channelsIn, moveTargets } from "./channel_layout";
+import { channelLayout, channelsIn } from "./channel_layout";
 import { conversationName, isPrivateChannel } from "./conversation_groups";
 
 const conversation = (id: string, patch: Partial<SpaceConversation> = {}) =>
@@ -23,12 +23,11 @@ afterEach(() => {
 });
 
 describe("the channel layout", () => {
-  it("places main in the default category until it has an explicit category", () => {
-    const main = conversation("main", { kind: "agent", is_orchestrator: true });
+  it("places a channel in its category, else loose", () => {
+    const main = conversation("main");
     const categories = [category("other", 0), { ...category("channels", 1), default: true }];
     const layout = channelLayout([main], categories);
-    expect(layout.loose).toEqual([]);
-    expect(channelsIn(layout, "channels")).toEqual([main]);
+    expect(layout.loose).toEqual([main]);
     const moved = { ...main, category_id: "other" };
     const next = channelLayout([moved], categories);
     expect(channelsIn(next, "other")).toEqual([moved]);
@@ -53,25 +52,17 @@ describe("the channel layout", () => {
     expect(channelsIn(layout, "unknown")).toEqual([]);
   });
 
-  it("lists the Space's channels first, then the person's own single and direct channels", () => {
+  it("lists the Space's channels first, then the person's own direct and group chats", () => {
     const layout = channelLayout(
       [
-        conversation("mine", { audience: "single", kind: "agent", position: 0 }),
+        conversation("mine", { audience: "group", position: 0 }),
         conversation("group", { position: 5 }),
         conversation("ana", { audience: "direct", position: 1 }),
-        conversation("multi", { kind: "agent", position: 2 }),
+        conversation("multi", { position: 2 }),
       ],
       [],
     );
     expect(layout.loose.map((item) => item.id)).toEqual(["multi", "group", "mine", "ana"]);
-  });
-
-  it("names where an item moves up or down to", () => {
-    const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
-    expect(moveTargets(items, "a")).toEqual({ up: undefined, down: "b" });
-    expect(moveTargets(items, "b")).toEqual({ up: null, down: "c" });
-    expect(moveTargets(items, "c")).toEqual({ up: "a", down: undefined });
-    expect(moveTargets(items, "z")).toEqual({ up: undefined, down: undefined });
   });
 });
 

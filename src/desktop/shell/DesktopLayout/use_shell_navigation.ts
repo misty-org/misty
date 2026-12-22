@@ -1,3 +1,4 @@
+import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   activeLayoutView,
@@ -126,28 +127,30 @@ export function useShellNavigation(onOpen: Open) {
   const routeSpaceId = spaceIdFromRoute(route);
   const convId = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "").get("conversation");
   const conversations = useSpaceConversationList(routeSpaceId ?? id ?? "").data;
-  const isAgentConversation = Boolean(
-    convId && conversations?.some((c) => c.id === convId && c.kind === "agent"),
-  );
-  const mode: ShellMode = isAgentConversation ? "workbench" : (dedicatedMode(route) ?? "workbench");
+  const direct = conversations?.some((c) => c.id === convId && isPrivateAudience(c)) ?? false;
+  const mode: ShellMode = dedicatedMode(route) ?? "workbench";
   const path = route.split(/[?#]/)[0] ?? "";
-  const section: RailSection = isAgentConversation ? "work" : pageOfRoute(route);
+  const section: RailSection = pageOfRoute(route);
   const fallback = globalPagePath("workbench");
 
   const lastSyncedRoute = useRef("");
   useEffect(() => {
     if (!contextKey || !route || route === lastSyncedRoute.current) return;
+    if (convId && !conversations) return;
     lastSyncedRoute.current = route;
     if (section === "chats") {
       if (path === "/chats" || path.startsWith("/chats/")) {
         updatePageSpaceContext(contextKey, { chatsView: "dms" });
       } else if (routeSpaceId) {
-        updatePageSpaceContext(contextKey, { chatsSpaceId: routeSpaceId, chatsView: "channels" });
+        updatePageSpaceContext(contextKey, {
+          chatsSpaceId: routeSpaceId,
+          chatsView: direct ? "dms" : "channels",
+        });
       }
     } else if (section === "library" && routeSpaceId) {
       updatePageSpaceContext(contextKey, { librarySpaceId: routeSpaceId });
     }
-  }, [contextKey, path, route, routeSpaceId, section]);
+  }, [contextKey, conversations, convId, direct, path, route, routeSpaceId, section]);
 
   useEffect(() => {
     if (!account) return;
@@ -187,15 +190,7 @@ export function useShellNavigation(onOpen: Open) {
         else revealDestination(destination, onOpen);
       } else revealPage(destination, onOpen);
     },
-    [
-      defaultSpaceId,
-      id,
-      onOpen,
-      pageContext.chatsSpaceId,
-      pageContext.chatsView,
-      scope,
-      space,
-    ],
+    [defaultSpaceId, id, onOpen, pageContext.chatsSpaceId, pageContext.chatsView, scope, space],
   );
 
   const setChatsView = useCallback(

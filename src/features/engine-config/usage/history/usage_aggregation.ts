@@ -81,49 +81,6 @@ export interface AggregateOptions {
   readonly untilTimeMs?: number;
 }
 
-export function usageTimestampFilter(
-  options: Pick<
-    AggregateOptions,
-    "timeZone" | "sinceDay" | "untilDay" | "sinceTimeMs" | "untilTimeMs"
-  >,
-) {
-  const toDay = makeDayFormatter(options.timeZone);
-  return (timestampMs: number) => {
-    if (options.sinceTimeMs !== undefined && options.untilTimeMs !== undefined) {
-      return timestampMs >= options.sinceTimeMs && timestampMs < options.untilTimeMs;
-    }
-    const day = toDay(timestampMs);
-    return day !== null && day >= options.sinceDay && day <= options.untilDay;
-  };
-}
-
-export function resolveModelAliases(
-  aliases: Readonly<Record<string, string>>,
-): ReadonlyMap<string, string> {
-  const models = Object.keys(aliases);
-  const memo = new Map<string, string | null>();
-  for (const model of models) {
-    if (memo.has(model)) continue;
-    const path: string[] = [];
-    let target = model;
-    while (Object.hasOwn(aliases, target) && !memo.has(target)) {
-      path.push(target);
-      // Null marks both the active walk and paths that end in a cycle.
-      memo.set(target, null);
-      target = aliases[target]!;
-    }
-    const terminal = Object.hasOwn(aliases, target) ? (memo.get(target) ?? null) : target;
-    for (const alias of path) memo.set(alias, terminal);
-  }
-
-  const resolved = new Map<string, string>();
-  for (const model of models) {
-    const target = memo.get(model);
-    if (target !== null && target !== undefined) resolved.set(model, target);
-  }
-  return resolved;
-}
-
 /** Matches original IDs, so an alias cannot pull excluded usage into a kept model. */
 function keepsUsageRecord(filter: UsageModelFilter | undefined, record: UsageRecord): boolean {
   if (filter === undefined) return true;
@@ -132,28 +89,6 @@ function keepsUsageRecord(filter: UsageModelFilter | undefined, record: UsageRec
     selector.model === model &&
     (selector.provider === undefined || selector.provider === record.provider);
   return (filter.include?.some(matches) ?? true) && !(filter.exclude?.some(matches) ?? false);
-}
-
-const selectorKey = (selector: UsageModelSelector) =>
-  JSON.stringify([selector.provider ?? null, selector.model]);
-
-const canonicalSelectors = (selectors: readonly UsageModelSelector[]) =>
-  [...new Map(selectors.map((selector) => [selectorKey(selector), selector]))]
-    // Code-unit order, so servers in different locales echo the same form.
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, selector]) => selector);
-
-/** Equal filters get one form, so they share scans and clients can compare echoed filters. */
-export function canonicalModelFilter(
-  filter: UsageModelFilter | undefined,
-): UsageModelFilter | undefined {
-  if (filter === undefined) return undefined;
-  const exclude = filter.exclude?.length ? canonicalSelectors(filter.exclude) : undefined;
-  if (filter.include === undefined && exclude === undefined) return undefined;
-  return {
-    ...(filter.include === undefined ? {} : { include: canonicalSelectors(filter.include) }),
-    ...(exclude === undefined ? {} : { exclude }),
-  };
 }
 
 export interface PreAggregatedDayBucket {
@@ -172,108 +107,6 @@ export interface PreAggregatedDayBucket {
   readonly unpricedTokens: number;
   readonly providerReportedRecords: number;
   readonly sessionIds: readonly string[];
-}
-
-export interface PreAggregatedFileRollup {
-  readonly buckets: readonly PreAggregatedDayBucket[];
-  /** Distinct days of all raw records in the file, before modelFilter, for exact scannedFiles counts. */
-  readonly rawDays: readonly string[];
-}
-
-export type PreAggregateOptions = Pick<
-  AggregateOptions,
-  "timeZone" | "rates" | "priceOverrides" | "modelAliases" | "rateModel" | "modelFilter"
->;
-
-/**
- * Pre-aggregates an isolated file's records into per-(day, provider, model) buckets independent of
- * the date window, so repeated scans across windows or unchanged historical files skip per-record pricing.
- */
-export function preAggregateFileRecords(
-  records: readonly UsageRecord[],
-  options: PreAggregateOptions,
-  toDay: (timestampMs: number) => string | null = makeDayFormatter(options.timeZone),
-): PreAggregatedFileRollup {
-  const buckets = new Map<
-    string,
-    {
-      readonly day: UsageDay;
-      readonly provider: UsageRecord["provider"];
-      readonly model: string;
-      readonly bucket: MutableBucket;
-    }
-  >();
-  const rawDays = new Set<string>();
-  for (const input of records) {
-    const day = toDay(input.timestampMs);
-    if (day === null) continue;
-    rawDays.add(day);
-    if (!keepsUsageRecord(options.modelFilter, input)) continue;
-    const aliasedModel = options.modelAliases?.get(input.model);
-    let record = input;
-    if (aliasedModel !== undefined) {
-      const { rateModel: _rateModel, ...rest } = input;
-      const rateModel =
-        lookupRate(options.rates, aliasedModel) === null
-          ? options.rateModel?.(input.provider, aliasedModel)
-          : undefined;
-      record =
-        rateModel === undefined
-          ? { ...rest, model: aliasedModel }
-          : { ...rest, model: aliasedModel, rateModel };
-    }
-    const key = `${day}\u0000${record.provider}\u0000${record.model}`;
-    let entry = buckets.get(key);
-    if (entry === undefined) {
-      entry = {
-        day: day as UsageDay,
-        provider: record.provider,
-        model: record.model,
-        bucket: {
-          totals: { ...EMPTY_TOTALS },
-          costUsd: 0,
-          cacheSavingsUsd: 0,
-          categoryCostUsd: null,
-          fastCostUsd: 0,
-          ultrafastCostUsd: 0,
-          speedPremiumUsd: 0,
-          records: 0,
-          unpricedRecords: 0,
-          unpricedTokens: 0,
-          providerReportedRecords: 0,
-          sessions: new Set<string>(),
-        },
-      };
-      buckets.set(key, entry);
-    }
-    accumulateRecord(entry.bucket, record, options.rates, options.priceOverrides);
-    if (record.sessionId.length > 0) entry.bucket.sessions.add(record.sessionId);
-  }
-  const result: PreAggregatedDayBucket[] = [];
-  for (const { day, provider, model, bucket } of buckets.values()) {
-    result.push({
-      day,
-      provider,
-      model,
-      totals: { ...bucket.totals },
-      costUsd: bucket.costUsd,
-      cacheSavingsUsd: bucket.cacheSavingsUsd,
-      categoryCostUsd: bucket.categoryCostUsd,
-      fastCostUsd: bucket.fastCostUsd,
-      ultrafastCostUsd: bucket.ultrafastCostUsd,
-      speedPremiumUsd: bucket.speedPremiumUsd,
-      records: bucket.records,
-      unpricedRecords: bucket.unpricedRecords,
-      unpricedTokens: bucket.unpricedTokens,
-      providerReportedRecords: bucket.providerReportedRecords,
-      sessionIds: [...bucket.sessions],
-    });
-  }
-  return { buckets: result, rawDays: [...rawDays] };
-}
-
-export function makeUsageDayFormatter(timeZone: string): (timestampMs: number) => string | null {
-  return makeDayFormatter(timeZone);
 }
 
 function accumulateRecord(

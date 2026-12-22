@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { commands, nativeCatalog } from "./contract";
+import { commands } from "./contract";
 
 const selection = {
   worktree: "new-top-level",
@@ -22,16 +22,6 @@ it.each([
     const value = { ...command, ...selection, repo };
     expect(commands.parse(value)).toEqual(value);
   }
-});
-it("publishes both optional selectors only for dispatch and worker start", () => {
-  expect(
-    nativeCatalog()
-      .filter(({ inputSchema }) => "repo" in (inputSchema.properties ?? {}))
-      .map((row) => row.action),
-  ).toEqual(["dispatch", "worker-start"]);
-  expect(parse({})).toBe(true);
-  expect(parse({ worktree: "new-child" })).toBe(true);
-  expect(parse({ worktree: "new-child", baseBranch: "A".repeat(255) })).toBe(true);
 });
 it.each([
   {},

@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
-import { useMemo } from "react";
 import { create } from "zustand";
 import { rememberSiteGrant } from "@/features/agents/grants/local_site_grants";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -19,29 +18,6 @@ export interface ActionQuestion {
 }
 
 export const useActionQuestions = create<{ items: ActionQuestion[] }>(() => ({ items: [] }));
-
-export const useDockedQuestionAgents = create<{ counts: Record<string, number> }>(() => ({
-  counts: {},
-}));
-
-export function dockQuestionsFor(agentId: string) {
-  const change = (by: number) =>
-    useDockedQuestionAgents.setState((state) => {
-      const next = (state.counts[agentId] ?? 0) + by;
-      const counts = { ...state.counts };
-      if (next > 0) counts[agentId] = next;
-      else delete counts[agentId];
-      return { counts };
-    });
-  change(1);
-  return () => change(-1);
-}
-
-export function useIslandQuestions(): ActionQuestion[] {
-  const items = useActionQuestions((state) => state.items);
-  const docked = useDockedQuestionAgents((state) => state.counts);
-  return useMemo(() => items.filter((item) => !docked[item.agentId]), [items, docked]);
-}
 
 let listening = false;
 export function listenForActionQuestions() {

@@ -9,12 +9,7 @@ import { parsePluginTerminalThemeArtifact } from "@plugin-protocol/plugins/artif
 import { parsePluginAppThemeArtifact } from "@plugin-protocol/plugins/artifacts/plugin-theme-artifact";
 import { resolvePluginEditorTypography } from "@plugin-protocol/plugins/workers/plugin-host-api-editor-typography";
 import type { PluginJsonValue } from "@plugin-protocol/plugins/workers/plugin-host-api";
-import {
-  terminalAPI,
-  usePersonalAgentsStore,
-  useTerminalLive,
-  type TerminalAgentId,
-} from "@/features/agents";
+import { terminalAPI, useTerminalLive, type TerminalAgentId } from "@/features/agents";
 import { commandRegistry } from "@/features/commands";
 import {
   readPluginLibrarySettings,
@@ -422,23 +417,6 @@ export function createDefaultHostServices(
           task: null,
         });
         seenKeys.add(`${entry.agent}:${title ?? ""}`);
-      }
-      const personal =
-        typeof usePersonalAgentsStore?.getState === "function"
-          ? usePersonalAgentsStore.getState().agents
-          : [];
-      for (const a of personal) {
-        const key = `${a.engine || ""}:${a.name || ""}`;
-        if (seenKeys.has(key)) continue;
-        rows.push({
-          terminalId: null,
-          title: a.name || null,
-          agent: a.engine || null,
-          state: "done",
-          stateStartedAt: Date.now(),
-          sessionId: null,
-          task: null,
-        });
       }
       return rows.slice(0, 50);
     },

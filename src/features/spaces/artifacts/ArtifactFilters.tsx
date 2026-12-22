@@ -26,28 +26,22 @@ export function ArtifactFilters({
   filtered,
   kindFilter,
   setKindFilter,
-  agent,
-  setAgent,
   project,
   setProject,
   updated,
   setUpdated,
   kindOptions,
-  agentOptions,
   projectOptions,
   names,
 }: {
   filtered: boolean;
   kindFilter: string[];
   setKindFilter(value: string[]): void;
-  agent: string;
-  setAgent(value: string): void;
   project: string;
   setProject(value: string): void;
   updated: string;
   setUpdated(value: string): void;
   kindOptions: ArtifactVisualKind[];
-  agentOptions: string[];
   projectOptions: string[];
   names: ArtifactNames;
 }) {
@@ -57,7 +51,6 @@ export function ArtifactFilters({
       active={filtered}
       onReset={() => {
         setKindFilter([]);
-        setAgent(ALL);
         setProject(ALL);
         setUpdated(ALL);
       }}
@@ -90,19 +83,6 @@ export function ArtifactFilters({
             { value: "today", label: "Today" },
             { value: "week", label: "Last 7 days" },
             { value: "month", label: "Last 30 days" },
-          ],
-        },
-        {
-          label: "Agent",
-          value: agent,
-          defaultValue: ALL,
-          onChange: setAgent,
-          options: [
-            { value: ALL, label: "Every agent" },
-            ...agentOptions.map((id) => ({
-              value: id,
-              label: names.agent(id) || "An agent",
-            })),
           ],
         },
         ...(projectOptions.length || project !== ALL

@@ -29,9 +29,7 @@ export function toServerInvocation(input: AiInvocationRequest) {
     window_label: input.windowLabel,
     space_id: input.spaceId || undefined,
     profile: input.profile ?? currentProfile().id,
-    origin_device_id: input.originDeviceId,
     history_turns: input.historyTurns?.length ? input.historyTurns : undefined,
-    history_notes: input.historyNotes,
     device_contexts: input.deviceContexts?.map((context) => ({
       device_id: context.deviceId,
       kind: context.kind,

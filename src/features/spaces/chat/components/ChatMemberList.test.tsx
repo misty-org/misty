@@ -38,7 +38,6 @@ vi.mock("@/features/spaces/chat/sidebar/use_space_conversations", () => ({
 }));
 
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { useMemberAgents } from "@/features/spaces/list/member_agents";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useVoicePresence } from "@/features/spaces/list/voice_presence";
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
@@ -80,7 +79,6 @@ beforeEach(() => {
   conversations.value = [];
   useAccountPresence.setState({ byUser: {}, customByUser: {}, myCustom: "" });
   useVoicePresence.setState({ bySpace: {} });
-  useMemberAgents.setState({ bySpace: {} });
   useSpaceRolesStore.setState({ bySpace: { sp: [] } });
   useSpacesStore.setState({
     spaces: [space],
@@ -146,26 +144,6 @@ describe("a channel's member list", () => {
   it("keeps out the people a private channel's viewer can't see", () => {
     show({ visibleTo: (person) => person.user_id !== "bo" });
     expect(screen.queryByText("Bo")).toBeNull();
-  });
-
-  it("shows active member agents under online members and hides resting ones", () => {
-    useMemberAgents.setState({
-      bySpace: {
-        sp: {
-          ana: {
-            at: Date.now(),
-            agents: [
-              { id: "scout", name: "Scout", state: "working", doing: "thinking" },
-              { id: "idle-bot", name: "IdleBot", state: "resting", doing: "" },
-            ],
-          },
-        },
-      },
-    });
-    show();
-    expect(screen.getByText("Scout")).toBeTruthy();
-    expect(screen.getByText("Thinking")).toBeTruthy();
-    expect(screen.queryByText("IdleBot")).toBeNull();
   });
 
   it("loads the members when none are known and offers Try again when that fails", async () => {

@@ -1,5 +1,3 @@
-import type { WindowRect } from "@/desktop/shell/desktop-state";
-
 const WINDOW_DRAG_SUPPRESS_SELECTOR = [
   "button",
   "a",
@@ -42,13 +40,4 @@ export function isTopEdgeDragPress(event: { clientY: number; target: EventTarget
   const element = event.target instanceof Element ? event.target : null;
   const interactive = element?.closest(PAGE_INTERACTIVE_SELECTOR);
   return !interactive || interactive.hasAttribute("data-workspace-pane");
-}
-
-export function windowRectsMatch(actual: WindowRect, expected: WindowRect, tolerance = 4) {
-  return (
-    Math.abs(actual.x - expected.x) <= tolerance &&
-    Math.abs(actual.y - expected.y) <= tolerance &&
-    Math.abs(actual.width - expected.width) <= tolerance &&
-    Math.abs(actual.height - expected.height) <= tolerance
-  );
 }

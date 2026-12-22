@@ -17,6 +17,7 @@ export {
   type WorkingDiffScope,
 } from "./context-panel/repository_forge_api";
 export { skillsAndProjectAPI, type MistyJsonConfig } from "./tools/skills_and_project_api";
+export { useFavoriteEditor } from "./context-panel/editor/FavoriteEditor";
 export { isMarkdownFile, isHtmlFile } from "./context-panel/editor/editor_view_mode";
 export const WorkspaceSourcePreview = lazy(
   () => import("./context-panel/editor/WorkspaceSourcePreview"),
@@ -44,4 +45,3 @@ export function hasPendingChatEditsIn(root: string) {
     normalizedPath(path).startsWith(prefix),
   );
 }
-export { useFavoriteEditor } from "./context-panel/editor/FavoriteEditor";

@@ -18,7 +18,6 @@ import {
   type ChoiceGroupOption,
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
-import { spaceAgentsAPI, type SpaceAgent } from "@/features/agents";
 import {
   channelAudience,
   loadSpaceMembers,
@@ -30,13 +29,12 @@ import {
   type SpaceConversation,
 } from "@/features/spaces";
 
-type Kind = "text" | "voice" | "agent";
-type Mode = "group" | "direct" | "multi" | "single" | "voice";
+type Kind = "text" | "voice";
+type Mode = "group" | "direct" | "voice";
 
 const kindOptions: ChoiceGroupOption<Kind>[] = [
   { value: "text", label: "Text", icon: spaceIcons.channel },
   { value: "voice", label: "Voice", icon: spaceIcons.voice },
-  { value: "agent", label: "Agent", icon: spaceIcons.agents },
 ];
 
 const modeOptions: Record<Kind, ChoiceGroupOption<Mode>[]> = {
@@ -45,14 +43,9 @@ const modeOptions: Record<Kind, ChoiceGroupOption<Mode>[]> = {
     { value: "direct", label: "Direct" },
   ],
   voice: [{ value: "voice", label: "Voice" }],
-  agent: [
-    { value: "multi", label: "Multi" },
-    { value: "single", label: "Single" },
-  ],
 };
 
-const kindOf = (mode: Mode): Kind =>
-  mode === "voice" ? "voice" : mode === "multi" || mode === "single" ? "agent" : "text";
+const kindOf = (mode: Mode): Kind => (mode === "voice" ? "voice" : "text");
 
 export function MobileChannelDialog({
   spaceId,
@@ -73,16 +66,14 @@ export function MobileChannelDialog({
   const referenceOnly = useSpacesStore((state) => state.referenceOnly);
   const live = Boolean(space) && !referenceOnly;
   const canManage = live && (space?.role === "owner" || spaceCan(space, "channels.manage"));
-  const canSingle = live && spaceCan(space, "channels.create_single");
   const canDirect = live && spaceCan(space, "direct.start");
 
   const modes = useMemo<Mode[]>(
     () => [
-      ...(canManage ? (["group", "voice", "multi"] as const) : []),
+      ...(canManage ? (["group", "voice"] as const) : []),
       ...(canDirect ? (["direct"] as const) : []),
-      ...(canSingle ? (["single"] as const) : []),
     ],
-    [canManage, canSingle, canDirect],
+    [canManage, canDirect],
   );
 
   const { user } = useAuth();
@@ -93,8 +84,6 @@ export function MobileChannelDialog({
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<Mode>("group");
   const [peer, setPeer] = useState("");
-  const [agentId, setAgentId] = useState("");
-  const [agents, setAgents] = useState<SpaceAgent[] | undefined>(undefined);
   const [category, setCategory] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -103,7 +92,6 @@ export function MobileChannelDialog({
 
   const editing = Boolean(conversation);
   const kind = kindOf(mode);
-  const agentChoice = !editing && (mode === "multi" || mode === "single");
 
   useEffect(() => {
     if (!open) return;
@@ -112,7 +100,6 @@ export function MobileChannelDialog({
     setPickError("");
     setTitle(conversation?.title ?? "");
     setPeer("");
-    setAgentId("");
     setCategory((conversation ? conversation.category_id : startCategory) ?? "");
   }, [open, conversation, startCategory]);
 
@@ -125,22 +112,6 @@ export function MobileChannelDialog({
     void loadSpaceMembers(spaceId).catch(() => undefined);
   }, [open, mode, members, spaceId]);
 
-  useEffect(() => {
-    if (!open || !agentChoice) return;
-    let active = true;
-    void spaceAgentsAPI
-      .list(spaceId)
-      .then((listed) => {
-        if (active) setAgents(listed.agents);
-      })
-      .catch(() => {
-        if (active) setAgents([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, agentChoice, spaceId]);
-
   const directPeers = useMemo(
     () =>
       (members ?? []).filter(
@@ -148,14 +119,6 @@ export function MobileChannelDialog({
       ),
     [members, user?.id, blocked],
   );
-
-  const visibleAgents = useMemo(() => {
-    if (!agents) return undefined;
-    return agents.filter(
-      (agent) =>
-        mode !== "multi" || agent.visibility !== "private" || agent.owner_user_id === user?.id,
-    );
-  }, [agents, mode, user?.id]);
 
   const close = () => {
     if (saving) return;
@@ -168,10 +131,6 @@ export function MobileChannelDialog({
     if (!editing) {
       if (mode === "direct" && !peer) {
         setPickError("Pick who to talk to.");
-        return;
-      }
-      if (agentChoice && !agentId) {
-        setPickError("Pick an agent.");
         return;
       }
     }
@@ -211,8 +170,6 @@ export function MobileChannelDialog({
       } else {
         saved = await spacesAPI.createConversation(spaceId, name, {
           kind,
-          ...(mode === "single" ? { audience: "single" as const } : {}),
-          ...(agentChoice ? { agentId } : {}),
           categoryId: known || null,
         });
       }
@@ -227,8 +184,7 @@ export function MobileChannelDialog({
 
   const kinds = kindOptions.filter((option) => modes.some((item) => kindOf(item) === option.value));
   const kindModes = modeOptions[kind].filter((option) => modes.includes(option.value));
-  const namePlaceholder =
-    kind === "voice" ? "Lounge" : kind === "agent" ? "Research assistant" : "general";
+  const namePlaceholder = kind === "voice" ? "Lounge" : "general";
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
@@ -253,7 +209,7 @@ export function MobileChannelDialog({
             )}
             {editing || kindModes.length < 2 ? null : (
               <ChoiceGroup
-                label={kind === "agent" ? "Who uses it" : "Who talks in it"}
+                label="Who talks in it"
                 fill
                 value={mode}
                 onChange={(next) => {
@@ -283,32 +239,6 @@ export function MobileChannelDialog({
                 ) : (
                   <Text size="meta" tone="muted">
                     No other members in this Space yet.
-                  </Text>
-                )}
-              </Field>
-            ) : null}
-            {agentChoice ? (
-              <Field label="Agent" error={pickError || undefined}>
-                {visibleAgents === undefined ? (
-                  <PaneLoading label="Loading agents" row />
-                ) : visibleAgents.length ? (
-                  <OptionSelect
-                    value={agentId}
-                    placeholder="Pick an agent"
-                    onValueChange={(value) => {
-                      setAgentId(value);
-                      setPickError("");
-                      const picked = visibleAgents.find((item) => item.agent_id === value);
-                      if (picked && !title.trim()) setTitle(picked.agent_name.slice(0, 80));
-                    }}
-                    options={visibleAgents.map((agent) => ({
-                      value: agent.agent_id,
-                      label: agent.agent_name,
-                    }))}
-                  />
-                ) : (
-                  <Text size="meta" tone="muted" wrap>
-                    No agents in this Space yet. Create an agent on your device first.
                   </Text>
                 )}
               </Field>

@@ -1,5 +1,3 @@
-import { useLayoutEffect, useState } from "react";
-import type { PairedShell } from "./paired_terminal";
 import { selectTerminalSurface } from "./terminal_surface";
 
 // A Terminal tab can stay mounted behind Workbench. An explicit local
@@ -11,21 +9,4 @@ const reveals = new Set<(scope: string) => void>();
 export function revealLocalShell(scope: string) {
   selectTerminalSurface(scope, "shells");
   for (const reveal of reveals) reveal(scope);
-}
-
-export function usePairedSelection(scope: string) {
-  const [picking, setPicking] = useState(false);
-  const [shell, setShell] = useState<PairedShell>();
-  useLayoutEffect(() => {
-    const clear = (owner: string) => {
-      if (owner !== scope) return;
-      setPicking(false);
-      setShell(undefined);
-    };
-    reveals.add(clear);
-    return () => {
-      reveals.delete(clear);
-    };
-  }, [scope]);
-  return { picking, setPicking, shell, setShell };
 }

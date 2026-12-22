@@ -10,7 +10,6 @@ import { fieldScore } from "@/features/search";
 import {
   useWorkspaceCatalog,
   workspacePath,
-  workspaceRouteId,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { icon } from "./SearchIcons";
 import type { OpenIn, SearchHit } from "./search_types";

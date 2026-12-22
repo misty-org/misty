@@ -6,7 +6,6 @@ const host = vi.hoisted(() => ({
   account: "owner",
   spaces: ["team"],
   order: [] as string[],
-  home: vi.fn(),
   grants: vi.fn(),
   build: vi.fn(),
   remember: vi.fn(),
@@ -32,7 +31,6 @@ vi.mock("./run_identity", () => ({
   conversationIdFor: async () => "conversation",
   followAddress: () => "events",
 }));
-vi.mock("./run_space", () => ({ runHomeSpace: host.home }));
 
 const parent: AiInvocationRequest = {
   mode: "drawer",
@@ -43,10 +41,6 @@ const parent: AiInvocationRequest = {
   context: [],
   idempotencyKey: "turn",
 };
-const privateFiles = () => ({
-  privateAttachmentRun: { accountId: "owner", verify: vi.fn() },
-  attachmentIds: ["file"],
-});
 const built = {
   body: { account: "owner", engine: { id: "codex", model: "gpt-5" } },
   sources: [],
@@ -84,7 +78,6 @@ beforeEach(() => {
   host.account = "owner";
   host.spaces = ["team"];
   host.order = [];
-  host.home.mockResolvedValue("other-space");
   host.grants.mockResolvedValue([]);
   host.build.mockResolvedValue(built);
   host.remember.mockImplementation(async () => {
@@ -101,7 +94,6 @@ describe("delegated local launches", () => {
     "keeps the exact parent scope %j through the last ownership check",
     async (spaceId) => {
       const result = await startLocalRun(child(spaceId));
-      expect(host.home).not.toHaveBeenCalled();
       expect(host.grants).toHaveBeenCalledWith(undefined, "agent", "run");
       expect(host.build).toHaveBeenCalledWith(expect.objectContaining({ spaceId }), "run", "");
       expect(host.remember).toHaveBeenCalledWith(
@@ -126,7 +118,6 @@ describe("delegated local launches", () => {
 
   it("preserves Personal even for a child without an explicit CLI target", async () => {
     await startLocalRun({ ...child(""), delegationTarget: undefined });
-    expect(host.home).not.toHaveBeenCalled();
     expect(host.build).toHaveBeenCalledWith(expect.objectContaining({ spaceId: "" }), "run", "");
   });
 
@@ -138,7 +129,6 @@ describe("delegated local launches", () => {
       if (explicit && input.delegationTarget) input.delegationTarget.verify = vi.fn();
       else input.delegationTarget = undefined;
       await expect(startLocalRun(input)).rejects.toThrow(/Space is no longer available/);
-      expect(host.home).not.toHaveBeenCalled();
       expect(host.grants).not.toHaveBeenCalled();
       expect(host.invoke).not.toHaveBeenCalled();
     },
@@ -150,9 +140,6 @@ describe("delegated local launches", () => {
     { parentRunId: "other" },
     { spaceId: "" },
     { spaceId: undefined },
-    { hosted: true },
-    { originDeviceId: "another-device" },
-    privateFiles(),
   ];
   it.each(conflicts)("rejects a target with a conflicting request %o", async (conflict) => {
     await expect(startLocalRun({ ...child(), ...conflict })).rejects.toThrow(
@@ -210,30 +197,15 @@ describe("recording the effective CLI for later delegation", () => {
       modelId: "sonnet",
       permissionMode: "full-access",
     });
-    expect(host.home).toHaveBeenCalledWith("owner", "agent");
     expect(host.remember).toHaveBeenCalledWith(
       "run",
       "conversation",
-      expect.objectContaining({
-        spaceId: "other-space",
-        permissionMode: "supervised",
-        collaborationMode: "act",
-      }),
+      expect.objectContaining({ permissionMode: "supervised", collaborationMode: "act" }),
       [],
       expect.objectContaining({ account: "owner", engineId: "codex", modelId: "gpt-5" }),
     );
   });
 
-  it.each([{ hosted: true }, { originDeviceId: "another-device" }, privateFiles()])(
-    "keeps ineligible parents out of local CLI delegation for %o",
-    async (patch) => {
-      await startLocalRun({ ...parent, ...patch });
-      const ownership = host.remember.mock.calls[0]?.[4];
-      expect(ownership).toMatchObject({ account: "owner" });
-      expect(ownership).not.toHaveProperty("engineId");
-      expect(ownership).not.toHaveProperty("modelId");
-    },
-  );
 
   it("never records a requested CLI when the body resolved no engine", async () => {
     host.build.mockResolvedValue({ ...built, engineId: undefined, body: {} });

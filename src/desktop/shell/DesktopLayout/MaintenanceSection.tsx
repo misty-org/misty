@@ -17,12 +17,7 @@ import { KeepAwakeSection, terminalAPI } from "@/features/agents";
 import { MenuBarSection, useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import {
-  localPagePath,
-  navigationKey,
-  useNavigationOwner,
-} from "./shell_modes";
-import { useResourceChats } from "./resource_chat_rows";
+import { navigationKey, useNavigationOwner } from "./shell_modes";
 import { workspacePath } from "./workbench/workspaces/catalog";
 import { WorkspaceStorage } from "./WorkspaceStorage";
 
@@ -45,7 +40,6 @@ function LocalActivity({
     tuis: number;
     detached: number;
   } | null>();
-  const chats = useResourceChats(account, spaceId, (route) => open?.(route));
   useEffect(() => {
     let current = true;
     setSnapshot(undefined);
@@ -92,26 +86,8 @@ function LocalActivity({
                 : `${snapshot.shells} ${snapshot.shells === 1 ? "shell" : "shells"}, ${snapshot.tuis} Herdr ${snapshot.tuis === 1 ? "client" : "clients"}, ${snapshot.detached} detached`
           }
         >
-          {snapshot === undefined ? (
-            <PaneLoading row label="Reading local sessions" />
-          ) : null}
+          {snapshot === undefined ? <PaneLoading row label="Reading local sessions" /> : null}
         </Row>
-        {spaceId && (
-          <Row
-            label="Active agent threads"
-            description={
-              chats.length === 1 ? "1 thread running here" : chats.length + " threads running here"
-            }
-          >
-            <Button
-              variant="secondary"
-              disabled={!open}
-              onClick={() => open?.(localPagePath(spaceId, "agent-threads"))}
-            >
-              View threads
-            </Button>
-          </Row>
-        )}
         <Row label="Host resources" description="Inspect CPU, memory and recent requests.">
           <Button
             variant="secondary"

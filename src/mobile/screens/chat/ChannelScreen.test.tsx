@@ -158,22 +158,4 @@ describe("ChannelScreen", () => {
     expect(chat.getAttribute("data-conversation-id")).toBe("ch-1");
     expect(mocks.loadSpaceMembers).toHaveBeenCalledWith("sp-1");
   });
-
-  it("routes agent channels to AgentChannelScreen with threadId", () => {
-    mocks.spaces = [{ id: "sp-1", name: "Acme", role: "owner" } as Space];
-    mocks.conversations = [
-      {
-        id: "ag-1",
-        space_id: "sp-1",
-        title: "builder",
-        kind: "agent",
-        audience: "space",
-      } as SpaceConversation,
-    ];
-
-    renderChannel({ spaceId: "sp-1", conversationId: "ag-1", threadId: "th-42" });
-    const screenEl = screen.getByTestId("agent-channel-screen");
-    expect(screenEl.getAttribute("data-conversation-id")).toBe("ag-1");
-    expect(screenEl.getAttribute("data-thread-id")).toBe("th-42");
-  });
 });

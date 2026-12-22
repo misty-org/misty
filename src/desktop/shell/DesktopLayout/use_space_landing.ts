@@ -31,7 +31,7 @@ export function spaceLanding(
       if (channelId) {
         if (!channels) return undefined;
         const channel = channels.find((item) => item.id === channelId);
-        if (!channel || channel.readable === false || channel.archived_at) continue;
+        if (!channel || channel.readable === false) continue;
       }
     }
     return view;

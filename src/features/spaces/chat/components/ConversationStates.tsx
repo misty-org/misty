@@ -30,22 +30,3 @@ export function ConversationUnavailable(props: { onBack: () => void }) {
     </Surface>
   );
 }
-
-export function AgentChannelClosed(props: { projectName?: string; onBack?: () => void }) {
-  return (
-    <Surface tone="page" className="h-full">
-      <EmptyState
-        title={
-          props.projectName
-            ? `Only members of ${props.projectName} can read this`
-            : "You don’t have access to this channel"
-        }
-        action={
-          props.onBack
-            ? { label: "Back to chat", onClick: props.onBack, variant: "secondary" }
-            : undefined
-        }
-      />
-    </Surface>
-  );
-}

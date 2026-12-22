@@ -1,4 +1,3 @@
-import { agentDraftRoute } from "@/shared/lib/agent_draft_route";
 import { lazy, Suspense } from "react";
 import {
   desktopPageFromRoute,
@@ -12,12 +11,10 @@ import { NoSpaces, useSpacesStore } from "@/features/spaces";
 import { loadSpaceSurface } from "./workspace_surface_loaders";
 import { ShellPage } from "./ShellPage";
 
-const AgentDraftPage = lazy(() => import("./AgentDraftPage"));
 const DirectMessagesPage = lazy(() => import("./DirectMessagesPage"));
 const SpaceWorkspaceSurface = lazy(loadSpaceSurface);
 
 export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
-  const draft = agentDraftRoute(tab.route);
   const page = desktopPageFromRoute(tab.route);
   if (tab.placeholder) return <EmptyWorkspacePane />;
   return (
@@ -29,9 +26,7 @@ export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
       >
         <WorkspaceViewRouteScope tab={tab}>
           <Suspense fallback={null}>
-            {draft ? (
-              <AgentDraftPage key={tab.route} id={draft.id} />
-            ) : page ? (
+            {page ? (
               <ShellPage tab={tab} page={page} />
             ) : tab.surfaceId === "chats" ? (
               <DirectMessagesPage tab={tab} />

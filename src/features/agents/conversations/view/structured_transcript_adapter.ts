@@ -32,11 +32,6 @@ const RAW_TERMINAL_EVENT_KINDS = new Set([
   "shell_prompt",
 ]);
 
-export function hasAnsiNoise(text: string): boolean {
-  ANSI_CSI_OSC_RE.lastIndex = 0;
-  return ANSI_CSI_OSC_RE.test(text);
-}
-
 export function stripAnsiNoise(text: string): string {
   return text.replace(ANSI_CSI_OSC_RE, "");
 }
@@ -192,8 +187,7 @@ export function buildStructuredTranscript(
   const { events, dedupedCount } = normalizeStructuredRunEvents(input.events);
   const runId = input.run.id;
   const threadId = input.sessionId;
-  const firstTimestamp =
-    input.run.created_at ?? events[0]?.timestamp ?? new Date(0).toISOString();
+  const firstTimestamp = input.run.created_at ?? events[0]?.timestamp ?? new Date(0).toISOString();
   const lastTimestamp = events[events.length - 1]?.timestamp ?? firstTimestamp;
 
   const promptRole: ConversationAuthorRole =
@@ -281,8 +275,7 @@ export function buildStructuredTranscript(
         const toolName = asString(payload.tool) ?? "tool";
         const args = payload.arguments ?? null;
         const rawResult = payload.result;
-        const cleanResult =
-          typeof rawResult === "string" ? stripAnsiNoise(rawResult) : rawResult;
+        const cleanResult = typeof rawResult === "string" ? stripAnsiNoise(rawResult) : rawResult;
         const errorText = sanitizeText(payload.error);
         const failed = Boolean(errorText);
 

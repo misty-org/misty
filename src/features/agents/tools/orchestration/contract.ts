@@ -326,28 +326,3 @@ export const workerActions = new Set<Command["action"]>([
   "check",
   "request-show",
 ]);
-export function nativeCatalog() {
-  return commands.options.map((option) => {
-    const action = option.shape.action.value;
-    return {
-      action,
-      read: reads.has(action),
-      worker: workerActions.has(action),
-      description: option.description,
-      inputSchema: {
-        ...z.toJSONSchema(option, { target: "draft-7" }),
-        ...(action === "dispatch" || action === "worker-start"
-          ? {
-              dependencies: {
-                repo: {
-                  required: ["worktree", "baseBranch"],
-                  properties: { worktree: { const: "new-top-level" } },
-                },
-                baseBranch: { required: ["worktree"], properties: { browser: { const: false } } },
-              },
-            }
-          : {}),
-      },
-    };
-  });
-}

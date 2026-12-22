@@ -13,10 +13,7 @@ import {
 import { ChatStarters } from "./ChatStarters";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 import { MessageRow } from "./ChatMessageRow";
-import { AgentWorkLine } from "./AgentWorkLine";
 import { DelegationStatusCards } from "./DelegationStatusCards";
-import { useAgentsInChannel } from "@/features/spaces/chat/hooks/use_agents_in_channel";
-import { useMentionRuns, workLines } from "@/features/spaces/chat/mention_run_store";
 
 const longDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
@@ -37,19 +34,6 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
   const avatarFor = (message: SpaceMessage) =>
     message.origin?.author_avatar_url || avatars.get(message.sender_user_id) || "";
   const outlineFor = (message: SpaceMessage) => memberOutlineFor(outlines, message);
-  const agentsHere = useAgentsInChannel(props.spaceId, props.messages);
-  const mentionRuns = useMentionRuns((state) => state.runs);
-  const lines = useMemo(
-    () =>
-      workLines(
-        agentsHere.working,
-        Object.values(mentionRuns).filter(
-          (run) => run.spaceId === props.spaceId && byId.has(run.messageId),
-        ),
-        props.currentUserId ?? "",
-      ),
-    [agentsHere.working, mentionRuns, byId, props.spaceId, props.currentUserId],
-  );
   const atStart = !props.hasOlderMessages || !props.messages.length;
   const quiet = !props.messages.length && !props.loading && Boolean(props.welcome);
   const stream: ReactNode[] = [];
@@ -78,15 +62,6 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
       />,
     );
   }
-  for (const { entry, runIds, onlyWhenAsked } of lines)
-    stream.push(
-      <AgentWorkLine
-        key={`work:${entry.userId}:${entry.agentId}`}
-        entry={entry}
-        runIds={runIds}
-        onlyWhenAsked={onlyWhenAsked}
-      />,
-    );
   stream.push(
     <DelegationStatusCards
       key="delegation-status"

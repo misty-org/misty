@@ -24,7 +24,7 @@ import { pickFiles } from "@/shared/lib/file_pick";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
 import { failed } from "./task_errors";
 import { tasksAPI } from "./tasks_api";
-import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { taskFacts } from "./TaskFacts";
 import { isImageType } from "./task_files";
 import {
@@ -309,11 +309,7 @@ export function TaskRelations({
                   status={relation.task.status}
                   priority={relation.task.priority}
                   assignee={
-                    <PersonOrAgentFace
-                      userId={relation.task.assignee_user_id}
-                      agentId={relation.task.assignee_agent_id}
-                      people={people}
-                    />
+                    <TaskPersonFace userId={relation.task.assignee_user_id} people={people} />
                   }
                   onOpen={() => onOpenTask(relation.task.id)}
                   menu={

@@ -4,11 +4,12 @@
 import type { EditorView } from "@codemirror/view";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { notify, type WorkspaceReviewNoteProps } from "@misty/ui";
-import { threadPromptLengthError } from "@/features/agents/channel-threads/thread_body";
 import { claimShortcuts } from "@/features/shortcuts";
 import { sanitizeLinkedPrompt } from "@/shared/lib/prompt_links";
 import { captureReviewTarget, formatReviewNote, type ReviewTarget } from "./workspace_review_note";
 import type { WorkspaceEditorBinding } from "./workspace_editor_navigation";
+
+const MOST_NOTE_BYTES = 64 * 1024;
 
 interface Request {
   target: ReviewTarget;
@@ -71,7 +72,10 @@ export function useWorkspaceReview(
     const same = () =>
       current.current === active && view.dom.isConnected && active.doc === view.state.doc;
     const stale = !allowed || active.doc !== view.state.doc || text !== active.doc.toString();
-    const lengthError = threadPromptLengthError(prompt);
+    const lengthError =
+      new TextEncoder().encode(prompt).length > MOST_NOTE_BYTES
+        ? "This note is too long. Shorten it or omit some source text."
+        : undefined;
     const problem = stale
       ? "The source changed. Copy your note and reopen it on the latest text."
       : lengthError ||

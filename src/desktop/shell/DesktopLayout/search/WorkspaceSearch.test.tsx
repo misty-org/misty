@@ -11,8 +11,6 @@ const calls = vi.hoisted(() => ({
   fileOpen: vi.fn(),
   selected: vi.fn(),
   routes: [] as string[],
-  asked: [] as [string, string][],
-  found: [] as [string, string][],
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: calls.invoke }));
@@ -44,58 +42,14 @@ vi.mock("@/desktop/shell/DesktopLayout/space_navigation", () => ({
 vi.mock("@/features/files", () => ({
   FileNameIcon: () => null,
 }));
-vi.mock("@/features/agents", () => {
-  const agents = [
-    { id: "a1", name: "Codex", engine: "codex", enabled: true, system_managed: false },
-  ];
-  const channels = {
-    ch1: {
-      place: { spaceId: "s1", channelId: "ch1", projectId: "p1", agentId: "a1" },
-      threads: [{ id: "c1", main: false, updated_at: "2026-11-10T10:00:00Z" }],
-      titles: { c1: "Release notes" },
-      loaded: true,
-    },
-  };
-  const threads = {
-    c1: {
-      messages: [
-        {
-          nonce: "m1",
-          row: { id: "r1" },
-          text: "We should ship the quarterly budget review on Friday",
-        },
-      ],
-    },
-  };
-  const store = <T,>(state: T) => {
-    const hook = (select: (value: T) => unknown) => select(state);
-    hook.getState = () => state;
-    return hook;
-  };
-  return {
-    defaultAgentOf: (list: typeof agents) => list.find((agent) => agent.engine),
-    defaultEngineAgent: () => undefined,
-    folderName: (path: string) => path,
-    openAgentsHub: vi.fn(),
-    AgentAvatar: () => <span />,
-    agentThreadPath: (space: string, channel: string, thread?: string) =>
-      `/spaces/${space}/chat?conversation=${channel}${thread ? `&thread=${thread}` : ""}`,
-    askAgentInThread: async (agent: string, prompt: string) => {
-      calls.asked.push([agent, prompt]);
-      return { spaceId: "s1", channelId: "ch1", projectId: "p1", agentId: agent, threadId: "c9" };
-    },
-    openAgentThread: vi.fn(),
-    messageSearchText: (message: { content: string }) => message.content,
-    openFolderFile: calls.fileOpen,
-    readDeviceState: async () => null,
-    requestChatFind: (chat: string, words: string) => calls.found.push([chat, words]),
-    searchFolderFiles: calls.fileSearch,
-    shortAgo: () => "1d",
-    updateDeviceState: async () => ({}),
-    usePersonalAgentsStore: store({ agents }),
-    useThreadStore: store({ channels, threads }),
-  };
-});
+vi.mock("@/features/agents", () => ({
+  folderName: (path: string) => path,
+  openFolderFile: calls.fileOpen,
+  readDeviceState: async () => null,
+  searchFolderFiles: calls.fileSearch,
+  shortAgo: () => "1d",
+  updateDeviceState: async () => ({}),
+}));
 vi.mock("@/features/spaces", () => {
   const Icon = () => null;
   const kind = { Icon, tone: "neutral", label: "Note" };
@@ -149,8 +103,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   Element.prototype.scrollIntoView ??= () => undefined;
   calls.routes.length = 0;
-  calls.asked.length = 0;
-  calls.found.length = 0;
   calls.searched.length = 0;
   calls.invoke.mockReset();
   calls.selected.mockClear();
@@ -172,19 +124,6 @@ afterEach(() => {
 });
 
 describe("search", () => {
-  it("finds a chat by what was said in it and opens it at the words", async () => {
-    type("budget");
-    await settle();
-    expect(rows()).toContain("Release notes");
-    const excerpt = document.querySelector(".misty-search-excerpt mark");
-    expect(excerpt?.textContent).toBe("budget");
-    const chat = [...document.querySelectorAll<HTMLElement>(".misty-search-item")].find((row) =>
-      row.textContent?.includes("Release notes"),
-    )!;
-    act(() => chat.click());
-    expect(calls.found).toEqual([["ch1", "budget"]]);
-    expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c1"]);
-  });
 
   it("opens the command-only launcher directly with the desktop command", async () => {
     act(() => useSearchDialog.getState().setOpen(false));
@@ -200,92 +139,6 @@ describe("search", () => {
     type("/ dark");
     await settle();
     expect(rows()).toEqual(["Toggle theme"]);
-  });
-
-  it.each([
-    ["workflow definitions", "Open workflows", "?view=workflows"],
-    ["needs you", "Open workflows", "?view=workflows"],
-    ["schedule runs", "Schedule runs", "?view=runs"],
-    ["open schedules", "Open schedules", ""],
-  ])("opens %s from command search without starting a run", async (query, label, suffix) => {
-    type("/ " + query);
-    await settle();
-    const row = [...document.querySelectorAll<HTMLElement>(".misty-search-item")].find((item) =>
-      item.textContent?.includes(label),
-    );
-    expect(row).toBeTruthy();
-    act(() => row!.click());
-    expect(calls.routes).toEqual(["/spaces/s1/automations" + suffix]);
-    expect(calls.asked).toHaveLength(0);
-  });
-
-  it("opens the current Space's agent threads through the command palette", async () => {
-    type("/ agent threads");
-    await settle();
-    const row = [...document.querySelectorAll<HTMLElement>(".misty-search-item")].find((item) =>
-      item.textContent?.includes("Agent threads"),
-    );
-    expect(row).toBeTruthy();
-    act(() => row!.click());
-    expect(calls.routes).toEqual(["/spaces/s1/agent-threads"]);
-    expect(calls.asked).toHaveLength(0);
-  });
-
-  it("asks the usual agent from the results", async () => {
-    type("summarize the week");
-    await settle();
-    const ask = [...document.querySelectorAll<HTMLElement>(".misty-search-item")].find((row) =>
-      row.textContent?.includes("Ask Codex: summarize the week"),
-    )!;
-    await act(async () => ask.click());
-    expect(calls.asked).toEqual([["a1", "summarize the week"]]);
-    expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c9"]);
-  });
-
-  it("opens the highlighted result with ⌘↵ too", async () => {
-    type("budget");
-    await settle();
-    await act(async () => {
-      input().dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }),
-      );
-    });
-    expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c1"]);
-  });
-
-  it("lists what can be done with a result on Tab", async () => {
-    type("budget");
-    await settle();
-    await act(async () => {
-      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-    });
-    const labels = [...document.querySelectorAll<HTMLElement>("[cmdk-item]")].map(
-      (row) => row.textContent ?? "",
-    );
-    expect(labels.some((label) => label.startsWith("Open in new tab"))).toBe(false);
-    expect(labels.some((label) => label.startsWith("Ask Codex about it"))).toBe(true);
-  });
-
-  it("opens a result on the side picked with ⌥↵ and an arrow", async () => {
-    type("budget");
-    await settle();
-    const press = (init: KeyboardEventInit) =>
-      act(async () => {
-        input().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
-      });
-    await press({ key: "Enter", altKey: true });
-    await press({ key: "ArrowDown" });
-    expect(calls.routes).toEqual(["down:/spaces/s1/chat?conversation=ch1&thread=c1"]);
-  });
-
-  it("never sends what is asked of an agent to the server", async () => {
-    type("@Codex draft the launch email");
-    await settle();
-    expect(rows()[0]).toBe("Ask Codex: draft the launch email");
-    expect(calls.searched).toEqual([]);
-    type("launch email");
-    await settle();
-    expect(calls.searched).toEqual(["launch email"]);
   });
 });
 

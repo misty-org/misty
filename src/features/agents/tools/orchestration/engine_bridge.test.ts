@@ -103,7 +103,10 @@ vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
 vi.mock("@/features/agents/runs/local-run/local_run_parts", () => ({}));
 vi.mock("@/features/agents/runs/local-run/artifacts", () => ({}));
 vi.mock("@/features/agents/runs/local-run/resolved_context", () => ({
-  resolveContext: async () => [],
+  resolveContext: async () => {
+    if (fixture.changed) fixture.active.clear();
+    return [];
+  },
 }));
 vi.mock("@/features/agents/runs/invocations/device_run_grants", () => ({
   withDeviceRunGrants: async () => [],
@@ -124,13 +127,6 @@ vi.mock("@/features/computer-use/computer_use_attachment", () => ({
 vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
   localAttachmentsForRun: async () => [],
 }));
-vi.mock("@/features/agents/personal/personal_agents_store", () => ({
-  personalAgentFor: async () => {
-    if (fixture.changed) fixture.active.clear();
-    return undefined;
-  },
-}));
-vi.mock("@/features/agents/now/teammates", () => ({ teammateClaimsNote: () => "" }));
 vi.mock("@/features/account/core", () => ({}));
 vi.mock("@/features/agents/tools/device_job", () => ({}));
 vi.mock("@/features/agents/tools/agent_tools", () => ({ agentTools: {} }));
@@ -253,15 +249,13 @@ it("reuses the native run identity when the start acknowledgment is lost", async
   expect(await runIdFor("me", String(fixture.starts.get(first!)?.idempotency_key))).toEqual(first);
 });
 
-const channelParent = (extra: Partial<AiInvocationRequest> = {}) =>
+const desktopParent = (extra: Partial<AiInvocationRequest> = {}) =>
   startLocalRun({
     agentId: "ada",
     spaceId: "alpha",
     conversationId: "current-thread",
-    channelId: "channel",
     idempotencyKey: "thread-turn:1",
     windowLabel: "window-1",
-    originDeviceId: "local-device",
     mode: "drawer",
     surfaceId: "global",
     trigger: "message",
@@ -274,11 +268,10 @@ const channelParent = (extra: Partial<AiInvocationRequest> = {}) =>
     ...extra,
   });
 
-it("launches a worker from the registered desktop's actual serialized channel parent", async () => {
-  const { invocationId } = await channelParent();
+it("launches a worker from the registered desktop's own serialized parent", async () => {
+  const { invocationId } = await desktopParent();
   expect(fixture.starts.get(invocationId)).toMatchObject({
-    origin_device_id: "local-device",
-    engine: { id: "claude", channel: "channel", space: "alpha" },
+    engine: { id: "claude", space: "alpha" },
     conversation_id: "current-thread",
     profile: "local",
     window_label: "window-1",
@@ -305,22 +298,7 @@ it("launches a worker from the registered desktop's actual serialized channel pa
     worker_worktree: "new-child",
     permission_mode: "supervised",
   });
-  expect(child.origin_device_id).toBeUndefined();
 });
-
-it.each(["hosted", "other", "revoked", "session"])(
-  "refuses worker checkout when the registered coordinator is %s",
-  async (reason) => {
-    const { invocationId } = await channelParent({
-      hosted: reason === "hosted",
-      originDeviceId: reason === "other" ? "other-device" : "local-device",
-    });
-    if (reason === "revoked") fixture.device = "replacement";
-    if (reason === "session") fixture.session++;
-    await call("worker-start", { spec: "Check", worktree: "new-child" }, invocationId);
-    expect(fixture.launches).toBe(1);
-  },
-);
 
 it.each(["new-child", "new-top-level"])(
   "keeps approved %s intent through native dispatch and retained results",
@@ -343,11 +321,6 @@ it.each(["new-child", "new-top-level"])(
       permission_mode: "supervised",
       engine: expect.objectContaining({ id: "codex", fresh: true }),
     });
-    const { threadRuns } = await import("./host");
-    const history = await threadRuns("p", "conversation", new AbortController().signal);
-    expect(history.runs[0]?.retained).toMatchObject([
-      { worktree, worktreeId: worker!.replace("invocation_", "worker_") },
-    ]);
     expect(await call("worker-start", { ...args, worktree: undefined })).toMatchObject({
       state: "failed",
     });
@@ -413,11 +386,7 @@ it("refuses a disabled CLI and a Space revoked during preparation", async () => 
 });
 
 vi.mock("@/features/settings", () => ({ useSettingsStore: { getState: () => ({}) } }));
-vi.mock("@/features/agents/runs/local-run/run_space", () => ({}));
 vi.mock("@/features/agents/engines/engine_run", () => ({}));
-vi.mock("@/features/agents/personal/project_names", () => ({}));
-vi.mock("@/features/agents/kit/agent_kit", () => ({}));
-vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({}));
 vi.mock("@/features/agents/runs/invocations/local_ai_settings", () => ({}));
 it("does not substitute a different effort or model when a CLI lacks the requested level", async () => {
   const answer = await call("worker-start", {
@@ -546,8 +515,8 @@ it("carries an explicit private repository and branch through the real local bri
     });
   expect(fixture.launches).toBe(1);
 });
-it("dispatches a ready task with only a selected branch and without channel repo override", async () => {
-  const { invocationId } = await channelParent();
+it("dispatches a ready task with only a selected branch", async () => {
+  const { invocationId } = await desktopParent();
   await call("run-create", { objective: "Review" }, invocationId);
   const created = await call("task-create", { spec: "Review code" }, invocationId);
   const { task } = (created as { result: { task: { id: string } } }).result;
@@ -568,9 +537,6 @@ it("dispatches a ready task with only a selected branch and without channel repo
     worker_worktree: "new-child",
   });
   expect(child).not.toHaveProperty("worker_repo");
-  expect(await call("worker-start", selected, invocationId)).toMatchObject({
-    result: { dispatch: { status: "failed" } },
-  });
   expect(fixture.launches).toBe(2);
 });
 it("never falls back to a default checkout on a stale host", async () => {

@@ -20,7 +20,3 @@ export function canPreviewFile(name: string): boolean {
 export function opensInPreview(name: string): boolean {
   return isMarkdownFile(name);
 }
-
-export function canOpenInBrowser(name: string): boolean {
-  return isHtmlFile(name);
-}

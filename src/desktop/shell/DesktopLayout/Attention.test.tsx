@@ -11,13 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: mocks.user }) }));
 
-vi.mock("@/features/agents", async () => {
-  const { create } = await import("zustand");
-  const threads = create(() => ({ channels: {} as Record<string, unknown> }));
-  mocks.stores.threads = threads as never;
-  return { useThreadStore: threads };
-});
-
 vi.mock("@/features/app-windows", async () => {
   const { create } = await import("zustand");
   const windows = create(() => ({ identity: { spaceId: "" as string } }));
@@ -53,7 +46,6 @@ beforeEach(() => {
   mocks.user = { id: "me" };
   mocks.tauri = false;
   mocks.invoke.mockClear();
-  store("threads").setState({ channels: {} });
   store("windows").setState({ identity: { spaceId: "" } });
   store("spaces").setState({ spaces: [], invitations: [] });
   useSpaceMentions.setState({ bySpace: {} });

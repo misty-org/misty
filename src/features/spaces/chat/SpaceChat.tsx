@@ -27,9 +27,7 @@ import { withoutBlocked } from "@/features/spaces/members/blocks";
 import { useSpaceChatMessageActions } from "./hooks/use_space_chat_message_actions";
 import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
 import { useSpaceChatTyping } from "./hooks/use_space_chat_typing";
-import { useAgentsInChannel } from "./hooks/use_agents_in_channel";
 import { useSpaceConversationChat } from "./hooks/use_space_conversation_chat";
-import { useSpaceChatAiAdapter } from "./hooks/use_space_chat_ai_adapter";
 import { useChatReadReceipts } from "./hooks/use_chat_read_receipts";
 import { ConversationLoadState, ConversationUnavailable } from "./components/ConversationStates";
 import { useMentionableAgents } from "./own_agents";
@@ -120,13 +118,11 @@ export function SpaceChat({
     store,
   });
   const access = useSpaceChatAccess(spaceId, scope.activeConversation);
-  const agentsHere = useAgentsInChannel(spaceId, scope.messages);
   const typing = useSpaceChatTyping({
     spaceId,
     conversationId,
     currentUserId: user?.id,
     members: scope.members,
-    agents: agentsHere.typing.map((entry) => entry.name),
   });
   const { space, myRoleIds, mentionableRoles, memberColors, privateChannel, canManageMessages } =
     useChatMemberRoles(spaceId, user?.id, scope.activeConversation);
@@ -242,15 +238,6 @@ export function SpaceChat({
     history,
     loadOlder,
   });
-  useSpaceChatAiAdapter({
-    spaceId,
-    conversationId,
-    available: conversationAvailable,
-    canWrite: access.canWriteMessages,
-    title: scope.activeConversation?.title,
-    messages: scope.messages,
-    draft,
-  });
   const chatScroll = useChatScroll({
     memoryKey: `${user?.id || "anonymous"}:${spaceId}:${conversationId || "everyone"}`,
     ready: historyReady,
@@ -301,7 +288,7 @@ export function SpaceChat({
     );
   const shownName = isDirect ? `@${channelName}` : `#${channelName}`;
   const team =
-    user && access.canWriteMessages && conversation?.kind !== "agent"
+    user && access.canWriteMessages
       ? {
           spaceId,
           conversationId,

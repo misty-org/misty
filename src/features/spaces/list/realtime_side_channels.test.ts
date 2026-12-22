@@ -7,13 +7,7 @@ import {
   setRealtimeSender,
 } from "@/api/realtime/realtime_extras";
 import { spaceTypingScopeKey } from "./realtime_types";
-import {
-  clearVoicePresence,
-  resetVoicePresence,
-  useVoicePresence,
-  voiceChannelOf,
-  watchVoicePresence,
-} from "./voice_presence";
+import { resetVoicePresence, watchVoicePresence } from "./voice_presence";
 
 describe("realtime side channels", () => {
   afterEach(() => {
@@ -47,27 +41,6 @@ describe("realtime side channels", () => {
 
   it("keys typing by Space and conversation", () => {
     expect(spaceTypingScopeKey("s", "c")).toBe('["s","c"]');
-  });
-
-  it("knows who is in which voice channel", () => {
-    dispatchRealtimeExtra({
-      type: "voice",
-      space_id: "s1",
-      channels: [
-        { channel_id: "v1", people: [{ user_id: "u1" }, { user_id: 7 }] },
-        { channel_id: 3, people: [] },
-        { channel_id: "v2" },
-      ],
-    } as never);
-    expect(useVoicePresence.getState().bySpace.s1).toEqual({ v1: ["u1"] });
-    expect(voiceChannelOf(useVoicePresence.getState(), "s1", "u1")).toBe("v1");
-    expect(voiceChannelOf(useVoicePresence.getState(), "s1", "u9")).toBeUndefined();
-    expect(voiceChannelOf(useVoicePresence.getState(), "s2", "u1")).toBeUndefined();
-    dispatchRealtimeExtra({ type: "voice", space_id: "", channels: [] } as never);
-    dispatchRealtimeExtra({ type: "voice", space_id: "s3" } as never);
-    expect(Object.keys(useVoicePresence.getState().bySpace)).toEqual(["s1"]);
-    clearVoicePresence();
-    expect(useVoicePresence.getState().bySpace).toEqual({});
   });
 
   it("asks for voice channels of each Space still watched when a socket opens", () => {

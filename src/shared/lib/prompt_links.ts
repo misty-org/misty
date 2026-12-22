@@ -104,13 +104,6 @@ function shortFormRepositoryUrl(owner: string, name: string): string | null {
     : null;
 }
 
-/** How a link names its repository to the person opening it: the host too, unless GitHub. */
-export function promptLinkRepositoryName(repository: PromptLinkRepository): string {
-  return repository.host === SHORT_FORM_HOST
-    ? repository.path
-    : `${repository.host}/${repository.path}`;
-}
-
 function readRepository(
   value: string,
   sourceControl: PromptLinkSourceControl,
@@ -219,20 +212,6 @@ function repository(raw: string): PromptLinkRepository | null {
   if (parts.some((part) => !NAME.test(part) || /^\.+$/.test(part) || part === "-")) return null;
   if (host === "github.com" && !OWNER.test(parts[0]!)) return null;
   return { host, path, url: "https://" + host + "/" + path };
-}
-
-// Adapted from T3 findPromptLinkProjects. Compare canonical forge identities
-// locally, without resolving arbitrary hosts, credentials or file paths.
-export function matchesPromptRepository(reference: PromptLinkRepository, remote?: string) {
-  if (!remote || remote.length > 512) return false;
-  const https = remote
-    .trim()
-    .replace(/^git@(github\.com|gitlab\.com):/i, "https://$1/")
-    .replace(/^ssh:\/\/git@(github\.com|gitlab\.com)\//i, "https://$1/");
-  const known = repository(https);
-  return (
-    known?.host === reference.host && known.path.toLowerCase() === reference.path.toLowerCase()
-  );
 }
 
 const publicForges: PromptLinkSourceControl = {

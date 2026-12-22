@@ -8,21 +8,6 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it("retains a detached client and a separate Space's view across a renderer reload", async () => {
-  const { selectTerminalSurface, selectHerdrClient } = await import("./terminal_surface");
-  const client = "tui-" + crypto.randomUUID();
-  selectTerminalSurface(owner, "herdr");
-  selectHerdrClient(owner, client, true);
-  selectTerminalSurface(group, "shells");
-  vi.resetModules();
-  const { useTerminalSurface } = await import("./terminal_surface");
-  expect(useTerminalSurface.getState()).toEqual({
-    [owner]: { view: "herdr", client, detached: true },
-    [group]: { view: "shells" },
-  });
-  expect(JSON.stringify(localStorage)).not.toContain(client);
-});
-
 it("ignores untrusted folders and paired ids in saved selections", async () => {
   sessionStorage.setItem(
     "misty.terminalSurfaces.v1",
@@ -37,26 +22,6 @@ it("ignores untrusted folders and paired ids in saved selections", async () => {
   );
   const { useTerminalSurface } = await import("./terminal_surface");
   expect(useTerminalSurface.getState()).toEqual({ [owner]: { view: "herdr" } });
-});
-
-it("remembers only the private-folder marker for local Herdr reconnect after a reload", async () => {
-  const { selectHerdrClient } = await import("./terminal_surface");
-  const local = "tui-" + crypto.randomUUID();
-  const project = "tui-" + crypto.randomUUID();
-  selectHerdrClient(owner, { id: local, folder: "" }, true);
-  selectHerdrClient(group, { id: project, folder: "/approved" });
-  const value = sessionStorage.getItem("misty.terminalSurfaces.v1")!;
-  expect(value).not.toContain("/approved");
-  const hints = JSON.parse(value);
-  hints[group].scratch = "true";
-  hints[group].folder = "/attacker";
-  sessionStorage.setItem("misty.terminalSurfaces.v1", JSON.stringify(hints));
-  vi.resetModules();
-  const { useTerminalSurface } = await import("./terminal_surface");
-  expect(useTerminalSurface.getState()).toEqual({
-    [owner]: { view: "herdr", client: local, detached: true, folder: "" },
-    [group]: { view: "herdr", client: project, detached: false },
-  });
 });
 
 it("keeps explicit Shells detach across reload without restoring commands or paired state", async () => {

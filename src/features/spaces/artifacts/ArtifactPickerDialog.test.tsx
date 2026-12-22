@@ -21,8 +21,6 @@ function artifact(id: string, name: string, mime: string): Artifact {
     size: 10,
     current_version: 1,
     version_count: 1,
-    agent_id: "",
-    thread_id: "",
     project_id: "",
     path: "",
     created_by: "u1",

@@ -81,12 +81,7 @@ import {
   type RequestAnswer,
 } from "@/features/account/devices/host_transport";
 import type { HostEnvironmentSummary, HostProviderStatus } from "@/features/environment";
-import {
-  isDedicatedBotHost,
-  useBotsStore,
-  useSessionRegistry,
-  type BotRecord,
-} from "@/features/sessions";
+import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { errorText } from "@/shared/lib/format";
@@ -239,11 +234,10 @@ export function BotThreadView({ botId }: { botId: string }) {
     async (targetBot: BotRecord, completedRun: BotThreadRun, assistantReply: string) => {
       if (completedRun.persistedTurnSeq !== undefined) return;
       const allRuns = useBotControllerStore.getState().threadsByBotId[targetBot.botId]?.runs ?? [];
-      const turnSeq = Math.max(
-        1,
-        allRuns.findIndex((r) => r.run.id === completedRun.run.id) + 1,
-      );
-      useBotControllerStore.getState().markBotRunPersisted(targetBot.botId, completedRun.run.id, turnSeq);
+      const turnSeq = Math.max(1, allRuns.findIndex((r) => r.run.id === completedRun.run.id) + 1);
+      useBotControllerStore
+        .getState()
+        .markBotRunPersisted(targetBot.botId, completedRun.run.id, turnSeq);
       if (!hasTauriInternals()) return;
       await invoke("context_record_turn", {
         account: targetBot.account,
@@ -350,7 +344,10 @@ export function BotThreadView({ botId }: { botId: string }) {
     void loadHistory();
     void refreshHostState(false);
     if (deviceOnline) {
-      void useBotControllerStore.getState().syncFromBotHost(bot.botId, bot.deviceId).catch(() => {});
+      void useBotControllerStore
+        .getState()
+        .syncFromBotHost(bot.botId, bot.deviceId)
+        .catch(() => {});
     }
     return () => {
       active = false;
@@ -586,9 +583,9 @@ export function BotThreadView({ botId }: { botId: string }) {
 
   const providerBlocked = Boolean(
     providerStatus &&
-      (!providerStatus.installed ||
-        providerStatus.authState === "signed_out" ||
-        providerStatus.authState === "expired"),
+    (!providerStatus.installed ||
+      providerStatus.authState === "signed_out" ||
+      providerStatus.authState === "expired"),
   );
 
   const blockedMessage = !bot
@@ -727,8 +724,9 @@ export function BotThreadView({ botId }: { botId: string }) {
     if (!bot || !catalog) return;
     const promptText = delegationPrompt.trim();
     const targetWs =
-      catalog.workspaces.find((ws) => `${ws.deviceId}::${ws.workspaceId}` === delegationTargetKey) ??
-      catalog.workspaces[0];
+      catalog.workspaces.find(
+        (ws) => `${ws.deviceId}::${ws.workspaceId}` === delegationTargetKey,
+      ) ?? catalog.workspaces[0];
     if (!targetWs || !promptText) {
       notify({ tone: "error", message: "Choose a workspace and enter a delegation prompt." });
       return;
@@ -764,9 +762,7 @@ export function BotThreadView({ botId }: { botId: string }) {
   const effectiveLocation = bot.locationOverride || envSummary?.root || "Not set";
   const localDevice = useMemo(
     () => ({
-      platform: devicePlatform(
-        typeof navigator === "undefined" ? "" : navigator.userAgent,
-      ),
+      platform: devicePlatform(typeof navigator === "undefined" ? "" : navigator.userAgent),
       label: bot.deviceName || bot.deviceId || "Remote",
     }),
     [bot.deviceId, bot.deviceName],
@@ -788,12 +784,12 @@ export function BotThreadView({ botId }: { botId: string }) {
         : "Idle";
 
   const cliStatus = !deviceOnline
-      ? "Offline"
-      : !providerStatus
-        ? "Not checked"
-        : !providerStatus.installed
-          ? "Not installed"
-          : providerStatus.authState;
+    ? "Offline"
+    : !providerStatus
+      ? "Not checked"
+      : !providerStatus.installed
+        ? "Not installed"
+        : providerStatus.authState;
 
   const headerActions = useMemo<ActionBarItem[]>(() => {
     const actions: ActionBarItem[] = [
@@ -843,11 +839,7 @@ export function BotThreadView({ botId }: { botId: string }) {
         />
       }
       name={bot.name}
-      topic={
-        blockedMessage
-          ? `${bot.deviceName || bot.deviceId} · Offline`
-          : undefined
-      }
+      topic={blockedMessage ? `${bot.deviceName || bot.deviceId} · Offline` : undefined}
       actionsLabel="Bot tools"
       actions={headerActions}
     />
@@ -885,11 +877,7 @@ export function BotThreadView({ botId }: { botId: string }) {
         <ActivityRow icon={Bot} label="Provider" value={bot.provider} />
         <ActivityRow icon={Activity} label="Status" value={cliStatus} />
         {bot.instructions ? (
-          <ActivityRow
-            icon={ScrollText}
-            label="Instructions"
-            onOpen={() => setEditing(true)}
-          />
+          <ActivityRow icon={ScrollText} label="Instructions" onOpen={() => setEditing(true)} />
         ) : null}
       </ActivitySection>
 
@@ -898,11 +886,7 @@ export function BotThreadView({ botId }: { botId: string }) {
         subject={delegations.length > 0 ? String(delegations.length) : undefined}
         end={
           catalog && catalog.workspaces.length > 0 ? (
-            <IconButton
-              size="sm"
-              label="Delegate"
-              onClick={() => setAddingDelegation((v) => !v)}
-            >
+            <IconButton size="sm" label="Delegate" onClick={() => setAddingDelegation((v) => !v)}>
               <Plus />
             </IconButton>
           ) : undefined
@@ -934,11 +918,7 @@ export function BotThreadView({ botId }: { botId: string }) {
               onChange={(e) => setDelegationPrompt(e.target.value)}
             />
             <div className="flex items-center justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setAddingDelegation(false)}
-              >
+              <Button size="sm" variant="secondary" onClick={() => setAddingDelegation(false)}>
                 Cancel
               </Button>
               <Button
@@ -994,11 +974,7 @@ export function BotThreadView({ botId }: { botId: string }) {
                 Run due
               </Button>
             ) : null}
-            <IconButton
-              size="sm"
-              label="Add"
-              onClick={() => setAddingSchedule((v) => !v)}
-            >
+            <IconButton size="sm" label="Add" onClick={() => setAddingSchedule((v) => !v)}>
               <Plus />
             </IconButton>
           </div>
@@ -1047,9 +1023,7 @@ export function BotThreadView({ botId }: { botId: string }) {
                   size="sm"
                   variant={sched.enabled ? "secondary" : "quiet"}
                   onClick={() =>
-                    useBotControllerStore
-                      .getState()
-                      .setScheduleEnabled(sched.id, !sched.enabled)
+                    useBotControllerStore.getState().setScheduleEnabled(sched.id, !sched.enabled)
                   }
                 >
                   {sched.enabled ? "Enabled" : "Paused"}
@@ -1068,7 +1042,7 @@ export function BotThreadView({ botId }: { botId: string }) {
     <>
       <AgentWorkspaceFrame
         agent={agentProfile}
-        conversations={[]}
+        messages={adapted.conversation?.messages}
         conversationId={bot.sessionId}
         channelId={bot.sessionId}
         channelName={bot.name}
@@ -1102,7 +1076,9 @@ export function BotThreadView({ botId }: { botId: string }) {
                         <MenuItem
                           key={candidate.id}
                           icon={Monitor}
-                          label={candidate.isCurrent ? `${candidate.name} (This device)` : candidate.name}
+                          label={
+                            candidate.isCurrent ? `${candidate.name} (This device)` : candidate.name
+                          }
                           onSelect={() => {
                             void upsertBot({
                               ...bot,
@@ -1341,9 +1317,7 @@ function DelegationCard({
                 variant="secondary"
                 icon={Square}
                 onClick={() =>
-                  void useBotControllerStore
-                    .getState()
-                    .cancelDelegation(delegation.delegationId)
+                  void useBotControllerStore.getState().cancelDelegation(delegation.delegationId)
                 }
               >
                 Cancel child

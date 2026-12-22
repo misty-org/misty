@@ -86,16 +86,3 @@ export function trustScriptConfig(
     }).catch(() => {});
   }
 }
-
-export function revokeScriptConfigTrust(scope: string, repoPath: string): void {
-  const path = normalizePath(repoPath);
-  storage.set(scope, (prev) => {
-    if (!prev || !(path in prev)) return prev ?? {};
-    const next = { ...prev };
-    delete next[path];
-    return next;
-  });
-  if (hasTauriInternals()) {
-    void invoke("project_misty_json_trust_revoke", { folder: path }).catch(() => {});
-  }
-}

@@ -39,7 +39,6 @@ import {
   NewSpaceRequests,
   SpaceInvitationRedemption,
   SpaceSectionView,
-  agentChannelPagePort,
   hideChatMembers,
   useSpacesStore,
 } from "@/features/spaces";
@@ -65,16 +64,10 @@ import {
   type MobilePlace,
   type MobileTab,
 } from "@/mobile/shell/mobile_navigation";
-import { useMobileSpaceAgents } from "@/mobile/shell/space_agents";
 import { MobileAuthFlow } from "@/mobile/screens/account/MobileAuthFlow";
 import { MobileSignInSheet } from "@/mobile/screens/account/MobileSignInSheet";
-import { AgentChannelScreen } from "@/mobile/screens/agents/AgentChannelScreen";
-import { useMobileAgentThreadsStore } from "@/mobile/screens/agents/mobile_agent_threads";
 import { ChannelScreen } from "@/mobile/screens/chat/ChannelScreen";
-import { useDirectorySync } from "@/features/spaces/messages";
 import { useChatUnread } from "@/features/spaces/chat/sidebar/use_chat_unread";
-import DirectMessagesPage from "@/features/spaces/chat/sidebar/DirectMessagesPage";
-import { directMessagePath } from "@/features/spaces/chat/sidebar/use_start_conversation";
 import { voicePath } from "@/features/voice";
 import { MobileWorkspaceTargetScreen, WorkScreen } from "@/mobile/screens/work/WorkScreen";
 import { MobileBotThreadScreen } from "@/mobile/screens/work/MobileBotThreadScreen";
@@ -86,10 +79,6 @@ import { SpaceScreen } from "@/mobile/screens/spaces/SpaceScreen";
 import { SpaceSettingsScreen } from "@/mobile/screens/spaces/SpaceSettingsScreen";
 import { SpacesScreen } from "@/mobile/screens/spaces/SpacesScreen";
 import { YouScreen } from "@/mobile/screens/you/YouScreen";
-
-agentChannelPagePort.provide(({ channel, threadId }) => (
-  <AgentChannelScreen conversation={channel} threadId={threadId} />
-));
 
 const EMPTY_MOBILE_ATTENTION = { bySpace: new Map() };
 
@@ -123,11 +112,6 @@ function routeFor(place: MobilePlace): StackRoute {
       render: () => (
         <MobileWorkspaceTargetScreen workspaceId={place.workspaceId} hostId={place.hostId} />
       ),
-    };
-  if (place.kind === "direct")
-    return {
-      key: directMessagePath(place.id),
-      render: () => <DirectMessagesPage route={directMessagePath(place.id)} />,
     };
   if (place.kind === "space") return { key, render: () => <SpaceScreen spaceId={place.spaceId} /> };
   if (place.kind === "section")
@@ -179,10 +163,8 @@ const tabs = new Set<string>(["work", "tasks", "spaces", "search", "you"]);
 function MobileTabs() {
   const tab = useMobileNavigation((state) => state.tab);
   const searchOpen = useMobileNavigation((state) => state.searchOpen);
-  const { user } = useAuth();
-  useDirectorySync(user?.id ?? "");
   const activeSpaceId = useMobileNavigation((s) => s.activeSpaceId);
-  const unread = useChatUnread(user?.id ?? "", activeSpaceId);
+  const unread = useChatUnread(activeSpaceId);
   const initial = useMobileNavigation.getState().opening;
   const [workPages, setWorkPages] = useState<readonly StackRoute[]>(() =>
     tab === "work" && initial && initial.place.kind !== "work" ? [routeFor(initial.place)] : [],
@@ -315,8 +297,6 @@ function MobileLayout() {
     const id = user?.id ?? "";
     if (signedIn.current && signedIn.current !== id) {
       useMobileNavigation.getState().reset();
-      useMobileSpaceAgents.getState().reset();
-      useMobileAgentThreadsStore.getState().reset();
       useMobileBotThreadsStore.getState().reset();
     }
     signedIn.current = id;

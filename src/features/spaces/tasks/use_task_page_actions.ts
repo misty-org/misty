@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { notify } from "@misty/ui";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { startAgentOnTask } from "./agent_work";
 import type { TaskChipContext } from "./TaskFacts";
 import { sortTasks } from "./task_view";
 import { tasksAPI } from "./tasks_api";
@@ -43,34 +42,14 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
   useShortcutHandler("tasks.new", () => startTask(), Boolean(defaultProject));
   useShortcutHandler("tasks.new_project", () => setMakingProject(true), true);
 
-  const giveToAgent = (task: SpaceTask) =>
-    void startAgentOnTask(
-      task,
-      data.projects.find((item) => item.id === task.project_id),
-    )
-      .then((threadId) => (threadId ? data.update(task, { agent_thread_id: threadId }) : undefined))
-      .catch((error: unknown) =>
-        notify({
-          message:
-            error instanceof Error ? error.message : "The agent couldn't start on this task.",
-          tone: "error",
-        }),
-      );
   const change = (task: SpaceTask, next: TaskChange) =>
-    data.update(task, next).then(
-      (saved) => {
-        if (next.assignee_agent_id && next.assignee_agent_id !== task.assignee_agent_id)
-          giveToAgent(saved);
-        return saved;
-      },
-      (error: unknown) => {
-        notify({
-          message: error instanceof Error ? error.message : "That change didn't save.",
-          tone: "error",
-        });
-        throw error;
-      },
-    );
+    data.update(task, next).then(undefined, (error: unknown) => {
+      notify({
+        message: error instanceof Error ? error.message : "That change didn't save.",
+        tone: "error",
+      });
+      throw error;
+    });
   const quietChange = (task: SpaceTask, next: TaskChange) =>
     void change(task, next).catch(() => undefined);
   const taskLink = (task: SpaceTask) =>
@@ -244,7 +223,6 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     onLabelMade: () => void data.reloadLabels(),
   };
   return {
-    giveToAgent,
     change,
     quietChange,
     taskLink,

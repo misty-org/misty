@@ -36,15 +36,15 @@ import {
   type RequestAnswer,
 } from "@/features/account/devices/host_transport";
 import { buildStructuredTranscript } from "@/features/agents/conversations/view/structured_transcript_adapter";
-import { isDedicatedBotHost, useBotsStore } from "@/features/sessions/bots_store";
+import { useBotsStore } from "@/features/sessions/bots_store";
 import { useSessionRegistry } from "@/features/sessions/session_registry";
 import { errorText } from "@/shared/lib/format";
 import { MobilePageWrapper } from "@/shared/platform/MobileSurface";
-import { AgentTurnContent } from "@/mobile/screens/agents/AgentTurnCard";
-import type {
-  MobileApprovalDecision,
-  MobileTurnItem,
-} from "@/mobile/screens/agents/mobile_agent_threads";
+import {
+  AgentTurnContent,
+  type MobileApprovalDecision,
+  type MobileTurnItem,
+} from "./AgentTurnCard";
 import {
   mapHostStreamEventToStructured,
   useMobileBotThreadsStore,
@@ -60,13 +60,7 @@ function makeId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function MobileBotThreadScreen({
-  botId,
-  hostId,
-}: {
-  botId: string;
-  hostId?: string;
-}) {
+export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId?: string }) {
   useHideTabBar();
 
   const { user } = useAuth();
@@ -249,11 +243,13 @@ export function MobileBotThreadScreen({
         request_id: requestId,
         answer: canonicalAnswer,
       });
-      useMobileBotThreadsStore.getState().appendEvent(visibleBot.botId, runId, "approval_decision", {
-        approval_id: requestId,
-        decision: decision.decision,
-        actor_user_id: viewerUserId,
-      });
+      useMobileBotThreadsStore
+        .getState()
+        .appendEvent(visibleBot.botId, runId, "approval_decision", {
+          approval_id: requestId,
+          decision: decision.decision,
+          actor_user_id: viewerUserId,
+        });
       useSessionRegistry.getState().updateStatus(visibleBot.sessionId, "working", "");
     },
     [visibleBot, deviceOnline, viewerUserId],
@@ -551,7 +547,13 @@ export function MobileBotThreadScreen({
             {adaptedRuns.length === 0 ? (
               <div className="grid h-full place-items-center px-4">
                 <ChannelWelcome
-                  mark={<BotIcon seed={visibleBot.botId} variant={visibleBot.avatar ?? undefined} className="h-10 w-10" />}
+                  mark={
+                    <BotIcon
+                      seed={visibleBot.botId}
+                      variant={visibleBot.avatar ?? undefined}
+                      className="h-10 w-10"
+                    />
+                  }
                   title={visibleBot.name}
                   line="This is the start of the conversation."
                 />
@@ -576,7 +578,6 @@ export function MobileBotThreadScreen({
                         </Text>
                       </div>
                       <AgentTurnContent
-                        threadId={visibleBot.sessionId}
                         items={result.turnItems as unknown as MobileTurnItem[]}
                         fallbackText={assistantText}
                         live={live}

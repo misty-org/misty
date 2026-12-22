@@ -1,5 +1,3 @@
-export { PluginsPage } from "./PluginsPage";
-export { ExternalConnectorsSection } from "./ExternalConnectorsSection";
 export { PluginCustomEditorView } from "./PluginCustomEditorView";
 export { registerPluginWorkspaceBridge } from "./host_api";
 export { InstalledPluginStatus, PluginRuntime } from "./PluginRuntime";

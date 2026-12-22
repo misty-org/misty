@@ -8,13 +8,13 @@ vi.mock("@/api/client", async (original) => ({
   apiRequest: vi.fn(),
 }));
 
-const run = vi.hoisted(() => ({ agentId: "ag1" }));
 vi.mock("@/features/agents/tools/run_contexts", async (original) => ({
   ...(await original<object>()),
   runSpaceId: vi.fn(async () => "s1"),
-  loadRunEntry: vi.fn(async () =>
-    run.agentId ? { agentId: run.agentId, conversationId: "th1" } : null,
-  ),
+}));
+vi.mock("@/features/agents/personal/agent_account", async (original) => ({
+  ...(await original<object>()),
+  agentAccountId: () => "u-me",
 }));
 
 const tool = (name: string) => spaceTools[name]!;
@@ -43,12 +43,10 @@ function task(key: string, extra: Record<string, unknown> = {}) {
 }
 
 const projects = { "GET /spaces/s1/projects": { projects: [WEB, OPS, OLD] } };
-const agents = { "GET /spaces/s1/agents": { agents: [{ agent_id: "ag1" }] } };
 const openWeb = (tasks: unknown[]) => ({ "GET /spaces/s1/tasks?project=p1": { tasks } });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  run.agentId = "ag1";
 });
 
 describe("project.list", () => {
@@ -71,7 +69,7 @@ describe("task.list", () => {
       "GET /spaces/s1/tasks?": {
         tasks: [
           task("WEB-1", {
-            assignee_agent_id: "ag1",
+            assignee_user_id: "u-me",
             subtask_count: 4,
             subtasks_done: 2,
           }),
@@ -85,22 +83,22 @@ describe("task.list", () => {
       expect.objectContaining({
         key: "WEB-1",
         project: "WEB",
-        assignee: { agent_id: "ag1" },
+        assignee: { user_id: "u-me" },
         subtasks: "2/4",
       }),
       expect.objectContaining({ key: "OPS-1", project: "OPS", assignee: { user_id: "u1" } }),
     ]);
   });
 
-  it("narrows to a project's closed tasks given to this agent", async () => {
+  it("narrows to a project's closed tasks given to the person", async () => {
     const calls = serve({
       ...SPACES,
       ...projects,
       "GET /spaces/s1/tasks?project=p1&scope=closed": {
         tasks: [
-          task("WEB-2", { status: "done", assignee_agent_id: "ag1" }),
-          task("WEB-3", { status: "done", assignee_agent_id: "other" }),
-          task("WEB-4", { status: "canceled", assignee_agent_id: "ag1" }),
+          task("WEB-2", { status: "done", assignee_user_id: "u-me" }),
+          task("WEB-3", { status: "done", assignee_user_id: "other" }),
+          task("WEB-4", { status: "canceled", assignee_user_id: "u-me" }),
         ],
       },
     });
@@ -145,7 +143,7 @@ describe("task.get", () => {
         task: task("WEB-7", { description: "Do it", column_id: "col2", fields: { f1: "3" } }),
         subtasks: [task("WEB-8")],
         comments: [
-          { author_agent_id: "ag1", body: "Started", created_at: "a" },
+          { author_user_id: "u-me", body: "Started", created_at: "a" },
           { author_user_id: "u1", body: "Thanks", created_at: "b" },
         ],
         activity: [{ kind: "status", actor_user_id: "u2", data: {}, created_at: "c" }],
@@ -213,7 +211,7 @@ describe("task.get", () => {
       { kind: "blocked_by", task: "OPS-1", title: "U", status: "done" },
     ]);
     expect(result.comments).toEqual([
-      { by: { agent_id: "ag1" }, text: "Started", at: "a" },
+      { by: { user_id: "u-me" }, text: "Started", at: "a" },
       { by: { user_id: "u1" }, text: "Thanks", at: "b" },
     ]);
     expect(result.activity).toEqual([{ kind: "status", by: { user_id: "u2" }, data: {}, at: "c" }]);
@@ -264,11 +262,10 @@ describe("task.get", () => {
 });
 
 describe("task.create", () => {
-  it("files a task as this agent, making labels it doesn't find and taking it on with 'me'", async () => {
+  it("files a task, making labels it doesn't find and taking it on with 'me'", async () => {
     const calls = serve({
       ...SPACES,
       ...projects,
-      ...agents,
       "GET /spaces/s1/task-labels": { labels: [{ id: "l1", name: "Bug" }] },
       "POST /spaces/s1/task-labels": { id: "l2", name: "Docs" },
       "POST /spaces/s1/tasks": task("WEB-10", { title: "Fix login" }),
@@ -292,10 +289,7 @@ describe("task.create", () => {
       priority: "high",
       due_on: "2026-12-05",
       label_ids: ["l1", "l2"],
-      assignee_agent_id: "ag1",
-      assignee_user_id: "",
-      agent_thread_id: "th1",
-      as_agent: "ag1",
+      assignee_user_id: "u-me",
       recurrence: expect.objectContaining({ frequency: "weekly", interval: 1, weekdays: [1, 5] }),
     });
     expect(
@@ -307,7 +301,7 @@ describe("task.create", () => {
   });
 
   it("refuses a due date that isn't a day, before writing anything", async () => {
-    const calls = serve({ ...SPACES, ...projects, ...agents });
+    const calls = serve({ ...SPACES, ...projects });
     await expect(
       call(tool("task.create"), { project: "WEB", title: "x", due_on: "Friday" }),
     ).rejects.toBeTruthy();
@@ -318,7 +312,6 @@ describe("task.create", () => {
     const calls = serve({
       ...SPACES,
       ...projects,
-      ...agents,
       "GET /spaces/s1/project-setups": {
         setups: [
           {
@@ -362,14 +355,6 @@ describe("task.create", () => {
       fields: { f1: '["a"]', f2: "true" },
     });
   });
-
-  it("refuses to give the task to 'me' from a run with no agent", async () => {
-    run.agentId = "";
-    serve({ ...SPACES, ...projects });
-    await expect(
-      call(tool("task.create"), { project: "WEB", title: "x", assignee: "me" }),
-    ).rejects.toSatisfy((error) => refusal(error).includes("no agent to give the task to"));
-  });
 });
 
 describe("task.update", () => {
@@ -377,22 +362,21 @@ describe("task.update", () => {
     const calls = serve({
       ...SPACES,
       ...projects,
-      ...agents,
       ...openWeb([task("WEB-3")]),
       "PATCH /spaces/s1/tasks/id-WEB-3": task("WEB-3", { status: "in_review", priority: "low" }),
     });
     await expect(
-      call(tool("task.update"), { task: "WEB-3", status: "in_review", assignee: "agent:ag2" }),
+      call(tool("task.update"), { task: "WEB-3", status: "in_review", assignee: "u2" }),
     ).resolves.toEqual({ task: { key: "WEB-3", status: "in_review", priority: "low" } });
     expect(calls.at(-1)!.body).toMatchObject({
       status: "in_review",
-      assignee_agent_id: "ag2",
+      assignee_user_id: "u2",
       revision: 3,
     });
   });
 
   it("refuses a change with nothing in it", async () => {
-    serve({ ...SPACES, ...projects, ...agents, ...openWeb([task("WEB-3")]) });
+    serve({ ...SPACES, ...projects, ...openWeb([task("WEB-3")]) });
     await expect(call(tool("task.update"), { task: "WEB-3" })).rejects.toBeTruthy();
   });
 
@@ -400,7 +384,6 @@ describe("task.update", () => {
     serve({
       ...SPACES,
       ...projects,
-      ...agents,
       ...openWeb([task("WEB-3")]),
       "PATCH /spaces/s1/tasks/id-WEB-3": refusedWith(409),
     });
@@ -411,18 +394,17 @@ describe("task.update", () => {
 });
 
 describe("task.comment", () => {
-  it("comments on a task as the agent", async () => {
+  it("comments on a task", async () => {
     const calls = serve({
       ...SPACES,
       ...projects,
-      ...agents,
       ...openWeb([task("WEB-3")]),
       "POST /spaces/s1/tasks/id-WEB-3/comments": {},
     });
     await expect(call(tool("task.comment"), { task: "WEB-3", message: "Done" })).resolves.toEqual({
       commented: "WEB-3",
     });
-    expect(calls.at(-1)!.body).toEqual({ body: "Done", as_agent: "ag1" });
+    expect(calls.at(-1)!.body).toEqual({ body: "Done" });
   });
 });
 
@@ -463,7 +445,6 @@ describe("the rest of a task's tools", () => {
     const calls = serve({
       ...SPACES,
       ...projects,
-      ...agents,
       ...openWeb([task("WEB-3"), task("WEB-4")]),
       "POST /spaces/s1/tasks/id-WEB-3/relations": {},
       "GET /spaces/s1/tasks/id-WEB-3": {
@@ -512,7 +493,6 @@ describe("the rest of a task's tools", () => {
     serve({
       ...SPACES,
       ...projects,
-      ...agents,
       ...openWeb([task("WEB-3")]),
       "POST /spaces/s1/tasks/id-WEB-3/move": task("OPS-2"),
       "POST /spaces/s1/tasks/id-WEB-3/duplicate": task("WEB-12", { title: "Copy" }),

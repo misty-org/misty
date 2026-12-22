@@ -69,7 +69,3 @@ export function filterPluginEntries(
   }
   return pluginOnly;
 }
-
-export function catalogFilterForMode(mode: PluginsPageMode): "all" | "installed" | "available" {
-  return mode === "installed" ? "installed" : "all";
-}

@@ -19,7 +19,7 @@ import {
 } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
 import { useUserStore } from "@/features/account/core";
-import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { TaskTextEditor, type TaskEditorHandle, type UploadedTaskFile } from "./TaskTextEditor";
 import { plainDay } from "./task_dates";
 import type { KnownTask } from "./task_editor_extensions";
@@ -33,8 +33,7 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
 });
 const fullFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
 
-export function who(people: TaskPeople, userId?: string, agentId?: string, github?: string) {
-  if (agentId) return people.agents.find((agent) => agent.id === agentId)?.name ?? "An agent";
+export function who(people: TaskPeople, userId?: string, github?: string) {
   if (userId) return people.members.find((member) => member.user_id === userId)?.name ?? "Someone";
   return github ? `${github} on GitHub` : "Someone";
 }
@@ -84,11 +83,8 @@ export function said(entry: TaskActivity, people: TaskPeople, labels: TaskLabel[
       return "changed the description";
     case "assignee": {
       const user = typeof data.user_id === "string" ? data.user_id : "";
-      const agent = typeof data.agent_id === "string" ? data.agent_id : "";
       if (user && user === entry.actor_user_id) return "took it on";
-      return user || agent
-        ? `gave it to ${who(people, user, agent)}`
-        : "took it off whoever had it";
+      return user ? `gave it to ${who(people, user)}` : "took it off whoever had it";
     }
     case "labels": {
       const names = (Array.isArray(data.to) ? data.to : [])
@@ -305,20 +301,15 @@ export function TaskConversation({
               key={item.comment.id}
               outgoing={isOutgoingConversationMessage(
                 {
-                  role: item.comment.author_agent_id ? "agent" : "human",
+                  role: "human",
                   userId: item.comment.author_user_id,
                 },
                 viewerUserId,
               )}
               avatar={
-                <PersonOrAgentFace
-                  userId={item.comment.author_user_id}
-                  agentId={item.comment.author_agent_id}
-                  people={people}
-                  size="sm"
-                />
+                <TaskPersonFace userId={item.comment.author_user_id} people={people} size="sm" />
               }
-              name={who(people, item.comment.author_user_id, item.comment.author_agent_id)}
+              name={who(people, item.comment.author_user_id)}
               time={timeFormat.format(new Date(item.comment.created_at))}
               timeFull={fullFormat.format(new Date(item.comment.created_at))}
               dateTime={item.comment.created_at}
@@ -370,14 +361,9 @@ export function TaskConversation({
             </ChannelMessage>
           ) : item.activity ? (
             <div key={`a${item.activity.id}`} className="flex min-h-7 items-center gap-2 px-2">
-              <PersonOrAgentFace
-                userId={item.activity.actor_user_id}
-                agentId={item.activity.actor_agent_id}
-                people={people}
-                size="glyph"
-              />
+              <TaskPersonFace userId={item.activity.actor_user_id} people={people} size="glyph" />
               <Text size="meta" tone="muted" className="min-w-0 flex-1">
-                {`${who(people, item.activity.actor_user_id, item.activity.actor_agent_id, item.activity.actor_github)} ${said(item.activity, people, labels)}`}
+                {`${who(people, item.activity.actor_user_id, item.activity.actor_github)} ${said(item.activity, people, labels)}`}
               </Text>
               <Text size="meta" tone="muted" className="shrink-0">
                 {timeFormat.format(new Date(item.activity.created_at))}
@@ -408,12 +394,7 @@ export function TaskConversation({
             ...people.members.map((member) => ({
               id: member.user_id,
               name: member.name,
-              face: <PersonOrAgentFace userId={member.user_id} people={people} size="glyph" />,
-            })),
-            ...people.agents.map((agent) => ({
-              id: agent.id,
-              name: agent.name,
-              face: <PersonOrAgentFace agentId={agent.id} people={people} size="glyph" />,
+              face: <TaskPersonFace userId={member.user_id} people={people} size="glyph" />,
             })),
           ]}
           onChange={(markdown) => {

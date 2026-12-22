@@ -8,7 +8,7 @@ import { useTitlebarZoom } from "./use_titlebar_zoom";
 import { useWindowMaximizedState } from "./use_window_maximized_state";
 import { useWindowsSnapLayouts } from "./use_windows_snap_layouts";
 
-export { shouldSuppressWindowDrag, windowRectsMatch } from "./window_chrome_drag";
+export { shouldSuppressWindowDrag } from "./window_chrome_drag";
 
 export function useDesktopWindowChrome() {
   const desktopPlatform = useDesktopPlatform();

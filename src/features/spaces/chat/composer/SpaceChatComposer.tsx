@@ -24,7 +24,6 @@ import {
   spaceIcons,
 } from "@misty/ui";
 import type { MistyPickerSource } from "@/features/files";
-import { AgentMark } from "@/features/agents";
 import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatDraft } from "./use_space_chat_draft";
@@ -46,7 +45,7 @@ const MAX_MESSAGE_LENGTH = 3000;
 const groupTitles: Record<ChatComposerSuggestion["kind"], string> = {
   member: "Members",
   role: "Roles",
-  agent: "Agents",
+  agent: "Bots",
 };
 
 export function SpaceChatComposer(props: {
@@ -205,10 +204,8 @@ export function SpaceChatComposer(props: {
                 focusEnd();
               }}
               icon={
-                suggestion.kind === "member" ? (
+                suggestion.kind !== "role" ? (
                   <ChatAvatar id={suggestion.id} name={suggestion.label} size="xs" />
-                ) : suggestion.kind === "agent" ? (
-                  <AgentMark agentId={suggestion.id} />
                 ) : (
                   <RoleDot color={suggestion.color} />
                 )

@@ -19,7 +19,6 @@ export type MobilePlace =
   | { kind: "bot"; botId: string; hostId?: string; serverId?: string }
   | { kind: "workspace"; workspaceId: string; hostId?: string; serverId?: string }
   | { kind: "spaces" }
-  | { kind: "direct"; id: string }
   | { kind: "space"; spaceId: string }
   | {
       kind: "channel";
@@ -90,7 +89,6 @@ export function placeKey(place: MobilePlace): string {
   if (place.kind === "bot") return `bot:${place.botId}`;
   if (place.kind === "workspace") return `workspace:${place.workspaceId}`;
   if (place.kind === "spaces") return "spaces";
-  if (place.kind === "direct") return "direct:" + place.id;
   if (place.kind === "space") return `space:${place.spaceId}`;
   if (place.kind === "channel") return `channel:${place.spaceId}:${place.conversationId}`;
   if (place.kind === "section")
@@ -108,7 +106,6 @@ export function placePath(place: MobilePlace): MobilePlace[] {
   if (place.kind === "spaces") return [spaces];
   if (
     place.kind === "invite" ||
-    place.kind === "direct" ||
     place.kind === "channel" ||
     (place.kind === "section" && place.section === "voice")
   )
@@ -179,8 +176,7 @@ export function routeToMobilePlace(rawRoute: string): MobilePlace | null {
       }
       return null;
     }
-    if (parts[0] === "chats")
-      return parts[1] ? { kind: "direct", id: parts[1] } : { kind: "spaces" };
+    if (parts[0] === "chats") return { kind: "spaces" };
     if (parts[0] === "invite" && parts[1]) {
       return { kind: "invite", token: parts[1] };
     }
@@ -234,7 +230,8 @@ export function mobileLinkPlace(path: string): MobilePlace | null {
     if (parts[0] === "work") return routeToMobilePlace(`/${path.replace(/^\/+/, "")}`);
     if (parts[0] === "invite" && parts[1]) return { kind: "invite", token: parts[1] };
     if (parts[0] === "chats") return routeToMobilePlace("/" + path.replace(/^\/+/, ""));
-    if (parts[0] === "spaces" && parts[1]) return routeToMobilePlace(`/${path.replace(/^\/+/, "")}`);
+    if (parts[0] === "spaces" && parts[1])
+      return routeToMobilePlace(`/${path.replace(/^\/+/, "")}`);
     if (parts[0] !== "space" || !parts[1]) return null;
     const spaceId = parts[1];
     if (parts[2] !== "c") return parts.length === 2 ? { kind: "space", spaceId } : null;

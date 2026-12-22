@@ -183,18 +183,6 @@ export async function tickDuePluginAutomations(nowMs = Date.now()): Promise<numb
   return due.length;
 }
 
-export function clearPluginAutomationsForTest(): void {
-  memoryStore = [];
-  automationRunner = null;
-  if (typeof localStorage !== "undefined") {
-    try {
-      localStorage.removeItem(AUTOMATIONS_STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
-  }
-}
-
 export const automationHandlers: Record<
   "automation.list" | "automation.create" | "automation.update" | "automation.delete",
   PluginHostHandler

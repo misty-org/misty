@@ -28,7 +28,6 @@ import { useSpaceConversations } from "./use_space_conversations";
 import { useChannelCreation } from "./NewChannelButton";
 import { ChannelAccessRows } from "./ChannelAccessRows";
 import { DirectPersonField } from "./DirectPersonField";
-import { channelHostingPort } from "../chat_agent_ports";
 import {
   accessChanged,
   applyRoleAccess,
@@ -107,7 +106,6 @@ export function CreateEditConversationDialog({
   const blocked = useBlockedIds();
   const [category, setCategory] = useState("");
   const kind = kindOf(mode);
-  const ChannelHostingSection = channelHostingPort.maybe();
   const editing = Boolean(conversation);
   const shared = conversation
     ? channelAudience(conversation) === "space"
@@ -225,11 +223,7 @@ export function CreateEditConversationDialog({
     setPickError("");
   };
   const namePlaceholder =
-    kind === "voice"
-      ? "Lounge"
-      : mode === "space_group"
-        ? "Group name (optional)"
-        : "general";
+    kind === "voice" ? "Lounge" : mode === "space_group" ? "Group name (optional)" : "general";
   const selectableGroupMembers = useMemo(
     () =>
       (members ?? []).filter(
@@ -315,7 +309,10 @@ export function CreateEditConversationDialog({
               </Field>
             ) : null}
             {mode === "direct" && !editing ? null : (
-              <Field label={mode === "space_group" ? "Group name (optional)" : "Name"} error={nameError}>
+              <Field
+                label={mode === "space_group" ? "Group name (optional)" : "Name"}
+                error={nameError}
+              >
                 <Input
                   autoFocus
                   maxLength={80}
@@ -339,13 +336,6 @@ export function CreateEditConversationDialog({
                   ]}
                 />
               </Field>
-            ) : null}
-            {ChannelHostingSection && editing && conversation?.kind === "agent" ? (
-              <ChannelHostingSection
-                spaceId={spaceId}
-                channelId={conversation.id}
-                canManage={canManage}
-              />
             ) : null}
             {!personal &&
             defaultRole &&

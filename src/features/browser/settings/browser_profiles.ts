@@ -204,18 +204,6 @@ export function cloneBrowserProfile(
   return cloned;
 }
 
-export function renameBrowserProfile(scope: string, id: string, rawName: string): void {
-  const name = validateBrowserProfileName(rawName);
-  if (!name) throw new Error("Enter a valid profile name (1 to 48 characters).");
-  const existing = getBrowserProfiles(scope);
-  if (existing.some((p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
-    throw new Error("A browser profile with that name already exists.");
-  }
-  storage.set(scope, (prev = empty) =>
-    prev.map((item) => (item.id === id ? { ...item, name, updatedAt: Date.now() } : item)),
-  );
-}
-
 export function removeBrowserProfile(scope: string, id: string): void {
   storage.set(scope, (prev = empty) => prev.filter((item) => item.id !== id));
 }

@@ -118,12 +118,3 @@ export function closePageMedia(page: PageMediaPage) {
   usePageMedia.setState((state) => ({ closed: { ...state.closed, [key]: true } }));
   actOnPageMedia(page, "pause");
 }
-
-export function forgetPageMedia(page: PageMediaPage) {
-  const key = pageMediaKey(page);
-  usePageMedia.setState((state) => ({
-    pages: without(state.pages, key),
-    muted: without(state.muted, key),
-    closed: without(state.closed, key),
-  }));
-}

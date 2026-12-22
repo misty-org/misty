@@ -1,7 +1,7 @@
 import "@/setup/settings_sections";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { chatOptions, useChatOptions, readChatOptions } from "./chat_options";
+import { chatOptions, readChatOptions } from "./chat_options";
 import { useDevicePreferences as store, setSettingsStaging } from "./device-preferences/store";
 import type { DevicePreferencesState } from "./device-preferences/setting_resolution";
 import { projectPreferences } from "./device-preferences/registry";
@@ -57,11 +57,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Consumer() {
-  const options = useChatOptions();
-  return <span>{options.openThreadsAtLastUserMessage ? "Last prompt" : "End of thread"}</span>;
-}
-
 it("keeps the existing defaults and indexes all chat controls for device settings search", () => {
   expect(chatOptions()).toEqual({
     workLayout: "chat",
@@ -98,31 +93,6 @@ it("keeps the existing defaults and indexes all chat controls for device setting
       keyword,
     ).toBe(true);
   }
-});
-it("stages, previews, discards, saves, reloads and resets device-local reading position", async () => {
-  setSettingsStaging(true);
-  render(
-    <>
-      <Settings />
-      <Consumer />
-    </>,
-  );
-  const toggle = screen.getByRole("switch", { name: "Open threads at your last message" });
-  expect(screen.getByText("End of thread")).toBeTruthy();
-  fireEvent.click(toggle);
-  expect(screen.getByText("Last prompt")).toBeTruthy();
-  await act(async () => store.getState().discardStaged());
-  expect(screen.getByText("End of thread")).toBeTruthy();
-  fireEvent.click(toggle);
-  await act(async () => store.getState().saveStaged());
-  expect(disk.get(scope)?.values["app.chat.open_at_last_message"]).toBe(true);
-  await act(async () => configure("chat-B"));
-  await waitFor(() => expect(chatOptions().openThreadsAtLastUserMessage).toBe(false));
-  await act(async () => configure(scope));
-  expect(screen.getByText("Last prompt")).toBeTruthy();
-  fireEvent.click(screen.getByLabelText("Reset Open threads at your last message to default"));
-  await act(async () => store.getState().saveStaged());
-  expect(disk.get(scope)?.values["app.chat.open_at_last_message"]).toBeUndefined();
 });
 it("saves all interaction preferences without mixing a second profile's settings", async () => {
   for (const [key, value] of Object.entries({

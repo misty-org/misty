@@ -16,19 +16,6 @@ describe("where Misty opens", () => {
     expect(resolveStartupRoute("/agents")).toBe("/work");
   });
 
-  it("only starts with a blank private draft on explicit opt-in in a Space", () => {
-    const last = "/spaces/team/files";
-    expect(resolveStartupRoute(last, true)).toBe(last);
-    configureStartupPreference({ reopenLastSession: true, openPrivateDraft: true });
-    expect(resolveStartupRoute(last, true)).toBe("/draft");
-    expect(resolveStartupRoute(last, false)).toBe(last);
-    configureStartupPreference({ reopenLastSession: false, openPrivateDraft: true });
-    expect(resolveStartupRoute(last, true)).toBe("/draft");
-    expect(resolveStartupRoute(last, false)).toBe("/work");
-    localStorage.setItem("misty:startup-preference:v1", '{"openPrivateDraft":"true"}');
-    expect(resolveStartupRoute(last, true)).toBe(last);
-  });
-
   it("reads a damaged or partial preference as the default", () => {
     localStorage.setItem("misty:startup-preference:v1", "{not json");
     expect(resolveStartupRoute("/spaces/team")).toBe("/spaces/team");

@@ -4,10 +4,6 @@ import type { PluginHostHandler } from "./types";
 const subscriptionsByFrame = new Map<string, Set<string>>();
 const sinksByFrame = new Map<string, (event: string, payload: unknown) => void>();
 
-export function getPluginEventSubscriptions(frameId: string): readonly string[] {
-  return Array.from(subscriptionsByFrame.get(frameId) ?? []);
-}
-
 export function registerPluginEventSink(
   frameId: string,
   send: (event: string, payload: unknown) => void,

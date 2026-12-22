@@ -239,11 +239,10 @@ describe("explicit local worker placement", () => {
     device.invoke.mockResolvedValue([{ engine: "grok", enabled: true }]);
     await expect(resolve(parent, [{ engine: "grok", ...choice }])).rejects.toMatchObject(rejected);
   });
-  it("rejects nested and channel repository choices before device discovery", async () => {
-    for (const source of [{ parentRunId: "other" }, { coordinatorOrigin: { channelId: "chat" } }])
-      await expect(
-        resolve({ ...parent, ...source }, [{ ...codex, ...choice }]),
-      ).rejects.toMatchObject(rejected);
+  it("rejects nested repository choices before device discovery", async () => {
+    await expect(
+      resolve({ ...parent, parentRunId: "other" }, [{ ...codex, ...choice }]),
+    ).rejects.toMatchObject(rejected);
     expect(device.list).not.toHaveBeenCalled();
   });
 });

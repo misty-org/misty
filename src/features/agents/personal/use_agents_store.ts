@@ -17,10 +17,6 @@ export function stopFolderChanges(key: string, scopeId?: string): Promise<void> 
   return invoke<void>("agents_stop_folder_changes", { key, scopeId: scopeId ?? null });
 }
 
-export function adoptFolderChanges(from: string, chat: string): Promise<void> {
-  return invoke<void>("agents_adopt_folder_changes", { from, chat });
-}
-
 export async function shareFolder(): Promise<{ id: string; displayName: string } | null> {
   return invoke<{ id: string; displayName: string } | null>("agents_share_folder");
 }

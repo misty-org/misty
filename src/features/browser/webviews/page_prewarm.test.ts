@@ -53,20 +53,6 @@ it("gives a shown host's place and none for a hidden one", () => {
   expect(prewarm.shownPageBox(null)).toBeNull();
 });
 
-it("sizes a page like the first shown host, else the window", () => {
-  expect(prewarm.shownPageSize()).toEqual({
-    x: 0,
-    y: 0,
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
-  pageHost(true);
-  const pane = document.createElement("div");
-  pane.dataset.workspacePane = "";
-  document.body.append(pane);
-  expect(prewarm.shownPageSize()).toEqual({ x: 1, y: 2, width: 300, height: 200 });
-});
-
 it("warms pages one at a time, once the shown page is up and the app is idle", async () => {
   vi.stubGlobal("requestIdleCallback", (done: () => void) => setTimeout(done, 0));
   pageHost();

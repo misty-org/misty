@@ -61,11 +61,6 @@ const rolePermissionRows: { permission: PermissionKey; label: string; descriptio
     description: "Delete and pin others’ messages",
   },
   {
-    permission: "agents.approve",
-    label: "Approve agent actions",
-    description: "Answer agent approval cards",
-  },
-  {
     permission: "projects.create",
     label: "Create projects",
     description: "Start new projects in this Space",

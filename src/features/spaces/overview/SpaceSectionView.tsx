@@ -8,7 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
 import { MobileArtifactViewer } from "@/features/spaces/artifacts/MobileArtifactViewer";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { desktopHubPort, nativeEditorsPort } from "@/features/spaces/overview/section_ports";
+import { nativeEditorsPort } from "@/features/spaces/overview/section_ports";
 
 async function loadChat() {
   const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
@@ -25,10 +25,6 @@ async function loadArtifacts() {
   return { default: LibraryPage };
 }
 const Artifacts = lazyTool(loadArtifacts);
-async function loadAssistant() {
-  return import("./SpaceAssistant");
-}
-const Assistant = lazyTool(loadAssistant);
 
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
@@ -43,17 +39,11 @@ export async function preloadSpaceSection(section: string) {
     case "chat":
       await loadChat();
       break;
-    case "hub":
-      await (desktopHubPort.maybe()?.preload() ?? loadTasks());
-      break;
     case "tasks":
       await loadTasks();
       break;
     case "artifacts":
       await loadArtifacts();
-      break;
-    case "ai":
-      await loadAssistant();
       break;
     case "voice":
       await loadVoice();
@@ -69,11 +59,8 @@ export async function preloadSpaceSection(section: string) {
 }
 
 const sectionTabTitles: Record<string, string> = {
-  hub: "Hub",
-  agents: "Agents",
   tasks: "Tasks",
   artifacts: "Library",
-  ai: "main",
 };
 
 export function SpaceSectionView(props: {
@@ -132,7 +119,6 @@ export function SpaceSectionView(props: {
     );
   }
 
-  const Hub = desktopHubPort.maybe()?.Page;
   const editors = nativeEditorsPort.maybe();
   const renderEditor = (kind: "Docs" | "Slides" | "Sheets" | "Canvas" | "Whiteboard") => {
     const Editor = editors?.[kind];
@@ -151,18 +137,9 @@ export function SpaceSectionView(props: {
       }
     >
       <ToolSuspense label="Loading page" what="the page">
-        {section === "hub" && Hub ? (
-          <Hub key={spaceId} spaceId={spaceId} />
-        ) : section === "ai" ? (
-          <Assistant
-            key={spaceId}
-            spaceId={spaceId}
-            spaceName={space.name}
-            workspaceTabId={props.workspaceTabId}
-          />
-        ) : section === "agents" ? (
+        {section === "agents" || section === "hub" || section === "ai" ? (
           <Navigate to="/work" replace />
-        ) : section === "tasks" || section === "hub" ? (
+        ) : section === "tasks" ? (
           <Tasks spaceId={spaceId} space={space} initialSearch={props.taskSearch} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />

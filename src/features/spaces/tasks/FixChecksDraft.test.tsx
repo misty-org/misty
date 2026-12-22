@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { checkFixTarget, buildFixBrokenChecksPrompt } from "./check_fix_prompt";
+import { workDraftPort } from "@/shared/lib/work_draft_port";
 
 const api = vi.hoisted(() => ({
   account: "alex",
@@ -20,8 +21,6 @@ vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,
-  listLocalAgentDraftTargets: api.list,
-  draftRequestForLocalAgent: api.open,
 }));
 vi.mock("@/features/app-windows", () => ({
   currentProfile: () => ({ id: api.profile }),
@@ -43,14 +42,7 @@ const props = {
   webUrl,
   repoLabel: "repo",
 };
-const target = {
-  spaceId: "team",
-  threadId: "thread",
-  agentId: "local",
-  channelId: "channel",
-  agentName: "Local",
-  threadName: "Private",
-};
+const target = { id: "w1", name: "Launch" };
 const sha = "0123abcd".repeat(5);
 const pr = {
   number: 19,
@@ -82,16 +74,16 @@ const click = async (name: string) => fireEvent.click(await screen.findByRole("b
 async function review() {
   render(view);
   await click("Draft check fix");
-  await screen.findByLabelText("Private agent thread");
+  await screen.findByLabelText("Workspace");
   return screen.getByLabelText<HTMLTextAreaElement>("Draft");
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  workDraftPort.provide({ targets: api.list, open: api.open });
   Object.assign(api, { account: "alex", generation: 7, profile: "work", space: "team" });
   api.pullRequests.mockResolvedValue([pr]);
   api.trackerPullRequest.mockResolvedValue(pr);
-  api.list.mockResolvedValue([target]);
-  api.open.mockImplementation(async (_target, _text, guard) => guard());
+  api.list.mockReturnValue([target]);
 });
 afterEach(() => {
   cleanup();
@@ -102,7 +94,7 @@ afterEach(() => {
 
 it("reviews only broken checks, then verifies the exact checkout and opens only the edited private draft", async () => {
   const draft = await review();
-  expect(api.list).toHaveBeenCalledExactlyOnceWith("team");
+  expect(api.list).toHaveBeenCalledOnce();
   expect(api.trackerPullRequest).not.toHaveBeenCalled();
   expect(api.open).not.toHaveBeenCalled();
   for (const value of [
@@ -132,7 +124,7 @@ it("reviews only broken checks, then verifies the exact checkout and opens only 
   fireEvent.change(draft, { target: { value: edited } });
   await click("Open draft");
   await waitFor(() =>
-    expect(api.open).toHaveBeenCalledExactlyOnceWith(target, edited, expect.any(Function)),
+    expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", edited),
   );
   expect(api.trackerPullRequest).toHaveBeenCalledExactlyOnceWith(
     "alex",
@@ -172,16 +164,18 @@ it.each([
   expect(draft.value).toBe("Do not lose this draft");
 });
 
-it("sanitizes verification errors and keeps a private-thread refusal recoverable", async () => {
+it("sanitizes verification errors and keeps a refused draft recoverable", async () => {
   const draft = await review();
   api.trackerPullRequest.mockRejectedValueOnce(Error("CLI secret /private/path"));
   await click("Open draft");
   await screen.findByText(/Couldn’t verify this pull request/);
   expect(screen.queryByText(/CLI secret/)).toBeNull();
   expect(api.open).not.toHaveBeenCalled();
-  api.open.mockRejectedValueOnce(Error("Finish or stash the existing draft."));
+  api.open.mockImplementationOnce(() => {
+    throw Error("Finish the draft already there.");
+  });
   await click("Open draft");
-  await screen.findByText(/Finish or stash/);
+  await screen.findByText(/Finish the draft already there/);
   expect(draft.isConnected).toBe(true);
   expect(draft.value).toContain(sha);
 });
@@ -200,23 +194,6 @@ it("does not act on a late provider reply from an earlier session", async () => 
   await act(async () => finish(pr));
   await screen.findByText(/original Space/);
   expect(api.open).not.toHaveBeenCalled();
-});
-
-it("refuses after the original review closes while the private target is being verified", async () => {
-  let guard!: () => void;
-  api.open.mockImplementation((_target, _text, check) => {
-    guard = check;
-    return new Promise(() => {});
-  });
-  await review();
-  await click("Open draft");
-  await waitFor(() => expect(api.open).toHaveBeenCalledOnce());
-  expect(guard).not.toThrow();
-  api.space = "different";
-  expect(guard).toThrow("original Space");
-  api.space = "team";
-  cleanup();
-  expect(guard).toThrow("original Space");
 });
 
 it("omits unsafe and unverifiable targets and caps provider-controlled labels", () => {
@@ -247,16 +224,6 @@ it("requires the same profile before asking the provider for a fresh revision", 
   api.profile = "other";
   await click("Open draft");
   await screen.findByText(/original Space/);
-  expect(api.trackerPullRequest).not.toHaveBeenCalled();
-  expect(api.open).not.toHaveBeenCalled();
-});
-
-it("cannot select a private thread in a different Space", async () => {
-  api.list.mockResolvedValue([{ ...target, spaceId: "elsewhere" }]);
-  render(view);
-  await click("Draft check fix");
-  await screen.findByRole("button", { name: "Try again" });
-  expect(screen.queryByRole("button", { name: "Open draft" })).toBeNull();
   expect(api.trackerPullRequest).not.toHaveBeenCalled();
   expect(api.open).not.toHaveBeenCalled();
 });

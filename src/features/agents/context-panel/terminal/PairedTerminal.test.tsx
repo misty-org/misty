@@ -1,10 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
-import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { HerdrLaunchFrame } from "./HerdrLaunchFrame";
 import PairedTerminal from "./PairedTerminal";
-import type { PairedShell } from "./paired_terminal";
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -52,22 +49,6 @@ const machine = { id: "other", name: "Studio" };
 const folder = "/project";
 const client = { id: "tui-paired-existing", folder, machine, scope };
 
-function Picker() {
-  const [shell, select] = useState<PairedShell>();
-  const [picking, setPicking] = useState(true);
-  return (
-    <HerdrLaunchFrame portaled shells={false} picking={picking}>
-      <PairedTerminal
-        scope={scope}
-        shell={shell}
-        picking={picking}
-        onPick={setPicking}
-        onSelect={select}
-      />
-    </HerdrLaunchFrame>
-  );
-}
-
 beforeEach(() => {
   vi.resetAllMocks();
   api.control = true;
@@ -75,26 +56,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 afterEach(() => vi.restoreAllMocks());
-
-it("requires choosing another online computer and an approved project before starting a paired shell", async () => {
-  api.list.mockResolvedValue({ folders: [folder], shells: [], herdr: false });
-  api.open.mockResolvedValue(client);
-  render(<Picker />);
-  const computer = await screen.findByRole("button", { name: "Studio" });
-  expect(screen.queryByText("Me")).toBeNull();
-  expect(screen.getByRole("button", { name: "Travel" }).hasAttribute("disabled")).toBe(true);
-  expect(api.list).not.toHaveBeenCalled();
-  fireEvent.click(computer);
-  const start = await screen.findByRole("button", { name: "New shell" });
-  expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
-  expect(api.list).toHaveBeenCalledExactlyOnceWith(scope, machine);
-  expect(api.open).not.toHaveBeenCalled();
-  fireEvent.click(start);
-  await screen.findByText("Plain shell " + client.id);
-  expect(api.open).toHaveBeenCalledExactlyOnceWith(scope, machine, folder, false);
-  fireEvent.click(screen.getByRole("button", { name: "Detach and return to this computer" }));
-  expect(api.close).not.toHaveBeenCalled();
-});
 
 it("shows the paired project on hover without reconnecting or opening the picker", async () => {
   const pick = vi.fn();
@@ -118,74 +79,6 @@ it("shows the paired project on hover without reconnecting or opening the picker
   expect(api.open).not.toHaveBeenCalled();
 });
 
-it("reconnects to the original client and keeps a workspace switch on that machine", async () => {
-  api.list.mockResolvedValue({ folders: [folder], shells: [client], herdr: true });
-  render(<Picker />);
-  fireEvent.click(await screen.findByRole("button", { name: "Studio" }));
-  const resume = await screen.findByRole("button", { name: "Reconnect" });
-  expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
-  fireEvent.click(resume);
-  await screen.findByText("Plain shell " + client.id);
-  expect(api.list).toHaveBeenCalledTimes(1);
-  expect(api.list).toHaveBeenLastCalledWith(scope, machine);
-  expect(api.open).not.toHaveBeenCalled();
-  expect(api.close).not.toHaveBeenCalled();
-});
-
-it("refreshes the selected computer and drops stale grants without opening a session", async () => {
-  api.list.mockResolvedValueOnce({ folders: [folder], shells: [client], herdr: true });
-  let finish!: (inventory: unknown) => void;
-  api.list.mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve;
-    }),
-  );
-  render(<Picker />);
-  fireEvent.click(await screen.findByRole("button", { name: "Refresh computers" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Studio" }));
-  await screen.findByRole("button", { name: "Reconnect" });
-  fireEvent.click(screen.getByRole("button", { name: "Refresh projects and sessions" }));
-  expect(screen.queryByText(folder)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
-  await act(async () => finish({ folders: ["/new"], shells: [], herdr: false }));
-  await screen.findByText("/new");
-  expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
-  expect(api.open).not.toHaveBeenCalled();
-  expect(api.close).not.toHaveBeenCalled();
-  expect(api.load).toHaveBeenCalledTimes(4);
-  expect(api.list).toHaveBeenCalledTimes(2);
-});
-
-it("invalidates the open inventory on revoked control and requires a fresh check", async () => {
-  api.list.mockResolvedValueOnce({ folders: [folder], shells: [client], herdr: true });
-  api.list.mockResolvedValueOnce({ folders: [], shells: [], herdr: true });
-  const { rerender } = render(<Picker />);
-  fireEvent.click(await screen.findByRole("button", { name: "Studio" }));
-  await screen.findByRole("button", { name: "Reconnect" });
-  api.control = false;
-  rerender(<Picker />);
-  await screen.findByText(/remote control is enabled/);
-  expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
-  api.control = true;
-  rerender(<Picker />);
-  expect(screen.queryByText(folder)).toBeNull();
-  expect(api.list).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await screen.findByText("No active personal projects");
-  expect(api.list).toHaveBeenCalledTimes(2);
-  expect(api.open).not.toHaveBeenCalled();
-});
-
-it("does not use an older computer list to connect to the local identity", async () => {
-  render(<Picker />);
-  const computer = await screen.findByRole("button", { name: "Studio" });
-  api.local = "OTHER";
-  fireEvent.click(computer);
-  await screen.findByRole("button", { name: "Try again" });
-  expect(api.list).not.toHaveBeenCalled();
-  expect(api.open).not.toHaveBeenCalled();
-});
-
 it("suppresses the previous Personal session after the scope changes", () => {
   render(
     <PairedTerminal
@@ -197,13 +90,4 @@ it("suppresses the previous Personal session after the scope changes", () => {
     />,
   );
   expect(screen.queryByText("Paired Herdr " + client.id)).toBeNull();
-});
-
-it("never offers paired Herdr clients even when an older peer advertises herdr", async () => {
-  api.list.mockResolvedValue({ folders: [folder], shells: [], herdr: true });
-  render(<Picker />);
-  fireEvent.click(await screen.findByRole("button", { name: "Studio" }));
-  await screen.findByText(folder);
-  expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
-  expect(api.open).not.toHaveBeenCalled();
 });

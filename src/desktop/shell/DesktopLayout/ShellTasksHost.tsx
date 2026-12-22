@@ -1,48 +1,10 @@
 import { SpaceSwitcher } from "./SpaceSwitcher";
 import { useNavigate } from "react-router-dom";
 import type { WorkbenchItem } from "@misty/ui";
-import {
-  UnifiedTasksPage,
-  WorkbenchAutomationsPage,
-  WorkbenchThreadsPage,
-} from "@/features/spaces";
+import { UnifiedTasksPage } from "@/features/spaces";
 import { pageContextKey, updatePageSpaceContext, usePageSpaceContext } from "./page_space_context";
-import { globalPagePath, localPagePath, useNavigationOwner } from "./shell_modes";
+import { globalPagePath, useNavigationOwner } from "./shell_modes";
 import type { WorkspaceCatalog } from "./workbench/workspaces/catalog";
-
-export function SpaceAutomations({
-  spaceId,
-  route,
-  onEditingChange,
-}: {
-  spaceId: string;
-  route: string;
-  onEditingChange: (editing: boolean) => void;
-}) {
-  const navigate = useNavigate();
-  const view = new URLSearchParams(route.split("?")[1]).get("view");
-  const isGlobal = route.split(/[?#]/)[0] === globalPagePath("automations");
-  return (
-    <WorkbenchAutomationsPage
-      spaceId={spaceId}
-      mode={view === "workflows" || view === "runs" || view === "events" ? view : "schedules"}
-      onModeChange={(next) => {
-        const base = isGlobal
-          ? globalPagePath("automations")
-          : localPagePath(spaceId, "automations");
-        navigate(base + (next === "schedules" ? "" : "?view=" + next));
-      }}
-      onEditingChange={onEditingChange}
-    />
-  );
-}
-
-export function SpaceThreadsPage({ spaceId, route }: { spaceId: string; route: string }) {
-  const navigate = useNavigate();
-  return (
-    <WorkbenchThreadsPage spaceId={spaceId} route={route} onNavigate={(next) => navigate(next)} />
-  );
-}
 
 export function ShellTasksHost({
   onExternalIssues,

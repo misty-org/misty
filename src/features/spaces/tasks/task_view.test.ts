@@ -71,12 +71,8 @@ describe("task lists", () => {
   });
 
   it("turns an assignee pick into the change the server takes", () => {
-    expect(assigneeChange("agent:scout")).toEqual({
-      assignee_agent_id: "scout",
-      assignee_user_id: "",
-    });
-    expect(assigneeChange("user:u1")).toEqual({ assignee_user_id: "u1", assignee_agent_id: "" });
-    expect(assigneeChange("")).toEqual({ assignee_user_id: "", assignee_agent_id: "" });
-    expect(assigneeValue(task({ assignee_agent_id: "scout" }))).toBe("agent:scout");
+    expect(assigneeChange("user:u1")).toEqual({ assignee_user_id: "u1" });
+    expect(assigneeChange("")).toEqual({ assignee_user_id: "" });
+    expect(assigneeValue(task({ assignee_user_id: "u1" }))).toBe("user:u1");
   });
 });

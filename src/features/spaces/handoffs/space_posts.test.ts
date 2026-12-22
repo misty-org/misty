@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import {
-  handoffBody,
-  handoffIsFor,
-  incomingHandoffs,
-  pendingHandoffs,
-  readSpacePost,
-} from "./space_posts";
+import { handoffBody, handoffIsFor, incomingHandoffs, readSpacePost } from "./space_posts";
 
 const now = Date.parse("2026-11-11T12:00:00Z");
 let next = 0;
@@ -45,14 +39,6 @@ describe("readSpacePost", () => {
     expect(readSpacePost(message("Handoff:"))).toBeUndefined();
     expect(readSpacePost(message("About the handoff: fine"))).toBeUndefined();
   });
-
-  it("never reads an agent's or the system's message as either", () => {
-    expect(readSpacePost(message("Handoff: do this", { sender_kind: "agent" }))).toBeUndefined();
-    expect(readSpacePost(message("Handoff: do this", { sender_kind: "system" }))).toBeUndefined();
-    expect(
-      readSpacePost(message("Working on: x", { origin: { kind: "misty_assistant" } })),
-    ).toBeUndefined();
-  });
 });
 
 const toBen = (text: string, over: Partial<SpaceMessage> = {}) =>
@@ -86,13 +72,5 @@ describe("handoffs", () => {
       text: "review this",
       conversationId: "",
     });
-  });
-
-  it("keeps what is not handled, once each, newest first", () => {
-    const older = toBen("Handoff: one\n", { created_at: "2026-11-10T08:00:00Z" });
-    const newer = toBen("Handoff: two\n", { created_at: "2026-11-11T08:00:00Z" });
-    const done = toBen("Handoff: three\n");
-    const all = incomingHandoffs([older, message("hello"), newer, done, newer], "ben");
-    expect(pendingHandoffs(all, [done.id]).map((handoff) => handoff.text)).toEqual(["two", "one"]);
   });
 });

@@ -64,7 +64,7 @@ export function useTaskKeys(
         click(action);
         break;
       case "assign_me":
-        change({ assignee_user_id: props.me, assignee_agent_id: "" });
+        change({ assignee_user_id: props.me });
         notify({ message: "Assigned to you" });
         break;
       case "clear_due":

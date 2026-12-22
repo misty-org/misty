@@ -29,7 +29,6 @@ it("keeps T3's order across new sections, strips unknown ids and only stores exp
   });
   expect(updated.map((s) => s.id)).toEqual([
     "session",
-    "connectors",
     "context",
     "tasks",
     "outputs",

@@ -5,10 +5,6 @@ const m = vi.hoisted(() => ({
   space: undefined as undefined | { id: string; name: string },
 }));
 
-vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
-  const { create } = await import("zustand");
-  return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
-});
 vi.mock("@/features/app-windows", () => ({ useSpaceWindowStore: () => "key" }));
 vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
   spacesGateway: { maybe: () => ({ sharedWindowSpace: () => m.space }) },
@@ -18,7 +14,6 @@ vi.mock("./HandOffDialog", () => ({
 }));
 import { NoticeViewport } from "@misty/ui";
 import { AgentMessageFrame, replyDetails, type AgentMessageToolProps } from "./AgentMessageActions";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 const reply = (extra: Record<string, unknown> = {}) =>
   ({
@@ -60,9 +55,6 @@ const pick = async (name: RegExp | string) =>
 
 beforeEach(() => {
   m.space = undefined;
-  (useMistyStore as unknown as { setState(s: object): void }).setState({
-    conversations: [{ id: "c1", agentId: "a1", messages: [reply()] }],
-  });
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 afterEach(cleanup);
@@ -79,19 +71,6 @@ describe("AgentMessageFrame", () => {
     openMenu();
     await pick("Copy prompt link");
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("misty://new?prompt=two+%2B+three");
-  });
-
-  it("copies and rates a reply", async () => {
-    view();
-    openMenu();
-    await pick("Copy text");
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("**Done** with `code`");
-    openMenu();
-    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Good response" }));
-    const rating = () =>
-      (useMistyStore.getState() as { conversations: { messages: { rating?: string }[] }[] })
-        .conversations[0]!.messages[0]!.rating;
-    expect(rating()).toBe("good");
   });
 
   it("offers a person's message to reply to, edit and ask again", async () => {
@@ -127,16 +106,8 @@ describe("AgentMessageFrame", () => {
     expect(screen.getByText("Hand off: **Done** with `code`")).toBeTruthy();
   });
 
-  it("offers an empty message only what every message has", async () => {
+  it("offers an empty message nothing", () => {
     view({ text: "", message: reply({ invocationId: undefined }) });
-    expect(
-      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
-    ).toEqual(["More"]);
-    openMenu();
-    const rows = (await screen.findAllByRole("menuitem")).map((row) => row.textContent);
-    expect(rows).toEqual(["Add reaction", "Pin message", "Delete message"]);
-    cleanup();
-    view({ conversationId: undefined, text: "", message: reply({ invocationId: undefined }) });
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

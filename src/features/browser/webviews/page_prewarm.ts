@@ -9,15 +9,6 @@ export const shownPageBox = (host?: HTMLElement | null): PageBox | null => {
   return bounds && { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
 };
 
-export function shownPageSize(): PageBox {
-  for (const selector of ["[data-browser-page-host]", "[data-workspace-pane]"])
-    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
-      const shown = shownPageBox(element);
-      if (shown) return shown;
-    }
-  return { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
-}
-
 function frontPageShown(): Promise<void> {
   const ready = () =>
     Object.values(useBrowserRuntimeStore.getState().presented).some(Boolean) ||

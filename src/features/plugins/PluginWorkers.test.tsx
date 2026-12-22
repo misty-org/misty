@@ -1,14 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  canonicalConsentKey,
-  ELEVATED_TRUST_WARNING,
-  ESCALATION_WARNING,
-  isElevatedTrustRelease,
-} from "./consent";
+import { canonicalConsentKey, ELEVATED_TRUST_WARNING, isElevatedTrustRelease } from "./consent";
 import { loadPluginFolder } from "./folder";
 import { inspect } from "./manifest";
-import { PluginsPage } from "./PluginsPage";
 import { pluginScope } from "./index";
 
 const env = vi.hoisted(() => ({
@@ -266,67 +260,5 @@ describe("Wasmtime plugin workers, hooks, connectors, and consent escalation", (
     expect(release.unsupported).toEqual([]);
     expect(release.assets["dist/worker.wasm"]).toMatch(/^data:application\/wasm;base64,/);
     expect(release.assets["openapi.json"]).toBe(OPENAPI_SAMPLE);
-  });
-
-  it("shows Approve & Update and records consent when an update escalates capabilities", async () => {
-    const v1 = JSON.stringify({
-      manifestVersion: 1,
-      id: "escalating-ext",
-      publisher: "acme",
-      name: "Escalating Ext",
-      version: "1.0.0",
-      engines: { misty: ">=0.3.0" },
-      execution: "declarative",
-      capabilities: [],
-      contributes: {
-        commands: [{ id: "tasks", title: "Tasks", action: "view.tasks" }],
-      },
-    });
-    const v2 = JSON.stringify({
-      manifestVersion: 1,
-      id: "escalating-ext",
-      publisher: "acme",
-      name: "Escalating Ext",
-      version: "2.0.0",
-      engines: { misty: ">=0.3.0" },
-      execution: "declarative",
-      capabilities: [{ kind: "space:read" }],
-      contributes: {
-        commands: [{ id: "tasks", title: "Tasks", action: "view.tasks" }],
-      },
-    });
-
-    render(<PluginsPage scope={scope} />);
-    await waitFor(() => expect(screen.getByLabelText("Plugin manifest")).toBeTruthy());
-
-    const input = screen.getByLabelText("Plugin manifest") as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File([v1], "misty-extension.json", { type: "application/json" })] },
-    });
-    const installBtn = await screen.findByRole("button", { name: "Install" });
-    fireEvent.click(installBtn);
-    await waitFor(() =>
-      expect(env.invoke).toHaveBeenCalledWith("ext_consent_grant", {
-        installId: "file.escalating-ext",
-        executionProfile: "declarative",
-        workerRuntime: null,
-        capabilities: [],
-      }),
-    );
-
-    fireEvent.change(input, {
-      target: { files: [new File([v2], "misty-extension.json", { type: "application/json" })] },
-    });
-    expect(await screen.findByText(ESCALATION_WARNING)).toBeTruthy();
-    const approveBtn = await screen.findByRole("button", { name: "Approve & Update" });
-    fireEvent.click(approveBtn);
-    await waitFor(() =>
-      expect(env.invoke).toHaveBeenCalledWith("ext_consent_grant", {
-        installId: "file.escalating-ext",
-        executionProfile: "declarative",
-        workerRuntime: null,
-        capabilities: [{ kind: "space:read" }],
-      }),
-    );
   });
 });

@@ -37,138 +37,138 @@ const emptyFile = (path: string): OpenFileState => ({
 
 export const createFilesStore = () =>
   create<FilesStore>((set, get) => ({
-  openFiles: [],
-  fileStates: {},
-  activeFilePath: null,
-  dirtyPaths: {},
+    openFiles: [],
+    fileStates: {},
+    activeFilePath: null,
+    dirtyPaths: {},
 
-  openFile: async (path, verified) => {
-    const known = get().fileStates[path];
-    // A turn handoff already read the exact live file under its native scope.
-    // Commit that result without another, less restricted read or replacing a draft.
-    if (verified) {
-      const { dirtyPaths, activeFilePath } = get();
-      if (
-        known?.loading ||
-        (activeFilePath && activeFilePath !== path && dirtyPaths[activeFilePath])
-      )
+    openFile: async (path, verified) => {
+      const known = get().fileStates[path];
+      // A turn handoff already read the exact live file under its native scope.
+      // Commit that result without another, less restricted read or replacing a draft.
+      if (verified) {
+        const { dirtyPaths, activeFilePath } = get();
+        if (
+          known?.loading ||
+          (activeFilePath && activeFilePath !== path && dirtyPaths[activeFilePath])
+        )
+          return;
+        if (dirtyPaths[path]) return;
+        const file = {
+          ...emptyFile(path),
+          content: verified,
+          loadNonce: (known?.loadNonce ?? 0) + 1,
+        };
+        set((state) => ({
+          activeFilePath: path,
+          openFiles: known ? state.openFiles : [...state.openFiles, path],
+          fileStates: { ...state.fileStates, [path]: file },
+        }));
         return;
-      if (dirtyPaths[path]) return;
-      const file = {
-        ...emptyFile(path),
-        content: verified,
-        loadNonce: (known?.loadNonce ?? 0) + 1,
-      };
-      set((state) => ({
-        activeFilePath: path,
-        openFiles: known ? state.openFiles : [...state.openFiles, path],
-        fileStates: { ...state.fileStates, [path]: file },
-      }));
-      return;
-    }
-    if (known) {
-      set({ activeFilePath: path });
-      if (!known.content && !known.loading) await get().reloadFile(path);
-      return;
-    }
-    set((state) => ({
-      openFiles: [...state.openFiles, path],
-      fileStates: { ...state.fileStates, [path]: { ...emptyFile(path), loading: true } },
-      activeFilePath: path,
-    }));
-    await get().reloadFile(path);
-  },
-
-  saveFile: async (path, content) => {
-    const entry = get().fileStates[path];
-    if (!entry?.content || entry.content.kind !== "text" || entry.content.truncated) {
-      throw new Error("This file can't be edited here.");
-    }
-    await filesAPI.writeFile(path, content);
-    set((state) => {
-      const current = state.fileStates[path];
-      if (!current?.content) return state;
-      return {
-        fileStates: {
-          ...state.fileStates,
-          [path]: { ...current, content: { ...current.content, text: content } },
-        },
-      };
-    });
-    return content;
-  },
-
-  activateFile: (path) => {
-    if (path === null) {
-      set({ activeFilePath: null });
-      return;
-    }
-    const known = get().fileStates[path];
-    if (!known) return;
-    set({ activeFilePath: path });
-    if (!known.content && !known.loading) void get().reloadFile(path);
-  },
-
-  reloadFile: async (path) => {
-    if (!get().fileStates[path]) return;
-    set((state) => {
-      const current = state.fileStates[path];
-      if (!current) return state;
-      return {
-        fileStates: { ...state.fileStates, [path]: { ...current, loading: true, error: null } },
-      };
-    });
-    try {
-      const content = await filesAPI.readFile(path);
-      set((state) => {
-        const current = state.fileStates[path];
-        if (!current) return state;
-        return {
-          fileStates: {
-            ...state.fileStates,
-            [path]: { ...current, content, loading: false, loadNonce: current.loadNonce + 1 },
-          },
-        };
-      });
-    } catch (error) {
-      const message = errorText(error);
-      set((state) => {
-        const current = state.fileStates[path];
-        if (!current) return state;
-        return {
-          fileStates: {
-            ...state.fileStates,
-            [path]: { ...current, loading: false, error: message },
-          },
-        };
-      });
-    }
-  },
-
-  closeFile: (path) =>
-    set((state) => {
-      if (!state.fileStates[path]) return state;
-      const openFiles = state.openFiles.filter((open) => open !== path);
-      const fileStates = { ...state.fileStates };
-      delete fileStates[path];
-      const dirtyPaths = { ...state.dirtyPaths };
-      delete dirtyPaths[path];
-      let activeFilePath = state.activeFilePath;
-      if (activeFilePath === path) {
-        const index = state.openFiles.indexOf(path);
-        activeFilePath = openFiles[Math.min(index, openFiles.length - 1)] ?? null;
       }
-      return { openFiles, fileStates, dirtyPaths, activeFilePath };
-    }),
+      if (known) {
+        set({ activeFilePath: path });
+        if (!known.content && !known.loading) await get().reloadFile(path);
+        return;
+      }
+      set((state) => ({
+        openFiles: [...state.openFiles, path],
+        fileStates: { ...state.fileStates, [path]: { ...emptyFile(path), loading: true } },
+        activeFilePath: path,
+      }));
+      await get().reloadFile(path);
+    },
 
-  setFileDirty: (path, dirty) =>
-    set((state) => {
-      if (dirty === !!state.dirtyPaths[path]) return state;
-      const dirtyPaths = { ...state.dirtyPaths };
-      if (dirty) dirtyPaths[path] = true;
-      else delete dirtyPaths[path];
-      return { dirtyPaths };
-    }),
+    saveFile: async (path, content) => {
+      const entry = get().fileStates[path];
+      if (!entry?.content || entry.content.kind !== "text" || entry.content.truncated) {
+        throw new Error("This file can't be edited here.");
+      }
+      await filesAPI.writeFile(path, content);
+      set((state) => {
+        const current = state.fileStates[path];
+        if (!current?.content) return state;
+        return {
+          fileStates: {
+            ...state.fileStates,
+            [path]: { ...current, content: { ...current.content, text: content } },
+          },
+        };
+      });
+      return content;
+    },
+
+    activateFile: (path) => {
+      if (path === null) {
+        set({ activeFilePath: null });
+        return;
+      }
+      const known = get().fileStates[path];
+      if (!known) return;
+      set({ activeFilePath: path });
+      if (!known.content && !known.loading) void get().reloadFile(path);
+    },
+
+    reloadFile: async (path) => {
+      if (!get().fileStates[path]) return;
+      set((state) => {
+        const current = state.fileStates[path];
+        if (!current) return state;
+        return {
+          fileStates: { ...state.fileStates, [path]: { ...current, loading: true, error: null } },
+        };
+      });
+      try {
+        const content = await filesAPI.readFile(path);
+        set((state) => {
+          const current = state.fileStates[path];
+          if (!current) return state;
+          return {
+            fileStates: {
+              ...state.fileStates,
+              [path]: { ...current, content, loading: false, loadNonce: current.loadNonce + 1 },
+            },
+          };
+        });
+      } catch (error) {
+        const message = errorText(error);
+        set((state) => {
+          const current = state.fileStates[path];
+          if (!current) return state;
+          return {
+            fileStates: {
+              ...state.fileStates,
+              [path]: { ...current, loading: false, error: message },
+            },
+          };
+        });
+      }
+    },
+
+    closeFile: (path) =>
+      set((state) => {
+        if (!state.fileStates[path]) return state;
+        const openFiles = state.openFiles.filter((open) => open !== path);
+        const fileStates = { ...state.fileStates };
+        delete fileStates[path];
+        const dirtyPaths = { ...state.dirtyPaths };
+        delete dirtyPaths[path];
+        let activeFilePath = state.activeFilePath;
+        if (activeFilePath === path) {
+          const index = state.openFiles.indexOf(path);
+          activeFilePath = openFiles[Math.min(index, openFiles.length - 1)] ?? null;
+        }
+        return { openFiles, fileStates, dirtyPaths, activeFilePath };
+      }),
+
+    setFileDirty: (path, dirty) =>
+      set((state) => {
+        if (dirty === !!state.dirtyPaths[path]) return state;
+        const dirtyPaths = { ...state.dirtyPaths };
+        if (dirty) dirtyPaths[path] = true;
+        else delete dirtyPaths[path];
+        return { dirtyPaths };
+      }),
   }));
 
 const defaultFilesStore = createFilesStore();
@@ -184,8 +184,6 @@ export const useFilesStore = Object.assign(
     subscribe: defaultFilesStore.subscribe,
   },
 );
-
-export const useScopedFilesStore = useFilesStore;
 
 export function useFilesStoreApi() {
   return useContext(FilesStoreContext);

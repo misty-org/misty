@@ -12,7 +12,7 @@ import {
   taskStatuses,
   taskStatusName,
 } from "@misty/ui";
-import { assigneeName, PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { dueState, dueWords, plainDay } from "./task_dates";
 import { fieldIcons, fieldWords, TaskFieldValue } from "./TaskFieldValue";
@@ -90,19 +90,14 @@ export function seesProject(
 
 export function assigneeOptions(people: TaskPeople, setup?: ProjectSetup) {
   return [
-    { value: "", label: "No one", icon: <PersonOrAgentFace people={people} size="glyph" /> },
+    { value: "", label: "No one", icon: <TaskPersonFace people={people} size="glyph" /> },
     ...people.members
       .filter((member) => seesProject(setup, member))
       .map((member) => ({
         value: `user:${member.user_id}`,
         label: member.name,
-        icon: <PersonOrAgentFace userId={member.user_id} people={people} size="glyph" />,
+        icon: <TaskPersonFace userId={member.user_id} people={people} size="glyph" />,
       })),
-    ...people.agents.map((agent) => ({
-      value: `agent:${agent.id}`,
-      label: agent.name,
-      icon: <PersonOrAgentFace agentId={agent.id} people={people} size="glyph" />,
-    })),
   ];
 }
 
@@ -201,14 +196,7 @@ function propertyItems(
               label="Assignee"
               field="assignee"
               chip={chip}
-              icon={
-                <PersonOrAgentFace
-                  userId={task.assignee_user_id}
-                  agentId={task.assignee_agent_id}
-                  people={people}
-                  size="glyph"
-                />
-              }
+              icon={<TaskPersonFace userId={task.assignee_user_id} people={people} size="glyph" />}
               value={assigneeName(task, people) || "Unassigned"}
             />
           }

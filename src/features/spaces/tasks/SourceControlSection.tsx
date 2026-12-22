@@ -9,7 +9,6 @@ import {
   Textarea,
   type SourceControlToolStatus,
 } from "@misty/ui";
-import { SourceWriters } from "./SourceWriters";
 import { invoke } from "@/native/invoke";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
@@ -178,7 +177,6 @@ export function SourceControlSection({
   return (
     <>
       <LocalTools key={scope} />
-      {scope && <SourceWriters owner={scope} />}
       <SettingsRow
         label="Writing style"
         description="Choose how your writer drafts commit messages and pull request titles and descriptions."

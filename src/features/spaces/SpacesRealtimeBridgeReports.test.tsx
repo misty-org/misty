@@ -19,10 +19,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/features/account", () => ({ useAuth: () => mocks.auth }));
 vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: mocks.report }));
-vi.mock("./list/space_claims_tool", () => ({ registerSpaceClaimsTool: () => () => {} }));
-vi.mock("./list/SpaceAgentsBroadcast", () => ({
-  SpaceAgentsBroadcast: () => <i data-testid="agents" />,
-}));
 vi.mock("./list/use_spaces_store", () => ({
   useSpacesStore: Object.assign(
     (selector: (state: typeof mocks.spaces) => unknown) => selector(mocks.spaces),
@@ -98,14 +94,12 @@ describe("SpacesRealtimeBridge errors", () => {
     expect(mocks.report).not.toHaveBeenCalled();
   });
 
-  it("disconnects once signed out, and shows nothing", async () => {
+  it("disconnects once signed out", async () => {
     await render();
-    expect(container.querySelector("[data-testid=agents]")).not.toBeNull();
     mocks.auth.user = null;
     await render();
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(mocks.spaces.disconnectRealtime).toHaveBeenCalled();
-    expect(container.querySelector("[data-testid=agents]")).toBeNull();
   });
 
   it("disconnects after it goes away", async () => {

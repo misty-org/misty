@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  shouldSuppressWindowDrag,
-  windowRectsMatch,
-} from "@/desktop/shell/DesktopLayout/use_desktop_window_chrome";
+import { shouldSuppressWindowDrag } from "@/desktop/shell/DesktopLayout/use_desktop_window_chrome";
 import {
   desktopTitlebarNavigationGeometry,
   desktopTitlebarNavigationInset,
@@ -48,22 +45,6 @@ describe("desktop window chrome drag suppression", () => {
 
     expect(shouldSuppressWindowDrag(handle)).toBe(true);
     expect(shouldSuppressWindowDrag(editor)).toBe(true);
-  });
-});
-
-describe("desktop window zoom geometry", () => {
-  const workArea = { x: 0, y: 29, width: 1496, height: 938 };
-
-  it("recognizes a window that actually fills the monitor work area", () => {
-    expect(windowRectsMatch(workArea, workArea)).toBe(true);
-  });
-
-  it("allows small native frame-rounding differences", () => {
-    expect(windowRectsMatch({ x: 1, y: 28, width: 1494, height: 940 }, workArea)).toBe(true);
-  });
-
-  it("does not mistake a remembered smaller frame for an expanded window", () => {
-    expect(windowRectsMatch({ x: 108, y: 59, width: 1280, height: 820 }, workArea)).toBe(false);
   });
 });
 

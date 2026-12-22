@@ -21,14 +21,6 @@ type Answer =
 const instances = new Map<string, Map<string, LocalToolHandler>>();
 const standby = new Map<string, LocalToolHandler>();
 
-export function registerAppTools(instance: string, tools: Record<string, LocalToolHandler>) {
-  instances.set(instance, new Map(Object.entries(tools)));
-}
-
-export function unregisterAppTools(instance: string) {
-  instances.delete(instance);
-}
-
 export function registerStandbyTools(tools: Record<string, LocalToolHandler>) {
   for (const [name, handler] of Object.entries(tools)) standby.set(name, handler);
 }

@@ -4,11 +4,7 @@ import { useRef } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { useSettingsStore } from "@/features/settings";
 import { terminalCommands } from "@/shared/shortcuts/terminal_commands";
-import { dispatchShortcutEvent, registerShortcutHandler } from "@/features/shortcuts";
 import { deferred } from "@/tests/deferred";
-import { api } from "./ModeTerminal.fixture";
-import { ModeTerminal } from "./ModeTerminal";
-import { receiveTerminalState } from "./terminal_live";
 import { useShellShortcuts } from "./shell_shortcuts";
 
 function bindings(assign: Record<string, string> = {}, mac = true) {
@@ -40,114 +36,6 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   useSettingsStore.setState({ shortcuts: null });
-});
-const data = {
-  engine: "codex",
-  sessionId: "provider-id",
-  title: "Session",
-  messages: [{ role: "user", text: "Question" }],
-};
-async function local() {
-  const view = render(<ModeTerminal floating scope="one" />);
-  fireEvent.click(screen.getByRole("button", { name: "Open folder" }));
-  const host = await screen.findByText(/Attached to/);
-  const id = api.open.mock.calls[0]![0];
-  const live = {
-    id,
-    agent: "codex",
-    state: "working" as const,
-    title: "original",
-    customLabel: "review",
-  };
-  api.chat.mockResolvedValue(data);
-  await act(async () => receiveTerminalState(live));
-  return { host, view, live };
-}
-
-it("toggles the verified chat on its actual pane, routes back from the cover and never relaunches", async () => {
-  bindings();
-  const { host, live } = await local();
-  const shortcut = { key: "й", code: "KeyJ", metaKey: true, shiftKey: true };
-  const launchChat = vi.fn();
-  const off = registerShortcutHandler("app.open_chat", launchChat);
-  const runtime = (event: KeyboardEvent) => dispatchShortcutEvent(event);
-  window.addEventListener("keydown", runtime, true);
-  try {
-    expect(fireEvent.keyDown(host, shortcut)).toBe(false);
-    expect(screen.getByText("Question")).toBeTruthy();
-    const back = screen.getByRole("button", { name: "Back to terminal" });
-    expect(document.activeElement).toBe(back);
-    expect(fireEvent.keyDown(back, { ...shortcut, repeat: true })).toBe(false);
-    expect(screen.getByText("Question")).toBeTruthy();
-    expect(fireEvent.keyDown(back, shortcut)).toBe(false);
-    expect(screen.queryByText("Question")).toBeNull();
-    expect(launchChat).not.toHaveBeenCalled();
-    act(() => receiveTerminalState({ ...live, state: "blocked" }));
-    fireEvent.keyDown(host, shortcut);
-    expect(screen.queryByText("Question")).toBeNull();
-    expect(launchChat).toHaveBeenCalledOnce();
-  } finally {
-    window.removeEventListener("keydown", runtime, true);
-    off();
-  }
-  expect(api.open).toHaveBeenCalledOnce();
-  expect(api.close).not.toHaveBeenCalled();
-});
-
-it("copies the freshly verified provider ID and clears a title through its scoped host API", async () => {
-  bindings({ "terminal.copySessionId": "Cmd+F9", "terminal.clearPaneTitle": "Cmd+F8" });
-  const { writeText } = clipboard();
-  const { host, live } = await local();
-  api.label.mockResolvedValue(undefined);
-  expect(fireEvent.keyDown(host, { key: "F8", metaKey: true })).toBe(false);
-  expect(api.label).toHaveBeenCalledExactlyOnceWith("one", live.id, "");
-  expect(fireEvent.keyDown(host, { key: "F9", metaKey: true })).toBe(false);
-  await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith("provider-id"));
-  expect(api.chat).toHaveBeenCalledTimes(2);
-  expect(api.chat).toHaveBeenLastCalledWith("one", live.id);
-  expect(fireEvent.keyDown(host, { key: "F9", metaKey: true, repeat: true })).toBe(false);
-  expect(writeText).toHaveBeenCalledOnce();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Terminal actions" }), { key: "Enter" });
-  expect(await screen.findByRole("menuitem", { name: /Clear pane title/ })).toBeTruthy();
-  expect(screen.getByRole("menuitem", { name: /Show saved chat/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole("menuitem", { name: /Copy session ID/ }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
-  expect(api.close).not.toHaveBeenCalled();
-});
-
-it.each(["different ID", "blocked", "new scope", "denied"])(
-  "keeps the clipboard untouched after %s",
-  async (reason) => {
-    bindings({ "terminal.copySessionId": "Cmd+F9" });
-    const { writeText } = clipboard();
-    const { host, live, view } = await local();
-    const check = deferred<typeof data | null>();
-    api.chat.mockReturnValueOnce(check.promise);
-    fireEvent.keyDown(host, { key: "F9", metaKey: true });
-    expect(api.chat).toHaveBeenCalledTimes(2);
-    if (reason === "blocked") act(() => receiveTerminalState({ ...live, state: "blocked" }));
-    if (reason === "new scope") view.rerender(<ModeTerminal floating scope="two" />);
-    await act(async () =>
-      check.resolve(
-        reason === "denied"
-          ? null
-          : reason === "different ID"
-            ? { ...data, sessionId: "other" }
-            : data,
-      ),
-    );
-    expect(writeText).not.toHaveBeenCalled();
-  },
-);
-
-it("does not repeat a pane close or close the workspace tab without confirming", async () => {
-  bindings();
-  const { host } = await local();
-  api.confirm.mockResolvedValue(false);
-  expect(fireEvent.keyDown(host, { key: "w", metaKey: true })).toBe(false);
-  expect(fireEvent.keyDown(host, { key: "w", metaKey: true, repeat: true })).toBe(false);
-  expect(api.confirm).toHaveBeenCalledOnce();
-  expect(api.close).not.toHaveBeenCalled();
 });
 
 function surface() {

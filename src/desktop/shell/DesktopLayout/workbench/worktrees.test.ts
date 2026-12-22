@@ -1,24 +1,11 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { SpaceProject } from "@/features/spaces";
-import { allowedWorkspaceRef, addWorktree, linkedRepositories, useWorktrees } from "./worktrees";
+import { allowedWorkspaceRef, addWorktree, useWorktrees } from "./worktrees";
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
 afterEach(() => {
   cleanup();
   invoke.mockReset();
-});
-it("ignores stale, foreign, archived, and unlinked projects", () => {
-  const local = { id: "here", name: "One", space_id: "s" };
-  const projects = [
-    local,
-    { ...local, id: "other", space_id: "s2" },
-    { ...local, id: "gone", archived_at: "now" },
-    { ...local, id: "none" },
-  ] as SpaceProject[];
-  expect(
-    linkedRepositories("s", projects, { here: "/work", other: "/other", gone: "/archive" }),
-  ).toEqual([{ id: "here", name: "One", path: "/work" }]);
 });
 it("only creates simple child paths in an explicitly selected folder", async () => {
   for (const branch of ["../bad", "/root", "a/b", "-f", "test.lock", "topic..bad", "a\\b"])

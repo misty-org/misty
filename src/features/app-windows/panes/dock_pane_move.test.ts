@@ -63,16 +63,3 @@ it("previews the final two-pane slot, not half of the existing target", async ()
     height: 400,
   });
 });
-
-it("points close toward the immediate sibling in nested layouts", async () => {
-  const { dockPaneCloseDirection } = await import("./dock_tree");
-  const a = createDockLeaf(),
-    b = createDockLeaf(),
-    c = createDockLeaf();
-  const root = insertDockSplit(insertDockSplit(a, a.id, b, "right"), b.id, c, "down");
-  expect(dockPaneCloseDirection(root, a.id)).toBe("right");
-  expect(dockPaneCloseDirection(root, b.id)).toBe("down");
-  expect(dockPaneCloseDirection(root, c.id)).toBe("up");
-  expect(dockPaneCloseDirection(insertDockSplit(a, a.id, b, "right"), b.id)).toBe("left");
-  expect(dockPaneCloseDirection(a, a.id)).toBeNull();
-});

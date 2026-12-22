@@ -5,16 +5,7 @@ import {
   setRealtimeConnectionId,
   setRealtimeSender,
 } from "@/api/realtime/realtime_extras";
-import {
-  activeHostOf,
-  computerDevicesOf,
-  installRemoteControlRealtime,
-  mainComputerOf,
-  openHostStream,
-  sendHostRequest,
-  useHostsStore,
-  useRemoteDevicesStore,
-} from "./remote_control";
+import { openHostStream, sendHostRequest, useRemoteDevicesStore } from "./remote_control";
 
 const invokeMock = vi.fn();
 
@@ -31,83 +22,6 @@ describe("remote_control", () => {
     invokeMock.mockReset();
     useRemoteDevicesStore.getState().reset();
     setRealtimeSender(null);
-  });
-
-  it("sorts computers with main first and online before asleep", () => {
-    const devices = [
-      {
-        id: "p1",
-        name: "iPhone",
-        platform: "ios",
-        online: true,
-        remote_control: false,
-        is_main: false,
-      },
-      {
-        id: "c2",
-        name: "Mini",
-        platform: "macos",
-        online: false,
-        remote_control: true,
-        is_main: false,
-      },
-      {
-        id: "c1",
-        name: "Studio",
-        platform: "macos",
-        online: true,
-        remote_control: true,
-        is_main: true,
-      },
-      {
-        id: "c3",
-        name: "Work",
-        platform: "windows",
-        online: true,
-        remote_control: true,
-        is_main: false,
-      },
-    ];
-    const computers = computerDevicesOf(devices);
-    expect(computers.map((d) => d.id)).toEqual(["c1", "c3", "c2"]);
-    expect(mainComputerOf(devices)?.id).toBe("c1");
-  });
-
-  it("updates presence and main computer from realtime events", () => {
-    installRemoteControlRealtime();
-    useRemoteDevicesStore.setState({
-      loaded: true,
-      devices: [
-        {
-          id: "c1",
-          name: "Studio",
-          platform: "macos",
-          online: false,
-          remote_control: false,
-          is_main: true,
-        },
-        {
-          id: "c2",
-          name: "Mini",
-          platform: "macos",
-          online: false,
-          remote_control: true,
-          is_main: false,
-        },
-      ],
-    });
-    dispatchRealtimeExtra({
-      type: "device.presence",
-      device_id: "c1",
-      online: true,
-      remote_control: true,
-    } as Record<string, unknown>);
-    expect(useRemoteDevicesStore.getState().devices.find((d) => d.id === "c1")).toMatchObject({
-      online: true,
-      remote_control: true,
-    });
-    dispatchRealtimeExtra({ type: "device.main", device_id: "c2" } as Record<string, unknown>);
-    expect(mainComputerOf(useRemoteDevicesStore.getState().devices)?.id).toBe("c2");
   });
 
   it("signs host.request proofs and resolves host.answer", async () => {
@@ -324,29 +238,5 @@ describe("remote_control", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("resolves activeHostOf using selected activeHostId before main", () => {
-    const devices = [
-      {
-        id: "c1",
-        name: "Studio",
-        platform: "macos",
-        online: true,
-        remote_control: true,
-        is_main: true,
-      },
-      {
-        id: "c2",
-        name: "Mini",
-        platform: "macos",
-        online: true,
-        remote_control: true,
-        is_main: false,
-      },
-    ];
-    useHostsStore.setState({ devices, activeHostId: "c2", loaded: true });
-    expect(activeHostOf(devices, useHostsStore.getState().activeHostId)?.id).toBe("c2");
-    expect(activeHostOf(devices, "")?.id).toBe("c1");
   });
 });

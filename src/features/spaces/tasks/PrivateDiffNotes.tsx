@@ -2,7 +2,7 @@ import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { useRef, useState } from "react";
 import { PRPrivateNotes, type PRLineNote } from "@misty/ui";
-import { ReviewAgentDraft } from "./ReviewAgentDraft";
+import { WorkDraftDialog } from "./WorkDraftDialog";
 import type { usePrivateNotes } from "./use_review_notebook";
 
 export function PrivateDiffNotes({
@@ -45,7 +45,7 @@ export function PrivateDiffNotes({
         }}
       />
       {draft && (
-        <ReviewAgentDraft
+        <WorkDraftDialog
           title="Private review draft"
           spaceId={notes.spaceId}
           prompt={draft.text}

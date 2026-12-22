@@ -11,14 +11,12 @@ const plain = (text: string): Part[] => (text ? [{ text, marked: false }] : []);
 export function useRemoteHits({
   spaceId,
   words,
-  asking,
   filesOnly,
   openRoute,
   openIn,
 }: {
   spaceId: string;
   words: string;
-  asking: boolean;
   filesOnly?: boolean;
   openRoute(route: string): void;
   openIn(route: string, place: OpenIn): void;
@@ -34,9 +32,9 @@ export function useRemoteHits({
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, 16);
   const spacesKey = others.map((space) => space.id).join(",");
-  const remoteKey = `${spaceId}\n${spacesKey}\n${filesOnly ? "files" : "all"}\n${asking ? "" : words}`;
+  const remoteKey = `${spaceId}\n${spacesKey}\n${filesOnly ? "files" : "all"}\n${words}`;
   useEffect(() => {
-    if (asking || words.length < 2) {
+    if (words.length < 2) {
       setRemote({ key: remoteKey, hits: [], waiting: 0 });
       return;
     }

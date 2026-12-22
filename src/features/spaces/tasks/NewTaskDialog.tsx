@@ -40,7 +40,7 @@ import { recurrenceWords, TaskRepeatPicker } from "./TaskRepeat";
 import { TaskTextEditor } from "./TaskTextEditor";
 import { ChipRow, ChipRows, FieldChip, LabelsChip, orderedFields } from "./TaskDraftChips";
 import { plainDay } from "./task_dates";
-import { assigneeName, PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { AssigneeMenuItems, PriorityMenuItems, StatusMenuItems, assigneeChange } from "./TaskMenus";
 import type {
   ProjectSetup,
@@ -312,9 +312,8 @@ export function NewTaskDialog({
                     chevron={false}
                     label="Assignee"
                     icon={
-                      <PersonOrAgentFace
+                      <TaskPersonFace
                         userId={assigneePreview.assignee_user_id}
-                        agentId={assigneePreview.assignee_agent_id}
                         people={people}
                         size="glyph"
                       />

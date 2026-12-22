@@ -6,9 +6,7 @@ import {
   ComposerFollowUp,
   ComposerDraftAttachment,
   ComposerReferenceChip,
-  ComposerFileNotice,
   ComposerImageGallery,
-  ComposerMenuNote,
   DropdownMenu,
   DropdownMenuContent,
   MenuItem,
@@ -20,8 +18,7 @@ import {
 import { ImagePlus, Plus, ScanLine } from "lucide-react";
 import { MAX_CONTEXT_CHIPS } from "./rich_draft_context";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
-import { useId, useMemo, useRef, useState } from "react";
-import type { AttachmentAccess } from "@/features/agents/channel-threads/attachment_access";
+import { useMemo, useRef, useState } from "react";
 import { useFileDropZone } from "@/shared/hooks/use_file_drop_zone";
 import { formatBytes } from "@/shared/lib/format";
 import { pickFiles } from "@/shared/lib/file_pick";
@@ -53,7 +50,6 @@ export function MistyComposer(props: {
   onChange: (value: string) => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   attachments?: MistyImageAttachment[];
-  attachmentAccess?: AttachmentAccess;
   maxAttachments?: number;
   foldLargePastes?: boolean;
   onAddFiles?: (files: File[]) => void | Promise<void>;
@@ -95,10 +91,7 @@ export function MistyComposer(props: {
   );
   const pasteAsTextUntil = useRef(0);
   const attachments = props.attachments ?? [];
-  const fileNoteId = useId();
-  const fileNote = props.attachmentAccess?.menu;
-  const access = attachments.length ? props.attachmentAccess : undefined;
-  const validationMessage = access?.blocked || props.validationMessage;
+  const validationMessage = props.validationMessage;
   const [preview, setPreview] = useState<MistyImageAttachment>();
   const edit = props.disabled ? undefined : props.onEditAttachment;
   const maxAttachments = props.maxAttachments ?? 0;
@@ -142,7 +135,6 @@ export function MistyComposer(props: {
       <MenuItem
         icon={ImagePlus}
         label="Attach files"
-        aria-describedby={fileNote ? fileNoteId : undefined}
         onSelect={() =>
           void pickFiles({
             title: "Attach files",
@@ -152,14 +144,8 @@ export function MistyComposer(props: {
         }
       />
       {props.onCapture ? (
-        <MenuItem
-          icon={ScanLine}
-          label="Capture part of the screen"
-          onSelect={props.onCapture}
-          aria-describedby={fileNote ? fileNoteId : undefined}
-        />
+        <MenuItem icon={ScanLine} label="Capture part of the screen" onSelect={props.onCapture} />
       ) : null}
-      {fileNote && <ComposerMenuNote id={fileNoteId}>{fileNote}</ComposerMenuNote>}
       {props.addMenuItems}
     </>
   );
@@ -186,16 +172,7 @@ export function MistyComposer(props: {
         variant="dock"
         validationMessage={validationMessage}
         roomy={props.roomy}
-        status={
-          access?.review ? (
-            <>
-              <ComposerFileNotice>{access.review}</ComposerFileNotice>
-              {props.status}
-            </>
-          ) : (
-            props.status
-          )
-        }
+        status={props.status}
         dragging={dropZone.dragging}
         className={props.className}
         {...dropZone.handlers}

@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUserStore } from "@/features/account/core";
 import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminal_live";
-import { hasAnsiNoise } from "@/features/agents/conversations/view/structured_transcript_adapter";
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
 import { useWorkspaceStructuredSessionStore } from "./use_workspace_structured_session";
@@ -125,90 +124,6 @@ afterEach(() => {
 });
 
 describe("WorkspaceSessionView structured sessions", () => {
-  it("renders structured Markdown, tool calls, inline approval cards, left-aligned messages, and never leaks ANSI noise", async () => {
-    let finishRun!: (result: { runId: string; text: string }) => void;
-    mocks.runOnEngine.mockImplementation((input) => {
-      input.onStarted?.("run_struct_1");
-      return new Promise((resolve) => {
-        finishRun = resolve;
-      });
-    });
-
-    const { container } = renderSession();
-
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Read README.md" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    });
-
-    await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
-    const emit = mocks.runOnEngine.mock.calls[0]![0].onEvent;
-    expect(emit).toBeTruthy();
-
-    // Emit a tool call and an inline approval request
-    act(() => {
-      emit?.({
-        id: "ev-tool",
-        type: "tool.completed",
-        toolCallId: "tool_1",
-        toolName: "read_file",
-        args: { path: "README.md" },
-        result: "ORBIT-A",
-      });
-      emit?.({
-        id: "ev-apr",
-        type: "engine.items",
-        output: {
-          type: "item_upserted",
-          data: {
-            id: "apr_item_1",
-            threadId: "workspace:ws-1",
-            turnId: "run_struct_1",
-            ordinal: 2,
-            status: "waiting",
-            type: "approval_request",
-            requestId: "apr_1",
-            kind: "command",
-            prompt: "Run npm test in misty",
-            options: [
-              { id: "allow_once", label: "Allow once", kind: "allow_once" },
-              { id: "deny", label: "Deny", kind: "reject_once" },
-            ],
-            answer: null,
-          },
-        },
-      });
-    });
-
-    // Inline approval card is rendered inside the structured transcript
-    expect(await screen.findByText("Run npm test in misty")).toBeTruthy();
-
-    // Approving calls engine_answer_approval
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Allow once" }));
-    });
-    expect(mocks.invoke).toHaveBeenCalledWith("engine_answer_approval", {
-      runId: "run_struct_1",
-      requestId: "apr_1",
-      decision: { decision: "allow_once" },
-      byUser: "usr_alex",
-    });
-
-    // Complete run with Markdown answer
-    await act(async () => {
-      finishRun({ runId: "run_struct_1", text: "Found **ORBIT-A** in `README.md`." });
-    });
-
-    expect(await screen.findByText("ORBIT-A")).toBeTruthy();
-    expect(hasAnsiNoise(container.textContent ?? "")).toBe(false);
-
-    // Viewer prompt is left-aligned (outgoing=true); agent reply is left-aligned (outgoing=false)
-    const promptArticle = screen.getByRole("article", { name: "Message from Alex" });
-    expect(promptArticle.querySelector(".justify-self-end")).toBeNull();
-    const agentArticle = screen.getByRole("article", { name: "Message from Claude Code" });
-    expect(agentArticle.querySelector(".justify-self-end")).toBeNull();
-  });
-
   it("keeps the transcript in the main pane and offers only the Toolkit", async () => {
     mocks.runOnEngine.mockImplementation(async (input) => {
       input.onStarted?.("run_toggle_1");
@@ -381,7 +296,9 @@ describe("WorkspaceSessionView structured sessions", () => {
     // Adopting legacy colon conversation into a registered session ID preserves runs without loss.
     const legacyKey = "workspace:ws-orbit-a:legacy:runtime:with:colons";
     act(() => {
-      useWorkspaceStructuredSessionStore.getState().adoptConversation(legacyKey, "sess_registered_1");
+      useWorkspaceStructuredSessionStore
+        .getState()
+        .adoptConversation(legacyKey, "sess_registered_1");
     });
     const adopted = useWorkspaceStructuredSessionStore.getState().sessions["sess_registered_1"];
     expect(adopted?.runs).toHaveLength(1);

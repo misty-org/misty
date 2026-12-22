@@ -13,9 +13,8 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import { cn, Surface, Text } from "@misty/ui";
-import { memo, useMemo, useRef, useState, type DragEvent } from "react";
+import { memo, useRef, useState, type DragEvent } from "react";
 import { EmptyWorkspacePane, WorkspaceSurface } from "./WorkspaceSurface";
-import { AiPaneHost } from "@/features/agents";
 import {
   dockRouteFits,
   dockSplitFits,
@@ -24,7 +23,6 @@ import {
   dropZoneRect,
 } from "./dock_split_fit";
 import { openWorkspaceRouteAt } from "./space_navigation";
-import { workspaceAiAdapter } from "./workspace_ai";
 import type { WorkspaceDockTreeProps } from "./WorkspaceDockTree";
 
 const viewDragType = "application/x-misty-workspace-tab";
@@ -32,19 +30,10 @@ const viewDragType = "application/x-misty-workspace-tab";
 const MountedWorkspaceView = memo(
   function MountedWorkspaceView(props: { paneId: string; tab: WorkspaceView; active: boolean }) {
     const tab = useRenderedView(props.tab);
-    const defaultAdapter = useMemo(() => workspaceAiAdapter(tab), [tab]);
-    const surface = useMemo(
-      () => (
-        <WorkspaceViewTitleProvider tabId={tab.id}>
-          <WorkspaceSurface tab={tab} />
-        </WorkspaceViewTitleProvider>
-      ),
-      [tab],
-    );
     return (
-      <AiPaneHost paneId={props.paneId} defaultAdapter={defaultAdapter} active={props.active}>
-        {surface}
-      </AiPaneHost>
+      <WorkspaceViewTitleProvider tabId={tab.id}>
+        <WorkspaceSurface tab={tab} />
+      </WorkspaceViewTitleProvider>
     );
   },
   (previous, next) =>
@@ -89,9 +78,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
   const activeTab = pane.views.find((tab) => tab.id === pane.activeViewId) ?? pane.views[0];
   const focused = props.workspaceActive !== false && pane.id === props.focusedPaneId;
   const showLibraryTabs =
-    activeTab !== undefined &&
-    !activeTab.placeholder &&
-    pageOfRoute(activeTab.route) === "library";
+    activeTab !== undefined && !activeTab.placeholder && pageOfRoute(activeTab.route) === "library";
   const mountedTabs = [...pane.views].sort((a, b) => a.id.localeCompare(b.id));
   usePointerDropTarget(sectionRef, {
     scope: "workspace-tabs",
@@ -254,11 +241,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
         <Text tone="muted">{activeTab?.title || "New tab"}</Text>
       </Surface>
       {showLibraryTabs && activeTab ? (
-        <LibraryTabs
-          activeViewId={activeTab.id}
-          onOpen={props.onOpen}
-          onClose={props.onClose}
-        />
+        <LibraryTabs activeViewId={activeTab.id} onOpen={props.onOpen} onClose={props.onClose} />
       ) : null}
       <div
         className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-x-auto overflow-y-hidden"

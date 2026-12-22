@@ -3,24 +3,15 @@ import type { EngineInfo } from "./engines_api";
 
 const state = vi.hoisted(() => ({
   settings: { document: {} as Record<string, Record<string, unknown>> },
-  agents: [] as { id: string; engine?: string; enabled: boolean }[],
 }));
 
 vi.mock("@/features/settings", () => ({
   useSettingsStore: { getState: () => ({ settings: state.settings }) },
 }));
-vi.mock("@/features/agents/personal/personal_agents_store", () => ({
-  usePersonalAgentsStore: { getState: () => ({ agents: state.agents }) },
-}));
 vi.mock("./engines_api", () => ({ useEnginesList: () => ({ data: undefined }) }));
 
-const {
-  canBeDefault,
-  defaultChoices,
-  defaultEngineAgent,
-  resolveDefaultEngine,
-  savedDefaultEngine,
-} = await import("./default_engine");
+const { canBeDefault, defaultChoices, resolveDefaultEngine, savedDefaultEngine } =
+  await import("./default_engine");
 
 const engine = (id: string, change: Partial<EngineInfo> = {}): EngineInfo => ({
   id,
@@ -35,7 +26,6 @@ const engine = (id: string, change: Partial<EngineInfo> = {}): EngineInfo => ({
 
 beforeEach(() => {
   state.settings = { document: {} };
-  state.agents = [];
 });
 
 describe("the default engine", () => {
@@ -81,17 +71,5 @@ describe("the default engine", () => {
     state.settings = { document: { agent: { default_engine: "codex" } } };
     expect(savedDefaultEngine()).toBe("codex");
     expect(resolveDefaultEngine([engine("claude"), engine("codex")]).engine?.id).toBe("codex");
-  });
-
-  it("runs as its own agent, else any of the person's on it, else none", () => {
-    state.agents = [
-      { id: "personal_mine", engine: "claude", enabled: true },
-      { id: "personal_engine_claude", engine: "claude", enabled: true },
-      { id: "personal_off", engine: "codex", enabled: false },
-    ];
-    expect(defaultEngineAgent("claude")).toBe("personal_engine_claude");
-    state.agents = state.agents.filter((agent) => agent.id !== "personal_engine_claude");
-    expect(defaultEngineAgent("claude")).toBe("personal_mine");
-    expect(defaultEngineAgent("codex")).toBeUndefined();
   });
 });

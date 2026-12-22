@@ -1,6 +1,7 @@
 import { readAPISessionGeneration, isAPISessionTransitioning } from "@/api/client/session";
-import { agentAccountId, loadRunEntry, usePersonalAgentsStore } from "@/features/agents";
+import { agentAccountId, loadRunEntry } from "@/features/agents";
 import { spaceWindow, useProfileWindowStore } from "@/features/app-windows";
+import { agentOfRun } from "@/features/spaces/apps/app_agents";
 import { spacesAPI } from "@/features/spaces/api/api";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { chatAccess } from "./hooks/use_space_chat_access";
@@ -60,24 +61,20 @@ export function draftForRun(
       !chat ||
       chat.kind !== "text" ||
       chat.readable === false ||
-      chat.archived_at ||
       chat.left_at ||
       !chatAccess(space, chat, false).canWriteMessages
     ) {
       throw Error("That Team chat is unavailable or read-only.");
     }
-    const directory = usePersonalAgentsStore.getState();
-    const agent =
-      directory.accountId === user
-        ? directory.agents.find((item) => item.id === run.agentId)
-        : undefined;
+    const agent = await agentOfRun(runId);
+    owner();
     reviewToolDraft(
       {
         sender: user,
         spaceId,
         conversationId: chat.id,
         channelName: conversationName(chat, user),
-        agent: { agent_id: run.agentId, agent_name: agent?.name || "Agent" },
+        agent: { agent_id: agent.id, agent_name: agent.name },
         text: "",
       },
       body,

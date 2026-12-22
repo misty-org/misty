@@ -577,18 +577,6 @@
     "platforms": ["desktop"]
   },
   {
-    "id": "app.startup.privateDraft",
-    "label": "Start with a local draft",
-    "page": "general",
-    "section": "general",
-    "key": "open_private_draft",
-    "default": false,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"],
-    "keywords": ["landing", "startup", "agent", "composer", "unsent", "private"]
-  },
-  {
     "id": "app.startup.login",
     "label": "Launch on login",
     "page": "general",

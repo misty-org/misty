@@ -1,8 +1,6 @@
 import type { TerminalAgentId } from "./terminal_catalog";
 import { officialGemini } from "@/features/engine-config/gemini";
 import { invoke } from "@/native/invoke";
-import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
-import { chooseTerminalFolder } from "./choose_terminal_folder";
 import { terminalAPI } from "./terminal_api";
 import { revealLocalShell } from "./paired_selection";
 import { modeTerminalKey, useTerminalStore } from "./terminal_store";
@@ -63,39 +61,5 @@ async function openTerminal(
   return id;
 }
 
-export const openQuickTerminal = (scope: string, current: () => boolean) =>
-  openTerminal(scope, "", current, undefined, true);
-
 export const openScratchTerminal = (scope: string, current: () => boolean) =>
   openLinkedTerminal(scope, "", current);
-
-export async function openTerminalFolder(scope: string, mounted: () => boolean) {
-  const chat = modeTerminalKey(scope);
-  if (!useTerminalStore.getState().tabsByChat[chat]) {
-    const kept = await terminalAPI.modeTabs(scope);
-    if (!mounted()) return;
-    recoverModeTabs(chat, kept);
-  }
-  const pane = await chooseTerminalFolder(scope, mounted, modeIdPrefix);
-  // A scoped shell opened just before a view change remains reachable in its original Space.
-  if (!pane) return;
-  useTerminalStore.getState().reopenTab(chat, pane.id, pane.folder);
-  if (mounted()) revealLocalShell(scope);
-  return pane.id;
-}
-
-export function canChooseComputer(scope: string) {
-  try {
-    const key: unknown = JSON.parse(scope);
-    return (
-      Array.isArray(key) &&
-      key.length === 4 &&
-      (key[3] === null || key[3] === "global") &&
-      key.slice(0, 3).every((field) => typeof field === "string" && field.length > 0) &&
-      key[0] === agentAccountId() &&
-      isSignedIn()
-    );
-  } catch {
-    return false;
-  }
-}

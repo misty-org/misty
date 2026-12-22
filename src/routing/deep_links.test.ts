@@ -1,10 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-
-import {
-  linkedThreadFor,
-  linkedThreadPath,
-  linkedThreadLink,
-} from "@/shared/lib/linked_thread_route";
 import { routeForMistyDeepLink } from "@/routing/deep_links";
 import {
   beginGoogleSignInCodeWait,
@@ -48,30 +42,6 @@ describe("Misty deep links", () => {
     } finally {
       window.removeEventListener(openSettingsEvent, opened);
     }
-  });
-  it("routes only a canonical account-bound linked thread, never an indirect connection", async () => {
-    const target = await linkedThreadFor("alice", {
-      spaceId: "Space1",
-      channelId: "c:1",
-      threadId: "Thread_A",
-    });
-    const url = linkedThreadLink(target);
-    const resolve = (value: string) =>
-      routeForMistyDeepLink(value, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
-    expect(resolve(url)).toEqual(linkedThreadPath(target));
-    expect(routeForMistyDeepLink(url, () => false, resolveAuthDeepLinkRoute)).toBeNull();
-    for (const bad of [
-      url + "&connect=true",
-      url + "#host",
-      url + "&owner=" + target.owner,
-      url.replace("c:1", ".."),
-      url.replace("c:1", "a%2Fb"),
-      url.replace("Thread_A", "a/b"),
-      url.replace("Space1", "../Space1"),
-      url.replace("linked/", "user@linked/"),
-      url.split("?")[0]!,
-    ])
-      expect(resolve(bad)).toBeNull();
   });
   it("opens agent review without accepting link-supplied authorization data", () => {
     const opened: (OpenSettingsDetail | undefined)[] = [];
@@ -215,24 +185,6 @@ describe("Misty deep links", () => {
       request: start,
     });
   });
-});
-
-it("accepts only opaque local draft IDs and rejects prompt-bearing variants", () => {
-  const open = (link: string) =>
-    routeForMistyDeepLink(link, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
-  const id = "438626b0-eb1a-4a11-85d6-fd6a2d8d7212";
-  const link = "misty://open/draft/" + id;
-  expect(open(link)).toBe("/draft/" + id);
-  expect(open("misty://draft/" + id)).toBe("/draft/" + id);
-  for (const invalid of [
-    link + "?text=unsafe",
-    link + "#token",
-    link + "/extra",
-    "misty://open/draft",
-    "misty://draft/not-a-uuid",
-    "misty://open/draft/%2Fagents",
-  ])
-    expect(open(invalid)).toBeNull();
 });
 
 describe("Library share routes", () => {

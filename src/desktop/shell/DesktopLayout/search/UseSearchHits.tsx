@@ -1,17 +1,6 @@
 import { MessagesSquare, Galaxy, Settings, TerminalSquare, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useAuth } from "@/features/account";
-import {
-  AgentAvatar,
-  agentThreadPath,
-  askAgentInThread,
-  messageSearchText,
-  openAgentThread,
-  requestChatFind,
-  defaultAgentOf,
-  usePersonalAgentsStore,
-  useThreadStore,
-} from "@/features/agents";
 import { useCommands } from "@/features/commands";
 import { openSettings, searchSettings } from "@/features/settings";
 import {
@@ -61,21 +50,10 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const personalId = useSpacesStore((state) => state.spaces.find((item) => item.is_personal)?.id);
   const spaceId = enabled ? (space?.id ?? "") : "";
   const base = spaceId ? `/spaces/${encodeURIComponent(spaceId)}` : "";
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  const channels = useThreadStore((state) => state.channels);
-  const opened = useThreadStore((state) => state.threads);
   const gallery = useSpaceGallery(spaceId, enabled ? (user?.id ?? "") : "");
   const commands = useCommands();
   const uses = useSearchUses((state) => state.uses);
   const found = useSearchableArtifacts(spaceId);
-
-  const agentOf = useMemo(
-    () => (agentId?: string) =>
-      agents.find((agent) => agent.id === agentId) ??
-      (agentId ? undefined : agents.find((agent) => agent.system_managed)),
-    [agents],
-  );
-  const defaultAgent = useMemo(() => defaultAgentOf(agents) ?? agents[0], [agents]);
 
   const local = useMemo(() => {
     if (!enabled) return [];
@@ -135,97 +113,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
         open: () => command.run(),
       });
     }
-
-    for (const channel of Object.values(channels)) {
-      if (personalId && channel.place.spaceId === personalId) continue;
-      if (spaceId && channel.place.spaceId !== spaceId) continue;
-      const agent = agentOf(channel.place.agentId);
-      if (!agent) continue;
-      for (const thread of channel.threads) {
-        const entry = opened[thread.id];
-        if (!entry?.messages.length && !channel.titles[thread.id]) continue;
-        const title = channel.titles[thread.id] || (thread.main ? agent.name : "New thread");
-        const route = agentThreadPath(
-          channel.place.spaceId,
-          channel.place.channelId,
-          thread.main ? undefined : thread.id,
-        );
-        const go = () => openRoute(route);
-        const updatedAt = thread.updated_at;
-        if (!typed) {
-          hits.push({
-            id: `chat:${thread.id}`,
-            kind: "chats",
-            group: "Chats",
-            title,
-            detail: agent.name,
-            icon: <AgentAvatar agent={agent} glyph />,
-            updatedAt,
-            match: 0,
-            openIn: (place) => openIn(route, place),
-            open: go,
-          });
-          continue;
-        }
-        const head = matchScore(title, words);
-        let body = 0;
-        let said = "";
-        for (const message of entry?.messages ?? []) {
-          const text = message.turn
-            ? messageSearchText({ ...message.turn.message, id: message.nonce })
-            : (message.text ?? "");
-          const score = matchScore(text, words);
-          if (score > body) {
-            body = score;
-            said = text;
-          }
-        }
-        const match = Math.max(head, body * 0.7);
-        if (!match) continue;
-        const inside = body * 0.7 > head;
-        hits.push({
-          id: `chat:${thread.id}`,
-          kind: "chats",
-          group: "Chats",
-          title,
-          detail: agent.name,
-          excerpt: inside ? excerpt(said, words) : undefined,
-          icon: <AgentAvatar agent={agent} glyph />,
-          updatedAt,
-          match,
-          preview: {
-            quote: inside ? excerpt(said, words, 400) : undefined,
-            facts: [
-              ...(entry ? [{ label: "Messages", value: String(entry.messages.length) }] : []),
-              ...(updatedAt
-                ? [{ label: "Changed", value: new Date(updatedAt).toLocaleString() }]
-                : []),
-            ],
-          },
-          openIn: (place) => openIn(route, place),
-          open: () => {
-            if (inside) requestChatFind(channel.place.channelId, words);
-            go();
-          },
-        });
-      }
-    }
-
-    if (typed)
-      for (const agent of agents) {
-        if (!agent.enabled && !agent.system_managed) continue;
-        const match = fieldScore(words, agent.name, agent.description ?? "");
-        if (!match) continue;
-        hits.push({
-          id: `agent:${agent.id}`,
-          kind: "chats",
-          group: "Agents",
-          title: `Chat with ${agent.name}`,
-          icon: <AgentAvatar agent={agent} glyph />,
-          match,
-          open: () => openAgentThread(agent.id, undefined, openRoute),
-        });
-      }
 
     for (const item of gallery.items) {
       const match = typed ? fieldScore(words, item.title, item.excerpt) : 0;
@@ -318,63 +205,21 @@ export function useSearchHits(context: SearchContext): SearchResults {
     places,
     openIn,
     commands,
-    channels,
     personalId,
     spaceId,
-    opened,
     gallery.items,
     found.artifacts,
-    agents,
-    agentOf,
     openRoute,
     enabled,
   ]);
 
-  const asking = Boolean(query.ask);
   const { remote, remoteKey } = useRemoteHits({
     spaceId,
     filesOnly: kind === "files",
     words,
-    asking,
     openRoute,
     openIn,
   });
-
-  const actions = useMemo(() => {
-    const hits: SearchHit[] = [];
-    const { ask } = query;
-    const askAgent = ask ? agents.find((agent) => agent.id === ask.agentId) : undefined;
-    const send = (agentId: string, prompt: string) => async () => {
-      const place = await askAgentInThread(agentId, prompt, spaceId || undefined);
-      openRoute(agentThreadPath(place.spaceId, place.channelId, place.threadId));
-    };
-    if (askAgent) {
-      hits.push({
-        id: "action:ask-named",
-        kind: "chats",
-        group: "Actions",
-        title: ask!.prompt ? `Ask ${askAgent.name}: ${ask!.prompt}` : `Chat with ${askAgent.name}`,
-        icon: <AgentAvatar agent={askAgent} glyph />,
-        match: 10,
-        open: ask!.prompt
-          ? send(askAgent.id, ask!.prompt)
-          : () => openAgentThread(askAgent.id, undefined, openRoute),
-      });
-      return hits;
-    }
-    if (!words) return hits;
-    if (defaultAgent && !query.kind)
-      hits.push({
-        id: "action:ask",
-        kind: "chats",
-        group: "Actions",
-        title: `Ask ${defaultAgent.name}: ${words}`,
-        icon: <AgentAvatar agent={defaultAgent} glyph />,
-        match: 0.6,
-        open: send(defaultAgent.id, words),
-      });
-    return hits;
-  }, [query, words, agents, defaultAgent, openRoute, spaceId]);
 
   const hits = useMemo(() => {
     const now = Date.now();
@@ -383,19 +228,13 @@ export function useSearchHits(context: SearchContext): SearchResults {
       ...local,
       ...(remote.key === remoteKey ? remote.hits : []),
     ];
-    const { ranked, fits } = rankHits(found, kind, words, uses, context.here, now);
-    const doing = actions.filter((hit) => fits(hit) || hit.match >= 10);
-    return [
-      ...doing.filter((hit) => hit.match >= 10),
-      ...ranked,
-      ...doing.filter((hit) => hit.match < 10),
-    ];
-  }, [local, remote, remoteKey, kind, uses, words, actions, context.here, context.quickHits]);
+    return rankHits(found, kind, words, uses, context.here, now).ranked;
+  }, [local, remote, remoteKey, kind, uses, words, context.here, context.quickHits]);
 
   return {
     hits,
     waiting:
-      (!asking && remote.key !== remoteKey && words.length >= 2) ||
+      (remote.key !== remoteKey && words.length >= 2) ||
       remote.waiting > 0 ||
       gallery.loading ||
       (words.length > 0 && found.loading),

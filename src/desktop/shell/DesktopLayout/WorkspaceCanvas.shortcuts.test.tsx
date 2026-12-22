@@ -71,7 +71,10 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (media: string) => ({
-      media, matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      media,
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     }));
     animate.mockClear();
     Object.defineProperty(HTMLElement.prototype, "animate", {
@@ -92,24 +95,6 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     if (originalAnimate) HTMLElement.prototype.animate = originalAnimate;
     else delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     Object.defineProperty(navigator, "platform", { configurable: true, value: "Linux x86_64" });
-  });
-
-  it("keeps the draft-first destination through dock restoration and preserves the restored tab", async () => {
-    configureStartupPreference({ reopenLastSession: true, openPrivateDraft: true });
-    useSpaceWindowStore.setState({ identity: { key: "work", spaceId: "work" } });
-    useWorkspaceStore.setState({ side: "work" });
-    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/work/artifacts")!);
-    const ui = render(
-      <MemoryRouter initialEntries={["/"]}>
-        <StartupCanvas />
-      </MemoryRouter>,
-    );
-    await waitFor(() => expect(ui.getByTestId("location").textContent).toBe("/draft"));
-    const views = allLayoutViews(useWorkspaceStore.getState().layout);
-    expect(views.map((view) => view.route)).toEqual(
-      expect.arrayContaining(["/draft", "/spaces/work/artifacts"]),
-    );
-    expect(views.filter((view) => view.route === "/draft")).toHaveLength(1);
   });
 
   it("keeps the rail, title bar and status controls connected while changing modes", async () => {

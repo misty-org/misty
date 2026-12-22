@@ -1,4 +1,4 @@
-import { BellOff, EyeOff, Pencil, Share2, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { BellOff, EyeOff, Pencil, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   ConfirmDeleteDialog,
@@ -29,7 +29,6 @@ import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { useRolesView } from "@/features/spaces/settings/roles_view_store";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { conversationName } from "./conversation_groups";
-import { ShareChannelDialog } from "./ShareChannelDialog";
 import { useChannelHover } from "./use_channel_hover";
 import { useSpaceConversations } from "./use_space_conversations";
 
@@ -61,24 +60,12 @@ export function ChannelRowMenu(props: {
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const conversation = props.conversation;
   const audience = conversation ? channelAudience(conversation) : "space";
-  const mine = Boolean(conversation?.permissions?.includes("channels.manage"));
-  const canRenameDefault = rights.manage && (!conversation || conversation.is_orchestrator);
+  const canRenameDefault = rights.manage && !conversation;
   const canEdit =
-    Boolean(conversation) &&
-    !conversation?.is_orchestrator &&
-    !rights.referenceOnly &&
-    (audience === "space" ? rights.manage : audience === "single" && mine);
-  const canShare =
-    !rights.space?.is_personal &&
-    Boolean(conversation?.agent_id) &&
-    !conversation?.agent_unavailable &&
-    audience === "single" &&
-    mine &&
-    rights.manage;
+    Boolean(conversation) && !rights.referenceOnly && audience === "space" && rights.manage;
   const canHide = audience === "direct" && !rights.referenceOnly;
   const canDeleteDirect = audience === "direct" && Boolean(conversation?.left_at);
   const text = conversation?.kind !== "voice";
@@ -121,9 +108,6 @@ export function ChannelRowMenu(props: {
           <MenuSeparator />
           <MenuItem icon={Trash2} label="Delete chat" danger onSelect={() => setDeleting(true)} />
         </>
-      ) : null}
-      {canShare ? (
-        <MenuItem icon={Share2} label="Share with the Space" onSelect={() => setSharing(true)} />
       ) : null}
       {canRenameDefault ? (
         <>
@@ -195,39 +179,21 @@ export function ChannelRowMenu(props: {
       ) : null}
       {editing && canRenameDefault ? (
         <RenameItemDialog
-          key={conversation?.id ?? props.spaceId}
+          key={props.spaceId}
           title="Rename channel"
-          initialName={conversation?.title || rights.space?.general_channel_name || "general"}
+          initialName={rights.space?.general_channel_name || "general"}
           onClose={() => setEditing(false)}
           onConfirm={async (title) => {
             if (Array.from(title).length > 80) throw new Error("Use 80 characters or fewer.");
-            if (conversation) {
-              const saved = await spacesAPI.updateConversation(
-                props.spaceId,
-                conversation.id,
-                title,
-              );
-              upsert({ ...conversation, title: saved.title, updated_at: saved.updated_at });
-            } else {
-              const saved = await spacesAPI.renameGeneralChannel(props.spaceId, title);
-              useSpacesStore.setState((state) => ({
-                spaces: state.spaces.map((space) =>
-                  space.id === props.spaceId
-                    ? { ...space, general_channel_name: saved.general_channel_name }
-                    : space,
-                ),
-              }));
-            }
+            const saved = await spacesAPI.renameGeneralChannel(props.spaceId, title);
+            useSpacesStore.setState((state) => ({
+              spaces: state.spaces.map((space) =>
+                space.id === props.spaceId
+                  ? { ...space, general_channel_name: saved.general_channel_name }
+                  : space,
+              ),
+            }));
           }}
-        />
-      ) : null}
-      {conversation && canShare ? (
-        <ShareChannelDialog
-          spaceId={props.spaceId}
-          conversation={conversation}
-          open={sharing}
-          onOpenChange={setSharing}
-          onShared={upsert}
         />
       ) : null}
       {conversation && (canEdit || canDeleteDirect) ? (
@@ -249,9 +215,7 @@ export function ChannelRowMenu(props: {
             what={
               canDeleteDirect
                 ? `Your chat with ${name} and its messages.`
-                : audience === "single"
-                  ? `${name} and its messages.`
-                  : `${conversation.kind === "text" ? "#" : ""}${name} and its messages, for everyone.`
+                : `${conversation.kind === "text" ? "#" : ""}${name} and its messages, for everyone.`
             }
             onConfirm={async () => {
               try {

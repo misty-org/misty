@@ -1,5 +1,4 @@
 import {
-  PLUGIN_PROTOCOL_VERSION,
   pluginOutcomeResponse,
   type PluginEnvelope,
   type PluginHostCallOutcome,
@@ -125,5 +124,3 @@ export function createPluginBridgeDispatcher(options: PluginBridgeDispatcherOpti
     }
   };
 }
-
-export { PLUGIN_PROTOCOL_VERSION };

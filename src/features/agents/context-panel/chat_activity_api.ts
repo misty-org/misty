@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { useRunEvents } from "@/features/agents/activity/use_run_steps";
 import type { FileContent } from "./files/files_api";
-import { useFolderRound } from "./folder_synced";
 
 export interface ChatFileChange {
   path: string;
@@ -87,11 +86,6 @@ export function useChatChanges(conversationId: string, turn?: number) {
     () => chatActivityAPI.changes(conversationId, turn),
   );
   useRunEvents(null, () => void changes.reload());
-  const round = useFolderRound(conversationId);
-  const reload = changes.reload;
-  useEffect(() => {
-    if (round) void reload();
-  }, [round, reload]);
   return changes;
 }
 
@@ -101,11 +95,6 @@ export function useChatOutputs(conversationId: string) {
     () => chatActivityAPI.outputs(conversationId),
   );
   useRunEvents(null, () => void outputs.reload());
-  const round = useFolderRound(conversationId);
-  const reload = outputs.reload;
-  useEffect(() => {
-    if (round) void reload();
-  }, [round, reload]);
   return outputs;
 }
 

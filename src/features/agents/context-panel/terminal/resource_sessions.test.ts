@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addSplit } from "./mode_sessions";
 import { controlResourceSession, readResourceSessions } from "./resource_sessions";
 import { modeTerminalKey, useTerminalStore } from "./terminal_store";
 import { receiveTerminalState, useTerminalLive } from "./terminal_live";
@@ -22,12 +21,6 @@ const shell = {
   shown: true,
 };
 const pane = { ...shell, title: "tests", id: "mode-terminal-two" };
-function split() {
-  const { reopenTab } = useTerminalStore.getState();
-  reopenTab(chat, shell.id, shell.folder);
-  addSplit(chat, shell.id, shell.id, pane, "horizontal");
-  reopenTab(chat, "mode-terminal-another", shell.folder);
-}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -54,30 +47,6 @@ describe("resource manager terminals", () => {
     await expect(readResourceSessions("")).rejects.toThrow("Choose a workspace");
     expect(api.modeTabs).toHaveBeenCalledTimes(1);
   });
-  it("focuses the exact split in the original tab and keeps other shells", async () => {
-    split();
-    receiveTerminalState({
-      id: shell.id,
-      state: "working",
-      title: null,
-      customLabel: "Build",
-      agent: "claude",
-    });
-    const [target] = await readResourceSessions(scope);
-    expect(target).toMatchObject({
-      label: "Build",
-      state: "working",
-      agent: "claude",
-      binding: "bound",
-    });
-    await controlResourceSession(scope, target!, "reveal", () => true);
-    const store = useTerminalStore.getState();
-    expect(store.activeByChat[chat]).toBe(shell.id);
-    expect(store.tabsByChat[chat]?.[0]?.layout?.focus).toBe(shell.id);
-    expect(store.tabsByChat[chat]).toHaveLength(2);
-    expect(useTerminalSurface.getState()[scope]?.view).toBe("shells");
-    expect(api.close).not.toHaveBeenCalled();
-  });
   it("restores an unbound shell on a direct jump without spawning a replacement", async () => {
     useTerminalStore.getState().reopenTab(chat, shell.id, shell.folder);
     const [, target] = await readResourceSessions(scope);
@@ -100,15 +69,5 @@ describe("resource manager terminals", () => {
       "changed",
     );
     expect(api.close).not.toHaveBeenCalled();
-  });
-  it("ends only the reviewed pane and leaves siblings and other tabs open", async () => {
-    split();
-    const [, target] = await readResourceSessions(scope);
-    await controlResourceSession(scope, target!, "end", () => true);
-    expect(api.close.mock.calls).toEqual([[pane.id]]);
-    const tabs = useTerminalStore.getState().tabsByChat[chat];
-    expect(tabs).toHaveLength(2);
-    expect(tabs?.[0]?.layout?.focus).toBe(shell.id);
-    expect(tabs?.[0]?.panes?.map((p) => p.id)).toEqual([shell.id]);
   });
 });

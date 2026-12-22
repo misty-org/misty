@@ -36,11 +36,9 @@ import {
 } from "./artifact_kinds";
 import type { Artifact, ArtifactVersion } from "./artifact_types";
 import { useArtifactContent, useArtifactThumbs } from "./use_artifact_content";
-import { PersonOrAgentFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
-import { PublishArtifactDialog } from "./PublishArtifactDialog";
+import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 
 export interface ArtifactNames {
-  agent(id: string): string;
   project(id: string): string;
   member(id: string): string;
 }
@@ -210,10 +208,7 @@ function ArtifactActivity(props: {
     );
   const first = versions.reduce((low, version) => Math.min(low, version.version), Infinity);
   const nameOf = (version: ArtifactVersion) =>
-    version.saved_by_agent_id
-      ? (people.agents.find((agent) => agent.id === version.saved_by_agent_id)?.name ?? "An agent")
-      : (people.members.find((member) => member.user_id === version.saved_by_user_id)?.name ??
-        "Someone");
+    people.members.find((member) => member.user_id === version.saved_by_user_id)?.name ?? "Someone";
   return (
     <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3">
       {versions.map((version) => {
@@ -221,13 +216,7 @@ function ArtifactActivity(props: {
         return (
           <ActivityItem
             key={version.version}
-            face={
-              <PersonOrAgentFace
-                userId={version.saved_by_user_id || undefined}
-                agentId={version.saved_by_agent_id || undefined}
-                people={people}
-              />
-            }
+            face={<TaskPersonFace userId={version.saved_by_user_id || undefined} people={people} />}
             actor={nameOf(version)}
             action={version.version === first && first === 1 ? "made it" : "saved a new version"}
             subject={{
@@ -286,7 +275,6 @@ export function ArtifactDetails(props: {
   names: ArtifactNames;
   manages: boolean;
   version?: number;
-  projectNames?: string;
   onClose(): void;
 }) {
   const { artifact, names, manages, onClose } = props;
@@ -302,12 +290,9 @@ export function ArtifactDetails(props: {
     setShown(pinned ?? artifact.current_version);
   }, [artifact.id, artifact.current_version, pinned]);
 
-  const madeBy = artifact.agent_id
-    ? names.agent(artifact.agent_id)
-    : names.member(artifact.created_by);
+  const madeBy = names.member(artifact.created_by);
 
-  const projects =
-    props.projectNames || (artifact.project_id && names.project(artifact.project_id));
+  const projects = artifact.project_id && names.project(artifact.project_id);
   const facts: PropertyListItem[] = [
     { label: "Type", value: artifactTypeLabel(artifact) },
     { label: "Size", value: formatArtifactBytes(artifact.size) },
@@ -394,7 +379,6 @@ export function ArtifactDetails(props: {
             size={versions?.find((item) => item.version === shown)?.size}
           />
           <PropertyList layout="grouped" label="Artifact details" items={facts} />
-          <PublishArtifactDialog artifact={artifact} version={shown} manages={manages} />
         </RowGroupStack>
       )}
       {dialog}

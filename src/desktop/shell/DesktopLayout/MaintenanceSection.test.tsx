@@ -39,7 +39,6 @@ vi.mock("@/features/updater", async () => import("@/features/updater/UpdatesSect
 vi.mock("@/features/updater/DesktopUpdaterSettings", () => ({
   DesktopUpdaterSettings: () => <div>Version</div>,
 }));
-vi.mock("./resource_chat_rows", () => ({ useResourceChats: () => [{ title: "private title" }] }));
 vi.mock("./workbench/workspaces/catalog", () => ({
   useWorkspaceCatalog: () => ({ items: [{ id: "w1", name: "Sample" }] }),
   workspacePath: (space: string, id: string) => "/spaces/" + space + "/workbench?workspace=" + id,
@@ -107,10 +106,6 @@ it("reuses app update and startup preferences, and keeps provider review and dia
     expect(host.set).toHaveBeenCalledWith("general", "auto_update_enabled", false);
     fireEvent.click(screen.getByRole("switch", { name: "Reopen last session" }));
     expect(host.set).toHaveBeenCalledWith("general", "reopen_last_session", false);
-    const drafts = screen.getByRole("switch", { name: "Start with a local draft" });
-    expect(drafts.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(drafts);
-    expect(host.set).toHaveBeenCalledWith("general", "open_private_draft", true);
     fireEvent.click(button("View engines"));
     fireEvent.click(button("Diagnostics"));
     fireEvent.click(button("Review storage"));
@@ -132,7 +127,6 @@ it("uses only the calling scope, never displays paths or private activity, and s
   await screen.findByText("1 shell, 2 Herdr clients, 1 detached");
   expect(host.inspect).toHaveBeenCalledExactlyOnceWith(scope);
   expect(host.invoke).not.toHaveBeenCalled();
-  expect(screen.getByText("1 thread running here")).toBeTruthy();
   expect(document.body.textContent).not.toContain("private");
   fireEvent.click(button("Scan"));
   await screen.findByText("1 workspace scanned");
@@ -143,10 +137,8 @@ it("uses only the calling scope, never displays paths or private activity, and s
   });
   fireEvent.click(button("Open workspace Sample"));
   expect(screen.queryByText("Open Terminal")).toBeNull();
-  fireEvent.click(button("View threads"));
   expect(host.open.mock.calls.map(([route]) => route)).toEqual([
     "/spaces/team/workbench?workspace=w1",
-    "/spaces/team/agent-threads",
   ]);
   expect(document.body.textContent).not.toContain("private");
 });

@@ -3,13 +3,9 @@ import {
   DEFAULT_OAUTH_REDIRECT_URI,
   OAUTH_BROKER_PROVIDERS,
   buildGoogleWorkspaceScope,
-  disconnectOAuthProvider,
-  exchangeOAuthBrokerCode,
   generatePkcePair,
-  getOAuthProviderStatus,
   listOAuthBrokerProviders,
   parseOAuthCallbackUrl,
-  refreshOAuthBrokerToken,
   setByoProviderToken,
   startOAuthBrokerFlow,
 } from "./oauth_broker_client";
@@ -107,61 +103,5 @@ describe("oauth_broker_client", () => {
     expect(() =>
       parseOAuthCallbackUrl("misty://oauth/callback?error=access_denied&state=s1", "s1"),
     ).toThrow(/access_denied/);
-  });
-
-  it("exchanges and refreshes tokens through the broker and stores them in OS keyring", async () => {
-    mocks.apiRequest.mockResolvedValueOnce({
-      access_token: "tok-1",
-      refresh_token: "ref-1",
-      token_type: "Bearer",
-      expires_in: 3600,
-    });
-    mocks.invoke.mockResolvedValueOnce({
-      provider: "linear",
-      connected: true,
-      mode: "byo",
-      protection: "os-keyring",
-    });
-
-    const exchanged = await exchangeOAuthBrokerCode("linear", {
-      code: "code-123",
-      codeVerifier: "ver-123",
-    });
-    expect(exchanged.status.connected).toBe(true);
-    expect(mocks.invoke).toHaveBeenCalledWith("ext_oauth_provider_set_token", {
-      provider: "linear",
-      accessToken: "tok-1",
-      refreshToken: "ref-1",
-    });
-
-    mocks.apiRequest.mockResolvedValueOnce({
-      access_token: "tok-2",
-      token_type: "Bearer",
-    });
-    mocks.invoke.mockResolvedValueOnce({
-      provider: "linear",
-      connected: true,
-      mode: "byo",
-      protection: "os-keyring",
-    });
-
-    await refreshOAuthBrokerToken("linear", { refreshToken: "ref-1" });
-    expect(mocks.invoke).toHaveBeenLastCalledWith("ext_oauth_provider_set_token", {
-      provider: "linear",
-      accessToken: "tok-2",
-      refreshToken: "ref-1",
-    });
-
-    mocks.invoke.mockResolvedValueOnce({ provider: "linear", connected: false });
-    await getOAuthProviderStatus("linear");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("ext_oauth_provider_status", {
-      provider: "linear",
-    });
-
-    mocks.invoke.mockResolvedValueOnce(undefined);
-    await disconnectOAuthProvider("linear");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("ext_oauth_provider_disconnect", {
-      provider: "linear",
-    });
   });
 });

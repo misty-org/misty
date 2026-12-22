@@ -199,17 +199,6 @@ export type EngineTurnEvent =
   | { type: "engine.mode"; mode: string; engine: string }
   | { type: "engine.choice"; model?: string | null; effort?: string | null };
 
-export interface AiTranscriptMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  createdAt: string;
-  citations: AiCitation[];
-  artifacts: AiArtifact[];
-  invocationId?: string;
-  taskId?: string;
-}
-
 interface AiToolActivity {
   detail?: string;
   input?: unknown;

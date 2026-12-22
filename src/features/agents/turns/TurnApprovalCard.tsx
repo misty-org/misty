@@ -9,7 +9,6 @@ import {
 } from "@misty/ui";
 import type { ApprovalDecision, ItemOf, RequestKind } from "./turn_item_types";
 import { useTurnAnswers } from "./turn_answers";
-import { reloadAlwaysGrants } from "./always_grants";
 
 const kindLabel: Record<RequestKind, string> = {
   command: "Run a command",
@@ -38,7 +37,6 @@ function ApprovalRequest(props: { runId: string; item: ItemOf<"approval_request"
     setError("");
     try {
       await answers.answer(props.runId, item.requestId, decision);
-      if (decision.decision === "allow_always") reloadAlwaysGrants();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
       setSending(false);

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BellOff, EyeOff, SlidersHorizontal, Share2, ShieldCheck, Trash2 } from "lucide-react";
+import { BellOff, EyeOff, SlidersHorizontal, ShieldCheck, Trash2 } from "lucide-react";
 import {
   ConfirmDeleteDialog,
   MenuCheckItem,
@@ -24,7 +24,6 @@ import {
 } from "@/features/spaces";
 import { chatMuteId, useMuted } from "@/shared/lib/message_notices";
 import { MobileChannelDialog } from "./MobileChannelDialog";
-import { ShareSingleChannelDialog } from "./SpaceDialogs";
 import { pushSpaceSettingsSection } from "./SpaceSettingsScreen";
 
 export function ChannelRowContainer({
@@ -42,22 +41,11 @@ export function ChannelRowContainer({
   const { upsert, remove } = useSpaceConversations(space.id);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [sharing, setSharing] = useState(false);
 
   const audience = channelAudience(conversation);
   const canManage =
     !referenceOnly && (space.role === "owner" || spaceCan(space, "channels.manage"));
-  const mine = Boolean(conversation.permissions?.includes("channels.manage"));
-  const canEdit =
-    !conversation.is_orchestrator &&
-    !referenceOnly &&
-    (audience === "space" ? canManage : audience === "single" && mine);
-  const canShare =
-    Boolean(conversation.agent_id) &&
-    !conversation.agent_unavailable &&
-    audience === "single" &&
-    mine &&
-    canManage;
+  const canEdit = audience === "space" && canManage;
   const canHide = audience === "direct" && !referenceOnly;
   const canDeleteDirect = audience === "direct" && Boolean(conversation.left_at);
   const isText = conversation.kind !== "voice";
@@ -100,7 +88,7 @@ export function ChannelRowContainer({
     });
   }
 
-  const hasActions = isText || canHide || canDeleteDirect || canShare || canEdit;
+  const hasActions = isText || canHide || canDeleteDirect || canEdit;
 
   return (
     <>
@@ -135,13 +123,6 @@ export function ChannelRowContainer({
                         onSelect={() => setDeleting(true)}
                       />
                     </>
-                  ) : null}
-                  {canShare ? (
-                    <MenuItem
-                      icon={Share2}
-                      label="Share with the Space"
-                      onSelect={() => setSharing(true)}
-                    />
                   ) : null}
                   {canEdit ? (
                     <>
@@ -192,16 +173,6 @@ export function ChannelRowContainer({
         />
       ) : null}
 
-      {canShare ? (
-        <ShareSingleChannelDialog
-          spaceId={space.id}
-          conversation={conversation}
-          open={sharing}
-          onOpenChange={setSharing}
-          onShared={upsert}
-        />
-      ) : null}
-
       {canEdit || canDeleteDirect ? (
         <ConfirmDeleteDialog
           open={deleting}
@@ -210,9 +181,7 @@ export function ChannelRowContainer({
           what={
             canDeleteDirect
               ? `Your chat with ${name} and its messages.`
-              : audience === "single"
-                ? `${name} and its messages.`
-                : `${conversation.kind === "text" ? "#" : ""}${name} and its messages, for everyone.`
+              : `${conversation.kind === "text" ? "#" : ""}${name} and its messages, for everyone.`
           }
           onConfirm={async () => {
             try {

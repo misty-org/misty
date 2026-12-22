@@ -130,23 +130,6 @@ export function modelNamed(
   return id ? models?.find((model) => model.id === id) : models?.find((model) => model.default);
 }
 
-export interface EngineCatalogItem {
-  name: string;
-  description: string;
-  source: "builtin" | "user" | "project";
-  insert: string;
-  argumentHint?: string;
-  runs?: "turn" | "misty";
-}
-
-export interface EngineCatalog {
-  commands: EngineCatalogItem[];
-  skills: EngineCatalogItem[];
-}
-
-export const engineCatalog = (engine: string, folder: string) =>
-  invoke<EngineCatalog>("engine_catalog", { account: agentAccountId(), engine, folder });
-
 interface FoundFile {
   path: string;
   relative: string;
@@ -155,6 +138,43 @@ interface FoundFile {
 
 export const findFiles = (folder: string, query: string) =>
   invoke<FoundFile[]>("project_find_files", { account: agentAccountId(), folder, query });
+
+export interface EngineCatalogItem {
+  name: string;
+  description: string;
+  source: string;
+  insert: string;
+  argumentHint?: string;
+  runs?: string;
+}
+
+export interface EngineCatalog {
+  commands: EngineCatalogItem[];
+  skills: EngineCatalogItem[];
+}
+
+const CATALOG_TTL_MS = 5 * 60_000;
+const catalogCache = new Map<string, { expiresAt: number; value: Promise<EngineCatalog> }>();
+
+export function engineCatalog(engine: string, folder: string): Promise<EngineCatalog> {
+  if (!engine) return Promise.resolve({ commands: [], skills: [] });
+  const key = `${engine}\n${folder}`;
+  const now = Date.now();
+  const cached = catalogCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.value;
+
+  const value = invoke<EngineCatalog>("engine_catalog", {
+    account: agentAccountId(),
+    engine,
+    folder,
+  }).catch(() => {
+    catalogCache.delete(key);
+    return { commands: [], skills: [] };
+  });
+
+  catalogCache.set(key, { expiresAt: now + CATALOG_TTL_MS, value });
+  return value;
+}
 
 export const currentSpaceKey = () => spaceWindow().spaceId ?? "";
 
