@@ -80,7 +80,7 @@ function supportsStructuredSession(
 ): boolean {
   if (session.kind !== "agent") return false;
   if (paired) return false;
-  if (session.target.startsWith("bridge-") || session.target.startsWith("cloud:")) return false;
+  if (session.target.startsWith("bridge-")) return false;
   if (
     session.mode === "terminal" &&
     registrySession &&

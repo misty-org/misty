@@ -12,7 +12,6 @@ import {
   type TerminalOutputChunk,
 } from "@/features/agents";
 import { invoke } from "@/native/invoke";
-import { cloudVMTarget, getCachedCloudVM } from "@/desktop/shell/DesktopLayout/workbench/cloud_vms";
 import {
   normalizeRepositoryPath,
   useRepositoryRegistry,
@@ -150,24 +149,6 @@ export async function openExecutionHostTerminal(
       throw new Error("Remote host bridge is required for SSH execution tabs.");
     }
     return { id: result.id, title: `SSH: ${result.name}` };
-  }
-
-  if (hostId.startsWith("cloud:")) {
-    const vmId = hostId.slice(6).trim();
-    const cached = vmId ? getCachedCloudVM(vmId) : undefined;
-    if (!cached) {
-      throw new Error("Launch or re-create this cloud VM from the host picker to attach.");
-    }
-    const result = await invoke<RemoteAttachResult>("host_cloud_vm_attach", {
-      keyId: cached.keyId,
-      vmId: cached.vm.id,
-      target: cloudVMTarget(cached.vm),
-      hostKey: cached.vm.ssh_host_key || null,
-      folder: folder?.trim() || null,
-      cols: 100,
-      rows: 30,
-    });
-    return { id: result.id, title: `Cloud: ${cached.vm.label || cached.vm.id}` };
   }
 
   if (hostId.startsWith("device:")) {

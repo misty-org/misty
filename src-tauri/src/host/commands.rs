@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostSettingsPatch,
+    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch,
     RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
 };
+use tauri::Emitter as _;
 
 use super::{current, failed};
 
@@ -521,7 +522,7 @@ pub async fn host_remote_attach(
             _ => folder_path.display().to_string(),
         };
         let command = protocol::remote::bridge_command(&paths.channel, &effective_session)?;
-        return Ok(super::cloud_vm::register_remote_bridge(
+        return Ok(register_remote_bridge(
             webview,
             remote,
             events,
@@ -657,7 +658,7 @@ pub async fn host_terminal_read(
     person_window(&webview)?;
     if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
     let lines = lines.unwrap_or(2000).clamp(1, 10_000);
-    if id.starts_with("bridge-") || id.starts_with("cloud-") {
+    if id.starts_with("bridge-") {
         let bridge = remote_bridges()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -711,5 +712,101 @@ pub async fn host_terminal_read(
     match ask_git(ClientMessage::TerminalRead { id, lines }).await? {
         Reply::TerminalText { text, .. } => Ok(text),
         _ => Ok(String::new()),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn register_remote_bridge(
+    webview: tauri::Webview,
+    remote: RemoteHost,
+    mut events: tokio::sync::broadcast::Receiver<HostEvent>,
+    id: String,
+    name: String,
+    target: String,
+    command: String,
+    folder: String,
+    session: String,
+) -> RemoteAttachResult {
+    let bridge = Arc::new(ActiveRemoteBridge {
+        host: Arc::new(tokio::sync::Mutex::new(Some(remote))),
+        remote_id: id.clone(),
+    });
+    remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(id.clone(), bridge);
+
+    let stream_id = id.clone();
+    let target_webview = webview.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match events.recv().await {
+                Ok(HostEvent::TerminalOutput { id, bytes, .. }) if id == stream_id => {
+                    let data = String::from_utf8_lossy(&bytes).into_owned();
+                    let _ = target_webview.emit(
+                        "misty://terminal-output",
+                        serde_json::json!([{ "id": stream_id, "data": data }]),
+                    );
+                }
+                Ok(HostEvent::TerminalSnapshot { id, ansi, .. }) if id == stream_id => {
+                    let data = String::from_utf8_lossy(&ansi).into_owned();
+                    let _ = target_webview.emit(
+                        "misty://terminal-output",
+                        serde_json::json!([{ "id": stream_id, "data": data, "reset": true }]),
+                    );
+                }
+                Ok(HostEvent::TerminalState {
+                    id,
+                    agent,
+                    state,
+                    title,
+                    custom_label,
+                    resume_command,
+                    ..
+                }) if id == stream_id => {
+                    let _ = target_webview.emit(
+                        "misty://terminal-state",
+                        serde_json::json!({
+                            "id": stream_id,
+                            "agent": agent,
+                            "state": agent_state_str(state),
+                            "title": title,
+                            "customLabel": custom_label,
+                            "resumeCommand": resume_command,
+                        }),
+                    );
+                }
+                Ok(HostEvent::TerminalClosed { id, .. }) if id == stream_id => {
+                    let _ = target_webview.emit(
+                        "misty://terminal-closed",
+                        serde_json::json!({ "id": stream_id }),
+                    );
+                    break;
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                _ => {}
+            }
+        }
+        let removed = remote_bridges()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&stream_id);
+        if let Some(entry) = removed {
+            let host = entry.host.lock().await.take();
+            if let Some(host) = host {
+                host.close().await;
+            }
+        }
+    });
+
+    RemoteAttachResult {
+        id,
+        name,
+        target,
+        command,
+        folder,
+        bridged: true,
+        session,
     }
 }

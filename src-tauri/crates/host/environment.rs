@@ -538,7 +538,7 @@ providers = ["claude", "codex"]
         let traversal = SAMPLE.replace("/srv/work/misty-org", "/srv/work/../../etc");
         assert!(parse_environment_toml(&traversal).is_err());
 
-        let bad_kind = SAMPLE.replace("kind = \"remote\"", "kind = \"cloud_vm\"");
+        let bad_kind = SAMPLE.replace("kind = \"remote\"", "kind = \"unknown\"");
         assert!(parse_environment_toml(&bad_kind).is_err());
     }
 

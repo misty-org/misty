@@ -1,7 +1,6 @@
 #![cfg_attr(test, allow(dead_code))]
 
 pub(crate) mod adopt;
-pub(crate) mod cloud_vm;
 pub(crate) mod commands;
 pub(crate) mod process;
 

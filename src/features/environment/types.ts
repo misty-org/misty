@@ -4,12 +4,7 @@ export type DeviceKind = "local" | "remote";
 
 export function normalizeDeviceKind(raw?: string | null): DeviceKind {
   const normalized = (raw ?? "").trim().toLowerCase();
-  if (
-    normalized === "remote" ||
-    normalized === "paired" ||
-    normalized === "ssh" ||
-    normalized === "cloud_vm"
-  ) {
+  if (normalized === "remote" || normalized === "paired" || normalized === "ssh") {
     return "remote";
   }
   return "local";

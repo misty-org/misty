@@ -27,7 +27,6 @@ import {
   validateSshTarget,
   type RemoteMachineStatus,
 } from "./ssh_hosts";
-import { CloudVmsSection } from "./CloudVmsSection";
 
 const fallbackLocal: RemoteMachineStatus = {
   name: "This machine",
@@ -47,7 +46,6 @@ export function HostPickerDialog({
   selectedHostId = "local",
   title = "Execution host",
   manageOnly = false,
-  worktreeId,
   onSelect,
   onClose,
 }: {
@@ -55,7 +53,6 @@ export function HostPickerDialog({
   selectedHostId?: string;
   title?: string;
   manageOnly?: boolean;
-  worktreeId?: string;
   onSelect?(hostId: string): void;
   onClose(): void;
 }) {
@@ -339,13 +336,6 @@ export function HostPickerDialog({
               </div>
             )}
 
-            <CloudVmsSection
-              open={open}
-              selectedHostId={selectedHostId}
-              manageOnly={manageOnly}
-              worktreeId={worktreeId}
-              onPick={pick}
-            />
           </div>
         </DialogBody>
         <DialogFooter>

@@ -193,20 +193,6 @@ mod tests {
     }
 
     #[test]
-    fn cloud_computers_are_for_person_windows_only() {
-        for command in [
-            "host_cloud_vm_key_create",
-            "host_cloud_vm_key_discard",
-            "host_cloud_vm_attach",
-        ] {
-            assert!(commands_for("person-window-actions").contains(command));
-            for label in ["misty-browser-a", "misty-buddy", "misty-buddy-annotations"] {
-                assert!(!allows_command(label, command));
-            }
-        }
-    }
-
-    #[test]
     fn capabilities_never_reach_website_views() {
         let website_labels = [
             "misty-browser-a",
