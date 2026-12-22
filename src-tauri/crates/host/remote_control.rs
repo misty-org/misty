@@ -29,6 +29,8 @@ const AUDIT_FILE: &str = "remote_control_audit.jsonl";
 const LEDGER_FILE: &str = "remote_turn_ledger.json";
 const MAX_LEDGER_ENTRIES: usize = 512;
 const REMOTE_ENGINE_CLIENT: u64 = 0;
+const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+const SCHEDULE_RETRY: std::time::Duration = std::time::Duration::from_secs(30);
 const AUDIT_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 const MAX_SEEN_JTIS: usize = 512;
 const MAX_READ_BYTES: usize = 256 * 1024;
@@ -80,7 +82,44 @@ fn host_platform() -> &'static str {
     }
 }
 
-fn random_id(prefix: &str) -> String {
+/// Follows one turn to its end: how it ended, what the agent last said and why it failed.
+async fn turn_end(
+    run_id: &str,
+    events: &mut tokio::sync::mpsc::UnboundedReceiver<HostEvent>,
+) -> (&'static str, String, Option<String>) {
+    use engine::items::ItemBody;
+    use engine::output::{EngineOutput, TerminalOutcome};
+    let mut reply = String::new();
+    while let Some(event) = events.recv().await {
+        let HostEvent::EngineOutput { output, .. } = event else {
+            break;
+        };
+        match serde_json::from_str::<EngineOutput>(&output) {
+            Ok(EngineOutput::ItemUpserted(item)) if item.turn_id.as_str() == run_id => {
+                if let ItemBody::AssistantMessage { text, .. } = &item.body {
+                    reply.clone_from(text);
+                }
+            }
+            Ok(EngineOutput::Terminal(end)) if end.turn_id.as_str() == run_id => {
+                return match end.outcome {
+                    TerminalOutcome::Completed => ("completed", reply, None),
+                    TerminalOutcome::Interrupted | TerminalOutcome::Cancelled => {
+                        ("canceled", reply, None)
+                    }
+                    TerminalOutcome::Failed { failure } => ("failed", reply, Some(failure.message)),
+                };
+            }
+            _ => {}
+        }
+    }
+    (
+        "failed",
+        reply,
+        Some("The agent closed before it finished.".to_owned()),
+    )
+}
+
+pub(crate) fn random_id(prefix: &str) -> String {
     let mut bytes = [0_u8; 16];
     let _ = getrandom::fill(&mut bytes);
     let mut out = String::with_capacity(prefix.len() + 32);
@@ -129,7 +168,7 @@ fn requires_two_factor(op: &str) -> bool {
             | "bot.schedule.upsert"
             | "bot.schedule.set_enabled"
             | "bot.schedule.delete"
-            | "bot.schedule.evaluate"
+            | "bot.schedule.run"
     )
 }
 
@@ -435,8 +474,7 @@ impl RemoteControl {
     fn spawn_bot_scheduler(self: &Arc<Self>) {
         let weak = Arc::downgrade(self);
         self.runtime.spawn(async move {
-            // Evaluate once shortly after startup so due occurrences missed across a host restart
-            // are reconciled and executed without requiring any open desktop/mobile viewer.
+            // The first tick catches up with what came due while the host was off.
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
@@ -444,13 +482,127 @@ impl RemoteControl {
                 let Some(this) = weak.upgrade() else {
                     break;
                 };
-                let roots = this.authorized_roots();
-                let now = crate::bot_worker::now_ms();
-                let _ = this
-                    .bot_worker
-                    .evaluate_due_schedules(None, None, now, &roots);
+                for due in this.bot_worker.take_due_runs(crate::bot_worker::now_ms()) {
+                    this.run_scheduled(due);
+                }
             }
         });
+    }
+
+    /// Starts a schedule's agent and records how its turn ended, with or without
+    /// Misty open anywhere.
+    fn run_scheduled(self: &Arc<Self>, due: crate::bot_worker::DueRun) {
+        let this = self.clone();
+        self.runtime.spawn(async move {
+            let occurrence = due.run.occurrence_id.clone();
+            let (outcome, reply, error) = this.scheduled_turn(due).await;
+            this.bot_worker
+                .finish_scheduled_run(&occurrence, outcome, reply, error);
+            // Tells an open Bot thread to fetch what the run did.
+            this.clients.broadcast_sinks(this.runs.counts());
+        });
+    }
+
+    async fn scheduled_turn(
+        self: &Arc<Self>,
+        due: crate::bot_worker::DueRun,
+    ) -> (&'static str, String, Option<String>) {
+        let session = due.setup.session_id.clone();
+        let sink = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+        let (heard, mut hears) = tokio::sync::mpsc::unbounded_channel();
+        {
+            let session = session.clone();
+            self.clients.insert_broadcast_sink(
+                sink,
+                Arc::new(move |event| {
+                    let own = match &event {
+                        HostEvent::EngineOutput { session: from, .. }
+                        | HostEvent::EngineClosed { session: from } => *from == session,
+                        _ => false,
+                    };
+                    if own {
+                        let _ = heard.send(event);
+                    }
+                }),
+            );
+        }
+        let mut left = due.retry_limit;
+        let started = loop {
+            match self.begin_scheduled(&due).await {
+                Err(_) if left > 0 => {
+                    left -= 1;
+                    tokio::time::sleep(SCHEDULE_RETRY).await;
+                }
+                other => break other,
+            }
+        };
+        let ended = match started {
+            Err(error) => ("failed", String::new(), Some(error)),
+            Ok(()) => {
+                turn_end(&due.run.run_id, &mut hears).await
+            }
+        };
+        self.clients.remove_broadcast_sink(sink);
+        ended
+    }
+
+    async fn begin_scheduled(self: &Arc<Self>, due: &crate::bot_worker::DueRun) -> Result<(), String> {
+        let setup = &due.setup;
+        let started = self
+            .start_bot_turn(RemoteTurnStartParams {
+                session: setup.session_id.clone(),
+                run_id: due.run.run_id.clone(),
+                request_id: due.run.occurrence_id.clone(),
+                client_message_id: due.run.occurrence_id.clone(),
+                provider: setup.provider.clone(),
+                model: setup.model.clone(),
+                location: setup.location.clone(),
+                instructions: setup.instructions.clone(),
+                approval_policy: None,
+                prompt: due.run.prompt.clone(),
+                sender: "schedule".to_owned(),
+                owner_client: REMOTE_ENGINE_CLIENT,
+                host_label: computer_name(),
+            })
+            .await
+            .map_err(|(_, message)| message)?;
+        let RemoteTurnStartResult::Dispatched {
+            request_id, fut, ..
+        } = started
+        else {
+            return Ok(());
+        };
+        match fut.await {
+            Ok(_) => {
+                self.complete_remote_turn_ledger(&request_id, json!("started"));
+                Ok(())
+            }
+            Err(error) => {
+                self.rollback_remote_turn_ledger(&request_id);
+                Err(error.to_string())
+            }
+        }
+    }
+
+    /// Starts a Bot's turn. A new session is told what its owner and their Spaces remember.
+    async fn start_bot_turn(
+        self: &Arc<Self>,
+        mut params: RemoteTurnStartParams,
+    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+        if self.engines.session_info(params.session.trim()).is_none() {
+            let memory = tokio::time::timeout(
+                MEMORY_WAIT,
+                crate::bot_memory::notes(&self.realtime),
+            )
+            .await
+            .ok()
+            .flatten();
+            params.instructions = match (params.instructions.take(), memory) {
+                (Some(own), Some(memory)) => Some(format!("{own}\n\n{memory}")),
+                (own, memory) => own.or(memory),
+            };
+        }
+        self.start_remote_turn(params)
     }
 
     pub(crate) fn set_device_id(&self, device_id: Option<String>) {
@@ -1536,95 +1688,62 @@ impl RemoteControl {
                     owner_client: REMOTE_ENGINE_CLIENT,
                     host_label: computer_name(),
                 };
-                match self.start_remote_turn(params)? {
-                    RemoteTurnStartResult::Replayed(entry) => Ok(DispatchOutcome::Now(json!({
-                        "accepted": true,
-                        "session": entry.session,
-                        "run_id": entry.run_id,
-                        "request_id": entry.request_id,
-                        "outcome": entry.outcome.unwrap_or_else(|| json!("started")),
-                    }))),
-                    RemoteTurnStartResult::Dispatched {
-                        session,
-                        run_id,
-                        request_id: ledger_key,
-                        fut,
-                    } => {
-                        let this = self.clone();
-                        let envelope_request_id = request.request_id.clone();
-                        let from_device_id = request.from_device_id.clone();
-                        let op = request.op.clone();
-                        let subject = subject.to_owned();
-                        self.runtime.spawn(async move {
-                            match fut.await {
-                                Ok(Reply::Engine(raw)) => {
-                                    let (outcome_val, _) = extract_outcome(&raw);
-                                    this.complete_remote_turn_ledger(
-                                        &ledger_key,
-                                        outcome_val.clone(),
-                                    );
-                                    this.record_audit(
-                                        &from_device_id,
-                                        &op,
-                                        &subject,
-                                        "allowed",
-                                        "",
-                                    );
-                                    this.reply_ok(
-                                        &envelope_request_id,
-                                        json!({
-                                            "accepted": true,
-                                            "session": session,
-                                            "run_id": run_id,
-                                            "request_id": ledger_key,
-                                            "outcome": outcome_val,
-                                        }),
-                                    );
-                                }
-                                Ok(_) => {
-                                    let outcome_val = json!("started");
-                                    this.complete_remote_turn_ledger(
-                                        &ledger_key,
-                                        outcome_val.clone(),
-                                    );
-                                    this.record_audit(
-                                        &from_device_id,
-                                        &op,
-                                        &subject,
-                                        "allowed",
-                                        "",
-                                    );
-                                    this.reply_ok(
-                                        &envelope_request_id,
-                                        json!({
-                                            "accepted": true,
-                                            "session": session,
-                                            "run_id": run_id,
-                                            "request_id": ledger_key,
-                                            "outcome": outcome_val,
-                                        }),
-                                    );
-                                }
-                                Err(err) => {
-                                    this.rollback_remote_turn_ledger(&ledger_key);
-                                    this.record_audit(
-                                        &from_device_id,
-                                        &op,
-                                        &subject,
-                                        "refused",
-                                        "failed",
-                                    );
-                                    this.reply_error(
-                                        &envelope_request_id,
-                                        "failed",
-                                        &err.to_string(),
-                                    );
-                                }
+                let this = self.clone();
+                let envelope_request_id = request.request_id.clone();
+                let from_device_id = request.from_device_id.clone();
+                let op = request.op.clone();
+                let subject = subject.to_owned();
+                self.runtime.spawn(async move {
+                    let audit = |result: &str, code: &str| {
+                        this.record_audit(&from_device_id, &op, &subject, result, code);
+                    };
+                    let answered = |session: String, run_id: String, request_id: String, outcome: Value| {
+                        audit("allowed", "");
+                        this.reply_ok(
+                            &envelope_request_id,
+                            json!({
+                                "accepted": true,
+                                "session": session,
+                                "run_id": run_id,
+                                "request_id": request_id,
+                                "outcome": outcome,
+                            }),
+                        );
+                    };
+                    match this.start_bot_turn(params).await {
+                        Err((code, message)) => {
+                            audit("refused", code);
+                            this.reply_error(&envelope_request_id, code, &message);
+                        }
+                        Ok(RemoteTurnStartResult::Replayed(entry)) => answered(
+                            entry.session,
+                            entry.run_id,
+                            entry.request_id,
+                            entry.outcome.unwrap_or_else(|| json!("started")),
+                        ),
+                        Ok(RemoteTurnStartResult::Dispatched {
+                            session,
+                            run_id,
+                            request_id,
+                            fut,
+                        }) => match fut.await {
+                            Ok(reply) => {
+                                let outcome = match reply {
+                                    Reply::Engine(raw) => extract_outcome(&raw).0,
+                                    _ => json!("started"),
+                                };
+                                this.complete_remote_turn_ledger(&request_id, outcome.clone());
+                                answered(session, run_id, request_id, outcome);
                             }
-                        });
-                        Ok(DispatchOutcome::Async)
+                            Err(error) => {
+                                this.rollback_remote_turn_ledger(&request_id);
+                                audit("refused", "failed");
+                                this.reply_error(&envelope_request_id, "failed", &error.to_string());
+                            }
+                        },
                     }
-                }
+                });
+                Ok(DispatchOutcome::Async)
             }
             "remote.turn.answer" => {
                 let session = str_arg(args, "session")?.to_owned();
@@ -1756,23 +1875,14 @@ impl RemoteControl {
                     .map_err(|err| ("failed", err))?;
                 Ok(DispatchOutcome::Now(json!({ "deleted": deleted })))
             }
-            "bot.schedule.evaluate" => {
-                let bot_id = args
-                    .get("bot_id")
-                    .and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty());
-                let from_ms = args.get("from_ms").and_then(Value::as_u64);
-                let now_val = args
-                    .get("now_ms")
-                    .and_then(Value::as_u64)
-                    .unwrap_or_else(crate::bot_worker::now_ms);
-                let roots = self.authorized_roots();
-                let outcomes = self
+            "bot.schedule.run" => {
+                let due = self
                     .bot_worker
-                    .evaluate_due_schedules(bot_id, from_ms, now_val, &roots)
-                    .map_err(|err| ("failed", err))?;
-                Ok(DispatchOutcome::Now(json!({ "outcomes": outcomes })))
+                    .take_run_now(str_arg(args, "schedule_id")?)
+                    .map_err(|err| ("not_found", err))?;
+                let run = json!({ "run": due.run });
+                self.run_scheduled(due);
+                Ok(DispatchOutcome::Now(run))
             }
             _ => Err(("unsupported", format!("Operation {op} is not supported."))),
         }
@@ -2621,6 +2731,76 @@ mod tests {
         assert_eq!(ev5["seq"], 5);
         assert_eq!(ev5["data"]["event"], "engine.closed");
         assert_eq!(ev5["data"]["session"], "sess-1");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_schedule_runs_its_bot_and_keeps_the_answer_with_misty_closed() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::Duration;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("work");
+        std::fs::create_dir_all(&folder).unwrap();
+        let folder = std::fs::canonicalize(&folder).unwrap();
+        let cli = dir.path().join("fake-claude");
+        std::fs::write(
+            &cli,
+            r#"#!/bin/sh
+read line
+printf '%s' "$line" > "$PWD/heard.json"
+echo '{"type":"system","subtype":"init","session_id":"s","model":"haiku","tools":[],"mcp_servers":[]}'
+echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"The build is green."}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"result":"The build is green.","session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
+cat > /dev/null
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let environment = dir.path().join("environment.toml");
+        std::fs::write(
+            &environment,
+            format!(
+                "schema = 1\n[device]\nid = \"d\"\nname = \"Test\"\nkind = \"remote\"\n[sandbox]\napproval_policy = \"accept_edits\"\nallowed_folders = [{:?}]\n",
+                folder.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, _settings, _clients, _rx) = harness(dir.path(), &runtime);
+        remote.set_environment_path(Some(environment));
+        remote.set_binary_override(Some(cli));
+        remote
+            .providers
+            .set_test_statuses(vec![protocol::HostProviderStatus {
+                id: "claude".into(),
+                installed: true,
+                version: Some("1.0.0".into()),
+                auth_state: protocol::AuthState::SignedIn,
+                checked_at_ms: now_ms(),
+                setup_hint: None,
+            }]);
+        let schedule = serde_json::from_value(json!({
+            "id": "sched_1", "bot_id": "bot_1", "name": "Build", "prompt": "Check the build",
+            "cron": "0 9 * * *", "timezone": "UTC",
+            "setup": { "session_id": "sess_1", "provider": "claude", "location": folder },
+        }))
+        .unwrap();
+        remote.bot_worker.upsert_schedule(schedule).unwrap();
+        let due = remote.bot_worker.take_run_now("sched_1").unwrap();
+        remote.run_scheduled(due);
+        let began = std::time::Instant::now();
+        let run = loop {
+            let run = remote.bot_worker.snapshot(None)["scheduled_runs"][0].clone();
+            if run["outcome"] != "running" {
+                break run;
+            }
+            assert!(began.elapsed() < Duration::from_secs(20), "the run never ended");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        assert_eq!(run["outcome"], "completed", "{run}");
+        assert_eq!(run["reply"], "The build is green.");
+        let heard = std::fs::read_to_string(folder.join("heard.json")).unwrap();
+        assert!(heard.contains("Check the build"), "{heard}");
     }
 
     #[cfg(unix)]

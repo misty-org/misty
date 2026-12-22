@@ -1,33 +1,75 @@
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 
-export interface ChannelMemoryFile {
+export interface OwnerMemoryItem {
   id: string;
-  space_id: string;
-  channel_id: string;
-  owner_handle: string;
-  name: string;
-  path: string;
-  content: string;
-  updated_by: string;
-  updated_by_name: string;
-  updated_by_agent: string;
-  version: number;
+  server_id: string;
+  owner_user_id: string;
+  title: string;
+  body: string;
+  visibility: "private";
+  source_ref: string;
+  revision: number;
+  superseded_by?: string;
+  expires_at?: string;
+  deleted_at?: string;
+  created_at: string;
   updated_at: string;
 }
 
-export interface PutChannelMemoryBody {
-  owner_handle: string;
-  name: string;
-  content: string;
-  agent_name?: string;
-  expected_version?: number;
+export interface CreatePrivateMemoryInput {
+  id?: string;
+  title: string;
+  body: string;
+  source_ref?: string;
+  expires_at?: string;
 }
 
-const memoryPath = (spaceId: string, channelId: string) =>
-  `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(channelId)}/memory`;
+export interface UpdatePrivateMemoryInput {
+  title?: string;
+  body?: string;
+  superseded_by?: string;
+  expires_at?: string;
+  clear_expires_at?: boolean;
+  expected_revision?: number;
+}
 
-async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export interface SpaceMemoryPublication {
+  id: string;
+  server_id: string;
+  space_id: string;
+  published_by: string;
+  published_by_name?: string;
+  title: string;
+  body: string;
+  source_ref: string;
+  revision: number;
+  superseded_by?: string;
+  expires_at?: string;
+  withdrawn_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublishSpaceMemoryInput {
+  id?: string;
+  title: string;
+  body: string;
+  source_ref?: string;
+  expires_at?: string;
+}
+
+export interface CorrectSpaceMemoryInput {
+  title?: string;
+  body?: string;
+  source_ref?: string;
+  expires_at?: string;
+  clear_expires_at?: boolean;
+  supersede?: boolean;
+  expected_revision?: number;
+}
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const headers = new Headers(await readDeviceHeaders());
   return spacesGateway.get().spaceRequest<T>(path, {
     method,
@@ -36,31 +78,73 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   });
 }
 
+function buildQuery(params?: Record<string, string | number | boolean | undefined>): string {
+  if (!params) return "";
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === "" || value === false) continue;
+    query.set(key, String(value));
+  }
+  const encoded = query.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+function spacePublicationsPath(spaceId: string, pubId?: string): string {
+  const base = `/spaces/${encodeURIComponent(spaceId)}/memory-publications`;
+  return pubId ? `${base}/${encodeURIComponent(pubId)}` : base;
+}
+
 export const memoryAPI = {
-  list: async (spaceId: string, channelId: string): Promise<ChannelMemoryFile[]> => {
-    const res = await call<{ files?: ChannelMemoryFile[] }>(memoryPath(spaceId, channelId));
-    return res.files ?? [];
+  // Owner private memory (/v1/me/memory)
+  listPrivateMemory: async (params?: {
+    source_ref?: string;
+    include_deleted?: boolean;
+    include_superseded?: boolean;
+    include_expired?: boolean;
+  }): Promise<OwnerMemoryItem[]> => {
+    const res = await request<{ items?: OwnerMemoryItem[] }>(`/me/memory${buildQuery(params)}`);
+    return res.items ?? [];
   },
-  put: async (
+  createPrivateMemory: (input: CreatePrivateMemoryInput): Promise<OwnerMemoryItem> =>
+    request<OwnerMemoryItem>("/me/memory", "POST", input),
+  updatePrivateMemory: (
+    memoryId: string,
+    input: UpdatePrivateMemoryInput,
+  ): Promise<OwnerMemoryItem> =>
+    request<OwnerMemoryItem>(`/me/memory/${encodeURIComponent(memoryId)}`, "PATCH", input),
+  deletePrivateMemory: (memoryId: string): Promise<OwnerMemoryItem> =>
+    request<OwnerMemoryItem>(`/me/memory/${encodeURIComponent(memoryId)}`, "DELETE"),
+
+  // Space memory publications (/v1/spaces/{spaceID}/memory-publications)
+  listSpacePublications: async (
     spaceId: string,
-    channelId: string,
-    body: PutChannelMemoryBody,
-  ): Promise<ChannelMemoryFile> => {
-    const res = await call<{ file: ChannelMemoryFile }>(
-      memoryPath(spaceId, channelId),
-      "PUT",
-      body,
+    params?: {
+      q?: string;
+      include_withdrawn?: boolean;
+      include_superseded?: boolean;
+      include_expired?: boolean;
+      limit?: number;
+    },
+  ): Promise<SpaceMemoryPublication[]> => {
+    const res = await request<{ publications?: SpaceMemoryPublication[] }>(
+      `${spacePublicationsPath(spaceId)}${buildQuery(params)}`,
     );
-    return res.file;
+    return res.publications ?? [];
   },
-  remove: async (
+  publishSpaceMemory: (
     spaceId: string,
-    channelId: string,
-    ownerHandle: string,
-    name: string,
-  ): Promise<void> => {
-    const query = new URLSearchParams({ name });
-    if (ownerHandle) query.set("owner", ownerHandle);
-    await call<void>(`${memoryPath(spaceId, channelId)}?${query.toString()}`, "DELETE");
-  },
+    input: PublishSpaceMemoryInput,
+  ): Promise<SpaceMemoryPublication> =>
+    request<SpaceMemoryPublication>(spacePublicationsPath(spaceId), "POST", input),
+  correctSpaceMemory: (
+    spaceId: string,
+    pubId: string,
+    input: CorrectSpaceMemoryInput,
+  ): Promise<SpaceMemoryPublication> =>
+    request<SpaceMemoryPublication>(spacePublicationsPath(spaceId, pubId), "PATCH", {
+      supersede: true,
+      ...input,
+    }),
+  withdrawSpaceMemory: (spaceId: string, pubId: string): Promise<SpaceMemoryPublication> =>
+    request<SpaceMemoryPublication>(spacePublicationsPath(spaceId, pubId), "DELETE"),
 };

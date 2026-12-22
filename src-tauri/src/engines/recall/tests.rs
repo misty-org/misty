@@ -111,8 +111,8 @@ fn queries_become_quoted_trigram_alternatives() {
 #[test]
 fn search_needs_an_agent_chat() {
     let (_dir, store) = store();
-    assert!(search(&store, "", "a", "codex", None, None, "x", 0).is_err());
-    assert!(search(&store, "acc", "", "codex", None, None, "x", 0).is_err());
+    assert!(search(&store, "", "a", "codex", None, "x", 0).is_err());
+    assert!(search(&store, "acc", "", "codex", None, "x", 0).is_err());
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn search_finds_this_agents_chat_with_typos_and_says_who_said_it() {
         "deployment for another agent",
     );
 
-    let found = search(&store, "acc", "agent-1", "none", None, None, "deploymnt", 0).unwrap();
+    let found = search(&store, "acc", "agent-1", "none", None, "deploymnt", 0).unwrap();
     assert!(found.starts_with("[chat, you, 2026-11-02] Remember the deployment"));
     assert!(!found.contains("another agent"));
 
@@ -154,14 +154,13 @@ fn search_finds_this_agents_chat_with_typos_and_says_who_said_it() {
         "agent-1",
         "none",
         None,
-        None,
         "staging keys",
         0,
     )
     .unwrap();
     assert!(mine.contains("[chat, me, 2026-11-03]"));
 
-    let nothing = search(&store, "acc", "agent-1", "none", None, None, "zz", 0).unwrap();
+    let nothing = search(&store, "acc", "agent-1", "none", None, "zz", 0).unwrap();
     assert_eq!(nothing, "Nothing in your memory matches that.");
 }
 
@@ -192,7 +191,6 @@ fn notes_rank_above_chat_and_the_limit_is_kept() {
         "a",
         "none",
         Some(&folder),
-        None,
         "release checklist",
         3,
     )
@@ -201,42 +199,10 @@ fn notes_rank_above_chat_and_the_limit_is_kept() {
     assert_eq!(hits.len(), 3);
     assert!(hits[0].starts_with("[note: project instructions · project/AGENTS.md]"));
 
-    let many = search(&store, "acc", "a", "none", None, None, "release", 50).unwrap();
+    let many = search(&store, "acc", "a", "none", None, "release", 50).unwrap();
     assert_eq!(many.split("\n\n").count(), 9);
-    let default = search(&store, "acc", "a", "none", None, None, "release", 0).unwrap();
+    let default = search(&store, "acc", "a", "none", None, "release", 0).unwrap();
     assert_eq!(default.split("\n\n").count(), MAX_HITS);
-}
-
-#[test]
-fn search_includes_the_agents_channel_memory() {
-    let _home = Home::new();
-    let (_dir, store) = store();
-    store
-        .connect()
-        .unwrap()
-        .execute(
-            "INSERT INTO agent_memory_recall (text, title, space_id, agent_id, file, stamp)
-             VALUES ('Deploys go out on tuesdays', 'Deploy days', 'space-1/chan-1', 'a', 'ana/deploy.md', '1')",
-            [],
-        )
-        .unwrap();
-    let found = search(
-        &store,
-        "acc",
-        "a",
-        "none",
-        None,
-        Some("space-1/chan-1"),
-        "tuesdays",
-        0,
-    )
-    .unwrap();
-    assert_eq!(
-        found,
-        "[note: Channel memory · Deploy days] Deploys go out on tuesdays"
-    );
-    let elsewhere = search(&store, "acc", "a", "none", None, Some(""), "tuesdays", 0).unwrap();
-    assert_eq!(elsewhere, "Nothing in your memory matches that.");
 }
 
 #[test]
@@ -248,7 +214,7 @@ fn unreadable_memory_is_reported_after_the_hits() {
         &"x".repeat(MAX_NOTE_BYTES as usize + 1),
     );
     said(&store, "acc", "a", "user", "2026-11-01", "hello there");
-    let found = search(&store, "acc", "a", "claude", None, None, "hello", 0).unwrap();
+    let found = search(&store, "acc", "a", "claude", None, "hello", 0).unwrap();
     assert_eq!(
         found,
         "[chat, you, 2026-11-01] hello there\n\nCouldn't read Claude Code's memory."

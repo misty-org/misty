@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 const STATE_FILE: &str = "bot_controller_state.json";
+const KEPT_RUNS: usize = 100;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -72,6 +73,19 @@ pub(crate) struct DurableBotDelegation {
     pub updated_at_ms: u64,
 }
 
+/// What a schedule needs to start its Bot while Misty is closed everywhere.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct BotRunSetup {
+    pub session_id: String,
+    pub provider: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct DurableBotSchedule {
     pub id: String,
@@ -86,19 +100,13 @@ pub(crate) struct DurableBotSchedule {
     pub missed_run_policy: String,
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_device_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_workspace_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub effect_marker_file: Option<String>,
+    pub setup: Option<BotRunSetup>,
+    /// Times up to here were already looked at.
     #[serde(default)]
-    pub completed_occurrence_ids: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub in_flight_occurrence_id: Option<String>,
+    pub checked_until_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_run_at_ms: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_occurrence_id: Option<String>,
+    /// running | completed | failed | canceled
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_outcome: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -107,16 +115,32 @@ pub(crate) struct DurableBotSchedule {
     pub updated_at_ms: u64,
 }
 
+/// One run a schedule started, kept so the Bot's thread can show it later.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ScheduleEffectRecord {
+pub(crate) struct ScheduledRun {
     pub occurrence_id: String,
     pub schedule_id: String,
     pub bot_id: String,
+    pub run_id: String,
     pub due_iso: String,
-    pub executed_at_ms: u64,
+    pub prompt: String,
+    /// running | completed | failed | canceled
     pub outcome: String,
+    #[serde(default)]
+    pub reply: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    pub started_at_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at_ms: Option<u64>,
+}
+
+/// A run to start now.
+#[derive(Debug, Clone)]
+pub(crate) struct DueRun {
+    pub run: ScheduledRun,
+    pub setup: BotRunSetup,
+    pub retry_limit: u32,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -130,9 +154,7 @@ struct PersistedBotWorkerState {
     #[serde(default)]
     answered_approvals: HashSet<String>,
     #[serde(default)]
-    schedule_effects: Vec<ScheduleEffectRecord>,
-    #[serde(default)]
-    last_evaluated_ms: u64,
+    scheduled_runs: Vec<ScheduledRun>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -183,11 +205,7 @@ pub(crate) struct UpsertScheduleArgs {
     #[serde(default = "default_true")]
     pub enabled: bool,
     #[serde(default)]
-    pub target_device_id: Option<String>,
-    #[serde(default)]
-    pub target_workspace_id: Option<String>,
-    #[serde(default)]
-    pub effect_marker_file: Option<String>,
+    pub setup: Option<BotRunSetup>,
 }
 
 fn default_utc() -> String {
@@ -196,16 +214,6 @@ fn default_utc() -> String {
 
 fn default_run_once() -> String {
     "run_once".to_owned()
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct ScheduleEvaluationOutcome {
-    pub schedule_id: String,
-    pub occurrence_id: String,
-    pub due_iso: String,
-    pub executed: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub skipped_reason: Option<String>,
 }
 
 pub(crate) struct BotWorker {
@@ -236,17 +244,17 @@ impl BotWorker {
                     reconciled = true;
                 }
             }
-            for schedule in loaded.schedules.values_mut() {
-                if let Some(in_flight) = schedule.in_flight_occurrence_id.take() {
-                    if !schedule.completed_occurrence_ids.contains(&in_flight) {
-                        schedule.last_outcome = Some("needs_review".to_owned());
-                        schedule.last_error = Some(format!(
-                            "Reconcile interrupted occurrence {in_flight} after host restart."
-                        ));
-                    }
-                    schedule.updated_at_ms = now;
-                    reconciled = true;
+            for index in 0..loaded.scheduled_runs.len() {
+                let run = &mut loaded.scheduled_runs[index];
+                if run.outcome != "running" {
+                    continue;
                 }
+                run.outcome = "failed".to_owned();
+                run.error = Some("This computer's Misty restarted during the run.".to_owned());
+                run.finished_at_ms = Some(now);
+                let run = run.clone();
+                loaded.settle_schedule(&run);
+                reconciled = true;
             }
             if reconciled {
                 let _ = crate::herdr::persist::io::save_json_to_path(&state_path, &loaded);
@@ -284,19 +292,17 @@ impl BotWorker {
             .collect();
         schedules.sort_by(|a, b| b.created_at_ms.cmp(&a.created_at_ms));
 
-        let effects: Vec<ScheduleEffectRecord> = state
-            .schedule_effects
+        let runs: Vec<&ScheduledRun> = state
+            .scheduled_runs
             .iter()
-            .filter(|e| bot_id.is_none_or(|id| e.bot_id == id))
-            .cloned()
+            .filter(|run| bot_id.is_none_or(|id| run.bot_id == id))
             .collect();
 
         json!({
             "delegations": delegations,
             "schedules": schedules,
-            "schedule_effects": effects,
+            "scheduled_runs": runs,
             "reconciled_after_restart": reconciled,
-            "last_evaluated_ms": state.last_evaluated_ms,
         })
     }
 
@@ -419,6 +425,10 @@ impl BotWorker {
             "running" => {
                 record.status = "running".to_owned();
                 record.needs_review = false;
+            }
+            "message" => {
+                record.status = "running".to_owned();
+                record.output = payload["text"].as_str().unwrap_or("").to_owned();
             }
             "text_delta" => {
                 if let Some(delta) = payload
@@ -594,9 +604,7 @@ impl BotWorker {
         if bot_id.is_empty() || name.is_empty() || prompt.is_empty() || cron.is_empty() {
             return Err("Schedule requires bot_id, name, prompt, and cron.".into());
         }
-        if cron.split_whitespace().count() != 5 {
-            return Err("Schedule cron must have exactly 5 fields.".into());
-        }
+        crate::cron::check(cron, args.timezone.trim())?;
         let policy = match args.missed_run_policy.trim() {
             "skip" | "run_once" | "catch_up" => args.missed_run_policy.trim().to_owned(),
             other => {
@@ -626,18 +634,15 @@ impl BotWorker {
             retry_limit: args.retry_limit,
             missed_run_policy: policy,
             enabled: args.enabled,
-            target_device_id: args.target_device_id.filter(|s| !s.trim().is_empty()),
-            target_workspace_id: args.target_workspace_id.filter(|s| !s.trim().is_empty()),
-            effect_marker_file: args.effect_marker_file.filter(|s| !s.trim().is_empty()),
-            completed_occurrence_ids: existing
+            setup: args
+                .setup
+                .or_else(|| existing.as_ref().and_then(|e| e.setup.clone())),
+            // A new time, or turning it back on, never runs what was missed before.
+            checked_until_ms: existing
                 .as_ref()
-                .map(|e| e.completed_occurrence_ids.clone())
-                .unwrap_or_default(),
-            in_flight_occurrence_id: existing
-                .as_ref()
-                .and_then(|e| e.in_flight_occurrence_id.clone()),
+                .filter(|e| e.enabled && e.cron == cron && e.timezone == args.timezone.trim())
+                .map_or(now, |e| e.checked_until_ms),
             last_run_at_ms: existing.as_ref().and_then(|e| e.last_run_at_ms),
-            last_occurrence_id: existing.as_ref().and_then(|e| e.last_occurrence_id.clone()),
             last_outcome: existing.as_ref().and_then(|e| e.last_outcome.clone()),
             last_error: existing.as_ref().and_then(|e| e.last_error.clone()),
             created_at_ms: existing.as_ref().map_or(now, |e| e.created_at_ms),
@@ -657,8 +662,12 @@ impl BotWorker {
         let Some(sched) = state.schedules.get_mut(schedule_id) else {
             return Err(format!("Schedule `{schedule_id}` not found."));
         };
+        let now = now_ms();
+        if enabled && !sched.enabled {
+            sched.checked_until_ms = now;
+        }
         sched.enabled = enabled;
-        sched.updated_at_ms = now_ms();
+        sched.updated_at_ms = now;
         let updated = sched.clone();
         self.persist_locked(&state)?;
         Ok(updated)
@@ -673,307 +682,146 @@ impl BotWorker {
         Ok(existed)
     }
 
-    /// Evaluates due schedule occurrences in `(from_ms, now_ms]` on host C.
-    /// Executes each due occurrence AT MOST ONCE, writing durable state before and after
-    /// the effect, and honoring `enabled == false` immediately.
-    pub(crate) fn evaluate_due_schedules(
-        &self,
-        bot_id: Option<&str>,
-        from_ms_override: Option<u64>,
-        now_ms_val: u64,
-        authorized_roots: &[PathBuf],
-    ) -> Result<Vec<ScheduleEvaluationOutcome>, String> {
-        let mut outcomes = Vec::new();
+    /// Takes every run that is due, recorded as running before it starts, so a
+    /// restart never starts the same one twice.
+    pub(crate) fn take_due_runs(&self, now: u64) -> Vec<DueRun> {
         let mut state = lock(&self.state);
-
-        let schedule_ids: Vec<String> = state
-            .schedules
-            .values()
-            .filter(|s| bot_id.is_none_or(|id| s.bot_id == id))
-            .map(|s| s.id.clone())
-            .collect();
-
-        for sched_id in schedule_ids {
-            let Some(sched_snapshot) = state.schedules.get(&sched_id).cloned() else {
+        let mut taken = Vec::new();
+        for id in state.schedules.keys().cloned().collect::<Vec<_>>() {
+            let Some(schedule) = state.schedules.get_mut(&id).filter(|s| s.enabled) else {
                 continue;
             };
-            if !sched_snapshot.enabled {
-                continue;
+            let mut due = crate::cron::due(
+                &schedule.cron,
+                &schedule.timezone,
+                schedule.checked_until_ms,
+                now,
+            );
+            schedule.checked_until_ms = now;
+            match schedule.missed_run_policy.as_str() {
+                "skip" => due.retain(|at| at / 60_000 == now / 60_000),
+                "run_once" => due = due.pop().into_iter().collect(),
+                _ => {}
             }
-            let from_ms = from_ms_override
-                .or(sched_snapshot.last_run_at_ms)
-                .unwrap_or_else(|| sched_snapshot.created_at_ms.saturating_sub(60_000));
-            let due_isos = compute_due_occurrences(&sched_snapshot, from_ms, now_ms_val);
-
-            for due_iso in due_isos {
-                let occurrence_id = format!("{}:{due_iso}", sched_snapshot.id);
-                let Some(sched) = state.schedules.get_mut(&sched_id) else {
-                    break;
-                };
-                if !sched.enabled {
-                    outcomes.push(ScheduleEvaluationOutcome {
-                        schedule_id: sched_id.clone(),
-                        occurrence_id,
-                        due_iso,
-                        executed: false,
-                        skipped_reason: Some("disabled".to_owned()),
-                    });
-                    break;
-                }
-                if sched.completed_occurrence_ids.contains(&occurrence_id) {
-                    outcomes.push(ScheduleEvaluationOutcome {
-                        schedule_id: sched_id.clone(),
-                        occurrence_id,
-                        due_iso,
-                        executed: false,
-                        skipped_reason: Some("already_completed".to_owned()),
-                    });
-                    continue;
-                }
-
-                // Atomically claim occurrence BEFORE running effect (restart-safe).
-                sched.in_flight_occurrence_id = Some(occurrence_id.clone());
-                sched.last_occurrence_id = Some(occurrence_id.clone());
-                sched.last_outcome = Some("running".to_owned());
-                sched.updated_at_ms = now_ms_val;
-                let effect_file = sched.effect_marker_file.clone();
-                let bot_id_owned = sched.bot_id.clone();
-                self.persist_locked(&state)?;
-
-                // Execute authoritative verifiable side effect if a marker path inside an authorized root is configured.
-                let effect_result: Result<(), String> = if let Some(ref marker_path_str) = effect_file
-                {
-                    write_authorized_effect_marker(
-                        Path::new(marker_path_str),
-                        authorized_roots,
-                        &occurrence_id,
-                        &sched_id,
-                        &due_iso,
-                        now_ms_val,
-                    )
-                } else {
-                    Ok(())
-                };
-
-                let Some(sched) = state.schedules.get_mut(&sched_id) else {
-                    break;
-                };
-                sched.in_flight_occurrence_id = None;
-                sched.last_run_at_ms = Some(now_ms_val);
-                sched.updated_at_ms = now_ms_val;
-                match effect_result {
-                    Ok(()) => {
-                        sched.completed_occurrence_ids.push(occurrence_id.clone());
-                        sched.last_outcome = Some("completed".to_owned());
-                        sched.last_error = None;
-                        state.schedule_effects.push(ScheduleEffectRecord {
-                            occurrence_id: occurrence_id.clone(),
-                            schedule_id: sched_id.clone(),
-                            bot_id: bot_id_owned,
-                            due_iso: due_iso.clone(),
-                            executed_at_ms: now_ms_val,
-                            outcome: "completed".to_owned(),
-                            error: None,
-                        });
-                        outcomes.push(ScheduleEvaluationOutcome {
-                            schedule_id: sched_id.clone(),
-                            occurrence_id,
-                            due_iso,
-                            executed: true,
-                            skipped_reason: None,
-                        });
-                    }
-                    Err(err) => {
-                        sched.last_outcome = Some("failed".to_owned());
-                        sched.last_error = Some(err.clone());
-                        state.schedule_effects.push(ScheduleEffectRecord {
-                            occurrence_id: occurrence_id.clone(),
-                            schedule_id: sched_id.clone(),
-                            bot_id: bot_id_owned,
-                            due_iso: due_iso.clone(),
-                            executed_at_ms: now_ms_val,
-                            outcome: "failed".to_owned(),
-                            error: Some(err.clone()),
-                        });
-                        outcomes.push(ScheduleEvaluationOutcome {
-                            schedule_id: sched_id.clone(),
-                            occurrence_id,
-                            due_iso,
-                            executed: false,
-                            skipped_reason: Some(err),
-                        });
-                    }
-                }
-                self.persist_locked(&state)?;
+            let schedule = schedule.clone();
+            for at in due {
+                taken.extend(state.start_run(&schedule, crate::cron::iso(at), now));
             }
         }
+        if !taken.is_empty() {
+            if let Err(error) = self.persist_locked(&state) {
+                tracing::warn!(%error, "couldn't save a Bot schedule, so its run won't start");
+                for due in &taken {
+                    state.finish_run(&due.run.occurrence_id, "failed", String::new(), Some(error.clone()));
+                }
+                return Vec::new();
+            }
+        }
+        taken
+    }
 
-        state.last_evaluated_ms = now_ms_val;
+    /// Runs a schedule now, whatever its time and even while it is paused.
+    pub(crate) fn take_run_now(&self, schedule_id: &str) -> Result<DueRun, String> {
+        let mut state = lock(&self.state);
+        let schedule = state
+            .schedules
+            .get(schedule_id)
+            .cloned()
+            .ok_or_else(|| format!("Schedule `{schedule_id}` not found."))?;
+        let now = now_ms();
+        let due = state
+            .start_run(&schedule, crate::cron::iso(now), now)
+            .ok_or("Open this Bot in Misty once, so its computer knows how to start it.")?;
         self.persist_locked(&state)?;
-        Ok(outcomes)
+        Ok(due)
     }
-}
 
-fn write_authorized_effect_marker(
-    path: &Path,
-    authorized_roots: &[PathBuf],
-    occurrence_id: &str,
-    schedule_id: &str,
-    due_iso: &str,
-    executed_at_ms: u64,
-) -> Result<(), String> {
-    if !path.is_absolute() {
-        return Err("effect_marker_file must be an absolute path.".into());
-    }
-    let parent = path
-        .parent()
-        .ok_or("effect_marker_file has no parent directory.")?;
-    let canonical_parent =
-        std::fs::canonicalize(parent).map_err(|e| format!("Invalid effect marker parent: {e}"))?;
-    let allowed = authorized_roots.iter().any(|root| {
-        std::fs::canonicalize(root)
-            .map(|r| canonical_parent.starts_with(r))
-            .unwrap_or(false)
-    });
-    if !allowed {
-        return Err("effect_marker_file is outside this host's authorized folder grants.".into());
-    }
-    let line = json!({
-        "occurrence_id": occurrence_id,
-        "schedule_id": schedule_id,
-        "due_iso": due_iso,
-        "executed_at_ms": executed_at_ms,
-    })
-    .to_string();
-    use std::io::Write as _;
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(|e| format!("Failed to open effect marker file: {e}"))?;
-    writeln!(file, "{line}").map_err(|e| format!("Failed to write effect marker: {e}"))?;
-    file.sync_all()
-        .map_err(|e| format!("Failed to sync effect marker: {e}"))
-}
-
-// --- Zero-dependency UTC 5-field cron evaluator ---
-
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    // Howard Hinnant's algorithm: days since 1970-01-01 -> (year, month 1..=12, day 1..=31)
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = (yoe as i64) + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
-    let year = y + i64::from(m <= 2);
-    (year, m, d)
-}
-
-fn utc_parts_from_ms(ms: u64) -> (i64, u32, u32, u32, u32, u32) {
-    let total_secs = (ms / 1000) as i64;
-    let days = total_secs.div_euclid(86_400);
-    let secs_of_day = total_secs.rem_euclid(86_400) as u32;
-    let hour = secs_of_day / 3600;
-    let minute = (secs_of_day % 3600) / 60;
-    let (year, month, day) = civil_from_days(days);
-    // 1970-01-01 was Thursday (4) where Sunday = 0.
-    let dow = (days + 4).rem_euclid(7) as u32;
-    (year, month, day, hour, minute, dow)
-}
-
-fn format_utc_minute_iso(ms: u64) -> String {
-    let (year, month, day, hour, minute, _) = utc_parts_from_ms(ms);
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:00.000Z")
-}
-
-fn match_cron_field(expr: &str, value: u32, min: u32, max: u32) -> bool {
-    let trimmed = expr.trim();
-    if trimmed == "*" {
-        return true;
-    }
-    for part in trimmed.split(',') {
-        let token = part.trim();
-        if token.is_empty() {
-            continue;
+    pub(crate) fn finish_scheduled_run(
+        &self,
+        occurrence_id: &str,
+        outcome: &str,
+        reply: String,
+        error: Option<String>,
+    ) {
+        let mut state = lock(&self.state);
+        state.finish_run(occurrence_id, outcome, reply, error);
+        if let Err(error) = self.persist_locked(&state) {
+            tracing::warn!(%error, "couldn't save how a Bot's scheduled run ended");
         }
-        if let Some(step_str) = token.strip_prefix("*/") {
-            if let Ok(step) = step_str.parse::<u32>() {
-                if step > 0 && (value - min) % step == 0 {
-                    return true;
-                }
+    }
+}
+
+impl PersistedBotWorkerState {
+    fn start_run(
+        &mut self,
+        schedule: &DurableBotSchedule,
+        due_iso: String,
+        now: u64,
+    ) -> Option<DueRun> {
+        let occurrence_id = format!("{}:{due_iso}", schedule.id);
+        let run = ScheduledRun {
+            run_id: crate::remote_control::random_id("brun_"),
+            occurrence_id,
+            schedule_id: schedule.id.clone(),
+            bot_id: schedule.bot_id.clone(),
+            due_iso,
+            prompt: schedule.prompt.clone(),
+            outcome: "running".to_owned(),
+            reply: String::new(),
+            error: None,
+            started_at_ms: now,
+            finished_at_ms: None,
+        };
+        let Some(setup) = schedule.setup.clone() else {
+            if let Some(kept) = self.schedules.get_mut(&schedule.id) {
+                kept.last_outcome = Some("failed".to_owned());
+                kept.last_error = Some(
+                    "Open this Bot in Misty once, so its computer knows how to start it.".to_owned(),
+                );
             }
-            continue;
-        }
-        if let Some((start_str, end_str)) = token.split_once('-') {
-            if let (Ok(start), Ok(end)) = (start_str.parse::<u32>(), end_str.parse::<u32>()) {
-                if value >= start.max(min) && value <= end.min(max) {
-                    return true;
-                }
-            }
-            continue;
-        }
-        if let Ok(exact) = token.parse::<u32>() {
-            if exact == value {
-                return true;
-            }
-        }
+            return None;
+        };
+        self.settle_schedule(&run);
+        self.scheduled_runs.push(run.clone());
+        let extra = self.scheduled_runs.len().saturating_sub(KEPT_RUNS);
+        self.scheduled_runs.drain(..extra);
+        Some(DueRun {
+            run,
+            setup,
+            retry_limit: schedule.retry_limit,
+        })
     }
-    false
-}
 
-fn matches_five_field_cron(cron: &str, ms: u64) -> bool {
-    let fields: Vec<&str> = cron.split_whitespace().collect();
-    if fields.len() != 5 {
-        return false;
+    fn finish_run(
+        &mut self,
+        occurrence_id: &str,
+        outcome: &str,
+        reply: String,
+        error: Option<String>,
+    ) {
+        let Some(run) = self
+            .scheduled_runs
+            .iter_mut()
+            .rev()
+            .find(|run| run.occurrence_id == occurrence_id)
+        else {
+            return;
+        };
+        run.outcome = outcome.to_owned();
+        run.reply = reply;
+        run.error = error;
+        run.finished_at_ms = Some(now_ms());
+        let run = run.clone();
+        self.settle_schedule(&run);
     }
-    let (_, month, day, hour, minute, dow) = utc_parts_from_ms(ms);
-    match_cron_field(fields[0], minute, 0, 59)
-        && match_cron_field(fields[1], hour, 0, 23)
-        && match_cron_field(fields[2], day, 1, 31)
-        && match_cron_field(fields[3], month, 1, 12)
-        && match_cron_field(fields[4], dow, 0, 6)
-}
 
-pub(crate) fn compute_due_occurrences(
-    schedule: &DurableBotSchedule,
-    from_ms: u64,
-    now_ms_val: u64,
-) -> Vec<String> {
-    if !schedule.enabled || now_ms_val <= from_ms {
-        return Vec::new();
-    }
-    let start_minute = (from_ms / 60_000) * 60_000 + 60_000;
-    let end_minute = (now_ms_val / 60_000) * 60_000;
-    if start_minute > end_minute {
-        return Vec::new();
-    }
-    let clamped_start = start_minute.max(end_minute.saturating_sub(1440 * 60_000));
-    let mut due = Vec::new();
-    let mut t = clamped_start;
-    while t <= end_minute {
-        if matches_five_field_cron(&schedule.cron, t) {
-            due.push(format_utc_minute_iso(t));
+    fn settle_schedule(&mut self, run: &ScheduledRun) {
+        if let Some(schedule) = self.schedules.get_mut(&run.schedule_id) {
+            schedule.last_run_at_ms = Some(run.started_at_ms);
+            schedule.last_outcome = Some(run.outcome.clone());
+            schedule.last_error.clone_from(&run.error);
+            schedule.updated_at_ms = run.finished_at_ms.unwrap_or(run.started_at_ms);
         }
-        t = t.saturating_add(60_000);
-    }
-    if due.is_empty() {
-        return due;
-    }
-    match schedule.missed_run_policy.as_str() {
-        "skip" => {
-            let current = format_utc_minute_iso(end_minute);
-            if due.contains(&current) {
-                vec![current]
-            } else {
-                Vec::new()
-            }
-        }
-        "run_once" => vec![due.last().cloned().unwrap()],
-        _ => due,
     }
 }
 
@@ -981,80 +829,66 @@ pub(crate) fn compute_due_occurrences(
 mod tests {
     use super::*;
 
+    fn every_minute(worker: &BotWorker) -> DurableBotSchedule {
+        worker
+            .upsert_schedule(UpsertScheduleArgs {
+                id: Some("sched_1".into()),
+                bot_id: "bot_1".into(),
+                name: "Minute check".into(),
+                prompt: "Check the build".into(),
+                cron: "* * * * *".into(),
+                timezone: "UTC".into(),
+                retry_limit: 1,
+                missed_run_policy: "run_once".into(),
+                enabled: true,
+                setup: Some(BotRunSetup {
+                    session_id: "sess_1".into(),
+                    provider: "claude".into(),
+                    model: None,
+                    location: None,
+                    instructions: None,
+                }),
+            })
+            .unwrap()
+    }
+
     #[test]
-    fn durable_worker_restarts_across_due_occurrence_executes_once_and_stops_on_disable() {
+    fn a_due_run_starts_once_across_restarts_and_never_while_paused() {
         let dir = tempfile::tempdir().unwrap();
-        let effect_dir = tempfile::tempdir().unwrap();
-        let marker_file = effect_dir.path().join("schedule_effects.jsonl");
-        let roots = vec![effect_dir.path().to_path_buf()];
+        let made = every_minute(&BotWorker::new(dir.path())).checked_until_ms;
 
-        // 2026-12-21T12:00:00.000Z in ms
-        let t0: u64 = 1_797_854_400_000;
-        let t_due: u64 = t0 + 60_000; // 12:01:00Z
-        let t_next: u64 = t0 + 120_000; // 12:02:00Z
+        // The host was off when several runs came due: it catches up with one.
+        let worker = BotWorker::new(dir.path());
+        assert!(worker.take_due_runs(made).is_empty());
+        let due = worker.take_due_runs(made + 5 * 60_000);
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].run.prompt, "Check the build");
+        assert_eq!(due[0].setup.session_id, "sess_1");
 
-        {
-            let worker = BotWorker::new(dir.path());
-            let sched = worker
-                .upsert_schedule(UpsertScheduleArgs {
-                    id: Some("sched_harbor_check".into()),
-                    bot_id: "bot_harbor".into(),
-                    name: "Minute Check".into(),
-                    prompt: "Check Orbit A and B".into(),
-                    cron: "* * * * *".into(),
-                    timezone: "UTC".into(),
-                    retry_limit: 1,
-                    missed_run_policy: "run_once".into(),
-                    enabled: true,
-                    target_device_id: Some("dev_c".into()),
-                    target_workspace_id: Some("ws_orbit_a".into()),
-                    effect_marker_file: Some(marker_file.to_string_lossy().into_owned()),
-                })
-                .unwrap();
-            assert!(sched.enabled);
-        }
+        // It restarts during the run: the run is marked failed and doesn't start again.
+        let restarted = BotWorker::new(dir.path());
+        assert!(restarted.take_due_runs(made + 5 * 60_000).is_empty());
+        let state = restarted.snapshot(Some("bot_1"));
+        assert_eq!(state["scheduled_runs"][0]["outcome"], "failed");
+        assert_eq!(state["schedules"][0]["last_outcome"], "failed");
 
-        // Simulate restarting host C across the due time with all viewers closed.
-        {
-            let restarted = BotWorker::new(dir.path());
-            let first = restarted
-                .evaluate_due_schedules(Some("bot_harbor"), Some(t0), t_due, &roots)
-                .unwrap();
-            assert_eq!(first.len(), 1);
-            assert!(first[0].executed);
+        restarted.set_schedule_enabled("sched_1", false).unwrap();
+        assert!(restarted.take_due_runs(made + 9 * 60_000).is_empty());
+    }
 
-            // Re-evaluating the exact same occurrence after another restart does NOT duplicate.
-            let restarted2 = BotWorker::new(dir.path());
-            let second = restarted2
-                .evaluate_due_schedules(Some("bot_harbor"), Some(t0), t_due, &roots)
-                .unwrap();
-            assert_eq!(second.len(), 1);
-            assert!(!second[0].executed);
-            assert_eq!(second[0].skipped_reason.as_deref(), Some("already_completed"));
-
-            // Independent file effect observed exactly once.
-            let lines: Vec<String> = std::fs::read_to_string(&marker_file)
-                .unwrap()
-                .lines()
-                .map(str::to_owned)
-                .collect();
-            assert_eq!(lines.len(), 1);
-
-            // Disable schedule; next minute must produce ZERO subsequent execution.
-            restarted2
-                .set_schedule_enabled("sched_harbor_check", false)
-                .unwrap();
-            let after_disable = restarted2
-                .evaluate_due_schedules(Some("bot_harbor"), Some(t_due), t_next, &roots)
-                .unwrap();
-            assert!(after_disable.is_empty());
-            let lines_after: Vec<String> = std::fs::read_to_string(&marker_file)
-                .unwrap()
-                .lines()
-                .map(str::to_owned)
-                .collect();
-            assert_eq!(lines_after.len(), 1);
-        }
+    #[test]
+    fn how_a_run_ended_is_kept_for_the_bots_thread() {
+        let dir = tempfile::tempdir().unwrap();
+        let worker = BotWorker::new(dir.path());
+        every_minute(&worker);
+        let due = worker.take_run_now("sched_1").unwrap();
+        worker.finish_scheduled_run(&due.run.occurrence_id, "completed", "All green.".into(), None);
+        let state = BotWorker::new(dir.path()).snapshot(Some("bot_1"));
+        assert_eq!(state["scheduled_runs"][0]["reply"], "All green.");
+        assert_eq!(state["scheduled_runs"][0]["run_id"], due.run.run_id);
+        assert_eq!(state["schedules"][0]["last_outcome"], "completed");
+        assert!(worker.snapshot(Some("other"))["scheduled_runs"].as_array().unwrap().is_empty());
+        assert!(worker.take_run_now("missing").is_err());
     }
 
     #[test]

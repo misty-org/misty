@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { apiRequest } from "@/api/client/request";
 import {
   computerDevicesOf,
   useHostsStore,
@@ -13,7 +12,7 @@ import {
   hostBotDelegationDispatch,
   hostBotDelegationEvent,
   hostBotScheduleDelete,
-  hostBotScheduleEvaluate,
+  hostBotScheduleRun,
   hostBotScheduleSetEnabled,
   hostBotScheduleUpsert,
   hostBotStateGet,
@@ -24,37 +23,28 @@ import {
   type ApprovalDecisionValue,
   type HostDurableBotDelegation,
   type HostDurableBotSchedule,
+  type HostScheduledRun,
+  type ScheduledRunOutcome,
   type RequestAnswer,
 } from "@/features/account/devices/host_transport";
-import type {
-  StructuredRunDescriptor,
-  StructuredRunEvent,
-} from "@/features/agents/conversations/view/structured_transcript_adapter";
+import type { StructuredRunDescriptor } from "@/features/agents/conversations/view/structured_transcript_adapter";
 import {
+  useBotsStore,
   useSessionRegistry,
   type AgentSession,
+  type BotRecord,
   type UnifiedSessionStatus,
 } from "@/features/sessions";
+import {
+  botRunEvent,
+  withEvent,
+  withRun,
+  withScheduledRuns,
+  type BotThreadRun,
+  type BotThreadState,
+} from "@/features/sessions/bot_runs";
 
 const STORAGE_KEY = "misty.bot-controller.v1";
-
-export type BotRunLifecycleStatus =
-  "accepted" | "streaming" | "needs_input" | "completed" | "failed" | "canceled";
-
-export interface BotThreadRun {
-  run: StructuredRunDescriptor;
-  requestId: string;
-  events: StructuredRunEvent[];
-  nextSeq: number;
-  status: BotRunLifecycleStatus;
-  persistedTurnSeq?: number;
-}
-
-export interface BotThreadState {
-  botId: string;
-  runs: BotThreadRun[];
-  activeRunId: string | null;
-}
 
 export type BotDelegationStatus =
   "accepted" | "running" | "needs_input" | "completed" | "failed" | "canceled" | "offline_blocked";
@@ -105,16 +95,17 @@ export interface BotScheduleRecord {
   retryLimit: number;
   missedRunPolicy: ScheduleMissedRunPolicy;
   enabled: boolean;
-  targetDeviceId?: string;
-  targetWorkspaceId?: string;
-  completedOccurrenceIds: string[];
   lastRunAt?: number;
-  lastOccurrenceId?: string;
-  lastOutcome?: "completed" | "failed" | "skipped" | "running" | "needs_review";
+  lastOutcome?: ScheduledRunOutcome;
   lastError?: string;
   createdAt: number;
   updatedAt: number;
 }
+
+export type BotScheduleInput = Pick<
+  BotScheduleRecord,
+  "name" | "prompt" | "cron" | "timezone" | "retryLimit" | "missedRunPolicy" | "enabled"
+> & { id?: string };
 
 export interface SyncedWorkspaceRef {
   workspaceId: string;
@@ -182,20 +173,6 @@ export interface DispatchDelegationInput {
   prompt: string;
 }
 
-export interface MappedHostStructuredEvent {
-  kind:
-    | "running"
-    | "text_delta"
-    | "reasoning_delta"
-    | "tool_call"
-    | "approval_request"
-    | "approval_decision"
-    | "completed"
-    | "failed"
-    | "canceled";
-  payload: Record<string, unknown>;
-}
-
 interface PersistedBotControllerSnapshot {
   threadsByBotId: Record<string, BotThreadState>;
   delegationsById: Record<string, BotDelegationRecord>;
@@ -253,61 +230,12 @@ function fromDurableSchedule(
     retryLimit: raw.retry_limit,
     missedRunPolicy: raw.missed_run_policy,
     enabled: raw.enabled,
-    targetDeviceId: raw.target_device_id,
-    targetWorkspaceId: raw.target_workspace_id,
-    completedOccurrenceIds: raw.completed_occurrence_ids ?? [],
     lastRunAt: raw.last_run_at_ms,
-    lastOccurrenceId: raw.last_occurrence_id,
     lastOutcome: raw.last_outcome,
     lastError: raw.last_error,
     createdAt: raw.created_at_ms,
     updatedAt: raw.updated_at_ms,
   };
-}
-
-function mirrorDelegationToServer(record: BotDelegationRecord): void {
-  // Server receives ONLY routing/coordination metadata — never plaintext prompts or output.
-  void apiRequest(`/me/bots/${encodeURIComponent(record.botId)}/delegations`, {
-    method: "PUT",
-    body: JSON.stringify({
-      id: record.delegationId,
-      parent_request_id: record.parentRequestId,
-      child_request_id: record.childRequestId,
-      child_device_id: record.targetDeviceId,
-      child_workspace_id: record.targetWorkspaceId,
-      child_session_id: record.targetSessionId,
-      child_run_id: record.runId,
-      status: record.status,
-      error_code:
-        record.status === "offline_blocked" ? "offline_blocked" : record.error ? "failed" : "",
-      pending_approvals: record.pendingApprovals.map((a) => ({
-        request_id: a.requestId,
-        tool: a.tool,
-        status: a.status,
-        ...(a.decision ? { decision: a.decision } : {}),
-      })),
-      expected_revision: 0,
-    }),
-  }).catch(() => undefined);
-}
-
-import { upsertOwnerBotSchedule } from "@/features/sessions/bot_server_api";
-
-function mirrorWorkflowToServer(record: BotScheduleRecord): void {
-  // Server receives ONLY schedule routing metadata — never plaintext prompt text.
-  void upsertOwnerBotSchedule({
-    botId: record.botId,
-    id: record.id,
-    targetDeviceId: record.targetDeviceId || record.botHostDeviceId || "remote",
-    targetWorkspaceId: record.targetWorkspaceId || `bot:${record.botId}`,
-    name: record.name,
-    scheduleCron: record.cron,
-    timezone: record.timezone,
-    retryLimit: record.retryLimit,
-    missedRunPolicy: record.missedRunPolicy,
-    enabled: record.enabled,
-    expectedRevision: 0,
-  }).catch(() => undefined);
 }
 
 const delegationStreams = new Map<string, HostStreamHandle<HostSubscribeInitial>>();
@@ -365,366 +293,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-/**
- * Converts structured host stream events (`engine.output`, `engine.gate`,
- * `engine.granted`, `engine.closed`) into normalized D03 structured events.
- * Strictly ignores `terminal.*` and other non-structured byte streams.
- */
-export function mapHostStreamEventToStructured(
-  ev: HostStreamEvent,
-  targetSessionId: string,
-  targetRunId: string | undefined,
-  ownerUserId: string,
-): MappedHostStructuredEvent | null {
-  if (
-    ev.event === "terminal.state" ||
-    ev.event === "terminal.closed" ||
-    ev.event === "runs.changed"
-  ) {
-    return null;
-  }
-
-  if (ev.event === "run.interrupted") {
-    if (!targetRunId || ev.run_id !== targetRunId) return null;
-    return { kind: "canceled", payload: { reason: "interrupted" } };
-  }
-
-  if (ev.session !== targetSessionId) {
-    return null;
-  }
-  if (targetRunId && "run_id" in ev && ev.run_id && ev.run_id !== targetRunId) {
-    return null;
-  }
-
-  if (ev.event === "engine.gate") {
-    const gate = asRecord(ev.gate) ?? {};
-    const requestId =
-      asString(ev.request_id) ||
-      asString(gate.request_id) ||
-      asString(gate.approval_id) ||
-      asString(gate.id) ||
-      (ev.ask !== undefined ? `ask_${ev.ask}` : makeId("apr"));
-    const tool = asString(gate.tool) || asString(gate.kind) || "permission";
-    const summary =
-      asString(gate.summary) ||
-      asString(gate.prompt) ||
-      asString(gate.description) ||
-      asString(gate.message) ||
-      `Approve ${tool}`;
-    return {
-      kind: "approval_request",
-      payload: {
-        approval_id: requestId,
-        tool,
-        summary,
-        owner_user_id: ownerUserId,
-      },
-    };
-  }
-
-  if (ev.event === "engine.granted") {
-    const grant = asRecord(ev.grant) ?? {};
-    const requestId =
-      asString(ev.request_id) ||
-      asString(grant.request_id) ||
-      asString(grant.approval_id) ||
-      asString(grant.id);
-    if (!requestId) return null;
-    const decision = asString(grant.decision) || "allow_once";
-    return {
-      kind: "approval_decision",
-      payload: {
-        approval_id: requestId,
-        decision,
-        actor_user_id: asString(grant.actor_user_id) || ownerUserId,
-      },
-    };
-  }
-
-  if (ev.event === "engine.closed") {
-    const reason = (ev.reason ?? "").trim().toLowerCase();
-    if (reason === "completed" || reason === "done" || reason === "ok") {
-      return { kind: "completed", payload: {} };
-    }
-    if (reason === "canceled" || reason === "cancelled" || reason === "stopped") {
-      return { kind: "canceled", payload: {} };
-    }
-    return {
-      kind: "failed",
-      payload: { error: ev.reason || "Remote engine session closed unexpectedly." },
-    };
-  }
-
-  if (ev.event === "engine.output") {
-    const raw = ev.output;
-    if (typeof raw === "string") {
-      return raw ? { kind: "text_delta", payload: { delta: raw } } : null;
-    }
-    const obj = asRecord(raw);
-    if (!obj) return null;
-
-    const eventType = (asString(obj.type) || asString(obj.kind) || "").toLowerCase();
-
-    if (eventType === "item_upserted") {
-      const data = asRecord(obj.data);
-      if (!data) return null;
-      const itemType = asString(data.type);
-      if (itemType === "approval_request") {
-        const answer = asRecord(data.answer);
-        const requestId = asString(data.requestId) || asString(data.id) || makeId("apr");
-        if (!answer) {
-          return {
-            kind: "approval_request",
-            payload: {
-              approval_id: requestId,
-              tool: asString(data.kind) || "permission",
-              summary: asString(data.prompt) || "Approval required",
-              owner_user_id: ownerUserId,
-            },
-          };
-        }
-        return {
-          kind: "approval_decision",
-          payload: {
-            approval_id: requestId,
-            decision: asString(answer.decision) || "allow_once",
-            actor_user_id: asString(answer.byUser) || ownerUserId,
-          },
-        };
-      }
-      if (itemType === "tool") {
-        const status = asString(data.status);
-        if (status === "completed" || status === "failed") {
-          const outObj = asRecord(data.output);
-          return {
-            kind: "tool_call",
-            payload: {
-              item_id: asString(data.id) || makeId("tool"),
-              tool: asString(data.name) || "tool",
-              arguments: data.input ?? null,
-              result: status === "failed" ? undefined : data.output,
-              error: status === "failed" ? asString(outObj?.content) || "Tool failed" : undefined,
-            },
-          };
-        }
-        return null;
-      }
-      if (itemType === "reasoning") {
-        const text = asString(data.text);
-        return text ? { kind: "reasoning_delta", payload: { text } } : null;
-      }
-      if (itemType === "assistant_message") {
-        const text = asString(data.text) || "";
-        if (asString(data.status) === "completed") {
-          return { kind: "completed", payload: { text } };
-        }
-        return text ? { kind: "text_delta", payload: { delta: text } } : null;
-      }
-      return null;
-    }
-
-    if (eventType === "item_delta") {
-      const data = asRecord(obj.data);
-      if (!data) return null;
-      const chunk = asString(data.chunk) || asString(data.delta) || "";
-      if (!chunk) return null;
-      if (asString(data.field) === "reasoning") {
-        return { kind: "reasoning_delta", payload: { delta: chunk } };
-      }
-      return { kind: "text_delta", payload: { delta: chunk } };
-    }
-
-    if (eventType === "running" || eventType === "invocation.started" || eventType === "started") {
-      return {
-        kind: "running",
-        payload: {
-          ...(asString(obj.provider) ? { provider: obj.provider } : {}),
-          ...(asString(obj.model) ? { model: obj.model } : {}),
-        },
-      };
-    }
-
-    if (
-      eventType === "text_delta" ||
-      eventType === "response.delta" ||
-      eventType === "assistant.delta" ||
-      eventType === "delta"
-    ) {
-      const delta = asString(obj.delta) || asString(obj.text) || "";
-      return delta ? { kind: "text_delta", payload: { delta } } : null;
-    }
-
-    if (eventType === "reasoning_delta" || eventType === "reasoning") {
-      const delta = asString(obj.delta) || asString(obj.text) || "";
-      return delta ? { kind: "reasoning_delta", payload: { delta } } : null;
-    }
-
-    if (eventType === "tool_call" || eventType === "tool") {
-      return {
-        kind: "tool_call",
-        payload: {
-          item_id: asString(obj.item_id) || asString(obj.id) || makeId("tool"),
-          tool: asString(obj.tool) || asString(obj.name) || "tool",
-          arguments: obj.arguments ?? obj.input ?? null,
-          result: obj.result ?? obj.output,
-          error: asString(obj.error),
-        },
-      };
-    }
-
-    if (eventType === "approval_request" || eventType === "approval") {
-      const requestId = asString(obj.approval_id) || asString(obj.request_id) || makeId("apr");
-      return {
-        kind: "approval_request",
-        payload: {
-          approval_id: requestId,
-          tool: asString(obj.tool) || "permission",
-          summary:
-            asString(obj.summary) ||
-            asString(obj.description) ||
-            asString(obj.message) ||
-            "Approval required",
-          owner_user_id: ownerUserId,
-        },
-      };
-    }
-
-    if (eventType === "approval_decision") {
-      const requestId = asString(obj.approval_id) || asString(obj.request_id);
-      if (!requestId) return null;
-      return {
-        kind: "approval_decision",
-        payload: {
-          approval_id: requestId,
-          decision: asString(obj.decision) || "allow_once",
-          actor_user_id: asString(obj.actor_user_id) || ownerUserId,
-        },
-      };
-    }
-
-    if (
-      eventType === "completed" ||
-      eventType === "turn.completed" ||
-      eventType === "run.completed" ||
-      eventType === "done"
-    ) {
-      const text = asString(obj.text) || asString(obj.reply) || "";
-      return {
-        kind: "completed",
-        payload: {
-          ...(text ? { text } : {}),
-          ...(asString(obj.message_id) ? { message_id: obj.message_id } : {}),
-        },
-      };
-    }
-
-    if (eventType === "failed" || eventType === "invocation.failed" || eventType === "error") {
-      return {
-        kind: "failed",
-        payload: {
-          error: asString(obj.error) || asString(obj.message) || "Remote agent run failed.",
-        },
-      };
-    }
-
-    if (eventType === "canceled" || eventType === "cancelled" || eventType === "stopped") {
-      return { kind: "canceled", payload: {} };
-    }
-
-    // Fallback: if output carries a text/delta field without a known type.
-    const fallbackDelta = asString(obj.delta) || asString(obj.text);
-    if (fallbackDelta) {
-      return { kind: "text_delta", payload: { delta: fallbackDelta } };
-    }
-  }
-
-  return null;
-}
-
-/**
- * Deterministic occurrence identifier so restarts or reconnects never execute
- * an already-completed scheduled occurrence twice.
- */
-export function buildScheduleOccurrenceId(scheduleId: string, dueIso: string): string {
-  return `${scheduleId}:${dueIso}`;
-}
-
-function matchCronField(expr: string, value: number, min: number, max: number): boolean {
-  const trimmed = expr.trim();
-  if (trimmed === "*") return true;
-  for (const part of trimmed.split(",")) {
-    const token = part.trim();
-    if (!token) continue;
-    if (token.startsWith("*/")) {
-      const step = Number.parseInt(token.slice(2), 10);
-      if (Number.isFinite(step) && step > 0 && (value - min) % step === 0) return true;
-      continue;
-    }
-    if (token.includes("-")) {
-      const [startStr, endStr] = token.split("-");
-      const start = Number.parseInt(startStr ?? "", 10);
-      const end = Number.parseInt(endStr ?? "", 10);
-      if (
-        Number.isFinite(start) &&
-        Number.isFinite(end) &&
-        value >= Math.max(min, start) &&
-        value <= Math.min(max, end)
-      ) {
-        return true;
-      }
-      continue;
-    }
-    const exact = Number.parseInt(token, 10);
-    if (Number.isFinite(exact) && exact === value) return true;
-  }
-  return false;
-}
-
-function matchesFiveFieldCron(cron: string, date: Date): boolean {
-  const fields = cron.trim().split(/\s+/);
-  if (fields.length !== 5) return false;
-  const [minF, hourF, domF, monF, dowF] = fields as [string, string, string, string, string];
-  return (
-    matchCronField(minF, date.getUTCMinutes(), 0, 59) &&
-    matchCronField(hourF, date.getUTCHours(), 0, 23) &&
-    matchCronField(domF, date.getUTCDate(), 1, 31) &&
-    matchCronField(monF, date.getUTCMonth() + 1, 1, 12) &&
-    matchCronField(dowF, date.getUTCDay(), 0, 6)
-  );
-}
-
-/**
- * Computes due ISO minute timestamps (UTC, truncated to minute) in `(fromMs, nowMs]`
- * honoring the schedule's `missedRunPolicy`.
- */
-export function computeDueOccurrences(
-  schedule: BotScheduleRecord,
-  fromMs: number,
-  nowMs: number,
-): string[] {
-  if (!schedule.enabled || nowMs <= fromMs) return [];
-  const startMinute = Math.floor(fromMs / 60_000) * 60_000 + 60_000;
-  const endMinute = Math.floor(nowMs / 60_000) * 60_000;
-  // Cap scan window to 24h (1440 minutes) to keep evaluation fast and deterministic.
-  const clampedStart = Math.max(startMinute, endMinute - 1440 * 60_000);
-  const due: string[] = [];
-  for (let t = clampedStart; t <= endMinute; t += 60_000) {
-    const dt = new Date(t);
-    if (matchesFiveFieldCron(schedule.cron, dt)) {
-      due.push(dt.toISOString());
-    }
-  }
-  if (due.length === 0) return [];
-  if (schedule.missedRunPolicy === "skip") {
-    const currentMinuteIso = new Date(endMinute).toISOString();
-    return due.includes(currentMinuteIso) ? [currentMinuteIso] : [];
-  }
-  if (schedule.missedRunPolicy === "run_once") {
-    return [due[due.length - 1]!];
-  }
-  return due;
 }
 
 /**
@@ -845,16 +413,18 @@ interface BotControllerStoreState {
   hydrateFromStorage: () => void;
   resetAll: () => void;
 
+  /** Puts runs a schedule started into the Bot's thread, once each. */
+  showScheduledRuns: (botId: string, runs: HostScheduledRun[]) => void;
+
   // Bot main thread lifecycle
   seedBotRuns: (botId: string, runs: BotThreadRun[]) => void;
-  startBotRun: (botId: string, run: StructuredRunDescriptor, requestId: string) => BotThreadRun;
+  startBotRun: (botId: string, run: StructuredRunDescriptor, requestId: string) => void;
   rekeyBotRun: (botId: string, fromRunId: string, toRunId: string) => void;
   appendBotEvent: (
     botId: string,
     runId: string,
     kind: string,
     payload: Record<string, unknown>,
-    opts?: { status?: BotRunLifecycleStatus; clearActive?: boolean },
   ) => void;
   markBotRunPersisted: (botId: string, runId: string, turnSeq: number) => void;
 
@@ -871,30 +441,14 @@ interface BotControllerStoreState {
   listDelegations: (botId: string) => BotDelegationRecord[];
 
   // Recurring schedules (authoritative on Bot host C when botHostDeviceId is set)
-  upsertSchedule: (
-    input: Omit<BotScheduleRecord, "id" | "completedOccurrenceIds" | "createdAt" | "updatedAt"> & {
-      id?: string;
-      completedOccurrenceIds?: string[];
-    },
-  ) => BotScheduleRecord;
-  setScheduleEnabled: (scheduleId: string, enabled: boolean) => void;
-  deleteSchedule: (scheduleId: string) => void;
+  /** Saves a schedule on the Bot's computer, with what that computer needs to start the Bot. */
+  saveSchedule: (bot: BotRecord, input: BotScheduleInput) => Promise<void>;
+  /** Tells the computer about a changed Bot, so its schedules start the new one. */
+  refreshSchedules: (bot: BotRecord) => Promise<void>;
+  setScheduleEnabled: (scheduleId: string, enabled: boolean) => Promise<void>;
+  deleteSchedule: (scheduleId: string) => Promise<void>;
+  runScheduleNow: (scheduleId: string) => Promise<void>;
   listSchedules: (botId: string) => BotScheduleRecord[];
-  evaluateDueSchedulesOnHost: (
-    botId: string,
-    botHostDeviceId: string,
-  ) => Promise<Array<{ scheduleId: string; occurrenceId: string; executed: boolean }>>;
-  triggerScheduleOccurrence: (
-    scheduleId: string,
-    dueIso: string,
-    executor: (schedule: BotScheduleRecord, occurrenceId: string, dueIso: string) => Promise<void>,
-  ) => Promise<{ executed: boolean; occurrenceId: string; skippedReason?: string }>;
-  evaluateDueSchedules: (
-    botId: string,
-    fromMs: number,
-    nowMs: number,
-    executor: (schedule: BotScheduleRecord, occurrenceId: string, dueIso: string) => Promise<void>,
-  ) => Promise<Array<{ scheduleId: string; occurrenceId: string; executed: boolean }>>;
 }
 
 function persistStore(
@@ -905,6 +459,15 @@ function persistStore(
     delegationsById: state.delegationsById,
     schedulesById: state.schedulesById,
   });
+}
+
+function withThread(
+  state: Pick<BotControllerStoreState, "threadsByBotId" | "delegationsById" | "schedulesById">,
+  thread: BotThreadState,
+): Pick<BotControllerStoreState, "threadsByBotId"> {
+  const threadsByBotId = { ...state.threadsByBotId, [thread.botId]: thread };
+  persistStore({ ...state, threadsByBotId });
+  return { threadsByBotId };
 }
 
 function closeDelegationStream(delegationId: string) {
@@ -946,6 +509,7 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
         },
       };
     });
+    get().showScheduledRuns(botId, snap.scheduled_runs ?? []);
   },
 
   hydrateFromStorage() {
@@ -973,55 +537,22 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
   seedBotRuns(botId, runs) {
     set((state) => {
       const existing = state.threadsByBotId[botId];
-      if (existing && existing.runs.length > 0) return state;
-      const next: BotControllerStoreState["threadsByBotId"] = {
-        ...state.threadsByBotId,
-        [botId]: {
-          botId,
-          runs,
-          activeRunId: null,
-        },
-      };
-      persistStore({ ...state, threadsByBotId: next });
-      return { threadsByBotId: next };
+      // History is only for a thread this device knows nothing of but its scheduled runs.
+      if (existing?.runs.some((entry) => !entry.scheduled)) return state;
+      return withThread(state, {
+        botId,
+        runs: [...runs, ...(existing?.runs ?? [])],
+        activeRunId: existing?.activeRunId ?? null,
+      });
     });
   },
 
   startBotRun(botId, run, requestId) {
-    const nowIso = run.created_at ?? new Date().toISOString();
-    const existingThread = get().threadsByBotId[botId];
-    const duplicate = existingThread?.runs.find((r) => r.requestId === requestId);
-    if (duplicate) return duplicate;
-
-    const acceptedEvent: StructuredRunEvent = {
-      run_id: run.id,
-      seq: 1,
-      kind: "accepted",
-      timestamp: nowIso,
-      payload: { request_id: requestId },
-    };
-    const entry: BotThreadRun = {
-      run: { ...run, request_id: requestId, created_at: nowIso },
-      requestId,
-      events: [acceptedEvent],
-      nextSeq: 2,
-      status: "accepted",
-    };
-
     set((state) => {
       const current = state.threadsByBotId[botId] ?? { botId, runs: [], activeRunId: null };
-      const nextThreads: Record<string, BotThreadState> = {
-        ...state.threadsByBotId,
-        [botId]: {
-          ...current,
-          runs: [...current.runs, entry],
-          activeRunId: run.id,
-        },
-      };
-      persistStore({ ...state, threadsByBotId: nextThreads });
-      return { threadsByBotId: nextThreads };
+      if (current.runs.some((entry) => entry.requestId === requestId)) return state;
+      return withThread(state, withRun(current, run, requestId));
     });
-    return entry;
   },
 
   rekeyBotRun(botId, fromRunId, toRunId) {
@@ -1051,57 +582,10 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     });
   },
 
-  appendBotEvent(botId, runId, kind, payload, opts) {
-    const timestamp = new Date().toISOString();
+  appendBotEvent(botId, runId, kind, payload) {
     set((state) => {
       const current = state.threadsByBotId[botId];
-      if (!current) return state;
-      let matched = false;
-      const nextRuns = current.runs.map((entry) => {
-        if (entry.run.id !== runId) return entry;
-        matched = true;
-        const event: StructuredRunEvent = {
-          run_id: runId,
-          seq: entry.nextSeq,
-          kind,
-          timestamp,
-          payload,
-        };
-        const inferredStatus: BotRunLifecycleStatus =
-          opts?.status ??
-          (kind === "approval_request"
-            ? "needs_input"
-            : kind === "completed"
-              ? "completed"
-              : kind === "failed"
-                ? "failed"
-                : kind === "canceled"
-                  ? "canceled"
-                  : kind === "running" || kind === "text_delta" || kind === "approval_decision"
-                    ? "streaming"
-                    : entry.status);
-        return {
-          ...entry,
-          events: [...entry.events, event],
-          nextSeq: entry.nextSeq + 1,
-          status: inferredStatus,
-        };
-      });
-      if (!matched) return state;
-      const isTerminal = kind === "completed" || kind === "failed" || kind === "canceled";
-      const nextThreads = {
-        ...state.threadsByBotId,
-        [botId]: {
-          ...current,
-          runs: nextRuns,
-          activeRunId:
-            (opts?.clearActive || isTerminal) && current.activeRunId === runId
-              ? null
-              : current.activeRunId,
-        },
-      };
-      persistStore({ ...state, threadsByBotId: nextThreads });
-      return { threadsByBotId: nextThreads };
+      return current ? withThread(state, withEvent(current, runId, kind, payload)) : state;
     });
   },
 
@@ -1194,7 +678,6 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
           blockedRecord = fromDurableDelegation(durable.delegation, input.botHostDeviceId);
         }
       }
-      mirrorDelegationToServer(blockedRecord);
       set((state) => {
         const next = { ...state.delegationsById, [blockedRecord.delegationId]: blockedRecord };
         persistStore({ ...state, delegationsById: next });
@@ -1259,7 +742,6 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
         }
       }
     }
-    mirrorDelegationToServer(initialRecord);
 
     set((state) => {
       const next = { ...state.delegationsById, [delegationId]: initialRecord };
@@ -1378,12 +860,7 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
       return;
     }
 
-    const mapped = mapHostStreamEventToStructured(
-      ev,
-      current.targetSessionId,
-      current.runId,
-      current.botId,
-    );
+    const mapped = botRunEvent(ev, current.targetSessionId, current.runId, current.botId);
     if (!mapped) return;
 
     set((state) => {
@@ -1400,6 +877,11 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
           const delta = asString(mapped.payload.delta) ?? "";
           nextRecord.status = "running";
           nextRecord.output = `${latest.output}${delta}`;
+          break;
+        }
+        case "message": {
+          nextRecord.status = "running";
+          nextRecord.output = asString(mapped.payload.text) ?? "";
           break;
         }
         case "approval_request": {
@@ -1459,15 +941,6 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
         kind: mapped.kind,
         payload: mapped.payload,
       }).catch(() => undefined);
-    }
-    if (
-      latestAfter &&
-      (mapped.kind === "approval_request" ||
-        mapped.kind === "completed" ||
-        mapped.kind === "failed" ||
-        mapped.kind === "canceled")
-    ) {
-      mirrorDelegationToServer(latestAfter);
     }
   },
 
@@ -1554,190 +1027,85 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
       .sort((a, b) => b.createdAt - a.createdAt);
   },
 
-  upsertSchedule(input) {
-    const now = Date.now();
-    const existing = input.id ? get().schedulesById[input.id] : undefined;
-    const record: BotScheduleRecord = {
-      id: input.id || makeId("sched"),
-      botId: input.botId,
-      botHostDeviceId: input.botHostDeviceId ?? existing?.botHostDeviceId,
+  async saveSchedule(bot, input) {
+    const { schedule } = await hostBotScheduleUpsert(bot.deviceId, {
+      id: input.id,
+      bot_id: bot.botId,
       name: input.name.trim(),
       prompt: input.prompt.trim(),
       cron: input.cron.trim(),
-      timezone: input.timezone.trim() || "UTC",
-      retryLimit: Math.max(0, Math.floor(input.retryLimit)),
-      missedRunPolicy: input.missedRunPolicy,
+      timezone: input.timezone,
+      retry_limit: input.retryLimit,
+      missed_run_policy: input.missedRunPolicy,
       enabled: input.enabled,
-      targetDeviceId: input.targetDeviceId ?? existing?.targetDeviceId,
-      targetWorkspaceId: input.targetWorkspaceId ?? existing?.targetWorkspaceId,
-      completedOccurrenceIds:
-        input.completedOccurrenceIds ?? existing?.completedOccurrenceIds ?? [],
-      lastRunAt: input.lastRunAt ?? existing?.lastRunAt,
-      lastOccurrenceId: input.lastOccurrenceId ?? existing?.lastOccurrenceId,
-      lastOutcome: input.lastOutcome ?? existing?.lastOutcome,
-      lastError: input.lastError ?? existing?.lastError,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    };
-
-    set((state) => {
-      const next = { ...state.schedulesById, [record.id]: record };
-      return { schedulesById: next };
+      setup: {
+        session_id: bot.sessionId,
+        provider: bot.provider,
+        model: bot.model || undefined,
+        location: bot.locationOverride || undefined,
+        instructions: bot.instructions || undefined,
+      },
     });
-
-    if (record.botHostDeviceId) {
-      void hostBotScheduleUpsert(record.botHostDeviceId, {
-        id: record.id,
-        bot_id: record.botId,
-        name: record.name,
-        prompt: record.prompt,
-        cron: record.cron,
-        timezone: record.timezone,
-        retry_limit: record.retryLimit,
-        missed_run_policy: record.missedRunPolicy,
-        enabled: record.enabled,
-        target_device_id: record.targetDeviceId,
-        target_workspace_id: record.targetWorkspaceId,
-      }).catch(() => undefined);
-      mirrorWorkflowToServer(record);
-    }
-    return record;
+    const record = fromDurableSchedule(schedule, bot.deviceId);
+    set((state) => ({ schedulesById: { ...state.schedulesById, [record.id]: record } }));
   },
 
-  setScheduleEnabled(scheduleId, enabled) {
-    const existing = get().schedulesById[scheduleId];
-    if (!existing) return;
-    const updated: BotScheduleRecord = {
-      ...existing,
-      enabled,
-      updatedAt: Date.now(),
-    };
-    set((state) => ({
-      schedulesById: { ...state.schedulesById, [scheduleId]: updated },
-    }));
-    if (updated.botHostDeviceId) {
-      void hostBotScheduleSetEnabled(updated.botHostDeviceId, scheduleId, enabled).catch(
-        () => undefined,
-      );
-      mirrorWorkflowToServer(updated);
+  async refreshSchedules(bot) {
+    const saved = await hostBotStateGet(bot.deviceId, bot.botId);
+    // Schedules left on the computer the Bot moved from come along to the new one.
+    const moved = get()
+      .listSchedules(bot.botId)
+      .filter((s) => s.botHostDeviceId && s.botHostDeviceId !== bot.deviceId);
+    const here = (saved.schedules ?? []).map((raw) => fromDurableSchedule(raw, bot.deviceId));
+    for (const schedule of here) await get().saveSchedule(bot, schedule);
+    for (const schedule of moved) {
+      // Off the old computer first, so two computers never run the same schedule.
+      await hostBotScheduleDelete(schedule.botHostDeviceId!, schedule.id).catch(() => {
+        throw new Error(
+          `"${schedule.name}" is still scheduled on this Bot's old computer. It moves here once that computer is online.`,
+        );
+      });
+      await get().saveSchedule(bot, schedule);
     }
   },
 
-  deleteSchedule(scheduleId) {
-    const existing = get().schedulesById[scheduleId];
-    if (!existing) return;
+  async setScheduleEnabled(scheduleId, enabled) {
+    const host = get().schedulesById[scheduleId]?.botHostDeviceId;
+    if (!host) return;
+    const { schedule } = await hostBotScheduleSetEnabled(host, scheduleId, enabled);
+    const record = fromDurableSchedule(schedule, host);
+    set((state) => ({ schedulesById: { ...state.schedulesById, [scheduleId]: record } }));
+  },
+
+  async deleteSchedule(scheduleId) {
+    const host = get().schedulesById[scheduleId]?.botHostDeviceId;
+    if (host) await hostBotScheduleDelete(host, scheduleId);
     set((state) => {
       const next = { ...state.schedulesById };
       delete next[scheduleId];
       return { schedulesById: next };
     });
-    if (existing.botHostDeviceId) {
-      void hostBotScheduleDelete(existing.botHostDeviceId, scheduleId).catch(() => undefined);
-    }
+  },
+
+  async runScheduleNow(scheduleId) {
+    const schedule = get().schedulesById[scheduleId];
+    if (!schedule?.botHostDeviceId) return;
+    const { run } = await hostBotScheduleRun(schedule.botHostDeviceId, scheduleId);
+    get().showScheduledRuns(schedule.botId, [run]);
+  },
+
+  showScheduledRuns(botId, runs) {
+    const bot = useBotsStore.getState().botsById[botId];
+    if (!bot || runs.length === 0) return;
+    set((state) => {
+      const current = state.threadsByBotId[botId] ?? { botId, runs: [], activeRunId: null };
+      return withThread(state, withScheduledRuns(current, runs, bot));
+    });
   },
 
   listSchedules(botId) {
     return Object.values(get().schedulesById)
       .filter((s) => s.botId === botId)
       .sort((a, b) => b.createdAt - a.createdAt);
-  },
-
-  async evaluateDueSchedulesOnHost(botId, botHostDeviceId) {
-    const res = await hostBotScheduleEvaluate(botHostDeviceId, { bot_id: botId });
-    await get()
-      .syncFromBotHost(botId, botHostDeviceId)
-      .catch(() => undefined);
-    return (res.outcomes ?? []).map((o) => ({
-      scheduleId: o.schedule_id,
-      occurrenceId: o.occurrence_id,
-      executed: o.executed,
-    }));
-  },
-
-  async triggerScheduleOccurrence(scheduleId, dueIso, executor) {
-    const schedule = get().schedulesById[scheduleId];
-    const occurrenceId = buildScheduleOccurrenceId(scheduleId, dueIso);
-    if (!schedule) {
-      return { executed: false, occurrenceId, skippedReason: "not_found" };
-    }
-    if (!schedule.enabled) {
-      return { executed: false, occurrenceId, skippedReason: "disabled" };
-    }
-    if (schedule.completedOccurrenceIds.includes(occurrenceId)) {
-      return { executed: false, occurrenceId, skippedReason: "already_completed" };
-    }
-
-    let attempts = 0;
-    const maxAttempts = Math.max(1, schedule.retryLimit + 1);
-    let lastErr: string | undefined;
-
-    while (attempts < maxAttempts) {
-      // Re-check enabled before each attempt so disabling immediately halts retries too.
-      const latestSchedule = get().schedulesById[scheduleId];
-      if (!latestSchedule || !latestSchedule.enabled) {
-        return { executed: false, occurrenceId, skippedReason: "disabled" };
-      }
-      attempts += 1;
-      try {
-        await executor(latestSchedule, occurrenceId, dueIso);
-        set((state) => {
-          const cur = state.schedulesById[scheduleId];
-          if (!cur) return state;
-          const completed = cur.completedOccurrenceIds.includes(occurrenceId)
-            ? cur.completedOccurrenceIds
-            : [...cur.completedOccurrenceIds, occurrenceId];
-          const updated: BotScheduleRecord = {
-            ...cur,
-            completedOccurrenceIds: completed,
-            lastRunAt: Date.now(),
-            lastOccurrenceId: occurrenceId,
-            lastOutcome: "completed",
-            lastError: undefined,
-            updatedAt: Date.now(),
-          };
-          const next = { ...state.schedulesById, [scheduleId]: updated };
-          persistStore({ ...state, schedulesById: next });
-          return { schedulesById: next };
-        });
-        return { executed: true, occurrenceId };
-      } catch (cause) {
-        lastErr = cause instanceof Error ? cause.message : String(cause);
-      }
-    }
-
-    set((state) => {
-      const cur = state.schedulesById[scheduleId];
-      if (!cur) return state;
-      const updated: BotScheduleRecord = {
-        ...cur,
-        lastRunAt: Date.now(),
-        lastOccurrenceId: occurrenceId,
-        lastOutcome: "failed",
-        lastError: lastErr,
-        updatedAt: Date.now(),
-      };
-      const next = { ...state.schedulesById, [scheduleId]: updated };
-      persistStore({ ...state, schedulesById: next });
-      return { schedulesById: next };
-    });
-    return { executed: false, occurrenceId, skippedReason: "failed" };
-  },
-
-  async evaluateDueSchedules(botId, fromMs, nowMs, executor) {
-    const schedules = get().listSchedules(botId);
-    const results: Array<{ scheduleId: string; occurrenceId: string; executed: boolean }> = [];
-    for (const schedule of schedules) {
-      if (!schedule.enabled) continue;
-      const dueIsos = computeDueOccurrences(schedule, fromMs, nowMs);
-      for (const dueIso of dueIsos) {
-        const res = await get().triggerScheduleOccurrence(schedule.id, dueIso, executor);
-        results.push({
-          scheduleId: schedule.id,
-          occurrenceId: res.occurrenceId,
-          executed: res.executed,
-        });
-      }
-    }
-    return results;
   },
 }));

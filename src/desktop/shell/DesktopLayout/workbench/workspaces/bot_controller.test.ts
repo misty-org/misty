@@ -1,14 +1,9 @@
+import { finished, said } from "@/tests/bot_events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  useHostsStore,
-  type HostStreamEvent,
-} from "@/features/account/devices/remote_control";
-import { useSessionRegistry } from "@/features/sessions";
-import {
-  buildScheduleOccurrenceId,
-  discoverBotCatalog,
-  useBotControllerStore,
-} from "./bot_controller";
+import { useHostsStore, type HostStreamEvent } from "@/features/account/devices/remote_control";
+import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
+import type { HostScheduledRun } from "@/features/account/devices/host_transport";
+import { discoverBotCatalog, useBotControllerStore } from "./bot_controller";
 
 const mocks = vi.hoisted(() => ({
   hostRemoteTurnStart: vi.fn(),
@@ -212,12 +207,9 @@ describe("bot_controller", () => {
       "running",
     );
 
-    mocks.streamHandlers.get("dev-a")?.[0]?.onData({
-      event: "engine.output",
-      session: "sess_a",
-      run_id: delA.runId,
-      output: { type: "completed", text: "Orbit A: 42 passed" },
-    });
+    for (const event of finished("sess_a", delA.runId, "Orbit A: 42 passed")) {
+      mocks.streamHandlers.get("dev-a")?.[0]?.onData(event);
+    }
 
     expect(useBotControllerStore.getState().delegationsById[delA.delegationId]?.status).toBe(
       "completed",
@@ -273,64 +265,65 @@ describe("bot_controller", () => {
     expect(mocks.hostRemoteTurnStart).toHaveBeenCalledTimes(1);
     expect(mocks.hostRemoteTurnStart).toHaveBeenCalledWith("dev-a", expect.any(Object));
 
-    mocks.streamHandlers.get("dev-a")?.[0]?.onData({
-      event: "engine.output",
-      session: "sess_a",
-      run_id: delA.runId,
-      output: { type: "completed", text: "A done" },
-    });
+    for (const event of finished("sess_a", delA.runId, "A done")) {
+      mocks.streamHandlers.get("dev-a")?.[0]?.onData(event);
+    }
     expect(useBotControllerStore.getState().delegationsById[delA.delegationId]?.status).toBe(
       "completed",
     );
   });
 
-  it("enforces recurring schedule occurrence idempotency across restart and stops immediately on disable", async () => {
-    const sched = useBotControllerStore.getState().upsertSchedule({
+  it("keeps a delegated run going until its turn ends, not its first message", async () => {
+    const run = await useBotControllerStore.getState().dispatchDelegation({
       botId: "bot_1",
-      name: "Daily Status",
-      prompt: "Summarize repo status",
-      cron: "0 9 * * *",
-      timezone: "UTC",
-      retryLimit: 1,
-      missedRunPolicy: "run_once",
-      enabled: true,
+      parentRequestId: "parent",
+      targetDeviceId: "dev-a",
+      targetWorkspaceId: "ws",
+      targetWorkspaceName: "Orbit",
+      targetSessionId: "sess_a",
+      provider: "claude",
+      prompt: "Fix it",
     });
+    const now = () => useBotControllerStore.getState().delegationsById[run.delegationId];
+    const send = mocks.streamHandlers.get("dev-a")![0]!.onData;
+    send(said("sess_a", run.runId, "m0", "Looking first."));
+    expect(now()?.status).toBe("running");
+    finished("sess_a", run.runId, "Fixed.").forEach(send);
+    expect(now()).toMatchObject({ status: "completed", output: "Fixed." });
+  });
 
-    const executor = vi.fn().mockResolvedValue(undefined);
-    const fromMs = Date.parse("2026-12-21T08:55:00.000Z");
-    const nowMs = Date.parse("2026-12-21T09:05:00.000Z");
-    const dueIso = "2026-12-21T09:00:00.000Z";
-    const expectedOccId = buildScheduleOccurrenceId(sched.id, dueIso);
+  it("shows a scheduled run once, in time order, and never ends the run in progress", () => {
+    useBotsStore.setState({
+      botsById: { bot_1: { botId: "bot_1", sessionId: "s", account: "acc_1" } as BotRecord },
+    });
+    const store = useBotControllerStore.getState();
+    store.startBotRun(
+      "bot_1",
+      { id: "mine", owner_user_id: "acc_1", session_id: "s", prompt: "Hi" },
+      "req",
+    );
+    const scheduled: HostScheduledRun = {
+      occurrence_id: "sched_1:9",
+      schedule_id: "sched_1",
+      bot_id: "bot_1",
+      run_id: "nightly",
+      due_iso: "2026-01-01T09:00:00Z",
+      prompt: "Check the build",
+      outcome: "running",
+      reply: "",
+      started_at_ms: Date.parse("2026-01-01T09:00:00Z"),
+    };
+    store.showScheduledRuns("bot_1", [scheduled]);
+    const done = { ...scheduled, outcome: "completed" as const, reply: "All green." };
+    store.showScheduledRuns("bot_1", [done]);
+    store.showScheduledRuns("bot_1", [done]);
 
-    const first = await useBotControllerStore
-      .getState()
-      .evaluateDueSchedules("bot_1", fromMs, nowMs, executor);
-    expect(first).toEqual([{ scheduleId: sched.id, occurrenceId: expectedOccId, executed: true }]);
-    expect(executor).toHaveBeenCalledTimes(1);
-
-    // Simulate restart/reconnect and re-evaluate the same window: must NOT execute twice!
-    useBotControllerStore.setState({ threadsByBotId: {}, delegationsById: {}, schedulesById: {} });
-    useBotControllerStore.getState().hydrateFromStorage();
-
-    const replay = await useBotControllerStore
-      .getState()
-      .evaluateDueSchedules("bot_1", fromMs, nowMs, executor);
-    expect(replay).toEqual([
-      { scheduleId: sched.id, occurrenceId: expectedOccId, executed: false },
+    const thread = useBotControllerStore.getState().threadsByBotId.bot_1!;
+    expect(thread.runs.map((r) => [r.run.id, r.status])).toEqual([
+      ["nightly", "completed"],
+      ["mine", "accepted"],
     ]);
-    expect(executor).toHaveBeenCalledTimes(1);
-
-    // Disabling immediately stops future occurrences.
-    useBotControllerStore.getState().setScheduleEnabled(sched.id, false);
-    const nextDay = await useBotControllerStore
-      .getState()
-      .evaluateDueSchedules(
-        "bot_1",
-        Date.parse("2026-12-22T08:55:00.000Z"),
-        Date.parse("2026-12-22T09:05:00.000Z"),
-        executor,
-      );
-    expect(nextDay).toEqual([]);
-    expect(executor).toHaveBeenCalledTimes(1);
+    expect(thread.runs[0]!.events.map((e) => e.kind)).toEqual(["accepted", "completed"]);
+    expect(thread.activeRunId).toBe("mine");
   });
 });

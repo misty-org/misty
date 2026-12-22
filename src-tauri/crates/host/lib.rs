@@ -4,8 +4,10 @@ pub mod api;
     clippy::disallowed_types,
     reason = "bot_worker persists authoritative durable schedules, delegations, and approvals on the Bot home host"
 )]
+mod bot_memory;
 mod bot_worker;
 mod clients;
+mod cron;
 mod engines;
 #[allow(
     clippy::disallowed_methods,

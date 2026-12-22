@@ -101,7 +101,7 @@ fn a_run_in_no_space_is_offered_no_artifact_tools() {
     assert!(instructions("no-such-run").is_none());
     assert!(internal_name("no-such-run", ARTIFACTS_SAVE).is_none());
     assert_eq!(
-        space_of(&json!({ "engine": { "space": "" }, "agent_memory": { "space_id": "sp" } })),
+        space_of(&json!({ "engine": { "space": "" }, "space_id": "sp" })),
         Some("sp".into())
     );
     assert_eq!(space_of(&json!({})), None);

@@ -16,6 +16,7 @@ import {
   Square,
   Wrench,
   X,
+  Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -80,6 +81,7 @@ import {
   hostSubscribe,
   type RequestAnswer,
 } from "@/features/account/devices/host_transport";
+import { botRunEvent, type BotThreadRun } from "@/features/sessions/bot_runs";
 import type { HostEnvironmentSummary, HostProviderStatus } from "@/features/environment";
 import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
@@ -91,11 +93,9 @@ import { useCurrentDeviceId } from "../bot_registry";
 import { BotMentionsPanel } from "./BotMentionsPanel";
 import {
   discoverBotCatalog,
-  mapHostStreamEventToStructured,
   useBotControllerStore,
   type BotDelegationRecord,
   type BotDelegationStatus,
-  type BotThreadRun,
 } from "./bot_controller";
 
 interface HydratedTurn {
@@ -346,7 +346,9 @@ export function BotThreadView({ botId }: { botId: string }) {
     if (deviceOnline) {
       void useBotControllerStore
         .getState()
-        .syncFromBotHost(bot.botId, bot.deviceId)
+        .refreshSchedules(bot)
+        .catch((err: unknown) => notify({ tone: "error", message: errorText(err) }))
+        .then(() => useBotControllerStore.getState().syncFromBotHost(bot.botId, bot.deviceId))
         .catch(() => {});
     }
     return () => {
@@ -368,16 +370,19 @@ export function BotThreadView({ botId }: { botId: string }) {
       try {
         const handle = await hostSubscribe(bot.deviceId, {
           onData: (ev) => {
+            if (ev.event === "runs.changed") {
+              // A schedule may have started or finished this Bot.
+              void useBotControllerStore
+                .getState()
+                .syncFromBotHost(bot.botId, bot.deviceId)
+                .catch(() => {});
+              return;
+            }
             const currentThread = useBotControllerStore.getState().threadsByBotId[bot.botId];
             const currentActiveId = currentThread?.activeRunId ?? undefined;
             if (!currentActiveId) return;
 
-            const mapped = mapHostStreamEventToStructured(
-              ev,
-              bot.sessionId,
-              currentActiveId,
-              bot.account || "local",
-            );
+            const mapped = botRunEvent(ev, bot.sessionId, currentActiveId, bot.account || "local");
             if (!mapped) return;
 
             const store = useBotControllerStore.getState();
@@ -392,6 +397,7 @@ export function BotThreadView({ botId }: { botId: string }) {
             } else if (
               mapped.kind === "running" ||
               mapped.kind === "text_delta" ||
+              mapped.kind === "message" ||
               mapped.kind === "approval_decision"
             ) {
               useSessionRegistry.getState().updateStatus(bot.sessionId, "working", "");
@@ -641,7 +647,7 @@ export function BotThreadView({ botId }: { botId: string }) {
           const msg = ack.message || "Remote Bot host rejected the turn.";
           useBotControllerStore
             .getState()
-            .appendBotEvent(bot.botId, runId, "failed", { error: msg }, { clearActive: true });
+            .appendBotEvent(bot.botId, runId, "failed", { error: msg });
           useSessionRegistry.getState().updateStatus(bot.sessionId, "needs_you", msg);
           setComposerError(msg);
           notify({ tone: "error", message: msg });
@@ -655,9 +661,7 @@ export function BotThreadView({ botId }: { botId: string }) {
         }
       } catch (err) {
         const msg = errorText(err);
-        useBotControllerStore
-          .getState()
-          .appendBotEvent(bot.botId, runId, "failed", { error: msg }, { clearActive: true });
+        useBotControllerStore.getState().appendBotEvent(bot.botId, runId, "failed", { error: msg });
         useSessionRegistry.getState().updateStatus(bot.sessionId, "needs_you", msg);
         setComposerError(msg);
         notify({ tone: "error", message: msg });
@@ -672,9 +676,7 @@ export function BotThreadView({ botId }: { botId: string }) {
       session: bot.sessionId,
       run_id: activeRunId,
     }).catch(() => undefined);
-    useBotControllerStore
-      .getState()
-      .appendBotEvent(bot.botId, activeRunId, "canceled", {}, { clearActive: true });
+    useBotControllerStore.getState().appendBotEvent(bot.botId, activeRunId, "canceled", {});
     useSessionRegistry.getState().updateStatus(bot.sessionId, "idle", "");
   }, [activeRunId, bot]);
 
@@ -695,25 +697,30 @@ export function BotThreadView({ botId }: { botId: string }) {
     void deliverPrompt(trimmed);
   }
 
-  function handleCreateSchedule() {
+  function onSchedule(work: Promise<void>) {
+    void work.catch((err: unknown) => notify({ tone: "error", message: errorText(err) }));
+  }
+
+  async function handleCreateSchedule() {
     if (!bot) return;
     if (!scheduleName.trim() || !schedulePrompt.trim() || !scheduleCron.trim()) {
       notify({ tone: "error", message: "Enter a name, cron schedule, and prompt." });
       return;
     }
-    useBotControllerStore.getState().upsertSchedule({
-      botId: bot.botId,
-      botHostDeviceId: bot.deviceId,
-      name: scheduleName.trim(),
-      prompt: schedulePrompt.trim(),
-      cron: scheduleCron.trim(),
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-      retryLimit: 1,
-      missedRunPolicy: "run_once",
-      enabled: true,
-      targetDeviceId: bot.deviceId,
-      targetWorkspaceId: `bot:${bot.botId}`,
-    });
+    try {
+      await useBotControllerStore.getState().saveSchedule(bot, {
+        name: scheduleName,
+        prompt: schedulePrompt,
+        cron: scheduleCron,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        retryLimit: 1,
+        missedRunPolicy: "run_once",
+        enabled: true,
+      });
+    } catch (err) {
+      notify({ tone: "error", message: errorText(err) });
+      return;
+    }
     setScheduleName("");
     setSchedulePrompt("");
     setScheduleCron("0 9 * * *");
@@ -960,20 +967,6 @@ export function BotThreadView({ botId }: { botId: string }) {
         subject={schedules.length > 0 ? String(schedules.length) : undefined}
         end={
           <div className="flex items-center gap-1">
-            {deviceOnline && schedules.some((s) => s.enabled) ? (
-              <Button
-                size="sm"
-                variant="quiet"
-                onClick={() =>
-                  void useBotControllerStore
-                    .getState()
-                    .evaluateDueSchedulesOnHost(bot.botId, bot.deviceId)
-                    .catch((err) => notify({ tone: "error", message: errorText(err) }))
-                }
-              >
-                Run due
-              </Button>
-            ) : null}
             <IconButton size="sm" label="Add" onClick={() => setAddingSchedule((v) => !v)}>
               <Plus />
             </IconButton>
@@ -1001,7 +994,7 @@ export function BotThreadView({ botId }: { botId: string }) {
               <Button size="sm" variant="secondary" onClick={() => setAddingSchedule(false)}>
                 Cancel
               </Button>
-              <Button size="sm" variant="primary" onClick={handleCreateSchedule}>
+              <Button size="sm" variant="primary" onClick={() => void handleCreateSchedule()}>
                 Save
               </Button>
             </div>
@@ -1017,17 +1010,48 @@ export function BotThreadView({ botId }: { botId: string }) {
               key={sched.id}
               icon={CalendarClock}
               label={sched.name}
-              value={sched.cron}
+              value={
+                sched.lastOutcome === "failed"
+                  ? `Last run failed: ${sched.lastError ?? "unknown reason"}`
+                  : sched.cron
+              }
               end={
-                <Button
-                  size="sm"
-                  variant={sched.enabled ? "secondary" : "quiet"}
-                  onClick={() =>
-                    useBotControllerStore.getState().setScheduleEnabled(sched.id, !sched.enabled)
-                  }
-                >
-                  {sched.enabled ? "Enabled" : "Paused"}
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    disabled={!deviceOnline || working}
+                    onClick={() =>
+                      onSchedule(useBotControllerStore.getState().runScheduleNow(sched.id))
+                    }
+                  >
+                    Run now
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={sched.enabled ? "secondary" : "quiet"}
+                    disabled={!deviceOnline}
+                    onClick={() =>
+                      onSchedule(
+                        useBotControllerStore
+                          .getState()
+                          .setScheduleEnabled(sched.id, !sched.enabled),
+                      )
+                    }
+                  >
+                    {sched.enabled ? "Enabled" : "Paused"}
+                  </Button>
+                  <IconButton
+                    size="sm"
+                    label="Delete schedule"
+                    disabled={!deviceOnline}
+                    onClick={() =>
+                      onSchedule(useBotControllerStore.getState().deleteSchedule(sched.id))
+                    }
+                  >
+                    <Trash2 />
+                  </IconButton>
+                </div>
               }
             />
           ))

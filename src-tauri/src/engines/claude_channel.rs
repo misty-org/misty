@@ -74,7 +74,6 @@ pub(super) fn apply(
         provider,
         env,
         req.model.as_deref(),
-        super::agent_memory::claude_memory_dir(req).as_deref(),
         &crate::engines::support::paths::app_home().join("claude-staging"),
     )
 }
@@ -86,7 +85,6 @@ fn stage(
     provider: &Value,
     env: &HashMap<String, String>,
     model: Option<&str>,
-    memory: Option<&str>,
     directory: &Path,
 ) -> Result<(), String> {
     let mut settings = Map::new();
@@ -103,12 +101,6 @@ fn stage(
         if let Ok(Value::Object(inline)) = serde_json::from_str::<Value>(&pair[1]) {
             settings.extend(inline);
         }
-    }
-    if let Some(memory) = memory {
-        settings.insert(
-            "autoMemoryDirectory".into(),
-            Value::String(memory.to_string()),
-        );
     }
     if let Some(source) = provider.get("settingsConfig").and_then(Value::as_object) {
         for &key in PASSTHROUGH_SETTINGS_KEYS {
@@ -229,7 +221,6 @@ mod tests {
                 &provider,
                 &env,
                 Some("selected-model"),
-                None,
                 &directory,
             )
             .unwrap();
@@ -286,7 +277,6 @@ mod tests {
             &serde_json::json!({"baseUrl": "https://x.invalid", "apiKey": "k"}),
             &HashMap::new(),
             None,
-            None,
             &directory,
         )
         .unwrap();
@@ -300,7 +290,6 @@ mod tests {
             &mut failed,
             &Value::Null,
             &HashMap::new(),
-            None,
             None,
             &native
         )

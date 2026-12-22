@@ -8,7 +8,7 @@ use crate::agents::run_control::{
     local_tools::sdk_for_run,
     tool_policy::{sdk_offered, RunFacts},
 };
-use crate::engines::{agent_memory, mcp::tool_error, space_claims};
+use crate::engines::mcp::tool_error;
 use serde_json::{json, Value};
 
 fn native(domain: &str, action: &str) -> bool {
@@ -17,9 +17,9 @@ fn native(domain: &str, action: &str) -> bool {
         "orchestration" => super::orchestration_schema(action).is_some(),
         "agents" => matches!(
             action,
-            "delegate" | "delegate_task" | "task_status" | "task_stop" | "wait" | "message_send" | "inbox_read"
+            "delegate" | "delegate_task" | "task_status" | "task_stop" | "wait"
         ),
-        "memory" => !action.starts_with("channel_"),
+        "memory" => action == "recall",
         _ => false,
     }
 }
@@ -48,12 +48,6 @@ impl Catalog {
             .unwrap_or_default();
         Self::build(&facts, live, |domain, action| match domain {
             "files" => crate::files::agent_paths::tools::offered(app, &format!("files_{action}")),
-            "memory" if action == "space_claims" => {
-                space_claims::internal_name(run_id, space_claims::SPACE_CLAIMS).is_some()
-            }
-            "memory" if action != "recall" => agent_memory::domain_wire(action)
-                .and_then(|wire| agent_memory::internal_name(run_id, wire))
-                .is_some(),
             _ => true,
         })
     }
@@ -87,10 +81,7 @@ impl Catalog {
                 .map(str::to_owned)
                 .collect();
             for action in &live_actions {
-                if (domain == "memory" && !action.starts_with("channel_"))
-                    || native(domain, action)
-                    || available.iter().any(|a| a == action)
-                {
+                if native(domain, action) || available.iter().any(|a| a == action) {
                     continue;
                 }
                 available.push((*action).to_owned());
@@ -102,8 +93,6 @@ impl Catalog {
                 .filter(|text| !text.trim().is_empty())
                 .unwrap_or(meta.description);
             if let Some(live_tool) = live_tool {
-                // Keep explicit channel actions and old SDK aliases available
-                // through the app gateway. Its input uses the SDK contract.
                 if let Some(tool) = build_domain_tool(
                     domain,
                     sdk_description,
@@ -160,8 +149,7 @@ impl Catalog {
         self.describe(arguments, &self.tools, true)
     }
 
-    /// The app gateway exposes only SDK actions, including the SDK's older
-    /// channel-file aliases. Never resolve those against native run memory.
+    /// The app gateway exposes only SDK actions.
     pub(crate) fn sdk_help(&self, arguments: &Value) -> Option<Value> {
         self.describe(arguments, &self.sdk, false)
     }
@@ -328,12 +316,12 @@ mod tests {
         }
         assert_eq!(
             catalog
-                .help(&json!({"domain":"memory","action":"channel_read"}))
+                .help(&json!({"domain":"memory","action":"read"}))
                 .unwrap()["isError"],
             true
         );
         assert!(
-            body(catalog.help(&json!({"domain":"memory","action":"read"})))["inputSchema"]
+            body(catalog.help(&json!({"domain":"memory","action":"recall"})))["inputSchema"]
                 .is_object()
         );
         assert!(
@@ -351,10 +339,7 @@ mod tests {
             },
             vec![
                 json!({"name":"help"}),
-                sdk(
-                    "memory",
-                    &["read", "write", "channel_read", "channel_write"],
-                ),
+                sdk("memory", &["read", "save"]),
                 sdk("docs", &["read", "insert"]),
             ],
             |_, _| true,
@@ -375,12 +360,12 @@ mod tests {
             .sdk_help(&json!({"domain":"memory","action":"read"}))
             .is_none());
         assert!(catalog
-            .help(&json!({"domain":"memory","action":"read"}))
+            .help(&json!({"domain":"memory","action":"recall"}))
             .is_some());
         for args in [
             json!({"domain":"worktree"}),
             json!({"domain":"docs","action":"insert"}),
-            json!({"domain":"memory","action":"write"}),
+            json!({"domain":"memory","action":"save"}),
         ] {
             assert_eq!(catalog.sdk_help(&args).unwrap()["isError"], true);
         }
@@ -398,10 +383,7 @@ mod tests {
             sdk("docs", &["read", "insert"]),
             sdk("agents", &["run_status", "list"]),
             sdk("spaces", &["messages_read", "message_send"]),
-            sdk(
-                "memory",
-                &["list", "write", "channel_list", "channel_write"],
-            ),
+            sdk("memory", &["list", "save"]),
             sdk("preview", &["logs", "open"]),
             sdk("theme", &[]),
         ];
@@ -423,8 +405,7 @@ mod tests {
         assert_eq!(available("preview"), ["logs"]);
         assert!(!available("agents").contains(&"run_status"));
         assert!(available("agents").contains(&"wait"));
-        assert!(available("memory").contains(&"channel_list"));
-        assert!(!available("memory").contains(&"channel_write"));
+        assert_eq!(available("memory"), ["recall", "list"]);
         assert!(!catalog
             .tools
             .iter()

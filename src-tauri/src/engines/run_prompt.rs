@@ -287,7 +287,6 @@ fn invalid_private_session(body: &Value, engine: &str, scratch_only: bool) -> bo
             "agent_kit",
             "hub",
             "capture",
-            "agent_memory",
             "history_turns",
             "delegated_from",
         ]
@@ -516,7 +515,7 @@ mod tests {
         for (key,value) in [
             ("conversation_id",json!("ordinary")),("space_id",json!("shared")),
             ("permission_mode",json!("full-access")),("private_attachments",json!(true)),
-            ("agent_memory",json!({})), ("parent_run_id",json!("another")),
+            ("parent_run_id",json!("another")),
             ("attachments",json!([{}])), ("hosted",json!(true)),("prompt",json!("/continue")),
         ] {
             let mut changed = input.clone();

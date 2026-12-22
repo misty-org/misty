@@ -1,3 +1,4 @@
+import { finished, writing } from "@/tests/bot_events";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useHostsStore, type HostStreamEvent } from "@/features/account/devices/remote_control";
@@ -21,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   hostBotScheduleUpsert: vi.fn(),
   hostBotScheduleSetEnabled: vi.fn(),
   hostBotScheduleDelete: vi.fn(),
-  hostBotScheduleEvaluate: vi.fn(),
+  hostBotScheduleRun: vi.fn(),
   invoke: vi.fn(),
   notify: vi.fn(),
   streamHandlers: new Map<
@@ -54,7 +55,7 @@ vi.mock("@/features/account/devices/host_transport", () => ({
   hostBotScheduleUpsert: mocks.hostBotScheduleUpsert,
   hostBotScheduleSetEnabled: mocks.hostBotScheduleSetEnabled,
   hostBotScheduleDelete: mocks.hostBotScheduleDelete,
-  hostBotScheduleEvaluate: mocks.hostBotScheduleEvaluate,
+  hostBotScheduleRun: mocks.hostBotScheduleRun,
 }));
 
 vi.mock("./use_work_composer_controls", () => ({
@@ -282,10 +283,26 @@ describe("BotThreadView", () => {
     mocks.hostBotDelegationEvent.mockResolvedValue({ delegation: null });
     mocks.hostBotDelegationAnswer.mockResolvedValue({ ok: true });
     mocks.hostBotDelegationCancel.mockResolvedValue({ ok: true });
-    mocks.hostBotScheduleUpsert.mockResolvedValue({ schedule: null });
-    mocks.hostBotScheduleSetEnabled.mockResolvedValue({ schedule: null });
+    mocks.hostBotScheduleUpsert.mockImplementation(async (_host, params) => ({
+      schedule: { ...params, id: "sched_1", created_at_ms: 1, updated_at_ms: 1 },
+    }));
+    mocks.hostBotScheduleSetEnabled.mockImplementation(async (_host, id, enabled) => ({
+      schedule: { id, bot_id: "bot_harbor", name: "Nightly", cron: "0 9 * * *", enabled },
+    }));
     mocks.hostBotScheduleDelete.mockResolvedValue({ deleted: true });
-    mocks.hostBotScheduleEvaluate.mockResolvedValue({ outcomes: [] });
+    mocks.hostBotScheduleRun.mockResolvedValue({
+      run: {
+        occurrence_id: "sched_1:now",
+        schedule_id: "sched_1",
+        bot_id: "bot_harbor",
+        run_id: "brun_1",
+        due_iso: "2026-01-01T09:00:00Z",
+        prompt: "Verify HOST.txt",
+        outcome: "completed",
+        reply: "HOST.txt is right.",
+        started_at_ms: 1,
+      },
+    });
   });
 
   afterEach(() => {
@@ -366,12 +383,7 @@ describe("BotThreadView", () => {
 
     // Structured engine.output delta streams in.
     act(() => {
-      handler?.onData({
-        event: "engine.output",
-        session: bot.sessionId,
-        run_id: activeRun!.run.id,
-        output: { type: "text_delta", delta: "Checking Orbit..." },
-      });
+      handler?.onData(writing(bot.sessionId, "Checking Orbit..."));
     });
 
     await waitFor(() => {
@@ -414,12 +426,9 @@ describe("BotThreadView", () => {
 
     // Terminal completion event transitions to completed and ends working state.
     act(() => {
-      handler?.onData({
-        event: "engine.output",
-        session: bot.sessionId,
-        run_id: activeRun!.run.id,
-        output: { type: "completed", text: "Checking Orbit... All pods healthy." },
-      });
+      finished(bot.sessionId, activeRun!.run.id, "Checking Orbit... All pods healthy.").forEach(
+        (event) => handler?.onData(event),
+      );
     });
 
     await waitFor(() => {
@@ -515,7 +524,7 @@ describe("BotThreadView", () => {
       ),
     );
 
-    // Production callers for schedule upsert + evaluateDueSchedulesOnHost + setScheduleEnabled on C
+    // Saving, running and pausing a schedule all go to the Bot's computer.
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     fireEvent.change(screen.getByPlaceholderText("Schedule name"), {
       target: { value: "Nightly Orbit check" },
@@ -533,14 +542,14 @@ describe("BotThreadView", () => {
           name: "Nightly Orbit check",
           prompt: "Verify HOST.txt",
           enabled: true,
+          setup: expect.objectContaining({ session_id: bot.sessionId, provider: bot.provider }),
         }),
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run due" }));
-    await waitFor(() =>
-      expect(mocks.hostBotScheduleEvaluate).toHaveBeenCalledWith("dev_c", { bot_id: "bot_harbor" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
+    await waitFor(() => expect(mocks.hostBotScheduleRun).toHaveBeenCalledWith("dev_c", "sched_1"));
+    expect(await screen.findByText("HOST.txt is right.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Enabled" }));
     await waitFor(() =>

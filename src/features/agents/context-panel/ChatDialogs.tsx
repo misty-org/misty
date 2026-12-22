@@ -27,28 +27,12 @@ function VersionsDialog({ path }: { path: string }) {
   );
 }
 
-export function ChatDialogs({
-  agent,
-  channelId,
-  channelName,
-}: {
-  agent: AgentProfile;
-  channelId: string;
-  channelName?: string;
-}) {
+export function ChatDialogs({ agent }: { agent: AgentProfile }) {
   const open = useChatDialog((state) => state.open);
   if (!open) return null;
   switch (open.kind) {
     case "memory":
-      return (
-        <MemoryModal
-          open
-          onOpenChange={(next) => !next && close()}
-          spaceId={agent.space_id}
-          channelId={channelId}
-          channelName={channelName}
-        />
-      );
+      return <MemoryModal spaceId={agent.space_id} onClose={close} />;
     case "versions":
       return <VersionsDialog path={open.path} />;
   }

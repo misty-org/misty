@@ -133,7 +133,7 @@ impl Runs {
         env
     }
 
-    fn counts(&self) -> HostEvent {
+    pub(crate) fn counts(&self) -> HostEvent {
         let (running, waiting) = self.journal.counts();
         HostEvent::RunsChanged { running, waiting }
     }

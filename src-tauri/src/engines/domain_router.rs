@@ -101,9 +101,9 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             )
             | (
                 "agents",
-                "inbox_read" | "wait" | "run_status" | "run_read" | "task_status"
+                "wait" | "task_status"
             )
-            | ("memory", "recall" | "space_claims" | "channel_list" | "channel_read")
+            | ("memory", "recall")
             | ("app", "tabs_list" | "ui_state" | "settings_get")
             | (
                 "files",
@@ -137,7 +137,6 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
                 "channel_delete" | "message_delete" | "member_remove" | "invite_revoke"
             )
             | ("library", "version_delete")
-            | ("memory", "channel_delete")
             | (
                 "projects",
                 "task_delete" | "task_comment_delete" | "task_link_delete"
@@ -277,20 +276,13 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "agents",
-        description: "Manage Space agents, create/archive agent channels, start/read runs, delegate tasks, check or stop own tasks, and message other agents.",
-        actions: &[
-            "list", "save", "delete", "set_wake", "activity", "channel_create", "channel_archive",
-            "run_start", "run_status", "run_read", "delegate", "delegate_task", "task_status",
-            "task_stop", "wait", "message_send", "inbox_read",
-        ],
+        description: "Delegate tasks to local agents, and check, wait for or stop them.",
+        actions: &["delegate", "delegate_task", "task_status", "task_stop", "wait"],
     },
     DomainMeta {
         name: "memory",
-        description: "Agent topics and Space claims for this run. Use topic actions without channelId. Use channel_* with channelId for Markdown files in this Space.",
-        actions: &[
-            "recall", "read", "write", "edit", "forget", "space_claims",
-            "channel_list", "channel_read", "channel_write", "channel_delete",
-        ],
+        description: "Search past chats, and keep what should outlast this one: private memory for its owner alone, Space memory for everyone and every Bot in the Space.",
+        actions: &["recall", "list", "read", "save", "update", "delete"],
     },
     DomainMeta {
         name: "app",
@@ -444,11 +436,6 @@ fn build_domain_tool(
                 properties["browser"] = schema["inputSchema"]["properties"]["browser"].clone();
             }
         }
-        if name == "memory" {
-            if let Some(write) = super::agent_memory::domain_schema("write") {
-                properties["tags"] = write["inputSchema"]["properties"]["tags"].clone();
-            }
-        }
     }
     Some(json!({
         "name": name,
@@ -500,15 +487,6 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
     }
     match (domain, action) {
         ("memory", "recall") => Some(super::recall::tool()),
-        ("memory", "space_claims") => Some(super::space_claims::tool_schema()),
-        // Return None for channel_* so help uses the live SDK file schemas.
-        ("memory", action) => super::agent_memory::domain_schema(action),
-        ("agents", "message_send") => Some(
-            json!({ "description": "Send a short note to another agent in this Project.", "inputSchema": { "type": "object", "properties": { "to": { "type": "string" }, "body": { "type": "string" } }, "required": ["to", "body"] } }),
-        ),
-        ("agents", "inbox_read") => Some(
-            json!({ "description": "Read notes sent to this agent.", "inputSchema": { "type": "object", "properties": {} } }),
-        ),
         ("apps", "list") => Some(
             json!({ "description": "List installed Misty apps.", "inputSchema": { "type": "object", "properties": { "search": { "type": "string" } } } }),
         ),

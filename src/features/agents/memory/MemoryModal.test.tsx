@@ -1,160 +1,77 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryModal } from "./MemoryModal";
-import { memoryAPI, type ChannelMemoryFile } from "./memory_api";
+import { memoryAPI, type OwnerMemoryItem, type SpaceMemoryPublication } from "./memory_api";
 
-vi.mock("./memory_api", () => ({
-  memoryAPI: {
-    list: vi.fn(),
-    put: vi.fn(),
-    remove: vi.fn(),
-  },
-}));
+const mine = { id: "m1", title: "Tone", body: "Short replies", revision: 3 } as OwnerMemoryItem;
+const shared = {
+  id: "s1",
+  title: "Launch",
+  body: "May 4",
+  revision: 2,
+} as SpaceMemoryPublication;
 
-vi.mock("./memory_v2_api", () => ({
-  memoryV2API: {
-    listSpacePublications: vi.fn().mockResolvedValue([]),
-    listPrivateMemory: vi.fn().mockResolvedValue([]),
-    createPrivateMemory: vi.fn(),
-    deletePrivateMemory: vi.fn(),
-    publishSpaceMemory: vi.fn(),
-    correctSpaceMemory: vi.fn(),
-    withdrawSpaceMemory: vi.fn(),
-  },
-  importWorkspaceMarkdownToPrivateMemory: vi.fn().mockResolvedValue({
-    imported: 0,
-    skipped: 0,
-    items: [],
-    sourceRefs: [],
-  }),
-}));
-
-vi.mock("@/features/account/core", () => ({
-  useUserStore: (selector: (state: { me?: { username?: string } }) => unknown) =>
-    selector({ me: { username: "ana" } }),
-}));
-
-const sampleFiles: ChannelMemoryFile[] = [
-  {
-    id: "m1",
-    space_id: "space-1",
-    channel_id: "chan-1",
-    owner_handle: "",
-    name: "SPACE.md",
-    path: "memory/SPACE.md",
-    content: "# Space notes\n\nShared context.",
-    updated_by: "u1",
-    updated_by_name: "Ana",
-    updated_by_agent: "Codex",
-    version: 1,
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "m2",
-    space_id: "space-1",
-    channel_id: "chan-1",
-    owner_handle: "ana",
-    name: "native-editors.md",
-    path: "memory/ana/native-editors.md",
-    content: "# Native editors\n\nAll editors use @misty/ui.",
-    updated_by: "u1",
-    updated_by_name: "Ana",
-    updated_by_agent: "",
-    version: 2,
-    updated_at: new Date().toISOString(),
-  },
-];
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe("MemoryModal", () => {
   beforeEach(() => {
-    vi.mocked(memoryAPI.list).mockResolvedValue(sampleFiles);
-    vi.mocked(memoryAPI.put).mockImplementation(async (_s, _c, body) => ({
-      id: "m1",
-      space_id: "space-1",
-      channel_id: "chan-1",
-      owner_handle: body.owner_handle,
-      name: body.name,
-      path: body.owner_handle ? `memory/${body.owner_handle}/${body.name}` : `memory/${body.name}`,
-      content: body.content,
-      updated_by: "u1",
-      updated_by_name: "Ana",
-      updated_by_agent: "",
-      version: (body.expected_version ?? 0) + 1,
-      updated_at: new Date().toISOString(),
-    }));
-    vi.mocked(memoryAPI.remove).mockResolvedValue(undefined);
-  });
-
-  afterEach(() => {
     cleanup();
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.spyOn(memoryAPI, "listPrivateMemory").mockResolvedValue([mine]);
+    vi.spyOn(memoryAPI, "listSpacePublications").mockResolvedValue([shared]);
   });
 
-  it("renders aligned Space root files and per-user folders, and only shows Discard/Save when dirty", async () => {
-    render(
-      <MemoryModal
-        open
-        onOpenChange={() => {}}
-        spaceId="space-1"
-        channelId="chan-1"
-        channelName="engineering"
-      />,
+  it("saves new memory as private unless the person picks the Space", async () => {
+    const keep = vi
+      .spyOn(memoryAPI, "createPrivateMemory")
+      .mockResolvedValue({ ...mine, id: "m2" });
+    const publish = vi
+      .spyOn(memoryAPI, "publishSpaceMemory")
+      .mockResolvedValue({ ...shared, id: "s2" });
+    render(<MemoryModal spaceId="space-1" onClose={() => {}} />);
+    await screen.findByText("Tone");
+
+    const add = async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "New memory" })[0]!);
+      type("Memory title", "Color");
+      type("Memory text", "Teal");
+    };
+    await add();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(keep).toHaveBeenCalledWith({ title: "Color", body: "Teal" }));
+    expect(publish).not.toHaveBeenCalled();
+
+    await add();
+    fireEvent.click(screen.getByText("This Space", { selector: "button, button *" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(publish).toHaveBeenCalledWith("space-1", { title: "Color", body: "Teal" }),
     );
-
-    await waitFor(() => {
-      expect(screen.getAllByText("SPACE.md").length).toBeGreaterThan(0);
-    });
-    expect(screen.getByText("ana")).toBeTruthy();
-    expect(screen.getByText("native-editors.md")).toBeTruthy();
-    expect(screen.getByText("Auto memory is on.")).toBeTruthy();
-    expect(screen.getByText("2 files")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
-
-    const editor = screen.getByLabelText("Contents of SPACE.md") as HTMLTextAreaElement;
-    fireEvent.change(editor, { target: { value: "# Space notes\n\nUpdated context." } });
-
-    expect(screen.getByRole("button", { name: "Discard" })).toBeTruthy();
-    const saveBtn = screen.getByRole("button", { name: "Save changes" });
-    fireEvent.click(saveBtn);
-
-    await waitFor(() => {
-      expect(memoryAPI.put).toHaveBeenCalledWith("space-1", "chan-1", {
-        owner_handle: "",
-        name: "SPACE.md",
-        content: "# Space notes\n\nUpdated context.",
-        expected_version: 1,
-      });
-    });
-
-    await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
-    });
   });
 
-  it("switches files and confirms before deleting", async () => {
-    render(<MemoryModal open onOpenChange={() => {}} spaceId="space-1" channelId="chan-1" />);
+  it("changes Space memory against the version that was read", async () => {
+    const correct = vi
+      .spyOn(memoryAPI, "correctSpaceMemory")
+      .mockResolvedValue({ ...shared, id: "s2", body: "May 5" });
+    render(<MemoryModal spaceId="space-1" onClose={() => {}} />);
+    fireEvent.click(await screen.findByText("Launch"));
+    type("Memory text", "May 5");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(correct).toHaveBeenCalledWith("space-1", "s1", {
+        title: "Launch",
+        body: "May 5",
+        expected_revision: 2,
+      }),
+    );
+  });
 
-    await waitFor(() => {
-      expect(screen.getByText("native-editors.md")).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByText("native-editors.md"));
-    expect(screen.getByText("memory/ana/native-editors.md")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete native-editors.md" }));
-    await waitFor(() => {
-      expect(screen.getByText("Delete native-editors.md?")).toBeTruthy();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-
-    await waitFor(() => {
-      expect(memoryAPI.remove).toHaveBeenCalledWith(
-        "space-1",
-        "chan-1",
-        "ana",
-        "native-editors.md",
-      );
-    });
+  it("shows only private memory where there is no Space", async () => {
+    render(<MemoryModal onClose={() => {}} />);
+    expect(await screen.findByText("Tone")).toBeTruthy();
+    expect(memoryAPI.listSpacePublications).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "New memory" })[0]!);
+    expect(screen.queryByText("Who can see it")).toBeNull();
   });
 });

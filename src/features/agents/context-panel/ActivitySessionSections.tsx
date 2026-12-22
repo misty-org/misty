@@ -39,7 +39,6 @@ import { formatCost } from "./chat_usage";
 import { formatTokens } from "@/features/agents/conversations/view/meta/format";
 import { useChatDialog } from "./side_panel_store";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { workspaceMemoryAPI } from "@/features/agents/memory/workspace_memory_api";
 import { useEnvironmentStore } from "@/features/environment";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
@@ -82,59 +81,6 @@ function windowName(window: LimitWindow): string {
   return "Plan";
 }
 
-function SessionMemoryRow({ conversationId }: { conversationId: string }) {
-  const { folder } = useChatFolder(conversationId);
-  const [count, setCount] = useState<number | null>(null);
-  const sessionOverride = useEnvironmentStore((s) => s.sessionOverrides[conversationId]);
-  const patchSessionOverride = useEnvironmentStore((s) => s.patchSessionOverride);
-  const gitTracked = sessionOverride?.spec.workspaceMemoryGitTracked ?? false;
-  useEffect(() => {
-    let active = true;
-    if (!folder || !hasTauriInternals()) return;
-    void workspaceMemoryAPI
-      .list(folder)
-      .then((files) => {
-        if (active) setCount(files.length);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [folder]);
-  const toggleGitTracking = () => {
-    if (!folder) return;
-    const next = !gitTracked;
-    patchSessionOverride(conversationId, { workspaceMemoryGitTracked: next });
-    void workspaceMemoryAPI
-      .setGitTracking(folder, next)
-      .then(() =>
-        notify({
-          message: next
-            ? "Memory is now tracked in Git."
-            : "Memory is now local-only (.git/info/exclude).",
-        }),
-      )
-      .catch(() => {});
-  };
-  return (
-    <ActivityRow
-      icon={Brain}
-      label="Memory"
-      value={count && count > 0 ? String(count) : undefined}
-      onOpen={() => useChatDialog.getState().show({ kind: "memory" })}
-      menuLabel={folder ? "Memory actions" : undefined}
-      menu={
-        folder ? (
-          <MenuItem
-            label={gitTracked ? "Keep local only" : "Track in Git"}
-            onSelect={toggleGitTracking}
-          />
-        ) : undefined
-      }
-    />
-  );
-}
-
 export function SessionSection({
   conversationId,
   agent,
@@ -159,7 +105,6 @@ export function SessionSection({
   const plans = mergeLimitWindows(limits.windows, liveLimits).sort(
     (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
   );
-  const memory = !agent.system_managed;
   return (
     <ActivitySection
       title="Session"
@@ -170,7 +115,13 @@ export function SessionSection({
         </span>
       }
     >
-      {memory ? <SessionMemoryRow conversationId={conversationId} /> : null}
+      {agent.system_managed ? null : (
+        <ActivityRow
+          icon={Brain}
+          label="Memory"
+          onOpen={() => useChatDialog.getState().show({ kind: "memory" })}
+        />
+      )}
       {usage.replies ? (
         <ActivityRow
           icon={ArrowDownUp}

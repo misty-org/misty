@@ -67,9 +67,6 @@ pub(super) const READ_ONLY: &[&str] = &[
     "screen.look",
     "agent.list",
     "agent.wait",
-    "memory.read",
-    "mailbox.read",
-    "space.claims",
     "space.list",
     "space.member.list",
     "space.member.resolve",
@@ -567,39 +564,10 @@ impl LocalToolHost for AppToolHost {
                 ..call.clone()
             };
             let files = call.name.starts_with("files.");
-            let memory = call.name.starts_with("memory.");
-            let mailbox = call.name.starts_with("mailbox.");
             let artifacts = call.name.starts_with("artifacts.");
             let answer = if artifacts {
                 Some(
                     match crate::artifacts::tools::call(
-                        &self.app,
-                        &facts,
-                        &call.name,
-                        admitted.input.clone(),
-                    )
-                    .await
-                    {
-                        Ok(result) => Answer::Done { result },
-                        Err((code, message)) => Answer::Failed { code, message },
-                    },
-                )
-            } else if mailbox {
-                Some(
-                    match crate::engines::agent_mailbox::call(
-                        &facts,
-                        &call.name,
-                        admitted.input.clone(),
-                    )
-                    .await
-                    {
-                        Ok(result) => Answer::Done { result },
-                        Err((code, message)) => Answer::Failed { code, message },
-                    },
-                )
-            } else if memory {
-                Some(
-                    match crate::engines::agent_memory::call(
                         &self.app,
                         &facts,
                         &call.name,

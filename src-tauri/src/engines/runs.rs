@@ -171,7 +171,6 @@ pub(crate) async fn start_from(
     let started = launch(app, run_id, body, caller).await;
     if started.is_err() {
         super::thread_turns::end(app, &run);
-        super::agent_memory::after_turn(&run);
     }
     started
 }
@@ -276,11 +275,6 @@ async fn launch(
         .as_str()
         .filter(|id| !id.is_empty() && body["resumed_from"].is_string())
         .map(str::to_owned);
-    let agent = if body["agent_memory"].is_object() {
-        facts.agent_id.clone()
-    } else {
-        String::new()
-    };
     // Serialize folder selection with moves until this launch has a live run.
     #[cfg(desktop)]
     let _reservation = (!conversation.is_empty() && body["engine"]["channel"].is_string())
@@ -345,7 +339,7 @@ async fn launch(
                 None if selected.is_some() => selected.unwrap(),
                 #[cfg(desktop)]
                 None if requested_workspace_folder.is_some() => requested_workspace_folder.unwrap(),
-                None => super::chat_folder::for_run(&db, &account, &conversation, &agent, &run)?,
+                None => super::chat_folder::for_run(&db, &account, &conversation, "", &run)?,
             };
             let folder_text = folder.to_string_lossy().into_owned();
             let session = if fresh {
@@ -396,7 +390,6 @@ async fn launch(
     let typed = body["prompt"].as_str().unwrap_or("");
     let prompt = turn_text(typed, &files, &body["engine"]["teammates"]);
     let fresh = session.is_none();
-    super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
     let system = system_text([
         agent_note(&body["agent"]),
         kit_note(&body["agent_kit"]),
@@ -405,7 +398,6 @@ async fn launch(
             body["thread_prompt_id"].is_string() && !super::chat_folder::is_scratch(&db, &folder),
         )),
         Some(BROWSER_NOTE.to_string()),
-        super::agent_memory::memory_note(&body, &engine, !fresh).await,
         if fresh {
             history_note(&body["history_turns"])
         } else {

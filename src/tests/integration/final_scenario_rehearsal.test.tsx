@@ -1,3 +1,4 @@
+import { finished } from "@/tests/bot_events";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchRealtimeExtra, setRealtimeSender } from "@/api/realtime/realtime_extras";
@@ -447,15 +448,13 @@ describe("Lane D11 â€” Final Scenario Rehearsal (verify.md#final-scenario, T38â€
       request_id: "apr_edit_restart_a",
       grant: { decision: "allow_once", actor_user_id: "user_alex" },
     });
-    useBotControllerStore.getState().handleDelegationStreamEvent(delA.delegationId, {
-      event: "engine.output",
-      session: "sess_orbit_a",
-      run_id: delA.runId,
-      output: {
-        type: "completed",
-        text: "Added one line to RELEASE_CHECKLIST.md on Orbit (Device A).",
-      },
-    });
+    for (const event of finished(
+      "sess_orbit_a",
+      delA.runId,
+      "Added one line to RELEASE_CHECKLIST.md on Orbit (Device A).",
+    )) {
+      useBotControllerStore.getState().handleDelegationStreamEvent(delA.delegationId, event);
+    }
 
     const completed = useBotControllerStore.getState().delegationsById[delA.delegationId];
     expect(completed?.status).toBe("completed");

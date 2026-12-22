@@ -97,22 +97,11 @@ const examples: Examples = {
     setMemberRoles: [["u", ["r"]], "PUT /v1/spaces/team/members/u/roles"],
     removeMember: [["u"], "DELETE /v1/spaces/team/members/u"],
   },
-  agents: {
-    list: [[], "GET /v1/spaces/team/agents"],
-    save: [["a", {}], "PUT /v1/spaces/team/agents/a"],
-    remove: [["a"], "DELETE /v1/spaces/team/agents/a"],
-    setWake: [["a", false], "PUT /v1/spaces/team/agents/a/wake"],
-    activity: [[], "GET /v1/spaces/team/agent-activity"],
-    runPage: [
-      ["c", "th"],
-      "GET /v1/spaces/team/conversations/c/agent-threads/th/messages?limit=20",
-      "GET /v1/spaces/team/conversations/c/agent-threads/th/queue",
-    ],
-  },
   memory: {
-    list: [["c"], "GET /v1/spaces/team/conversations/c/memory"],
-    put: [["c", { name: "note", content: "text" }], "PUT /v1/spaces/team/conversations/c/memory"],
-    remove: [["c", "owner", "note"], "DELETE /v1/spaces/team/conversations/c/memory?owner=owner&name=note"],
+    list: [["space"], "GET /v1/spaces/team/memory-publications"],
+    save: [["private", { title: "a", body: "b" }], "POST /v1/me/memory"],
+    update: [["private", "m", {}], "PATCH /v1/me/memory/m"],
+    remove: [["space", "m"], "DELETE /v1/spaces/team/memory-publications/m"],
   },
 };
 

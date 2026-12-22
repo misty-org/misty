@@ -18,18 +18,10 @@ pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch,
     let mut args: Vec<std::ffi::OsString> = Vec::new();
     let mut cleanup = Vec::new();
     let extra_dirs = extra_dirs(req);
-    let memory = crate::engines::agent_memory::claude_memory_dir(req)
-        .map(|dir| serde_json::json!({ "autoMemoryDirectory": dir }));
     let mut settings = if launch == "bypass" {
-        let mut settings = folder_sandbox_settings(&extra_dirs);
-        if let Some(memory) = memory {
-            settings["autoMemoryDirectory"] = memory["autoMemoryDirectory"].clone();
-        }
-        settings
+        folder_sandbox_settings(&extra_dirs)
     } else {
-        memory
-            .filter(|_| req.provider_id.is_none())
-            .unwrap_or_else(|| serde_json::json!({}))
+        serde_json::json!({})
     };
     hide_chat_transcripts(&mut settings);
     args.push("--settings".into());

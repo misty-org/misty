@@ -110,10 +110,6 @@ impl Engine for ClaudeEngine {
         cmd.env("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1");
         let mut preapproved: Vec<&str> = Vec::new();
         let extra_dirs = extra_dirs(req);
-        let memory_dir = super::agent_memory::claude_memory_dir(req);
-        let mut memory_settings = memory_dir
-            .as_ref()
-            .map(|dir| serde_json::json!({ "autoMemoryDirectory": dir }));
         let mut settings_passed = false;
         if let Some(tools) = req.allowed_tools.as_deref() {
             cmd.arg("--permission-mode");
@@ -133,9 +129,6 @@ impl Engine for ClaudeEngine {
                 "bypass" => {
                     cmd.arg("--dangerously-skip-permissions");
                     let mut settings = folder_sandbox_settings(&extra_dirs);
-                    if let Some(dir) = memory_settings.take() {
-                        settings["autoMemoryDirectory"] = dir["autoMemoryDirectory"].clone();
-                    }
                     hide_chat_transcripts(&mut settings);
                     cmd.arg("--settings");
                     cmd.arg(settings.to_string());
@@ -155,9 +148,7 @@ impl Engine for ClaudeEngine {
             }
         }
         if !settings_passed {
-            let mut settings = memory_settings
-                .filter(|_| req.provider_id.is_none())
-                .unwrap_or_else(|| serde_json::json!({}));
+            let mut settings = serde_json::json!({});
             hide_chat_transcripts(&mut settings);
             cmd.arg("--settings");
             cmd.arg(settings.to_string());

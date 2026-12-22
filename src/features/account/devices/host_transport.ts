@@ -316,6 +316,31 @@ export interface HostDurableBotDelegation {
   updated_at_ms: number;
 }
 
+export type ScheduledRunOutcome = "running" | "completed" | "failed" | "canceled";
+
+/** What the Bot's computer needs to start it while Misty is closed. */
+export interface HostBotRunSetup {
+  session_id: string;
+  provider: string;
+  model?: string;
+  location?: string;
+  instructions?: string;
+}
+
+export interface HostScheduledRun {
+  occurrence_id: string;
+  schedule_id: string;
+  bot_id: string;
+  run_id: string;
+  due_iso: string;
+  prompt: string;
+  outcome: ScheduledRunOutcome;
+  reply: string;
+  error?: string;
+  started_at_ms: number;
+  finished_at_ms?: number;
+}
+
 export interface HostDurableBotSchedule {
   id: string;
   bot_id: string;
@@ -326,14 +351,8 @@ export interface HostDurableBotSchedule {
   retry_limit: number;
   missed_run_policy: "skip" | "run_once" | "catch_up";
   enabled: boolean;
-  target_device_id?: string;
-  target_workspace_id?: string;
-  effect_marker_file?: string;
-  completed_occurrence_ids: string[];
-  in_flight_occurrence_id?: string;
   last_run_at_ms?: number;
-  last_occurrence_id?: string;
-  last_outcome?: "completed" | "failed" | "skipped" | "running" | "needs_review";
+  last_outcome?: ScheduledRunOutcome;
   last_error?: string;
   created_at_ms: number;
   updated_at_ms: number;
@@ -342,8 +361,8 @@ export interface HostDurableBotSchedule {
 export interface HostBotStateResponse {
   delegations: HostDurableBotDelegation[];
   schedules: HostDurableBotSchedule[];
+  scheduled_runs?: HostScheduledRun[];
   reconciled_after_restart: boolean;
-  last_evaluated_ms: number;
 }
 
 export function hostBotStateGet(hostId: string, botId?: string): Promise<HostBotStateResponse> {
@@ -435,9 +454,7 @@ export function hostBotScheduleUpsert(
     retry_limit?: number;
     missed_run_policy?: "skip" | "run_once" | "catch_up";
     enabled?: boolean;
-    target_device_id?: string;
-    target_workspace_id?: string;
-    effect_marker_file?: string;
+    setup?: HostBotRunSetup;
   },
 ): Promise<{ schedule: HostDurableBotSchedule }> {
   return hostTransport().request<{ schedule: HostDurableBotSchedule }>(
@@ -468,17 +485,11 @@ export function hostBotScheduleDelete(
   });
 }
 
-export function hostBotScheduleEvaluate(
+export function hostBotScheduleRun(
   hostId: string,
-  params: { bot_id?: string; from_ms?: number; now_ms?: number } = {},
-): Promise<{
-  outcomes: Array<{
-    schedule_id: string;
-    occurrence_id: string;
-    due_iso: string;
-    executed: boolean;
-    skipped_reason?: string;
-  }>;
-}> {
-  return hostTransport().request(hostId, "bot.schedule.evaluate", params);
+  scheduleId: string,
+): Promise<{ run: HostScheduledRun }> {
+  return hostTransport().request<{ run: HostScheduledRun }>(hostId, "bot.schedule.run", {
+    schedule_id: scheduleId,
+  });
 }

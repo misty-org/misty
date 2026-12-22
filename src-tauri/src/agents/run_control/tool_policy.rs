@@ -183,18 +183,11 @@ const DELETES_NO_FILE: &[&str] = &["item.delete"];
 const FILES_DELETE: &str = "files.delete";
 
 const MEMORY_READS: &[&str] = &[
-    "memory.read",
-    "mailbox.read",
-    "space.claims",
     "artifacts.list",
     "artifacts.read",
 ];
 
 const MEMORY_WRITES: &[&str] = &[
-    "memory.write",
-    "mailbox.send",
-    "memory.edit",
-    "memory.forget",
     "artifacts.save",
     "artifacts.open",
 ];
@@ -267,13 +260,6 @@ fn allowed_by_list(facts: &RunFacts, name: &str) -> bool {
     const ALWAYS: &[&str] = &[
         "conversation.ask_user",
         "log.work.write",
-        "memory.read",
-        "memory.write",
-        "memory.edit",
-        "memory.forget",
-        "mailbox.read",
-        "mailbox.send",
-        "space.claims",
         "artifacts.list",
         "artifacts.read",
         "artifacts.save",

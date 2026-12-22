@@ -33,6 +33,7 @@ session = { path = "../session" }
 sha2 = "0.10"
 storage = { path = "../storage" }
 thread-folder = { path = "../thread-folder" }
+jiff = "0.2"
 time = { version = "0.3", features = ["formatting", "parsing"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "handshake", "__rustls-tls"] }

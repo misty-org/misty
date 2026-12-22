@@ -1,4 +1,4 @@
-import type { DirectSpaceClients } from "../api_client.js";
+import type { DirectSpaceClients, MemoryScope } from "../api_client.js";
 import type { ToolResult } from "../standard.js";
 import {
   createDomainRouter,
@@ -43,24 +43,6 @@ export interface AppControlHost {
   setStatus?(status: { text?: string; emoji?: string; presence?: string }): Promise<unknown> | unknown;
 }
 
-export interface OrchestratorRunHost {
-  channelDevices?(input: { spaceId: string; channelId: string }): Promise<{
-    default?: string;
-    devices: Array<{ id: string; name: string; owner: string; ready: boolean; reason?: string }>;
-  }>;
-  startRun(input: {
-    spaceId: string;
-    channelId: string;
-    prompt: string;
-    threadId?: string;
-    threadTitle?: string;
-    deviceId?: string;
-    requestedBy?: string;
-  }): Promise<unknown>;
-  runStatus(input: { spaceId: string; channelId: string; threadId: string }): Promise<unknown>;
-  runRead(input: { spaceId: string; channelId: string; threadId: string; limit?: number }): Promise<unknown>;
-}
-
 export interface MistyToolContext extends BaseToolContext {
   /** Host-only. Stage a private suggestion for a human to review and send in Team. */
   draftMessage?: (channelId: string, body: string) => Promise<void>;
@@ -68,7 +50,6 @@ export interface MistyToolContext extends BaseToolContext {
   editors?: Partial<Record<EditorDomainName, EditorHandler>>;
   native?: Partial<Record<NativeDomainName, NativeDomainHandler>>;
   app?: AppControlHost;
-  orchestrator?: OrchestratorRunHost;
   readLocalFile?: (path: string) => Promise<Uint8Array>;
 }
 
@@ -980,239 +961,6 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
     ],
   };
 
-  const agents: DomainSpec<MistyToolContext> = {
-    name: "agents",
-    description: "Manage Space agents, inspect agent activity, delegate background tasks, and message other agents.",
-    actions: [
-      {
-        name: "list",
-        summary: "List agents configured in this Space.",
-        readOnly: true,
-        inputSchema: { type: "object", properties: {} },
-        execute: async (_input, ctx) => {
-          const client = requireClients(ctx).agents;
-          if (!client) return textResult("Agents API client is not configured.", true);
-          return jsonResult(await client.list());
-        },
-      },
-      {
-        name: "save",
-        summary: "Create or update an agent definition in this Space.",
-        safety: "admin",
-        inputSchema: {
-          type: "object",
-          properties: {
-            agentId: { type: "string" },
-            name: { type: "string" },
-            role: { type: "string" },
-            description: { type: "string" },
-            instructions: { type: "string" },
-            engine_id: { type: "string" },
-            engine_model: { type: "string" },
-            visibility: { type: "string" },
-          },
-          required: ["agentId", "name"],
-        },
-        execute: async (input, ctx) => {
-          const client = requireClients(ctx).agents;
-          if (!client) return textResult("Agents API client is not configured.", true);
-          const { agentId, ...rest } = input;
-          delete rest.action;
-          return jsonResult(await client.save(String(agentId), rest));
-        },
-      },
-      {
-        name: "delete",
-        summary: "Delete an agent from this Space.",
-        safety: "destructive",
-        inputSchema: { type: "object", properties: { agentId: { type: "string" } }, required: ["agentId"] },
-        execute: async (input, ctx) => {
-          const client = requireClients(ctx).agents;
-          if (!client) return textResult("Agents API client is not configured.", true);
-          await client.remove(str(input, "agentId"));
-          return textResult("Deleted agent.");
-        },
-      },
-      {
-        name: "set_wake",
-        summary: "Enable or disable wake-on-mention for an agent.",
-        safety: "admin",
-        inputSchema: { type: "object", properties: { agentId: { type: "string" }, allowWake: { type: "boolean" } }, required: ["agentId", "allowWake"] },
-        execute: async (input, ctx) => {
-          const client = requireClients(ctx).agents;
-          if (!client) return textResult("Agents API client is not configured.", true);
-          return jsonResult(await client.setWake(str(input, "agentId"), input.allowWake === true));
-        },
-      },
-      {
-        name: "activity",
-        summary: "Inspect recent agent activity in this Space.",
-        readOnly: true,
-        inputSchema: { type: "object", properties: paginationProps },
-        execute: async (input, ctx) => {
-          const client = requireClients(ctx).agents;
-          if (!client) return textResult("Agents API client is not configured.", true);
-          return jsonResult(paginate(await client.activity(), input));
-        },
-      },
-      {
-        name: "channel_create",
-        summary: "Create a new synced multiplayer agent channel with its own dedicated agent.",
-        signature: "(name, purpose, engine?, categoryId?)",
-        safety: "write",
-        inputSchema: {
-          type: "object",
-          properties: {
-            name: { type: "string", description: "Channel name (e.g. 'research', 'slides-q3')." },
-            purpose: { type: "string", description: "Clear purpose and instructions for this agent channel." },
-            engine: { type: "string", enum: ["claude", "codex", "agy", "grok"], description: "Optional engine id (defaults to claude)." },
-            categoryId: { type: "string", description: "Optional channel category id." },
-          },
-          required: ["name", "purpose"],
-        },
-        execute: async (input, ctx) => {
-          const clients = requireClients(ctx);
-          if (!clients.agents || !clients.spaces) {
-            return textResult("Spaces or Agents API client is not configured.", true);
-          }
-          const name = str(input, "name");
-          const purpose = str(input, "purpose");
-          const engine = optStr(input, "engine") ?? "claude";
-          const slug = name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-+|-+$/g, "")
-            .slice(0, 48) || "agent";
-          const suffix = Math.random().toString(36).slice(2, 8);
-          const agentId = `${slug}-${suffix}`;
-          const agent = await clients.agents.save(agentId, {
-            name,
-            role: purpose.slice(0, 140),
-            description: purpose.slice(0, 500),
-            instructions: purpose,
-            engine_id: engine,
-            origin: "orchestrator",
-          });
-          const channel = await clients.spaces.createChannel({
-            name,
-            kind: "agent",
-            agentId,
-            categoryId: optStr(input, "categoryId"),
-          });
-          return jsonResult({ channel, agent, agentId, engine });
-        },
-      },
-      {
-        name: "channel_archive",
-        summary: "Archive or unarchive an agent channel without deleting its history.",
-        signature: "(channelId, archived?)",
-        safety: "write",
-        inputSchema: {
-          type: "object",
-          properties: {
-            channelId: { type: "string" },
-            archived: { type: "boolean", description: "Defaults to true. Set false to restore." },
-          },
-          required: ["channelId"],
-        },
-        execute: async (input, ctx) => {
-          const client = requireClients(ctx).spaces;
-          if (!client) return textResult("Spaces API client is not configured.", true);
-          const archived = input.archived !== false;
-          return jsonResult(await client.updateChannel(str(input, "channelId"), { archived }));
-        },
-      },
-      {
-        name: "run_start",
-        summary: "Start or queue a run in a synced agent channel.",
-        signature: "(channelId, prompt, threadId?, threadTitle?, requestedBy?)",
-        safety: "write",
-        inputSchema: {
-          type: "object",
-          properties: {
-            channelId: { type: "string" },
-            prompt: { type: "string" },
-            threadId: { type: "string", description: "Optional existing thread id; omits to use or create a thread." },
-            threadTitle: { type: "string", description: "Optional title when creating a new thread." },
-            requestedBy: { type: "string", description: "Optional requester user id or display name." },
-          },
-          required: ["channelId", "prompt"],
-        },
-        execute: async (input, ctx) => {
-          if (!ctx.orchestrator) {
-            return textResult("Orchestrator run host is not connected in this session.", true);
-          }
-          const spaceId = ctx.spaceId ?? "";
-          return jsonResult(
-            await ctx.orchestrator.startRun({
-              spaceId,
-              channelId: str(input, "channelId"),
-              prompt: str(input, "prompt"),
-              threadId: optStr(input, "threadId"),
-              threadTitle: optStr(input, "threadTitle"),
-              requestedBy: optStr(input, "requestedBy"),
-            }),
-          );
-        },
-      },
-      {
-        name: "run_status",
-        summary: "Check the queue and run status of a synced agent channel thread.",
-        signature: "(channelId, threadId)",
-        readOnly: true,
-        inputSchema: {
-          type: "object",
-          properties: {
-            channelId: { type: "string" },
-            threadId: { type: "string" },
-          },
-          required: ["channelId", "threadId"],
-        },
-        execute: async (input, ctx) => {
-          if (!ctx.orchestrator) {
-            return textResult("Orchestrator run host is not connected in this session.", true);
-          }
-          return jsonResult(
-            await ctx.orchestrator.runStatus({
-              spaceId: ctx.spaceId ?? "",
-              channelId: str(input, "channelId"),
-              threadId: str(input, "threadId"),
-            }),
-          );
-        },
-      },
-      {
-        name: "run_read",
-        summary: "Read recent messages and agent turn results from a synced agent channel thread.",
-        signature: "(channelId, threadId, limit?)",
-        readOnly: true,
-        inputSchema: {
-          type: "object",
-          properties: {
-            channelId: { type: "string" },
-            threadId: { type: "string" },
-            limit: { type: "number", description: "Max messages to return (default 20)." },
-          },
-          required: ["channelId", "threadId"],
-        },
-        execute: async (input, ctx) => {
-          if (!ctx.orchestrator) {
-            return textResult("Orchestrator run host is not connected in this session.", true);
-          }
-          const limit = typeof input.limit === "number" ? input.limit : undefined;
-          return jsonResult(
-            await ctx.orchestrator.runRead({
-              spaceId: ctx.spaceId ?? "",
-              channelId: str(input, "channelId"),
-              threadId: str(input, "threadId"),
-              limit,
-            }),
-          );
-        },
-      },
-    ],
-  };
-
   const app: DomainSpec<MistyToolContext> = {
     name: "app",
     description: "Control the Misty desktop app UI: open editors/views, manage tabs/panes, settings, status, and notifications.",
@@ -1397,125 +1145,98 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
     ],
   };
 
-  const channelFiles: DomainAction<MistyToolContext>[] = [
-    {
-      name: "list",
-      summary: "List all Space and teammate .md memory files visible in this channel.",
-      readOnly: true,
-      inputSchema: { type: "object", properties: { channelId: { type: "string" } }, required: ["channelId"] },
-      execute: async (input, ctx) => {
-        const client = requireClients(ctx).memory;
-        if (!client) return textResult("Memory API client is not configured.", true);
-        const channelId = str(input, "channelId");
-        return jsonResult(await client.list(channelId));
-      },
-    },
-    {
-      name: "read",
-      summary: "Read a Markdown file by name and optional owner. Use scope 'space' to read the top-level file.",
-      readOnly: true,
-      inputSchema: {
-        type: "object",
-        properties: {
-          channelId: { type: "string" },
-          owner: { type: "string" },
-          scope: { type: "string", enum: ["user", "space"] },
-          name: { type: "string" },
-        },
-        required: ["channelId", "name"],
-      },
-      execute: async (input, ctx) => {
-        const client = requireClients(ctx).memory;
-        if (!client) return textResult("Memory API client is not configured.", true);
-        const owner = (optStr(input, "owner") ?? "").toLowerCase();
-        const name = str(input, "name");
-        const files = await client.list(str(input, "channelId"));
-        const found = files.find((f) => {
-          if (f.name.toLowerCase() !== name.toLowerCase()) return false;
-          if (input.scope === "space") return f.owner_handle === "";
-          if (input.scope === "user" && !f.owner_handle) return false;
-          return !owner || f.owner_handle.toLowerCase() === owner;
-        });
-        if (!found) return textResult(`Memory file "${name}" not found.`, true);
-        return jsonResult(found);
-      },
-    },
-    {
-      name: "write",
-      summary: "Create or update a Markdown memory file in a user folder (or top-level Space memory with scope: 'space').",
-      inputSchema: {
-        type: "object",
-        properties: {
-          channelId: { type: "string" },
-          name: { type: "string" },
-          content: { type: "string" },
-          scope: { type: "string", enum: ["user", "space"] },
-          owner: { type: "string" },
-          expectedVersion: { type: "number" },
-        },
-        required: ["channelId", "name", "content"],
-      },
-      execute: async (input, ctx) => {
-        const client = requireClients(ctx).memory;
-        if (!client) return textResult("Memory API client is not configured.", true);
-        const isSpace = input.scope === "space";
-        const ownerHandle = isSpace ? "" : (optStr(input, "owner") ?? "member").toLowerCase();
-        const saved = await client.put(str(input, "channelId"), {
-          ownerHandle,
-          name: str(input, "name"),
-          content: String(input.content ?? ""),
-          agentName: ctx.agent?.name ?? "",
-          ...(typeof input.expectedVersion === "number" ? { expectedVersion: input.expectedVersion } : {}),
-        });
-        return jsonResult(saved);
-      },
-    },
-    {
-      name: "delete",
-      summary: "Delete a Markdown file. Set owner for a user folder. Omitting owner targets the top-level Space file.",
-      safety: "destructive",
-      inputSchema: {
-        type: "object",
-        properties: {
-          channelId: { type: "string" },
-          owner: { type: "string" },
-          scope: { type: "string", enum: ["user", "space"] },
-          name: { type: "string" },
-        },
-        required: ["channelId", "name"],
-      },
-      execute: async (input, ctx) => {
-        const client = requireClients(ctx).memory;
-        if (!client) return textResult("Memory API client is not configured.", true);
-        await client.remove(str(input, "channelId"), (optStr(input, "owner") ?? "").toLowerCase(), str(input, "name"));
-        return textResult("Deleted memory file.");
-      },
-    },
-  ];
-
-  // The desktop memory domain also manages run topics. Keep SDK callers using
-  // the original file verbs working while making channel intent explicit there.
+  const scope = {
+    type: "string",
+    enum: ["private", "space"],
+    description: "private is the owner's alone. space is read by everyone and every Bot in this Space.",
+  };
+  const memoryClient = (ctx: MistyToolContext) => requireClients(ctx).memory;
+  const memoryScope = (input: Record<string, unknown>): MemoryScope => {
+    if (input.scope !== "private" && input.scope !== "space") {
+      throw new Error('Set scope to "private" or "space".');
+    }
+    return input.scope;
+  };
   const memory: DomainSpec<MistyToolContext> = {
     name: "memory",
-    description: "Use channel_* and a channelId for Markdown files in a Space or a teammate folder.",
-    actions: channelFiles.flatMap((file) => {
-      const execute: DomainAction<MistyToolContext>["execute"] = async (input, ctx) => {
-        const channelId = str(input, "channelId");
-        if (!channelId || channelId === "." || channelId === ".." || /[\\/]/.test(channelId)) {
-          return textResult("Provide a channelId for channel memory.", true);
-        }
-        if (["topic", "title", "body", "hook", "tags", "find", "replace"].some((key) => key in input) || input.scope === "agent") {
-          return textResult("Channel files cannot include agent topic fields.", true);
-        }
-        if (file.name !== "list" && !str(input, "name")) return textResult("Provide a Markdown file name.", true);
-        if (input.scope === "space" && optStr(input, "owner")) return textResult("Space files have no owner folder.", true);
-        if (file.name === "delete" && input.scope === "user" && !optStr(input, "owner")) {
-          return textResult("Provide the owner folder when deleting a user file.", true);
-        }
-        return file.execute(input, ctx);
-      };
-      return [{ ...file, name: `channel_${file.name}`, execute }, { ...file, execute }];
-    }),
+    description:
+      "Keep what should outlast this chat. Private memory is the owner's alone. Space memory is read by everyone and every Bot in the Space, so never put private things there.",
+    actions: [
+      {
+        name: "list",
+        summary: "List saved memory in one scope, with its text.",
+        readOnly: true,
+        inputSchema: { type: "object", properties: { scope }, required: ["scope"] },
+        execute: async (input, ctx) => jsonResult(await memoryClient(ctx).list(memoryScope(input))),
+      },
+      {
+        name: "read",
+        summary: "Read one saved memory.",
+        readOnly: true,
+        inputSchema: {
+          type: "object",
+          properties: { scope, id: { type: "string" } },
+          required: ["scope", "id"],
+        },
+        execute: async (input, ctx) => {
+          const id = str(input, "id");
+          const found = (await memoryClient(ctx).list(memoryScope(input))).find((item) => item.id === id);
+          return found ? jsonResult(found) : textResult(`No memory has the id "${id}" in that scope.`, true);
+        },
+      },
+      {
+        name: "save",
+        summary: "Save something new to remember.",
+        safety: "write",
+        inputSchema: {
+          type: "object",
+          properties: { scope, title: { type: "string" }, body: { type: "string" } },
+          required: ["scope", "title", "body"],
+        },
+        execute: async (input, ctx) =>
+          jsonResult(
+            await memoryClient(ctx).save(memoryScope(input), { title: str(input, "title"), body: str(input, "body") }),
+          ),
+      },
+      {
+        name: "update",
+        summary: "Correct a saved memory. Pass the revision you read so a newer change isn't lost.",
+        safety: "write",
+        inputSchema: {
+          type: "object",
+          properties: {
+            scope,
+            id: { type: "string" },
+            title: { type: "string" },
+            body: { type: "string" },
+            revision: { type: "number" },
+          },
+          required: ["scope", "id"],
+        },
+        execute: async (input, ctx) =>
+          jsonResult(
+            await memoryClient(ctx).update(memoryScope(input), str(input, "id"), {
+              title: optStr(input, "title"),
+              body: optStr(input, "body"),
+              revision: typeof input.revision === "number" ? input.revision : undefined,
+            }),
+          ),
+      },
+      {
+        name: "delete",
+        summary: "Delete a saved memory.",
+        safety: "destructive",
+        inputSchema: {
+          type: "object",
+          properties: { scope, id: { type: "string" } },
+          required: ["scope", "id"],
+        },
+        execute: async (input, ctx) => {
+          await memoryClient(ctx).remove(memoryScope(input), str(input, "id"));
+          return textResult("Deleted.");
+        },
+      },
+    ],
   };
 
   return [
@@ -1527,7 +1248,6 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
     spaces,
     library,
     projects,
-    agents,
     memory,
     app,
     ...createNativeDomains(),

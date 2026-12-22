@@ -36,13 +36,9 @@ mod files;
 #[cfg(desktop)]
 mod host;
 #[cfg(desktop)]
-mod memory;
-#[cfg(desktop)]
 pub(crate) use config::known_names;
 #[cfg(desktop)]
 mod project;
-#[cfg(desktop)]
-mod project_repo;
 #[cfg(desktop)]
 mod repository;
 #[cfg(desktop)]

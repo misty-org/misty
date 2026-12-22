@@ -35,6 +35,7 @@ import {
   type HostDurableBotDelegation,
   type RequestAnswer,
 } from "@/features/account/devices/host_transport";
+import { botRunEvent, type BotThreadRun } from "@/features/sessions/bot_runs";
 import { buildStructuredTranscript } from "@/features/agents/conversations/view/structured_transcript_adapter";
 import { useBotsStore } from "@/features/sessions/bots_store";
 import { useSessionRegistry } from "@/features/sessions/session_registry";
@@ -45,13 +46,9 @@ import {
   type MobileApprovalDecision,
   type MobileTurnItem,
 } from "./AgentTurnCard";
-import {
-  mapHostStreamEventToStructured,
-  useMobileBotThreadsStore,
-  type MobileBotRun,
-} from "./mobile_bot_thread";
+import { useMobileBotThreadsStore } from "./mobile_bot_thread";
 
-const EMPTY_RUNS: MobileBotRun[] = [];
+const EMPTY_RUNS: BotThreadRun[] = [];
 
 function makeId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -97,20 +94,17 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
   const deviceOnline = Boolean(remoteHost?.online && remoteHost?.remote_control);
   const viewerUserId = user?.id || visibleBot?.account || "local";
 
+  const syncBot = useCallback(async () => {
+    if (!visibleBot) return;
+    const saved = await hostBotStateGet(visibleBot.deviceId, visibleBot.botId).catch(() => null);
+    if (!saved) return;
+    setDelegations(saved.delegations ?? []);
+    useMobileBotThreadsStore.getState().showScheduledRuns(visibleBot, saved.scheduled_runs ?? []);
+  }, [visibleBot]);
+
   useEffect(() => {
-    if (!visibleBot || !deviceOnline) return;
-    let active = true;
-    void hostBotStateGet(visibleBot.deviceId, visibleBot.botId)
-      .then((snap) => {
-        if (active && Array.isArray(snap?.delegations)) {
-          setDelegations(snap.delegations);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [visibleBot, deviceOnline]);
+    if (deviceOnline) void syncBot();
+  }, [deviceOnline, syncBot]);
 
   useEffect(() => {
     if (!visibleBot || !deviceOnline) {
@@ -125,16 +119,16 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
         const handle = await hostSubscribe(visibleBot.deviceId, {
           onData: (ev) => {
             if (cancelled) return;
+            if (ev.event === "runs.changed") {
+              // A schedule may have started or finished this Bot.
+              void syncBot();
+              return;
+            }
             const currentActiveId =
               useMobileBotThreadsStore.getState().threadsByBotId[visibleBot.botId]?.activeRunId ??
               undefined;
             if (!currentActiveId) return;
-            const mapped = mapHostStreamEventToStructured(
-              ev,
-              visibleBot.sessionId,
-              currentActiveId,
-              viewerUserId,
-            );
+            const mapped = botRunEvent(ev, visibleBot.sessionId, currentActiveId, viewerUserId);
             if (!mapped) return;
             useMobileBotThreadsStore
               .getState()
@@ -151,6 +145,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
             } else if (
               mapped.kind === "running" ||
               mapped.kind === "text_delta" ||
+              mapped.kind === "message" ||
               mapped.kind === "reasoning_delta" ||
               mapped.kind === "tool_call" ||
               mapped.kind === "approval_decision"
@@ -186,7 +181,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
       streamRef.current?.close();
       streamRef.current = null;
     };
-  }, [visibleBot, deviceOnline, viewerUserId]);
+  }, [visibleBot, deviceOnline, viewerUserId, syncBot]);
 
   const adaptedRuns = useMemo(() => {
     if (!visibleBot) return [];

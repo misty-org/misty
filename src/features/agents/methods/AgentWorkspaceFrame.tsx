@@ -149,11 +149,7 @@ export function AgentWorkspaceFrame({
             </div>
           </FramedPage>
           {tools ? (
-            <ChatDialogs
-              agent={agent}
-              channelId={channelId ?? conversationId}
-              channelName={channelName}
-            />
+            <ChatDialogs agent={agent} />
           ) : null}
         </div>
       </ChatId.Provider>

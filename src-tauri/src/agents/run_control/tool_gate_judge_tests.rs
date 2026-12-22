@@ -106,14 +106,13 @@ fn an_engine_run_opens_pages_without_asking_but_still_asks_to_act() {
 fn plan_mode_refuses_what_changes_things() {
     let (_directory, store) = store();
     let planning = facts(true, true, true);
-    for tool in ["task.create", "task.move", "shell.run", "memory.write"] {
+    for tool in ["task.create", "task.move", "shell.run"] {
         assert_eq!(
             refused_code(judge(&store, &planning, &runs(), tool, json!({}))),
             "plan_mode",
             "{tool}"
         );
     }
-    runs_with(judge(&store, &planning, &runs(), "memory.read", json!({})));
     runs_with(judge(&store, &planning, &runs(), "task.list", json!({})));
 }
 
@@ -129,7 +128,6 @@ fn a_tool_outside_the_agents_list_is_refused_in_every_mode() {
             refused_code(judge(&store, &limited, &runs(), "shell.run", json!({}))),
             "tool_not_allowed"
         );
-        runs_with(judge(&store, &limited, &runs(), "memory.write", json!({})));
     }
 }
 
@@ -357,7 +355,7 @@ async fn a_family_loop_stops_at_a_run_already_counted() {
 }
 
 #[test]
-fn channel_memory_actions_obey_plan_mode_and_deletion_requires_confirmation() {
+fn memory_actions_obey_plan_mode_and_deletion_requires_confirmation() {
     let (_directory, store) = store();
     let memory = |facts: &RunFacts, action: &str| {
         judge(
@@ -365,19 +363,19 @@ fn channel_memory_actions_obey_plan_mode_and_deletion_requires_confirmation() {
             facts,
             &runs(),
             "app.misty.memory",
-            json!({ "action": action, "channelId": "ch", "name": "notes.md" }),
+            json!({ "action": action, "scope": "space", "id": "m" }),
         )
     };
     let planning = facts(true, true, true);
-    for action in ["list", "read", "channel_list", "channel_read", " channel_read "] {
+    for action in ["list", "read", " read "] {
         runs_with(memory(&planning, action));
     }
-    for action in ["write", "delete", "channel_write", "channel_delete"] {
+    for action in ["save", "update", "delete"] {
         assert_eq!(refused_code(memory(&planning, action)), "plan_mode");
     }
-    for action in ["delete", "channel_delete", " channel_delete ", "\u{feff}delete"] {
+    for action in ["delete", " delete ", "\u{feff}delete"] {
         assert_eq!(asked(memory(&facts(true, true, false), action)).0, "delete");
     }
-    asked(memory(&asking(), "channel_write"));
-    runs_with(memory(&auto(), "channel_write"));
+    asked(memory(&asking(), "save"));
+    runs_with(memory(&auto(), "save"));
 }

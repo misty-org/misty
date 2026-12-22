@@ -41,7 +41,12 @@ struct Place {
 }
 
 pub(crate) fn space_of(body: &Value) -> Option<String> {
-    crate::engines::run_place::space_of(body)
+    [&body["engine"]["space"], &body["space_id"]]
+        .into_iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .find(|space| !space.is_empty())
+        .map(str::to_owned)
 }
 
 fn place_of(run_id: &str) -> Option<Place> {

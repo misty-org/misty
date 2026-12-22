@@ -14,10 +14,6 @@
 
 pub(crate) mod acp_core;
 mod acp_session;
-pub(crate) mod agent_mailbox;
-pub(crate) mod agent_memory;
-pub(crate) mod run_place;
-pub(crate) mod space_claims;
 pub mod agy;
 mod app_gateway;
 mod bridge;
@@ -956,9 +952,6 @@ pub(crate) fn acp_core_request(
 
 fn launch_dirs(state: &crate::engines::support::EngineState, run_id: Option<&str>) -> Vec<String> {
     let mut dirs = state.db.granted_roots().unwrap_or_default();
-    if let Some(run_id) = run_id {
-        dirs.extend(agent_memory::run_dirs(run_id));
-    }
     if let Some(run_id) = run_id {
         let attached = run_prompt::attached_files_dir(run_id);
         if ::files::fs::is_dir(&attached) {

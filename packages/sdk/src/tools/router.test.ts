@@ -3,7 +3,7 @@ import { createMistyToolRouter, type MistyToolContext } from "./domains.js";
 import { paginate, textResult } from "./router.js";
 
 describe("Misty domain router", () => {
-  it("exposes 21 unprefixed top-level tools (help + 20 domains) and supports progressive help discovery", async () => {
+  it("exposes unprefixed top-level tools and supports progressive help discovery", async () => {
     const router = createMistyToolRouter();
     const names = router.tools().map((t) => t.name);
     expect(names).toEqual([
@@ -16,7 +16,6 @@ describe("Misty domain router", () => {
       "spaces",
       "library",
       "projects",
-      "agents",
       "memory",
       "app",
       "files",

@@ -230,7 +230,7 @@ export function buildStructuredTranscript(
   let finalMessageId = `msg:${runId}:assistant`;
   let finalTimestamp = lastTimestamp;
   let finalText = "";
-  let streamedText = "";
+  const said = new Map<string, string>();
   let reasoningText = "";
   let assistantAuthor: ConversationAuthor = {
     role: input.defaultAssistant?.role ?? "agent",
@@ -264,10 +264,18 @@ export function buildStructuredTranscript(
       case "text_delta": {
         const chunk = sanitizeText(payload.delta ?? payload.text);
         if (chunk) {
-          streamedText += chunk;
+          const id = asString(payload.item_id) ?? "";
+          said.set(id, (said.get(id) ?? "") + chunk);
           deliveryState = "streaming";
           messageState = "streaming";
         }
+        break;
+      }
+      case "message": {
+        // A whole message replaces what was streamed of it so far.
+        said.set(asString(payload.item_id) ?? "", sanitizeText(payload.text));
+        deliveryState = "streaming";
+        messageState = "streaming";
         break;
       }
       case "tool_call": {
@@ -416,7 +424,7 @@ export function buildStructuredTranscript(
     }
   }
 
-  const answerText = (finalText || streamedText).trim();
+  const answerText = (finalText || [...said.values()].join("\n\n")).trim();
   if (reasoningText.trim()) {
     pushItem((ordinal) => ({
       id: `item:${runId}:reasoning`,

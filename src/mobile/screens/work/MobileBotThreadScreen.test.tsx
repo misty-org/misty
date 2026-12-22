@@ -1,3 +1,4 @@
+import { finished } from "@/tests/bot_events";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FormFactorProvider, StackNavigator, TooltipProvider } from "@misty/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -149,7 +150,9 @@ describe("MobileBotThreadScreen", () => {
 
     expect(screen.getByText("Mac Studio · codex")).toBeTruthy();
     expect(screen.getByText("Online")).toBeTruthy();
-    await waitFor(() => expect(mocks.hostSubscribe).toHaveBeenCalledWith("host-bot-1", expect.any(Object)));
+    await waitFor(() =>
+      expect(mocks.hostSubscribe).toHaveBeenCalledWith("host-bot-1", expect.any(Object)),
+    );
 
     const input = screen.getByPlaceholderText("Message Release Bot…");
     fireEvent.change(input, { target: { value: "Check build status" } });
@@ -192,12 +195,9 @@ describe("MobileBotThreadScreen", () => {
     );
 
     act(() => {
-      mocks.onStreamData?.({
-        event: "engine.output",
-        session: "sess-bot-1",
-        run_id: activeRunId!,
-        output: { type: "completed", text: "All tests green." },
-      });
+      finished("sess-bot-1", activeRunId!, "All tests green.").forEach((event) =>
+        mocks.onStreamData?.(event),
+      );
     });
 
     expect(await screen.findByText("All tests green.")).toBeTruthy();

@@ -18,25 +18,6 @@ export interface OwnerBotMention {
   updated_at: string;
 }
 
-export interface OwnerBotSchedule {
-  id: string;
-  server_id: string;
-  owner_user_id: string;
-  bot_id?: string;
-  target_device_id: string;
-  target_workspace_id: string;
-  name: string;
-  payload_blob_id: string;
-  schedule_cron: string;
-  timezone: string;
-  retry_limit: number;
-  missed_run_policy: "skip" | "run_once" | "catch_up";
-  enabled: boolean;
-  revision: number;
-  created_at: string;
-  updated_at: string;
-}
-
 /**
  * Records an owner-only Bot @mention in a Space chat.
  * Private by default: never auto-posts a reply to the Space.
@@ -107,36 +88,4 @@ export async function publishOwnerBotMention(input: {
       }),
     },
   );
-}
-
-export async function upsertOwnerBotSchedule(input: {
-  botId: string;
-  id: string;
-  targetDeviceId: string;
-  targetWorkspaceId: string;
-  name: string;
-  payloadBlobId?: string;
-  scheduleCron: string;
-  timezone?: string;
-  retryLimit?: number;
-  missedRunPolicy?: "skip" | "run_once" | "catch_up";
-  enabled?: boolean;
-  expectedRevision?: number;
-}): Promise<OwnerBotSchedule> {
-  return apiRequest(`/me/bots/${encodeURIComponent(input.botId)}/schedules`, {
-    method: "PUT",
-    body: JSON.stringify({
-      id: input.id,
-      target_device_id: input.targetDeviceId,
-      target_workspace_id: input.targetWorkspaceId,
-      name: input.name,
-      payload_blob_id: input.payloadBlobId ?? "",
-      schedule_cron: input.scheduleCron,
-      timezone: input.timezone ?? "UTC",
-      retry_limit: input.retryLimit ?? 0,
-      missed_run_policy: input.missedRunPolicy ?? "skip",
-      enabled: input.enabled,
-      expected_revision: input.expectedRevision ?? 0,
-    }),
-  });
 }

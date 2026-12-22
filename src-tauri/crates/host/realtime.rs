@@ -490,6 +490,11 @@ impl Realtime {
         Ok(access)
     }
 
+    pub(crate) async fn get(&self, path: &str) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::GET, path, serde_json::Value::Null)
+            .await
+    }
+
     async fn call(
         &self,
         path: &str,

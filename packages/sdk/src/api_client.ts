@@ -1,4 +1,3 @@
-import { readAgentRunPage, type AgentRunPage } from "./agent_runs.js";
 import { MistyError } from "./errors.js";
 import type { TokenSource } from "./transport.js";
 
@@ -92,25 +91,6 @@ export interface SpaceRole {
   name: string;
   color?: string;
   permissions?: string[];
-}
-
-export interface SpaceAgentRecord {
-  agent_id: string;
-  space_id?: string;
-  name?: string;
-  agent_name?: string;
-  role?: string;
-  description?: string;
-  instructions?: string;
-  engine_id?: string;
-  engine_model?: string;
-  reasoning_effort?: string;
-  visibility?: string;
-  allow_wake?: boolean;
-  skills?: string[];
-  plugins?: string[];
-  mcp_servers?: string[];
-  connectors?: string[];
 }
 
 export interface ArtifactsClient {
@@ -218,51 +198,33 @@ export interface SpacesClient {
   removeMember(userId: string): Promise<void>;
 }
 
-export interface AgentsClient {
-  list(): Promise<SpaceAgentRecord[]>;
-  save(agentId: string, definition: Record<string, unknown>): Promise<SpaceAgentRecord>;
-  remove(agentId: string): Promise<void>;
-  setWake(agentId: string, allowWake: boolean): Promise<unknown>;
-  activity(): Promise<unknown[]>;
-  runPage(conversationId: string, threadId: string, options?: { before?: number; limit?: number }): Promise<AgentRunPage>;
-}
+export type MemoryScope = "private" | "space";
 
-export interface MemoryFile {
+export interface MemoryItem {
   id: string;
-  space_id: string;
-  channel_id: string;
-  owner_handle: string;
-  name: string;
-  path: string;
-  content: string;
-  updated_by: string;
-  updated_by_name: string;
-  updated_by_agent: string;
-  version: number;
+  title: string;
+  body: string;
+  revision: number;
+  created_at: string;
   updated_at: string;
 }
 
 export interface MemoryClient {
-  list(channelId: string): Promise<MemoryFile[]>;
-  put(
-    channelId: string,
-    input: {
-      ownerHandle?: string;
-      name: string;
-      content: string;
-      agentName?: string;
-      expectedVersion?: number;
-    },
-  ): Promise<MemoryFile>;
-  remove(channelId: string, ownerHandle: string, name: string): Promise<void>;
+  list(scope: MemoryScope): Promise<MemoryItem[]>;
+  save(scope: MemoryScope, input: { title: string; body: string }): Promise<MemoryItem>;
+  update(
+    scope: MemoryScope,
+    id: string,
+    input: { title?: string; body?: string; revision?: number },
+  ): Promise<MemoryItem>;
+  remove(scope: MemoryScope, id: string): Promise<void>;
 }
 
 export interface DirectSpaceClients {
   artifacts: ArtifactsClient;
   projects: ProjectsClient;
   spaces: SpacesClient;
-  agents?: AgentsClient;
-  memory?: MemoryClient;
+  memory: MemoryClient;
 }
 
 function baseUrl(server: string): string {
@@ -595,49 +557,24 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
       requestJson<void>(`${spacePath}/members/${encodeURIComponent(userId)}`, { method: "DELETE" }),
   };
 
-  const agents: AgentsClient = {
-    runPage: (conversationId, threadId, options) =>
-      readAgentRunPage(requestJson, spacePath, conversationId, threadId, options),
-    async list() {
-      return unwrapArray<SpaceAgentRecord>(await requestJson(`${spacePath}/agents`), "agents");
-    },
-    save: (agentId, definition) =>
-      sendJson<SpaceAgentRecord>(`${spacePath}/agents/${encodeURIComponent(agentId)}`, "PUT", definition),
-    remove: (agentId) => requestJson<void>(`${spacePath}/agents/${encodeURIComponent(agentId)}`, { method: "DELETE" }),
-    setWake: (agentId, allowWake) =>
-      sendJson(`${spacePath}/agents/${encodeURIComponent(agentId)}/wake`, "PUT", { allow_wake: allowWake }),
-    async activity() {
-      return unwrapArray(await requestJson(`${spacePath}/agent-activity`), "activity", "items");
-    },
+  const memoryPath = (scope: MemoryScope, id?: string) => {
+    const list = scope === "private" ? "/v1/me/memory" : `${spacePath}/memory-publications`;
+    return id === undefined ? list : `${list}/${encodeURIComponent(id)}`;
   };
-
   const memory: MemoryClient = {
-    async list(channelId) {
-      const res = await requestJson<{ files?: MemoryFile[] }>(
-        `${spacePath}/conversations/${encodeURIComponent(channelId)}/memory`,
-      );
-      return res.files ?? [];
+    async list(scope) {
+      return unwrapArray<MemoryItem>(await requestJson(memoryPath(scope)), "items", "publications");
     },
-    async put(channelId, input) {
-      const res = await sendJson<{ file: MemoryFile }>(
-        `${spacePath}/conversations/${encodeURIComponent(channelId)}/memory`,
-        "PUT",
-        {
-          owner_handle: input.ownerHandle ?? "",
-          name: input.name,
-          content: input.content,
-          agent_name: input.agentName ?? "",
-          ...(input.expectedVersion === undefined ? {} : { expected_version: input.expectedVersion }),
-        },
-      );
-      return res.file;
+    save: (scope, input) => sendJson<MemoryItem>(memoryPath(scope), "POST", input),
+    update: (scope, id, { revision, ...text }) =>
+      sendJson<MemoryItem>(memoryPath(scope, id), "PATCH", {
+        ...text,
+        ...(revision === undefined ? {} : { expected_revision: revision }),
+      }),
+    async remove(scope, id) {
+      await requestJson<unknown>(memoryPath(scope, id), { method: "DELETE" });
     },
-    remove: (channelId, ownerHandle, name) =>
-      requestJson<void>(
-        `${spacePath}/conversations/${encodeURIComponent(channelId)}/memory?owner=${encodeURIComponent(ownerHandle)}&name=${encodeURIComponent(name)}`,
-        { method: "DELETE" },
-      ),
   };
 
-  return { artifacts, projects, spaces, agents, memory };
+  return { artifacts, projects, spaces, memory };
 }

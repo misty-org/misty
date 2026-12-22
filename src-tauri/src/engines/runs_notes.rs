@@ -44,7 +44,6 @@ fn noted(run_id: &str, note: RunNote) {
             if let Some(app) = APP.get() {
                 crate::engines::thread_turns::end(app, run_id);
             }
-            crate::engines::agent_memory::after_turn(run_id);
             if let Some(run) = live().get_mut(run_id) {
                 run.parked = true;
             }
@@ -53,7 +52,6 @@ fn noted(run_id: &str, note: RunNote) {
             if let Some(app) = APP.get() {
                 crate::engines::thread_turns::end(app, run_id);
             }
-            crate::engines::agent_memory::after_turn(run_id);
             if let Some(run) = live().get_mut(run_id) {
                 run.parked = true;
                 run.warm = true;
@@ -80,7 +78,6 @@ fn noted(run_id: &str, note: RunNote) {
             if let Some(app) = APP.get() {
                 crate::engines::thread_turns::end(app, run_id);
             }
-            crate::engines::agent_memory::after_turn(run_id);
             STOPPED
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())

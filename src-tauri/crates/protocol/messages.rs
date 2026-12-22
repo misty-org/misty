@@ -607,21 +607,6 @@ pub enum ClientMessage {
     EnvironmentApply {
         toml: String,
     },
-    RemoteTurnStart {
-        session: String,
-        run_id: String,
-        provider: String,
-        model: Option<String>,
-        location: Option<String>,
-        instructions: Option<String>,
-        prompt: String,
-        client_message_id: String,
-    },
-    RemoteTurnAnswer {
-        session: String,
-        request_id: String,
-        answer: String,
-    },
 }
 
 impl ClientMessage {
@@ -734,8 +719,6 @@ impl ClientMessage {
             Self::ProvidersProbe { .. } => "providers.probe",
             Self::EnvironmentGet => "environment.get",
             Self::EnvironmentApply { .. } => "environment.apply",
-            Self::RemoteTurnStart { .. } => "remote.turn.start",
-            Self::RemoteTurnAnswer { .. } => "remote.turn.answer",
         }
     }
 
@@ -752,8 +735,6 @@ impl ClientMessage {
                 | Self::PluginInstall { .. }
                 | Self::PluginInvoke { .. }
                 | Self::ProvidersProbe { .. }
-                | Self::RemoteTurnStart { .. }
-                | Self::RemoteTurnAnswer { .. }
         )
     }
 
@@ -818,16 +799,6 @@ pub enum Reply {
     Providers(Vec<HostProviderStatus>),
     Environment(HostEnvironmentSummary),
     EnvironmentApplied(HostEnvironmentApplyResult),
-    RemoteTurnAck {
-        session: String,
-        run_id: String,
-        accepted: bool,
-        message: Option<String>,
-        #[serde(default)]
-        request_id: Option<String>,
-        #[serde(default)]
-        outcome: Option<String>,
-    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

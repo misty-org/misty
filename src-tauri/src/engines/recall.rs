@@ -161,36 +161,12 @@ fn chat_chunks(
     Ok(())
 }
 
-fn space_memory_chunks(
-    store: &Store,
-    space: &str,
-    agent_id: &str,
-    source: &str,
-    query: &str,
-    into: &mut Vec<Chunk>,
-) -> Result<(), String> {
-    let hits = super::agent_memory::index::matching(
-        store,
-        space,
-        agent_id,
-        &pieces(query),
-        query,
-        MAX_CANDIDATES,
-    )?;
-    for hit in hits {
-        chunks(&format!("note: {source} · {}", hit.title), &hit.text, into);
-    }
-    Ok(())
-}
-
-#[allow(clippy::too_many_arguments)]
 pub(super) fn search(
     store: &Store,
     account: &str,
     agent_id: &str,
     engine: &str,
     folder: Option<&Path>,
-    memory_space: Option<&str>,
     query: &str,
     limit: usize,
 ) -> Result<String, String> {
@@ -206,21 +182,7 @@ pub(super) fn search(
             &mut all,
         );
     }
-    let mut errors = notes.errors;
-    if let Some(space) = memory_space.filter(|space| !space.is_empty()) {
-        if space_memory_chunks(
-            store,
-            space,
-            agent_id,
-            super::agent_memory::index::SOURCE,
-            query,
-            &mut all,
-        )
-        .is_err()
-        {
-            errors.push("Couldn't search this agent's memory in its channel.".into());
-        }
-    }
+    let errors = notes.errors;
     chat_chunks(store, account, agent_id, query, &mut all)?;
     let pattern = Pattern::parse(query.trim(), CaseMatching::Ignore, Normalization::Smart);
     let mut matcher = Matcher::new(Config::DEFAULT);

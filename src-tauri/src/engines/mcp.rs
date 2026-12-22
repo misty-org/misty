@@ -170,15 +170,6 @@ impl Caller {
             "{space} {GATEWAY_INSTRUCTIONS} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS} {}",
             crate::files::agent_paths::tools::INSTRUCTIONS
         );
-        if let Some(memory) = super::agent_memory::instructions(&self.run_id) {
-            base = format!("{base} {memory}");
-        }
-        if let Some(claims) = super::space_claims::instructions(&self.run_id) {
-            base = format!("{base} {claims}");
-        }
-        if let Some(mail) = super::agent_mailbox::instructions(&self.run_id) {
-            base = format!("{base} {mail}");
-        }
         if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
             base = format!("{base} {artifacts}");
         }
@@ -254,12 +245,6 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         let store = tauri::Manager::state::<crate::app::runtime::MistyRuntime>(app)
             .environment
             .store();
-        let memory_space = super::agent_memory::place_in(&caller.run_id, &body)
-            .filter(super::agent_memory::Place::has_memory)
-            .map(|place| place.key());
-        if let Some(space) = &memory_space {
-            super::agent_memory::index::fresh(&store, space, &agent).await;
-        }
         let found = tokio::task::spawn_blocking(move || {
             super::recall::search(
                 &store,
@@ -267,7 +252,6 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
                 &agent,
                 &engine,
                 folder.as_deref(),
-                memory_space.as_deref(),
                 &query,
                 limit,
             )
@@ -325,11 +309,7 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     if let Some(wire) = wire {
         super::bridge::note_mcp_call(wire, &format!("mcp__misty__{name}"), &params["arguments"]);
     }
-    if let Some(internal) = super::agent_memory::internal_name(&caller.run_id, name)
-        .or_else(|| super::space_claims::internal_name(&caller.run_id, name))
-        .or_else(|| super::agent_mailbox::internal_name(&caller.run_id, name))
-        .or_else(|| crate::artifacts::tools::internal_name(&caller.run_id, name))
-    {
+    if let Some(internal) = crate::artifacts::tools::internal_name(&caller.run_id, name) {
         let host = AppToolHost { app: app.clone() };
         let outcome = host
             .call(LocalToolCall {

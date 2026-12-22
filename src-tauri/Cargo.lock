@@ -4537,6 +4537,7 @@ dependencies = [
  "ghostty-vt",
  "hex",
  "interprocess",
+ "jiff 0.2.46",
  "libc",
  "mac-notification-sys",
  "portable-pty",

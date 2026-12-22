@@ -14,7 +14,6 @@ const MARKED: &[&str] = &[
     "integration.execute",
     "message.search",
     "search.all",
-    "space.claims",
     "task.get",
     "task.list",
     "thread.list",
