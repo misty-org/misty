@@ -45,9 +45,6 @@ function Frame({ enabled = true }: { enabled?: boolean }) {
         <section data-workspace-side-panel="">
           <button>Files</button>
         </section>
-        <div data-terminal-stage="">
-          <textarea aria-label="Terminal stage" />
-        </div>
         <div data-terminal-pane="">
           <textarea aria-label="Shell" />
         </div>
@@ -100,7 +97,7 @@ it("cycles both ways through visible workspace areas and restores the prior cont
 });
 it("keeps editor, terminal, dialog, IME, claimed views and shortcut capture untouched", () => {
   const { rerender } = render(<Frame />);
-  for (const label of ["Terminal", "Shell", "Terminal stage", "Editor", "Browser", "Dialog"]) {
+  for (const label of ["Terminal", "Shell", "Editor", "Browser", "Dialog"]) {
     const target = screen.getByLabelText(label);
     target.focus();
     key();

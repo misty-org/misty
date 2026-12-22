@@ -15,6 +15,11 @@ export function platform(): string {
   return published()?.platform ?? guessedPlatform();
 }
 
+/** The Browser runs only where Chromium has its sandbox, which is the Mac build so far. */
+export function browserAvailable(): boolean {
+  return platform() === "macos";
+}
+
 export function arch(): string {
   return published()?.arch ?? "";
 }

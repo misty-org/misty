@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { clearAPICache } from "@/api/cache/api_cache";
 import { useAuth } from "@/features/account";
 import { DesktopSettingsRow as Row } from "@/features/settings";
@@ -46,7 +47,7 @@ export function WebsiteDataSection() {
 
   return (
     <>
-      {native ? (
+      {native && browserAvailable() ? (
         <Row
           label="Browser data"
           description="Clear cookies and cached files stored by the browser."

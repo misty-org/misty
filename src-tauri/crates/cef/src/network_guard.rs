@@ -92,7 +92,10 @@ const METADATA_HOSTS: &[&str] = &[
 #[serde(rename_all = "camelCase")]
 pub enum BlockDecision {
     Allow,
-    Block { reason: String, category: BlockCategory },
+    Block {
+        reason: String,
+        category: BlockCategory,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

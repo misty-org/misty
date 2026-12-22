@@ -135,7 +135,7 @@ describe("the debug events kept in development", () => {
 });
 
 describe("what this computer runs", () => {
-  afterEach(() => {
+  beforeEach(() => {
     delete (window as { __MISTY_PLATFORM__?: unknown }).__MISTY_PLATFORM__;
   });
 

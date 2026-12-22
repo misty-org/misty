@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import type {
   ShortcutBindingPair,
   ShortcutCommandDefinition,
@@ -160,7 +161,7 @@ export const shortcutCommandRegistry: ShortcutCommandDefinition[] = [
   ...workspaceCommands,
   ...workbenchCommands,
   ...tabAndToolCommands,
-  ...chatCommands,
+  ...chatCommands.filter(({ id }) => id !== "chat.browser" || browserAvailable()),
   ...contextCommands,
   ...panelCommands,
   ...composerCommands,

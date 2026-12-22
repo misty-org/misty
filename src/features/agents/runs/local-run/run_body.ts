@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import {
   selectedWorkerRef,
   validWorkerSelection,
@@ -152,7 +153,9 @@ export async function buildRunBody(
     apps_connected: await appsConnected(),
     device_names: names,
     collaboration: collaborationOf(state, now),
-    browser: input.delegatedFrom ? undefined : takeBrowserAttachment(conversationId) || undefined,
+    browser:
+      (!input.delegatedFrom && browserAvailable() && takeBrowserAttachment(conversationId)) ||
+      undefined,
     engine:
       engineId && onEngine
         ? {

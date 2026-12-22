@@ -261,7 +261,8 @@ fn return_to_misty_from_embedded() {
             if !in_content {
                 continue;
             }
-            let local: NSPoint = msg_send![child, convertPoint: in_window, fromView: std::ptr::null::<AnyObject>()];
+            let local: NSPoint =
+                msg_send![child, convertPoint: in_window, fromView: std::ptr::null::<AnyObject>()];
             let bounds: NSRect = msg_send![child, bounds];
             let over = local.x >= 0.0
                 && local.y >= 0.0

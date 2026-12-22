@@ -9,7 +9,7 @@ import {
 } from "@/features/sessions/workspace_threads_store";
 import { workspacePath } from "./workspaces/catalog";
 import { showWorkspaceSession } from "./workspaces/workspace_session_view";
-import { engineIcon } from "./workspaces/workspace_engine_icon";
+import { engineIcon } from "./workspaces/WorkspaceEngineIcon";
 
 export interface ThreadActionCallbacks {
   onNewThread(workspaceId: string, workspaceName: string, isGit: boolean): void;

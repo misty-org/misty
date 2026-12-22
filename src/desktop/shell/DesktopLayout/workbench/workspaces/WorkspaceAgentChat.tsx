@@ -21,7 +21,7 @@ import {
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
-import { useWorkComposerControls } from "./use_work_composer_controls";
+import { useWorkComposerControls } from "./WorkComposerControls";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useVerifiedFolder } from "./workspace_folder";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";

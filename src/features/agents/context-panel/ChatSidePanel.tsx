@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { Maximize2, Minimize2, Wrench, Plus } from "lucide-react";
 import { useContext, useState } from "react";
 import { useShortcutLabel } from "@/features/shortcuts";
@@ -68,6 +69,7 @@ const toolTab = (id: string) => {
 function usePaneAvailable() {
   const tools = useContext(WorkspaceToolsContext);
   return (pane: ChatPane) => {
+    if (pane === "browser" && !browserAvailable()) return false;
     if (tools[pane]) return true;
     return pane !== "simulator";
   };

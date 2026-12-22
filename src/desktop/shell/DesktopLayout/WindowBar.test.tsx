@@ -47,7 +47,7 @@ vi.mock("./StatusAttention", () => ({
 }));
 
 vi.mock("./space_navigation", () => ({ openWorkspaceRoute: vi.fn() }));
-vi.mock("@/features/agents", () => ({}));
+vi.mock("@/features/agents", () => ({ useSignedInEngines: () => [] }));
 
 import { WindowBar } from "./WindowBar";
 

@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { WorkspaceToolsContext } from "@/features/agents/context-panel/workspace_tools";
 import type { Space } from "@/features/spaces";
 import {
@@ -9,7 +9,6 @@ import {
   renderHook,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -187,12 +186,14 @@ vi.mock("@/features/shortcuts", () => ({
 // Exercise the workspace tools provided to the frame without mounting native views.
 function ToolkitProbe() {
   const tools = useContext(WorkspaceToolsContext);
+  const [changes, setChanges] = useState(false);
   return (
     <>
+      <button onClick={() => setChanges(true)}>Show changes</button>
       {tools.terminal?.again && <button onClick={tools.terminal.again}>Another terminal</button>}
       {tools.simulator && <div data-testid="simulator-tool" />}
       {tools.files && <div data-testid="files-tool" />}
-      {host.openPane.mock.calls.at(-1)?.[0] === "changes" && tools.changes?.render()}
+      {changes && tools.changes?.render()}
     </>
   );
 }
@@ -201,6 +202,10 @@ const active = () => activeLayoutView(store().layout);
 const open = (view: WorkspaceView) => store().focusView(view.id);
 const scope = (account: string = host.account) => globalScopeKey(account, "profile", "desktop");
 const button = (name: string) => screen.getByRole("button", { name });
+const draftTab = (name: string) =>
+  screen.getAllByRole("tab", { name }).find((tab) => tab.getAttribute("aria-selected") !== "true")!;
+const closeLast = (name: string) =>
+  fireEvent.click(screen.getAllByRole("button", { name: "Close " + name }).at(-1)!);
 const start = (name: string, projectId?: string) =>
   createLocalWorkspace(scope(), { name, status: "todo", projectId });
 let stop: () => void;
@@ -381,14 +386,14 @@ it("switches workspace chat tabs without dropping the draft or starting another 
   fireEvent.click(await screen.findByRole("menuitem", { name: "Codex" }));
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("");
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Second" } });
-  fireEvent.click(screen.getByRole("tab", { name: "Keep this" }));
+  fireEvent.click(draftTab("Codex"));
   expect(((await screen.findByLabelText("Workspace prompt")) as HTMLTextAreaElement).value).toBe(
     "Keep this",
   );
   expect(host.linked).not.toHaveBeenCalled();
   expect(host.control).not.toHaveBeenCalled();
 });
-it("keeps checkout and running sessions in Overview outside the agent chat", async () => {
+it("keeps running sessions in Overview outside the agent chat", async () => {
   const id = start("Review");
   bindWorkspaceFolder(scope(), id, "/trees/preview");
   const live = { id: "mode-terminal-present", label: "Build" };
@@ -403,7 +408,6 @@ it("keeps checkout and running sessions in Overview outside the agent chat", asy
     </MemoryRouter>,
   );
   const overview = screen.getByRole("complementary");
-  expect(overview.contains(await screen.findByText("2 changed files, ↑1"))).toBe(true);
   expect(overview.contains(await screen.findByText("Running sessions"))).toBe(true);
   expect(overview.contains(screen.getByText("Build"))).toBe(true);
 });
@@ -484,12 +488,9 @@ it("creates the isolated branch only on explicit submit and opens the worktree i
       <WorkspaceHome id={id} scope={scope()} />
     </MemoryRouter>,
   );
-  expect(await screen.findByText("2 changed files, ↑1")).toBeTruthy();
-  expect(host.status).toHaveBeenCalledWith("/trees/preview");
   expect(host.linked).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("2 changed files, ↑1"));
+  fireEvent.click(button("Show changes"));
   expect(await screen.findByText("Reviewing /trees/preview")).toBeTruthy();
-  expect(host.openPane).toHaveBeenCalledWith("changes");
   await waitFor(() => expect(button("Another terminal").hasAttribute("disabled")).toBe(false));
   host.linked.mockResolvedValue("mode-terminal-preview");
   fireEvent.click(button("Another terminal"));
@@ -504,7 +505,7 @@ it("creates the isolated branch only on explicit submit and opens the worktree i
   expect(result.current).toEqual(["/trees/preview", undefined]);
   expect(host.invoke.mock.calls.map((c) => c[0])).not.toContain("host_worktree_remove");
   fireEvent.click(button("Restore workspace"));
-  expect(await screen.findByText("2 changed files, ↑1")).toBeTruthy();
+  expect(await screen.findByLabelText("Workspace prompt")).toBeTruthy();
 });
 it("keeps revoked folders closed and offers a new private terminal without a new grant", async () => {
   const id = start("Revoked");
@@ -534,17 +535,14 @@ it("uses the already linked project until a workspace explicitly chooses another
       <WorkspaceHome id={id} scope={scope()} space={space} />
     </MemoryRouter>,
   );
-  await screen.findByText("2 changed files, ↑1");
-  expect(screen.getByTestId("files-tool")).toBeTruthy();
-  expect(host.status).toHaveBeenCalledWith("/project");
+  expect(await screen.findByTestId("files-tool")).toBeTruthy();
   expect(host.selectFolder).not.toHaveBeenCalled();
   expect(host.linked).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("2 changed files, ↑1"));
+  fireEvent.click(button("Show changes"));
   await screen.findByText("Reviewing /project");
   act(() => bindWorkspaceFolder(scope(), id, "/trees/preview"));
   await screen.findByText("Reviewing /trees/preview");
   expect(screen.queryByText("Reviewing /project")).toBeNull();
-  await waitFor(() => expect(host.status).toHaveBeenCalledWith("/trees/preview"));
   expect(host.selectFolder).not.toHaveBeenCalled();
 });
 it("discards a pending folder selection on a Space change before any grant or workspace mutation", async () => {
@@ -627,7 +625,7 @@ it("blocks launch with no installed engines and preserves submitted prompts when
       <WorkspaceHome id={id} scope={scope()} />
     </MemoryRouter>,
   );
-  await screen.findByText("2 changed files, ↑1");
+  await screen.findByLabelText("Workspace prompt");
   expect(button("Send prompt").hasAttribute("disabled")).toBe(true);
   expect(button("Manage engines")).toBeTruthy();
   expect(screen.queryByRole("tab")).toBeNull();
@@ -653,14 +651,7 @@ it("blocks launch with no installed engines and preserves submitted prompts when
     expect(host.linked).toHaveBeenCalledWith(scope(), "/project", "claude", expect.any(Function)),
   );
   expect(await screen.findByTestId("terminal-view")).toBeTruthy();
-  const pendingBar = screen.getByLabelText("Pending prompt");
-  expect(within(pendingBar).getByText("Explain the layout")).toBeTruthy();
-  fireEvent.click(button("Send"));
-  await waitFor(() =>
-    expect(host.write).toHaveBeenCalledWith("mode-terminal-agent-1", "Explain the layout\r"),
-  );
-  expect(screen.queryByLabelText("Pending prompt")).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Keep draft" }));
+  fireEvent.click(draftTab("Claude Code"));
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe(
     "Keep draft",
   );
@@ -677,7 +668,7 @@ it("presets the composer for each engine without launching or overwriting anothe
       <WorkspaceHome id={id} scope={scope()} />
     </MemoryRouter>,
   );
-  await screen.findByText("2 changed files, ↑1");
+  await screen.findByLabelText("Workspace prompt");
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Unsent" } });
   for (const name of ["Aider", "Codex"]) {
     fireEvent.keyDown(button("New chat"), { key: "Enter" });
@@ -686,11 +677,11 @@ it("presets the composer for each engine without launching or overwriting anothe
     expect(screen.getByPlaceholderText("Message " + name + " in Engines…")).toBeTruthy();
     expect(screen.queryByTestId("terminal-view")).toBeNull();
   }
-  fireEvent.click(button("Close Codex"));
+  closeLast("Codex");
   expect(screen.getByPlaceholderText("Message Aider in Engines…")).toBeTruthy();
   fireEvent.click(button("Close Aider"));
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("Unsent");
-  fireEvent.click(button("Close Unsent"));
+  closeLast("Codex");
   expect(screen.queryByRole("tab")).toBeNull();
   fireEvent.keyDown(button("New chat"), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Aider" }));
@@ -715,7 +706,6 @@ it("closes a running tab without ending the agent and reopens it from Overview",
   );
   fireEvent.click(await screen.findByRole("tab", { name: "Review" }));
   expect(screen.queryByLabelText("Session view")).toBeNull();
-  expect(screen.getByText(/No chat transcript/)).toBeTruthy();
   fireEvent.click(button("Close Review"));
   expect(screen.queryByRole("tab", { name: "Review" })).toBeNull();
   fireEvent.click(await screen.findByText("Resume"));

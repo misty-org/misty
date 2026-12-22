@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { sideThreadOpenTarget } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
@@ -123,6 +124,7 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
   parked: false,
   open: (pane, alternate) =>
     set((state) => {
+      if (pane === "browser" && !browserAvailable()) return state;
       const current = sidePanelTabs(state);
       const existing =
         (current.activeTabId

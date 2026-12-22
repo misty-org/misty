@@ -1,3 +1,5 @@
+import { openExternalLink } from "@/shared/platform/open_external_link";
+import { browserAvailable } from "@/shared/platform/os";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   type BrowserAddressHandle,
@@ -91,6 +93,10 @@ export function useWorkspacePreview(
           terminalId.startsWith("mode-terminal-scratch-")
         )
           return;
+        if (!browserAvailable()) {
+          void openExternalLink(origin);
+          return;
+        }
         const next = {
           owner,
           modeScope: scope,
@@ -125,7 +131,7 @@ export function useWorkspacePreview(
       active: undefined,
       surface: null,
       recovery:
-        focused && saved ? (
+        focused && saved && browserAvailable() ? (
           <WorkspaceBrowserRecovery
             count={saved.count}
             origin={saved.origin}

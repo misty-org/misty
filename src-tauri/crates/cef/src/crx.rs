@@ -74,7 +74,9 @@ fn der(bytes: &[u8]) -> Option<(u8, &[u8], &[u8])> {
             return None;
         }
         let (size, rest) = rest.split_at(count);
-        let length = size.iter().fold(0usize, |all, &byte| all << 8 | usize::from(byte));
+        let length = size
+            .iter()
+            .fold(0usize, |all, &byte| all << 8 | usize::from(byte));
         (length, rest)
     };
     if length > rest.len() {
@@ -193,12 +195,9 @@ mod tests {
             let random = SystemRandom::new();
             let pkcs8 =
                 EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &random).unwrap();
-            let pair = EcdsaKeyPair::from_pkcs8(
-                &ECDSA_P256_SHA256_ASN1_SIGNING,
-                pkcs8.as_ref(),
-                &random,
-            )
-            .unwrap();
+            let pair =
+                EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &random)
+                    .unwrap();
             Self(pair, random)
         }
 

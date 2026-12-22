@@ -31,6 +31,7 @@ vi.mock("@/features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
     await import("@/features/agents/context-panel/terminal/terminal_live");
   return {
+    AgentAvatar: () => null,
     AgentWorkspaceFrame: ({
       header,
       overview,

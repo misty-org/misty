@@ -27,57 +27,12 @@ pub mod tab;
 pub mod toolbar;
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "macos")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Runtime mode for CEF initialization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum CefRunMode {
-    /// Interactive desktop mode with native child views embedded in Tauri windows.
-    DesktopChildView,
-    /// Windowless/offscreen headless mode for remote `Bots` (`misty-agents host`).
-    HeadlessRemoteBot,
-}
-
-/// Configuration for initializing Misty's CEF Chrome Runtime.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CefRuntimeConfig {
-    pub mode: CefRunMode,
-    /// Root directory for browser profiles (`<data folder>/profiles`).
-    pub profiles_root: PathBuf,
-    /// Optional local remote-debugging port (0 = disabled, uses in-process CDP).
-    pub remote_debugging_port: u16,
-    /// Use external message pump (required when sharing main thread with Tauri 2).
-    pub external_message_pump: bool,
-    /// Optional explicit path to the CEF framework / resources directory.
-    pub framework_dir: Option<PathBuf>,
-}
-
-impl CefRuntimeConfig {
-    pub fn desktop(profiles_root: PathBuf) -> Self {
-        Self {
-            mode: CefRunMode::DesktopChildView,
-            profiles_root,
-            remote_debugging_port: 0,
-            external_message_pump: true,
-            framework_dir: None,
-        }
-    }
-
-    pub fn headless(profiles_root: PathBuf) -> Self {
-        Self {
-            mode: CefRunMode::HeadlessRemoteBot,
-            profiles_root,
-            remote_debugging_port: 0,
-            external_message_pump: false,
-            framework_dir: None,
-        }
-    }
-}
-
-/// Events emitted by CEF handlers back to Misty's desktop shell or headless host.
+/// Events emitted by CEF handlers back to Misty's desktop shell.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum BrowserEngineEvent {
@@ -291,38 +246,16 @@ fn load_bundled_framework() -> bool {
         .is_some_and(|path| unsafe { cef::sys::cef_load_library(path.as_ptr().cast()) == 1 })
 }
 
-/// Check if the CEF runtime binary distribution is present on disk and loadable.
-#[cfg(target_os = "macos")]
-pub fn cef_framework_available(_explicit_dir: Option<&Path>) -> Option<PathBuf> {
-    bundled_framework()
-}
-
-/// Check if the CEF runtime binary distribution is present on disk and loadable.
 #[cfg(not(target_os = "macos"))]
-pub fn cef_framework_available(explicit_dir: Option<&Path>) -> Option<PathBuf> {
-    if let Some(dir) = explicit_dir {
-        if dir.exists() {
-            return Some(dir.to_path_buf());
-        }
-    }
-    if let Ok(env_dir) = std::env::var("CEF_PATH") {
-        let path = PathBuf::from(env_dir);
-        if path.exists() {
-            return Some(path);
-        }
-    }
-    if let Some(dir) = cef::sys::get_cef_dir() {
-        if dir.exists() {
-            return Some(dir);
-        }
-    }
+fn bundled_framework() -> Option<PathBuf> {
     None
 }
 
 /// Global CEF runtime handle coordinating profiles, tabs, extensions, downloads,
 /// network guards, and the scoped CDP proxy.
 pub struct CefBrowserManager {
-    config: CefRuntimeConfig,
+    /// Root folder for browser profiles (`<data folder>/profiles`).
+    profiles_root: PathBuf,
     initialized: Mutex<bool>,
     start_error: Mutex<Option<String>>,
     pub profiles: Arc<profile::ProfileRegistry>,
@@ -350,14 +283,12 @@ thread_local! {
 static GLOBAL_MANAGER: OnceLock<Arc<CefBrowserManager>> = OnceLock::new();
 
 impl CefBrowserManager {
-    pub fn new(config: CefRuntimeConfig) -> Self {
-        let profiles = Arc::new(profile::ProfileRegistry::new(config.profiles_root.clone()));
+    pub fn new(profiles_root: PathBuf) -> Self {
+        let profiles = Arc::new(profile::ProfileRegistry::new(profiles_root.clone()));
         let tabs = Arc::new(tab::TabRegistry::new());
-        let extensions = Arc::new(extensions::ExtensionManager::new(
-            config.profiles_root.clone(),
-        ));
+        let extensions = Arc::new(extensions::ExtensionManager::new(profiles_root.clone()));
         let downloads = Arc::new(downloads::DownloadManager::kept_at(
-            config.profiles_root.join("downloads.json"),
+            profiles_root.join("downloads.json"),
         ));
         let network_guard = Arc::new(network_guard::NetworkGuard::default());
         let cdp_proxy = Arc::new(cdp_proxy::ScopedCdpProxy::new(
@@ -365,7 +296,7 @@ impl CefBrowserManager {
             network_guard.clone(),
         ));
         Self {
-            config,
+            profiles_root,
             initialized: Mutex::new(false),
             start_error: Mutex::new(None),
             profiles,
@@ -386,10 +317,6 @@ impl CefBrowserManager {
 
     pub fn global() -> Option<Arc<Self>> {
         GLOBAL_MANAGER.get().cloned()
-    }
-
-    pub fn config(&self) -> &CefRuntimeConfig {
-        &self.config
     }
 
     pub fn set_event_sink(&self, sink: EventSink) {
@@ -462,7 +389,6 @@ impl CefBrowserManager {
             .canonicalize()
             .map_err(|e| e.to_string())?;
         let root = self
-            .config
             .profiles_root
             .canonicalize()
             .map_err(|e| e.to_string())?;
@@ -489,11 +415,11 @@ impl CefBrowserManager {
             return Ok(true);
         }
 
-        if cef_framework_available(self.config.framework_dir.as_deref()).is_none() {
+        if bundled_framework().is_none() {
             return Ok(false);
         }
 
-        std::fs::create_dir_all(&self.config.profiles_root)
+        std::fs::create_dir_all(&self.profiles_root)
             .map_err(|e| format!("failed to create CEF profiles root: {e}"))?;
 
         #[cfg(target_os = "macos")]
@@ -508,10 +434,10 @@ impl CefBrowserManager {
 
         let _ = cef::api_hash(cef::sys::CEF_API_VERSION_LAST, 0);
 
-        let root_cache = cef::CefString::from(self.config.profiles_root.to_string_lossy().as_ref());
+        let root_cache = cef::CefString::from(self.profiles_root.to_string_lossy().as_ref());
         #[cfg(target_os = "macos")]
         let dedicated = !isolated_test
-            && dedicated_keychain(&self.config.profiles_root)
+            && dedicated_keychain(&self.profiles_root)
                 .map_err(|e| format!("Cannot determine the Browser Keychain entry: {e}"))?;
         let settings = cef::Settings {
             #[cfg(target_os = "macos")]
@@ -527,17 +453,7 @@ impl CefBrowserManager {
                 Default::default()
             },
             root_cache_path: root_cache,
-            external_message_pump: if self.config.external_message_pump {
-                1
-            } else {
-                0
-            },
-            windowless_rendering_enabled: if self.config.mode == CefRunMode::HeadlessRemoteBot {
-                1
-            } else {
-                0
-            },
-            remote_debugging_port: self.config.remote_debugging_port as i32,
+            external_message_pump: 1,
             command_line_args_disabled: 1,
             no_sandbox: 0,
             ..Default::default()
@@ -564,7 +480,7 @@ impl CefBrowserManager {
 
     /// Pump one slice of the CEF message loop when `external_message_pump` is enabled.
     pub fn pump_message_loop(&self) {
-        if self.is_initialized() && self.config.external_message_pump {
+        if self.is_initialized() {
             let waiting = TURN.with(|turn| {
                 let mut turn = turn.borrow_mut();
                 turn.pumped = true;

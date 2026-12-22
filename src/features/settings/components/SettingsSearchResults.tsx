@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { settingsCatalog } from "./settings_catalog";
 import { Pressable, Surface, Text } from "@misty/ui";
 import { settingSearchEntries } from "@/features/settings/device-preferences/registry";
@@ -34,6 +35,7 @@ export function searchSettings(query: string): SettingsSearchResult[] {
     }));
   const catalog = settingsCatalog
     .filter((item) => settingsPage(item.page))
+    .filter((item) => item.key !== "security.browser_data" || browserAvailable())
     .filter((item) =>
       `${item.label} ${item.page} ${item.keywords.join(" ")}`.toLowerCase().includes(needle),
     )

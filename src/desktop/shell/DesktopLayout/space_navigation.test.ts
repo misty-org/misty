@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 describe("opening routes in the workspace", () => {
-  it("keeps one view for each page and goes back within it", () => {
+  it("keeps one view for each page and each Library document", () => {
     const workspace = () => useWorkspaceStore.getState();
     const onOpen = vi.fn();
     for (const route of [
@@ -32,13 +32,16 @@ describe("opening routes in the workspace", () => {
         .sort(),
     ).toEqual([
       "/browser",
+      "/spaces/s1/artifacts",
       "/spaces/s1/chat?conversation=c1",
       "/spaces/s1/docs/one",
       "/spaces/s1/tasks",
       "/work",
     ]);
     openWorkspaceRoute("/spaces/s1/docs/two", onOpen);
-    expect(workspace().navigatePane(-1)?.route).toBe("/spaces/s1/docs/one");
+    expect(allLayoutViews(workspace().layout).map((view) => view.route)).toEqual(
+      expect.arrayContaining(["/spaces/s1/docs/one", "/spaces/s1/docs/two"]),
+    );
   });
 
   it("returns to a filtered Tasks page without losing its filter", () => {

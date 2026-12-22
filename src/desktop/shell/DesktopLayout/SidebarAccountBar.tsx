@@ -2,20 +2,11 @@ import { createContext, type ReactNode } from "react";
 import { inwardSide, OverlaySideProvider } from "@misty/ui";
 
 // The same account island works in the scrollable rail and Team's expanded bar.
-// The compact rail stacks active call and audio controls when the sidebar is collapsed.
-export const RailAccountContext = createContext<{ call?: ReactNode } | null>(null);
+export const RailAccountContext = createContext(false);
 
-export function RailAccount({
-  children,
-  call,
-  side,
-}: {
-  children: ReactNode;
-  call?: ReactNode;
-  side: "left" | "right";
-}) {
+export function RailAccount({ children, side }: { children: ReactNode; side: "left" | "right" }) {
   return (
-    <RailAccountContext.Provider value={{ call }}>
+    <RailAccountContext.Provider value={true}>
       <div
         data-rail-account=""
         data-misty-window-drag-block="true"

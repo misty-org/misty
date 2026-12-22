@@ -9,10 +9,6 @@ description = "Misty embedded Chrome Runtime (CEF) browser engine, extensions, n
 name = "misty-cef-helper"
 path = "src/programs/misty_cef_helper.rs"
 
-[[bin]]
-name = "misty_cef_headless"
-path = "src/programs/misty_cef_headless.rs"
-
 [dependencies]
 base64 = "0.22"
 cef = { version = "158.1.1", default-features = false, features = ["resources"] }
@@ -23,7 +19,7 @@ reqwest = { version = "0.13.4", default-features = false, features = ["rustls-no
 ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = "0.29"
 url = "2"
 uuid = { version = "1", features = ["v4"] }

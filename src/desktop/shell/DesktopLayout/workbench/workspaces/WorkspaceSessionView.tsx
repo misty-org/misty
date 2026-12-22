@@ -42,7 +42,7 @@ import { spaceWindow, useWorkspaceViewFocused } from "@/features/app-windows";
 import { useSessionRegistry, type AgentSession } from "@/features/sessions";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
-import { useWorkComposerControls } from "./use_work_composer_controls";
+import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
 import {
   useWorkspaceStructuredSession,

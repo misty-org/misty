@@ -10,7 +10,7 @@ import {
   type TabStripTab,
 } from "@misty/ui";
 import { Plus, Settings } from "lucide-react";
-import { engineIcon } from "./workspace_engine_icon";
+import { engineIcon } from "./WorkspaceEngineIcon";
 import { isWorkspaceAgentSession } from "./workspace_sessions";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useChatDrafts } from "./use_chat_drafts";

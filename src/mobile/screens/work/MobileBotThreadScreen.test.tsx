@@ -230,39 +230,6 @@ describe("MobileBotThreadScreen", () => {
     expect(mocks.hostRemoteTurnStart).not.toHaveBeenCalled();
   });
 
-  it("shows a read-only blocked notice for legacy local Bots on mobile", () => {
-    useBotsStore.setState({
-      account: "user-1",
-      hydrated: true,
-      botsById: {
-        "bot-local": {
-          botId: "bot-local",
-          account: "user-1",
-          name: "Old Desktop Bot",
-          avatar: null,
-          deviceId: "local",
-          deviceName: "This computer",
-          locationOverride: null,
-          provider: "claude",
-          model: "",
-          instructions: "",
-          sessionId: "sess-local",
-          archived: false,
-          createdAt: 1000,
-          updatedAt: 2000,
-        },
-      },
-    });
-
-    renderBotScreen("bot-local");
-
-    expect(screen.getByText("Read-only")).toBeTruthy();
-    expect(
-      screen.getByText(/legacy Bot is bound to a desktop computer \(local\) and is read-only/i),
-    ).toBeTruthy();
-    expect(mocks.hostSubscribe).not.toHaveBeenCalled();
-  });
-
   it("handles revoked or unknown Bot deep links gracefully without leaking private content", () => {
     renderBotScreen("bot-revoked");
     expect(screen.getByText("Bot unavailable")).toBeTruthy();

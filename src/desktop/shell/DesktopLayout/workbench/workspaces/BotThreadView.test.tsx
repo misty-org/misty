@@ -58,7 +58,7 @@ vi.mock("@/features/account/devices/host_transport", () => ({
   hostBotScheduleRun: mocks.hostBotScheduleRun,
 }));
 
-vi.mock("./use_work_composer_controls", () => ({
+vi.mock("./WorkComposerControls", () => ({
   useWorkComposerControls: () => ({ items: [], deviceControl: null }),
 }));
 
@@ -442,17 +442,17 @@ describe("BotThreadView", () => {
     );
   });
 
-  it("blocks execution read-only for legacy local Bots and offline dedicated computers without fallback", () => {
-    const legacyBot = makeBot({
-      botId: "bot_local",
-      deviceId: "local",
-      deviceName: "This computer",
+  it("blocks execution read-only for unknown and offline dedicated computers without fallback", () => {
+    const unknownBot = makeBot({
+      botId: "bot_unknown",
+      deviceId: "unknown-dev",
+      deviceName: "Old Mac",
     });
-    useBotsStore.setState({ botsById: { [legacyBot.botId]: legacyBot } });
+    useBotsStore.setState({ botsById: { [unknownBot.botId]: unknownBot } });
 
-    const { rerender } = render(<BotThreadView botId={legacyBot.botId} />);
+    const { rerender } = render(<BotThreadView botId={unknownBot.botId} />);
     expect(screen.getByTestId("bot-blocked-banner")).toBeTruthy();
-    expect(screen.getByText(/legacy Bot is bound to this computer/i)).toBeTruthy();
+    expect(screen.getByText(/"Old Mac" is offline \(read-only\)/i)).toBeTruthy();
     expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
 
     // Offline dedicated computer

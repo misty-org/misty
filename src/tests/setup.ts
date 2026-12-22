@@ -1,5 +1,22 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Tests run as the Mac app unless they say otherwise.
+if (typeof window !== "undefined")
+  (window as { __MISTY_PLATFORM__?: unknown }).__MISTY_PLATFORM__ ??= {
+    platform: "macos",
+    arch: "aarch64",
+    version: "26",
+  };
+
+if (typeof window !== "undefined")
+  window.matchMedia ??= (query) =>
+    ({
+      matches: false,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }) as unknown as MediaQueryList;
+
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class ResizeObserver {
     disconnect() {}

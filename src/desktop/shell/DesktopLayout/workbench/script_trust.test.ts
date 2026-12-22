@@ -11,7 +11,7 @@ describe("script_trust", () => {
 
     trustScriptConfig(scope, "/work/app/", "misty.json", HASH_A);
     expect(isScriptConfigTrusted(scope, "/work/app", "misty.json", HASH_A)).toBe(true);
-    expect(isScriptConfigTrusted(scope, "/work/app", "misty.json", HASH_A)).toBe(false);
+    expect(isScriptConfigTrusted(scope, "/work/app", "other.json", HASH_A)).toBe(false);
   });
 
   it("invalidates trust whenever the file SHA-256 changes", () => {

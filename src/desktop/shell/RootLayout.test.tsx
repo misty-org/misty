@@ -35,7 +35,10 @@ vi.mock("@/features/agents", () => ({ RunNotifier: () => null, HostAlerts: () =>
 vi.mock("@/features/app-windows", () => ({ TrayVisibility: () => null }));
 vi.mock("@/shared/hooks/use_app_zoom", () => ({ useAppZoom: () => host.zoom }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));
-vi.mock("@/shared/platform/os", () => ({ platform: () => "macos" }));
+vi.mock("@/shared/platform/os", () => ({
+  platform: () => "macos",
+  browserAvailable: () => true,
+}));
 vi.mock("@/routing/deep_links", () => ({ installMistyDeepLinkHandler: host.install }));
 
 const { RootLayout } = await import("./RootLayout");

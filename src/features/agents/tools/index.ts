@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { finishWithProposal } from "@/features/agents/runs/local-run/local_run_parts";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
@@ -20,8 +21,17 @@ const allLocalTools: Record<string, LocalToolHandler> = {
 
 const ended = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
 
+const needsBrowser = (name: string) =>
+  name.startsWith("browser.") || name === "screen.open" || name === "screen.close";
+
+/** The tools an agent on this computer can call. */
+export function offeredTools(): Record<string, LocalToolHandler> {
+  if (browserAvailable()) return allLocalTools;
+  return Object.fromEntries(Object.entries(allLocalTools).filter(([name]) => !needsBrowser(name)));
+}
+
 export function startLocalRunWork(): () => void {
-  registerLocalTools(allLocalTools);
+  registerLocalTools(offeredTools());
   const stop = watchAllRunEvents((runId, event) => {
     if (event.type === "local.artifact_answer")
       void finishWithProposal(runId, event.text, agentAccountId());

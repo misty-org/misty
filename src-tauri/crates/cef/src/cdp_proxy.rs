@@ -375,7 +375,9 @@ fn evaluate_cdp_policy(
             if tab.human_in_control {
                 return CdpPolicyCheck::Deny {
                     code: "cdp_human_in_control",
-                    message: "User currently has control of this tab. Wait until control is handed back.".to_owned(),
+                    message:
+                        "User currently has control of this tab. Wait until control is handed back."
+                            .to_owned(),
                 };
             }
             if is_internal_chrome_url(&tab.url) {
@@ -403,8 +405,15 @@ fn evaluate_cdp_policy(
 }
 
 fn extract_token_from_request(req: &Request) -> Option<String> {
-    if let Some(auth) = req.headers().get("authorization").and_then(|v| v.to_str().ok()) {
-        if let Some(bearer) = auth.strip_prefix("Bearer ").or_else(|| auth.strip_prefix("bearer ")) {
+    if let Some(auth) = req
+        .headers()
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(bearer) = auth
+            .strip_prefix("Bearer ")
+            .or_else(|| auth.strip_prefix("bearer "))
+        {
             let trimmed = bearer.trim();
             if !trimmed.is_empty() {
                 return Some(trimmed.to_owned());
@@ -458,7 +467,9 @@ pub fn mask_password_values(value: &mut Value) {
                     .and_then(Value::as_array)
                     .is_some_and(|attrs| {
                         attrs.windows(2).any(|pair| {
-                            pair[0].as_str().is_some_and(|k| k.eq_ignore_ascii_case("type"))
+                            pair[0]
+                                .as_str()
+                                .is_some_and(|k| k.eq_ignore_ascii_case("type"))
                                 && pair[1]
                                     .as_str()
                                     .is_some_and(|v| v.eq_ignore_ascii_case("password"))
@@ -582,7 +593,9 @@ mod tests {
 
         // 3. Target.getTargets only exposes allowed tab, hiding tab-private
         ws.send(Message::Text(
-            json!({"id": 1, "method": "Target.getTargets"}).to_string().into(),
+            json!({"id": 1, "method": "Target.getTargets"})
+                .to_string()
+                .into(),
         ))
         .await
         .unwrap();
@@ -606,7 +619,10 @@ mod tests {
         .unwrap();
         let msg = ws.next().await.unwrap().unwrap();
         let attach_resp: Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
-        let sid = attach_resp["result"]["sessionId"].as_str().unwrap().to_owned();
+        let sid = attach_resp["result"]["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
 
         // 5. Blocked SSRF navigation is denied
         ws.send(Message::Text(

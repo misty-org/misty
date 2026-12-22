@@ -7,28 +7,12 @@ vi.mock("@/features/account", () => ({
   openSignInSheet: agents.openSignInSheet,
   BannerDialog: () => null,
   useAccountPictureEditor: () => ({ open: vi.fn(), dialog: null }),
-  useHostsStore: (select: (state: { devices: []; load: () => Promise<void> }) => unknown) =>
-    select({ devices: [], load: () => Promise.resolve() }),
-  useSessionsStore: (select: (state: { sessions: [] }) => unknown) => select({ sessions: [] }),
 }));
 vi.mock("@/features/settings", () => ({
   openSettings: vi.fn(),
   preloadSettingsWorkspace: () => Promise.resolve(),
 }));
-vi.mock("@/features/voice", () => ({
-  CallAudioControls: ({ reverse }: { reverse?: boolean }) =>
-    reverse ? (
-      <>
-        <button type="button">Deafen</button>
-        <button type="button">Mute</button>
-      </>
-    ) : (
-      <>
-        <button type="button">Mute</button>
-        <button type="button">Deafen</button>
-      </>
-    ),
-}));
+vi.mock("./DevicesMenu", () => ({ DevicesMenu: () => <button type="button">Devices</button> }));
 vi.mock("./NavRail", () => ({
   AccountNavButton: (props: object) => (
     <button type="button" {...props}>
@@ -80,7 +64,7 @@ it("shows the account button while signed in, and no Sync button", () => {
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   expect(
     screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
-  ).toEqual(["Account", "Edit picture", "Mute", "Deafen", "Settings"]);
+  ).toEqual(["Account", "Edit picture", "Devices", "Settings"]);
 });
 
 it("removes the account and says to sign in while the session is expired", async () => {
@@ -96,18 +80,10 @@ it("removes the account and says to sign in while the session is expired", async
 });
 
 it.each(["left", "right"] as const)(
-  "shows audio and live call actions directly on the %s rail",
+  "stacks devices, settings and the account on the %s rail",
   (side) => {
-    const open = vi.fn();
     render(
-      <RailAccount
-        side={side}
-        call={
-          <button type="button" onClick={open}>
-            Return to call
-          </button>
-        }
-      >
+      <RailAccount side={side}>
         <AccountIsland
           open={false}
           onOpenChange={vi.fn()}
@@ -120,14 +96,8 @@ it.each(["left", "right"] as const)(
     );
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Audio controls" })).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Mute" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Deafen" })).toBeTruthy();
     expect(
       screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
-    ).toEqual(["Settings", "Return to call", "Deafen", "Mute", "Account"]);
-    fireEvent.click(screen.getByRole("button", { name: "Return to call" }));
-    expect(open).toHaveBeenCalledTimes(1);
+    ).toEqual(["Devices", "Settings", "Account"]);
   },
 );

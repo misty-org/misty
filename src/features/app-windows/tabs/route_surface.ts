@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import type { OpenWorkspaceSurfaceRequest, WorkspaceSurfaceId } from "./workspace_views";
 
 export function isRetiredWebRoute(pathname: string): boolean {
@@ -123,7 +124,10 @@ const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
 
 export function desktopPageFromRoute(route: string): DesktopPage | null {
   const path = route.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";
-  if (TOP_LEVEL_DESKTOP_PAGES[path]) return TOP_LEVEL_DESKTOP_PAGES[path];
+  const topLevel = TOP_LEVEL_DESKTOP_PAGES[path];
+  // A saved Browser tab opens Work where the Browser is off.
+  if (topLevel === "browser" && !browserAvailable()) return "workbench";
+  if (topLevel) return topLevel;
   const match =
     /^\/spaces\/[^/]+\/(terminal|workbench|activity|skills|agent-tasks|hub|mobile)$/.exec(path);
   if (!match) return null;
@@ -131,8 +135,7 @@ export function desktopPageFromRoute(route: string): DesktopPage | null {
   return page === "terminal" || page === "activity" ? "workbench" : (page as DesktopPage);
 }
 
-type SpaceWorkspaceTool =
-  "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
+type SpaceWorkspaceTool = "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   workbench: "Work",

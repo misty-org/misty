@@ -49,6 +49,9 @@ vi.mock("@/features/browser", async () => {
     followPageMedia: media.follow,
     setPageMuted: media.mute,
     SiteIcon: ({ url }: { url: string }) => <img data-testid="site-icon" data-url={url} alt="" />,
+    useLivePages: () => ({}),
+    useBrowserTabs: (select: (state: { tabs: never[] }) => unknown) => select({ tabs: [] }),
+    showTab: vi.fn(),
     usePageMedia: store,
     pageLabel: (url: string, title: string) => title || new URL(url).host,
   };

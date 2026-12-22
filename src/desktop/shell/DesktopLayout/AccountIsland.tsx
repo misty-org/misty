@@ -34,7 +34,7 @@ export function AccountIsland(props: {
   onSignIn: (again: boolean) => void;
 }) {
   const rail = useContext(RailAccountContext);
-  const collapsed = useSidebarCollapsedStore((state) => state.collapsed) || rail !== null;
+  const collapsed = useSidebarCollapsedStore((state) => state.collapsed) || rail;
   const expired = Boolean(props.sessionExpired);
   useStatusMirror();
   const presence = useMyShownPresence();

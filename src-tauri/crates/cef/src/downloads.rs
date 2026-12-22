@@ -63,7 +63,10 @@ impl DownloadManager {
         let mut order = Vec::new();
         for mut record in saved.into_iter().take(MAX_DOWNLOAD_HISTORY) {
             // Nothing is still running from before Misty quit.
-            if matches!(record.state, DownloadState::InProgress | DownloadState::Paused) {
+            if matches!(
+                record.state,
+                DownloadState::InProgress | DownloadState::Paused
+            ) {
                 record.state = DownloadState::Interrupted;
             }
             order.push(record.id.clone());
@@ -102,7 +105,12 @@ impl DownloadManager {
             .unwrap_or("download");
         let cleaned: String = base
             .chars()
-            .filter(|c| !matches!(c, '/' | '\\' | '\0' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+            .filter(|c| {
+                !matches!(
+                    c,
+                    '/' | '\\' | '\0' | ':' | '*' | '?' | '"' | '<' | '>' | '|'
+                )
+            })
             .collect();
         let trimmed = cleaned.trim().trim_start_matches('.');
         if trimmed.is_empty() {
@@ -187,8 +195,10 @@ impl DownloadManager {
     pub fn forget(&self, picks: impl Fn(&DownloadRecord) -> bool) {
         if let (Ok(mut records), Ok(mut order)) = (self.records.lock(), self.order.lock()) {
             records.retain(|_, record| {
-                matches!(record.state, DownloadState::InProgress | DownloadState::Paused)
-                    || !picks(record)
+                matches!(
+                    record.state,
+                    DownloadState::InProgress | DownloadState::Paused
+                ) || !picks(record)
             });
             order.retain(|id| records.contains_key(id));
             self.save(&records, &order);
@@ -202,9 +212,15 @@ mod tests {
 
     #[test]
     fn sanitizes_malicious_download_names() {
-        assert_eq!(DownloadManager::sanitize_filename("../../etc/passwd"), "passwd");
+        assert_eq!(
+            DownloadManager::sanitize_filename("../../etc/passwd"),
+            "passwd"
+        );
         assert_eq!(DownloadManager::sanitize_filename("..hidden"), "hidden");
-        assert_eq!(DownloadManager::sanitize_filename("report:2026?.pdf"), "report2026.pdf");
+        assert_eq!(
+            DownloadManager::sanitize_filename("report:2026?.pdf"),
+            "report2026.pdf"
+        );
         assert_eq!(DownloadManager::sanitize_filename(""), "download");
     }
 
@@ -235,8 +251,16 @@ mod tests {
             task_id: None,
             agent_id: None,
         });
-        assert_eq!(mgr.set_state("dl-1", DownloadState::Paused).unwrap().state, DownloadState::Paused);
-        assert_eq!(mgr.set_state("dl-1", DownloadState::Completed).unwrap().state, DownloadState::Completed);
+        assert_eq!(
+            mgr.set_state("dl-1", DownloadState::Paused).unwrap().state,
+            DownloadState::Paused
+        );
+        assert_eq!(
+            mgr.set_state("dl-1", DownloadState::Completed)
+                .unwrap()
+                .state,
+            DownloadState::Completed
+        );
         mgr.forget(|_| true);
         assert!(mgr.list().is_empty());
     }

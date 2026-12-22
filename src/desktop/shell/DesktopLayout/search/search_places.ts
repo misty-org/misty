@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { useMemo } from "react";
 import type { WorkspaceView } from "@/features/app-windows";
 import {
@@ -51,12 +52,13 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         icon: spaceIcons.artifacts,
         open: () => go(spaceArtifactsPath(spaceId)),
       });
-    places.push({
-      id: "browser",
-      label: "Browser",
-      icon: Globe,
-      open: () => go("/browser"),
-    });
+    if (browserAvailable())
+      places.push({
+        id: "browser",
+        label: "Browser",
+        icon: Globe,
+        open: () => go("/browser"),
+      });
     places.push({
       id: "agents",
       label: "Work",

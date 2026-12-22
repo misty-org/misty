@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import {
   Activity,
   Bell,
@@ -209,7 +210,7 @@ export function registerSettingsSections(
   sectionsLoad = undefined;
   loadSections = load;
   for (const entry of settingsBlocks) {
-    if (!ids.includes(entry.id)) continue;
+    if (!ids.includes(entry.id) || (entry.id === "browser" && !browserAvailable())) continue;
     const Component = lazy(async () => {
       const components = await preloadSettingsSections();
       return { default: components?.[entry.id] ?? Missing };

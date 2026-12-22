@@ -11,7 +11,10 @@ vi.mock("./workbench/bot_registry", () => ({
   remoteBotRouteId: () => undefined,
   useRemoteBots: () => [],
 }));
-vi.mock("@/features/sessions", () => ({ useBotsStore: () => undefined }));
+vi.mock("@/features/sessions", () => ({
+  useBotsStore: () => undefined,
+  parseBotWorkspaceId: () => null,
+}));
 const owner = vi.hoisted(() => ({ space: "sample", create: true, shown: true, hints: true }));
 vi.mock("@/features/app-windows", () => ({
   useSpaceWindowStore: () => owner.space,

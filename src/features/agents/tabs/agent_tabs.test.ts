@@ -171,9 +171,15 @@ describe("agent tabs", () => {
   });
 });
 
+it("opens a page for the person when the agent has none", () => {
+  openChatBrowser("c", "https://example.com/");
+  const { chats, tabs } = useAgentBrowser.getState();
+  const scope = chats.c!.views[0]!.tabs[0]!;
+  expect(tabs[scope]!.url).toBe("https://example.com/");
+  expect(agentTab(scope)).toMatchObject({ byPerson: true });
+});
+
 it("shows the agents' pages again, and opens none of its own", () => {
-  openChatBrowser("c");
-  expect(useAgentBrowser.getState().chats.c).toBeUndefined();
   trackAgentTab({ scopeId: "s", viewId: "v", taskId: "t", runId: "r", conversationId: "c" });
   openChatBrowser("c");
   expect(useAgentBrowser.getState().chats.c).toMatchObject({ expanded: true, hidden: false });

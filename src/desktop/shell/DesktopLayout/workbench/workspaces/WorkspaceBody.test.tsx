@@ -125,6 +125,7 @@ vi.mock("@/features/agents", async () => {
     await import("@/features/agents/context-panel/terminal/terminal_live");
   return {
     WorkspaceToolsContext,
+    AgentAvatar: () => null,
     AgentWorkspaceFrame: ({ children }: { children: React.ReactNode }) => {
       const tools = useContext(WorkspaceToolsContext);
       return (

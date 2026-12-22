@@ -1,3 +1,4 @@
+import { browserAvailable } from "@/shared/platform/os";
 import { useEffect } from "react";
 import { Blocks, Globe, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
@@ -81,13 +82,17 @@ export function FeatureRail({
       active: section === "work",
       onSelect: () => openSurface("workbench"),
     },
-    {
-      id: "browser",
-      label: "Browser",
-      icon: <Globe />,
-      active: section === "browser",
-      onSelect: () => open(globalPagePath("browser")),
-    },
+    ...(browserAvailable()
+      ? [
+          {
+            id: "browser",
+            label: "Browser",
+            icon: <Globe />,
+            active: section === "browser",
+            onSelect: () => open(globalPagePath("browser")),
+          },
+        ]
+      : []),
     {
       id: "tasks",
       label: "Tasks",

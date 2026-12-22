@@ -8,7 +8,7 @@ fn main() {
     use misty_cef::{
         live,
         tab::{TabBounds, TabCreateSpec},
-        CefBrowserManager, CefRuntimeConfig,
+        CefBrowserManager,
     };
     use objc2::{
         class, msg_send,
@@ -23,7 +23,7 @@ fn main() {
         .prefix("misty-cef-test-")
         .tempdir()
         .unwrap();
-    let manager = Arc::new(CefBrowserManager::new(CefRuntimeConfig::desktop(
+    let manager = Arc::new(CefBrowserManager::new(std::path::PathBuf::from(
         temp.path().canonicalize().unwrap(),
     )));
     CefBrowserManager::install_global(manager.clone());

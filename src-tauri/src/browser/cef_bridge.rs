@@ -45,9 +45,7 @@ pub fn start(app: &AppHandle) {
         || std::env::temp_dir().join("profiles"),
         |home| storage::browser_profiles::open(&home),
     );
-    let manager = Arc::new(CefBrowserManager::new(
-        misty_cef::CefRuntimeConfig::desktop(profiles_root),
-    ));
+    let manager = Arc::new(CefBrowserManager::new(profiles_root));
     CefBrowserManager::install_global(manager.clone());
     misty_cef::live::set_media_script(misty_page_runtime::browser::PAGE_MEDIA);
     crate::browser::cef_commands::attach_tauri_event_sink(app.clone(), &manager);

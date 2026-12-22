@@ -41,6 +41,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
 }));
 vi.mock("@/shared/platform/os", () => ({
   platform: mocks.platform,
+  browserAvailable: () => true,
 }));
 vi.mock("@/routing/RouteConfig", async () => {
   const { createMemoryRouter } = await import("react-router-dom");

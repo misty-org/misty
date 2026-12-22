@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
+import { voiceActivity } from "@/features/spaces/calls_port";
 import { useMessageNotices } from "@/shared/lib/message_notices";
 
 type Conversation = {
@@ -65,8 +66,6 @@ vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "me" }));
 
 vi.mock("@/features/voice", () => ({
   joinVoiceChannel: world.join,
-  useActiveVoiceChannel: () => world.activeVoice,
-  useCallSpeaking: () => world.speaking,
   voicePath: (space: string, channel: string) => `/spaces/${space}/voice/${channel}`,
 }));
 
@@ -191,6 +190,10 @@ function show(mode?: "humans" | "workbench") {
 const row = (name: RegExp) => screen.getByRole("button", { name });
 
 beforeEach(() => {
+  voiceActivity.provide({
+    useActiveVoiceChannel: () => world.activeVoice ?? undefined,
+    useCallSpeaking: () => world.speaking,
+  });
   world.space = { id: "team", name: "Team" };
   world.allSpaces = [{ id: "team" }];
   world.spacesLoading = false;

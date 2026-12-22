@@ -50,7 +50,7 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
-import { useWorkComposerControls } from "./use_work_composer_controls";
+import { useWorkComposerControls } from "./WorkComposerControls";
 import {
   type GlobalAiConversation,
   type GlobalAiMessage,

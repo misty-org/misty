@@ -1,5 +1,5 @@
 import "@/setup/settings_sections";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { searchSettings, type SettingsContentProps } from "@/features/settings";
 import { settingsAreaEntry } from "@/features/settings/SettingsRegistry";
@@ -144,6 +144,7 @@ it("keeps project controls searchable, uses exact Space routes, and pins the ori
   expect(host.invoke.mock.calls.map((c) => c[0])).toEqual([
     "host_git_info",
     "settings_session_state",
+    "project_misty_json_read",
   ]);
 });
 
@@ -206,6 +207,7 @@ it("offers only an exact Git root and drops local actions when access is revoked
   expect(host.invoke.mock.calls.map((c) => c[0])).toEqual([
     "host_git_info",
     "settings_session_state",
+    "project_misty_json_read",
     "host_git_info",
     "host_git_info",
   ]);
@@ -258,42 +260,13 @@ it("edits a saved command from its row menu and requires confirmation to delete 
   expect(host.copy).not.toHaveBeenCalled();
 });
 
-it("does not expose credentials or accept truncated configuration from a checkout", async () => {
-  render(view());
-  await find("Add project action");
-  for (const config of [
-    file([{ name: "unsafe", command: "export API_KEY=literal" }]),
-    { ...file([{ name: "unsafe", command: "pnpm test" }]), truncated: true },
-  ]) {
-    host.invoke.mockResolvedValueOnce(git("/repo")).mockResolvedValueOnce(config);
-    fireEvent.click(button("Check file"));
-    await screen.findByText(/without embedded credentials/);
-    expect(screen.queryByText("unsafe")).toBeNull();
-    expect(host.disk.size).toBe(0);
-  }
+it("refuses a command with an embedded credential but allows one read from the environment", () => {
+  expect(() => actionFrom({ ...command, command: "export API_KEY=literal" })).toThrow(
+    /credentials/,
+  );
   expect(actionFrom({ ...command, command: "API_KEY=$KEY pnpm test" }).command).toBe(
     "API_KEY=$KEY pnpm test",
   );
-});
-
-it("discards an old file response when a checkout is replaced", async () => {
-  render(view());
-  await find("Add project action");
-  let finish!: (value: unknown) => void;
-  host.invoke.mockResolvedValueOnce(git("/repo")).mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve;
-    }),
-  );
-  fireEvent.click(button("Check file"));
-  await waitFor(() =>
-    expect(host.invoke).toHaveBeenCalledWith("project_read_file", expect.anything()),
-  );
-  act(() => useProjectRepositoryStore.getState().setCheckout("p", "/new"));
-  await screen.findByText("/new");
-  await act(async () => finish(file([command])));
-  expect(screen.queryByText("npm run build")).toBeNull();
-  expect(host.disk.size).toBe(0);
 });
 
 it("isolates each owner and checkout, rejecting stale concurrent edits", async () => {

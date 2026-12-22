@@ -96,7 +96,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   // Work also answers for the pages it replaced, so a saved tab from before still opens.
   const validPath =
     tabPath === globalPagePath(page) ||
-    (page === "workbench" && /\/(?:workbench|terminal|activity)$/.test(tabPath ?? ""));
+    (page === "workbench" && /\/(?:workbench|terminal|activity|browser)$/.test(tabPath ?? ""));
   if (!account || (id && !space && tabPath !== globalPagePath(page)) || !validPath) {
     return <EmptyState title="This page isn’t available in this Space" />;
   }

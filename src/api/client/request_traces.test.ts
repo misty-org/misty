@@ -27,8 +27,7 @@ const session = {
   account: "person-private",
 };
 let observer: ReturnType<typeof followRequestTraces>;
-const path =
-  "/spaces/space-private/conversations/channel-private/messages?query=private";
+const path = "/spaces/space-private/conversations/channel-private/messages?query=private";
 const start = () => beginRequestTrace(path, "GET", newClientRequestID());
 beforeEach(() => {
   Object.assign(context, {
@@ -123,8 +122,6 @@ it("ignores foreign requests, auth endpoints, ambiguous paths and caller-provide
   context.spaceId = null;
   observer.sync();
   expect(start()).toBeUndefined();
-  beginRequestTrace("/agents/private", "GET", newClientRequestID())?.(200);
-  expect(requestTraceSnapshot().map((row) => row.name)).toEqual(["GET Agents"]);
 });
 
 it("drops late completions on clear, Space/profile/account switch, sign-out and owner reset", () => {

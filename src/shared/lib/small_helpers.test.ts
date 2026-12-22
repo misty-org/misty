@@ -52,6 +52,7 @@ describe("asking the window to open a place", () => {
     expect((seen.mock.calls[0]![0] as CustomEvent).detail).toEqual({
       route: "/settings",
       newTab: false,
+      background: false,
     });
   });
 

@@ -91,7 +91,11 @@ struct Found {
 
 impl Drop for Found {
     fn drop(&mut self) {
-        let cookies = self.cookies.get_mut().map(std::mem::take).unwrap_or_default();
+        let cookies = self
+            .cookies
+            .get_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
         if let Some(done) = self.done.get_mut().ok().and_then(Option::take) {
             done(cookies);
         }

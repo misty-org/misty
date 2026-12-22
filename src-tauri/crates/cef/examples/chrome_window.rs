@@ -13,7 +13,7 @@ fn main() {
 mod proof {
     use cef::rc::Rc as _;
     use cef::*;
-    use misty_cef::{CefBrowserManager, CefRuntimeConfig};
+    use misty_cef::CefBrowserManager;
     use objc2::runtime::{AnyObject, Bool};
     use objc2::{class, msg_send};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
@@ -1690,7 +1690,7 @@ jardin. Il y avait des tomates, des haricots et de grandes fleurs jaunes qui sui
             .tempdir()
             .unwrap();
         let root = temp.path().canonicalize().unwrap();
-        let manager = Arc::new(CefBrowserManager::new(CefRuntimeConfig::desktop(root)));
+        let manager = Arc::new(CefBrowserManager::new(root));
         CefBrowserManager::install_global(manager.clone());
         let checking = std::env::args().any(|arg| arg == "--check");
         unsafe {

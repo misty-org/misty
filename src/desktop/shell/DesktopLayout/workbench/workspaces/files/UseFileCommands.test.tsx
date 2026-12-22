@@ -65,16 +65,17 @@ it("drops queued actions on a root change and keeps other panes out", () => {
   expect(run("show_simulator")).toBe(false);
   expect(run("search_files")).toBe(false);
 });
-it("routes through the existing review and agent choice guards with no action over a dirty editor", () => {
+it("routes through the existing review and agent choice guards, and opens changes beside a dirty editor", () => {
   const { update, source, simulator } = setup();
   update({}, false);
   expect(canInvokeShortcutCommand("workspace.show_changes")).toBe(false);
   update({ pending: true });
   expect(run("choose_local_agent")).toBe(false);
-  expect(run("show_changes")).toBe(false);
+  expect(run("show_changes")).toBe(true);
   update({}, true, true);
   expect(run("show_changes")).toBe(false);
-  expect(source.run).not.toHaveBeenCalled();
+  expect(source.run.mock.calls).toEqual([["review"]]);
+  source.run.mockClear();
   update();
   expect(run("show_changes")).toBe(true);
   expect(run("choose_local_agent")).toBe(true);

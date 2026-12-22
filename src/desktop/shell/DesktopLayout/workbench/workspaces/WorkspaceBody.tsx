@@ -83,7 +83,7 @@ import {
   RetainedTerminals,
   createTerminalDock,
   isScopedTerminalId,
-} from "./retained_terminals";
+} from "./RetainedTerminals";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
 import { WorkspaceAgentChat } from "./WorkspaceAgentChat";
 

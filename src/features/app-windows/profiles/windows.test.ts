@@ -134,12 +134,12 @@ describe("switching a window's Space", () => {
     expect(allLayoutViews(restored.layout).map((view) => view.id)).toContain(tab.id);
   });
 
-  it("keeps every other Space's layout when the saved side was the old Personal", () => {
+  it("keeps every other Space's layout when the saved side was the old shared one", () => {
     const tab = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
     const saved = JSON.parse(JSON.stringify(partialWorkspaceStore(useWorkspaceStore.getState())));
     const aside = { layout: saved.layout, lastUsedViewByGroup: {}, closedItems: [] };
     const restored = migrateWorkspaceStore(
-      { ...saved, side: "personal", asides: { personal: aside, spaces: aside, space_work: aside } },
+      { ...saved, side: "spaces", asides: { spaces: aside, space_work: aside } },
       browserWorkspaceStoreVersion,
     );
     expect(restored.side).toBeUndefined();

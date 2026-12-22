@@ -5,7 +5,12 @@ import { AgentBrowser } from "./AgentBrowser";
 import { updateBrowserTab, useAgentBrowser } from "./agent_browser_store";
 import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 
-const m = vi.hoisted(() => ({ invoke: vi.fn(), pause: vi.fn(), resume: vi.fn() }));
+const m = vi.hoisted(() => ({
+  openTab: vi.fn(),
+  invoke: vi.fn(),
+  pause: vi.fn(),
+  resume: vi.fn(),
+}));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { pauseInvocation: m.pause, resumeInvocation: m.resume },
@@ -20,7 +25,10 @@ vi.mock("./AgentBrowserStage", () => ({
   ),
 }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => null }));
-vi.mock("@/features/agents/tabs/agent_tabs", () => ({ agentTab: () => ({ runId: "run-1" }) }));
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
+  agentTab: () => ({ runId: "run-1" }),
+  openPersonAgentTab: m.openTab,
+}));
 vi.mock("@/features/agents/browser-log/BrowserLog", () => ({
   BrowserLog: (props: { runId: string }) => <div>Log of {props.runId}</div>,
 }));
@@ -74,9 +82,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("waits for an agent to open a page, with nothing to browse by hand", () => {
+it("starts a page of the person's own when the chat has none", () => {
   render(<AgentBrowser conversationId="none" />);
-  expect(screen.getByText("Pages your agent opens show here")).toBeTruthy();
+  expect(m.openTab).toHaveBeenCalledExactlyOnceWith("none", undefined);
+  expect(screen.getByLabelText("Starting browser")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Sign-ins" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /new tab/i })).toBeNull();
   cleanup();

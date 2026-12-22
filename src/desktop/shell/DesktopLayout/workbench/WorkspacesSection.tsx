@@ -20,7 +20,7 @@ import {
   useWorkspaceThreadsStore,
   type WorkspaceThread,
 } from "@/features/sessions/workspace_threads_store";
-import { buildWorkspaceThreadRows } from "./workspace_thread_rows";
+import { buildWorkspaceThreadRows } from "./WorkspaceThreadRows";
 import {
   DropdownMenu,
   DropdownMenuContent,

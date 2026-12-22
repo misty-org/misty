@@ -419,7 +419,11 @@ pub fn download_on_ui_thread(tab_id: &str, url: &str) -> bool {
 /// Private tabs share one profile in memory. It goes with the last of them.
 pub(crate) fn forget_private_tabs(manager: &CefBrowserManager, profile: &str) {
     if !profile.starts_with(crate::profile::PRIVATE_TABS)
-        || manager.tabs.list().iter().any(|tab| tab.profile_id == profile)
+        || manager
+            .tabs
+            .list()
+            .iter()
+            .any(|tab| tab.profile_id == profile)
     {
         return;
     }
@@ -474,9 +478,11 @@ pub fn stack_on_ui_thread(renderer: usize, below: bool) {
                 continue;
             }
             // Stacked above, as windows.
-            if let Some(host) = entry.browser.host().filter(|host| {
-                host.runtime_style() != RuntimeStyle::CHROME
-            }) {
+            if let Some(host) = entry
+                .browser
+                .host()
+                .filter(|host| host.runtime_style() != RuntimeStyle::CHROME)
+            {
                 crate::macos_app::stack_child_ns_view(
                     host.window_handle(),
                     renderer as *mut std::ffi::c_void,

@@ -554,10 +554,7 @@ unsafe fn host_has_active_page(host: Id) -> bool {
             return PAGES.with(|pages| {
                 pages.try_borrow().is_ok_and(|pages| {
                     pages.values().any(|page| {
-                        page.native == candidate
-                            && page.shown
-                            && !page.full_screen
-                            && !page.closing
+                        page.native == candidate && page.shown && !page.full_screen && !page.closing
                     })
                 })
             });
@@ -580,7 +577,11 @@ static ALLOWS_INTERIOR_SHADOW: OnceLock<AllowsInteriorShadow> = OnceLock::new();
 static SHADOW_PARAMETERS: OnceLock<ShadowParameters> = OnceLock::new();
 
 fn host_has_opening(host: Id) -> bool {
-    CLEARED.with(|cleared| cleared.try_borrow().is_ok_and(|c| c.contains_key(&(host as usize))))
+    CLEARED.with(|cleared| {
+        cleared
+            .try_borrow()
+            .is_ok_and(|c| c.contains_key(&(host as usize)))
+    })
 }
 
 unsafe extern "C-unwind" fn button_appearance(host: Id, name: Sel, button: usize) -> Bool {
