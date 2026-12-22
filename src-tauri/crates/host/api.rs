@@ -20,7 +20,6 @@ pub(crate) struct Api {
     runs: Arc<Runs>,
     worktrees: Arc<crate::git::Worktrees>,
     terminals: Arc<crate::terminals::Terminals>,
-    plugins: Option<Arc<crate::plugins::Plugins>>,
     runtime: tokio::runtime::Handle,
     noticed: Mutex<std::collections::HashMap<String, Instant>>,
 }
@@ -120,7 +119,6 @@ impl Api {
         )
     }
 
-    #[cfg(test)]
     pub(crate) fn with_terminals(
         runs: Arc<Runs>,
         worktrees: Arc<crate::git::Worktrees>,
@@ -131,24 +129,6 @@ impl Api {
             runs,
             worktrees,
             terminals,
-            plugins: None,
-            runtime,
-            noticed: Mutex::new(Default::default()),
-        })
-    }
-
-    pub(crate) fn with_terminals_and_plugins(
-        runs: Arc<Runs>,
-        worktrees: Arc<crate::git::Worktrees>,
-        terminals: Arc<crate::terminals::Terminals>,
-        plugins: Arc<crate::plugins::Plugins>,
-        runtime: tokio::runtime::Handle,
-    ) -> Arc<Self> {
-        Arc::new(Self {
-            runs,
-            worktrees,
-            terminals,
-            plugins: Some(plugins),
             runtime,
             noticed: Mutex::new(Default::default()),
         })
@@ -263,11 +243,6 @@ impl Api {
             "terminal.resume" => self.terminal_resume(params),
             "status.report" => self.status_report(params),
             "schema" => Ok(api_schema()),
-            "plugin.list" => self.plugin_list(),
-            "plugin.install" => self.plugin_install(params),
-            "plugin.remove" | "plugin.uninstall" => self.plugin_uninstall(params),
-            "plugin.enable" => self.plugin_toggle(params, true),
-            "plugin.disable" => self.plugin_toggle(params, false),
             "" => Err(failure("bad_request", "say which method")),
             other => Err(failure("unknown_method", format!("there is no {other}"))),
         }
@@ -617,53 +592,6 @@ impl Api {
         }))
     }
 
-    fn plugin_list(&self) -> Result<Value, Failure> {
-        let Some(plugins) = self.plugins.as_ref() else {
-            return Ok(json!({ "plugins": [] }));
-        };
-        Ok(json!({ "plugins": plugins.list() }))
-    }
-
-    fn plugin_install(&self, params: &Value) -> Result<Value, Failure> {
-        let plugins = self
-            .plugins
-            .as_ref()
-            .ok_or_else(|| failure("not_available", "plugins are not enabled on this host"))?;
-        let source = params["source"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| failure("bad_request", "say which plugin source folder or Git URL"))?;
-        let name = params["name"].as_str();
-        let list = plugins.install(source, name).map_err(host_failure)?;
-        Ok(json!({ "plugins": list }))
-    }
-
-    fn plugin_uninstall(&self, params: &Value) -> Result<Value, Failure> {
-        let plugins = self
-            .plugins
-            .as_ref()
-            .ok_or_else(|| failure("not_available", "plugins are not enabled on this host"))?;
-        let name = params["name"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| failure("bad_request", "say which plugin name"))?;
-        let list = plugins.uninstall(name).map_err(host_failure)?;
-        Ok(json!({ "plugins": list }))
-    }
-
-    fn plugin_toggle(&self, params: &Value, enabled: bool) -> Result<Value, Failure> {
-        let plugins = self
-            .plugins
-            .as_ref()
-            .ok_or_else(|| failure("not_available", "plugins are not enabled on this host"))?;
-        let name = params["name"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| failure("bad_request", "say which plugin name"))?;
-        let list = plugins.toggle(name, enabled).map_err(host_failure)?;
-        Ok(json!({ "plugins": list }))
-    }
-
     fn notice(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
         let title = params["title"]
             .as_str()
@@ -801,11 +729,6 @@ fn api_schema() -> Value {
             { "name": "terminal.resume", "params": { "id": "string" }, "description": "Run the detected agent resume_command in a terminal" },
             { "name": "status.report", "params": { "id": "string", "state": "idle|working|blocked|done|clear", "agent?": "string" }, "description": "Report agent/program status for a terminal (OSC 7501 equivalent)" },
             { "name": "events.subscribe", "params": { "terminal_id?": "string", "include_output?": "bool" }, "description": "Stream terminal.opened, terminal.state, terminal.output, and terminal.closed JSON-line events" },
-            { "name": "plugin.list", "params": {}, "description": "List installed terminal plugins" },
-            { "name": "plugin.install", "params": { "source": "string", "name?": "string" }, "description": "Install a terminal plugin from a local folder or Git URL" },
-            { "name": "plugin.uninstall", "params": { "name": "string" }, "description": "Uninstall a terminal plugin" },
-            { "name": "plugin.enable", "params": { "name": "string" }, "description": "Enable a terminal plugin" },
-            { "name": "plugin.disable", "params": { "name": "string" }, "description": "Disable a terminal plugin" },
             { "name": "notification.show", "params": { "title": "string", "body?": "string" }, "description": "Show a desktop notification" },
             { "name": "git.info", "params": { "path": "string" }, "description": "Inspect Git repository and branch status" },
             { "name": "worktree.list", "params": { "repo": "string" }, "description": "List Git worktrees" },

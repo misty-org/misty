@@ -24,7 +24,6 @@ use serde_json::Value;
 
 pub mod add;
 mod config;
-pub mod oauth;
 pub mod probe;
 pub mod runtime;
 mod sources;

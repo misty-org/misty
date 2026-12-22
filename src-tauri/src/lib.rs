@@ -26,8 +26,6 @@ mod context;
 #[cfg(desktop)]
 mod permissions;
 #[cfg(desktop)]
-mod plugins;
-#[cfg(desktop)]
 mod settings;
 #[cfg(desktop)]
 mod engines;
@@ -108,7 +106,6 @@ pub fn run() {
                 && !webview.label().starts_with("misty-browser-")
             {
                 browser::close_window_pages(webview.app_handle(), window.label());
-                plugins::close_window_frames(webview.app_handle(), window.label());
             }
         })
         .setup(app::setup::setup)

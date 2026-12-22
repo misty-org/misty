@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe("standby tools", () => {
-  it("answers a call with no instance from the standby tools", async () => {
+  it("answers a call from the standby tools", async () => {
     registerStandbyTools({ "app.notes.open": async ({ input }) => ({ got: input }) });
     const signal = new AbortController().signal;
     await expect(

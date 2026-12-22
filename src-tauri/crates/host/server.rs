@@ -125,7 +125,6 @@ pub(crate) struct Host {
     remote: Arc<crate::remote_control::RemoteControl>,
     providers: Arc<crate::provider_probe::ProviderProbeCache>,
     worktrees: Arc<crate::git::Worktrees>,
-    plugins: Arc<crate::plugins::Plugins>,
     mcp: Arc<crate::mcp_proxy::McpProxy>,
     runtime: tokio::runtime::Runtime,
     next_client: AtomicU64,
@@ -259,71 +258,10 @@ pub(crate) fn start_with(
         paths.dir.join("terminals"),
         notices,
     );
-    let plugins = Arc::new(crate::plugins::Plugins::new(&paths.dir));
-    {
-        let mut terminal_events = terminals.subscribe_events();
-        let plugin_runner = plugins.clone();
-        runtime.handle().spawn(async move {
-            loop {
-                match terminal_events.recv().await {
-                    Ok(crate::terminals::TerminalApiEvent::Opened { id, folder }) => {
-                        let runner = plugin_runner.clone();
-                        let _ = tokio::task::spawn_blocking(move || {
-                            runner.dispatch_hook(
-                                "terminal.opened",
-                                serde_json::json!({ "id": id, "folder": folder }),
-                            );
-                        })
-                        .await;
-                    }
-                    Ok(crate::terminals::TerminalApiEvent::State {
-                        id,
-                        agent,
-                        state,
-                        title,
-                        custom_label,
-                        cwd,
-                        resume_command,
-                    }) => {
-                        let runner = plugin_runner.clone();
-                        let _ = tokio::task::spawn_blocking(move || {
-                            runner.dispatch_hook(
-                                "terminal.state",
-                                serde_json::json!({
-                                    "id": id,
-                                    "agent": agent,
-                                    "state": format!("{state:?}").to_ascii_lowercase(),
-                                    "title": title,
-                                    "custom_label": custom_label,
-                                    "cwd": cwd,
-                                    "resume_command": resume_command,
-                                }),
-                            );
-                        })
-                        .await;
-                    }
-                    Ok(crate::terminals::TerminalApiEvent::Closed { id, code }) => {
-                        let runner = plugin_runner.clone();
-                        let _ = tokio::task::spawn_blocking(move || {
-                            runner.dispatch_hook(
-                                "terminal.closed",
-                                serde_json::json!({ "id": id, "code": code }),
-                            );
-                        })
-                        .await;
-                    }
-                    Ok(crate::terminals::TerminalApiEvent::Output { .. }) => {}
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-                }
-            }
-        });
-    }
-    Api::with_terminals_and_plugins(
+    Api::with_terminals(
         runs.clone(),
         worktrees.clone(),
         terminals.clone(),
-        plugins.clone(),
         runtime.handle().clone(),
     )
     .bind(&paths.api_socket)?;
@@ -386,7 +324,6 @@ pub(crate) fn start_with(
         remote: remote.clone(),
         providers: remote.providers(),
         worktrees,
-        plugins,
         mcp: Arc::default(),
         clients,
         runtime,
@@ -451,7 +388,6 @@ impl Host {
             "Misty's host is stopping"
         );
         let handoff = self.handing_off.load(Ordering::SeqCst);
-        self.plugins.stop_all();
         if !handoff {
             self.terminals.close_all();
         }
@@ -1023,35 +959,6 @@ impl Host {
                     .trust(device_id, jkt)
                     .map_err(|error| HostError::Failed(error.to_string())),
             )),
-            ClientMessage::PluginList => now(Ok(Reply::Plugins(self.plugins.list()))),
-            ClientMessage::PluginToggle { name, enabled } => {
-                now(self.plugins.toggle(&name, enabled).map(Reply::Plugins))
-            }
-            ClientMessage::PluginInstall { source, name } => {
-                let plugins = self.plugins.clone();
-                self.later(client, req, move || {
-                    plugins
-                        .install(&source, name.as_deref())
-                        .map(Reply::Plugins)
-                });
-                Handled::Later
-            }
-            ClientMessage::PluginUninstall { name } => {
-                now(self.plugins.uninstall(&name).map(Reply::Plugins))
-            }
-            ClientMessage::PluginInvoke {
-                name,
-                method,
-                params_json,
-            } => {
-                let plugins = self.plugins.clone();
-                self.later(client, req, move || {
-                    plugins
-                        .invoke(&name, &method, &params_json)
-                        .map(Reply::Json)
-                });
-                Handled::Later
-            }
             ClientMessage::ProvidersProbe { refresh } => {
                 let providers = self.providers.clone();
                 let label = self.paths.session.clone();

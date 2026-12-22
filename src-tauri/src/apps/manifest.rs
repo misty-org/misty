@@ -2,24 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Permission {
-    #[serde(rename = "files")]
-    Files,
-    #[serde(rename = "chat.post")]
-    ChatPost,
-    #[serde(rename = "rooms")]
-    Rooms,
-    #[serde(rename = "members")]
-    Members,
-    #[serde(rename = "calls")]
-    Calls,
-    #[serde(rename = "agents")]
-    Agents,
-    #[serde(rename = "local")]
-    Local,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Category {

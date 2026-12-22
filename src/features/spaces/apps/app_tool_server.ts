@@ -10,7 +10,6 @@ interface Asked {
   call_id: string;
   name: string;
   input: unknown;
-  instance?: string;
 }
 
 type Answer =
@@ -18,7 +17,6 @@ type Answer =
   | { state: "failed"; code: string; message: string }
   | { state: "uncertain"; message: string };
 
-const instances = new Map<string, Map<string, LocalToolHandler>>();
 const standby = new Map<string, LocalToolHandler>();
 
 export function registerStandbyTools(tools: Record<string, LocalToolHandler>) {
@@ -35,9 +33,7 @@ const inputOf = (input: unknown): Record<string, unknown> =>
     : {};
 
 export async function answerAppCall(asked: Asked, signal: AbortSignal): Promise<Answer> {
-  const handler = asked.instance
-    ? instances.get(asked.instance)?.get(asked.name)
-    : standby.get(asked.name);
+  const handler = standby.get(asked.name);
   if (!handler)
     return {
       state: "failed",

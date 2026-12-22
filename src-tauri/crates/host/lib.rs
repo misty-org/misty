@@ -38,7 +38,6 @@ mod outbox;
     reason = "the host resolves its own program and the folder Misty's programs run from"
 )]
 mod peer;
-mod plugins;
 mod processes;
 #[allow(
     clippy::disallowed_methods,

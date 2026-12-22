@@ -1,6 +1,6 @@
 //! First-party SDK registration is window-local. Discovery and the physical
 //! call both require the original run owner and the currently active window.
-use super::{registry, Route, Source};
+use super::{registry, Route};
 use serde_json::{json, Value};
 
 pub(crate) struct SdkStandby {
@@ -25,7 +25,6 @@ impl SdkStandby {
         }
         Some(Route {
             webview: self.label.clone(),
-            instance: String::new(),
         })
     }
 }
@@ -53,9 +52,7 @@ pub(crate) fn run_standby(
     let candidates: Vec<_> = registry()
         .values()
         .filter_map(|entry| {
-            let Source::Standby { webview } = &entry.source else {
-                return None;
-            };
+            let webview = &entry.webview;
             (entry.app_id == "misty"
                 && entry.space_id.as_deref() == Some(space)
                 && !entry.tools.is_empty()

@@ -457,9 +457,6 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
         if read_only {
             return Decision::Run;
         }
-        if crate::apps::mcp::is_paid(name) {
-            return ask("This app can spend money or credits with a paid service.");
-        }
         if facts.bypass || crate::apps::mcp::approved_for(&chat_of(facts), name) {
             return Decision::Run;
         }

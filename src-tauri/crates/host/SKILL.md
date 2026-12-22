@@ -77,10 +77,6 @@ Each request is one newline-terminated JSON object:
 
 ### Plugin Methods
 
-- `plugin.list`
-- `plugin.install` (`{"source", "name?"}`)
-- `plugin.uninstall` (`{"name"}`)
-- `plugin.enable` / `plugin.disable` (`{"name"}`)
 
 ## CLI Commands (`misty`)
 
@@ -103,13 +99,6 @@ misty terminal resize <id> 120 40
 misty terminal close <id>
 misty terminal subscribe --no-output
 
-# Manage terminal plugins
-misty plugin list
-misty plugin install /path/to/plugin-dir
-misty plugin install https://github.com/org/my-terminal-plugin.git
-misty plugin enable my-plugin
-misty plugin disable my-plugin
-misty plugin remove my-plugin
 
 # Manage terminal agent manifests
 misty agent list

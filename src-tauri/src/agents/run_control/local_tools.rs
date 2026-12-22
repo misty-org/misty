@@ -122,8 +122,6 @@ struct Asked<'a> {
     name: &'a str,
     input: &'a Value,
     #[serde(skip_serializing_if = "Option::is_none")]
-    instance: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     nested_parent: Option<&'a str>,
 }
 
@@ -377,7 +375,7 @@ impl AppToolHost {
         }
         let routed = if call.name.starts_with("app.") {
             let route =
-                if call.name.starts_with("app.misty.") && !call.name.starts_with("app.misty.ext.") {
+                if call.name.starts_with("app.misty.") {
                 sdk_for_run(&self.app, &call.run_id)
                     .await
                     .and_then(|sdk| sdk.route(&call.name, &call.input))
@@ -414,7 +412,6 @@ impl AppToolHost {
             call_id: &call.call_id,
             name: &call.name,
             input: &call.input,
-            instance: routed.as_ref().map(|route| route.instance.as_str()),
             // Only the native gate can attest that a nested launch was approved.
             nested_parent: (call.name == "agent.delegate" && !facts.parent_run_id.is_empty())
                 .then_some(facts.parent_run_id.as_str()),
@@ -465,15 +462,6 @@ impl AppToolHost {
         let mut awaiting_receipt = routed.is_some();
         loop {
             let withdrawn = crate::apps::mcp::withdrawn();
-            if let Some(route) = &routed {
-                if !crate::apps::mcp::has_instance(&route.instance) {
-                    if let Ok(answer) = receive.try_recv() {
-                        waiting.answered = true;
-                        return Some(answer);
-                    }
-                    return Some(gone());
-                }
-            }
             tokio::select! {
                 biased;
                 answer = &mut receive => {

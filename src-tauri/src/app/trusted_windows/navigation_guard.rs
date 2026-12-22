@@ -6,10 +6,6 @@ pub(crate) fn hosts_websites(label: &str) -> bool {
 }
 
 pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
-    if label.starts_with("misty-plugin-") {
-        return matches!(url.as_str(), "about:blank" | "about:srcdoc")
-            || crate::plugins::frames::allowed_origin(label, url);
-    }
     if hosts_websites(label) {
         return true;
     }
@@ -18,19 +14,7 @@ pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
         "http" | "https" if url.host_str() == Some("tauri.localhost") => {
             url.port().is_none() && url.username().is_empty() && url.password().is_none()
         }
-        "misty-app" => url
-            .host_str()
-            .is_some_and(|host| host == "localhost" || crate::apps::manifest::valid_id(host)),
-        "misty-plugin" => url
-            .host_str()
-            .is_some_and(crate::apps::manifest::valid_id),
         "misty-view" => url.host_str() == Some("localhost"),
-        "http" if url.host_str().is_some_and(app_host) => {
-            url.port().is_none() && url.username().is_empty() && url.password().is_none()
-        }
-        "http" if url.host_str().is_some_and(plugin_host) => {
-            url.port().is_none() && url.username().is_empty() && url.password().is_none()
-        }
         "http" | "https" => {
             dev_origin.is_some_and(|origin| url.origin().ascii_serialization() == origin)
         }
@@ -38,20 +22,6 @@ pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
         "about" => url.as_str() == "about:blank" || url.as_str() == "about:srcdoc",
         _ => false,
     }
-}
-
-fn app_host(host: &str) -> bool {
-    host == "misty-app.localhost"
-        || host
-            .strip_prefix("misty-app.")
-            .and_then(|rest| rest.strip_suffix(".localhost"))
-            .is_some_and(crate::apps::manifest::valid_id)
-}
-
-fn plugin_host(host: &str) -> bool {
-    host.strip_prefix("misty-plugin.")
-        .and_then(|rest| rest.strip_suffix(".localhost"))
-        .is_some_and(crate::apps::manifest::valid_id)
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -85,47 +55,6 @@ mod tests {
             assert!(allows(label, &url("http://tauri.localhost/settings"), None));
             assert!(allows(label, &url("https://tauri.localhost/"), None));
             assert!(allows(label, &url("about:blank"), None));
-            assert!(allows(
-                label,
-                &url("misty-app://localhost/planner/1.0.0/index.html"),
-                None
-            ));
-            assert!(allows(
-                label,
-                &url("http://misty-app.localhost/planner/1.0.0/"),
-                None
-            ));
-            assert!(allows(
-                label,
-                &url("http://misty-app.planner.localhost/1.0.0/"),
-                None
-            ));
-            assert!(!allows(
-                label,
-                &url("http://misty-app.a.b.localhost/1.0.0/"),
-                None
-            ));
-            assert!(!allows(
-                label,
-                &url("http://misty-app.planner.localhost:8080/1.0.0/"),
-                None
-            ));
-            assert!(allows(
-                label,
-                &url("misty-app://photocraft/0.23.1/index.html"),
-                None
-            ));
-            assert!(!allows(
-                label,
-                &url("misty-app://Evil.com/planner/1.0.0/"),
-                None
-            ));
-            assert!(!allows(label, &url("misty-app://a/planner/1.0.0/"), None));
-            assert!(!allows(
-                label,
-                &url("http://misty-app.localhost.evil.com/"),
-                None
-            ));
             assert!(allows(
                 label,
                 &url("blob:tauri://localhost/3f1c0f7e-2c4b-4a6e-9a55-0b1f5f0f8f10"),
@@ -179,12 +108,5 @@ mod tests {
         ] {
             assert!(allows(label, &url("https://example.com/"), None));
         }
-    }
-
-    #[test]
-    fn plugin_child_webviews_cannot_navigate_to_app_or_external_origins() {
-        assert!(allows("misty-plugin-test", &url("about:blank"), None));
-        assert!(!allows("misty-plugin-test", &url("tauri://localhost/"), None));
-        assert!(!allows("misty-plugin-test", &url("https://example.com/"), None));
     }
 }

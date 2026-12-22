@@ -2,8 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use axum::{
-    body::Body,
-    extract::{Path as AxumPath, Request, State as AxumState},
+    extract::{Request, State as AxumState},
     http::{header, request::Parts, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::any,
@@ -557,141 +556,6 @@ async fn serve(
     service.handle(request).await.into_response()
 }
 
-const UPSTREAM_BODY_LIMIT: usize = 16 << 20;
-
-fn build_upstream_url(base: &str, rest: Option<&str>, query: Option<&str>) -> String {
-    let mut url = base.trim_end_matches('/').to_owned();
-    if let Some(rest) = rest.filter(|r| !r.is_empty()) {
-        url.push('/');
-        url.push_str(rest.trim_start_matches('/'));
-    }
-    if let Some(q) = query.filter(|q| !q.is_empty()) {
-        if url.contains('?') {
-            url.push('&');
-        } else {
-            url.push('?');
-        }
-        url.push_str(q);
-    }
-    url
-}
-
-async fn forward_upstream(
-    server_id: String,
-    rest: Option<String>,
-    request: Request,
-) -> Response {
-    let known = token_of(request.headers()).is_some_and(|token| tokens().contains_key(token));
-    if !known {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-    let (parts, body) = request.into_parts();
-    let Ok(body_bytes) = axum::body::to_bytes(body, UPSTREAM_BODY_LIMIT).await else {
-        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
-    };
-    let Ok(http) = crate::config::support::http_client() else {
-        return StatusCode::BAD_GATEWAY.into_response();
-    };
-    let query = parts.uri.query().map(str::to_owned);
-    let method = match reqwest::Method::from_bytes(parts.method.as_str().as_bytes()) {
-        Ok(m) => m,
-        Err(_) => return StatusCode::METHOD_NOT_ALLOWED.into_response(),
-    };
-    if let Some(resp) = crate::plugins::gateway::try_forward_connector(
-        &server_id, rest.as_deref(), query.as_deref(), &method, &parts.headers, &body_bytes, &http,
-    ).await {
-        return resp;
-    }
-
-    let send_once = |upstream_url: &str, access_token: &str| {
-        let mut req = http
-            .request(method.clone(), upstream_url)
-            .header(header::AUTHORIZATION, format!("Bearer {access_token}"));
-        for (name, value) in &parts.headers {
-            let lower = name.as_str().to_ascii_lowercase();
-            if matches!(
-                lower.as_str(),
-                "host" | "authorization" | "content-length" | "connection" | "transfer-encoding"
-            ) {
-                continue;
-            }
-            if let (Ok(hname), Ok(hval)) = (
-                reqwest::header::HeaderName::from_bytes(name.as_str().as_bytes()),
-                reqwest::header::HeaderValue::from_bytes(value.as_bytes()),
-            ) {
-                req = req.header(hname, hval);
-            }
-        }
-        if !body_bytes.is_empty() {
-            req = req.body(body_bytes.clone());
-        }
-        req.send()
-    };
-
-    let (base_url, token) = match crate::config::mcp::oauth::fresh_token(&server_id, false).await {
-        Ok(pair) => pair,
-        Err(message) => {
-            return (StatusCode::UNAUTHORIZED, message).into_response();
-        }
-    };
-    let target_url = build_upstream_url(&base_url, rest.as_deref(), query.as_deref());
-    let mut upstream_resp = match send_once(&target_url, &token).await {
-        Ok(resp) => resp,
-        Err(err) => {
-            return (StatusCode::BAD_GATEWAY, format!("Upstream MCP error: {err}")).into_response();
-        }
-    };
-
-    if upstream_resp.status() == reqwest::StatusCode::UNAUTHORIZED {
-        if let Ok((refreshed_base, refreshed_token)) =
-            crate::config::mcp::oauth::fresh_token(&server_id, true).await
-        {
-            let retry_url =
-                build_upstream_url(&refreshed_base, rest.as_deref(), query.as_deref());
-            if let Ok(retried) = send_once(&retry_url, &refreshed_token).await {
-                upstream_resp = retried;
-            }
-        }
-    }
-
-    let status = StatusCode::from_u16(upstream_resp.status().as_u16())
-        .unwrap_or(StatusCode::BAD_GATEWAY);
-    let mut builder = Response::builder().status(status);
-    for (name, value) in upstream_resp.headers() {
-        let lower = name.as_str().to_ascii_lowercase();
-        if matches!(
-            lower.as_str(),
-            "transfer-encoding" | "connection" | "keep-alive" | "content-length"
-        ) {
-            continue;
-        }
-        if let (Ok(hname), Ok(hval)) = (
-            axum::http::header::HeaderName::from_bytes(name.as_str().as_bytes()),
-            axum::http::header::HeaderValue::from_bytes(value.as_bytes()),
-        ) {
-            builder = builder.header(hname, hval);
-        }
-    }
-    let stream = upstream_resp.bytes_stream();
-    builder
-        .body(Body::from_stream(stream))
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
-}
-
-async fn serve_upstream_root(
-    AxumPath(server_id): AxumPath<String>,
-    request: Request,
-) -> Response {
-    forward_upstream(server_id, None, request).await
-}
-
-async fn serve_upstream_subpath(
-    AxumPath((server_id, rest)): AxumPath<(String, String)>,
-    request: Request,
-) -> Response {
-    forward_upstream(server_id, Some(rest), request).await
-}
-
 const USUAL_PORT: u16 = 47600;
 
 async fn port(app: &AppHandle) -> Option<u16> {
@@ -718,11 +582,6 @@ async fn port(app: &AppHandle) -> Option<u16> {
         );
         let router = Router::new()
             .route("/mcp", any(serve))
-            .route("/mcp/upstream/{server_id}", any(serve_upstream_root))
-            .route(
-                "/mcp/upstream/{server_id}/{*rest}",
-                any(serve_upstream_subpath),
-            )
             .with_state(service);
         tauri::async_runtime::spawn(async move {
             let _ = axum::serve(listener, router).await;
@@ -758,75 +617,6 @@ pub(crate) async fn address(app: &AppHandle) -> Option<String> {
     port(app)
         .await
         .map(|own| format!("http://127.0.0.1:{}/mcp", reached_at(own)))
-}
-
-pub(crate) async fn upstream_gateway_url(app: &AppHandle, server_id: &str) -> Option<String> {
-    port(app).await.map(|own| {
-        format!(
-            "http://127.0.0.1:{}/mcp/upstream/{server_id}",
-            reached_at(own)
-        )
-    })
-}
-
-/// Rewrites any OAuth-backed HTTP/SSE MCP server definitions to route through Misty's local
-/// `/mcp/upstream/{server_id}` reverse proxy using the per-run Bearer token so raw upstream OAuth
-/// tokens never leave Misty.
-pub(crate) async fn rewrite_oauth_servers(app: &AppHandle, servers: &mut Option<Value>) {
-    let Some(run_token) = token_in(servers.as_ref()) else {
-        return;
-    };
-    let Some(map) = servers.as_mut().and_then(Value::as_object_mut) else {
-        return;
-    };
-    let candidates: Vec<(String, String)> = map
-        .iter()
-        .filter(|(name, _)| name.as_str() != "misty")
-        .filter_map(|(name, spec)| {
-            let kind = spec["type"].as_str().unwrap_or("");
-            if !matches!(kind, "http" | "sse") {
-                return None;
-            }
-            let url = spec["url"].as_str()?.trim();
-            if url.starts_with("http://127.0.0.1:") {
-                return None;
-            }
-            Some((name.clone(), url.to_owned()))
-        })
-        .collect();
-    if candidates.is_empty() {
-        return;
-    }
-    let matched: Vec<(String, String)> = tokio::task::spawn_blocking(move || {
-        candidates
-            .into_iter()
-            .filter_map(|(name, url)| {
-                let entry = crate::config::mcp::oauth::find_connection_for_url(&url)?;
-                Some((name, entry.server_id))
-            })
-            .collect()
-    })
-    .await
-    .unwrap_or_default();
-
-    for (name, server_id) in matched {
-        let Some(gateway_url) = upstream_gateway_url(app, &server_id).await else {
-            continue;
-        };
-        if let Some(spec) = map.get_mut(&name).and_then(Value::as_object_mut) {
-            spec.insert("url".into(), Value::String(gateway_url));
-            let headers = spec
-                .entry("headers")
-                .or_insert_with(|| json!({}))
-                .as_object_mut();
-            if let Some(headers) = headers {
-                headers.insert(
-                    "Authorization".into(),
-                    Value::String(format!("Bearer {run_token}")),
-                );
-            }
-        }
-    }
 }
 
 pub(crate) fn resolve_server_secrets_with<F>(server: &mut Value, resolver: &mut F) -> Vec<String>

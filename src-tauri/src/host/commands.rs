@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostSettingsPatch, PluginInfo,
+    AgentState, ClientMessage, GitInfo, HostError, HostSettingsPatch,
     RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
 };
 
@@ -711,72 +711,5 @@ pub async fn host_terminal_read(
     match ask_git(ClientMessage::TerminalRead { id, lines }).await? {
         Reply::TerminalText { text, .. } => Ok(text),
         _ => Ok(String::new()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_plugins_list(webview: tauri::Webview) -> Result<Vec<PluginInfo>, String> {
-    person_window(&webview)?;
-    match ask(ClientMessage::PluginList).await? {
-        Reply::Plugins(list) => Ok(list),
-        _ => Ok(Vec::new()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_plugin_toggle(
-    webview: tauri::Webview,
-    name: String,
-    enabled: bool,
-) -> Result<Vec<PluginInfo>, String> {
-    person_window(&webview)?;
-    match ask(ClientMessage::PluginToggle { name, enabled }).await? {
-        Reply::Plugins(list) => Ok(list),
-        _ => Err("Misty's agents host didn't update the plugin.".into()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_plugin_install(
-    webview: tauri::Webview,
-    source: String,
-    name: Option<String>,
-) -> Result<Vec<PluginInfo>, String> {
-    person_window(&webview)?;
-    match ask_git(ClientMessage::PluginInstall { source, name }).await? {
-        Reply::Plugins(list) => Ok(list),
-        _ => Err("Misty's agents host didn't install the plugin.".into()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_plugin_uninstall(
-    webview: tauri::Webview,
-    name: String,
-) -> Result<Vec<PluginInfo>, String> {
-    person_window(&webview)?;
-    match ask_git(ClientMessage::PluginUninstall { name }).await? {
-        Reply::Plugins(list) => Ok(list),
-        _ => Err("Misty's agents host didn't uninstall the plugin.".into()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_plugin_invoke(
-    webview: tauri::Webview,
-    name: String,
-    method: String,
-    params_json: Option<String>,
-) -> Result<String, String> {
-    person_window(&webview)?;
-    match ask_git(ClientMessage::PluginInvoke {
-        name,
-        method,
-        params_json: params_json.unwrap_or_else(|| "{}".into()),
-    })
-    .await?
-    {
-        Reply::Json(raw) => Ok(raw),
-        _ => Err("Misty's agents host didn't return a plugin reply.".into()),
     }
 }

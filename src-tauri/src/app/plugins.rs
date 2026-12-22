@@ -19,9 +19,6 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
     #[cfg(desktop)]
     let builder = builder.plugin(crate::browser::web_api_link::web_api_host::plugin());
 
-    #[cfg(desktop)]
-    let builder = builder.plugin(crate::plugins::bridge::plugin());
-
     #[cfg(target_os = "macos")]
     let builder = builder
         .on_web_content_process_terminate(crate::browser::pages::process_ended::page_process_ended);
@@ -49,10 +46,6 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         .register_asynchronous_uri_scheme_protocol(
             crate::agents::connected_apps::direct::sandbox::SCHEME,
             crate::agents::connected_apps::direct::sandbox::handle,
-        )
-        .register_asynchronous_uri_scheme_protocol(
-            crate::plugins::protocol::SCHEME,
-            crate::plugins::protocol::handle,
         )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())

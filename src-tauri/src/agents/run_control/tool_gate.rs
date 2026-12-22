@@ -211,7 +211,7 @@ pub(crate) async fn admit(
             match ask(app, store, facts, &runs, call, kind, &why).await {
                 Some(refused) => Admission::Done(refused),
                 None => {
-                    if call.name.starts_with("app.") && !crate::apps::mcp::is_paid(&call.name) {
+                    if call.name.starts_with("app.") {
                         crate::apps::mcp::approve_for(
                             &super::tool_policy::chat_of(facts),
                             &call.name,

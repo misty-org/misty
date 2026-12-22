@@ -332,7 +332,6 @@ async fn launch(
         super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
     let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
-    super::mcp::rewrite_oauth_servers(app, &mut mcp_servers).await;
     super::mcp::resolve_servers_secrets(&mut mcp_servers).await;
     #[cfg(desktop)]
     if let Some(checkout) = checkout.as_ref() {

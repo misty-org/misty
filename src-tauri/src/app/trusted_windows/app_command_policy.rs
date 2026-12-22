@@ -33,11 +33,10 @@ mod tests {
         include_str!("../handlers.rs"),
         include_str!("../handlers/more_commands.rs"),
     ];
-    const CAPABILITIES: [&str; 4] = [
+    const CAPABILITIES: [&str; 3] = [
         include_str!("../../../capabilities/default.json"),
         include_str!("../../../capabilities/person-window-actions.json"),
         include_str!("../../../capabilities/web_api.json"),
-        include_str!("../../../capabilities/plugin_bridge.json"),
     ];
 
     fn capability(identifier: &str) -> serde_json::Value {
@@ -163,10 +162,6 @@ mod tests {
         assert!(!allows_command("misty-buddy", "device_shell_job"));
         assert!(!allows_command("misty-buddy", "files_read_bytes"));
         assert!(!allows_command("misty-browser-a", "buddy_bar_run"));
-        assert!(!allows("misty-plugin-abc"));
-        assert!(!allows_command("misty-plugin-abc", "device_shell_job"));
-        assert!(!allows_command("misty-plugin-abc", "files_read_bytes"));
-        assert!(!allows_command("misty-plugin-abc", "plugin_frame_open"));
     }
 
     #[test]
@@ -178,7 +173,6 @@ mod tests {
                 "misty-browser-a",
                 "misty-buddy",
                 "misty-buddy-annotations",
-                "misty-plugin-abc",
             ] {
                 assert!(!allows_command(label, command));
             }
@@ -198,7 +192,6 @@ mod tests {
                 "misty-browser-a",
                 "misty-buddy",
                 "misty-buddy-annotations",
-                "misty-plugin-abc",
             ] {
                 assert!(!allows_command(label, command));
             }
@@ -229,17 +222,6 @@ mod tests {
                 assert_eq!(
                     capability["remote"]["urls"],
                     serde_json::json!(["https://*:*", "http://*:*"])
-                );
-                continue;
-            }
-            if name == "plugin-bridge" {
-                assert_eq!(
-                    capability["permissions"],
-                    serde_json::json!(["plugin-bridge:default"])
-                );
-                assert_eq!(
-                    capability["webviews"],
-                    serde_json::json!(["misty-plugin-*"])
                 );
                 continue;
             }

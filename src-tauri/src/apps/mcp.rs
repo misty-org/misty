@@ -4,8 +4,6 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use serde_json::{json, Value};
 
-use super::permissions;
-
 #[path = "mcp_sdk.rs"]
 mod sdk;
 pub(crate) use sdk::{run_standby, SdkStandby};
@@ -26,25 +24,17 @@ struct Tool {
     phrase: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Source {
-    Frame { session: String, webview: String },
-    Standby { webview: String },
-}
-
 struct Entry {
     app_id: String,
     space_id: Option<String>,
-    source: Source,
+    webview: String,
     tools: Vec<Tool>,
-    paid: bool,
     order: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Route {
     pub webview: String,
-    pub instance: String,
 }
 
 static APPROVED: LazyLock<Mutex<HashSet<(String, String)>>> =
@@ -71,21 +61,10 @@ pub fn approve_for(chat: &str, internal: &str) {
 }
 
 fn tool_of<'a>(internal: &'a str, app_id: &str) -> Option<&'a str> {
-    if let Some(rest) = internal.strip_prefix("app.misty.ext.") {
-        if let Some(slug) = app_id.strip_prefix("ext-") {
-            return rest.strip_prefix(slug)?.strip_prefix('.');
-        }
-    }
     internal
         .strip_prefix("app.")?
         .strip_prefix(app_id)?
         .strip_prefix('.')
-}
-
-pub fn is_paid(internal: &str) -> bool {
-    registry()
-        .values()
-        .any(|entry| entry.paid && tool_of(internal, &entry.app_id).is_some())
 }
 
 static REGISTRY: LazyLock<Mutex<HashMap<String, Entry>>> =
@@ -123,10 +102,6 @@ fn registry() -> MutexGuard<'static, HashMap<String, Entry>> {
 
 fn next_order() -> u64 {
     ORDER.fetch_add(1, Ordering::Relaxed)
-}
-
-fn frame_key(session: &str) -> String {
-    format!("frame:{session}")
 }
 
 fn standby_key(webview: &str, app_id: &str) -> String {
@@ -207,19 +182,8 @@ fn parse_all(raw_tools: &[Value]) -> Result<Vec<Tool>, String> {
     Ok(tools)
 }
 
-pub fn has_instance(instance: &str) -> bool {
-    instance.is_empty() || registry().contains_key(&frame_key(instance))
-}
-
-fn webview_of(source: &Source) -> Option<&str> {
-    match source {
-        Source::Frame { webview, .. } | Source::Standby { webview } => Some(webview),
-    }
-}
-
 pub fn close_window(webview: &str) {
-    registry().retain(|_, entry| webview_of(&entry.source) != Some(webview));
-    permissions::close_window(webview);
+    registry().retain(|_, entry| entry.webview != webview);
     tell_withdrawn();
 }
 
@@ -227,7 +191,7 @@ fn close_unless(open: impl Fn(&str) -> bool, offers: impl Fn(&Entry) -> bool) {
     let gone: HashSet<String> = registry()
         .values()
         .filter(|&entry| offers(entry))
-        .filter_map(|entry| webview_of(&entry.source))
+        .map(|entry| entry.webview.as_str())
         .filter(|&webview| !open(webview))
         .map(str::to_owned)
         .collect();
@@ -267,11 +231,8 @@ pub fn register_standby(
             space_id: space_id
                 .filter(|space| !space.is_empty())
                 .map(str::to_owned),
-            source: Source::Standby {
-                webview: webview.to_owned(),
-            },
+            webview: webview.to_owned(),
             tools,
-            paid: false,
             order: next_order(),
         },
     );
@@ -286,7 +247,7 @@ pub fn unregister_standby(webview: &str, app_id: &str) {
 
 pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
     let space = space.filter(|space| !space.is_empty());
-    let sdk_tool = internal.starts_with("app.misty.") && !internal.starts_with("app.misty.ext.");
+    let sdk_tool = internal.starts_with("app.misty.");
     if sdk_tool && space.is_none_or(|space| space.trim().is_empty()) {
         return Err("This Misty tool requires a run in a Space.".to_owned());
     }
@@ -298,8 +259,7 @@ pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
         .filter(|entry| {
             !sdk_tool
                 || (entry.app_id == "misty"
-                    && entry.space_id.as_deref() == space
-                    && matches!(entry.source, Source::Standby { .. }))
+                    && entry.space_id.as_deref() == space)
         })
         .filter(|entry| {
             tool_of(internal, &entry.app_id)
@@ -320,23 +280,11 @@ pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
             }
         }
     }
-    found.sort_by_key(|entry| {
-        (
-            matches!(entry.source, Source::Standby { .. }),
-            std::cmp::Reverse(entry.order),
-        )
-    });
+    found.sort_by_key(|entry| std::cmp::Reverse(entry.order));
     found
         .first()
-        .map(|entry| match &entry.source {
-            Source::Frame { session, webview } => Route {
-                webview: webview.clone(),
-                instance: session.clone(),
-            },
-            Source::Standby { webview } => Route {
-                webview: webview.clone(),
-                instance: String::new(),
-            },
+        .map(|entry| Route {
+            webview: entry.webview.clone(),
         })
         .ok_or_else(|| "That app isn't open in this agent's Space.".to_owned())
 }
@@ -383,22 +331,8 @@ fn live_entry<'a>(
     }
     registry
         .values()
-        .filter(|entry| {
-            entry.app_id == app_id
-                && matches!(entry.source, Source::Frame { .. })
-                && reaches(entry, space)
-        })
+        .filter(|entry| entry.app_id == app_id && reaches(entry, space))
         .max_by_key(|entry| entry.order)
-        .or_else(|| {
-            registry
-                .values()
-                .filter(|entry| {
-                    entry.app_id == app_id
-                        && matches!(entry.source, Source::Standby { .. })
-                        && reaches(entry, space)
-                })
-                .max_by_key(|entry| entry.order)
-        })
 }
 
 pub fn listing(space: Option<&str>, search: Option<&str>) -> Vec<Value> {
@@ -485,7 +419,6 @@ pub fn opener(app_id: &str, space: Option<&str>) -> Option<String> {
         .values()
         .filter(|entry| {
             entry.app_id == app_id
-                && matches!(entry.source, Source::Standby { .. })
                 && reaches(entry, space)
         })
         .max_by_key(|entry| entry.order)
@@ -597,10 +530,6 @@ pub fn offered_in(space: Option<&str>) -> Vec<Value> {
     entries.sort_by(|a, b| {
         a.app_id
             .cmp(&b.app_id)
-            .then(
-                matches!(a.source, Source::Standby { .. })
-                    .cmp(&matches!(b.source, Source::Standby { .. })),
-            )
             .then(b.order.cmp(&a.order))
     });
     let mut seen = HashSet::new();
