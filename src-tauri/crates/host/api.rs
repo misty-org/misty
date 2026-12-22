@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use protocol::{AgentState, HostError, Reply, RunState, WorktreeRequest};
+use protocol::{AgentState, HostError, Reply, WorktreeRequest};
 use interprocess::TryClone as _;
 use serde_json::{json, Value};
 
@@ -13,8 +13,6 @@ use crate::runs::{Runs, Scope};
 const MOST_LINE: usize = 64 * 1024;
 const MOST_WAIT: Duration = Duration::from_secs(600);
 const NOTICE_GAP: Duration = Duration::from_secs(10);
-const MOST_OUTPUT: u64 = 64 * 1024;
-const PROMPT_MOST: usize = 2000;
 pub(crate) const SOCKET_ENV: &str = "MISTY_HOST_API";
 pub(crate) const TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
 
@@ -37,15 +35,6 @@ fn failure(code: &'static str, message: impl Into<String>) -> Failure {
     Failure {
         code,
         message: message.into(),
-    }
-}
-
-fn state_name(state: RunState) -> &'static str {
-    match state {
-        RunState::Running => "working",
-        RunState::Waiting => "waiting",
-        RunState::Exited => "done",
-        RunState::Interrupted | RunState::Resumed => "interrupted",
     }
 }
 
@@ -114,10 +103,6 @@ fn git_info(scope: &Scope, params: &Value) -> Result<Value, Failure> {
         Reply::Git(info) => Ok(json!({ "git": info })),
         _ => Err(failure("failed", "Git didn't answer")),
     }
-}
-
-fn in_scope(scope: &Scope, account: &str, space: Option<&str>) -> bool {
-    scope.account == account && scope.space.is_some() && scope.space.as_deref() == space
 }
 
 impl Api {
@@ -243,7 +228,7 @@ impl Api {
                 continue;
             };
             if method == "events.subscribe" {
-                self.subscribe(&mut writer, id, &scope, &params);
+                self.subscribe(&mut writer, id, &params);
                 return;
             }
             let result = self.call(&scope, &method, &params);
@@ -261,15 +246,11 @@ impl Api {
         }
         match method {
             "ping" => Ok(json!({ "pong": true, "version": crate::server::VERSION })),
-            "agent.list" => Ok(json!({ "agents": self.list(scope) })),
-            "agent.wait" => self.wait(scope, params),
             "notification.show" => self.notice(scope, params),
-            "output.wait" => self.output(scope, params),
             "worktree.list" | "worktree.add" | "worktree.remove" => {
                 self.worktree(scope, method, params)
             }
             "git.info" => git_info(scope, params),
-            "agent.prompt" => self.prompt(scope, params),
             "terminal.list" => Ok(json!({ "terminals": self.terminal_list() })),
             "terminal.spawn" => self.terminal_spawn(scope, params),
             "terminal.prompt" => self.terminal_prompt(params),
@@ -343,105 +324,6 @@ impl Api {
             Reply::Worktree(worktree) => Ok(json!({ "worktree": worktree })),
             _ => Ok(json!({ "removed": true })),
         }
-    }
-
-    fn list(&self, scope: &Scope) -> Vec<Value> {
-        self.runs
-            .list()
-            .into_iter()
-            .filter(|run| {
-                let meta = self.runs.meta(&run.run_id);
-                meta.is_some_and(|meta| {
-                    in_scope(
-                        scope,
-                        &meta.account,
-                        run.thread.as_ref().map(|t| t.space.as_str()),
-                    )
-                })
-            })
-            .map(|run| {
-                json!({
-                    "run_id": run.run_id,
-                    "agent": run.agent,
-                    "engine": run.engine,
-                    "state": state_name(run.state),
-                    "channel": run.thread.as_ref().map(|thread| &thread.channel),
-                    "thread": run.thread.as_ref().map(|thread| &thread.thread),
-                    "yours": run.run_id == scope.run_id,
-                    "started_at_ms": run.started_at_ms,
-                })
-            })
-            .collect()
-    }
-
-    fn visible(&self, scope: &Scope, run_id: &str) -> Option<RunState> {
-        let meta = self.runs.meta(run_id)?;
-        let space = meta.thread.as_ref().map(|thread| thread.space.as_str());
-        (in_scope(scope, &meta.account, space) && meta.forgotten_at_ms.is_none())
-            .then_some(meta.state)
-    }
-
-    fn wait(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
-        let run_id = params["run_id"]
-            .as_str()
-            .ok_or_else(|| failure("bad_request", "say which run_id to wait for"))?
-            .to_owned();
-        let until = params["until"].as_str().unwrap_or("done").to_owned();
-        if !matches!(until.as_str(), "done" | "waiting" | "change") {
-            return Err(failure("bad_request", "until is done, waiting or change"));
-        }
-        let timeout = params["timeout_ms"]
-            .as_u64()
-            .map(Duration::from_millis)
-            .unwrap_or(MOST_WAIT)
-            .min(MOST_WAIT);
-        let mut changes = self.runs.subscribe();
-        let first = self.visible(scope, &run_id).ok_or_else(|| {
-            failure(
-                "not_found",
-                format!("{run_id} isn't an agent of this Space"),
-            )
-        })?;
-        let met = |state: RunState, changed: bool| match until.as_str() {
-            "done" => matches!(
-                state,
-                RunState::Exited | RunState::Interrupted | RunState::Resumed
-            ),
-            "waiting" => state == RunState::Waiting,
-            _ => changed,
-        };
-        if met(first, false) {
-            return Ok(json!({ "run_id": run_id, "state": state_name(first), "timed_out": false }));
-        }
-        let waited = self.runtime.block_on(async {
-            tokio::time::timeout(timeout, async {
-                loop {
-                    match changes.recv().await {
-                        Ok(change) if change.run_id == run_id => {
-                            if met(change.state, true) {
-                                return Some(change.state);
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                            if let Some(state) = self.visible(scope, &run_id) {
-                                if met(state, state != first) {
-                                    return Some(state);
-                                }
-                            }
-                        }
-                        Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
-                    }
-                }
-            })
-            .await
-        });
-        let state = self.visible(scope, &run_id).unwrap_or(first);
-        Ok(json!({
-            "run_id": run_id,
-            "timed_out": waited.is_err(),
-            "state": state_name(waited.ok().flatten().unwrap_or(state)),
-        }))
     }
 
     fn terminal_list(&self) -> Vec<Value> {
@@ -797,224 +679,26 @@ impl Api {
             }
             noticed.insert(scope.run_id.clone(), now);
         }
-        let route = scope.thread.as_ref().and_then(crate::notify::route_of);
         let agent = self.runs.meta(&scope.run_id).and_then(|meta| meta.agent);
         let shown = self.runs.notices().asked_by_agent(
             agent.as_deref(),
             title,
             body,
-            route,
             self.runs.apps_attached(),
         );
         Ok(json!({ "shown": shown }))
     }
 
-    fn prompt(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
-        let text = |name: &str| {
-            params[name]
-                .as_str()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-        };
-        let space = scope
-            .space
-            .clone()
-            .ok_or_else(|| failure("not_allowed", "this run belongs to no Space"))?;
-        if text("space").is_some_and(|named| named != space) {
-            return Err(failure(
-                "not_allowed",
-                "an agent may only start turns in its own Space",
-            ));
-        }
-        let channel = text("channel")
-            .ok_or_else(|| failure("bad_request", "say which agent channel"))?
-            .to_owned();
-        let thread = text("thread").unwrap_or("").to_owned();
-        let words = text("text").ok_or_else(|| failure("bad_request", "say what to ask"))?;
-        if words.chars().count() > PROMPT_MOST {
-            return Err(failure(
-                "too_long",
-                format!("a prompt is at most {PROMPT_MOST} characters"),
-            ));
-        }
-        if scope.thread.as_ref().is_some_and(|own| {
-            own.channel == channel || (!thread.is_empty() && own.thread == thread)
-        }) {
-            return Err(failure(
-                "not_allowed",
-                "an agent doesn't write to its own channel",
-            ));
-        }
-        let key = format!("prompt\n{}", scope.run_id);
-        {
-            let now = Instant::now();
-            let mut noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
-            noticed.retain(|_, at| now.saturating_duration_since(*at) < NOTICE_GAP);
-            if noticed.contains_key(&key) {
-                return Err(failure("too_soon", "one prompt every ten seconds"));
-            }
-        }
-        let agent = self.runs.meta(&scope.run_id).and_then(|meta| meta.agent);
-        let sent = self.runs.to_apps(protocol::HostEvent::AgentPrompt {
-            run_id: scope.run_id.clone(),
-            agent,
-            thread: protocol::ThreadRef {
-                space,
-                channel,
-                thread,
-            },
-            text: words.to_owned(),
-        });
-        if !sent {
-            return Err(failure(
-                "not_available",
-                "Misty is closed, so the note can't reach the other agent now",
-            ));
-        }
-        self.noticed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, Instant::now());
-        Ok(json!({ "forwarded": true }))
-    }
-
-    fn output(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
-        let run_id = params["run_id"]
-            .as_str()
-            .ok_or_else(|| failure("bad_request", "say which run_id to read"))?
-            .to_owned();
-        let stream = match params["stream"].as_str().unwrap_or("stdout") {
-            "stdout" => protocol::Stream::Stdout,
-            "stderr" => protocol::Stream::Stderr,
-            _ => return Err(failure("bad_request", "stream is stdout or stderr")),
-        };
-        let from = params["from"].as_u64().unwrap_or(0);
-        let timeout = params["timeout_ms"]
-            .as_u64()
-            .map(Duration::from_millis)
-            .unwrap_or(MOST_WAIT)
-            .min(MOST_WAIT);
-        self.visible(scope, &run_id).ok_or_else(|| {
-            failure(
-                "not_found",
-                format!("{run_id} isn't an agent of this Space"),
-            )
-        })?;
-        let journal = self
-            .runs
-            .journal()
-            .get(&run_id)
-            .ok_or_else(|| failure("not_found", format!("{run_id} has no output")))?;
-        let index = match params["process"].as_u64() {
-            Some(index) => u32::try_from(index)
-                .map_err(|_| failure("bad_request", "that isn't one of the run's processes"))?,
-            None => journal
-                .meta()
-                .processes
-                .last()
-                .map(|process| process.index)
-                .ok_or_else(|| failure("not_found", format!("{run_id} has no output yet")))?,
-        };
-        if journal.meta().processes.get(index as usize).is_none() {
-            return Err(failure(
-                "not_found",
-                "that isn't one of the run's processes",
-            ));
-        }
-        let mut changes = self.runs.subscribe();
-        let read = || -> Result<Option<Value>, Failure> {
-            let bytes = journal
-                .read_most(index, stream, from, MOST_OUTPUT)
-                .ok_or_else(|| {
-                    failure(
-                        "gone",
-                        "that part of the output was dropped; read from later",
-                    )
-                })?;
-            let ended = self
-                .visible(scope, &run_id)
-                .is_none_or(|state| !matches!(state, RunState::Running | RunState::Waiting));
-            if bytes.is_empty() && !ended {
-                return Ok(None);
-            }
-            Ok(Some(json!({
-                "run_id": run_id,
-                "process": index,
-                "from": from,
-                "next": from + bytes.len() as u64,
-                "text": String::from_utf8_lossy(&bytes),
-                "ended": ended && bytes.is_empty(),
-                "timed_out": false,
-            })))
-        };
-        if let Some(found) = read()? {
-            return Ok(found);
-        }
-        let waited = self.runtime.block_on(async {
-            tokio::time::timeout(timeout, async {
-                loop {
-                    let grew = journal.grew().notified();
-                    tokio::pin!(grew);
-                    grew.as_mut().enable();
-                    if let Some(found) = read()? {
-                        return Ok(found);
-                    }
-                    tokio::select! {
-                        () = &mut grew => {}
-                        changed = changes.recv() => {
-                            if matches!(changed, Err(tokio::sync::broadcast::error::RecvError::Closed)) {
-                                return read()?.ok_or_else(|| failure("gone", "the host is stopping"));
-                            }
-                        }
-                    }
-                }
-            })
-            .await
-        });
-        match waited {
-            Ok(found) => found,
-            Err(_) => Ok(json!({
-                "run_id": run_id,
-                "process": index,
-                "from": from,
-                "next": from,
-                "text": "",
-                "ended": false,
-                "timed_out": true,
-            })),
-        }
-    }
-
-    fn subscribe(&self, writer: &mut LocalStream, id: Value, scope: &Scope, params: &Value) {
-        let mut run_changes = self.runs.subscribe();
+    fn subscribe(&self, writer: &mut LocalStream, id: Value, params: &Value) {
         let mut terminal_events = self.terminals.subscribe_events();
         let include_output = params["include_output"].as_bool().unwrap_or(true);
         let filter_terminal = params["terminal_id"].as_str().map(str::to_owned);
         if answer(writer, id, Ok(json!({ "subscribed": true }))).is_err() {
             return;
         }
-        let account = scope.account.clone();
-        let space = scope.space.clone();
         self.runtime.block_on(async move {
             loop {
                 let line_opt = tokio::select! {
-                    change = run_changes.recv() => {
-                        match change {
-                            Ok(change) => {
-                                if change.account != account || space.is_none() || change.space != space {
-                                    None
-                                } else {
-                                    Some(json!({
-                                        "event": "agent.state",
-                                        "run_id": change.run_id,
-                                        "state": state_name(change.state),
-                                    }))
-                                }
-                            }
-                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => None,
-                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                        }
-                    }
                     term = terminal_events.recv() => {
                         match term {
                             Ok(crate::terminals::TerminalApiEvent::State {
@@ -1116,23 +800,19 @@ fn api_schema() -> Value {
             { "name": "terminal.label", "params": { "id": "string", "label?": "string|null" }, "description": "Set or clear a host-synced custom status label" },
             { "name": "terminal.resume", "params": { "id": "string" }, "description": "Run the detected agent resume_command in a terminal" },
             { "name": "status.report", "params": { "id": "string", "state": "idle|working|blocked|done|clear", "agent?": "string" }, "description": "Report agent/program status for a terminal (OSC 7501 equivalent)" },
-            { "name": "events.subscribe", "params": { "terminal_id?": "string", "include_output?": "bool" }, "description": "Stream agent.state, terminal.opened, terminal.state, terminal.output, and terminal.closed JSON-line events" },
+            { "name": "events.subscribe", "params": { "terminal_id?": "string", "include_output?": "bool" }, "description": "Stream terminal.opened, terminal.state, terminal.output, and terminal.closed JSON-line events" },
             { "name": "plugin.list", "params": {}, "description": "List installed terminal plugins" },
             { "name": "plugin.install", "params": { "source": "string", "name?": "string" }, "description": "Install a terminal plugin from a local folder or Git URL" },
             { "name": "plugin.uninstall", "params": { "name": "string" }, "description": "Uninstall a terminal plugin" },
             { "name": "plugin.enable", "params": { "name": "string" }, "description": "Enable a terminal plugin" },
             { "name": "plugin.disable", "params": { "name": "string" }, "description": "Disable a terminal plugin" },
-            { "name": "agent.list", "params": {}, "description": "List Space agent runs" },
-            { "name": "agent.wait", "params": { "run_id": "string", "until?": "done|waiting|change", "timeout_ms?": "u64" }, "description": "Wait for an agent run state change" },
-            { "name": "agent.prompt", "params": { "channel": "string", "text": "string", "thread?": "string" }, "description": "Prompt another agent in the same Space" },
-            { "name": "output.wait", "params": { "run_id": "string", "stream?": "stdout|stderr", "from?": "u64", "timeout_ms?": "u64" }, "description": "Stream output from a managed run" },
             { "name": "notification.show", "params": { "title": "string", "body?": "string" }, "description": "Show a desktop notification" },
             { "name": "git.info", "params": { "path": "string" }, "description": "Inspect Git repository and branch status" },
             { "name": "worktree.list", "params": { "repo": "string" }, "description": "List Git worktrees" },
             { "name": "worktree.add", "params": { "repo": "string", "path": "string", "branch?": "string", "new_branch?": "bool", "base?": "string" }, "description": "Add a Git worktree" },
             { "name": "worktree.remove", "params": { "path": "string", "force?": "bool" }, "description": "Remove a Git worktree" }
         ],
-        "events": ["agent.state", "terminal.opened", "terminal.state", "terminal.output", "terminal.closed"]
+        "events": ["terminal.opened", "terminal.state", "terminal.output", "terminal.closed"]
     })
 }
 
@@ -1152,7 +832,7 @@ fn answer(
     writer.flush()
 }
 
-pub const CLI_USAGE: &str = "misty <method> [params as JSON], e.g. misty agent.list, misty agent.wait '{\"run_id\":\"…\"}', misty events.subscribe";
+pub const CLI_USAGE: &str = "misty <method> [params as JSON], e.g. misty terminal.list, misty events.subscribe";
 
 pub fn cli(args: &[std::ffi::OsString]) -> i32 {
     let args: Vec<String> = args

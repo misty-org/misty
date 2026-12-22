@@ -161,40 +161,6 @@ pub(crate) fn current(db: &Store, conversation: &str) -> Option<PathBuf> {
         .filter(|folder| ::files::fs::is_dir(folder))
 }
 
-pub(crate) fn start_thread(
-    db: &Store,
-    account: &str,
-    conversation: &str,
-    thread: &str,
-) -> Result<PathBuf, String> {
-    let into = folder_path(db, thread)?;
-    if ::files::fs::is_dir(&into) {
-        return Ok(into);
-    }
-    if let Some(from) = current(db, conversation) {
-        let staged = into.with_file_name(format!(
-            "{}.copying",
-            into.file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or(thread)
-        ));
-        if ::files::fs::is_dir(&staged) {
-            ::files::fs::remove_dir_all(&staged).map_err(|error| error.to_string())?;
-        }
-        let copied = ::files::fs::copy_tree(&from, &staged)
-            .and_then(|()| ::files::fs::rename(&staged, &into));
-        if let Err(error) = copied {
-            let _ = ::files::fs::remove_dir_all(&staged);
-            return Err(format!(
-                "Misty couldn't copy the chat's folder for its thread ({error})."
-            ));
-        }
-        crate::artifacts::outputs::copy_links(db, account, conversation, thread)?;
-    }
-    make_working(&into)?;
-    Ok(into)
-}
-
 pub(crate) fn end_run(db: &Store, run_id: &str) {
     let (Some(root), Ok(name)) = (runs_root(db), folder_name(run_id)) else {
         return;
@@ -286,18 +252,6 @@ pub async fn chat_folder_show(
     app.opener()
         .reveal_item_in_dir(folder)
         .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub async fn chat_folder_forget(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    account: String,
-    conversation: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let db = state.environment.store();
-    blocking(move || forget_chat(&db, &account, &conversation)).await
 }
 
 #[cfg(test)]

@@ -1,48 +1,5 @@
 use crate::browser::*;
 
-#[cfg(windows)]
-pub(in crate::browser) fn park_windows_webview(webview: &Webview) -> Result<(), String> {
-    use windows_sys::Win32::{
-        Foundation::HWND,
-        UI::{
-            Input::KeyboardAndMouse::{GetFocus, SetFocus},
-            WindowsAndMessaging::{
-                IsChild, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-            },
-        },
-    };
-
-    wake(webview);
-    let renderer = renderer(webview.window().label()).native;
-    webview
-        .with_webview(move |platform_webview| {
-            let mut child = Default::default();
-            if unsafe { platform_webview.controller().ParentWindow(&mut child) }.is_err() {
-                return;
-            }
-            let child = child.0 as HWND;
-            unsafe {
-                SetWindowPos(
-                    child,
-                    std::ptr::null_mut(),
-                    -32_000,
-                    -32_000,
-                    0,
-                    0,
-                    SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER,
-                );
-                let focused = GetFocus();
-                if renderer != 0
-                    && !focused.is_null()
-                    && (focused == child || IsChild(child, focused) != 0)
-                {
-                    SetFocus(renderer as HWND);
-                }
-            }
-        })
-        .map_err(|error| error.to_string())
-}
-
 #[tauri::command]
 pub async fn browser_webview_close(
     app: AppHandle,

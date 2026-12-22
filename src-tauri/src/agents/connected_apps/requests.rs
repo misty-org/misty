@@ -291,23 +291,6 @@ pub fn resolve(store: &Store, id: &str, from: &str, to: &str) -> Result<Option<R
     Ok(Some(request))
 }
 
-pub(crate) fn any_pending(store: &storage::store::Store) -> bool {
-    let read = || -> rusqlite::Result<bool> {
-        let connection = store.connect()?;
-        let mut statement =
-            connection.prepare("SELECT document FROM agent_chats WHERE kind = ?1")?;
-        let documents =
-            statement.query_map(params![REQUEST_KIND], |row| row.get::<_, String>(0))?;
-        let now = now_ms();
-        let pending = documents
-            .flatten()
-            .filter_map(|text| serde_json::from_str::<Request>(&text).ok())
-            .any(|request| request.state == "pending" && request.expires_at > now);
-        Ok(pending)
-    };
-    read().unwrap_or(true)
-}
-
 #[cfg(test)]
 #[path = "requests_tests.rs"]
 mod tests;

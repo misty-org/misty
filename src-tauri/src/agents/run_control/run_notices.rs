@@ -210,6 +210,3 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "run_notices_tests.rs"]
-mod due_tests;

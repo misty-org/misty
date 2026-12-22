@@ -1,4 +1,3 @@
-pub mod automation;
 pub mod registry;
 pub mod window_icon;
 

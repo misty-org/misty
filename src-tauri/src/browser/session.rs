@@ -59,29 +59,6 @@ pub(super) struct PendingAgentDownload {
     pub(super) popup_id: Option<String>,
 }
 
-#[cfg(any(target_os = "macos", windows, test))]
-pub(super) fn popup_download_authority(
-    source: &BrowserSession,
-    popup_id: &str,
-) -> Option<(String, String, String)> {
-    let pending = source.pending_agent_download.as_ref()?;
-    let grant = source.grants.get(&pending.grant_id)?;
-    let now = Utc::now();
-    if pending.popup_id.as_deref() != Some(popup_id)
-        || pending.expires_at <= now
-        || grant.expires_at <= now
-        || grant.agent_id != pending.agent_id
-        || !grant.capabilities.contains("browser.click")
-    {
-        return None;
-    }
-    Some((
-        source.scope_id.clone(),
-        pending.agent_id.clone(),
-        pending.task_id.clone()?,
-    ))
-}
-
 pub(super) fn register_session(
     state: &BrowserSessionState,
     id: &str,

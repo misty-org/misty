@@ -73,7 +73,7 @@ Each request is one newline-terminated JSON object:
 | `terminal.label` | `{"id", "label?"}` | Set or clear a host-synced custom status label |
 | `terminal.resume` | `{"id"}` | Execute the validated `resume_command` recorded for a terminal |
 | `status.report` | `{"id", "state", "agent?"}` | Report agent status over RPC (equivalent to OSC 7501) |
-| `events.subscribe` | `{"terminal_id?", "include_output?"}` | Stream newline-delimited events: `agent.state`, `terminal.opened`, `terminal.state`, `terminal.output`, `terminal.closed` |
+| `events.subscribe` | `{"terminal_id?", "include_output?"}` | Stream newline-delimited events: `terminal.opened`, `terminal.state`, `terminal.output`, `terminal.closed` |
 
 ### Plugin Methods
 

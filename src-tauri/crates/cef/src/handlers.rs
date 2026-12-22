@@ -224,6 +224,12 @@ wrap_focus_handler! {
     }
 }
 
+/// The system event behind a key press, which each platform passes in its own form.
+#[cfg(windows)]
+type OsKeyEvent<'a> = Option<&'a mut cef::sys::tagMSG>;
+#[cfg(not(windows))]
+type OsKeyEvent<'a> = *mut u8;
+
 wrap_keyboard_handler! {
     pub struct MistyKeyboardHandler {
         tab_id: String,
@@ -235,7 +241,7 @@ wrap_keyboard_handler! {
             &self,
             _browser: Option<&mut Browser>,
             event: Option<&KeyEvent>,
-            _os_event: *mut u8,
+            _os_event: OsKeyEvent<'_>,
             _is_keyboard_shortcut: Option<&mut ::std::os::raw::c_int>,
         ) -> ::std::os::raw::c_int {
             let Some(event) = event else { return 0 };

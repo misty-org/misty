@@ -83,13 +83,11 @@ pub(super) fn resolve() -> Option<Executable> {
     None
 }
 
-#[cfg(not(target_os = "macos"))]
-pub(super) fn resolve() -> Option<Executable> {
-    None
-}
-
 pub(super) fn is_available() -> bool {
-    resolve().is_some()
+    #[cfg(target_os = "macos")]
+    return resolve().is_some();
+    #[cfg(not(target_os = "macos"))]
+    false
 }
 
 pub(super) fn kill_args(udid: &str) -> [String; 2] {

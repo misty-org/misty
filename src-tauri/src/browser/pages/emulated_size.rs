@@ -42,53 +42,6 @@ pub(in crate::browser) fn placed(
     )
 }
 
-pub(crate) fn set(
-    app: &AppHandle,
-    webview: &Webview,
-    size: Option<(f64, f64)>,
-) -> Result<(), String> {
-    let home = {
-        let mut sizes = sizes()
-            .lock()
-            .map_err(|_| "Misty's page sizes are unavailable.")?;
-        match size {
-            Some(size) => {
-                sizes.asked.insert(webview.label().to_owned(), size);
-            }
-            None => {
-                sizes.asked.remove(webview.label());
-            }
-        }
-        sizes.homes.get(webview.label()).copied()
-    };
-    let home = home.ok_or("The tab isn't on screen yet, so its size can't be set.")?;
-    super::bounds::set_webview_bounds_if_changed(app, webview, home.position, home.size)?;
-    if size.is_none() {
-        super::native_page::set_zoom(webview, 1.0)?;
-    }
-    Ok(())
-}
-
-pub(super) fn display_for(label: &str) -> Option<(f64, super::presentation::Appearance)> {
-    sizes().lock().ok()?.display.get(label).copied()
-}
-
-pub(super) fn remember_display(
-    label: &str,
-    zoom: f64,
-    appearance: super::presentation::Appearance,
-) {
-    if let Ok(mut sizes) = sizes().lock() {
-        if sizes.homes.contains_key(label) {
-            sizes.display.insert(label.to_owned(), (zoom, appearance));
-        }
-    }
-}
-
-pub(super) fn has_emulation(label: &str) -> bool {
-    sizes().lock().map_or(true, |s| s.asked.contains_key(label))
-}
-
 pub(crate) fn forget(label: &str) {
     if let Ok(mut sizes) = sizes().lock() {
         sizes.asked.remove(label);

@@ -207,26 +207,6 @@ fn switching_accounts_moves_windows_of_unknown_profiles_to_personal() {
 }
 
 #[test]
-fn restoring_opens_a_window_and_the_primary_one_is_found() {
-    let _serial = serial();
-    let app = app();
-    let handle = app.handle();
-    restore(handle).unwrap();
-    let primary = primary_label(handle).unwrap();
-    assert!(is_person_window(&primary));
-    assert!(primary_webview(handle).is_none() || is_person_window(&primary));
-    let hosts = heard(&app, "test-primary");
-    emit_to_primary(handle, "test-primary", ());
-    emit(handle, "test-primary", ());
-    assert!(*hosts.lock().unwrap() >= 1);
-    for window in person_windows(handle) {
-        let label = window.label().to_owned();
-        let profile = profile_for_window(&label).unwrap_or_default();
-        note_closed(handle, &label, &profile);
-    }
-}
-
-#[test]
 fn events_reach_only_the_windows_they_are_for() {
     let window = tauri::EventTarget::Window {
         label: "window-3".into(),

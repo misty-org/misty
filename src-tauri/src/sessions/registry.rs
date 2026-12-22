@@ -5,7 +5,7 @@
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use storage::event_sink::{self, NewDomainEvent, StoredDomainEvent};
+use storage::event_sink::{self, NewDomainEvent};
 use storage::store::Store;
 use tauri::State;
 
@@ -431,18 +431,6 @@ pub fn sessions_archive(
 ) -> Result<i64, String> {
     person_window(&webview)?;
     archive_session(&state.environment.store(), &account, &command_id, &session_id)
-}
-
-#[tauri::command]
-pub fn sessions_events_since(
-    state: State<'_, MistyRuntime>,
-    account: String,
-    since_seq: i64,
-    limit: Option<i64>,
-) -> Result<Vec<StoredDomainEvent>, String> {
-    let conn = state.environment.store().connect().map_err(|e| e.to_string())?;
-    event_sink::events_since(&conn, &account, since_seq, limit.unwrap_or(200))
-        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

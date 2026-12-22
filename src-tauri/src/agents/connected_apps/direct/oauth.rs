@@ -20,17 +20,6 @@ pub enum Access {
     Unreachable,
 }
 
-impl Access {
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Open => "open",
-            Self::Keyless(_) => "keyless",
-            Self::NeedsApp => "needs_app",
-            Self::Unreachable => "unreachable",
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Discovered {
     pub resource: String,

@@ -52,10 +52,6 @@ static LIVE: LazyLock<Mutex<HashMap<String, Arc<Live>>>> = LazyLock::new(Default
 static RUNS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
 static ALWAYS: LazyLock<Mutex<Grants>> = LazyLock::new(Default::default);
 
-pub(crate) fn always_store() -> &'static Mutex<Grants> {
-    &ALWAYS
-}
-
 fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }

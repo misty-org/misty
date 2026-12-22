@@ -62,34 +62,6 @@ pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
     super::run_place::place_of(run_id).map(|_| internal)
 }
 
-pub(crate) fn offered(run_id: &str) -> Vec<Value> {
-    if super::run_place::place_of(run_id).is_none() {
-        return Vec::new();
-    }
-    vec![
-        json!({
-            "name": AGENT_MESSAGE,
-            "description": "Send a short note to another agent in this Project. It waits in their inbox for their next turn, and wakes them only if their maker allows it.",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["to", "text"],
-                "properties": {
-                    "to": { "type": "string", "minLength": 1, "maxLength": 128, "description": "The agent's id or name, as agent_inbox lists them." },
-                    "text": { "type": "string", "minLength": 1, "maxLength": MAX_TEXT },
-                    "reply_to": { "type": "integer", "minimum": 1, "description": "The id of the note this answers." },
-                },
-            },
-        }),
-        json!({
-            "name": AGENT_INBOX,
-            "description": "Read the notes other agents in this Project sent this agent, newest last, and list the Project's agents you can write to.",
-            "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} },
-            "annotations": { "readOnlyHint": true },
-        }),
-    ]
-}
-
 fn refused(code: &str, message: impl Into<String>) -> (String, String) {
     (code.to_owned(), message.into())
 }
@@ -112,50 +84,6 @@ async fn project_agents(space: &str, project: &str) -> Result<Vec<WireAgent>, St
         .into_iter()
         .filter(|agent| agent.project_id == project)
         .collect())
-}
-
-pub(crate) async fn prompt_note(
-    run_id: &str,
-    space: &str,
-    channel: &str,
-    text: &str,
-) -> Result<Value, String> {
-    let place = super::run_place::place_of(run_id)
-        .ok_or("Only an agent's own chats in a Project may write to another agent.")?;
-    if place.space.is_empty() || place.space != space {
-        return Err("An agent writes only to agents of its own Space.".into());
-    }
-    let server = crate::server_api::active()?;
-    let listed: Value = server
-        .json(
-            Method::GET,
-            &format!(
-                "/spaces/{}/conversations",
-                crate::server_api::segment(space)
-            ),
-            None,
-        )
-        .await
-        .map_err(String::from)?;
-    let target = listed["conversations"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|conversation| conversation["id"].as_str() == Some(channel))
-        .ok_or("That agent channel isn't one this person can read.")?;
-    let project = target["project_id"].as_str().unwrap_or("");
-    let agent = target["agent_id"].as_str().unwrap_or("");
-    if target["kind"].as_str() != Some("agent") || agent.is_empty() {
-        return Err("Only an agent channel takes another agent's note.".into());
-    }
-    if project.is_empty() || project != place.project {
-        return Err("Agents write only to agents of their own Project.".into());
-    }
-    let body = super::runs::request_of(run_id).ok_or("This run has ended.")?;
-    let facts = RunFacts::of_request(run_id, &body);
-    call(&facts, "mailbox.send", json!({ "to": agent, "text": text }))
-        .await
-        .map_err(|(_, message)| message)
 }
 
 pub(crate) async fn call(

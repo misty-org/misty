@@ -117,31 +117,6 @@ impl Control {
         }
     }
 
-    pub(crate) async fn send_text(
-        &mut self,
-        folder: &Path,
-        text: &str,
-        wait: Duration,
-    ) -> Result<Value, String> {
-        let message = crate::engines::images::claude_stdin_message(text, &[], folder)?;
-        self.write_raw(&message).await?;
-        let deadline = Instant::now() + wait;
-        loop {
-            let value = self.next_value(deadline).await?;
-            if value.get("type").and_then(Value::as_str) != Some("result") {
-                continue;
-            }
-            let failed = value.get("is_error").and_then(Value::as_bool) == Some(true);
-            let said = value
-                .get("result")
-                .and_then(Value::as_str)
-                .is_some_and(|text| !text.trim().is_empty());
-            if failed || said {
-                return Ok(value);
-            }
-        }
-    }
-
     pub(crate) async fn finish(mut self) {
         self.stdin.take();
         if tokio::time::timeout(EXIT, self.child.wait()).await.is_err() {

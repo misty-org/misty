@@ -145,7 +145,6 @@ export interface EngineCatalogItem {
   source: string;
   insert: string;
   argumentHint?: string;
-  runs?: string;
 }
 
 export interface EngineCatalog {

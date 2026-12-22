@@ -333,49 +333,6 @@ pub(crate) fn history(
     })
 }
 
-#[tauri::command]
-pub async fn files_agent_changes(
-    app: AppHandle,
-    webview: tauri::Webview,
-    path: String,
-) -> Result<Vec<AuditRow>, String> {
-    super::person_window(&webview)?;
-    super::blocking(move || history(&app, Some(&path), None, true, 20)).await
-}
-
-fn undo_change(app: &AppHandle, path: &Path, replaced: &str) -> Result<Vec<String>, String> {
-    let known = history(app, Some(&path.to_string_lossy()), None, true, 200)?
-        .into_iter()
-        .any(|row| row.replaced.as_deref() == Some(replaced));
-    if !known {
-        return Err("That change isn't one an agent made here.".into());
-    }
-    super::trash::attach(app);
-    if ::files::disk::fs_disk::symlink_metadata(path).is_ok() {
-        let (_, failures) = super::trash::trash_paths(&[path.to_path_buf()]);
-        if let Some(failure) = failures.into_iter().next() {
-            return Err(failure.error);
-        }
-    }
-    let (result, _) = super::trash::put_back_ids(&[replaced.to_owned()]);
-    match result.failed.first() {
-        Some(failure) => Err(failure.error.clone()),
-        None => Ok(result.created),
-    }
-}
-
-#[tauri::command]
-pub async fn files_agent_change_undo(
-    app: AppHandle,
-    webview: tauri::Webview,
-    path: String,
-    replaced: String,
-) -> Result<Vec<String>, String> {
-    super::person_window(&webview)?;
-    let path = super::asked_path(&path)?;
-    super::blocking(move || undo_change(&app, &path, &replaced)).await
-}
-
 #[cfg(all(test, unix))]
 #[path = "agent_authorize_tests.rs"]
 mod path_tests;

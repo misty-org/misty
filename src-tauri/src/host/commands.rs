@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -6,7 +6,7 @@ use std::time::Duration;
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
     AgentState, ClientMessage, GitInfo, HostError, HostSettingsPatch, PluginInfo,
-    RemoteAuditEntry, Reply, TerminalInfo, ThreadRef, WorktreeInfo, WorktreeRequest,
+    RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
 };
 
 use super::{current, failed};
@@ -19,87 +19,13 @@ pub(super) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-fn place(space_id: String, channel_id: String, thread_id: String) -> Result<ThreadRef, String> {
-    let fine = |id: &str| !id.is_empty() && id.len() <= 128;
-    if !(fine(&space_id) && fine(&channel_id) && fine(&thread_id)) {
-        return Err("That isn't a thread.".into());
-    }
-    Ok(ThreadRef {
-        space: space_id,
-        channel: channel_id,
-        thread: thread_id,
-    })
-}
-
-fn held() -> std::sync::MutexGuard<'static, HashSet<String>> {
-    static HELD: std::sync::LazyLock<Mutex<HashSet<String>>> =
-        std::sync::LazyLock::new(Mutex::default);
-    HELD.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-pub(crate) fn held_threads() -> Vec<String> {
-    held().iter().cloned().collect()
-}
-
 async fn ask(body: ClientMessage) -> Result<Reply, String> {
     current()?.request(body).await.map_err(failed)
-}
-
-#[tauri::command]
-pub async fn host_realtime_connection(webview: tauri::Webview) -> Result<Option<String>, String> {
-    person_window(&webview)?;
-    match ask(ClientMessage::RealtimeConnectionId).await? {
-        Reply::ConnectionId(id) => Ok(id),
-        _ => Ok(None),
-    }
-}
-
-#[tauri::command]
-pub async fn host_lease_hold(
-    webview: tauri::Webview,
-    space_id: String,
-    channel_id: String,
-    thread_id: String,
-    run_id: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let thread = place(space_id, channel_id, thread_id)?;
-    held().insert(thread.thread.clone());
-    let asked = ask(ClientMessage::LeaseHold {
-        thread: thread.clone(),
-        run_id,
-    })
-    .await
-    .map(|_| ());
-    if asked.is_err() {
-        held().remove(&thread.thread);
-    }
-    asked
-}
-
-#[tauri::command]
-pub async fn host_lease_release(
-    webview: tauri::Webview,
-    space_id: String,
-    channel_id: String,
-    thread_id: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let thread = place(space_id, channel_id, thread_id)?;
-    held().remove(&thread.thread);
-    let released = ask(ClientMessage::LeaseRelease { thread })
-        .await
-        .map(|_| ());
-    if held().is_empty() {
-        super::try_hand_off_later();
-    }
-    released
 }
 
 #[derive(serde::Serialize)]
 pub struct HostGoing {
     runs: u32,
-    turns: u32,
     terminals: u32,
     unsure: bool,
 }
@@ -112,39 +38,9 @@ pub async fn host_going(webview: tauri::Webview) -> Result<HostGoing, String> {
         .map_err(|error| error.to_string())?;
     Ok(HostGoing {
         runs: going.runs,
-        turns: going.turns,
         terminals: going.terminals,
         unsure: going.unsure,
     })
-}
-
-#[tauri::command]
-pub async fn host_realtime_send(webview: tauri::Webview, text: String) -> Result<(), String> {
-    person_window(&webview)?;
-    ask(ClientMessage::RealtimeSend { text }).await.map(|_| ())
-}
-
-#[tauri::command]
-pub async fn host_turn_store(
-    webview: tauri::Webview,
-    space_id: String,
-    channel_id: String,
-    thread_id: String,
-    turn_id: Option<String>,
-    body_json: String,
-) -> Result<String, String> {
-    person_window(&webview)?;
-    let thread = place(space_id, channel_id, thread_id)?;
-    match ask(ClientMessage::TurnStore {
-        thread,
-        turn_id,
-        body_json,
-    })
-    .await?
-    {
-        Reply::Json(json) => Ok(json),
-        _ => Err("Host did not return stored turn JSON.".into()),
-    }
 }
 
 #[tauri::command]
@@ -245,18 +141,6 @@ pub async fn host_remote_control_audit(
     }
 }
 
-#[tauri::command]
-pub async fn host_remote_control_trust(
-    webview: tauri::Webview,
-    device_id: String,
-    jkt: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    ask(ClientMessage::RemoteControlTrust { device_id, jkt })
-        .await
-        .map(|_| ())
-}
-
 async fn linked(app: &tauri::AppHandle, account: &str, path: &str) -> Result<PathBuf, String> {
     crate::project::linked_path(app, account, path).await
 }
@@ -317,24 +201,6 @@ pub async fn host_worktree_add(
 }
 
 #[tauri::command]
-pub async fn host_worktree_remove(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    path: String,
-    force: bool,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let path = linked(&app, &account, &path).await?;
-    ask_git(ClientMessage::Worktree(WorktreeRequest::Remove {
-        path,
-        force,
-    }))
-    .await
-    .map(|_| ())
-}
-
-#[tauri::command]
 pub async fn host_git_info(
     app: tauri::AppHandle,
     webview: tauri::Webview,
@@ -378,15 +244,6 @@ pub struct RemoteMachineStatus {
     pub bootstrap_command: String,
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HostSessionsInfo {
-    pub channel: String,
-    pub current_session: String,
-    pub sessions: Vec<String>,
-    pub bootstrap_command: String,
-}
-
 pub(super) struct ActiveRemoteBridge {
     pub(super) host: Arc<tokio::sync::Mutex<Option<RemoteHost>>>,
     pub(super) remote_id: String,
@@ -405,15 +262,6 @@ pub(super) fn agent_state_str(state: AgentState) -> &'static str {
         AgentState::Blocked => "blocked",
         AgentState::Unknown => "unknown",
     }
-}
-
-#[tauri::command]
-pub async fn host_remotes_list(webview: tauri::Webview) -> Result<Vec<Remote>, String> {
-    person_window(&webview)?;
-    let paths = super::current_paths()?;
-    Remotes::at(&paths)
-        .list()
-        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -443,28 +291,6 @@ pub async fn host_remotes_remove(webview: tauri::Webview, name: String) -> Resul
     Remotes::at(&paths)
         .remove(&name)
         .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub async fn host_remote_sessions(
-    webview: tauri::Webview,
-    session: Option<String>,
-) -> Result<HostSessionsInfo, String> {
-    person_window(&webview)?;
-    let paths = super::current_paths()?;
-    let target_session = session
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| paths.session.clone());
-    let bootstrap_command =
-        protocol::remote::bootstrap_command(&paths.channel, &target_session)?;
-    let sessions = protocol::remote::list_local_sessions(&paths.channel);
-    Ok(HostSessionsInfo {
-        channel: paths.channel,
-        current_session: paths.session,
-        sessions,
-        bootstrap_command,
-    })
 }
 
 #[tauri::command]
@@ -798,142 +624,6 @@ pub async fn host_remote_terminal_resize(
     Ok(())
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct BridgeRemoteTurnAck {
-    pub accepted: bool,
-    pub session: String,
-    pub run_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub outcome: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct BridgeRemoteTurnAnswerAck {
-    pub ok: bool,
-    pub session: String,
-    pub request_id: String,
-}
-
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn host_bridge_turn_start(
-    webview: tauri::Webview,
-    bridge_id: String,
-    session: String,
-    run_id: String,
-    provider: String,
-    prompt: String,
-    model: Option<String>,
-    location: Option<String>,
-    instructions: Option<String>,
-    request_id: Option<String>,
-    client_message_id: Option<String>,
-) -> Result<BridgeRemoteTurnAck, String> {
-    person_window(&webview)?;
-    let bridge = remote_bridges()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&bridge_id)
-        .cloned()
-        .ok_or_else(|| {
-            "That SSH host bridge is offline or disconnected; local fallback is disabled."
-                .to_owned()
-        })?;
-    let guard = bridge.host.lock().await;
-    let host = guard.as_ref().ok_or_else(|| {
-        "That SSH host bridge is offline or disconnected; local fallback is disabled.".to_owned()
-    })?;
-    let effective_client_msg_id = request_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            client_message_id
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-        })
-        .unwrap_or("")
-        .to_owned();
-    match host
-        .client()
-        .request(ClientMessage::RemoteTurnStart {
-            session,
-            run_id,
-            provider,
-            model,
-            location,
-            instructions,
-            prompt,
-            client_message_id: effective_client_msg_id,
-        })
-        .await
-        .map_err(host_said)?
-    {
-        Reply::RemoteTurnAck {
-            session,
-            run_id,
-            accepted,
-            message,
-            request_id,
-            outcome,
-        } => Ok(BridgeRemoteTurnAck {
-            accepted,
-            session,
-            run_id,
-            request_id,
-            outcome,
-            message,
-        }),
-        _ => Err("Remote SSH host returned an unexpected reply to remote.turn.start.".into()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_bridge_turn_answer(
-    webview: tauri::Webview,
-    bridge_id: String,
-    session: String,
-    request_id: String,
-    answer: serde_json::Value,
-) -> Result<BridgeRemoteTurnAnswerAck, String> {
-    person_window(&webview)?;
-    let bridge = remote_bridges()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&bridge_id)
-        .cloned()
-        .ok_or_else(|| {
-            "That SSH host bridge is offline or disconnected; local fallback is disabled."
-                .to_owned()
-        })?;
-    let guard = bridge.host.lock().await;
-    let host = guard.as_ref().ok_or_else(|| {
-        "That SSH host bridge is offline or disconnected; local fallback is disabled.".to_owned()
-    })?;
-    let answer_str = match answer {
-        serde_json::Value::String(s) => s,
-        other => serde_json::to_string(&other).map_err(|err| err.to_string())?,
-    };
-    host.client()
-        .request(ClientMessage::RemoteTurnAnswer {
-            session: session.clone(),
-            request_id: request_id.clone(),
-            answer: answer_str,
-        })
-        .await
-        .map_err(host_said)?;
-    Ok(BridgeRemoteTurnAnswerAck {
-        ok: true,
-        session,
-        request_id,
-    })
-}
-
 #[tauri::command]
 pub async fn host_remote_terminal_close(
     webview: tauri::Webview,
@@ -956,33 +646,6 @@ pub async fn host_remote_terminal_close(
         }
     }
     Ok(())
-}
-
-#[tauri::command]
-pub async fn host_terminal_set_label(
-    webview: tauri::Webview,
-    id: String,
-    label: Option<String>,
-) -> Result<TerminalInfo, String> {
-    person_window(&webview)?;
-    if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
-    match ask(ClientMessage::TerminalSetLabel { id, label }).await? {
-        Reply::Terminal(info) => Ok(info),
-        _ => Err("Misty's agents host didn't update the terminal label.".into()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_terminal_resume(
-    webview: tauri::Webview,
-    id: String,
-) -> Result<Vec<String>, String> {
-    person_window(&webview)?;
-    if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
-    match ask_git(ClientMessage::TerminalResume { id }).await? {
-        Reply::Json(raw) => serde_json::from_str(&raw).map_err(|e| e.to_string()),
-        _ => Err("Misty's agents host didn't resume the terminal agent.".into()),
-    }
 }
 
 #[tauri::command]

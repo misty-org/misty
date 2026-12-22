@@ -29,7 +29,7 @@ fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle
 #[cfg(target_os = "windows")]
 fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
     let hwnd = window.hwnd().map_err(|e| e.to_string())?;
-    Ok(hwnd.0 as misty_cef::NativeWindowHandle)
+    Ok(misty_cef::window_handle(hwnd.0))
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use protocol::hub::Hub;
 use protocol::{
-    ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo, ThreadRef,
+    ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo,
 };
 use serde_json::Value;
 
@@ -16,11 +16,9 @@ pub(crate) enum Step {
         again: String,
         body: Value,
     },
-    Tell {
+    /// Something was still open when it stopped, so it never resumes by itself.
+    Leave {
         run: String,
-        thread: Option<ThreadRef>,
-        agent: Option<String>,
-        needs_review: bool,
     },
     Drop {
         run: String,
@@ -68,20 +66,9 @@ pub(crate) fn plan(runs: &[RunInfo], account: &str) -> Vec<Step> {
                 return None;
             }
             let needs_review = run.needs_review || has_pending_activity(body.as_ref());
-            if let Some(thread) = run.thread.clone() {
-                return Some(Step::Tell {
-                    run: run.run_id.clone(),
-                    thread: Some(thread),
-                    agent: run.agent.clone(),
-                    needs_review,
-                });
-            }
             if needs_review {
-                return Some(Step::Tell {
+                return Some(Step::Leave {
                     run: run.run_id.clone(),
-                    thread: None,
-                    agent: run.agent.clone(),
-                    needs_review: true,
                 });
             }
             match (body, run.session_id.as_deref()) {
@@ -124,7 +111,7 @@ pub(crate) enum Keep {
 pub(crate) fn keep(info: &EngineInfo, account: &str, known: bool) -> Keep {
     if known || info.account != account {
         Keep::Leave
-    } else if info.thread.is_none() && info.open_turn.is_some() {
+    } else if info.open_turn.is_some() {
         Keep::Follow
     } else {
         Keep::Close
@@ -198,32 +185,13 @@ pub(crate) async fn after_connect(hub: &Arc<Hub>, account: &str) {
                     }
                 }
             }
-            Step::Tell {
-                run,
-                thread,
-                agent,
-                needs_review,
-            } => {
+            Step::Leave { run } => {
                 let _ = hub
                     .request(ClientMessage::RunNote {
-                        run_id: run.clone(),
+                        run_id: run,
                         note: RunNote::Handled,
                     })
                     .await;
-                if let Some(app) = crate::engines::runs::app() {
-                    use tauri::Emitter as _;
-                    let _ = app.emit(
-                        "misty://host-run-interrupted",
-                        serde_json::json!({
-                            "runId": run,
-                            "agent": agent,
-                            "spaceId": thread.as_ref().map(|t| t.space.as_str()),
-                            "channelId": thread.as_ref().map(|t| t.channel.as_str()),
-                            "threadId": thread.as_ref().map(|t| t.thread.as_str()),
-                            "needsReview": needs_review,
-                        }),
-                    );
-                }
             }
             Step::Drop { run } => {
                 let _ = hub.request(ClientMessage::RunForget { run_id: run }).await;
@@ -239,7 +207,6 @@ mod tests {
     fn run(
         id: &str,
         state: RunState,
-        thread: bool,
         session: bool,
         request: Option<Value>,
     ) -> RunInfo {
@@ -249,11 +216,6 @@ mod tests {
             engine: Some("claude".into()),
             agent: Some("Scout".into()),
             session_id: session.then(|| "sess".into()),
-            thread: thread.then(|| ThreadRef {
-                space: "s".into(),
-                channel: "c".into(),
-                thread: "t".into(),
-            }),
             request: request.map(|body| body.to_string()),
             processes: Vec::new(),
             exit: None,
@@ -264,16 +226,11 @@ mod tests {
         }
     }
 
-    fn engine(account: &str, thread: bool, open: bool) -> EngineInfo {
+    fn engine(account: &str, open: bool) -> EngineInfo {
         EngineInfo {
             session: "acct\nconv\nr1".into(),
             run_id: "r1".into(),
             account: account.into(),
-            thread: thread.then(|| ThreadRef {
-                space: "s".into(),
-                channel: "c".into(),
-                thread: "t".into(),
-            }),
             engine: "claude".into(),
             folder: None,
             open_turn: open.then(|| "r1".into()),
@@ -317,25 +274,21 @@ mod tests {
     }
 
     #[test]
-    fn a_new_misty_follows_only_its_own_turns_outside_threads_and_closes_the_rest() {
+    fn a_new_misty_follows_only_its_own_open_turns_and_closes_the_rest() {
         assert_eq!(
-            keep(&engine("acct", false, true), "acct", false),
+            keep(&engine("acct", true), "acct", false),
             Keep::Follow
         );
         assert_eq!(
-            keep(&engine("acct", false, false), "acct", false),
+            keep(&engine("acct", false), "acct", false),
             Keep::Close
         );
         assert_eq!(
-            keep(&engine("acct", true, true), "acct", false),
-            Keep::Close
-        );
-        assert_eq!(
-            keep(&engine("other", false, true), "acct", false),
+            keep(&engine("other", true), "acct", false),
             Keep::Leave
         );
         assert_eq!(
-            keep(&engine("acct", false, true), "acct", true),
+            keep(&engine("acct", true), "acct", true),
             Keep::Leave
         );
     }
@@ -355,7 +308,6 @@ mod tests {
             &[run(
                 "r1",
                 RunState::Interrupted,
-                false,
                 true,
                 Some(body("acct")),
             )],
@@ -382,7 +334,6 @@ mod tests {
             &[run(
                 "r1-resumed",
                 RunState::Interrupted,
-                false,
                 true,
                 Some(again),
             )],
@@ -397,51 +348,46 @@ mod tests {
     }
 
     #[test]
-    fn runs_that_cant_resume_here_are_told_dropped_or_left() {
-        let mut resumed = run("r5", RunState::Interrupted, false, true, Some(body("acct")));
+    fn runs_that_cant_resume_here_are_dropped_or_left() {
+        let mut resumed = run("r5", RunState::Interrupted, true, Some(body("acct")));
         resumed.resumed = true;
+        let mut open = run("r3", RunState::Interrupted, true, Some(body("acct")));
+        open.needs_review = true;
         let steps = plan(
             &[
                 run(
                     "r2",
                     RunState::Interrupted,
                     false,
-                    false,
                     Some(body("acct")),
                 ),
-                run("r3", RunState::Interrupted, true, true, Some(body("acct"))),
+                open,
                 run(
                     "r4",
                     RunState::Interrupted,
-                    false,
                     true,
                     Some(body("someone-else")),
                 ),
                 resumed,
-                run("r6", RunState::Running, false, true, Some(body("acct"))),
-                run("r7", RunState::Exited, false, true, Some(body("acct"))),
+                run("r6", RunState::Running, true, Some(body("acct"))),
+                run("r7", RunState::Exited, true, Some(body("acct"))),
             ],
             "acct",
         );
         assert_eq!(steps.len(), 2);
         assert_eq!(steps[0], Step::Drop { run: "r2".into() });
-        assert!(
-            matches!(&steps[1], Step::Tell { run, agent, .. } if run == "r3" && agent.as_deref() == Some("Scout"))
-        );
+        assert_eq!(steps[1], Step::Leave { run: "r3".into() });
     }
 
     #[test]
-    fn interrupted_run_marked_needs_review_is_told_not_silently_resumed() {
-        let mut ambiguous = run("r-ambig", RunState::Interrupted, false, true, Some(body("acct")));
+    fn interrupted_run_marked_needs_review_is_left_not_silently_resumed() {
+        let mut ambiguous = run("r-ambig", RunState::Interrupted, true, Some(body("acct")));
         ambiguous.needs_review = true;
         let steps = plan(&[ambiguous], "acct");
         assert_eq!(
             steps,
-            [Step::Tell {
+            [Step::Leave {
                 run: "r-ambig".into(),
-                thread: None,
-                agent: Some("Scout".into()),
-                needs_review: true,
             }]
         );
     }

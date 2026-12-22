@@ -11,14 +11,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use storage::store::Store;
-use tauri::{Manager, Runtime, Webview};
+use tauri::Manager;
 
 mod binding;
-mod promotion;
 mod resume;
-mod resume_check;
-#[cfg(test)]
-mod resume_tests;
 #[cfg(test)]
 mod tests;
 mod verify;
@@ -138,88 +134,6 @@ impl Context {
         Ok(())
     }
 
-    fn idle(&self) -> Result<(), String> {
-        self.check()?;
-        if super::runs::thread_busy(&self.owner.account, &self.owner.thread_id) {
-            return Err(BUSY.into());
-        }
-        Ok(())
-    }
-}
-
-#[tauri::command]
-pub async fn thread_workspace_read<R: Runtime>(
-    webview: Webview<R>,
-    owner: Owner,
-) -> Result<Snapshot, String> {
-    crate::project::person_window(&webview)?;
-    let ctx = Context::new(owner, webview.label())?;
-    ctx.idle()?;
-    ctx.verify(None, None).await?;
-    let db = webview.state::<MistyRuntime>().environment.store();
-    let key = ctx.key();
-    let result = super::commands::blocking(move || binding::read(&db, &key)).await?;
-    ctx.idle()?;
-    Ok(result)
-}
-
-#[tauri::command]
-pub async fn thread_workspace_move<R: Runtime>(
-    webview: Webview<R>,
-    owner: Owner,
-    expected: Snapshot,
-    target: Target,
-) -> Result<Snapshot, String> {
-    crate::project::person_window(&webview)?;
-    let ctx = Context::new(owner, webview.label())?;
-    let guard = binding::reserve(&ctx.owner.account, &ctx.owner.thread_id)?;
-    ctx.idle()?;
-    target.validate()?;
-    if let Some(path) = target.folder() {
-        crate::project::workspace_folder(&webview, &ctx.owner.account, path).await?;
-    }
-    ctx.verify(Some(&target), None).await?;
-    let runtime = webview.state::<MistyRuntime>();
-    let db = runtime.environment.store();
-    let protected = commands::protected(&runtime);
-    super::commands::blocking(move || {
-        let _guard = guard;
-        binding::change(&db, &ctx.key(), &expected, target, &protected, || {
-            ctx.idle()
-        })
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn thread_workspace_promote<R: Runtime>(
-    webview: Webview<R>,
-    owner: Owner,
-    expected: Snapshot,
-    name: String,
-) -> Result<String, String> {
-    crate::project::person_window(&webview)?;
-    let ctx = Context::new(owner, webview.label())?;
-    let _guard = binding::reserve(&ctx.owner.account, &ctx.owner.thread_id)?;
-    ctx.idle()?;
-    ctx.verify(None, None).await?;
-    let db = webview.state::<MistyRuntime>().environment.store();
-    let key = ctx.key();
-    let thread = ctx.owner.thread_id.clone();
-    super::commands::blocking(move || promotion::managed(&db, &key, &expected, &thread)).await?;
-    ctx.idle()?;
-    let server = crate::server_api::active_for_scope(&ctx.scope)?;
-    let project = promotion::create(&ctx.owner, &server, &name).await?;
-    ctx.check()?;
-    Ok(project)
-}
-
-#[tauri::command]
-pub async fn thread_workspace_bind_session<R: Runtime>(
-    webview: Webview<R>,
-    request: resume::BindSessionRequest,
-) -> Result<resume::BoundSessionResult, String> {
-    resume::bind_session(webview, request).await
 }
 
 pub(super) struct Selected {
@@ -338,5 +252,5 @@ pub(super) async fn select(
     }))
 }
 
-pub(super) use binding::{accepts_session, allow_adoption, forget, reserve};
-pub(crate) use resume::{discover_bound, is_native_bound, is_native_bound_conn};
+pub(super) use binding::{accepts_session, forget, reserve};
+pub(crate) use resume::{ is_native_bound_conn};

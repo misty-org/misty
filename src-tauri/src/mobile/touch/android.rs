@@ -119,8 +119,8 @@ pub fn set_back_enabled(_env: &mut JNIEnv, _activity: &JObject, _enabled: bool) 
 
 pub fn open_url(env: &mut JNIEnv, activity: &JObject, url: &str) -> bool {
     let run = (|| -> Result<bool, String> {
-        let jurl = jni_util::cleared(env, env.new_string(url), "URL string error")?;
-        let uri = jni_util::cleared(
+        let jurl = crate::mobile::jni_util::cleared_after!(env, env.new_string(url), "URL string error")?;
+        let uri = crate::mobile::jni_util::cleared_after!(
             env,
             env.call_static_method(
                 "android/net/Uri",
@@ -131,8 +131,8 @@ pub fn open_url(env: &mut JNIEnv, activity: &JObject, url: &str) -> bool {
             .and_then(|v| v.l()),
             "Uri.parse failed",
         )?;
-        let action = jni_util::cleared(env, env.new_string("android.intent.action.VIEW"), "Action error")?;
-        let intent = jni_util::cleared(
+        let action = crate::mobile::jni_util::cleared_after!(env, env.new_string("android.intent.action.VIEW"), "Action error")?;
+        let intent = crate::mobile::jni_util::cleared_after!(
             env,
             env.new_object(
                 "android/content/Intent",
@@ -141,7 +141,7 @@ pub fn open_url(env: &mut JNIEnv, activity: &JObject, url: &str) -> bool {
             ),
             "Intent error",
         )?;
-        jni_util::cleared(
+        crate::mobile::jni_util::cleared_after!(
             env,
             env.call_method(
                 activity,

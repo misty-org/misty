@@ -222,14 +222,6 @@ impl Hosted {
             .map_or(0, |count| u32::try_from(count).unwrap_or(u32::MAX))
     }
 
-    pub(crate) async fn running(&self) -> bool {
-        self.call(Call::Running)
-            .await
-            .ok()
-            .and_then(|value| value.as_bool())
-            == Some(true)
-    }
-
     pub(crate) fn set_waker(&self, waker: Option<Waker>) {
         let wake = waker.is_some();
         *held(&self.waker) = waker;
@@ -332,10 +324,10 @@ fn session(key: &str) -> Option<Arc<Hosted>> {
 pub(crate) async fn open(open: Open, hooks: Hooks) -> Result<Arc<Hosted>, String> {
     let hub = hub()?;
     let key = host_key(&open.live_key, &open.run_id);
-    let (account, thread) = open
+    let account = open
         .body
         .as_ref()
-        .map(crate::host::process::place_of)
+        .map(crate::host::process::account_of)
         .unwrap_or_default();
     let grants = crate::host::process::run_grants(&open.run_id, open.body.as_ref());
     let spec = serde_json::to_string(&open.spec).map_err(|error| error.to_string())?;
@@ -346,7 +338,6 @@ pub(crate) async fn open(open: Open, hooks: Hooks) -> Result<Arc<Hosted>, String
             session: key.clone(),
             run_id: open.run_id.clone(),
             account,
-            thread,
             spec,
             grants,
             wake: open.waker.is_some(),

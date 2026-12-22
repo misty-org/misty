@@ -330,10 +330,6 @@ impl KillSwitch {
         false
     }
 
-    pub fn stopped(&self) -> bool {
-        self.stopped
-    }
-
     pub fn reset(&mut self) {
         self.last_escape = None;
         self.stopped = false;

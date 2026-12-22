@@ -20,13 +20,11 @@ interface HeldQuit {
   workspaceFiles?: number;
   closing: boolean;
   runs?: number;
-  turns?: number;
   terminals?: number;
   unsure?: boolean;
 }
-function activity({ runs = 0, turns = 0, terminals = 0, unsure }: HeldQuit) {
+function activity({ runs: agents = 0, terminals = 0, unsure }: HeldQuit) {
   if (unsure) return "Misty couldn’t check which agents are running.";
-  const agents = runs + turns;
   return [
     agents === 1 ? "1 agent is working." : agents > 1 ? `${agents} agents are working.` : "",
     terminals === 1

@@ -100,34 +100,4 @@ mod presets {
         assert!(preset("").is_none());
     }
 
-    #[test]
-    fn added_programs_are_kept_in_a_row_windows_cannot_reach() {
-        assert!(crate::settings::profile_store::is_protected_scope(PROGRAMS_SCOPE));
-        let directory = tempfile::tempdir().unwrap();
-        let store = storage::store::Store::at(directory.path().join("misty.db"));
-        assert!(read_programs(&store).unwrap().programs.is_empty());
-        let saved = Programs {
-            programs: vec![CustomProgram {
-                id: "1".into(),
-                name: "Notes".into(),
-                path: "/Applications/Notes.app".into(),
-            }],
-        };
-        write_programs(&store, &saved).unwrap();
-        write_programs(&store, &saved).unwrap();
-        assert_eq!(read_programs(&store).unwrap().programs, saved.programs);
-    }
-
-    #[test]
-    fn program_names_drop_the_ending() {
-        assert_eq!(program_name(Path::new("/Applications/Nova.app")), "Nova");
-        assert_eq!(
-            program_name(Path::new("C:\\Tools\\notepad++.exe")),
-            "C:\\Tools\\notepad++"
-        );
-        assert_eq!(
-            plain_path(Path::new(r"\\?\C:\work")),
-            PathBuf::from(r"C:\work")
-        );
-    }
 }

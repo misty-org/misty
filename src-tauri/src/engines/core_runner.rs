@@ -18,8 +18,7 @@ impl RunnerOptions {
         let caps =
             serde_json::from_value::<Caps>(body["engine"]["caps"].clone()).unwrap_or_default();
         let wants = body["engine"]["resume_after_limit"].as_bool() == Some(true);
-        let in_thread = crate::host::process::place_of(body).1.is_some();
-        let waker = (wants && !in_thread && !body["resumed_from"].is_string())
+        let waker = (wants && !body["resumed_from"].is_string())
             .then(|| resume_waker(run_id.to_owned(), body.clone()));
         let limits = limits_of(body);
         Self {

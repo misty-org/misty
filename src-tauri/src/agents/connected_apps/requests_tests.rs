@@ -176,27 +176,6 @@ fn resolving_moves_a_request_only_from_the_expected_state() {
 }
 
 #[test]
-fn something_pending_is_seen_across_accounts_until_it_expires() {
-    let (_directory, store) = store();
-    let raw = storage::store::Store::at(_directory.path().join("misty.db"));
-    assert!(!any_pending(&raw));
-    let mut asked = open(&store, draft("approve", "X_SEND", "h", None)).unwrap();
-    assert!(any_pending(&raw));
-    asked.expires_at = 1;
-    rewrite(&store, &asked);
-    assert!(!any_pending(&raw));
-}
-
-#[test]
-fn an_unreadable_store_counts_as_pending() {
-    let directory = tempfile::tempdir().unwrap();
-    let raw =
-        storage::store::Store::at(directory.path().join("missing").join("x").join("misty.db"));
-    let _ = std::fs::write(directory.path().join("missing"), "a file, not a folder");
-    assert!(any_pending(&raw));
-}
-
-#[test]
 fn a_rememberable_need_becomes_a_grant_to_remember() {
     let need = GrantNeed {
         action: ACTION_PAYMENT,

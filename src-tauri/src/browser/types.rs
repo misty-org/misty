@@ -142,20 +142,6 @@ pub(super) struct BrowserPageEvent {
 
 #[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct BrowserTitleEvent {
-    pub(super) id: String,
-    pub(super) title: String,
-}
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct BrowserFaviconEvent {
-    pub(super) id: String,
-    pub(super) url: String,
-}
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
 pub struct BrowserDownload {
     pub(super) download_id: String,
     pub(super) tab_id: String,

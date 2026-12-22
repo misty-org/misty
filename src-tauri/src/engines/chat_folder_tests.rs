@@ -92,33 +92,6 @@ fn an_agents_run_with_no_chat_uses_its_last_chat_folder_with_the_asker() {
     );
 }
 
-#[test]
-fn a_thread_starts_from_a_copy_of_its_chat_and_carries_its_artifact_links() {
-    let (_dir, _root, db) = data_store();
-    let chat = working_folder(&db, "chat3").unwrap();
-    std::fs::write(outputs_of(&chat).join("deck.pdf"), b"pdf").unwrap();
-    let link = crate::artifacts::outputs::Link {
-        space: "sp".into(),
-        id: "art_1".into(),
-        version: 2,
-    };
-    crate::artifacts::outputs::remember(&db, "ana", "chat3", "deck.pdf", &link).unwrap();
-    let thread = start_thread(&db, "ana", "chat3", "thread3").unwrap();
-    assert_ne!(thread, chat);
-    assert_eq!(
-        std::fs::read(outputs_of(&thread).join("deck.pdf")).unwrap(),
-        b"pdf"
-    );
-    assert_eq!(
-        crate::artifacts::outputs::link_of(&db, "ana", "thread3", "deck.pdf"),
-        Some(link)
-    );
-    let fresh = start_thread(&db, "ana", "nobody", "thread4").unwrap();
-    assert!(outputs_of(&fresh).is_dir());
-    assert_eq!(std::fs::read_dir(outputs_of(&fresh)).unwrap().count(), 0);
-    assert!(start_thread(&db, "ana", "chat3", "../x").is_err());
-}
-
 #[tokio::test]
 async fn forgetting_a_chat_clears_its_folders_and_rows() {
     let (_dir, root, db) = data_store();

@@ -215,10 +215,6 @@ fn scope_schema() -> Value {
     })
 }
 
-pub(crate) fn offered(run_id: &str) -> Vec<Value> {
-    definitions(memory_of(run_id).is_some())
-}
-
 pub(super) fn domain_wire(action: &str) -> Option<&'static str> {
     match action {
         "read" => Some(MEMORY_READ),

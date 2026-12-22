@@ -92,11 +92,6 @@ pub(crate) fn engine_busy(engine: &str) -> bool {
         .any(|run| run.engine == engine && !run.parked)
 }
 
-#[cfg(desktop)]
-pub(super) fn thread_busy(account: &str, conversation: &str) -> bool {
-    live().values().any(|r| r.account == account && r.conversation == conversation && !r.parked)
-}
-
 pub(crate) fn is_live(run_id: &str) -> bool {
     live().get(run_id).is_some_and(|run| !run.parked)
 }

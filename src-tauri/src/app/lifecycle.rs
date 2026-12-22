@@ -15,7 +15,6 @@ fn must_ask(label: &str) -> bool {
 #[derive(Default, Clone, Copy)]
 struct Going {
     runs: u32,
-    turns: u32,
     terminals: u32,
     unsure: bool,
 }
@@ -25,7 +24,6 @@ fn going() -> Going {
     let going = crate::host::going();
     Going {
         runs: going.runs,
-        turns: going.turns,
         terminals: going.terminals,
         unsure: going.unsure,
     }
@@ -43,7 +41,6 @@ struct UnsavedBeforeQuit {
     workspace_files: usize,
     closing: bool,
     runs: u32,
-    turns: u32,
     terminals: u32,
     unsure: bool,
 }
@@ -55,7 +52,6 @@ fn ask(app: &AppHandle, closing: Option<&str>, going: Going) {
         workspace_files: dirty_count(closing),
         closing: closing.is_some(),
         runs: going.runs,
-        turns: going.turns,
         terminals: going.terminals,
         unsure: going.unsure,
     };
@@ -98,7 +94,6 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         if let Some(cef) = misty_cef::CefBrowserManager::global() {
             cef.shutdown();
         }
-        crate::host::forwards::stop_all();
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();
         if QUIT_CONFIRMED.load(Ordering::SeqCst) {

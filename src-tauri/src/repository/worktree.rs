@@ -5,7 +5,7 @@ use ::files::fs;
 use rusqlite::{params, OptionalExtension};
 
 use super::clones::{self, Checked};
-use super::git::{Git, Run, FETCH};
+use super::git::Git;
 use super::remote;
 
 const SYNC_DIR: &str = ".misty-sync";
@@ -20,12 +20,6 @@ pub(crate) struct ThreadWorktree {
     pub admin: PathBuf,
     pub remote_key: String,
     pub base: String,
-}
-
-impl ThreadWorktree {
-    pub(crate) fn git<'a>(&self, git: &'a Git) -> Run<'a> {
-        git.in_worktree(&self.admin, &self.folder)
-    }
 }
 
 fn io_failed(error: std::io::Error) -> String {
@@ -148,50 +142,6 @@ pub(crate) fn has_commit(git: &Git, root: &Path, commit: &str) -> bool {
     git.in_dir(root)
         .args(["cat-file", "-e", &format!("{commit}^{{commit}}")])
         .ok()
-}
-
-pub(crate) fn fetch_commit(
-    git: &Git,
-    checked: &Checked,
-    commit: &str,
-    reaching: &str,
-) -> Result<(), String> {
-    if has_commit(git, &checked.root, commit) {
-        return Ok(());
-    }
-    let by_commit = git
-        .in_dir(&checked.root)
-        .network()
-        .timeout(FETCH)
-        .args([
-            "fetch",
-            "--no-tags",
-            "--no-recurse-submodules",
-            &checked.remote,
-            commit,
-        ])
-        .run();
-    if by_commit.is_ok() && has_commit(git, &checked.root, commit) {
-        return Ok(());
-    }
-    git.in_dir(&checked.root)
-        .network()
-        .timeout(FETCH)
-        .args([
-            "fetch",
-            "--no-tags",
-            "--no-recurse-submodules",
-            &checked.remote,
-        ])
-        .run()
-        .map_err(|failure| failure.plain(Some(reaching)))?;
-    if has_commit(git, &checked.root, commit) {
-        Ok(())
-    } else {
-        Err(format!(
-            "This thread starts from a commit that isn't on {reaching} yet."
-        ))
-    }
 }
 
 fn only_misty_files(folder: &Path) -> Result<bool, String> {
@@ -324,44 +274,6 @@ fn locked_down(folder: &Path) {
         let _ = fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
     }
     let _ = fs::create_dir_all(folder.join(OUTPUTS));
-}
-
-pub(crate) fn ensure(
-    db: &Store,
-    git: &Git,
-    account: &str,
-    thread: &str,
-    url: &str,
-    base: &str,
-    protected: &[PathBuf],
-) -> Result<ThreadWorktree, String> {
-    let url = remote::checked_url(url)?;
-    let remote_key =
-        remote::remote_key(&url).ok_or("That isn't a repository address Misty can use.")?;
-    let base = remote::checked_commit(base)?.to_owned();
-    let checked = clones::checked_clone(db, git, account, &remote_key, protected)?
-        .ok_or("Set up the repository on this device first.")?;
-    let (owner, folder) = owner_of(db, thread)?;
-    if let Some(existing) = recorded(db, account, &owner)? {
-        if existing.remote_key != remote_key || !same_place(&existing.clone, &checked.root) {
-            return Err("This thread's folder belongs to another copy of the repository.".into());
-        }
-        if fs::is_dir(&existing.admin) && fs::is_dir(&existing.folder) {
-            repair_git_file(&existing);
-            if existing
-                .git(git)
-                .args(["rev-parse", "--verify", "HEAD"])
-                .ok()
-            {
-                locked_down(&existing.folder);
-                return Ok(existing);
-            }
-        }
-        forget_thread(db, account, &owner)?;
-    }
-    let reaching = remote::host_of(&url).unwrap_or_else(|| "the repository".into());
-    fetch_commit(git, &checked, &base, &reaching)?;
-    create(db, git, account, owner, checked, remote_key, base, folder)
 }
 
 // Worker assignments share the detached checkout code but may never fetch.

@@ -1,4 +1,4 @@
-use crate::audio::{AudioSource, Capabilities, CaptureError, CaptureSources, PcmChunk};
+use crate::audio::{AudioSource, CaptureError, PcmChunk};
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
@@ -63,14 +63,6 @@ pub fn start_share(
         let _ = (on_chunk, on_failure);
         Err(CaptureError::Unsupported("Sharing a screen's sound"))
     }
-}
-
-pub fn capture_sources() -> Result<CaptureSources, CaptureError> {
-    platform::capture_sources()
-}
-
-pub fn capabilities() -> Capabilities {
-    platform::capabilities()
 }
 
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]

@@ -1,3 +1,4 @@
+
 use crate::server_api::fake_server::{self, Reply};
 
 use super::*;
@@ -99,7 +100,6 @@ fn a_server_refusal_keeps_its_code_or_says_it_failed() {
 fn a_run_in_no_space_is_offered_no_artifact_tools() {
     assert!(instructions("no-such-run").is_none());
     assert!(internal_name("no-such-run", ARTIFACTS_SAVE).is_none());
-    assert!(offered("no-such-run").is_empty());
     assert_eq!(
         space_of(&json!({ "engine": { "space": "" }, "agent_memory": { "space_id": "sp" } })),
         Some("sp".into())

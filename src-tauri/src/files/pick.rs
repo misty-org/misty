@@ -37,28 +37,6 @@ impl Pick {
         }
     }
 
-    pub fn program(title: &str) -> Self {
-        Self {
-            title: title.to_owned(),
-            accept: if cfg!(target_os = "macos") {
-                vec![".app".to_owned()]
-            } else {
-                Vec::new()
-            },
-            start: cfg!(target_os = "macos").then(|| "/Applications".to_owned()),
-            ..Self::default()
-        }
-    }
-
-    pub fn start(mut self, folder: Option<PathBuf>) -> Self {
-        self.start = folder.map(|folder| folder.to_string_lossy().into_owned());
-        self
-    }
-
-    pub fn accept(mut self, extensions: &[&str]) -> Self {
-        self.accept = extensions.iter().map(|ext| format!(".{ext}")).collect();
-        self
-    }
 }
 
 const KINDS: &[(&str, &[&str])] = &[

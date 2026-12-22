@@ -139,32 +139,3 @@ pub(crate) fn resume_task_downloads(
     Ok(())
 }
 
-pub(crate) fn authorize_workspace_dispatch(
-    app: &AppHandle,
-    scope: &str,
-    agent: &str,
-    grant: &str,
-    task: &str,
-) -> Result<(), String> {
-    crate::agents::task_scopes::authorize_scope(app, scope, agent, task)?;
-    let state = app.state::<BrowserSessionState>();
-    let mut sessions = state
-        .sessions
-        .lock()
-        .map_err(|_| "Browser state unavailable")?;
-    let session = sessions
-        .values_mut()
-        .find(|s| s.scope_id == scope)
-        .ok_or("Browser scope closed")?;
-    let request = BrowserAgentExecuteRequest {
-        scope_id: scope.into(),
-        agent_id: agent.into(),
-        grant_id: grant.into(),
-        operation: "browser.workspace.interact".into(),
-        input: json!({}),
-        policy_call: None,
-        policy: PagePolicy::default(),
-    };
-    validate_browser_grant(session, &request)?;
-    Ok(())
-}

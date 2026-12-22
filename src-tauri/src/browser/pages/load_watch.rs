@@ -1,52 +1,5 @@
 use crate::browser::*;
 
-#[cfg(target_os = "macos")]
-pub(in crate::browser) fn emit_navigated(app: &AppHandle, id: &str, url: String) {
-    let _ = app.emit_to(
-        browser_owner_label(app, id),
-        "misty://browser-page",
-        BrowserPageEvent {
-            id: id.to_owned(),
-            url,
-            phase: "navigated",
-        },
-    );
-}
-
-static LOAD_GENERATIONS: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
-pub(in crate::browser) fn next_load_generation(id: &str) -> u64 {
-    let mut generations = LOAD_GENERATIONS
-        .get_or_init(Mutex::default)
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    let generation = generations.entry(id.to_owned()).or_insert(0);
-    *generation = generation.wrapping_add(1);
-    *generation
-}
-fn current_load_generation(id: &str) -> u64 {
-    LOAD_GENERATIONS
-        .get_or_init(Mutex::default)
-        .lock()
-        .ok()
-        .and_then(|generations| generations.get(id).copied())
-        .unwrap_or(0)
-}
-
-pub(in crate::browser) fn watch_load(app: &AppHandle, id: &str, generation: u64) {
-    let app = app.clone();
-    let id = id.to_owned();
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(45)).await;
-        if current_load_generation(&id) == generation {
-            let _ = app.emit_to(
-                browser_owner_label(&app, &id),
-                "misty://browser-stopped",
-                BrowserFocusEvent { id: id.clone() },
-            );
-        }
-    });
-}
-
 pub(in crate::browser) fn emit_location(
     app: &AppHandle,
     owner: &str,

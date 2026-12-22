@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::hub::Hub;
 use crate::messages::{
-    ClientMessage, CommandSpec, HostError, ProcessExit, StdinMode, Stream, ThreadRef,
+    ClientMessage, CommandSpec, HostError, ProcessExit, StdinMode, Stream,
 };
 
 const MOST_PER_WRITE: usize = 1024 * 1024;
@@ -20,7 +20,6 @@ const STDIN_TRIES: usize = 3;
 pub struct SpawnRequest {
     pub run_id: String,
     pub account: String,
-    pub thread: Option<ThreadRef>,
     pub spec: CommandSpec,
     pub stdin: StdinMode,
     pub kill_on_drop: bool,
@@ -37,7 +36,6 @@ impl SpawnRequest {
             process,
             run_id: self.run_id.clone(),
             account: self.account.clone(),
-            thread: self.thread.clone(),
             spec: self.spec.clone(),
             stdin: self.stdin,
             grants: self.grants.clone(),

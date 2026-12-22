@@ -7,23 +7,18 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-pub use disk::{agent_delete_on, allow_agent_delete, allow_agent_delete_async, stop_agent_delete};
+pub use disk::{agent_delete_on, allow_agent_delete_async, stop_agent_delete};
 use downloads::restore_downloads_grant;
 pub use downloads::{
-    downloads_granted, ensure_downloads_folder, ensure_downloads_folder_async,
+    downloads_granted,
     revoke_downloads_folder,
 };
 use tauri::AppHandle;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Permission {
     DesktopControl,
-}
-
-pub(crate) struct Prompt {
-    title: &'static str,
-    message: &'static str,
 }
 
 impl Permission {
@@ -53,14 +48,6 @@ impl Permission {
         }
     }
 
-    const fn prompt(self) -> Prompt {
-        match self {
-            Permission::DesktopControl => Prompt {
-                title: "Let Misty control other apps?",
-                message: "Agents will be able to see your screen, click and type in other apps on this device while a task runs. You can stop them at any time with Escape or Stop.",
-            },
-        }
-    }
 }
 
 #[cfg(test)]
@@ -74,43 +61,8 @@ pub fn is_on(app: &AppHandle, permission: Permission) -> bool {
     store::read(app, permission.scope())
 }
 
-pub fn ensure(app: &AppHandle, permission: Permission) -> bool {
-    if is_on(app, permission) {
-        return true;
-    }
-    let Some(_asking) = Asking::start(permission.scope()) else {
-        return false;
-    };
-    let answer = ask(app, &permission.prompt());
-    store::write(app, permission.scope(), answer);
-    answer
-}
-
-pub async fn ensure_async(app: &AppHandle, permission: Permission) -> bool {
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || ensure(&app, permission))
-        .await
-        .unwrap_or(false)
-}
-
 pub fn restore(app: &AppHandle) {
     restore_downloads_grant(app);
-}
-
-pub(crate) fn ask(app: &AppHandle, prompt: &Prompt) -> bool {
-    let (send, receive) = std::sync::mpsc::channel();
-    app.dialog()
-        .message(prompt.message)
-        .title(prompt.title)
-        .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            "Allow".into(),
-            "Not now".into(),
-        ))
-        .show(move |allowed| {
-            let _ = send.send(allowed);
-        });
-    receive.recv().unwrap_or(false)
 }
 
 pub(crate) struct Asking(&'static str);

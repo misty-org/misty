@@ -1,57 +1,6 @@
-use super::*;
-use tempfile::tempdir;
 
-#[test]
-fn popup_download_requires_exact_live_source_authority() {
-    let fixture = || {
-        let mut source = BrowserSession {
-            scope_id: "source-scope".into(),
-            pending_agent_download: Some(PendingAgentDownload {
-                grant_id: "grant".into(),
-                agent_id: "agent".into(),
-                task_id: Some("task".into()),
-                expires_at: Utc::now() + chrono::Duration::seconds(30),
-                popup_id: Some("popup".into()),
-            }),
-            ..Default::default()
-        };
-        source.grants.insert(
-            "grant".into(),
-            BrowserGrant {
-                agent_id: "agent".into(),
-                capabilities: ["browser.click".into()].into(),
-                expires_at: Utc::now() + chrono::Duration::minutes(1),
-            },
-        );
-        source
-    };
-    assert_eq!(
-        popup_download_authority(&fixture(), "popup"),
-        Some(("source-scope".into(), "agent".into(), "task".into()))
-    );
-    assert!(popup_download_authority(&fixture(), "other-popup").is_none());
-    for case in 0..6 {
-        let mut source = fixture();
-        match case {
-            0 => source.pending_agent_download = None,
-            1 => source.grants.clear(),
-            2 => {
-                source.pending_agent_download.as_mut().unwrap().expires_at =
-                    Utc::now() - chrono::Duration::seconds(1)
-            }
-            3 => {
-                source.grants.get_mut("grant").unwrap().expires_at =
-                    Utc::now() - chrono::Duration::seconds(1)
-            }
-            4 => source.grants.get_mut("grant").unwrap().agent_id = "other-agent".into(),
-            _ => source.grants.get_mut("grant").unwrap().capabilities.clear(),
-        }
-        assert!(
-            popup_download_authority(&source, "popup").is_none(),
-            "case {case}"
-        );
-    }
-}
+use super::*;
+
 
 #[test]
 fn browser_labels_reject_unsafe_identifiers() {
@@ -91,17 +40,6 @@ fn managed_profile_observations_expose_only_logical_identity() {
 }
 
 #[test]
-fn browser_favicons_accept_only_bounded_web_urls() {
-    assert_eq!(
-        validated_favicon_url("https://example.com/icon-144.png").as_deref(),
-        Some("https://example.com/icon-144.png")
-    );
-    assert!(validated_favicon_url("data:image/svg+xml,<svg></svg>").is_none());
-    assert!(validated_favicon_url("file:///tmp/icon.png").is_none());
-    assert!(validated_favicon_url(&format!("https://example.com/{}", "x".repeat(2_048))).is_none());
-}
-
-#[test]
 fn browser_bounds_do_not_require_creation_fields() {
     let request: BrowserWebviewBoundsRequest = serde_json::from_value(json!({
         "id": "tab-123",
@@ -116,56 +54,6 @@ fn browser_bounds_do_not_require_creation_fields() {
     let (_, size) = logical_bounds(request.x, request.y, request.width, request.height);
     assert_eq!(size.width, 800.0);
     assert_eq!(size.height, 600.0);
-}
-
-#[test]
-fn download_names_are_sanitized() {
-    assert_eq!(sanitize_download_name("../report.pdf"), "report.pdf");
-    assert_eq!(sanitize_download_name("  "), "download");
-    assert_eq!(sanitize_download_name("a/b:c.txt"), "abc.txt");
-}
-
-#[test]
-fn downloads_never_overwrite_or_reuse_reserved_paths() {
-    let directory = tempdir().unwrap();
-    std::fs::write(directory.path().join("report.pdf"), b"existing").unwrap();
-    let state = BrowserSessionState::default();
-    let first = reserve_download_path(&state, directory.path(), "report.pdf");
-    let second = reserve_download_path(&state, directory.path(), "report.pdf");
-    assert_eq!(first.file_name().unwrap(), "report (1).pdf");
-    assert_eq!(second.file_name().unwrap(), "report (2).pdf");
-}
-
-#[test]
-fn macos_download_completion_recovers_the_recorded_destination() {
-    let directory = tempdir().unwrap();
-    let path = directory.path().join("mockup.png");
-    let state = BrowserSessionState::default();
-    let url = Url::parse("https://example.test/mockup").unwrap();
-    let requested = requested_download(&state, "source", &url, &path);
-    std::fs::write(&path, b"\x89PNG\r\n\x1a\nimage").unwrap();
-    let finished = finish_download(&state, "source", &url, None, true);
-    assert!(finished.success);
-    assert_eq!(finished.path, requested.path);
-    assert_eq!(finished.download_id, requested.download_id);
-    assert!(finished.file.is_some());
-    assert!(!finish_download(&state, "source", &url, None, true).success);
-}
-
-#[test]
-fn download_completion_never_guesses_between_simultaneous_identical_urls() {
-    let directory = tempdir().unwrap();
-    let state = BrowserSessionState::default();
-    let url = Url::parse("https://example.test/mockup").unwrap();
-    for name in ["one.png", "two.png"] {
-        let path = directory.path().join(name);
-        requested_download(&state, "source", &url, &path);
-        std::fs::write(&path, b"\x89PNG\r\n\x1a\nimage").unwrap();
-    }
-    assert!(!finish_download(&state, "source", &url, None, true).success);
-    let one = directory.path().join("one.png");
-    assert!(finish_download(&state, "source", &url, Some(&one), true).success);
-    assert!(finish_download(&state, "source", &url, None, true).success);
 }
 
 #[test]

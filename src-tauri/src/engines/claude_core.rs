@@ -56,10 +56,6 @@ static LIVE: LazyLock<Mutex<HashMap<String, Arc<Live>>>> = LazyLock::new(Default
 static RUNS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
 static ALWAYS: LazyLock<Mutex<Grants>> = LazyLock::new(Default::default);
 
-pub(crate) fn always_store() -> &'static Mutex<Grants> {
-    &ALWAYS
-}
-
 fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -890,22 +886,6 @@ pub(crate) async fn answer_approval(
         .await
 }
 
-// A session may span many turns. Its launch ID owns the MCP report.
-// Never fall back to another chat in the same folder or a cold process.
-pub(crate) fn mcp_session_run(account: &str, conversation: &str) -> Option<String> {
-    let live = {
-        let lives = held(&LIVE);
-        let mut matches = lives.values().filter(|live| live.account == account && live.conversation == conversation);
-        let only = matches.next()?.clone();
-        if matches.next().is_some() {
-            return None;
-        }
-        only
-    };
-    let open = !held(&live.inner).closing;
-    open.then(|| live.engine_run.clone())
-}
-
 pub(crate) async fn context_usage(account: &str, conversation: &str) -> Option<Value> {
     let live = held(&LIVE)
         .values()
@@ -916,31 +896,6 @@ pub(crate) async fn context_usage(account: &str, conversation: &str) -> Option<V
         .await
         .ok()
         .filter(|usage| !usage.is_null())
-}
-
-pub(crate) async fn holds(account: &str, conversation: &str) -> bool {
-    let live = held(&LIVE)
-        .values()
-        .find(|live| live.account == account && live.conversation == conversation)
-        .cloned();
-    match live {
-        Some(live) => live.hosted.running().await,
-        None => false,
-    }
-}
-
-pub(crate) async fn stop_task(account: &str, conversation: &str, task: &str) -> Result<(), String> {
-    let live = held(&LIVE)
-        .values()
-        .find(|live| live.account == account && live.conversation == conversation)
-        .cloned()
-        .ok_or("Claude Code isn't running for this chat.")?;
-    live.hosted
-        .call(Call::StopTask {
-            task: task.to_owned(),
-        })
-        .await
-        .map(|_| ())
 }
 
 pub(crate) async fn steer(

@@ -26,23 +26,10 @@ impl Resampler {
         }
     }
 
-    pub fn input_rate(&self) -> u32 {
-        self.rate
-    }
-
     pub fn push_f32(&mut self, interleaved: &[f32], output: &mut Vec<i16>) {
         for frame in interleaved.chunks_exact(self.channels) {
             self.pending
                 .push(frame.iter().sum::<f32>() / self.channels as f32);
-        }
-        self.drain(output);
-    }
-
-    pub fn push_i16(&mut self, interleaved: &[i16], output: &mut Vec<i16>) {
-        for frame in interleaved.chunks_exact(self.channels) {
-            self.pending.push(
-                frame.iter().map(|s| *s as f32 / 32768.0).sum::<f32>() / self.channels as f32,
-            );
         }
         self.drain(output);
     }
@@ -116,16 +103,6 @@ mod tests {
         }
         let first = whole.iter().zip(&split).position(|(a, b)| a != b);
         assert_eq!((whole.len(), first), (split.len(), None));
-    }
-
-    #[test]
-    fn upsampling_interpolates() {
-        let mut resampler = Resampler::to_rate(16_000, 1, 24_000);
-        let mut output = Vec::new();
-        resampler.push_i16(&[0, 3000, 6000, 9000], &mut output);
-        assert_eq!(output[0], 0);
-        assert!((output[1] - 2000).abs() <= 1, "{output:?}");
-        assert!((output[2] - 4000).abs() <= 1, "{output:?}");
     }
 
     #[test]

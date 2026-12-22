@@ -145,7 +145,7 @@ mod android_keystore {
         if obj.is_null() {
             return Err("Android context unavailable".into());
         }
-        jni_util::cleared(env, env.new_local_ref(&obj), "Android context unavailable")
+        jni_util::cleared_after!(env, env.new_local_ref(&obj), "Android context unavailable")
     }
 
     fn secret_path(env: &mut JNIEnv, name: &str) -> Result<PathBuf, String> {
@@ -159,8 +159,8 @@ mod android_keystore {
     }
 
     fn secret_key<'local>(env: &mut JNIEnv<'local>) -> Result<JObject<'local>, String> {
-        let provider = jni_util::cleared(env, env.new_string("AndroidKeyStore"), "KeyStore error")?;
-        let ks = jni_util::cleared(
+        let provider = jni_util::cleared_after!(env, env.new_string("AndroidKeyStore"), "KeyStore error")?;
+        let ks = jni_util::cleared_after!(
             env,
             env.call_static_method(
                 "java/security/KeyStore",
@@ -171,7 +171,7 @@ mod android_keystore {
             .and_then(|v| v.l()),
             "KeyStore unavailable",
         )?;
-        jni_util::cleared(
+        jni_util::cleared_after!(
             env,
             env.call_method(
                 &ks,
@@ -181,16 +181,16 @@ mod android_keystore {
             ),
             "KeyStore load failed",
         )?;
-        let jalias = jni_util::cleared(env, env.new_string(KEY_ALIAS), "KeyStore error")?;
-        let exists = jni_util::cleared(
+        let jalias = jni_util::cleared_after!(env, env.new_string(KEY_ALIAS), "KeyStore error")?;
+        let exists = jni_util::cleared_after!(
             env,
             env.call_method(&ks, "containsAlias", "(Ljava/lang/String;)Z", &[JValue::Object(&jalias)])
                 .and_then(|v| v.z()),
             "KeyStore check failed",
         )?;
         if !exists {
-            let aes = jni_util::cleared(env, env.new_string("AES"), "KeyGenerator error")?;
-            let kg = jni_util::cleared(
+            let aes = jni_util::cleared_after!(env, env.new_string("AES"), "KeyGenerator error")?;
+            let kg = jni_util::cleared_after!(
                 env,
                 env.call_static_method(
                     "javax/crypto/KeyGenerator",
@@ -201,7 +201,7 @@ mod android_keystore {
                 .and_then(|v| v.l()),
                 "KeyGenerator unavailable",
             )?;
-            let builder = jni_util::cleared(
+            let builder = jni_util::cleared_after!(
                 env,
                 env.new_object(
                     "android/security/keystore/KeyGenParameterSpec$Builder",
@@ -210,10 +210,10 @@ mod android_keystore {
                 ),
                 "KeyGenParameterSpec builder failed",
             )?;
-            let str_cls = jni_util::cleared(env, env.find_class("java/lang/String"), "String class error")?;
-            let gcm = jni_util::cleared(env, env.new_string("GCM"), "GCM error")?;
-            let modes = jni_util::cleared(env, env.new_object_array(1, &str_cls, &gcm), "Modes error")?;
-            let _ = jni_util::cleared(
+            let str_cls = jni_util::cleared_after!(env, env.find_class("java/lang/String"), "String class error")?;
+            let gcm = jni_util::cleared_after!(env, env.new_string("GCM"), "GCM error")?;
+            let modes = jni_util::cleared_after!(env, env.new_object_array(1, &str_cls, &gcm), "Modes error")?;
+            let _ = jni_util::cleared_after!(
                 env,
                 env.call_method(
                     &builder,
@@ -223,9 +223,9 @@ mod android_keystore {
                 ),
                 "setBlockModes failed",
             )?;
-            let nopad = jni_util::cleared(env, env.new_string("NoPadding"), "Padding error")?;
-            let paddings = jni_util::cleared(env, env.new_object_array(1, &str_cls, &nopad), "Paddings error")?;
-            let _ = jni_util::cleared(
+            let nopad = jni_util::cleared_after!(env, env.new_string("NoPadding"), "Padding error")?;
+            let paddings = jni_util::cleared_after!(env, env.new_object_array(1, &str_cls, &nopad), "Paddings error")?;
+            let _ = jni_util::cleared_after!(
                 env,
                 env.call_method(
                     &builder,
@@ -235,7 +235,7 @@ mod android_keystore {
                 ),
                 "setEncryptionPaddings failed",
             )?;
-            let spec = jni_util::cleared(
+            let spec = jni_util::cleared_after!(
                 env,
                 env.call_method(
                     &builder,
@@ -246,7 +246,7 @@ mod android_keystore {
                 .and_then(|v| v.l()),
                 "KeyGenParameterSpec build failed",
             )?;
-            jni_util::cleared(
+            jni_util::cleared_after!(
                 env,
                 env.call_method(
                     &kg,
@@ -256,13 +256,13 @@ mod android_keystore {
                 ),
                 "KeyGenerator init failed",
             )?;
-            let _ = jni_util::cleared(
+            let _ = jni_util::cleared_after!(
                 env,
                 env.call_method(&kg, "generateKey", "()Ljavax/crypto/SecretKey;", &[]),
                 "SecretKey generation failed",
             )?;
         }
-        jni_util::cleared(
+        jni_util::cleared_after!(
             env,
             env.call_method(
                 &ks,
@@ -293,8 +293,8 @@ mod android_keystore {
             let iv = &blob[1..1 + iv_len];
             let ciphertext = &blob[1 + iv_len..];
             let key = secret_key(env)?;
-            let xform = jni_util::cleared(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
-            let cipher = jni_util::cleared(
+            let xform = jni_util::cleared_after!(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
+            let cipher = jni_util::cleared_after!(
                 env,
                 env.call_static_method(
                     "javax/crypto/Cipher",
@@ -305,8 +305,8 @@ mod android_keystore {
                 .and_then(|v| v.l()),
                 "Cipher unavailable",
             )?;
-            let jiv = jni_util::cleared(env, env.byte_array_from_slice(iv), "IV error")?;
-            let spec = jni_util::cleared(
+            let jiv = jni_util::cleared_after!(env, env.byte_array_from_slice(iv), "IV error")?;
+            let spec = jni_util::cleared_after!(
                 env,
                 env.new_object(
                     "javax/crypto/spec/GCMParameterSpec",
@@ -315,7 +315,7 @@ mod android_keystore {
                 ),
                 "GCMParameterSpec error",
             )?;
-            jni_util::cleared(
+            jni_util::cleared_after!(
                 env,
                 env.call_method(
                     &cipher,
@@ -325,14 +325,14 @@ mod android_keystore {
                 ),
                 "Cipher init failed",
             )?;
-            let jct = jni_util::cleared(env, env.byte_array_from_slice(ciphertext), "Ciphertext error")?;
-            let plain = jni_util::cleared(
+            let jct = jni_util::cleared_after!(env, env.byte_array_from_slice(ciphertext), "Ciphertext error")?;
+            let plain = jni_util::cleared_after!(
                 env,
                 env.call_method(&cipher, "doFinal", "([B)[B", &[JValue::Object(&jct)])
                     .and_then(|v| v.l()),
                 "Secret decryption failed",
             )?;
-            let bytes = jni_util::cleared(
+            let bytes = jni_util::cleared_after!(
                 env,
                 env.convert_byte_array(JByteArray::from(plain)),
                 "Secret bytes error",
@@ -347,8 +347,8 @@ mod android_keystore {
         jni_util::with_env(|env| {
             let path = secret_path(env, name)?;
             let key = secret_key(env)?;
-            let xform = jni_util::cleared(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
-            let cipher = jni_util::cleared(
+            let xform = jni_util::cleared_after!(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
+            let cipher = jni_util::cleared_after!(
                 env,
                 env.call_static_method(
                     "javax/crypto/Cipher",
@@ -359,7 +359,7 @@ mod android_keystore {
                 .and_then(|v| v.l()),
                 "Cipher unavailable",
             )?;
-            jni_util::cleared(
+            jni_util::cleared_after!(
                 env,
                 env.call_method(
                     &cipher,
@@ -369,20 +369,20 @@ mod android_keystore {
                 ),
                 "Cipher init failed",
             )?;
-            let jiv = jni_util::cleared(
+            let jiv = jni_util::cleared_after!(
                 env,
                 env.call_method(&cipher, "getIV", "()[B", &[]).and_then(|v| v.l()),
                 "IV unavailable",
             )?;
-            let iv = jni_util::cleared(env, env.convert_byte_array(JByteArray::from(jiv)), "IV bytes error")?;
-            let jpt = jni_util::cleared(env, env.byte_array_from_slice(value.as_bytes()), "Plaintext error")?;
-            let jct = jni_util::cleared(
+            let iv = jni_util::cleared_after!(env, env.convert_byte_array(JByteArray::from(jiv)), "IV bytes error")?;
+            let jpt = jni_util::cleared_after!(env, env.byte_array_from_slice(value.as_bytes()), "Plaintext error")?;
+            let jct = jni_util::cleared_after!(
                 env,
                 env.call_method(&cipher, "doFinal", "([B)[B", &[JValue::Object(&jpt)])
                     .and_then(|v| v.l()),
                 "Secret encryption failed",
             )?;
-            let ct = jni_util::cleared(env, env.convert_byte_array(JByteArray::from(jct)), "Ciphertext bytes error")?;
+            let ct = jni_util::cleared_after!(env, env.convert_byte_array(JByteArray::from(jct)), "Ciphertext bytes error")?;
             let mut blob = Vec::with_capacity(1 + iv.len() + ct.len());
             blob.push(iv.len() as u8);
             blob.extend_from_slice(&iv);

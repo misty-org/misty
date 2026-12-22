@@ -3,7 +3,7 @@ mod sources;
 mod system_audio;
 
 use crate::audio::capture::{FailureSink, FrameCounter, Sink};
-use crate::audio::{AudioSource, Capabilities, CaptureError, Channel, Format};
+use crate::audio::{AudioSource, CaptureError, Channel, Format};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::AnyThread;
@@ -20,7 +20,6 @@ use std::cell::Cell;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-pub(crate) use sources::capture_sources;
 
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
 
@@ -237,12 +236,3 @@ pub(crate) fn start_share(sink: Sink, failure: FailureSink) -> Result<Running, C
     })
 }
 
-pub(crate) fn capabilities() -> Capabilities {
-    let system = system_audio::supported();
-    Capabilities {
-        mic: true,
-        system_audio: system,
-        process_audio: system,
-        exclude_self: system,
-    }
-}

@@ -12,12 +12,11 @@ mod unsupported;
 #[cfg(target_os = "windows")]
 mod windows;
 
-pub use capture::{capabilities, capture_sources, start, start_share, Capture};
-pub use echo::EchoReducer;
-pub use preroll::PreRoll;
+pub use capture::{start, start_share, Capture};
+
 pub use resample::Resampler;
-pub use router::DuplexRouter;
+
 pub use types::{
-    AudioSource, Capabilities, CaptureError, CaptureSource, CaptureSources, Channel, Format,
-    PcmChunk, SAMPLE_RATE, SHARE_SAMPLE_RATE,
+    AudioSource, CaptureError, Channel, Format,
+    PcmChunk, SAMPLE_RATE,
 };

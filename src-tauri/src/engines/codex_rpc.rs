@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::path::Path;
+
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -23,18 +23,6 @@ pub(crate) enum RpcError {
     Failed(String),
 }
 
-impl RpcError {
-    pub(crate) fn thread_not_loaded(&self) -> bool {
-        match self {
-            Self::Refused { message, .. } => {
-                let lower = message.to_ascii_lowercase();
-                lower.contains("thread not found") || lower.contains("not loaded")
-            }
-            _ => false,
-        }
-    }
-}
-
 impl std::fmt::Display for RpcError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -46,34 +34,6 @@ impl std::fmt::Display for RpcError {
             Self::Failed(reason) => f.write_str(reason),
         }
     }
-}
-
-pub(crate) async fn chat_command(folder: Option<&Path>) -> Result<Command, RpcError> {
-    let workspace = folder
-        .map(Path::to_path_buf)
-        .or_else(dirs::home_dir)
-        .unwrap_or_default();
-    let launch = super::prepare_launch(
-        "codex",
-        &workspace.to_string_lossy(),
-        None,
-        String::new(),
-        Vec::new(),
-        None,
-        None,
-        None,
-        None,
-        Vec::new(),
-        None,
-        None,
-        None,
-        None,
-    )
-    .map_err(RpcError::Failed)?;
-    let mut command = launch.built.command;
-    command.current_dir(&workspace);
-    super::codex_provider_env::apply(&mut command).await;
-    Ok(command)
 }
 
 pub(crate) struct Session {
@@ -144,10 +104,6 @@ impl Session {
         Ok(session)
     }
 
-    pub(crate) fn allow(&mut self, limit: Duration) {
-        self.deadline = Instant::now() + limit;
-    }
-
     pub(crate) async fn call(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         let id = self.next_id;
         self.next_id += 1;
@@ -174,23 +130,6 @@ impl Session {
                 });
             }
             return Ok(message.get("result").cloned().unwrap_or(Value::Null));
-        }
-    }
-
-    pub(crate) async fn next_notification(&mut self) -> Result<Value, RpcError> {
-        if let Some(message) = self.backlog.pop_front() {
-            return Ok(message);
-        }
-        loop {
-            let message = self.read().await?;
-            if message.get("method").is_none() {
-                continue;
-            }
-            if message.get("id").is_some_and(|id| !id.is_null()) {
-                self.decline(&message).await?;
-                continue;
-            }
-            return Ok(message);
         }
     }
 

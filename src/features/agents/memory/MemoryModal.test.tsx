@@ -15,7 +15,6 @@ vi.mock("./memory_v2_api", () => ({
   memoryV2API: {
     listSpacePublications: vi.fn().mockResolvedValue([]),
     listPrivateMemory: vi.fn().mockResolvedValue([]),
-    putEncryptedBlob: vi.fn(),
     createPrivateMemory: vi.fn(),
     deletePrivateMemory: vi.fn(),
     publishSpaceMemory: vi.fn(),

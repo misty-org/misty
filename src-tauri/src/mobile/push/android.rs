@@ -33,9 +33,9 @@ pub(super) fn remove_delivered(thread: &str) {
         if raw.is_null() {
             return Ok(());
         }
-        let context = jni_util::cleared(env, env.new_local_ref(&raw), "Context unavailable")?;
-        let service_name = jni_util::cleared(env, env.new_string("notification"), "String error")?;
-        let mgr = jni_util::cleared(
+        let context = crate::mobile::jni_util::cleared_after!(env, env.new_local_ref(&raw), "Context unavailable")?;
+        let service_name = crate::mobile::jni_util::cleared_after!(env, env.new_string("notification"), "String error")?;
+        let mgr = crate::mobile::jni_util::cleared_after!(
             env,
             env.call_method(
                 &context,
@@ -47,7 +47,7 @@ pub(super) fn remove_delivered(thread: &str) {
             "NotificationManager unavailable",
         )?;
         if !mgr.is_null() {
-            let jtag = jni_util::cleared(env, env.new_string(&tag), "Tag error")?;
+            let jtag = crate::mobile::jni_util::cleared_after!(env, env.new_string(&tag), "Tag error")?;
             let _ = env.call_method(
                 &mgr,
                 "cancel",

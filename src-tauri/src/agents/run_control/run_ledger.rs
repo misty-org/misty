@@ -15,8 +15,6 @@ pub(crate) use usage::{
 
 const KEPT_DAYS: i64 = 90;
 const KEPT_FILES: usize = 50;
-const MAX_ROWS: usize = 200;
-
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -33,15 +31,6 @@ fn store<R: Runtime>(app: &AppHandle<R>) -> Store {
 fn session_started() -> i64 {
     static AT: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     *AT.get_or_init(now_ms)
-}
-
-fn settle_cut_off(rows: &mut [LedgerRow], session_started: i64, going: impl Fn(&str) -> bool) {
-    for row in rows {
-        let open = matches!(row.state.as_str(), "running" | "needs-you");
-        if open && row.started_at < session_started && !going(&row.run_id) {
-            row.state = "canceled".to_owned();
-        }
-    }
 }
 
 fn store_if_ready<R: Runtime>(app: &AppHandle<R>) -> Option<Store> {
@@ -263,90 +252,6 @@ pub(super) fn note_event(app: &AppHandle, run_id: &str, event: &Value) {
     });
 }
 
-#[derive(Debug, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LedgerRow {
-    pub run_id: String,
-    pub conversation_id: String,
-    pub engine: String,
-    pub agent_id: String,
-    pub mode: String,
-    pub state: String,
-    pub started_at: i64,
-    pub updated_at: i64,
-    pub tools: i64,
-    pub files: Vec<String>,
-}
-
-pub(super) fn rows(
-    connection: &Connection,
-    account: &str,
-    chats: &[String],
-    limit: usize,
-) -> rusqlite::Result<Vec<LedgerRow>> {
-    if chats.is_empty() {
-        return Ok(Vec::new());
-    }
-    let marks = vec!["?"; chats.len()].join(",");
-    let sql = format!(
-        "SELECT run_id, conversation_id, engine, mode, state, started_at, updated_at, tools, files, agent_id
-         FROM agent_run_ledger WHERE account = ? AND conversation_id IN ({marks})
-         ORDER BY started_at DESC LIMIT ?"
-    );
-    let mut statement = connection.prepare(&sql)?;
-    let mut values: Vec<rusqlite::types::Value> = vec![account.to_owned().into()];
-    values.extend(chats.iter().map(|chat| chat.clone().into()));
-    values.push((limit.min(MAX_ROWS) as i64).into());
-    let rows = statement.query_map(rusqlite::params_from_iter(values), |row| {
-        let files: String = row.get(8)?;
-        Ok(LedgerRow {
-            run_id: row.get(0)?,
-            conversation_id: row.get(1)?,
-            engine: row.get(2)?,
-            mode: row.get(3)?,
-            state: row.get(4)?,
-            started_at: row.get(5)?,
-            updated_at: row.get(6)?,
-            tools: row.get(7)?,
-            files: serde_json::from_str(&files).unwrap_or_default(),
-            agent_id: row.get(9)?,
-        })
-    })?;
-    rows.collect()
-}
-
-#[tauri::command]
-pub async fn agent_run_timeline<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
-    conversation_ids: Vec<String>,
-    limit: Option<usize>,
-) -> Result<Vec<LedgerRow>, String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only a profile's window can read the timeline.".into());
-    }
-    let account = account_of_window(webview.label()).unwrap_or_default();
-    let store = store(&app);
-    let started = session_started();
-    let mut found = tokio::task::spawn_blocking(move || {
-        let connection = store.connect().map_err(|error| error.to_string())?;
-        rows(
-            &connection,
-            &account,
-            &conversation_ids,
-            limit.unwrap_or(30),
-        )
-        .map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())??;
-    settle_cut_off(&mut found, started, super::local_runs::is_going);
-    Ok(found)
-}
-
-#[cfg(test)]
-#[path = "run_ledger_tests.rs"]
-mod tests;
 
 #[cfg(test)]
 #[path = "run_ledger_command_tests.rs"]

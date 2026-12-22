@@ -104,23 +104,6 @@ pub fn add_project(store: &Store, account: &str, path: &str) -> Result<(), Strin
         .map_err(text)
 }
 
-pub fn remove_project(store: &Store, account: &str, path: &str) -> Result<bool, String> {
-    let connection = store.connect().map_err(text)?;
-    connection
-        .execute(
-            "DELETE FROM project_folders WHERE account = ?1 AND path = ?2",
-            [account, path],
-        )
-        .map_err(text)?;
-    connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM project_folders WHERE path = ?1)",
-            [path],
-            |row| row.get::<_, bool>(0),
-        )
-        .map_err(text)
-}
-
 pub fn forget_chat(store: &Store, account: &str, conversation: &str) -> Result<(), String> {
     let mut db = store.connect().map_err(text)?;
     let tx = db
@@ -153,38 +136,6 @@ pub fn session(
             |row| row.get::<_, String>(0),
         )
         .ok()
-}
-
-pub fn chat_session(store: &Store, account: &str, conversation: &str) -> Option<(String, String)> {
-    store
-        .connect()
-        .ok()?
-        .query_row(
-            "SELECT engine, session_id FROM engine_sessions
-             WHERE account = ?1 AND conversation_id = ?2
-             ORDER BY updated_at DESC LIMIT 1",
-            [account, conversation],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-        )
-        .ok()
-}
-
-pub fn keep_session(
-    store: &Store,
-    account: &str,
-    conversation: &str,
-    engine: &str,
-    folder: &str,
-    session: &str,
-) -> Result<(), String> {
-    write_session(
-        &store.connect().map_err(text)?,
-        account,
-        conversation,
-        engine,
-        folder,
-        session,
-    )
 }
 
 pub(super) fn keep_run_session(

@@ -132,12 +132,8 @@ fn outputs_arrive_once_in_order_and_keep_the_open_turn() {
 fn a_tool_token_the_host_kept_works_again_after_misty_restarts() {
     let token = "0123456789abcdef0123456789abcdef";
     crate::engines::mcp::adopt_token(token, "run-kept");
-    assert_eq!(
-        crate::engines::mcp::run_of(token).as_deref(),
-        Some("run-kept")
-    );
     assert!(crate::engines::mcp::tokens_of("run-kept").contains(&token.to_owned()));
     crate::engines::mcp::adopt_token("short", "run-kept");
-    assert!(crate::engines::mcp::run_of("short").is_none());
+    assert_eq!(crate::engines::mcp::tokens_of("run-kept"), [token]);
     crate::engines::mcp::forget("run-kept");
 }

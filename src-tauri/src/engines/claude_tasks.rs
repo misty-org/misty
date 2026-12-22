@@ -87,69 +87,9 @@ pub(super) fn record_task_update(value: &Value) {
     }
 }
 
-pub(crate) fn background_tasks(session: &str) -> Option<ListedTasks> {
-    BACKGROUND_TASKS.lock().ok()?.get(session).cloned()
-}
-
-pub(crate) fn forget_background_tasks(session: &str) {
-    if let Ok(mut map) = BACKGROUND_TASKS.lock() {
-        map.remove(session);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::engines::claude::note_frame;
+    
+    
 
-    #[test]
-    fn background_task_list_is_kept_per_session_with_its_status() {
-        let session = "tasks-test-session";
-        let changed = |tasks: Value| {
-            serde_json::json!({
-                "type": "system", "subtype": "background_tasks_changed",
-                "tasks": tasks, "uuid": "u-1", "session_id": session,
-            })
-        };
-        note_frame(&changed(serde_json::json!([
-            { "task_id": "b1a2c3d4e", "task_type": "local_bash", "description": "npm run dev" },
-            { "task_id": "a77", "run_id": "r-1", "task_type": "local_agent",
-              "subagent_type": "general-purpose", "description": "Review the diff" },
-            { "task_type": "local_bash", "description": "no id, skipped" },
-        ])));
-        note_frame(&serde_json::json!({
-            "type": "system", "subtype": "task_updated", "task_id": "a77",
-            "patch": { "status": "paused" }, "uuid": "u-2", "session_id": session,
-        }));
-        let listed = background_tasks(session).expect("the list is kept");
-        assert_eq!(
-            listed.tasks,
-            vec![
-                BackgroundTask {
-                    id: "b1a2c3d4e".into(),
-                    kind: "local_bash".into(),
-                    agent: None,
-                    description: "npm run dev".into(),
-                    status: "running".into(),
-                },
-                BackgroundTask {
-                    id: "a77".into(),
-                    kind: "local_agent".into(),
-                    agent: Some("general-purpose".into()),
-                    description: "Review the diff".into(),
-                    status: "paused".into(),
-                },
-            ]
-        );
-
-        note_frame(&changed(serde_json::json!([
-            { "task_id": "a77", "task_type": "local_agent", "description": "Review the diff" },
-        ])));
-        let listed = background_tasks(session).expect("one task is left");
-        assert_eq!(listed.tasks.len(), 1);
-        assert_eq!(listed.tasks[0].status, "paused");
-
-        note_frame(&changed(serde_json::json!([])));
-        assert!(background_tasks(session).is_none());
-    }
 }

@@ -14,7 +14,7 @@ use engine::turn_runner::Waker;
 use engine::RequestId;
 use futures_util::future::BoxFuture;
 use protocol::{
-    EngineInfo, HostError, HostEvent, ProcessExit, Reply, RunNote, RunState, ThreadRef,
+    EngineInfo, HostError, HostEvent, ProcessExit, Reply, RunNote, RunState,
 };
 use tokio::sync::{oneshot, watch};
 
@@ -49,11 +49,9 @@ struct SessionState {
 }
 
 struct Session {
-    headless: bool,
     key: String,
     run_id: String,
     account: String,
-    thread: Option<ThreadRef>,
     engine: String,
     folder: PathBuf,
     driver: OnceLock<Arc<dyn Driver>>,
@@ -76,15 +74,12 @@ impl Session {
             session: self.key.clone(),
             run_id: self.run_id.clone(),
             account: self.account.clone(),
-            thread: self.thread.clone(),
             engine: self.engine.clone(),
-            folder: (!self.headless).then(|| self.folder.clone()),
+            folder: Some(self.folder.clone()),
             open_turn: driver
                 .and_then(|driver| driver.open_turn())
                 .map(|turn| turn.as_str().to_owned()),
-            native_session: driver
-                .filter(|_| !self.headless)
-                .and_then(|driver| driver.native_session()),
+            native_session: driver.and_then(|driver| driver.native_session()),
             seq: state.seq,
             turn_from: state
                 .turn_from
@@ -112,7 +107,6 @@ pub(crate) struct OpenRequest {
     pub session: String,
     pub run_id: String,
     pub account: String,
-    pub thread: Option<ThreadRef>,
     pub spec: String,
     pub grants: Vec<(PathBuf, bool)>,
     pub wake: bool,
@@ -157,11 +151,9 @@ impl ProcessControl for HostControl {
 }
 
 struct HostSpawner {
-    headless: bool,
     processes: Arc<Processes>,
     run_id: String,
     account: String,
-    thread: Option<ThreadRef>,
     grants: Vec<(PathBuf, bool)>,
     next: Arc<AtomicU64>,
     runtime: tokio::runtime::Handle,
@@ -191,18 +183,12 @@ impl Spawner for HostSpawner {
     fn spawn(&self, spec: CommandSpec) -> BoxFuture<'static, std::io::Result<Spawned>> {
         let request = SpawnRequest {
             process: format!(
-                "{}{}.{}",
-                if self.headless {
-                    crate::space_runner::PROCESS_PREFIX
-                } else {
-                    "host."
-                },
+                "host.{}.{}",
                 self.next.fetch_add(1, Ordering::Relaxed),
                 self.run_id
             ),
             run_id: self.run_id.clone(),
             account: self.account.clone(),
-            thread: self.thread.clone(),
             spec: host_spec(&spec),
             stdin: protocol::StdinMode::Piped,
             grants: self.grants.clone(),
@@ -262,9 +248,7 @@ impl Gate for HostGate {
                 grant,
             };
             engines.to_owner(&session, event.clone());
-            if !session.headless && session.thread.is_none() {
-                engines.clients.broadcast_sinks(event);
-            }
+            engines.clients.broadcast_sinks(event);
         }
     }
 }
@@ -305,12 +289,6 @@ impl Engines {
             .ok_or_else(|| HostError::NotFound(format!("engine session {key}")))
     }
 
-    // The background runner owns its event sink for the whole lease. Reopening
-    // Desktop must not take it over or bypass server-authorized run controls.
-    pub(crate) fn owned_by_runner(&self, key: &str) -> bool {
-        self.get(key).is_ok_and(|session| session.headless)
-    }
-
     pub(crate) fn session_info(&self, key: &str) -> Option<EngineInfo> {
         lock(&self.map).get(key).map(|session| session.info())
     }
@@ -334,17 +312,14 @@ impl Engines {
         &self,
         account: &str,
         folder: PathBuf,
-        thread: Option<ThreadRef>,
-    ) {
+        ) {
         let key = folder.to_string_lossy().into_owned();
         lock(&self.map).insert(
             key.clone(),
             Arc::new(Session {
-                headless: false,
                 key,
                 run_id: "test".into(),
                 account: account.into(),
-                thread,
                 engine: "test".into(),
                 folder,
                 driver: OnceLock::new(),
@@ -360,7 +335,7 @@ impl Engines {
         lock(&self.map)
             .values()
             .filter(|session| {
-                !session.headless && session.thread.is_none() && session.account == account
+                session.account == account
             })
             .map(|session| session.folder.clone())
             .collect()
@@ -369,9 +344,6 @@ impl Engines {
     pub(crate) fn list(&self) -> Vec<EngineInfo> {
         lock(&self.map)
             .values()
-            // The desktop adopts orphaned engines on reconnect. Background
-            // sessions already have an owner and must stay out of that flow.
-            .filter(|session| !session.headless)
             .map(|session| session.info())
             .collect()
     }
@@ -400,9 +372,7 @@ impl Engines {
             ask: id,
             gate,
         };
-        if !session.headless && session.thread.is_none() {
-            self.clients.broadcast_sinks(gate_event.clone());
-        }
+        self.clients.broadcast_sinks(gate_event.clone());
         let sent = self.clients.send(owner, gate_event);
         if !sent {
             lock(&session.state).asks.remove(&id);
@@ -462,21 +432,14 @@ impl Engines {
                 state.idle,
             )
         };
-        // A background turn's transcript lives on the server. Internal
-        // provider events may contain a document or expanded history that
-        // does not belong in a local replay log.
-        if let Some(journal) = session.journal.as_ref().filter(|_| !session.headless) {
+        if let Some(journal) = session.journal.as_ref() {
             journal.append_output(seq, &raw, matches!(output, EngineOutput::ItemDelta(_)));
         }
         if let Some(waiting) = waiting_changed {
             let _ = self.runs.note(&session.run_id, RunNote::Waiting(waiting));
         }
         if let EngineOutput::SessionUpdated(record) = &output {
-            if let Some(native) = record
-                .native_session_id
-                .as_deref()
-                .filter(|_| !session.headless)
-            {
+            if let Some(native) = record.native_session_id.as_deref() {
                 if session
                     .journal
                     .as_ref()
@@ -493,9 +456,7 @@ impl Engines {
             seq,
             output: raw,
         };
-        if !session.headless && session.thread.is_none() {
-            self.clients.broadcast_sinks(output_event.clone());
-        }
+        self.clients.broadcast_sinks(output_event.clone());
         let delivered = owner.is_some_and(|owner| self.clients.send(owner, output_event));
         if let EngineOutput::Terminal(terminal) = &output {
             if !delivered {
@@ -578,14 +539,12 @@ impl Engines {
         let journal =
             self.runs
                 .journal()
-                .open(&request.run_id, &request.account, request.thread.clone());
+                .open(&request.run_id, &request.account);
         let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
         let session = Arc::new(Session {
-            headless: client >= crate::space_runner::VIRTUAL_CLIENT_BASE,
             key: request.session.clone(),
             run_id: request.run_id.clone(),
             account: request.account.clone(),
-            thread: request.thread.clone(),
             engine: spec.engine.id().to_owned(),
             folder: spec.folder.clone(),
             driver: OnceLock::new(),
@@ -617,12 +576,10 @@ impl Engines {
             &spec,
             Hooks {
                 spawner: Arc::new(HostSpawner {
-                    headless: session.headless,
                     processes: self.processes.clone(),
                     run_id: request.run_id.clone(),
                     account: request.account.clone(),
-                    thread: request.thread.clone(),
-                    grants: request.grants,
+                            grants: request.grants,
                     next: Arc::new(AtomicU64::new(1)),
                     runtime: self.runtime.clone(),
                 }),
@@ -760,9 +717,7 @@ impl Engines {
         let closed_event = HostEvent::EngineClosed {
             session: session.key.clone(),
         };
-        if !session.headless && session.thread.is_none() {
-            self.clients.broadcast_sinks(closed_event.clone());
-        }
+        self.clients.broadcast_sinks(closed_event.clone());
         if let Some(owner) = owner {
             self.clients.send(owner, closed_event);
         }

@@ -1,3 +1,4 @@
+
 use std::sync::Arc;
 
 use tauri::test::MockRuntime;
@@ -58,10 +59,6 @@ impl Fixture {
         self.app.get_webview("settings").unwrap()
     }
 
-    fn db(&self) -> storage::store::Store {
-        self.app.state::<MistyRuntime>().environment.store()
-    }
-
     fn folder(&self) -> String {
         self.folder.to_string_lossy().into_owned()
     }
@@ -75,32 +72,6 @@ fn a_space_key_is_trimmed_bounded_and_never_empty() {
     assert!(space_key("a\nb").is_err());
     assert!(space_key(&"x".repeat(201)).is_err());
     assert_eq!(space_key(&"x".repeat(200)).unwrap().len(), 200);
-}
-
-#[tokio::test]
-async fn only_a_profile_s_window_may_call_the_engine_commands() {
-    let fixture = Fixture::new();
-    let refused = "Only a profile's window can do this.";
-    assert!(person_window(&fixture.webview()).is_ok());
-    assert_eq!(person_window(&fixture.other()).unwrap_err(), refused);
-    let state = fixture.app.state::<MistyRuntime>();
-    assert_eq!(
-        engine_chat_clear(fixture.other(), state.clone(), "a".into(), "c".into())
-            .await
-            .unwrap_err(),
-        refused
-    );
-    assert_eq!(
-        engine_models(fixture.other(), "claude".into())
-            .await
-            .err()
-            .unwrap(),
-        refused
-    );
-    assert_eq!(
-        engine_settings_get(fixture.other()).await.err().unwrap(),
-        refused
-    );
 }
 
 #[tokio::test]
@@ -127,50 +98,6 @@ async fn commands_for_an_engine_with_no_adapter_are_refused() {
         .err()
         .unwrap(),
         refused
-    );
-}
-
-#[tokio::test]
-async fn a_thread_starts_with_a_copy_of_its_chats_folder_and_forks_natively_only_with_a_codex_session(
-) {
-    let fixture = Fixture::new();
-    let db = fixture.db();
-    let state = || fixture.app.state::<MistyRuntime>();
-    let start = |thread: &str| {
-        thread_folder(
-            fixture.webview(),
-            state(),
-            "acct".into(),
-            "chat".into(),
-            thread.into(),
-            1,
-        )
-    };
-    assert_eq!(
-        start("  ").await.err().unwrap(),
-        "A thread needs a conversation of its own."
-    );
-    assert!(start("chat").await.is_err());
-    assert!(!start("empty").await.unwrap().native, "no chat folder");
-    let empty = crate::engines::chat_folder::current(&db, "empty").unwrap();
-    assert!(empty.join("outputs").is_dir());
-    assert_eq!(std::fs::read_dir(empty.join("outputs")).unwrap().count(), 0);
-
-    let chat = crate::engines::chat_folder::working_folder(&db, "chat").unwrap();
-    std::fs::write(chat.join("outputs").join("notes.md"), "kept").unwrap();
-    assert!(!start("thread").await.unwrap().native, "no codex session");
-    let thread = crate::engines::chat_folder::current(&db, "thread").unwrap();
-    assert_ne!(thread, chat);
-    assert_eq!(
-        std::fs::read_to_string(thread.join("outputs").join("notes.md")).unwrap(),
-        "kept"
-    );
-    std::fs::write(chat.join("outputs").join("notes.md"), "changed").unwrap();
-    assert!(!start("thread").await.unwrap().native);
-    assert_eq!(
-        std::fs::read_to_string(thread.join("outputs").join("notes.md")).unwrap(),
-        "kept",
-        "a thread's folder is made once"
     );
 }
 

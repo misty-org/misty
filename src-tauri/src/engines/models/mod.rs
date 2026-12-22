@@ -134,13 +134,6 @@ impl EngineCatalog {
         }
     }
 
-    pub(super) fn unknown() -> Self {
-        Self {
-            authoritative: false,
-            ..Self::authoritative(Vec::new())
-        }
-    }
-
     fn with_details(mut self, details: std::collections::HashMap<String, ModelDetails>) -> Self {
         self.details = details;
         self

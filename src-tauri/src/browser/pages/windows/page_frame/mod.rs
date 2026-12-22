@@ -77,28 +77,6 @@ pub(in crate::browser) fn reapply(webview: &Webview) -> Result<(), String> {
     update(webview, true, |_| {})
 }
 
-pub(in crate::browser) fn set_corners(
-    webview: &Webview,
-    radii: [f64; 4],
-    color: Option<[u8; 3]>,
-) -> Result<(), String> {
-    let radii = radii.map(|radius| {
-        if radius.is_finite() {
-            radius.max(0.0)
-        } else {
-            0.0
-        }
-    });
-    change(webview, move |frame| {
-        frame.radii = radii;
-        frame.corner_color = color;
-    })
-}
-
-fn change(webview: &Webview, edit: impl FnOnce(&mut Frame) + Send + 'static) -> Result<(), String> {
-    update(webview, false, edit)
-}
-
 fn update(
     webview: &Webview,
     force: bool,

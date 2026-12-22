@@ -30,7 +30,6 @@ async function hold(payload: {
   workspaceFiles?: number;
   closing: boolean;
   runs?: number;
-  turns?: number;
   terminals?: number;
   unsure?: boolean;
 }) {
@@ -55,7 +54,7 @@ it("offers both choices even when idle and cancels without quitting", async () =
 });
 
 it("hides without interrupting work and dismisses the prompt for reopening", async () => {
-  await hold({ unsaved: 2, closing: false, runs: 2, turns: 1, terminals: 1 });
+  await hold({ unsaved: 2, closing: false, runs: 3, terminals: 1 });
   expect(screen.getByText("3 agents are working. 1 terminal is open.")).toBeTruthy();
   await choose("Hide Misty");
   expect(mocks.flush).not.toHaveBeenCalled();

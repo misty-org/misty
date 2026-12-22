@@ -123,20 +123,3 @@ fn two_servers_of_one_app_get_their_own_names() {
     );
 }
 
-#[tokio::test]
-#[ignore]
-async fn live_makers_take_a_keyless_sign_in() {
-    let http = crate::config::support::http_client().unwrap();
-    for url in [
-        "https://mcp.linear.app/mcp",
-        "https://mcp.notion.com/mcp",
-        "https://mcp.stripe.com",
-    ] {
-        let access = super::oauth::discover(&http, url).await;
-        println!("{url} -> {}", access.code());
-        assert_eq!(access.code(), "keyless", "{url}");
-    }
-    let github = super::oauth::discover(&http, "https://api.githubcopilot.com/mcp/").await;
-    println!("github -> {}", github.code());
-    assert_eq!(github.code(), "needs_app");
-}

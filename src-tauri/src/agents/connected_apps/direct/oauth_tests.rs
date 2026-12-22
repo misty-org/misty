@@ -93,21 +93,6 @@ async fn locked_server(challenge: String, metadata: Value, server: Value) -> Str
 }
 
 #[test]
-fn each_access_has_its_code() {
-    assert_eq!(Access::Open.code(), "open");
-    assert_eq!(Access::NeedsApp.code(), "needs_app");
-    assert_eq!(Access::Unreachable.code(), "unreachable");
-    let found = Discovered {
-        resource: String::new(),
-        authorization_endpoint: String::new(),
-        token_endpoint: String::new(),
-        registration_endpoint: String::new(),
-        scope: None,
-    };
-    assert_eq!(Access::Keyless(found).code(), "keyless");
-}
-
-#[test]
 fn the_first_message_asks_for_app_views() {
     let body = initialize_body();
     assert_eq!(body["method"], "initialize");

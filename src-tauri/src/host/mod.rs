@@ -3,7 +3,6 @@
 pub(crate) mod adopt;
 pub(crate) mod cloud_vm;
 pub(crate) mod commands;
-pub(crate) mod forwards;
 pub(crate) mod process;
 
 use std::collections::HashMap;
@@ -90,7 +89,6 @@ pub(crate) fn run_done(run_id: &str) {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Going {
     pub runs: u32,
-    pub turns: u32,
     pub terminals: u32,
     pub unsure: bool,
 }
@@ -104,8 +102,7 @@ pub(crate) fn going() -> Going {
     });
     match asked {
         Ok(Ok(Reply::Info(info))) => Going {
-            runs: (info.running + info.waiting).saturating_sub(info.turns),
-            turns: info.turns,
+            runs: info.running + info.waiting,
             terminals: info.terminals,
             unsure: false,
         },
@@ -475,41 +472,7 @@ fn notice(notice: Notice<'_>) {
             in_background(after_connect());
         }
         Notice::Lagged => crate::engines::hosted::reattach_all(),
-        Notice::Event(HostEvent::RealtimeChanged { connection_id }) => emit(
-            "misty://host-realtime",
-            serde_json::json!({ "connectionId": connection_id }),
-        ),
-        Notice::Event(HostEvent::RealtimeMessage { text }) => {
-            if let Ok(frame) = serde_json::from_str::<serde_json::Value>(text) {
-                emit("misty://host-realtime-message", frame);
-            }
-        }
-        Notice::Event(HostEvent::AgentPrompt {
-            run_id,
-            thread,
-            text,
-            ..
-        }) => {
-            let (run_id, space, channel, text) = (
-                run_id.clone(),
-                thread.space.clone(),
-                thread.channel.clone(),
-                text.clone(),
-            );
-            in_background(async move {
-                if let Err(error) =
-                    crate::engines::agent_mailbox::prompt_note(&run_id, &space, &channel, &text)
-                        .await
-                {
-                    eprintln!("An agent's note to another agent wasn't sent: {error}");
-                }
-            });
-        }
         Notice::Event(HostEvent::RunsChanged { .. }) => try_hand_off_later(),
-        Notice::Event(HostEvent::LeaseLost { thread }) => emit(
-            "misty://host-lease-lost",
-            serde_json::json!({ "spaceId": thread.space, "channelId": thread.channel, "threadId": thread.thread }),
-        ),
         _ => {}
     }
 }
@@ -542,11 +505,6 @@ async fn after_connect() {
     if let Err(error) = provide_session(&hub, &api_base, &account).await {
         eprintln!("Misty's agents host has no session of its own yet: {error}");
     }
-    let _ = hub
-        .request(ClientMessage::LeasesKept {
-            threads: commands::held_threads(),
-        })
-        .await;
     adopt::adopt_tokens(&hub).await;
     announce_mcp(&hub).await;
     adopt::after_connect(&hub, &account).await;
@@ -581,7 +539,7 @@ async fn hand_off_later() {
     let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await else {
         return;
     };
-    if info.leases + info.shell_jobs > 0 {
+    if info.shell_jobs > 0 {
         return;
     }
     let Ok(program) = crate::app::workers::program() else {
@@ -799,7 +757,7 @@ fn first_handoff_to(pid: u32) -> bool {
 async fn hand_off(paths: &SessionPaths, client: HostClient) -> Option<HostClient> {
     let old = client.welcome().pid;
     if let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await {
-        if info.leases + info.shell_jobs > 0 {
+        if info.shell_jobs > 0 {
             handoff_wanted().store(true, std::sync::atomic::Ordering::SeqCst);
             return Some(client);
         }

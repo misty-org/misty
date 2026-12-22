@@ -699,18 +699,6 @@ pub async fn voice_dictation_download_model(
     })
 }
 
-pub fn close_dictation_window(label: &str) {
-    let Ok(mut guard) = session_lock().lock() else {
-        return;
-    };
-    stream::revoke_pending(label, None);
-    if guard.as_ref().is_some_and(|session| session.owner == label) {
-        if let Some(session) = guard.take() {
-            drop(session.capture);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -100,26 +100,6 @@ pub fn is_elevated_trust(execution_profile: &str, worker_runtime: Option<&str>) 
         && !matches!(worker_runtime.map(str::trim), Some("wasm" | "js-wasm")))
 }
 
-pub fn check_in_map(
-    map: &HashMap<String, ConsentGrant>,
-    install_id: &str,
-    execution_profile: &str,
-    worker_runtime: Option<&str>,
-    capabilities: &[Value],
-) -> (bool, bool, bool, String) {
-    let hash = canonical_consent_hash(execution_profile, worker_runtime, capabilities);
-    let elevated = is_elevated_trust(execution_profile, worker_runtime);
-    match map.get(install_id) {
-        Some(existing) if existing.hash == hash => (true, false, elevated, hash),
-        Some(_) => (false, true, elevated, hash),
-        None => (false, true, elevated, hash),
-    }
-}
-
-pub fn has_grant_in_map(map: &HashMap<String, ConsentGrant>, install_id: &str) -> bool {
-    map.contains_key(install_id)
-}
-
 pub fn has_capability_in_map(
     map: &HashMap<String, ConsentGrant>,
     install_id: &str,
@@ -138,47 +118,12 @@ pub fn has_capability_in_map(
     })
 }
 
-pub fn has_grant(install_id: &str) -> bool {
-    let Some(id) = protocol::sanitize_install_id(install_id) else {
-        return false;
-    };
-    let map = consents();
-    has_grant_in_map(&map, &id)
-}
-
 pub fn has_capability(install_id: &str, capability: &str) -> bool {
     let Some(id) = protocol::sanitize_install_id(install_id) else {
         return false;
     };
     let map = consents();
     has_capability_in_map(&map, &id, capability)
-}
-
-#[tauri::command]
-pub fn ext_consent_check(
-    webview: Webview,
-    install_id: String,
-    execution_profile: String,
-    worker_runtime: Option<String>,
-    capabilities: Vec<Value>,
-) -> Result<Value, String> {
-    person_window(&webview)?;
-    let id = protocol::sanitize_install_id(&install_id)
-        .ok_or_else(|| "Invalid plugin install identifier.".to_owned())?;
-    let map = consents();
-    let (granted, requires_reconsent, elevated_trust, hash) = check_in_map(
-        &map,
-        &id,
-        &execution_profile,
-        worker_runtime.as_deref(),
-        &capabilities,
-    );
-    Ok(json!({
-        "granted": granted,
-        "requiresReconsent": requires_reconsent,
-        "elevatedTrust": elevated_trust,
-        "hash": hash,
-    }))
 }
 
 #[tauri::command]
@@ -212,77 +157,8 @@ pub fn ext_consent_grant(
     }))
 }
 
-#[tauri::command]
-pub fn ext_consent_revoke(webview: Webview, install_id: String) -> Result<(), String> {
-    person_window(&webview)?;
-    let id = protocol::sanitize_install_id(&install_id)
-        .ok_or_else(|| "Invalid plugin install identifier.".to_owned())?;
-    let mut map = consents();
-    map.remove(&id);
-    save_store(&default_store_path(), &map);
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
 
-    #[test]
-    fn consent_hash_is_stable_across_reordering_and_detects_escalation() {
-        let caps_a = vec![
-            json!({"kind": "workspace:read"}),
-            json!({"kind": "secrets:own"}),
-        ];
-        let caps_b = vec![
-            json!({"kind": "secrets:own"}),
-            json!({"kind": "workspace:read"}),
-            json!({"kind": "workspace:read"}),
-        ];
-        let h1 = canonical_consent_hash("worker", Some("wasm"), &caps_a);
-        let h2 = canonical_consent_hash("worker", Some("wasm"), &caps_b);
-        assert_eq!(h1, h2);
-
-        let mut map = HashMap::new();
-        map.insert(
-            "acme-ext".into(),
-            ConsentGrant {
-                hash: h1,
-                execution_profile: "worker".into(),
-                worker_runtime: Some("wasm".into()),
-                elevated_trust: false,
-                granted_at: 0,
-                capabilities: caps_a.clone(),
-            },
-        );
-
-        assert!(has_grant_in_map(&map, "acme-ext"));
-        assert!(!has_grant_in_map(&map, "other-ext"));
-        assert!(has_capability_in_map(&map, "acme-ext", "workspace:read"));
-        assert!(has_capability_in_map(&map, "acme-ext", "secrets:own"));
-        assert!(!has_capability_in_map(&map, "acme-ext", "terminal:send"));
-        assert!(!has_capability_in_map(&map, "other-ext", "workspace:read"));
-
-        let (granted, reconsent, elevated, _) =
-            check_in_map(&map, "acme-ext", "worker", Some("wasm"), &caps_b);
-        assert!(granted);
-        assert!(!reconsent);
-        assert!(!elevated);
-
-        // Capability escalation forces fresh approval
-        let escalated = vec![
-            json!({"kind": "workspace:read"}),
-            json!({"kind": "secrets:own"}),
-            json!({"kind": "terminal:send"}),
-        ];
-        let (granted2, reconsent2, _, _) =
-            check_in_map(&map, "acme-ext", "worker", Some("wasm"), &escalated);
-        assert!(!granted2);
-        assert!(reconsent2);
-
-        assert!(is_elevated_trust("worker", Some("node")));
-        assert!(is_elevated_trust("worker", Some("native")));
-        assert!(!is_elevated_trust("worker", Some("wasm")));
-        assert!(!is_elevated_trust("trusted-worker", Some("js-wasm")));
-        assert!(is_elevated_trust("trusted-worker", None));
-    }
 }

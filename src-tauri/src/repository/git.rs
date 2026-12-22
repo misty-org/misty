@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 pub(crate) const NO_GIT: &str = "Git isn't installed on this device.";
 pub(crate) const QUICK: Duration = Duration::from_secs(30);
-pub(crate) const FETCH: Duration = Duration::from_secs(10 * 60);
 pub(crate) const CLONE: Duration = Duration::from_secs(60 * 60);
 
 #[cfg(windows)]
@@ -200,13 +199,6 @@ impl Git {
 
     pub(crate) fn in_dir(&self, dir: &Path) -> Run<'_> {
         self.run_at(Place::Dir(dir.to_path_buf()))
-    }
-
-    pub(crate) fn in_worktree(&self, admin: &Path, folder: &Path) -> Run<'_> {
-        self.run_at(Place::Worktree {
-            admin: admin.to_path_buf(),
-            folder: folder.to_path_buf(),
-        })
     }
 
     fn run_at(&self, place: Place) -> Run<'_> {

@@ -1,46 +1,6 @@
 use super::*;
 
 #[tokio::test]
-async fn adopting_moves_chats_and_leaves_approvals_behind() {
-    let directory = tempfile::tempdir().unwrap();
-    let store = Store::at(directory.path().join("misty.db"));
-    let service = AgentChatsService::new(store.clone());
-    let put = |account: &str, kind: &str, id: &str, document: &str| {
-        service.put(account.into(), kind.into(), id.into(), document.into())
-    };
-    assert_eq!(
-        service.adoptable("local".into(), "a".into()).await.unwrap(),
-        0
-    );
-    put("local", "conversation", "c1", "{}").await.unwrap();
-    put("local", "agent", "sitegrant_x", "{}").await.unwrap();
-    put("local", "agent", "personal_misty", "{}").await.unwrap();
-    assert_eq!(
-        service.adoptable("local".into(), "a".into()).await.unwrap(),
-        1
-    );
-    service.adopt("local".into(), "a".into()).await.unwrap();
-    assert_eq!(
-        service.adoptable("local".into(), "a".into()).await.unwrap(),
-        0
-    );
-    let kept = |account: &str| -> Vec<String> {
-        let connection = store.connect().unwrap();
-        let mut statement = connection
-            .prepare("SELECT id FROM agent_chats WHERE account = ?1 AND kind = 'agent' ORDER BY id")
-            .unwrap();
-        let ids = statement
-            .query_map([account], |row| row.get::<_, String>(0))
-            .unwrap()
-            .flatten()
-            .collect();
-        ids
-    };
-    assert_eq!(kept("a"), ["personal_misty"]);
-    assert_eq!(kept("local"), ["sitegrant_x"]);
-}
-
-#[tokio::test]
 async fn chats_stay_per_account_and_kind() {
     let directory = tempfile::tempdir().unwrap();
     let service = AgentChatsService::new(Store::at(directory.path().join("misty.db")));
@@ -85,30 +45,6 @@ async fn chats_stay_per_account_and_kind() {
             .len(),
         1
     );
-}
-
-#[tokio::test]
-async fn signing_in_brings_signed_out_chats_along_and_keeps_the_accounts_own() {
-    let directory = tempfile::tempdir().unwrap();
-    let service = AgentChatsService::new(Store::at(directory.path().join("misty.db")));
-    let put = |account: &str, id: &str, text: &str| {
-        service.put(
-            account.into(),
-            "conversation".into(),
-            id.into(),
-            format!("{{\"t\":\"{text}\"}}"),
-        )
-    };
-    put("local", "a", "signed out").await.unwrap();
-    put("local", "b", "signed out").await.unwrap();
-    put("me", "b", "the account's").await.unwrap();
-    assert_eq!(service.adopt("local".into(), "me".into()).await.unwrap(), 1);
-    let mine = service
-        .list("me".into(), "conversation".into())
-        .await
-        .unwrap();
-    assert_eq!(mine.len(), 2);
-    assert!(mine.iter().any(|row| row.contains("the account's")));
 }
 
 #[tokio::test]

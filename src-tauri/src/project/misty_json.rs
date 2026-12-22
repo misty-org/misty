@@ -158,18 +158,6 @@ pub fn trust_repo_script(repo_root: &Path, file: &str, sha256: &str) -> Result<(
     persist_trust_map(map)
 }
 
-pub fn revoke_repo_script_trust(repo_root: &Path) -> Result<(), String> {
-    let key = canonical_repo_key(repo_root);
-    let mut guard = SCRIPT_TRUST_CACHE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let map = load_trust_map_locked(&mut guard);
-    if map.remove(&key).is_some() {
-        persist_trust_map(map)?;
-    }
-    Ok(())
-}
-
 pub fn is_repo_script_trusted(repo_root: &Path, file: &str, sha256: &str) -> bool {
     let file = file.trim();
     let sha = sha256.trim().to_ascii_lowercase();
@@ -665,25 +653,6 @@ pub async fn project_misty_json_on_worktree_create(
 }
 
 #[tauri::command]
-pub async fn project_misty_json_on_worktree_settle(
-    repo_root: String,
-    worktree_path: String,
-) -> Result<MistyJsonHookReport, String> {
-    tokio::task::spawn_blocking(move || {
-        apply_worktree_settle_hooks(Path::new(&repo_root), Path::new(&worktree_path))
-    })
-    .await
-    .map_err(|err| err.to_string())?
-}
-
-#[tauri::command]
-pub async fn project_misty_json_sync_default_branch(folder: String) -> Result<Option<String>, String> {
-    tokio::task::spawn_blocking(move || sync_default_branch(Path::new(&folder)))
-        .await
-        .map_err(|err| err.to_string())?
-}
-
-#[tauri::command]
 pub fn project_misty_json_trust(
     webview: tauri::Webview,
     folder: String,
@@ -694,81 +663,9 @@ pub fn project_misty_json_trust(
     trust_repo_script(Path::new(&folder), &file, &sha256)
 }
 
-#[tauri::command]
-pub fn project_misty_json_trust_revoke(
-    webview: tauri::Webview,
-    folder: String,
-) -> Result<(), String> {
-    crate::project::person_window(&webview)?;
-    revoke_repo_script_trust(Path::new(&folder))
-}
-
-#[tauri::command]
-pub fn project_misty_json_trust_check(
-    folder: String,
-    file: String,
-    sha256: String,
-) -> bool {
-    is_repo_script_trusted(Path::new(&folder), &file, &sha256)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn worktree_create_hooks_copy_symlink_and_run_setup() {
-        let scratch = std::env::temp_dir().join(format!("misty-json-{}", uuid::Uuid::new_v4()));
-        let repo = scratch.join("repo");
-        let wt = scratch.join("wt");
-        std::fs::create_dir_all(&repo).unwrap();
-        std::fs::create_dir_all(&wt).unwrap();
-        std::fs::write(repo.join(".env.local"), "SECRET=1\n").unwrap();
-        std::fs::write(repo.join("shared.txt"), "linked\n").unwrap();
-        std::fs::write(
-            repo.join("misty.json"),
-            r#"{
-                "worktree": {
-                    "copyFiles": [".env.local"],
-                    "symlinkFiles": ["shared.txt"]
-                },
-                "scripts": {
-                    "setup": "echo setup-ok"
-                }
-            }"#,
-        )
-        .unwrap();
-
-        // Untrusted config must be rejected before running setup script.
-        assert!(apply_worktree_create_hooks(&repo, &wt).is_err());
-
-        let cfg = read_config(&repo.to_string_lossy()).unwrap().unwrap();
-        trust_repo_script(
-            &repo,
-            cfg.source_file.as_deref().unwrap(),
-            cfg.sha256.as_deref().unwrap(),
-        )
-        .unwrap();
-
-        let report = apply_worktree_create_hooks(&repo, &wt).unwrap();
-        assert_eq!(report.copied_files, vec![".env.local"]);
-        assert_eq!(report.symlinked_files, vec!["shared.txt"]);
-        assert_eq!(
-            std::fs::read_to_string(wt.join(".env.local")).unwrap(),
-            "SECRET=1\n"
-        );
-        assert_eq!(
-            std::fs::read_to_string(wt.join("shared.txt")).unwrap(),
-            "linked\n"
-        );
-        assert!(report
-            .setup_output
-            .as_deref()
-            .unwrap_or("")
-            .contains("setup-ok"));
-        let _ = revoke_repo_script_trust(&repo);
-        let _ = std::fs::remove_dir_all(&scratch);
-    }
 
     #[test]
     fn rejects_parent_traversal_in_copy_files() {

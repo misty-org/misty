@@ -5,7 +5,7 @@
 
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use sha2::Digest;
 use storage::event_sink::{self, NewDomainEvent};
 use storage::store::Store;
 use tauri::State;
@@ -66,106 +66,6 @@ pub struct HydratedThreadContext {
     pub uncompacted_turns: Vec<ThreadTurnRecord>,
     pub latest_turn_seq: i64,
     pub prompt_block: String,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum CompactionTrigger {
-    None,
-    SoftBackground,
-    HardSynchronous,
-}
-
-pub fn assess_budget(used_tokens: u64, window_tokens: u64) -> CompactionTrigger {
-    if window_tokens == 0 {
-        return CompactionTrigger::None;
-    }
-    let pct = (used_tokens.saturating_mul(100)) / window_tokens;
-    if pct >= 85 {
-        CompactionTrigger::HardSynchronous
-    } else if pct >= 70 {
-        CompactionTrigger::SoftBackground
-    } else {
-        CompactionTrigger::None
-    }
-}
-
-pub fn checkpoint_digest(
-    session_id: &str,
-    version: i64,
-    from_turn_seq: i64,
-    to_turn_seq: i64,
-    summary_markdown: &str,
-) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(session_id.as_bytes());
-    hasher.update(b":");
-    hasher.update(version.to_string().as_bytes());
-    hasher.update(b":");
-    hasher.update(from_turn_seq.to_string().as_bytes());
-    hasher.update(b"..");
-    hasher.update(to_turn_seq.to_string().as_bytes());
-    hasher.update(b":");
-    hasher.update(summary_markdown.as_bytes());
-    hex::encode(hasher.finalize())
-}
-
-/// Deterministic local fallback summary builder when a provider emits `summary: None`.
-pub fn build_fallback_checkpoint_markdown(
-    previous_summary: Option<&str>,
-    turns: &[ThreadTurnRecord],
-) -> String {
-    let mut out = String::new();
-    if let Some(prev) = previous_summary.map(str::trim).filter(|s| !s.is_empty()) {
-        out.push_str("## Prior Checkpoint\n");
-        out.push_str(prev);
-        out.push_str("\n\n");
-    }
-    out.push_str("## Compacted Turns\n");
-    let mut files = std::collections::BTreeSet::new();
-    let mut tasks = std::collections::BTreeSet::new();
-    for turn in turns {
-        let prompt_line = turn
-            .user_prompt
-            .lines()
-            .next()
-            .unwrap_or("")
-            .chars()
-            .take(180)
-            .collect::<String>();
-        let reply_line = turn
-            .assistant_reply
-            .lines()
-            .next()
-            .unwrap_or("")
-            .chars()
-            .take(180)
-            .collect::<String>();
-        out.push_str(&format!("- Turn {}: User: {}", turn.turn_seq, prompt_line));
-        if !reply_line.is_empty() {
-            out.push_str(&format!(" | Agent: {}", reply_line));
-        }
-        out.push('\n');
-        for f in &turn.touched_files {
-            files.insert(f.clone());
-        }
-        for t in &turn.task_refs {
-            tasks.insert(t.clone());
-        }
-    }
-    if !files.is_empty() {
-        out.push_str("\n## Touched Files\n");
-        for f in files {
-            out.push_str(&format!("- {f}\n"));
-        }
-    }
-    if !tasks.is_empty() {
-        out.push_str("\n## Linked Tasks\n");
-        for t in tasks {
-            out.push_str(&format!("- {t}\n"));
-        }
-    }
-    out
 }
 
 fn now_ms() -> i64 {
@@ -231,60 +131,6 @@ pub fn record_turn(
     })
     .map_err(|e| e.to_string())?;
     Ok(receipt.result_seq)
-}
-
-pub fn commit_checkpoint(
-    store: &Store,
-    account: &str,
-    command_id: &str,
-    mut cp: ContextCheckpointRecord,
-) -> Result<ContextCheckpointRecord, String> {
-    if cp.from_turn_seq < 1 || cp.to_turn_seq < cp.from_turn_seq {
-        return Err("Invalid checkpoint turn range.".into());
-    }
-    let mut conn = store.connect().map_err(|e| e.to_string())?;
-    let ts = if cp.created_at > 0 { cp.created_at } else { now_ms() };
-    cp.created_at = ts;
-    cp.sha256 = checkpoint_digest(
-        &cp.session_id,
-        cp.version,
-        cp.from_turn_seq,
-        cp.to_turn_seq,
-        &cp.summary_markdown,
-    );
-    let payload = serde_json::to_string(&cp).map_err(|e| e.to_string())?;
-    let ev = NewDomainEvent {
-        aggregate_kind: "thread_context".into(),
-        aggregate_id: cp.session_id.clone(),
-        event_kind: "ContextCheckpointCommitted".into(),
-        payload_json: payload,
-    };
-    event_sink::commit(&mut conn, command_id, account, &[ev], &[], "{}", |tx, _| {
-        tx.execute(
-            "INSERT INTO context_checkpoints (
-                checkpoint_id, session_id, version, parent_checkpoint_id,
-                from_turn_seq, to_turn_seq, sha256, source, summary_markdown,
-                structured_json, created_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-             ON CONFLICT(checkpoint_id) DO NOTHING",
-            params![
-                cp.checkpoint_id,
-                cp.session_id,
-                cp.version,
-                cp.parent_checkpoint_id,
-                cp.from_turn_seq,
-                cp.to_turn_seq,
-                cp.sha256,
-                cp.source,
-                cp.summary_markdown,
-                cp.structured_json,
-                cp.created_at,
-            ],
-        )?;
-        Ok(())
-    })
-    .map_err(|e| e.to_string())?;
-    Ok(cp)
 }
 
 /// Assembles `Latest ContextCheckpoint(1..N) + Verbatim Uncompacted Tail(N+1..M)`
@@ -408,18 +254,6 @@ pub fn context_record_turn(
 }
 
 #[tauri::command]
-pub fn context_commit_checkpoint(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    account: String,
-    command_id: String,
-    checkpoint: ContextCheckpointRecord,
-) -> Result<ContextCheckpointRecord, String> {
-    person_window(&webview)?;
-    commit_checkpoint(&state.environment.store(), &account, &command_id, checkpoint)
-}
-
-#[tauri::command]
 pub fn context_hydrate(
     state: State<'_, MistyRuntime>,
     session_id: String,
@@ -430,87 +264,6 @@ pub fn context_hydrate(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
 
-    #[test]
-    fn hydrates_checkpoint_plus_uncompacted_tail_without_duplicating_covered_turns() {
-        let dir = std::env::temp_dir().join(format!("misty-ctx-{}", uuid::Uuid::new_v4()));
-        let store = Store::at(dir.join("misty.db"));
-
-        for i in 1..=4 {
-            record_turn(
-                &store,
-                "acc_1",
-                &format!("cmd_t{i}"),
-                &ThreadTurnRecord {
-                    session_id: "sess_1".into(),
-                    turn_seq: i,
-                    user_prompt: format!("prompt {i}"),
-                    assistant_reply: format!("reply {i}"),
-                    tool_summaries: vec![],
-                    touched_files: vec![format!("src/file_{i}.rs")],
-                    diff_stat: String::new(),
-                    attachment_refs: vec![],
-                    task_refs: vec!["MISTY-42".into()],
-                    input_tokens: 100,
-                    output_tokens: 50,
-                    created_at: i * 1000,
-                },
-            )
-            .unwrap();
-        }
-
-        let summary = build_fallback_checkpoint_markdown(
-            None,
-            &[ThreadTurnRecord {
-                session_id: "sess_1".into(),
-                turn_seq: 1,
-                user_prompt: "prompt 1".into(),
-                assistant_reply: "reply 1".into(),
-                tool_summaries: vec![],
-                touched_files: vec!["src/file_1.rs".into()],
-                diff_stat: String::new(),
-                attachment_refs: vec![],
-                task_refs: vec!["MISTY-42".into()],
-                input_tokens: 100,
-                output_tokens: 50,
-                created_at: 1000,
-            }],
-        );
-        let cp = commit_checkpoint(
-            &store,
-            "acc_1",
-            "cmd_cp1",
-            ContextCheckpointRecord {
-                checkpoint_id: "cp_1".into(),
-                session_id: "sess_1".into(),
-                version: 1,
-                parent_checkpoint_id: None,
-                from_turn_seq: 1,
-                to_turn_seq: 2,
-                sha256: String::new(),
-                source: "misty_summarizer".into(),
-                summary_markdown: summary,
-                structured_json: "{}".into(),
-                created_at: 0,
-            },
-        )
-        .unwrap();
-        assert_eq!(cp.sha256.len(), 64);
-
-        let hydrated = hydrate_context(&store, "sess_1", 120_000).unwrap();
-        assert_eq!(hydrated.latest_turn_seq, 4);
-        assert_eq!(hydrated.uncompacted_turns.len(), 2);
-        assert_eq!(hydrated.uncompacted_turns[0].turn_seq, 3);
-        assert_eq!(hydrated.uncompacted_turns[1].turn_seq, 4);
-        assert!(hydrated.prompt_block.contains("turns 1–2"));
-        assert!(hydrated.prompt_block.contains("prompt 3"));
-        assert!(!hydrated.prompt_block.contains("The person: prompt 2"));
-
-        assert_eq!(assess_budget(60_000, 100_000), CompactionTrigger::None);
-        assert_eq!(assess_budget(75_000, 100_000), CompactionTrigger::SoftBackground);
-        assert_eq!(assess_budget(90_000, 100_000), CompactionTrigger::HardSynchronous);
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 }

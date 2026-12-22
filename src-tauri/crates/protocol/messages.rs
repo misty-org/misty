@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 // v2 uses positional bincode frames. Sending an unknown request closes the
 // *shared* connection, including unrelated agent sessions. Negotiate optional
@@ -213,13 +213,6 @@ pub enum ClientKind {
     Bridge,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ThreadRef {
-    pub space: String,
-    pub channel: String,
-    pub thread: String,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommandSpec {
     pub program: String,
@@ -292,7 +285,6 @@ pub struct RunInfo {
     pub engine: Option<String>,
     pub agent: Option<String>,
     pub session_id: Option<String>,
-    pub thread: Option<ThreadRef>,
     pub request: Option<String>,
     pub processes: Vec<String>,
     pub exit: Option<ProcessExit>,
@@ -438,7 +430,6 @@ pub enum ClientMessage {
         process: String,
         run_id: String,
         account: String,
-        thread: Option<ThreadRef>,
         spec: CommandSpec,
         stdin: StdinMode,
         grants: Vec<(PathBuf, bool)>,
@@ -466,14 +457,6 @@ pub enum ClientMessage {
     RunForget {
         run_id: String,
     },
-    RealtimeConnectionId,
-    LeaseHold {
-        thread: ThreadRef,
-        run_id: String,
-    },
-    LeaseRelease {
-        thread: ThreadRef,
-    },
     Worktree(WorktreeRequest),
     GitInfo {
         path: PathBuf,
@@ -485,27 +468,22 @@ pub enum ClientMessage {
         sound: Option<Sound>,
     },
     Settings(HostSettingsPatch),
-    Handoff {
-        import_exe: Option<PathBuf>,
-    },
     Stop {
         runs: StopRuns,
     },
     EndRuns,
-    LeasesKept {
-        threads: Vec<String>,
-    },
     ShellCancel {
         job: String,
+    },
+    // Always number 28, so a new app can still ask an older host to hand over.
+    Handoff {
+        import_exe: Option<PathBuf>,
     },
     ProcessForget {
         process: String,
     },
     RunList,
     HostSession(HostSessionRequest),
-    RealtimeSend {
-        text: String,
-    },
     McpPort {
         upstream: Option<u16>,
     },
@@ -520,7 +498,6 @@ pub enum ClientMessage {
         session: String,
         run_id: String,
         account: String,
-        thread: Option<ThreadRef>,
         spec: String,
         grants: Vec<(PathBuf, bool)>,
         wake: bool,
@@ -571,11 +548,6 @@ pub enum ClientMessage {
     RemoteControlTrust {
         device_id: String,
         jkt: String,
-    },
-    TurnStore {
-        thread: ThreadRef,
-        turn_id: Option<String>,
-        body_json: String,
     },
     PluginList,
     PluginToggle {
@@ -720,9 +692,6 @@ impl ClientMessage {
             Self::ProcessList => "process.list",
             Self::RunNote { .. } => "run.note",
             Self::RunForget { .. } => "run.forget",
-            Self::RealtimeConnectionId => "realtime.connection_id",
-            Self::LeaseHold { .. } => "lease.hold",
-            Self::LeaseRelease { .. } => "lease.release",
             Self::Worktree(_) => "worktree",
             Self::GitInfo { .. } => "git.info",
             Self::Notify { .. } => "notify",
@@ -730,13 +699,10 @@ impl ClientMessage {
             Self::Handoff { .. } => "handoff",
             Self::Stop { .. } => "stop",
             Self::EndRuns => "runs.end",
-            Self::LeasesKept { .. } => "lease.kept",
             Self::ShellCancel { .. } => "shell.cancel",
             Self::ProcessForget { .. } => "process.forget",
             Self::RunList => "run.list",
             Self::HostSession(_) => "host.session",
-            Self::RealtimeSend { .. } => "realtime.send",
-            Self::TurnStore { .. } => "turn.store",
             Self::McpPort { .. } => "mcp.port",
             Self::McpData { .. } => "mcp.data",
             Self::McpClose { .. } => "mcp.close",
@@ -819,8 +785,6 @@ pub struct HostInfo {
     pub terminals: u32,
     pub running: u32,
     pub waiting: u32,
-    pub turns: u32,
-    pub leases: u32,
     pub shell_jobs: u32,
 }
 
@@ -831,7 +795,6 @@ pub enum Reply {
     Info(HostInfo),
     Done,
     Stopping { runs: StopRuns },
-    ConnectionId(Option<String>),
     Terminal(TerminalInfo),
     Terminals(Vec<TerminalInfo>),
     Shell(ShellResult),
@@ -948,7 +911,6 @@ pub struct EngineInfo {
     pub session: String,
     pub run_id: String,
     pub account: String,
-    pub thread: Option<ThreadRef>,
     pub engine: String,
     pub folder: Option<PathBuf>,
     pub open_turn: Option<String>,
@@ -1076,15 +1038,9 @@ pub enum HostEvent {
     RunInterrupted {
         run_id: String,
     },
-    LeaseLost {
-        thread: ThreadRef,
-    },
     HostStopping {
         reason: String,
         handoff: bool,
-    },
-    RealtimeChanged {
-        connection_id: Option<String>,
     },
     McpOpen {
         conn: u64,
@@ -1096,16 +1052,7 @@ pub enum HostEvent {
     McpClosed {
         conn: u64,
     },
-    RealtimeMessage {
-        text: String,
-    },
     Lagged,
-    AgentPrompt {
-        run_id: String,
-        agent: Option<String>,
-        thread: ThreadRef,
-        text: String,
-    },
     EngineOutput {
         session: String,
         seq: u64,

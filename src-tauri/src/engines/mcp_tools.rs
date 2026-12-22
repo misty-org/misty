@@ -276,44 +276,6 @@ pub(super) fn is_gateway(name: &str) -> bool {
     name == MISTY_TOOLS || name == MISTY_CALL
 }
 
-pub(super) fn gateway_tools() -> Vec<Value> {
-    let areas: Vec<&str> = AREAS.iter().map(|(area, _, _)| *area).collect();
-    let about: Vec<String> = AREAS
-        .iter()
-        .map(|(area, _, what)| format!("{area} ({what})"))
-        .collect();
-    vec![
-        json!({
-            "name": MISTY_TOOLS,
-            "description": format!(
-                "List one area of Misty's tools, each with its input schema: {}. Call one with misty_call.",
-                about.join(", ")
-            ),
-            "inputSchema": {
-                "type": "object",
-                "properties": { "area": { "type": "string", "enum": areas } },
-                "required": ["area"],
-                "additionalProperties": false
-            },
-            "annotations": { "readOnlyHint": true }
-        }),
-        json!({
-            "name": MISTY_CALL,
-            "description": "Call one of Misty's tools listed by misty_tools, with input matching its input schema.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "tool": { "type": "string", "description": "The tool's name from misty_tools." },
-                    "input": { "type": "object", "description": "The tool's input, matching its input schema." }
-                },
-                "required": ["tool"],
-                "additionalProperties": false
-            },
-            "annotations": { "readOnlyHint": false }
-        }),
-    ]
-}
-
 fn run_cli_in(folder: &std::path::Path, program: &str, args: &[String]) -> Result<String, String> {
     let output = std::process::Command::new(program)
         .args(args)

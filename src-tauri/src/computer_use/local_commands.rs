@@ -217,7 +217,7 @@ pub(crate) fn open_allowlisted_app(raw: &str) -> Result<String, String> {
             }
             #[cfg(windows)]
             {
-                let _ = (canonical, macos);
+                let _ = macos;
                 Command::new("explorer.exe")
                     .arg(windows)
                     .spawn()
@@ -226,7 +226,7 @@ pub(crate) fn open_allowlisted_app(raw: &str) -> Result<String, String> {
             }
             #[cfg(not(any(target_os = "macos", windows)))]
             {
-                let _ = (canonical, macos, windows);
+                let _ = (macos, windows);
                 Err("Quick-opening apps is only supported on macOS and Windows.".into())
             }
         }
@@ -318,10 +318,6 @@ impl Default for LocalCommandMatcher {
 impl LocalCommandMatcher {
     pub(crate) fn new() -> Self {
         Self { last_scroll: None }
-    }
-
-    pub(crate) fn reset(&mut self) {
-        self.last_scroll = None;
     }
 
     pub(crate) fn match_input(&mut self, raw: &str) -> Option<LocalCommand> {

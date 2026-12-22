@@ -199,7 +199,3 @@ fn a_thread_belongs_to_the_account_that_ran_its_turns() {
     assert!(owned_by(dir.path(), "lee", 0));
 }
 
-#[tokio::test]
-async fn no_artifacts_means_nothing_to_restore() {
-    put_artifacts(Vec::new(), true).await.unwrap();
-}

@@ -2,55 +2,55 @@
 #[cfg(desktop)]
 use ::files::fs;
 #[cfg(desktop)]
-pub mod account;
+mod account;
 #[cfg(desktop)]
-pub mod agents;
+mod agents;
 #[cfg(desktop)]
 mod app;
 #[cfg(desktop)]
-pub mod apps;
+mod apps;
 #[cfg(desktop)]
-pub mod artifacts;
+mod artifacts;
 #[cfg(desktop)]
-pub mod browser;
+mod browser;
 #[cfg(any(target_os = "macos", windows))]
-pub mod computer_use;
+mod computer_use;
 #[cfg(desktop)]
-pub mod devices;
+mod devices;
 #[cfg(any(target_os = "macos", windows))]
 mod audio;
 #[cfg(desktop)]
-pub mod config;
+mod config;
 #[cfg(desktop)]
-pub mod context;
+mod context;
 #[cfg(desktop)]
-pub mod permissions;
+mod permissions;
 #[cfg(desktop)]
-pub mod plugins;
+mod plugins;
 #[cfg(desktop)]
-pub mod settings;
+mod settings;
 #[cfg(desktop)]
-pub mod engines;
+mod engines;
 #[cfg(desktop)]
-pub mod files;
+mod files;
 #[cfg(desktop)]
 mod host;
 #[cfg(desktop)]
-pub mod memory;
+mod memory;
 #[cfg(desktop)]
-pub use config::known_names;
+pub(crate) use config::known_names;
 #[cfg(desktop)]
-pub mod project;
+mod project;
 #[cfg(desktop)]
-pub mod project_repo;
+mod project_repo;
 #[cfg(desktop)]
 mod repository;
 #[cfg(desktop)]
-pub(crate) mod sandbox;
+mod sandbox;
 #[cfg(desktop)]
-pub mod sessions;
+mod sessions;
 #[cfg(desktop)]
-pub mod server_api;
+mod server_api;
 #[cfg(desktop)]
 mod voice;
 

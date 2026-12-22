@@ -120,10 +120,6 @@ fn the_app_says_hello_pings_and_reads_the_host() {
             Ok(Reply::Terminals(Vec::new()))
         );
         assert_eq!(
-            client.request(ClientMessage::RealtimeConnectionId).await,
-            Ok(Reply::ConnectionId(None))
-        );
-        assert_eq!(
             client.request(ClientMessage::RunList).await,
             Ok(Reply::Runs(Vec::new()))
         );
@@ -274,9 +270,6 @@ fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
     running.host.broadcast(HostEvent::RunsChanged {
         running: 1,
         waiting: 0,
-    });
-    running.host.broadcast(HostEvent::RealtimeMessage {
-        text: "secret".into(),
     });
     let began = std::time::Instant::now();
     let read = protocol::wire::read_message::<_, HostFrame>(&mut stream, protocol::wire::MAX_FRAME);
@@ -504,7 +497,6 @@ fn an_engine_process_runs_in_the_host_through_its_pipes() {
             .spawn(protocol::process::SpawnRequest {
                 run_id: "run-1".into(),
                 account: "acct".into(),
-                thread: None,
                 spec: shell_spec("read line; echo \"got:$line\"; echo oops >&2; exit 3"),
                 stdin: protocol::StdinMode::Piped,
                 kill_on_drop: true,
@@ -551,7 +543,6 @@ fn a_killed_process_ends_with_its_group_and_lost_output_comes_back() {
             .spawn(protocol::process::SpawnRequest {
                 run_id: "run-2".into(),
                 account: "acct".into(),
-                thread: None,
                 spec: shell_spec("echo started; sleep 300 & wait"),
                 stdin: protocol::StdinMode::Null,
                 kill_on_drop: false,
@@ -751,16 +742,10 @@ fn a_runs_process_is_journaled_given_the_api_and_listed_with_its_notes() {
     let running = start(app_policy());
     runtime().block_on(async {
         let hub = hub_for(&running.paths);
-        let place = protocol::ThreadRef {
-            space: "s1".into(),
-            channel: "c1".into(),
-            thread: "t1".into(),
-        };
         let mut child = hub
             .spawn(protocol::process::SpawnRequest {
                 run_id: "run-j".into(),
                 account: "acct".into(),
-                thread: Some(place.clone()),
                 spec: shell_spec(
                     "echo \"api=$MISTY_HOST_API\"; echo \"token=${#MISTY_HOST_TOKEN}\"; echo \"path=$PATH\"",
                 ),
@@ -797,7 +782,6 @@ fn a_runs_process_is_journaled_given_the_api_and_listed_with_its_notes() {
         let run = runs.iter().find(|run| run.run_id == "run-j").unwrap();
         assert_eq!(run.state, protocol::RunState::Exited);
         assert_eq!(run.session_id.as_deref(), Some("sess-1"));
-        assert_eq!(run.thread, Some(place));
         let logged = std::fs::read_to_string(running.paths.dir.join("runs/run-j/p0.stdout.log")).unwrap();
         assert_eq!(logged, out);
         hub.request(ClientMessage::RunForget {
@@ -817,21 +801,15 @@ fn a_runs_process_is_journaled_given_the_api_and_listed_with_its_notes() {
 }
 
 #[test]
-fn once_misty_is_gone_its_threads_turns_stop_and_other_runs_keep_going_until_ended() {
+fn runs_keep_going_without_misty_until_they_are_ended() {
     let running = start(app_policy());
-    let place = protocol::ThreadRef {
-        space: "s1".into(),
-        channel: "c1".into(),
-        thread: "t1".into(),
-    };
     runtime().block_on(async {
         let hub = hub_for(&running.paths);
-        for (run_id, thread) in [("run-turn", Some(place.clone())), ("run-kept", None)] {
+        for run_id in ["run-one", "run-two"] {
             let child = hub
                 .spawn(protocol::process::SpawnRequest {
                     run_id: run_id.into(),
                     account: "acct".into(),
-                    thread,
                     spec: shell_spec("sleep 30"),
                     stdin: protocol::StdinMode::Null,
                     kill_on_drop: false,
@@ -844,18 +822,10 @@ fn once_misty_is_gone_its_threads_turns_stop_and_other_runs_keep_going_until_end
         let Ok(Reply::Info(info)) = hub.request(ClientMessage::Info).await else {
             panic!("the host answers info");
         };
-        assert_eq!((info.running, info.turns), (2, 1));
+        assert_eq!(info.running, 2);
         drop(hub);
     });
-    let started = std::time::Instant::now();
-    while !running.host.runs().live_in_threads().is_empty() {
-        assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "the thread's turn kept going without Misty"
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert_eq!(running.host.runs().live_count(), (1, 0));
+    assert_eq!(running.host.runs().live_count(), (2, 0));
     runtime().block_on(async {
         let client = HostClient::connect(&running.paths.client_socket, "test", ClientKind::App)
             .await

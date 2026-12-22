@@ -88,10 +88,6 @@ pub fn primary_label<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
     primary(app).map(|window| window.label().to_owned())
 }
 
-pub fn primary_webview<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Webview<R>> {
-    primary_label(app).and_then(|label| app.get_webview(&label))
-}
-
 pub(crate) fn targets(target: &EventTarget, accept: impl Fn(&str) -> bool) -> bool {
     match target {
         EventTarget::Window { label }
@@ -100,10 +96,6 @@ pub(crate) fn targets(target: &EventTarget, accept: impl Fn(&str) -> bool) -> bo
         | EventTarget::AnyLabel { label } => accept(label),
         _ => false,
     }
-}
-
-pub fn emit<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
-    let _ = app.emit_filter(event, payload, |target| targets(target, is_person_window));
 }
 
 pub fn emit_to_profile<R: Runtime, S: Serialize + Clone>(

@@ -55,27 +55,3 @@ pub(crate) fn stop_account_tasks(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub fn authorize_window_task(
-    app: &AppHandle,
-    task: &str,
-    account: &str,
-    _legacy_space: &str,
-) -> Result<(), String> {
-    let state = app.state::<AgentWorkspaceState>();
-    let inner = state.0.lock().map_err(|_| "agent_workspace_unavailable")?;
-    if inner.leases.get(task).is_some_and(|lease| {
-        crate::browser::app_windows::is_person_window(&lease.window)
-            && lease.account == account
-            && lease.expires > Instant::now()
-    }) {
-        Ok(())
-    } else {
-        Err("agent_task_paused".into())
-    }
-}
-
-pub fn task_window(app: &tauri::AppHandle, task: &str) -> Option<String> {
-    let state = app.try_state::<AgentWorkspaceState>()?;
-    let inner = state.0.lock().ok()?;
-    inner.leases.get(task).map(|lease| lease.window.clone())
-}

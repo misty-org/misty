@@ -22,13 +22,12 @@ const useSignOutSheetStore = create<{ open: boolean }>(() => ({ open: false }));
 
 interface HostGoing {
   runs: number;
-  turns: number;
   terminals: number;
 }
 
 export function signOutStopsLine(going: HostGoing | null): string {
   if (!going) return "";
-  const working = going.runs + going.turns;
+  const working = going.runs;
   const agents = working === 1 ? "1 agent is working" : `${working} agents are working`;
   const shells =
     going.terminals === 1 ? "1 terminal is open" : `${going.terminals} terminals are open`;

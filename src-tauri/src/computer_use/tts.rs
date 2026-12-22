@@ -132,10 +132,6 @@ pub(crate) fn set_config(mut next: TtsConfig) -> TtsConfig {
     next
 }
 
-pub(crate) fn is_speaking() -> bool {
-    QUEUE.lock().unwrap_or_else(|p| p.into_inner()).speaking
-}
-
 pub(crate) fn barge_in_enabled() -> bool {
     config().barge_in_enabled
 }

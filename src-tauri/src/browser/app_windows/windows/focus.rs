@@ -28,12 +28,6 @@ fn programmatic() -> &'static Mutex<HashSet<String>> {
     PROGRAMMATIC.get_or_init(Mutex::default)
 }
 
-pub(crate) fn take_programmatic(label: &str) -> bool {
-    programmatic()
-        .lock()
-        .is_ok_and(|mut marked| marked.remove(label))
-}
-
 pub(crate) fn watch<R: Runtime>(webview: &Webview<R>) {
     let app = webview.app_handle().clone();
     let label = webview.label().to_owned();

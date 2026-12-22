@@ -176,9 +176,6 @@ mod tests {
         clients.insert(1, app.clone());
         clients.insert(2, tool.clone());
         clients.insert(3, bridge.clone());
-        clients.broadcast(HostEvent::RealtimeMessage {
-            text: "{\"type\":\"agent_turn_event\"}".into(),
-        });
         clients.broadcast(HostEvent::RunsChanged {
             running: 1,
             waiting: 0,
@@ -195,12 +192,9 @@ mod tests {
     fn a_connection_that_never_said_hello_gets_nothing() {
         let clients = Clients::default();
         let (silent, sink) = client(PeerClass::Bridge);
-        clients.broadcast(HostEvent::LeaseLost {
-            thread: protocol::ThreadRef {
-                space: "s".into(),
-                channel: "c".into(),
-                thread: "t".into(),
-            },
+        clients.broadcast(HostEvent::RunsChanged {
+            running: 1,
+            waiting: 0,
         });
         assert!(!clients.send(
             9,

@@ -24,7 +24,7 @@ pub(crate) mod control;
 
 #[path = "claude_tasks.rs"]
 mod tasks;
-pub(crate) use tasks::{background_tasks, forget_background_tasks, BackgroundTask};
+
 use tasks::{record_background_tasks, record_task_update};
 
 use sandbox::{extra_dirs, folder_sandbox_runs, folder_sandbox_settings, hide_chat_transcripts};
@@ -53,9 +53,6 @@ impl Engine for ClaudeEngine {
         "claude"
     }
 
-    fn reports_served(&self) -> bool {
-        true
-    }
 
     fn supports_images(&self) -> bool {
         true

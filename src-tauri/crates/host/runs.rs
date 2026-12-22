@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use protocol::{HostEvent, RunInfo, RunNote, RunState, ThreadRef};
-use tokio::sync::broadcast;
+use protocol::{HostEvent, RunInfo, RunNote, RunState};
+
 
 use crate::clients::Clients;
 use crate::journal::{Journal, Meta};
@@ -15,19 +15,9 @@ const API_TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Scope {
     pub account: String,
-    pub space: Option<String>,
     pub run_id: String,
-    pub thread: Option<ThreadRef>,
     #[serde(default)]
     pub grants: Vec<(std::path::PathBuf, bool)>,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct Change {
-    pub run_id: String,
-    pub account: String,
-    pub space: Option<String>,
-    pub state: RunState,
 }
 
 pub(crate) trait RunEnded: Send + Sync {
@@ -41,7 +31,6 @@ pub(crate) struct Runs {
     api_socket: PathBuf,
     bin: Option<PathBuf>,
     tokens: Mutex<HashMap<String, Scope>>,
-    changes: broadcast::Sender<Change>,
     ended: OnceLock<Arc<dyn RunEnded>>,
 }
 
@@ -76,7 +65,6 @@ impl Runs {
             api_socket,
             bin,
             tokens: Mutex::new(HashMap::new()),
-            changes: broadcast::channel(256).0,
             ended: OnceLock::new(),
         })
     }
@@ -93,22 +81,6 @@ impl Runs {
         self.clients.apps() > 0
     }
 
-    pub(crate) fn to_apps(&self, event: protocol::HostEvent) -> bool {
-        if self.clients.apps() == 0 {
-            return false;
-        }
-        self.clients.broadcast(event);
-        true
-    }
-
-    pub(crate) fn on_end(&self, ended: Arc<dyn RunEnded>) {
-        let _ = self.ended.set(ended);
-    }
-
-    pub(crate) fn subscribe(&self) -> broadcast::Receiver<Change> {
-        self.changes.subscribe()
-    }
-
     pub(crate) fn scope_of(&self, token: &str) -> Option<Scope> {
         if token.len() < 16 {
             return None;
@@ -120,7 +92,6 @@ impl Runs {
         &self,
         run_id: &str,
         account: &str,
-        thread: Option<&ThreadRef>,
         grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
     ) -> Vec<(String, String)> {
@@ -136,9 +107,7 @@ impl Runs {
                     token.clone(),
                     Scope {
                         account: account.to_owned(),
-                        space: thread.map(|thread| thread.space.clone()),
                         run_id: run_id.to_owned(),
-                        thread: thread.cloned(),
                         grants: grants.to_vec(),
                     },
                 );
@@ -174,12 +143,6 @@ impl Runs {
             return;
         }
         self.clients.broadcast(self.counts());
-        let _ = self.changes.send(Change {
-            run_id: meta.run_id.clone(),
-            account: meta.account.clone(),
-            space: meta.thread.as_ref().map(|thread| thread.space.clone()),
-            state: meta.state,
-        });
         self.notices
             .run_changed(before, meta, self.clients.apps() > 0);
         let live = matches!(meta.state, RunState::Running | RunState::Waiting);
@@ -195,7 +158,7 @@ impl Runs {
         let journal = self
             .journal
             .get(run_id)
-            .or_else(|| self.journal.open(run_id, "", None))
+            .or_else(|| self.journal.open(run_id, ""))
             .ok_or_else(|| format!("{run_id} isn't a run"))?;
         let before = journal.meta().state;
         let meta = journal.note(note);
@@ -217,22 +180,6 @@ impl Runs {
 
     pub(crate) fn meta(&self, run_id: &str) -> Option<Meta> {
         self.journal.get(run_id).map(|journal| journal.meta())
-    }
-
-    pub(crate) fn running(&self, invocation: &str) -> Option<Meta> {
-        self.journal.running(invocation)
-    }
-
-    pub(crate) fn live_in_threads(&self) -> Vec<Meta> {
-        self.journal
-            .metas()
-            .into_iter()
-            .filter(|meta| {
-                meta.thread.is_some()
-                    && meta.forgotten_at_ms.is_none()
-                    && matches!(meta.state, RunState::Running | RunState::Waiting)
-            })
-            .collect()
     }
 
     #[cfg(unix)]

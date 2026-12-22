@@ -192,6 +192,12 @@ pub struct KeyPress {
 pub type KeySink = Arc<dyn Fn(KeyPress) -> bool + Send + Sync>;
 pub type NativeWindowHandle = cef::sys::cef_window_handle_t;
 
+/// The browser engine's own form of a Windows window handle.
+#[cfg(windows)]
+pub fn window_handle(raw: *mut std::ffi::c_void) -> NativeWindowHandle {
+    cef::sys::HWND(raw.cast())
+}
+
 /// Returns `true` if the current process was launched as a CEF helper subprocess
 /// (e.g. `--type=renderer`, `--type=gpu-process`, `--type=utility`).
 pub fn is_cef_subprocess_args<I, S>(args: I) -> bool

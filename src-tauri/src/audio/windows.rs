@@ -2,7 +2,7 @@
 mod sources;
 
 use crate::audio::capture::{FailureSink, FrameCounter, Sink};
-use crate::audio::{AudioSource, Capabilities, CaptureError, Resampler};
+use crate::audio::{AudioSource, CaptureError, Resampler};
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread;
@@ -12,7 +12,6 @@ use wasapi::{
     WaveFormat,
 };
 
-pub(crate) use sources::capture_sources;
 
 const DEVICE_RATE: usize = 48_000;
 
@@ -25,15 +24,6 @@ impl Running {
     pub fn stop(self) {
         let _ = self.stop.send(());
         let _ = self.worker.join();
-    }
-}
-
-pub(crate) fn capabilities() -> Capabilities {
-    Capabilities {
-        mic: true,
-        system_audio: true,
-        process_audio: true,
-        exclude_self: true,
     }
 }
 

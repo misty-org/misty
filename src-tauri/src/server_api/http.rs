@@ -279,17 +279,6 @@ impl Server {
         }
     }
 
-    pub(crate) async fn put_bytes(&self, path: &str, bytes: Vec<u8>) -> Result<(), ServerError> {
-        let answer = self
-            .request_with(Method::PUT, path, Some(Outgoing::Bytes(bytes)), &[])
-            .await?;
-        if (200..300).contains(&answer.status) {
-            Ok(())
-        } else {
-            Err(ServerError::of_answer(answer.status, &answer.body))
-        }
-    }
-
     pub(crate) async fn get_bytes(&self, path: &str, most: usize) -> Result<Vec<u8>, ServerError> {
         let answer = self.request(Method::GET, path, None).await?;
         if (200..300).contains(&answer.status) {

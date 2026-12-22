@@ -1,25 +1,19 @@
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
 
-use serde_json::Value;
+
+
+
+
+
 use tauri::Webview;
-use webview2_com::{
-    CallDevToolsProtocolMethodCompletedHandler,
-    Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller, ICoreWebView2_11},
-};
-use windows::core::Interface;
-use windows::core::{HSTRING, PWSTR};
-use windows::Win32::System::Com::CoTaskMemFree;
-use zeroize::Zeroizing;
+use webview2_com::
 
-#[path = "webview2/page.rs"]
-mod page;
-pub(crate) use page::{click, css_viewport, evaluate, evaluate_in_session, MouseButton};
+Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller}
+;
 
-pub(crate) const MAX_CDP_BYTES: usize = 16 * 1024 * 1024;
-const CDP_TIMEOUT: Duration = Duration::from_secs(15);
+
+
+
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CdpError {
@@ -69,116 +63,3 @@ pub(crate) async fn with_core<T: Send + 'static>(
     receive.await.map_err(|_| CdpError::Unavailable)?
 }
 
-pub(crate) async fn cdp_checked(
-    view: &Webview,
-    method: &'static str,
-    parameters: &Value,
-    check: impl FnOnce(&ICoreWebView2) -> Result<(), CdpError> + Send + 'static,
-) -> Result<Value, CdpError> {
-    call(view, None, method, parameters, check).await
-}
-
-pub(crate) async fn cdp_in_session(
-    view: &Webview,
-    session: &str,
-    method: &'static str,
-    parameters: &Value,
-) -> Result<Value, CdpError> {
-    call(view, Some(session.to_owned()), method, parameters, |_| {
-        Ok(())
-    })
-    .await
-}
-
-async fn call(
-    view: &Webview,
-    session: Option<String>,
-    method: &'static str,
-    parameters: &Value,
-    check: impl FnOnce(&ICoreWebView2) -> Result<(), CdpError> + Send + 'static,
-) -> Result<Value, CdpError> {
-    let parameters =
-        Zeroizing::new(serde_json::to_string(parameters).map_err(|_| CdpError::Invalid)?);
-    if parameters.len() > MAX_CDP_BYTES {
-        return Err(CdpError::TooLarge);
-    }
-    let (send, receive) = tokio::sync::oneshot::channel();
-    let send = Arc::new(Mutex::new(Some(send)));
-    let reply = send.clone();
-    let started = with_core(view, move |core, _| {
-        check(core)?;
-        let handler =
-            CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |status, payload| {
-                let payload = Zeroizing::new(payload);
-                let result = if status.is_err() {
-                    Err(CdpError::Unavailable)
-                } else if payload.len() > MAX_CDP_BYTES {
-                    Err(CdpError::TooLarge)
-                } else {
-                    serde_json::from_str::<Value>(&payload)
-                        .map_err(|_| CdpError::Invalid)
-                        .and_then(|value| {
-                            if value.get("error").is_some() {
-                                Err(CdpError::Invalid)
-                            } else {
-                                Ok(value)
-                            }
-                        })
-                };
-                if let Some(send) = reply.lock().ok().and_then(|mut slot| slot.take()) {
-                    let _ = send.send(result);
-                }
-                Ok(())
-            }));
-        // SAFETY: a live view on its UI thread; the handler owns its state.
-        unsafe {
-            match &session {
-                None => core.CallDevToolsProtocolMethod(
-                    &HSTRING::from(method),
-                    &HSTRING::from(parameters.as_str()),
-                    &handler,
-                ),
-                Some(session) => core
-                    .cast::<ICoreWebView2_11>()?
-                    .CallDevToolsProtocolMethodForSession(
-                        &HSTRING::from(session.as_str()),
-                        &HSTRING::from(method),
-                        &HSTRING::from(parameters.as_str()),
-                        &handler,
-                    ),
-            }
-        }
-        .map_err(|_| CdpError::Unavailable)
-    })
-    .await;
-    started?;
-    drop(send);
-    tokio::time::timeout(CDP_TIMEOUT, receive)
-        .await
-        .map_err(|_| CdpError::Timeout)?
-        .map_err(|_| CdpError::Unavailable)?
-}
-
-pub(crate) async fn cdp(
-    view: &Webview,
-    method: &'static str,
-    parameters: &Value,
-) -> Result<Value, CdpError> {
-    cdp_checked(view, method, parameters, |_| Ok(())).await
-}
-
-pub(crate) unsafe fn owned_string(
-    read: impl FnOnce(*mut PWSTR) -> windows::core::Result<()>,
-) -> Option<String> {
-    let mut pointer = PWSTR::null();
-    let status = read(&mut pointer);
-    let value = if status.is_ok() && !pointer.is_null() {
-        pointer.to_string().ok()
-    } else {
-        None
-    };
-    if !pointer.is_null() {
-        CoTaskMemFree(Some(pointer.0.cast()));
-    }
-    value
-}

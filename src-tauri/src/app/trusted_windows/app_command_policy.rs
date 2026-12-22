@@ -150,16 +150,6 @@ mod tests {
     }
 
     #[test]
-    fn private_browser_profiles_are_for_person_windows_only() {
-        let command = "browser_private_profiles";
-        assert!(commands_for("person-window-actions").contains(command));
-        assert!(!commands_for("web-api-pages").contains(command));
-        for label in ["misty-browser-a","misty-desktop-copilot","misty-computer-annotations"] {
-            assert!(!allows_command(label,command));
-        }
-    }
-
-    #[test]
     fn cookie_import_is_for_person_windows_only() {
         for command in ["browser_cookies_sources", "browser_cookies_import"] {
             assert!(commands_for("person-window-actions").contains(command));
@@ -176,11 +166,8 @@ mod tests {
     }
 
     #[test]
-    fn remote_port_forwards_are_for_person_windows_only() {
+    fn cloud_computers_are_for_person_windows_only() {
         for command in [
-            "host_remote_forward_start",
-            "host_remote_forward_stop",
-            "host_remote_forward_list",
             "host_cloud_vm_key_create",
             "host_cloud_vm_key_discard",
             "host_cloud_vm_attach",
@@ -195,16 +182,6 @@ mod tests {
             ] {
                 assert!(!allows_command(label, command));
             }
-        }
-    }
-
-    #[test]
-    fn element_picker_is_only_for_person_windows() {
-        let command = "browser_webview_pick_element";
-        assert!(commands_for("person-window-actions").contains(command));
-        assert!(!commands_for("web-api-pages").contains(command));
-        for label in ["misty-browser-a","misty-desktop-copilot", "misty-computer-annotations"] {
-            assert!(!allows_command(label, command));
         }
     }
 

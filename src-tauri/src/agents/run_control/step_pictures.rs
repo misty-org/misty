@@ -5,12 +5,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use base64::Engine;
+
 use rusqlite::params;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Runtime, Webview};
+use tauri::{AppHandle, Manager, Runtime};
 
-use super::windows::account_of_window;
+
 
 const EVERY: Duration = Duration::from_millis(1200);
 const MAX_BYTES: usize = 400_000;
@@ -162,52 +162,6 @@ fn prune_in(base: &std::path::Path, store: &storage::store::Store) {
             let _ = ::files::fs::remove_dir_all(entry.path());
         }
     }
-}
-
-#[tauri::command]
-pub async fn agent_run_step_picture<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
-    run_id: String,
-    picture: String,
-) -> Result<String, String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only a profile's window can read a run's pictures.".into());
-    }
-    let account = account_of_window(webview.label()).unwrap_or_default();
-    let named = picture.len() <= 64
-        && picture.ends_with(".jpg")
-        && picture
-            .trim_end_matches(".jpg")
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric());
-    if !named {
-        return Err("That isn't a step's picture.".into());
-    }
-    let (Some(store), Some(base)) = (store_of(&app), folder(&app)) else {
-        return Err("Misty is still starting.".into());
-    };
-    let path = base.join(safe(&run_id)).join(&picture);
-    tokio::task::spawn_blocking(move || {
-        let connection = store.connect().map_err(|error| error.to_string())?;
-        let owned: bool = connection
-            .query_row(
-                "SELECT COUNT(*) > 0 FROM agent_run_steps WHERE run_id = ?1 AND account = ?2 AND picture = ?3",
-                params![run_id, account, picture],
-                |row| row.get(0),
-            )
-            .map_err(|error| error.to_string())?;
-        if !owned {
-            return Err("That picture is gone.".into());
-        }
-        let bytes = ::files::fs::read(&path).map_err(|_| "That picture is gone.".to_owned())?;
-        Ok(format!(
-            "data:image/jpeg;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(bytes)
-        ))
-    })
-    .await
-    .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]

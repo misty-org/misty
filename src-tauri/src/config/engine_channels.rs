@@ -7,10 +7,6 @@ pub fn env_for(engine: &str) -> HashMap<String, String> {
     crate::config::proxy::proxy_env()
 }
 
-pub fn channel_for(engine: &str) -> Option<Value> {
-    channel_for_id(engine, None)
-}
-
 pub fn channel_for_id(engine: &str, provider_id: Option<&str>) -> Option<Value> {
     match crate::config::channels::resolve_provider(engine, provider_id) {
         Ok(provider) => provider,

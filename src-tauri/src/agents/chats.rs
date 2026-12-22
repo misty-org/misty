@@ -1,4 +1,3 @@
-mod adoption;
 pub mod commands;
 mod messages;
 pub(crate) mod storage;

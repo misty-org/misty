@@ -127,23 +127,6 @@ fn key() -> Retained<NSString> {
     NSString::from_str(PROGRESS_KEY)
 }
 
-unsafe fn attach(id: &str, native: &mut Native, download: StrongPtr) {
-    let progress: *mut Object = msg_send![*download, progress];
-    if !progress.is_null() {
-        let progress = StrongPtr::retain(progress);
-        if let Ok(mut ids) = progress_ids().lock() {
-            ids.insert(*progress as usize, id.to_owned());
-        }
-        let key = key();
-        let _: () = msg_send![*progress, addObserver: observer()
-            forKeyPath: Retained::as_ptr(&key) as *mut Object
-            options: 0usize
-            context: std::ptr::null_mut::<c_void>()];
-        native.progress = Some(progress);
-    }
-    native.download = Some(download);
-}
-
 unsafe fn detach(native: &mut Native) {
     if let Some(progress) = native.progress.take() {
         let key = key();
@@ -260,23 +243,3 @@ unsafe extern "C-unwind" fn did_fail(
     }
 }
 
-pub(crate) fn claim(id: &str, path: &Path) {
-    let Some(download) = PENDING.with(|pending| pending.borrow_mut().take()) else {
-        return;
-    };
-    unsafe {
-        let delegate: *mut Object = msg_send![*download, delegate];
-        if delegate.is_null() {
-            return;
-        }
-        let mut native = Native {
-            path: path.to_path_buf(),
-            download: None,
-            progress: None,
-            retired: Vec::new(),
-            ended: false,
-        };
-        attach(id, &mut native, download);
-        NATIVE.with(|natives| natives.borrow_mut().insert(id.to_owned(), native));
-    }
-}

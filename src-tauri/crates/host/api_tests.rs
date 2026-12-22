@@ -1,7 +1,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::sync::Mutex;
 
-use protocol::{ProcessExit, RunNote, ThreadRef};
+use protocol::{ProcessExit, RunNote};
 
 use super::*;
 use crate::clients::Clients;
@@ -16,14 +16,6 @@ struct Fixture {
     notices: Arc<Mutex<Vec<Notice>>>,
     _runtime: tokio::runtime::Runtime,
     _root: tempfile::TempDir,
-}
-
-fn thread(space: &str, thread: &str) -> ThreadRef {
-    ThreadRef {
-        space: space.into(),
-        channel: "c1".into(),
-        thread: thread.into(),
-    }
 }
 
 fn fixture() -> Fixture {
@@ -64,14 +56,14 @@ fn fixture() -> Fixture {
     }
 }
 
-fn start(fixture: &Fixture, run_id: &str, account: &str, place: ThreadRef) -> String {
+fn start(fixture: &Fixture, run_id: &str, account: &str) -> String {
     let env = fixture
         .runs
-        .api_env(run_id, account, Some(&place), &[], Some("/usr/bin"));
+        .api_env(run_id, account, &[], Some("/usr/bin"));
     let journal = fixture
         .runs
         .journal()
-        .open(run_id, account, Some(place))
+        .open(run_id, account)
         .unwrap();
     journal.process_started(&format!("k-{run_id}"), 0, false, "claude");
     fixture
@@ -99,7 +91,6 @@ fn a_run_gets_its_socket_its_token_and_misty_on_its_path() {
     let env = fixture.runs.api_env(
         "r1",
         "acct",
-        Some(&thread("s1", "t1")),
         &[],
         Some("/usr/bin"),
     );
@@ -113,7 +104,7 @@ fn a_run_gets_its_socket_its_token_and_misty_on_its_path() {
     assert!(value(TOKEN_ENV).len() >= 32);
     assert!(value("PATH").ends_with(":/usr/bin"));
     assert!(value("PATH").starts_with(&*fixture._root.path().join("bin").to_string_lossy()));
-    let again = fixture.runs.api_env("r1", "acct", None, &[], None);
+    let again = fixture.runs.api_env("r1", "acct", &[], None);
     assert_eq!(
         again.iter().find(|(name, _)| name == TOKEN_ENV),
         env.iter().find(|(name, _)| name == TOKEN_ENV)
@@ -121,77 +112,9 @@ fn a_run_gets_its_socket_its_token_and_misty_on_its_path() {
 }
 
 #[test]
-fn an_agent_sees_only_the_runs_of_its_own_space_and_account() {
-    let fixture = fixture();
-    let mine = start(&fixture, "r1", "acct", thread("s1", "t1"));
-    start(&fixture, "r2", "acct", thread("s1", "t2"));
-    start(&fixture, "r3", "acct", thread("s2", "t3"));
-    start(&fixture, "r4", "other", thread("s1", "t4"));
-    let answer = ask(&fixture, &mine, "agent.list", json!({}));
-    let mut ids: Vec<&str> = answer["result"]["agents"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|agent| agent["run_id"].as_str().unwrap())
-        .collect();
-    ids.sort();
-    assert_eq!(ids, ["r1", "r2"]);
-    assert_eq!(answer["id"], 7);
-    let refused = ask(&fixture, "not-a-token-at-all", "agent.list", json!({}));
-    assert_eq!(refused["error"]["code"], "not_allowed");
-    let hidden = ask(&fixture, &mine, "agent.wait", json!({ "run_id": "r3" }));
-    assert_eq!(hidden["error"]["code"], "not_found");
-    let prompt = ask(&fixture, &mine, "agent.prompt", json!({}));
-    assert_eq!(prompt["error"]["code"], "bad_request");
-    let unknown = ask(&fixture, &mine, "terminal.open", json!({}));
-    assert_eq!(unknown["error"]["code"], "unknown_method");
-}
-
-#[test]
-fn waiting_for_another_agent_returns_when_it_finishes() {
-    let fixture = fixture();
-    let mine = start(&fixture, "w1", "acct", thread("s1", "t1"));
-    start(&fixture, "w2", "acct", thread("s1", "t2"));
-    let runs = fixture.runs.clone();
-    let finisher = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        let journal = runs.journal().get("w2").unwrap();
-        let before = journal.meta().state;
-        let meta = journal.process_exited(
-            0,
-            ProcessExit {
-                code: Some(0),
-                signal: None,
-            },
-        );
-        runs.changed(before, &meta);
-    });
-    let answer = ask(
-        &fixture,
-        &mine,
-        "agent.wait",
-        json!({ "run_id": "w2", "until": "done" }),
-    );
-    finisher.join().unwrap();
-    assert_eq!(answer["result"]["state"], "done");
-    assert_eq!(answer["result"]["timed_out"], false);
-    let short = ask(
-        &fixture,
-        &mine,
-        "agent.wait",
-        json!({ "run_id": "w1", "until": "waiting", "timeout_ms": 50 }),
-    );
-    assert_eq!(short["result"]["timed_out"], true);
-    assert_eq!(
-        fixture.notices.lock().unwrap()[0].title,
-        "Agent w2 finished"
-    );
-}
-
-#[test]
 fn a_finished_runs_token_stops_working() {
     let fixture = fixture();
-    let token = start(&fixture, "f1", "acct", thread("s1", "t1"));
+    let token = start(&fixture, "f1", "acct");
     assert_eq!(
         ask(&fixture, &token, "ping", json!({}))["result"]["pong"],
         true
@@ -215,7 +138,7 @@ fn a_finished_runs_token_stops_working() {
 #[test]
 fn an_agent_may_show_a_notice_now_and_then() {
     let fixture = fixture();
-    let token = start(&fixture, "n1", "acct", thread("s1", "t1"));
+    let token = start(&fixture, "n1", "acct");
     let shown = ask(
         &fixture,
         &token,
@@ -235,113 +158,7 @@ fn an_agent_may_show_a_notice_now_and_then() {
         .iter()
         .find(|notice| notice.title == "Agent n1: Tests pass")
         .unwrap();
-    assert_eq!(
-        notice.route.as_deref(),
-        Some("/spaces/s1/chat?conversation=c1&thread=t1")
-    );
-}
-
-#[test]
-fn a_subscriber_hears_its_spaces_agents_change() {
-    let fixture = fixture();
-    let token = start(&fixture, "e1", "acct", thread("s1", "t1"));
-    start(&fixture, "e2", "acct", thread("s1", "t2"));
-    start(&fixture, "e3", "acct", thread("s2", "t3"));
-    let mut stream = ipc::connect_local_stream(&fixture.socket).unwrap();
-    writeln!(
-        stream,
-        "{}",
-        json!({ "id": 1, "token": token, "method": "events.subscribe" })
-    )
-    .unwrap();
-    let mut reader = BufReader::new(stream);
-    let mut line = String::new();
-    reader.read_line(&mut line).unwrap();
-    assert_eq!(
-        serde_json::from_str::<Value>(&line).unwrap()["result"]["subscribed"],
-        true
-    );
-    for run in ["e3", "e2"] {
-        fixture.runs.note(run, RunNote::Waiting(true)).unwrap();
-    }
-    line.clear();
-    reader.read_line(&mut line).unwrap();
-    let event: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(event["run_id"], "e2");
-    assert_eq!(event["state"], "waiting");
-}
-
-#[test]
-fn an_agent_reads_another_agents_output_as_it_comes_and_learns_when_it_ends() {
-    let fixture = fixture();
-    let mine = start(&fixture, "o1", "acct", thread("s1", "t1"));
-    start(&fixture, "o2", "acct", thread("s1", "t2"));
-    start(&fixture, "o3", "acct", thread("s2", "t3"));
-    let journal = fixture.runs.journal().get("o2").unwrap();
-    journal.write(0, protocol::Stream::Stdout, b"hello ");
-    let first = ask(&fixture, &mine, "output.wait", json!({ "run_id": "o2" }));
-    assert_eq!(first["result"]["text"], "hello ");
-    assert_eq!(first["result"]["next"], 6);
-    assert_eq!(first["result"]["ended"], false);
-    let writer = journal.clone();
-    let later = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        writer.write(0, protocol::Stream::Stdout, b"world");
-    });
-    let second = ask(
-        &fixture,
-        &mine,
-        "output.wait",
-        json!({ "run_id": "o2", "from": 6, "timeout_ms": 5000 }),
-    );
-    later.join().unwrap();
-    assert_eq!(second["result"]["text"], "world");
-    assert_eq!(second["result"]["next"], 11);
-    let quiet = ask(
-        &fixture,
-        &mine,
-        "output.wait",
-        json!({ "run_id": "o2", "from": 11, "timeout_ms": 50 }),
-    );
-    assert_eq!(quiet["result"]["timed_out"], true);
-    let before = journal.meta().state;
-    let meta = journal.process_exited(
-        0,
-        ProcessExit {
-            code: Some(0),
-            signal: None,
-        },
-    );
-    fixture.runs.changed(before, &meta);
-    let ended = ask(
-        &fixture,
-        &mine,
-        "output.wait",
-        json!({ "run_id": "o2", "from": 11 }),
-    );
-    assert_eq!(ended["result"]["ended"], true);
-    assert_eq!(ended["result"]["text"], "");
-    let hidden = ask(&fixture, &mine, "output.wait", json!({ "run_id": "o3" }));
-    assert_eq!(hidden["error"]["code"], "not_found");
-}
-
-#[test]
-fn a_run_handed_on_after_a_restart_reads_as_interrupted_and_ends_a_wait() {
-    let fixture = fixture();
-    let mine = start(&fixture, "h1", "acct", thread("s1", "t1"));
-    start(&fixture, "h2", "acct", thread("s1", "t2"));
-    fixture
-        .runs
-        .note("h2", RunNote::State(protocol::RunState::Resumed))
-        .unwrap();
-    let answer = ask(
-        &fixture,
-        &mine,
-        "agent.wait",
-        json!({ "run_id": "h2", "until": "done", "timeout_ms": 50 }),
-    );
-    assert_eq!(answer["result"]["state"], "interrupted");
-    assert_eq!(answer["result"]["timed_out"], false);
+    assert_eq!(notice.route, None);
 }
 
 fn git(dir: &std::path::Path, args: &[&str]) {
@@ -382,7 +199,6 @@ fn an_agent_manages_worktrees_only_inside_the_folders_its_run_was_given() {
     let env = fixture.runs.api_env(
         "r1",
         "acct",
-        Some(&thread("s1", "t1")),
         &[(lent.clone(), true), (read_only.clone(), false)],
         None,
     );
@@ -470,7 +286,7 @@ fn an_agent_manages_worktrees_only_inside_the_folders_its_run_was_given() {
 
     let none = fixture
         .runs
-        .api_env("r2", "acct", Some(&thread("s1", "t2")), &[], None);
+        .api_env("r2", "acct", &[], None);
     let bare = none
         .into_iter()
         .find(|(name, _)| name == TOKEN_ENV)
@@ -485,90 +301,6 @@ fn an_agent_manages_worktrees_only_inside_the_folders_its_run_was_given() {
     assert_eq!(refused["error"]["code"], "not_allowed", "{refused}");
 }
 
-struct Written(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Written {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-fn attach_app(fixture: &Fixture) -> (Arc<crate::clients::Client>, Arc<Mutex<Vec<u8>>>) {
-    let written = Arc::new(Mutex::new(Vec::new()));
-    let client = Arc::new(crate::clients::Client {
-        outbox: crate::outbox::Outbox::start(Written(written.clone()), 1 << 20).unwrap(),
-        class: crate::peer::PeerClass::App,
-    });
-    fixture.clients.insert(1, client.clone());
-    (client, written)
-}
-
-#[test]
-fn a_prompt_reaches_misty_as_a_note_for_another_agent_of_the_same_space() {
-    let fixture = fixture();
-    let mine = start(&fixture, "p1", "acct", thread("s1", "t1"));
-    let to = |space: Option<&str>, thread: &str| {
-        let mut params =
-            json!({ "channel": "scout", "thread": thread, "text": "Check the launch plan." });
-        if let Some(space) = space {
-            params["space"] = json!(space);
-        }
-        params
-    };
-    let closed = ask(&fixture, &mine, "agent.prompt", to(None, "t9"));
-    assert_eq!(closed["error"]["code"], "not_available");
-    assert!(closed["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("Misty is closed"));
-    let elsewhere = ask(&fixture, &mine, "agent.prompt", to(Some("s2"), "t9"));
-    assert_eq!(elsewhere["error"]["code"], "not_allowed");
-    let own = ask(&fixture, &mine, "agent.prompt", to(None, "t1"));
-    assert_eq!(own["error"]["code"], "not_allowed");
-    let own_channel = ask(
-        &fixture,
-        &mine,
-        "agent.prompt",
-        json!({ "channel": "c1", "text": "hi" }),
-    );
-    assert_eq!(own_channel["error"]["code"], "not_allowed");
-    let long = ask(
-        &fixture,
-        &mine,
-        "agent.prompt",
-        json!({ "channel": "scout", "thread": "t9", "text": "x".repeat(2001) }),
-    );
-    assert_eq!(long["error"]["code"], "too_long");
-    let (client, written) = attach_app(&fixture);
-    let sent = ask(&fixture, &mine, "agent.prompt", to(Some("s1"), "t9"));
-    assert_eq!(sent["result"]["forwarded"], true, "{sent}");
-    let again = ask(&fixture, &mine, "agent.prompt", to(None, "t9"));
-    assert_eq!(again["error"]["code"], "too_soon");
-    fixture.clients.remove(1);
-    Arc::try_unwrap(client).ok().unwrap().outbox.close();
-    let bytes = written.lock().unwrap().clone();
-    let mut reader = bytes.as_slice();
-    let frame: protocol::HostFrame =
-        protocol::wire::read_message(&mut reader, protocol::wire::MAX_FRAME).unwrap();
-    assert_eq!(
-        frame,
-        protocol::HostFrame::Event(protocol::HostEvent::AgentPrompt {
-            run_id: "p1".into(),
-            agent: Some("Agent p1".into()),
-            thread: ThreadRef {
-                space: "s1".into(),
-                channel: "scout".into(),
-                thread: "t9".into(),
-            },
-            text: "Check the launch plan.".into(),
-        })
-    );
-}
-
 #[test]
 fn terminal_api_supports_schema_status_report_wait_state_label_and_events() {
     let fixture = fixture();
@@ -577,7 +309,6 @@ fn terminal_api_supports_schema_status_report_wait_state_label_and_events() {
     let env = fixture.runs.api_env(
         "t-run",
         "acct",
-        Some(&thread("s1", "t1")),
         &[(folder.clone(), true)],
         Some("/usr/bin"),
     );
@@ -682,4 +413,14 @@ fn terminal_api_supports_schema_status_report_wait_state_label_and_events() {
 
     let closed = ask(&fixture, &token, "terminal.close", json!({ "id": "api-t1" }));
     assert_eq!(closed["result"]["closed"], true);
+}
+
+#[test]
+fn an_unknown_token_or_method_is_refused() {
+    let fixture = fixture();
+    let token = start(&fixture, "r1", "acct");
+    let refused = ask(&fixture, "not-a-token-at-all", "ping", json!({}));
+    assert_eq!(refused["error"]["code"], "not_allowed");
+    let unknown = ask(&fixture, &token, "agent.list", json!({}));
+    assert_eq!(unknown["error"]["code"], "unknown_method");
 }

@@ -5,7 +5,6 @@
 use std::{io, sync::Mutex};
 use zeroize::Zeroizing;
 
-pub(crate) const SERVICE: &str = "com.mistysys.desktop";
 pub(crate) type Key = Zeroizing<[u8; 32]>;
 
 static CACHED: Mutex<Option<Key>> = Mutex::new(None);

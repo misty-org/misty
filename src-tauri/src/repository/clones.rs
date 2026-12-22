@@ -216,17 +216,6 @@ fn record(db: &Store, account: &str, remote_key: &str, root: &Path) -> Result<()
         .map_err(db_failed)
 }
 
-pub(crate) fn forget(db: &Store, account: &str, remote_key: &str) -> Result<(), String> {
-    db.connect()
-        .map_err(db_failed)?
-        .execute(
-            "DELETE FROM repository_clones WHERE account = ?1 AND remote_key = ?2",
-            params![account, remote_key],
-        )
-        .map(drop)
-        .map_err(db_failed)
-}
-
 pub(crate) fn checked_clone(
     db: &Store,
     git: &Git,

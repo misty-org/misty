@@ -19,7 +19,6 @@ pub(crate) mod agent_memory;
 pub(crate) mod run_place;
 pub(crate) mod space_claims;
 pub mod agy;
-mod always_grants;
 mod app_gateway;
 mod bridge;
 pub mod catalog;
@@ -83,7 +82,7 @@ pub(crate) use resolve::command_for_binary;
 pub use plan_review::{PlanApproval, PlanReview, PlanReviewKind};
 pub use reader::sweep_staging_dirs;
 pub(crate) use reader::{
-    cleanup_staged_files, read_line_capped, spawn_stderr_capture, LineRead, MAX_LINE_BYTES,
+    cleanup_staged_files, read_line_capped, LineRead,
 };
 pub(crate) use registry::kill_process_group;
 
@@ -205,9 +204,6 @@ pub trait Engine: Send + Sync {
             cleanup_files: Vec::new(),
             preassigned_session_id: None,
         })
-    }
-    fn reports_served(&self) -> bool {
-        false
     }
     fn drives_own_transport(&self) -> bool {
         false
@@ -357,12 +353,6 @@ fn fallback_home() -> PathBuf {
     dirs::home_dir().unwrap_or_default()
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SendResult {
-    pub run_id: String,
-    pub session_id: Option<String>,
-}
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineInfo {

@@ -6,8 +6,6 @@ use messages::*;
 mod page_background;
 pub(in crate::browser) use page_background::forget_page_background;
 use page_background::page_backgrounds;
-#[cfg(target_os = "macos")]
-pub(in crate::browser) use page_background::replay_page_background;
 #[cfg(any(target_os = "macos", windows))]
 use page_background::set_under_page_background;
 use std::sync::OnceLock;
@@ -149,10 +147,6 @@ impl HostChannel for Channel {
 
 pub(crate) fn init(app: &AppHandle) {
     web_api::channel::set_host_channel(Channel { app: app.clone() });
-}
-
-pub(in crate::browser) fn install(view: &Webview) -> Result<(), String> {
-    web_api::channel::install_host_channel(view)
 }
 
 pub(in crate::browser) fn forget(id: &str) {

@@ -170,10 +170,6 @@ pub fn claude_init(engine: &str, init: &Value) {
     store_in(engine, folder, commands, skills);
 }
 
-pub fn acp_update(engine: &str, params: &Value) {
-    acp_update_in(engine, None, params);
-}
-
 pub fn acp_update_in(engine: &str, folder: Option<&Path>, params: &Value) {
     let update = params.get("update").unwrap_or(params);
     if update.get("sessionUpdate").and_then(Value::as_str) != Some("available_commands_update") {

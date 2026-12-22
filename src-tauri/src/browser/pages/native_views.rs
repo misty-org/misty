@@ -130,27 +130,9 @@ pub(in crate::browser) unsafe fn browser_stacking_is_correct(
     }
 }
 
-#[cfg(target_os = "macos")]
-pub(in crate::browser) fn present_macos_webview(webview: &Webview) -> Result<(), String> {
-    position_macos_webview(webview, true)
-}
-
 #[tauri::command]
 pub fn browser_webview_held(request: BrowserWebviewIdRequest) -> bool {
     is_held_id(&request.id)
-}
-
-#[cfg(windows)]
-pub(in crate::browser) fn present_macos_webview(webview: &Webview) -> Result<(), String> {
-    if is_held_view(webview) {
-        return park_windows_webview(webview);
-    }
-    wake(webview);
-    position_windows_webview(
-        webview,
-        true,
-        browser_child_should_be_below_renderer(renderer(webview.window().label()).overlay),
-    )
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -158,7 +140,3 @@ pub(in crate::browser) fn present_macos_webview(webview: &Webview) -> Result<(),
     webview.show().map_err(|error| error.to_string())
 }
 
-#[cfg(not(target_os = "macos"))]
-pub(in crate::browser) fn apply_macos_webview_theme(_webview: &Webview) -> Result<(), String> {
-    Ok(())
-}

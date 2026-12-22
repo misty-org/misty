@@ -55,13 +55,7 @@ fn options_come_from_the_runs_engine_settings() {
 }
 
 #[test]
-fn a_thread_run_never_resumes_itself_after_a_limit() {
-    let body = json!({
-        "engine": { "id": "claude", "resume_after_limit": true },
-        "conversation_id": "thread-1",
-        "agent_memory": { "space_id": "space-1", "conversation_id": "channel-1" },
-    });
-    assert!(RunnerOptions::of("run-1", &body).waker.is_none());
+fn a_resumed_run_never_resumes_itself_again_after_a_limit() {
     let again = json!({ "engine": { "id": "claude", "resume_after_limit": true }, "resumed_from": "run-0" });
     assert!(RunnerOptions::of("run-1", &again).waker.is_none());
 }

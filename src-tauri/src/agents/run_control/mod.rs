@@ -9,7 +9,6 @@ pub mod host_lookup;
 pub mod local_runs;
 pub mod local_tools;
 pub(crate) mod run_ledger;
-pub(crate) mod session_mcp;
 pub mod run_notices;
 pub(crate) mod run_steps;
 pub(crate) mod run_taint;
@@ -24,8 +23,6 @@ pub(crate) mod turn_rewind;
 mod turn_snapshots;
 mod untrusted;
 pub(crate) mod windows;
-#[cfg(desktop)]
-pub(crate) mod workflow_files;
 
 #[cfg(test)]
 mod tests {

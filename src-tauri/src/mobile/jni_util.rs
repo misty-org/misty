@@ -1,8 +1,6 @@
-#![allow(dead_code)]
-
 use jni::{
     errors::Result as JniResult,
-    objects::{JClass, JObject, JString},
+    objects::{JObject, JString},
     sys::{jint, JNI_VERSION_1_6},
     JNIEnv, JavaVM,
 };
@@ -39,28 +37,14 @@ pub fn cleared<T>(env: &mut JNIEnv, result: JniResult<T>, message: &str) -> Resu
     })
 }
 
-pub fn load_class<'local>(
-    env: &mut JNIEnv<'local>,
-    activity: &JObject,
-    name: &str,
-) -> Result<JClass<'local>, String> {
-    let loader = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[]);
-    let loader = cleared(env, loader.and_then(|value| value.l()), UNAVAILABLE)?;
-    let name = env.new_string(name);
-    let name = cleared(env, name, UNAVAILABLE)?;
-    let class = env.call_method(
-        &loader,
-        "loadClass",
-        "(Ljava/lang/String;)Ljava/lang/Class;",
-        &[(&name).into()],
-    );
-    let class = cleared(env, class.and_then(|value| value.l()), UNAVAILABLE)?;
-    Ok(JClass::from(class))
+/// [`cleared`] for a call that itself borrows the environment, which must finish first.
+macro_rules! cleared_after {
+    ($env:expr, $result:expr, $message:expr $(,)?) => {{
+        let result = $result;
+        $crate::mobile::jni_util::cleared($env, result, $message)
+    }};
 }
-
-pub fn files_dir(env: &mut JNIEnv, context: &JObject) -> Result<PathBuf, String> {
-    context_dir(env, context, "getFilesDir")
-}
+pub(crate) use cleared_after;
 
 pub fn no_backup_files_dir(env: &mut JNIEnv, context: &JObject) -> Result<PathBuf, String> {
     context_dir(env, context, "getNoBackupFilesDir")

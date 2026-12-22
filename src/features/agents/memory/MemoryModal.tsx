@@ -95,15 +95,6 @@ function fileKey(file: Pick<ChannelMemoryFile, "owner_handle" | "name">): string
   return `${file.owner_handle}/${file.name}`;
 }
 
-function encodeUTF8Base64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = "";
-  for (const b of bytes) {
-    binary += String.fromCharCode(b);
-  }
-  return btoa(binary);
-}
-
 export function MemoryModal({
   open,
   onOpenChange,
@@ -311,18 +302,9 @@ export function MemoryModal({
     setSaving(true);
     try {
       if (composeVisibility === "private") {
-        const id = `mem_${Date.now()}`;
-        const blob = await memoryV2API.putEncryptedBlob({
-          id: `blob_${id}`,
-          kind: "memory",
-          object_id: id,
-          expected_revision: 0,
-          aad_metadata: { schema: "memory.v2", visibility: "private" },
-          ciphertext: encodeUTF8Base64(JSON.stringify({ title, body })),
-          wrapped_keys_json: { local: "client-managed" },
-        });
         const created = await memoryV2API.createPrivateMemory({
-          blob_id: blob.id,
+          title,
+          body,
           source_ref: `manual:${title.toLowerCase().replace(/\s+/g, "-")}`,
         });
         setPrivateItems((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
@@ -395,7 +377,7 @@ export function MemoryModal({
   const handleDeletePrivate = (item: OwnerMemoryItem) => {
     void confirm({
       title: "Delete private memory?",
-      what: "This removes the encrypted memory reference from your private memory.",
+      what: "This removes it from your private memory. This can't be undone.",
       onConfirm: async () => {
         await memoryV2API.deletePrivateMemory(item.id);
         setPrivateItems((prev) => {
@@ -530,7 +512,7 @@ export function MemoryModal({
             {privateItems.map((item) => (
               <TreeRow
                 key={item.id}
-                label={item.source_ref || item.id}
+                label={item.title}
                 depth={0}
                 icon={<Lock />}
                 selected={selection?.kind === "private" && selection.id === item.id}
@@ -729,7 +711,7 @@ export function MemoryModal({
                       onChange={(event) => setComposeBody(event.target.value)}
                       placeholder={
                         composeVisibility === "private"
-                          ? "Encrypted private note for your account only..."
+                          ? "A note only you can see..."
                           : "Reviewed decision or fact to share with this Space..."
                       }
                       aria-label="Memory body"
@@ -756,8 +738,7 @@ export function MemoryModal({
                       </div>
                     ) : (
                       <Text size="caption" tone="muted">
-                        Stored encrypted in your private vault. Never shared with other accounts or
-                        Spaces.
+                        Only you can see this. It is never shared with other people or Spaces.
                       </Text>
                     )}
                     <div className="flex shrink-0 justify-end gap-2">
@@ -892,7 +873,8 @@ export function MemoryModal({
                   <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
                     <div className="flex items-center justify-between gap-2">
                       <Text size="meta" tone="muted">
-                        Private encrypted memory · rev {selectedPrivate.revision}
+                        Private to you
+                        {selectedPrivate.source_ref ? ` · Source: ${selectedPrivate.source_ref}` : ""}
                       </Text>
                       <Button
                         size="sm"
@@ -903,10 +885,11 @@ export function MemoryModal({
                         Delete
                       </Button>
                     </div>
-                    <Text size="caption" tone="muted">
-                      Blob: {selectedPrivate.blob_id}
-                      {selectedPrivate.source_ref ? ` · Source: ${selectedPrivate.source_ref}` : ""}
-                    </Text>
+                    <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
+                      <Text size="body" tone="bright" className="whitespace-pre-wrap">
+                        {selectedPrivate.body}
+                      </Text>
+                    </div>
                   </div>
                 ) : (
                   <EmptyState

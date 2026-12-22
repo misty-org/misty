@@ -687,7 +687,10 @@ pub fn create_child_browser_on_ui_thread(
         map.borrow_mut().insert(
             spec.id.clone(),
             PendingBrowser {
+                #[cfg(not(windows))]
                 parent: parent_handle as usize,
+                #[cfg(windows)]
+                parent: parent_handle.0 as usize,
                 bounds: spec.bounds,
                 visible: !spec.headless,
                 script: (!spec.start_script.is_empty()).then(|| spec.start_script.clone()),

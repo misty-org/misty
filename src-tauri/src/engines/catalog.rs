@@ -25,7 +25,6 @@ pub struct CatalogItem {
     pub insert: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub argument_hint: Option<String>,
-    pub runs: super::slash::Runs,
     #[serde(skip)]
     pub path: Option<PathBuf>,
 }
@@ -524,7 +523,6 @@ fn items(found: Vec<Found>, prefix: &str) -> Vec<CatalogItem> {
             description: found.description,
             source: found.source,
             argument_hint: found.argument_hint,
-            runs: super::slash::Runs::Turn,
             path: found.path,
         })
         .collect()
@@ -539,7 +537,6 @@ fn builtin(names: &[(&str, &str)], prefix: &str) -> Vec<CatalogItem> {
             source: "builtin",
             insert: format!("{prefix}{name} "),
             argument_hint: None,
-            runs: super::slash::Runs::Turn,
             path: None,
         })
         .collect()
@@ -718,12 +715,7 @@ pub fn catalog_for(engine: &str, home: &Path, project: Option<&Path>) -> Catalog
 
 fn with_ports(catalog: &mut Catalog, engine: &str) {
     for command in super::slash::commands(engine) {
-        let out_of_turn = command.runs == super::slash::Runs::Misty;
-        if out_of_turn {
-            catalog
-                .commands
-                .retain(|item| item.source != "builtin" || item.name != command.name);
-        } else if catalog
+        if catalog
             .commands
             .iter()
             .any(|item| item.name.eq_ignore_ascii_case(command.name))
@@ -736,7 +728,6 @@ fn with_ports(catalog: &mut Catalog, engine: &str) {
             source: "builtin",
             insert: format!("/{} ", command.name),
             argument_hint: command.argument_hint.map(Into::into),
-            runs: command.runs,
             path: None,
         });
     }
@@ -776,7 +767,6 @@ fn with_report(catalog: &mut Catalog, engine: &str, project: Option<&Path>) {
         name: named.name,
         source: "builtin",
         argument_hint: named.argument_hint,
-        runs: super::slash::Runs::Turn,
         path: None,
     };
     if let Some(commands) = report.commands {

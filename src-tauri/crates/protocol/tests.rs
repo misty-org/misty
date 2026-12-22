@@ -365,11 +365,6 @@ fn every_request_and_frame_survives_the_wire() {
             process: "r1.1".into(),
             run_id: "r1".into(),
             account: "acct".into(),
-            thread: Some(ThreadRef {
-                space: "s".into(),
-                channel: "c".into(),
-                thread: "t".into(),
-            }),
             spec: CommandSpec {
                 program: "claude".into(),
                 args: vec!["-p".into()],
@@ -393,9 +388,6 @@ fn every_request_and_frame_survives_the_wire() {
             runs: StopRuns::Keep,
         },
         ClientMessage::EndRuns,
-        ClientMessage::LeasesKept {
-            threads: vec!["t1".into()],
-        },
         ClientMessage::ShellRun {
             job: "j1".into(),
             workspace: PathBuf::from("/tmp/agent-workspaces/abc"),
@@ -698,7 +690,6 @@ fn remote_turn_ack_and_run_info_round_trip_structured_fields() {
         "engine": "claude",
         "agent": null,
         "session_id": "s1",
-        "thread": null,
         "request": null,
         "processes": [],
         "exit": null,
@@ -708,4 +699,18 @@ fn remote_turn_ack_and_run_info_round_trip_structured_fields() {
     let info: RunInfo = serde_json::from_value(legacy_run_json).unwrap();
     assert_eq!(info.request_id, None);
     assert!(!info.needs_review);
+}
+
+#[test]
+fn an_older_host_still_understands_hello_and_handoff() {
+    let number = |body: &ClientMessage| {
+        bincode::serde::encode_to_vec(body, bincode::config::standard()).unwrap()[0]
+    };
+    let hello = ClientMessage::Hello {
+        protocol: 1,
+        app_version: "1".into(),
+        kind: ClientKind::App,
+    };
+    assert_eq!(number(&hello), 0);
+    assert_eq!(number(&ClientMessage::Handoff { import_exe: None }), 28);
 }

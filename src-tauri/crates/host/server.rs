@@ -30,8 +30,6 @@ use crate::terminals::{self, Terminals};
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const HELLO_DEADLINE: Duration = Duration::from_secs(5);
-#[cfg(not(test))]
-const ALONE_GRACE: Duration = Duration::from_secs(10);
 #[cfg(test)]
 const ALONE_GRACE: Duration = Duration::from_millis(300);
 
@@ -126,7 +124,6 @@ pub(crate) struct Host {
     realtime: Arc<Realtime>,
     remote: Arc<crate::remote_control::RemoteControl>,
     providers: Arc<crate::provider_probe::ProviderProbeCache>,
-    space_runner: Arc<crate::space_runner::SpaceRunner>,
     worktrees: Arc<crate::git::Worktrees>,
     plugins: Arc<crate::plugins::Plugins>,
     mcp: Arc<crate::mcp_proxy::McpProxy>,
@@ -339,28 +336,8 @@ pub(crate) fn start_with(
     };
     #[cfg(test)]
     let vault: Arc<dyn crate::realtime::Vault> = Arc::new(crate::realtime::MemoryVault::new());
-    let realtime = {
-        let emit = clients.clone();
-        let apps = clients.clone();
-        Realtime::new(
-            &paths.session,
-            vault,
-            Arc::new(move |event| emit.broadcast(event)),
-            Arc::new(move || apps.apps()),
-        )
-    };
-    runs.on_end(Arc::new(crate::realtime::Ended(realtime.clone())));
+    let realtime = Realtime::new(&paths.session, vault);
     let processes = Processes::new(clients.clone(), runs.clone());
-    {
-        let processes = processes.clone();
-        let runs = runs.clone();
-        realtime.on_stop(Arc::new(move |run_id| {
-            let engine_run = runs
-                .running(run_id)
-                .map_or_else(|| run_id.to_owned(), |meta| meta.run_id);
-            processes.kill_run(&engine_run);
-        }));
-    }
     let engines = Engines::new(
         clients.clone(),
         runs.clone(),
@@ -377,21 +354,11 @@ pub(crate) fn start_with(
         realtime.clone(),
         runtime.handle().clone(),
     );
-    let space_runner = crate::space_runner::SpaceRunner::new(
-        realtime.clone(),
-        engines.clone(),
-        clients.clone(),
-        runtime.handle().clone(),
-    );
-    space_runner.set_enabled(settings.kept().remote_control);
     {
         let remote = remote.clone();
-        let space_runner = space_runner.clone();
         realtime.on_connected(Arc::new(move |device_id| {
             remote.close_all_streams();
-            remote.set_device_id(device_id.clone());
-            space_runner.set_device_id(device_id);
-            space_runner.publish_readiness();
+            remote.set_device_id(device_id);
             remote.send_hello();
         }));
     }
@@ -399,12 +366,6 @@ pub(crate) fn start_with(
         let remote = remote.clone();
         realtime.on_host_control(Arc::new(move |frame| {
             remote.handle_frame(frame);
-        }));
-    }
-    {
-        let space_runner = space_runner.clone();
-        realtime.on_space_event(Arc::new(move |frame| {
-            space_runner.handle_frame(frame);
         }));
     }
     realtime.start(runtime.handle());
@@ -424,7 +385,6 @@ pub(crate) fn start_with(
         realtime,
         remote: remote.clone(),
         providers: remote.providers(),
-        space_runner,
         worktrees,
         plugins,
         mcp: Arc::default(),
@@ -597,9 +557,6 @@ impl Host {
         self.processes.client_gone(id);
         self.engines.client_gone(id);
         self.mcp.client_gone(id);
-        if peer.class == PeerClass::App {
-            self.app_gone(id);
-        }
         tracing::info!(
             event = "host.client.detach",
             client = id,
@@ -739,56 +696,12 @@ impl Host {
             }
         }
         let (body, tui_pixels) = body.into_cell_grid();
-        match &body {
-            ClientMessage::ProcessSpawn { process, .. }
-            | ClientMessage::ProcessAttach { process, .. }
-            | ClientMessage::ProcessStdin { process, .. }
-            | ClientMessage::ProcessCloseStdin { process }
-            | ClientMessage::ProcessKill { process }
-            | ClientMessage::ProcessForget { process }
-                if process.starts_with(crate::space_runner::PROCESS_PREFIX) =>
-            {
-                return now(Err(HostError::Denied(
-                    "the background host owns this process".into(),
-                )));
-            }
-            ClientMessage::EngineSend { session, .. }
-            | ClientMessage::EngineAnswer { session, .. }
-            | ClientMessage::EngineStop { session, .. }
-            | ClientMessage::EngineCall { session, .. }
-            | ClientMessage::EngineClose { session }
-            | ClientMessage::EngineAttach { session, .. }
-            | ClientMessage::EngineVerdict { session, .. }
-            | ClientMessage::EngineWaker { session, .. }
-                if self.engines.owned_by_runner(session) =>
-            {
-                return now(Err(HostError::Denied(
-                    "use the conversation to control this run".into(),
-                )));
-            }
-            ClientMessage::LeaseHold { thread, .. }
-            | ClientMessage::LeaseRelease { thread }
-            | ClientMessage::TurnStore { thread, .. }
-                if self.realtime.headless_thread(&thread.thread) =>
-            {
-                return now(Err(HostError::Denied(
-                    "the background host owns this run".into(),
-                )));
-            }
-            _ => {}
-        }
         match body {
             ClientMessage::Ping => now(Ok(Reply::Pong)),
             ClientMessage::Info => now(Ok(Reply::Info(self.info()))),
             ClientMessage::Stop { runs } => now(Ok(self.stop_asked(peer, runs))),
             ClientMessage::EndRuns => {
                 self.end_runs();
-                now(Ok(Reply::Done))
-            }
-            ClientMessage::LeasesKept { threads } => {
-                self.realtime.let_go(&|thread, owner| {
-                    owner.is_some() || threads.iter().any(|kept| kept == thread)
-                });
                 now(Ok(Reply::Done))
             }
             ClientMessage::TerminalAgentOpen(launch) => now(self
@@ -926,7 +839,6 @@ impl Host {
                 process,
                 run_id,
                 account,
-                thread,
                 spec,
                 stdin,
                 grants,
@@ -938,7 +850,6 @@ impl Host {
                         process,
                         run_id,
                         account,
-                        thread,
                         spec,
                         stdin,
                         grants,
@@ -983,37 +894,6 @@ impl Host {
                 Handled::Later
             }
             ClientMessage::HostSession(request) => now(self.host_session(request)),
-            ClientMessage::RealtimeConnectionId => {
-                now(Ok(Reply::ConnectionId(self.realtime.connection_id())))
-            }
-            ClientMessage::LeaseHold { thread, run_id } => {
-                now(done(self.realtime.hold(Some(client), thread, run_id)))
-            }
-            ClientMessage::LeaseRelease { thread } => {
-                now(done(self.realtime.release_desktop(client, &thread)))
-            }
-            ClientMessage::RealtimeSend { text } => now(done(self.realtime.send_from_app(text))),
-            ClientMessage::TurnStore {
-                thread,
-                turn_id,
-                body_json,
-            } => {
-                let body: serde_json::Value = match serde_json::from_str(&body_json) {
-                    Ok(value) => value,
-                    Err(_) => return now(Err(HostError::Denied("turn body isn't JSON".into()))),
-                };
-                let realtime = self.realtime.clone();
-                let clients = self.clients.clone();
-                self.runtime().spawn(async move {
-                    let result = realtime
-                        .store_turn(&thread, turn_id.as_deref(), body)
-                        .await
-                        .map(|val| Reply::Json(val.to_string()))
-                        .map_err(|error| HostError::Failed(format!("{error:?}")));
-                    clients.reply(client, req, result);
-                });
-                Handled::Later
-            }
             ClientMessage::RunNote { run_id, note } => now(done(
                 self.runs.note(&run_id, note).map_err(HostError::Denied),
             )),
@@ -1043,7 +923,6 @@ impl Host {
                     if !enabled {
                         self.remote.close_all_streams();
                     }
-                    self.space_runner.set_enabled(enabled);
                     self.remote.send_hello();
                 }
                 now(done(applied))
@@ -1075,7 +954,6 @@ impl Host {
                 session,
                 run_id,
                 account,
-                thread,
                 spec,
                 grants,
                 wake,
@@ -1085,7 +963,6 @@ impl Host {
                     session,
                     run_id,
                     account,
-                    thread,
                     spec,
                     grants,
                     wake,
@@ -1419,46 +1296,13 @@ impl Host {
 
     fn end_runs(&self) {
         tracing::info!(event = "host.runs.end", "ending every run and terminal");
-        self.realtime.let_go(&|_, _| false);
         self.processes.end_all();
         self.terminals.close_all();
     }
 
-    fn app_gone(self: &Arc<Self>, client: u64) {
-        self.realtime.owner_gone(client);
-        if self.clients.apps() > 0 || self.stop.is_requested() {
-            return;
-        }
-        let host = self.clone();
-        self.runtime().spawn(async move {
-            tokio::time::sleep(ALONE_GRACE).await;
-            if host.clients.apps() == 0
-                && !host.stop.is_requested()
-                && !host.handing_off.load(Ordering::SeqCst)
-            {
-                host.stop_thread_turns();
-            }
-        });
-    }
-
-    pub(crate) fn stop_thread_turns(&self) {
-        let turns = self.desktop_turns();
-        tracing::info!(
-            event = "host.turns.stop",
-            turns = turns.len(),
-            "stopping thread turns owned by the departing desktop"
-        );
-        self.realtime.desktop_departed();
-        for meta in turns {
-            self.processes.kill_run(&meta.run_id);
-        }
-    }
-
     #[cfg(unix)]
     pub(crate) fn busy(&self) -> Option<&'static str> {
-        if self.realtime.lease_count() > 0 {
-            Some("a thread's turn is still going")
-        } else if self.engines.busy() {
+        if self.engines.busy() {
             Some("an agent's turn is still going")
         } else if self.shells.running() > 0 {
             Some("an agent's command is running")
@@ -1544,14 +1388,6 @@ impl Host {
         }
     }
 
-    fn desktop_turns(&self) -> Vec<crate::journal::Meta> {
-        self.runs
-            .live_in_threads()
-            .into_iter()
-            .filter(|meta| !self.realtime.runs_headless(meta))
-            .collect()
-    }
-
     #[cfg(all(test, unix))]
     pub(crate) fn test_app_count(&self) -> usize {
         self.clients.apps()
@@ -1569,8 +1405,6 @@ impl Host {
             terminals: self.terminals.count(),
             running,
             waiting,
-            turns: self.desktop_turns().len() as u32,
-            leases: self.realtime.lease_count(),
             shell_jobs: self.shells.running(),
         }
     }

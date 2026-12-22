@@ -1,3 +1,4 @@
+
 use super::*;
 
 fn file(name: &str, content: &str) -> MemoryFile {
@@ -120,7 +121,6 @@ fn refusals_carry_a_code_and_a_message() {
 #[test]
 fn an_unknown_run_is_offered_no_memory_tools() {
     let run = "run-that-does-not-exist-anywhere";
-    assert!(offered(run).is_empty());
     assert!(instructions(run).is_none());
     assert!(run_dirs(run).is_empty());
     for wire in WIRE_NAMES {

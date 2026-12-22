@@ -1,10 +1,10 @@
 // T3 3230a8a3 SecretRequests.ts and secretRequest.ts. This tool implements
 // availability only. No value, vault reference, file or reusable binding is
 // returned. Even a positive check requires a separate user confirmation.
-use super::{
-    mcp::{result_content, tool_error},
-    skills_secrets::{check_reference, CheckTarget, ReferenceCheck},
-};
+use super::
+mcp::{result_content, tool_error}
+
+;
 use crate::{
     agents::run_control::windows::account_of_window,
     browser::{app_windows, profiles},
@@ -162,30 +162,6 @@ struct Pending {
     checking: bool,
     reply: Option<oneshot::Sender<Outcome>>,
 }
-impl Pending {
-    fn accepts(&self, owner: &Owner, id: &str) -> bool {
-        self.id == id
-            && self.owner == *owner
-            && self.reply.is_some()
-            && Instant::now() < self.deadline
-    }
-    fn answer(&mut self, proof: Option<&str>) -> Result<(), String> {
-        if proof.is_some() && self.proof.as_deref() != proof {
-            return Err(EXPIRED.into());
-        }
-        self.proof = None;
-        let outcome = if proof.is_some() {
-            Outcome::Available
-        } else {
-            Outcome::Declined
-        };
-        self.reply
-            .take()
-            .ok_or(EXPIRED)?
-            .send(outcome)
-            .map_err(|_| EXPIRED.into())
-    }
-}
 #[derive(Default)]
 struct Requests {
     pending: HashMap<String, Pending>,
@@ -270,86 +246,6 @@ pub(super) async fn ask(app: &AppHandle, run: &str, args: &Value) -> Value {
     result(outcome)
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
-pub(crate) enum Action {
-    Read,
-    Check { id: String, reference: CheckTarget },
-    Decline { id: String },
-    Confirm { id: String, proof: String },
-}
-
-fn with_pending<T>(
-    run: &str,
-    owner: &Owner,
-    id: &str,
-    operation: impl FnOnce(&mut Pending) -> Result<T, String>,
-) -> Result<T, String> {
-    if current(run).as_ref() != Some(owner) {
-        return Err(EXPIRED.into());
-    }
-    let mut requests = checks();
-    let entry = requests
-        .pending
-        .get_mut(run)
-        .filter(|p| p.accepts(owner, id))
-        .ok_or(EXPIRED)?;
-    operation(entry)
-}
-
-#[tauri::command]
-pub(crate) async fn onepassword_review(
-    webview: tauri::Webview,
-    run_id: String,
-    target: Target,
-    operation: Action,
-) -> Result<Value, String> {
-    super::commands::person_window(&webview)?;
-    let owner = current(&run_id)
-        .filter(|o| o.window == webview.label() && o.target == target)
-        .ok_or(EXPIRED)?;
-    let run = &run_id;
-    if matches!(&operation, Action::Check { .. } | Action::Confirm { .. })
-        && !local(webview.app_handle(), &owner).await
-    {
-        return Err(EXPIRED.into());
-    }
-    match operation {
-        Action::Read => {
-            let requests = checks();
-            Ok(requests
-                .pending
-                .get(run)
-                .filter(|item| item.accepts(&owner, &item.id))
-                .map_or(Value::Null, |item| json!({"id":item.id,"label":item.label})))
-        }
-        Action::Check { id, reference } => {
-            with_pending(run, &owner, &id, |p| {
-                if p.checking {
-                    return Err(EXPIRED.into());
-                }
-                p.checking = true;
-                p.proof = None;
-                Ok(())
-            })?;
-            let status = check_reference(&reference, false).await;
-            with_pending(run, &owner, &id, |p| {
-                p.checking = false;
-                p.proof = (status == ReferenceCheck::Ready).then(|| Uuid::new_v4().to_string());
-                Ok(json!({"status":status,"proof":p.proof}))
-            })
-        }
-        Action::Decline { id } => with_pending(run, &owner, &id, |p| {
-            p.answer(None)?;
-            Ok(Value::Null)
-        }),
-        Action::Confirm { id, proof } => with_pending(run, &owner, &id, |p| {
-            p.answer(Some(&proof))?;
-            Ok(Value::Null)
-        }),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,22 +253,6 @@ mod tests {
     fn body() -> Value {
         json!({"private_secret_check":true,"account":"person","profile":"profile","origin_device_id":"this-device","agent_id":"bot","space_id":"space","window_label":"window-private","trigger":"message","execution_mode":"user","engine":{"space":"space","channel":"channel"},"conversation_id":"thread"})
     }
-    fn fixture() -> (Pending, oneshot::Receiver<Outcome>) {
-        let (reply, answer) = oneshot::channel();
-        (
-            Pending {
-                owner: owner_of(&body(), 4).unwrap(),
-                id: "request".into(),
-                deadline: Instant::now() + LIMIT,
-                label: "API_KEY",
-                proof: None,
-                checking: false,
-                reply: Some(reply),
-            },
-            answer,
-        )
-    }
-
     #[test]
     fn secret_request_allows_only_a_known_category_never_values_or_requested_paths() {
         assert_eq!(
@@ -399,69 +279,4 @@ mod tests {
         assert!(!matches_device(&owner, &Value::Null));
     }
 
-    #[test]
-    fn secret_request_rejects_shared_delegated_background_and_changed_sessions() {
-        for (key, value) in [
-            ("private_secret_check", json!(false)),
-            ("hosted", json!(true)),
-            ("origin_device_id", Value::Null),
-            ("computer_use", json!(true)),
-            ("parent_run_id", json!("parent")),
-            ("task_id", json!("task")),
-            ("trigger", json!("delegated")),
-            ("execution_mode", json!("agent")),
-            ("private_scratch", json!(true)),
-            ("window_label", json!("")),
-        ] {
-            let mut request = body();
-            request[key] = value;
-            assert!(owner_of(&request, 4).is_none());
-        }
-        let (mut waiting, _response) = fixture();
-        assert!(!waiting.accepts(&owner_of(&body(), 5).unwrap(), "request"));
-        assert!(!waiting.accepts(&waiting.owner, "other"));
-        for key in [
-            "account",
-            "profile",
-            "agent_id",
-            "conversation_id",
-            "window_label",
-        ] {
-            let mut request = body();
-            request[key] = json!("other");
-            assert!(!waiting.accepts(&owner_of(&request, 4).unwrap(), "request"));
-        }
-        for key in ["space", "channel"] {
-            let mut request = body();
-            request["engine"][key] = json!("other");
-            if key == "space" {
-                request["space_id"] = json!("other");
-            }
-            assert!(!waiting.accepts(&owner_of(&request, 4).unwrap(), "request"));
-        }
-        assert!(waiting.accepts(&waiting.owner, "request"));
-        waiting.deadline = Instant::now();
-        assert!(!waiting.accepts(&waiting.owner, "request"));
-    }
-    #[test]
-    fn secret_request_needs_a_successful_check_and_a_separate_single_confirmation() {
-        let (mut waiting, mut response) = fixture();
-        assert!(waiting.answer(Some("made up")).is_err());
-        waiting.proof = Some("local approval".into());
-        assert!(waiting.answer(Some("stale")).is_err());
-        assert!(response.try_recv().is_err());
-        waiting.answer(Some("local approval")).unwrap();
-        assert!(waiting.answer(None).is_err());
-        let outcome = response.try_recv().unwrap();
-        assert!(outcome == Outcome::Available);
-        let output = result(outcome).to_string();
-        assert!(
-            output.contains("available")
-                && !output.contains("local approval")
-                && !output.contains("API_KEY")
-        );
-        let (mut other, mut declined) = fixture();
-        other.answer(None).unwrap();
-        assert!(declined.try_recv().unwrap() == Outcome::Declined);
-    }
 }

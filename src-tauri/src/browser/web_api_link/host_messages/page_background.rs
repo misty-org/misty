@@ -12,21 +12,6 @@ pub(in crate::browser) fn forget_page_background(id: &str) {
 }
 
 #[cfg(target_os = "macos")]
-pub(in crate::browser) fn replay_page_background(app: &AppHandle, id: &str) {
-    let color = page_backgrounds()
-        .lock()
-        .ok()
-        .and_then(|values| values.get(id).cloned());
-    if let Some(color) = color {
-        let _ = app.emit_to(
-            crate::browser::browser_owner_label(app, id),
-            "misty://browser-background",
-            json!({ "id": id, "color": color }),
-        );
-    }
-}
-
-#[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 pub(super) fn set_under_page_background(webview: &Webview, hex: String) {
     use objc::runtime::{Class, Object, BOOL, NO, YES};

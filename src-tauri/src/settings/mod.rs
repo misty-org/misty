@@ -1,5 +1,5 @@
 mod error;
-pub use error::{Error, Result};
+pub use error::Error;
 mod defaults;
 pub mod migration;
 pub mod profile_store;
@@ -68,10 +68,6 @@ impl SettingsService {
         saved
     }
 
-    pub async fn document(&self) -> APIResult<Value> {
-        let store = self.store.clone();
-        blocking(move || load_settings_document(&store)).await
-    }
 }
 
 fn db_error(error: rusqlite::Error) -> APIError {

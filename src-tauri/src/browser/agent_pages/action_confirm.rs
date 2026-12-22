@@ -119,10 +119,6 @@ impl<R: Runtime> Drop for Open<'_, R> {
     }
 }
 
-pub(crate) fn question_open() -> bool {
-    pending().lock().map_or(true, |map| !map.is_empty())
-}
-
 fn pending() -> &'static Mutex<HashMap<String, oneshot::Sender<bool>>> {
     static PENDING: OnceLock<Mutex<HashMap<String, oneshot::Sender<bool>>>> = OnceLock::new();
     PENDING.get_or_init(Default::default)
@@ -217,51 +213,6 @@ pub(crate) async fn ask_tool<R: Runtime>(app: &AppHandle<R>, ask: ToolAsk<'_>) -
         },
     )
     .await
-}
-
-fn declined_adoption() -> &'static Mutex<std::collections::HashSet<String>> {
-    static DECLINED: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
-    DECLINED.get_or_init(Default::default)
-}
-
-pub(crate) async fn ask_to_adopt<R: Runtime>(
-    app: &AppHandle<R>,
-    window: &str,
-    account: &str,
-) -> bool {
-    if declined_adoption()
-        .lock()
-        .is_ok_and(|declined| declined.contains(account))
-    {
-        return false;
-    }
-    crate::agents::run_control::windows::note_window(window, account);
-    let id = uuid::Uuid::new_v4().to_string();
-    let answer = wait_for_answer(
-        app,
-        account,
-        Question {
-            id: &id,
-            kind: "action",
-            control: "Move the chats kept signed out on this device to this account.",
-            reason: "",
-            site: "",
-            origin: "",
-            rememberable: false,
-            agent_id: "",
-            task_id: "",
-        },
-    )
-    .await;
-    match answer {
-        Answer::Allowed => true,
-        Answer::Refused | Answer::Unanswered => {
-            if let Ok(mut declined) = declined_adoption().lock() {
-                declined.insert(account.to_owned());
-            }
-            false
-        }
-    }
 }
 
 #[tauri::command]

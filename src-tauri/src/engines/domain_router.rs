@@ -41,10 +41,6 @@ pub fn is_domain_tool(name: &str) -> bool {
     ALL_DOMAINS.contains(&name)
 }
 
-pub fn is_extension_tool(name: &str) -> bool {
-    name.starts_with("ext.")
-}
-
 pub fn internal_name(name: &str) -> String {
     format!("app.misty.{name}")
 }

@@ -88,19 +88,6 @@ pub(crate) fn forget_chat(db: &Store, account: &str, chat: &str) -> Result<(), S
         .map_err(text)
 }
 
-pub(crate) fn copy_links(db: &Store, account: &str, from: &str, to: &str) -> Result<(), String> {
-    db.connect()
-        .map_err(text)?
-        .execute(
-            "INSERT OR REPLACE INTO chat_outputs (account, conversation, path, space_id, artifact_id, version)
-             SELECT account, ?3, path, space_id, artifact_id, version FROM chat_outputs
-             WHERE account = ?1 AND conversation = ?2",
-            params![account, from, to],
-        )
-        .map(drop)
-        .map_err(text)
-}
-
 const MOST_OUTPUTS: usize = 500;
 
 #[derive(serde::Serialize)]
@@ -199,32 +186,6 @@ pub async fn chat_outputs(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
 
-    #[test]
-    fn an_output_remembers_its_artifact_per_chat() {
-        let dir = tempfile::tempdir().unwrap();
-        let db = Store::at(dir.path().join("misty.db"));
-        let link = Link { space: "sp".into(), id: "art_1".into(), version: 2 };
-        assert_eq!(link_of(&db, "ana", "c1", "deck.pdf"), None);
-        remember(&db, "ana", "c1", "deck.pdf", &link).unwrap();
-        assert_eq!(link_of(&db, "ana", "c1", "deck.pdf"), Some(link.clone()));
-        assert_eq!(path_of(&db, "ana", "c1", "art_1").as_deref(), Some("deck.pdf"));
-        assert_eq!(link_of(&db, "lee", "c1", "deck.pdf"), None);
-        assert_eq!(link_of(&db, "ana", "c2", "deck.pdf"), None);
-        remember(&db, "ana", "", "deck.pdf", &link).unwrap();
-        assert_eq!(link_of(&db, "ana", "", "deck.pdf"), None);
-
-        copy_links(&db, "ana", "c1", "t1").unwrap();
-        assert_eq!(link_of(&db, "ana", "t1", "deck.pdf"), Some(link.clone()));
-        let newer = Link { version: 3, ..link.clone() };
-        remember(&db, "ana", "t1", "deck.pdf", &newer).unwrap();
-        assert_eq!(link_of(&db, "ana", "t1", "deck.pdf"), Some(newer));
-        assert_eq!(link_of(&db, "ana", "c1", "deck.pdf"), Some(link));
-
-        forget(&db, "ana", "t1", "deck.pdf");
-        assert_eq!(link_of(&db, "ana", "t1", "deck.pdf"), None);
-        forget_chat(&db, "ana", "c1").unwrap();
-        assert_eq!(link_of(&db, "ana", "c1", "deck.pdf"), None);
-    }
 }

@@ -14,8 +14,6 @@ pub mod lifecycle;
 pub mod macos_window_effects;
 pub mod permission_commands;
 pub mod platform_info;
-#[cfg(desktop)]
-pub(crate) mod plugin_routes;
 pub mod plugins;
 pub mod runtime;
 #[cfg(desktop)]

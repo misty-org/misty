@@ -89,10 +89,6 @@ fn tap_api() -> Option<TapAPI> {
     })
 }
 
-pub(super) fn supported() -> bool {
-    tap_api().is_some()
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Failure {
     CoreAudio(i32),

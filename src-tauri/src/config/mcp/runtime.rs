@@ -40,14 +40,6 @@ pub fn register_run(run_id: &str, workspace: &str) {
     );
 }
 
-// The existing settings inventory keeps the last workspace observation.
-// An individual chat can ask only for its own live launch, never that fallback.
-pub(crate) fn session_report(run_id: &str) -> Option<(i64, Arc<Vec<McpRuntimeEntry>>)> {
-    let reports = REPORTS.lock();
-    let snapshot = reports.sessions.get(run_id)?.report.as_ref()?;
-    Some((snapshot.collected_at, snapshot.entries.clone()))
-}
-
 pub fn record_from_run(
     run_id: &str,
     session_id: Option<&str>,

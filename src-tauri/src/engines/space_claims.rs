@@ -34,14 +34,6 @@ pub(crate) fn tool_schema() -> Value {
     })
 }
 
-pub(crate) fn offered(run_id: &str) -> Vec<Value> {
-    if super::run_place::in_space(run_id) {
-        vec![tool_schema()]
-    } else {
-        Vec::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

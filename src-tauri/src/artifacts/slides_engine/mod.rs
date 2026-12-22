@@ -119,39 +119,6 @@ pub(crate) async fn slides_snapshot(
 }
 
 #[tauri::command]
-pub(crate) async fn slides_render_slide(
-    webview: tauri::Webview,
-    session_id: String,
-    slide: u32,
-    width: u32,
-    hide_nodes: Option<Vec<u32>>,
-) -> Result<Vec<u8>, String> {
-    person_window(&webview)?;
-    tokio::task::spawn_blocking(move || {
-        let mut guard = sessions()
-            .lock()
-            .map_err(|_| "Slides session store poisoned".to_string())?;
-        let state = guard
-            .get_mut(&session_id)
-            .ok_or_else(|| "Slides session not found".to_string())?;
-        let w = width.clamp(64, 3840);
-        let idx = slide as usize;
-        match hide_nodes {
-            Some(hidden) if !hidden.is_empty() => state
-                .viewer
-                .render_png_hiding(idx, w, &hidden)
-                .map_err(|e| e.to_string()),
-            _ => state
-                .viewer
-                .render_png(idx, w)
-                .map_err(|e| e.to_string()),
-        }
-    })
-    .await
-    .map_err(|e| format!("Slides render task failed: {e}"))?
-}
-
-#[tauri::command]
 pub(crate) async fn slides_action(
     webview: tauri::Webview,
     session_id: String,

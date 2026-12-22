@@ -787,23 +787,7 @@ impl RemoteControl {
             }
         }
 
-        // 2. Enforce thread-ownership guard.
-        if self.engines.owned_by_runner(&session) {
-            return Err((
-                "forbidden",
-                "Use the conversation to control this run.".into(),
-            ));
-        }
         let existing_session = self.engines.session_info(&session);
-        if existing_session
-            .as_ref()
-            .is_some_and(|info| info.thread.is_some())
-        {
-            return Err((
-                "forbidden",
-                "Use the conversation to control this run.".into(),
-            ));
-        }
 
         // 3. Validate provider via EngineKind + ProviderProbeCache.
         let provider = params.provider.trim().to_ascii_lowercase();
@@ -907,7 +891,6 @@ impl RemoteControl {
                         session: session.clone(),
                         run_id: run_id.clone(),
                         account: params.sender.clone(),
-                        thread: None,
                         spec: spec_json,
                         grants: vec![(folder, true)],
                         wake: false,
@@ -1011,20 +994,6 @@ impl RemoteControl {
         if ask_id.trim().is_empty() {
             return Err(("invalid", "Missing request_id.".into()));
         }
-        if self.engines.owned_by_runner(session) {
-            return Err((
-                "forbidden",
-                "Use the conversation to control this run.".into(),
-            ));
-        }
-        if let Some(info) = self.engines.session_info(session) {
-            if info.thread.is_some() {
-                return Err((
-                    "forbidden",
-                    "Use the conversation to control this run.".into(),
-                ));
-            }
-        }
         let normalized =
             normalize_request_answer(raw_answer).map_err(|msg| ("invalid", msg))?;
         let answer_json =
@@ -1052,9 +1021,6 @@ impl RemoteControl {
     fn authorized_roots(&self) -> Vec<PathBuf> {
         let mut roots = BTreeSet::new();
         for info in self.engines.list() {
-            if info.thread.is_some() {
-                continue;
-            }
             if let Some(folder) = info.folder {
                 if let Ok(canon) = std::fs::canonicalize(folder) {
                     roots.insert(canon);
@@ -1111,14 +1077,12 @@ impl RemoteControl {
             .runs
             .list()
             .into_iter()
-            .filter(|run| run.thread.is_none())
             .map(|run| {
                 json!({
                     "run_id": run.run_id,
                     "state": format!("{:?}", run.state).to_lowercase(),
                     "engine": run.engine,
                     "agent": run.agent,
-                    "thread": run.thread,
                     "request": run.request,
                     "started_at_ms": run.started_at_ms,
                 })
@@ -1128,7 +1092,6 @@ impl RemoteControl {
             .engines
             .list()
             .into_iter()
-            .filter(|info| info.thread.is_none())
             .map(|info| {
                 json!({
                     "session": info.session,
@@ -1182,12 +1145,6 @@ impl RemoteControl {
                 "not_found",
                 "The engine session is no longer active.".into(),
             ))?;
-        if target.thread.is_some() {
-            return Err((
-                "forbidden",
-                "Use the conversation to control this run.".into(),
-            ));
-        }
         Ok(target.session)
     }
 
@@ -2308,9 +2265,6 @@ mod tests {
     use session::ProofKey;
     use tokio::sync::mpsc;
 
-    #[cfg(unix)]
-    include!("paired_terminal_test.rs");
-
     fn harness(
         dir: &Path,
         runtime: &tokio::runtime::Runtime,
@@ -2356,8 +2310,6 @@ mod tests {
         let realtime = Realtime::new(
             &protocol::paths::session_name(origin, account),
             Arc::new(MemoryVault::new()),
-            Arc::new(|_| {}),
-            Arc::new(|| 0),
         );
         let remote = RemoteControl::new(
             dir,

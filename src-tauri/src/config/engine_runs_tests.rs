@@ -47,36 +47,3 @@ fn a_failure_says_sign_in_or_the_engines_own_words() {
     );
 }
 
-#[test]
-fn claude_connectors_keep_names_and_states_but_never_addresses() {
-    let output = "Checking MCP server health…\n\n\
-        claude.ai Gmail: https://gmailmcp.googleapis.com/mcp/v1 - ✔ Connected\n\
-        plugin:design:slack: https://mcp.slack.com/mcp (HTTP) - ! Needs authentication\n\
-        plugin:design:gmail:  (HTTP) - - Not configured\n\
-        local-db: npx db-server --token=abc - ✗ Failed to connect\n";
-    let connectors = claude_connectors(output);
-    assert_eq!(connectors.len(), 4);
-    assert_eq!(
-        (
-            connectors[0].name.as_str(),
-            connectors[0].origin.as_str(),
-            connectors[0].state.as_str()
-        ),
-        ("Gmail", "account", "connected")
-    );
-    assert_eq!(
-        (
-            connectors[1].name.as_str(),
-            connectors[1].origin.as_str(),
-            connectors[1].state.as_str()
-        ),
-        ("Slack", "plugin", "needs_sign_in")
-    );
-    assert_eq!(connectors[2].state, "off");
-    assert_eq!(
-        (connectors[3].origin.as_str(), connectors[3].state.as_str()),
-        ("config", "failed")
-    );
-    let serialized = serde_json::to_string(&connectors).unwrap();
-    assert!(!serialized.contains("https://") && !serialized.contains("token"));
-}

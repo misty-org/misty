@@ -450,17 +450,6 @@ pub(crate) async fn rename(server: &Server, space: &str, id: &str, name: &str) -
     open_wire(wire)
 }
 
-pub(crate) async fn restore(server: &Server, space: &str, id: &str, version: u64) -> Result<(), ServerError> {
-    let _: Value = server
-        .json(
-            Method::POST,
-            &artifact_path(space, id, &format!("/versions/{version}/restore")),
-            None,
-        )
-        .await?;
-    Ok(())
-}
-
 fn content_path(space: &str, id: &str, version: Option<u64>) -> String {
     match version.filter(|version| *version > 0) {
         Some(version) => artifact_path(space, id, &format!("/content?version={version}")),

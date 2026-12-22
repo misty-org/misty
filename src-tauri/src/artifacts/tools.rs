@@ -72,66 +72,6 @@ pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
     place_of(run_id).map(|_| internal)
 }
 
-pub(crate) fn offered(run_id: &str) -> Vec<Value> {
-    if place_of(run_id).is_none() {
-        return Vec::new();
-    }
-    vec![
-        json!({
-            "name": ARTIFACTS_SAVE,
-            "description": "Upload a file from your outputs/ folder to this Space's artifacts, where every member finds it. Do this only when the person asks or the Space's memory (memory_read with scope \"space\") says to. Uploading the same output again makes a new version of its artifact; earlier versions are kept. The upload is refused if the artifact has a newer version than the one this output started from: take that in first with artifacts_open. Secrets, keys, installed dependencies, build output and system files never upload.",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["path"],
-                "properties": {
-                    "path": { "type": "string", "minLength": 1, "maxLength": 4096, "description": "The file, inside outputs/: relative to outputs/ or your folder, or absolute." },
-                    "name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "The artifact's name. The file's name when left out." },
-                },
-            },
-        }),
-        json!({
-            "name": ARTIFACTS_LIST,
-            "description": "List this Space's artifacts: their ids, names, kinds, sizes, versions and which agent and thread made them.",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "mine": { "type": "boolean", "description": "Only what this agent made." },
-                },
-            },
-            "annotations": { "readOnlyHint": true },
-        }),
-        json!({
-            "name": ARTIFACTS_READ,
-            "description": "Fetch an artifact of this Space into your folder (under artifacts/) and answer where it landed. The newest version unless a version is given.",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["id"],
-                "properties": {
-                    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-                    "version": { "type": "integer", "minimum": 1 },
-                },
-            },
-            "annotations": { "readOnlyHint": true },
-        }),
-        json!({
-            "name": ARTIFACTS_OPEN,
-            "description": "Bring an artifact of this Space into your outputs/ folder to work on it, linked to that artifact, so its next upload with artifacts_save is a new version of it. The newest version unless a version is given. Answers where it landed.",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["id"],
-                "properties": {
-                    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-                    "version": { "type": "integer", "minimum": 1 },
-                },
-            },
-        }),
-    ]
-}
-
 fn refused(code: &str, message: impl Into<String>) -> (String, String) {
     (code.to_owned(), message.into())
 }

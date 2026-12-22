@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde::{de::DeserializeOwned, Serialize};
-use tauri::Emitter;
 
 pub fn home_dir() -> PathBuf {
     #[cfg(any(test, test))]
@@ -295,31 +294,6 @@ static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
 pub fn set_app(app: &tauri::AppHandle) {
     let _ = APP.set(app.clone());
-}
-
-#[tauri::command]
-pub async fn engine_chat_export(path: String, content: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let path = PathBuf::from(path);
-        if !::files::is_picked_file(&path) {
-            return Err("Choose where to save the chat first.".to_string());
-        }
-        ::files::fs::write(&path, content).map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-pub trait Emit: Send + Sync {
-    fn emit_json(&self, name: &str, raw_json: &str);
-}
-
-impl<R: tauri::Runtime> Emit for tauri::AppHandle<R> {
-    fn emit_json(&self, name: &str, raw_json: &str) {
-        if let Ok(value) = serde_json::from_str::<serde_json::Value>(raw_json) {
-            let _ = self.emit(name, value);
-        }
-    }
 }
 
 #[cfg(windows)]

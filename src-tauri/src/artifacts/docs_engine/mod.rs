@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use casual_doc_wasm::{EditResult, WasmDocument};
-use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-use image::{ExtendedColorType, ImageEncoder};
+
+
 use opendoc::{Document as OpenDocSdk, Format as SdkFormat, SaveMode};
 use serde_json::{json, Value};
 
@@ -437,75 +437,6 @@ fn docs_snapshot_blocking(session_id: String) -> Result<Value, String> {
     Ok(snapshot_of(session))
 }
 
-fn row_hashes(rgba: &[u8], width: u32) -> Vec<u64> {
-    let stride = width as usize * 4;
-    rgba.chunks_exact(stride)
-        .map(|row| {
-            let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-            let words = row.chunks_exact(8);
-            let tail = words.remainder();
-            for word in words {
-                let value = u64::from_le_bytes(word.try_into().unwrap_or([0; 8]));
-                hash = (hash ^ value).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(29);
-            }
-            for byte in tail {
-                hash = (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            hash
-        })
-        .collect()
-}
-
-fn docs_render_page_blocking(
-    session_id: String,
-    page: u32,
-    dpi: Option<f32>,
-    base: bool,
-) -> Result<Vec<u8>, String> {
-    let mut guard = sessions().lock().map_err(|_| "Docs engine is busy.")?;
-    let session = guard
-        .get_mut(&session_id)
-        .ok_or_else(|| "Document session not found.".to_string())?;
-    let dpi = dpi.unwrap_or(144.0).clamp(72.0, 288.0);
-    let bitmap = wasm_err(session.doc.render_page(page, dpi))?;
-    let width = bitmap.width_px();
-    let height = bitmap.height_px();
-    let rgba = bitmap.rgba().0;
-    let rows = row_hashes(&rgba, width);
-    let dpi_key = dpi.round() as u32;
-    let previous = session
-        .painted
-        .get(&page)
-        .filter(|painted| base && painted.dpi == dpi_key && painted.width == width && painted.height == height);
-    let (top, bottom) = match previous {
-        Some(painted) => {
-            let first = rows.iter().zip(&painted.rows).position(|(a, b)| a != b);
-            match first {
-                Some(first) => {
-                    let last = rows.iter().zip(&painted.rows).rposition(|(a, b)| a != b).unwrap_or(first);
-                    (first as u32, last as u32 + 1)
-                }
-                None => (0, 0),
-            }
-        }
-        None => (0, height),
-    };
-    session.painted.insert(page, PaintedPage { dpi: dpi_key, width, height, rows });
-    let mut out = Vec::with_capacity(24);
-    for value in [width, height, 0, top, if bottom > top { width } else { 0 }, bottom - top] {
-        out.extend_from_slice(&value.to_le_bytes());
-    }
-    if bottom > top {
-        let stride = width as usize * 4;
-        let band = &rgba[top as usize * stride..bottom as usize * stride];
-        let encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Up);
-        encoder
-            .write_image(band, width, bottom - top, ExtendedColorType::Rgba8)
-            .map_err(|e| format!("Failed to encode page image: {e}"))?;
-    }
-    Ok(out)
-}
-
 fn docs_action_blocking(
     session_id: String,
     action: String,
@@ -595,17 +526,6 @@ pub(crate) async fn docs_close(session_id: String) -> Result<(), String> {
 #[tauri::command]
 pub(crate) async fn docs_snapshot(session_id: String) -> Result<Value, String> {
     off_main(move || docs_snapshot_blocking(session_id)).await
-}
-
-#[tauri::command]
-pub(crate) async fn docs_render_page(
-    session_id: String,
-    page: u32,
-    dpi: Option<f32>,
-    base: Option<bool>,
-) -> Result<tauri::ipc::Response, String> {
-    let png = off_main(move || docs_render_page_blocking(session_id, page, dpi, base.unwrap_or(false))).await?;
-    Ok(tauri::ipc::Response::new(png))
 }
 
 #[tauri::command]

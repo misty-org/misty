@@ -10,19 +10,6 @@ fn general_bindings_skip_private_previews() {
 }
 
 #[test]
-fn a_tab_keeps_one_token_until_it_is_forgotten() {
-    let state = BrowserSessionState::default();
-    let first = shortcut_token_for(&state, "tab-a").unwrap();
-    assert_eq!(first.len(), 32);
-    assert_eq!(shortcut_token_for(&state, "tab-a").unwrap(), first);
-    assert_ne!(shortcut_token_for(&state, "tab-b").unwrap(), first);
-    assert!(shortcut_token_matches(&state, "tab-a", &first));
-    forget_shortcut_token(&state, "tab-a");
-    assert!(!shortcut_token_matches(&state, "tab-a", &first));
-    assert_ne!(shortcut_token_for(&state, "tab-a").unwrap(), first);
-}
-
-#[test]
 fn an_empty_token_never_matches() {
     let state = BrowserSessionState::default();
     state

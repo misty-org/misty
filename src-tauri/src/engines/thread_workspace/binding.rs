@@ -2,7 +2,7 @@
 //! A grant check, the session detach and the new target share one transaction.
 use super::*;
 use crate::engines::store;
-use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension};
 use std::{
     collections::HashSet,
     sync::{LazyLock, Mutex},
@@ -155,10 +155,6 @@ pub(super) fn current(conn: &Connection, key: &Key) -> Result<Snapshot, String> 
     }
 }
 
-pub(super) fn read(db: &Store, key: &Key) -> Result<Snapshot, String> {
-    current(&db.connect().map_err(|_| CHANGED)?, key)
-}
-
 pub(super) fn approved(
     conn: &Connection,
     account: &str,
@@ -177,53 +173,6 @@ pub(super) fn approved(
         return Err(GRANT.into());
     }
     Ok(path)
-}
-
-pub(super) fn change(
-    db: &Store,
-    key: &Key,
-    expected: &Snapshot,
-    target: Target,
-    protected: &[PathBuf],
-    check: impl Fn() -> Result<(), String>,
-) -> Result<Snapshot, String> {
-    target.validate()?;
-    let mut conn = db.connect().map_err(|_| CHANGED)?;
-    let tx = conn
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|_| CHANGED)?;
-    check()?;
-    if current(&tx, key)? != *expected {
-        return Err(CHANGED.into());
-    }
-    if let Some(folder) = target.folder() {
-        approved(&tx, &key.account, folder, protected)?;
-    }
-    if target == expected.target {
-        return Ok(expected.clone());
-    }
-    let snapshot = Snapshot {
-        revision: uuid::Uuid::new_v4().to_string(),
-        target,
-    };
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS engine_thread_workspaces(
-        account TEXT NOT NULL, thread_id TEXT NOT NULL, owner TEXT NOT NULL, snapshot TEXT NOT NULL,
-        PRIMARY KEY(account, thread_id))",
-    )
-    .map_err(|_| CHANGED)?;
-    tx.execute("INSERT INTO engine_thread_workspaces(account,thread_id,owner,snapshot) VALUES(?1,?2,?3,?4)
-        ON CONFLICT(account,thread_id) DO UPDATE SET owner=excluded.owner,snapshot=excluded.snapshot",
-        params![key.account,key.thread,serde_json::to_string(key).map_err(|_|CHANGED)?,serde_json::to_string(&snapshot).map_err(|_|CHANGED)?]).map_err(|_|CHANGED)?;
-    tx.execute(
-        "DELETE FROM engine_sessions WHERE account=?1 AND conversation_id=?2",
-        [&key.account, &key.thread],
-    )
-    .map_err(|_| CHANGED)?;
-    super::resume::forget_conn(&tx, &key.account, &key.thread)?;
-    check()?;
-    tx.commit().map_err(|_| CHANGED)?;
-    Ok(snapshot)
 }
 
 pub(super) fn resolve(
@@ -263,20 +212,3 @@ pub(crate) fn accepts_session(
     }
 }
 
-// A synced session references a CLI process on its original machine. After a
-// move, keep only a matching local session. Never import the old cwd by ID.
-pub(crate) fn allow_adoption(
-    db: &Store,
-    account: &str,
-    thread: &str,
-    engine: &str,
-    id: &str,
-) -> Result<bool, String> {
-    if lookup(db, account, thread)?.is_none() {
-        return Ok(true);
-    }
-    if store::chat_session(db, account, thread).is_some_and(|(e, s)| e == engine && s == id) {
-        return Ok(false);
-    }
-    Err(CHANGED.into())
-}

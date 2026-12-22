@@ -208,17 +208,3 @@ async fn a_tools_question_is_never_remembered() {
     assert_eq!(question["site"], "Slack");
 }
 
-#[tokio::test(start_paused = true)]
-async fn moving_signed_out_chats_is_asked_once_and_a_silence_is_kept_as_no() {
-    let app = mock_app();
-
-    assert!(!ask_to_adopt(app.handle(), "adopt-window", "ana-adopt").await);
-
-    let started = tokio::time::Instant::now();
-    assert!(!ask_to_adopt(app.handle(), "adopt-window", "ana-adopt").await);
-    assert_eq!(started.elapsed(), Duration::ZERO);
-    assert_eq!(
-        crate::agents::run_control::windows::account_of_window("adopt-window").as_deref(),
-        Some("ana-adopt")
-    );
-}

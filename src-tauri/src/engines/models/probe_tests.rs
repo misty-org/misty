@@ -92,12 +92,3 @@ fn the_default_is_moved_to_the_front_only_when_listed() {
     assert_eq!(first[0].id, "c");
 }
 
-#[test]
-fn an_unknown_catalog_is_not_authoritative() {
-    let unknown = EngineCatalog::unknown();
-    assert!(!unknown.authoritative);
-    assert!(unknown.models.is_empty());
-    let bare = EffortLevel::bare("high");
-    assert_eq!(bare.id, "high");
-    assert!(bare.name.is_none());
-}

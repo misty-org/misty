@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use protocol::{ProcessExit, RunInfo, RunNote, RunState, Stream, ThreadRef};
+use protocol::{ProcessExit, RunInfo, RunNote, RunState, Stream};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const STREAM_CAP: u64 = 256 * 1024 * 1024;
@@ -55,7 +55,6 @@ pub(crate) struct ProcRecord {
 pub(crate) struct Meta {
     pub run_id: String,
     pub account: String,
-    pub thread: Option<ThreadRef>,
     pub engine: Option<String>,
     pub agent: Option<String>,
     pub title: Option<String>,
@@ -79,11 +78,10 @@ pub(crate) struct Meta {
 }
 
 impl Meta {
-    pub(crate) fn new(run_id: &str, account: &str, thread: Option<ThreadRef>) -> Self {
+    pub(crate) fn new(run_id: &str, account: &str) -> Self {
         Self {
             run_id: run_id.to_owned(),
             account: account.to_owned(),
-            thread,
             engine: None,
             agent: None,
             title: None,
@@ -115,7 +113,6 @@ impl Meta {
             engine: self.engine.clone(),
             agent: self.agent.clone(),
             session_id: self.session_id.clone(),
-            thread: self.thread.clone(),
             request: self.request.clone(),
             processes: self
                 .processes
@@ -316,10 +313,6 @@ impl RunJournal {
         }
         drop(segments);
         self.grew.notify_waiters();
-    }
-
-    pub(crate) fn grew(&self) -> &tokio::sync::Notify {
-        &self.grew
     }
 
     fn rotate(&self, index: u32, stream: usize, segment: &mut Segment) {
@@ -632,7 +625,6 @@ impl Journal {
         &self,
         run_id: &str,
         account: &str,
-        thread: Option<ThreadRef>,
     ) -> Option<Arc<RunJournal>> {
         if !safe_run_id(run_id) {
             return None;
@@ -649,7 +641,7 @@ impl Journal {
         let journal = Arc::new(RunJournal {
             dir,
             cap: self.cap,
-            meta: Mutex::new(Meta::new(run_id, account, thread)),
+            meta: Mutex::new(Meta::new(run_id, account)),
             segments: Mutex::new(HashMap::new()),
             stdin: Mutex::new(None),
             outputs: Mutex::new(None),
@@ -676,23 +668,6 @@ impl Journal {
 
     pub(crate) fn get(&self, run_id: &str) -> Option<Arc<RunJournal>> {
         lock(&self.runs).get(run_id).cloned()
-    }
-
-    pub(crate) fn metas(&self) -> Vec<Meta> {
-        lock(&self.runs)
-            .values()
-            .map(|journal| journal.meta())
-            .collect()
-    }
-
-    pub(crate) fn running(&self, invocation: &str) -> Option<Meta> {
-        let mut found: Vec<Meta> = self
-            .metas()
-            .into_iter()
-            .filter(|meta| meta.runs(invocation))
-            .collect();
-        found.sort_by_key(|meta| (meta.live(), meta.started_at_ms));
-        found.pop()
     }
 
     pub(crate) fn list(&self) -> Vec<RunInfo> {

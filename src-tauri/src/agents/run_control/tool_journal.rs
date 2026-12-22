@@ -1,52 +1,9 @@
 use serde_json::{json, Value};
 
-use super::local_tools::{LocalToolOutcome, READ_ONLY};
+use super::local_tools::LocalToolOutcome;
 use storage::store::Store;
 
 const JOURNAL_DAYS: i64 = 7;
-
-const MAX_RECEIPTS: usize = 12;
-const MAX_RECEIPT_TEXT: usize = 3000;
-
-fn receipt(name: String, outcome: Option<String>) -> Value {
-    let outcome: Option<Value> = outcome.and_then(|text| serde_json::from_str(&text).ok());
-    let Some(outcome) = outcome else {
-        return json!({ "tool": name, "state": "started", "result": "" });
-    };
-    if let Some(code) = outcome.get("code").and_then(Value::as_str) {
-        return json!({ "tool": name, "state": "failed", "result": "", "error": code });
-    }
-    let mut result = outcome.get("result").cloned().unwrap_or(Value::Null);
-    let uncertain = result["status"] == "uncertain";
-    if let Some(fields) = result.as_object_mut() {
-        fields.remove("image");
-    }
-    let text: String = result.to_string().chars().take(MAX_RECEIPT_TEXT).collect();
-    json!({ "tool": name, "state": if uncertain { "uncertain" } else { "completed" }, "result": text })
-}
-
-pub(super) fn write_receipts(store: &Store, account: &str, run_ids: &[String]) -> Vec<Value> {
-    let read = || -> rusqlite::Result<Vec<Value>> {
-        let connection = store.connect()?;
-        let mut statement = connection.prepare(
-            "SELECT name, outcome FROM agent_tool_journal WHERE run_id = ?1 AND account = ?2 ORDER BY updated_at DESC",
-        )?;
-        let mut rows = Vec::new();
-        for run_id in run_ids {
-            for row in statement.query_map([run_id, &account.to_owned()], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
-            })? {
-                let (name, outcome) = row?;
-                if !READ_ONLY.contains(&name.as_str()) {
-                    rows.push(receipt(name, outcome));
-                }
-            }
-        }
-        rows.truncate(MAX_RECEIPTS);
-        Ok(rows)
-    };
-    read().unwrap_or_default()
-}
 
 #[derive(Debug, PartialEq)]
 pub(super) enum Begun {
@@ -216,36 +173,6 @@ mod tests {
             journal.begin("r", "d", "browser.run").await,
             Begun::Replay(refused)
         );
-    }
-
-    #[tokio::test]
-    async fn receipts_keep_writes_and_say_how_each_ended() {
-        let (_directory, journal) = journal();
-        journal.begin("r", "a", "file.update").await;
-        journal
-            .finish(
-                "r",
-                "a",
-                &LocalToolOutcome::Result(json!({ "ok": true, "image": "x" })),
-            )
-            .await;
-        journal.begin("r", "b", "file.read").await;
-        journal
-            .finish("r", "b", &LocalToolOutcome::Result(json!({ "text": "y" })))
-            .await;
-        journal.begin("r", "c", "message.send").await;
-        let rows = write_receipts(&journal.store, "a", &["r".to_owned()]);
-        assert!(write_receipts(&journal.store, "someone-else", &["r".to_owned()]).is_empty());
-        assert_eq!(rows.len(), 2);
-        assert!(rows
-            .iter()
-            .any(|row| row["tool"] == "message.send" && row["state"] == "started"));
-        let done = rows
-            .iter()
-            .find(|row| row["tool"] == "file.update")
-            .unwrap();
-        assert_eq!(done["state"], "completed");
-        assert!(!done["result"].as_str().unwrap().contains("image"));
     }
 
     #[tokio::test]

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use protocol::{RunState, Sound, ThreadRef};
+use protocol::{RunState, Sound};
 
 use crate::journal::Meta;
 use crate::settings::Settings;
@@ -39,25 +39,6 @@ fn clip(text: &str, limit: usize) -> String {
     clipped
 }
 
-fn query_safe(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 128
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-}
-
-pub(crate) fn route_of(thread: &ThreadRef) -> Option<String> {
-    (query_safe(&thread.space) && query_safe(&thread.channel) && query_safe(&thread.thread)).then(
-        || {
-            format!(
-                "/spaces/{}/chat?conversation={}&thread={}",
-                thread.space, thread.channel, thread.thread
-            )
-        },
-    )
-}
-
 pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notice)> {
     let who = meta
         .agent
@@ -66,7 +47,6 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
         .filter(|name| !name.is_empty())
         .unwrap_or("Your agent");
     let body = meta.title.clone().unwrap_or_default();
-    let route = meta.thread.as_ref().and_then(route_of);
     let live = |state| {
         matches!(
             state,
@@ -101,7 +81,7 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
         Notice {
             title: clip(&title, TITLE_CHARS),
             body: clip(&body, BODY_CHARS),
-            route,
+            route: None,
             sound: Some(sound),
         },
     ))
@@ -168,7 +148,7 @@ impl Notices {
             Notice {
                 title: clip(&title, TITLE_CHARS),
                 body: clip(meta.title.as_deref().unwrap_or_default(), BODY_CHARS),
-                route: meta.thread.as_ref().and_then(route_of),
+                route: None,
                 sound: Some(sound),
             },
             kept.sound_enabled(sound),
@@ -180,7 +160,7 @@ impl Notices {
         if !kept.notices {
             return;
         }
-        let route = (route.starts_with('/') && !route.contains("://")).then(|| route.to_owned());
+        let route = (route.starts_with('/') && !route.starts_with("//") && !route.contains("://")).then(|| route.to_owned());
         (self.deliver)(
             Notice {
                 title: clip(title, TITLE_CHARS),
@@ -197,7 +177,6 @@ impl Notices {
         agent: Option<&str>,
         title: &str,
         body: &str,
-        route: Option<String>,
         app_attached: bool,
     ) -> bool {
         let kept = self.settings.kept();
@@ -212,7 +191,7 @@ impl Notices {
             Notice {
                 title: clip(&format!("{who}: {}", title.trim()), TITLE_CHARS),
                 body: clip(body, BODY_CHARS),
-                route,
+                route: None,
                 sound: None,
             },
             false,
@@ -314,11 +293,6 @@ mod tests {
         Meta {
             run_id: "r1".into(),
             account: "a".into(),
-            thread: Some(ThreadRef {
-                space: "s1".into(),
-                channel: "c1".into(),
-                thread: "t1".into(),
-            }),
             engine: Some("claude".into()),
             agent: Some("Scout".into()),
             title: Some("Pricing audit".into()),
@@ -366,15 +340,11 @@ mod tests {
     }
 
     #[test]
-    fn a_notice_names_the_agent_and_the_thread_and_never_what_was_said() {
+    fn a_notice_names_the_agent_and_never_what_was_said() {
         let (_, notice) = notice_for(RunState::Running, &meta(RunState::Waiting, None)).unwrap();
         assert_eq!(notice.title, "Scout is waiting for you");
         assert_eq!(notice.body, "Pricing audit");
         assert_eq!(notice.sound, Some(Sound::Request));
-        assert_eq!(
-            notice.route.as_deref(),
-            Some("/spaces/s1/chat?conversation=c1&thread=t1")
-        );
         let (_, notice) = notice_for(RunState::Running, &meta(RunState::Exited, Some(0))).unwrap();
         assert_eq!(notice.title, "Scout finished");
         assert_eq!(notice.sound, Some(Sound::Done));
@@ -460,10 +430,10 @@ mod tests {
     #[test]
     fn an_agents_notice_names_it_and_waits_for_misty_to_be_closed_and_notices_on() {
         let (settings, notices, seen) = collect();
-        assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", None, true));
-        assert!(notices.asked_by_agent(Some("Scout"), "Misty: sign in", "", None, false));
+        assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", true));
+        assert!(notices.asked_by_agent(Some("Scout"), "Misty: sign in", "", false));
         assert_eq!(seen.lock().unwrap()[0].0.title, "Scout: Misty: sign in");
-        assert!(notices.asked_by_agent(None, "Hi", "", None, false));
+        assert!(notices.asked_by_agent(None, "Hi", "", false));
         assert_eq!(seen.lock().unwrap()[1].0.title, "An agent: Hi");
         settings
             .apply(protocol::HostSettingsPatch {
@@ -471,20 +441,8 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
-        assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", None, false));
+        assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", false));
         notices.asked_by_app("Ana mentioned you", "", "/spaces/s1/chat", None);
         assert_eq!(seen.lock().unwrap().len(), 2);
-    }
-
-    #[test]
-    fn a_route_with_odd_ids_is_dropped() {
-        assert_eq!(
-            route_of(&ThreadRef {
-                space: "s/../x".into(),
-                channel: "c".into(),
-                thread: "t".into()
-            }),
-            None
-        );
     }
 }

@@ -11,7 +11,7 @@ use tauri::{
 use tokio::sync::oneshot;
 
 use super::bridge_policy::{
-    authorize_call, is_allowed_guest_event, is_valid_external_url,
+    authorize_call, is_allowed_guest_event,
 };
 use super::{consent, frames};
 
@@ -136,39 +136,6 @@ pub fn try_resolve_response(owner_label: &str, frame_id: &str, message: &Value) 
 pub fn cancel_frame_pending(frame_id: &str) -> usize {
     let mut map = pending();
     cancel_frame_in_map(&mut map, frame_id)
-}
-
-pub fn validate_bridge_request(
-    label: &str,
-    method: &str,
-    params: &Value,
-    gesture_token: Option<u64>,
-) -> Result<(), String> {
-    if !label.starts_with("misty-plugin-") {
-        return Err("Only isolated plugin webviews may call plugin-bridge.".into());
-    }
-    if method.trim().is_empty() || method.len() > 128 {
-        return Err("Invalid plugin-bridge method.".into());
-    }
-    let serialized_len = serde_json::to_string(params)
-        .map(|s| s.len())
-        .unwrap_or(usize::MAX);
-    if serialized_len > MAX_BRIDGE_PAYLOAD_BYTES {
-        return Err("Plugin bridge payload exceeds 1 MiB.".into());
-    }
-    if method == "shell.openExternal" {
-        if gesture_token.is_none() {
-            return Err("shell.openExternal requires a fresh user gesture.".into());
-        }
-        let target = params
-            .get("url")
-            .and_then(Value::as_str)
-            .ok_or_else(|| "shell.openExternal requires a url string.".to_owned())?;
-        if !is_valid_external_url(target) {
-            return Err("Only http, https, and mailto URLs are permitted.".into());
-        }
-    }
-    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -352,45 +319,6 @@ mod tests {
     use super::*;
     use crate::plugins::bridge_policy::{method_policy, HOST_API_METHODS};
     use crate::plugins::frames::FrameSurface;
-
-    #[test]
-    fn enforces_webview_label_payload_cap_and_gesture_on_open_external() {
-        assert!(validate_bridge_request("window-1", "panel.ping", &json!({}), None).is_err());
-        assert!(
-            validate_bridge_request("misty-plugin-abc", "panel.ping", &json!({"k":"v"}), None)
-                .is_ok()
-        );
-        assert!(validate_bridge_request(
-            "misty-plugin-abc",
-            "shell.openExternal",
-            &json!({"url": "https://example.com"}),
-            None
-        )
-        .is_err());
-        assert!(validate_bridge_request(
-            "misty-plugin-abc",
-            "shell.openExternal",
-            &json!({"url": "file:///etc/passwd"}),
-            Some(123)
-        )
-        .is_err());
-        assert!(validate_bridge_request(
-            "misty-plugin-abc",
-            "shell.openExternal",
-            &json!({"url": "https://example.com"}),
-            Some(123)
-        )
-        .is_ok());
-        assert!(validate_bridge_request(
-            "misty-plugin-abc",
-            "shell.openExternal",
-            &json!({"url": "mailto:team@mistysys.com"}),
-            Some(123)
-        )
-        .is_ok());
-        let huge = json!({ "data": "x".repeat(MAX_BRIDGE_PAYLOAD_BYTES + 16) });
-        assert!(validate_bridge_request("misty-plugin-abc", "editor.edit", &huge, None).is_err());
-    }
 
     #[test]
     fn policy_covers_all_42_orca_methods_and_enforces_surface_capability_and_activation() {

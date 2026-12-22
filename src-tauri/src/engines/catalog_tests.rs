@@ -99,7 +99,6 @@ fn project_shadows_user_on_name_collision() {
         source,
         insert: format!("/{name} "),
         argument_hint: None,
-        runs: crate::engines::slash::Runs::Turn,
         path: None,
     };
     let merged = unique(vec![item("Plan", "user"), item("plan", "project")]);

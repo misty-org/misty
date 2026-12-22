@@ -114,7 +114,6 @@ async fn the_host_program_runs_shells_processes_and_terminals_for_misty() {
         .spawn(SpawnRequest {
             run_id: "run-1".into(),
             account: "acct".into(),
-            thread: None,
             spec: CommandSpec {
                 program: "/bin/cat".into(),
                 args: Vec::new(),
@@ -148,16 +147,11 @@ async fn the_host_program_runs_shells_processes_and_terminals_for_misty() {
         .spawn(SpawnRequest {
             run_id: "run-api".into(),
             account: "acct".into(),
-            thread: Some(protocol::ThreadRef {
-                space: "s1".into(),
-                channel: "c1".into(),
-                thread: "t1".into(),
-            }),
             spec: CommandSpec {
                 program: "/bin/sh".into(),
                 args: vec![
                     "-c".into(),
-                    "misty ping && misty agent.list && misty nonsense.method; echo \"code=$?\""
+                    "misty ping && misty nonsense.method; echo \"code=$?\""
                         .into(),
                 ],
                 env: vec![("PATH".into(), Some("/usr/bin:/bin".into()))],
@@ -189,8 +183,6 @@ async fn the_host_program_runs_shells_processes_and_terminals_for_misty() {
         .await
         .unwrap();
     assert!(said.contains("\"pong\": true"), "{said}{complaint}");
-    assert!(said.contains("\"run_id\": \"run-api\""), "{said}");
-    assert!(said.contains("\"yours\": true"), "{said}");
     assert!(said.contains("code=1"), "{said}");
     assert!(
         complaint.contains("there is no nonsense.method"),
@@ -322,7 +314,6 @@ async fn a_newer_host_takes_over_running_processes_and_terminals_without_a_gap()
         .spawn(SpawnRequest {
             run_id: "run-handoff".into(),
             account: "acct".into(),
-            thread: None,
             spec: CommandSpec {
                 program: "/bin/sh".into(),
                 args: vec!["-c".into(), "while read l; do echo \"got:$l\"; done".into()],
@@ -541,7 +532,6 @@ async fn signing_out_ends_the_hosts_session_and_what_it_runs_and_a_terminal_name
         .spawn(SpawnRequest {
             run_id: "run-out".into(),
             account: "acct".into(),
-            thread: None,
             spec: CommandSpec {
                 program: "/bin/sleep".into(),
                 args: vec!["300".into()],

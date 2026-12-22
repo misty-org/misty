@@ -172,7 +172,7 @@ mod requests;
 pub use requests::*;
 mod authority;
 pub(crate) use authority::stop_account_tasks;
-pub use authority::{authorize_scope, authorize_window_task, task_window};
+pub use authority::authorize_scope;
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]

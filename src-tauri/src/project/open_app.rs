@@ -24,7 +24,7 @@ pub(crate) mod program_icon;
 mod tests;
 
 use custom::*;
-pub use custom::{CustomProgram, CustomRequest, CustomResult};
+
 use presets::*;
 
 #[cfg(target_os = "macos")]
@@ -70,80 +70,6 @@ async fn blocking<T: Send + 'static>(
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub async fn project_open_custom(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    request: CustomRequest,
-) -> Result<CustomResult, String> {
-    person_window(&webview)?;
-    let store = app.state::<MistyRuntime>().environment.store();
-    match request {
-        CustomRequest::List => {
-            let programs = blocking(move || read_programs(&store)).await?.programs;
-            Ok(CustomResult {
-                programs,
-                added: None,
-            })
-        }
-        CustomRequest::Add => {
-            let Some(path) = pick_program(&webview).await? else {
-                let programs = blocking(move || read_programs(&store)).await?.programs;
-                return Ok(CustomResult {
-                    programs,
-                    added: None,
-                });
-            };
-            let name = program_name(&path);
-            let added = CustomProgram {
-                id: uuid::Uuid::new_v4().to_string(),
-                name,
-                path: path.to_string_lossy().into_owned(),
-            };
-            let kept = added.clone();
-            let programs = blocking(move || {
-                let mut saved = read_programs(&store)?;
-                saved.programs.retain(|program| program.path != kept.path);
-                saved.programs.push(kept);
-                write_programs(&store, &saved)?;
-                Ok(saved.programs)
-            })
-            .await?;
-            let added = programs.iter().find(|p| p.path == added.path).cloned();
-            Ok(CustomResult { programs, added })
-        }
-        CustomRequest::Remove { id } => {
-            let programs = blocking(move || {
-                let mut saved = read_programs(&store)?;
-                saved.programs.retain(|program| program.id != id);
-                write_programs(&store, &saved)?;
-                Ok(saved.programs)
-            })
-            .await?;
-            Ok(CustomResult {
-                programs,
-                added: None,
-            })
-        }
-        CustomRequest::Open { id, path } => {
-            let target = plain_path(&linked_path(&app, &account, &path).await?);
-            let saved = blocking(move || read_programs(&store)).await?;
-            let program = saved
-                .programs
-                .iter()
-                .find(|program| program.id == id)
-                .cloned()
-                .ok_or("That program was removed.")?;
-            open_custom(Path::new(&program.path), &target, &program.name).await?;
-            Ok(CustomResult {
-                programs: saved.programs,
-                added: None,
-            })
-        }
-    }
 }
 
 #[derive(Debug, Serialize)]

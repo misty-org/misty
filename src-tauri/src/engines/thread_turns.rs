@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -368,113 +368,6 @@ fn owned_by(dir: &Path, account: &str, last: u64) -> bool {
         let record: TurnRecord = read_json(&dir.join(n.to_string()).join(TURN));
         record.account.is_empty() || record.account == account
     })
-}
-
-async fn put_artifacts(records: Vec<ArtifactRecord>, forward: bool) -> Result<(), String> {
-    if records.is_empty() {
-        return Ok(());
-    }
-    let server = crate::server_api::active()?;
-    for record in records {
-        let version = if forward { record.after } else { record.before };
-        if version == 0 {
-            continue;
-        }
-        crate::artifacts::restore(&server, &record.space, &record.id, version).await?;
-    }
-    Ok(())
-}
-
-fn relink(
-    db: &Store,
-    account: &str,
-    conversation: &str,
-    records: &[ArtifactRecord],
-    forward: bool,
-) {
-    for record in records {
-        let version = if forward { record.after } else { record.before };
-        if version == 0 {
-            continue;
-        }
-        let Some(path) = crate::artifacts::outputs::path_of(db, account, conversation, &record.id)
-        else {
-            continue;
-        };
-        let link = crate::artifacts::outputs::Link {
-            space: record.space.clone(),
-            id: record.id.clone(),
-            version,
-        };
-        let _ = crate::artifacts::outputs::remember(db, account, conversation, &path, &link);
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TurnArtifactsMoved {
-    moved: usize,
-    elsewhere: Vec<String>,
-}
-
-#[tauri::command]
-pub async fn thread_turn_artifacts(
-    app: AppHandle,
-    webview: Webview,
-    conversation_id: String,
-    run_ids: Vec<String>,
-    forward: bool,
-) -> Result<TurnArtifactsMoved, String> {
-    let account = window_account(&webview)?;
-    let db = app.state::<MistyRuntime>().environment.store();
-    let dir = turns_dir(&db, &conversation_id)?;
-    let lock = thread_lock(&conversation_id);
-    let _held = lock.lock().await;
-    let wanted: HashSet<String> = run_ids
-        .iter()
-        .filter(|id| !id.is_empty())
-        .cloned()
-        .collect();
-    let owner = account.clone();
-    let mut found = tokio::task::spawn_blocking(move || {
-        let state = progress(&dir);
-        (1..=state.last)
-            .filter_map(|n| {
-                let turn_dir = dir.join(n.to_string());
-                let record: TurnRecord = read_json(&turn_dir.join(TURN));
-                if !wanted.contains(&record.run_id)
-                    || (!record.account.is_empty() && record.account != owner)
-                {
-                    return None;
-                }
-                let artifacts: Vec<ArtifactRecord> = read_json(&turn_dir.join(ARTIFACTS));
-                Some((n, record.run_id, artifacts))
-            })
-            .collect::<Vec<_>>()
-    })
-    .await
-    .map_err(text)?;
-    if forward {
-        found.sort_by_key(|(n, _, _)| *n);
-    } else {
-        found.sort_by_key(|(n, _, _)| std::cmp::Reverse(*n));
-    }
-    let here: HashSet<&str> = found.iter().map(|(_, run, _)| run.as_str()).collect();
-    let elsewhere = run_ids
-        .iter()
-        .filter(|id| !id.is_empty() && !here.contains(id.as_str()))
-        .cloned()
-        .collect();
-    let mut moved = 0;
-    for (_, _, artifacts) in &found {
-        put_artifacts(artifacts.clone(), forward).await?;
-        relink(&db, &account, &conversation_id, artifacts, forward);
-        moved += artifacts
-            .iter()
-            .filter(|record| (if forward { record.after } else { record.before }) != 0)
-            .count();
-    }
-    Ok(TurnArtifactsMoved { moved, elsewhere })
 }
 
 const MOST_SHOWN: usize = 256 * 1024;

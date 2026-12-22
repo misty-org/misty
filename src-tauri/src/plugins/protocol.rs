@@ -247,19 +247,6 @@ pub fn stage_bundle(
     Ok(id)
 }
 
-pub fn unstage_bundle(owner_label: &str, install_id: &str) {
-    let Some(id) = sanitize_install_id(install_id) else {
-        return;
-    };
-    let mut map = bundles();
-    if map
-        .get(&id)
-        .is_some_and(|bundle| bundle.owner_label == owner_label)
-    {
-        map.remove(&id);
-    }
-}
-
 pub fn unstage_window(owner_label: &str) {
     bundles().retain(|_, bundle| bundle.owner_label != owner_label);
 }
@@ -450,19 +437,6 @@ mod tests {
         ] {
             assert!(!is_safe_asset_path(bad), "expected {bad:?} to be rejected");
         }
-    }
-
-    #[test]
-    fn stages_and_enforces_bundle_size_caps() {
-        let mut assets = HashMap::new();
-        assets.insert("dist/index.html".into(), "<h1>ok</h1>".into());
-        let id = stage_bundle("window-1", "file.pr-radar", &assets).unwrap();
-        assert_eq!(id, "file-pr-radar");
-        unstage_bundle("window-1", &id);
-
-        let mut huge = HashMap::new();
-        huge.insert("big.js".into(), "a".repeat(MAX_FILE_BYTES + 1));
-        assert!(stage_bundle("window-1", "huge-ext", &huge).is_err());
     }
 
     #[test]

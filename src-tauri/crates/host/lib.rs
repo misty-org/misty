@@ -65,12 +65,6 @@ mod runs;
 mod server;
 mod settings;
 pub mod shells;
-mod thread_folder;
-#[allow(
-    clippy::disallowed_methods,
-    reason = "space_runner creates thread working folders under ~/.misty/threads and locates engine binaries"
-)]
-mod space_runner;
 mod terminals;
 
 #[cfg(test)]

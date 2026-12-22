@@ -112,39 +112,6 @@ pub async fn chat_media_save(
     .await
 }
 
-#[tauri::command]
-pub async fn chat_media_load<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    state: State<'_, MistyRuntime>,
-    conversation: String,
-    path: String,
-) -> Result<tauri::ipc::Response, String> {
-    person_window(&webview)?;
-    let db = state.environment.store();
-    let bytes = blocking(move || {
-        let folder = chat_folder::current(&db, &conversation)
-            .ok_or("This chat has no folder on this device yet.")?;
-        let path = PathBuf::from(&path);
-        let path = if path.is_absolute() {
-            path
-        } else {
-            folder.join(path)
-        };
-        if !inside(&folder, &path) {
-            return Err("Only files in this chat's own folder can be added to Media.".into());
-        }
-        let size = ::files::fs::metadata(&path)
-            .map_err(|_| "That file isn't there.".to_string())?
-            .len();
-        if size as usize > MAX_MEDIA_BYTES {
-            return Err("That file is larger than Misty moves (2 GB).".into());
-        }
-        ::files::fs::read(&path).map_err(|error| error.to_string())
-    })
-    .await?;
-    Ok(tauri::ipc::Response::new(bytes))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +149,3 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "chat_media_tests.rs"]
-mod load_tests;

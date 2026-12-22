@@ -43,17 +43,6 @@ struct BrowserShortcutFocusEvent {
     id: String,
 }
 
-pub(crate) fn shortcut_token_for(state: &BrowserSessionState, id: &str) -> Result<String, String> {
-    let mut tokens = state
-        .shortcut_tokens
-        .lock()
-        .map_err(|_| "Browser shortcut state is unavailable.")?;
-    Ok(tokens
-        .entry(id.to_owned())
-        .or_insert_with(|| uuid::Uuid::new_v4().simple().to_string())
-        .clone())
-}
-
 pub(crate) fn shortcut_token_matches(state: &BrowserSessionState, id: &str, token: &str) -> bool {
     state
         .shortcut_tokens

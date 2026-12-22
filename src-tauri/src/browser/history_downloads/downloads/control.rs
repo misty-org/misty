@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Mutex, MutexGuard, OnceLock},
     time::{Duration, Instant},
 };
@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use url::Url;
 
-use crate::browser::{browser_owner_label, BrowserDownload, BrowserSessionState};
+use crate::browser::{browser_owner_label, BrowserSessionState};
 
 #[cfg(target_os = "macos")]
 use crate::browser::pages::macos::webkit_hooks::downloads as native;
@@ -53,24 +53,6 @@ fn tracked() -> MutexGuard<'static, HashMap<String, Tracked>> {
     map
 }
 
-pub(in crate::browser) fn begin(app: &AppHandle, record: &BrowserDownload) {
-    let _ = APP.set(app.clone());
-    tracked().insert(
-        record.download_id.clone(),
-        Tracked {
-            tab_id: record.tab_id.clone(),
-            url: record.url.clone(),
-            path: PathBuf::from(&record.path),
-            received: 0,
-            total: None,
-            shown: None,
-            ended: None,
-        },
-    );
-    #[cfg(target_os = "macos")]
-    native::claim(&record.download_id, Path::new(&record.path));
-}
-
 pub(in crate::browser) fn settle(tab_id: &str, url: &str) -> Settled {
     let mut map = tracked();
     let key = map
@@ -86,15 +68,6 @@ pub(in crate::browser) fn settle(tab_id: &str, url: &str) -> Settled {
     }
     item.ended = Some(Instant::now());
     Settled::Ended
-}
-
-#[cfg(windows)]
-pub(in crate::browser) fn id_for_path(path: &Path) -> Option<String> {
-    let wanted = dunce::simplified(path);
-    tracked()
-        .iter()
-        .find(|(_, item)| item.ended.is_none() && dunce::simplified(&item.path) == wanted)
-        .map(|(id, _)| id.clone())
 }
 
 pub(in crate::browser) fn report(id: &str, received: u64, total: Option<u64>) {

@@ -43,42 +43,6 @@ pub(in crate::browser) fn position_macos_webview(
     refresh_browser_cursor_ownership(webview)
 }
 
-#[cfg(target_os = "macos")]
-pub(in crate::browser) fn round_macos_webview_corners(
-    webview: &Webview,
-    radii: [f64; 4],
-) -> Result<(), String> {
-    use objc2::runtime::AnyObject;
-    webview
-        .with_webview(move |platform_webview| unsafe {
-            let view: &AnyObject = &*platform_webview.inner().cast();
-            let _: () = objc2::msg_send![view, setWantsLayer: true];
-            let layer: *mut AnyObject = objc2::msg_send![view, layer];
-            let Some(layer) = layer.as_ref() else {
-                return;
-            };
-            let flipped: bool = objc2::msg_send![layer, contentsAreFlipped];
-            let (top, bottom) = if flipped { (0usize, 2usize) } else { (2, 0) };
-            let [top_left, top_right, bottom_right, bottom_left] = radii;
-            let mut mask = 0usize;
-            for (radius, bit) in [
-                (top_left, 1usize << top),
-                (top_right, 2usize << top),
-                (bottom_right, 2usize << bottom),
-                (bottom_left, 1usize << bottom),
-            ] {
-                if radius > 0.0 {
-                    mask |= bit;
-                }
-            }
-            let radius = radii.into_iter().fold(0.0_f64, f64::max);
-            let _: () = objc2::msg_send![layer, setCornerRadius: radius];
-            let _: () = objc2::msg_send![layer, setMaskedCorners: mask];
-            let _: () = objc2::msg_send![layer, setMasksToBounds: mask != 0];
-        })
-        .map_err(|error| error.to_string())
-}
-
 #[cfg(windows)]
 pub(in crate::browser) fn position_windows_webview(
     webview: &Webview,

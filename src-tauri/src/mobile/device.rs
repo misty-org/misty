@@ -90,7 +90,7 @@ pub fn learn_name() {
 pub fn learn_name() {
     use jni::objects::JString;
     let found = super::jni_util::with_env(|env| {
-        let model = super::jni_util::cleared(
+        let model = crate::mobile::jni_util::cleared_after!(
             env,
             env.get_static_field("android/os/Build", "MODEL", "Ljava/lang/String;")
                 .and_then(|v| v.l()),
@@ -98,7 +98,7 @@ pub fn learn_name() {
         )?;
         let jstr = JString::from(model);
         let text: jni::errors::Result<String> = env.get_string(&jstr).map(Into::into);
-        super::jni_util::cleared(env, text, "Model unavailable")
+        crate::mobile::jni_util::cleared_after!(env, text, "Model unavailable")
     });
     if let Ok(model) = found {
         if let Some(name) = clean(&model) {

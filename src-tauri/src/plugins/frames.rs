@@ -114,10 +114,6 @@ pub fn meta_of(webview_label: &str) -> Option<FrameMeta> {
     })
 }
 
-pub fn owner_of(webview_label: &str) -> Option<(String, String, String)> {
-    meta_of(webview_label).map(|m| (m.frame_id, m.install_id, m.owner_label))
-}
-
 pub fn allowed_origin(webview_label: &str, url: &url::Url) -> bool {
     let Some(install_id) = frames()
         .values()
@@ -171,13 +167,6 @@ pub fn plugin_stage_bundle(
     person_window(&webview)?;
     let id = protocol::stage_bundle(webview.label(), &install_id, &assets)?;
     Ok(protocol::sandbox_url(&id))
-}
-
-#[tauri::command]
-pub fn plugin_unstage_bundle(webview: Webview, install_id: String) -> Result<(), String> {
-    person_window(&webview)?;
-    protocol::unstage_bundle(webview.label(), &install_id);
-    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

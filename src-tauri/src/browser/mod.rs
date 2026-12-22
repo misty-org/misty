@@ -10,24 +10,19 @@ use std::{
     time::Duration,
 };
 use tauri::{
-    utils::config::{BackgroundThrottlingPolicy, Color, WebviewUrl},
+    utils::config::{Color, WebviewUrl},
     webview::{DownloadEvent, NewWindowResponse},
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewBuilder,
 };
 use url::Url;
 
-#[cfg(windows)]
-use pages::first_paint::hold_until_first_paint;
 use pages::first_paint::{
-    finish_first_paint_load, is_held_id, is_held_view, release_first_paint,
+    is_held_id, is_held_view,
     report_first_paint_background, PARKED_POSITION,
 };
 
-use history_downloads::download_names::{reserve_download_path, sanitize_download_name};
 
-#[cfg(target_os = "macos")]
-use pages::load_watch::emit_navigated;
-use pages::load_watch::{next_load_generation, watch_load};
+
 pub(crate) use web_api_link::host_messages::init as init_host_messages;
 
 #[cfg(target_os = "macos")]
@@ -35,11 +30,11 @@ pub(crate) use input::click_focus::install as install_click_focus;
 #[cfg(target_os = "macos")]
 pub(crate) use pages::corner_scrollbars::install as install_corner_scrollbars;
 
-#[cfg(any(target_os = "macos", windows))]
-use menus::popups::open_popup_in_place;
+
+
 
 #[cfg(windows)]
-use pages::stacked_pages::{is_stacked, stack_windows_webview, unstack, wake};
+use pages::stacked_pages::{is_stacked, unstack,};
 
 pub(crate) mod extension_pages;
 pub(crate) mod signins;
@@ -56,12 +51,12 @@ use agent_pages::agent_actions::*;
 pub use agent_pages::agent_grants::*;
 pub(crate) use agent_pages::agent_support::*;
 pub use agent_pages::agent_tab_close::*;
-use history_downloads::downloads::*;
+
 pub use menus::menu_commands::*;
 pub(crate) use pages::account_views::*;
 pub use pages::create::*;
-use pages::create_probes::*;
-use pages::title_probe::*;
+
+
 pub use pages::view_close::*;
 pub use pages::view_ops::*;
 pub use pages::view_overlay::*;
@@ -75,23 +70,20 @@ pub use session::*;
 use std::sync::atomic::AtomicU32;
 
 use crate::browser::input::shortcuts::{
-    apply as apply_shortcuts, forget_shortcut_token, forward_navigation, shortcut_token_for,
+    forget_shortcut_token, forward_navigation,
     shortcut_token_matches, BrowserShortcutBinding,
 };
 #[cfg(target_os = "macos")]
 use crate::browser::pages::macos::configure_main_webview_pointer_guard;
 use crate::browser::pages::macos::{
-    configure_browser_frame_rate, configure_browser_webview, native_macos_safari_user_agent,
     refresh_browser_cursor_ownership, unregister_browser_cursor_ownership,
 };
 use crate::browser::web_api_link::scripts::{
-    browser_status_script, browser_status_update_script, browser_viewport_script,
-    emit_browser_pointer, BROWSER_FAVICON_SCRIPT,
+    emit_browser_pointer,
 };
 
 const MAX_SNAPSHOT_CHARS: usize = 256 * 1024;
 const MAX_INTERACTIVE_ELEMENTS: usize = 500;
-const MAX_DOWNLOAD_HISTORY: usize = 100;
 const AGENT_DOWNLOAD_WINDOW_SECONDS: i64 = 30;
 use crate::browser::site_data::profile_store::{data_store_identifier, webkit_store_identifier};
 #[derive(Clone, Default)]
@@ -112,31 +104,6 @@ fn renderer(label: &str) -> RendererState {
         .and_then(|map| map.get(label).cloned())
         .unwrap_or_default()
 }
-#[cfg(windows)]
-fn watch_page_focus(webview: &Webview, id: &str) {
-    use webview2_com::FocusChangedEventHandler;
-    let app = webview.app_handle().clone();
-    let id = id.to_owned();
-    let _ = webview.with_webview(move |platform| {
-        let handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
-            if crate::browser::app_windows::windows::focus::take_programmatic(&format!(
-                "misty-browser-{id}"
-            )) {
-                return Ok(());
-            }
-            let _ = app.emit_to(
-                browser_owner_label(&app, &id),
-                "misty://browser-focus",
-                BrowserFocusEvent { id: id.clone() },
-            );
-            Ok(())
-        }));
-        let mut token = Default::default();
-        // SAFETY: the controller is live during this UI-thread callback.
-        let _ = unsafe { platform.controller().add_GotFocus(&handler, &mut token) };
-    });
-}
-
 pub(crate) fn browser_owner_label(app: &AppHandle, id: &str) -> String {
     app.try_state::<BrowserSessionState>()
         .and_then(|state| {
@@ -208,8 +175,6 @@ pub mod page_text;
 pub mod pages;
 #[cfg(desktop)]
 pub mod profiles;
-#[cfg(desktop)]
-pub mod recording;
 pub mod site_data;
 pub mod site_icons;
 #[cfg(test)]

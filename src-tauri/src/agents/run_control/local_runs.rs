@@ -72,10 +72,6 @@ fn follow_state(events: &[Value], live: bool) -> String {
     }
 }
 
-pub(super) fn is_going(run_id: &str) -> bool {
-    crate::engines::runs::is_live(run_id)
-}
-
 fn account_of_run(run_id: &str) -> Option<String> {
     log().accounts.get(run_id).cloned()
 }
@@ -175,25 +171,6 @@ pub async fn agent_run_cancel(webview: Webview, run_id: String) -> Result<(), St
 }
 
 #[tauri::command]
-pub async fn agent_run_receipts<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
-    run_ids: Vec<String>,
-) -> Result<Vec<Value>, String> {
-    person_window(&webview)?;
-    let store = app
-        .state::<crate::app::runtime::MistyRuntime>()
-        .environment
-        .store();
-    let account = account_of_window(webview.label()).unwrap_or_default();
-    tokio::task::spawn_blocking(move || {
-        super::tool_journal::write_receipts(&store, &account, &run_ids)
-    })
-    .await
-    .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
 pub fn agent_run_publish<R: Runtime>(
     app: AppHandle<R>,
     webview: Webview<R>,
@@ -269,6 +246,3 @@ pub(crate) fn cancel_run(run_id: &str) {
 #[path = "local_runs_tests.rs"]
 mod tests;
 
-#[cfg(test)]
-#[path = "local_runs_command_tests.rs"]
-mod command_tests;

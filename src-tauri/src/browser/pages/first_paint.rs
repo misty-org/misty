@@ -8,9 +8,6 @@ use tauri::{AppHandle, Emitter, LogicalPosition, Webview};
 pub(in crate::browser) const PARKED_POSITION: LogicalPosition<f64> =
     LogicalPosition::new(-32_000.0, -32_000.0);
 
-#[cfg(windows)]
-const HOLD_TIMEOUT_MS: u64 = 2000;
-
 #[derive(Default)]
 struct FirstPaintState {
     background_reported: bool,
@@ -33,19 +30,6 @@ pub(in crate::browser) fn is_held_view(webview: &Webview) -> bool {
         .is_some_and(is_held_id)
 }
 
-#[cfg(windows)]
-pub(in crate::browser) fn hold_until_first_paint(app: &AppHandle, id: &str) {
-    if let Ok(mut held) = held_views().lock() {
-        held.insert(id.to_owned(), FirstPaintState::default());
-    }
-    let app = app.clone();
-    let id = id.to_owned();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(HOLD_TIMEOUT_MS));
-        release_first_paint(&app, &id);
-    });
-}
-
 pub(in crate::browser) fn report_first_paint_background(app: &AppHandle, id: &str) {
     let ready = held_views().lock().is_ok_and(|mut held| {
         let Some(state) = held.get_mut(id) else {
@@ -53,19 +37,6 @@ pub(in crate::browser) fn report_first_paint_background(app: &AppHandle, id: &st
         };
         state.background_reported = true;
         state.page_finished
-    });
-    if ready {
-        release_first_paint(app, id);
-    }
-}
-
-pub(in crate::browser) fn finish_first_paint_load(app: &AppHandle, id: &str) {
-    let ready = held_views().lock().is_ok_and(|mut held| {
-        let Some(state) = held.get_mut(id) else {
-            return false;
-        };
-        state.page_finished = true;
-        state.background_reported
     });
     if ready {
         release_first_paint(app, id);
@@ -102,24 +73,11 @@ fn unpainted_pages() -> &'static Mutex<HashMap<String, UnpaintedPage>> {
 }
 
 #[cfg(target_os = "macos")]
-pub(in crate::browser) fn clear_canvas_until_drawn(webview: &Webview) {
-    if let Ok(mut pages) = unpainted_pages().lock() {
-        pages.insert(webview.label().to_owned(), UnpaintedPage::default());
-    }
-    draw_page_canvas(webview, false);
-}
-
-#[cfg(target_os = "macos")]
 pub(in crate::browser) fn note_page_background(webview: &Webview, bare: bool) {
     settle_unpainted_page(webview, |page| {
         page.background_reported = true;
         page.bare = bare;
     });
-}
-
-#[cfg(target_os = "macos")]
-pub(in crate::browser) fn note_page_finished(webview: &Webview) {
-    settle_unpainted_page(webview, |page| page.page_finished = true);
 }
 
 #[cfg(target_os = "macos")]

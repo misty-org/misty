@@ -5,21 +5,9 @@ use serde_json::{json, Map, Value};
 
 static DENIED: LazyLock<Mutex<HashMap<String, Value>>> = LazyLock::new(Default::default);
 
-const SUMMARY_CHARS: usize = 160;
-
 pub(in crate::engines) fn keep(thread: &str, event: Value) {
     if let Ok(mut denied) = DENIED.lock() {
         denied.insert(thread.to_string(), event);
-    }
-}
-
-pub(in crate::engines) fn take(thread: &str) -> Option<Value> {
-    DENIED.lock().ok()?.remove(thread)
-}
-
-pub(in crate::engines) fn restore(thread: &str, event: Value) {
-    if let Ok(mut denied) = DENIED.lock() {
-        denied.entry(thread.to_string()).or_insert(event);
     }
 }
 
@@ -131,46 +119,6 @@ fn core_permissions(permissions: &Value) -> Value {
     Value::Object(out)
 }
 
-pub(in crate::engines) fn summary(event: &Value) -> String {
-    let action = &event["action"];
-    let text = |key: &str| action[key].as_str().unwrap_or_default().to_string();
-    let summary = match action["type"].as_str().unwrap_or_default() {
-        "command" => text("command"),
-        "execve" => match action["argv"].as_array().filter(|argv| !argv.is_empty()) {
-            Some(argv) => argv
-                .iter()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join(" "),
-            None => text("program"),
-        },
-        "apply_patch" => match action["files"].as_array().map(Vec::as_slice) {
-            Some([file]) => format!("apply_patch touching {}", file.as_str().unwrap_or("a file")),
-            Some(files) => format!("apply_patch touching {} files", files.len()),
-            None => "apply_patch".to_string(),
-        },
-        "network_access" => format!("network access to {}", text("target")),
-        "mcp_tool_call" => {
-            let on = action["connector_name"]
-                .as_str()
-                .unwrap_or(action["server"].as_str().unwrap_or_default());
-            format!("MCP {} on {on}", text("tool_name"))
-        }
-        "request_permissions" => match action["reason"].as_str() {
-            Some(reason) => format!("permission request: {reason}"),
-            None => "permission request".to_string(),
-        },
-        _ => String::new(),
-    };
-    let summary = summary.split_whitespace().collect::<Vec<_>>().join(" ");
-    if summary.chars().count() > SUMMARY_CHARS {
-        let cut: String = summary.chars().take(SUMMARY_CHARS).collect();
-        format!("{}…", cut.trim_end())
-    } else {
-        summary
-    }
-}
-
 fn present<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.get(key).filter(|value| !value.is_null())
 }
@@ -196,7 +144,9 @@ fn snake(word: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
+
+use super::*;
 
     fn notification(status: &str, action: Value) -> Value {
         json!({
@@ -253,58 +203,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn other_actions_take_core_names() {
-        let network = notification(
-            "denied",
-            json!({ "type": "networkAccess", "target": "https://x.dev", "host": "x.dev", "protocol": "socks5Tcp", "port": 443 }),
-        );
-        assert_eq!(
-            core_event(&network).unwrap()["action"],
-            json!({ "type": "network_access", "target": "https://x.dev", "host": "x.dev", "protocol": "socks5_tcp", "port": 443 })
-        );
-        let mcp = notification(
-            "denied",
-            json!({ "type": "mcpToolCall", "server": "github", "toolName": "merge", "connectorId": null, "connectorName": "GitHub", "toolTitle": null }),
-        );
-        let event = core_event(&mcp).unwrap();
-        assert_eq!(
-            event["action"],
-            json!({ "type": "mcp_tool_call", "server": "github", "tool_name": "merge", "connector_name": "GitHub" })
-        );
-        assert_eq!(summary(&event), "MCP merge on GitHub");
-        let permissions = notification(
-            "denied",
-            json!({
-                "type": "requestPermissions",
-                "reason": "write outside",
-                "permissions": { "network": null, "fileSystem": { "read": ["/a"], "write": ["/b"], "entries": null } }
-            }),
-        );
-        assert_eq!(
-            core_event(&permissions).unwrap()["action"],
-            json!({
-                "type": "request_permissions",
-                "reason": "write outside",
-                "permissions": { "file_system": { "entries": [
-                    { "path": { "type": "path", "path": "/a" }, "access": "read" },
-                    { "path": { "type": "path", "path": "/b" }, "access": "write" }
-                ] } }
-            })
-        );
-        let unknown = notification("denied", json!({ "type": "somethingNew" }));
-        assert_eq!(core_event(&unknown), None);
-    }
-
-    #[test]
-    fn approving_spends_the_latest_denial_and_a_failed_one_comes_back() {
-        let thread = "denials-test-thread";
-        keep(thread, json!({ "id": "old" }));
-        keep(thread, json!({ "id": "new" }));
-        let taken = take(thread).unwrap();
-        assert_eq!(taken["id"], "new");
-        assert_eq!(take(thread), None);
-        restore(thread, taken);
-        assert_eq!(take(thread).unwrap()["id"], "new");
-    }
 }

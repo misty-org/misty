@@ -598,10 +598,6 @@ pub(crate) fn commit_user_strokes(strokes: Vec<UserStroke>) -> Result<Option<Str
     Ok(region_prompt)
 }
 
-pub(crate) fn is_draw_mode() -> bool {
-    state().draw_mode
-}
-
 pub(crate) fn set_glow_state(active: bool, waiting: bool) {
     let glow = GlowState { active, waiting };
     let (primary_items, extra_labels) = {
@@ -658,16 +654,6 @@ pub(crate) fn show_centered_label(text: &str, display_id: Option<u32>) -> Result
         ..DrawInput::default()
     })?;
     Ok(format!("Labeled \"{text}\" on {}.", display.name))
-}
-
-pub(crate) fn snapshot() -> AnnotationsSnapshot {
-    let held = state();
-    AnnotationsSnapshot {
-        items: held.items.iter().map(|e| e.item.clone()).collect(),
-        glow: held.glow,
-        draw_mode: held.draw_mode,
-        user_strokes: held.user_strokes.clone(),
-    }
 }
 
 pub(crate) fn snapshot_for_label(label: &str) -> AnnotationsSnapshot {

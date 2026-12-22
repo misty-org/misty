@@ -52,21 +52,6 @@ describe("importWorkspaceMarkdownToPrivateMemory (T28)", () => {
 
     const stored: OwnerMemoryItem[] = [];
     vi.spyOn(memoryV2API, "listPrivateMemory").mockImplementation(async () => [...stored]);
-    const putBlobSpy = vi
-      .spyOn(memoryV2API, "putEncryptedBlob")
-      .mockImplementation(async (in_) => ({
-        id: in_.id,
-        server_id: "srv_1",
-        owner_user_id: "u_alex",
-        kind: "memory",
-        object_id: in_.object_id,
-        revision: 1,
-        aad_metadata: in_.aad_metadata ?? {},
-        ciphertext: in_.ciphertext,
-        wrapped_keys_json: in_.wrapped_keys_json,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }));
     const createMemSpy = vi
       .spyOn(memoryV2API, "createPrivateMemory")
       .mockImplementation(async (in_) => {
@@ -74,7 +59,8 @@ describe("importWorkspaceMarkdownToPrivateMemory (T28)", () => {
           id: `omem_${stored.length + 1}`,
           server_id: "srv_1",
           owner_user_id: "u_alex",
-          blob_id: in_.blob_id,
+          title: in_.title,
+          body: in_.body,
           visibility: "private",
           source_ref: in_.source_ref ?? "",
           revision: 1,
@@ -95,15 +81,18 @@ describe("importWorkspaceMarkdownToPrivateMemory (T28)", () => {
     expect(workspaceMemoryAPI.delete).not.toHaveBeenCalled();
     expect(workspaceMemoryAPI.write).not.toHaveBeenCalled();
 
-    // Second run deduplicates without creating another blob or memory item.
+    // Second run deduplicates without creating another memory item.
     const second = await importWorkspaceMarkdownToPrivateMemory({
       workspaceId: "ws_1",
       workspaceFolder: "/tmp/ws1",
     });
     expect(second.imported).toBe(0);
     expect(second.skipped).toBe(1);
-    expect(putBlobSpy).toHaveBeenCalledTimes(1);
     expect(createMemSpy).toHaveBeenCalledTimes(1);
+    expect(stored[0]).toMatchObject({
+      title: "notes.md",
+      body: "# Notes\n\nKeep original file.",
+    });
   });
 });
 

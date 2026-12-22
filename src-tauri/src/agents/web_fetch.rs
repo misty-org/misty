@@ -178,14 +178,6 @@ pub async fn fetch_raw_with_options(
     Err("too_many_redirects".into())
 }
 
-pub async fn host_resolves_public(host: &str) -> bool {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    match tokio::net::lookup_host((host, 443)).await {
-        Ok(mut addresses) => addresses.all(|address| is_public(address.ip())),
-        Err(_) => true,
-    }
-}
-
 pub fn is_public(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => public_v4(v4),
@@ -251,17 +243,6 @@ mod tests {
                 "{address} should be allowed"
             );
         }
-    }
-
-    #[tokio::test]
-    async fn a_server_host_on_a_private_address_is_refused() {
-        for host in ["localhost", "127.0.0.1", "192.168.1.20", "[::1]"] {
-            assert!(
-                !host_resolves_public(host).await,
-                "{host} should be refused"
-            );
-        }
-        assert!(host_resolves_public("1.1.1.1").await);
     }
 
     async fn fetch(address: &str) -> Result<RawResponse, String> {

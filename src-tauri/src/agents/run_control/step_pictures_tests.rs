@@ -44,18 +44,6 @@ impl Fixture {
         folder(self.app.handle()).unwrap()
     }
 
-    pub(crate) fn window(&self, label: &str, account: &str) -> Webview<MockRuntime> {
-        if !account.is_empty() {
-            super::super::windows::note_window(label, account);
-        }
-        let window =
-            tauri::WebviewWindowBuilder::new(&self.app, label, tauri::WebviewUrl::default())
-                .build()
-                .unwrap();
-        let webview: &Webview<MockRuntime> = window.as_ref();
-        webview.clone()
-    }
-
     pub(crate) fn start(&self, run: &str, account: &str, parent: &str) {
         let connection = self.store().connect().unwrap();
         let mut body = json!({ "account": account, "conversation_id": "c1" });
@@ -173,56 +161,3 @@ fn without_misty_running_nothing_is_kept_or_pruned() {
     prune(fixture.app.handle());
 }
 
-#[tokio::test]
-async fn a_step_picture_is_read_only_by_its_own_window() {
-    let fixture = Fixture::new();
-    fixture.start("read-1", "me", "");
-    fixture.step("read-1", "c1", "browser.click");
-    let (store, base) = (fixture.store(), fixture.pictures());
-    keep_picture(&store, &base, "read-1", "c1", b"\xff\xd8pic").unwrap();
-    let name = picture_of(&store, "read-1", "read-1:c1");
-    let read = |label: &str, account: &str, picture: &str| {
-        agent_run_step_picture(
-            fixture.handle(),
-            fixture.window(label, account),
-            "read-1".into(),
-            picture.into(),
-        )
-    };
-    assert_eq!(
-        read("settings", "", &name).await.unwrap_err(),
-        "Only a profile's window can read a run's pictures."
-    );
-    assert_eq!(
-        read("window-7101", "me", "../secret.jpg")
-            .await
-            .unwrap_err(),
-        "That isn't a step's picture."
-    );
-    assert_eq!(
-        read("window-7102", "someone-else", &name)
-            .await
-            .unwrap_err(),
-        "That picture is gone."
-    );
-    let data = read("window-7103", "me", &name).await.unwrap();
-    assert_eq!(data, "data:image/jpeg;base64,/9hwaWM=");
-    std::fs::remove_file(base.join("read-1").join(&name)).unwrap();
-    assert_eq!(
-        read("window-7104", "me", &name).await.unwrap_err(),
-        "That picture is gone."
-    );
-}
-
-#[tokio::test]
-async fn a_step_picture_waits_for_misty_to_start() {
-    let fixture = Fixture::bare();
-    let result = agent_run_step_picture(
-        fixture.handle(),
-        fixture.window("window-7105", "me"),
-        "r".into(),
-        "abc.jpg".into(),
-    )
-    .await;
-    assert_eq!(result.unwrap_err(), "Misty is still starting.");
-}

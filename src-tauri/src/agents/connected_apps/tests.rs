@@ -2,10 +2,10 @@ use serde_json::{json, Value};
 
 use super::AccountStore as Store;
 use super::{
-    api::{valid_tool_slug, ToolInfo},
+    api::{ ToolInfo},
     policy,
-    requests::{self, Draft},
-    text::truncate,
+    requests::{self, Draft}
+,
 };
 
 const SEND: &str = "GMAIL_SEND_EMAIL";
@@ -281,11 +281,3 @@ fn one_accounts_requests_and_approvals_are_not_anothers() {
     assert_eq!(Store::new(base, "").account(), "this_computer");
 }
 
-#[test]
-fn slugs_and_text_are_checked() {
-    assert!(valid_tool_slug(SEND));
-    assert!(!valid_tool_slug("gmail_send"));
-    assert!(!valid_tool_slug("GMAIL/../SEND"));
-    assert_eq!(truncate("héllo wörld", 6), "héllo…");
-    assert_eq!(truncate("short", 6), "short");
-}

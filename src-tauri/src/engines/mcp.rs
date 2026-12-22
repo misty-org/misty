@@ -943,12 +943,6 @@ pub(crate) fn token_in(servers: Option<&Value>) -> Option<String> {
         .map(str::to_string)
 }
 
-pub(crate) fn run_of(token: &str) -> Option<String> {
-    tokens()
-        .get(token)
-        .map(|run| super::bridge::chat_run_of(run))
-}
-
 pub(crate) fn tokens_of(run_id: &str) -> Vec<String> {
     tokens()
         .iter()

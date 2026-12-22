@@ -39,12 +39,6 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 name = "misty-desktop"
 path = "src/main.rs"
 
-[[test]]
-name = "browser_native_input"
-path = "src/browser/input/tests/browser_native_input.rs"
-# Real WKWebView events need the main thread and a window server.
-harness = false
-
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

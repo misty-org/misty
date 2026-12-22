@@ -3,28 +3,6 @@ use tauri::State;
 use crate::app::runtime::MistyRuntime;
 
 #[tauri::command]
-pub async fn agent_chats_adopt(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    from: String,
-    to: String,
-) -> Result<u64, String> {
-    require_person_window(&webview)?;
-    if state
-        .agent_chats
-        .adoptable(from.clone(), to.clone())
-        .await?
-        > 0
-        && !crate::browser::agent_pages::action_confirm::ask_to_adopt(&app, webview.label(), &to)
-            .await
-    {
-        return Ok(0);
-    }
-    state.agent_chats.adopt(from, to).await
-}
-
-#[tauri::command]
 pub async fn agent_chats_list<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
@@ -77,33 +55,6 @@ pub async fn agent_chats_messages_upsert<R: tauri::Runtime>(
         .agent_chats
         .upsert_messages(account, conversation, messages, deleted)
         .await
-}
-
-#[tauri::command]
-pub async fn agent_chats_recall_note<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    state: State<'_, MistyRuntime>,
-    account: String,
-    agent: String,
-    conversation: String,
-    messages: Vec<String>,
-) -> Result<(), String> {
-    require_person_window(&webview)?;
-    state
-        .agent_chats
-        .note_recall(account, agent, conversation, messages)
-        .await
-}
-
-#[tauri::command]
-pub async fn agent_chats_recall_forget<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    state: State<'_, MistyRuntime>,
-    account: String,
-    conversation: String,
-) -> Result<(), String> {
-    require_person_window(&webview)?;
-    state.agent_chats.forget_recall(account, conversation).await
 }
 
 #[tauri::command]

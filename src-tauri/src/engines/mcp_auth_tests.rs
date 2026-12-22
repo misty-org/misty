@@ -79,7 +79,6 @@ async fn a_token_stops_working_once_its_run_ends() {
         status(Some(&format!("Bearer {ended}"))).await,
         StatusCode::UNAUTHORIZED
     );
-    assert_eq!(run_of(&ended), None);
     assert_ne!(
         status(Some(&format!("Bearer {running}"))).await,
         StatusCode::UNAUTHORIZED

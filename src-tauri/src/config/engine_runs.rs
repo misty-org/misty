@@ -1,19 +1,9 @@
-use serde::Serialize;
+
 use std::time::Duration;
 
 use super::cli_lifecycle::{command_for_binary, engine_bin, run_capture_capped, ProcOutput};
 
-const CONNECTORS_LIMIT: Duration = Duration::from_secs(90);
 const OUTPUT_LIMIT: usize = 64 << 20;
-
-#[derive(Debug, Clone, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Connector {
-    pub engine: String,
-    pub name: String,
-    pub origin: String,
-    pub state: String,
-}
 
 fn engine_command(engine: &str) -> tokio::process::Command {
     let mut command = command_for_binary(&engine_bin(engine));
@@ -99,59 +89,6 @@ fn failure_text(engine: &str, output: &ProcOutput) -> String {
                 .map(str::to_string)
         })
         .unwrap_or_else(|| format!("{} couldn't do this.", engine_label(engine)))
-}
-
-fn readable(name: &str) -> String {
-    let spaced = name.replace(['-', '_'], " ");
-    let mut chars = spaced.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
-}
-
-fn claude_connectors(output: &str) -> Vec<Connector> {
-    output
-        .lines()
-        .filter_map(|line| {
-            let (name, rest) = line.split_once(": ")?;
-            let (_, state) = rest.rsplit_once(" - ")?;
-            let state = state.trim();
-            let state = if state.contains("Connected") {
-                "connected"
-            } else if state.contains("authentication") {
-                "needs_sign_in"
-            } else if state.contains("Pending") {
-                "pending"
-            } else if state.contains("Failed") {
-                "failed"
-            } else {
-                "off"
-            };
-            let (origin, name) = if let Some(app) = name.strip_prefix("claude.ai ") {
-                ("account", app.to_string())
-            } else if let Some(rest) = name.strip_prefix("plugin:") {
-                let server = rest.rsplit(':').next().unwrap_or(rest);
-                ("plugin", readable(server))
-            } else {
-                ("config", name.to_string())
-            };
-            Some(Connector {
-                engine: "claude".into(),
-                name,
-                origin: origin.into(),
-                state: state.into(),
-            })
-        })
-        .collect()
-}
-
-pub async fn claude_account_connectors() -> Result<Vec<Connector>, String> {
-    let output = run_ok("claude", &["mcp", "list"], CONNECTORS_LIMIT).await?;
-    Ok(claude_connectors(&output)
-        .into_iter()
-        .filter(|connector| connector.origin == "account")
-        .collect())
 }
 
 #[cfg(test)]
