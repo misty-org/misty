@@ -1,7 +1,7 @@
-//! Route a unified Misty domain to its native tool or its SDK handler.
+//! Route a unified Misty domain to its native tool or the window that serves it.
 //! Both paths use the same LocalToolHost for permission checks and audit logs.
 use super::*;
-use crate::engines::{app_gateway, domain_router, recall};
+use crate::engines::{domain_router, recall};
 
 pub(super) async fn dispatch(
     app: &AppHandle,
@@ -17,7 +17,7 @@ pub(super) async fn dispatch(
             return handled;
         }
     }
-    let action = domain_router::sdk_action(&args);
+    let action = domain_router::action_of(&args);
     let strip_action = |val: &Value| -> Value {
         let mut obj = val.as_object().cloned().unwrap_or_default();
         obj.remove("action");
@@ -27,7 +27,7 @@ pub(super) async fn dispatch(
         .map(str::to_string)
         .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple()));
 
-    // Rust-native domains: files, integrations, memory, apps, and hybrid agents actions
+    // Rust-native domains: files, integrations, memory and hybrid agents actions
     if name == "files" {
         if action.is_empty() {
             return tool_error("Missing required field \"action\" for files.".into());
@@ -55,26 +55,6 @@ pub(super) async fn dispatch(
             call_id,
             format!("integration.{action}"),
             strip_action(&args),
-        )
-        .await;
-    }
-    if name == "apps" {
-        let gateway_name = match action {
-            "list" => app_gateway::APPS_LIST,
-            "tools" => app_gateway::APP_TOOLS,
-            "call" => app_gateway::APP_CALL,
-            _ => {
-                return tool_error(format!(
-                    "Unknown action \"{action}\" for apps. Available: list, tools, call."
-                ))
-            }
-        };
-        return app_gateway::call(
-            app,
-            &caller.run_id,
-            call_id,
-            gateway_name,
-            &strip_action(&args),
         )
         .await;
     }
@@ -152,7 +132,7 @@ pub(super) async fn dispatch(
         return handle_native_t3_domain(caller, name, action, &args).await;
     }
 
-    // SDK / frontend-backed domains (docs, sheets, slides, canvas, whiteboard, spaces, library, projects, agents CRUD, app, help)
+    // Domains the window serves (docs, sheets, slides, canvas, whiteboard, spaces, library, projects, app, help)
     let input = match domain_router::hydrate_local_upload(&caller.run_id, name, args) {
         Ok(hydrated) => hydrated,
         Err(message) => return tool_error(message),

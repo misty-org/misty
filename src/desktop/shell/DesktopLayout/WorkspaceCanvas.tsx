@@ -38,10 +38,8 @@ import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
 import {
   spaceArtifactsPath,
   spaceChatPath,
-  useCanvasTools,
   useMistyDomainTools,
   useSpacesStore,
-  useWhiteboardTools,
   useWindowSpace,
 } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
@@ -178,8 +176,6 @@ export function WorkspaceCanvas(props: {
     Boolean(user),
     navigation.fallback,
   );
-  useCanvasTools(windowSpace?.id);
-  useWhiteboardTools(windowSpace?.id);
   useMistyDomainTools(windowSpace?.id);
   useEffect(() => {
     const open = (event: Event) => {

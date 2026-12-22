@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import roles from "../crates/page-runtime/js/vendor_playwright_roles.js?raw";
+import names from "../crates/page-runtime/js/page_name.js?raw";
 import core from "../crates/page-runtime/js/page_core.js?raw";
 import tree from "../crates/page-runtime/js/page_tree.js?raw";
 import actions from "../crates/page-runtime/js/page_actions.js?raw";
@@ -17,7 +17,7 @@ const globals = globalThis as unknown as { __mistyAgentPageV1?: Page };
 function load(html: string): Page {
   document.body.innerHTML = html;
   delete globals.__mistyAgentPageV1;
-  new Function(`${roles}
+  new Function(`${names}
 ${core}\n${tree}\n${actions}\n${consequence}\n${read}\n${skills}\n${effects}`)();
   return globals.__mistyAgentPageV1!;
 }

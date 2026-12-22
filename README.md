@@ -42,8 +42,4 @@ We're actively looking for contributors and design-minded builders, especially *
 - [`misty-ui`](https://github.com/misty-org/misty-ui): Shared React + Tailwind v4 design system (`@misty/ui`)
 - [`misty-server`](https://github.com/misty-org/misty-server): Self-hostable sync, Spaces, and realtime server
 
-## SDK and MCP
-
-The [SDK](packages/sdk) is a private workspace in this repository. One `npm ci` in the app installs its dependencies. Run `npm run check:sdk` from this directory for the host boundary check, lint, build and tests. The desktop reads TypeScript directly. Node clients and the manifest checker use `npm run build:sdk`.
-
 Misty is open source under [AGPL-3.0-or-later](LICENSE).

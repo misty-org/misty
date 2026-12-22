@@ -90,7 +90,7 @@ function ownerOf(id: string): string {
   if (found) return found[1];
   return (
     /src\/(features\/[^/]+|app|shared|api)\//.exec(id)?.[1] ??
-    /\/(misty-(?:ui|sdk))\//.exec(id)?.[1] ??
+    /\/(misty-ui)\//.exec(id)?.[1] ??
     /\/(packages\/[^/]+)\//.exec(id)?.[1] ??
     "other"
   );

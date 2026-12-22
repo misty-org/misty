@@ -1,4 +1,4 @@
-import type { McpAppHostContext } from "@misty/sdk/mcp-apps";
+import type { McpAppHostContext } from "@misty/runtime/mcp-apps";
 
 export function hostTheme(): Pick<McpAppHostContext, "theme" | "styles"> {
   const root = document.documentElement;

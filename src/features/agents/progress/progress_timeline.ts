@@ -167,20 +167,6 @@ function serverName(server: string) {
   return words.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function appOfWire(rest: string): { name: string; tool: string } | null {
-  const apps: { id?: unknown; name?: unknown }[] = [];
-  let best: { name: string; tool: string; length: number } | null = null;
-  for (const app of apps) {
-    if (typeof app.id !== "string" || typeof app.name !== "string") continue;
-    const wire = `${app.id.replace(/-/g, "_")}_`;
-    if (rest.startsWith(wire) && (!best || wire.length > best.length))
-      best = { name: app.name, tool: rest.slice(wire.length), length: wire.length };
-  }
-  if (best) return { name: best.name, tool: best.tool };
-  const split = /^([^_]+)_(.+)$/.exec(rest);
-  return split ? { name: plainWords(split[1]), tool: split[2] } : null;
-}
-
 function inPlace(tool: string, place: string, running: boolean, args?: unknown) {
   const parts = plainWords(tool).split(" ").filter(Boolean);
   const verbIndex = parts.findIndex((part) => verbs[part]);
@@ -201,8 +187,6 @@ function inPlace(tool: string, place: string, running: boolean, args?: unknown) 
 
 function mcpParts(server: string, tool: string, running: boolean, args?: unknown) {
   if (server !== "misty") return inPlace(tool, serverName(server), running, args);
-  const app = tool.startsWith("app_") ? appOfWire(tool.slice(4)) : null;
-  if (app) return inPlace(app.tool, app.name, running, args);
   return null;
 }
 
@@ -258,30 +242,11 @@ const engineTools: Record<string, [running: string, done: string, subject: strin
   exitplanmode: ["Proposing", "Proposed", "a plan"],
 };
 
-function appNameOf(id: string): string {
-  return plainWords(id);
-}
-
-function gatewayParts(name: string, running: boolean, args: unknown) {
-  if (!args || typeof args !== "object") return null;
-  const fields = args as { app?: unknown; tool?: unknown; input?: unknown };
-  if (typeof fields.app !== "string" || !fields.app) return null;
-  const app = appNameOf(fields.app);
-  if (name === "app_tools")
-    return { verb: running ? "Listing" : "Listed", subject: `tools in ${app}` };
-  if (typeof fields.tool !== "string" || !fields.tool) return null;
-  return inPlace(fields.tool, app, running, fields.input);
-}
-
 export function toolParts(
   name: string,
   running: boolean,
   args?: unknown,
 ): { verb: string; subject: string } {
-  if (name === "app_tools" || name === "app_call") {
-    const gateway = gatewayParts(name, running, args);
-    if (gateway) return gateway;
-  }
   const engine = engineTools[name.toLowerCase()];
   if (engine) return { verb: running ? engine[0] : engine[1], subject: engine[2] };
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
@@ -320,8 +285,6 @@ export function toolLabel(name: string, running: boolean, args?: unknown): strin
 
 function shortToolName(server: string, tool: string): string {
   if (server !== "misty") return `${serverName(server)} ${plainWords(tool)}`;
-  const app = tool.startsWith("app_") ? appOfWire(tool.slice(4)) : null;
-  if (app) return `${app.name} ${plainWords(app.tool)}`;
   return plainWords(tool.replace(/^misty_/, ""));
 }
 

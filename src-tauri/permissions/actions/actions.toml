@@ -501,10 +501,9 @@ permissions = [
   "allow-project-write-file",
   "allow-project-workspace-dirty",
   "allow-project-workspace-file-changed",
-  "allow-space-app-tools-standby",
-  "allow-space-app-tools-withdraw",
-  "allow-space-apps-describe",
-  "allow-space-app-agent-files",
+  "allow-space-tools-offer",
+  "allow-space-tools-withdraw",
+  "allow-agent-working-files",
   "allow-space-folder-grant",
   "allow-space-folder-grant-scope",
 ]

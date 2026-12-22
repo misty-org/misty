@@ -66,7 +66,7 @@ pub fn close_window_pages(app: &AppHandle, window: &str) {
 }
 
 pub(crate) fn forget_closed_pages(app: &AppHandle) {
-    crate::apps::mcp::forget_closed(|label| app.get_webview(label).is_some());
+    crate::engines::space_tools::forget_closed(|label| app.get_webview(label).is_some());
     if let Some(state) = app.try_state::<BrowserSessionState>() {
         if let Ok(mut sessions) = state.sessions.lock() {
             let chromium = misty_cef::CefBrowserManager::global();

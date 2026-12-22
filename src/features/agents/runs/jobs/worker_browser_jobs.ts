@@ -149,7 +149,7 @@ export async function browserDeviceRequest(job: ClaimedWorkflowNodeJob["job"]) {
       config.downloadUpload
     )
       throw new DeviceOperationNotAttempted("invalid_task_file");
-    const found = await invoke<{ name: string; data: string }[]>("space_app_agent_files", {
+    const found = await invoke<{ name: string; data: string }[]>("agent_working_files", {
       runId: working.runId,
       paths: [working.path],
     }).catch(() => {

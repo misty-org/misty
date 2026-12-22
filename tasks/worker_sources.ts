@@ -57,7 +57,6 @@ const paths = [
   "rust-toolchain.toml",
   "tasks",
   "package.json",
-  "packages/sdk/LICENSE",
   host + "/Cargo.toml",
   host + "/Cargo.lock",
   host + "/.cargo",
@@ -276,7 +275,7 @@ export function checkWorkerSources(root: string) {
   if (missing.length) throw new Error("Missing release sources:\n" + missing.join("\n"));
   // The desktop license plugin reads these directly during release
   // bundling. Cargo can still succeed when a source notice was omitted.
-  for (const file of ["NOTICE", "LICENSE", "packages/sdk/LICENSE"]) {
+  for (const file of ["NOTICE", "LICENSE"]) {
     if (!present.has(file) || !readFileSync(join(root, file), "utf8").trim())
       throw new Error("Missing desktop source notice " + file);
   }

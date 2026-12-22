@@ -215,31 +215,6 @@ fn no_asking_does_not_stop_for_ordinary_work() {
 }
 
 #[test]
-fn a_third_party_app_asks_once_per_chat_unless_nothing_asks() {
-    let plain = Taint::default();
-    let chat = RunFacts {
-        conversation_id: "chat-without-approvals".into(),
-        ..run(true)
-    };
-    assert!(asks(&decide(
-        &chat,
-        &plain,
-        "app.notes.create_note",
-        &json!({})
-    )));
-    assert!(asks(&decide(
-        &run(false),
-        &plain,
-        "app.notes.create_note",
-        &json!({})
-    )));
-    assert_eq!(
-        decide(&no_asking(), &plain, "app.notes.create_note", &json!({})),
-        Decision::Run
-    );
-}
-
-#[test]
 fn ask_stops_every_change_and_a_screen_with_an_address() {
     let plain = Taint::default();
     for name in [

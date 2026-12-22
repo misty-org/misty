@@ -6,11 +6,11 @@ import {
   type EditorHandler,
   type MistyToolContext,
   type OtRoomClient,
-} from "@misty/sdk";
+} from "@misty/runtime";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { roomTransport } from "@/features/spaces/apps/room_transport";
+import { roomTransport } from "@/features/spaces/rooms/room_transport";
 import {
   createBlankDocxBytes,
   docsAction,

@@ -7,11 +7,10 @@
     "moduleDetection": "force",
     "noEmit": true,
     "skipLibCheck": true,
+    "moduleResolution": "bundler",
     "types": []
   },
   "include": [
-    "./**/*.ts",
-    "../../../../src-tauri/crates/web-api/src/page/transport.ts",
-    "../../../../src-tauri/crates/web-api/src/capabilities/webauthn/shim.ts"
+    "./**/*.ts"
   ]
 }

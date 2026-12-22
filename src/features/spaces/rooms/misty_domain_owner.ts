@@ -6,7 +6,7 @@ import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 // The native host selects one standby. A window can still change owners
-// between native routing, resolving the SDK clients and sending a request.
+// between native routing, resolving the Space clients and sending a request.
 export async function checkDomainOwner(
   runId: string,
   spaceId: string,
@@ -45,7 +45,7 @@ export async function checkDomainOwner(
   check();
   const run = await loadRunEntry(runId);
   check();
-  const target = run?.sdkWindowLabel || run?.windowLabel;
+  const target = run?.toolsWindowLabel || run?.windowLabel;
   if (
     !run ||
     run.runId !== runId ||

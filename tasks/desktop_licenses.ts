@@ -555,13 +555,6 @@ async function mistyNotices(root: string): Promise<ThirdPartyLicenseEntry[]> {
     null,
     "UI",
   );
-  await add(
-    "@misty/sdk",
-    "MIT (LICENSE) / AGPL-3.0-or-later (package.json)",
-    ["packages/sdk/LICENSE"],
-    source + "/tree/main/packages/sdk",
-    "SDK",
-  );
   const docs = await read("NOTICE");
   // Keep the complete original NOTICE above as well as individual, searchable donor credits.
   const sections = docs.split(/\n(?=[^\s][^\n]+ \(https:\/\/)/);

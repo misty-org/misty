@@ -198,7 +198,6 @@ pub(crate) fn is_misty_wire_name(name: &str) -> bool {
             .any(|offered| offered == name)
         || crate::artifacts::tools::WIRE_NAMES.contains(&name)
         || name == crate::engines::recall::RECALL
-        || crate::engines::app_gateway::is_gateway(name)
         || is_gateway(name)
 }
 

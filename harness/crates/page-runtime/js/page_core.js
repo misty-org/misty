@@ -1,9 +1,7 @@
 // Misty agent page runtime, part 1 of 4: state, roles, names and refs.
 //
-// Runs in Misty's own WKContentWorld on macOS, so page scripts cannot see or
-// patch it; the DOM is shared. Elsewhere it runs in the page world. Role and
-// accessible-name rules follow WAI-ARIA and accname in simplified form, the
-// way Playwright's aria snapshot does (Apache-2.0, design only; no code copied).
+// Runs in a script world of its own, so page scripts cannot see or patch it;
+// the DOM is shared. Roles follow WAI-ARIA in simplified form.
 ((P) => {
     P.state ??= { documentId: "", refs: new Map(), ids: new WeakMap(), next: 1, semantic: null, readSemantic: null, document: null };
     const S = P.state;
@@ -48,7 +46,10 @@
             return el.hasAttribute("list") ? "combobox" : "textbox";
         return "textbox"; // date, time, color and the rest take typed values
     };
-    const ownRole = (el) => {
+    const named = (el) => el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby");
+    // Inside an article, section or landmark, a header or footer belongs to that part, not the page.
+    const ofPage = (el) => !el.closest("article,aside,main,nav,section,[role=article],[role=complementary],[role=main],[role=navigation],[role=region]");
+    P.role = (el) => {
         const explicit = (el.getAttribute("role") || "").trim().split(/\s+/)[0].toLowerCase();
         if (explicit && explicit !== "none" && explicit !== "presentation")
             return explicit;
@@ -77,10 +78,14 @@
             case "nav": return "navigation";
             case "main": return "main";
             case "aside": return "complementary";
-            case "form": return "form";
+            case "header": return ofPage(el) ? "banner" : "";
+            case "footer": return ofPage(el) ? "contentinfo" : "";
+            case "search": return "search";
+            case "output": return "status";
+            case "form": return named(el) ? "form" : "";
             case "table": return "table";
             case "tr": return "row";
-            case "td": return "cell";
+            case "td": return el.closest("table")?.matches("[role=grid],[role=treegrid]") ? "gridcell" : "cell";
             case "th": return el.getAttribute("scope") === "row" ? "rowheader" : "columnheader";
             case "dialog": return "dialog";
             case "fieldset": return "group";
@@ -90,23 +95,9 @@
             case "iframe":
             case "frame": return "iframe";
             case "article": return "article";
-            case "section": return el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby") ? "region" : "";
+            case "section": return named(el) ? "region" : "";
             case "label": return "";
             default: return el.isContentEditable && el.getAttribute("contenteditable") !== null ? "textbox" : "";
-        }
-    };
-    const NO_ROLE = new Set(["generic", "none", "presentation"]);
-    P.role = (el) => {
-        if (!P.aria?.role)
-            return ownRole(el);
-        try {
-            const role = P.aria.role(el);
-            if (role && !NO_ROLE.has(role))
-                return role;
-            return el.isContentEditable && el.getAttribute("contenteditable") !== null ? "textbox" : "";
-        }
-        catch {
-            return ownRole(el);
         }
     };
     P.interactiveRoles = new Set(["link", "button", "checkbox", "radio", "switch", "textbox", "searchbox", "combobox",
@@ -141,9 +132,9 @@
     };
     P.name = (el, role = P.role(el)) => {
         const inner = (role === "link" || role === "clickable") && el.querySelector(OWN_CONTROLS);
-        if (P.aria?.name && !inner) {
+        if (!inner) {
             try {
-                const name = P.aria.name(el, false);
+                const name = P.accessibleName(el);
                 if (name && name.trim())
                     return clip(name, 160);
             }

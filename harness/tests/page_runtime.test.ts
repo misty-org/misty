@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import roles from "../crates/page-runtime/js/vendor_playwright_roles.js?raw";
+import names from "../crates/page-runtime/js/page_name.js?raw";
 import core from "../crates/page-runtime/js/page_core.js?raw";
 import tree from "../crates/page-runtime/js/page_tree.js?raw";
 import actions from "../crates/page-runtime/js/page_actions.js?raw";
@@ -15,7 +15,7 @@ const globals = globalThis as unknown as { __mistyAgentPageV1?: Page };
 function load(html: string): Page {
   document.body.innerHTML = html;
   delete globals.__mistyAgentPageV1;
-  new Function(`${roles}
+  new Function(`${names}
 ${core}\n${tree}\n${actions}\n${consequence}\n${read}\n${skills}`)();
   return globals.__mistyAgentPageV1!;
 }
@@ -548,6 +548,21 @@ describe("agent page runtime", () => {
     expect(result).toMatchObject({ ok: true, scrolled: true, atStart: false, atEnd: false });
     expect(result.moved).toBeGreaterThan(0);
     expect(result.note).toContain("main area");
+  });
+
+  it("names landmarks, grid cells, status text and disclosure toggles", () => {
+    const { tree } = snapshot(
+      load(`<header><a href="/">Home</a></header>
+        <main><article><header><a href="/a">Story</a></header></article>
+        <form><button>Go</button></form><output>Saved</output>
+        <table role="grid"><tr><td>A1</td></tr></table>
+        <details><summary>More</summary></details></main>`),
+    );
+    expect(tree.match(/banner/g)).toHaveLength(1);
+    expect(tree).not.toContain("form");
+    expect(tree).toContain("status");
+    expect(tree).toContain('gridcell "A1"');
+    expect(tree).toMatch(/button "More" \[collapsed\]/);
   });
 });
 

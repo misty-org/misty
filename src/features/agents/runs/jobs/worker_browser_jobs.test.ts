@@ -57,7 +57,7 @@ it("hands a file from the run's working folder to the page", async () => {
       { workingFile: { runId: "run", path: "out/report.pdf" } },
     ),
   );
-  expect(files.read).toHaveBeenCalledWith("space_app_agent_files", {
+  expect(files.read).toHaveBeenCalledWith("agent_working_files", {
     runId: "run",
     paths: ["out/report.pdf"],
   });

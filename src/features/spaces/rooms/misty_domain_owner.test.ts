@@ -68,7 +68,7 @@ it.each([
   { spaceId: "other" },
   { runId: "other" },
   { windowLabel: "other" },
-  { windowLabel: "", sdkWindowLabel: "other" },
+  { windowLabel: "", toolsWindowLabel: "other" },
 ])("rejects a mismatched standby owner %o", async (mismatch) => {
   host.entry.mockResolvedValue({ ...entry, ...mismatch });
   await expect(check()).rejects.toMatchObject({ code: "app_unavailable" });

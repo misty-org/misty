@@ -15,7 +15,6 @@
 pub(crate) mod acp_core;
 mod acp_session;
 pub mod agy;
-mod app_gateway;
 mod bridge;
 pub mod catalog;
 pub(crate) mod domain_router;
@@ -54,6 +53,7 @@ pub mod skill_manifest;
 pub mod skills_secrets;
 mod reader;
 pub(crate) mod recall;
+pub(crate) mod space_tools;
 mod registry;
 pub mod resolve;
 mod run_prompt;

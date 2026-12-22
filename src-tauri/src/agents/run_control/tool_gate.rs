@@ -210,15 +210,7 @@ pub(crate) async fn admit(
         Judged::Ask(kind, why, input) => {
             match ask(app, store, facts, &runs, call, kind, &why).await {
                 Some(refused) => Admission::Done(refused),
-                None => {
-                    if call.name.starts_with("app.") {
-                        crate::apps::mcp::approve_for(
-                            &super::tool_policy::chat_of(facts),
-                            &call.name,
-                        );
-                    }
-                    Admission::Run(input)
-                }
+                None => Admission::Run(input),
             }
         }
     }

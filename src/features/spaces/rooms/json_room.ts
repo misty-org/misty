@@ -1,8 +1,8 @@
-import { FILE_META, openRoomClient, type BridgeRoom } from "@misty/sdk";
+import { FILE_META, openRoomClient, type BridgeRoom } from "@misty/runtime";
 import type * as Y from "yjs";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
-import { roomTransport } from "@/features/spaces/apps/room_transport";
+import { roomTransport } from "@/features/spaces/rooms/room_transport";
 
 export interface JsonRoomState {
   editable: boolean;

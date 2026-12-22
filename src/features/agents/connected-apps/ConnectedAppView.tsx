@@ -6,7 +6,7 @@ import {
   type McpAppTool,
   type McpCallToolResult,
   type McpReadResourceResult,
-} from "@misty/sdk/mcp-apps";
+} from "@misty/runtime/mcp-apps";
 import { invoke } from "@/native/invoke";
 import { hostTheme } from "./app_host_theme";
 import { openExternalLink } from "@/shared/platform/open_external_link";

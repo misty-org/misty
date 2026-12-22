@@ -1,15 +1,9 @@
-import { decodeToolInput, joinAsAgent, type AgentInRoom } from "@misty/sdk";
+import { joinAsAgent, type AgentInRoom } from "@misty/runtime";
 import type * as Y from "yjs";
-import { LocalToolRejected, type LocalToolHandler } from "@/features/agents";
-import { invoke } from "@/native";
+import { LocalToolRejected } from "@/features/agents";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { agentOfRun } from "@/features/spaces/apps/app_agents";
-import {
-  registerStandbyTools,
-  serveAppTools,
-  unregisterStandbyTools,
-} from "@/features/spaces/apps/app_tool_server";
+import { agentOfRun } from "@/features/spaces/rooms/run_agent";
 import { personColor } from "@/shared/lib/person_tone";
 import { openJsonRoom, type JsonRoom } from "./json_room";
 import { roomKinds, type RoomKind } from "./room_kinds";
@@ -31,18 +25,11 @@ export interface JsonRoomSession {
 export interface JsonToolKind {
   kind: RoomKind;
   appId: string;
-  description: string;
-  category: string;
   codec: { load(doc: Y.Doc, text: string): void; save(doc: Y.Doc): string };
   scope(doc: Y.Doc): Y.AbstractType<unknown>[];
 }
 
 const sessions = new Map<string, JsonRoomSession>();
-
-export const documentProperty = {
-  type: "string",
-  description: "The file's name or its artifact id.",
-};
 
 export const toolText = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
 
@@ -154,56 +141,8 @@ export function inJsonSession<T>(session: JsonRoomSession, work: () => Promise<T
   return run;
 }
 
-export function serveJsonRoomTools(
-  spaceId: string,
-  kind: JsonToolKind,
-  definitions: {
-    name: string;
-    description: string;
-    inputSchema: Record<string, unknown>;
-    annotations: Record<string, unknown>;
-  }[],
-  handlers: Record<string, LocalToolHandler>,
-): () => void {
-  const named: Record<string, LocalToolHandler> = {};
-  for (const { name, inputSchema } of definitions) {
-    const handler = handlers[name];
-    if (!handler) continue;
-    named[`app.${kind.appId}.${name.replace(/[^A-Za-z0-9_-]/g, "_")}`] = (request) => {
-      let input;
-      try {
-        input = decodeToolInput(request.input, inputSchema);
-      } catch (error) {
-        throw new LocalToolRejected(
-          "invalid_request",
-          error instanceof Error ? error.message : String(error),
-        );
-      }
-      return handler({ ...request, input });
-    };
-  }
-  const stopServing = serveAppTools();
-  registerStandbyTools(named);
-  void invoke("space_apps_describe", {
-    apps: [
-      {
-        id: kind.appId,
-        name: roomKinds[kind.kind].name,
-        description: kind.description,
-        category: kind.category,
-      },
-    ],
-  }).catch(() => undefined);
-  void invoke<number>("space_app_tools_standby", {
-    appId: kind.appId,
-    spaceId,
-    tools: definitions,
-  }).catch(() => undefined);
-  return () => {
-    stopServing();
-    unregisterStandbyTools(Object.keys(named));
-    void invoke("space_app_tools_withdraw", { appId: kind.appId }).catch(() => undefined);
-    for (const open of [...sessions.values()])
-      if (open.key.startsWith(`${kind.kind}:${spaceId}:`)) end(open);
-  };
+/** Agents leave the documents they had open in this Space. */
+export function endJsonSessions(spaceId: string) {
+  for (const session of [...sessions.values()])
+    if (session.key.split(":")[1] === spaceId) end(session);
 }

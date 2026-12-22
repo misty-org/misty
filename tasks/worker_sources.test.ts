@@ -48,7 +48,6 @@ test(
     remove("src-tauri/crates/host/terminals.rs", /requires module terminals/);
     remove("NOTICE", /Missing release sources/);
     remove("tasks/desktop_licenses.ts", /Missing release sources/);
-    remove("packages/sdk/LICENSE", /Missing desktop source notice/);
     remove("packages/docs/LICENSE", /Missing desktop source notice/);
     remove("packages/canvas/crates/misty-canvas-model/fonts/OFL-Geist.txt", /Missing desktop source notice/);
     remove("packages/docs/crates/misty-docs-layout/fonts/Roboto-Regular.ttf", /requires .*Roboto/);

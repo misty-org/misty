@@ -270,14 +270,6 @@ pub(crate) enum Decision {
     Refuse { code: &'static str, message: String },
 }
 
-pub(crate) fn chat_of(facts: &RunFacts) -> String {
-    if facts.conversation_id.is_empty() {
-        format!("run:{}", facts.run_id)
-    } else {
-        facts.conversation_id.clone()
-    }
-}
-
 fn ask(why: &str) -> Decision {
     Decision::Ask {
         kind: "action",
@@ -322,7 +314,7 @@ pub(crate) fn orchestration_offered(facts: &RunFacts, action: &str) -> bool {
 
 pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
     if name == "agent.orchestration" {
-        let action = crate::engines::domain_router::sdk_action(input);
+        let action = crate::engines::domain_router::action_of(input);
         if !orchestration_offered(facts, action) {
             return Decision::Refuse {
                 code: "orchestration_not_allowed",
@@ -399,7 +391,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
     }
     if let Some(domain) = name.strip_prefix("app.misty.") {
         use crate::engines::domain_router::{action_safety, ActionSafety};
-        let action = crate::engines::domain_router::sdk_action(input);
+        let action = crate::engines::domain_router::action_of(input);
         match action_safety(domain, action) {
             ActionSafety::Read => return Decision::Run,
             ActionSafety::Write => {
@@ -444,23 +436,6 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 };
             }
         }
-    }
-    if name.starts_with("app.") {
-        let read_only = crate::apps::mcp::is_read_only(name);
-        if facts.planning && !read_only {
-            return Decision::Refuse {
-                code: "plan_mode",
-                message: "Plan mode is read-only. Put this action in the plan as a step instead."
-                    .to_owned(),
-            };
-        }
-        if read_only {
-            return Decision::Run;
-        }
-        if facts.bypass || crate::apps::mcp::approved_for(&chat_of(facts), name) {
-            return Decision::Run;
-        }
-        return ask("The agent asks once to work in this app for this chat.");
     }
     if MEMORY_READS.contains(&name) {
         return Decision::Run;

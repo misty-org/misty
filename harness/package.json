@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "dom-accessibility-api": "^0.7.1",
     "esbuild": "^0.28.1",
     "jsdom": "^29.1.1",
     "typescript": "5.9.3",

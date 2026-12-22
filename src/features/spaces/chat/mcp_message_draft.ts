@@ -1,7 +1,7 @@
 import { readAPISessionGeneration, isAPISessionTransitioning } from "@/api/client/session";
 import { agentAccountId, loadRunEntry } from "@/features/agents";
 import { spaceWindow, useProfileWindowStore } from "@/features/app-windows";
-import { agentOfRun } from "@/features/spaces/apps/app_agents";
+import { agentOfRun } from "@/features/spaces/rooms/run_agent";
 import { spacesAPI } from "@/features/spaces/api/api";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { chatAccess } from "./hooks/use_space_chat_access";

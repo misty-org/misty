@@ -27,8 +27,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         crate::browser::pages::macos::webkit_hooks::install();
         crate::browser::pages::corner_scrollbars::install();
     }
-    #[cfg(all(desktop, debug_assertions))]
-    crate::browser::agent_pages::eval_bridge::start_if_requested(app.handle());
     if let Err(error) = storage::misty_home::ensure_misty_home() {
         eprintln!("Could not prepare ~/.misty: {error}");
     }

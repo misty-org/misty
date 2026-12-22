@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
 import ts from "typescript";
 
 const harness = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,8 +28,22 @@ export const pageScripts = (): PageScript[] => [
 
 const EXPRESSION = "export default ";
 
+const bundled = (source: string): string =>
+  buildSync({
+    entryPoints: [source],
+    absWorkingDir: harness,
+    bundle: true,
+    write: false,
+    format: "iife",
+    target: "es2023",
+    minifySyntax: true,
+    legalComments: "none",
+  }).outputFiles[0].text;
+
 export function buildPageScript(source: string): string {
-  const code = ts.transpileModule(readFileSync(source, "utf8"), {
+  const text = readFileSync(source, "utf8");
+  if (/^import /m.test(text)) return bundled(source);
+  const code = ts.transpileModule(text, {
     fileName: source,
     compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleDetection: ts.ModuleDetectionKind.Legacy },
   }).outputText;

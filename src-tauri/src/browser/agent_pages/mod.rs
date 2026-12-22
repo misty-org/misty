@@ -6,8 +6,6 @@ pub(crate) mod agent_grants;
 pub(crate) mod agent_support;
 pub(crate) mod agent_tab_close;
 pub(crate) mod agent_tone;
-#[cfg(all(desktop, debug_assertions))]
-pub(crate) mod eval_bridge;
 pub(crate) mod page;
 pub(crate) mod page_agent;
 pub(crate) mod run_picture;

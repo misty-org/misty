@@ -33,7 +33,7 @@ export interface RunEntry {
   agentId: string;
   taskId: string;
   windowLabel: string;
-  sdkWindowLabel?: string;
+  toolsWindowLabel?: string;
   conversationId: string;
   spaceId: string;
   executionMode: string;
@@ -116,8 +116,8 @@ export async function rememberRun(
   ownership: RunOwnership = { account: "" },
 ) {
   const now = Date.now();
-  // SDK tools belong to the originating Space window. This is never a screen grant.
-  const sdkWindowLabel =
+  // Space tools belong to the originating Space window. This is never a screen grant.
+  const toolsWindowLabel =
     request.windowLabel ||
     (request.spaceId && hasTauriInternals() ? getCurrentWebview().label : "");
   await change((runs) => {
@@ -139,7 +139,7 @@ export async function rememberRun(
       agentId: request.agentId ?? "",
       taskId: request.taskId ?? "",
       windowLabel: request.windowLabel ?? "",
-      sdkWindowLabel,
+      toolsWindowLabel,
       conversationId: conversationId ?? request.conversationId ?? "",
       spaceId: request.spaceId ?? "",
       executionMode: request.executionMode ?? "",

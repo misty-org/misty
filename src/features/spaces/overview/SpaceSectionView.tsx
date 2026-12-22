@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@mi
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
-import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
+import { voiceChannelPage } from "@/features/spaces/calls_port";
 import { MobileArtifactViewer } from "@/features/spaces/artifacts/MobileArtifactViewer";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { nativeEditorsPort } from "@/features/spaces/overview/section_ports";

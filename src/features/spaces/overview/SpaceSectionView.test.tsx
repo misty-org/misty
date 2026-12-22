@@ -29,7 +29,7 @@ vi.mock("@/features/spaces/tasks/TasksPage", () => ({
 vi.mock("@/features/spaces/artifacts/ArtifactsPage", () => ({
   ArtifactsPage: ({ spaceId }: { spaceId: string }) => <div>Artifacts in {spaceId}</div>,
 }));
-vi.mock("@/features/spaces/apps/app_calls", () => ({
+vi.mock("@/features/spaces/calls_port", () => ({
   voiceChannelPage: {
     get:
       () =>

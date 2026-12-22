@@ -11,7 +11,7 @@ pub enum ActionSafety {
     Destructive,
 }
 
-const ALL_DOMAINS: [&str; 21] = [
+const ALL_DOMAINS: [&str; 20] = [
     "help",
     "docs",
     "sheets",
@@ -25,7 +25,6 @@ const ALL_DOMAINS: [&str; 21] = [
     "memory",
     "app",
     "files",
-    "apps",
     "integrations",
     "worktree",
     "preview",
@@ -45,9 +44,9 @@ pub fn internal_name(name: &str) -> String {
     format!("app.misty.{name}")
 }
 
-/// The SDK trims action names before lookup. Use the same action for routing,
+/// The window trims action names before lookup. Use the same action for routing,
 /// per-skill checks and approval decisions, including a Unicode BOM.
-pub(crate) fn sdk_action(input: &Value) -> &str {
+pub(crate) fn action_of(input: &Value) -> &str {
     input["action"]
         .as_str()
         .unwrap_or("")
@@ -109,10 +108,8 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
                 "files",
                 "stat" | "glob" | "grep" | "search_content" | "history"
             )
-            | ("apps", "tools")
             | ("integrations", "schemas" | "connected")
             | ("worktree", "status")
-            | ("preview", "logs")
             | ("device", "screenshot")
             | ("forge", "issue_list" | "issue_get" | "pr_list" | "pr_get")
     );
@@ -303,11 +300,6 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         ],
     },
     DomainMeta {
-        name: "apps",
-        description: "Discover and call tools on third-party apps installed inside Misty.",
-        actions: &["list", "tools", "call"],
-    },
-    DomainMeta {
         name: "integrations",
         description: "Search, inspect, connect, and execute tools on user-connected external apps (Notion, Linear, Gmail, etc.).",
         actions: &["search", "schemas", "connected", "connect", "execute"],
@@ -319,8 +311,8 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "preview",
-        description: "Open, inspect, reload, and manage live web previews for running dev servers.",
-        actions: &["list", "open", "reload", "close", "logs"],
+        description: "See the open Work workspace and show a running dev server in its live preview.",
+        actions: &["list", "open"],
     },
     DomainMeta {
         name: "device",
@@ -384,7 +376,7 @@ fn build_domain_tool(
     if any_destructive {
         annotations["destructiveHint"] = json!(true);
     }
-    // Keep the host's filtered action enum and approval hints. The SDK also describes
+    // Keep the host's filtered action enum and approval hints. The window also describes
     // structured arguments so agents can send arrays and objects directly.
     let mut properties = json!({
         "action": {
@@ -487,12 +479,6 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
     }
     match (domain, action) {
         ("memory", "recall") => Some(super::recall::tool()),
-        ("apps", "list") => Some(
-            json!({ "description": "List installed Misty apps.", "inputSchema": { "type": "object", "properties": { "search": { "type": "string" } } } }),
-        ),
-        ("apps", "tools") => Some(
-            json!({ "description": "List tools offered by an installed Misty app.", "inputSchema": { "type": "object", "properties": { "app": { "type": "string" } }, "required": ["app"] } }),
-        ),
         ("agents", "delegate_task") => Some(json!({
             "description": "Delegate a scoped subtask to a local agent with optional engine, model and effort. A worker must set browser false. Nested tasks require user approval and stop at four levels.",
             "inputSchema": {
@@ -562,24 +548,6 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
                 "required": ["path"]
             }
         })),
-        ("preview", "open") => Some(json!({
-            "description": "Open a live web preview URL in Misty.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "url": { "type": "string" },
-                    "title": { "type": "string" }
-                },
-                "required": ["url"]
-            }
-        })),
-        ("preview", "list" | "reload" | "close" | "logs") => Some(json!({
-            "description": "Inspect or control active Misty web previews.",
-            "inputSchema": {
-                "type": "object",
-                "properties": { "id": { "type": "string" }, "url": { "type": "string" } }
-            }
-        })),
         ("device", "list") => Some(json!({
             "description": "List available local iOS Simulators and Android emulators.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -611,18 +579,6 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
                     "udid": { "type": "string" },
                     "path": { "type": "string" }
                 }
-            }
-        })),
-        ("theme", "get" | "list") => Some(json!({
-            "description": "Read the active Misty theme or list built-in themes.",
-            "inputSchema": { "type": "object", "properties": {} }
-        })),
-        ("theme", "set") => Some(json!({
-            "description": "Switch the Misty desktop theme.",
-            "inputSchema": {
-                "type": "object",
-                "properties": { "theme": { "type": "string" } },
-                "required": ["theme"]
             }
         })),
         ("forge", "issue_list") => Some(json!({
@@ -720,9 +676,6 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
                 "required": ["number"]
             }
         })),
-        ("apps", "call") => Some(
-            json!({ "description": "Call a tool on an installed Misty app.", "inputSchema": { "type": "object", "properties": { "app": { "type": "string" }, "tool": { "type": "string" }, "input": { "type": "object" } }, "required": ["app", "tool"] } }),
-        ),
         _ => None,
     }
 }
@@ -792,7 +745,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keeps_structured_sdk_fields_without_replacing_action_permissions() {
+    fn keeps_structured_fields_without_replacing_action_permissions() {
         let live = json!({"inputSchema":{"properties":{
             "action":{"type":"object"}, "cells":{"type":"object"}
         }}});
@@ -808,7 +761,7 @@ mod tests {
     }
 
     #[test]
-    fn recognizes_all_domains_with_explicit_sdk_registration() {
+    fn recognizes_all_domains_once_a_window_offers_them() {
         let offered = Catalog::fixture(false).tools;
         let names: Vec<&str> = offered.iter().filter_map(|t| t["name"].as_str()).collect();
         assert_eq!(
@@ -827,7 +780,6 @@ mod tests {
                 "memory",
                 "app",
                 "files",
-                "apps",
                 "integrations",
                 "worktree",
                 "preview",

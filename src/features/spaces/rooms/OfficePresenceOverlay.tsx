@@ -1,4 +1,4 @@
-import type { OtPeer } from "@misty/sdk";
+import type { OtPeer } from "@misty/runtime";
 import { AgentPulse, Button, Surface, Text, Tooltip } from "@misty/ui";
 import { FastForward } from "lucide-react";
 import { personColor } from "@/shared/lib/person_tone";

@@ -12,12 +12,10 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 | Path | What lives there |
 | --- | --- |
 | `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
-| `packages/sdk/` | The private `@misty/sdk` workspace supplies Space APIs, document tools and the MCP router. A root install links it automatically. |
-| `packages/plugin-protocol/` | Plugin host API protocol definitions and manifest validation rules. |
+| `packages/runtime/` | The private `@misty/runtime` package: live rooms, and the tools agents call in a Space. A root install links it. |
 | `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
 | `src-tauri/` | Rust Tauri 2 host, native commands, permissions/ACLs (`src-tauri/permissions/`), and worker binaries. |
-| `src-tauri/crates/web-api/` | Native web API layer for embedded browser webviews. |
-| `harness/` | Standalone WKWebView browser harness and tests. |
+| `harness/` | The page runtime agents use in the Chromium browser, and its tests. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
 | `.githooks/` | Public-history audit script (`check_public_history.py`). |
 
@@ -74,7 +72,7 @@ Everything visible in `misty` is built from `@misty/ui`:
 npm run check:format
 npm run lint
 npm run typecheck
-npm run check:sdk
+npm run typecheck:runtime
 npm test
 
 # Rust compilation & ACL policy test

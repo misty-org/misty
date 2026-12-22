@@ -1,11 +1,11 @@
 //! A scoped snapshot shared by MCP discovery and help. Native domains are
-//! available independently of the SDK. SDK actions require a live handler.
+//! available without a window. The rest need the window that serves them.
 use super::{
-    action_safety, build_domain_tool, rust_action_schema, sdk_action, ActionSafety,
+    action_safety, build_domain_tool, rust_action_schema, action_of, ActionSafety,
     FALLBACK_DOMAINS,
 };
 use crate::agents::run_control::{
-    local_tools::sdk_for_run,
+    local_tools::space_tools_of_run,
     tool_policy::RunFacts,
 };
 use crate::engines::mcp::tool_error;
@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 fn native(domain: &str, action: &str) -> bool {
     match domain {
-        "files" | "apps" | "integrations" | "worktree" | "device" | "forge" => true,
+        "files" | "integrations" | "worktree" | "device" | "forge" => true,
         "orchestration" => super::orchestration_schema(action).is_some(),
         "agents" => matches!(
             action,
@@ -35,14 +35,14 @@ fn actions(tool: &Value) -> impl Iterator<Item = &str> {
 
 pub(crate) struct Catalog {
     pub(crate) tools: Vec<Value>,
-    pub(crate) sdk: Vec<Value>,
+    pub(crate) window: Vec<Value>,
     planning: bool,
 }
 
 impl Catalog {
     pub(crate) async fn for_run(app: &tauri::AppHandle, run_id: &str) -> Self {
         let facts = crate::agents::run_control::tool_gate::facts_of_run(app, run_id).await;
-        let live = sdk_for_run(app, run_id)
+        let live = space_tools_of_run(app, run_id)
             .await
             .map(|s| s.tools)
             .unwrap_or_default();
@@ -55,19 +55,19 @@ impl Catalog {
     fn build(facts: &RunFacts, live: Vec<Value>, enabled: impl Fn(&str, &str) -> bool) -> Self {
         let planning = facts.planning;
         let mut tools = Vec::new();
-        let mut sdk = Vec::new();
+        let mut window = Vec::new();
         let mut names = Vec::new();
         for meta in FALLBACK_DOMAINS {
             let domain = meta.name;
-            // Never let an SDK tool contribute actions or fields to the private worker ledger.
+            // Never let a window's tool contribute actions or fields to the private worker ledger.
             let live_tool = live.iter().find(|tool| domain != "orchestration" && tool["name"] == domain);
             let live_actions: Vec<&str> = live_tool
                 .into_iter()
                 .flat_map(actions)
                 .filter(|action| !planning || action_safety(domain, action) == ActionSafety::Read)
                 .collect();
-            // Compose native actions with the SDK's current action enum. Never
-            // borrow an SDK-only action from the static reference list.
+            // Compose native actions with the window's current action enum. Never
+            // borrow a window-only action from the static reference list.
             let mut available: Vec<String> = meta
                 .actions
                 .iter()
@@ -86,7 +86,7 @@ impl Catalog {
                 available.push((*action).to_owned());
             }
             let live_tool = live_tool.filter(|_| !live_actions.is_empty());
-            let sdk_description = live_tool
+            let live_description = live_tool
                 .and_then(|tool| tool["description"].as_str())
                 .and_then(|text| text.split(" Actions:").next())
                 .filter(|text| !text.trim().is_empty())
@@ -94,7 +94,7 @@ impl Catalog {
             if let Some(live_tool) = live_tool {
                 if let Some(tool) = build_domain_tool(
                     domain,
-                    sdk_description,
+                    live_description,
                     &live_actions
                         .iter()
                         .map(|a| (*a).to_owned())
@@ -102,13 +102,13 @@ impl Catalog {
                     planning,
                     Some(live_tool),
                 ) {
-                    sdk.push(tool);
+                    window.push(tool);
                 }
             }
             let description = if matches!(domain, "agents" | "memory") {
                 meta.description
             } else {
-                sdk_description
+                live_description
             };
             if let Some(tool) =
                 build_domain_tool(domain, description, &available, planning, live_tool)
@@ -131,15 +131,15 @@ impl Catalog {
             "annotations":{"readOnlyHint":true}
         });
         if live.iter().any(|tool| tool["name"] == "help") {
-            let mut sdk_help = help.clone();
-            sdk_help["inputSchema"]["properties"]["domain"]["enum"] =
-                Value::Array(sdk.iter().map(|tool| tool["name"].clone()).collect());
-            sdk.insert(0, sdk_help);
+            let mut window_help = help.clone();
+            window_help["inputSchema"]["properties"]["domain"]["enum"] =
+                Value::Array(window.iter().map(|tool| tool["name"].clone()).collect());
+            window.insert(0, window_help);
         }
         tools.insert(0, help);
         Self {
             tools,
-            sdk,
+            window,
             planning,
         }
     }
@@ -148,14 +148,14 @@ impl Catalog {
         self.describe(arguments, &self.tools, true)
     }
 
-    /// The app gateway exposes only SDK actions.
-    pub(crate) fn sdk_help(&self, arguments: &Value) -> Option<Value> {
-        self.describe(arguments, &self.sdk, false)
+    /// Help for the actions the window serves.
+    pub(crate) fn window_help(&self, arguments: &Value) -> Option<Value> {
+        self.describe(arguments, &self.window, false)
     }
 
     fn describe(&self, arguments: &Value, tools: &[Value], include_native: bool) -> Option<Value> {
         let domain = arguments["domain"].as_str().unwrap_or("").trim();
-        let action = sdk_action(arguments);
+        let action = action_of(arguments);
         let describe = |tool: &Value| {
             tool["description"]
                 .as_str()
@@ -198,12 +198,12 @@ impl Catalog {
             )));
         }
         if !include_native || !native(domain, action) {
-            // Only exact, permitted actions can request an SDK schema.
-            if self.sdk.iter().any(|tool| tool["name"] == "help") {
+            // Only exact, permitted actions can request a schema from the window.
+            if self.window.iter().any(|tool| tool["name"] == "help") {
                 return None;
             }
             return Some(tool_error(
-                "The SDK schema is unavailable in this window.".into(),
+                "This action's schema is unavailable in this window.".into(),
             ));
         }
         let Some(schema) = rust_action_schema(domain, action) else {
@@ -240,7 +240,7 @@ impl Catalog {
 mod tests {
     use super::*;
 
-    fn sdk(name: &str, actions: &[&str]) -> Value {
+    fn live(name: &str, actions: &[&str]) -> Value {
         json!({"name":name, "inputSchema":{"properties":{"action":{"enum":actions,"type":"string"}}}})
     }
     fn body(content: Option<Value>) -> Value {
@@ -250,9 +250,9 @@ mod tests {
     #[test]
     fn orchestration_exposes_local_actions_only_and_filters_each_role() {
         let listed = |facts: RunFacts| {
-            let c = Catalog::build(&facts, vec![sdk("orchestration", &["untrusted"])], |_, _| true);
+            let c = Catalog::build(&facts, vec![live("orchestration", &["untrusted"])], |_, _| true);
             let tool = c.tools.iter().find(|tool| tool["name"] == "orchestration").unwrap();
-            assert!(!c.sdk.iter().any(|tool| tool["name"] == "orchestration"));
+            assert!(!c.window.iter().any(|tool| tool["name"] == "orchestration"));
             for (prop, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
                 assert!(
                     schema.get("type").and_then(Value::as_str).is_some()
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn closed_sdk_preserves_native_tools_without_claiming_unimplemented_capabilities() {
+    fn a_closed_window_preserves_native_tools_without_claiming_unimplemented_capabilities() {
         let catalog = Catalog::build(&RunFacts::default(), vec![], |_, _| true);
         let overview = body(catalog.help(&json!({})));
         let listed = overview["domains"].as_array().unwrap();
@@ -301,7 +301,6 @@ mod tests {
             "device",
             "worktree",
             "forge",
-            "apps",
             "integrations",
         ] {
             assert!(names.contains(&name), "{name}");
@@ -330,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn direct_sdk_help_stays_inside_the_same_filtered_sdk_list() {
+    fn window_help_stays_inside_the_same_filtered_list() {
         let catalog = Catalog::build(
             &RunFacts {
                 planning: true,
@@ -338,12 +337,12 @@ mod tests {
             },
             vec![
                 json!({"name":"help"}),
-                sdk("memory", &["read", "save"]),
-                sdk("docs", &["read", "insert"]),
+                live("memory", &["read", "save"]),
+                live("docs", &["read", "insert"]),
             ],
             |_, _| true,
         );
-        let listed = body(catalog.sdk_help(&json!({})));
+        let listed = body(catalog.window_help(&json!({})));
         let names = listed["domains"]
             .as_array()
             .unwrap()
@@ -351,12 +350,12 @@ mod tests {
             .map(|domain| domain["name"].clone())
             .collect::<Vec<_>>();
         assert_eq!(
-            catalog.sdk[0]["inputSchema"]["properties"]["domain"]["enum"],
+            catalog.window[0]["inputSchema"]["properties"]["domain"]["enum"],
             json!(names)
         );
         assert_eq!(names.len(), 2);
         assert!(catalog
-            .sdk_help(&json!({"domain":"memory","action":"read"}))
+            .window_help(&json!({"domain":"memory","action":"read"}))
             .is_none());
         assert!(catalog
             .help(&json!({"domain":"memory","action":"recall"}))
@@ -366,7 +365,7 @@ mod tests {
             json!({"domain":"docs","action":"insert"}),
             json!({"domain":"memory","action":"save"}),
         ] {
-            assert_eq!(catalog.sdk_help(&args).unwrap()["isError"], true);
+            assert_eq!(catalog.window_help(&args).unwrap()["isError"], true);
         }
     }
 
@@ -378,12 +377,12 @@ mod tests {
         };
         let registered = vec![
             json!({"name":"help"}),
-            sdk("docs", &["read", "insert"]),
-            sdk("agents", &["run_status", "list"]),
-            sdk("spaces", &["messages_read", "message_send"]),
-            sdk("memory", &["list", "save"]),
-            sdk("preview", &["logs", "open"]),
-            sdk("theme", &[]),
+            live("docs", &["read", "insert"]),
+            live("agents", &["run_status", "list"]),
+            live("spaces", &["messages_read", "message_send"]),
+            live("memory", &["list", "save"]),
+            live("preview", &["list", "open"]),
+            live("theme", &[]),
         ];
         let catalog = Catalog::build(&facts, registered.clone(), |domain, action| {
             domain != "files" || action == "read"
@@ -400,7 +399,7 @@ mod tests {
         };
         assert_eq!(available("spaces"), ["messages_read"]);
         assert_eq!(available("files"), ["read"]);
-        assert_eq!(available("preview"), ["logs"]);
+        assert_eq!(available("preview"), ["list"]);
         assert!(!available("agents").contains(&"run_status"));
         assert!(available("agents").contains(&"wait"));
         assert_eq!(available("memory"), ["recall", "list"]);
@@ -426,7 +425,7 @@ mod tests {
             .help(&json!({"domain":"spaces","action":"messages_read"}))
             .is_none());
         assert!(catalog
-            .help(&json!({"domain":"preview","action":"logs"}))
+            .help(&json!({"domain":"preview","action":"list"}))
             .is_none());
     }
 }

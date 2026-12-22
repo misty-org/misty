@@ -91,8 +91,6 @@ const RECALL_INSTRUCTIONS: &str = "The recall tool searches your own memory: you
 earlier chat with this person. Use it before saying you don't remember.";
 const GATEWAY_INSTRUCTIONS: &str = "Call help() to list the Misty domains available to this run. \
 Call a domain with { action, ... }, or call help({ domain, action }) for its schema.";
-const APP_GATEWAY_INSTRUCTIONS: &str = "Third-party apps installed inside Misty are reached via the apps \
-domain: apps({ action: 'list' }), apps({ action: 'tools', app }), and apps({ action: 'call', app, tool, input }).";
 const APPS_INSTRUCTIONS: &str = "External connected apps (Notion, Linear, Gmail, etc.) are reached via the \
 integrations domain: integrations({ action: 'search', ... }) then integrations({ action: 'execute', ... }).";
 const SAVE_AS: &str = "saveAs";
@@ -166,7 +164,7 @@ impl Caller {
             INSTRUCTIONS
         };
         let mut base = format!(
-            "{space} {GATEWAY_INSTRUCTIONS} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS} {}",
+            "{space} {GATEWAY_INSTRUCTIONS} {APPS_INSTRUCTIONS} {RECALL_INSTRUCTIONS} {}",
             crate::files::agent_paths::tools::INSTRUCTIONS
         );
         if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
@@ -329,34 +327,6 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     if super::domain_router::is_domain_tool(name) {
         return domains::dispatch(app, caller, name, params, wire).await;
     }
-    if super::app_gateway::is_gateway(name) {
-        let call_id = wire
-            .map(str::to_string)
-            .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple()));
-        return super::app_gateway::call(app, &caller.run_id, call_id, name, &params["arguments"])
-            .await;
-    }
-    if let Some((internal, _)) = crate::apps::mcp::resolve(name) {
-        let host = AppToolHost { app: app.clone() };
-        let outcome = host
-            .call(LocalToolCall {
-                run_id: caller.run_id.clone(),
-                call_id: wire
-                    .map(str::to_string)
-                    .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple())),
-                turn: 0,
-                name: internal,
-                input: params["arguments"].clone(),
-            })
-            .await;
-        return match outcome {
-            LocalToolOutcome::Result(value) => result_content(value),
-            LocalToolOutcome::Rejected { code, message } => json!({
-                "isError": true,
-                "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-            }),
-        };
-    }
     let offered = caller.offers(&json!({ "name": name })) && files_offered(app, name);
     let found = offered
         .then(|| misty_call(name, params["arguments"].clone()))
@@ -416,7 +386,7 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
 }
 
 async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
-    // Only offer SDK actions registered for the run's account, Space and window.
+    // Only offer window actions registered for the run's account, Space and window.
     let mut tools = super::domain_router::Catalog::for_run(app, &caller.run_id).await.tools;
     // 2. Top-level reflexive memory search alias
     tools.push(super::recall::tool());

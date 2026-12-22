@@ -1,4 +1,4 @@
-import { createMistyToolRouter } from "@misty/sdk";
+import { createMistyToolRouter } from "@misty/runtime";
 import { beforeEach, expect, it, vi } from "vitest";
 import { draftForRun } from "./mcp_message_draft";
 import { usePrivateRequests } from "./mention_runs";
@@ -64,7 +64,7 @@ beforeEach(() => {
   usePrivateRequests.setState({ entries: {} });
 });
 
-it("carries an SDK request only as far as a private Workbench review", async () => {
+it("carries a request only as far as a private Workbench review", async () => {
   const result = await createMistyToolRouter().call(
     "spaces",
     { action: "message_send", channelId: "c", body: "Private proposal" },

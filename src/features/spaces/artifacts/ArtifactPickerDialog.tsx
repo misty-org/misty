@@ -17,7 +17,7 @@ import {
   type CollectionItem,
 } from "@misty/ui";
 import { FileNameIcon } from "@/features/files";
-import { acceptsFile } from "@/features/spaces/apps/space_app_files";
+import { acceptsFile } from "@/features/spaces/artifacts/accepts_file";
 import {
   artifactKind,
   artifactKindNames,

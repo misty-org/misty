@@ -8,7 +8,6 @@ mod agents;
 #[cfg(desktop)]
 mod app;
 #[cfg(desktop)]
-mod apps;
 #[cfg(desktop)]
 mod artifacts;
 #[cfg(desktop)]

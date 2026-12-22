@@ -8,7 +8,7 @@ import { callsForApps, endCallsForAccountReset, previewSound } from "@/features/
 import {
   artifactGateway,
   handoffGateway,
-  appCallsHost,
+  spaceCallsHost,
   voiceChannelPage,
   resetSpacesAccountState,
   spaceRequest,
@@ -70,7 +70,7 @@ accountResets.listen(() => {
 
 soundPreviewPort.provide(previewSound);
 
-appCallsHost.provide(callsForApps);
+spaceCallsHost.provide(callsForApps);
 voiceChannelPage.provide(VoiceChannelPage);
 
 spacesGateway.provide({

@@ -8,7 +8,7 @@ import {
   type AppControlHost,
   type EditorHandler,
   type NativeDomainHandler,
-} from "@misty/sdk";
+} from "@misty/runtime";
 import { notify } from "@misty/ui";
 import type { LocalToolHandler } from "@/features/agents";
 import { httpRequest } from "@/api/client/http";
@@ -43,21 +43,22 @@ import { openRouteEvent } from "@/shared/lib/open_route";
 import { draftForRun } from "@/features/spaces/chat/mcp_message_draft";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
-import { agentOfRun } from "@/features/spaces/apps/app_agents";
+import { agentOfRun } from "@/features/spaces/rooms/run_agent";
 import {
   isOfficeAgentDomain,
   isOfficeMutatingAction,
   publishOfficeEditEvent,
 } from "./office_agent_sync";
 import {
-  registerStandbyTools,
-  serveAppTools,
-  unregisterStandbyTools,
-} from "@/features/spaces/apps/app_tool_server";
-import { runCanvasAction } from "@/features/spaces/canvas/use_canvas_tools";
-import { runWhiteboardAction } from "@/features/spaces/whiteboard/use_whiteboard_tools";
+  offerSpaceTools,
+  serveSpaceTools,
+  withdrawSpaceTools,
+} from "@/features/spaces/rooms/space_tool_server";
+import { runCanvasAction } from "@/features/spaces/canvas/canvas_actions";
+import { runWhiteboardAction } from "@/features/spaces/whiteboard/whiteboard_tools";
 import { createDocsEditorHandler, createSlidesEditorHandler } from "./office_collab";
 import { createSheetsEditorHandler } from "./office_sheets_editor";
+import { endJsonSessions } from "./json_room_tools";
 import { checkDomainOwner } from "./misty_domain_owner";
 import { roomKinds, roomPath } from "./room_kinds";
 
@@ -380,10 +381,7 @@ const previewHandler: NativeDomainHandler = async (action, input) => {
     target.open(terminalId, parsed.origin);
     return jsonResult({ opened: parsed.origin, terminalId, workspace: target.workspace });
   }
-  return textResult(
-    `Preview action "${action}" requires an active live preview handle; use browser tools (screen_open / browser_navigate) for interactive web inspection.`,
-    true,
-  );
+  return textResult(`Unknown preview action "${action}".`, true);
 };
 
 const router = createMistyToolRouter();
@@ -396,8 +394,8 @@ export function useMistyDomainTools(spaceId: string | undefined) {
   useEffect(() => {
     if (!spaceId) return undefined;
     const lifetime = new AbortController();
-    const stopServing = serveAppTools();
-    const defs = router.tools().filter((d) => d.name !== "orchestration");
+    const stopServing = serveSpaceTools();
+    const defs = router.tools();
     const handlers: Record<string, LocalToolHandler> = {};
 
     for (const def of defs) {
@@ -465,9 +463,8 @@ export function useMistyDomainTools(spaceId: string | undefined) {
       };
     }
 
-    registerStandbyTools(handlers);
-    void invoke("space_app_tools_standby", {
-      appId: "misty",
+    offerSpaceTools(handlers);
+    void invoke("space_tools_offer", {
       spaceId,
       tools: defs.map((d) => ({
         name: d.name,
@@ -479,10 +476,9 @@ export function useMistyDomainTools(spaceId: string | undefined) {
 
     return () => {
       lifetime.abort();
-      unregisterStandbyTools(Object.keys(handlers));
-      void invoke("space_app_tools_standby", { appId: "misty", spaceId, tools: [] }).catch(
-        () => undefined,
-      );
+      withdrawSpaceTools(Object.keys(handlers));
+      void invoke("space_tools_withdraw").catch(() => undefined);
+      endJsonSessions(spaceId);
       stopServing();
     };
   }, [spaceId]);

@@ -5,10 +5,9 @@ import {
   createMistyToolRouter,
   joinAsAgent,
   jsonResult,
-  manifestProblems,
   type EditorDomainName,
   type EditorHandler,
-} from "@misty/sdk";
+} from "@misty/runtime";
 import {
   OFFICE_AGENT_DOMAINS,
   isOfficeMutatingAction,
@@ -17,7 +16,7 @@ import {
   type OfficeEditEvent,
 } from "./office_agent_sync";
 
-describe("T24: SDK room, per-owner attribution, revoked handler errors & host folder grant boundary", () => {
+describe("shared rooms: per-owner attribution, revoked handler errors & host folder grant boundary", () => {
   it("runs concurrent independent agent operations across docs, slides, canvas, whiteboard, and sheets with per-owner attribution", async () => {
     const router = createMistyToolRouter();
     const recordedCalls: Array<{
@@ -202,16 +201,5 @@ describe("T24: SDK room, per-owner attribution, revoked handler errors & host fo
       }
     }
     expect(spyEditor).not.toHaveBeenCalled();
-
-    // 3. Manifest validation rejects invalid plugin descriptors trying to smuggle bad integration paths.
-    const problems = manifestProblems({
-      id: "rogue-plugin",
-      name: "Rogue",
-      entry: "index.html",
-      permissions: [],
-      mcp: "integration",
-      integration: "../../etc/host-grants",
-    });
-    expect(problems.some((p) => p.includes("misty/"))).toBe(true);
   });
 });

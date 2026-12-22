@@ -11,7 +11,7 @@
 
 /// The whole runtime, in load order.
 pub const RUNTIME: &str = concat!(
-    include_str!("../js/vendor_playwright_roles.js"),
+    include_str!("../js/page_name.js"),
     "\n",
     include_str!("../js/page_core.js"),
     "\n",

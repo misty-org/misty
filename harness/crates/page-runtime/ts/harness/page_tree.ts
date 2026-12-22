@@ -32,23 +32,20 @@
   const states = (el, role, node) => {
     const aria = (name) => el.getAttribute(name);
     const props = node.props;
-    const pw = (read, fallback) => {
-      if (!P.aria) return fallback();
-      try { return read(P.aria); } catch { return fallback(); }
-    };
-    if (role === "heading") props.push(`level=${pw((a) => a.level(el), () => Number(aria("aria-level") || el.tagName.slice(1) || 2))}`);
+    if (role === "heading") props.push(`level=${Number(aria("aria-level") || el.tagName.slice(1)) || 2}`);
     if (["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"].includes(role)) {
-      const checked = pw((a) => String(a.checked(el)), () => el.tagName === "INPUT" ? (el.indeterminate ? "mixed" : String(el.checked)) : aria("aria-checked"));
+      const checked = el.tagName === "INPUT" ? (el.indeterminate ? "mixed" : String(el.checked)) : aria("aria-checked");
       props.push(checked === "true" ? "checked" : checked === "mixed" ? "mixed" : "unchecked");
     }
-    const pressed = pw((a) => a.pressed(el), () => aria("aria-pressed") === "true");
-    if (pressed === true) props.push("pressed");
+    const pressed = aria("aria-pressed");
+    if (pressed === "true") props.push("pressed");
     if (pressed === "mixed") props.push("pressed=mixed");
-    const expanded = pw((a) => a.expanded(el), () => aria("aria-expanded") ? aria("aria-expanded") === "true" : undefined);
+    const expanded = el.tagName === "SUMMARY" && el.parentElement?.tagName === "DETAILS" ? el.parentElement.open
+      : ["true", "false"].includes(aria("aria-expanded")) ? aria("aria-expanded") === "true" : undefined;
     if (expanded !== undefined) props.push(expanded ? "expanded" : "collapsed");
-    if (pw((a) => a.selected(el), () => aria("aria-selected") === "true") || (el.tagName === "OPTION" && el.selected)) props.push("selected");
+    if (aria("aria-selected") === "true" || (el.tagName === "OPTION" && el.selected)) props.push("selected");
     if (aria("aria-current") && aria("aria-current") !== "false") props.push("current");
-    if (pw((a) => a.disabled(el), () => el.disabled || aria("aria-disabled") === "true")) props.push("disabled");
+    if (el.matches(":disabled") || el.closest("[aria-disabled]")?.getAttribute("aria-disabled") === "true") props.push("disabled");
     if (el.required || aria("aria-required") === "true") props.push("required");
     if (aria("aria-invalid") === "true" || (el.validity && el.willValidate && !el.validity.valid && el.value)) props.push("invalid");
     if (el.readOnly || aria("aria-readonly") === "true") props.push("readonly");
@@ -142,12 +139,7 @@
 
   /** Builds the visible accessibility tree under root, registering refs. */
   P.build = (root, limits = {}) => {
-    P.aria?.begin?.();
-    try {
-      return buildTree(root, limits);
-    } finally {
-      P.aria?.end?.();
-    }
+    return P.withStyles(() => buildTree(root, limits));
   };
 
   const buildTree = (root, limits: { maxRefs?: number } = {}) => {
@@ -337,7 +329,7 @@
     return { text: lines.join("\n"), truncated };
   };
 
-  /** YAML-like text in the shape of Playwright's aria snapshot. */
+  /** YAML-like text in the shape of an ARIA snapshot. */
   P.serialize = (tree, maxChars) => {
     const whole = render(tree, maxChars, Infinity);
     if (!whole.truncated) return whole;

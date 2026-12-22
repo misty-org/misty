@@ -293,7 +293,7 @@ async fn save_pdf(
     };
     let size = bytes.len();
     let saved = tauri::async_runtime::spawn_blocking(move || {
-        crate::apps::agent_files::save(&run_id, &asked, &bytes)
+        crate::agents::working_files::save(&run_id, &asked, &bytes)
     })
     .await
     .map_err(|error| error.to_string())?;

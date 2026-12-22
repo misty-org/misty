@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@misty/sdk/mcp-apps", () => ({
+vi.mock("@misty/runtime/mcp-apps", () => ({
   mountMcpApp: (options: MountOptions) => {
     mocks.mount(options);
     return { close: mocks.close, setHostContext: mocks.setHostContext };

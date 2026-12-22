@@ -139,7 +139,7 @@ fn pending() -> &'static Mutex<HashMap<String, PendingCall>> {
 }
 
 fn repeats_safely(name: &str) -> bool {
-    READ_ONLY.contains(&name) || name == "agent.delegate" || crate::apps::mcp::is_read_only(name)
+    READ_ONLY.contains(&name) || name == "agent.delegate"
 }
 
 fn after_page_load(calls: &mut HashMap<String, PendingCall>, label: &str) -> Vec<Value> {
@@ -184,11 +184,11 @@ pub(crate) fn window_reloaded(label: &str) {
     for call in ended {
         let _ = call.send.send(reloaded(call.received));
     }
-    crate::apps::mcp::close_window(label);
+    crate::engines::space_tools::close_window(label);
 }
 
 pub(crate) fn window_closed(label: &str) {
-    crate::apps::mcp::close_window(label);
+    crate::engines::space_tools::close_window(label);
     pending()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -230,18 +230,10 @@ async fn context_of_run(app: &AppHandle, run_id: &str) -> Option<Value> {
         .map(Value::take)
 }
 
-pub(crate) async fn space_of_run(app: &AppHandle, run_id: &str) -> Option<String> {
-    context_of_run(app, run_id)
-        .await?
-        .get("spaceId")?
-        .as_str()
-        .map(str::to_owned)
-}
-
-pub(crate) async fn sdk_for_run(
+pub(crate) async fn space_tools_of_run(
     app: &AppHandle,
     run_id: &str,
-) -> Option<crate::apps::mcp::SdkStandby> {
+) -> Option<crate::engines::space_tools::RunTools> {
     let context = context_of_run(app, run_id).await?;
     let request = crate::engines::runs::request_of(run_id)?;
     if request["space_id"].as_str()? != context["spaceId"].as_str()? {
@@ -253,7 +245,7 @@ pub(crate) async fn sdk_for_run(
     let profile = request["profile"]
         .as_str()
         .filter(|value| !value.is_empty());
-    crate::apps::mcp::run_standby(
+    crate::engines::space_tools::for_run(
         run_id,
         request["account"].as_str()?,
         &context,
@@ -312,7 +304,7 @@ const APP_SLOW: &str = "The app didn't finish this in time, so it may or may not
                            Check before doing it again.";
 
 const RUN_CONTEXTS: &str = "device:agent-run-contexts";
-const SDK_UNAVAILABLE: &str =
+const NOT_SERVED: &str =
     "This Misty action is unavailable in the run's account, Space and window.";
 
 struct Waiting<'a> {
@@ -361,31 +353,20 @@ impl AppToolHost {
         }
     }
 
-    async fn run_space(&self, run_id: &str) -> Option<String> {
-        space_of_run(&self.app, run_id).await
-    }
-
     async fn ask(&self, call: &LocalToolCall, facts: &RunFacts) -> Option<Answer> {
         if call.name == "app.misty.help" {
             let catalog =
                 crate::engines::domain_router::Catalog::for_run(&self.app, &call.run_id).await;
-            if let Some(result) = catalog.sdk_help(&call.input) {
+            if let Some(result) = catalog.window_help(&call.input) {
                 return Some(Answer::Done { result });
             }
         }
         let routed = if call.name.starts_with("app.") {
             let route =
-                if call.name.starts_with("app.misty.") {
-                sdk_for_run(&self.app, &call.run_id)
+                space_tools_of_run(&self.app, &call.run_id)
                     .await
-                    .and_then(|sdk| sdk.route(&call.name, &call.input))
-                    .ok_or_else(|| SDK_UNAVAILABLE.to_owned())
-            } else {
-                let space = self.run_space(&call.run_id).await;
-                crate::apps::mcp::route_open(&call.name, space.as_deref(), |label| {
-                    self.app.get_webview(label).is_some()
-                })
-            };
+                    .and_then(|tools| tools.route(&call.name, &call.input))
+                    .ok_or_else(|| NOT_SERVED.to_owned());
             match route {
                 Ok(route) => Some(route),
                 Err(message) => {
@@ -399,7 +380,7 @@ impl AppToolHost {
             None
         };
         let label = match &routed {
-            Some(route) => route.webview.clone(),
+            Some(window) => window.clone(),
             None => self.open_host().await?,
         };
         let id = uuid::Uuid::new_v4().to_string();
@@ -445,7 +426,7 @@ impl AppToolHost {
             || (still_waiting(&id) && self.app.emit_to(label.as_str(), event, asked).is_err())
         {
             if routed.is_some() {
-                crate::apps::mcp::close_window(&label);
+                crate::engines::space_tools::close_window(&label);
             }
             return routed.map(|_| Answer::Failed {
                 code: "app_unavailable".to_owned(),
@@ -461,7 +442,6 @@ impl AppToolHost {
         tokio::pin!(receipt);
         let mut awaiting_receipt = routed.is_some();
         loop {
-            let withdrawn = crate::apps::mcp::withdrawn();
             tokio::select! {
                 biased;
                 answer = &mut receive => {
@@ -489,7 +469,6 @@ impl AppToolHost {
                         message: APP_SLOW.to_owned(),
                     });
                 }
-                () = withdrawn => {}
             }
         }
     }
@@ -505,7 +484,10 @@ impl LocalToolHost for AppToolHost {
     fn call<'a>(&'a self, call: LocalToolCall) -> BoxFuture<'a, LocalToolOutcome> {
         Box::pin(async move {
             let read_only = READ_ONLY.contains(&call.name.as_str())
-                || crate::apps::mcp::is_read_only(&call.name);
+                || call.name.strip_prefix("app.misty.").is_some_and(|domain| {
+                    use crate::engines::domain_router::{action_of, action_safety, ActionSafety};
+                    action_safety(domain, action_of(&call.input)) == ActionSafety::Read
+                });
             let store = self.store();
             let facts = tool_gate::facts_of_run(&self.app, &call.run_id).await;
             let journal = ToolJournal::new(store.clone(), &facts.account, Vec::new());
@@ -528,14 +510,14 @@ impl LocalToolHost for AppToolHost {
                 Begun::Unavailable | Begun::Interrupted | Begun::New => {}
             }
             if call.name.starts_with("app.misty.")
-                && sdk_for_run(&self.app, &call.run_id)
+                && space_tools_of_run(&self.app, &call.run_id)
                     .await
-                    .and_then(|sdk| sdk.route(&call.name, &call.input))
+                    .and_then(|tools| tools.route(&call.name, &call.input))
                     .is_none()
             {
                 let outcome = LocalToolOutcome::Rejected {
                     code: "app_unavailable".to_owned(),
-                    message: SDK_UNAVAILABLE.to_owned(),
+                    message: NOT_SERVED.to_owned(),
                 };
                 journal.finish(&call.run_id, &key, &outcome).await;
                 return outcome;

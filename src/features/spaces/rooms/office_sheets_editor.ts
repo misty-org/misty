@@ -1,4 +1,4 @@
-import { jsonResult, paginate, textResult, type EditorHandler } from "@misty/sdk";
+import { jsonResult, paginate, textResult, type EditorHandler } from "@misty/runtime";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import {
