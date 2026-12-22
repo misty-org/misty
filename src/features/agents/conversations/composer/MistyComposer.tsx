@@ -1,8 +1,5 @@
 import {
-  composerRequiresModifier,
   composerSubmissionIntentForKey,
-  type ComposerSendShortcut,
-  type FollowUpBehavior,
   ComposerFollowUp,
   ComposerDraftAttachment,
   ComposerReferenceChip,
@@ -59,8 +56,6 @@ export function MistyComposer(props: {
   onSubmit: () => void;
   submitLabel?: string;
   onQueue?: () => void;
-  sendShortcut?: ComposerSendShortcut;
-  followUpBehavior?: FollowUpBehavior;
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onCapture?: () => void;
   addMenuItems?: ReactNode;
@@ -259,8 +254,6 @@ export function MistyComposer(props: {
             const intent = composerSubmissionIntentForKey({
               event,
               prompt: event.currentTarget.value,
-              sendShortcut: props.sendShortcut,
-              followUpBehavior: props.followUpBehavior,
               canQueue: !!queue,
             });
             if (!intent) return;
@@ -323,8 +316,6 @@ export function MistyComposer(props: {
                   disabled={disabled}
                   onSteer={props.onSubmit}
                   onQueue={queue}
-                  behavior={props.followUpBehavior}
-                  requiresModifier={composerRequiresModifier(props.sendShortcut, props.value)}
                 />
               ) : (
                 <MessageComposerSend

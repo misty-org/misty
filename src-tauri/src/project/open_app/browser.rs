@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! "Open in browser" for a local HTML file, from the file tree and the changes panel.
 //!
 //! The file goes to the person's default web browser, not to the default app for `.html`: on a

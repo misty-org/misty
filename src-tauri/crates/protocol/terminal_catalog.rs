@@ -1,6 +1,7 @@
-// IDs and executable aliases adapted from Orca's tui-agent-config.ts. See NOTICE.
-// Keep the original five bincode discriminants in order. The remaining entries
-// require a negotiated host capability and never select a structured provider.
+// IDs and executable aliases.
+//
+// Keep the original five bincode discriminants in order. The remaining entries require a negotiated
+// host capability and never select a structured provider.
 macro_rules! terminal_agents {
     ($($variant:ident => $id:literal [$($bin:literal),+],)+) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

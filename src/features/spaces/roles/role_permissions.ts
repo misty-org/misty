@@ -63,10 +63,6 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
-    title: "Agents",
-    permissions: [{ permission: "ask.run", label: "Mention agents in channels" }],
-  },
-  {
     title: "Projects and artifacts",
     permissions: [
       { permission: "projects.create", label: "Make Projects" },

@@ -27,10 +27,6 @@ function releaseDeferredHide(id: string): void {
   if (!pendingHides.size) notifyBrowserSettled();
 }
 
-export function hasPendingHandoff(): boolean {
-  return pendingHides.size > 0;
-}
-
 const settledListeners = new Set<() => void>();
 
 export function onBrowserSettled(listener: () => void): () => void {

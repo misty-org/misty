@@ -1,5 +1,3 @@
-// T3 Code 3230a8a3 gitLabMergeRequestJson.ts and GitLabPullRequestCli.ts.
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 use super::*;
 use serde_json::json;
 use std::collections::HashMap;

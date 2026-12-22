@@ -1,4 +1,4 @@
-import { chatOptions } from "@/features/settings/chat_options";
+import { sideThreadOpenTarget } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
@@ -105,11 +105,10 @@ interface SidePanelState {
   show(tool: ChatTool): void;
 }
 
-// T3 Code resolveSideThreadOpenTarget (3230a8a3, MIT © 2026 T3 Tools Inc.).
 // Main uses the existing expanded chat area so the source stays mounted.
 function threadWidth(state: SidePanelState, pane: ChatPane, alternate?: boolean) {
   if (pane !== "tasks" || alternate === undefined) return;
-  const target = chatOptions().sideThreadOpenTarget;
+  const target = sideThreadOpenTarget();
   return alternate ? target === "panel" : target === "main";
 }
 

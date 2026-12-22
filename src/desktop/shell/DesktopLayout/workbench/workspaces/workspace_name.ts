@@ -1,8 +1,7 @@
-// Adapted from Orca's workspace-name, workspace-name-text-scanner and latin-accent-folding.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-// Latin letters, ligatures and fullwidth ASCII, each with the combining marks after it: the text NFKD
-// can fold to ASCII letters. An ASCII letter joins a run only when marks follow it (e + U+0301).
-// Why: fullwidth slash and backslash (U+FF0F, U+FF3C) stay unfolded so they never become separators.
+// Latin letters, ligatures and fullwidth ASCII, each with the combining marks after it: the text
+// NFKD can fold to ASCII letters. An ASCII letter joins a run only when marks follow it (e +
+// U+0301). Why: fullwidth slash and backslash (U+FF0F, U+FF3C) stay unfolded so they never become
+// separators.
 const LATIN_FOLDABLE_RUN =
   /(?:(?:[\u00a0-\u02ff\u1e00-\u1eff\ufb00-\ufb06\uff01-\uff0e\uff10-\uff3b\uff3d-\uff5e]|[A-Za-z](?=[\u0300-\u036f]))[\u0300-\u036f]*)+/g;
 const LATIN_COMBINING_MARKS = /[\u0300-\u036f]+/g;

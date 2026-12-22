@@ -10,20 +10,6 @@ interface SettingsCatalogEntry {
 
 export const settingsCatalog: readonly SettingsCatalogEntry[] = [
   {
-    key: "git.writers",
-    label: "Private agent threads",
-    page: "source-control",
-    focus: "Private agent threads",
-    keywords: [
-      "writer model",
-      "guide model",
-      "source control",
-      "git",
-      "writer thread",
-      "guide thread",
-    ],
-  },
-  {
     key: "git.tools",
     label: "Local Git tools",
     page: "source-control",
@@ -332,13 +318,6 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     keywords: ["code editor", "files", "wrap lines"],
   },
   {
-    key: "appearance.composer_vim",
-    label: "Vim mode in composer",
-    page: "editor",
-    focus: "Vim mode in composer",
-    keywords: ["vim", "keybindings", "composer", "chat"],
-  },
-  {
     key: "voice.microphone",
     label: "Microphone",
     page: "voice-audio",
@@ -532,7 +511,7 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     label: "Connected apps",
     page: "connected-apps",
     focus: "",
-    keywords: ["oauth", "connectors", "integrations", "apps"],
+    keywords: ["integrations", "apps"],
   },
   {
     key: "integrations.mcp",

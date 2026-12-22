@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts (permissionResultFromDecision). Changed by Misty.
 use serde_json::{json, Map, Value};
 
 use crate::approvals::{declined_message, ApprovalDecision, DECLINED};

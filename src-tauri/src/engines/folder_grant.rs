@@ -1,9 +1,6 @@
-//! A folder an engine was refused, granted from the chat: the chat names the path the engine
-//! wanted, and native code works out the folder, asks the person in a system dialog nothing in a
-//! window can answer, and makes that folder one of their projects. The renderer never decides.
-//!
-//! Adapted from desktop-cc-gui's directory grants (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-//! See NOTICE.
+//! A folder an engine was refused, granted from the chat: the chat names the path the engine wanted,
+//! and native code works out the folder, asks the person in a system dialog nothing in a window can
+//! answer, and makes that folder one of their projects. The renderer never decides.
 
 use std::path::{Component, Path, PathBuf};
 

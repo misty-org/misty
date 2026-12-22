@@ -1,5 +1,3 @@
-//! Adapted from Orca's linear-issue-mutations and jira-issue-mutations
-//! at 298e0587. MIT © 2026 Lovecast Inc. See NOTICE.
 use super::{provider, Owner, StoredTrackerAuth};
 use reqwest::RequestBuilder;
 use serde::{Deserialize, Serialize};

@@ -1,5 +1,4 @@
-// Gemini launch contract adapted from Orca 298e0587, src/main/gemini/gemini-acp-launch-spec.ts.
-// MIT, Lovecast Inc. Only Misty's local supervised channel is available.
+// Only Misty's local supervised channel is available.
 use super::modes::{mode, EngineMode, ModeKind};
 use super::{command_for_binary, BuiltCommand, Engine, SendRequest};
 use std::path::Path;

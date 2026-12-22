@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/terminal/id.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 use std::borrow::Borrow;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -1,5 +1,5 @@
-// T3's cross-project issue/PR list. Provider-only requests never touch a checkout. Use an
-// explicit provider target so CLI defaults cannot route to another project.
+// Provider-only requests never touch a checkout. Use an explicit provider target so CLI defaults
+// cannot route to another project.
 pub(crate) mod checks;
 pub(crate) mod stacks;
 mod detail;

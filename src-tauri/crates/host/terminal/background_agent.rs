@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pane/background_agent.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 //! Keeps an agent's identity while job control moves it out of the foreground.
 //!
 //! Suspending an agent with ctrl-z, or running a command in front of it, hands

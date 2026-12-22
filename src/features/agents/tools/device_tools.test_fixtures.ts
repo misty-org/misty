@@ -43,11 +43,6 @@ vi.mock("@/features/agents/personal/use_agents_store", () => ({
   agentsDeviceSnapshot: async () => ({ device: { displayName: "Mac" } }),
 }));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({ agentTab: () => undefined }));
-vi.mock("@/features/agents/personal/personal_agents_store", () => ({
-  defaultAgentOf: (agents: { system_managed?: boolean; engine?: string }[]) =>
-    agents.find((agent) => agent.engine) ?? agents.find((agent) => agent.system_managed),
-  usePersonalAgentsStore: { getState: () => ({ agents: [] }) },
-}));
 
 export const scope = "agent-scope-1";
 export const grant = { payload: "p", signature: "s" };

@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/remote_bridge_tests.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its test names and variables name Misty's host. See NOTICE.
-
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;

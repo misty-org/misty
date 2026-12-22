@@ -53,16 +53,10 @@ export async function ingestRemoteBotRecords(
   }
 }
 
-export async function hydrateMobileBots(
-  account: string,
-  workSyncBots?: readonly unknown[],
-): Promise<void> {
+export async function hydrateMobileBots(account: string): Promise<void> {
   const store = useBotsStore.getState();
   if (account && (!store.hydrated || store.account !== account)) {
     await store.hydrate(account).catch(() => undefined);
-  }
-  if (Array.isArray(workSyncBots) && workSyncBots.length > 0) {
-    await ingestRemoteBotRecords(account, workSyncBots);
   }
   try {
     const response = await apiRequest<{ bots?: unknown[] } | unknown[]>("/me/bots");
@@ -75,7 +69,7 @@ export async function hydrateMobileBots(
       await ingestRemoteBotRecords(account, rows);
     }
   } catch {
-    // Server may not expose /v1/me/bots yet; work-sync and local store remain authoritative.
+    // The bots saved on this device stay listed.
   }
 }
 

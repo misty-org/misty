@@ -1,5 +1,3 @@
-//! Adapted from Orca's GitLab issue-update, merge-request-update,
-//! merge-request-draft-title and use-gitlab-details-editing. MIT, Lovecast Inc.
 use super::*;
 use serde_json::json;
 

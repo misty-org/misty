@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 use super::McpError;
 use serde::Serialize;
 use serde_json::{json, Value};

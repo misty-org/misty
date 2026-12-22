@@ -1,4 +1,3 @@
-// Layout adapted from OpenChamber (MIT, Copyright (c) 2025 Bohdan Triapitsyn).
 import { useId, useState, type ReactNode } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";

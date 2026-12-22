@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! "Open in": a linked folder (or a file in it) in the person's editor — VS Code, Cursor, a
 //! JetBrains IDE, Zed, Sublime Text, Xcode — or in Finder, a program the person added, or an
 //! HTML file in their browser. Every path is checked against the account's linked folders.

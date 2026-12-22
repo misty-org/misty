@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/server/shutdown.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 //! Why the server is stopping, recorded where the request arrives and logged
 //! once when shutdown begins.
 

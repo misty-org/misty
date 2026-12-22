@@ -1,4 +1,3 @@
-// Adapted from T3 Code, apps/web/src/proposedPlan.ts and packages/shared/src/path.ts at 3230a8a3. MIT © 2026 T3 Tools Inc.
 import type { AgentPlanPayload } from "./plan_types";
 import {
   displayedPlanMarkdown,

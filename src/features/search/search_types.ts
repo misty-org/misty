@@ -9,7 +9,6 @@ export type SearchKind =
   | "all"
   | "chats"
   | "space"
-  | "apps"
   | "settings"
   | "commands"
   | "files"
@@ -20,7 +19,6 @@ export const searchKinds: { id: SearchKind; label: string; placeholder: string }
   { id: "workspaces", label: "Workspaces", placeholder: "Search workspaces and open tabs" },
   { id: "chats", label: "Chats", placeholder: "Search chats" },
   { id: "space", label: "Space", placeholder: "Search this Space" },
-  { id: "apps", label: "Apps", placeholder: "Search apps" },
   { id: "settings", label: "Settings", placeholder: "Search settings" },
   { id: "commands", label: "Commands", placeholder: "Search commands" },
   { id: "messages", label: "Messages", placeholder: "Search messages in every Space" },

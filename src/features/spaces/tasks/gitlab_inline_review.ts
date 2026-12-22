@@ -1,5 +1,3 @@
-// Orca 298e0587 mr-file-diffs.ts, mr-discussion-notes.ts and
-// use-gitlab-review-actions.ts. MIT © 2026 Lovecast Inc. See NOTICE.
 import type { PRLineDraft } from "@misty/ui";
 import { repositoryForgeAPI, type GitPatchDiff } from "@/features/agents/project_repository";
 import type { pullRequestScope } from "./pull_request_scope";

@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/contracts/src/providerPolicy.ts and apps/server/src/orchestration-v2/RuntimePolicy.ts. Changed by Misty.
 use serde::{Deserialize, Serialize};
 
 use crate::capabilities::Capabilities;

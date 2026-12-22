@@ -108,7 +108,6 @@ describe("Space chat display rows", () => {
         onToggleReaction: () => {},
         onBeginEditing: () => {},
         onDelete: () => {},
-        onOpenNode: () => {},
         onError: () => {},
         onReload: () => {},
       }),

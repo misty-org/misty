@@ -1,5 +1,3 @@
-// Adapted from Orca's shared/quick-open/quick-open-query-target.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { isQuickOpenQueryTooLarge } from "./quick_open_path_search";
 
 export type QuickOpenQueryTarget = { pathQuery: string; line?: number; column?: number };

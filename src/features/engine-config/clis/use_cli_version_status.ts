@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 import { useCallback } from "react";
 import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_resource";
 import { cliAPI, type CliSignInStatus, type CliVersionStatus } from "./api";

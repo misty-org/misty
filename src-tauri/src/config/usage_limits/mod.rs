@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong)
-// and Orca (MIT, Copyright (c) 2026 Lovecast Inc.). See NOTICE.
-
 //! Plan limits for Claude Code, Codex, Grok, and Antigravity.
 //!
 //! * Codex: Misty starts the person's own `codex app-server` and asks it
@@ -16,10 +13,6 @@
 //!
 //! Callers see plan labels, window percentages and reset times only. Each provider has a 60 s
 //! result cache, and its last good result is kept in `misty.db` on this computer.
-//!
-//! The approach to windows and plan labels is borrowed, through desktop-cc-gui, from
-//! TokenTracker (MIT, © 2026 xiufengsun); rules taken from it are marked "Mirrors TokenTracker
-//! (MIT)".
 
 mod claude;
 pub mod cli_usage;

@@ -1,11 +1,7 @@
-// Adapted from Orca src/main/rate-limits/providers/{antigravity,grok}
-// (antigravity-usage-command, antigravity-usage-response, grok-cli-usage, grok-usage-result).
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-//
-// Reads use each installed CLI's dedicated usage subcommand after a person confirms.
-// When `grok usage --json` reports unsupported, Grok falls back to the local xAI billing
-// session in `~/.grok/auth.json`. Last-good window percentages persist locally in `misty.db`
-// without any account emails or tokens.
+// Reads use each installed CLI's dedicated usage subcommand after a person confirms. When `grok
+// usage --json` reports unsupported, Grok falls back to the local xAI billing session in
+// `~/.grok/auth.json`. Last-good window percentages persist locally in `misty.db` without any
+// account emails or tokens.
 use super::store::GoodData;
 use super::{
     clamp_f64, grok, net, system_now_ms, timestamp_ms, LimitWindow, ProviderLimits, KIND_OTHER,

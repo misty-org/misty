@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 use super::{
     candidate_paths, first_existing, grok_home, source_spec, Fields, Source, Toggle,
     REASON_JSONC_READONLY,

@@ -18,20 +18,7 @@ const refusal = (error: unknown) => (error as LocalToolRejected).message;
 
 beforeEach(() => vi.clearAllMocks());
 
-const NODES = "GET /spaces/s1/nodes";
-const NODE = "DELETE /spaces/s1/nodes/f";
-
 describe("item.delete", () => {
-  it("finds a shared file by id in the run's home Space, and no other", async () => {
-    serve({ ...SPACES, [NODES]: { nodes: [{ id: "f", display_name: "Old" }] }, [NODE]: undefined });
-    await expect(
-      call(tool("item.delete"), { kind: "shared_file", id: "f", space: "s1" }),
-    ).resolves.toEqual({ deleted: "shared_file", id: "f", title: "Old", space_id: "s1" });
-    await expect(
-      call(tool("item.delete"), { kind: "shared_file", id: "f", space: "s0" }).catch(refusal),
-    ).resolves.toBe("I can only work in Work. Ask an agent in that Space.");
-  });
-
   it("deletes a thread, naming one with no title", async () => {
     serve({
       ...SPACES,
@@ -43,42 +30,36 @@ describe("item.delete", () => {
     ).resolves.toMatchObject({ title: "Untitled thread" });
   });
 
-  it("deletes a thread and a shared file in the Space it's told", async () => {
+  it("deletes a thread in the Space it's told, and no other", async () => {
     serve({
       ...SPACES,
       "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: "Plan" }] },
       "DELETE /spaces/s1/conversations/t": undefined,
-      [NODES]: { nodes: [{ id: "f", display_name: "a.pdf" }] },
-      [NODE]: undefined,
     });
     await expect(
       call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }),
     ).resolves.toMatchObject({ title: "Plan", space_id: "s1" });
     await expect(
-      call(tool("item.delete"), { kind: "shared_file", id: "f", space: "s1" }),
-    ).resolves.toMatchObject({ title: "a.pdf" });
+      call(tool("item.delete"), { kind: "thread", id: "t", space: "s0" }).catch(refusal),
+    ).resolves.toBe("I can only work in Work. Ask an agent in that Space.");
     await expect(
       call(tool("item.delete"), { kind: "thread", id: "t" }).catch(refusal),
     ).resolves.toBe("pass space; call space_list for names and ids");
   });
 
   it("says what it couldn't find or may not delete", async () => {
-    serve({ ...SPACES, [NODES]: { nodes: [] } });
-    await expect(
-      call(tool("item.delete"), { kind: "shared_file", id: "f", space: "s1" }).catch(refusal),
-    ).resolves.toBe("no shared_file f that you can delete");
     serve({ ...SPACES, "GET /spaces/s1/conversations": { conversations: [] } });
     await expect(
       call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }).catch(refusal),
     ).resolves.toBe("no thread t that you can delete");
     serve({
       ...SPACES,
-      [NODES]: { nodes: [{ id: "f", display_name: "T" }] },
-      [NODE]: refusedWith(403, "forbidden"),
+      "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: "T" }] },
+      "DELETE /spaces/s1/conversations/t": refusedWith(403, "forbidden"),
     });
     await expect(
-      call(tool("item.delete"), { kind: "shared_file", id: "f", space: "s1" }).catch(refusal),
-    ).resolves.toBe("you do not have permission to delete that shared_file");
+      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }).catch(refusal),
+    ).resolves.toBe("you do not have permission to delete that thread");
     await expect(
       call(tool("item.delete"), { kind: "library_item", id: "i", space: "s1" }).catch(refusal),
     ).resolves.toBe("The arguments do not match this tool's input schema.");
@@ -87,11 +68,11 @@ describe("item.delete", () => {
   it("doesn't call a failed delete a refusal when nobody answered", async () => {
     serve({
       ...SPACES,
-      [NODES]: { nodes: [{ id: "f", display_name: "T" }] },
-      [NODE]: new Error("Load failed"),
+      "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: "T" }] },
+      "DELETE /spaces/s1/conversations/t": new Error("Load failed"),
     });
     await expect(
-      call(tool("item.delete"), { kind: "shared_file", id: "f", space: "s1" }),
+      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }),
     ).rejects.toBeInstanceOf(LocalToolUncertain);
   });
 });

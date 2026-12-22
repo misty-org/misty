@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { vi } from "vitest";
 
 const apiMocks = vi.hoisted(() => ({

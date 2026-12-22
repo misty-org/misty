@@ -23,7 +23,6 @@ vi.mock("@/features/agents", () => ({
   openTerminalFolder: terminal.folder,
 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => terminal.desktop }));
-vi.mock("@/features/spaces/messages", () => ({}));
 vi.mock("@/features/spaces", async () => ({
   ...(await import("@/features/spaces/routes/space_route")),
   ...(await import("@/features/spaces/tasks/tasks_route")),

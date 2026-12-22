@@ -1,5 +1,3 @@
-// From Orca 298e0587, src/shared/terminal/appearance/terminal-unicode-provider.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import type { IUnicodeHandling, IUnicodeVersionProvider } from "@xterm/xterm";
 
 export type XtermUnicodeServiceCore = {

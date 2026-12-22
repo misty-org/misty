@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-testing/src/replayTranscript.ts and packages/effect-codex-app-server/src/replay.ts. Changed by Misty.
 use std::collections::HashMap;
 use std::fmt;
 

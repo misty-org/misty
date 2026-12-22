@@ -26,7 +26,6 @@ import {
 type Choice = { picked: string[]; own: string };
 const QuestionPreview = lazy(() => import("./QuestionPreview"));
 
-// T3 Code ComposerPendingUserInputPanel.tsx (3230a8a3, MIT © 2026 T3 Tools Inc.).
 // Leave Alt+numpad and macOS keyboard layouts that type ASCII with Option alone.
 function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
   if (event.metaKey || event.shiftKey) return Number.NaN;
@@ -49,9 +48,8 @@ function answerOf(question: Question, choice: Choice | undefined): string | stri
   return picked[0] || own || null;
 }
 
-// T3's usePendingThreadRequests sets displaced custom answers aside in the
-// composer. These documents belong to the private review, so keep them on
-// this question only, never in a draft that can be sent to a shared thread.
+// These documents belong to the private review, so keep them on this question only, never in a
+// draft that can be sent to a shared thread.
 function setAside(question: Question, choice: Choice | undefined) {
   return !question.multiple && Boolean(choice?.picked.length);
 }

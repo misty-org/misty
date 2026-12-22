@@ -120,8 +120,6 @@ describe("a question from an outside engine", () => {
   });
 });
 
-// Adapted from T3 Code ComposerPendingUserInputPanel.navigation.browser.test.tsx
-// (3230a8a3, MIT © 2026 T3 Tools Inc.).
 const guided = ask({
   questions: [1, 2, 3].map((position) => ({
     id: `question-${position}`,

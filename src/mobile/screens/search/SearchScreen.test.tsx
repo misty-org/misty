@@ -3,15 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FormFactorProvider, Button, StackNavigator, TooltipProvider, useStack } from "@misty/ui";
 import type { Space, SpaceConversation, SpaceSearchHit } from "@/features/spaces";
 import type { BotRecord } from "@/features/sessions/bots_store";
-import type { AgentProfile } from "@/shared/schemas";
 
 const mocks = vi.hoisted(() => ({
   spaces: [] as Space[],
   botsById: {} as Record<string, BotRecord>,
   hydrateBots: vi.fn<(account: string) => Promise<void>>(),
   conversationsBySpace: {} as Record<string, SpaceConversation[]>,
-  agentsBySpace: {} as Record<string, { agents: AgentProfile[] } | { error: string }>,
-  loadAgents: vi.fn<(spaceId: string) => Promise<void>>(),
   conversations: vi.fn<(spaceId: string) => Promise<{ conversations: SpaceConversation[] }>>(),
   searchSpaceText:
     vi.fn<
@@ -54,9 +51,6 @@ vi.mock("@/features/settings", () => ({
 
 vi.mock("@/features/agents", () => ({
   shortAgo: () => "1d",
-  AgentAvatar: ({ agent }: { agent?: AgentProfile }) => (
-    <span data-testid={`agent-avatar-${agent?.id ?? "unknown"}`} />
-  ),
 }));
 
 vi.mock("@/features/sessions/bots_store", () => ({
@@ -123,19 +117,6 @@ vi.mock("@/mobile/shell/mobile_navigation", () => ({
   ),
 }));
 
-vi.mock("@/mobile/shell/space_agents", () => ({
-  useMobileSpaceAgents: Object.assign(
-    (selector: (state: { bySpace: typeof mocks.agentsBySpace }) => unknown) =>
-      selector({ bySpace: mocks.agentsBySpace }),
-    {
-      getState: () => ({
-        bySpace: mocks.agentsBySpace,
-        load: mocks.loadAgents,
-      }),
-    },
-  ),
-}));
-
 const { SearchScreen } = await import("./SearchScreen");
 
 const spaceA = { id: "space-1", name: "Harbor", updated_at: "2026-01-01T00:00:00Z" } as Space;
@@ -181,18 +162,6 @@ const conversationsB: SpaceConversation[] = [
   } as unknown as SpaceConversation,
 ];
 
-const agentAtlas = {
-  id: "agent-atlas",
-  name: "Atlas",
-  description: "Design helper",
-} as AgentProfile;
-
-const agentNova = {
-  id: "agent-nova",
-  name: "Nova",
-  description: "Audio helper",
-} as AgentProfile;
-
 function renderSearch() {
   return render(
     <FormFactorProvider value="touch">
@@ -216,14 +185,9 @@ beforeEach(() => {
     "space-1": conversationsA,
     "space-2": conversationsB,
   };
-  mocks.agentsBySpace = {
-    "space-1": { agents: [agentAtlas] },
-    "space-2": { agents: [agentNova] },
-  };
   mocks.nav.activeSpaceId = "space-1";
   mocks.nav.setTab.mockReset();
   mocks.nav.open.mockReset();
-  mocks.loadAgents.mockReset().mockResolvedValue(undefined);
   mocks.conversations.mockReset().mockImplementation(async (spaceId) => ({
     conversations: mocks.conversationsBySpace[spaceId] ?? [],
   }));

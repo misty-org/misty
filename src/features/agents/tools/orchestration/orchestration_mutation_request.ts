@@ -1,4 +1,3 @@
-// Ported from Orca src/shared/orchestration/orchestration-mutation-request.ts (MIT, Lovecast Inc.).
 // Read-only request-show resolves mutations whose response was lost in transit.
 
 export const MUTATION_REQUEST_STATES = ["completed", "pending", "absent"] as const;

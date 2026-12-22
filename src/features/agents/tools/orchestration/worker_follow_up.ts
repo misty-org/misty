@@ -1,6 +1,5 @@
-// Orca src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up.ts
-// (MIT, Lovecast Inc.). Local worker ownership is a dispatch reference. A
-// follow-up uses a fresh run under the current parent's grants.
+// Local worker ownership is a dispatch reference. A follow-up uses a fresh run under the current
+// parent's grants.
 import type { Command } from "./contract";
 import type { Run, Dispatch } from "./state";
 import { clip, invalid } from "@/features/agents/tools/delegation_tools";
@@ -41,8 +40,8 @@ export function followUpPlan(run: Run, input: Send) {
 }
 
 export function quotedPreviousAnswer(prior: Dispatch) {
-  // Orca shared/quoted-text-fence.ts quotedFor. Avoid Codex interpreting
-  // $skill from another turn and keep the full brief within 8000 characters.
+  // Avoid Codex interpreting $skill from another turn and keep the full brief within 8000
+  // characters.
   const text = prior.answer || prior.error;
   const quote = JSON.stringify(clip(text ?? "", 3000));
   const safe = prior.engine === "codex" ? quote.replaceAll("$", "\\u0024") : quote;

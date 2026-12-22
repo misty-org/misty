@@ -1,4 +1,4 @@
-// Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) Six Clocks telemetry design.
+// Six Clocks telemetry design.
 //! Six Clocks latency telemetry for every desktop action, logged to local JSONL
 //! (`buddy-clocks.jsonl`) and kept in a recent ring buffer for live inspection.
 //!

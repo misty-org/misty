@@ -1,10 +1,7 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-//
-// Fetch models: probe a channel's `/v1/models`-style endpoint for the model list the channel
-// dialog suggests. Relays answer in the OpenAI (`{ data: [{ id }] }`), bare-array or Anthropic
-// (`{ models: [...] }`) shape, so the parser takes all three. The request goes only to the
-// channel's own base URL, with its own key.
+// Fetch models: probe a channel's `/v1/models`-style endpoint for the model list the channel dialog
+// suggests. Relays answer in the OpenAI (`{ data: [{ id }] }`), bare-array or Anthropic (`{ models:
+// [...] }`) shape, so the parser takes all three. The request goes only to the channel's own base
+// URL, with its own key.
 
 use serde::Serialize;
 use serde_json::Value;

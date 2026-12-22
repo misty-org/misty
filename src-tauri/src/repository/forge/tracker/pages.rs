@@ -1,7 +1,5 @@
-// Adapted from Orca src/main/github/client/list/{work-item-issue-page,
-// work-item-search-page}.ts, Copyright (c) 2026 Lovecast Inc., MIT.
-// Use a repository connection instead of search so closed and merged
-// requests have distinct states and no global search result ceiling applies.
+// Use a repository connection instead of search so closed and merged requests have distinct states
+// and no global search result ceiling applies.
 use super::*;
 mod gitlab_stats;
 
@@ -9,7 +7,6 @@ const PAGE_SIZE: usize = 50;
 const GH_FIELDS: &str = "number title state url createdAt updatedAt
     author { login } labels(first:100) { nodes { name } }";
 const ISSUE_FIELDS: &str = "assignees(first:100) { nodes { login } }";
-// T3 pullRequestBatches.graphql.ts requests the same two counts for list rows.
 const PR_FIELDS: &str = "headRefName isDraft additions deletions reviewRequests(first:100) {
     nodes { requestedReviewer { ... on User { login } } } }";
 

@@ -1,5 +1,3 @@
-// Scoped adaptation of T3 Code's usePullRequestStack and PullRequestDetailPanel.
-// MIT, Copyright (c) 2026 T3 Tools Inc. See NOTICE.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   allowsSinglePullRequestMerge,

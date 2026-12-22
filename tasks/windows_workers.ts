@@ -1,5 +1,4 @@
-// Herdr fc0f99a5 .cargo/config.toml and scripts/windows_cross.py, adapted
-// for Misty's two workers. Never install tools or acquire a Windows SDK.
+// Never install tools or acquire a Windows SDK.
 import {
   closeSync,
   openSync,

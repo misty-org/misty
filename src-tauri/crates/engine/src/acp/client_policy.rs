@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-acp/src/server/clientPolicy.ts. Changed by Misty.
 use std::ffi::OsStr;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};

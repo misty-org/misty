@@ -1,7 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong)
-// and Orca src/main/rate-limits/providers/claude/* (MIT, Copyright (c) 2026 Lovecast Inc.).
-// See NOTICE.
-
 use std::collections::HashMap;
 use std::sync::LazyLock;
 

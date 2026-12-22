@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/detect/manifest_update.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the catalog download from herdr.dev is cut: the host uses only the bundled manifests and local overrides. See NOTICE.
-
 use std::{
     cmp::Ordering,
     collections::BTreeMap,

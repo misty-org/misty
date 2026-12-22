@@ -1,6 +1,3 @@
-# Copied from Herdr (https://github.com/herdrdev/herdr, src/detect/manifests/gemini.toml, commit fc0f99a5),
-# licensed under the Apache License, Version 2.0. Changed by Misty: only this header. See NOTICE.
-
 id = "gemini"
 version = "2026.06.10.1"
 min_engine_version = 1

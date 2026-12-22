@@ -1,4 +1,3 @@
-// Ported from Orca src/shared/markdown/markdown-plain-line.ts (MIT, Lovecast Inc.).
 import { replaceInlineCodeSpans } from "./markdown_inline_code_spans";
 
 // Code spans stand aside as numbered placeholders, so marks around them still pair. Built at runtime:

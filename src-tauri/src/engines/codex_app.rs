@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/codex_app.rs.
 //! What is left of the old Codex app-server transport: the denials the slash commands list, the
 //! permission profile a Codex run's thread config carries, and the `initialize` parameters of the
 //! out-of-turn app-server calls (`codex_rpc.rs`). Turns run on the engine layer (`codex_core.rs`).

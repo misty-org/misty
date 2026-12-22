@@ -14,7 +14,7 @@ import {
   FolderOpen,
   type LucideIcon,
 } from "lucide-react";
-import { PluginFileIcon, cn, itemToneClass, itemTones, type ItemTone } from "@misty/ui";
+import { cn, itemToneClass, itemTones, type ItemTone } from "@misty/ui";
 
 const fileTypes: ReadonlyArray<readonly [LucideIcon, ItemTone, ReadonlySet<string>]> = [
   [FileArchive, itemTones.archive, new Set("zip rar 7z tar gz bz2 xz tgz zst".split(" "))],
@@ -110,14 +110,5 @@ export function FileNameIcon(props: {
     props.kind === "folder"
       ? { ...folderGlyph, icon: props.open ? FolderOpen : Folder }
       : fileIconFor(props.name);
-  return (
-    <PluginFileIcon
-      name={props.name}
-      kind={props.kind}
-      open={props.open}
-      className={props.className}
-    >
-      <EntryIcon {...glyph} size={props.size} className={props.className} />
-    </PluginFileIcon>
-  );
+  return <EntryIcon {...glyph} size={props.size} className={props.className} />;
 }

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! The screenshot and input driver behind the computer tools (tools.rs): display enumeration and
 //! capture (xcap), mouse and keyboard input (enigo), and where each action lands for the virtual
 //! cursor (overlay.rs).

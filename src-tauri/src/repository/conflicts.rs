@@ -1,6 +1,3 @@
-// Orca src/main/git/source-control/mutations/staging.ts and
-// src/shared/git/status/git-status-conflict-entries.ts. MIT, see NOTICE.
-// Copyright (c) 2026 Lovecast Inc.
 use super::{clones::require_git, write_guard::CheckoutWrite};
 use crate::project::{
     files::{workspace_save, MAX_READ_BYTES},
@@ -183,8 +180,8 @@ fn has_markers(text: &str) -> bool {
     })
 }
 
-// Match Orca's live exact-path check. Compare all three index entries and
-// the saved bytes again after taking both the Git and editor write locks.
+// Check the exact path live. Compare all three index entries and the saved bytes again after
+// taking both the Git and editor write locks.
 fn resolve(
     root: &Path,
     path: &str,

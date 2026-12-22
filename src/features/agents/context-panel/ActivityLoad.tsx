@@ -1,5 +1,3 @@
-// Adapted from T3 Code threadDetailsItems.ts and ThreadDetailsMachineLoad.tsx (3230a8a3, MIT).
-// Copyright (c) 2026 T3 Tools Inc. See NOTICE.
 import { useEffect, useRef, useState } from "react";
 import { ActivityMachineLoad } from "@misty/ui";
 import { readHostResources, type HostResources } from "@/native/host_resources";

@@ -1,5 +1,3 @@
-//! Adapted from Orca github/issues/issue-update.ts and task-page-github-status-actions.
-//! MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
 use super::*;
 #[cfg(test)]
 use tests::run;

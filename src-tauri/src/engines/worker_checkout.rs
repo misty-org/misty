@@ -1,4 +1,3 @@
-//! Adapted from Orca worker-start-authority and local-worker-start (MIT, Lovecast Inc.).
 use super::{
     engine_modes, is_live, live, AppHandle, Manager, MistyRuntime, PathBuf, RunFacts, Value,
 };

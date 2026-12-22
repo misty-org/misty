@@ -1,4 +1,3 @@
-// Adapted from Orca's agent-launch-picker-rows and agent-picker-inventory-source.
 // Interactive terminal agents do not become structured chat engines.
 import {
   listTerminalAgents,

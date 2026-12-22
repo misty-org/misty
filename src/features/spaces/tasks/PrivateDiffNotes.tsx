@@ -13,8 +13,7 @@ export function PrivateDiffNotes({
   const [draft, setDraft] = useState<{ text: string; rows: readonly PRLineNote[] }>();
   const open = useRef<(() => void) | null>(null);
   const focused = useWorkspaceViewFocused();
-  // Orca sourceControl.sendReviewNotes opens a selection menu. Keep the
-  // private thread and revision checks behind the existing draft action.
+  // Keep the private thread and revision checks behind the existing draft action.
   useShortcutHandler(
     "workspace.review_notes",
     () => {

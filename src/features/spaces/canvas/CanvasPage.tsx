@@ -8,7 +8,7 @@ import {
   refreshAssets,
   sendToEditor,
   type CanvasHostApi,
-  type OcUser,
+  type CanvasUser,
 } from "@misty/ui/canvas";
 import { useAuth } from "@/features/account";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
@@ -113,7 +113,7 @@ function CanvasRoom(props: {
   const spaceId = artifact.space_id;
   const { user } = useAuth();
   const known = useTaskPeople(spaceId);
-  const members = useRef<OcUser[]>([]);
+  const members = useRef<CanvasUser[]>([]);
   members.current = known.members.map((member) => ({
     id: member.user_id,
     name: member.name,

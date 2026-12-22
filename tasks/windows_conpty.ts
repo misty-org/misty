@@ -1,6 +1,5 @@
-// Pinned Microsoft ConPTY payload and notice digests from Herdr fc0f99a5.
-// Equivalent to scripts/package_windows_conpty.py for Tauri's resource map.
-// Use only an explicitly supplied package, never a network installer.
+// Equivalent to scripts/package_windows_conpty.py for Tauri's resource map. Use only an
+// explicitly supplied package, never a network installer.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -93,7 +92,7 @@ export async function windowsResources(
     }
     if (process.platform === "win32") verifySignatures(packagePath, images);
     stage(
-      "conpty/herdr-conpty.json",
+      "conpty/misty-conpty.json",
       Buffer.from(
         JSON.stringify(
           {

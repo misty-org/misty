@@ -33,7 +33,6 @@ const memberDefaults: SpacePermission[] = [
   "voice.video",
   "voice.screen",
   "storage.view_own_usage",
-  "ask.run",
   "space.leave",
   "direct.start",
 ];

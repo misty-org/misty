@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.). Changed by Misty.
 //! Flexible JSON-line / stream-json wire translation for CLIs that do not speak ACP natively
 //! (such as `cursor-agent --print --output-format stream-json` or `pi --mode rpc`).
 

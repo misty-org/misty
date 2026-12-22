@@ -1,5 +1,3 @@
-// Adapted from Orca emulator-pane/streaming/use-emulator-{video,frame}-stream.ts.
-// MIT © 2026 Lovecast Inc. See NOTICE.
 import { invoke } from "@/native/invoke";
 import { annexB } from "./annex_b";
 import { parseH264SpsPictureSize } from "./h264_sps_picture_size";
@@ -80,8 +78,8 @@ export function startSimulatorStream(device: SimulatorDevice, options: Options) 
     if (fallback) options.fallback();
     else options.unavailable();
   }
-  // Orca's iOS frame stream uses one JPEG per message. Keep ownership of
-  // one decoded bitmap at a time, without object URLs or retained frames.
+  // The iOS frame stream uses one JPEG per message. Keep ownership of one decoded bitmap at a
+  // time, without object URLs or retained frames.
   async function iosFrames() {
     firstFrame = window.setTimeout(() => fail(false), 6000);
     while (current()) {

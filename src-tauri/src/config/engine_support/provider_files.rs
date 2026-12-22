@@ -1,7 +1,5 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/provider_files.rs: how a channel record becomes the environment a launch gets,
-// and the Grok config render the launch path uses. The channel store itself belongs to the
-// provider channel feature (`engines::channels`).
+// How a channel record becomes the environment a launch gets, and the Grok config render the launch
+// path uses. The channel store itself belongs to the provider channel feature (`engines::channels`)
 
 use std::collections::HashMap;
 

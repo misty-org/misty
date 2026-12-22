@@ -1,4 +1,4 @@
-// Orca dashboard.toggle is user assigned, with no default on any platform.
+// dashboard.toggle is user assigned, with no default on any platform.
 import { command } from "./factory";
 
 export const dashboardCommands = [

@@ -226,7 +226,6 @@ export default defineConfig(({ command, mode }) => {
       ],
       alias: [
         { find: "@", replacement: fileURLToPath(new URL("../src", import.meta.url)) },
-        { find: /^@canvas-engine\//, replacement: `${fileURLToPath(new URL("../packages/canvas", import.meta.url))}/` },
         ...Object.entries(nodeShims).map(([name, file]) => ({
           find: new RegExp(`^node:${name}$`),
           replacement: fileURLToPath(

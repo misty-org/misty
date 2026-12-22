@@ -1,4 +1,3 @@
-// Layout cases ported from Herdr src/layout.rs test module (Apache-2.0).
 import { describe, expect, it } from "vitest";
 import { closePane, focusPane, paneIds, singlePane, splitPane, swapPanes } from "./tile_layout";
 

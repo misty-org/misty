@@ -1,5 +1,3 @@
-// Adapted from Orca store/slices/diff-comments/diff-comment-owner and
-// shared/file-review/diff-comments-format. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PRLineDraft, PRLineNote } from "@misty/ui";
 import {

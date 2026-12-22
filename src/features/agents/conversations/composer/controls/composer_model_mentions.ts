@@ -1,6 +1,3 @@
-// Adapted from T3 Code packages/client-runtime/src/composerModelMentions.ts at 3230a8a3.
-// MIT, Copyright (c) 2026 T3 Tools Inc. See NOTICE.
-
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 export interface ComposerModelMentionOccurrence {

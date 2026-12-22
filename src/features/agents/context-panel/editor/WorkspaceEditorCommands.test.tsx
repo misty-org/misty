@@ -31,8 +31,6 @@ vi.mock("@/features/agents/context-panel/files/files_store", () => ({
     pick({ saveFile: app.chatSave, setFileDirty: app.chatDirty }),
 }));
 vi.mock("@/features/agents/context-panel/project_api", () => ({ errorText: String }));
-vi.mock("@/shared/lib/editor_syntax", () => ({ usePluginSyntax: () => null }));
-vi.mock("./plugin_syntax", () => ({ editorSyntax: () => [] }));
 vi.mock("./HtmlPreview", () => ({ HtmlPreview: () => null }));
 vi.mock("./FilePreviewPane", () => ({ FilePreviewPane: () => null }));
 vi.mock("./MarkdownPreview", () => ({ MarkdownPreview: () => null }));

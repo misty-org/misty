@@ -1,4 +1,3 @@
-// Based on Orca's operation-run-identity.ts and commit-actions.ts (MIT, see NOTICE).
 // Bind confirmations to one paused single-commit run and its actual resolution bytes.
 use super::{commit, Operation, Paused, DIRTY, INVALID, MANUAL};
 use git2::{Commit, Repository, Status, StatusOptions};

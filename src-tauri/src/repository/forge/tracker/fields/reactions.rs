@@ -1,4 +1,3 @@
-//! T3 Code GitHubIssueTracker + issues.graphql, MIT © 2026 T3 Tools Inc.
 //! Recheck the live issue before using any provider node as a mutation subject.
 use super::*;
 pub(crate) mod comments;

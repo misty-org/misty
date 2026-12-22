@@ -63,10 +63,6 @@ vi.mock("@/features/spaces/chat/space_conversations_resource", () => ({
   useSpaceConversationList: () => ({ data: [harness.cedarChannel] }),
 }));
 
-vi.mock("@/features/spaces/chat/MentionRunAsks", () => ({
-  useMentionRunAsks: () => ({ cards: null, phrase: "" }),
-}));
-
 interface HostProofRecord {
   op: string;
   targetDeviceId: string;
@@ -292,11 +288,6 @@ function installSimulatedMultiHostNetwork(): SimulatedMultiHostNetwork {
 
   return state;
 }
-
-const FINAL_SCENARIO_PROMPT =
-  "Read HOST.txt in both Orbit workspaces and report each host separately. " +
-  "Ask me before adding one line to the release checklist in the desktop workspace. " +
-  "Leave the remote checkout unchanged. Prepare a summary for Cedar without sending it.";
 
 describe("Lane D11 — Final Scenario Rehearsal (verify.md#final-scenario, T38–T40)", () => {
   let network: SimulatedMultiHostNetwork;

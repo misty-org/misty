@@ -1,12 +1,11 @@
 //! The files agents reach and the person's own picks: the agent file tools, lent folders'
 //! versions and the Trash for agents' changes, picked files, and `misty-disk` for previews.
 //!
-//! Much of it is adapted from Kura (MIT, Copyright (c) 2026 Kura contributors; see `NOTICE`).
 //! Every path a window names reaches the disk only through `::files::disk`, which this folder
 //! alone may use (`gate_tests.rs` holds the rest of the code to that), as open, checked folder
 //! handles (`gated.rs`) rather than path strings, and every command first checks it came from a
-//! person's own window. Agents reach the same code only through `agent_paths::admit` and the agent
-//! gate.
+//! person's own window. Agents reach the same code only through `agent_paths::admit` and the
+//! agent gate.
 
 pub mod entry;
 pub(crate) mod gated;

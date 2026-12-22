@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/claude.rs.
 use super::catalog::{older, parse_account_catalog};
 use super::*;
 use crate::known_names::MAIN_MODEL_SECTION;

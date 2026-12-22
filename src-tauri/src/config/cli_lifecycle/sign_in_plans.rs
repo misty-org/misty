@@ -1,6 +1,4 @@
 // Each engine's own sign-in (or sign-out) command, as its CLI offers it, for `sign_in.rs`.
-//
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong). See NOTICE.
 
 use serde::Serialize;
 

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { revealInSystem } from "@/shared/platform/open_external_link";
 import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";

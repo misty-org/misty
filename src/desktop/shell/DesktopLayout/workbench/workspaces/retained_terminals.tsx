@@ -79,7 +79,7 @@ function RetainedTerminal({
   );
 }
 
-/** Every agent session's terminal stays mounted in one detached dock, as Orca keeps its panes. */
+/** Every agent session's terminal stays mounted in one detached dock. */
 export function RetainedTerminals({
   dock,
   scope,

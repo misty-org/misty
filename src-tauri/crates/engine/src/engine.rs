@@ -42,7 +42,6 @@ impl AcpFlavor {
             Self::Generic => &[],
             Self::Grok => &["acp"],
             Self::Agy => &["acp"],
-            // Orca's gemini-acp-launch-spec.ts overrides any saved defaultApprovalMode.
             Self::Gemini => &["--acp", "--approval-mode", "default"],
             Self::OpenCode => &["acp"],
             Self::Cursor => &["acp"],

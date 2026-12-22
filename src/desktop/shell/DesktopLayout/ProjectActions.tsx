@@ -1,6 +1,5 @@
-// T3 ProjectActionsSettings and ProjectScriptEditor (3230a8a3,
-// MIT © 2026 T3 Tools Inc.). Command text stays in the local settings store.
-// A person can copy a single reviewed command. This view never owns a PTY.
+// Command text stays in the local settings store. A person can copy a single reviewed command. This
+// view never owns a PTY.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Bug,

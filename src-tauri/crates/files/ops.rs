@@ -1,4 +1,3 @@
-// Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! Misty's file operations, each defined once. An operation is a query (it reads) or an action (it
 //! changes something), with a typed input and output, and says which callers may reach it: the
 //! person's own windows, agents, or the person's other computers. It registers itself beside its

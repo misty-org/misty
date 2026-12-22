@@ -1,4 +1,3 @@
-// T3 Code VoiceSettingsPanel + SpeechLanguageSelect (3230a8a3, MIT © 2026 T3 Tools Inc.).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Text, VoiceModelControl } from "@misty/ui";
 import { whisperServerAPI, type WhisperServerStatus } from "@/features/buddy";

@@ -1,4 +1,3 @@
-// Adapted from Orca 298e0587 fileExplorerUndoRedo, MIT © 2026 Lovecast Inc.
 import { beforeEach, expect, it } from "vitest";
 import { FileWriteRefusedError, createFileHistory } from "./file_explorer_undo";
 const {

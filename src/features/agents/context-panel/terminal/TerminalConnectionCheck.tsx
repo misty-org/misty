@@ -1,6 +1,5 @@
-// T3 useHostConnectionChecks and ConnectionDiagnosisDetails (3230a8a3,
-// MIT © 2026 T3 Tools Inc.). Use only the signed Personal inventory already
-// required by the paired terminal. Report capabilities, never paths or titles.
+// Use only the signed Personal inventory already required by the paired terminal. Report
+// capabilities, never paths or titles.
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Button,

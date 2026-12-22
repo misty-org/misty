@@ -1,4 +1,4 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-core/src/server/IdAllocator.ts and its provider text delta coalescing. Changed by Misty.
+// And its provider text delta coalescing.
 use std::collections::HashMap;
 
 use crate::ids::{derive_item_id, ItemId, NativeRef, ThreadId, TurnId};

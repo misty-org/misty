@@ -1,7 +1,5 @@
 // Duplicate and paste for the file tree: Finder-style copy names, a staged copy published with an
 // exclusive rename, and the system clipboard's files copied in.
-//
-// Adapted from desktop-cc-gui's files.rs (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 
 use std::path::{Path, PathBuf};
 

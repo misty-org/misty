@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 #![allow(clippy::disallowed_methods)]
 use super::*;
 use std::fs;

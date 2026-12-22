@@ -1,6 +1,5 @@
-//! Orca worker-worktree-creation and worker-start-authority. MIT © 2026 Lovecast Inc.
-//! The tool request names a linked repo and a local branch. These selectors
-//! never grant access by themselves. A matching pending approval is consumed once.
+//! The tool request names a linked repo and a local branch. These selectors never grant access by
+//! themselves. A matching pending approval is consumed once.
 use super::tool_policy::RunFacts;
 use serde_json::Value;
 use std::collections::HashMap;

@@ -1,5 +1,4 @@
-// Adapted from Orca's hosted-review/review-refresh-policy.ts (MIT © 2026
-// Lovecast Inc., see NOTICE). This view only polls the visible, idle review.
+// This view only polls the visible, idle review.
 import { useEffect, useRef } from "react";
 import type { PullRequestMergeOptions } from "@misty/ui";
 import type { ForgePullRequest } from "@/features/agents/project_repository";

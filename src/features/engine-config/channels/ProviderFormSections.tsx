@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 import { Cloud, Globe } from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";
 import {

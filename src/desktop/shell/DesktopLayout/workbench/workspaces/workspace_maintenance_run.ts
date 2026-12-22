@@ -1,5 +1,4 @@
-// Orca workspace-cleanup-checked-deletion and workspace-cleanup-scan-freshness.
-// Copyright (c) 2026 Lovecast Inc., MIT. Recheck every local hold right before cleanup.
+// Recheck every local hold right before cleanup.
 import type {
   MaintenanceGit,
   MaintenanceRunRow,

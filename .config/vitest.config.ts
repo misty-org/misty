@@ -31,7 +31,6 @@ export default defineConfig({
     mainFields: ["module", "jsnext:main", "jsnext", "main"],
     alias: [
       { find: "@", replacement: new URL("../src", import.meta.url).pathname },
-      { find: /^@canvas-engine\//, replacement: `${new URL("../packages/canvas", import.meta.url).pathname}/` },
     ],
   },
   test: {

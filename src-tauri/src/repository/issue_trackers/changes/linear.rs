@@ -1,4 +1,3 @@
-//! Orca linear/issues/{linear-issue-mutations,linear-issue-write-support}.
 //! Literal GraphQL variables only, confirmed against the requested team.
 use super::super::linear_auth_header;
 use super::*;
@@ -24,8 +23,8 @@ async fn graphql(auth: &StoredTrackerAuth, query: &str, variables: Value) -> Res
     Ok(result["data"].clone())
 }
 
-// Orca's TEAMS_QUERY is supported across Linear clients. Bind the key the
-// person entered to one concrete team ID, checking identity on every page.
+// This query is supported across Linear clients. Bind the key the person entered to one concrete
+// team ID, checking identity on every page.
 async fn team(auth: &StoredTrackerAuth, key: &str) -> Result<Value, String> {
     let mut actor = None;
     let mut cursor: Option<String> = None;
@@ -59,8 +58,7 @@ async fn team(auth: &StoredTrackerAuth, key: &str) -> Result<Value, String> {
     Err(DENIED.into())
 }
 
-// Orca fetchAllTeamStates / TEAM_STATES_QUERY. Keep the order shown by
-// Linear and require the issue's current state to belong to this team.
+// Keep the order shown by Linear and require the issue's current state to belong to this team.
 async fn workflow(auth: &StoredTrackerAuth, actor: &str, issue: &Value) -> Option<Workflow> {
     let id = identifier(&issue["team"]["id"]).ok()?;
     let current = identifier(&issue["state"]["id"]).ok()?;

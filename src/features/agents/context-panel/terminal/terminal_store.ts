@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
 import { clearTerminalSessionState } from "./sessions";
 import { terminalAPI } from "./terminal_api";

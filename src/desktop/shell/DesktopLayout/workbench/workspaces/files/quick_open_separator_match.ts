@@ -1,5 +1,3 @@
-// Adapted from Orca's shared/quick-open/quick-open-separator-match.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 /** Keeps alternative character positions without recursively retrying path prefixes. */
 export function matchQuickOpenSeparatorAlternatives(
   query: string,

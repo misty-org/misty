@@ -1,5 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-
 export type EditorViewMode = "edit" | "preview";
 
 const MARKDOWN_RE = /\.(?:md|markdown|mdx)$/i;

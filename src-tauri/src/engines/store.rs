@@ -35,7 +35,6 @@ pub fn is_linked(store: &Store, account: &str, folder: &Path) -> Result<bool, St
 }
 
 // A Workbench grant must come from the signed-in person's linked projects.
-// T3's own chat and lent paths continue to use is_linked above.
 pub(crate) fn in_linked_project(
     connection: &rusqlite::Connection,
     account: &str,

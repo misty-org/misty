@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587, pull-request-detail-context.ts and pr-file-viewed.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 use super::{github_checkout, query_page, run_cli, verified_pr, CheckoutWrite, Target};
 use crate::agents::run_control::windows::account_of_window;
 use crate::project::workspace_folder;
@@ -24,7 +22,7 @@ const FILES: &str = r#"query=query($owner: String!, $repo: String!, $pr: Int!, $
   }
 }"#;
 
-// Keep the same GraphQL reserve as Orca's github/api/rate-limit.ts.
+// Keep a GraphQL reserve.
 const MIN_REMAINING_GRAPHQL: u64 = 50;
 const CHANGED: &str =
     "The pull request or GitHub account changed. Refresh the files and try again.";

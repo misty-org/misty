@@ -60,7 +60,6 @@ const rowFields = [
   "canCreateThreads",
   "currentUserId",
   "isOwner",
-  "nodes",
   "spaceId",
   "onRetry",
   "hasOlderMessages",

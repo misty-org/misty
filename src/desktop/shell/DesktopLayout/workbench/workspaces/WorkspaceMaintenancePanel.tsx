@@ -1,5 +1,4 @@
-// Orca workspace-cleanup-local-evidence and workspace-cleanup-scan-freshness.
-// Copyright (c) 2026 Lovecast Inc., MIT. Evidence stays in the open dialog.
+// Evidence stays in the open dialog.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
   WorkspaceMaintenance,
@@ -70,8 +69,8 @@ function useMaintenance(account: string, scope: string, bindings: Map<string, st
     const publish = () => {
       if (current) setSnapshot({ key, now, checkouts: new Map(checkouts), sessions, ports });
     };
-    // Adapt Orca's scan-primitives worker limit and Git read deadline.
-    // A timed-out scan cannot launch more probes or publish late results.
+    // Keep the scan-primitives worker limit and Git read deadline. A timed-out scan cannot
+    // launch more probes or publish late results.
     const deadline = window.setTimeout(() => {
       for (const root of targets) if (!checkouts.has(root)) checkouts.set(root, "unknown");
       sessions ??= null;

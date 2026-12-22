@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/mod.rs.
 //! Per-engine model catalog for the composer's model picker.
 //!
 //! Codex ships its catalog inside the binary: `codex debug models` renders

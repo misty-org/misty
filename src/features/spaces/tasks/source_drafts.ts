@@ -1,6 +1,5 @@
-// T3 Code's source-control writing and review guide prompts, adapted for
-// explicit private handoff. Never interpolate raw diffs, remotes, PR text,
-// unvalidated branch names, local paths or credentials from the repository.
+// Never interpolate raw diffs, remotes, PR text, unvalidated branch names, local paths or
+// credentials from the repository.
 import type { SourceControl } from "@/features/settings/source_control";
 
 type Guide = { kind: "guide"; number: number; sha?: string | null };

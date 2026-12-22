@@ -1,6 +1,3 @@
-// Adapted from Orca's task-page/github/issue-creation/IssueDialog and lib/keyboard/screen-submit-shortcut.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-// Issue templates follow T3 Code's IssueTemplateList (MIT © 2026 T3 Tools Inc.).
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Tag, X } from "lucide-react";
 import {

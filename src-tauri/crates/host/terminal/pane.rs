@@ -1,7 +1,3 @@
-// Parts copied from Herdr (https://github.com/herdrdev/herdr, src/pane.rs and src/pane/terminal.rs, commit fc0f99a5):
-// the types the copied terminal modules share with Herdr's panes, licensed under the Apache License, Version 2.0.
-// Changed by Misty: only these types are kept; Herdr's pane runtime is its TUI's. See NOTICE.
-
 use std::time::Instant;
 
 pub(crate) type ProgramStatusReport = (Instant, Option<crate::terminal::detect::ProgramStatus>);

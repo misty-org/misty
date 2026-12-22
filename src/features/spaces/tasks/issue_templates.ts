@@ -1,4 +1,3 @@
-// T3 Code IssueTemplateList and GitHubIssueTracker (MIT © 2026 T3 Tools Inc.).
 // The local GitHub identity and template policy are pinned again on submission.
 import {
   apiSessionInvalidEvent,

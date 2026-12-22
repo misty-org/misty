@@ -7,13 +7,12 @@ import { downloadLibraryZip, exportScope } from "./library_zip";
 import type { Artifact } from "./artifact_types";
 
 const host = vi.hoisted(() => ({
-  space: "alpha" as string | null,
+  space: "alpha",
   account: "user",
   epoch: 1,
   rows: [] as Artifact[],
   bytes: vi.fn(),
   get: vi.fn(),
-  personal: vi.fn(),
 }));
 vi.mock("@/features/spaces/api/artifacts", () => ({
   artifactsAPI: { get: host.get, bytes: host.bytes },
@@ -32,8 +31,6 @@ vi.mock("@/api/client/session", () => ({
 vi.mock("./use_space_artifacts", () => ({
   spaceArtifactsNow: () => ({ loaded: true, artifacts: host.rows, error: "" }),
 }));
-vi.mock("./personal_library", () => ({ libraryAPI: { content: host.personal } }));
-vi.mock("./PersonalFileSharing", () => ({ CopyToSpace: () => null, FileSharing: () => null }));
 
 function file(id: string, name: string, space = "alpha"): Artifact {
   return {
@@ -65,7 +62,7 @@ const download = (
   progress = vi.fn(),
 ) =>
   downloadLibraryZip({
-    space: host.space ?? undefined,
+    space: host.space,
     owner: exportScope(),
     rows: selected.map(row),
     signal,
@@ -83,7 +80,6 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async (_s, id) => host.rows.find((each) => each.id === id));
   host.bytes.mockReset().mockResolvedValue(bytes);
-  host.personal.mockReset().mockResolvedValue(new Blob([bytes]));
   click.mockReset();
   urls.mockClear();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(click);
@@ -109,7 +105,6 @@ it("downloads only explicitly selected artifact versions and handles names as fl
   fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
   await waitFor(() => expect(click).toHaveBeenCalledOnce());
   expect(host.bytes.mock.calls).toEqual(host.rows.map((f) => ["alpha", f.id, 3]));
-  expect(host.personal).not.toHaveBeenCalled();
   const zip = await JSZip.loadAsync(await urls.mock.calls[0]![0].arrayBuffer());
   expect(Object.keys(zip.files)).toEqual([
     "report.md",
@@ -118,19 +113,6 @@ it("downloads only explicitly selected artifact versions and handles names as fl
     "_NUL.txt",
   ]);
   expect(await zip.file("report.md")!.async("uint8array")).toEqual(bytes);
-});
-
-it("uses only exact private versions and never exports grant entries", async () => {
-  host.space = null;
-  host.rows = [file("a", "memo.txt", "")];
-  await download();
-  expect(host.personal).toHaveBeenCalledWith(host.rows[0], 3, expect.any(AbortSignal));
-  expect(host.get).not.toHaveBeenCalled();
-  expect(click).toHaveBeenCalledOnce();
-  const granted = { ...host.rows[0]!, pinned: true };
-  await expect(download([granted])).rejects.toThrow();
-  expect(host.personal).toHaveBeenCalledOnce();
-  expect(click).toHaveBeenCalledOnce();
 });
 
 it.each(["version", "account", "generation", "space", "removed", "cancel", "size", "permission"])(

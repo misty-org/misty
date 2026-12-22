@@ -72,7 +72,3 @@ function setBrowserOverlayActive(active: boolean): void {
         document.documentElement.toggleAttribute("data-browser-overlay-active", false);
     });
 }
-
-export async function browserOverlayReady(): Promise<void> {
-  await browserOverlayQueue;
-}

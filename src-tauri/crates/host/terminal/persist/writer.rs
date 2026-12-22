@@ -1,6 +1,3 @@
-// licensed under the Apache License, Version 2.0. Changed by Misty: coalesces and debounces
-// per-terminal JSON snapshot writes on a dedicated background thread using Misty's atomic IO. See NOTICE.
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};

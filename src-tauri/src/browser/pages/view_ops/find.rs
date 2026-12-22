@@ -1,7 +1,7 @@
-// BrowserFind request lifecycle and query limit adapted from Orca
-// components/browser-pane/assemble-chrome/find and lib/text-search/find-query-bounds.
-// MIT, Copyright (c) 2026 Lovecast Inc. The native implementation never
-// evaluates the query, asks for a page snapshot, or returns document content.
+// BrowserFind request lifecycle and query limit.
+//
+// The native implementation never evaluates the query, asks for a page snapshot, or returns document
+// content.
 use crate::browser::*;
 
 const UNAVAILABLE: &str = "Find is unavailable on this page.";

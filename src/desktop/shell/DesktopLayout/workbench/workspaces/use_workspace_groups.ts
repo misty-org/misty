@@ -1,4 +1,3 @@
-// Orca child-workspaces-toggle-target.ts and sleeping-workspaces-visibility.ts, MIT © 2026 Lovecast Inc.
 import { useMemo } from "react";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";

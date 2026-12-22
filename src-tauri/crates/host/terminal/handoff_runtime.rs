@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/handoff_runtime.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the TUI's input, keyboard and cell-size state is dropped from a handed-off terminal. See NOTICE.
-
 #[cfg(unix)]
 use serde::{Deserialize, Serialize};
 

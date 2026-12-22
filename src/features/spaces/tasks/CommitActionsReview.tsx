@@ -1,5 +1,4 @@
-// Adapted from Orca's git/worktrees/checkout/commit-actions and operation-run-identity.
-// MIT, Lovecast Inc. Render confirmations for immutable snapshots only.
+// Render confirmations for immutable snapshots only.
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   GitCommitActionDialog,

@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 import type { ChannelView, EngineChannels } from "./api";
 import type { EngineId } from "./engines";
 

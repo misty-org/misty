@@ -1,6 +1,3 @@
-// Orca shared/source-control/checks/logs/{check-job-log-tail-slice,
-// check-job-log-excerpt}.ts and main/github/client/check/check-job-log-download.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc., see NOTICE.
 use super::{augmented_cli_path, Duration, Path, Serialize, Source, Stdio};
 use regex::Regex;
 use std::{collections::BTreeMap, sync::LazyLock};

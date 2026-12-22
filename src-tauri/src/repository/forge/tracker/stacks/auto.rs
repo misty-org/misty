@@ -1,4 +1,3 @@
-//! T3 Code GitHubPullRequestApi and pullRequestMutations.graphql, MIT (see NOTICE).
 //! A request applies through the selected layer, never to one branch by accident.
 use super::*;
 use serde_json::json;

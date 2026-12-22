@@ -1,5 +1,4 @@
-// Adapted from T3 Code's server/diagnostics/TraceDiagnostics.ts at
-// 3230a8a3 (MIT © 2026 T3 Tools Inc.). Misty's spans describe local API calls.
+// Misty's spans describe local API calls.
 import type { RequestTrace } from "@/api/client/request_traces";
 
 export const slowSpanThresholdMs = 1_000;

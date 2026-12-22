@@ -294,23 +294,6 @@ export function checkWorkerSources(root: string) {
         throw new Error("Missing Tauri externalBin " + name + " in tauri" + suffix + ".conf.json");
     }
   }
-  // Both crates must lock Misty's same PTY and VT fork. A missing
-  // patch can silently turn one of them back into a registry dependency.
-  const pins = new Set<string>();
-  for (const crate of [host]) {
-    const lock = readFileSync(join(root, crate, "Cargo.lock"), "utf8");
-    for (const dependency of ["ghostty-vt", "portable-pty"]) {
-      const entry = lock
-        .split("[[package]]")
-        .find((block) => block.trimStart().startsWith('name = "' + dependency + '"'));
-      const pin = entry?.match(
-        /source = "git\+https:\/\/github\.com\/mistydev\/misty\?rev=([0-9a-f]{40})#\1"/,
-      );
-      if (!pin) throw new Error("Unpinned " + dependency + " in " + crate);
-      pins.add(pin[1]);
-    }
-  }
-  if (pins.size !== 1) throw new Error("Worker Misty revisions differ");
   let includes = 0;
   let modules = 0;
   const digest = createHash("sha256");

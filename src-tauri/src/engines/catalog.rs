@@ -1,15 +1,7 @@
-//! What an engine offers the composer's `/` and `$` menus: its slash commands and its skills,
-//! read from the files the engine itself reads (`~/.claude/commands`, a project's
-//! `.claude/skills`, `~/.codex/prompts`, Codex plugin skills and the like). Only names, one-line
-//! descriptions and argument hints are returned; the engine reads the files itself when the
-//! command or skill is used.
-//!
-//! The folders, the front matter parsing and the discovery rules (namespaced command names,
-//! README skipped, category folders, Codex `.system` and plugin skills) follow desktop-cc-gui's
-//! slash_commands.rs.
-//!
-//! Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-//! See NOTICE.
+//! What an engine offers the composer's `/` and `$` menus: its slash commands and its skills, read
+//! from the files the engine itself reads (`~/.claude/commands`, a project's `.claude/skills`,
+//! `~/.codex/prompts`, Codex plugin skills and the like). Only names, one-line descriptions and
+//! argument hints are returned; the engine reads the files itself when the command or skill is used.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/logging.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the log is host.log in the host's session folder with four rotated files, filtered by MISTY_HOST_LOG. See NOTICE.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

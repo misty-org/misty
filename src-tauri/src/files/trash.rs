@@ -1,4 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 //! Move to Trash and Put Back. Items go to the system's own Trash, the one Finder and Explorer
 //! show, and Misty keeps a ledger of where each one came from (`files_trash_ledger` in
 //! `misty.db`, and in memory), since the Trash itself can't be listed on macOS without Full Disk

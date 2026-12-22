@@ -1,5 +1,3 @@
-// T3 Code GitActionsControl.tsx PublishRepositoryDialog integration.
-// MIT, Copyright (c) 2026 T3 Tools Inc. See NOTICE.
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   PublishRepositoryDialog,

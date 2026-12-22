@@ -1,5 +1,3 @@
-//! Adapted from Orca 298e0587 gitlab/merge-requests/{mr-discussion-notes,
-//! merge-request-review-mutations}. MIT © 2026 Lovecast Inc. See NOTICE.
 pub(crate) mod lines;
 use super::*;
 

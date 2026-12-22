@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   TERMINAL_CLOSED_EVENT,

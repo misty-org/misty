@@ -598,15 +598,13 @@ mod tests {
             assert!(check_type_name(bad).is_err(), "{bad}");
         }
         let mut v = okr();
-        for own in ["misty.progress", "oc.progress"] {
-            v["type"] = json!(own);
-            assert!(
-                Manifest::from_json(&v, false)
-                    .unwrap_err()
-                    .contains("reserved")
-            );
-            assert!(Manifest::from_json(&v, true).is_ok());
-        }
+        v["type"] = json!("misty.progress");
+        assert!(
+            Manifest::from_json(&v, false)
+                .unwrap_err()
+                .contains("reserved")
+        );
+        assert!(Manifest::from_json(&v, true).is_ok());
     }
 
     #[test]

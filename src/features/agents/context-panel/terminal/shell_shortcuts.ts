@@ -1,6 +1,3 @@
-// Adapted from Orca terminal-pane/input/keyboard/terminal-{shortcut-policy,
-// keyboard-event-handlers,keyboard-action-dispatch}.ts (298e05870a).
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { notify } from "@misty/ui";
 import type { Terminal } from "@xterm/xterm";
 import { QuickCommandsContext } from "./quick_commands";

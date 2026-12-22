@@ -30,8 +30,6 @@ export const settingsSectionIds = [
   "worktrees",
   "chat",
   "snap-shot",
-  "labs",
-  "threads",
   "voice-audio",
   "voice-transcription",
   "voice-video",

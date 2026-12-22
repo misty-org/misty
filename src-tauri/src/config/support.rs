@@ -1,9 +1,4 @@
-// What the code adapted from desktop-cc-gui expects from the app around it: the person's home and
-// each engine's own folder, Misty's own folder for this feature's caches, safe writes through the
-// file gate, a small store in `misty.db`, events to the windows, and child-process helpers.
-//
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
+// What the code.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

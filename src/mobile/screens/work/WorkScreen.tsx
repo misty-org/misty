@@ -45,11 +45,6 @@ import { RemoteFolderScreen } from "../computers/RemoteFolderScreen";
 import { MobileBotThreadScreen } from "./MobileBotThreadScreen";
 import { hydrateMobileBots } from "./mobile_bot_thread";
 
-type WorkSyncSnapshotResponse = {
-  workspaces: LocalWorkspaceEntry[];
-  bots?: unknown[];
-};
-
 function sessionsForHost(hostId: string, live: ReturnType<typeof useLiveHost>): ResourceSession[] {
   const bound = new Set(live.engines.map((engine) => engine.run_id));
   const sessions: ResourceSession[] = live.engines.map((engine) => ({
@@ -326,14 +321,14 @@ export function WorkScreen() {
     let current = true;
     installRemoteControlRealtime();
     void load();
-    void fetchWorkMetadata<WorkSyncSnapshotResponse>()
+    void fetchWorkMetadata<{ workspaces: LocalWorkspaceEntry[] }>()
       .then((snapshot) => {
         if (!current) return;
         setEntries(
           mergeWorkspaces([], Array.isArray(snapshot?.workspaces) ? snapshot.workspaces : []),
         );
         setFailure("");
-        void hydrateMobileBots(accountId, snapshot?.bots);
+        void hydrateMobileBots(accountId);
       })
       .catch((reason) => {
         if (current) {

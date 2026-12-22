@@ -12,9 +12,9 @@
   // Interactive roles whose name already says everything inside them.
   const LEAF = new Set(["button", "link", "checkbox", "radio", "switch", "textbox", "searchbox", "spinbutton", "slider",
     "option", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "heading", "img", "clickable", "columnheader"]);
-  // Cursors a page sets on what it means to be dragged, resized, zoomed or clicked (after
-  // page-agent's dom_tree, MIT; see NOTICE). Only where the cursor starts counts: a card's
-  // children inherit its pointer, and listing each of them would repeat the card.
+  // Cursors a page sets on what it means to be dragged, resized, zoomed or clicked. Only where
+  // the cursor starts counts: a card's children inherit its pointer, and listing each of them
+  // would repeat the card.
   const INTERACTIVE_CURSORS = new Set(["pointer", "move", "grab", "grabbing", "cell", "zoom-in", "zoom-out",
     "col-resize", "row-resize", "ew-resize", "ns-resize", "all-scroll", "crosshair", "context-menu"]);
   // What a control inside a link, a button or a clickable card must be to get a ref of its own
@@ -50,9 +50,9 @@
     if (aria("aria-invalid") === "true" || (el.validity && el.willValidate && !el.validity.valid && el.value)) props.push("invalid");
     if (el.readOnly || aria("aria-readonly") === "true") props.push("readonly");
     if (role === "textbox" && (el.tagName === "TEXTAREA" || aria("aria-multiline") === "true" || el.isContentEditable)) props.push("multiline");
-    // What a name can't say (after page-agent's attribute list, MIT; see NOTICE): the kind of value
-    // a field takes, a hint that isn't its name, a date format, the popup a control opens, a link
-    // that opens a new tab, and a component's own open/closed state where ARIA says none.
+    // What a name can't say: the kind of value a field takes, a hint that isn't its name, a date
+    // format, the popup a control opens, a link that opens a new tab, and a component's own
+    // open/closed state where ARIA says none.
     if (el.tagName === "INPUT") {
       const type = (el.getAttribute("type") || "").toLowerCase();
       if (["date", "time", "datetime-local", "month", "week", "number", "email", "tel", "url", "color"].includes(type)) props.push(`type=${type}`);
@@ -94,10 +94,9 @@
   };
 
   /**
-   * How far a block can still scroll, or null when it doesn't (after page-agent's dom_tree, MIT;
-   * see NOTICE). A box scrolls when its overflow says so, or when it sets its scrollbar's width or
-   * gutter, which only boxes made to scroll do (some only turn overflow on under the pointer).
-   * Less than 4px of room is no room.
+   * How far a block can still scroll, or null when it doesn't. A box scrolls when its overflow
+   * says so, or when it sets its scrollbar's width or gutter, which only boxes made to scroll do
+   * (some only turn overflow on under the pointer). Less than 4px of room is no room.
    */
   const scrollRoom = (el, style) => {
     const signal = (style.scrollbarWidth && style.scrollbarWidth !== "auto") ||
@@ -363,8 +362,8 @@
   };
 
   /**
-   * Where the window is on the page, in pixels and in window heights above and below it (after
-   * page-agent's page info, MIT; see NOTICE), for a read that shows only part of the page.
+   * Where the window is on the page, in pixels and in window heights above and below it, for a
+   * read that shows only part of the page.
    */
   P.pagePosition = () => {
     const root = document.scrollingElement || document.documentElement;

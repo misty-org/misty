@@ -1,5 +1,4 @@
-// Workbench content search. Keep T3's text lookup untouched and only read files
-// accepted by this worktree's own index. No external process or shell command.
+// Workbench content search. No external process or shell command.
 use super::{index_entries, SearchHit, MAX_SEARCH_RESULTS};
 use ignore::overrides::OverrideBuilder;
 use std::path::Path;
@@ -54,8 +53,8 @@ fn excerpt(path: &str, line_number: usize, line: &str, found: regex::Match<'_>) 
     }
 }
 
-// Orca's folder search escapes commas along with the glob metacharacters.
-// An escaped comma belongs to the same literal folder, never another pattern.
+// Folder search escapes commas along with the glob metacharacters. An escaped comma belongs to
+// the same literal folder, never another pattern.
 fn pattern_list(list: &str) -> impl Iterator<Item = &str> {
     let mut escaped = false;
     list.split(move |ch: char| {

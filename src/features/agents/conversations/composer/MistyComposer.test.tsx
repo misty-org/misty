@@ -372,54 +372,20 @@ it("routes a prepared file-only draft to review, never to the queue or a shared 
   expect(onSubmit).toHaveBeenCalledTimes(2);
   expect(onQueue).not.toHaveBeenCalled();
 });
-it("queues by default, uses the one-time reverse shortcut and keeps multiline newline behavior", () => {
+it("steers by default and queues with the one-time reverse shortcut", () => {
   const onSubmit = vi.fn(),
     onQueue = vi.fn();
   const props = { onChange: vi.fn(), onSubmit, onQueue };
-  const view = render(
-    <MistyComposer
-      {...props}
-      value="next"
-      sendShortcut="mod-enter-multiline"
-      followUpBehavior="queue"
-    />,
-  );
+  const view = render(<MistyComposer {...props} value="next" />);
   const input = screen.getByLabelText("Message");
   const mod = navigator.platform.includes("Mac") ? { metaKey: true } : { ctrlKey: true };
   fireEvent.keyDown(input, { key: "Enter" });
+  expect(onSubmit).toHaveBeenCalledOnce();
+  fireEvent.keyDown(input, { key: "Enter", ...mod });
   expect(onQueue).toHaveBeenCalledOnce();
+  view.rerender(<MistyComposer {...props} value="one" sendBlocked />);
+  fireEvent.keyDown(input, { key: "Enter" });
   fireEvent.keyDown(input, { key: "Enter", ...mod });
   expect(onSubmit).toHaveBeenCalledOnce();
-  view.rerender(
-    <MistyComposer
-      {...props}
-      value={"two\nlines"}
-      sendShortcut="mod-enter-multiline"
-      followUpBehavior="queue"
-    />,
-  );
-  expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(true);
-  fireEvent.keyDown(input, { key: "Enter", ...mod });
-  fireEvent.keyDown(input, { key: "Enter", ...mod, shiftKey: true });
-  fireEvent.keyDown(input, { key: "Enter", ...mod, shiftKey: true, repeat: true });
-  fireEvent.keyDown(input, { key: "Enter", ...mod, isComposing: true });
-  expect(onQueue).toHaveBeenCalledTimes(2);
-  expect(onSubmit).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole("button", { name: "Queue message" }));
-  fireEvent.click(screen.getByRole("button", { name: "Queue message" }), mod);
-  expect(onQueue).toHaveBeenCalledTimes(3);
-  expect(onSubmit).toHaveBeenCalledTimes(3);
-  view.rerender(
-    <MistyComposer
-      {...props}
-      value="one"
-      sendShortcut="mod-enter"
-      followUpBehavior="queue"
-      sendBlocked
-    />,
-  );
-  fireEvent.keyDown(input, { key: "Enter", ...mod });
-  fireEvent.keyDown(input, { key: "Enter", ...mod, shiftKey: true });
-  expect(onQueue).toHaveBeenCalledTimes(3);
-  expect(onSubmit).toHaveBeenCalledTimes(3);
+  expect(onQueue).toHaveBeenCalledOnce();
 });

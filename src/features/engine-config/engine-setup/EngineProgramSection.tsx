@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): CliEngineSettingsCard.tsx.
-// See NOTICE.
-
 import { X } from "lucide-react";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { useState } from "react";

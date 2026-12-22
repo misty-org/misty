@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/codex_provider_env.rs.
 //! Resolve provider-scoped environment variables for GUI-launched Codex.
 //!
 //! Finder/Dock launches do not necessarily inherit the user's interactive

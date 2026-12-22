@@ -1,4 +1,3 @@
-// Ported from Orca src/shared/orchestration/orchestration-task-display.ts (MIT, Lovecast Inc.).
 import { firstMarkdownPlainLine } from "./markdown_plain_line";
 
 export const ORCHESTRATION_TASK_TITLE_MAX_LENGTH = 80;

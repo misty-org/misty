@@ -1,5 +1,3 @@
-// Adapted from Orca terminal-pane/search/{terminal-search-options,terminal-search-safe-find}
-// and lib/text-search/find-query-bounds (MIT, Copyright (c) 2026 Lovecast Inc.).
 import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import type { ITheme } from "@xterm/xterm";
 

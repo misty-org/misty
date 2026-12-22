@@ -1,4 +1,4 @@
-// Diff toolbar settings shared by T3 turn reviews and Orca repository diffs.
+// Diff toolbar settings shared by turn reviews and repository diffs.
 import { useState } from "react";
 import { notify, type DiffDisplay } from "@misty/ui";
 import { useDevicePreferences } from "./device-preferences/store";

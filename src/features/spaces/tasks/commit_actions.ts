@@ -1,5 +1,3 @@
-// Adapted from Orca source-control/sync/{use-git-history-commit-actions,
-// explain-commit-with-agent}. MIT, see NOTICE.
 import { notify } from "@misty/ui";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { openExternalLink } from "@/shared/platform/open_external_link";

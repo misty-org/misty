@@ -357,7 +357,6 @@ export function SpaceChat({
         spaceId={spaceId}
         access={access}
         scope={scope}
-        store={store}
         editing={editing}
         actions={actions}
         suggestions={suggestions}

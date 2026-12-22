@@ -1,5 +1,3 @@
-// Orca checks-tab-request-details and check-job-log execution ownership.
-// MIT, Copyright (c) 2026 Lovecast Inc., see NOTICE.
 import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,

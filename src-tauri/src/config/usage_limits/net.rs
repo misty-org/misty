@@ -1,6 +1,3 @@
-// Adapted from Orca src/main/rate-limits/providers/codex/codex-rpc-proxy-env.ts
-// (MIT, Copyright (c) 2026 Lovecast Inc.). See NOTICE.
-
 use std::error::Error as _;
 use std::time::Duration;
 

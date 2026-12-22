@@ -1,6 +1,4 @@
-//! GitLab.com metadata. Adapted from Orca gitlab/issues/issue-update,
-//! projects/project-label-and-member-lookup and merge-requests/merge-request-update.
-//! MIT © 2026 Lovecast Inc. See NOTICE.
+//! GitLab.com metadata.
 pub(crate) mod discussions;
 use super::*;
 use serde_json::json;
@@ -215,7 +213,7 @@ fn delta(c: &Change, item: &Value, viewer: &Value, options: &[Entry]) -> Result<
 }
 
 fn supported_version(raw: &str) -> bool {
-    // Orca relies on +/- username semantics introduced in glab 1.22.
+    // This relies on +/- username semantics introduced in glab 1.22.
     let mut parts = raw
         .split_whitespace()
         .nth(1)

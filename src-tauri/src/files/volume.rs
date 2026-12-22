@@ -1,4 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 //! Available and total bytes for a volume containing a host-selected path.
 use std::{io, path::Path};
 

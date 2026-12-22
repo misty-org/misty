@@ -1,5 +1,3 @@
-// Adapted from T3 Code packages/shared/src/{promptLinks,model}.ts, 3230a8a3.
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
 
 /**

@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/server/socket_paths.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: only socket preparation and permissions are kept, with Misty's message. See NOTICE.
-
 use std::io;
 use std::path::Path;
 

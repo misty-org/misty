@@ -28,7 +28,6 @@ export function handlers() {
     onToggleReaction: vi.fn(),
     onBeginEditing: vi.fn(),
     onDelete: vi.fn(),
-    onOpenNode: vi.fn(),
     onError: vi.fn(),
     onReload: vi.fn(),
     onRetry: vi.fn(),

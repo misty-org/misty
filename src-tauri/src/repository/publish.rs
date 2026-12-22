@@ -1,6 +1,5 @@
-//! T3 SourceControlRepositoryService.publishRepository, MIT © T3 Tools Inc.
-//! Only a person can review a new remote for their own linked checkout.
-//! Do not retry creation or replace it after a partial result.
+//! Only a person can review a new remote for their own linked checkout. Do not retry creation or
+//! replace it after a partial result.
 use super::{commands, write_guard::CheckoutWrite};
 use crate::{
     app::runtime::MistyRuntime,

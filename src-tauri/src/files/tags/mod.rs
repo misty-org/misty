@@ -1,4 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 //! Finder tags, the system's own, so Finder and Files agree. macOS keeps a file's tags in the
 //! `com.apple.metadata:_kMDItemUserTags` extended attribute: a binary property list holding an
 //! array of strings like "Red\n6" (the name, a newline, Finder's color number). Files reads and

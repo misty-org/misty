@@ -210,7 +210,6 @@ pub async fn repo_git_commits(
     .map_err(|err| err.to_string())?
 }
 
-// The T3 composer omits selection and retains its staged-first behavior.
 // Workbench explicitly chooses a scope. Never turn a stale staged request into add -A.
 fn prepare_commit(cwd: &Path, selection: Option<&str>) -> Result<(), String> {
     let staged = !run_cli("git", &["diff", "--cached", "--name-only", "-z"], cwd)?.is_empty();

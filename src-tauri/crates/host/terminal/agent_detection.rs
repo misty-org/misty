@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pane/agent_detection.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::terminal::detect::{Agent, AgentDetection, AgentState};

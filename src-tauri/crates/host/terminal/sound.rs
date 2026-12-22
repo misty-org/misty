@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/sound.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: plays bundled Warm Keys cues with on and off passed in. See NOTICE.
-
 use std::path::Path;
 use std::process::{Command, Output};
 

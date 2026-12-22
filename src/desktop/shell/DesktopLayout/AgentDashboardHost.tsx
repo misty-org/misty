@@ -1,6 +1,4 @@
 import { sessionDestination } from "./workbench/workspaces/open_workspace_session";
-// Orca hooks/app-commands/agent-dashboard-command + dashboard/AgentDashboardDrawer.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AgentDashboard, notify, type DashboardAgent, type ResourceSession } from "@misty/ui";
 import { controlResourceSession, readResourceSessions } from "@/features/agents";
@@ -100,7 +98,7 @@ function OpenDashboard({ scope, close }: { scope: string; close(): void }) {
       if (route) revealDestination(route, openView);
       else
         notify({
-          message: "This session has no active workspace. Open Terminal from an agent’s Toolkit.",
+          message: "This session has no active workspace. Open a terminal in an agent’s side panel.",
         });
     } catch {
       if (active.current) {

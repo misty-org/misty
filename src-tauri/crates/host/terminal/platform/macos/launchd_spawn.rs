@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/macos/launchd_spawn.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: job labels are com.mistysys.desktop.agents-host.spawn.* and the detach variable MISTY_LAUNCHD_DETACH. See NOTICE.
-
 //! Starts the server daemon outside the launching terminal app.
 //!
 //! A process started from a terminal stays in that terminal app's launchd job

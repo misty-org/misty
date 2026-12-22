@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): upgrade-announcement.ts.
-// See NOTICE.
-
 const PENDING_KEY = "misty.updater.pendingReleaseNotes:v1";
 const LAST_SEEN_KEY = "misty.updater.lastSeenVersion:v1";
 

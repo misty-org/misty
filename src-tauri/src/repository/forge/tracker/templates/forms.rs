@@ -1,6 +1,5 @@
-//! Port of T3 Code gitHubIssueTemplates.ts (MIT © 2026 T3 Tools Inc.).
-//! Repository forms become an editable Markdown draft. A form cannot request
-//! file access, inject a link into native chrome or trigger an upload.
+//! Repository forms become an editable Markdown draft. A form cannot request file access, inject a
+//! link into native chrome or trigger an upload.
 use super::{merge, Template, Value, INCOMPLETE};
 use serde::Deserialize;
 

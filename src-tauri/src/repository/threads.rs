@@ -1,6 +1,5 @@
-// Adapted from Orca's pr-review-threads-query.ts and resolve-review-thread.ts.
-// MIT, see NOTICE. Only the named checkout, reviewed PR and its own threads
-// can be addressed. The renderer cannot send a GraphQL query or REST route.
+// Only the named checkout, reviewed PR and its own threads can be addressed. The renderer cannot
+// send a GraphQL query or REST route.
 use super::forge::run_cli;
 use super::review::github_checkout;
 use super::write_guard::CheckoutWrite;

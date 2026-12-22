@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { afterEach, describe, expect, it } from "vitest";
 import { findMarkdownMatches } from "./markdown_search";
 

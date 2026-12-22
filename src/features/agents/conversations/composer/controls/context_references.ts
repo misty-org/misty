@@ -1,7 +1,4 @@
-// Adapted from T3 Code packages/shared/src/composerContextReferences.ts and
-// composerContextClipboard.ts (3230a8a3, MIT © 2026 T3 Tools Inc.). The
-// authoritative representation is always the user's visible, editable text.
-import { linkedThreadFromLink } from "@/shared/lib/linked_thread_route";
+// The authoritative representation is always the user's visible, editable text.
 import { containsReviewCredential } from "@/features/agents/conversations/composer/review_credentials";
 import { collectComposerModelMentions } from "./composer_model_mentions";
 
@@ -31,7 +28,7 @@ export function toComposerContextId(producerId: string): string {
   return `${slug || "ctx"}-${fnv1a64(producerId)}`;
 }
 
-type ContextKind = "model" | "thread" | "project" | "pull" | "mention";
+type ContextKind = "model" | "project" | "pull" | "mention";
 export interface ContextRecord {
   version: 1;
   kind: ContextKind;
@@ -41,7 +38,7 @@ export interface ContextRecord {
   end: number;
 }
 const quoted =
-  /(?:^|(?<=\s))(Thread|Project) “([\p{L}\p{M}\p{N} .,'’_+&-]{1,120})” \(([^\s()]{1,1024})\)/gu;
+  /(?:^|(?<=\s))Project “([\p{L}\p{M}\p{N} .,'’_+&-]{1,120})” \(([^\s()]{1,1024})\)/gu;
 const linkedPull =
   /(?<![^\s(<])https:\/\/(github\.com|gitlab\.com)\/([a-zA-Z0-9._/-]{1,400}?)(\/pull\/|\/-\/merge_requests\/)([1-9]\d{0,14})(?=$|[\s)>])/gu;
 const file =
@@ -74,10 +71,8 @@ export function composerContextRecords(text: string) {
     );
   }
   for (const match of text.matchAll(quoted)) {
-    if (match[1] === "Thread" && linkedThreadFromLink(match[3]))
-      add("thread", match.index, match[0], match[2]);
-    else if (match[1] === "Project" && /^[A-Za-z0-9_-]{1,64}$/.test(match[3]))
-      add("project", match.index, match[0], match[2]);
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(match[2]))
+      add("project", match.index, match[0], match[1]);
   }
   for (const match of text.matchAll(linkedPull)) {
     if (

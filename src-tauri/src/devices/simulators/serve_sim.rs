@@ -1,5 +1,3 @@
-// Adapted from Orca src/main/emulator/{serve-sim-execution,serve-sim-detached-session,mjpeg-frame-parser,emulator-gesture-sender,simulator-device-hub-input,serve-sim-endpoint-readiness}.ts (MIT, Copyright (c) 2026 Lovecast Inc.). See NOTICE.
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},

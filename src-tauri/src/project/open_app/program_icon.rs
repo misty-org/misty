@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! A program's own icon as a small PNG data URL, for the "Open in" menu.
 //!
 //! macOS asks the workspace for the icon of the app bundle; Windows asks the shell for the

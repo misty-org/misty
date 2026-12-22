@@ -1,4 +1,3 @@
-// Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! Folders the person gives an agent access to. A grant names one agent, one folder, and whether
 //! it may change things there or only read. It is given once and kept until the person removes it;
 //! nothing about it runs out. While an agent holds any, it reaches only those folders and its own

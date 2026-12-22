@@ -1,5 +1,4 @@
-// Merge preferences and reviewed head pinning adapted from Orca's
-// repository-merge-metadata.ts and merge-pr.ts. MIT, see NOTICE.
+// Merge preferences and reviewed head pinning.
 use super::forge::{detect_forge, run_cli, validate_folder};
 use super::write_guard::CheckoutWrite;
 use crate::project::person_window;

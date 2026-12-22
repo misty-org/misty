@@ -1,4 +1,3 @@
-// From Orca, Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { describe, expect, it } from "vitest";
 import { filterSourceControlPathEntries, getSourceControlFileFilterState } from "./file_filter";
 

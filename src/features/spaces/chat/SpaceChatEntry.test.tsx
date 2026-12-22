@@ -30,7 +30,6 @@ afterEach(cleanup);
 const mount = () => {
   useSpacesStore.setState({
     membersBySpace: { test: [] },
-    nodesBySpace: { test: [] },
     spaces: [{ id: "test", name: "Test", owner_user_id: "owner" } as never],
   });
   render(

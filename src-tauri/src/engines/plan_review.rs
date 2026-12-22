@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/plan_review.rs.
 //! The smallest typed contract for plan preview and human review.
 //!
 //! The source of truth is the `cli_plan_reviews` table plus the native reply context parked in

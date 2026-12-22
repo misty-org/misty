@@ -1,5 +1,3 @@
-// Orca browser-reload-action and use-browser-load-stall-status, adapted to
-// owner-only preview events. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { hasTauriInternals } from "@/shared/platform/tauri";

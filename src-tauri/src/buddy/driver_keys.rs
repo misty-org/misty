@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! Key names and chords for the keyboard action: "cmd+shift+t" into held modifiers and a key.
 
 use enigo::Key;

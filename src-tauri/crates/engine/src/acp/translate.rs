@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-acp/src/server/adapter.ts. Changed by Misty.
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{json, Value};
@@ -229,7 +228,6 @@ fn plan_steps(update: &Value) -> Vec<TodoStep> {
         .collect()
 }
 
-// T3 Code AntigravityProtocol.ts, antigravitySecurityWarning (MIT, see NOTICE).
 // Keep a bounded plain-text warning, never the provider's metadata object.
 fn option_warning(option: &Value) -> Option<String> {
     let warning = &option["_meta"]["agy.security.warning"];

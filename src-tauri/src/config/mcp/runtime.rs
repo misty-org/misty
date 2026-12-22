@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 use super::{now_ms, McpRuntimeEntry, McpRuntimeSection};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};

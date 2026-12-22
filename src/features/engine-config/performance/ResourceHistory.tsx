@@ -1,5 +1,4 @@
-// T3's Resource History, narrowed to the existing person-only host
-// counters. Never enumerate processes or include command lines in samples.
+// Never enumerate processes or include command lines in samples.
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import {

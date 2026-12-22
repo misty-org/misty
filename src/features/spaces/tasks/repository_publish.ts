@@ -1,5 +1,3 @@
-// T3 Code sourceControlActions publishRepository, scoped to the personal
-// checkout in this window. MIT, Copyright (c) 2026 T3 Tools Inc. See NOTICE.
 import {
   validPublishName,
   validPublishRemote,

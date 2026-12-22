@@ -1,5 +1,3 @@
-// Adapted from Orca's native-chat-unified-patch.ts and commit-message-prompt.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 use super::GitDiffFile;
 
 // Git C-quotes path bytes containing tabs, quotes, backslashes and, by

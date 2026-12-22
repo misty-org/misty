@@ -85,7 +85,7 @@ const steps: Step[] = [
     priority: "none",
     description: [
       "Your agents keep notes in this Project as they work: what you prefer, what they learned. You can read and change every one.",
-      "1. Open this Project's menu at the top of the rail.\n2. Choose **Memory** and pick an agent.",
+      "1. Open a chat with your agent.\n2. Open **Activity** and choose **Memory**.",
     ].join("\n\n"),
   },
   {

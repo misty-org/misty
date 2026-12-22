@@ -1,5 +1,4 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong) and
-// Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) 7-state companion cursor.
+// 7-state companion cursor.
 //! Buddy's floating companion cursor: a small transparent, click-through, always-on-top window that
 //! glides to targets and shows the 7 live states (`idle`, `listening`, `thinking`, `working`,
 //! `paused`, `error`, `done`) plus an optional short action label.

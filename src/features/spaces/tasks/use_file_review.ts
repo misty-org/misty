@@ -1,5 +1,3 @@
-// Adapted from Orca's pull-request-detail-context.ts and use-github-work-item-details.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { useLayoutEffect, useRef, useState } from "react";
 import { notify, type PRLineDraft, type PRLineNote } from "@misty/ui";
 import {

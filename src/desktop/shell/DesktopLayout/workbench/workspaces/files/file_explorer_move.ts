@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587 useFileExplorerMoveDrop and
-// file-explorer-batch-deletion. MIT © 2026 Lovecast Inc.
 import type { PrepareWorkspaceFileMove } from "@misty/ui";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import type { EditorOwner } from "./workspace_drafts";

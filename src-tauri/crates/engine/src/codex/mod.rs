@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/codex_app.rs, and T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts. Changed by Misty.
 pub mod args;
 pub mod protocol;
 pub mod translate;

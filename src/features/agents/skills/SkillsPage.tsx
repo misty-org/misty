@@ -1,5 +1,3 @@
-// Adapted from Orca components/skills/SkillsPage.tsx, 298e0587. MIT © 2026 Lovecast Inc.
-
 import { type DiscoveredSkill } from "@misty/ui";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
 import { type SharedSkillEntry } from "@/features/agents/tools/skills_and_project_api";

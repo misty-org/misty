@@ -40,12 +40,6 @@ beforeEach(() => {
   useSpacesStore.setState({
     membersBySpace: { s: members },
     messagesBySpace: { s: spaceMessages },
-    nodesBySpace: {
-      s: [
-        { id: "n1", kind: "link" },
-        { id: "n2", kind: "note" },
-      ],
-    },
   } as never);
 });
 
@@ -69,11 +63,10 @@ function scope(conversationId: string, conversations: SpaceConversation[], space
 }
 
 describe("a chat's scope", () => {
-  it("shows the Space's chat with everyone in it and only its links", () => {
+  it("shows the Space's chat with everyone in it", () => {
     const result = scope("", []);
     expect(result.messages).toBe(spaceMessages);
     expect(result.members).toEqual(members);
-    expect(result.nodes.map((node) => node.id)).toEqual(["n1"]);
   });
 
   it("narrows a conversation to its people", () => {
@@ -93,6 +86,5 @@ describe("a chat's scope", () => {
     const result = scope("", [], "unknown");
     expect(result.members).toEqual([]);
     expect(result.messages).toEqual([]);
-    expect(result.nodes).toEqual([]);
   });
 });

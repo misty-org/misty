@@ -1,5 +1,3 @@
-// Adapted from Orca src/shared/source-control/checks/pr-checks-fix-prompt.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
 import { brokenPullRequestChecks } from "@misty/ui";
 import type { ForgePullRequest } from "@/features/agents/project_repository";
 import { canGuide } from "./source_drafts";

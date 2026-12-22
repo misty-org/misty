@@ -1,5 +1,3 @@
-// Adapted from Orca editor/external-changes/{editor-clean-tab-disk-baseline,
-// useEditorPanelExternalContentEvents}. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { createEditorWatcherReloadCoalescer } from "./editor_watcher_reload_coalescer";

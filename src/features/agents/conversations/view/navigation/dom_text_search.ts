@@ -1,5 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-
 interface TextMatch {
   node: Text;
   start: number;

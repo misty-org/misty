@@ -1,6 +1,5 @@
-// Adapted from T3's MaintenanceSettingsPanel and StorageCleanupSections
-// (3230a8a3, MIT © 2026 T3 Tools Inc.). Inspection only for linked folders.
-// Reuse the app's update, power and startup controls and their existing stores.
+// Inspection only for linked folders. Reuse the app's update, power and startup controls and their
+// existing stores.
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button, PaneLoading, Text } from "@misty/ui";

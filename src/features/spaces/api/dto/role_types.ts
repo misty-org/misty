@@ -40,7 +40,6 @@ export type SpacePermission =
   | "voice.screen"
   | "voice.mute"
   | "storage.view_own_usage"
-  | "ask.run"
   | "artifacts.write"
   | "artifacts.manage"
   | "tasks.manage"

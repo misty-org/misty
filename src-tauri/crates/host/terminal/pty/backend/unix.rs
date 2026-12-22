@@ -1,9 +1,6 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pty/backend/unix.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the variable a terminal's shell sees is MISTY_HOST. See NOTICE.
-
 use std::os::fd::{FromRawFd, OwnedFd};
 
-use portable_pty::{native_pty_system, Child, CommandBuilder, PtySize};
+use misty_pty::{native_pty_system, Child, CommandBuilder, PtySize};
 
 use crate::terminal::pty::fd;
 
@@ -12,7 +9,7 @@ pub(crate) struct SpawnedPty {
     pub child: Box<dyn Child + Send + Sync>,
 }
 
-pub(crate) fn spawn_with_portable_pty(
+pub(crate) fn spawn_pty(
     rows: u16,
     cols: u16,
     cmd: CommandBuilder,
@@ -73,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn portable_pty_setup_leaves_one_parent_pty_fd() {
+    fn pty_setup_leaves_one_parent_pty_fd() {
         let _guard = pty_fd_test_lock().lock().expect("pty fd test lock");
         let before = parent_pty_fd_count();
         let mut cmd = CommandBuilder::new("/bin/cat");
@@ -83,13 +80,13 @@ mod tests {
         );
 
         let mut spawned =
-            spawn_with_portable_pty(24, 80, cmd).expect("portable pty setup succeeds");
+            spawn_pty(24, 80, cmd).expect("pty setup succeeds");
         let after_spawn = parent_pty_fd_count();
 
         assert_eq!(
             after_spawn,
             before + 1,
-            "portable-pty setup should leave only the Misty-owned master fd in the parent: {:?}",
+            "PTY setup should leave only the Misty-owned master fd in the parent: {:?}",
             parent_pty_fd_targets()
         );
 

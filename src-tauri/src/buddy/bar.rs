@@ -1,4 +1,4 @@
-// Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) voice & screen agent architecture.
+// Voice & screen agent architecture.
 //! Buddy's four modes (`Background`, `Drive`,
 //! `DryRun`, `Guide`), safety gate with 30 s confirmation countdown, human-takeover arbiter,
 //! double-Escape kill switch, 7-state companion cursor, on-device spoken replies, Six Clocks

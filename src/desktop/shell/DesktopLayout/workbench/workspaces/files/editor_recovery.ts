@@ -1,5 +1,3 @@
-// Adapted from Orca shared/workspace-layout/editor-tabs/saved-editor-tab-restore
-// and store/slices/tabs/legacy-editor-tab-hydration. MIT, Copyright (c) 2026 Lovecast Inc.
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { digest } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_recovery";
 import { indexWorkspaceFiles, type WorkspaceRoot } from "./workspace_files";

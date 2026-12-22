@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@misty/ui";
 import type { EngineId } from "./engines";
 import {

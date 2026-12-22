@@ -1,5 +1,3 @@
-//! Orca 298e0587 github/comments/comment-reactions and
-//! github/client/update/pr-comment-reaction. MIT © 2026 Lovecast Inc.
 use super::*;
 pub(crate) mod edit;
 use crate::repository::forge::tracker;

@@ -3,7 +3,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
-import { canvasExtensions, resolveAsset } from "@canvas-engine/pages";
+import { canvasExtensions, resolveAsset } from "@misty/ui/canvas/engine";
 import { readAssetBytes } from "@/features/spaces/api/bundled_assets";
 import { saveCanvas } from "./canvas_codec";
 

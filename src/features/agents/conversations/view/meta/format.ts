@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 const UNITS = [
   { scale: 1, suffix: "" },
   { scale: 1_000, suffix: "k" },

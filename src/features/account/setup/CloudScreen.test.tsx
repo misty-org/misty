@@ -2,19 +2,15 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  probe: vi.fn(),
-  moveTo: vi.fn(),
   redeemOn: vi.fn(),
   redeem: vi.fn(),
   finish: vi.fn(),
 }));
-vi.mock("@/api/deployment/probe", () => ({ probeServer: mocks.probe }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: { redeemSetupKeyOn: mocks.redeemOn } }));
 vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountRedeemSetupKey: mocks.redeem,
   accountFinishSetupKey: mocks.finish,
 }));
-vi.mock("./use_server_switch", () => ({ useServerSwitch: () => ({ moveTo: mocks.moveTo }) }));
 
 import { useServerChoice } from "@/api/deployment/server_choice";
 import { NoticeViewport } from "@misty/ui";
@@ -39,8 +35,6 @@ async function submit(address: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.probe.mockResolvedValue(true);
-  mocks.moveTo.mockResolvedValue(undefined);
   mocks.finish.mockResolvedValue({ id: "account-a" });
   mocks.redeem.mockResolvedValue({ id: "account-a" });
   useSetupLinkStore.setState({ link: null });
@@ -51,11 +45,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("stays on the current server when the new one doesn't answer", async () => {
-  mocks.probe.mockResolvedValue(false);
+it("never redeems a key on a server this device doesn't use", async () => {
   await submit("other.misty.example");
   expect(mocks.redeemOn).not.toHaveBeenCalled();
-  expect(mocks.moveTo).not.toHaveBeenCalled();
 });
 
 it("redeems in place on the server this device already uses", async () => {

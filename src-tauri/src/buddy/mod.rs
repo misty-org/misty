@@ -1,15 +1,12 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! Buddy: an outside engine sees and works the person's screen with Misty's own cursor.
 //!
-//! ccgui ships this as a separate stdio MCP binary that an engine spawns. In Misty the tools are
-//! offered through Misty's own local MCP server (`engines/mcp.rs`), only to a run the person sent
-//! with Buddy turned on, and every call passes the same native gate as any other tool
-//! (`agents/run_control/tool_policy.rs`) with the mode the run started in: Ask asks before each
-//! action, Auto and Bypass go on, and Plan only looks. What stays here:
-//! - the OS permission status and the System Settings links (macOS is the only platform that
-//!   gates this; elsewhere the driver works as it is),
-//! - Escape to stop, watched while an engine acts,
-//! - the virtual cursor (overlay.rs).
+//! In Misty the tools are offered through Misty's own local MCP server (`engines/mcp.rs`), only
+//! to a run the person sent with Buddy turned on, and every call passes the same native gate as
+//! any other tool (`agents/run_control/tool_policy.rs`) with the mode the run started in: Ask
+//! asks before each action, Auto and Bypass go on, and Plan only looks. What stays here: - the OS
+//! permission status and the System Settings links (macOS is the only platform that gates this;
+//! elsewhere the driver works as it is), - Escape to stop, watched while an engine acts, - the
+//! virtual cursor (overlay.rs).
 
 pub(crate) mod annotations;
 mod ax;

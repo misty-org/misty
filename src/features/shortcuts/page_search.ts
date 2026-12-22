@@ -1,5 +1,4 @@
-// Adapted from Orca rail-page-search-shortcut.ts and use-settings-keyboard-navigation.ts.
-// MIT © 2026 Lovecast Inc. Keep native browser Find and nested editors independent.
+// Keep native browser Find and nested editors independent.
 import { pageSearchCommands } from "@/shared/shortcuts/workbench_commands";
 import type { ShortcutCommandDefinition } from "@/shared/shortcuts/registry";
 

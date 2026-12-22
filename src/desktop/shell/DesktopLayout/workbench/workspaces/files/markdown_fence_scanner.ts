@@ -1,6 +1,3 @@
-// Adapted from Orca 298e0587, src/shared/markdown/markdown-fence-scanner.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-
 export type MarkdownFenceTracker = {
   readonly insideFence: boolean;
   // Returns true when the line was consumed as a fence delimiter.

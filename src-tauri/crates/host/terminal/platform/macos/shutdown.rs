@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/macos/shutdown.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths and test labels name Misty's host. See NOTICE.
-
 //! Restart and shutdown detection through loginwindow's notify(3) keys.
 //!
 //! During a restart or shutdown, loginwindow kills LaunchServices-registered

@@ -1,5 +1,4 @@
-// Keep the native close guard independent of T3 recovery. The host receives
-// one boolean per originating renderer. No draft text or path is persisted.
+// The host receives one boolean per originating renderer. No draft text or path is persisted.
 use super::{person_window, MAX_READ_BYTES};
 use ::files::fs;
 use std::{

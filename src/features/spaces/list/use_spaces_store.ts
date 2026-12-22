@@ -72,7 +72,6 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
   messageLoadingBySpace: {},
   messageErrorsBySpace: {},
   messageHistoryBySpace: {},
-  nodesBySpace: {},
   presenceBySpace: {},
   typingByConversation: {},
   snapshotReady: false,
@@ -175,18 +174,15 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
         const messagesBySpace = { ...state.messagesBySpace };
         const messageLoadingBySpace = { ...state.messageLoadingBySpace };
         const messageErrorsBySpace = { ...state.messageErrorsBySpace };
-        const nodesBySpace = { ...state.nodesBySpace };
         delete membersBySpace[spaceId];
         delete messagesBySpace[spaceId];
         delete messageLoadingBySpace[spaceId];
         delete messageErrorsBySpace[spaceId];
-        delete nodesBySpace[spaceId];
         return {
           membersBySpace,
           messagesBySpace,
           messageLoadingBySpace,
           messageErrorsBySpace,
-          nodesBySpace,
           loading: false,
         };
       });
@@ -290,22 +286,6 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
     }
   },
 
-  loadNodes: async (spaceId) => {
-    const generation = spacesAccountGeneration;
-    try {
-      const { nodes } = await spacesAPI.nodes(spaceId, (saved) => {
-        if (generation !== spacesAccountGeneration || get().nodesBySpace[spaceId]) return;
-        set((state) => ({ nodesBySpace: { ...state.nodesBySpace, [spaceId]: saved.nodes } }));
-      });
-      if (generation !== spacesAccountGeneration) return;
-      set((state) => ({ nodesBySpace: { ...state.nodesBySpace, [spaceId]: nodes } }));
-    } catch (error) {
-      if (generation !== spacesAccountGeneration) return;
-      if (await recoverInaccessibleSpace(error, spaceId, get)) return;
-      throw error;
-    }
-  },
-
   loadMembers: async (spaceId) => {
     const generation = spacesAccountGeneration;
     try {
@@ -353,7 +333,6 @@ export function resetSpacesAccountState(): void {
     messageLoadingBySpace: {},
     messageErrorsBySpace: {},
     messageHistoryBySpace: {},
-    nodesBySpace: {},
     presenceBySpace: {},
     typingByConversation: {},
     snapshotReady: false,
@@ -375,18 +354,15 @@ async function recoverInaccessibleSpace(
     const messagesBySpace = { ...state.messagesBySpace };
     const messageLoadingBySpace = { ...state.messageLoadingBySpace };
     const messageErrorsBySpace = { ...state.messageErrorsBySpace };
-    const nodesBySpace = { ...state.nodesBySpace };
     delete membersBySpace[spaceId];
     delete messagesBySpace[spaceId];
     delete messageLoadingBySpace[spaceId];
     delete messageErrorsBySpace[spaceId];
-    delete nodesBySpace[spaceId];
     return {
       membersBySpace,
       messagesBySpace,
       messageLoadingBySpace,
       messageErrorsBySpace,
-      nodesBySpace,
     };
   });
   await get().load({ force: true });

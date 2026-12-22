@@ -1,5 +1,3 @@
-// Adapted from Orca BrowserSearchEngineSetting (Lovecast Inc., MIT) and
-// T3 IntegrationsSettings/BrowserSearchEngineSetting (T3 Tools Inc., see NOTICE).
 import { DesktopSettingsRow, openSettings, type SettingsContentProps } from "@/features/settings";
 import {
   booleanSetting,

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/reader.rs.
 //! What engine processes outside a turn still share: the capped line reader, the stderr tail and
 //! the staging folders. Turns are read by the engine layer (`engine`).
 

@@ -1,4 +1,3 @@
-//! Orca project-view-field-normalization and project-view-item-normalization.
 //! Drops inaccessible and off-repository rows before they reach a Space window.
 use super::*;
 use std::collections::BTreeMap;

@@ -18,11 +18,9 @@ const api = vi.hoisted(() => ({
   addMessageReaction: vi.fn(),
   removeMessageReaction: vi.fn(),
   markRead: vi.fn(),
-  resolve: vi.fn(),
   snapshot: vi.fn(),
   members: vi.fn(),
   messages: vi.fn(),
-  nodes: vi.fn(),
   realtimeTicket: vi.fn(),
 }));
 
@@ -220,15 +218,6 @@ describe("changing Spaces", () => {
     expect(api.markRead).toHaveBeenCalledWith("s1", 9);
   });
 
-  it("opens a file through a short-lived link on the server", async () => {
-    api.resolve.mockResolvedValue({ url: "/files/abc" });
-    await useSpacesStore.getState().openNode("s1", "n1");
-    await useSpacesStore.getState().openNode("s1", "n2", "download");
-    expect(api.resolve).toHaveBeenNthCalledWith(1, "s1", "n1", "open");
-    expect(api.resolve).toHaveBeenNthCalledWith(2, "s1", "n2", "download");
-    expect(opened).toHaveBeenCalledWith("https://spaces.test/files/abc");
-  });
-
   it("clears an error", () => {
     useSpacesStore.setState({ error: "x" });
     useSpacesStore.getState().clearError();
@@ -308,13 +297,11 @@ describe("loading Spaces", () => {
     useSpacesStore.setState({
       membersBySpace: { gone: [] },
       messagesBySpace: { gone: [] },
-      nodesBySpace: { gone: [] },
     });
     await useSpacesStore.getState().loadSpace("gone");
     const state = useSpacesStore.getState();
     expect(state.membersBySpace).not.toHaveProperty("gone");
     expect(state.messagesBySpace).not.toHaveProperty("gone");
-    expect(state.nodesBySpace).not.toHaveProperty("gone");
     expect(state.loading).toBe(false);
   });
 
@@ -333,39 +320,28 @@ describe("loading Spaces", () => {
     expect(api.members).not.toHaveBeenCalled();
   });
 
-  it("loads files and people, and the saved copies first", async () => {
-    api.nodes.mockImplementation(async (_id: string, saved: (s: unknown) => void) => {
-      saved({ nodes: [{ id: "cached" }] });
-      expect(useSpacesStore.getState().nodesBySpace.s1).toEqual([{ id: "cached" }]);
-      return { nodes: [{ id: "fresh" }] };
-    });
+  it("loads people, and the saved copy first", async () => {
     api.members.mockImplementation(async (_id: string, saved: (s: unknown) => void) => {
       saved({ members: [{ user_id: "cached" }] });
+      expect(useSpacesStore.getState().membersBySpace.s1).toEqual([{ user_id: "cached" }]);
       return { members: [{ user_id: "fresh" }] };
     });
-    await useSpacesStore.getState().loadNodes("s1");
     await useSpacesStore.getState().loadMembers("s1");
-    expect(useSpacesStore.getState().nodesBySpace.s1).toEqual([{ id: "fresh" }]);
     expect(useSpacesStore.getState().membersBySpace.s1).toEqual([{ user_id: "fresh" }]);
   });
 
   it("drops a Space the person lost access to and reloads the list", async () => {
-    useSpacesStore.setState({ nodesBySpace: { s1: [] }, membersBySpace: { s1: [] } });
-    api.nodes.mockRejectedValue(new SpaceRequestError("Gone", 404));
+    useSpacesStore.setState({ membersBySpace: { s1: [] } });
     api.members.mockRejectedValue(new SpaceRequestError("Gone", 403));
     api.messages.mockRejectedValue(new SpaceRequestError("Gone", 404));
-    await useSpacesStore.getState().loadNodes("s1");
     await useSpacesStore.getState().loadMembers("s1");
     await useSpacesStore.getState().loadMessages("s1");
-    expect(useSpacesStore.getState().nodesBySpace).not.toHaveProperty("s1");
     expect(useSpacesStore.getState().membersBySpace).not.toHaveProperty("s1");
     expect(api.snapshot).toHaveBeenCalled();
   });
 
-  it("passes on other failures to load files and people", async () => {
-    api.nodes.mockRejectedValue(new Error("nodes down"));
+  it("passes on other failures to load people", async () => {
     api.members.mockRejectedValue(new Error("members down"));
-    await expect(useSpacesStore.getState().loadNodes("s1")).rejects.toThrow("nodes down");
     await expect(useSpacesStore.getState().loadMembers("s1")).rejects.toThrow("members down");
   });
 

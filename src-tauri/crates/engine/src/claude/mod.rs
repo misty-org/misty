@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts. Changed by Misty.
 pub mod answers;
 pub mod args;
 pub mod translate;

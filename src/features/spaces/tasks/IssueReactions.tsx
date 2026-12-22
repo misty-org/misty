@@ -1,4 +1,3 @@
-// T3 Code IssueDetailPanel and PullRequestReactions. MIT © 2026 T3 Tools Inc.
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   CommentReactions,

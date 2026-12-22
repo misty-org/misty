@@ -1,6 +1,3 @@
-// Port of Orca 298e0587, editor/markdown-source-tools/monaco/
-// monaco-markdown-doc-completions and monaco-markdown-doc-link-decorations.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { syntaxTree } from "@codemirror/language";
 import { EditorState, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";

@@ -1,9 +1,3 @@
-//! The panels beside a chat that work on a Space's linked project folder: its files and a
-//! terminal. Every path a window names is checked against the folders that
-//! account linked, so a page can reach nothing else through these.
-//!
-//! Modelled on desktop-cc-gui's files and terminal backends (MIT). See NOTICE.
-
 pub mod file_protocol;
 pub mod files;
 pub mod git_ignore;

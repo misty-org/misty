@@ -1,5 +1,4 @@
-// Adapted from T3 Code packages/client-runtime/src/work-log/presentation.ts
-// (3230a8a3, MIT © 2026 T3 Tools Inc.). Filter presentation only.
+// Filter presentation only.
 import { usageLimitNotice } from "@/features/agents/progress/usage_limits";
 import { createContext } from "react";
 import type { ToolCallVisibility } from "@/features/settings/chat_options";

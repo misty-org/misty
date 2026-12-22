@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! Where a window opens: its saved record checked against the screens there are now.
 
 use super::*;

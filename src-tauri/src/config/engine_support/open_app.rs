@@ -1,5 +1,4 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/open_app.rs: only the path helper the engines use.
+// Only the path helper the engines use.
 
 use std::path::PathBuf;
 

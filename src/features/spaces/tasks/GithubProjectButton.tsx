@@ -1,4 +1,3 @@
-// Orca useProjectViewTable and useProjectRowMutations with per-window data.
 // No link or private project content is persisted or posted to the Space.
 import { useLayoutEffect, useRef, useState } from "react";
 import {

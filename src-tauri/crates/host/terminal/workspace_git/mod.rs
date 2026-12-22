@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/workspace/git/mod.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module, and the worktree discovery the host's Git requests read is visible to it. See NOTICE.
-
 mod config;
 #[cfg(test)]
 mod config_tests;

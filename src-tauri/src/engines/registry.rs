@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/registry.rs.
 //! How long an engine's live session waits idle before it closes, and how an engine's process
 //! group is ended.
 

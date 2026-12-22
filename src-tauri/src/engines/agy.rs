@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/agy.rs.
 //! Antigravity CLI (`agy`) over the Agent Client Protocol: `agy acp`, on the engine layer's ACP
 //! adapter (`engine/src/acp`). Print mode (`agy -p`) can't ask anyone
 //! anything: it refuses every tool that needs approval and its model is told nobody will answer a

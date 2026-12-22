@@ -1,5 +1,3 @@
-// Adapted from T3 Code pendingUserInput.ts and ComposerPendingUserInputPanel.tsx
-// (3230a8a3, MIT © 2026 T3 Tools Inc.).
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Question } from "@/features/agents/turns/turn_item_types";

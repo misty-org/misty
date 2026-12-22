@@ -71,10 +71,6 @@ const header = (value: string | undefined) => encodeURIComponent(value ?? "");
 
 const open = (artifact: unknown) => native<Artifact>("project_artifact_open", { artifact });
 
-export function newArtifactId(): string {
-  return `art_${crypto.randomUUID()}`;
-}
-
 export function mimeOfName(name: string): string {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
   return mimeByExtension[extension] ?? "application/octet-stream";

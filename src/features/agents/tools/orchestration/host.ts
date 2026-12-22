@@ -1,5 +1,4 @@
-// Adapted from Orca's coordinator-run-store, mutation-receipts and worker dispatch
-// (MIT, Lovecast Inc.). Misty binds to the local conversation instead of an Electron pane.
+// Misty binds to the local conversation instead of an Electron pane.
 import { itemsOfEvents } from "@/features/agents/turns/turn_items_store";
 import { turnView } from "@/features/agents/turns/turn_view";
 import { localDocuments } from "@/features/agents/conversations/state/local_chats";
@@ -302,7 +301,7 @@ function reservation(state: Ledger, record: Receipt) {
   return { run, dispatch, task };
 }
 
-// Other windows share the encrypted ledger, so a renderer event alone cannot
+// Other windows share the ledger, so a renderer event alone cannot
 // wake every reader. Release the document between attempts and recheck scope
 // on every wake. Cancellation never consumes the next batch.
 function waitForMail(ms: number, signal: AbortSignal) {

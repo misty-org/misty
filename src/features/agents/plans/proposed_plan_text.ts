@@ -1,4 +1,3 @@
-// Adapted from T3 Code, packages/shared/src/proposedPlanText.ts at 3230a8a3. MIT © 2026 T3 Tools Inc.
 import type { Nodes, PhrasingContent } from "mdast";
 import remarkParse from "remark-parse";
 import { unified } from "unified";

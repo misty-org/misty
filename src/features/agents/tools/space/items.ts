@@ -3,7 +3,7 @@ import { readRoute, refuse, rewordRefusal, segment, spacePath, writeRoute } from
 import { onlyFields, text } from "./args";
 import { namedSpace, type SpaceRow } from "./routing";
 
-const DELETE_KINDS = ["thread", "shared_file"] as const;
+const DELETE_KINDS = ["thread"] as const;
 const RENAME_KINDS = ["thread"] as const;
 
 const threadPath = (space: SpaceRow, id: string) =>
@@ -23,31 +23,14 @@ interface Doomed {
   remove: () => Promise<unknown>;
 }
 
-async function findDoomed(
-  request: LocalToolRequest,
-  kind: string,
-  id: string,
-): Promise<Doomed | undefined> {
+async function findDoomed(request: LocalToolRequest, id: string): Promise<Doomed | undefined> {
   const space = await namedSpace(request);
-  if (kind === "thread") {
-    const title = await threadTitle(request, space, id);
-    if (title === undefined) return undefined;
-    return {
-      spaceId: space.id,
-      title,
-      remove: () => writeRoute(request, threadPath(space, id), "DELETE"),
-    };
-  }
-  const { nodes } = await readRoute<{ nodes: { id: string; display_name: string }[] }>(
-    request,
-    spacePath(space.id, "/nodes"),
-  );
-  const node = nodes.find((candidate) => candidate.id === id);
-  if (!node) return undefined;
+  const title = await threadTitle(request, space, id);
+  if (title === undefined) return undefined;
   return {
     spaceId: space.id,
-    title: node.display_name,
-    remove: () => writeRoute(request, spacePath(space.id, `/nodes/${segment(id)}`), "DELETE"),
+    title,
+    remove: () => writeRoute(request, threadPath(space, id), "DELETE"),
   };
 }
 
@@ -57,7 +40,7 @@ const deleteItem: LocalToolHandler = async (request) => {
   const id = text(request.input, "id", { required: true, min: 1, max: 200 }).trim();
   const missing = `no ${kind} ${id} that you can delete`;
   const doomed = await rewordRefusal(
-    () => findDoomed(request, kind, id),
+    () => findDoomed(request, id),
     (refused) => (refused.status === 403 || refused.status === 404 ? missing : undefined),
   );
   if (!doomed) throw refuse(missing);

@@ -1,5 +1,3 @@
-// Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar),
-// clients/brain/gate/src/rules.rs, deny.rs, and clients/core/src/safety.rs.
 //! Buddy safety gate, four-mode execution policy (`Background`, `Drive`, `DryRun`, `Guide`),
 //! double-Escape kill switch, and human-takeover input arbiter.
 

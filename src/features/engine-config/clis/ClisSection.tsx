@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { BookOpen, LogOut, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";

@@ -134,7 +134,7 @@ test(
       [
         ...manifest.bundles.x86_64.files.map((f: { destination: string }) => f.destination),
         ...manifest.notices.map((f: { destination: string }) => f.destination),
-        "conpty/herdr-conpty.json",
+        "conpty/misty-conpty.json",
       ].sort(),
     );
     assert.ok(Object.keys(map).every((path) => existsSync(path)));

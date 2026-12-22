@@ -1,6 +1,3 @@
-// Adapted from T3 Code composerShortcuts.ts and ChatComposer.tsx (3230a8a3).
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
-
 type Control = {
   open(): void;
   openEffort?(): boolean;

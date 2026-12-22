@@ -1,6 +1,4 @@
-// T3 Code DiffPanel.openDiffFilePrimaryAction and Orca combined-diff
-// use-combined-diff-section-actions.openSection, adapted to Misty's native
-// recorded-turn lookup. A display label or a patch header is never a grant.
+// A display label or a patch header is never a grant.
 import type { TurnReviewFile, TurnWorkingFileResolver } from "@misty/ui";
 import {
   chatActivityAPI,

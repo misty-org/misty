@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! The computer tools as an engine sees them through Misty's MCP server (`engines/mcp.rs`), and
 //! how one call runs: through the run's gate first (`tool_policy.rs`, under Misty's own names such
 //! as `computer.left_click`), then the driver, with Escape watched. The action vocabulary follows

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { createContext, useContext } from "react";
 import { create, useStore } from "zustand";
 import { errorText } from "@/features/agents/context-panel/project_api";

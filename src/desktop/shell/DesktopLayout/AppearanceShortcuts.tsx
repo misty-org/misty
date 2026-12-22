@@ -1,5 +1,3 @@
-// T3 Code commandPaletteCommands.ts and CommandPaletteThemeItems.tsx at 3230a8a3.
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 import { DesktopColorEditor } from "@/features/app-windows";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useRef, useState } from "react";

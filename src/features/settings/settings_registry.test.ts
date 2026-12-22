@@ -34,12 +34,6 @@ describe("settings routing", () => {
     for (const keyword of ["source control", "conventional commits", "review guides", "squash"])
       expect(searchSettings(keyword).some((item) => item.page === "source-control")).toBe(true);
   });
-  it("routes snooze and auto-settle searches to Threads", () => {
-    expect(settingsAreaEntry("threads")?.id).toBe("threads");
-    for (const keyword of ["snooze", "auto settle", "presets", "working shelf", "group by label"])
-      expect(searchSettings(keyword).some((item) => item.page === "threads")).toBe(true);
-  });
-
   it("opens the local Device hub from Devices and simulator search", () => {
     expect(settingsAreaEntry("devices")?.id).toBe("device-hub");
     for (const keyword of ["simulator", "emulator", "adb", "xcode"])

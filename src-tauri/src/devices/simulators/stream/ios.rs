@@ -1,8 +1,7 @@
-// Orca's iOS backend and use-emulator-frame-stream.ts deliver one JPEG per
-// frame. When serve-sim is available, Misty streams its MJPEG feed directly
-// with no 2-minute cutoff; otherwise Misty asks CoreSimulator directly and
-// writes each frame into a private temporary directory removed on drop, since
-// `simctl io screenshot` treats `-` as a literal filename on macOS/Xcode.
+// When serve-sim is available, Misty streams its MJPEG feed directly with no 2-minute cutoff;
+// otherwise Misty asks CoreSimulator directly and writes each frame into a private temporary
+// directory removed on drop, since `simctl io screenshot` treats `-` as a literal filename on
+// macOS/Xcode.
 use super::Requests;
 use crate::devices::simulators::{controls, serve_sim};
 #[cfg(target_os = "macos")]

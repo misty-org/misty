@@ -1,5 +1,3 @@
-// Adapted from Orca task-page/SourceBar, RepositoryScope and ListChrome.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { type ReactNode, useEffect, useState } from "react";
 import { CircleDot, Plus, RefreshCw } from "lucide-react";
 import {

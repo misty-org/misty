@@ -1,6 +1,3 @@
-// Adapted from Orca editor/commands/editor-navigation-shortcuts and
-// editor/commands/editor-shortcuts for the CodeMirror surface.
-// MIT, Copyright (c) 2026 Lovecast Inc.
 import type { Extension } from "@codemirror/state";
 import type { EditorSymbols } from "./symbols/symbol_query";
 import { useEffect, useRef } from "react";

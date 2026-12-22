@@ -1,5 +1,3 @@
-//! Adapted from Orca's pr-reviewers.ts and merge-request-review-mutations.ts.
-//! MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
 use super::*;
 mod teams;
 // Even tests that invoke both Tauri handlers must never run an installed CLI.

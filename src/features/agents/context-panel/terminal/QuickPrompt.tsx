@@ -1,5 +1,3 @@
-// Orca's Insert action, guarded for one newly created private shell.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE. Revision 298e0587.
 import { useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { TerminalQuickPrompt, notify } from "@misty/ui";

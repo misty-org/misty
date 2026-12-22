@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 interface InputQueueOptions {
   write: (data: string) => Promise<void>;
   reopen: () => Promise<void>;

@@ -1,5 +1,3 @@
-// Adapted from T3 Code's AboutSettingsPanel and OpenSourceLicenses (3230a8a3).
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Button, OpenSourceLicenses, Text, type ThirdPartyLicenseManifest } from "@misty/ui";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";

@@ -1,6 +1,5 @@
-//! T3 3230a8a3 gitHubPullRequestJson.ts permits stack summaries with
-//! head.ref but no SHA, draft status or title. Only a read of the same
-//! GitHub PR can supply these fields for Misty's pinned, writable snapshot.
+//! Only a read of the same GitHub PR can supply these fields for Misty's pinned, writable
+//! snapshot.
 use super::*;
 use std::collections::HashSet;
 

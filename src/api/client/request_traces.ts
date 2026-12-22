@@ -90,17 +90,13 @@ function operationFor(path: string, spaceId: string | null) {
     if (!spaceId || parts[2] !== encodeURIComponent(spaceId)) return;
     switch (parts[3]) {
       case "conversations":
-        return parts[5] === "agent-threads" ? "Agent threads" : "Conversations";
-      case "agent-threads":
-        return "Agent threads";
+        return "Conversations";
       case "tasks":
         return "Tasks";
       case "projects":
         return "Projects";
       case "artifacts":
         return "Artifacts";
-      case "nodes":
-        return "Library";
       case "members":
         return "Members";
       case "roles":
@@ -108,19 +104,6 @@ function operationFor(path: string, spaceId: string | null) {
       default:
         return "Space";
     }
-  }
-  if (spaceId !== null) return;
-  switch (parts[1]) {
-    case "agents":
-      return "Agents";
-    case "devices":
-      return "Devices";
-    case "apps":
-      return "Apps";
-    case "notifications":
-      return "Notifications";
-    default:
-      return;
   }
 }
 

@@ -1,5 +1,4 @@
-// Adapted from Orca terminal-quick-commands.ts and run-quick-command-in-new-tab.ts,
-// 298e0587 (MIT © 2026 Lovecast Inc.). No agent route or shell execution.
+// No agent route or shell execution.
 import { createContext } from "react";
 import { quickCommandIssue, type TerminalQuickCommand as Entry } from "@misty/ui";
 import {

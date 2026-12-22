@@ -1,5 +1,4 @@
-// T3 Code packages/shared/src/speech.ts and SpeechLanguageSelect.tsx at 3230a8a3,
-// MIT © 2026 T3 Tools Inc. Offer only capabilities provided by Misty's local host.
+// Offer only capabilities provided by Misty's local host.
 import { Channel } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { languages, speechModelDownloadPercent } from "@/shared/lib/speech";

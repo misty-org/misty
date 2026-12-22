@@ -25,8 +25,6 @@ describe("the phone's places", () => {
 
   it.each([
     ["hub", "tasks"],
-    ["core", "ai"],
-    ["orchestrator", "ai"],
     ["agents", "agents"],
   ])("opens %s on the new destination", (path, section) => {
     expect(routeToMobilePlace("/spaces/s1/" + path)).toMatchObject({

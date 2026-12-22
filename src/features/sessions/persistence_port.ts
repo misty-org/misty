@@ -1,26 +1,22 @@
 import { createPort } from "@/shared/lib/seams";
 import type { BotRecord } from "./bot_identity";
-import type { AgentSession, RuntimeBinding, UnifiedSessionStatus } from "./types";
+import type { AgentSession, UnifiedSessionStatus } from "./types";
 
 export interface SessionsPersistence {
   list(account: string): Promise<AgentSession[]>;
-  upsert(account: string, commandId: string, session: AgentSession): Promise<void>;
-  bindRuntime(account: string, commandId: string, binding: RuntimeBinding): Promise<void>;
+  upsert(account: string, session: AgentSession): Promise<void>;
   updateStatus(
     account: string,
-    commandId: string,
     sessionId: string,
     status: UnifiedSessionStatus,
     statusDetail: string,
   ): Promise<void>;
   switchDevice(
     account: string,
-    commandId: string,
     sessionId: string,
     targetDeviceId: string,
     expectedEpoch: number,
   ): Promise<void>;
-  archive(account: string, commandId: string, sessionId: string): Promise<void>;
 }
 
 export interface BotsPersistence {

@@ -3,7 +3,6 @@ import { DropdownMenu, DropdownMenuContent, MenuItem, MenuTrigger } from "@misty
 import { canMoveQueued, queuedDeadline } from "./queued_deadline";
 import type { OpenedQueueEntry } from "./queued_deadline";
 
-// Adapted from T3 Code queuedRunMoves and QueuedRunsControl (3230a8a3, MIT).
 export function QueueOrderMenu({
   entries,
   index,

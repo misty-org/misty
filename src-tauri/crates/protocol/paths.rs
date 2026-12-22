@@ -1,7 +1,3 @@
-// Parts copied from Herdr (https://github.com/herdrdev/herdr, src/session.rs, commit fc0f99a5): `validate_name`,
-// licensed under the Apache License, Version 2.0. Changed by Misty: the session folders, names and socket paths
-// are Misty's host's. See NOTICE.
-
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};

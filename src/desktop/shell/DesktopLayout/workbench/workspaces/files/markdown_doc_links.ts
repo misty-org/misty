@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587, src/renderer/src/components/editor/markdown/documents/markdown-doc-links.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { composeQuickOpenText } from "@/shared/lib/composed_path_search";
 
 // Keep only the local title and checkout-relative path. No absolute pathname

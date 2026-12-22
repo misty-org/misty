@@ -28,7 +28,7 @@ const session = {
 };
 let observer: ReturnType<typeof followRequestTraces>;
 const path =
-  "/spaces/space-private/conversations/channel-private/agent-threads/thread-private/messages?query=private";
+  "/spaces/space-private/conversations/channel-private/messages?query=private";
 const start = () => beginRequestTrace(path, "GET", newClientRequestID());
 beforeEach(() => {
   Object.assign(context, {
@@ -70,7 +70,7 @@ it("records one safe span for a deduplicated real API call with its actual gener
   const rows = requestTraceSnapshot();
   expect(rows).toEqual([
     {
-      name: "GET Agent threads",
+      name: "GET Conversations",
       durationMs: expect.any(Number),
       endedAt: expect.any(Number),
       outcome: 200,

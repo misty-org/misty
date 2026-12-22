@@ -1,6 +1,5 @@
-// Orca's branch picker on the same linked checkout and write guard as
-// workspace files and T3 Git. No arbitrary revision expressions, refspecs,
-// force switches, remote fetches or worktree paths cross the IPC boundary.
+// No arbitrary revision expressions, refspecs, force switches, remote fetches or worktree paths
+// cross the IPC boundary.
 use super::{forge::run_cli, write_guard::CheckoutWrite};
 use serde::{Deserialize, Serialize};
 use std::path::Path;

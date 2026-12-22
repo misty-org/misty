@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587 remap-open-editor-tabs-for-path-change,
-// open-editor-move-owner and editor-path-move-inflight. MIT © 2026 Lovecast Inc.
 import type { EditorOwner } from "./workspace_drafts";
 import type { EditorTabs, EditorTarget } from "./editor_tabs";
 

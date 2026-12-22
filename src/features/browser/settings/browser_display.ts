@@ -1,6 +1,3 @@
-// Presets from T3 packages/shared/src/previewViewport.ts and packages/contracts/
-// src/preview.ts (T3 Tools Inc., see NOTICE). Zoom steps also match Orca's
-// shared/browser/site-settings/browser-page-zoom.ts (Lovecast Inc., MIT).
 import { numberSetting, stringSetting } from "@/features/settings/settings_values";
 import type { BrowserBounds, BrowserTheme } from "@/features/app-windows";
 

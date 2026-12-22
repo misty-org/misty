@@ -1,8 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/server/handoff.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: only the transport is kept (the import
-// socket, its line protocol and passing descriptors in batches); the manifest and the steps are Misty's own
-// (crates/host/handoff_flow.rs). See NOTICE.
-
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::net::{UnixListener, UnixStream};

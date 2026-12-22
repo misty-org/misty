@@ -24,7 +24,6 @@ interface SessionRegistryState {
       lastActivityAt?: number;
     },
   ) => AgentSession;
-  bindRuntime: (sessionId: string, binding: RuntimeBinding) => void;
   updateStatus: (sessionId: string, status: UnifiedSessionStatus, statusDetail?: string) => void;
   switchSessionDevice: (sessionId: string, targetDeviceId: string, targetDeviceName?: string) => boolean;
   reconcileLiveTerminals: (
@@ -36,10 +35,6 @@ interface SessionRegistryState {
   archiveSession: (sessionId: string) => void;
   listAgentSessions: (filter?: { workspaceId?: string; includeArchived?: boolean }) => AgentSession[];
   findByRuntimeId: (runtimeId: string) => AgentSession | undefined;
-}
-
-function makeCommandId(prefix: string): string {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function createLogicalSessionId(): string {
@@ -97,27 +92,9 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     }));
     const persistence = sessionsPersistencePort.maybe();
     if (persistence && next.account) {
-      void persistence.upsert(next.account, makeCommandId("sess_upsert"), next).catch(() => {});
+      void persistence.upsert(next.account, next).catch(() => {});
     }
     return next;
-  },
-
-  bindRuntime(sessionId, binding) {
-    const existing = get().sessionsById[sessionId];
-    if (!existing) return;
-    const filtered = existing.bindings.filter((b) => b.bindingId !== binding.bindingId);
-    const next: AgentSession = {
-      ...existing,
-      bindings: [...filtered, binding],
-      lastActivityAt: Date.now(),
-    };
-    set((state) => ({
-      sessionsById: { ...state.sessionsById, [sessionId]: next },
-    }));
-    const persistence = sessionsPersistencePort.maybe();
-    if (persistence && existing.account) {
-      void persistence.bindRuntime(existing.account, makeCommandId("sess_bind"), binding).catch(() => {});
-    }
   },
 
   updateStatus(sessionId, status, statusDetail) {
@@ -138,7 +115,7 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     const persistence = sessionsPersistencePort.maybe();
     if (persistence && existing.account) {
       void persistence
-        .updateStatus(existing.account, makeCommandId("sess_status"), sessionId, classified, detail)
+        .updateStatus(existing.account, sessionId, classified, detail)
         .catch(() => {});
     }
   },
@@ -163,7 +140,6 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
       void persistence
         .switchDevice(
           existing.account,
-          makeCommandId("sess_switch"),
           sessionId,
           targetDeviceId,
           existing.ownerLeaseEpoch,
@@ -257,10 +233,6 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
         [sessionId]: { ...existing, archived: true, lastActivityAt: Date.now() },
       },
     }));
-    const persistence = sessionsPersistencePort.maybe();
-    if (persistence && existing.account) {
-      void persistence.archive(existing.account, makeCommandId("sess_archive"), sessionId).catch(() => {});
-    }
   },
 
   listAgentSessions(filter) {

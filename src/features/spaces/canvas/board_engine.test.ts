@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
   addShape,
+  alignMoves,
   createBoard,
   getBoardMap,
   readShapes,
+  resolveArrow,
   updateShape,
-} from "@canvas-engine/board/model";
-import { resolveArrow } from "@canvas-engine/board/connectors";
-import { alignMoves } from "@canvas-engine/board/ops";
+} from "@misty/ui/canvas/engine";
 
 describe("the canvas engine's boards", () => {
   it("keep shapes and bound arrows in a Yjs document that two people converge on", () => {

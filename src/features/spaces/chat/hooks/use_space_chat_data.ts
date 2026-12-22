@@ -4,14 +4,12 @@ import type {
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
-  SpaceNode,
 } from "@/features/spaces/api/dto/entities";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 const emptyMessages: SpaceMessage[] = [];
 const emptyMembers: SpaceMember[] = [];
-const emptyNodes: SpaceNode[] = [];
 
 export function useSpaceChatStore() {
   return useSpacesStore(
@@ -21,7 +19,6 @@ export function useSpaceChatStore() {
       messageErrorsBySpace: state.messageErrorsBySpace,
       messageHistoryBySpace: state.messageHistoryBySpace,
       membersBySpace: state.membersBySpace,
-      nodesBySpace: state.nodesBySpace,
       loading: state.loading,
       sending: state.sending,
       referenceOnly: state.referenceOnly,
@@ -32,7 +29,6 @@ export function useSpaceChatStore() {
       markRead: state.markRead,
       loadMessages: state.loadMessages,
       loadOlderMessages: state.loadOlderMessages,
-      openNode: state.openNode,
       clearSpacesError: state.clearError,
     })),
   );
@@ -71,11 +67,6 @@ export function useSpaceChatScope(options: {
       ),
     [activeConversation],
   );
-  const nodes = useMemo(
-    () => (store.nodesBySpace[spaceId] ?? emptyNodes).filter((node) => node.kind === "link"),
-    [store.nodesBySpace, spaceId],
-  );
-
   const members = useMemo(
     () =>
       conversationId
@@ -88,7 +79,6 @@ export function useSpaceChatScope(options: {
     allMembers,
     defaultMessages,
     activeConversation,
-    nodes,
     members,
     blocked,
     messages: conversationId ? conversationMessages : defaultMessages,

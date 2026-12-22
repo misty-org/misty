@@ -1,10 +1,6 @@
-// The terminal panel: the person's own shells in a linked folder, one real pseudo-terminal per tab, kept
-// by Misty's agents host (`host::terminals`) so a shell outlives Misty's window and Misty itself.
-// This side checks the window and the folder, sends the folders lent to the chat's agent, and passes
-// each shell's output to the window showing it, batched as desktop-cc-gui did.
-//
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): terminal.rs and the
-// output batching of event_sink.rs. See NOTICE.
+// The terminal panel: the person's own shells in a linked folder, one real pseudo-terminal per
+// tab, kept by Misty's agents host (`host::terminals`) so a shell outlives Misty's window and
+// Misty itself.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

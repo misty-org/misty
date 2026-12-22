@@ -21,7 +21,6 @@ const apiMocks = vi.hoisted(() => ({
   snapshot: vi.fn(),
   members: vi.fn(),
   messages: vi.fn(),
-  nodes: vi.fn(),
   chatAgents: vi.fn(),
 }));
 
@@ -54,7 +53,6 @@ vi.mock("@/features/spaces/api/api", () => ({
     snapshot: apiMocks.snapshot,
     members: apiMocks.members,
     messages: apiMocks.messages,
-    nodes: apiMocks.nodes,
     chatAgents: apiMocks.chatAgents,
   },
 }));
@@ -97,7 +95,6 @@ describe("Space loading access boundary", () => {
     apiMocks.snapshot.mockReset();
     apiMocks.members.mockReset();
     apiMocks.messages.mockReset();
-    apiMocks.nodes.mockReset();
   });
 
   afterEach(() => resetSpacesAccountState());
@@ -134,19 +131,16 @@ describe("Space loading access boundary", () => {
     useSpacesStore.setState({
       membersBySpace: { revoked: [member] },
       messagesBySpace: { revoked: [messageFixture({ space_id: "revoked" })] },
-      nodesBySpace: { revoked: [] },
     });
 
     await useSpacesStore.getState().loadSpace("revoked");
 
     expect(apiMocks.members).not.toHaveBeenCalled();
     expect(apiMocks.messages).not.toHaveBeenCalled();
-    expect(apiMocks.nodes).not.toHaveBeenCalled();
     expect(useSpacesStore.getState()).toMatchObject({
       snapshotReady: true,
       membersBySpace: {},
       messagesBySpace: {},
-      nodesBySpace: {},
     });
   });
 
@@ -158,13 +152,11 @@ describe("Space loading access boundary", () => {
     });
     apiMocks.members.mockResolvedValue({ members: [member] });
     apiMocks.messages.mockRejectedValue(new SpaceRequestError("Chat is not installed", 403));
-    apiMocks.nodes.mockRejectedValue(new SpaceRequestError("Chat is not installed", 403));
 
     await useSpacesStore.getState().loadSpace("space");
 
     expect(apiMocks.members).toHaveBeenCalledWith("space", expect.any(Function));
     expect(apiMocks.messages).not.toHaveBeenCalled();
-    expect(apiMocks.nodes).not.toHaveBeenCalled();
     expect(useSpacesStore.getState()).toMatchObject({
       loading: false,
       error: null,
@@ -180,14 +172,12 @@ describe("Space loading access boundary", () => {
 
     expect(apiMocks.members).not.toHaveBeenCalled();
     expect(apiMocks.messages).not.toHaveBeenCalled();
-    expect(apiMocks.nodes).not.toHaveBeenCalled();
     expect(useSpacesStore.getState()).toMatchObject({
       spaces: [],
       snapshotReady: false,
       referenceOnly: true,
       membersBySpace: {},
       messagesBySpace: {},
-      nodesBySpace: {},
     });
   });
 

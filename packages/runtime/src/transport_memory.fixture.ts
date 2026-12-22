@@ -1,5 +1,5 @@
 import type { RoomOpened } from "./protocol.js";
-import type { OpenRequest, RequestTransport, Transport } from "./transport.js";
+import type { OpenRequest, Transport } from "./transport.js";
 
 export interface MemoryPeer {
   readonly request: OpenRequest;
@@ -13,15 +13,10 @@ export interface MemoryPeer {
   onClose(listener: () => void): () => void;
 }
 
-export interface MemoryTransportOptions {
-  request?: RequestTransport;
-}
-
 const later = (run: () => void) => queueMicrotask(run);
 
-export function memoryTransport(accept: (peer: MemoryPeer) => void, options: MemoryTransportOptions = {}): Transport {
+export function memoryTransport(accept: (peer: MemoryPeer) => void): Transport {
   return {
-    ...(options.request ? { request: options.request } : {}),
     open(request, events) {
       let serverClosed = false;
       let clientLeft = false;

@@ -1,6 +1,4 @@
-//! Adapted from Orca's file-stat-signature, windows-entry-name and
-//! destination-serialized-local-rename (MIT, Lovecast Inc.). One renderer
-//! request can mutate only reviewed entries below a linked checkout.
+//! One renderer request can mutate only reviewed entries below a linked checkout.
 mod duplicate;
 mod move_batch;
 mod move_entry;
@@ -89,8 +87,8 @@ pub enum MutationResult {
     },
 }
 
-// Orca compares device, inode, length and full precision mtime and ctime.
-// Keep those integers in Rust. Tie the revision to the reviewed entry path.
+// Compare device, inode, length and full precision mtime and ctime. Keep those integers in Rust.
+// Tie the revision to the reviewed entry path.
 pub(super) fn revision(path: &Path, m: &Metadata) -> Option<String> {
     if !(m.is_file() || m.is_dir()) {
         return None;

@@ -1,4 +1,4 @@
-// Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) spoken replies feature.
+// Spoken replies feature.
 //! Spoken replies entrypoint — delegates to `tts.rs` for cross-platform streaming sentence TTS
 //! (local-first Kokoro/Piper/OS native + optional BYO OpenAI/ElevenLabs/Gemini), live captions,
 //! and instant barge-in interruption.

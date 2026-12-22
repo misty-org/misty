@@ -1,5 +1,3 @@
-// Orca src/main/github/client/create/add-pr-review-comment.ts adapted to the
-// verified Misty checkout. Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 use super::{write_file, Page, Target, CHANGED};
 use crate::repository::{forge::augmented_cli_path, threads::github_slug};
 use serde::Deserialize;
@@ -71,8 +69,8 @@ fn post(root: &Path, target: &Target, page: &Page, comment: &Comment) -> Result<
     let input = payload(target, page, comment)?;
     let slug = github_slug(target)?;
     let endpoint = format!("repos/{slug}/pulls/{}/comments", target.number);
-    // Use stdin as in Orca. Neither the body nor the file path belongs in a
-    // process listing, and @, braces and command-like strings stay literal.
+    // Use stdin. Neither the body nor the file path belongs in a process listing, and @, braces
+    // and command-like strings stay literal.
     let mut child = Command::new("gh")
         .args([
             "api",

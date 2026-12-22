@@ -1,7 +1,6 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/paths.rs: where the engine layer keeps its own files. In Misty that is a folder
-// inside Misty's data root (`~/.misty/shared/engines`), set once at startup; structured data lives in
-// misty.db instead of ccgui's own database file.
+// Where the engine layer keeps its own files. In Misty that is a folder inside Misty's data root
+// (`~/.misty/shared/engines`), set once at startup; structured data lives in misty.db instead of
+// a separate database.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;

@@ -1,7 +1,5 @@
 // Use the real UI stylesheet and components without opening a desktop window or touching any user data.
 import assert from "node:assert/strict";
-import { checkGuestLinks } from "./check_guest_links.mjs";
-import { checkWorkflows } from "./check_workflows.mjs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -36,12 +34,6 @@ for (const engine of [webkit, chromium]) {
     const browser = await engine.launch();
     try {
       for (const width of [330, 620, 1100]) {
-        await t.test("review, copy and revoke a guest link at " + width, () =>
-          checkGuestLinks(browser, width, css, script),
-        );
-        await t.test("review a workflow and open its private thread at " + width, () =>
-          checkWorkflows(browser, width, css, script),
-        );
         await t.test("inspect usage chart and price editor at " + width, async () => {
           const page = await browser.newPage({
             reducedMotion: "reduce",

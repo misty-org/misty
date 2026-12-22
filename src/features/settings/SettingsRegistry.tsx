@@ -3,13 +3,11 @@ import {
   Bell,
   Cpu,
   FileDiff,
-  FlaskConical,
   FolderGit2,
   GitBranch,
   GitFork,
   Keyboard,
   KeyRound,
-  ListTree,
   MessagesSquare,
   Mic,
   Network,
@@ -42,8 +40,6 @@ type SettingsArea =
   | "worktrees"
   | "chat"
   | "snap-shot"
-  | "labs"
-  | "threads"
   | "voice"
   | "shortcuts"
   | "engines"
@@ -71,7 +67,6 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   diffs: { label: "Diffs", icon: FileDiff, group: "Workspace" },
   worktrees: { label: "Worktrees", icon: GitFork, group: "Workspace" },
   chat: { label: "Chat", icon: MessagesSquare, group: "Workspace" },
-  threads: { label: "Threads", icon: ListTree, group: "Workspace" },
   agents: { label: "Agents", icon: spaceIcons.agents, group: "Automation" },
   engines: { label: "Engines", icon: Cpu, group: "Automation" },
   integrations: { label: "Apps", icon: Plug, group: "Automation" },
@@ -82,7 +77,6 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   access: { label: "Access", icon: KeyRound, group: "Account" },
   maintenance: { label: "Maintenance", icon: Wrench, group: "System" },
   diagnostics: { label: "Diagnostics", icon: Activity, group: "System" },
-  labs: { label: "Labs", icon: FlaskConical, group: "System" },
 };
 
 export const settingsAreaOrder: readonly SettingsArea[] = [
@@ -97,7 +91,6 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "diffs",
   "worktrees",
   "chat",
-  "threads",
   "agents",
   "engines",
   "integrations",
@@ -108,7 +101,6 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "access",
   "maintenance",
   "diagnostics",
-  "labs",
 ];
 
 interface SettingsBlock {
@@ -159,15 +151,13 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("notifications", "notifications", undefined),
   section("appearance", "appearance", "Theme"),
   section("appearance", "display", "Display", { also: ["accessibility"] }),
-  section("appearance", "editor", "Editor & composer"),
+  section("appearance", "editor", "Editor"),
   section("git", "source-control", "Source control"),
   section("projects", "projects", undefined, resource),
   section("diffs", "diffs", undefined),
   section("worktrees", "worktrees", undefined),
   section("chat", "chat", undefined),
   section("snap-shot", "snap-shot", undefined),
-  section("labs", "labs", undefined, { also: ["beta"] }),
-  section("threads", "threads", undefined),
   section("voice", "voice-audio", "Audio"),
   section("voice", "voice-transcription", "Transcription"),
   section("voice", "voice-video", "Video"),

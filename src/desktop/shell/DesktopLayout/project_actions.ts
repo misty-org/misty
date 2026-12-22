@@ -1,6 +1,5 @@
-// T3 ProjectScript and T3ProjectFileScript (3230a8a3, MIT © 2026 T3 Tools Inc.).
-// Persist only the copyable fields. The checkout cannot enable an execution
-// hook, a preview URL, or a shortcut by putting it in t3.json.
+// Persist only the copyable fields. The checkout cannot enable an execution hook, a preview URL, or
+// a shortcut by putting it in t3.json.
 import { mutateState, readDeviceState } from "@/features/settings";
 import { readWorkspaceVersion } from "./workbench/workspaces/files/workspace_files";
 

@@ -137,7 +137,7 @@ export function SpaceSectionView(props: {
       }
     >
       <ToolSuspense label="Loading page" what="the page">
-        {section === "agents" || section === "hub" || section === "ai" ? (
+        {section === "agents" || section === "hub" ? (
           <Navigate to="/work" replace />
         ) : section === "tasks" ? (
           <Tasks spaceId={spaceId} space={space} initialSearch={props.taskSearch} />

@@ -1,5 +1,4 @@
-//! Adapted from Orca github/issues/issue-update and github-issue-mutation-handlers
-//! (MIT © 2026 Lovecast Inc.). Single-item deltas, never a replacement list.
+//! Single-item deltas, never a replacement list.
 pub(crate) mod details;
 pub(crate) mod reactions;
 pub(crate) mod gitlab;

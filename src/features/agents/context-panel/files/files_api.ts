@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { invoke } from "@/native/invoke";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
 import { agentAccountId } from "@/features/agents/personal/agent_account";

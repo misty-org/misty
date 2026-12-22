@@ -1,7 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/noninteractive_process.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's
-// herdr module, and every `git` it starts runs with hooks, fsmonitor and the system config turned off. See NOTICE.
-
 use std::{ffi::OsStr, process::Command};
 
 #[cfg(windows)]

@@ -1,5 +1,4 @@
-// Orca 298e0587 components/artifacts/artifact-list-view.ts and artifact-list-search.ts.
-// MIT © 2026 Lovecast Inc. Keep existing Misty project and kind filters.
+// Keep existing Misty project and kind filters.
 import { useEffect, useMemo, useState } from "react";
 import {
   artifactTypeLabel,

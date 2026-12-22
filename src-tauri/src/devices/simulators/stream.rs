@@ -1,6 +1,5 @@
-// Based on Orca's android/{android-stream-controller,scrcpy-stream-session}.ts
-// (MIT © 2026 Lovecast Inc. See NOTICE). The emulator's screenrecord provides
-// Annex B on stdout without installing a server, forwarding ports or writing files.
+// The emulator's screenrecord provides Annex B on stdout without installing a server, forwarding
+// ports or writing files.
 #[cfg(any(target_os = "macos", test))]
 mod ios;
 

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/codex_read_only.rs.
 use super::{BuiltCommand, SendRequest};
 use serde_json::json;
 use std::path::{Path, PathBuf};

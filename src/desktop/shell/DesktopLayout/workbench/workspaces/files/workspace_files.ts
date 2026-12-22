@@ -218,8 +218,7 @@ export async function searchWorkspaceFiles(
     query,
     workspaceOptions: options,
   });
-  // Older desktop hosts return unscoped, absolute T3 search paths. Do not
-  // reinterpret them in another worktree or show their matching lines.
+  // Do not reinterpret them in another worktree or show their matching lines.
   if (
     hits.some(
       (row) =>

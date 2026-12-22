@@ -1,4 +1,3 @@
-// T3 Code 3230a8a3 GuideTour onAsk, adapted to the private Workbench draft.
 // No raw diff, unreviewed prompt or content from a different PR is forwarded.
 import { useLayoutEffect, useRef, useState } from "react";
 import {

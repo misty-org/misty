@@ -1,6 +1,3 @@
-// Adapted from Orca lib/workspace/persistence/workspace-session-browser-tabs.ts
-// and store/slices/browser/hydration/browser-hydration-state.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc.
 import { useCallback, useReducer, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkspaceEntry } from "@misty/ui";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
@@ -133,8 +130,7 @@ export function usePreviewHistory(
     };
   }, [owner, account, scope, workspaceId, viewId, root]);
   const key = storage?.owner === owner && storage.account === account ? storage.key : undefined;
-  // As in Orca's workspace-session-staged-browser-tabs, an optimistic
-  // open is not restorable until the native host accepts the page.
+  // An optimistic open is not restorable until the native host accepts the page.
   const accepted = useRef(new WeakSet<Preview>());
   const [revision, changed] = useReducer((v: number) => v + 1, 0);
   const publish = useCallback((page: Preview) => {

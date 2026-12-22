@@ -1,4 +1,3 @@
-// T3 SourceControlRepositoryService.test.ts, adapted to a local-only Git fixture.
 use super::*;
 use git2::{RepositoryInitOptions, Signature};
 use std::path::PathBuf;

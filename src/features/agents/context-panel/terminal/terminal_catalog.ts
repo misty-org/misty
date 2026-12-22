@@ -2,8 +2,8 @@ import type { EngineId } from "@/features/engine-config/channels";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 
-// From Orca's tui-agent-display-names.ts. These are PTY launchers only.
-// Neither the renderer nor a workspace can supply executable names or arguments.
+// These are PTY launchers only. Neither the renderer nor a workspace can supply executable names
+// or arguments.
 const catalog = [
   { id: "claude-agent-teams", name: "Claude Agent Teams (in-process)" },
   { id: "codebuddy", name: "CodeBuddy" },

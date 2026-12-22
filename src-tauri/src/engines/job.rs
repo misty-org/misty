@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/job.rs.
 //! Windows Job Object guard for spawned CLIs.
 //!
 //! The existing cleanup (`taskkill /PID <pid> /T /F`) walks the live process

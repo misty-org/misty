@@ -1,7 +1,5 @@
-//! Orca useFileDuplicate, import-copy-name and bounded-filename-suffix,
-//! 298e0587 (MIT, Copyright (c) 2026 Lovecast Inc.). Keep the search and
-//! exclusive publish together on the host so a stale renderer can't pick
-//! an unrelated destination.
+//! Keep the search and exclusive publish together on the host so a stale renderer can't pick an
+//! unrelated destination.
 use super::{
     failure, part, rename_new,
     review::{self, Snapshot},

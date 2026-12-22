@@ -1,6 +1,3 @@
-// Adapted from Orca 298e0587, editor/markdown/documents/useMarkdownDocuments,
-// markdown-doc-links and markdown-source-tools/monaco/monaco-markdown-doc-completions.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import type { EditorSymbols } from "@/features/agents/project_repository";
 import { isMarkdownFile } from "@/features/agents/project_repository";
 import { notify } from "@misty/ui";

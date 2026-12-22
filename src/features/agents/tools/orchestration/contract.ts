@@ -1,5 +1,4 @@
-// Adapted from Orca src/cli/orchestration and src/main/runtime/orchestration/db/orchestration-records.ts
-// (MIT, Lovecast Inc.). Both MCP help and the desktop parser use this contract.
+// Both MCP help and the desktop parser use this contract.
 import { z } from "zod";
 import {
   branchPattern,
@@ -30,7 +29,6 @@ const create = {
   deps: z.array(id).max(100).optional(),
   parent: id.optional(),
 };
-// Orca worker-worktree-creation.ts distinguishes child and top-level placements.
 export const workerPlacements = ["new-child", "new-top-level"] as const;
 export type WorkerPlacement = (typeof workerPlacements)[number];
 
@@ -66,8 +64,8 @@ const worker = {
   keepOpen: z.boolean().optional(),
 };
 const message = { to: id.describe("Dispatch ID or coordinator"), body: text };
-// Orca db/orchestration-records.ts. Lifecycle messages never settle a Misty
-// process. Only an authenticated invocation result can do that.
+// Lifecycle messages never settle a Misty process. Only an authenticated invocation result can
+// do that.
 const messageType = z.enum([
   "status",
   "dispatch",

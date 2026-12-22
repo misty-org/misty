@@ -23,7 +23,6 @@ vi.mock("@/features/account", () => ({
   useAuth: () => mocks.auth,
 }));
 
-vi.mock("./list/SpaceAgentsBroadcast", () => ({ SpaceAgentsBroadcast: () => null }));
 vi.mock("./list/use_spaces_store", () => ({
   useSpacesStore: Object.assign(
     (selector: (state: typeof mocks.spaces) => unknown) => selector(mocks.spaces),

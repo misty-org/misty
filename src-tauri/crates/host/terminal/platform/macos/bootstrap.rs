@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/macos/bootstrap.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the launch context variable is MISTY_HOST_CONTEXT. See NOTICE.
-
 use std::ffi::{CStr, OsStr};
 use std::io;
 use std::process::Command;

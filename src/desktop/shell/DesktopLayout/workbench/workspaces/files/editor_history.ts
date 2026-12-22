@@ -1,6 +1,3 @@
-// Adapted from Orca files/search/quick-open-file-history, quick-open-recent-candidates
-// and workspace-layout/editor-tabs/saved-editor-tab-restore.
-// MIT, Copyright (c) 2026 Lovecast Inc.
 import {
   movedPath,
   remapOpenEditorTabs,

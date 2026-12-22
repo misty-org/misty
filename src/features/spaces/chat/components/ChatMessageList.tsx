@@ -136,7 +136,6 @@ function useStableRowProps(props: SpaceChatMessagesProps): SpaceChatMessagesProp
         latest.current.onToggleReaction(message, emoji, reacted),
       onBeginEditing: (message: SpaceMessage) => latest.current.onBeginEditing(message),
       onDelete: (message: SpaceMessage) => latest.current.onDelete(message),
-      onOpenNode: (nodeId: string) => latest.current.onOpenNode(nodeId),
       onError: (message: string) => latest.current.onError(message),
       onReload: () => latest.current.onReload(),
       onJumpToMessage: (messageId: string) => latest.current.onJumpToMessage?.(messageId),

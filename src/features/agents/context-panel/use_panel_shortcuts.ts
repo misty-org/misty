@@ -1,5 +1,3 @@
-// T3 Code useRightPanelActions.ts, useChatShortcuts.ts and RightPanelTabs.tsx.
-// Copyright (c) 2026 T3 Tools Inc. MIT, revision 3230a8a3, see NOTICE.
 import type { RefObject } from "react";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { sidePanelShown, sidePanelWidened, useSidePanel } from "./side_panel_store";

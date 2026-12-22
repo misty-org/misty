@@ -1,6 +1,3 @@
-// Adapted from Orca src/renderer/src/lib/editor/navigation/{workspace-symbol-resolver,
-// symbol-references-resolver,direct-import-definition-resolver}.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc.
 import { resolveDirectImport } from "./symbol_exports";
 import { findLocalSymbolImport } from "./symbol_imports";
 import {

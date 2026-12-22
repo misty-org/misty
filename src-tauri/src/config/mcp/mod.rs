@@ -1,23 +1,17 @@
 // The engines' own MCP servers (Settings › Tools › MCP servers): what each CLI's config files
 // declare, and what a live session reported.
 //
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-//
-// Design constraints:
-// - "Enabled in config" and "connected at runtime" are two separate sections, each with its own
-//   source, collection time and failure reason.
-// - Entry ids are generated here; the write commands never take a file path from the window.
-//   Project sources must sit inside a folder linked to a Space (`support::ensure_allowed`).
-// - Enabling and disabling is offered only for sources whose write semantics were verified on the
-//   real CLI: Codex user/project `config.toml` `enabled`, the enabled/disabled lists for Claude's
-//   project `.mcp.json`, and Claude's per-project `disabledMcpServers`. Everything else is shown
-//   read-only with the reason.
-// - Writes to one path are serialized, checked against a version (a content hash) for conflicts,
-//   and replaced atomically. A file that fails to parse is never written or reset.
-// - Lists and details redact URL query credentials, auth headers and environment values.
-// - Misty's own server (`misty`, injected by `engines/mcp.rs`) is never listed as editable and
-//   never written.
+// Design constraints: - "Enabled in config" and "connected at runtime" are two separate sections,
+// each with its own source, collection time and failure reason. - Entry ids are generated here; the
+// write commands never take a file path from the window. Project sources must sit inside a folder
+// linked to a Space (`support::ensure_allowed`). - Enabling and disabling is offered only for
+// sources whose write semantics were verified on the real CLI: Codex user/project `config.toml`
+// `enabled`, the enabled/disabled lists for Claude's project `.mcp.json`, and Claude's per-project
+// `disabledMcpServers`. Everything else is shown read-only with the reason. - Writes to one path are
+// serialized, checked against a version (a content hash) for conflicts, and replaced atomically. A
+// file that fails to parse is never written or reset. - Lists and details redact URL query
+// credentials, auth headers and environment values. - Misty's own server (`misty`, injected by
+// `engines/mcp.rs`) is never listed as editable and never written.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

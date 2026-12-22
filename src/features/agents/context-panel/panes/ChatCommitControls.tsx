@@ -46,7 +46,6 @@ export function ChatCommitControls({
       if (retry) {
         await repositoryForgeAPI.push(repoRoot);
       } else {
-        // Keep T3's staged-first commit behavior for existing chat changes.
         if (signed) {
           await repositoryForgeAPI.commitAndPush(repoRoot, commitMessage, push, undefined, true);
         } else {

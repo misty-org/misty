@@ -1,5 +1,3 @@
-// Adapted from Orca's worktree-jump/tabs/worktree-jump-palette-recent-inclusion,
-// and file-actions/quick-open/use-quick-open-interaction. Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { registerShortcutHandler } from "@/features/shortcuts";
 import type { SearchScope } from "@/shared/lib/scoped_search";
 import { useSearchDialog } from "./search_store";

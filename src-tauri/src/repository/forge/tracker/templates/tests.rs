@@ -1,4 +1,4 @@
-//! Fixtures adapted from T3 GitHubIssueTracker.test.ts. MIT © 2026 T3 Tools Inc.
+//! Fixtures.
 use super::*;
 use crate::browser::app_windows;
 use std::cell::RefCell;

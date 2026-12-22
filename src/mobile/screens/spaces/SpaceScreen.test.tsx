@@ -31,18 +31,12 @@ const mocks = vi.hoisted(() => ({
   inviteByUsername: vi.fn(),
   deleteOrClearConversation: vi.fn(),
   hideConversation: vi.fn(),
-  shareWithSpace: vi.fn(),
 }));
 
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "u-1", username: "alice" } }),
   useUserStore: (pick: (state: { me: { second_factor: boolean } }) => unknown) =>
     pick({ me: { second_factor: false } }),
-}));
-
-vi.mock("@/features/agents", () => ({
-  AgentAvatar: () => <span data-testid="agent-avatar" />,
-  spaceAgentsAPI: { list: vi.fn().mockResolvedValue({ agents: [] }) },
 }));
 
 vi.mock("@/features/voice", () => ({
@@ -93,7 +87,7 @@ vi.mock("@/features/spaces", () => ({
     if (!space) return false;
     if (space.role === "owner") return true;
     return (
-      space.permissions ?? ["space.leave", "channels.create_single", "direct.start"]
+      space.permissions ?? ["space.leave", "direct.start"]
     ).includes(permission as never);
   },
   spaceNavigationName: (space: Space) => space.name,
@@ -105,7 +99,6 @@ vi.mock("@/features/spaces", () => ({
     inviteByUsername: mocks.inviteByUsername,
     deleteOrClearConversation: mocks.deleteOrClearConversation,
     hideConversation: mocks.hideConversation,
-    shareWithSpace: mocks.shareWithSpace,
     pendingInvitations: vi.fn().mockResolvedValue({ invitations: [] }),
     roles: vi.fn().mockResolvedValue([]),
   },
@@ -181,10 +174,6 @@ vi.mock("@/mobile/shell/mobile_navigation", () => ({
   useMobileNavigation: Object.assign((pick: (state: typeof nav) => unknown) => pick(nav), {
     getState: () => nav,
   }),
-}));
-
-vi.mock("@/mobile/shell/space_agents", () => ({
-  useSpaceAgent: () => ({ loaded: true, agent: undefined }),
 }));
 
 const { SpaceScreen } = await import("./SpaceScreen");

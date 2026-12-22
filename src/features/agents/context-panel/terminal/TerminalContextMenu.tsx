@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { Terminal } from "@xterm/xterm";
 import {
   ClipboardPaste,
@@ -40,7 +39,6 @@ const revealLabel = () =>
       ? "Show in Explorer"
       : "Show in file manager";
 
-// Orca terminal-pane/context-menu and create-terminal-pane-menu-layout-actions.
 // Commands are bound to this pane before the popup moves keyboard focus.
 export interface TerminalPaneActions extends ShellIdentityActions {
   split(direction: Direction): void;

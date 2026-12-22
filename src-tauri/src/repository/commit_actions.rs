@@ -1,6 +1,3 @@
-// Ported from Orca src/main/git/worktrees/checkout/commit-actions.ts and
-// src/main/git/source-control/mutations/operation-run-identity.ts. MIT, see NOTICE.
-// Copyright (c) 2026 Lovecast Inc.
 use super::{branches::valid_name, clones::require_git, write_guard::CheckoutWrite};
 use crate::project::{files::workspace_save, workspace_folder};
 use git2::{Oid, Repository, RepositoryState};
@@ -219,8 +216,8 @@ fn invoke(root: &Path, args: &[&str], empty: &mut bool) -> Result<(), String> {
         ])
         .args(args)
         .inspect_failure(|code, stdout, stderr| {
-            // Port Orca's NOTHING_TO_COMMIT check. A failed empty revert can
-            // have no REVERT_HEAD. Never convert other Git errors into success.
+            // Keep the NOTHING_TO_COMMIT check. A failed empty revert can have no REVERT_HEAD.
+            // Never convert other Git errors into success.
             let text = String::from_utf8_lossy(stdout);
             *empty = code == Some(1)
                 && text.lines().chain(stderr.lines()).any(|line| {
@@ -338,7 +335,7 @@ fn execute(
         if !paused.can_continue {
             return Ok(Outcome::Conflict);
         }
-        // Orca's empty-action recovery. Never skip staged work or a different run.
+        // Recover from an empty action. Never skip staged work or a different run.
         if identity::statuses(&after)?.is_empty() {
             recheck()?;
             if state(&after)? != current {

@@ -32,15 +32,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let runtime = MistyRuntime::new();
     #[cfg(desktop)]
-    {
-        let environment = runtime.environment.clone();
-        crate::app::first_draw::after_first_draw(move || {
-            storage::retired_coding_data::remove_once_in_background(&environment);
-            storage::retired_project_git::remove_once_in_background(&environment);
-            storage::retired_files::remove_once_in_background(&environment);
-        });
-    }
-    #[cfg(desktop)]
     runtime.agents.restore_folder_grants();
     crate::engines::commands::allow_linked_folders(&runtime.environment.store());
     #[cfg(desktop)]

@@ -1,5 +1,3 @@
-// Orca src/shared/keybindings/definitions-core-{3,4}.ts, 298e05870a.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { command } from "./factory";
 
 // These chords belong to the focused local Shells pane only. On Linux and
@@ -104,7 +102,6 @@ export const terminalCommands = actions.map(
     }),
 );
 
-// Orca definitions-core-2.ts leaves this manually assignable.
 terminalCommands.push(
   command("tab.openQuickCommandsMenu", "Open Quick Commands", {
     description: "Review a saved command for a new private Shells tab on this computer.",

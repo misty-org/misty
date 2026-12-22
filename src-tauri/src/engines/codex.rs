@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/codex.rs.
 use super::{command_for_binary, BuiltCommand, Engine, SendRequest};
 use serde_json::Value;
 

@@ -1,5 +1,4 @@
-// Orca worker-launch-handler.ts and worker-worktree-creation.ts (298e0587,
-// MIT © 2026 Lovecast Inc.). Never trim selectors or guess a fallback.
+// Never trim selectors or guess a fallback.
 export interface WorkerSelection {
   repo?: string;
   baseBranch?: string;

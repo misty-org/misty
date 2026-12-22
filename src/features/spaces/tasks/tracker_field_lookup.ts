@@ -1,5 +1,3 @@
-// Orca github-item-dialog/edit-item-fields. Every candidate and delta stays
-// Orca GitLab use-gitlab-details-editing and gitlab-item-dialog-state-actions.
 // Checked against the current item, person, Space and checkout.
 import type { FieldEntry, ItemField, ItemFieldSource } from "@misty/ui";
 import {

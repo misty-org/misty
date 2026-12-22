@@ -1,5 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-
 use super::*;
 
 fn monitor(x: i32, y: i32, width: u32, height: u32) -> Display {

@@ -1,5 +1,3 @@
-// Adapted from Orca useFileExplorerInlineInput, file-explorer-deletion-editors
-// and file-explorer-paths. MIT, Copyright (c) 2026 Lovecast Inc.
 import type { WorkspaceFileAction, WorkspaceFileTreeProps } from "@misty/ui";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import { FileWriteRefusedError, type FileHistory } from "./file_explorer_undo";
@@ -73,8 +71,8 @@ function remember(
   }
   const receipt = history.cursor("expected" in request ? request.expected : undefined);
   if (request.action === "trash") {
-    // Orca useFileDeletion. Native snapshots stay local, keyed to this
-    // account, window and exact path, and rotate after every successful redo.
+    // Native snapshots stay local, keyed to this account, window and exact path, and rotate
+    // after every successful redo.
     const { relative } = request;
     let saved = result;
     receipt.current = "";
@@ -262,8 +260,7 @@ export function useExplorerMutations(
   };
 }
 
-// Orca's runBatchDeletion, adapted for Misty's per-item host receipts. A
-// partial write is never retried automatically or represented as atomic.
+// A partial write is never retried automatically or represented as atomic.
 export function prepareExplorerBatch(
   owner: EditorOwner,
   version: number,

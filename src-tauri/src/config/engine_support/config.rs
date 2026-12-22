@@ -1,7 +1,6 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/config.rs: the engine ids and the launch-time channel lookup. Misty keeps no
-// config.json of its own: a third-party channel comes from the provider channel store through
-// `engines::channels`, and an engine is never switched off here.
+// The engine ids and the launch-time channel lookup. Misty keeps no config.json of its own: a
+// third-party channel comes from the provider channel store through `engines::channels`, and an
+// engine is never switched off here.
 
 use serde_json::Value;
 

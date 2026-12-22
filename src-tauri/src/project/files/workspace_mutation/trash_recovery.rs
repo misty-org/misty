@@ -1,6 +1,5 @@
-//! Orca file-explorer-delete-undo-snapshot and useFileDeletion (298e0587,
-//! MIT, Lovecast Inc.). The webview gets a one-use receipt, never the bytes.
-//! Undo re-creates the original path. System Trash stays under OS control.
+//! The webview gets a one-use receipt, never the bytes. Undo re-creates the original path. System
+//! Trash stays under OS control.
 use super::super::{is_image, MAX_READ_BYTES};
 use super::{
     failure, rename_new, review, revision, workspace_spelling, CheckedDir, OsStr, Path, CHANGED,

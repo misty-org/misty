@@ -68,16 +68,6 @@ vi.mock("@/mobile/shell/mobile_navigation", () => ({
   openMobilePlace: mocks.openMobilePlace,
 }));
 
-vi.mock("@/mobile/screens/agents/AgentChannelScreen", () => ({
-  AgentChannelScreen: (props: { conversation: SpaceConversation; threadId?: string }) => (
-    <div
-      data-testid="agent-channel-screen"
-      data-conversation-id={props.conversation.id}
-      data-thread-id={props.threadId ?? ""}
-    />
-  ),
-}));
-
 const { ChannelScreen } = await import("./ChannelScreen");
 
 function renderChannel(props: {

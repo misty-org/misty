@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.). Changed by Misty.
 //! Dedicated JSON-line / stream-json wire adapter for CLIs that don't speak ACP natively
 //! (e.g., `cursor-agent --print --output-format stream-json`, `pi --mode rpc`, or custom JSONL tools).
 

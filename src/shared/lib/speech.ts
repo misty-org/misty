@@ -1,4 +1,3 @@
-// Ported from T3 Code packages/shared/src/speech.ts at 3230a8a3, MIT © 2026 T3 Tools Inc.
 /** Resolve the language the model can produce from the requested language. */
 export function effectiveSpeechLanguage(
   model: { readonly languages: readonly string[]; readonly supportsLanguageDetection: boolean },

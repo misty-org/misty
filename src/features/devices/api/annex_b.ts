@@ -1,5 +1,5 @@
-// Android screenrecord writes an unframed Annex B pipe. Reassemble the config
-// and access units that Orca's scrcpy transport would otherwise deliver.
+// Android screenrecord writes an unframed Annex B pipe. Reassemble the config and access units
+// here.
 const MAX_FRAME = 4 * 1024 * 1024;
 const MAX_PARAMETER = 8192;
 

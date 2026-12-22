@@ -1,6 +1,3 @@
-// Orca editor/conflict-review/EditorConflictReviewSurface.tsx adapted to
-// Misty's granted file reads and the existing Git patch scope. MIT, see NOTICE.
-// Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { GitConflictReview, PaneLoading } from "@misty/ui";
 import { repositoryForgeAPI, type GitPatchDiff } from "@/features/agents/project_repository";

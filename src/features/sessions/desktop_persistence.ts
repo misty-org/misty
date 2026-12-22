@@ -9,31 +9,22 @@ export const desktopSessionsPersistence: SessionsPersistence = {
     if (!hasTauriInternals() || !account) return [];
     return invoke<AgentSession[]>("sessions_list", { account });
   },
-  async upsert(account, commandId, session) {
+  async upsert(account, session) {
     if (!hasTauriInternals() || !account) return;
-    await invoke("sessions_upsert", { account, commandId, session });
+    await invoke("sessions_upsert", { account, session });
   },
-  async bindRuntime(account, commandId, binding) {
+  async updateStatus(account, sessionId, status, statusDetail) {
     if (!hasTauriInternals() || !account) return;
-    await invoke("sessions_bind_runtime", { account, commandId, binding });
+    await invoke("sessions_update_status", { account, sessionId, status, statusDetail });
   },
-  async updateStatus(account, commandId, sessionId, status, statusDetail) {
-    if (!hasTauriInternals() || !account) return;
-    await invoke("sessions_update_status", { account, commandId, sessionId, status, statusDetail });
-  },
-  async switchDevice(account, commandId, sessionId, targetDeviceId, expectedEpoch) {
+  async switchDevice(account, sessionId, targetDeviceId, expectedEpoch) {
     if (!hasTauriInternals() || !account) return;
     await invoke("sessions_switch_device", {
       account,
-      commandId,
       sessionId,
       targetDeviceId,
       expectedEpoch,
     });
-  },
-  async archive(account, commandId, sessionId) {
-    if (!hasTauriInternals() || !account) return;
-    await invoke("sessions_archive", { account, commandId, sessionId });
   },
 };
 

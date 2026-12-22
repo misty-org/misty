@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 use super::read::{read_json_source, read_toml_source, string_array};
 use super::{candidate_paths, first_existing, source_spec, Source, SOURCES};
 use crate::config::mcp::config::{file_hash, read_text};

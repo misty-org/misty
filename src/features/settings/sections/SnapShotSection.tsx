@@ -1,4 +1,3 @@
-// T3 Code SnapShotSettings.tsx at 3230a8a3, MIT © 2026 T3 Tools Inc.
 // The opt-in only exposes the picker. It never starts a capture or requests OS access.
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { SnapShotAccess } from "@misty/ui";

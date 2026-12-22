@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pty/fd.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 #[cfg(unix)]
 use std::{
     os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},

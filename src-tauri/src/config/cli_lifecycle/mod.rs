@@ -1,15 +1,12 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-//
-// The engine CLIs' lifecycle in Settings › Engines and first run: the local version
-// (`<cli> --version`), whether the person is signed in, asked of the CLI itself (Misty never opens a
-// CLI's credential files), and signing in through the CLI's own login in a terminal (`sign_in.rs`).
+// The engine CLIs' lifecycle in Settings › Engines and first run: the local version (`<cli>
+// --version`), whether the person is signed in, asked of the CLI itself (Misty never opens a CLI's
+// credential files), and signing in through the CLI's own login in a terminal (`sign_in.rs`).
 //
 // Misty never downloads, installs, updates or removes an engine. The person gets each CLI from its
 // maker's own page, and Misty looks for it (`engine_bin`) in its own folder and on the PATH.
 //
-// Probes run only when asked (a page opened, refresh pressed), never on a timer: each one starts
-// a process.
+// Probes run only when asked (a page opened, refresh pressed), never on a timer: each one starts a
+// process.
 
 use std::process::Stdio;
 use std::time::Duration;

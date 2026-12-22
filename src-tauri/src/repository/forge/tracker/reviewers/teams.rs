@@ -1,5 +1,4 @@
-//! Team reviewer mapping adapted from T3's gitHubPullRequestJson.ts and
-//! GitHubPullRequestApi.ts. Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
+//! Team reviewer mapping.
 use super::*;
 use std::collections::HashSet;
 

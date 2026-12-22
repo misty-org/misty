@@ -1,5 +1,5 @@
-// Orca's per-site zoom takes priority over the device default. Keep overrides
-// in the browser view's lifetime and never put URLs in preferences or IPC.
+// A site's own zoom takes priority over the device default. Keep overrides in the browser view's
+// lifetime and never put URLs in preferences or IPC.
 import { useMemo, useState } from "react";
 import type { BrowserDisplayActionsProps } from "@misty/ui";
 import { openSettings, useSettingsStore } from "@/features/settings";

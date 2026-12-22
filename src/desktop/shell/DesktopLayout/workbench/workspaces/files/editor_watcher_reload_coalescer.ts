@@ -1,6 +1,5 @@
-// Ported from Orca editor/external-changes/editor-watcher-reload-coalescer.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
-// Coalesce watcher reads so sustained writes cannot continually supersede slow SSH/WSL reads before they land.
+// Coalesce watcher reads so sustained writes cannot continually supersede slow SSH/WSL reads before
+// they land.
 
 // Why: a read through a dead transport may never settle; don't let it block later reloads forever.
 const STALE_WATCHER_READ_MS = 10_000;

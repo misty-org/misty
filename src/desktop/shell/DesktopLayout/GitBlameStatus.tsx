@@ -1,4 +1,3 @@
-// Adapted from Orca's GitBlameStatusSegment, see NOTICE.
 import { GitCommitHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import {

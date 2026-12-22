@@ -1,5 +1,3 @@
-// T3 PullRequestDetailPanel.copyFromShortcut (3230a8a3).
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 import { useRef } from "react";
 import { Hash, ListChecks } from "lucide-react";
 import { notify, type ActionBarItem, type ItemTone } from "@misty/ui";

@@ -1,6 +1,5 @@
 import { createDockLeaf, insertDockSplit, type WorkspaceView } from "@/features/app-windows";
 import { act, cleanup, render } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceDockTree } from "./WorkspaceDockTree";
 
@@ -9,10 +8,6 @@ vi.mock("./WorkspaceSurface", () => ({
   WorkspaceSurface: (props: { tab: WorkspaceView; active: boolean }) => (
     <output data-workspace-surface={props.tab.id} data-active={String(props.active)} />
   ),
-}));
-
-vi.mock("@/features/agents/runs/markdown/AiPaneHost", () => ({
-  AiPaneHost: (props: { children: ReactNode }) => props.children,
 }));
 
 afterEach(cleanup);

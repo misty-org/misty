@@ -88,12 +88,6 @@ describe("Space requests", () => {
     [() => spacesAPI.rename("s1", "Lab"), "PATCH", "/spaces/s1", { name: "Lab" }],
     [() => spacesAPI.delete("s1", "Lab"), "DELETE", "/spaces/s1", { confirmation: "Lab" }],
     [() => spacesAPI.removeSpacePicture("s1"), "DELETE", "/spaces/s1/avatar", undefined],
-    [
-      () => spacesAPI.resolve("s1", "n1", "open"),
-      "POST",
-      "/spaces/s1/nodes/n1/resolve",
-      { disposition: "open" },
-    ],
     [() => spacesAPI.invite("s1", "a@b.c"), "POST", "/spaces/s1/invitations", { email: "a@b.c" }],
     [
       () => spacesAPI.inviteByUsername("s1", "bo"),
@@ -258,7 +252,6 @@ describe("Space requests", () => {
       "/spaces/s1/messages/m1/pin",
       undefined,
     ],
-    [() => spacesAPI.nodes("s1"), "GET", "/spaces/s1/nodes", undefined],
   ] as const)("sends %#", async (send, method, path, body) => {
     await send();
     expect(last()).toEqual({ path, method, body });

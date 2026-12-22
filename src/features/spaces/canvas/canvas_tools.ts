@@ -5,14 +5,14 @@ import { typeIntoRichText, type RichTextKit, type RichTextTypist } from "@misty/
 import {
   addShape,
   boardsRoot,
+  canvasExtensions,
   deleteShape,
   getBoardMap,
   readShapes,
   updateShape,
   type Shape,
   type ShapeType,
-} from "@canvas-engine/board/model";
-import { canvasExtensions, toHtml } from "@canvas-engine/pages";
+} from "@misty/ui/canvas/engine";
 import { LocalToolRejected } from "@/features/agents";
 import { useAgentPaceStore } from "@/features/spaces/rooms/agent_pace";
 import {
@@ -85,7 +85,8 @@ function canvasKit(): RichTextKit {
 
 async function markdownKit(markdown: string): Promise<RichTextKit> {
   const base = canvasKit();
-  const html = await toHtml("md", markdown);
+  const { marked } = await import("marked");
+  const html = marked.parse(markdown, { async: false });
   const json = generateJSON(html, extensionsFor(schemaDoc));
   return { ...base, parse: () => json };
 }

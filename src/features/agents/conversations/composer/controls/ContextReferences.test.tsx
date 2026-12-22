@@ -11,7 +11,6 @@ it("never attaches metadata for credentials, hidden content, path traversal, or 
       "model:codex/https://hidden @../private https://github.com/repo/a/pull/3?key=secret",
     ),
   ).toEqual([]);
-  expect(composerContextRecords("Thread “X” (misty://linked/not-valid)")).toEqual([]);
 });
 it("copies plain text plus scoped metadata and never opens a thread or sends a message", () => {
   const value = "Compare model:codex/one";

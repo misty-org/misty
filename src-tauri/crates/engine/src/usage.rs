@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-core/src/server/usage.ts and packages/provider-core/src/server/usageLimits.ts. Changed by Misty.
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};

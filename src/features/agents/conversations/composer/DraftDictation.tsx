@@ -1,4 +1,3 @@
-// T3 Code apps/web/src/speech/useDictationShortcut.ts, 3230a8a3, MIT © 2026 T3 Tools Inc.
 // Keep the hold gesture and modifier release handling. Bind to one visible draft.
 import { draftSpeechOptions } from "@/shared/lib/speech";
 import { Channel } from "@tauri-apps/api/core";
@@ -167,8 +166,7 @@ export function DraftDictation({
         capture.cancel();
         reportError("Microphone capture ended. Check the input device and try again.");
       };
-      // T3 voiceInputSession only requests interim words for an editor
-      // that displays them. A preview is never an edit, a stash or a send.
+      // A preview is never an edit, a stash or a send.
       const speech = draftSpeechOptions(modelId, config);
       const enabled =
         onPreview &&
@@ -254,8 +252,6 @@ export function DraftDictation({
       );
     }
     current.current = capture;
-    // Like T3's voiceInputBlocksSubmission, prevent Enter or Queue from
-    // posting the previous draft while we wait for the full transcript.
     onPreview?.("");
     window.addEventListener("focusin", focus);
     setPhase("starting");

@@ -1,5 +1,3 @@
-// Adapted from Orca task-page/github/listing/use-task-page-github-search-pagination.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import type { TrackerPage, TrackerState, TrackerTarget } from "@misty/ui";
 
 export type LocalTrackerTarget = TrackerTarget & {

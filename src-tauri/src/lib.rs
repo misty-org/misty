@@ -21,7 +21,6 @@ mod audio;
 #[cfg(desktop)]
 mod config;
 #[cfg(desktop)]
-mod context;
 #[cfg(desktop)]
 mod permissions;
 #[cfg(desktop)]

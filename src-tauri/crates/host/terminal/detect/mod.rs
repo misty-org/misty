@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/detect/mod.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, the agent hint variable is MISTY_HOST_AGENT and its test fixtures sit beside it. See NOTICE.
-
 //! Agent state detection via terminal tail pattern matching.
 //!
 //! Each pane's live bottom-of-buffer text is read periodically and matched
@@ -2076,9 +2073,9 @@ mod tests {
     // ---- Process identification (real PTY) ----
 
     #[cfg(target_os = "linux")]
-    fn open_test_pty() -> portable_pty::PtyPair {
-        portable_pty::native_pty_system()
-            .openpty(portable_pty::PtySize {
+    fn open_test_pty() -> misty_pty::PtyPair {
+        misty_pty::native_pty_system()
+            .openpty(misty_pty::PtySize {
                 rows: 24,
                 cols: 80,
                 pixel_width: 0,
@@ -2090,7 +2087,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn foreground_job_detects_sleep() {
-        use portable_pty::CommandBuilder;
+        use misty_pty::CommandBuilder;
 
         let pair = open_test_pty();
 
@@ -2122,7 +2119,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn foreground_job_detects_shell_running_command() {
-        use portable_pty::CommandBuilder;
+        use misty_pty::CommandBuilder;
         use std::io::Write;
 
         let pair = open_test_pty();
@@ -2158,7 +2155,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn foreground_job_detects_agent_behind_shell_wrapper() {
-        use portable_pty::CommandBuilder;
+        use misty_pty::CommandBuilder;
 
         let pair = open_test_pty();
 
@@ -2198,7 +2195,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn pane_shell_is_idle_tracks_foreground_command() {
-        use portable_pty::CommandBuilder;
+        use misty_pty::CommandBuilder;
         use std::io::Write;
 
         fn wait_for(expected: bool, pid: u32) -> bool {

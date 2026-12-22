@@ -199,7 +199,6 @@ export function modelEffortItem(props: {
     choose({ model, effort: level });
     remember(model, level);
   };
-  // T3 Code ComposerFooterControls.tsx (3230a8a3, MIT © 2026 T3 Tools Inc.).
   const toggleModel = (model: string) => {
     if (!model || model === "default") return pick(model, effortFor(model));
     const selected = props.selectedModels?.length

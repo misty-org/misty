@@ -164,9 +164,8 @@ pub(crate) fn is_op_reference(value: &str) -> bool {
     trimmed.starts_with("op://") && trimmed.split('/').count() >= 5
 }
 
-// T3 Code packages/secret-provider-onepassword/src/{shared/definition,
-// server/driver}.ts. The CLI's selected account owns the chosen vault.
-// Only the check command accepts a new reference from the settings UI.
+// The CLI's selected account owns the chosen vault. Only the check command accepts a new
+// reference from the settings UI.
 static OP_REFERENCE: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"^op://[A-Za-z0-9._-](?:[A-Za-z0-9 ._-]*[A-Za-z0-9._-])?(?:/[A-Za-z0-9._-](?:[A-Za-z0-9 ._-]*[A-Za-z0-9._-])?){2,3}(?:\?[a-z-]+=[A-Za-z0-9_-]+)?$").expect("1Password reference pattern")
 });
@@ -296,7 +295,6 @@ impl CheckTarget {
         }
         let mut args = op_args(reference).map(str::to_owned).to_vec();
         if let Self::Named { account, .. } = self {
-            // T3 OnePasswordAccount and onepassword/server/driver.ts at 3230a8a3.
             if account.len() > 253
                 || !account
                     .as_bytes()

@@ -6,16 +6,13 @@ import type { Artifact } from "./artifact_types";
 import { artifactTypeLabel } from "./artifact_kinds";
 import { downloadLibraryZip, exportScope } from "./library_zip";
 
-export function LibraryZipButton({ space, files }: { space?: string; files: Artifact[] }) {
+export function LibraryZipButton({ space, files }: { space: string; files: Artifact[] }) {
   const [owner, open] = useState<string>();
   const origin = useRef<HTMLButtonElement>(null);
   const loaded = useRef<Map<string, Artifact> | undefined>(undefined);
   const touch = useTouch();
   const ready = files.filter(
-    (file) =>
-      !file.id.startsWith("pending_") &&
-      !("pinned" in file) &&
-      (space ? file.space_id === space : !file.space_id),
+    (file) => !file.id.startsWith("pending_") && file.space_id === space,
   );
   useLayoutEffect(() => {
     loaded.current = new Map(ready.map((f) => [f.id, f]));

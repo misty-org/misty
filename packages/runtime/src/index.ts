@@ -21,11 +21,9 @@ export { decodeToolInput } from "./tools/structured_input.js";
 export { CLOSE_CODES } from "./transport.js";
 export type {
   OpenRequest,
-  RequestTransport,
   TokenSource,
   Transport,
   TransportConnection,
   TransportEvents,
 } from "./transport.js";
-export { requestTransport } from "./transport_request.js";
 export { webSocketTransport } from "./transport_websocket.js";

@@ -36,14 +36,9 @@ function Conversation({ assistantChannel, ...props }: EntryProps & { conversatio
     ? listed.data?.find((item) => item.id === conversationId)
     : undefined;
   const members = useSpacesStore((s) => s.membersBySpace[spaceId]);
-  const nodesLoaded = useSpacesStore((s) => Boolean(s.nodesBySpace[spaceId]));
-  const loadNodes = useSpacesStore((s) => s.loadNodes);
   useEffect(() => {
     if (!members) void loadSpaceMembers(spaceId).catch(() => {});
   }, [members, spaceId]);
-  useEffect(() => {
-    if (!nodesLoaded) void loadNodes(spaceId).catch(() => {});
-  }, [nodesLoaded, loadNodes, spaceId]);
   const direct = useDirectChat(spaceId, openConversation);
   const spaceThreads = useSpaceThreads(spaceId);
   const channelThreads = useMemo(

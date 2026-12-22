@@ -1,5 +1,4 @@
-//! Orca project-view-{config,item-page,query-fragments}.ts and project-graphql.ts.
-//! MIT © 2026 Lovecast Inc. Supported here on github.com via the local gh account.
+//! Supported here on github.com via the local gh account.
 use super::*;
 use serde_json::json;
 

@@ -1,5 +1,3 @@
-// Adapted from Orca remap-open-editor-tabs-for-path-change.test.ts (298e0587).
-// MIT, Copyright (c) 2026 Lovecast Inc.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createEditorHistory } from "./editor_history";
 import { EditorNavigationHistory, locationOf } from "./editor_navigation";

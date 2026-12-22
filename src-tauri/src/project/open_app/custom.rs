@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! Programs the person added to "Open in", kept natively and opened by id.
 
 use super::*;

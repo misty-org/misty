@@ -1,5 +1,3 @@
-// Adapted from T3 Code threadDetailsItems.ts and ThreadDetailsMachineLoad.tsx (3230a8a3, MIT).
-// Copyright (c) 2026 T3 Tools Inc. See NOTICE.
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
 // Persist IDs only. A device preference must never contain agent or workspace data.

@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/mod.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths; the TUI's clipboard, input source, terminal size and resize watching and the Linux backend are cut, and the agent hint reads MISTY_HOST_AGENT. See NOTICE.
-
 //! Platform-specific process and filesystem operations.
 //!
 //! Centralizes OS-dependent behavior behind a clean boundary so core
@@ -242,7 +239,7 @@ pub(crate) fn server_hangup_is_recent() -> bool {
 }
 
 #[cfg(not(any(unix, windows)))]
-pub(crate) fn classify_child_exit(_status: &portable_pty::ExitStatus) -> ChildExitReason {
+pub(crate) fn classify_child_exit(_status: &misty_pty::ExitStatus) -> ChildExitReason {
     ChildExitReason::Exited
 }
 
@@ -257,11 +254,11 @@ pub(crate) fn detached_custom_command_process(command: &str) -> std::process::Co
     process
 }
 
-pub(crate) fn pane_custom_command_pty_builder(command: &str) -> portable_pty::CommandBuilder {
+pub(crate) fn pane_custom_command_pty_builder(command: &str) -> misty_pty::CommandBuilder {
     pane_custom_command_pty_builder_platform(command)
 }
 
-pub(crate) fn apply_pane_runtime_marker(command: &mut portable_pty::CommandBuilder) {
+pub(crate) fn apply_pane_runtime_marker(command: &mut misty_pty::CommandBuilder) {
     apply_pane_runtime_marker_platform(command);
 }
 
@@ -298,7 +295,7 @@ pub(crate) fn terminal_title_for_presentation(title: &str) -> &str {
 }
 
 #[cfg(not(windows))]
-fn apply_pane_runtime_marker_platform(_command: &mut portable_pty::CommandBuilder) {}
+fn apply_pane_runtime_marker_platform(_command: &mut misty_pty::CommandBuilder) {}
 
 pub(crate) fn configure_background_command(command: &mut std::process::Command) {
     configure_background_command_platform(command);
@@ -618,14 +615,14 @@ pub(crate) fn parse_agent_env_hint(environ: &[u8]) -> Option<crate::terminal::de
 #[test]
 fn child_exit_classification_only_checkpoints_interruptions() {
     for code in [0, 1, 130, 255, 0xC0000005] {
-        let reason = classify_child_exit(&portable_pty::ExitStatus::with_exit_code(code));
+        let reason = classify_child_exit(&misty_pty::ExitStatus::with_exit_code(code));
         assert_eq!(reason, ChildExitReason::Exited, "exit code {code:#x}");
         assert!(!reason.requires_session_checkpoint());
     }
     #[cfg(windows)]
-    let status = portable_pty::ExitStatus::with_exit_code(0xC000013A);
+    let status = misty_pty::ExitStatus::with_exit_code(0xC000013A);
     #[cfg(not(windows))]
-    let status = portable_pty::ExitStatus::with_signal("Terminated: 15");
+    let status = misty_pty::ExitStatus::with_signal("Terminated: 15");
     assert_eq!(classify_child_exit(&status), ChildExitReason::Interrupted);
     assert!(classify_child_exit(&status).requires_session_checkpoint());
     #[cfg(unix)]

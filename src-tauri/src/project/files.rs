@@ -2,9 +2,8 @@
 // text (an image's bytes load by URL; see `file_protocol.rs`), the tree's new, rename, duplicate,
 // copy and paste, move to trash, and search.
 //
-// Adapted from desktop-cc-gui's files.rs (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE. Every path a window names passes `linked_path` first, and every read and write
-// goes through the file gate.
+// Every path a window names passes `linked_path` first, and every read and write goes through the
+// file gate.
 
 pub mod blame;
 pub(crate) mod clipboard;
@@ -93,9 +92,8 @@ fn is_os_junk(name: &str) -> bool {
         .any(|junk| name.eq_ignore_ascii_case(junk))
 }
 
-// A linked parent may contain other worktrees or projects. Workspace file
-// operations narrow an existing account grant to exactly one canonical checkout.
-// The ordinary T3 file panel still uses the original linked_path contract.
+// A linked parent may contain other worktrees or projects. Workspace file operations narrow an
+// existing account grant to exactly one canonical checkout.
 async fn workspace_path<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     app: &tauri::AppHandle<R>,
@@ -385,7 +383,6 @@ pub async fn project_write_file<R: tauri::Runtime>(
     }
     let file = workspace_path(&webview, &app, &account, &path, workspace_root.as_deref()).await?;
     blocking(move || {
-        // Serialize compare-and-replace across renderer windows and the T3 editor.
         let _guard = workspace_save::SAVES
             .lock()
             .map_err(|_| "Saving is unavailable.")?;

@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/windows.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths; the clipboard, IME and key encoding, config file writes, status commands and the scrollback editor are cut. See NOTICE.
-
 use std::{
     cmp::Ordering,
     collections::{HashMap, HashSet, VecDeque},
@@ -312,8 +309,8 @@ pub(crate) fn windows_virtual_terminal_input_active() -> bool {
     (unsafe { GetConsoleMode(handle, &mut mode) } != 0) && mode & ENABLE_VIRTUAL_TERMINAL_INPUT != 0
 }
 
-pub(crate) fn classify_child_exit(status: &portable_pty::ExitStatus) -> super::ChildExitReason {
-    // STATUS_CONTROL_C_EXIT is reported without a Unix signal by portable-pty.
+pub(crate) fn classify_child_exit(status: &misty_pty::ExitStatus) -> super::ChildExitReason {
+    // STATUS_CONTROL_C_EXIT is reported without a Unix signal by misty-pty.
     if status.exit_code() == 0xC000013A {
         super::ChildExitReason::Interrupted
     } else {
@@ -970,7 +967,7 @@ impl ProcessSnapshot {
 
 pub fn raise_server_nofile_limit() {}
 
-pub(crate) fn apply_pane_runtime_marker_platform(command: &mut portable_pty::CommandBuilder) {
+pub(crate) fn apply_pane_runtime_marker_platform(command: &mut misty_pty::CommandBuilder) {
     if command_uses_git_bash(command) {
         command.env(PANE_RUNTIME_MARKER_ENV_VAR, next_pane_runtime_marker());
     }
@@ -1056,15 +1053,15 @@ fn detached_custom_command_process_with_comspec(
 
 pub(crate) fn pane_custom_command_pty_builder_platform(
     command: &str,
-) -> portable_pty::CommandBuilder {
+) -> misty_pty::CommandBuilder {
     pane_custom_command_pty_builder_with_comspec(command, std::env::var_os("ComSpec"))
 }
 
 fn pane_custom_command_pty_builder_with_comspec(
     command: &str,
     comspec: Option<std::ffi::OsString>,
-) -> portable_pty::CommandBuilder {
-    let mut builder = portable_pty::CommandBuilder::new(raw_command_shell(comspec));
+) -> misty_pty::CommandBuilder {
+    let mut builder = misty_pty::CommandBuilder::new(raw_command_shell(comspec));
     builder.arg("/d");
     builder.arg("/c");
     builder.raw_arg(command);
@@ -1950,7 +1947,7 @@ fn process_executable_path(process: HANDLE) -> Option<String> {
     String::from_utf16(&path[..len as usize]).ok()
 }
 
-fn command_uses_git_bash(command: &portable_pty::CommandBuilder) -> bool {
+fn command_uses_git_bash(command: &misty_pty::CommandBuilder) -> bool {
     let Some(program) = command.get_argv().first() else {
         return false;
     };
@@ -3512,8 +3509,8 @@ mod tests {
     #[ignore = "isolated 1/15/118-shell process-inspection profile"]
     fn windows_process_inspection_profile() {
         struct Shell {
-            child: Box<dyn portable_pty::Child + Send + Sync>,
-            pty: Option<portable_pty::PtyPair>,
+            child: Box<dyn misty_pty::Child + Send + Sync>,
+            pty: Option<misty_pty::PtyPair>,
             reader: Option<thread::JoinHandle<()>>,
         }
         impl Drop for Shell {
@@ -3557,15 +3554,15 @@ mod tests {
         for panes in [1, 15, 118] {
             let mut shells = Vec::new();
             for _ in 0..panes {
-                let pty = portable_pty::native_pty_system()
-                    .openpty(portable_pty::PtySize {
+                let pty = misty_pty::native_pty_system()
+                    .openpty(misty_pty::PtySize {
                         rows: 24,
                         cols: 80,
                         pixel_width: 0,
                         pixel_height: 0,
                     })
                     .expect("open isolated fixed-geometry PTY");
-                let mut command = portable_pty::CommandBuilder::new(&shell);
+                let mut command = misty_pty::CommandBuilder::new(&shell);
                 command.args(["/D", "/Q", "/K"]);
                 let child = pty
                     .slave
@@ -4240,12 +4237,12 @@ mod tests {
             .expect("create MSYS runtime fixture");
         fs::write(root.join("cmd").join("git.exe"), []).expect("create Git fixture");
 
-        let mut git_bash = portable_pty::CommandBuilder::new(root.join("bin").join("bash.exe"));
+        let mut git_bash = misty_pty::CommandBuilder::new(root.join("bin").join("bash.exe"));
         super::apply_pane_runtime_marker_platform(&mut git_bash);
-        let mut path_resolved_git_bash = portable_pty::CommandBuilder::new("bash.exe");
+        let mut path_resolved_git_bash = misty_pty::CommandBuilder::new("bash.exe");
         path_resolved_git_bash.env("PATH", root.join("bin"));
         super::apply_pane_runtime_marker_platform(&mut path_resolved_git_bash);
-        let mut cmd = portable_pty::CommandBuilder::new("cmd.exe");
+        let mut cmd = misty_pty::CommandBuilder::new("cmd.exe");
         super::apply_pane_runtime_marker_platform(&mut cmd);
 
         assert!(git_bash

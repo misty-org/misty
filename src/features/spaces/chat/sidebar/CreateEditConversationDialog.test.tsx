@@ -200,7 +200,7 @@ describe("making a channel", () => {
         {
           id: spaceId,
           role: "member",
-          permissions: ["messages.read", "direct.start", "channels.create_single"],
+          permissions: ["messages.read", "direct.start"],
         },
       ] as never,
     });

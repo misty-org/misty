@@ -1,5 +1,3 @@
-// Adapted from Orca shared/browser/navigation/browser-url.ts (Lovecast Inc., MIT)
-// and T3 packages/shared/src/preview.ts (T3 Tools Inc., see NOTICE).
 const engines = {
   google: { label: "Google", url: "https://www.google.com/search?q=" },
   bing: { label: "Bing", url: "https://www.bing.com/search?q=" },

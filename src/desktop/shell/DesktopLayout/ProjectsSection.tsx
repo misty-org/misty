@@ -1,6 +1,5 @@
-// Adapted from T3 ProjectsSettings and ProjectSettingsPanel (3230a8a3,
-// MIT © 2026 T3 Tools Inc.). Reuse Space project settings and the exact
-// same pins and checkout associations as the Workbench sidebar.
+// Reuse Space project settings and the exact same pins and checkout associations as the Workbench
+// sidebar.
 import { useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { Button, OptionSelect, PaneLoading, Switch, Text } from "@misty/ui";

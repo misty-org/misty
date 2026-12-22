@@ -1,5 +1,3 @@
-// Adapted from Orca's shared/quick-open/quick-open-path-search.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import {
   filenameContainsSeparatorVariant,
   matchQuickOpenSeparatorAlternatives,

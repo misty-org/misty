@@ -1,6 +1,5 @@
 import type {
   ChannelAudience,
-  ChannelOverwrite,
   ChannelKind,
   SpaceChannelCategory,
   SpaceConversation,
@@ -37,13 +36,6 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
       request(
         `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/hide`,
         { method: "POST" },
-      ),
-    shareWithSpace: (spaceId: string, conversationId: string, overwrites?: ChannelOverwrite[]) =>
-      request<SpaceConversation>(
-        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/multi`,
-        overwrites?.length
-          ? { method: "POST", body: JSON.stringify({ overwrites }) }
-          : { method: "POST" },
       ),
     placeConversation: (
       spaceId: string,

@@ -1,6 +1,5 @@
-//! Orca workspace-cleanup-scan-method and workspace-cleanup-evaluation
-//! (MIT, Lovecast Inc.). Only return local evidence. No fetch, checkout,
-//! archive, index refresh on disk, subprocess, executable filter or hook.
+//! Only return local evidence. No fetch, checkout, archive, index refresh on disk, subprocess,
+//! executable filter or hook.
 use super::{workspace_folder, workspace_spelling};
 use git2::{
     BranchType, Repository, RepositoryOpenFlags, Status, StatusOptions, WorktreeLockStatus,

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { EditorSelection, Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding, type Panel } from "@codemirror/view";
 import { SearchQuery, search as cmSearch, setSearchQuery } from "@codemirror/search";

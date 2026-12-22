@@ -1,6 +1,3 @@
-// Orca pr-reviewers-request-actions.ts and use-gitlab-review-actions.ts.
-// Use one confirmed change, bound to the viewed PR and provider account.
-// Team keys follow T3 Code pullRequestReviewers.ts, MIT, Copyright (c) 2026 T3 Tools Inc.
 import { reviewerCandidateKey, type ReviewerSource, type ReviewerPerson } from "@misty/ui";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { pullRequestScope } from "./pull_request_scope";

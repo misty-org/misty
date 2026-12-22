@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveChatFileLink } from "./file_link_resolution";
 

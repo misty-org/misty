@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587, editor/markdown/documents/markdown-doc-links.test.ts
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { describe, expect, it } from "vitest";
 import type { MarkdownDocument } from "./markdown_doc_links";
 import { getMarkdownDocumentIndex, resolveMarkdownDocLink } from "./markdown_doc_links";

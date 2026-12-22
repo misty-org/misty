@@ -1,5 +1,3 @@
-// Orca editor-navigation-shortcuts and Monaco symbol navigation adapted to
-// the currently focused Workbench CodeMirror. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useCallback, useEffect, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { Text } from "@codemirror/state";

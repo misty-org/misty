@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! Git-ignore state for one file tree listing (the tree draws ignored
 //! entries faded).
 //!

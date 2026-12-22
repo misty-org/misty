@@ -1,7 +1,5 @@
-// Adapted from T3 Code apps/server/src/provider/userInputAttachments.ts and
-// apps/web/src/questionAttachments.ts (3230a8a3, MIT © 2026 T3 Tools Inc.).
-// Keep the CLI's answer shape. Use only the reviewed text, without granting
-// the provider access to a path or putting a file in the channel's draft.
+// Keep the CLI's answer shape. Use only the reviewed text, without granting the provider access to a
+// path or putting a file in the channel's draft.
 import { containsReviewCredential } from "@/features/agents/conversations/composer/review_credentials";
 import { maxMistyImageBytes } from "@/features/agents/conversations/composer/misty_image_values";
 import { pickFile } from "@/shared/lib/file_pick";

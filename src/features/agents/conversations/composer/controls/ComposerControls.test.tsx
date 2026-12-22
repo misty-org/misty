@@ -4,18 +4,13 @@ import type * as EnginesApiModule from "@/features/agents/engines/engines_api";
 
 const m = vi.hoisted(() => ({
   invoke: vi.fn(),
-  capture: vi.fn(),
   chooseMode: vi.fn(),
   choose: vi.fn(),
   remember: vi.fn(),
-  vimToggle: vi.fn(),
   engineModels: vi.fn(),
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("@/features/agents/runs/invocations/capture_attachment", () => ({
-  captureAttachmentFromDataUrl: m.capture,
-}));
 vi.mock("@/features/agents/conversations/view/engine/EngineFastItem", () => ({
   EngineFastItem: () => null,
 }));
@@ -24,9 +19,6 @@ vi.mock("./composer_choices", () => ({
   useComposerChoices: { getState: () => ({ choose: m.choose }) },
   useModelEfforts: { getState: () => ({ remember: m.remember }) },
   rememberedEffort: () => undefined,
-}));
-vi.mock("./composer_vim", () => ({
-  useComposerVim: { getState: () => ({ toggle: m.vimToggle }) },
 }));
 vi.mock("@/features/agents/engines/engines_api", async (actual) => ({
   ...(await actual<typeof EnginesApiModule>()),

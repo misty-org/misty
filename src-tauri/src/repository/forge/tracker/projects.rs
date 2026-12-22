@@ -1,4 +1,3 @@
-//! Orca github/project-view and GUI project table, MIT © 2026 Lovecast Inc.
 //! Explicit project link or person-requested discovery. No shared Space writes.
 use super::*;
 use serde_json::json;

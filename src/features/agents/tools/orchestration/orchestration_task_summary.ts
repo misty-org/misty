@@ -1,4 +1,3 @@
-// Ported from Orca src/shared/orchestration/orchestration-task-summary.ts (MIT, Lovecast Inc.).
 const TASK_SPEC_BRIEF_LENGTH = 160;
 
 export function abbreviateOrchestrationTasks<T extends { spec: string }>(

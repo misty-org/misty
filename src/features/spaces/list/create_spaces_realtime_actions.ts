@@ -332,9 +332,6 @@ function resyncSpaces(get: () => SpacesStore) {
         reads.push(
           quietly(coalescedReload(`members:${spaceId}`, () => get().loadMembers(spaceId))),
         );
-    for (const spaceId of Object.keys(state.nodesBySpace))
-      if (known.has(spaceId))
-        reads.push(quietly(coalescedReload(`nodes:${spaceId}`, () => get().loadNodes(spaceId))));
     for (const spaceId of Object.keys(useSpaceRolesStore.getState().bySpace))
       if (known.has(spaceId))
         reads.push(
@@ -343,12 +340,6 @@ function resyncSpaces(get: () => SpacesStore) {
           ),
         );
     window.dispatchEvent(new Event(spacesResyncEvent));
-    const pages: [string, string][] = [["misty:space-note-event", "note.resync"]];
-    for (const space of state.spaces)
-      for (const [page, type] of pages)
-        window.dispatchEvent(
-          new CustomEvent(page, { detail: { type, space_id: space.id, payload: {} } }),
-        );
     await Promise.all(reads);
   });
 }

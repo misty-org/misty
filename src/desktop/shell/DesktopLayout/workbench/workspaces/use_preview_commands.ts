@@ -1,5 +1,3 @@
-// Adapted from Orca's browser-pane/host-guest/input/use-browser-page-webview-shortcuts
-// and browser-pane/history/use-browser-history-shortcut. MIT, Copyright (c) 2026 Lovecast Inc.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { BrowserAddressHandle } from "@misty/ui";

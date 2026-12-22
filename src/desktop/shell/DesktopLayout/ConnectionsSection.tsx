@@ -1,5 +1,4 @@
-// T3 ConnectionsSettings (3230a8a3, MIT © 2026 T3 Tools Inc.) separates
-// computers we reach from the controls for who can reach this computer.
+// Separates computers we reach from the controls for who can reach this computer.
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button, Text } from "@misty/ui";

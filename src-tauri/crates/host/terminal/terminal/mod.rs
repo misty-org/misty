@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/terminal/mod.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the runtime, its registry and the pane they wrap are the TUI's and are cut; the title module is open to the host's terminals. See NOTICE.
-
 mod history_read;
 mod id;
 pub mod state;

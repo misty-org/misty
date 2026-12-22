@@ -1,7 +1,6 @@
-//! On-demand per-folder sizes for the resource manager. Adapted from Orca's
-//! workspace-space-entry-traversal and workspace-space-scan-control, MIT (NOTICE).
-//! Only totals cross the command boundary. The existing checked walker handles
-//! path policy, disappearing directories and no-follow traversal.
+//! On-demand per-folder sizes for the resource manager. Only totals cross the command boundary.
+//! The existing checked walker handles path policy, disappearing directories and no-follow
+//! traversal.
 use super::{lock, person_window, ModeOwner};
 use files::disk::{placeholder_flags, walk::walk, ItemKind, WalkFlow, WalkFor};
 use serde::Serialize;

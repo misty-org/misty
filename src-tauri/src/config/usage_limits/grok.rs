@@ -1,6 +1,3 @@
-// Adapted from Orca src/main/rate-limits/providers/grok/{grok-auth,grok-fetcher,grok-usage-result}.ts
-// (MIT, Copyright (c) 2026 Lovecast Inc.). See NOTICE.
-
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION};
 use serde_json::Value;
 

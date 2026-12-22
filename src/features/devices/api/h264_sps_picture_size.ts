@@ -1,8 +1,6 @@
-// Ported from Orca src/main/emulator/android/h264-sps-picture-size.ts.
-// MIT © 2026 Lovecast Inc. See NOTICE. Limit coded dimensions before cropping.
-// Reads the cropped picture size from the SPS in an Annex-B H.264 config packet
-// (ITU-T H.264 section 7.3.2.1.1). scrcpy v2.4 reports the video size once in its
-// codec meta; after a rotation the new size is only carried by the next SPS.
+// Limit coded dimensions before cropping. Reads the cropped picture size from the SPS in an Annex-B
+// H.264 config packet (ITU-T H.264 section 7.3.2.1.1). scrcpy v2.4 reports the video size once in
+// its codec meta; after a rotation the new size is only carried by the next SPS.
 
 export type H264PictureSize = { width: number; height: number };
 

@@ -111,9 +111,6 @@ vi.mock("@/features/agents/runs/local-run/resolved_context", () => ({
 vi.mock("@/features/agents/runs/invocations/device_run_grants", () => ({
   withDeviceRunGrants: async () => [],
 }));
-vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
-  useMistyStore: { getState: () => ({ conversations: [] }) },
-}));
 vi.mock("@/features/agents/conversations/composer/controls/engine_options", () => ({
   effectiveEffort: () => "",
 }));
@@ -126,7 +123,6 @@ vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
 }));
 vi.mock("@/features/account/core", () => ({}));
 vi.mock("@/features/agents/tools/device_job", () => ({}));
-vi.mock("@/features/agents/tools/agent_tools", () => ({ agentTools: {} }));
 vi.mock("@/features/agents/tools/apps_tools", () => ({ appsTools: {} }));
 vi.mock("@/features/agents/tools/device_tools", () => ({ deviceTools: {} }));
 vi.mock("@/features/agents/tools/run_state_tools", () => ({ runStateTools: {} }));

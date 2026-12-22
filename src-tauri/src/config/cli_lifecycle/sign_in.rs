@@ -3,18 +3,11 @@
 // browser page, its device code, its key prompt) and keeps what it gets in its own files; Misty
 // never reads, keeps or forwards a token.
 //
-// Most engines have a login command that opens the browser and exits (`sign_in_plans.rs`), so
-// the dialog says in a sentence what to do on the page. Where the CLI shows a page and waits for
-// its code (Claude Code, Antigravity), the dialog asks for the code in a plain field and
-// `engine_cli_sign_in_code` types it, then Return, into the terminal; the code goes only to the
-// pty, never into a log, an error or anything kept.
-//
-// Where the command is only a slash command inside the CLI's own screen (Antigravity's
-// `/logout`), the program starts first and the command is typed once its screen is up, the way
-// desktop-cc-gui drives its built-in terminal (terminalLogin.ts), and the person answers under
-// Show details.
-//
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong). See NOTICE.
+// Most engines have a login command that opens the browser and exits (`sign_in_plans.rs`), so the
+// dialog says in a sentence what to do on the page. Where the CLI shows a page and waits for its
+// code (Claude Code, Antigravity), the dialog asks for the code in a plain field and
+// `engine_cli_sign_in_code` types it, then Return, into the terminal; the code goes only to the pty,
+// never into a log, an error or anything kept.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -22,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use misty_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use serde_json::json;
 use tauri::Emitter;

@@ -1,5 +1,3 @@
-import { linkedThreadFromLink, linkedThreadPath } from "@/shared/lib/linked_thread_route";
-import { libraryShareRoute } from "@/shared/lib/library_share_route";
 import { openPromptLink } from "./prompt_deep_link";
 import { deliverGoogleSignInCode } from "@/features/account";
 import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@/features/account";
@@ -80,16 +78,6 @@ export function routeForMistyDeepLink(
   }
   const [first, ...rest] = parts;
   if (!first || ignoredMistyHosts.has(first)) return null;
-  if (first === "open" && rest[0] === "library") {
-    const route = libraryShareRoute(rawUrl);
-    return route && isRouteAllowed(route) ? route : null;
-  }
-  if (first === "linked") {
-    const target = linkedThreadFromLink(rawUrl);
-    if (!target) return null;
-    const route = linkedThreadPath(target);
-    return isRouteAllowed(route.split("?")[0]!) ? route : null;
-  }
   if (
     (first === "new" && !rest.length) ||
     (first === "open" && rest.length === 1 && rest[0] === "new")
@@ -118,7 +106,7 @@ export function routeForMistyDeepLink(
     openSetupDeepLink(rawUrl);
     return null;
   }
-  // T3 renamed Storage to Maintenance. Old links only select the page.
+  // Old links only select the page.
   if (first === "settings" && rest.length === 1 && rest[0] === "storage") {
     if (!url.search && !url.hash) openSettings("maintenance", "Workspace storage");
     return null;
@@ -155,9 +143,6 @@ function normalizeDeepLinkRoute(
   search: string,
   isRouteAllowed: (route: string) => boolean,
 ): string | null {
-  if (search && new URLSearchParams(search).has("share")) {
-    return null;
-  }
   const route = `/${parts.join("/")}`;
   if (!isRouteAllowed(route)) {
     return null;

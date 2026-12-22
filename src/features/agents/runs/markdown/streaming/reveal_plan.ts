@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { Element, Root as Tree } from "hast";
 type Transform = (tree: Tree, file?: unknown) => void;
 

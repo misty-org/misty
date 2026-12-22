@@ -1,9 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/session.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: sessions are the hosts of Misty's accounts
-// under ~/.misty/shared/host/<channel>/, the session in use is set once at start rather than read from the
-// environment, stopping speaks the host's framed protocol instead of the JSON API, and the CLI attach text
-// and the default session are cut. See NOTICE.
-
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};

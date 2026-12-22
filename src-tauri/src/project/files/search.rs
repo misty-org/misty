@@ -1,7 +1,5 @@
-// Search over a linked folder: lines of text, the overlay's index of every file, and the
-// composer's `@` lookup.
-//
-// Adapted from desktop-cc-gui's files.rs (MIT, Copyright (c) 2026 zhukunpenglinyutong).
+// Search over a linked folder: lines of text, the overlay's index of every file, and the composer's
+// `@` lookup.
 
 use std::path::Path;
 

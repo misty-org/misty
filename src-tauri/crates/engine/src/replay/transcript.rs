@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/contracts/src/orchestrationV2.ts and packages/provider-testing/src/replayTranscript.ts. Changed by Misty.
 use std::fmt;
 use std::path::Path;
 

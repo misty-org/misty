@@ -1,5 +1,5 @@
-//! T3 githubStackActions.ts. The reviewed layer order, heads and actor form
-//! one confirmation. A queued merge remains pending until GitHub confirms it.
+//! The reviewed layer order, heads and actor form one confirmation. A queued merge remains
+//! pending until GitHub confirms it.
 use super::*;
 pub(super) fn approved(
     current: &Snapshot,

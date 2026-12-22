@@ -1,14 +1,11 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-//
-// Provider channels: a third-party API (GLM, Kimi, DeepSeek, OpenRouter and the like) an engine
-// CLI is started against instead of its own sign-in. Each engine has its channels, the one in use
+// Provider channels: a third-party API (GLM, Kimi, DeepSeek, OpenRouter and the like) an engine CLI
+// is started against instead of its own sign-in. Each engine has its channels, the one in use
 // (`current`), and the official config of the CLI itself.
 //
-// The channel list is this computer's data in `misty.db` and never syncs. A channel's key, and
-// any other secret in it (a token in its environment, a Codex bearer token or header), is kept
-// apart in the credential store, sealed under the master key in the OS keychain. Windows only
-// see whether a channel has a key; the key goes only into the CLI's environment, for its provider.
+// The channel list is this computer's data in `misty.db` and never syncs. A channel's key, and any
+// other secret in it (a token in its environment, a Codex bearer token or header), is kept apart in
+// the credential store, sealed under the master key in the OS keychain. Windows only see whether a
+// channel has a key; the key goes only into the CLI's environment, for its provider.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

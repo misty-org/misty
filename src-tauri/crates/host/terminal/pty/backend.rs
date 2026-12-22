@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pty/backend.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the Linux backend is cut (Misty has no Linux desktop). See NOTICE.
-
 #[cfg(unix)]
 mod unix;
 
@@ -8,7 +5,7 @@ mod unix;
 pub(crate) use unix::*;
 
 #[cfg(windows)]
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use misty_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 
 #[cfg(windows)]
 pub(crate) struct SpawnedPty {
@@ -20,15 +17,15 @@ pub(crate) struct SpawnedPty {
 pub(crate) use wait_for_child_blocking as wait_for_child;
 
 pub(crate) async fn wait_for_child_blocking(
-    mut child: Box<dyn portable_pty::Child + Send + Sync>,
-) -> std::io::Result<portable_pty::ExitStatus> {
+    mut child: Box<dyn misty_pty::Child + Send + Sync>,
+) -> std::io::Result<misty_pty::ExitStatus> {
     tokio::task::spawn_blocking(move || child.wait())
         .await
         .map_err(std::io::Error::other)?
 }
 
 #[cfg(windows)]
-pub(crate) fn spawn_with_portable_pty(
+pub(crate) fn spawn_pty(
     rows: u16,
     cols: u16,
     cmd: CommandBuilder,

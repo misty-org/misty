@@ -47,8 +47,8 @@ export type SlashMenuItem =
 const BOUNDARY_CHARS = new Set(["-", "_", "/", ":", " "]);
 
 /**
- * Detect a `/` slash command or `$` skill trigger ending at `cursor`.
- * Provider slash commands only activate at the start of the prompt (matching T3 Code).
+ * Detect a `/` slash command or `$` skill trigger ending at `cursor`. Provider slash commands
+ * only activate at the start of the prompt.
  */
 export function detectSlashTrigger(text: string, cursor: number): ComposerSlashTrigger | null {
   const safeCursor = Math.max(0, Math.min(cursor, text.length));
@@ -130,8 +130,8 @@ function typeOrder(type: SlashMenuItem["type"]): number {
 }
 
 /**
- * Build, filter, rank, and deduplicate composer slash/skill items in T3 Code order:
- * built-in app commands -> provider slash commands -> skills.
+ * Build, filter, rank, and deduplicate composer slash/skill items in this order: built-in app
+ * commands -> provider slash commands -> skills.
  */
 export function buildSlashMenuItems(input: {
   trigger: ComposerSlashTrigger;
@@ -166,8 +166,8 @@ export function buildSlashMenuItems(input: {
     run: cmd.run,
   }));
 
-  // Provider commands only show at prompt start (matching T3 Code).
-  // Built-ins with the same name (e.g. /clear) take precedence over provider commands.
+  // Provider commands only show at prompt start. Built-ins with the same name (e.g. /clear) take
+  // precedence over provider commands.
   const providerItems: SlashMenuItem[] = trigger.atPromptStart
     ? catalog.commands
         .filter((cmd) => !builtInNames.has(cmd.name.toLowerCase()))

@@ -36,10 +36,6 @@ interface RealtimeScope {
 
 const realtimeApplyBoundMs = 30_000;
 
-const itemEventPages: Record<string, string> = {
-  note: "misty:space-note-event",
-};
-
 const agentEventTypes = new Set(["agent.added", "agent.updated", "agent.removed"]);
 
 const spaceAgentsChanged = (spaceId: string) =>
@@ -217,10 +213,7 @@ async function applyRealtimeEvent(
     }
   } else if (event.type.startsWith("conversation.") || event.type.startsWith("channel_category."))
     window.dispatchEvent(new CustomEvent("misty:space-conversation-event", { detail: event }));
-  else if (event.type.startsWith("node.")) {
-    if (event.space_id in get().nodesBySpace)
-      await coalescedReload(`nodes:${event.space_id}`, () => get().loadNodes(event.space_id));
-  } else if (event.type.startsWith("role.") || event.type.startsWith("roles.")) {
+  else if (event.type.startsWith("role.") || event.type.startsWith("roles.")) {
     spaceAgentsChanged(event.space_id);
     await coalescedReload(`roles:${event.space_id}`, () =>
       useSpaceRolesStore.getState().load(event.space_id),
@@ -247,13 +240,6 @@ async function applyRealtimeEvent(
     } catch (error) {
       if (!accessErrors.isInaccessibleSpaceError(error)) throw error;
     }
-  } else if (event.type.startsWith("note."))
-    window.dispatchEvent(new CustomEvent("misty:space-note-event", { detail: event }));
-  else if (event.type.startsWith("item.")) {
-    const page = itemEventPages[String(event.payload.kind ?? "")];
-    if (page) window.dispatchEvent(new CustomEvent(page, { detail: event }));
-    else if (event.payload.kind === "node" && event.space_id in get().nodesBySpace)
-      await coalescedReload(`nodes:${event.space_id}`, () => get().loadNodes(event.space_id));
   }
 }
 

@@ -5,7 +5,6 @@ import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
 import type { RoomOpened } from "./protocol.js";
 import { memoryTransport, type MemoryPeer } from "./transport_memory.fixture.js";
-import type { RequestTransport } from "./transport.js";
 
 export interface MemoryRoom {
   doc: Y.Doc;
@@ -18,7 +17,6 @@ export interface MemoryServerOptions {
   onText?(peer: MemoryPeer, message: Record<string, unknown>, room: MemoryRoom): void;
   opened?(peer: MemoryPeer): Partial<RoomOpened>;
   afterOpen?(peer: MemoryPeer, room: MemoryRoom): void;
-  request?: RequestTransport;
 }
 
 const frame = (write: (encoder: encoding.Encoder) => void) => {
@@ -105,7 +103,6 @@ export function memoryServer(options: MemoryServerOptions = {}) {
       peer.onText((message) => options.onText?.(peer, message, room));
       options.afterOpen?.(peer, room);
     },
-    options.request ? { request: options.request } : {},
   );
   return { transport, rooms, opens, roomFor };
 }

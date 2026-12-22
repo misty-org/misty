@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ILink, Terminal } from "@xterm/xterm";
 

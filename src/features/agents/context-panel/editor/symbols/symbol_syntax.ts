@@ -1,5 +1,3 @@
-// Orca's tree-sitter-document-queries and same-file-definition-scan adapted
-// to the built-in CodeMirror grammars. MIT, Copyright (c) 2026 Lovecast Inc.
 import { LanguageDescription, type syntaxTree } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { Text } from "@codemirror/state";
@@ -129,7 +127,6 @@ function scopeOf(node: Node, kind: string) {
   }
 }
 
-// Orca named-reexport-specifiers.ts and ecmascript-module-exports.ts
 type ExportLink = {
   sourceName: string;
   exportedName: string;

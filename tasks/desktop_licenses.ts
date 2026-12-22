@@ -1,5 +1,3 @@
-// Adapted from T3 Code's scripts/lib/third-party-licenses.ts (3230a8a3).
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 // This build only reads installed packages and Misty's own bundled notices.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -559,13 +557,13 @@ async function mistyNotices(root: string): Promise<ThirdPartyLicenseEntry[]> {
   // Keep the complete original NOTICE above as well as individual, searchable donor credits.
   const sections = docs.split(/\n(?=[^\s][^\n]+ \(https:\/\/)/);
   for (const [name, id, license] of [
-    ["Misty", "mistydev/misty", "Apache-2.0"],
+    ["Herdr", "herdrdev/herdr", "Apache-2.0"],
     ["Orca", "stablyai/orca", "MIT"],
     ["T3 Code", "pingdotgg/t3code", "MIT"],
   ] as const) {
     const text = sections.find((part) => part.startsWith(name + " "));
     if (!text) throw new Error("Missing Misty attribution for " + name);
-    const terminal = name === "Misty";
+    const terminal = name === "Herdr";
     entries.push({
       name,
       kind: "custom",

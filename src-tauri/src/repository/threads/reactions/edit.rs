@@ -1,4 +1,3 @@
-//! Adapted from T3 Code PullRequestService.updateComment. MIT © 2026 T3 Tools Inc.
 use super::*;
 const SAVE: &str = r#"mutation($id:ID!,$body:String!){
   updatePullRequestReviewComment(input:{pullRequestReviewCommentId:$id,body:$body}){

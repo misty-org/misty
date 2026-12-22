@@ -1,4 +1,3 @@
-// Adapted from Orca src/shared/{linear/links,jira/jira-issue-url}.ts. MIT, see NOTICE.
 import type { ExternalTrackerIssue, ExternalTrackerProvider } from "@misty/ui";
 
 export interface TrackerStatus {

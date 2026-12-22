@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 #![allow(clippy::disallowed_methods)]
 
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};

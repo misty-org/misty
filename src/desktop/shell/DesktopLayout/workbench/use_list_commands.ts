@@ -1,4 +1,3 @@
-// Orca app-command-handlers.ts and worktree-list reveal, MIT © 2026 Lovecast Inc.
 import { useRef } from "react";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { useShortcutHandler } from "@/features/shortcuts";

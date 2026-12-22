@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
     close: ReturnType<typeof vi.fn>;
   }[],
   tokens: [] as ((options?: { fresh?: boolean }) => Promise<string>)[],
-  requestTransport: vi.fn(() => ({ read: vi.fn(), write: vi.fn() })),
 }));
 
 vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => mocks.apiBase }));
@@ -29,7 +28,6 @@ vi.mock("@misty/runtime", async (original) => ({
       },
     };
   },
-  requestTransport: mocks.requestTransport,
 }));
 
 import { CLOSE_CODES } from "@misty/runtime";
@@ -58,9 +56,6 @@ describe("roomTransport", () => {
   it("keeps one transport per server", async () => {
     const first = await roomTransport();
     expect(await roomTransport()).toBe(first);
-    expect(mocks.requestTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ url: `wss://server-${base}.test/collab` }),
-    );
   });
 
   it("asks native code for a room token, fresh when told to", async () => {

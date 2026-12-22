@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/contracts/src/providerPolicy.ts, packages/contracts/src/orchestrationV2.ts and packages/provider-acp/src/server/clientPolicy.ts. Changed by Misty.
 use serde::{Deserialize, Serialize};
 
 use crate::engine::EngineKind;

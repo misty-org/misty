@@ -1,4 +1,4 @@
-// Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) voice & screen agent architecture.
+// Voice & screen agent architecture.
 //! Tauri controls and local Buddy turn handling.
 use super::*;
 

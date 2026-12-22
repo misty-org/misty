@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/qoder_session.rs. Changed by Misty.
 use serde_json::{json, Value};
 
 pub const INVALID_REQUEST: i64 = -32600;

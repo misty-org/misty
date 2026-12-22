@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/grok.rs.
 use super::{alias_table_catalog, promote_default, AliasFields, EngineModel};
 
 #[allow(

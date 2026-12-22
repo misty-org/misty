@@ -1,7 +1,6 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "@tauri-apps/api/core";
 import type { AgentDeviceSnapshot, PreparedAgentDocument } from "./agent_scope";
-import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 export async function agentsDeviceSnapshot(): Promise<AgentDeviceSnapshot> {
   return invoke<AgentDeviceSnapshot>("agents_device_snapshot");
@@ -13,17 +12,12 @@ export async function thisComputerDeviceId(): Promise<string | null> {
   return local?.device && local.device.status !== "revoked" ? local.device.id : null;
 }
 
-export function stopFolderChanges(key: string, scopeId?: string): Promise<void> {
-  return invoke<void>("agents_stop_folder_changes", { key, scopeId: scopeId ?? null });
-}
-
 export async function shareFolder(): Promise<{ id: string; displayName: string } | null> {
   return invoke<{ id: string; displayName: string } | null>("agents_share_folder");
 }
 
 export async function forgetFolder(scopeId: string): Promise<void> {
   await invoke("agents_forget_folder", { scopeId });
-  useConversationFolder.getState().forget(scopeId);
 }
 
 export async function agentsPrepareScopedDocument(

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 use super::search::{file_index_blocking, search_text_blocking};
 use super::*;
 use std::path::PathBuf;

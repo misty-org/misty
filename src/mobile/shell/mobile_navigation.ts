@@ -4,7 +4,6 @@ export type MobileTab = "work" | "tasks" | "spaces" | "search" | "you";
 
 export type MobileSpaceSection =
   | "agents"
-  | "ai"
   | "tasks"
   | "artifacts"
   | "voice"
@@ -117,10 +116,7 @@ export function placePath(place: MobilePlace): MobilePlace[] {
 
 const VALID_SECTIONS = new Set<string>([
   "agents",
-  "ai",
   "hub",
-  "core",
-  "orchestrator",
   "tasks",
   "artifacts",
   "voice",
@@ -197,11 +193,7 @@ export function routeToMobilePlace(rawRoute: string): MobilePlace | null {
     if (section === "members") return { kind: "space-members", spaceId };
     if (VALID_SECTIONS.has(section)) {
       const normalized = (
-        section === "orchestrator" || section === "core"
-          ? "ai"
-          : section === "hub"
-            ? "tasks"
-            : section
+        section === "hub" ? "tasks" : section
       ) as MobileSpaceSection;
       if (normalized === "tasks" && url.search)
         return { kind: "section", spaceId, section: normalized, itemId, taskSearch: url.search };

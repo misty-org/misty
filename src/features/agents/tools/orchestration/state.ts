@@ -1,6 +1,5 @@
-// Adapted from Orca src/main/runtime/orchestration/db/{tasks,decision-gates,dispatch-context,
-// lifecycle-transition,orchestration-records}. MIT, Lovecast Inc. One local document swap
-// replaces the SQLite savepoint. Never perform a launch, stop or delivery inside the callback.
+// One local document swap replaces the SQLite savepoint. Never perform a launch, stop or
+// delivery inside the callback.
 import { followUpPlan, quotedPreviousAnswer } from "./worker_follow_up";
 import type { WorkerArchive } from "./worker_output";
 import type { Command, MessageType, TaskStatus, WorkerPlacement } from "./contract";
@@ -241,7 +240,6 @@ function mailbox(
 ) {
   const now = Date.now();
   if (input.action === "check" || input.action === "inbox") {
-    // Orca db/messages/role-mailbox-delivery.ts and mailbox-routing-page.ts.
     // Taking a batch and recording its replayable receipt share one document swap.
     const check = input.action === "check";
     const own = run.messages.filter((note) => note.to === actor);
@@ -500,8 +498,8 @@ export function applyCommand(
       if (receipt) receipt.dispatch = dispatch;
       return { dispatch: workerInfo(row) };
     }
-    // Orca worker-terminal-handlers.ts. Abandoning fences further delivery but
-    // never implies a process exit. The user keeps control of the local CLI.
+    // Abandoning fences further delivery but never implies a process exit. The user keeps
+    // control of the local CLI.
     case "worker-abandon": {
       const row = find(run.dispatches, input.dispatch);
       if (!active(row) || row.parentId !== parentId)

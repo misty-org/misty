@@ -1,5 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors) and Spacedrive (Apache-2.0,
-// Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 use std::{
     io,
     path::{Path, PathBuf},

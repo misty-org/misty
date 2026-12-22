@@ -1,4 +1,3 @@
-//! Orca jira-issue-create-metadata.ts and jira-issue-mutations.ts.
 //! Jira Cloud only. Do not flatten mentions, embeds or marked text on edit.
 use super::super::jira_request;
 use super::*;
@@ -113,7 +112,6 @@ async fn issue(auth: &StoredTrackerAuth, id: &str, key: &str) -> Result<Value, S
     Ok(row["fields"].clone())
 }
 
-// Orca jira-transition-queries.ts requests expanded transition fields.
 // Never fall back to unexpanded rows or guess values for required fields.
 async fn workflow(auth: &StoredTrackerAuth, id: &str, status: &Value) -> Option<Workflow> {
     let current = numeric(&status["id"]).ok()?;

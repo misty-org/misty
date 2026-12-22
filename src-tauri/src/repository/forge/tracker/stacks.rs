@@ -1,5 +1,4 @@
-//! Adapted from T3 Code githubStackActions.ts and pullRequestStack.ts.
-//! MIT © 2026 T3 Tools Inc. See NOTICE. No recursive local branch updates.
+//! No recursive local branch updates.
 use super::*;
 use crate::repository::write_guard::CheckoutWrite;
 use std::path::PathBuf;

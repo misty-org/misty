@@ -63,7 +63,7 @@ export const mobileServerSessionsPersistence: SessionsPersistence = {
       bindings: [],
     }));
   },
-  async upsert(_account, _commandId, session) {
+  async upsert(_account, session) {
     await apiRequest("/me/agent-sessions", {
       method: "PUT",
       body: JSON.stringify({
@@ -77,17 +77,11 @@ export const mobileServerSessionsPersistence: SessionsPersistence = {
       }),
     }).catch(() => undefined);
   },
-  async bindRuntime() {
-    // Runtime bindings are owned by the execution host, not a phone.
-  },
   async updateStatus() {
     // Status updates are observed via server/host event cursors on mobile.
   },
   async switchDevice() {
     // Execution host switches are verified on the target host.
-  },
-  async archive() {
-    // Session archival is coordinated on desktop/host.
   },
 };
 

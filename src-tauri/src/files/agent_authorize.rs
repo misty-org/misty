@@ -1,4 +1,3 @@
-// Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! The one check every agent's file tool passes, for every path it names, after the disk gate's
 //! own: the path is spelled without `..`; it resolves, through every link, to where the agent is
 //! allowed (inside a folder lent to it with the access it needs, or its own chat folder); a write never touches the files that tell agents how to work (`AGENTS.md`,

@@ -167,33 +167,3 @@ describe("Misty deep links", () => {
     });
   });
 });
-
-describe("Library share routes", () => {
-  const id = "f12e6d5b-b2be-45ab-ad27-8b61f0d41184";
-  const route = "/library?share=" + id;
-  const link = "misty://open" + route;
-  const resolve = (value: string) =>
-    routeForMistyDeepLink(value, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
-  it("accepts a canonical opaque grant id only on the library route", () => {
-    expect(resolve(link)).toBe(route);
-    expect(routeForMistyDeepLink(link, () => false, resolveAuthDeepLinkRoute)).toBeNull();
-    for (const bad of [
-      "misty://open/library",
-      "misty://open/library?share=bad",
-      "misty://open/agents?share=" + id,
-      link.replace("open/", "user@open/"),
-      link.replace("open/", "open:9000/"),
-      link.replace("/library", "/x/../library"),
-      link.replace("open/library", "library"),
-      link.replace("misty://", "https://"),
-      link + "#token",
-      link + "&share=" + id,
-      link + "&version=4",
-      link + "&download=1",
-      link + "&username=ana",
-      link + "&server=https://example.com",
-      link + "/../",
-    ])
-      expect(resolve(bad), bad).toBeNull();
-  });
-});

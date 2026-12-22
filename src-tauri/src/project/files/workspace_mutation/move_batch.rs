@@ -1,5 +1,3 @@
-//! Misty's reviewed multi-selection adaptation of Orca useFileExplorerMoveDrop
-//! and file-explorer-batch-deletion (298e0587, MIT, Lovecast Inc.).
 use super::{
     failure, move_entry, part, review, revision, MoveSource, MutationResult, Path, PathBuf,
     CHANGED, INVALID,

@@ -1,4 +1,3 @@
-// Adapted from Orca terminal-workspace-editor-shortcuts.ts. MIT © 2026 Lovecast Inc.
 import { useEffect, useRef, useState } from "react";
 import { WorkspaceGitChanges } from "@misty/ui";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";

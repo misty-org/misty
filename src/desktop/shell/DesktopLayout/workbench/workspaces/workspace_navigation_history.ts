@@ -1,5 +1,4 @@
-// Adapted from Orca 298e0587 store/slices/ui/workspace-navigation-history.ts.
-// MIT © 2026 Lovecast Inc. Each scoped WorkspaceCommands mount owns its own stack.
+// Each scoped WorkspaceCommands mount owns its own stack.
 import { useLayoutEffect, useState } from "react";
 import { useShortcutHandler } from "@/features/shortcuts";
 

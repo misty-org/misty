@@ -1,5 +1,4 @@
-//! Orca useFileExplorerMoveDrop and destination-serialized-local-rename
-//! (298e0587, MIT, Lovecast Inc.). One checked rename, never copy + delete.
+//! One checked rename, never copy + delete.
 use super::{
     failure, rename_new, review, revision, CheckedDir, OsStr, Path, PathBuf, CHANGED, INVALID,
 };

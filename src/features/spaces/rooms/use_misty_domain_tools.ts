@@ -99,7 +99,7 @@ function createAppControlHost(): AppControlHost {
     const surface = workspaceSurfaceFromRoute(route);
     if (!surface) {
       throw new Error(
-        `Cannot open "${route}": not a valid Misty workspace route. Use a supported view (library, docs, tasks, chat, dms, work, shell, activity, automations, plugins, skills, hub, settings) or app.open_artifact for a specific document.`,
+        `Cannot open "${route}": not a valid Misty workspace route. Use a supported view (work, chats, agents, tasks, library, browser, skills, hub, settings, or /spaces/:id for a Space's pages) or app.open_artifact for a specific document.`,
       );
     }
     const beforeIds = new Set(allLayoutViews(useWorkspaceStore.getState().layout).map((v) => v.id));

@@ -1,7 +1,5 @@
-// The system clipboard's file lists, for the file tree's Copy and Paste: Copy puts the item there
-// so Finder or Explorer pastes the real file, and Paste reads a copy made in another app back.
-//
-// Adapted from desktop-cc-gui's clipboard.rs (MIT, Copyright (c) 2026 zhukunpenglinyutong).
+// The system clipboard's file lists, for the file tree's Copy and Paste: Copy puts the item there so
+// Finder or Explorer pastes the real file, and Paste reads a copy made in another app back.
 
 use std::path::PathBuf;
 

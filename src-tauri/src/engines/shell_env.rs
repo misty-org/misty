@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/shell_env.rs.
 //! Login-shell environment probing shared by the GUI engines. Only valid variables named by
 //! the config are queried, and values never reach the log. Names are passed as separate
 //! positional arguments, never spliced into shell code; a probe dropped on timeout is killed.

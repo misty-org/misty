@@ -1,5 +1,3 @@
-// Adapted from Orca's setup-guide and bots/sidebar-bots-card-pitch.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { useEffect } from "react";
 import { WorkbenchSetupGuide, type WorkbenchStep } from "@misty/ui";
 import {

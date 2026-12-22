@@ -1,5 +1,4 @@
-// Adapted from Orca's Linear query documents, Jira Cloud authenticated request and
-// issue search. Do not send API credentials to arbitrary hosts or follow redirects.
+// Do not send API credentials to arbitrary hosts or follow redirects.
 use super::{jira_request, linear_auth_header, StoredTrackerAuth};
 use reqwest::{Client, Method, RequestBuilder};
 use serde_json::{json, Value};

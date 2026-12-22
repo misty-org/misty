@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! Each window's size, place, and whether it was maximized or full screen, kept with the window
 //! in the registry's list of open windows (`registry::OpenWindow`), so a restored window comes
 //! back where it was.

@@ -1,6 +1,3 @@
-// Adapted from Orca 298e0587, pull-request-page/files/inline-comments.ts,
-// shared/github/comments/pr-inline-comment-placement.ts and pull-request-page/conversation/reply.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { useCallback, useState } from "react";
 import type { PRLineNote, PullRequestThread } from "@misty/ui";
 import {

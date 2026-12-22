@@ -1,5 +1,3 @@
-// Adapted from Orca's shared/quick-open/quick-open-result-heap.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { compareFileNames } from "./file_name_sort";
 
 export type QuickOpenSearchResult = {

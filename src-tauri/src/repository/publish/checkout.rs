@@ -1,6 +1,5 @@
-//! T3 SourceControlRepositoryService.publishRepository (MIT © 2026 T3 Tools Inc.).
-//! Add the first remote without replacing any existing one. Publish only the
-//! reviewed tip from a disposable bare repository, never run Git in the checkout.
+//! Add the first remote without replacing any existing one. Publish only the reviewed tip from a
+//! disposable bare repository, never run Git in the checkout.
 use super::{valid_remote, valid_slug};
 use crate::repository::{git::Git, remote::checked_branch};
 use git2::{BranchType, ErrorCode, Oid, Repository, RepositoryOpenFlags};

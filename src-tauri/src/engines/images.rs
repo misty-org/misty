@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/images.rs.
 use base64::Engine as _;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};

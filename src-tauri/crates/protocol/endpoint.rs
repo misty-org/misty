@@ -1,8 +1,3 @@
-// Parts copied from Herdr (https://github.com/herdrdev/herdr, src/client/endpoint/supervisor.rs, commit fc0f99a5):
-// the reconnect ladder (`retry_delay` and its delays), licensed under the Apache License, Version 2.0.
-// Changed by Misty: one endpoint per account that reconnects when its host connection closes, with no
-// heartbeat, since a local socket says at once when its peer is gone. See NOTICE.
-
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};

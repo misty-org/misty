@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 use super::{McpConfigSection, McpSourceError, McpSourceInfo};
 use std::path::PathBuf;
 

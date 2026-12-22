@@ -1,5 +1,5 @@
-//! T3 stackActions.graphql. Read each layer's head repository and viewer
-//! permissions together with the currently checked-out target's base.
+//! Read each layer's head repository and viewer permissions together with the currently
+//! checked-out target's base.
 use super::*;
 use serde_json::json;
 const DENIED: &str =

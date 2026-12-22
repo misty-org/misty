@@ -4,8 +4,7 @@ import { invoke } from "@/native/invoke";
 // One native close guard for Workbench files and workflow definitions.
 // Serialize transitions and send only the aggregate flag across the bridge.
 let queue = Promise.resolve();
-// Workbench edits and ordinary recovery have independent owners. Saving one
-// file must never clear a different view, another draft or the T3 close guard.
+// Workbench edits and ordinary recovery have independent owners.
 const fileDrafts = new Map<string, string>();
 export function setWorkspaceFileDirty(document: string, viewId: string, dirty: boolean) {
   const before = hasWorkspaceFileChanges();

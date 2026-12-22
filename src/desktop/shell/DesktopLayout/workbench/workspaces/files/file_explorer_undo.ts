@@ -1,4 +1,3 @@
-// Adapted from Orca 298e0587 fileExplorerUndoRedo, MIT © 2026 Lovecast Inc.
 const MAX_STEPS = 50;
 
 type ExplorerOp = {

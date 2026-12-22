@@ -34,8 +34,6 @@ vi.mock("@/features/agents/context-panel/files/files_store", () => ({
     pick({ saveFile: mocks.save, setFileDirty: mocks.dirty }),
 }));
 vi.mock("@/features/agents/context-panel/project_api", () => ({ errorText: String }));
-vi.mock("@/shared/lib/editor_syntax", () => ({ usePluginSyntax: () => null }));
-vi.mock("@/features/agents/context-panel/editor/plugin_syntax", () => ({ editorSyntax: () => [] }));
 vi.mock("@/features/agents/context-panel/editor/HtmlPreview", () => ({ HtmlPreview: () => null }));
 vi.mock("@/features/agents/context-panel/editor/FilePreviewPane", () => ({
   FilePreviewPane: () => null,

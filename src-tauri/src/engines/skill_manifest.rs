@@ -1,5 +1,4 @@
-// Local-only adaptation of Orca skill-discovery-summary, skill-install-destinations
-// and skill-install-preview. The renderer cannot supply a destination path.
+// The renderer cannot supply a destination path.
 use crate::{
     app::runtime::MistyRuntime,
     engines::store,

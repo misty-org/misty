@@ -1,7 +1,3 @@
-// The T3 cross-project view only reads checkouts linked by this window's
-// account, profile and Space. All edits stay in the existing project views.
-// Page keys and baseline isolation follow T3 Code PullRequestsPage and IssuesPage.
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   TrackerInbox,

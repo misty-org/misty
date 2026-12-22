@@ -48,8 +48,6 @@ import {
   WorktreesSection,
   ChatSection,
   SnapShotSection,
-  LabsSection,
-  ThreadsSection,
   LaunchOnLoginRow,
   NotificationsSection,
   ReopenSessionRows,
@@ -131,8 +129,6 @@ export const settingsSections = {
   worktrees: WorktreesSection,
   chat: ChatSection,
   "snap-shot": SnapShotSection,
-  labs: LabsSection,
-  threads: ThreadsSection,
   "voice-audio": () => (
     <>
       <VoiceAudioSection />

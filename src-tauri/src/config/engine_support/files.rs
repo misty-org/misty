@@ -1,5 +1,4 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/files.rs: only the lenient path resolution the engines use.
+// Only the lenient path resolution the engines use.
 
 use std::path::{Component, Path, PathBuf};
 

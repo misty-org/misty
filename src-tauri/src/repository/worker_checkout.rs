@@ -1,7 +1,7 @@
-//! Local detached placement for Orca's new-child and new-top-level selectors.
-//! Worktree lineage is kept in the scoped coordinator ledger. Both selectors
-//! require the same live parent authority and create a fresh sibling on disk.
-//! An approved selector resolves only a known local clone and branch, never an arbitrary ref or path.
+//! Local detached placement for the new-child and new-top-level selectors. Worktree lineage is
+//! kept in the scoped coordinator ledger. Both selectors require the same live parent authority
+//! and create a fresh sibling on disk. An approved selector resolves only a known local clone and
+//! branch, never an arbitrary ref or path.
 use super::{clones, git::Git, worktree};
 use crate::agents::run_control::worker_target::Selection;
 use ::files::fs;

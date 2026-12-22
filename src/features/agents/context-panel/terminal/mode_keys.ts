@@ -8,7 +8,6 @@ export function isTerminalFindKey(event: globalThis.KeyboardEvent) {
     : event.ctrlKey && !event.metaKey && event.shiftKey;
 }
 
-// T3 packages/shared/src/keybindings.ts, scoped to the terminal holding focus.
 export function terminalCycleKey(event: globalThis.KeyboardEvent) {
   if (event.isComposing || event.getModifierState("AltGraph")) return;
   const matched = isMacPlatform()

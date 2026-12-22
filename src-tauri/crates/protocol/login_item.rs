@@ -1,7 +1,5 @@
-// Parts copied from Herdr (https://github.com/herdrdev/herdr, src/platform/macos/launchd_spawn.rs, commit fc0f99a5):
-// the plist escaping and the launchctl call, licensed under the Apache License, Version 2.0. Changed by Misty:
-// the host is a launch agent of its own that starts at login (a Run value on Windows), not a one-shot job. See
-// NOTICE.
+// The host is a launch agent of its own that starts at login (a Run value on Windows), not a
+// one-shot job.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -365,8 +363,7 @@ pub fn versioned_copy_in(root: &Path, program: &Path, version: &str) -> io::Resu
     let folder = root.join(version);
     let copy = stage_program(&folder, program)?;
     if program.file_name() == Some(std::ffi::OsStr::new("misty-agents.exe")) {
-        // The app-local PTY runtime is optional. A missing or incomplete
-        // bundle leaves the system ConPTY fallback and T3 available.
+        // The app-local PTY runtime is optional.
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(source) = program.parent() {
             let _ = conpty::install(source, &folder);

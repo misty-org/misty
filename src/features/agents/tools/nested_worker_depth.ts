@@ -1,5 +1,4 @@
-// Orca shared/orchestration/workers/nested-worker-depth.ts, 298e0587.
-// MIT © 2026 Lovecast Inc. Count edges from the root, never a worker-supplied depth.
+// Count edges from the root, never a worker-supplied depth.
 import { childrenOf, invalid } from "./delegation_tools";
 import { loadRunEntry, type RunEntry } from "./run_contexts";
 

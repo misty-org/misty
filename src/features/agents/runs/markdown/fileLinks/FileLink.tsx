@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { ReactNode } from "react";
 import { FileText, FolderOpen, Link2 } from "lucide-react";
 import {

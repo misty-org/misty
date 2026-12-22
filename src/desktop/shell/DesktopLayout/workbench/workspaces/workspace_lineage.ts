@@ -1,5 +1,3 @@
-// Adapted from Orca worktree-lineage-projection.ts, child-workspaces-toggle-target.ts
-// and sleeping-workspaces-visibility.ts. MIT © 2026 Lovecast Inc.
 import type { LocalWorkspaceEntry, WorkspaceCatalog } from "./catalog";
 
 const maxDepth = 32;

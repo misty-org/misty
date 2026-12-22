@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587 browser-navigation-stall-watchdog and
-// use-browser-load-stall-status. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useMemo, useState } from "react";
 
 const waitMs = 5_000;

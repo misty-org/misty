@@ -1,7 +1,6 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/settings.rs: the engine settings the launch path reads (default model and effort
-// per engine, Codex Fast, Codex home, program overrides). They belong to this device: one JSON
-// document in misty.db (`cli_settings`), never synced.
+// The engine settings the launch path reads (default model and effort per engine, Codex Fast, Codex
+// home, program overrides). They belong to this device: one JSON document in misty.db
+// (`cli_settings`), never synced.
 
 use std::collections::HashMap;
 

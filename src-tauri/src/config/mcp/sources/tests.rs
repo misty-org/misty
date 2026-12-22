@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use super::read::{read_json_source, read_toml_source};

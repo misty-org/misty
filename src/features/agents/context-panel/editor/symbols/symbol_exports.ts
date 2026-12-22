@@ -1,5 +1,3 @@
-// Adapted from Orca src/renderer/src/lib/editor/navigation/{barrel-reexport-resolver,
-// ecmascript-module-exports,named-reexport-specifiers}.ts. MIT, Copyright (c) 2026 Lovecast Inc.
 import {
   buildRelativeImportCandidates,
   isRelativeSpecifier,

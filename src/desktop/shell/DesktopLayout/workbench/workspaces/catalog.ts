@@ -52,8 +52,8 @@ export function removeLocalWorkspace(scope: string, id: string) {
 export function toggleSleepingWorkspaces(scope: string) {
   storage.set(scope, (prev = empty) => ({ ...prev, showSleeping: !prev.showSleeping }));
 }
-// As in Orca's openLinearIssueWorkspaceOrStart, re-read current links at click
-// time. Never restore an archived workspace implicitly or treat hashes as grants.
+// Re-read current links at click time. Never restore an archived workspace implicitly or treat
+// hashes as grants.
 export function linkedTrackerWorkspace(scope: string, ref: string) {
   if (!validTrackerRef(ref)) return;
   return storage

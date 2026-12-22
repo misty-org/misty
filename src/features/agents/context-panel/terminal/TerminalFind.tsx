@@ -1,4 +1,3 @@
-// Adapted from Orca terminal-pane/search/TerminalSearch.tsx (MIT, Copyright (c) 2026 Lovecast Inc.).
 import { FindBar } from "@misty/ui";
 import { SearchAddon } from "@xterm/addon-search";
 import type { Terminal } from "@xterm/xterm";
@@ -100,7 +99,7 @@ export function TerminalFind({ term, onClose }: Props) {
     return () => observer.disconnect();
   }, [query, run]);
 
-  // Orca's Mod+G navigation is scoped to the open search and its own PTY.
+  // Mod+G navigation is scoped to the open search and its own PTY.
   useLayoutEffect(() => {
     if (!query || !validTerminalQuery(query)) return;
     const host = term.element;

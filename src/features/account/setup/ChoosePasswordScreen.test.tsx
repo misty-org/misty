@@ -4,7 +4,6 @@ import type * as UiModule from "@misty/ui";
 
 const mocks = vi.hoisted(() => ({
   setPassword: vi.fn(),
-  probe: vi.fn(),
   save: vi.fn(),
   current: "",
   choice: null as null | { mode: string; url?: string },
@@ -20,7 +19,6 @@ vi.mock("@misty/ui", async (original) => ({
 vi.mock("@/features/account/sessions/account_password", () => ({
   accountSetFirstPassword: mocks.setPassword,
 }));
-vi.mock("@/api/deployment/probe", () => ({ probeServer: mocks.probe }));
 vi.mock("@/api/deployment/server_choice", () => ({
   currentAPIBase: () => mocks.current,
   mistyCloudServer: () => "https://cloud.test/v1",
@@ -38,7 +36,7 @@ const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 beforeEach(() => {
   mocks.notify.mockClear();
-  for (const fn of [mocks.setPassword, mocks.probe, mocks.save]) fn.mockReset();
+  for (const fn of [mocks.setPassword, mocks.save]) fn.mockReset();
   mocks.current = "";
   mocks.choice = null;
   mocks.tauri = true;

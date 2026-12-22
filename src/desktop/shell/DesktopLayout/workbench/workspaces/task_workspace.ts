@@ -1,5 +1,3 @@
-// Adapted from Orca task-page/use-task-page-workspace-actions.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { requestWorkspace, type WorkspaceCatalog } from "./catalog";
 import { slugifyForWorkspaceName } from "./workspace_name";
 

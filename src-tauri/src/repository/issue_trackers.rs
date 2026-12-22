@@ -467,8 +467,8 @@ pub async fn repo_issue_tracker_connect<R: tauri::Runtime>(
                         (Some(site), Some(email.to_owned()), None)
                     }
                     None => {
-                        // Orca's Jira gateway lookup is intentionally anonymous. A scoped
-                        // API token is sent only to Atlassian's fixed HTTPS gateway.
+                        // The Jira gateway lookup is intentionally anonymous. A scoped API token
+                        // is sent only to Atlassian's fixed HTTPS gateway.
                         owner.check()?;
                         let tenant = provider::read(
                             provider::client()?.get(format!("{site}/_edge/tenant_info")),
@@ -542,8 +542,7 @@ async fn search(
     let client = provider::client()?;
 
     if provider == "linear" {
-        // Port of Orca SEARCH_ISSUES_QUERY and the exact issue path. Variable
-        // binding avoids treating issue titles and pasted keys as GraphQL.
+        // Variable binding avoids treating issue titles and pasted keys as GraphQL.
         let fields="id identifier title description url priority state { id name } assignee { displayName } team { states { nodes { id name } } }";
         let gql = if provider::key(&needle) {
             serde_json::json!({"query":format!("query($id: String!) {{ issue(id:$id) {{ {fields} }} }}"),"variables":{"id":needle.to_ascii_uppercase()}})

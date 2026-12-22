@@ -1,5 +1,4 @@
-// T3 WorktreesSettings at 3230a8a3 (MIT © 2026 T3 Tools Inc.) with
-// Misty's explicit checkout form and Orca's branch picker.
+// The checkout form and its branch picker.
 import { useCallback, useEffect, useState } from "react";
 import {
   Field,

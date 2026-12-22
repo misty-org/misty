@@ -11,13 +11,10 @@ use serde_json::Value;
 
 /// The scheme of a queued upload.
 pub const SCHEME: &str = "misty-pending:";
-/// The scheme's former name, still in saved documents.
-const FORMER_SCHEME: &str = "oc-pending:";
 
-/// The upload id of a pending reference, under either scheme.
+/// The upload id of a pending reference.
 fn id_of(v: &str) -> Option<&str> {
     v.strip_prefix(SCHEME)
-        .or_else(|| v.strip_prefix(FORMER_SCHEME))
 }
 
 /// Whether `v` is a pending reference, well formed or not.
@@ -132,17 +129,5 @@ mod tests {
             None,
             "rewriting to a real URL is an ordinary edit"
         );
-    }
-
-    #[test]
-    fn the_former_scheme_is_still_a_pending_upload() {
-        let old = doc(
-            json!([{"type": "image", "attrs": {"src": "oc-pending:9b1e-77", "pendingBy": "u1"}}]),
-        );
-        assert_eq!(error(&doc(json!([])), &old, "u1"), None);
-        assert!(error(&doc(json!([])), &old, "u2").is_some());
-        assert!(is_well_formed("oc-pending:9b1e-77"));
-        assert!(crate::export::is_pending(" oc-pending:9b1e-77"));
-        assert!(!has_scheme("https://cdn/x.png"));
     }
 }

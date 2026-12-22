@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { IDisposable, Terminal } from "@xterm/xterm";
 import {
   memo,

@@ -1,4 +1,3 @@
-// Ported from Orca src/main/runtime/orchestration/db/dispatch-context/worker-follow-up-plan.ts (MIT, Lovecast Inc.).
 import type { MessageType } from "./contract";
 
 type Dispatch = { id: string; status: string; follow_up_of_dispatch_id: string | null };

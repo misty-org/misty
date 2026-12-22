@@ -1,6 +1,5 @@
-// Ported from Orca renderer/src/lib/editor/navigation/navigation-history.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc. Each mounted WorkspaceFiles has a
-// distinct owner, so each instance owns its own navigation history.
+// Each mounted WorkspaceFiles has a distinct owner, so each instance owns its own navigation
+// history.
 import { movedPath, PREVIEWABLE, type EditorMove } from "./editor_path_move";
 import type { EditorTabs, EditorTarget } from "./editor_tabs";
 

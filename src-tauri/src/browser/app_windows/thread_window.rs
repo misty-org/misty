@@ -1,4 +1,3 @@
-// T3 Code useThreadLifecycle.tsx at 3230a8a3 (MIT © 2026 T3 Tools Inc.).
 // Only identifiers travel between windows. No deep links, draft or folder data.
 use super::*;
 use serde::Deserialize;

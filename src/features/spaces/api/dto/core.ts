@@ -106,21 +106,6 @@ interface SpaceMessageReaction {
   reacted_by_me?: boolean;
 }
 
-export interface SpaceNode {
-  id: string;
-  space_id: string;
-  parent_id?: string;
-  kind: "folder" | "link";
-  display_name: string;
-  uploader_user_id: string;
-  mime_type: string;
-  size_bytes?: number;
-  stale: boolean;
-  metadata: Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface SpaceEvent {
   id: number;
   space_id: string;

@@ -1,5 +1,4 @@
-//! Orca 298e0587 src/main/github/project-view/project-view-discovery.ts.
-//! MIT © 2026 Lovecast Inc. A bounded, on-demand lookup through the person's gh.
+//! A bounded, on-demand lookup through the person's gh.
 use super::*;
 
 const OWNED: &str = r#"query {

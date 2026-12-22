@@ -1,5 +1,3 @@
-// Based on Orca's pr-files-combined-diff-signature and combined-diff-view-tab-scope.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { useMemo, useState } from "react";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
 import { useUserStore } from "@/features/account/core";

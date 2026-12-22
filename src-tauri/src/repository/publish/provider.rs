@@ -1,6 +1,5 @@
-//! T3 GitHubSourceControlProvider.createRepository and GitLabCli.createRepository.
-//! Only the authenticated user's namespace. Never trust a CLI response to
-//! supply a credential, command, destination host, or push URL.
+//! Only the authenticated user's namespace. Never trust a CLI response to supply a credential,
+//! command, destination host, or push URL.
 use super::*;
 use serde_json::{json, Value};
 

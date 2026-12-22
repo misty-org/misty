@@ -1,5 +1,4 @@
-// T3 Code IssueTemplateList (MIT © 2026 T3 Tools Inc.). Keep repository text
-// inert here. The existing preview action handles Markdown in the draft.
+// Keep repository text inert here. The existing preview action handles Markdown in the draft.
 import { Button, FieldError, OptionSelect, Spinner, Text } from "@misty/ui";
 import type { IssueTemplate, IssueTemplates } from "./issue_templates";
 

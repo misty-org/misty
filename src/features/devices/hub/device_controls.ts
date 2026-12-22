@@ -1,5 +1,4 @@
-// Device identity and lifecycle adapted from T3 Code apps/web/src/components/
-// device/DevicePanel.tsx at 3230a8a3. MIT © 2026 T3 Tools Inc.
+// Device identity and lifecycle.
 import type { HubDevice } from "@misty/ui";
 import type { SimulatorDevice, SimulatorAction } from "@/features/devices/api/simulators_api";
 

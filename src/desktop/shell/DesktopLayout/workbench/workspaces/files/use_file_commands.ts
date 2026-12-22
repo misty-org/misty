@@ -1,5 +1,3 @@
-// Orca app-command-handlers.ts sidebar actions with Misty's per-view
-// checkout validation and explicit local agent picker.
 import { useLayoutEffect, useRef } from "react";
 import type { WorkspaceFileTreeCommands } from "@misty/ui";
 import { useShortcutHandler } from "@/features/shortcuts";

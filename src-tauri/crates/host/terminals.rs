@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use portable_pty::{native_pty_system, MasterPty, PtySize};
+use misty_pty::{native_pty_system, MasterPty, PtySize};
 use protocol::{AgentState, HostError, HostEvent, TerminalInfo};
 
 use crate::clients::Clients;
@@ -472,7 +472,7 @@ enum Running {
     #[cfg(target_os = "macos")]
     Sandboxed(std::process::Child),
     #[cfg(not(target_os = "macos"))]
-    Pty(Box<dyn portable_pty::Child + Send + Sync>),
+    Pty(Box<dyn misty_pty::Child + Send + Sync>),
     #[cfg(unix)]
     Adopted(u32),
 }
@@ -700,7 +700,7 @@ struct Terminal {
     master: Mutex<Box<dyn MasterPty + Send>>,
     size: Mutex<(u16, u16)>,
     pid: Option<u32>,
-    killer: Mutex<Option<Box<dyn portable_pty::ChildKiller + Send + Sync>>>,
+    killer: Mutex<Option<Box<dyn misty_pty::ChildKiller + Send + Sync>>>,
     detect: Mutex<Option<mpsc::Sender<()>>>,
 }
 
@@ -1238,8 +1238,8 @@ impl Terminals {
                 } else {
                     workspace_agent::flags(engine)
                 };
-                // Orca's in-process strategy runs one local Claude PTY. This
-                // process alone gets the feature switch and Claude state.
+                // The in-process strategy runs one local Claude PTY. This process alone gets the
+                // feature switch and Claude state.
                 if engine == protocol::TerminalAgent::ClaudeAgentTeams && scope == LaunchScope::Desktop {
                     env.push(("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS".into(), "1".into()));
                     for dir in [".claude", ".local/share/claude", ".local/state/claude", ".cache/claude"] {
@@ -2213,7 +2213,7 @@ fn terminal_env(given: &[(String, String)], home: &Path) -> Vec<(String, String)
 
 #[cfg(target_os = "macos")]
 fn start(
-    pair: &portable_pty::PtyPair,
+    pair: &misty_pty::PtyPair,
     folder: &Path,
     writable: &[PathBuf],
     home: &Path,
@@ -2254,7 +2254,7 @@ fn start(
 
 #[cfg(not(target_os = "macos"))]
 fn start(
-    pair: &portable_pty::PtyPair,
+    pair: &misty_pty::PtyPair,
     folder: &Path,
     _writable: &[PathBuf],
     _home: &Path,
@@ -2263,7 +2263,7 @@ fn start(
     scope: LaunchScope,
 ) -> Result<Running, HostError> {
     let launched = program.map(|(path, _)| path);
-    let mut command = portable_pty::CommandBuilder::new(
+    let mut command = misty_pty::CommandBuilder::new(
         launched.map(Path::to_path_buf).unwrap_or_else(|| shell_of(env)),
     );
     if launched.is_some() || scope != LaunchScope::Desktop {

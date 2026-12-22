@@ -1,5 +1,3 @@
-//! T3 gitHubPullRequestJson.decodePullRequestStacksJson, with fail-closed
-//! identity checks for the repository and requested layer.
 use super::*;
 use std::collections::HashSet;
 
@@ -109,7 +107,6 @@ pub(super) fn response(ok: bool, raw: &[u8]) -> Result<Value, &'static str> {
     }
     match (ok, status.next()) {
         (true, Some("200")) => serde_json::from_str(body).map_err(|_| UNAVAILABLE),
-        // T3 treats a 404 on a verified readable PR as a host without stacks.
         (false, Some("404")) => Ok(serde_json::json!([])),
         _ => Err(UNAVAILABLE),
     }

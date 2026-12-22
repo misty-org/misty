@@ -1,7 +1,5 @@
-//! What desktop-cc-gui's engine layer needs from the app around it, reduced to what Misty keeps:
-//! its tables in misty.db, its event sink, its few settings, and the paths it stages files in.
-//! Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong); each file names its
-//! source.
+//! What the engine layer needs from the app around it, reduced to what Misty keeps: its tables in
+//! misty.db, its event sink, its few settings, and the paths it stages files in.
 
 pub mod config;
 pub mod db;

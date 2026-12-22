@@ -1,4 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 //! Zip archives for agents' files.zip and files.extract: a zip is written and read here through
 //! open, checked folder handles, with caps on the bytes and items one archive may unpack to. Links
 //! inside archives are left out.

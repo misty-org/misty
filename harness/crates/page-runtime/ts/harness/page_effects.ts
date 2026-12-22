@@ -1,12 +1,7 @@
-// Misty agent page runtime, part 6: what a step did to the page, a compact read of the page
-// between steps with new refs marked, and whether the page asks the person to sign in.
-//
-// The effect probe and the compact state follow browser-use's `browser_use/ax.py` (PROBE_JS and
-// its state format; MIT, Copyright (c) 2024 Gregor Zunic; see NOTICE): a token per document, and
-// a count of the page's own reactions that ignores writes of an attribute's current value, counts
-// a style change only once per element in 200 ms, and counts form input and change events, in this
-// document and its same-origin frames. Written for this runtime, which reads the page from its own
-// script world instead of through the DevTools protocol.
+// A token per document, and a count of the page's own reactions that ignores writes of an
+// attribute's current value, counts a style change only once per element in 200 ms, and counts form
+// input and change events, in this document and its same-origin frames. Written for this runtime,
+// which reads the page from its own script world instead of through the DevTools protocol.
 ((P) => {
   const S = P.state;
   if (S.tokenDocument !== document) {

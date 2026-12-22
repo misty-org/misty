@@ -1,5 +1,3 @@
-// Orca 298e0587, pull-request-page/conversation/reply.ts and comments/reply-form.tsx.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   Dialog,

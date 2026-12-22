@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/persist/io.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: only the atomic JSON writer and a reader are kept, for the host's own files; Herdr's workspace snapshots are cut. See NOTICE.
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 

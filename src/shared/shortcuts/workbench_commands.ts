@@ -1,6 +1,5 @@
-// Adapted from Orca src/shared/keybindings/definitions-core-{1,2,3,4}.ts,
-// MIT, Copyright (c) 2026 Lovecast Inc. Keep upstream Orca command IDs searchable. A null
-// binding leaves a command available to the launcher and custom assignments.
+// Keep the older command IDs searchable. A null binding leaves a command available to the
+// launcher and custom assignments.
 import { command } from "./factory";
 import type { ShortcutCommandDefinition } from "./shortcut_types";
 
@@ -58,7 +57,6 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     scope: "workspace",
     desktopOnly: true,
   }),
-  // T3 owns Mod+Shift+R in the composer, WebKit owns it in a browser.
   command("app.forceReload", "Reload Misty window", {
     description: "Confirm and reload this window after saving recovery data.",
     category: "View",
@@ -123,7 +121,6 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     "Cmd+Option+ArrowRight",
     "Ctrl+Alt+ArrowRight",
   ),
-  // Keep Misty's numbered tab shortcuts and T3's scoped usage picker.
   ...Array.from({ length: 9 }, (_, index) => {
     const digit = index + 1;
     return desktop(
@@ -173,7 +170,7 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     "Cmd+Shift+E",
     "Ctrl+Shift+E",
   ),
-  // Orca's Mod+Shift+M/O are already used for call controls.
+  // Mod+Shift+M/O are already used for call controls.
   desktop("new_markdown", "New Markdown", "Create a Markdown file in this workspace.", [
     "tab.newMarkdown",
     "new file",
@@ -184,7 +181,6 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     "open file",
     "notes",
   ]),
-  // Mod+Shift+F belongs to T3 chat files.
   desktop("search_files", "Search workspace files", "Find text in the linked workspace.", [
     "sidebar.search.toggle",
     "search in files",
@@ -237,53 +233,7 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     ["tab.newSimulator", "emulator", "Android", "iOS", "device"],
     "Cmd+Option+Shift+E",
   ),
-  // Keep T3 refresh on Mod+R and its all-tab Ctrl+Page* alternates
-  // on Windows/Linux. Misty and the local PTY retain their input.
-  desktop(
-    "rename_tab",
-    "Rename active tab",
-    "Set or clear the current tab’s local title.",
-    ["tab.rename", "title", "label"],
-    "Cmd+Option+Shift+R",
-    "Ctrl+Shift+F2",
-    "Tabs",
-  ),
-  desktop(
-    "next_terminal_tab",
-    "Next terminal tab",
-    "Cycle terminals and agent sessions in visible order.",
-    ["tab.nextTerminal", "terminal", "next agent session"],
-    "Ctrl+PageDown",
-    "Ctrl+Shift+PageDown",
-    "Tabs",
-  ),
-  desktop(
-    "previous_terminal_tab",
-    "Previous terminal tab",
-    "Cycle backwards through terminals and agent sessions.",
-    ["tab.previousTerminal", "terminal", "previous agent session"],
-    "Ctrl+PageUp",
-    "Ctrl+Shift+PageUp",
-    "Tabs",
-  ),
-  desktop(
-    "next_same_type",
-    "Next tab of the same type",
-    "Go to the next matching tab in this window.",
-    ["tab.nextSameType", "cycle", "switch"],
-    "Cmd+Option+RightBracket",
-    "Ctrl+Alt+RightBracket",
-    "Tabs",
-  ),
-  desktop(
-    "previous_same_type",
-    "Previous tab of the same type",
-    "Go to the previous matching tab in this window.",
-    ["tab.previousSameType", "cycle", "switch"],
-    "Cmd+Option+LeftBracket",
-    "Ctrl+Alt+LeftBracket",
-    "Tabs",
-  ),
+  // Misty and the local PTY retain their input.
   desktop(
     "recent_tab",
     "Previous recent tab",

@@ -1,4 +1,3 @@
-//! Adapted from Orca github/project-view/project-field-mutations.ts, MIT © 2026 Lovecast Inc.
 //! One reviewed custom cell, no batch edits or implicit retries.
 use super::*;
 use tokio::sync::Mutex;

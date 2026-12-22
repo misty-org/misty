@@ -15,9 +15,6 @@ vi.mock("@/features/agents/context-panel/files/files_api", () => ({ filesAPI: {}
 vi.mock("@/features/settings/diff_display", () => ({
   useDiffDisplay: () => ({ filesCollapsed: true }),
 }));
-vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
-  useMistyStore: () => undefined,
-}));
 vi.mock("@/features/agents/context-panel/ChatActivity", () => ({
   placeName: ({ root }: { root: string }) => root,
   openInFilesPane: vi.fn(),

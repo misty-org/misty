@@ -1,6 +1,3 @@
-// Adapted from Orca shared/file-listing/file-name-filter-tokens and
-// right-sidebar/file-explorer/combined-search/name-match-results.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 // Our host already indexes one verified root and returns relative paths only.
 import { compareFileNames } from "./file_name_sort";
 import { composeQuickOpenText, NON_ASCII } from "@/shared/lib/composed_path_search";

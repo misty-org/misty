@@ -41,8 +41,8 @@ export async function shortcutsReplace(
 export function hydrateShortcutsSnapshot(snapshot: NativeShortcutsSnapshot): ShortcutsSnapshot {
   const detectedPlatform = detectShortcutPlatform();
   const overrides = new Map(snapshot.overrides.map((entry) => [entry.commandId, entry]));
-  // Orca's implicit defaults yield to the person's existing assignments.
-  // Do not persist these omissions. Clearing the override restores the default.
+  // Implicit defaults yield to the person's existing assignments. Do not persist these
+  // omissions. Clearing the override restores the default.
   const assigned = new Set(
     snapshot.overrides
       .flatMap((item) => [item.primary, item.alternate])

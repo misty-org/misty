@@ -1,5 +1,4 @@
-// Ported from Orca src/main/runtime/orchestration/workers/transcripts/worker-output-cursor.ts
-// (MIT, Lovecast Inc.). WebKit uses Web Crypto and base64url without Node buffers.
+// WebKit uses Web Crypto and base64url without Node buffers.
 import { LocalToolRejected } from "@/features/agents/tools/host";
 
 function base64url(bytes: Uint8Array) {

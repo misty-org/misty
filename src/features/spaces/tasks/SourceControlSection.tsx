@@ -1,6 +1,5 @@
-// T3 Code SourceControlSettings and SourceControlWritingSettings at 3230a8a3
-// (MIT © 2026 T3 Tools Inc.). The writer is the local private thread a person
-// chooses when preparing each draft. No provider action runs on page load.
+// The writer is the local private thread a person chooses when preparing each draft. No provider
+// action runs on page load.
 import { useEffect, useRef, useState } from "react";
 import {
   Button,
@@ -196,7 +195,7 @@ export function SourceControlSection({
       </SettingsRow>
       <SettingsRow
         label="Review guides"
-        description="Show Guide beside Files on pull requests. Prepare a walkthrough in a private agent thread."
+        description="Show Guide beside Files on pull requests. Ask an agent in Work to write the walkthrough."
       >
         {toggle("review_guides", settings.guides)}
       </SettingsRow>

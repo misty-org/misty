@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import cadence from "./fixtures/omp-arrival-cadence.json";

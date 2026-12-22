@@ -1,7 +1,7 @@
 import "@/setup/settings_sections";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { chatOptions, readChatOptions } from "./chat_options";
+import { readSideThreadOpenTarget, sideThreadOpenTarget } from "./chat_options";
 import { useDevicePreferences as store, setSettingsStaging } from "./device-preferences/store";
 import type { DevicePreferencesState } from "./device-preferences/setting_resolution";
 import { projectPreferences } from "./device-preferences/registry";
@@ -57,72 +57,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps the existing defaults and indexes all chat controls for device settings search", () => {
-  expect(chatOptions()).toEqual({
-    workLayout: "chat",
-    compactionModel: "active_session",
-    sendShortcut: "enter",
-    followUpBehavior: "steer",
-    showSkillsInSlashMenu: false,
-    imageSize: "misty",
-    sideThreadOpenTarget: "panel",
-    openThreadsAtLastUserMessage: false,
-    toolCallVisibility: "showAll",
-    screenReaderAnnouncements: "status",
-  });
-  expect(
-    readChatOptions({
-      send_shortcut: "unsupported",
-      tool_call_visibility: false,
-      image_size: 0,
-      side_thread_open_target: "external",
-    }),
-  ).toEqual(chatOptions());
-  for (const keyword of [
-    "send shortcut",
-    "queue",
-    "skills",
-    "resize image",
-    "side chats",
-    "last message",
-    "zen",
-    "announcements",
-  ]) {
-    expect(
-      searchSettings(keyword).some((result) => result.page === "chat"),
-      keyword,
-    ).toBe(true);
-  }
+it("opens helpers in the side panel by default and finds the control from search", () => {
+  expect(sideThreadOpenTarget()).toBe("panel");
+  expect(readSideThreadOpenTarget("external")).toBe("panel");
+  expect(searchSettings("helpers").some((result) => result.page === "chat")).toBe(true);
 });
-it("saves all interaction preferences without mixing a second profile's settings", async () => {
-  for (const [key, value] of Object.entries({
-    work_layout: "chat",
-    send_shortcut: "mod-enter-multiline",
-    follow_up_behavior: "queue",
-    side_thread_open_target: "main",
-    image_size: "t3",
-    show_skills_in_slash_menu: true,
-    tool_call_visibility: "hideSuccessful",
-    screen_reader_announcements: "everything",
-  }))
-    await store.getState().edit("app.chat." + key, value);
-  const values = chatOptions();
-  expect(values).toMatchObject({
-    workLayout: "chat",
-    sendShortcut: "mod-enter-multiline",
-    followUpBehavior: "queue",
-    showSkillsInSlashMenu: true,
-    imageSize: "t3",
-    sideThreadOpenTarget: "main",
-    toolCallVisibility: "hideSuccessful",
-    screenReaderAnnouncements: "everything",
-  });
+it("keeps the choice apart from a second profile's", async () => {
+  await store.getState().edit("app.chat.side_thread_open_target", "main");
+  expect(sideThreadOpenTarget()).toBe("main");
   await configure("chat-B");
-  expect(chatOptions()).toEqual(readChatOptions({}));
+  expect(sideThreadOpenTarget()).toBe("panel");
   await configure(scope);
-  expect(chatOptions()).toEqual(values);
   render(<Settings />);
-  expect(screen.getByText("Queue")).toBeTruthy();
   expect(screen.getByText("Main view")).toBeTruthy();
-  expect(screen.getByText("Hide successful")).toBeTruthy();
 });

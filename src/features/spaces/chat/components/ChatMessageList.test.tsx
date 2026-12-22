@@ -63,7 +63,6 @@ function list(overrides: Partial<SpaceChatMessagesProps> = {}) {
     editingMessageId: "",
     editingText: "",
     editSaving: false,
-    nodes: [],
     spaceId: "sp",
     endRef: createRef(),
     scrollRef: createRef(),
@@ -269,7 +268,6 @@ describe("the chat thread around the list", () => {
       retry: vi.fn(async () => undefined),
       toggleReaction: vi.fn(async () => undefined),
     };
-    const store = { openNode: vi.fn(async () => undefined) };
     const props = {
       spaceId: "sp",
       access: { isOwner: false, canWriteMessages: true },
@@ -277,9 +275,7 @@ describe("the chat thread around the list", () => {
         messages: [
           message("m1", { reactions: [{ emoji: "👍", count: 1 }] } as Partial<SpaceMessage>),
         ],
-        nodes: [],
       },
-      store,
       editing: {
         editingMessageId: "",
         editingText: "",
@@ -326,7 +322,7 @@ describe("the chat thread around the list", () => {
 
   it("retries a failed message through the message actions", async () => {
     const failed = message("f1", { local_delivery_state: "failed", sender_user_id: "me" });
-    const { actions } = thread({ scope: { messages: [failed], nodes: [] } } as never);
+    const { actions } = thread({ scope: { messages: [failed] } } as never);
     fireEvent.click(within(rowOf("text of f1")).getByRole("button", { name: "Retry" }));
     expect(actions.retry).toHaveBeenCalledWith(failed);
     await act(async () => undefined);
@@ -335,7 +331,7 @@ describe("the chat thread around the list", () => {
   it("saves an edit through the message actions", () => {
     const own = message("mine", { sender_user_id: "me" });
     const { actions } = thread({
-      scope: { messages: [own], nodes: [] },
+      scope: { messages: [own] },
       editing: {
         editingMessageId: "mine",
         editingText: "new",

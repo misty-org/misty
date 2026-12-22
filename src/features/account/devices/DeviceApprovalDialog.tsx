@@ -1,5 +1,4 @@
-// T3 PairingRouteSurface (3230a8a3, MIT © 2026 T3 Tools Inc.) adapted to
-// Misty's device-code protocol. Only the signed-in approver chooses access.
+// Adapted to Misty's device-code protocol. Only the signed-in approver chooses access.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Button,

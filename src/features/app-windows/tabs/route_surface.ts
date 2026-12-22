@@ -132,7 +132,7 @@ export function desktopPageFromRoute(route: string): DesktopPage | null {
 }
 
 type SpaceWorkspaceTool =
-  "ai" | "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
+  "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   workbench: "Work",
@@ -141,7 +141,6 @@ const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   mobile: "Mobile",
   hub: "Hub",
   browser: "Browser",
-  ai: "main",
   agents: "Agents",
   tasks: "Tasks",
   artifacts: "Library",
@@ -182,7 +181,6 @@ function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
     section === "hub"
   )
     return section;
-  if (section === "ai") return section;
   if (section === "chat" || section === "social") return "social";
   if (section === "agents") return "agents";
   if (section === "tasks") return "tasks";

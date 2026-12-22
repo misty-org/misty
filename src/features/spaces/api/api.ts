@@ -15,7 +15,6 @@ import type {
   CreateSpaceResult,
   Space,
   SpaceInvitationPreview,
-  SpaceNode,
   SpacePerson,
   SpacesSnapshot,
 } from "./dto/entities";
@@ -229,15 +228,6 @@ export const spacesAPI = {
   ...createSpaceConversationsAPI(spaceRequest),
   ...createSpacePinsAPI(spaceRequest),
   ...createSpaceChatAPI(spaceRequest),
-  nodes: (spaceId: string, onCached?: (value: { nodes: SpaceNode[] }) => void) =>
-    spaceRequest<{ nodes: SpaceNode[] }>(`/spaces/${encodeURIComponent(spaceId)}/nodes`, {
-      onCached,
-    }),
-  resolve: (spaceId: string, nodeId: string, disposition: "open" | "download") =>
-    spaceRequest<{ ticket: string; url: string; expires_in: number }>(
-      `/spaces/${encodeURIComponent(spaceId)}/nodes/${encodeURIComponent(nodeId)}/resolve`,
-      { method: "POST", body: JSON.stringify({ disposition }) },
-    ),
   realtimeTicket: (after: number) =>
     spaceRequest<{ ticket: string; expires_in: number }>("/realtime/tickets", {
       method: "POST",

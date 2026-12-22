@@ -108,12 +108,12 @@ thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "socks", "stream"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
-# The terminal panel beside a chat runs the person's shell on a real pseudo-terminal (MIT), as Herdr
-# vendors and patches it, taken from Herdr's repository.
-portable-pty = "0.9"
-# The panels beside a chat, adapted from desktop-cc-gui (MIT): libgit2 for reading a folder's
-# Git state and writing its index (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking
-# exception; its HTTPS transport pushes a Project to its mirror), ripgrep's walker for .gitignore-aware search (MIT/Unlicense) and the OS trash (MIT).
+# The terminal panel beside a chat runs the person's shell on a real pseudo-terminal.
+misty-pty = { path = "crates/pty" }
+# The panels beside a chat: libgit2 for reading a folder's Git state and writing its index
+# (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking exception; its HTTPS transport
+# pushes a Project to its mirror), ripgrep's walker for .gitignore-aware search (MIT/Unlicense)
+# and the OS trash (MIT).
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
 ignore = "0.4"
 trash = "5"
@@ -121,9 +121,9 @@ zeroize = "1"
 image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
 ed25519-dalek = "2"
 futures-util = { version = "0.3", features = ["sink"] }
-# desktop-cc-gui's engine layer (src/engines) and engine settings (src/engine_config):
-# the CLIs' TOML and YAML configs, a lock for live registries and caches, process trees and
-# figures for the performance panel, and program lookup. All MIT or Apache-2.0.
+# The engine layer (src/engines) and engine settings (src/engine_config): the CLIs' TOML and
+# YAML configs, a lock for live registries and caches, process trees and figures for the
+# performance panel, and program lookup. All MIT or Apache-2.0.
 parking_lot = "0.12"
 toml = "1"
 toml_edit = "0.25"
@@ -424,9 +424,3 @@ tokio = { version = "1", features = ["test-util"] }
 files = { path = "crates/files", features = ["test-fixtures"] }
 # Build fixtures/reference decoders without shipping these codecs in the macOS host.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
-
-[patch.crates-io]
-# Herdr's patched portable-pty: ConPTY loaded only from a verified bundle or the system, and sound
-# Windows command lines and environments.
-portable-pty = { git = "https://github.com/herdrdev/herdr", rev = "fc0f99a5c54e40e60270c4f91c20ebaef03bb924" }
-

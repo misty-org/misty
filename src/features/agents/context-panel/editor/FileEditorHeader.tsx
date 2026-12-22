@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { RotateCw, Save, Search, WrapText } from "lucide-react";
 import { Button, ChoiceGroup, IconButton, Surface, Text, Tooltip } from "@misty/ui";
 import { IS_MAC } from "./editor_pane_setup";

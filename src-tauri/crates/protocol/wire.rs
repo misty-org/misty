@@ -1,7 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/protocol/wire.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: only the framing and the version
-// check are kept, the frame cap is Misty's and holds for writing too, and async readers and writers for tokio are added. See NOTICE.
-
 use std::io::{self, Read, Write};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};

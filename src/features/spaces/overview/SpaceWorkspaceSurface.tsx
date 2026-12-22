@@ -10,7 +10,7 @@ import { windowSpace } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { defaultSpaceRoute } from "@/features/spaces/routes/default_space_route";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { renamedSectionPath, useSpaceRoute } from "@/features/spaces/routes/space_route";
+import { useSpaceRoute } from "@/features/spaces/routes/space_route";
 import { SpacePageShortcuts } from "@/features/spaces/components/SpacePageShortcuts";
 export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   const { user } = useAuth();
@@ -37,8 +37,6 @@ export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
         replace: true,
       });
     }
-    const renamed = renamedSectionPath(location.pathname);
-    if (renamed) navigate(`${renamed}${location.search}${location.hash}`, { replace: true });
   }, [location.hash, location.pathname, location.search, navigate, route.activeSpaceId]);
 
   if (!user) return null;

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/claude_channel.rs.
 //! Claude applies settings.json env after inheriting the process environment.
 //! A private --settings overlay makes a selected channel win at that same layer.
 

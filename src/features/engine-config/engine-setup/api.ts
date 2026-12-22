@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): lib/ipc.ts.
-// See NOTICE.
-
 import { useCallback } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { invoke } from "@/native/invoke";

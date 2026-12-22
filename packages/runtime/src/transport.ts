@@ -24,27 +24,8 @@ export interface TransportConnection {
   close(): void;
 }
 
-export interface ReadRequest {
-  space: string;
-  key: string;
-  as: "update" | "json";
-}
-
-export interface WriteRequest {
-  space: string;
-  key: string;
-  update: Uint8Array;
-  options?: RoomWireOptions;
-}
-
-export interface RequestTransport {
-  read(request: ReadRequest): Promise<Uint8Array | Record<string, unknown> | null>;
-  write(request: WriteRequest): Promise<void>;
-}
-
 export interface Transport {
   open(request: OpenRequest, events: TransportEvents): TransportConnection;
-  request?: RequestTransport;
 }
 
 export const CLOSE_CODES = {
@@ -101,25 +82,12 @@ export function closeError(code: number): MistyError {
   }
 }
 
-export function statusError(status: number, what: string): MistyError {
-  if (status === 401) return new MistyError("permission_denied", `The server didn't accept this sign-in for ${what}.`);
-  if (status === 403) return new MistyError("permission_denied", `You don't have access to ${what}.`);
-  if (status === 404) return new MistyError("not_found", `The server couldn't find ${what}.`);
-  if (status === 409) return new MistyError("conflict", `The server refused the change to ${what} because it changed first.`);
-  if (status === 413) return new MistyError("too_large", `The server refused ${what} for being too large.`);
-  return new MistyError("internal", `The server couldn't answer for ${what} (${status}).`);
-}
-
 const trimmed = (url: string) => url.trim().replace(/\/+$/, "");
 
 export function roomOrigin(url: string): string {
   const parsed = new URL(trimmed(url));
   const path = parsed.pathname.replace(/\/+$/, "").replace(/\/v1(\/collab.*)?$/, "");
   return `${parsed.protocol}//${parsed.host}${path}`;
-}
-
-export function httpBase(url: string): string {
-  return roomOrigin(url).replace(/^ws(s?):/, "http$1:");
 }
 
 export function socketBase(url: string): string {
@@ -172,26 +140,5 @@ export function readJson(text: string): Record<string, unknown> | null {
     return isObject(parsed) ? parsed : null;
   } catch {
     return null;
-  }
-}
-
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
-const MAX_REDIRECTS = 4;
-
-export async function fetchFollowing(
-  run: typeof fetch,
-  url: string,
-  init: RequestInit,
-): Promise<{ response: Response; url: string }> {
-  let at = url;
-  for (let hop = 0; ; hop += 1) {
-    const response = await run(at, { ...init, redirect: "manual" });
-    if (response.type === "opaqueredirect") {
-      return { response: await run(at, { ...init, redirect: "follow" }), url: at };
-    }
-    const location = response.headers.get("location");
-    if (!REDIRECTS.has(response.status) || !location || hop >= MAX_REDIRECTS) return { response, url: at };
-    await response.body?.cancel().catch(() => undefined);
-    at = new URL(location, at).toString();
   }
 }

@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-core/src/server/ProviderAdapter.ts. Changed by Misty.
 use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;

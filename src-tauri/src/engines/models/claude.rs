@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/claude.rs.
 //! Claude's catalog comes from the CLI's own configuration, not the app's
 //! provider channels: `claude --model` resolves the built-in aliases the
 //! /model menu lists, and the CLI's configured default lives in
@@ -357,9 +356,8 @@ fn claude_model_details_from(
         .collect()
 }
 
-// Bundled fallback defaults aligned with T3 Code's `model-manifest.json`.
-// Used when the installed Claude Code CLI binary format does not match the
-// embedded string scraper.
+// Bundled fallback defaults for the model list. Used when the installed Claude Code CLI binary
+// format does not match the embedded string scraper.
 const MANIFEST_CLAUDE_DEFAULTS: &[(&str, &str, &str)] = &[
     ("opus", "Claude Opus 5.5", "claude-opus-5-5"),
     ("fable", "Claude Fable 5.2", "claude-fable-5-2"),

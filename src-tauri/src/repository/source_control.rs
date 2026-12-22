@@ -1,4 +1,3 @@
-// Read-only equivalent of T3 Code's SourceControlSettings provider check.
 // No user-supplied command, path, host or credential crosses this boundary.
 use super::forge::augmented_cli_path;
 use serde::Serialize;

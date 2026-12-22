@@ -1,5 +1,3 @@
-// Adapted from T3 Code packages/client-runtime/src/composerModelMentions.test.ts at 3230a8a3.
-// MIT, Copyright (c) 2026 T3 Tools Inc. See NOTICE.
 import { describe, expect, it, vi } from "vitest";
 
 import { collectComposerModelMentions } from "./composer_model_mentions";

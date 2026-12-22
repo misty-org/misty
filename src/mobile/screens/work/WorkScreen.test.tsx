@@ -77,7 +77,6 @@ beforeEach(() => {
           { id: "local-11111111-1111-1111-1111-111111111111", name: "Mobile UI" },
           { id: "local-22222222-2222-2222-2222-222222222222", name: "Archived", archived: true },
         ],
-        bots: [{ name: "Legacy machine" }],
       };
     }
     return { bots: [] };

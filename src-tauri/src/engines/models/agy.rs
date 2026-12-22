@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/agy.rs.
 use super::{run_probe, EngineModel};
 
 const MANIFEST_AGY_MODELS: &[(&str, &str)] = &[

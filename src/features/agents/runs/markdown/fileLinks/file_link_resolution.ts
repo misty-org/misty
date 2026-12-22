@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { findFiles } from "@/features/agents/engines/engines_api";
 import { projectAPI } from "@/features/agents/context-panel/project_api";
 import { resolveFilePath } from "./file_links";

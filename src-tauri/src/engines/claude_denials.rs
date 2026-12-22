@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/claude.rs.
 //! How the CLI reports a denied tool call: the phrases it uses, the path it names and the error
 //! text of each tool_result block.
 

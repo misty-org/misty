@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { StreamReveal } from "./stream_reveal";
 

@@ -1,5 +1,4 @@
-// T3 DiagnosticsSettings.tsx (3230a8a3, MIT © 2026 T3 Tools Inc.), using
-// Misty request IDs and per-window samples. No trace files or raw logs.
+// Using Misty request IDs and per-window samples. No trace files or raw logs.
 import { useState, useSyncExternalStore } from "react";
 import { ListFilter, Trash2 } from "lucide-react";
 import {

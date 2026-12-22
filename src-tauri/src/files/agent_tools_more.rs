@@ -1,4 +1,3 @@
-// Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! The agent file tools after Spacedrive's: `files.stat` gives an item's content hash (BLAKE3) and
 //! revision, which a change must name; `files.read` reads a part of a file by bytes or by lines;
 //! `files.glob` and `files.grep` find by pattern and by what files say; `files.write` writes a whole

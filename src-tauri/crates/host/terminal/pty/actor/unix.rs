@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pty/actor/unix.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths and thread names; a test of Herdr's pane runtime is cut. See NOTICE.
-
 use std::{
     collections::VecDeque,
     io::{Read, Write},

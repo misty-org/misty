@@ -1,6 +1,5 @@
-// Adapted from Orca's orchestration-structured-worker-lifecycle.ts pageMessages
-// and orchestration-worker-output.ts (MIT, Lovecast Inc.). Only assistant text
-// from the authenticated child is eligible. Never include tool inputs or raw PTY data.
+// Only assistant text from the authenticated child is eligible. Never include tool inputs or raw
+// PTY data.
 import { LocalToolRejected } from "@/features/agents/tools/host";
 import type { Command } from "./contract";
 import type { Dispatch, Ledger } from "./state";
@@ -41,7 +40,7 @@ export function archiveMessages(answers: string[], fallback?: string): WorkerArc
   return { messages, omitted: false };
 }
 
-// Keep enough of the encrypted 16 MiB local document available for receipts,
+// Keep enough of the 16 MiB local document available for receipts,
 // decisions, and mailbox operations. Never evict another worker's saved history.
 export function archiveBudget(state: Ledger) {
   let remaining = 4 * 1024 * 1024;

@@ -1,10 +1,7 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-//
-// A Windows job object for an installer or probe Misty starts. `taskkill /T` walks the live
-// process tree from the direct child down, so a grandchild that outlives its parent escapes it.
-// A job tracks membership in the kernel instead: with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE every
-// member still running dies when the last handle closes, however the run ends.
+// A Windows job object for an installer or probe Misty starts. `taskkill /T` walks the live process
+// tree from the direct child down, so a grandchild that outlives its parent escapes it. A job tracks
+// membership in the kernel instead: with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE every member still
+// running dies when the last handle closes, however the run ends.
 
 #![cfg(windows)]
 

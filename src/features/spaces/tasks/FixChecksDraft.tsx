@@ -1,5 +1,3 @@
-// Adapted from Orca github-item-dialog/inspect-pull-request/checks-tab-actions.ts.
-// MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, notify } from "@misty/ui";
 import { currentProfile, spaceWindow } from "@/features/app-windows";

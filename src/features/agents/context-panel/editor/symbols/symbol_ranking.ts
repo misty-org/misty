@@ -1,5 +1,3 @@
-// Adapted from Orca, src/renderer/src/lib/editor/navigation/
-// definition-candidate-ranking.ts and workspace-symbol-resolver.ts. MIT, Copyright (c) 2026 Lovecast Inc.
 const IMPLEMENTATION_PENALTY_PATTERN =
   /(?:^|\/)(?:__tests__|__mocks__|tests?|specs?|fixtures?|mocks?|stories)\/|\.(?:test|spec|stories|mock)\.[^/]+$/i;
 const TYPE_DECL_PENALTY_PATTERN = /\.d\.[^/]+$/i;

@@ -1,5 +1,4 @@
-// Navigation intents adapted from Orca's browser-pane/navigate/browser-reload-action.
-// MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
+// Navigation intents.
 use crate::browser::*;
 
 const UNAVAILABLE: &str = "This browser tab is unavailable.";

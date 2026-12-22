@@ -1,5 +1,3 @@
-// Orca checks-tab-request-details and check-job-log execution ownership.
-// MIT, Copyright (c) 2026 Lovecast Inc., see NOTICE.
 import type { CheckLogLookup } from "@misty/ui";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { pullRequestScope } from "./pull_request_scope";

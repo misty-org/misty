@@ -1,5 +1,3 @@
-// Adapted from Orca's task-page/github/listing/use-task-page-github-list-projection.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import { ArrowUpDown, Filter, Plus, RefreshCw, Tag, Users, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import {

@@ -1,5 +1,5 @@
-// Orca targets the exact worktree copy. In Misty, mint a local-only intent
-// at the editor gesture and recheck ownership around each asynchronous step.
+// Target the exact worktree copy. In Misty, mint a local-only intent at the editor gesture and
+// recheck ownership around each asynchronous step.
 import {
   currentWorkScope,
   openWorkDraft,

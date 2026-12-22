@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 use super::*;
 
 fn display(width: u32, height: u32, scale: f64) -> DisplayInfo {

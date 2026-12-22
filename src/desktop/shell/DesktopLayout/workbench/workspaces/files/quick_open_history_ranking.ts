@@ -1,5 +1,3 @@
-// Adapted from Orca's renderer/src/components/file-actions/quick-open/quick-open-history-ranking.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import {
   getPreparedQuickOpenFiles,
   NON_ASCII,

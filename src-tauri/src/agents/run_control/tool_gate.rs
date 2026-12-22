@@ -15,8 +15,8 @@ use super::{
 use crate::browser::agent_pages::action_confirm as confirm;
 use storage::store::Store;
 
-// Orca nested-worker-depth.ts counts the root as depth zero. Include
-// that root in taint, approval and budget checks for a level-four worker.
+// The root counts as depth zero. Include that root in taint, approval and budget checks for a
+// level-four worker.
 const MAX_FAMILY: usize = 1 + 4;
 
 #[derive(Clone, Debug)]

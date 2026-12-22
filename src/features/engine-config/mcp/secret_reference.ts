@@ -1,4 +1,3 @@
-// T3 Code SecretProviderDialog.logic.ts applied at the local MCP boundary.
 // Only a pointer is saved. No provider credential ever passes through React.
 import { isOnePasswordAccount, isOnePasswordReference, type OnePasswordCheck } from "@misty/ui";
 import { invoke } from "@/native/invoke";

@@ -1,8 +1,7 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/db.rs. The engine layer's tables live in Misty's own database (misty.db) with a
-// `cli_` prefix: the session index of each CLI's own files, the full-text search index, plan
-// reviews and the engine settings. They belong to this device and are never synced; the CLIs' own files stay the
-// source of truth.
+// The engine layer's tables live in Misty's own database (misty.db) with a `cli_` prefix: the
+// session index of each CLI's own files, the full-text search index, plan reviews and the engine
+// settings. They belong to this device and are never synced; the CLIs' own files stay the source of
+// truth.
 
 use parking_lot::Mutex;
 use rusqlite::Connection;

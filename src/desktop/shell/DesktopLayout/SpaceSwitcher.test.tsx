@@ -44,9 +44,6 @@ vi.mock("@/features/spaces", () => ({
     select({ spaces: world.spaces, invitations: [{}] }),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "alice" } }) }));
-vi.mock("@/features/spaces/messages", () => ({
-  useAccountDirectory: () => ({ conversations: [] }),
-}));
 vi.mock("@/features/app-windows", () => ({
   switchSpaceWindow: world.switchTo,
   useSpaceWindowStore: Object.assign(

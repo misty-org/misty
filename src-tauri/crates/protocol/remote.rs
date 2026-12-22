@@ -1,9 +1,3 @@
-// Parts copied from Herdr (https://github.com/herdrdev/herdr, src/remote/attach.rs and src/remote.rs, commit
-// fc0f99a5): the non-interactive SSH options, the multiplexed connection's options and the hints read from SSH's
-// errors, licensed under the Apache License, Version 2.0. Changed by Misty: the host's protocol runs over the SSH
-// child's stdio to `misty-agents host bridge` on the other computer, its remotes are kept in the host's folder,
-// and nothing is installed there. See NOTICE.
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;

@@ -1,5 +1,3 @@
-// Adapted from Orca src/main/github/client/check/{check-job-log-download,
-// rerun-pr-checks}.ts. MIT, Copyright (c) 2026 Lovecast Inc., see NOTICE.
 // The renderer can select a check and a job, never a CLI argument or endpoint.
 mod logs;
 
@@ -212,7 +210,7 @@ impl Source {
         if jobs.is_empty() {
             return Err(STALE);
         }
-        // Stable severity ordering, as in Orca's check rows.
+        // Stable severity ordering.
         jobs.sort_by_key(|job| !retryable(&job.state));
         let more = self.job.is_none()
             && (rows.len() == 100 || raw["total_count"].as_u64().is_some_and(|n| n > 100));

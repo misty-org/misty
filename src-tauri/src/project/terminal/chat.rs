@@ -13,8 +13,8 @@ use tauri::Manager;
 #[derive(Serialize)]
 pub struct TerminalChat {
     engine: String,
-    // Orca's Copy Session ID uses the provider ID of the verified leaf.
-    // Never substitute a PTY, conversation or window identifier.
+    // Copy Session ID uses the provider ID of the verified leaf. Never substitute a PTY,
+    // conversation or window identifier.
     #[serde(rename = "sessionId")]
     session_id: String,
     title: String,

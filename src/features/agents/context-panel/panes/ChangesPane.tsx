@@ -90,8 +90,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const [foldedDirs, setFoldedDirs] = useState<Set<string>>(new Set());
   const confirm = useConfirmDelete();
   const data = changes.data;
-  // A T3 turn can span several Workbench checkouts. Do not infer a Git
-  // target from file order, a search filter or a narrower turn selection.
+  // Do not infer a Git target from file order, a search filter or a narrower turn selection.
   const roots = useMemo(
     () => [
       ...new Set(

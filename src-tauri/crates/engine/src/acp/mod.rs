@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-acp/src/server/adapter.ts and apps/server/src/orchestration-v2/Adapters/AntigravityAdapterV2.ts. Changed by Misty.
 pub mod agy;
 pub mod client_policy;
 pub mod flavor;

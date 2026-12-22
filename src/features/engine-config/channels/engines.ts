@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 export const ENGINE_IDS = ["claude", "codex", "grok", "agy", "gemini"] as const;
 export type EngineId = (typeof ENGINE_IDS)[number];
 

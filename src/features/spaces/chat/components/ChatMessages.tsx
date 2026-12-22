@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode, Ref, RefObject, UIEventHandler } from "react";
-import type { SpaceMessage, SpaceNode } from "@/features/spaces/api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 export type SpaceChatStarter = "mention" | "files" | "space";
 
@@ -16,7 +16,6 @@ export interface SpaceChatMessagesProps {
   editingMessageId: string;
   editingText: string;
   editSaving: boolean;
-  nodes: SpaceNode[];
   spaceId: string;
   endRef: RefObject<HTMLDivElement | null>;
   scrollRef: Ref<HTMLDivElement>;
@@ -30,7 +29,6 @@ export interface SpaceChatMessagesProps {
   onToggleReaction: (message: SpaceMessage, emoji: string, reacted: boolean) => void;
   onBeginEditing: (message: SpaceMessage) => void;
   onDelete: (message: SpaceMessage) => void;
-  onOpenNode: (nodeId: string) => void;
   onError: (message: string) => void;
   onReload: () => void;
   onStarter?: (starter: SpaceChatStarter) => void;

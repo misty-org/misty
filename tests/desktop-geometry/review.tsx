@@ -9,8 +9,6 @@ import {
   type PRLineNote,
 } from "@misty/ui";
 import "./shell.css";
-import { GuestLinksFixture } from "./guest_links";
-import { WorkflowsFixture } from "./workflows";
 
 const names = ["src/very/long/directory/main.ts", "src/other.ts"];
 const files = names.map((path) => ({
@@ -159,11 +157,7 @@ function UsageFixture() {
 
 const root = document.getElementById("root")!;
 createRoot(root).render(
-  root.hasAttribute("data-guest-links") ? (
-    <GuestLinksFixture />
-  ) : root.hasAttribute("data-workflows") ? (
-    <WorkflowsFixture />
-  ) : root.hasAttribute("data-usage") ? (
+  root.hasAttribute("data-usage") ? (
     <UsageFixture />
   ) : root.hasAttribute("data-inbox") ? (
     <InboxFixture />

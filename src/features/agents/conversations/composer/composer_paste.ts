@@ -1,6 +1,3 @@
-// Adapted from T3 Code packages/client-runtime/src/textPaste.ts and
-// apps/web/src/components/chat/{composerAttachmentFiles,useComposerAttachmentIntake}.ts
-// at 3230a8a3. MIT © 2026 T3 Tools Inc.
 import { maxMistyTextBytes } from "./misty_image_values";
 
 export const PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES = 32 * 1024;

@@ -1,6 +1,5 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// src-tauri/src/event_sink.rs: engine events are batched here and handed to one emitter. In
-// Misty that emitter is the run bridge, not a webview.
+// Engine events are batched here and handed to one emitter. In Misty that emitter is the run bridge,
+// not a webview.
 
 use serde_json::Value;
 use std::sync::{Arc, Mutex};

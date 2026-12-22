@@ -22,7 +22,7 @@ function event(id: number, type: string, payload: Record<string, unknown> = {}):
 }
 
 function harness(accountId: string, state: Partial<SpacesStore>) {
-  const store = { messagesBySpace: {}, nodesBySpace: {}, ...state } as SpacesStore;
+  const store = { messagesBySpace: {}, ...state } as SpacesStore;
   const scope = {
     currentAccountId: () => accountId,
     accountGeneration: () => 0,
@@ -48,11 +48,11 @@ describe("applying realtime events", () => {
     vi.useFakeTimers();
     const accountId = `apply-bound-${(accounts += 1)}`;
     const { get, set, scope } = harness(accountId, {
-      nodesBySpace: { "space-1": [] },
-      loadNodes: vi.fn(() => new Promise<void>(() => {})),
+      messagesBySpace: { "space-1": [] },
+      loadMessages: vi.fn(() => new Promise<void>(() => {})),
     } as Partial<SpacesStore>);
 
-    applyRealtimeEventSafely(event(41, "node.updated"), accountId, get, set, scope);
+    applyRealtimeEventSafely(event(41, "message.created"), accountId, get, set, scope);
     await vi.advanceTimersByTimeAsync(29_000);
     expect(readRealtimeCursor(accountId)).toBe(0);
     expect(scope.resyncAfterFailure).not.toHaveBeenCalled();

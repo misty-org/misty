@@ -1,5 +1,3 @@
-// Adapted from Orca source-control/sync/git-history-commit-compare.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 import type { GitCommitItem, GitPatchDiff } from "@/features/agents/project_repository";
 
 type PendingCommitCompare = { read: Promise<GitPatchDiff>; startedAt: number };

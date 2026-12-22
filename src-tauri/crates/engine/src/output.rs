@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-core/src/server/ProviderAdapter.ts and packages/contracts/src/orchestrationV2.ts. Changed by Misty.
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};

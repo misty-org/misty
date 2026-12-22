@@ -51,7 +51,7 @@ async function page({ label, subframe = false, metadata = true, notification = t
 }
 
 for (const label of [
-  "misty-browser-tab-sdk-browser-example",
+  "misty-browser-tab-example",
   "misty-browser-tab-popup-example",
   "misty-browser-provider-inbox",
 ]) {

@@ -3,10 +3,7 @@ import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { Ref, RefObject, UIEventHandler } from "react";
 import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/use_chat_suggestions";
 import type { MessageEditingState } from "@/features/spaces/chat/hooks/use_message_editing";
-import type {
-  useSpaceChatScope,
-  useSpaceChatStore,
-} from "@/features/spaces/chat/hooks/use_space_chat_data";
+import type { useSpaceChatScope } from "@/features/spaces/chat/hooks/use_space_chat_data";
 import type { useSpaceChatMessageActions } from "@/features/spaces/chat/hooks/use_space_chat_message_actions";
 import type { SpaceChatAccess } from "@/features/spaces/chat/hooks/use_space_chat_access";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
@@ -19,7 +16,6 @@ export interface SpaceChatThreadProps extends Pick<
   spaceId: string;
   access: SpaceChatAccess;
   scope: ReturnType<typeof useSpaceChatScope>;
-  store: ReturnType<typeof useSpaceChatStore>;
   editing: MessageEditingState;
   actions: ReturnType<typeof useSpaceChatMessageActions>;
   suggestions: ChatSuggestionsState;
@@ -40,7 +36,7 @@ export interface SpaceChatThreadProps extends Pick<
 }
 
 export function SpaceChatThread(props: SpaceChatThreadProps) {
-  const { spaceId, access, scope, store, editing, actions } = props;
+  const { spaceId, access, scope, editing, actions } = props;
 
   return (
     <ChatMessageList
@@ -55,7 +51,6 @@ export function SpaceChatThread(props: SpaceChatThreadProps) {
       editingMessageId={editing.editingMessageId}
       editingText={editing.editingText}
       editSaving={editing.editSaving}
-      nodes={scope.nodes}
       spaceId={spaceId}
       memberColors={props.memberColors}
       myRoleIds={props.myRoleIds}
@@ -82,11 +77,6 @@ export function SpaceChatThread(props: SpaceChatThreadProps) {
       }
       onBeginEditing={editing.begin}
       onDelete={props.onDelete}
-      onOpenNode={(nodeId) => {
-        void store.openNode(spaceId, nodeId).catch((error: unknown) => {
-          props.setError(error instanceof Error ? error.message : "This file could not be opened.");
-        });
-      }}
       onError={props.setError}
       onReload={props.onReload}
     />

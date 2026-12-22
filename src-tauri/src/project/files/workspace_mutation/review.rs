@@ -1,6 +1,5 @@
-//! Explorer preflight shared by Duplicate and Move. Orca's file-stat-signature
-//! (298e0587, MIT, Lovecast Inc.) protects one entry. A folder needs its own
-//! bounded snapshot since edits to an existing child don't touch its parent.
+//! Explorer preflight shared by Duplicate and Move. A folder needs its own bounded snapshot since
+//! edits to an existing child don't touch its parent.
 use super::{
     failure, part, revision, store, workspace_spelling, Access, CheckedDir, Metadata, OsStr, Path,
     PathBuf, CHANGED, INVALID, PROTECTED,

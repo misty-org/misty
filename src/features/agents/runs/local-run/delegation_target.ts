@@ -1,5 +1,3 @@
-// Adapted from T3 Code's OrchestratorMcpService.resolveTarget
-// (MIT, Copyright (c) 2026 T3 Tools Inc.). See NOTICE.
 import {
   mistyModesOf,
   savedModeKind,

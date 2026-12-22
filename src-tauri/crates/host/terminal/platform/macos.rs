@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/macos.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths; the clipboard, input source, terminal palette and the osascript and terminal-notifier notices are cut (Misty's notices are its own), and peer lookups are visible to the host. See NOTICE.
-
 use std::ffi::OsStr;
 use std::io::Write;
 use std::os::fd::RawFd;
@@ -189,8 +186,8 @@ pub(crate) fn detached_custom_command_process_platform(command: &str) -> std::pr
 
 pub(crate) fn pane_custom_command_pty_builder_platform(
     command: &str,
-) -> portable_pty::CommandBuilder {
-    portable_pty::CommandBuilder::from_argv(raw_command_argv(command, "-c"))
+) -> misty_pty::CommandBuilder {
+    misty_pty::CommandBuilder::from_argv(raw_command_argv(command, "-c"))
 }
 
 pub(crate) fn interactive_shell_command(argv: &[String], shell_name: &str) -> Option<String> {

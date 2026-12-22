@@ -98,17 +98,12 @@ import {
   type BotDelegationStatus,
 } from "./bot_controller";
 
-interface HydratedTurn {
+interface SavedTurn {
   sessionId: string;
   turnSeq: number;
   userPrompt: string;
   assistantReply: string;
   createdAt: number;
-}
-
-interface HydratedContext {
-  sessionId: string;
-  tailTurns?: HydratedTurn[];
 }
 
 const EMPTY_RUNS: BotThreadRun[] = [];
@@ -239,21 +234,12 @@ export function BotThreadView({ botId }: { botId: string }) {
         .getState()
         .markBotRunPersisted(targetBot.botId, completedRun.run.id, turnSeq);
       if (!hasTauriInternals()) return;
-      await invoke("context_record_turn", {
-        account: targetBot.account,
-        commandId: `bot_turn_${targetBot.sessionId}_${completedRun.requestId}`,
+      await invoke("bot_turn_record", {
         turn: {
           sessionId: targetBot.sessionId,
           turnSeq,
           userPrompt: completedRun.run.prompt,
           assistantReply,
-          toolSummaries: [],
-          touchedFiles: [],
-          diffStat: "",
-          attachmentRefs: [],
-          taskRefs: [],
-          inputTokens: 0,
-          outputTokens: 0,
           createdAt: Date.parse(completedRun.run.created_at ?? "") || Date.now(),
         },
       }).catch(() => {});
@@ -299,14 +285,13 @@ export function BotThreadView({ botId }: { botId: string }) {
     const loadHistory = async () => {
       if (!hasTauriInternals()) return;
       try {
-        const hydrated = await invoke<HydratedContext>("context_hydrate", {
+        const saved = await invoke<SavedTurn[]>("bot_turns_list", {
           sessionId: bot.sessionId,
-          maxChars: 120_000,
         });
-        if (!active || !Array.isArray(hydrated?.tailTurns) || hydrated.tailTurns.length === 0) {
+        if (!active || saved.length === 0) {
           return;
         }
-        const seeded: BotThreadRun[] = hydrated.tailTurns.map((turn) => {
+        const seeded: BotThreadRun[] = saved.map((turn) => {
           const runId = `hist_${bot.sessionId}_${turn.turnSeq}`;
           const iso = new Date(turn.createdAt || Date.now()).toISOString();
           return {

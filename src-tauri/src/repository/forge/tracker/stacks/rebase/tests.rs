@@ -1,4 +1,3 @@
-// Adapted from T3 Code githubStackRebase.test.ts (MIT © 2026 T3 Tools Inc.).
 // The origin, author and disposable rebase checkouts are all separate.
 use super::super::{Layer, Stack};
 use super::{prepare, publish};

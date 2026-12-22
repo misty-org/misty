@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 use super::*;
 

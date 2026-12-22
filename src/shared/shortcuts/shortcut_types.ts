@@ -9,11 +9,7 @@ export type ShortcutScope =
   | "tool:model-picker"
   | "tool:usage"
   | "tool:settings"
-  | "tool:page"
-  | "tool:threads"
-  | "tool:bot-item"
-  | "tool:composer-draft"
-  | "tool:composer-thread";
+  | "tool:page";
 
 export interface ShortcutBindingPair {
   primary: string | null;

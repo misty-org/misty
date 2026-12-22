@@ -1,6 +1,5 @@
-import { resolveSpacesAPIBase, spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@/features/spaces/api/api";
 import { errorText } from "@/shared/lib/format";
-import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   buildMessageSpans,
   mergeSavedSpaceMessage,
@@ -21,7 +20,6 @@ export function createSpaceContentActions(
   | "deleteMessage"
   | "toggleMessageReaction"
   | "markRead"
-  | "openNode"
 > {
   return {
     sendMessage: async (
@@ -158,13 +156,6 @@ export function createSpaceContentActions(
     },
     markRead: async (spaceId, seq) => {
       await spacesAPI.markRead(spaceId, seq);
-    },
-    openNode: async (spaceId, nodeId, disposition = "open") => {
-      const [ticket, base] = await Promise.all([
-        spacesAPI.resolve(spaceId, nodeId, disposition),
-        resolveSpacesAPIBase(),
-      ]);
-      await openExternalLink(`${base}${ticket.url}`);
     },
   };
 }

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/claude.rs.
 //! Claude Code's account catalog: the model menu the CLI downloads for the signed-in account and
 //! caches, read as the CLI's own menu.
 

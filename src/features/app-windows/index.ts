@@ -104,7 +104,6 @@ export {
   browserNoticeShown,
 } from "./page-runtime/browser_blocking_overlay";
 export {
-  browserOverlayReady,
   isBrowserLayoutMoving,
   reconcileBrowserOverlayState,
   setBrowserPointerGestureActive,
@@ -129,7 +128,6 @@ export {
   cancelDeferredHide,
   completeHandoff,
   deferHideUntilHandoff,
-  hasPendingHandoff,
   markBrowserPerf,
   onBrowserSettled,
 } from "./page-runtime/browser_switch_handoff";

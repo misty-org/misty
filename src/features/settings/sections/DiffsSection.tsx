@@ -1,4 +1,3 @@
-// Adapted from T3 Code's DiffsSettingsPanel at 3230a8a3. MIT © 2026 T3 Tools Inc.
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
 import { diffDisplayValues } from "@/features/settings/diff_display";

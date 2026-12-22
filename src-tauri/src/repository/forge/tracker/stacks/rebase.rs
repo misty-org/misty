@@ -1,5 +1,5 @@
-//! T3 githubStackRebase.ts. Stage every layer before one atomic lease-checked
-//! push. No local branch, index, remote or credential file is modified.
+//! Stage every layer before one atomic lease-checked push. No local branch, index, remote or
+//! credential file is modified.
 use super::*;
 use crate::repository::{
     git::{Git, Run},

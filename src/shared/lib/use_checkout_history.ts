@@ -3,8 +3,7 @@ import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 
 const pageSize = 100;
 
-// T3 and Workbench share one history protocol. Later pages always use
-// the first page's tip so a new commit cannot displace old rows.
+// Later pages always use the first page's tip so a new commit cannot displace old rows.
 export function useCheckoutHistory<T extends { sha: string }>(
   checkout: string,
   fetchCommits: (folder: string, limit: number, anchor?: string, offset?: number) => Promise<T[]>,

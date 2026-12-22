@@ -27,7 +27,6 @@ export async function referenceSpaceSnapshotState(
     invitations: [],
     membersBySpace: {},
     messagesBySpace: {},
-    nodesBySpace: {},
     snapshotReady: false,
     referenceOnly: true,
     loading: false,

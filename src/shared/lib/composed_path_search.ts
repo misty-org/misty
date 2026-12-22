@@ -1,4 +1,3 @@
-// From Orca, Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 export const NON_ASCII = /[\u0080-\u{10ffff}]/u;
 
 // Why: macOS often stores names decomposed (NFD) while keyboards type composed (NFC); recompose after

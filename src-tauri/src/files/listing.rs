@@ -1,4 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 use std::io;
 
 pub(crate) const CLOSED_BY_SYSTEM: &str = "macOS keeps this folder closed to Misty.";

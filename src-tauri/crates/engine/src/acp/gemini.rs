@@ -1,6 +1,4 @@
-// Adapted from Orca src/main/gemini/gemini-acp-launch-spec.ts,
-// src/main/acp/acp-dialects/gemini-dialect.ts and src/main/acp/protocol/acp-session-runtime.ts.
-// MIT, Lovecast Inc. Misty keeps this local adapter supervised and never writes GEMINI.md.
+// Misty keeps this local adapter supervised and never writes GEMINI.md.
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 

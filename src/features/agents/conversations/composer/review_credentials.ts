@@ -1,4 +1,3 @@
-// Mirror the encrypted draft check in src-tauri/src/agents/local_drafts.rs.
 // Do not log, reflect or resolve matches. This is a guard against accidental
 // inclusion of common credential formats, not a substitute for user review.
 export function containsReviewCredential(text: string) {

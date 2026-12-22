@@ -1,5 +1,3 @@
-//! Confirmed local workspace cleanup commands adapted from Orca
-//! workspace-cleanup-checked-deletion and worktree-prunable-git-file (MIT, Lovecast Inc.).
 //! Never uses --force, never disables safety rechecks, and never leaks raw paths in errors.
 use super::{
     files::workspace_save,

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useEffect, useState } from "react";
 import { PaneLoading, Surface, Text } from "@misty/ui";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";

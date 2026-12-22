@@ -1,6 +1,3 @@
-// From Orca editor/markdown-source-tools/monaco/monaco-markdown-selection-annotation,
-// lib/editor/markdown/review-notes/markdown-review-notes, diff-comment-compat and
-// shared/file-review/diff-comments-format. MIT, Copyright (c) 2026 Lovecast Inc.
 import type { EditorState } from "@codemirror/state";
 import { sanitizeLinkedPrompt } from "@/shared/lib/prompt_links";
 import { getContextualCopyLineRange } from "./workspace_selection_copy";

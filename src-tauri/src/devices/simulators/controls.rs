@@ -1,6 +1,3 @@
-// Adapted from Orca's emulator/{android/android-input-commands,
-// android/android-input-mapping,backends/ios-emulator-backend}.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
@@ -178,8 +175,8 @@ async fn adb(tool: &Path, selector: &str, id: &str, args: &[&str]) -> Result<Str
     Ok(result.trim().to_string())
 }
 
-// Orca locks the accelerometer before setting orientation. Only undo a lock
-// added by this request if the second command fails. Auto-rotate is explicit.
+// Lock the accelerometer before setting orientation. Only undo a lock added by this request if
+// the second command fails. Auto-rotate is explicit.
 async fn android<F, Fut>(control: Control, mut run: F) -> Result<(), String>
 where
     F: FnMut(&'static [&'static str]) -> Fut,

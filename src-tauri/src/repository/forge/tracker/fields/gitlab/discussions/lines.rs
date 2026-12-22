@@ -1,5 +1,3 @@
-//! Orca 298e0587 mr-file-diffs.ts, mr-inline-comment-position.ts and
-//! merge-request-review-mutations.ts, MIT © 2026 Lovecast Inc. See NOTICE.
 use super::*;
 
 #[derive(Deserialize)]

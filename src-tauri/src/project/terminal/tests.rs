@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): terminal.rs and the
-// output batching of event_sink.rs. See NOTICE.
-
 use super::*;
 
 #[test]

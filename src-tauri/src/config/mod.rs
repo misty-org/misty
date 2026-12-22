@@ -1,9 +1,6 @@
-// Settings › Agents: what Misty manages of the agent engines themselves, on this computer only.
-// Each engine's own MCP servers, a prompt library, plan limits, installing
-// and updating the CLIs, provider channels, and the network proxy.
-//
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
+// Settings › Agents: what Misty manages of the agent engines themselves, on this computer only. Each
+// engine's own MCP servers, a prompt library, plan limits, installing and updating the CLIs,
+// provider channels, and the network proxy.
 
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 

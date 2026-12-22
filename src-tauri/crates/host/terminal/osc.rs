@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pane/osc.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: the theme restore works on a small terminal core of its own instead of Herdr's pane, and the host's terminals read titles and progress through the agent tracker. See NOTICE.
-
 use std::path::PathBuf;
 
 use tracing::info;

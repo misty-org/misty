@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/provider-acp/src/server/clientPolicy.ts and apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts. Changed by Misty.
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 

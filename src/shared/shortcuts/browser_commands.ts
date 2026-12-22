@@ -3,7 +3,6 @@ import { command } from "./factory";
 // These are private to an active browser surface. Keep them out of global
 // shortcut settings, the launcher, workspace pages and the native app menu.
 export const browserCommands = [
-  // Browser-scoped defaults adapted from Orca's definitions-core-2/3 (MIT).
   command("browser.focus_address", "Focus browser address", {
     description: "Select the full address of the active browser tab.",
     category: "Browser",
@@ -36,14 +35,6 @@ export const browserCommands = [
     category: "Browser",
     scope: "tool:browser",
     mac: "Cmd+C",
-    windows: null,
-    allowShadowing: true,
-  }),
-  command("browser.annotate_element", "Annotate page element", {
-    description: "Write a private note about a selected element.",
-    category: "Browser",
-    scope: "tool:browser",
-    mac: "Cmd+Shift+C",
     windows: null,
     allowShadowing: true,
   }),

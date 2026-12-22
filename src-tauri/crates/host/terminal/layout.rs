@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/layout.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: only `PaneId` is kept; the layout tree is the TUI's. See NOTICE.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct PaneId(u32);
 

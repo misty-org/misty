@@ -1,6 +1,5 @@
-// Adapted from T3's lib/cycleThreadTerminal.ts and terminalUiStateStore.ts
-// (MIT, Copyright (c) 2026 T3 Tools Inc.). A chat's groups are terminal tabs.
-// Shells can have a nested tree, whose visible order can differ from creation.
+// A chat's groups are terminal tabs. Shells can have a nested tree, whose visible order can differ
+// from creation.
 import { focusPane, paneIds } from "./tile_layout";
 import { terminalPanes, useTerminalStore, type TerminalTab } from "./terminal_store";
 

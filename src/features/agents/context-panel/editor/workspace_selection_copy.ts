@@ -1,5 +1,3 @@
-// Ported from Orca editor/contextual-copy/{selection-copy,line-copy-path}.ts
-// MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
 interface IRange {
   startLineNumber: number;
   endLineNumber: number;

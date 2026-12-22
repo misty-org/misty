@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/agent_resume.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths; the JSON schema derive, which served Herdr's API docs, is dropped. See NOTICE.
-
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};

@@ -1,5 +1,3 @@
-// Adapted from Orca's shared/quick-open/quick-open-identifier-boundaries.
-// Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
 const isUpper = (code: number): boolean => code >= 65 && code <= 90;
 const isLower = (code: number): boolean => code >= 97 && code <= 122;
 

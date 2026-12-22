@@ -1,5 +1,3 @@
-// Adapted from T3 Code WorktreesSettings and BranchNamingSettings at
-// 3230a8a3. MIT © 2026 T3 Tools Inc.
 import { useState } from "react";
 import { FieldError, Input } from "@misty/ui";
 import { worktreePrefix } from "@/shared/lib/worktree_branch";

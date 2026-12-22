@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/unix_common.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths; the TUI's terminal size, CLI output, status command and plugin pane helpers are cut. See NOTICE.
-
 use std::path::{Path, PathBuf};
 
 pub(crate) struct ChildPipe(std::fs::File);
@@ -54,7 +51,7 @@ impl std::io::Write for ChildPipe {
     }
 }
 
-pub(crate) fn classify_child_exit(status: &portable_pty::ExitStatus) -> super::ChildExitReason {
+pub(crate) fn classify_child_exit(status: &misty_pty::ExitStatus) -> super::ChildExitReason {
     if status.signal().is_some() {
         super::ChildExitReason::Interrupted
     } else {

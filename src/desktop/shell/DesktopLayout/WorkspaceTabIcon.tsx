@@ -4,7 +4,6 @@ import {
   ListChecks,
   MessagesSquare,
   PanelsTopLeft,
-  Bot,
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
@@ -35,7 +34,6 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   if (view.surfaceId === "agents") return <Glyph icon={spaceIcons.agents} />;
   if (view.surfaceId === "space") {
     if (!parts[1]) return <Glyph icon={spaceIcons.space} />;
-    if (parts[2] === "ai") return <Glyph icon={Bot} />;
     if (parts[2] === "voice") return <Glyph icon={spaceIcons.voice} />;
     if (parts[2] === "docs") return <Glyph icon={spaceIcons.docs} />;
     if (parts[2] === "slides") return <Glyph icon={roomKinds.slides.icon} />;

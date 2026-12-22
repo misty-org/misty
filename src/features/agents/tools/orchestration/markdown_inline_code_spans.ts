@@ -1,4 +1,3 @@
-// Ported from Orca src/shared/markdown/markdown-inline-code-spans.ts (MIT, Lovecast Inc.).
 import { skipMarkdownBacktickRun } from "./markdown_code_span_scanner";
 
 /** Replaces code spans delimited by equal-length backtick runs; unmatched runs stay literal. */

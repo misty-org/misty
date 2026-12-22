@@ -1,5 +1,3 @@
-// Adapted from Orca's ExternalFileChangeBanner and ExternalFileChangeCompareDialog.
-// MIT, Copyright (c) 2026 Lovecast Inc. See NOTICE.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   notify,

@@ -1,10 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
-const adoptFolderChanges = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("./use_agents_store", () => ({
-  adoptFolderChanges,
-  stopFolderChanges: vi.fn(async () => undefined),
   agentsDeviceSnapshot: vi.fn(async () => ({
     device: { id: "local", status: "online" },
     scopes: [
@@ -21,26 +18,10 @@ import { desktopDeviceGrants } from "./device_grants";
 
 beforeEach(() => vi.clearAllMocks());
 
-const kinds = (contexts: Awaited<ReturnType<typeof desktopDeviceGrants>>) =>
-  contexts.map((context) => `${context.kind}:${context.opaqueRef}`);
-
-it("attaches no folder when the chat has none", async () => {
-  expect(kinds(await desktopDeviceGrants(null))).toEqual(["workspace:workspace:device_1"]);
-});
-
-it("attaches only the chat's folder, with the read-only tools", async () => {
-  const contexts = await desktopDeviceGrants("scope_docs");
-  expect(kinds(contexts)).toEqual(["local_folder:scope_docs", "workspace:workspace:device_1"]);
-  expect(contexts[0]!.capabilities).toEqual(["folder.list", "folder.read", "folder.send"]);
-});
-
-it("adds write access only when the chat granted it", async () => {
-  const contexts = await desktopDeviceGrants("scope_docs", true);
-  expect(contexts[0]!.capabilities).toContain("folder.write");
-});
-
-it("gives the shell to the workspace grant, never to a folder", async () => {
-  const contexts = await desktopDeviceGrants("scope_docs");
-  expect(contexts[0]!.capabilities).not.toContain("shell.run");
-  expect(contexts[1]!.capabilities).toContain("shell.run");
+it("grants this computer's workspace and none of the shared folders", async () => {
+  const contexts = await desktopDeviceGrants();
+  expect(contexts.map((context) => `${context.kind}:${context.opaqueRef}`)).toEqual([
+    "workspace:workspace:device_1",
+  ]);
+  expect(contexts[0]!.capabilities).toContain("shell.run");
 });

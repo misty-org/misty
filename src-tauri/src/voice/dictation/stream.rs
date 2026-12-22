@@ -1,6 +1,5 @@
-// Adapted from T3 apps/server/src/speech/{stream,SpeechService}.ts.
-// MIT © 2026 T3 Tools Inc. One viewer owns a monotonically revised preview.
-// Only explicit finish can return the full text for insertion into the draft.
+// One viewer owns a monotonically revised preview. Only explicit finish can return the full text for
+// insertion into the draft.
 use super::{
     catalog, encode_wav_pcm16_mono, find_whisper_binary, local_speech_options, session_lock,
     whisper_models_dir, DictationStopOptions, DictationStopResult, MAX_RECORDING_SAMPLES,

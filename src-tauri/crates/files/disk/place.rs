@@ -1,4 +1,3 @@
-// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 use std::{
     ffi::{OsStr, OsString},
     fs::File,

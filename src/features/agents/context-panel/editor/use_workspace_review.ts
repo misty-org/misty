@@ -1,6 +1,3 @@
-// Adapted from Orca's MarkdownPreviewAnnotationComposer. An explicit action
-// creates an encrypted local draft and never dispatches a prompt.
-// MIT, Copyright (c) 2026 Lovecast Inc.
 import type { EditorView } from "@codemirror/view";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { notify, type WorkspaceReviewNoteProps } from "@misty/ui";

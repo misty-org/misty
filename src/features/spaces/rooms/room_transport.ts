@@ -1,10 +1,8 @@
 import {
   CLOSE_CODES,
   MistyError,
-  requestTransport,
   webSocketTransport,
   type OpenRequest,
-  type RequestTransport,
   type TokenSource,
   type Transport,
   type TransportConnection,
@@ -15,8 +13,6 @@ import { collabAddress } from "@/api/deployment/collab_address";
 import { invoke } from "@/native/invoke";
 
 const SIGNED_OUT = "signed_out";
-
-export type RoomTransport = Transport & { request: RequestTransport };
 
 function roomToken(apiBase: string): TokenSource {
   return async (options) => {
@@ -75,9 +71,9 @@ function renewedOnRefusal(transport: Transport): Transport {
   };
 }
 
-const transports = new Map<string, RoomTransport>();
+const transports = new Map<string, Transport>();
 
-export async function roomTransport(): Promise<RoomTransport> {
+export async function roomTransport(): Promise<Transport> {
   const apiBase = await resolveAPIBase();
   if (!apiBase) throw new MistyError("closed", "Choose a server before opening a room.");
   const address = await collabAddress(apiBase);
@@ -85,10 +81,7 @@ export async function roomTransport(): Promise<RoomTransport> {
   const known = transports.get(key);
   if (known) return known;
   const token = roomToken(apiBase);
-  const made: RoomTransport = {
-    ...renewedOnRefusal(webSocketTransport({ url: address, token })),
-    request: requestTransport({ url: address, token }),
-  };
+  const made = renewedOnRefusal(webSocketTransport({ url: address, token }));
   transports.set(key, made);
   return made;
 }

@@ -116,7 +116,7 @@ function Resources({ scope, spaceId }: { scope: string; spaceId: string | null }
         if (route) revealDestination(route, openView);
         else
           notify({
-            message: "This session has no active workspace. Open Terminal from an agent’s Toolkit.",
+            message: "This session has no active workspace. Open a terminal in an agent’s side panel.",
           });
       }}
       onEnd={(session) => controlResourceSession(scope, session, "end", () => active.current)}

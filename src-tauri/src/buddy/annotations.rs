@@ -1,4 +1,3 @@
-// Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar), Draw.swift & DrawOverlay.swift.
 //! Full-screen click-through per-monitor Buddy drawing & annotation overlay:
 //! supports `label`, `box`, `highlight`, `circle`, `ellipse`, `line`, `arrow`, `step`, `card`,
 //! `math` (KaTeX), and sanitized `svg` with semantic color tones, `clipRect` window clipping,

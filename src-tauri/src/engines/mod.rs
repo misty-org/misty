@@ -1,16 +1,8 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/mod.rs.
 //! Outside agent engines: Claude Code, Codex, and Antigravity and Grok over the Agent Client
 //! Protocol. Each is a program the person
 //! installed and signed in to; Misty starts it in a linked folder and turns what it reports into
 //! the same run events Misty's own agent produces, so one chat shows them all. Misty holds none of
 //! their keys and never reads or reuses their sign-in.
-//!
-//! The engine layer and the session history are desktop-cc-gui's (MIT, Copyright (c) 2026
-//! zhukunpenglinyutong), src-tauri/src/engine and src-tauri/src/history, adapted to Misty: its
-//! storage lives in misty.db, its turns run on the engine layer (`engine`) and reach the chat
-//! through `item_projection.rs` and `bridge.rs`, and what an engine may do is decided by the run's
-//! mode in native code (`agents/run_control/engine_modes.rs`), with every ask the engine's own mode
-//! doesn't settle passed or turned into a card by Misty's gate (`gate_policy.rs`). See NOTICE.
 
 pub(crate) mod acp_core;
 mod acp_session;

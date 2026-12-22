@@ -1,6 +1,5 @@
-//! T3 ProjectCloneTracker (3230a8a3, MIT © 2026 T3 Tools Inc.).
-//! The user chooses the parent or existing checkout in a native folder picker.
-//! The renderer supplies no path. Never replace an account's earlier link.
+//! The user chooses the parent or existing checkout in a native folder picker. The renderer supplies
+//! no path. Never replace an account's earlier link.
 use super::{clones, commands, remote, write_guard::CheckoutWrite};
 use crate::agents::run_control::windows::account_of_window;
 use crate::app::runtime::MistyRuntime;

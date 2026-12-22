@@ -1,7 +1,7 @@
 import { openWorkspaceSession } from "./open_workspace_session";
 import { useCheckoutReports } from "./workspace_checkout_status";
-// Bind Orca's worktree cards to the current window's verified inventory.
-// The workspace catalog never stores a terminal title, agent name or path.
+// Bind worktree cards to the current window's verified inventory. The workspace catalog never
+// stores a terminal title, agent name or path.
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { notify, type ResourceSession } from "@misty/ui";
 import { readResourceSessions, controlResourceSession, useTerminalLive } from "@/features/agents";

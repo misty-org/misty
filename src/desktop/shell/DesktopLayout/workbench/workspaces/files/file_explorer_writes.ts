@@ -1,5 +1,3 @@
-// Adapted from Orca 298e0587 file-explorer-operation-owner and
-// file-explorer-deletion-editors. MIT © 2026 Lovecast Inc.
 import type { WorkspaceFileChoice } from "@misty/ui";
 import { hasPendingChatEditsIn, isChatEditorDirty } from "@/features/agents/project_repository";
 import { invoke } from "@/native/invoke";

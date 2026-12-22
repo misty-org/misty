@@ -1,14 +1,11 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-//
-// A channel's environment for a CLI it is started with, and the engines' own official config
-// files for the official editor. Choosing a channel never writes those files: the channel is
-// applied to each start (environment and, for Claude Code and Codex, launch flags from
+// A channel's environment for a CLI it is started with, and the engines' own official config files
+// for the official editor. Choosing a channel never writes those files: the channel is applied to
+// each start (environment and, for Claude Code and Codex, launch flags from
 // `channels::channel_launch`), so chats on one engine can use different channels at once and
 // `--resume` still finds history in the CLI's real home.
 //
-// desktop-cc-gui also carries a one-time migration that restores files its older versions wrote
-// for a channel. Misty never wrote them, so that migration is not ported.
+// Desktop-cc-gui also carries a one-time migration that restores files its older versions wrote for
+// a channel. Misty never wrote them, so that migration is not ported.
 
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};

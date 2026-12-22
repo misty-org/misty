@@ -1,5 +1,3 @@
-//! Adapted from T3 Code 3230a8a3, source-control-github/src/server/{issues.graphql,
-//! GitHubIssueTracker.ts, gitHubIssueJson.ts}. MIT © 2026 T3 Tools Inc., see NOTICE.
 //! Only the signed-in person can open a draft for a linked local GitHub checkout.
 use super::*;
 use crate::repository::write_guard::CheckoutWrite;

@@ -117,11 +117,9 @@ export function createSpaceLifecycleActions(
           const spaces = state.spaces.filter((space) => space.id !== spaceId);
           const messagesBySpace = { ...state.messagesBySpace };
           delete messagesBySpace[spaceId];
-          const nodesBySpace = { ...state.nodesBySpace };
-          delete nodesBySpace[spaceId];
           const membersBySpace = { ...state.membersBySpace };
           delete membersBySpace[spaceId];
-          return { spaces, messagesBySpace, nodesBySpace, membersBySpace };
+          return { spaces, messagesBySpace, membersBySpace };
         });
         await get().load({ force: true });
       } catch (error) {

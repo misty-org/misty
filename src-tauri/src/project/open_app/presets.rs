@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! The apps on the fixed list, and opening a folder in one.
 
 use super::*;

@@ -1,4 +1,3 @@
-//! Orca github/project-view/issue-comment-mutations, MIT © 2026 Lovecast Inc.
 //! The verified node in the issue's current discussion supplies the mutation ID.
 use super::*;
 

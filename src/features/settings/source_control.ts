@@ -1,4 +1,3 @@
-// T3 SourceControlWritingSettings (3230a8a3, MIT © 2026 T3 Tools Inc.).
 // Keep device defaults separate from private, account-scoped instructions.
 import { useDevicePreferences } from "./device-preferences/store";
 import { resolveSetting } from "./device-preferences/setting_resolution";

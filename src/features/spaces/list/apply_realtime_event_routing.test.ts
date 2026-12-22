@@ -63,12 +63,10 @@ function harness(initial: Partial<SpacesStore>) {
     spaces: [],
     membersBySpace: {},
     messagesBySpace: {},
-    nodesBySpace: {},
     error: null,
     load: vi.fn(async () => noteSpacesSnapshotLoaded(Date.now())),
     loadMembers: vi.fn(async () => undefined),
     loadMessages: vi.fn(async () => undefined),
-    loadNodes: vi.fn(async () => undefined),
     ...initial,
   } as unknown as SpacesStore;
   const get = () => state;
@@ -120,7 +118,6 @@ describe("routing realtime events", () => {
     ["task_label.deleted", spaceTaskEvent],
     ["conversation.created", "misty:space-conversation-event"],
     ["channel_category.updated", "misty:space-conversation-event"],
-    ["note.updated", "misty:space-note-event"],
     ["member.requested", "misty:space-join-request-event"],
     ["member.request_decided", "misty:space-join-request-event"],
   ])("hands %s on to the page that shows it", async (type, page) => {
@@ -142,9 +139,9 @@ describe("routing realtime events", () => {
   );
 
   it("ignores events meant for another account", async () => {
-    const heard = listen("misty:space-note-event");
+    const heard = listen("misty:space-artifact-event");
     const { get, scope } = harness({});
-    applyRealtimeEventSafely(event(3, "note.updated"), "someone-else", get, () => {}, scope);
+    applyRealtimeEventSafely(event(3, "artifact.changed"), "someone-else", get, () => {}, scope);
     await Promise.resolve();
     expect(heard).toHaveLength(0);
   });
@@ -220,26 +217,6 @@ describe("routing realtime events", () => {
     const { apply, get } = harness({ messagesBySpace: { "space-1": [message()] } });
     await apply(event(11, "message.deleted", { message_id: "m1", conversation_id: "dm" }));
     expect(get().messagesBySpace["space-1"]).toHaveLength(1);
-  });
-
-  it("reloads files only for a Space whose files are open", async () => {
-    const open = harness({ nodesBySpace: { "space-1": [] } });
-    await open.apply(event(12, "node.created"));
-    expect(open.get().loadNodes).toHaveBeenCalledWith("space-1");
-
-    const closed = harness({});
-    await closed.apply(event(13, "node.created"));
-    expect(closed.get().loadNodes).not.toHaveBeenCalled();
-  });
-
-  it("routes items by kind", async () => {
-    const notes = listen("misty:space-note-event");
-    const space = harness({ nodesBySpace: { "space-1": [] } });
-    await space.apply(event(14, "item.updated", { kind: "note" }));
-    await space.apply(event(15, "item.updated", { kind: "node" }));
-    await space.apply(event(16, "item.updated", { kind: "other" }));
-    expect(notes).toHaveLength(1);
-    expect(space.get().loadNodes).toHaveBeenCalledTimes(1);
   });
 
   it("reloads roles, the Space list and its channels when roles change", async () => {
@@ -320,10 +297,10 @@ describe("routing realtime events", () => {
   });
 
   it("applies each event only once", async () => {
-    const heard = listen("misty:space-note-event");
+    const heard = listen("misty:space-artifact-event");
     const { apply } = harness({});
-    await apply(event(25, "note.updated"));
-    await apply(event(25, "note.updated"));
+    await apply(event(25, "artifact.changed"));
+    await apply(event(25, "artifact.changed"));
     expect(heard).toHaveLength(1);
   });
 });

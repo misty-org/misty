@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { IBufferRange, ILink, ILinkProvider, Terminal } from "@xterm/xterm";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 

@@ -1,5 +1,3 @@
-// Adapted from Orca csv/preview/CsvPagedViewer.tsx and grid/columns/
-// csv-column-width-preferences.ts. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   WorkspaceDataset,

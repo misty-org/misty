@@ -1,6 +1,6 @@
-// The pinned portable-pty loader looks beside the running executable and
-// rejects a partial directory. The login host runs from a versioned copy.
-// Keep the same hashes as Herdr fc0f99a5 and packaging/windows/conpty.json.
+// The PTY loader looks beside the running executable and rejects a partial
+// directory. The login host runs from a versioned copy. Keep the same hashes as
+// packaging/windows/conpty.json.
 #![allow(
     clippy::disallowed_methods,
     reason = "stages only the pinned app-local Windows PTY runtime"
@@ -66,7 +66,7 @@ fn stage(source: &Path, folder: &Path, expected: &[(&str, &str)]) -> io::Result<
     let result = (|| {
         fs::create_dir(temporary.join("x64"))?;
         fs::create_dir(temporary.join("arm64"))?;
-        for &(relative, digest) in expected.iter().chain([("herdr-conpty.json", "")].iter()) {
+        for &(relative, digest) in expected.iter().chain([("misty-conpty.json", "")].iter()) {
             let file = source.join(relative);
             let meta = local(&file)?;
             if !meta.is_file() || meta.len() == 0 || meta.len() > 32 * 1024 * 1024 {
@@ -105,13 +105,13 @@ mod tests {
             fs::write(source, data).unwrap();
         }
         assert!(stage(&bundle, &copies, &expected).is_err());
-        fs::write(bundle.join("herdr-conpty.json"), b"{}").unwrap();
+        fs::write(bundle.join("misty-conpty.json"), b"{}").unwrap();
         fs::write(bundle.join("unrelated.dll"), b"no").unwrap();
         assert!(install(root.path(), &copies).is_err());
         assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
         stage(&bundle, &copies, &expected).unwrap();
         let installed = copies.join("conpty");
-        assert!(installed.join("herdr-conpty.json").is_file());
+        assert!(installed.join("misty-conpty.json").is_file());
         for (name, _) in FILES {
             assert_eq!(fs::read(installed.join(name)).unwrap(), data);
         }

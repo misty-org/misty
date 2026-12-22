@@ -381,8 +381,8 @@ async function startBatch(
   }
 }
 
-// Orca's worker-start returns once the assignment is durable. The original
-// agent.delegate path continues to wait for this exact batch.
+// worker-start returns once the assignment is durable. The original agent.delegate path
+// continues to wait for this exact batch.
 export async function launchDelegation(request: LocalToolRequest, coordinated = false) {
   const entry = await entryOf(request);
   // Older hosts cannot attest to the per-launch approval. Never accept
@@ -478,9 +478,8 @@ const wait: LocalToolHandler = async (request) => {
   return awaitChildren(request, entry, "");
 };
 
-// Adapted from Orca worker-dock-stop-check.ts and stop-orchestration-worker.ts
-// (MIT, Lovecast Inc.). Refresh the dispatch after confirmation. A stop request
-// that returned successfully does not prove the worker actually stopped.
+// Refresh the dispatch after confirmation. A stop request that returned successfully does not
+// prove the worker actually stopped.
 export async function delegatedWorker(
   parentId: string,
   taskId: string,

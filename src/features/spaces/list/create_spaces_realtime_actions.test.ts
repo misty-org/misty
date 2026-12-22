@@ -18,7 +18,6 @@ const api = vi.hoisted(() => ({
   snapshot: vi.fn(),
   members: vi.fn(),
   messages: vi.fn(),
-  nodes: vi.fn(),
 }));
 
 vi.mock("@/features/spaces/api/api", () => ({
@@ -109,7 +108,6 @@ describe("the Spaces realtime connection", () => {
     api.snapshot.mockResolvedValue({ spaces: [space("s1")], invitations: [], limits: null });
     api.members.mockResolvedValue({ members: [] });
     api.messages.mockResolvedValue({ messages: [] });
-    api.nodes.mockResolvedValue({ nodes: [] });
     FakeWebSocket.instances = [];
     vi.stubGlobal("WebSocket", FakeWebSocket);
   });
@@ -201,16 +199,16 @@ describe("the Spaces realtime connection", () => {
   });
 
   it("applies live events and moves the cursor", async () => {
-    const notes = vi.fn();
-    window.addEventListener("misty:space-note-event", notes);
+    const files = vi.fn();
+    window.addEventListener("misty:space-artifact-event", files);
     const socket = await connected();
     socket.message({
       type: "event",
-      event: { id: 9, space_id: "s1", type: "note.updated", payload: {}, created_at: "" },
+      event: { id: 9, space_id: "s1", type: "artifact.changed", payload: {}, created_at: "" },
     });
     await flush();
-    window.removeEventListener("misty:space-note-event", notes);
-    expect(notes).toHaveBeenCalledTimes(1);
+    window.removeEventListener("misty:space-artifact-event", files);
+    expect(files).toHaveBeenCalledTimes(1);
     expect(readRealtimeCursor("me")).toBe(9);
   });
 
@@ -222,7 +220,7 @@ describe("the Spaces realtime connection", () => {
     api.snapshot.mockClear();
     socket.message({
       type: "replay",
-      events: [{ id: 4, space_id: "s1", type: "note.updated", payload: {}, created_at: "" }],
+      events: [{ id: 4, space_id: "s1", type: "artifact.changed", payload: {}, created_at: "" }],
       resync_required: true,
       newest_event_id: 40,
     });
@@ -272,7 +270,6 @@ describe("the Spaces realtime connection", () => {
       spaces: [space("s1")],
       messagesBySpace: { s1: [] },
       membersBySpace: { s1: [], gone: [] },
-      nodesBySpace: { s1: [] },
     });
     socket.message({ type: "control", action: "invitation.changed", space_id: "s1" });
     await flush();
@@ -281,7 +278,6 @@ describe("the Spaces realtime connection", () => {
     expect(api.messages).toHaveBeenCalledWith("s1", 0, expect.any(Function));
     expect(api.members).toHaveBeenCalledWith("s1", expect.any(Function));
     expect(api.members).not.toHaveBeenCalledWith("gone", expect.anything());
-    expect(api.nodes).toHaveBeenCalledWith("s1", expect.any(Function));
   });
 
   it("forgets presence, typing and voice when the socket drops, then reconnects", async () => {
@@ -435,12 +431,12 @@ describe("the Spaces realtime connection", () => {
     vi.useFakeTimers();
     const socket = await connected();
     await vi.advanceTimersByTimeAsync(0);
-    useSpacesStore.setState({ spaces: [space("s1")], nodesBySpace: { s1: [] } });
-    api.nodes.mockRejectedValue(new Error("broken"));
+    useSpacesStore.setState({ spaces: [space("s1")], messagesBySpace: { s1: [] } });
+    api.messages.mockRejectedValue(new Error("broken"));
     api.snapshot.mockClear();
     socket.message({
       type: "event",
-      event: { id: 70, space_id: "s1", type: "node.created", payload: {}, created_at: "" },
+      event: { id: 70, space_id: "s1", type: "message.created", payload: {}, created_at: "" },
     });
     await vi.advanceTimersByTimeAsync(0);
     expect(useSpacesStore.getState().error).toBe("broken");

@@ -1,4 +1,3 @@
-// Adapt Orca 298e0587 NativeChatInlineVisual's explicit preview handoff.
 // Resolve an existing, versioned Library link. Never publish or open a local path.
 import { useLayoutEffect, useRef } from "react";
 import { notify } from "@misty/ui";

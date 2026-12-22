@@ -1,5 +1,3 @@
-// Adapted from Orca, src/renderer/src/lib/editor/navigation/
-// import-candidate-paths.ts and import-path-resolver.ts. MIT, Copyright (c) 2026 Lovecast Inc.
 type LanguageFamilyId = "ecmascript" | "python";
 const ECMASCRIPT_SUFFIXES = [
   ".ts",

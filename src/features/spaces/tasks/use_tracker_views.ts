@@ -1,5 +1,4 @@
-// Adapted from T3 Code's SavedViewsMenu local storage. A saved list only
-// contains explicit filters. It cannot restore a checkout or select an item.
+// A saved list only contains explicit filters. It cannot restore a checkout or select an item.
 import { useEffect, useState } from "react";
 import type { TrackerPreferences, TrackerView, TrackerViewStore } from "@misty/ui";
 import { useProjectRepositoryStore } from "./project_repository_store";

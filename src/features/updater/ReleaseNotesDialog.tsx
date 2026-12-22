@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): ReleaseNotesPane.tsx.
-// See NOTICE.
-
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import { MistyMarkdown } from "@/features/agents";

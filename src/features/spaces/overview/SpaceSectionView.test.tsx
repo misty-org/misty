@@ -36,9 +36,6 @@ vi.mock("@/features/spaces/calls_port", () => ({
       ({ channelId }: { channelId: string }) => <div>Voice {channelId} in family</div>,
   },
 }));
-vi.mock("./SpaceAssistant", () => ({
-  default: ({ spaceId }: { spaceId: string }) => <div>main in {spaceId}</div>,
-}));
 vi.mock("@/features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ spaceId }: { spaceId: string }) => <div>Chat in {spaceId}</div>,
 }));

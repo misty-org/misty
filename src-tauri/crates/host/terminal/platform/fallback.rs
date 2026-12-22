@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/platform/fallback.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -177,8 +174,8 @@ pub(crate) fn detached_custom_command_process_platform(command: &str) -> std::pr
 
 pub(crate) fn pane_custom_command_pty_builder_platform(
     command: &str,
-) -> portable_pty::CommandBuilder {
-    portable_pty::CommandBuilder::from_argv(raw_command_argv(command, "-c"))
+) -> misty_pty::CommandBuilder {
+    misty_pty::CommandBuilder::from_argv(raw_command_argv(command, "-c"))
 }
 
 pub(crate) fn interactive_shell_command(_argv: &[String], _shell_name: &str) -> Option<String> {

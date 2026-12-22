@@ -1,5 +1,4 @@
-// T3 GitHubIssueTracker.test.ts fixture adapted for the local issue dialog.
-// MIT © 2026 T3 Tools Inc. No provider CLI or actual issue creation.
+// No provider CLI or actual issue creation.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";

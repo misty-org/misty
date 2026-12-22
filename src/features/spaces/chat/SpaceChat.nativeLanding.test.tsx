@@ -11,10 +11,6 @@ vi.mock("@/features/account", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAuth: () => ({ user: { id: "viewer" } }),
 }));
-vi.mock("@/features/agents/runs/markdown/AiPaneHost", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useAiSurfaceAdapter: vi.fn(),
-}));
 
 vi.mock("./components/SpaceChatThread", () => ({
   SpaceChatThread: ({ scope, onDelete }: SpaceChatThreadProps) => (
@@ -61,7 +57,6 @@ it("shows existing Everyone messages when opening Misty without a conversation s
     messageLoadingBySpace: {},
     messageErrorsBySpace: {},
     membersBySpace: {},
-    nodesBySpace: {},
     agentsBySpace: {},
     presenceBySpace: {},
     loading: false,
@@ -75,7 +70,6 @@ it("shows existing Everyone messages when opening Misty without a conversation s
     deleteMessage: noop,
     toggleMessageReaction: noop,
     markRead: noop,
-    openNode: noop,
   } as unknown as Partial<SpacesStore>);
   const ui = render(
     <MemoryRouter initialEntries={["/apps/social?provider=misty"]}>

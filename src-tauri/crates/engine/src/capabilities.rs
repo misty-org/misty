@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/contracts/src/orchestrationV2.ts, apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts, CodexAdapterV2.ts, AntigravityAdapterV2.ts and packages/provider-acp/src/server/adapter.ts. Changed by Misty.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

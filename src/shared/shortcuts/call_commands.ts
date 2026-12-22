@@ -32,12 +32,4 @@ export const callCommands = [
     mac: "Option+Space",
     windows: "Ctrl+Alt+Space",
   }),
-  command("call.talk_to_core", "Talk to Core", {
-    description: "Start or stop talking to Core in the call, or interrupt Core while it speaks.",
-    category: "Calls",
-    aliases: ["core", "orchestrator", "talk to core"],
-    mac: "Cmd+Alt+K",
-    windows: "Ctrl+Alt+K",
-    allowInEditable: true,
-  }),
 ];

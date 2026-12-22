@@ -1,4 +1,3 @@
-// Adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), packages/contracts/src/orchestrationV2.ts. Changed by Misty.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

@@ -1,7 +1,5 @@
-// T3 Code apps/web/src/components/files/pdfDocument.ts and
-// apps/server/src/provider/DocumentText.ts (3230a8a3, MIT © 2026 T3 Tools Inc.).
-// Use the bundled worker on the selected bytes. No network source, forms,
-// scripts, annotation actions, rendered images, storage or filesystem paths.
+// Use the bundled worker on the selected bytes. No network source, forms, scripts, annotation
+// actions, rendered images, storage or filesystem paths.
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 

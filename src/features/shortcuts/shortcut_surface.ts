@@ -1,9 +1,7 @@
-// T3 Code scopes model jumps and usage keys to their respective controls.
-// Copyright (c) 2026 T3 Tools Inc. MIT, see NOTICE.
 import { modelSlots } from "@/shared/shortcuts/picker_commands";
 
 interface ShortcutSurface {
-  scope: "tool:model-picker" | "tool:usage" | "tool:threads" | "tool:bot-item";
+  scope: "tool:model-picker" | "tool:usage";
   actions: ReadonlyMap<string, (event: KeyboardEvent) => void>;
 }
 

@@ -1,4 +1,3 @@
-// Orca window-shortcut-policy.ts, MIT © 2026 Lovecast Inc.
 // Reload only this renderer. Do not restart the native host or clear storage.
 import { notify } from "@misty/ui";
 import {

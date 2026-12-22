@@ -1,5 +1,3 @@
-// Adapted from Orca editor/commands/editor-shortcuts.ts and
-// editor/contextual-copy/setup-contextual-copy.ts, MIT, Copyright (c) 2026 Lovecast Inc.
 import type { EditorView } from "@codemirror/view";
 import { notify } from "@misty/ui";
 import { IS_MAC } from "./editor_pane_setup";
@@ -83,7 +81,7 @@ export function installWorkspaceEditorActions(
     const bare = !event.ctrlKey && !event.metaKey;
     const char = event.key.toLowerCase();
     let action: Shortcut | undefined;
-    // Orca's Mod+Shift+A already opens T3 Activity. Keep both actions accessible.
+    // Mod+Shift+A already opens Activity. Keep both actions accessible.
     if (bare && !event.altKey && !event.shiftKey && event.key === "F8") action = "review-note";
     else if (bare && !event.altKey && event.key === "F7")
       action = event.shiftKey ? "previous-change" : "next-change";

@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { describe, expect, it } from "vitest";
 import type { Terminal } from "@xterm/xterm";
 import { attachInputBridge } from "./input_bridge";

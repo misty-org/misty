@@ -1,6 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-// See NOTICE.
-
 import type { McpConfigEntry } from "./types";
 
 const readonlyReasons: Record<string, string> = {

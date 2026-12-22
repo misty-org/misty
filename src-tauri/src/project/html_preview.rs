@@ -1,14 +1,9 @@
 //! The editor's HTML preview: a file from a linked folder made into one document the panel shows
 //! in a sandboxed frame, with the stylesheets, images and fonts it names beside it inlined.
 //!
-//! Adapted from desktop-cc-gui's preview_protocol.rs (MIT, Copyright (c) 2026
-//! zhukunpenglinyutong). ccgui serves the page's folder over a custom protocol so relative
-//! references resolve. Misty's windows may only navigate to its own bundled pages, and a frame's
-//! navigation passes the same guard, so here the references are resolved natively instead, with
-//! ccgui's rules: only inside the file's own folder, after following links, never a decoded
-//! `/`, `\`, NUL or dot segment. The document carries a policy that forbids connections, posts and
-//! frames, and the frame gets an opaque origin, so a page has nothing to reach and nowhere to
-//! send. Its scripts don't run: the app's own policy applies to the frame.
+//! The document carries a policy that forbids connections, posts and frames, and the frame gets
+//! an opaque origin, so a page has nothing to reach and nowhere to send. Its scripts don't run:
+//! the app's own policy applies to the frame.
 
 use std::path::{Path, PathBuf};
 

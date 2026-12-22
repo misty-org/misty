@@ -1,6 +1,3 @@
-// Copied from Herdr (https://github.com/herdrdev/herdr, src/pty/actor.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: its module paths, which sit under the host's terminal module. See NOTICE.
-
 #[cfg(unix)]
 mod unix;
 
@@ -14,7 +11,7 @@ mod windows {
     use std::time::{Duration, Instant};
 
     use bytes::Bytes;
-    use portable_pty::{MasterPty, PtySize};
+    use misty_pty::{MasterPty, PtySize};
     use tokio::sync::{mpsc, oneshot};
     use tracing::{debug, warn};
 

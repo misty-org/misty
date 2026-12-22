@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { memo, useEffect, useRef, useState } from "react";
 import { cn } from "@misty/ui";
 

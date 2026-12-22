@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/claude.rs, and T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts. Changed by Misty.
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{json, Value};
@@ -255,7 +254,6 @@ fn questions_of(input: &Value) -> Vec<Question> {
                             id: None,
                             label: text_of(option, "label")?,
                             description: text_of(option, "description"),
-                            // T3 Code ClaudeAdapter.ts (3230a8a3, MIT © 2026 T3 Tools Inc.).
                             // Keep Markdown indentation separate from the answer label.
                             preview: option["preview"].as_str().map(str::to_owned),
                         })

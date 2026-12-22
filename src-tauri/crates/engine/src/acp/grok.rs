@@ -1,4 +1,3 @@
-// Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/grok.rs and grok_acp.rs. Changed by Misty.
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
