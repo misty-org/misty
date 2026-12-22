@@ -1,5 +1,4 @@
 import { AgentJobWorker } from "@/features/agents";
-import { BrowserContextMenuBridge } from "@/features/agents";
 import { BrowserRuntimeBridge } from "@/features/browser";
 import { DeferUntilIdle } from "./DeferUntilIdle";
 import { SettingsOverlay } from "./SettingsOverlays";
@@ -13,7 +12,6 @@ export function DesktopShellOverlays(props: {
     <>
       <SettingsOverlay open={props.settingsOpen} onClose={props.onCloseSettings} />
       <BrowserRuntimeBridge />
-      <BrowserContextMenuBridge />
       <DeferUntilIdle>
         <AgentJobWorker />
       </DeferUntilIdle>

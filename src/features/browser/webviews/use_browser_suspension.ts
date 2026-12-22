@@ -2,9 +2,8 @@ import { useEffect } from "react";
 import { syncBrowserBackdrop } from "./browser_backdrop";
 import {
   browserBlockingOverlayOpen,
-  browserNoticeRects,
+  browserNoticeShown,
   reconcileBrowserOverlayState,
-  setBrowserNoticeRects,
   setBrowserPointerGestureActive,
   setBrowserWebviewsSuspended,
 } from "@/features/app-windows";
@@ -49,7 +48,7 @@ export function useBrowserOverlaySuspension(): void {
       frame = 0;
       syncBrowserBackdrop();
       setBrowserWebviewsSuspended(browserBlockingOverlayOpen(), reason);
-      setBrowserNoticeRects(browserNoticeRects());
+      setBrowserWebviewsSuspended(browserNoticeShown(), "browser-notice");
     };
     const schedule = () => {
       if (frame) return;
@@ -81,7 +80,7 @@ export function useBrowserOverlaySuspension(): void {
       window.removeEventListener("resize", schedule);
       window.removeEventListener("misty:workspace-geometry-changed", schedule);
       setBrowserWebviewsSuspended(false, reason);
-      setBrowserNoticeRects([]);
+      setBrowserWebviewsSuspended(false, "browser-notice");
     };
   }, []);
 }

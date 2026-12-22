@@ -4,8 +4,6 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub struct BrowserWebviewCreateRequest {
     #[serde(default)]
-    pub private_profile: Option<PrivateBinding>,
-    #[serde(default)]
     pub store_id: Option<String>,
     /// A private tab: the id its window's private tabs share. Nothing of it stays on disk.
     #[serde(default)]
@@ -23,8 +21,6 @@ pub struct BrowserWebviewCreateRequest {
     pub height: f64,
     #[serde(default)]
     pub scope_id: String,
-    #[serde(default)]
-    pub native_live_resize: bool,
     #[serde(default)]
     pub agent_run_id: Option<String>,
     #[serde(default)]
@@ -45,17 +41,15 @@ pub struct LocalPreviewRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserWebviewBoundsRequest {
-    #[serde(default)]
-    pub presentation: Option<crate::browser::pages::presentation::Presentation>,
     pub id: String,
     pub x: f64,
     pub y: f64,
     pub width: f64,
     pub height: f64,
     #[serde(default)]
-    pub native_live_resize: bool,
-    #[serde(default)]
     pub corner_radii: Option<[f64; 4]>,
+    #[serde(default)]
+    pub presentation: Option<crate::browser::pages::create::Presentation>,
     #[cfg(windows)]
     #[serde(default)]
     pub corner_color: Option<String>,
@@ -71,8 +65,6 @@ pub struct BrowserWebviewIdRequest {
 #[serde(rename_all = "camelCase")]
 pub struct BrowserWebviewHideRequest {
     pub id: String,
-    #[serde(default)]
-    pub keep_live: bool,
     /// Another tab takes its place, and hides it once that one has drawn.
     #[serde(default)]
     pub replaced: bool,
@@ -83,12 +75,6 @@ pub struct BrowserWebviewHideRequest {
 pub struct BrowserNavigateRequest {
     pub id: String,
     pub url: String,
-}
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct BrowserFocusEvent {
-    pub(super) id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -130,14 +116,6 @@ pub struct PagePolicy {
     pub site_blocks: Option<crate::browser::agent_pages::page_agent::SiteBlocks>,
     pub confirm_kinds: Option<Vec<String>>,
     pub grant_set: Option<crate::browser::agent_pages::action_confirm::GrantSet>,
-}
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct BrowserPageEvent {
-    pub(super) id: String,
-    pub(super) url: String,
-    pub(super) phase: &'static str,
 }
 
 #[derive(Debug, Serialize, Clone)]

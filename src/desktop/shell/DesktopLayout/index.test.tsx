@@ -118,13 +118,6 @@ vi.mock("@/features/app-windows/page-runtime/browser_overlay_runtime", async (im
   ...(await importOriginal<Record<string, unknown>>()),
   setBrowserWebviewsSuspended: vi.fn(),
 }));
-vi.mock(
-  "@/features/agents/conversations/context/BrowserContextMenuBridge",
-  async (importOriginal) => ({
-    ...(await importOriginal<Record<string, unknown>>()),
-    BrowserContextMenuBridge: () => null,
-  }),
-);
 vi.mock("@/features/agents/runs/jobs/AgentJobWorker", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   AgentJobWorker: () => null,

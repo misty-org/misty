@@ -2,17 +2,12 @@ use super::*;
 
 #[derive(Default)]
 pub struct BrowserSessionState {
-    pub(super) context_menu:
-        Mutex<HashMap<String, crate::browser::menus::context_menu::PendingMenu>>,
     pub(super) sessions: Mutex<HashMap<String, BrowserSession>>,
-    pub(super) reserved_downloads: Mutex<HashSet<PathBuf>>,
     pub(crate) shortcut_bindings: Mutex<Vec<BrowserShortcutBinding>>,
-    pub(crate) shortcut_tokens: Mutex<HashMap<String, String>>,
 }
 
 #[derive(Default)]
 pub(super) struct BrowserSession {
-    pub(super) private_profile: Option<String>,
     pub(super) agent_input_locked: bool,
     pub(super) agent_ring: bool,
     pub(super) ring_agent: Option<String>,
@@ -37,12 +32,6 @@ pub(crate) fn is_agent_page(id: &str) -> bool {
     id.starts_with("agent-")
 }
 
-impl BrowserSession {
-    pub(super) fn context_profile_id(&self) -> Option<&str> {
-        self.profile.as_deref()
-    }
-}
-
 #[derive(Clone)]
 pub(super) struct BrowserGrant {
     pub(super) agent_id: String,
@@ -56,7 +45,6 @@ pub(super) struct PendingAgentDownload {
     pub(super) agent_id: String,
     pub(super) task_id: Option<String>,
     pub(super) expires_at: DateTime<Utc>,
-    pub(super) popup_id: Option<String>,
 }
 
 pub(super) fn register_session(

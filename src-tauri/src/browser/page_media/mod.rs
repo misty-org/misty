@@ -1,45 +1,13 @@
-#![allow(dead_code)]
-
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager, Webview};
-
-#[cfg(target_os = "macos")]
-mod macos;
+use tauri::{AppHandle, Emitter};
 
 #[cfg(test)]
 mod tests;
 
-const SCRIPT: &str = misty_page_runtime::browser::PAGE_MEDIA;
 const MOST_TEXT: usize = 200;
 const MOST_ARTWORK: usize = 2048;
 const MOST_SECONDS: f64 = 1.0e7;
 const ACTIONS: [&str; 5] = ["play", "pause", "previoustrack", "nexttrack", "seekto"];
-
-static APP: OnceLock<AppHandle> = OnceLock::new();
-
-fn views() -> &'static Mutex<HashMap<usize, String>> {
-    static VIEWS: OnceLock<Mutex<HashMap<usize, String>>> = OnceLock::new();
-    VIEWS.get_or_init(Mutex::default)
-}
-
-fn remember(view: usize, label: String) {
-    if let Ok(mut views) = views().lock() {
-        views.retain(|_, known| *known != label);
-        views.insert(view, label);
-    }
-}
-
-fn label_of_view(view: usize) -> Option<String> {
-    views().lock().ok()?.get(&view).cloned()
-}
-
-fn reports(label: &str) -> bool {
-    views()
-        .lock()
-        .is_ok_and(|views| views.values().any(|known| known == label))
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -109,40 +77,7 @@ struct PageMediaEvent {
     media: PageMedia,
 }
 
-fn page_of(label: &str) -> Option<(&'static str, &str)> {
-    if let Some(id) = label.strip_prefix("misty-browser-") {
-        return Some(("browser", id));
-    }
-    None
-}
-
-fn receive(label: &str, raw: &str) {
-    let Some(app) = APP.get() else { return };
-    let Some(media) = read(raw) else { return };
-    let Some((kind, id)) = page_of(label) else {
-        return;
-    };
-    let Some(window) = app
-        .get_webview(label)
-        .map(|webview| webview.window().label().to_owned())
-    else {
-        return;
-    };
-    let (app_id, space_id) = (None, None);
-    tell(
-        app,
-        &window,
-        PageMediaEvent {
-            kind,
-            id: id.to_owned(),
-            app_id,
-            space_id,
-            media,
-        },
-    );
-}
-
-pub(crate) fn receive_cef(app: &AppHandle, tab_id: &str, raw: &str) {
+pub(crate) fn receive(app: &AppHandle, tab_id: &str, raw: &str) {
     let Some(media) = read(raw) else { return };
     let _ = app.emit(
         "misty://page-media",
@@ -156,7 +91,7 @@ pub(crate) fn receive_cef(app: &AppHandle, tab_id: &str, raw: &str) {
     );
 }
 
-pub(crate) fn forget_cef(app: &AppHandle, tab_id: &str) {
+pub(crate) fn forget(app: &AppHandle, tab_id: &str) {
     let _ = app.emit(
         "misty://page-media",
         PageMediaEvent {
@@ -167,53 +102,6 @@ pub(crate) fn forget_cef(app: &AppHandle, tab_id: &str) {
             media: PageMedia::default(),
         },
     );
-}
-
-fn tell(app: &AppHandle, window: &str, event: PageMediaEvent) {
-    let _ = app.emit_to(window, "misty://page-media", event);
-}
-
-pub(crate) fn forget(webview: &Webview) {
-    let label = webview.label();
-    let known = views().lock().is_ok_and(|mut views| {
-        let before = views.len();
-        views.retain(|_, page| page.as_str() != label);
-        views.len() != before
-    });
-    let (Some(app), Some((kind, id))) = (APP.get(), page_of(label)) else {
-        return;
-    };
-    if !known {
-        return;
-    }
-    tell(
-        app,
-        webview.window().label(),
-        PageMediaEvent {
-            kind,
-            id: id.to_owned(),
-            app_id: None,
-            space_id: None,
-            media: PageMedia::default(),
-        },
-    );
-}
-
-pub(crate) fn install(webview: &Webview) -> Result<(), String> {
-    let _ = APP.set(webview.app_handle().clone());
-    #[cfg(target_os = "macos")]
-    {
-        let label = webview.label().to_owned();
-        webview
-            .with_webview(move |native| unsafe {
-                let view: &objc2_web_kit::WKWebView = &*native.inner().cast();
-                if macos::install(view, SCRIPT).is_ok() {
-                    remember(native.inner() as usize, label);
-                }
-            })
-            .map_err(|error| error.to_string())?;
-    }
-    Ok(())
 }
 
 #[derive(Debug, Deserialize)]
@@ -237,18 +125,6 @@ pub struct PageMediaActRequest {
 pub struct PageMediaMuteRequest {
     pub page: PageMediaPage,
     pub muted: bool,
-}
-
-fn playing_page(app: &AppHandle, page: &PageMediaPage) -> Result<Webview, String> {
-    let label = match page.kind.as_str() {
-        "browser" => crate::browser::webview_label(&page.id)?,
-        _ => return Err("That page isn't one of Misty's.".to_owned()),
-    };
-    if !reports(&label) {
-        return Err("That page plays nothing Misty can reach.".to_owned());
-    }
-    app.get_webview(&label)
-        .ok_or_else(|| "That page has closed.".to_owned())
 }
 
 pub(crate) fn act_script(action: &str, position: Option<f64>) -> Result<String, String> {

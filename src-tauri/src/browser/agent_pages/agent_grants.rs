@@ -87,7 +87,7 @@ pub(crate) fn register_agent_grant(
     let session = sessions
         .get_mut(&request.id)
         .ok_or_else(|| "Browser tab is not running.".to_owned())?;
-    if session.private_profile.is_some() || session.scope_id != request.scope_id {
+    if session.scope_id != request.scope_id {
         return Err("Browser grant does not match this tab.".to_owned());
     }
     session.grants.insert(

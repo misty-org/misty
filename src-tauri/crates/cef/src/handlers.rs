@@ -321,7 +321,7 @@ wrap_download_handler! {
             _url: Option<&CefString>,
             _request_method: Option<&CefString>,
         ) -> ::std::os::raw::c_int {
-            1
+            i32::from(!crate::previews::is(&self.tab_id))
         }
 
         fn on_before_download(
@@ -485,10 +485,16 @@ wrap_request_handler! {
             &self,
             browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
-            _request: Option<&mut Request>,
+            request: Option<&mut Request>,
             _user_gesture: ::std::os::raw::c_int,
             _is_redirect: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
+            let url = request
+                .map(|request| CefString::from(&request.url()).to_string())
+                .unwrap_or_default();
+            if crate::previews::blocks(&self.tab_id, &url) {
+                return 1;
+            }
             if frame.is_some_and(|frame| frame.is_main() != 0) && is_the_tab(&self.tab_id, browser) {
                 crate::site_data::drop_asks(&self.manager, &self.tab_id);
             }
@@ -560,6 +566,9 @@ wrap_life_span_handler! {
             _extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut ::std::os::raw::c_int>,
         ) -> ::std::os::raw::c_int {
+            if crate::previews::is(&self.tab_id) {
+                return 1;
+            }
             // A window the page opens on purpose, such as a sign-in, keeps its link to the
             // page so it can report back. Agents never get one.
             if !self.is_agent_tab && target_disposition == WindowOpenDisposition::NEW_POPUP {
@@ -612,6 +621,7 @@ wrap_life_span_handler! {
             let profile = self.manager.tabs.get(&self.tab_id).map(|tab| tab.profile_id);
             crate::site_data::drop_asks(&self.manager, &self.tab_id);
             crate::live::on_browser_closed(&self.tab_id);
+            crate::previews::forget(&self.tab_id);
             self.manager.tabs.close(&self.tab_id);
             if let Some(profile) = profile {
                 crate::live::forget_private_tabs(&self.manager, &profile);

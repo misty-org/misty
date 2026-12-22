@@ -10,7 +10,6 @@ import {
   viewOfTab,
   type AgentBrowserTab,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import { privatePageEligible } from "./private_profile";
 import { followAgentPages } from "@/features/agents/agent-browser/agent_page_events";
 import { pictureAgentTab } from "./agent_tab_pictures";
 import { livePagesAllowed, pressureLevel, resetMemoryPressure } from "./agent_tab_pressure";
@@ -108,7 +107,7 @@ export function noteAgentPage(
   if (reported.url) tab.url = String(reported.url);
   if (reported.title) tab.title = String(reported.title);
   updateBrowserTab(tab.scopeId, reported);
-  if (change.loading === false && !tab.privateProfile) void pictureAgentTab(tab.scopeId);
+  if (change.loading === false) void pictureAgentTab(tab.scopeId);
 }
 
 export function setShownAgentTab(scopeId: string | undefined) {
@@ -125,7 +124,7 @@ export const agentTabsForTask = (taskId: string) =>
 
 export function noteAgentTabJob(scopeId: string, runId: string, busy: boolean) {
   const tab = tabs.get(scopeId);
-  if (!tab || tab.privateProfile) return;
+  if (!tab) return;
   tab.lastUsed = Date.now();
   tab.runId = runId || tab.runId;
   tab.busy = Math.max(0, tab.busy + (busy ? 1 : -1));
@@ -165,15 +164,10 @@ export async function wakeAgentTab(scopeId: string, host?: HTMLElement | null): 
 async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise<boolean> {
   const tab = tabs.get(scopeId);
   if (!tab) return false;
-  const profile = tab.privateProfile;
-  const named =
-    !profile && tab.byPerson && !tab.taskId && !tab.runId ? tab.namedProfile : undefined;
-  if (profile && (!tab.url || !privatePageEligible(tab, profile))) return false;
+  const named = tab.byPerson && !tab.taskId && !tab.runId ? tab.namedProfile : undefined;
   if (tab.viewId) return true;
   await makeRoom(scopeId);
-  if (profile && (tabs.get(scopeId) !== tab || !privatePageEligible(tab, profile))) return false;
-  const id =
-    (profile ? "agent-private-" : named ? "person-profile-" : "agent-") + crypto.randomUUID();
+  const id = (named ? "person-profile-" : "agent-") + crypto.randomUUID();
   const finished = viewOfTab(scopeId)?.view.status === "done";
   const shown = shownPageBox(host);
   try {
@@ -184,17 +178,14 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
         url: tab.url && tab.url !== "about:blank" ? tab.url : "https://www.google.com/",
         originSpaceId: "",
         personStore: personStore() || undefined,
-        ...(profile ? { privateProfile: { id: profile.id, scope: profile.scope } } : {}),
         ...(named ? { storeId: named.storeId } : {}),
         agentRunId: finished || named ? undefined : tab.runId,
         ...(shown ?? agentPageBounds()),
       },
     });
-    if (profile && (tabs.get(scopeId) !== tab || !privatePageEligible(tab, profile)))
-      throw Error("Profile changed");
-    if (!profile && !named && !finished)
+    if (!named && !finished)
       await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
-    if (!shown) await invoke("browser_webview_hide", { request: { id, keepLive: true } });
+    if (!shown) await invoke("browser_webview_hide", { request: { id } });
   } catch {
     await invoke("browser_webview_close", { request: { id } }).catch(() => undefined);
     return false;

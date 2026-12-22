@@ -25,6 +25,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         ));
         crate::browser::pages::macos::webkit_hooks::set_open_panel_app(app.handle().clone());
         crate::browser::pages::macos::webkit_hooks::install();
+        crate::browser::pages::corner_scrollbars::install();
     }
     #[cfg(all(desktop, debug_assertions))]
     crate::browser::agent_pages::eval_bridge::start_if_requested(app.handle());

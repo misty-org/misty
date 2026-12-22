@@ -9,12 +9,9 @@ use objc::runtime::Object;
 use objc::{msg_send, sel, sel_impl};
 use objc2::runtime::{AnyClass, Imp, Method, Sel};
 
-pub(crate) mod downloads;
 mod keys;
 mod media;
-mod navigation;
 mod open_panel;
-mod user_scripts;
 
 pub(crate) use media::set_trusted_media_origins;
 pub(crate) use open_panel::set_app as set_open_panel_app;
@@ -24,12 +21,9 @@ pub(crate) fn install() {
         return;
     }
     unsafe {
-        user_scripts::install();
-        navigation::install();
         keys::install();
         media::install();
         open_panel::install();
-        downloads::install();
     }
 }
 

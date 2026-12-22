@@ -20,6 +20,7 @@ pub mod live;
 pub mod macos_app;
 pub mod network_guard;
 pub mod picker;
+pub mod previews;
 pub mod profile;
 pub mod site_data;
 pub mod tab;
@@ -170,6 +171,34 @@ pub enum BrowserEngineEvent {
         /// The page or an extension closed it, not Misty.
         by_itself: bool,
     },
+}
+
+impl BrowserEngineEvent {
+    /// The tab this is about, when it is about one.
+    pub fn tab_id(&self) -> Option<&str> {
+        match self {
+            Self::PageState { tab_id, .. }
+            | Self::TitleChanged { tab_id, .. }
+            | Self::FaviconChanged { tab_id, .. }
+            | Self::FindResult { tab_id, .. }
+            | Self::PageFailed { tab_id, .. }
+            | Self::PermissionAsked { tab_id, .. }
+            | Self::SearchRequested { tab_id, .. }
+            | Self::Focused { tab_id }
+            | Self::BlockedNavigation { tab_id, .. }
+            | Self::CdpReady { tab_id, .. }
+            | Self::DialogHeld { tab_id }
+            | Self::WebStoreAction { tab_id, .. }
+            | Self::Activated { tab_id }
+            | Self::PageMedia { tab_id, .. }
+            | Self::Closed { tab_id, .. } => Some(tab_id),
+            Self::PopupRequested { source_tab_id, .. } => Some(source_tab_id),
+            Self::DownloadUpdated(record) => Some(&record.tab_id),
+            Self::ExtensionChanged { .. }
+            | Self::PermissionEnded { .. }
+            | Self::CopyRequested { .. } => None,
+        }
+    }
 }
 
 pub type EventSink = Arc<dyn Fn(BrowserEngineEvent) + Send + Sync>;

@@ -58,12 +58,7 @@ import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
 import { remoteBotPath, useRemoteBots } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
-import {
-  allBrowsingData,
-  browserLibrary,
-  clearBrowsingData,
-  personStore,
-} from "@/features/browser";
+import { allBrowsingData, clearBrowsingData, personStore } from "@/features/browser";
 import { screenAudioPort, shareScreenAudio } from "@/features/voice";
 import {
   projectRepositoryPort,
@@ -149,7 +144,6 @@ accountResets.listen(clearRequestTraces);
 
 deviceDataErasers.listen(async () => {
   if (personStore()) await clearBrowsingData(allBrowsingData);
-  await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
 });
 
 spacesDirectory.provide(useSpacesStore);

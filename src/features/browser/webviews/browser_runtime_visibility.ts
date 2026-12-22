@@ -10,13 +10,10 @@ import {
   cancelDeferredHide,
   completeHandoff,
   deferHideUntilHandoff,
-  hasPendingHandoff,
   markBrowserPerf,
 } from "@/features/app-windows";
 
-const awaitingFirstPaint = new Set<string>();
-
-export async function presentReconciledPage(id: string, createdNow: boolean): Promise<void> {
+export async function presentReconciledPage(id: string): Promise<void> {
   markBrowserPerf(id, "reconciled");
   if (!desiredVisibleRuntimeIds.has(id)) {
     visibleRuntimeIds.delete(id);
@@ -25,21 +22,13 @@ export async function presentReconciledPage(id: string, createdNow: boolean): Pr
     return;
   }
   visibleRuntimeIds.add(id);
-  const held =
-    createdNow || awaitingFirstPaint.has(id) || hasPendingHandoff()
-      ? await invoke<boolean>("browser_webview_held", { request: { id } }).catch(() => false)
-      : false;
-  if (!desiredVisibleRuntimeIds.has(id)) return;
-  if (held) awaitingFirstPaint.add(id);
-  else awaitingFirstPaint.delete(id);
-  markBrowserPerf(id, held ? "held for first paint" : "presented");
-  setBrowserPagePresented(id, !held);
-  if (!held) completeHandoff(id);
+  markBrowserPerf(id, "presented");
+  setBrowserPagePresented(id, true);
+  completeHandoff(id);
 }
 
 /** `replaced` means another tab takes its place, so it stays up until that one has drawn. */
 export function hideBrowserRuntime(id: string, graceMs = 0, replaced = false): Promise<void> {
-  awaitingFirstPaint.delete(id);
   desiredVisibleRuntimeIds.delete(id);
   visibleRuntimeIds.delete(id);
   if (graceMs > 0) {

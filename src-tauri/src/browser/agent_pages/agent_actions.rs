@@ -89,7 +89,7 @@ pub(in crate::browser) fn browser_target_observation(
     url: &url::Url,
 ) -> Value {
     let mut target = json!({"scopeId":session.scope_id,"origin":browser_page_origin(url),"accountIdentity":"unverified","trust":"host-observation","observedAt":Utc::now().to_rfc3339()});
-    if let Some(profile) = session.context_profile_id() {
+    if let Some(profile) = session.profile.as_deref() {
         target["profileId"] = json!(profile);
     }
     target
@@ -156,7 +156,10 @@ pub(in crate::browser) async fn wait_for_agent_download(
     }
 }
 
-pub(in crate::browser) async fn eval_json(page: &AgentPage, script: String) -> Result<Value, String> {
+pub(in crate::browser) async fn eval_json(
+    page: &AgentPage,
+    script: String,
+) -> Result<Value, String> {
     let script = format!("{}\n{}", misty_page_runtime::browser::AGENT_CURSOR, script);
     tokio::time::timeout(Duration::from_secs(10), page.evaluate(script))
         .await

@@ -2,7 +2,7 @@
 //!
 //! It builds accessibility snapshots with refs that survive actions, checks and performs actions
 //! by ref, waits for the page without model calls, and reads page text for extraction. A host
-//! runs it in a named script world of its own (a `WKContentWorld` on macOS), so page scripts
+//! runs it in an isolated script world of its own, so page scripts
 //! share the DOM with it but can neither read nor forge its refs.
 //!
 //! The runtime is plain JavaScript in `js/`, tested in jsdom (`tests/` at the repository root).
@@ -53,19 +53,10 @@ pub const PAGE: &str = concat!(
     include_str!("../js/page_network.js")
 );
 
-/// The global the runtime defines in its world.
-pub mod bridge {
-    pub const RELAY: &str = include_str!("../js/bridge/relay.js");
-}
-
 pub mod browser {
     pub const AGENT_CURSOR: &str = include_str!("../js/browser/agent_cursor.js");
     pub const AGENT_INPUT_GUARD: &str = include_str!("../js/browser/agent_input_guard.js");
     pub const AGENT_RING: &str = include_str!("../js/browser/agent_ring.js");
-    pub const BACKGROUND: &str = include_str!("../js/browser/background.js");
-    pub const CARET: &str = include_str!("../js/browser/caret.js");
-    pub const CONTEXT_MENU: &str = include_str!("../js/browser/context_menu.js");
-    pub const FULLSCREEN: &str = include_str!("../js/browser/fullscreen.js");
     pub const INSPECTION_CLICK: &str = include_str!("../js/browser/inspection_click.js");
     pub const INSPECTION_INTERACT: &str = include_str!("../js/browser/inspection_interact.js");
     pub const INSPECTION_SNAPSHOT: &str = include_str!("../js/browser/inspection_snapshot.js");
@@ -73,20 +64,10 @@ pub mod browser {
     pub const INSPECTION_UPLOAD: &str = include_str!("../js/browser/inspection_upload.js");
     pub const PAGE_MEDIA: &str = include_str!("../js/browser/page_media.js");
     pub const SEMANTIC_SNAPSHOT: &str = include_str!("../js/browser/semantic_snapshot.js");
-    pub const STATUS: &str = include_str!("../js/browser/status.js");
-    pub const VIEWPORT: &str = include_str!("../js/browser/viewport.js");
-    pub const WINDOW_DRAG: &str = include_str!("../js/browser/window_drag.js");
 }
 
+/// The global the runtime defines in its world.
 pub const GLOBAL: &str = "__mistyAgentPageV1";
-
-/// The body of an async function that runs one runtime operation and returns its answer as a
-/// JSON string, for a host's "call an async function in this world" API
-/// (`callAsyncJavaScript` on macOS).
-pub fn call_body(operation: &str, args: &serde_json::Value) -> String {
-    let args = serde_json::to_string(args).unwrap_or_else(|_| "{}".into());
-    full_body(operation, &format!("const args = {args};"))
-}
 
 const fn fnv(bytes: &[u8]) -> u64 {
     let mut hash: u64 = 0xcbf29ce484222325;
@@ -128,8 +109,6 @@ pub fn missing(answer: &str) -> bool {
 
 mod batch;
 mod host;
-#[cfg(target_os = "macos")]
-pub mod macos;
 mod native;
 mod navigation;
 mod page_tools;
@@ -155,7 +134,7 @@ pub use steps::{
     form_steps, parse_steps, steps_of, Locator, Step, MAX_FORM_FIELDS, MAX_STEPS, MAX_WAIT_MS,
 };
 pub use storage::storage;
-pub use view::{emulate, fit, snap, Fit};
+pub use view::emulate;
 pub use wait::poll;
 
 pub fn page_error(result: &serde_json::Value, fallback: &str) -> String {

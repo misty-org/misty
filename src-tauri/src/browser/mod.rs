@@ -5,36 +5,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
-    path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
     time::Duration,
 };
 use tauri::{
-    utils::config::{Color, WebviewUrl},
-    webview::{DownloadEvent, NewWindowResponse},
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewBuilder,
+    utils::config::Color, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview,
 };
 use url::Url;
-
-use pages::first_paint::{
-    is_held_id, is_held_view,
-    report_first_paint_background, PARKED_POSITION,
-};
-
-
-
-pub(crate) use web_api_link::host_messages::init as init_host_messages;
-
-#[cfg(target_os = "macos")]
-pub(crate) use input::click_focus::install as install_click_focus;
-#[cfg(target_os = "macos")]
-pub(crate) use pages::corner_scrollbars::install as install_corner_scrollbars;
-
-
-
-
-#[cfg(windows)]
-use pages::stacked_pages::{is_stacked, unstack,};
 
 pub(crate) mod extension_pages;
 pub(crate) mod signins;
@@ -52,45 +29,27 @@ pub use agent_pages::agent_grants::*;
 pub(crate) use agent_pages::agent_support::*;
 pub use agent_pages::agent_tab_close::*;
 
-pub use menus::menu_commands::*;
 pub(crate) use pages::account_views::*;
 pub use pages::create::*;
-
 
 pub use pages::view_close::*;
 pub use pages::view_ops::*;
 pub use pages::view_overlay::*;
 pub use pages::window_pages::*;
-pub(crate) use site_data::store_data::*;
 pub use types::*;
 mod session;
 pub use session::*;
 
-#[cfg(windows)]
-use std::sync::atomic::AtomicU32;
-
-use crate::browser::input::shortcuts::{
-    forget_shortcut_token, forward_navigation,
-    shortcut_token_matches, BrowserShortcutBinding,
-};
-#[cfg(target_os = "macos")]
-use crate::browser::pages::macos::configure_main_webview_pointer_guard;
-use crate::browser::pages::macos::{
-    refresh_browser_cursor_ownership, unregister_browser_cursor_ownership,
-};
-use crate::browser::web_api_link::scripts::{
-    emit_browser_pointer,
-};
+use crate::browser::input::shortcuts::BrowserShortcutBinding;
 
 const MAX_SNAPSHOT_CHARS: usize = 256 * 1024;
 const MAX_INTERACTIVE_ELEMENTS: usize = 500;
 const AGENT_DOWNLOAD_WINDOW_SECONDS: i64 = 30;
-use crate::browser::site_data::profile_store::{data_store_identifier, webkit_store_identifier};
+use crate::browser::site_data::profile_store::data_store_identifier;
 #[derive(Clone, Default)]
 struct RendererState {
     native: usize,
     overlay: bool,
-    tracking: bool,
     transparent: bool,
 }
 static RENDERERS: OnceLock<Mutex<HashMap<String, RendererState>>> = OnceLock::new();
@@ -143,17 +102,9 @@ fn external_url(raw: &str) -> Result<Url, String> {
     Err("Misty Browser supports http, https, chrome, and chrome-extension pages.".to_owned())
 }
 
-use pages::bounds::{logical_bounds, set_webview_bounds_if_changed};
+use pages::bounds::{logical_bounds, PARKED_POSITION};
 
-fn apply_browser_pointer_tracking(webview: &Webview, enabled: bool) -> Result<(), String> {
-    webview
-        .eval(format!(
-            "window.__MISTY_SET_POINTER_TRACKING__?.({});",
-            if enabled { "true" } else { "false" }
-        ))
-        .map_err(|error| error.to_string())
-}
-
+pub(crate) mod agent_downloads;
 pub mod agent_pages;
 #[cfg(desktop)]
 pub mod app_windows;
@@ -161,23 +112,18 @@ pub mod app_windows;
 pub mod cef_bridge;
 #[cfg(desktop)]
 pub mod cef_commands;
-#[cfg(desktop)]
-pub mod web_history;
-#[cfg(desktop)]
-pub mod search_suggest;
-pub mod file_inputs;
-pub mod history_downloads;
 pub mod input;
 pub mod link_previews;
-pub mod menus;
 pub mod page_media;
-pub mod page_text;
 pub mod pages;
 #[cfg(desktop)]
 pub mod profiles;
+#[cfg(desktop)]
+pub mod search_suggest;
 pub mod site_data;
 pub mod site_icons;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests;
-pub mod web_api_link;
+#[cfg(desktop)]
+pub mod web_history;

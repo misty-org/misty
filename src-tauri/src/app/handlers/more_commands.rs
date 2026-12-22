@@ -9,8 +9,6 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::agent_pages::agent_tone::browser_agent_tone_text,
             #[cfg(desktop)]
-            crate::browser::commands::browser_context_menu_select,
-            #[cfg(desktop)]
             crate::browser::commands::browser_shortcuts_update,
             #[cfg(desktop)]
             #[cfg(desktop)]
@@ -64,17 +62,9 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_webview_reload,
             #[cfg(desktop)]
-            crate::browser::commands::browser_webview_held,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webviews_set_overlay_active,
             #[cfg(desktop)]
-            crate::browser::commands::browser_webviews_set_notice_rects,
-            #[cfg(desktop)]
-            crate::browser::commands::browser_webviews_set_pointer_tracking,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_stop,
-            #[cfg(desktop)]
-            crate::browser::commands::browser_clear_website_data,
             #[cfg(desktop)]
             crate::browser::commands::page_media_act,
             #[cfg(desktop)]
@@ -112,8 +102,6 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_agent_execution_cancel,
             #[cfg(desktop)]
-            crate::browser::commands::browser_cef_status,
-            #[cfg(desktop)]
             crate::browser::commands::browser_history_record,
             #[cfg(desktop)]
             crate::browser::commands::browser_history_title,
@@ -127,8 +115,6 @@ macro_rules! with_more_commands {
             crate::browser::commands::browser_history_forget,
             #[cfg(desktop)]
             crate::browser::commands::browser_tab_control,
-            #[cfg(desktop)]
-            crate::browser::commands::browser_cef_tab_register,
             #[cfg(desktop)]
             crate::browser::commands::browser_extensions_list,
             #[cfg(desktop)]
@@ -154,8 +140,6 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::site_data_commands::browser_data_clear,
             #[cfg(desktop)]
-            crate::browser::commands::browser_extension_install_unpacked,
-            #[cfg(desktop)]
             crate::browser::commands::browser_extension_set_enabled,
             #[cfg(desktop)]
             crate::browser::commands::browser_extension_set_pinned,
@@ -168,12 +152,6 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_devtools_toggle,
             crate::browser::commands::browser_webstore_sync_state,
-            #[cfg(desktop)]
-            crate::browser::commands::browser_cdp_grant_create,
-            #[cfg(desktop)]
-            crate::browser::commands::browser_cdp_grant_revoke,
-            #[cfg(desktop)]
-            crate::browser::commands::browser_agent_take_control,
             #[cfg(desktop)]
             crate::app::permission_commands::sandbox_permissions_list,
             #[cfg(desktop)]

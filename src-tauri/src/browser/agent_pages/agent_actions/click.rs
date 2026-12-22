@@ -49,7 +49,6 @@ pub(in crate::browser) async fn click_browser(
                     .filter(|id| !id.is_empty())
                     .map(str::to_owned),
                 expires_at: Utc::now() + chrono::Duration::seconds(AGENT_DOWNLOAD_WINDOW_SECONDS),
-                popup_id: None,
             });
         }
         (
@@ -66,8 +65,7 @@ pub(in crate::browser) async fn click_browser(
         "({})({encoded_target})",
         misty_page_runtime::browser::INSPECTION_CLICK
     );
-    let result = eval_json(&AgentPage::open(app, id)?, script)
-    .await?;
+    let result = eval_json(&AgentPage::open(app, id)?, script).await?;
     if result.get("ok").and_then(Value::as_bool) != Some(true) {
         if result.get("errorCode").and_then(Value::as_str) == Some("browser_snapshot_stale") {
             return Err("browser_snapshot_stale: inspected content changed before dispatch".into());

@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { browserNoticeRadius, type BrowserNoticeRect } from "./browser_blocking_overlay";
 import { checkBrowserOverlayTransparency } from "./browser_overlay_guard";
 import { notifyBrowserSettled } from "./browser_switch_handoff";
 import { browserWebviewSuspensions } from "./browser_runtime_sets";
@@ -8,12 +7,6 @@ let browserOverlayQueue = Promise.resolve();
 let browserPointerGestureActive = false;
 let browserOverlayResumeGeneration = 0;
 let browserOverlayActive = false;
-let browserPointerTrackingEnabled: boolean | null = null;
-let browserPointerTrackingQueue = Promise.resolve();
-let browserNotices: BrowserNoticeRect[] = [];
-let sentBrowserNotices = "";
-
-const browserNoticeReason = "browser-notice";
 
 export function isBrowserLayoutMoving(): boolean {
   return browserWebviewSuspensions.has("docking-layout");
@@ -31,44 +24,12 @@ export function setBrowserWebviewsSuspended(suspended: boolean, reason = "defaul
   } else if (!isSuspended && wasSuspended && typeof window !== "undefined") {
     scheduleBrowserOverlayResume();
   }
-  syncBrowserNotices();
-}
-
-function noticesCutThroughPages(): boolean {
-  return typeof navigator !== "undefined" && /win/i.test(navigator.platform);
-}
-
-export function setBrowserNoticeRects(rects: BrowserNoticeRect[]): void {
-  browserNotices = rects;
-  if (noticesCutThroughPages()) syncBrowserNotices();
-  else setBrowserWebviewsSuspended(rects.length > 0, browserNoticeReason);
-}
-
-function syncBrowserNotices(): void {
-  const cutThrough = noticesCutThroughPages();
-  if (!cutThrough && (typeof navigator === "undefined" || !/mac/i.test(navigator.platform))) return;
-  const onlyNotices =
-    browserWebviewSuspensions.size === 1 && browserWebviewSuspensions.has(browserNoticeReason);
-  const rects = cutThrough || onlyNotices ? browserNotices : [];
-  const sent = JSON.stringify(rects);
-  if (sent === sentBrowserNotices) return;
-  sentBrowserNotices = sent;
-  browserOverlayQueue = browserOverlayQueue
-    .catch(() => undefined)
-    .then(() =>
-      invoke<void>("browser_webviews_set_notice_rects", {
-        rects,
-        radius: browserNoticeRadius(),
-      }).catch(() => undefined),
-    );
 }
 
 export function reconcileBrowserOverlayState(): void {
   browserPointerGestureActive = false;
   browserOverlayResumeGeneration += 1;
   setBrowserOverlayActive(browserWebviewSuspensions.size > 0);
-  sentBrowserNotices = "";
-  syncBrowserNotices();
 }
 
 export function setBrowserPointerGestureActive(active: boolean): void {
@@ -77,20 +38,6 @@ export function setBrowserPointerGestureActive(active: boolean): void {
   if (wasActive && !active && browserOverlayActive && browserWebviewSuspensions.size === 0) {
     scheduleBrowserOverlayResume();
   }
-}
-
-let browserPointerTrackingUsers = 0;
-
-export function setBrowserPointerTrackingEnabled(requested: boolean): void {
-  browserPointerTrackingUsers = Math.max(0, browserPointerTrackingUsers + (requested ? 1 : -1));
-  const enabled = browserPointerTrackingUsers > 0;
-  if (browserPointerTrackingEnabled === enabled) return;
-  browserPointerTrackingEnabled = enabled;
-  browserPointerTrackingQueue = browserPointerTrackingQueue
-    .catch(() => undefined)
-    .then(() =>
-      invoke<void>("browser_webviews_set_pointer_tracking", { enabled }).catch(() => undefined),
-    );
 }
 
 function scheduleBrowserOverlayResume(): void {

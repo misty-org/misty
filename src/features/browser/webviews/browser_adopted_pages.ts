@@ -35,11 +35,10 @@ export function showAdoptedBrowserPage(
     const latest = adoptedBounds.get(runtimeId);
     adoptedBounds.delete(runtimeId);
     if (!latest || !adoptedPages.has(runtimeId) || !desiredVisibleRuntimeIds.has(runtimeId)) return;
-    const arriving = !visibleRuntimeIds.has(runtimeId);
     // An in-flight resize invalidates the previous frame even if the host snaps back.
     lastBounds.delete(runtimeId);
     const exists = await invoke<boolean>("browser_webview_reconcile", {
-      request: { id: runtimeId, nativeLiveResize: false, ...latest },
+      request: { id: runtimeId, ...latest },
     });
     if (!exists) {
       visibleRuntimeIds.delete(runtimeId);
@@ -48,7 +47,7 @@ export function showAdoptedBrowserPage(
       return;
     }
     lastBounds.set(runtimeId, serializeBounds(latest));
-    await presentReconciledPage(runtimeId, arriving);
+    await presentReconciledPage(runtimeId);
   });
 }
 

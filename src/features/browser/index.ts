@@ -3,7 +3,6 @@ export { SignInsButton } from "./place/SignInsButton";
 export { personStore, showTab, useBrowserTabs } from "./place/browser_tabs";
 export { useLivePages } from "./place/web_pages";
 export { allBrowsingData, clearBrowsingData } from "./place/browsing_data";
-export { browserLibrary } from "./library/native";
 export { BrowserNavigationButtons } from "./webviews/BrowserNavigationButtons";
 export { visibleBrowserBounds } from "./webviews/browser_host_bounds";
 export { usePresentedPageHost } from "./webviews/presented_page_host";

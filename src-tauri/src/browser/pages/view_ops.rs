@@ -21,14 +21,26 @@ pub async fn browser_webview_reconcile(
         width: size.width,
         height: size.height,
     };
-    crate::browser::cef_bridge::reconcile_tab(
+    let presentation = request
+        .presentation
+        .filter(|_| misty_cef::previews::is(&request.id));
+    let (bounds, scale) = presentation.map_or((bounds, 1.0), |shown| shown.fit(bounds));
+    let id = request.id.clone();
+    let placed = crate::browser::cef_bridge::reconcile_tab(
         &app,
         caller.window().label(),
         request.id,
         bounds,
         request.corner_radii.unwrap_or_default(),
     )
-    .await
+    .await?;
+    if let Some(shown) = presentation.filter(|_| placed) {
+        app.run_on_main_thread(move || {
+            crate::browser::pages::create::show_preview_on_main(&id, shown, scale);
+        })
+        .map_err(|error| error.to_string())?;
+    }
+    Ok(placed)
 }
 
 #[tauri::command]
@@ -44,4 +56,3 @@ pub async fn browser_webview_navigate(
         Err("Browser tab is not running.".to_owned())
     }
 }
-

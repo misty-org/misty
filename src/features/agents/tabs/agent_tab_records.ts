@@ -1,7 +1,6 @@
 import {
   useAgentBrowser,
   type NamedTabProfile,
-  type PrivateTabProfile,
 } from "@/features/agents/agent-browser/agent_browser_store";
 
 export interface AgentTab {
@@ -14,7 +13,6 @@ export interface AgentTab {
   lastUsed: number;
   busy: number;
   byPerson?: boolean;
-  privateProfile?: PrivateTabProfile;
   namedProfile?: NamedTabProfile;
 }
 

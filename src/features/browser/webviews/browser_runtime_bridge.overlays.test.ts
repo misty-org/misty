@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { browserNoticeRects } from "@/features/app-windows/page-runtime/browser_blocking_overlay";
+import { browserNoticeShown } from "@/features/app-windows/page-runtime/browser_blocking_overlay";
 import { browserBlockingOverlayOpen } from "./BrowserRuntimeBridge";
 
 it("keeps navigation hints above native pages until dismissed", () => {
@@ -17,14 +17,13 @@ it("keeps navigation hints above native pages until dismissed", () => {
   expect(browserBlockingOverlayOpen(root)).toBe(false);
 });
 
-it("reports notices by their box, in zoomed points, instead of as blocking overlays", () => {
+it("reports notices instead of as blocking overlays", () => {
   const root = document.createElement("div");
   const notice = document.createElement("aside");
   notice.dataset.mistyNotification = "true";
-  notice.getBoundingClientRect = () => new DOMRect(10, 20, 100, 50);
   root.append(notice);
   expect(browserBlockingOverlayOpen(root)).toBe(false);
-  expect(browserNoticeRects(root, 2)).toEqual([[20, 40, 220, 140]]);
+  expect(browserNoticeShown(root)).toBe(true);
 });
 
 it("counts popups with no open state while they are on the page", () => {

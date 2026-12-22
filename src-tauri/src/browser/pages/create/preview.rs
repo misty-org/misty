@@ -1,17 +1,37 @@
-// Local previews are isolated, short-lived pages. They have neither a
-// BrowserSession nor the agent, WebMCP, grant, download or profile scripts.
+//! Local previews are isolated, short-lived pages. They have neither a BrowserSession nor
+//! agent, grant, download or profile scripts, and tell only their owner's window what they do.
 use super::*;
-
-#[cfg(target_os = "macos")]
-pub(super) mod shortcuts;
+use misty_cef::{BrowserEngineEvent, KeyPress};
+use std::sync::{Arc, LazyLock};
+use tauri::EventTarget;
 
 const UNAVAILABLE: &str = "This local preview is unavailable.";
 
-#[cfg(any(target_os = "macos", test))]
+struct Preview {
+    /// The view that asked for the page.
+    owner: String,
+    /// Whether the terminal it came from is still that view's.
+    current: Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+static PREVIEWS: LazyLock<Mutex<HashMap<String, Preview>>> = LazyLock::new(Mutex::default);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Action {
+    Address,
+    History,
+    Find,
+    Back,
+    Forward,
+    Reload,
+    HardReload,
+    NextTab,
+    PreviousTab,
+}
+
 fn checked_origin(request: &BrowserWebviewCreateRequest) -> Result<Url, String> {
     let local = request.local_preview.as_ref().ok_or(UNAVAILABLE)?;
-    // An older desktop rejects this sentinel in external_url rather than
-    // opening an unverified preview with the normal profile's cookies.
     if request.url != "about:misty-local-preview"
         || !request.parked
         || !request.scope_id.is_empty()
@@ -34,7 +54,6 @@ fn checked_origin(request: &BrowserWebviewCreateRequest) -> Result<Url, String> 
     Ok(url)
 }
 
-#[cfg(any(target_os = "macos", test))]
 fn same_site(origin: &url::Origin, target: &Url) -> bool {
     matches!(target.scheme(), "http" | "https")
         && target.username().is_empty()
@@ -42,27 +61,6 @@ fn same_site(origin: &url::Origin, target: &Url) -> bool {
         && &target.origin() == origin
 }
 
-// Orca's browser navigation watchdog, adapted to a private WKWebView. Keep
-// URLs (including query, fragment and paths) out of the renderer event.
-#[cfg(any(target_os = "macos", test))]
-#[derive(Clone, Serialize)]
-struct PreviewLoad<'a> {
-    id: &'a str,
-    loading: bool,
-}
-
-#[cfg(any(target_os = "macos", test))]
-fn preview_load<'a>(
-    id: &'a str,
-    current: bool,
-    origin: &url::Origin,
-    url: &Url,
-    loading: bool,
-) -> Option<PreviewLoad<'a>> {
-    (current && same_site(origin, url)).then_some(PreviewLoad { id, loading })
-}
-
-#[cfg(target_os = "macos")]
 pub(super) async fn create(
     caller: Webview,
     app: AppHandle,
@@ -79,58 +77,168 @@ pub(super) async fn create(
         &local.origin,
     )
     .await?;
-    let label = webview_label(&request.id)?;
-    if app.get_webview(&label).is_some() {
+    let current: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(current);
+    remember_main_macos_webview(&app, caller.window().label())?;
+    let id = request.id.clone();
+    if owner_of(&id).is_some() {
         return Err(UNAVAILABLE.into());
     }
-    remember_main_macos_webview(&app, caller.window().label())?;
+    let started = crate::browser::cef_bridge::window_start(caller.window().label());
     let origin = initial.origin();
-    let route = shortcuts::Route::new(app.clone(), caller.label(), &request.id, current);
-    let keys = std::sync::Arc::downgrade(&route);
-    let load_route = keys.clone();
-    let load_origin = origin.clone();
-    let owner = caller.label().to_owned();
-    let id = request.id.clone();
-    let builder = WebviewBuilder::new(label, WebviewUrl::External(initial))
-        .incognito(true)
-        .focused(false)
-        .accept_first_mouse(true)
-        .on_navigation(move |url| same_site(&origin, url) && route.current())
-        .on_page_load(move |_, payload| {
-            let current = load_route.upgrade().is_some_and(|route| route.current());
-            let loading = matches!(payload.event(), tauri::webview::PageLoadEvent::Started);
-            if let Some(load) = preview_load(&id, current, &load_origin, payload.url(), loading) {
-                let _ = app.emit_to(
-                    tauri::EventTarget::webview(&owner),
-                    "misty://preview-load",
-                    load,
-                );
-            }
-        })
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .on_download(|_, _| false);
-    // Never display before the requesting pane has checked its current owner
-    // and reconciled the bounds. Unmounted or stale requests remain offscreen.
-    let window = caller.window();
-    let _creating = super::super::creation_guard::Creating::enter();
-    let view = window
-        .add_child(builder, PARKED_POSITION, LogicalSize::new(1., 1.))
-        .map_err(|_| UNAVAILABLE.to_owned())?;
-    if let Err(error) = apply_macos_webview_theme(&view) {
-        let _ = view.close();
-        return Err(error);
+    let allowed = current.clone();
+    misty_cef::previews::guard(&id, move |url| {
+        Url::parse(url).is_ok_and(|url| same_site(&origin, &url)) && allowed()
+    });
+    PREVIEWS.lock().map_err(|_| UNAVAILABLE)?.insert(
+        id.clone(),
+        Preview {
+            owner: caller.label().to_owned(),
+            current,
+        },
+    );
+    // It stays hidden until the pane that asked has placed it.
+    let created = crate::browser::cef_bridge::create_tab(
+        &app,
+        caller.window(),
+        misty_cef::tab::TabCreateSpec {
+            id: id.clone(),
+            url: initial.to_string(),
+            profile_id: format!("{}{id}", misty_cef::profile::PRIVATE_TABS),
+            bounds: misty_cef::tab::TabBounds {
+                x: PARKED_POSITION.x,
+                y: PARKED_POSITION.y,
+                width: 1.,
+                height: 1.,
+            },
+            scope_id: String::new(),
+            headless: true,
+            is_agent_tab: false,
+            start_script: String::new(),
+        },
+    )
+    .await;
+    if !matches!(created, Ok(true)) {
+        forget(&id);
+        return Err(UNAVAILABLE.into());
     }
-    shortcuts::bind(&view, keys);
+    if crate::browser::cef_bridge::window_start(caller.window().label()) != started {
+        crate::browser::cef_bridge::close_tab(&app, id);
+        return Err(UNAVAILABLE.into());
+    }
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
-pub(super) async fn create(
-    _caller: Webview,
-    _app: AppHandle,
-    _request: BrowserWebviewCreateRequest,
-) -> Result<(), String> {
-    Err(UNAVAILABLE.into())
+fn forget(id: &str) {
+    misty_cef::previews::forget(id);
+    preview_display::forget(id);
+    if let Ok(mut previews) = PREVIEWS.lock() {
+        previews.remove(id);
+    }
+}
+
+/// The view a preview belongs to, while it still does.
+fn owner_of(id: &str) -> Option<String> {
+    let (owner, current) = PREVIEWS
+        .lock()
+        .ok()?
+        .get(id)
+        .map(|page| (page.owner.clone(), page.current.clone()))?;
+    current().then_some(owner)
+}
+
+pub(in crate::browser) fn belongs_to(id: &str, owner: &str) -> bool {
+    owner_of(id).is_some_and(|found| found == owner)
+}
+
+fn tell(app: &AppHandle, id: &str, event: &str, mut payload: Value) {
+    let Some(owner) = owner_of(id) else { return };
+    payload["id"] = json!(id);
+    let _ = app.emit_to(EventTarget::webview(&owner), event, payload);
+}
+
+/// Handles what Chromium says about a preview. Its address, title and contents go no further.
+pub(in crate::browser) fn take_event(app: &AppHandle, event: &BrowserEngineEvent) -> bool {
+    let Some(id) = event.tab_id().filter(|id| misty_cef::previews::is(id)) else {
+        return false;
+    };
+    match event {
+        BrowserEngineEvent::PageState { loading, .. } => {
+            tell(
+                app,
+                id,
+                "misty://preview-load",
+                json!({ "loading": loading }),
+            );
+        }
+        BrowserEngineEvent::Focused { .. } => {
+            tell(app, id, "misty://browser-focus", json!({}));
+        }
+        BrowserEngineEvent::PermissionAsked { ask_id, .. } => {
+            let ask_id = ask_id.clone();
+            let _ = app.run_on_main_thread(move || {
+                misty_cef::site_data::answer_on_ui_thread(
+                    &ask_id,
+                    misty_cef::site_data::Answer::Dismiss,
+                );
+            });
+        }
+        BrowserEngineEvent::PageFailed { crashed: true, .. } => {
+            let (app, id) = (app.clone(), id.to_owned());
+            tauri::async_runtime::spawn(async move {
+                let _ = crate::browser::cef_bridge::reload(&app, id, false).await;
+            });
+        }
+        BrowserEngineEvent::Closed { .. } => {
+            forget(id);
+            crate::browser::cef_bridge::forget_page(id);
+        }
+        _ => {}
+    }
+    true
+}
+
+/// Chromium names keys by their Windows codes on every system.
+fn action(key: &KeyPress) -> Option<Action> {
+    const TAB: i32 = 0x09;
+    const OPEN_BRACKET: i32 = 0xDB;
+    const CLOSE_BRACKET: i32 = 0xDD;
+    let code = key.windows_key_code;
+    match (key.meta, key.shift, key.alt, key.ctrl) {
+        (true, false, false, false) => match u8::try_from(code).map(char::from) {
+            Ok('L') => Some(Action::Address),
+            Ok('Y') => Some(Action::History),
+            Ok('F') => Some(Action::Find),
+            Ok('R') => Some(Action::Reload),
+            _ if code == OPEN_BRACKET => Some(Action::Back),
+            _ if code == CLOSE_BRACKET => Some(Action::Forward),
+            _ => None,
+        },
+        (true, true, false, false) if code == i32::from(b'R') => Some(Action::HardReload),
+        (true, true, false, false) | (true, false, true, false) => match code {
+            OPEN_BRACKET => Some(Action::PreviousTab),
+            CLOSE_BRACKET => Some(Action::NextTab),
+            _ => None,
+        },
+        (false, false, false, true) if code == TAB => Some(Action::NextTab),
+        (false, true, false, true) if code == TAB => Some(Action::PreviousTab),
+        _ => None,
+    }
+}
+
+/// Sends a preview's own few shortcuts to its owner. No other key leaves the page.
+pub(in crate::browser) fn take_key(app: &AppHandle, key: &KeyPress) -> bool {
+    let Some(action) = action(key) else {
+        return false;
+    };
+    if !key.repeat {
+        tell(
+            app,
+            &key.tab_id,
+            "misty://preview-command",
+            json!({ "action": action }),
+        );
+    }
+    true
 }
 
 #[cfg(test)]
@@ -144,32 +252,6 @@ mod tests {
             "parked":true, "x":0,"y":0,"width":1,"height":1,
             "localPreview":{"modeScope":"test","terminalId":"mode-terminal-one","folder":"/bound","origin":origin}
         })).unwrap()
-    }
-
-    #[test]
-    fn preview_load_reports_are_scoped_and_never_include_a_url() {
-        let page = request("http://localhost:3000");
-        let origin = checked_origin(&page).unwrap().origin();
-        let url = Url::parse("http://localhost:3000/private?q=private#private").unwrap();
-        for loading in [true, false] {
-            let event = preview_load(&page.id, true, &origin, &url, loading).unwrap();
-            assert_eq!(
-                serde_json::to_value(event).unwrap(),
-                json!({"id": page.id, "loading": loading})
-            );
-        }
-        assert!(preview_load(&page.id, false, &origin, &url, true).is_none());
-        for foreign in [
-            "https://localhost:3000",
-            "http://localhost:3001",
-            "http://user@localhost:3000",
-            "about:blank",
-        ] {
-            assert!(
-                preview_load(&page.id, true, &origin, &Url::parse(foreign).unwrap(), true)
-                    .is_none()
-            );
-        }
     }
 
     #[test]
@@ -202,6 +284,7 @@ mod tests {
         page.id = "agent-one".into();
         assert!(checked_origin(&page).is_err());
     }
+
     #[test]
     fn restricts_navigation_to_the_selected_scheme_host_and_port() {
         let site = checked_origin(&request("http://localhost:3000"))
@@ -221,5 +304,63 @@ mod tests {
         ] {
             assert!(!same_site(&site, &Url::parse(value).unwrap()), "{value}");
         }
+    }
+
+    #[test]
+    fn a_preview_belongs_only_to_its_owner_and_only_while_current() {
+        let current = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let seen = current.clone();
+        PREVIEWS.lock().unwrap().insert(
+            "preview-owned".into(),
+            Preview {
+                owner: "window-1".into(),
+                current: Arc::new(move || seen.load(std::sync::atomic::Ordering::Relaxed)),
+            },
+        );
+        assert!(belongs_to("preview-owned", "window-1"));
+        assert!(!belongs_to("preview-owned", "window-2"));
+        current.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(!belongs_to("preview-owned", "window-1"));
+        forget("preview-owned");
+        assert!(!belongs_to("preview-owned", "window-1"));
+    }
+
+    #[test]
+    fn only_a_previews_own_chords_are_taken() {
+        let key = |code: i32, held: &str| KeyPress {
+            tab_id: "preview-x".into(),
+            windows_key_code: code,
+            character: None,
+            shift: held.contains('s'),
+            ctrl: held.contains('c'),
+            alt: held.contains('a'),
+            meta: held.contains('m'),
+            repeat: false,
+            editable: false,
+        };
+        for (code, held, expected) in [
+            (0x4C, "m", Action::Address),
+            (0x59, "m", Action::History),
+            (0x46, "m", Action::Find),
+            (0x52, "m", Action::Reload),
+            (0x52, "ms", Action::HardReload),
+            (0xDB, "m", Action::Back),
+            (0xDD, "m", Action::Forward),
+            (0xDB, "ma", Action::PreviousTab),
+            (0xDD, "ms", Action::NextTab),
+            (0x09, "c", Action::NextTab),
+            (0x09, "cs", Action::PreviousTab),
+        ] {
+            assert_eq!(action(&key(code, held)), Some(expected));
+        }
+        for code in 0..=0xFF {
+            for held in ["", "s", "a", "mc", "msa"] {
+                assert_eq!(action(&key(code, held)), None);
+            }
+        }
+        assert_eq!(
+            serde_json::to_value(Action::HardReload).unwrap(),
+            "hardReload"
+        );
     }
 }

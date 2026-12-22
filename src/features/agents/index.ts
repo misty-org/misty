@@ -1,5 +1,4 @@
 export { ConnectedAppsSection } from "./connected-apps/ConnectedAppsSection";
-export { BrowserContextMenuBridge } from "./conversations/context/BrowserContextMenuBridge";
 export { AgentControlQuestions } from "./island/AgentControlQuestions";
 export { agentAccountId } from "./personal/agent_account";
 export { aiSurfaceAPI } from "./runs/invocations/api";

@@ -4,9 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const windows = vi.hoisted(() => ({
   overlayOpen: false,
   browserBlockingOverlayOpen: vi.fn(() => windows.overlayOpen),
-  browserNoticeRects: vi.fn(() => [{ x: 1, y: 2, width: 3, height: 4 }]),
+  noticeShown: false,
+  browserNoticeShown: vi.fn(() => windows.noticeShown),
   reconcileBrowserOverlayState: vi.fn(),
-  setBrowserNoticeRects: vi.fn(),
   setBrowserPointerGestureActive: vi.fn(),
   setBrowserWebviewsSuspended: vi.fn(),
 }));
@@ -26,9 +26,9 @@ function Overlay() {
 
 beforeEach(() => {
   windows.overlayOpen = false;
+  windows.noticeShown = false;
   for (const fn of [
     windows.reconcileBrowserOverlayState,
-    windows.setBrowserNoticeRects,
     windows.setBrowserPointerGestureActive,
     windows.setBrowserWebviewsSuspended,
   ])
@@ -64,25 +64,28 @@ it("suspends the pages while something is dragged into a new order", () => {
 });
 
 it("drops the pages beneath the window while an overlay is open", async () => {
+  windows.noticeShown = true;
   render(<Overlay />);
-  expect(windows.setBrowserWebviewsSuspended).toHaveBeenLastCalledWith(false, "dom-overlay");
-  expect(windows.setBrowserNoticeRects).toHaveBeenLastCalledWith([
-    { x: 1, y: 2, width: 3, height: 4 },
-  ]);
+  expect(windows.setBrowserWebviewsSuspended).toHaveBeenCalledWith(false, "dom-overlay");
+  expect(windows.setBrowserWebviewsSuspended).toHaveBeenCalledWith(true, "browser-notice");
   expect(windows.reconcileBrowserOverlayState).toHaveBeenCalled();
   windows.overlayOpen = true;
   await act(async () => {
     document.body.append(document.createElement("div"));
     await Promise.resolve();
   });
-  expect(windows.setBrowserWebviewsSuspended).toHaveBeenLastCalledWith(true, "dom-overlay");
+  expect(windows.setBrowserWebviewsSuspended).toHaveBeenCalledWith(true, "dom-overlay");
   windows.overlayOpen = false;
   await act(async () => {
     document.body.append(document.createElement("div"));
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
   });
-  expect(windows.setBrowserWebviewsSuspended).toHaveBeenLastCalledWith(false, "dom-overlay");
+  expect(
+    windows.setBrowserWebviewsSuspended.mock.calls
+      .filter((call) => call[1] === "dom-overlay")
+      .at(-1),
+  ).toEqual([false, "dom-overlay"]);
   window.dispatchEvent(new Event("resize"));
   cleanup();
-  expect(windows.setBrowserNoticeRects).toHaveBeenLastCalledWith([]);
+  expect(windows.setBrowserWebviewsSuspended).toHaveBeenLastCalledWith(false, "browser-notice");
 });

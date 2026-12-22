@@ -89,7 +89,6 @@ describe("agent tabs", () => {
     expect(commands("agent_workspace_bind_scope")[0]!.args).toEqual({ taskId: "t", scopeId: "s" });
     expect(commands("browser_webview_hide")[0]!.args.request).toEqual({
       id: created.id,
-      keepLive: true,
     });
     expect(agentTab("s")!.viewId).toBe(created.id);
     expect(await wakeAgentTab("s")).toBe(true);

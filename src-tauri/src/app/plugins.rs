@@ -16,9 +16,6 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         }
     }));
 
-    #[cfg(desktop)]
-    let builder = builder.plugin(crate::browser::web_api_link::web_api_host::plugin());
-
     #[cfg(target_os = "macos")]
     let builder = builder
         .on_web_content_process_terminate(crate::browser::pages::process_ended::page_process_ended);

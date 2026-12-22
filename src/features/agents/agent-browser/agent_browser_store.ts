@@ -1,10 +1,5 @@
 import { create } from "zustand";
 
-export interface PrivateTabProfile {
-  scope: string;
-  id: string;
-  name: string;
-}
 export interface NamedTabProfile {
   id: string;
   name: string;
@@ -18,7 +13,6 @@ export interface AgentBrowserTab {
   loading?: boolean;
   faviconUrl?: string;
   pinned?: boolean;
-  privateProfile?: PrivateTabProfile;
   namedProfile?: NamedTabProfile;
 }
 
@@ -54,40 +48,6 @@ interface AgentBrowserState {
 const SAVED_KEY = "misty.agent-browser.v1";
 const MAX_SAVED_CHARS = 1_500_000;
 
-// Explicit private sessions must not enter browser recovery. Keep other
-// tabs, but not this view's picture, session identifier, title or address.
-export function recoverableBrowser(state: AgentBrowserState): AgentBrowserState {
-  const omit = new Set(
-    Object.entries(state.tabs)
-      .filter(
-        ([, tab]) => tab.privateProfile !== undefined || tab.viewId?.startsWith("agent-private-"),
-      )
-      .map(([id]) => id),
-  );
-  if (!omit.size) return state;
-  const tabs = Object.fromEntries(Object.entries(state.tabs).filter(([id]) => !omit.has(id)));
-  const chats = Object.fromEntries(
-    Object.entries(state.chats).map(([id, chat]) => [
-      id,
-      {
-        ...chat,
-        views: chat.views.map((view) => {
-          const remaining = view.tabs.filter((key) => !omit.has(key));
-          return remaining.length === view.tabs.length
-            ? view
-            : {
-                ...view,
-                picture: undefined,
-                tabs: remaining,
-                shownScope: omit.has(view.shownScope) ? (remaining[0] ?? "") : view.shownScope,
-              };
-        }),
-      },
-    ]),
-  );
-  return { chats, tabs };
-}
-
 export function hydrateAgentBrowser(raw: string | null): AgentBrowserState {
   const empty: AgentBrowserState = { chats: {}, tabs: {} };
   if (!raw) return empty;
@@ -105,10 +65,10 @@ export function hydrateAgentBrowser(raw: string | null): AgentBrowserState {
     for (const [id, tab] of Object.entries(saved.tabs ?? {}))
       tabs[id] = {
         ...tab,
-        viewId: tab.viewId?.startsWith("agent-private-") ? tab.viewId : "",
+        viewId: "",
         loading: false,
       };
-    return recoverableBrowser({ chats, tabs });
+    return { chats, tabs };
   } catch {
     return empty;
   }
@@ -141,7 +101,7 @@ useAgentBrowser.subscribe(() => {
         if (saved?.chats === current.chats && saved.tabs === current.tabs) return;
         saved = { chats: current.chats, tabs: current.tabs };
         try {
-          const text = JSON.stringify(recoverableBrowser(saved));
+          const text = JSON.stringify(saved);
           if (text.length <= MAX_SAVED_CHARS) sessionStorage.setItem(SAVED_KEY, text);
         } catch {}
       }),
@@ -163,10 +123,7 @@ const withView = (
 
 function withRoom(views: AgentBrowserView[], tabs: AgentBrowserState["tabs"]): AgentBrowserView[] {
   if (views.length < MAX_VIEWS) return views;
-  // A worker must not evict the person's private session and leave a
-  // still-assigned tab unreachable from the profile manager.
-  const evictable = (view: AgentBrowserView, index: number) =>
-    index > 0 && !view.tabs.some((id) => tabs[id]?.privateProfile);
+  const evictable = (_view: AgentBrowserView, index: number) => index > 0;
   const done = views.findIndex((view, index) => evictable(view, index) && view.status === "done");
   const available = done > 0 ? done : views.findIndex(evictable);
   const drop = available > 0 ? available : 1;
@@ -188,12 +145,7 @@ export function addBrowserTab(
     };
     const existing =
       chat.views.find((item) => item.id === view.id) ??
-      (view.label === "Main"
-        ? chat.views.find(
-            (item) =>
-              item.label === "Main" && !item.tabs.some((id) => state.tabs[id]?.privateProfile),
-          )
-        : undefined);
+      (view.label === "Main" ? chat.views.find((item) => item.label === "Main") : undefined);
     const views = existing
       ? chat.views.map((item) =>
           item === existing

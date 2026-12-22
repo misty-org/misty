@@ -24,7 +24,6 @@ members = [
     "crates/host",
     "crates/engine",
     "crates/agents",
-    "crates/web-api",
     "crates/session",
     "crates/thread-folder",
     "crates/cef",
@@ -79,7 +78,6 @@ protocol = { path = "crates/protocol" }
 shell = { path = "crates/shell" }
 # The in-page agent runtime, from the browser harness in harness/.
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
-web-api = { path = "crates/web-api" }
 misty-cef = { path = "crates/cef" }
 files = { path = "crates/files" }
 thread-folder = { path = "crates/thread-folder" }

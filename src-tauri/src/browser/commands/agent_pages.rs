@@ -8,9 +8,6 @@ pub(crate) use crate::browser::agent_pages::agent_control::{
     __tauri_command_name_browser_agent_execution_cancel, browser_agent_execute_bounded,
     browser_agent_execution_cancel,
 };
-#[cfg(desktop)]
-pub(crate) use crate::browser::agent_pages::page_tools::{
-    __cmd__browser_clear_website_data, __cmd__browser_webview_stop,
-    __tauri_command_name_browser_clear_website_data, __tauri_command_name_browser_webview_stop,
-    browser_clear_website_data, browser_webview_stop,
+pub(crate) use crate::browser::{
+    __cmd__browser_webview_stop, __tauri_command_name_browser_webview_stop, browser_webview_stop,
 };

@@ -8,10 +8,7 @@ import {
   trafficLightOffsetDefault,
   trafficLightRestY,
 } from "@/native/runtime";
-import {
-  setBrowserPointerTrackingEnabled,
-  setBrowserWebviewsSuspended,
-} from "@/features/app-windows";
+import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import { cn, Surface } from "@misty/ui";
 import { designPx } from "@misty/ui";
 import { dockingMotion, windowToolbarCenter } from "./docking_geometry";
@@ -112,18 +109,10 @@ export function SidebarDrawer(props: {
       }
     };
     const pointer = (event: PointerEvent) => move(event.clientX, event.clientY);
-    const nativePointer = (event: Event) => {
-      const { x, y } = (event as CustomEvent<{ x: number; y: number }>).detail;
-      if (Number.isFinite(x) && Number.isFinite(y)) move(x, y);
-    };
     window.addEventListener("pointermove", pointer);
-    window.addEventListener("misty:browser-pointer", nativePointer);
-    setBrowserPointerTrackingEnabled(true);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("pointermove", pointer);
-      window.removeEventListener("misty:browser-pointer", nativePointer);
-      setBrowserPointerTrackingEnabled(false);
     };
   }, [collapsed, props.side, props.railOnly]);
 

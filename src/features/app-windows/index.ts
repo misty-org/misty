@@ -101,15 +101,13 @@ export {
 
 export {
   browserBlockingOverlayOpen,
-  browserNoticeRects,
+  browserNoticeShown,
 } from "./page-runtime/browser_blocking_overlay";
 export {
   browserOverlayReady,
   isBrowserLayoutMoving,
   reconcileBrowserOverlayState,
-  setBrowserNoticeRects,
   setBrowserPointerGestureActive,
-  setBrowserPointerTrackingEnabled,
   setBrowserWebviewsSuspended,
 } from "./page-runtime/browser_overlay_runtime";
 export {

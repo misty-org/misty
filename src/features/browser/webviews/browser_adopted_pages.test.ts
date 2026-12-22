@@ -14,7 +14,7 @@ const windows = vi.hoisted(() => ({
   deferHideUntilHandoff: vi.fn(),
   hasPendingHandoff: vi.fn(() => false),
   markBrowserPerf: vi.fn(),
-  hideRequest: (id: string) => ({ id, keepLive: true }),
+  hideRequest: (id: string) => ({ id }),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@/features/app-windows", () => windows);
@@ -43,17 +43,13 @@ beforeEach(() => {
   windows.enqueue.mockClear();
   invoke.mockReset().mockImplementation(async (command: string) => {
     if (command === "browser_webview_reconcile") return true;
-    if (command === "browser_webview_held") return false;
     return undefined;
   });
 });
 
 it("places a page where it was asked and shows it once it has painted", async () => {
   await showAdoptedBrowserPage("page-1", "web-page:page-1", bounds);
-  expect(commands("browser_webview_reconcile")).toEqual([
-    { id: "page-1", nativeLiveResize: false, ...bounds },
-  ]);
-  expect(commands("browser_webview_held")).toEqual([{ id: "page-1" }]);
+  expect(commands("browser_webview_reconcile")).toEqual([{ id: "page-1", ...bounds }]);
   expect(windows.visibleRuntimeIds.has("page-1")).toBe(true);
   expect(windows.setBrowserPagePresented).toHaveBeenLastCalledWith("page-1", true);
   expect(windows.completeHandoff).toHaveBeenCalledWith("page-1");
@@ -61,17 +57,6 @@ it("places a page where it was asked and shows it once it has painted", async ()
   expect(commands("browser_webview_reconcile")).toHaveLength(1);
   await showAdoptedBrowserPage("page-1", "web-page:page-1", { ...bounds, width: 500 });
   expect(commands("browser_webview_reconcile")).toHaveLength(2);
-  expect(commands("browser_webview_held")).toHaveLength(1);
-});
-
-it("holds a page back until its first paint", async () => {
-  invoke.mockImplementation(
-    async (command: string) =>
-      command === "browser_webview_reconcile" || command === "browser_webview_held",
-  );
-  await showAdoptedBrowserPage("page-1", "key", bounds);
-  expect(windows.setBrowserPagePresented).toHaveBeenLastCalledWith("page-1", false);
-  expect(windows.completeHandoff).not.toHaveBeenCalled();
 });
 
 it("forgets a page the window no longer has", async () => {
@@ -90,9 +75,7 @@ it("takes only the latest place while one is queued", async () => {
   await showAdoptedBrowserPage("page-1", "key", bounds);
   await showAdoptedBrowserPage("page-1", "key", { ...bounds, height: 100 });
   await run();
-  expect(commands("browser_webview_reconcile")).toEqual([
-    { id: "page-1", nativeLiveResize: false, ...bounds, height: 100 },
-  ]);
+  expect(commands("browser_webview_reconcile")).toEqual([{ id: "page-1", ...bounds, height: 100 }]);
 });
 
 it("hides a page that is no longer wanted when it is placed", async () => {
@@ -112,9 +95,7 @@ it("hides an adopted page and lets it go", async () => {
   expect(commands("browser_webview_hide")).toEqual([]);
   await showAdoptedBrowserPage("page-1", "key", bounds);
   await hideAdoptedBrowserPage("page-1");
-  expect(commands("browser_webview_hide")).toEqual([
-    { id: "page-1", keepLive: true, replaced: false },
-  ]);
+  expect(commands("browser_webview_hide")).toEqual([{ id: "page-1", replaced: false }]);
   expect(windows.adoptedPages.has("page-1")).toBe(false);
   expect(windows.lastBounds.has("page-1")).toBe(false);
   expect(windows.setBrowserPagePresented).toHaveBeenLastCalledWith("page-1", false);
@@ -127,7 +108,7 @@ it("waits for the next page before hiding the old one", async () => {
   const handOff = windows.deferHideUntilHandoff.mock.calls[0]![1] as () => void;
   handOff();
   await hidden;
-  expect(commands("browser_webview_hide")).toEqual([{ id: "page-1", keepLive: true }]);
+  expect(commands("browser_webview_hide")).toEqual([{ id: "page-1" }]);
 
   const kept = hideBrowserRuntime("page-2", 200);
   windows.desiredVisibleRuntimeIds.add("page-2");

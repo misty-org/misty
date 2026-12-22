@@ -1,19 +1,5 @@
 use crate::browser::*;
 
-mod placement;
-pub(in crate::browser) use placement::*;
-
-#[cfg(target_os = "macos")]
-pub(in crate::browser) fn apply_macos_webview_theme(webview: &Webview) -> Result<(), String> {
-    use objc2_app_kit::{NSAppearanceCustomization, NSView};
-    webview
-        .with_webview(move |platform_webview| unsafe {
-            let view: &NSView = &*platform_webview.inner().cast();
-            view.setAppearance(None);
-        })
-        .map_err(|error| error.to_string())
-}
-
 #[cfg(target_os = "macos")]
 pub(in crate::browser) fn remember_main_macos_webview(
     app: &AppHandle,
@@ -33,9 +19,6 @@ pub(in crate::browser) fn remember_main_macos_webview(
             }
         })
         .map_err(|error| error.to_string())?;
-    if crate::browser::app_windows::is_app_window(window_label) {
-        configure_main_webview_pointer_guard(&main_webview)?;
-    }
     if !renderer(window_label).transparent {
         if let Err(error) = main_webview.set_background_color(Some(Color(0, 0, 0, 0))) {
             return Err(error.to_string());
@@ -80,16 +63,11 @@ pub(in crate::browser) fn remember_main_macos_webview(
         main_webview
             .set_background_color(Some(Color(0, 0, 0, 0)))
             .map_err(|error| error.to_string())?;
-        crate::browser::menus::engine_menu::install(&main_webview, true);
         if let Ok(mut map) = renderers().lock() {
             map.entry(window_label.to_owned()).or_default().transparent = true;
         }
     }
     Ok(())
-}
-
-pub(in crate::browser) fn browser_child_should_be_below_renderer(overlay_active: bool) -> bool {
-    overlay_active
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -99,44 +77,3 @@ pub(in crate::browser) fn remember_main_macos_webview(
 ) -> Result<(), String> {
     Ok(())
 }
-
-#[cfg(target_os = "macos")]
-pub(in crate::browser) unsafe fn browser_stacking_is_correct(
-    parent: &objc2_app_kit::NSView,
-    view: &objc2_app_kit::NSView,
-    main_view: usize,
-    below_main: bool,
-) -> bool {
-    use objc2_app_kit::NSView;
-    let subviews = parent.subviews();
-    let mut view_index = None;
-    let mut main_index = None;
-    for (index, child) in subviews.iter().enumerate() {
-        let child: *const NSView = &*child;
-        if std::ptr::eq(child, view) {
-            view_index = Some(index);
-        }
-        if main_view != 0 && std::ptr::eq(child, main_view as *const NSView) {
-            main_index = Some(index);
-        }
-    }
-    let Some(view_index) = view_index else {
-        return false;
-    };
-    match main_index {
-        Some(main_index) if below_main => view_index < main_index,
-        Some(main_index) => view_index > main_index,
-        None => view_index + 1 == subviews.count(),
-    }
-}
-
-#[tauri::command]
-pub fn browser_webview_held(request: BrowserWebviewIdRequest) -> bool {
-    is_held_id(&request.id)
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-pub(in crate::browser) fn present_macos_webview(webview: &Webview) -> Result<(), String> {
-    webview.show().map_err(|error| error.to_string())
-}
-

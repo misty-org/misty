@@ -67,7 +67,7 @@ export async function spawnChildTabs(
       });
       created.push({ id, scopeId });
       await invoke("agent_workspace_bind_scope", { taskId: execution.taskId, scopeId });
-      await invoke("browser_webview_hide", { request: { id, keepLive: true } });
+      await invoke("browser_webview_hide", { request: { id } });
       trackAgentTab({
         scopeId,
         viewId: id,

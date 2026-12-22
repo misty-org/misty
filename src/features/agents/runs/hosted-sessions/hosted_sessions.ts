@@ -158,7 +158,7 @@ export async function startHostedSession(
         },
       });
       await invoke("agent_workspace_bind_scope", { taskId, scopeId });
-      await invoke("browser_webview_hide", { request: { id: viewId, keepLive: true } });
+      await invoke("browser_webview_hide", { request: { id: viewId } });
       await invoke("browser_webview_await_load", { request: { id: viewId } }).catch(() => false);
     } catch (error) {
       await Promise.allSettled([

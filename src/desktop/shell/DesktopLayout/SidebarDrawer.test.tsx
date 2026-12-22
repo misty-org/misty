@@ -5,7 +5,6 @@ import { useSidebarWidthStore } from "@/shell/sidebar_width";
 
 const native = vi.hoisted(() => ({
   tauri: false,
-  tracking: vi.fn(),
   suspended: vi.fn(),
   modernStyle: vi.fn(async () => undefined),
   lights: vi.fn(async () => undefined),
@@ -20,7 +19,6 @@ vi.mock("@/native/runtime", () => ({
   trafficLightRestY: 10,
 }));
 vi.mock("@/features/app-windows", () => ({
-  setBrowserPointerTrackingEnabled: native.tracking,
   setBrowserWebviewsSuspended: native.suspended,
 }));
 
@@ -49,8 +47,7 @@ function pointer(x: number, y = 100) {
 beforeEach(() => {
   vi.useFakeTimers();
   native.tauri = false;
-  for (const fn of [native.tracking, native.suspended, native.modernStyle, native.lights])
-    fn.mockClear();
+  for (const fn of [native.suspended, native.modernStyle, native.lights]) fn.mockClear();
   Element.prototype.getBoundingClientRect = function () {
     return (
       this.hasAttribute("data-sidebar-hidden") ? { ...box, top: 730, height: 70 } : box
@@ -127,7 +124,6 @@ describe("the sidebar drawer", () => {
   it("slides out from the window's edge while hidden, and back once the pointer leaves", () => {
     useSidebarCollapsedStore.setState({ collapsed: true });
     const { container } = show();
-    expect(native.tracking).toHaveBeenCalledWith(true);
     expect(screen.queryByRole("separator")).toBeNull();
     pointer(3);
     expect(drawer(container).dataset.revealed).toBe("true");
@@ -177,26 +173,12 @@ describe("the sidebar drawer", () => {
     expect(useSidebarWidthStore.getState().width).toBeGreaterThan(320);
   });
 
-  it("follows the pointer over native pages too", () => {
-    useSidebarCollapsedStore.setState({ collapsed: true });
-    const { container } = show("right");
-    act(() => {
-      window.dispatchEvent(new CustomEvent("misty:browser-pointer", { detail: { x: 296, y: 50 } }));
-      window.dispatchEvent(
-        new CustomEvent("misty:browser-pointer", { detail: { x: Number.NaN, y: 50 } }),
-      );
-    });
-    expect(drawer(container).dataset.revealed).toBe("true");
-  });
-
   it("stops revealing once the sidebar is pinned open again", () => {
     useSidebarCollapsedStore.setState({ collapsed: true });
-    const { container, unmount } = show();
+    const { container } = show();
     pointer(3);
     act(() => useSidebarCollapsedStore.setState({ collapsed: false }));
     expect(drawer(container).dataset.revealed).toBeUndefined();
-    unmount();
-    expect(native.tracking).toHaveBeenLastCalledWith(false);
   });
 
   it("resizes when its edge is dragged, and puts the width back on a double click", () => {

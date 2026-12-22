@@ -29,8 +29,7 @@ impl Action {
                 scope.as_ref().is_none_or(|scope| scope.len() <= 128)
                     && super::find::eligible_page(id, scope.as_deref(), profile, session)
             }
-            // Previews have no browser session. The native link to the original
-            // terminal must also be verified before any navigation.
+            // Previews have no browser session. `allowed` also checks whose terminal it is.
             _ if preview => super::find::eligible_page(id, None, profile, session),
             // Preserve navigation for existing tabs after human takeover.
             _ => session
@@ -49,6 +48,7 @@ fn allowed(app: &AppHandle, owner: &str, id: &str, action: &Action) -> bool {
         return false;
     };
     action.permitted(id, &profile, sessions.get(id))
+        && (!misty_cef::previews::is(id) || pages::create::preview_belongs_to(id, owner))
 }
 
 async fn navigate(
@@ -74,74 +74,6 @@ async fn navigate(
     }
 }
 
-#[allow(dead_code)]
-async fn _legacy_navigate_unused(
-    caller: Webview,
-    app: AppHandle,
-    id: String,
-    action: Action,
-) -> Result<(), String> {
-    let owner = caller.label().to_owned();
-    let webview = app.get_webview(&webview_label(&id)?).ok_or(UNAVAILABLE)?;
-    if !app_windows::is_person_window(&owner)
-        || webview.window().label() != owner
-        || !allowed(&app, &owner, &id, &action)
-    {
-        return Err(UNAVAILABLE.into());
-    }
-    #[cfg(target_os = "macos")]
-    {
-        use objc2::runtime::AnyObject;
-        use objc2_web_kit::WKWebView;
-        let (send, receive) = tokio::sync::oneshot::channel();
-        webview
-            .with_webview(move |platform| {
-                if objc2_foundation::MainThreadMarker::new().is_none()
-                    || send.is_closed()
-                    || !allowed(&app, &owner, &id, &action)
-                {
-                    return;
-                }
-                // SAFETY: Tauri lends the registered WKWebView on the owning thread.
-                // Native history methods cannot be replaced by page JavaScript.
-                let view: &WKWebView = unsafe { &*platform.inner().cast() };
-                if id.starts_with("preview-") && !pages::create::can_find_preview(view, &owner, &id)
-                {
-                    return;
-                }
-                // SAFETY: WKWebView returns nullable WKNavigation objects. Do not retain
-                // them or read any URL or page data. No cache or profile data is deleted.
-                unsafe {
-                    let _: *mut AnyObject = match action {
-                        Action::Back => objc2::msg_send![view, goBack],
-                        Action::Forward => objc2::msg_send![view, goForward],
-                        Action::Reload => objc2::msg_send![view, reload],
-                        Action::HardReload(_) => objc2::msg_send![view, reloadFromOrigin],
-                    };
-                }
-                let _ = send.send(());
-            })
-            .map_err(|_| UNAVAILABLE)?;
-        tokio::time::timeout(Duration::from_secs(5), receive)
-            .await
-            .map_err(|_| UNAVAILABLE)?
-            .map_err(|_| UNAVAILABLE.to_owned())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        if id.starts_with("preview-") {
-            return Err(UNAVAILABLE.into());
-        }
-        match action {
-            Action::Back => webview.eval("history.back()"),
-            Action::Forward => webview.eval("history.forward()"),
-            Action::Reload => webview.reload(),
-            Action::HardReload(_) => return Err(UNAVAILABLE.into()),
-        }
-        .map_err(|_| UNAVAILABLE.to_owned())
-    }
-}
-
 #[tauri::command]
 pub async fn browser_webview_reload(
     caller: Webview,
@@ -163,6 +95,16 @@ pub async fn browser_webview_back(
     request: BrowserWebviewIdRequest,
 ) -> Result<(), String> {
     navigate(caller, app, request.id, Action::Back).await
+}
+
+#[tauri::command]
+pub async fn browser_webview_stop(
+    _caller: Webview,
+    app: AppHandle,
+    request: BrowserWebviewIdRequest,
+) -> Result<(), String> {
+    crate::browser::cef_bridge::stop(&app, request.id);
+    Ok(())
 }
 
 #[tauri::command]

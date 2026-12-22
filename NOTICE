@@ -318,16 +318,6 @@ page-agent (https://github.com/alibaba/page-agent)
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-BU Bench (https://github.com/browser-use/benchmark)
-  harness/benchmarks/bu-bench/browser-use-benchmark is a git submodule: this repository records which
-  BU Bench commit to use (v2.1.1) and includes none of its files. harness/benchmarks/bu-bench/misty_eval.py
-  imports BU Bench's code from that checkout (task loading, selection, the findings judge, scoring
-  and summaries); none of that code is copied here. Its evidence layout and the task prompt follow
-  BU Bench's BrowserCode runner.
-  The BU Bench repository states no license of its own; its README asks that decrypted
-  tasks and rubrics are never published or used for training, and this repository keeps run data
-  out of version control.
-
 Twemoji (https://github.com/jdecked/twemoji)
   Misty draws emoji with @misty/ui's bundled Twemoji drawings, by Twitter, Inc and other
   contributors, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

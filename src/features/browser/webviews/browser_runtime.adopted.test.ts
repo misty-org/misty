@@ -6,7 +6,6 @@ beforeEach(() => {
   native.exists = true;
   native.invoke.mockReset().mockImplementation(async (command: string) => {
     if (command === "browser_webview_reconcile") return native.exists;
-    if (command === "browser_webview_held") return false;
     return undefined;
   });
 });
@@ -22,7 +21,7 @@ it("shows an agent's page through a reconcile, never creating it", async () => {
   await runtime.showAdoptedBrowserPage("agent-1", "agent-page:agent-1", bounds);
   expect(calls("browser_webview_create")).toHaveLength(0);
   expect(calls("browser_webview_reconcile")[0]![1]).toEqual({
-    request: { id: "agent-1", nativeLiveResize: false, ...bounds },
+    request: { id: "agent-1", ...bounds },
   });
   expect(runtime.useBrowserRuntimeStore.getState().presented["agent-page:agent-1"]).toBe(true);
   await runtime.showAdoptedBrowserPage("agent-1", "agent-page:agent-1", bounds);
@@ -43,7 +42,7 @@ it("hides an agent's page live and forgets it", async () => {
   await runtime.showAdoptedBrowserPage("agent-1", "agent-page:agent-1", bounds);
   await runtime.hideAdoptedBrowserPage("agent-1");
   expect(calls("browser_webview_hide").slice(-1)[0]![1]).toEqual({
-    request: { id: "agent-1", keepLive: true },
+    request: { id: "agent-1", replaced: false },
   });
   expect(runtime.useBrowserRuntimeStore.getState().presented["agent-page:agent-1"]).toBe(false);
   expect(runtime.adoptedPages.has("agent-1")).toBe(false);

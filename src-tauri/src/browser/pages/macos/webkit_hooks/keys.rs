@@ -83,13 +83,6 @@ unsafe extern "C-unwind" fn key_equivalent(
     if !is_child(view) {
         return webkit(view, command, event);
     }
-    // The app menu would otherwise handle reload and tab switching for the
-    // outer workspace before the focused private preview gets the chord.
-    if let Some(key) = event.cast::<objc2_app_kit::NSEvent>().as_ref() {
-        if crate::browser::pages::create::forward_preview_command(key) {
-            return YES;
-        }
-    }
     if menu_takes(event) {
         return YES;
     }

@@ -1874,33 +1874,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ciborium"
-version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42e69ffd6f0917f5c029256a24d0161db17cea3997d185db0d35926308770f0e"
-dependencies = [
- "ciborium-io",
- "ciborium-ll",
- "serde",
-]
-
-[[package]]
-name = "ciborium-io"
-version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05afea1e0a06c9be33d539b876f1ce3692f4afea2cb41f740e7743225ed1c757"
-
-[[package]]
-name = "ciborium-ll"
-version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57663b653d948a338bfb3eeba9bb2fd5fcfaecb9e199e87e1eda4d9e8b240fd9"
-dependencies = [
- "ciborium-io",
- "half",
-]
-
-[[package]]
 name = "cipher"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6076,7 +6049,6 @@ dependencies = [
  "url",
  "uuid",
  "wasapi",
- "web-api",
  "webview2-com",
  "which",
  "windows 0.62.2",
@@ -6119,14 +6091,6 @@ dependencies = [
 name = "misty_page_runtime"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
- "block2",
- "objc2",
- "objc2-app-kit",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-web-kit",
  "serde_json",
 ]
 
@@ -12192,26 +12156,6 @@ dependencies = [
  "log",
  "memoffset",
  "pkg-config",
-]
-
-[[package]]
-name = "web-api"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "block2",
- "ciborium",
- "objc",
- "objc2-foundation",
- "psl",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "tokio",
- "url",
- "webview2-com",
- "windows 0.62.2",
 ]
 
 [[package]]

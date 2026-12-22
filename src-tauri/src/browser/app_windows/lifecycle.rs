@@ -208,7 +208,6 @@ fn note_focused(label: &str) {
 }
 
 fn note_closed<R: Runtime>(app: &AppHandle<R>, label: &str, profile: &str) {
-    crate::browser::pages::create::private_profiles::drop_window(app, Some(label));
     let was_host = host_window().as_deref() == Some(label);
     let closed = forget_current(label);
     if was_host {

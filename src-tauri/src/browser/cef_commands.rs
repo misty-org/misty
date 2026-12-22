@@ -1,82 +1,18 @@
-//! Tauri commands bridging Misty's desktop UI and agents to `misty-cef`
-//! (CEF Chrome Runtime, MV3 Chrome extensions + Web Store, downloads,
-//! DevTools, Scoped CDP Proxy grants for `browser-harness-js`, and Take Control).
+//! What Misty's windows ask of Chromium: extensions, downloads and tab controls.
 
-use misty_cef::cdp_proxy::ScopedCdpGrant;
 use misty_cef::downloads::{DownloadRecord, DownloadState};
 use misty_cef::extensions::InstalledExtension;
-use misty_cef::tab::{TabBounds, TabCreateSpec, TabSnapshot};
-use misty_cef::{cef_framework_available, BrowserEngineEvent, CefBrowserManager};
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use misty_cef::tab::TabSnapshot;
+use misty_cef::{BrowserEngineEvent, CefBrowserManager};
+use serde::Deserialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CefRuntimeStatus {
-    pub initialized: bool,
-    pub framework_available: bool,
-    pub cdp_proxy_addr: Option<String>,
-    pub active_tabs: usize,
-    pub profiles_root: String,
-}
-
-#[tauri::command]
-pub fn browser_cef_status(cef: State<'_, Arc<CefBrowserManager>>) -> CefRuntimeStatus {
-    CefRuntimeStatus {
-        initialized: cef.is_initialized(),
-        framework_available: cef_framework_available(cef.config().framework_dir.as_deref())
-            .is_some(),
-        cdp_proxy_addr: cef.cdp_proxy.listen_addr().map(|a| a.to_string()),
-        active_tabs: cef.tabs.list().len(),
-        profiles_root: cef.config().profiles_root.to_string_lossy().into_owned(),
-    }
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CefTabRegisterRequest {
-    pub id: String,
-    pub url: String,
-    #[serde(default = "default_profile_id")]
-    pub profile_id: String,
-    #[serde(default)]
-    pub scope_id: String,
-    #[serde(default)]
-    pub bounds: TabBounds,
-    #[serde(default)]
-    pub is_agent_tab: bool,
-}
-
-fn default_profile_id() -> String {
-    "default".to_owned()
-}
-
 fn resolve_profile_id(profile_id: Option<String>) -> String {
     profile_id
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(default_profile_id)
-}
-
-#[tauri::command]
-pub fn browser_cef_tab_register(
-    cef: State<'_, Arc<CefBrowserManager>>,
-    request: CefTabRegisterRequest,
-) -> Result<TabSnapshot, String> {
-    cef.profiles
-        .ensure_profile(&request.profile_id, None, false)?;
-    cef.tabs.register(TabCreateSpec {
-        id: request.id,
-        url: request.url,
-        profile_id: request.profile_id,
-        bounds: request.bounds,
-        scope_id: request.scope_id,
-        headless: false,
-        is_agent_tab: request.is_agent_tab,
-        start_script: String::new(),
-    })
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .unwrap_or_else(|| "default".to_owned())
 }
 
 #[tauri::command]
@@ -104,30 +40,6 @@ pub async fn browser_extension_install_web_store(
         .extensions
         .install_from_web_store(&profile, &id_or_url)
         .await?;
-    let all = cef.extensions.list(&profile);
-    let _ = app.emit(
-        "misty://browser-extensions",
-        serde_json::json!({ "profileId": profile, "extensions": all }),
-    );
-    Ok(installed)
-}
-
-#[tauri::command]
-pub async fn browser_extension_install_unpacked(
-    app: AppHandle,
-    cef: State<'_, Arc<CefBrowserManager>>,
-    profile_id: Option<String>,
-    folder_path: String,
-) -> Result<InstalledExtension, String> {
-    let profile = resolve_profile_id(profile_id);
-    let manager = Arc::clone(cef.inner());
-    let store = profile.clone();
-    let installed = tokio::task::spawn_blocking(move || {
-        manager.profiles.ensure_profile(&store, None, false)?;
-        manager.extensions.install_unpacked(&store, &PathBuf::from(folder_path))
-    })
-    .await
-    .map_err(|e| format!("Extension installer stopped: {e}"))??;
     let all = cef.extensions.list(&profile);
     let _ = app.emit(
         "misty://browser-extensions",
@@ -238,7 +150,11 @@ pub async fn browser_download_control(
     id: Option<String>,
     action: String,
 ) -> Result<Vec<DownloadRecord>, String> {
-    let mine = |id: &str| downloads_of(&cef, &store).iter().any(|record| record.id == id);
+    let mine = |id: &str| {
+        downloads_of(&cef, &store)
+            .iter()
+            .any(|record| record.id == id)
+    };
     let (action, state) = match action.as_str() {
         "pause" => ("pause", DownloadState::Paused),
         "resume" => ("resume", DownloadState::InProgress),
@@ -259,9 +175,7 @@ pub async fn browser_download_control(
         }
         other => return Err(format!("Unsupported download control action `{other}`.")),
     };
-    let id = id
-        .filter(|id| mine(id))
-        .ok_or("Choose a download first.")?;
+    let id = id.filter(|id| mine(id)).ok_or("Choose a download first.")?;
     if !crate::browser::cef_bridge::control_download(&app, id.clone(), action).await? {
         return Err("This download has already ended.".to_owned());
     }
@@ -317,7 +231,8 @@ pub async fn browser_tab_control(
     use misty_cef::live::TabControl;
     let action = match control {
         BrowserTabAction::Download(url) => {
-            let web = url::Url::parse(&url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
+            let web =
+                url::Url::parse(&url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
             if !web {
                 return Err("That address can't be downloaded.".to_owned());
             }
@@ -350,44 +265,20 @@ pub async fn browser_tab_control(
     }
 }
 
-#[tauri::command]
-pub async fn browser_cdp_grant_create(
-    cef: State<'_, Arc<CefBrowserManager>>,
-    agent_id: String,
-    run_id: String,
-    allowed_tab_ids: Vec<String>,
-) -> Result<ScopedCdpGrant, String> {
-    let _ = cef.cdp_proxy.start().await?;
-    cef.cdp_proxy
-        .issue_grant(&agent_id, &run_id, allowed_tab_ids)
-}
-
-#[tauri::command]
-pub fn browser_cdp_grant_revoke(cef: State<'_, Arc<CefBrowserManager>>, token: String) {
-    cef.cdp_proxy.revoke_grant(&token);
-}
-
-#[tauri::command]
-pub fn browser_agent_take_control(
-    app: AppHandle,
-    cef: State<'_, Arc<CefBrowserManager>>,
-    tab_id: String,
-    human_in_control: bool,
-) -> Result<TabSnapshot, String> {
-    let updated = cef.tabs.set_human_in_control(&tab_id, human_in_control)?;
-    let _ = app.emit(
-        "misty://browser-agent-control",
-        serde_json::json!({
-            "tabId": tab_id,
-            "humanInControl": human_in_control,
-        }),
-    );
-    Ok(updated)
-}
-
-/// Forward `misty-cef` engine events onto Tauri's event bus so React UI stays live.
 pub fn attach_tauri_event_sink(app: AppHandle, manager: &CefBrowserManager) {
-    manager.set_event_sink(Arc::new(move |event| match event {
+    manager.set_event_sink(Arc::new(move |event| {
+        if crate::browser::pages::create::take_preview_event(&app, &event) {
+            return;
+        }
+        if let BrowserEngineEvent::DownloadUpdated(record) = &event {
+            crate::browser::agent_downloads::note(&app, record);
+        }
+        deliver(&app, event);
+    }));
+}
+
+fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
+    match event {
         BrowserEngineEvent::PageState {
             tab_id,
             url,
@@ -396,7 +287,7 @@ pub fn attach_tauri_event_sink(app: AppHandle, manager: &CefBrowserManager) {
             can_go_back,
             can_go_forward,
         } => {
-            crate::browser::agent_pages::page::note_load(&app, &tab_id, loading);
+            crate::browser::agent_pages::page::note_load(app, &tab_id, loading);
             let _ = app.emit(
                 "misty://browser-page",
                 serde_json::json!({
@@ -562,10 +453,10 @@ pub fn attach_tauri_event_sink(app: AppHandle, manager: &CefBrowserManager) {
             );
         }
         BrowserEngineEvent::PageMedia { tab_id, raw } => {
-            crate::browser::page_media::receive_cef(&app, &tab_id, &raw);
+            crate::browser::page_media::receive(app, &tab_id, &raw);
         }
         BrowserEngineEvent::Closed { tab_id, by_itself } => {
-            crate::browser::page_media::forget_cef(&app, &tab_id);
+            crate::browser::page_media::forget(app, &tab_id);
             crate::browser::agent_pages::page::forget(&tab_id);
             crate::browser::cef_bridge::forget_page(&tab_id);
             let _ = app.emit(
@@ -573,5 +464,5 @@ pub fn attach_tauri_event_sink(app: AppHandle, manager: &CefBrowserManager) {
                 serde_json::json!({ "id": tab_id, "byItself": by_itself }),
             );
         }
-    }));
+    }
 }

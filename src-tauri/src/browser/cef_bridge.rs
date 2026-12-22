@@ -41,14 +41,13 @@ fn native_parent_handle(_window: &Window) -> Result<misty_cef::NativeWindowHandl
 /// Chromium counts each time that loop is entered and left, so starting it from inside
 /// the loop leaves the count one short and Chromium ends the whole app.
 pub fn start(app: &AppHandle) {
-    let profiles_root = ::files::paths::misty_home_dir()
-        .map_or_else(
-            || std::env::temp_dir().join("profiles"),
-            |home| storage::browser_profiles::open(&home),
-        );
-    let manager = Arc::new(CefBrowserManager::new(misty_cef::CefRuntimeConfig::desktop(
-        profiles_root,
-    )));
+    let profiles_root = ::files::paths::misty_home_dir().map_or_else(
+        || std::env::temp_dir().join("profiles"),
+        |home| storage::browser_profiles::open(&home),
+    );
+    let manager = Arc::new(CefBrowserManager::new(
+        misty_cef::CefRuntimeConfig::desktop(profiles_root),
+    ));
     CefBrowserManager::install_global(manager.clone());
     misty_cef::live::set_media_script(misty_page_runtime::browser::PAGE_MEDIA);
     crate::browser::cef_commands::attach_tauri_event_sink(app.clone(), &manager);
@@ -112,6 +111,23 @@ pub fn forget_page(tab_id: &str) {
     if let Ok(mut owners) = OWNERS.lock() {
         owners.pages.remove(tab_id);
     }
+}
+
+/// The local previews open in one window, or in all of them. They have no browser session.
+pub fn previews_of(window: Option<&str>) -> Vec<String> {
+    OWNERS
+        .lock()
+        .map(|owners| {
+            owners
+                .pages
+                .iter()
+                .filter(|(id, owner)| {
+                    misty_cef::previews::is(id) && window.is_none_or(|window| *owner == window)
+                })
+                .map(|(id, _)| id.clone())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Ends every page a window opened, with the popups and small windows that came from them.
@@ -442,6 +458,9 @@ pub fn attach_shortcuts(app: AppHandle, manager: &CefBrowserManager) {
                 );
             });
             return true;
+        }
+        if misty_cef::previews::is(&key.tab_id) {
+            return crate::browser::pages::create::take_preview_key(&app, &key);
         }
         let Some((code, name)) = key_name(key.windows_key_code) else {
             return false;

@@ -41,8 +41,7 @@ pub(super) fn eligible_page(
     session: Option<&BrowserSession>,
 ) -> bool {
     if let Some(key) = id.strip_prefix("preview-") {
-        // Only a necessary condition. The WKWebView and its live terminal
-        // registration must also match in the native callback.
+        // Only a necessary condition. `permitted` also checks whose terminal it is.
         return session.is_none() && scope_id.is_none() && uuid::Uuid::parse_str(key).is_ok();
     }
     // A tab in the Browser belongs to the person, never to an agent.
@@ -76,7 +75,8 @@ fn permitted(app: &AppHandle, owner: &str, request: &FindRequest) -> bool {
         request.scope_id.as_deref(),
         &profile,
         sessions.get(&request.id),
-    )
+    ) && (!misty_cef::previews::is(&request.id)
+        || pages::create::preview_belongs_to(&request.id, owner))
 }
 
 #[tauri::command]
@@ -95,15 +95,9 @@ pub async fn browser_webview_find(
     let forward = !matches!(request.operation, Operation::Previous);
     let find_next = matches!(request.operation, Operation::Next | Operation::Previous);
     let stop = matches!(request.operation, Operation::Stop);
-    let ok = crate::browser::cef_bridge::find(
-        &app,
-        request.id,
-        request.query,
-        forward,
-        find_next,
-        stop,
-    )
-    .await?;
+    let ok =
+        crate::browser::cef_bridge::find(&app, request.id, request.query, forward, find_next, stop)
+            .await?;
     Ok(if ok { Some(true) } else { None })
 }
 

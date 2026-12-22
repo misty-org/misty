@@ -40,7 +40,7 @@ export async function openSessionTab(
       },
     });
     await invoke("agent_workspace_bind_scope", { taskId: session.taskId, scopeId });
-    await invoke("browser_webview_hide", { request: { id, keepLive: true } });
+    await invoke("browser_webview_hide", { request: { id } });
     await invoke("browser_webview_await_load", { request: { id } }).catch(() => false);
   } catch (error) {
     await invoke("browser_webview_close", { request: { id } }).catch(() => undefined);

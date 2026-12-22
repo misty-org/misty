@@ -1,6 +1,4 @@
-
 use super::*;
-
 
 #[test]
 fn browser_labels_reject_unsafe_identifiers() {
@@ -18,12 +16,6 @@ fn browser_navigation_accepts_only_web_urls() {
     assert!(external_url("https://tenant.identity.example/login").is_ok());
     assert!(external_url("https://user:password@example.com").is_err());
     assert!(external_url("misty-extension://localhost/app.js").is_err());
-}
-
-#[test]
-fn browser_page_and_renderer_swap_sibling_order_for_overlays() {
-    assert!(!browser_child_should_be_below_renderer(false));
-    assert!(browser_child_should_be_below_renderer(true));
 }
 
 #[test]
@@ -50,7 +42,6 @@ fn browser_bounds_do_not_require_creation_fields() {
     }))
     .unwrap();
     assert_eq!(request.id, "tab-123");
-    assert!(!request.native_live_resize);
     let (_, size) = logical_bounds(request.x, request.y, request.width, request.height);
     assert_eq!(size.width, 800.0);
     assert_eq!(size.height, 600.0);

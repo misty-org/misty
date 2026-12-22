@@ -1,5 +1,3 @@
-import { getAppliedAppRenderScale } from "@/shared/hooks/use_app_zoom";
-
 const browserBlockingOverlaySelector = [
   '[data-navigation-tooltip="true"]:not([data-state="closed"])',
   '[data-slot="dropdown-menu-content"][data-state="open"]',
@@ -38,18 +36,6 @@ export function browserBlockingOverlayOpen(root: ParentNode = document): boolean
   return root.querySelector(browserBlockingOverlaySelector) !== null || tooltipOverPage(root);
 }
 
-export type BrowserNoticeRect = [number, number, number, number];
-
-export function browserNoticeRadius(scale = getAppliedAppRenderScale()): number {
-  return 8 * scale;
-}
-
-export function browserNoticeRects(
-  root: ParentNode = document,
-  scale = getAppliedAppRenderScale(),
-): BrowserNoticeRect[] {
-  return Array.from(root.querySelectorAll('[data-misty-notification="true"]'), (notice) => {
-    const box = notice.getBoundingClientRect();
-    return [box.left * scale, box.top * scale, box.right * scale, box.bottom * scale];
-  });
+export function browserNoticeShown(root: ParentNode = document): boolean {
+  return root.querySelector('[data-misty-notification="true"]') !== null;
 }

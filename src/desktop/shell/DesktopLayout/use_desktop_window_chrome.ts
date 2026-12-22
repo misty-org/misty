@@ -1,7 +1,6 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useDesktopPlatform, useWindowStyleSetup } from "./use_desktop_platform_setup";
 import { useTitlebarPointerHandlers } from "./use_titlebar_pointer_handlers";
 import { useTitlebarZoom } from "./use_titlebar_zoom";
@@ -20,25 +19,6 @@ export function useDesktopWindowChrome() {
   );
   const { startTitlebarDrag, handleDesktopTitlebarPointerDown, handleTopEdgePointerDown } =
     useTitlebarPointerHandlers(desktopPlatform, togglePseudoMaximize, toggleTitlebarMaximize);
-  useEffect(() => {
-    if (!hasTauriInternals()) return;
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    void listen("misty://browser-titlebar-zoom", () => {
-      void (desktopPlatform === "macos" ? togglePseudoMaximize() : toggleTitlebarMaximize()).catch(
-        () => undefined,
-      );
-    })
-      .then((stop) => {
-        if (disposed) stop();
-        else unlisten = stop;
-      })
-      .catch(() => undefined);
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, [desktopPlatform, togglePseudoMaximize, toggleTitlebarMaximize]);
   const minimizeTitlebarWindow = useCallback(() => {
     if (!hasTauriInternals()) return;
     void getCurrentWindow()

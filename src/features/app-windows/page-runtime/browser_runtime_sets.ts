@@ -18,22 +18,15 @@ export function setBrowserRuntimeKeepLive(runtimeId: string, keepLive: boolean):
   else keepLiveRuntimeIds.delete(runtimeId);
 }
 
-export const hideRequest = (id: string) => ({ id, keepLive: keepLiveRuntimeIds.has(id) });
+export const hideRequest = (id: string) => ({ id });
 
 export function setBrowserPagePresented(runtimeId: string, presented: boolean): void {
   const key = adoptedPages.get(runtimeId);
   if (key) useBrowserRuntimeStore.getState().setPresented(key, presented);
 }
 
-export function serializeBounds(bounds: BrowserBounds, nativeLiveResize = false): string {
-  return [
-    bounds.x,
-    bounds.y,
-    bounds.width,
-    bounds.height,
-    nativeLiveResize ? 1 : 0,
-    ...(bounds.cornerRadii ?? []),
-  ]
+export function serializeBounds(bounds: BrowserBounds): string {
+  return [bounds.x, bounds.y, bounds.width, bounds.height, ...(bounds.cornerRadii ?? [])]
     .map((value) => String(Math.round(value * 2) / 2))
     .concat(bounds.cornerColor ? [bounds.cornerColor] : [])
     .concat(bounds.presentation ? [JSON.stringify(bounds.presentation)] : [])
