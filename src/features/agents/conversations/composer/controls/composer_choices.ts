@@ -113,22 +113,3 @@ export async function choicesForTurn(
   if (draft.model || draft.effort) store.choose(account, conversationId, draft);
   return draft;
 }
-
-export const useBrowserAttachment = create<{
-  attached: Record<string, boolean>;
-  set(conversationId: string | undefined, attached: boolean): void;
-}>((set) => ({
-  attached: {},
-  set: (conversationId, attached) =>
-    set((state) => ({ attached: { ...state.attached, [conversationId || "draft"]: attached } })),
-}));
-
-export function takeBrowserAttachment(conversationId: string): boolean {
-  const { attached } = useBrowserAttachment.getState();
-  const used = Boolean(attached[conversationId] || attached.draft);
-  if (used)
-    useBrowserAttachment.setState({
-      attached: { ...attached, [conversationId]: false, draft: false },
-    });
-  return used;
-}

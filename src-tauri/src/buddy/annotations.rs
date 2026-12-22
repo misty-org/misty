@@ -378,7 +378,7 @@ fn frame_to_display_local(
     (lx, ly)
 }
 
-fn ensure_window(label: &str, display_id: u32, bounds: &Bounds) -> Result<(), String> {
+fn ensure_window(label: &str, bounds: &Bounds) -> Result<(), String> {
     let app = APP.get().ok_or("The drawing overlay isn't set up yet.")?;
     let (tx, rx) = std::sync::mpsc::channel();
     let handle = app.clone();
@@ -392,15 +392,13 @@ fn ensure_window(label: &str, display_id: u32, bounds: &Bounds) -> Result<(), St
             let _ = window.show();
             Ok(())
         } else {
-            let init_script = format!(
-                "window.__MISTY_VIEW__ = \"annotations\"; window.__MISTY_DISPLAY_ID__ = {display_id};"
-            );
+            let init_script = "window.__MISTY_VIEW__ = \"annotations\";";
             tauri::WebviewWindowBuilder::new(
                 &handle,
                 &lbl,
                 tauri::WebviewUrl::App("index.html".into()),
             )
-            .initialization_script(&init_script)
+            .initialization_script(init_script)
             .own_store()
             .transparent(true)
             .decorations(false)
@@ -508,7 +506,7 @@ pub(crate) fn set_draw_mode(active: bool) -> Result<bool, String> {
     if active {
         if let Ok((display, _, _)) = display_geometry(None) {
             let bounds = display_logical_bounds(&display);
-            ensure_window(LABEL, display.id, &bounds)?;
+            ensure_window(LABEL, &bounds)?;
         }
     }
     let (labels, items_by_label, glow, keep_open) = {
@@ -627,7 +625,7 @@ pub(crate) fn set_glow_state(active: bool, waiting: bool) {
     if active {
         if let Ok((display, _, _)) = display_geometry(None) {
             let bounds = display_logical_bounds(&display);
-            let _ = ensure_window(LABEL, display.id, &bounds);
+            let _ = ensure_window(LABEL, &bounds);
         }
     }
     emit_items_to(LABEL, &primary_items, glow);
@@ -915,7 +913,7 @@ pub(crate) fn add_from_frame(input: DrawInput) -> Result<String, String> {
     }
 
     if APP.get().is_some() {
-        ensure_window(&display_label, display.id, &bounds)?;
+        ensure_window(&display_label, &bounds)?;
         emit_items_to(&display_label, &subset, glow);
     }
 

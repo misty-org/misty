@@ -192,17 +192,9 @@ async fn a_linked_folder_is_listed_read_and_written() {
 }
 
 #[tokio::test]
-async fn new_items_are_made_renamed_copied_and_pasted() {
+async fn new_items_are_made_and_pasted() {
     let fixture = Fixture::new();
-    project_create_dir(
-        fixture.app(),
-        fixture.webview(),
-        ACCOUNT.into(),
-        fixture.at("docs"),
-    )
-    .await
-    .unwrap();
-    assert!(fixture.folder.join("docs").is_dir());
+    std::fs::create_dir(fixture.folder.join("docs")).unwrap();
     project_create_file(
         fixture.app(),
         fixture.webview(),
@@ -222,48 +214,7 @@ async fn new_items_are_made_renamed_copied_and_pasted() {
     .starts_with("Couldn't make "));
 
     std::fs::write(fixture.folder.join("docs/other.txt"), b"o").unwrap();
-    let taken = project_rename(
-        fixture.app(),
-        fixture.webview(),
-        ACCOUNT.into(),
-        fixture.at("docs/new.txt"),
-        fixture.at("docs/other.txt"),
-    )
-    .await
-    .unwrap_err();
-    assert!(taken.ends_with("already exists."));
-    project_rename(
-        fixture.app(),
-        fixture.webview(),
-        ACCOUNT.into(),
-        fixture.at("docs/new.txt"),
-        fixture.at("docs/renamed.txt"),
-    )
-    .await
-    .unwrap();
-    assert!(fixture.folder.join("docs/renamed.txt").exists());
-    assert!(!fixture.folder.join("docs/new.txt").exists());
-
-    let copy = project_duplicate(
-        fixture.app(),
-        fixture.webview(),
-        ACCOUNT.into(),
-        fixture.at("docs/other.txt"),
-    )
-    .await
-    .unwrap();
-    assert!(!copy.is_dir);
-    assert_ne!(copy.path, fixture.at("docs/other.txt"));
-    assert_eq!(std::fs::read(&copy.path).unwrap(), b"o");
-
-    project_create_dir(
-        fixture.app(),
-        fixture.webview(),
-        ACCOUNT.into(),
-        fixture.at("into"),
-    )
-    .await
-    .unwrap();
+    std::fs::create_dir(fixture.folder.join("into")).unwrap();
     let pasted = project_paste(
         fixture.app(),
         fixture.webview(),

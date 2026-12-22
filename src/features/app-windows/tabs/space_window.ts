@@ -15,8 +15,7 @@ function validKey(key: unknown): key is string {
 }
 
 function identityFor(key: string | null): SpaceWindowIdentity {
-  if (!validKey(key) || key === noSpaceKey)
-    return { key: noSpaceKey, spaceId: null };
+  if (!validKey(key) || key === noSpaceKey) return { key: noSpaceKey, spaceId: null };
   return { key, spaceId: key };
 }
 

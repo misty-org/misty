@@ -26,10 +26,22 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
   const [rtPrompt, setRtPrompt] = useState("");
 
   const refresh = useCallback(() => {
-    void buddyAPI.hotkeysGet().then(setHotkeys).catch(() => undefined);
-    void buddyAPI.ttsGet().then(setTts).catch(() => undefined);
-    void buddyAPI.proactiveSnapshot().then(setProactive).catch(() => undefined);
-    void buddyAPI.bridgeStatus().then(setBridge).catch(() => undefined);
+    void buddyAPI
+      .hotkeysGet()
+      .then(setHotkeys)
+      .catch(() => undefined);
+    void buddyAPI
+      .ttsGet()
+      .then(setTts)
+      .catch(() => undefined);
+    void buddyAPI
+      .proactiveSnapshot()
+      .then(setProactive)
+      .catch(() => undefined);
+    void buddyAPI
+      .bridgeStatus()
+      .then(setBridge)
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -47,17 +59,15 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
     if (!tts) return;
     const next = { ...tts.config, ...patch };
     setTts({ ...tts, config: next });
-    void buddyAPI
-      .ttsSet(next)
-      .then((saved) => setTts((prev) => (prev ? { ...prev, config: saved } : prev)), (e) =>
-        onError(String(e)),
-      );
+    void buddyAPI.ttsSet(next).then(
+      (saved) => setTts((prev) => (prev ? { ...prev, config: saved } : prev)),
+      (e) => onError(String(e)),
+    );
   };
 
   const saveByoKey = () => {
     if (!tts || tts.config.provider === "local") return;
-    const provider =
-      tts.config.provider === "eleven_labs" ? "elevenlabs" : tts.config.provider;
+    const provider = tts.config.provider === "eleven_labs" ? "elevenlabs" : tts.config.provider;
     void buddyAPI
       .ttsSetKey(provider, ttsKeyDraft)
       .then((keys) => {
@@ -192,7 +202,9 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
-            onClick={() => void buddyAPI.proactiveScan().then(setProactive, (e) => onError(String(e)))}
+            onClick={() =>
+              void buddyAPI.proactiveScan().then(setProactive, (e) => onError(String(e)))
+            }
           >
             Scan now
           </Button>
@@ -282,11 +294,19 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
             onClick={() => {
               if (!acctLabel.trim()) return;
               void buddyAPI
-                .accountUpsert({ id: "", provider: acctProvider, label: acctLabel.trim(), enabled: true })
-                .then((snap) => {
-                  setProactive(snap);
-                  setAcctLabel("");
-                }, (e) => onError(String(e)));
+                .accountUpsert({
+                  id: "",
+                  provider: acctProvider,
+                  label: acctLabel.trim(),
+                  enabled: true,
+                })
+                .then(
+                  (snap) => {
+                    setProactive(snap);
+                    setAcctLabel("");
+                  },
+                  (e) => onError(String(e)),
+                );
             }}
           >
             Add
@@ -298,7 +318,9 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
               onClick={() => void buddyAPI.accountRemove(slot.id).then(setProactive)}
               title="Click to remove"
             >
-              <Badge tone="blue">{slot.provider}:{slot.label} ×</Badge>
+              <Badge tone="blue">
+                {slot.provider}:{slot.label} ×
+              </Badge>
             </button>
           ))}
         </div>
@@ -359,11 +381,14 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
                   prompt: rtPrompt.trim(),
                   enabled: true,
                 })
-                .then((snap) => {
-                  setProactive(snap);
-                  setRtName("");
-                  setRtPrompt("");
-                }, (e) => onError(String(e)));
+                .then(
+                  (snap) => {
+                    setProactive(snap);
+                    setRtName("");
+                    setRtPrompt("");
+                  },
+                  (e) => onError(String(e)),
+                );
             }}
           >
             Add
@@ -375,7 +400,9 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
               onClick={() => void buddyAPI.routineRemove(r.id).then(setProactive)}
               title="Click to remove"
             >
-              <Badge tone="amber">{r.name} ({r.dayRule} {r.hour}:00) ×</Badge>
+              <Badge tone="amber">
+                {r.name} ({r.dayRule} {r.hour}:00) ×
+              </Badge>
             </button>
           ))}
         </div>

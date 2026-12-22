@@ -52,10 +52,7 @@ export async function upsertWorkspaceThread(
   });
 }
 
-export async function deleteWorkspaceThread(
-  workspaceId: string,
-  threadId: string,
-): Promise<void> {
+export async function deleteWorkspaceThread(workspaceId: string, threadId: string): Promise<void> {
   await apiRequest(
     `/me/workspaces/${encodeURIComponent(workspaceId)}/threads/${encodeURIComponent(threadId)}`,
     { method: "DELETE" },

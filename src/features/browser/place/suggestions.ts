@@ -116,13 +116,15 @@ export function useSuggestions(typed: string, engine: string): Suggestion[] {
     const seen = new Set<string>();
     const unique = pages.filter((page) => !seen.has(page.url) && seen.add(page.url));
     if (!typed) return unique.slice(0, 8);
-    const asked: Suggestion[] = (ideas.typed === typed ? ideas.words : []).slice(0, 4).map((word) => ({
-      id: `search:${word}`,
-      kind: "search",
-      label: word,
-      detail: `Search ${engine}`,
-      url: "",
-    }));
+    const asked: Suggestion[] = (ideas.typed === typed ? ideas.words : [])
+      .slice(0, 4)
+      .map((word) => ({
+        id: `search:${word}`,
+        kind: "search",
+        label: word,
+        detail: `Search ${engine}`,
+        url: "",
+      }));
     const go: Suggestion = {
       id: "go",
       kind: "go",
@@ -135,6 +137,9 @@ export function useSuggestions(typed: string, engine: string): Suggestion[] {
       /\s/.test(typed) ||
       unique.findIndex((page) => page.kind !== "tab" && host(page.url).startsWith(words));
     if (typeof best !== "number" || best < 0) return [go, ...asked, ...unique].slice(0, 8);
-    return [unique[best]!, go, ...asked, ...unique.filter((_, index) => index !== best)].slice(0, 8);
+    return [unique[best]!, go, ...asked, ...unique.filter((_, index) => index !== best)].slice(
+      0,
+      8,
+    );
   }, [typed, engine, tabs, active, favorites, bookmarks, found, ideas]);
 }

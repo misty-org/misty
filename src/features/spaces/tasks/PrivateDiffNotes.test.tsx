@@ -162,9 +162,7 @@ it("collects separate old and new line ranges, restores them across Overview, an
   expect(screen.getByLabelText<HTMLTextAreaElement>("Draft").value).toBe(text);
   fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "Reviewed request" } });
   await click("Open draft");
-  await waitFor(() =>
-    expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", "Reviewed request"),
-  );
+  await waitFor(() => expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", "Reviewed request"));
   expect(api.viewedPage).toHaveBeenLastCalledWith(props.checkout, {
     number: 9,
     url: pr.url,

@@ -9,7 +9,6 @@ const host = vi.hoisted(() => ({
   apps: [] as unknown[],
   invoked: [] as [string, unknown][],
   choices: { model: "", effort: "" },
-  browser: undefined as unknown,
 }));
 
 vi.mock("@/features/app-windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
@@ -56,7 +55,6 @@ vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
 }));
 vi.mock("@/features/agents/conversations/composer/controls/composer_choices", () => ({
   choicesForTurn: vi.fn(async () => host.choices),
-  takeBrowserAttachment: () => host.browser,
 }));
 vi.mock("./resolved_context", () => ({
   resolveContext: vi.fn(async () => [
@@ -85,14 +83,12 @@ beforeEach(() => {
   host.apps = [];
   host.invoked = [];
   host.choices = { model: "sonnet", effort: "high" };
-  host.browser = undefined;
 });
 
 describe("buildRunBody", () => {
   it.each(["opus", undefined])(
     "launches a fresh child on the verified CLI with model %s",
     async (model) => {
-      host.browser = { tabId: "parent-browser" };
       const result = await buildRunBody(
         input({
           trigger: "delegated",
@@ -188,11 +184,10 @@ describe("buildRunBody", () => {
     expect((await buildRunBody(input(), "r", "conv")).collaborationMode).toBe("plan");
   });
 
-  it("passes the browser attachment without enabling Buddy", async () => {
-    host.browser = { tab: "t" };
+  it("offers the browser without enabling Buddy", async () => {
     const { body } = await buildRunBody(input({ agentId: undefined }), "r", "");
     expect(body.buddy).toBeUndefined();
-    expect(body.browser).toEqual({ tab: "t" });
+    expect(body.browser).toBe(true);
   });
 });
 
@@ -217,12 +212,12 @@ describe("Gemini CLI request", () => {
     expect(result.body.reasoning_effort).toBeUndefined();
     expect(result.body.thinking_mode).toBeUndefined();
   });
-  it.each([
-    { collaborationMode: "plan" },
-    { permissionMode: "plan" },
-  ])("refuses unsupported scope or permissions %o", async (patch) => {
-    await expect(buildRunBody(input(patch), "run", "conv")).rejects.toThrow(/supervised/);
-  });
+  it.each([{ collaborationMode: "plan" }, { permissionMode: "plan" }])(
+    "refuses unsupported scope or permissions %o",
+    async (patch) => {
+      await expect(buildRunBody(input(patch), "run", "conv")).rejects.toThrow(/supervised/);
+    },
+  );
   it("fails closed when native supervised mode is absent", async () => {
     host.mode = undefined;
     await expect(buildRunBody(input(), "run", "conv")).rejects.toThrow(/supervised/);

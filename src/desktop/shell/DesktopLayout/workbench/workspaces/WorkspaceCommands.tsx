@@ -164,9 +164,7 @@ function WorkspaceCommandsInScope({
           }
         }
         setIntent((previous) =>
-          next.kind === "board" && previous?.kind === next.kind
-            ? undefined
-            : next,
+          next.kind === "board" && previous?.kind === next.kind ? undefined : next,
         );
       }),
     [scope, account, spaceId, projects, items, onOpen],

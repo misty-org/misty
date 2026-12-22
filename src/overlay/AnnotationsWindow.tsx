@@ -58,16 +58,13 @@ function AnnotationsApp() {
       })
       .catch(() => undefined);
 
-    const unlisten = listen<ExtendedAnnotationsSnapshot>(
-      "misty://buddy-annotations",
-      (event) => {
-        if (!active) return;
-        setItems(event.payload.items ?? []);
-        if (event.payload.glow) setGlow(event.payload.glow);
-        if (typeof event.payload.drawMode === "boolean") setDrawMode(event.payload.drawMode);
-        if (Array.isArray(event.payload.userStrokes)) setUserStrokes(event.payload.userStrokes);
-      },
-    );
+    const unlisten = listen<ExtendedAnnotationsSnapshot>("misty://buddy-annotations", (event) => {
+      if (!active) return;
+      setItems(event.payload.items ?? []);
+      if (event.payload.glow) setGlow(event.payload.glow);
+      if (typeof event.payload.drawMode === "boolean") setDrawMode(event.payload.drawMode);
+      if (Array.isArray(event.payload.userStrokes)) setUserStrokes(event.payload.userStrokes);
+    });
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && drawMode) {

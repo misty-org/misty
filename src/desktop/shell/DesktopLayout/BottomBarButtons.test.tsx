@@ -48,8 +48,7 @@ beforeEach(() => {
   host.theme = "dark";
   host.zoom = 1;
   host.opened.length = 0;
-  for (const fn of [host.updateSetting, host.openSettings, host.setZoom])
-    fn.mockClear();
+  for (const fn of [host.updateSetting, host.openSettings, host.setZoom]) fn.mockClear();
   useSidebarCollapsedStore.setState({ collapsed: false });
 });
 afterEach(cleanup);

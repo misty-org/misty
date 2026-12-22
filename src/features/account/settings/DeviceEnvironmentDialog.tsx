@@ -76,7 +76,11 @@ function authLabel(status: HostProviderStatus): string {
   }
 }
 
-function normalizeSummary(raw: Partial<HostEnvironmentSummary> | null | undefined, fallbackId: string, fallbackName: string): EnvironmentTomlDraft {
+function normalizeSummary(
+  raw: Partial<HostEnvironmentSummary> | null | undefined,
+  fallbackId: string,
+  fallbackName: string,
+): EnvironmentTomlDraft {
   return {
     deviceId: raw?.deviceId || fallbackId,
     deviceName: raw?.deviceName || fallbackName,
@@ -174,14 +178,8 @@ export function DeviceEnvironmentDialog({
     [draft, foldersText, providersText],
   );
 
-  const validationError = useMemo(
-    () => validateEnvironmentDraft(effectiveDraft),
-    [effectiveDraft],
-  );
-  const generatedToml = useMemo(
-    () => generateEnvironmentToml(effectiveDraft),
-    [effectiveDraft],
-  );
+  const validationError = useMemo(() => validateEnvironmentDraft(effectiveDraft), [effectiveDraft]);
+  const generatedToml = useMemo(() => generateEnvironmentToml(effectiveDraft), [effectiveDraft]);
 
   async function handleCopy() {
     try {

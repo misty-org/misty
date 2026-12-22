@@ -7,8 +7,7 @@ const borrowed =
 
 // Copyright lines the original authors wrote have to stay, and documents saved by earlier
 // versions still carry the old format names.
-const allowed =
-  /copyright|org\.casualoffice\.normalized-json|vnd\.casualoffice\.document\+json/i;
+const allowed = /copyright|org\.casualoffice\.normalized-json|vnd\.casualoffice\.document\+json/i;
 
 const skipped = /(^|\/)NOTICE$|lock(?:\.json)?$|borrowed_names\.contract\.test\.ts$/;
 

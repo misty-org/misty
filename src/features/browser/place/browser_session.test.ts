@@ -10,7 +10,9 @@ vi.mock("@/features/settings", () => ({ useSettingsStore: { getState: () => ({})
 vi.mock("@/features/app-windows", () => ({ setBrowserRuntimeKeepLive: vi.fn() }));
 vi.mock("@/features/account/core", () => ({}));
 vi.mock("@/features/browser/webviews/page_prewarm", () => ({ shownPageBox: () => null }));
-const namedProfiles = vi.hoisted(() => ({ list: [] as { id: string; dataStoreIdentifier: string }[] }));
+const namedProfiles = vi.hoisted(() => ({
+  list: [] as { id: string; dataStoreIdentifier: string }[],
+}));
 vi.mock("@/features/browser/settings/browser_profiles", () => ({
   browserProfilesReady: () => Promise.resolve(),
   generateDataStoreIdentifier: () => "a".repeat(64),

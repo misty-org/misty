@@ -127,7 +127,10 @@ it("rechecks the precise shell before revealing", async () => {
     expect.any(Function),
   );
   await waitFor(() =>
-    expect(sessionDestination).toHaveBeenCalledExactlyOnceWith("account-profile-window-space", shell),
+    expect(sessionDestination).toHaveBeenCalledExactlyOnceWith(
+      "account-profile-window-space",
+      shell,
+    ),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(state.reveal).toHaveBeenLastCalledWith("/work?workspace=task", expect.any(Function));

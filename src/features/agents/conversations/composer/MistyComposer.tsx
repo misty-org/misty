@@ -312,11 +312,7 @@ export function MistyComposer(props: {
             {props.end}
             {props.sendControl ??
               (queue ? (
-                <ComposerFollowUp
-                  disabled={disabled}
-                  onSteer={props.onSubmit}
-                  onQueue={queue}
-                />
+                <ComposerFollowUp disabled={disabled} onSteer={props.onSubmit} onQueue={queue} />
               ) : (
                 <MessageComposerSend
                   label={props.submitLabel ?? "Send message"}

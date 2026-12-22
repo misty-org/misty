@@ -123,9 +123,7 @@ it("reviews only broken checks, then verifies the exact checkout and opens only 
   const edited = draft.value + "\nExplain before making changes.";
   fireEvent.change(draft, { target: { value: edited } });
   await click("Open draft");
-  await waitFor(() =>
-    expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", edited),
-  );
+  await waitFor(() => expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", edited));
   expect(api.trackerPullRequest).toHaveBeenCalledExactlyOnceWith(
     "alex",
     props.checkout,

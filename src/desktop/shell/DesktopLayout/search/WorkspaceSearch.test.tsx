@@ -124,7 +124,6 @@ afterEach(() => {
 });
 
 describe("search", () => {
-
   it("opens the command-only launcher directly with the desktop command", async () => {
     act(() => useSearchDialog.getState().setOpen(false));
     act(() => {

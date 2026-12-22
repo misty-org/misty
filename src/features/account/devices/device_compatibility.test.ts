@@ -8,7 +8,9 @@ import {
   toUnifiedDevice,
 } from "./device_compatibility";
 
-const dev = (overrides: Partial<AccountDeviceRow> & Pick<AccountDeviceRow, "id">): AccountDeviceRow => ({
+const dev = (
+  overrides: Partial<AccountDeviceRow> & Pick<AccountDeviceRow, "id">,
+): AccountDeviceRow => ({
   name: overrides.id,
   platform: "macos",
   online: false,
@@ -38,7 +40,13 @@ describe("device_compatibility", () => {
 
   it("treats any online signed-in computer as runnable without remote_control", () => {
     const linux = toUnifiedDevice(
-      dev({ id: "dev_box", name: "Homelab", platform: "linux", online: true, remote_control: false }),
+      dev({
+        id: "dev_box",
+        name: "Homelab",
+        platform: "linux",
+        online: true,
+        remote_control: false,
+      }),
       "dev_mac",
     );
     expect(checkDeviceRunnable(linux)).toEqual({ runnable: true });
@@ -50,12 +58,19 @@ describe("device_compatibility", () => {
     const offline = toUnifiedDevice(dev({ id: "dev_off", name: "Mini", online: false }), "dev_mac");
     expect(checkDeviceRunnable(offline).runnable).toBe(false);
 
-    const phone = toUnifiedDevice(dev({ id: "dev_ios", name: "iPhone", platform: "ios", online: true }), "dev_mac");
+    const phone = toUnifiedDevice(
+      dev({ id: "dev_ios", name: "iPhone", platform: "ios", online: true }),
+      "dev_mac",
+    );
     expect(checkDeviceRunnable(phone).runnable).toBe(false);
 
     const online = toUnifiedDevice(dev({ id: "dev_mac", name: "Mac", online: true }), "dev_mac");
-    expect(checkDeviceRunnable(online, { engine: "codex", installedEngines: ["claude"] }).runnable).toBe(false);
-    expect(checkDeviceRunnable(online, { engine: "claude", installedEngines: ["claude"] }).runnable).toBe(true);
+    expect(
+      checkDeviceRunnable(online, { engine: "codex", installedEngines: ["claude"] }).runnable,
+    ).toBe(false);
+    expect(
+      checkDeviceRunnable(online, { engine: "claude", installedEngines: ["claude"] }).runnable,
+    ).toBe(true);
   });
 
   it("sorts unified devices cleanly and filters compatible computers", () => {

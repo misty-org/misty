@@ -205,10 +205,7 @@ function CheckoutChanges({
     spaceId && trackerProject
       ? () =>
           requestOpenRoute(
-            spaceTasksPath(
-              spaceId,
-              new URLSearchParams({ project: trackerProject.id, surface }),
-            ),
+            spaceTasksPath(spaceId, new URLSearchParams({ project: trackerProject.id, surface })),
             false,
           )
       : undefined;

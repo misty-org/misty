@@ -192,9 +192,7 @@ export function routeToMobilePlace(rawRoute: string): MobilePlace | null {
     if (section === "settings") return { kind: "space-settings", spaceId };
     if (section === "members") return { kind: "space-members", spaceId };
     if (VALID_SECTIONS.has(section)) {
-      const normalized = (
-        section === "hub" ? "tasks" : section
-      ) as MobileSpaceSection;
+      const normalized = (section === "hub" ? "tasks" : section) as MobileSpaceSection;
       if (normalized === "tasks" && url.search)
         return { kind: "section", spaceId, section: normalized, itemId, taskSearch: url.search };
       return { kind: "section", spaceId, section: normalized, itemId };

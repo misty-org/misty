@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  classifySessionStatus,
-  isAgentRuntimeSession,
-  useSessionRegistry,
-} from "./index";
+import { classifySessionStatus, isAgentRuntimeSession, useSessionRegistry } from "./index";
 
 describe("SessionRegistry", () => {
   beforeEach(() => {
@@ -26,8 +22,21 @@ describe("SessionRegistry", () => {
     reg.reconcileLiveTerminals("local-1", "misty", "main", [
       { id: "mode-terminal-shell-1", agent: null, state: "idle", title: "zsh" },
       { id: "mode-terminal-agent-1", agent: "Claude", state: "working", title: "Refactoring" },
-      { id: "bridge-agent-2", agent: "Codex", state: "blocked", title: "Approve edit", deviceId: "ssh:studio", deviceName: "Mac Studio" },
-      { id: "paired:dev2:agent-3:/work/misty", agent: "Gemini", state: "idle", deviceId: "device:dev2", deviceName: "Mac Mini" },
+      {
+        id: "bridge-agent-2",
+        agent: "Codex",
+        state: "blocked",
+        title: "Approve edit",
+        deviceId: "ssh:studio",
+        deviceName: "Mac Studio",
+      },
+      {
+        id: "paired:dev2:agent-3:/work/misty",
+        agent: "Gemini",
+        state: "idle",
+        deviceId: "device:dev2",
+        deviceName: "Mac Mini",
+      },
     ]);
 
     // Re-running reconciliation must NOT duplicate sessions
@@ -37,7 +46,9 @@ describe("SessionRegistry", () => {
 
     const list = useSessionRegistry.getState().listAgentSessions();
     expect(list).toHaveLength(3);
-    expect(list.some((s) => s.bindings.some((b) => b.ptyId === "mode-terminal-shell-1"))).toBe(false);
+    expect(list.some((s) => s.bindings.some((b) => b.ptyId === "mode-terminal-shell-1"))).toBe(
+      false,
+    );
     expect(isAgentRuntimeSession({ id: "mode-terminal-shell-1", agent: null })).toBe(false);
 
     const claude = useSessionRegistry.getState().findByRuntimeId("mode-terminal-agent-1");

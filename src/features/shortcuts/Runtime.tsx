@@ -149,8 +149,7 @@ export function dispatchShortcutEvent(
     return bindingPairMatchesEvent(effective, event);
   };
   const owner = browser ? undefined : shortcutSurface(event.target);
-  const search =
-    !browser && !inField && !owner ? pageSearchSurface(event, matches) : undefined;
+  const search = !browser && !inField && !owner ? pageSearchSurface(event, matches) : undefined;
   const surface = search ?? owner;
   if (surface && (event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")))
     return false;

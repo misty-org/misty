@@ -32,11 +32,7 @@ export function WorkspaceThreadDialog({
   isGit: boolean;
   existing?: WorkspaceThread | null;
   existingBranches?: string[];
-  onSave: (input: {
-    name: string;
-    gitBranch?: string;
-    gitMode?: ThreadGitMode;
-  }) => Promise<void>;
+  onSave: (input: { name: string; gitBranch?: string; gitMode?: ThreadGitMode }) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState("");
@@ -64,8 +60,7 @@ export function WorkspaceThreadDialog({
     }
     setBusy(true);
     try {
-      const gitBranch =
-        isGit && gitMode !== "main" ? branch.trim() || undefined : undefined;
+      const gitBranch = isGit && gitMode !== "main" ? branch.trim() || undefined : undefined;
       await onSave({ name: trimmed, gitBranch, gitMode });
       onClose();
     } catch (err) {
@@ -141,7 +136,11 @@ export function WorkspaceThreadDialog({
           <Button variant="secondary" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy || !name.trim()} onClick={() => void handleSubmit()}>
+          <Button
+            variant="primary"
+            disabled={busy || !name.trim()}
+            onClick={() => void handleSubmit()}
+          >
             {existing ? "Save" : "Create thread"}
           </Button>
         </DialogFooter>

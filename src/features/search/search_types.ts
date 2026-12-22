@@ -5,14 +5,7 @@ import type { Part } from "@/features/search";
 export type OpenIn = "left" | "right" | "up" | "down";
 
 export type SearchKind =
-  | "workspaces"
-  | "all"
-  | "chats"
-  | "space"
-  | "settings"
-  | "commands"
-  | "files"
-  | "messages";
+  "workspaces" | "all" | "chats" | "space" | "settings" | "commands" | "files" | "messages";
 
 export const searchKinds: { id: SearchKind; label: string; placeholder: string }[] = [
   { id: "all", label: "All", placeholder: "Search" },

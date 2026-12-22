@@ -153,47 +153,47 @@ function PlayerCard({
   return (
     <MediaPlayerCard
       compact={!open}
-        title={title}
-        detail={media.artist || (media.title ? name : undefined)}
-        artwork={media.artwork || undefined}
-        playing={media.playing}
-        position={media.position}
-        length={media.duration}
-        muted={muted}
-        canPrevious={media.canPrevious}
-        canNext={media.canNext}
-        onPlay={() => actOnPageMedia(page, "play")}
-        onPause={() => actOnPageMedia(page, "pause")}
-        onPrevious={() => actOnPageMedia(page, "previoustrack")}
-        onNext={() => actOnPageMedia(page, "nexttrack")}
-        onSeek={media.canSeek ? (seconds) => actOnPageMedia(page, "seekto", seconds) : undefined}
-        onToggleMute={() => setPageMuted(page, !muted)}
-        source={
-          view ? (
-            <IconButton
-              label={`Show ${name || title}`}
-              onClick={() => {
-                focus?.();
-                onOpen(view);
-              }}
-            >
-              {source.site ? (
-                <SiteIcon
-                  url={source.site.url}
-                  icon={source.site.icon}
-                  className="size-4 shrink-0 rounded-xs"
-                />
-              ) : (
-                <WorkspaceTabIcon view={view} />
-              )}
-            </IconButton>
-          ) : null
-        }
-        actions={
-          <IconButton size="sm" label="Close player" onClick={() => closePageMedia(page)}>
-            <X aria-hidden="true" />
+      title={title}
+      detail={media.artist || (media.title ? name : undefined)}
+      artwork={media.artwork || undefined}
+      playing={media.playing}
+      position={media.position}
+      length={media.duration}
+      muted={muted}
+      canPrevious={media.canPrevious}
+      canNext={media.canNext}
+      onPlay={() => actOnPageMedia(page, "play")}
+      onPause={() => actOnPageMedia(page, "pause")}
+      onPrevious={() => actOnPageMedia(page, "previoustrack")}
+      onNext={() => actOnPageMedia(page, "nexttrack")}
+      onSeek={media.canSeek ? (seconds) => actOnPageMedia(page, "seekto", seconds) : undefined}
+      onToggleMute={() => setPageMuted(page, !muted)}
+      source={
+        view ? (
+          <IconButton
+            label={`Show ${name || title}`}
+            onClick={() => {
+              focus?.();
+              onOpen(view);
+            }}
+          >
+            {source.site ? (
+              <SiteIcon
+                url={source.site.url}
+                icon={source.site.icon}
+                className="size-4 shrink-0 rounded-xs"
+              />
+            ) : (
+              <WorkspaceTabIcon view={view} />
+            )}
           </IconButton>
-        }
-      />
+        ) : null
+      }
+      actions={
+        <IconButton size="sm" label="Close player" onClick={() => closePageMedia(page)}>
+          <X aria-hidden="true" />
+        </IconButton>
+      }
+    />
   );
 }

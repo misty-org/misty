@@ -206,7 +206,6 @@ describe("recording the effective CLI for later delegation", () => {
     );
   });
 
-
   it("never records a requested CLI when the body resolved no engine", async () => {
     host.build.mockResolvedValue({ ...built, engineId: undefined, body: {} });
     await startLocalRun({ ...parent, engineId: "claude", modelId: "sonnet" });

@@ -24,7 +24,6 @@ import { invoke } from "@/native/invoke";
 import { localAttachmentsForRun } from "@/features/agents/conversations/composer/local_attachments";
 import {
   choicesForTurn,
-  takeBrowserAttachment,
 } from "@/features/agents/conversations/composer/controls/composer_choices";
 import { toServerInvocation } from "@/features/agents/runs/invocations/server_invocation";
 import type {
@@ -153,9 +152,7 @@ export async function buildRunBody(
     apps_connected: await appsConnected(),
     device_names: names,
     collaboration: collaborationOf(state, now),
-    browser:
-      (!input.delegatedFrom && browserAvailable() && takeBrowserAttachment(conversationId)) ||
-      undefined,
+    browser: (!input.delegatedFrom && browserAvailable()) || undefined,
     engine:
       engineId && onEngine
         ? {

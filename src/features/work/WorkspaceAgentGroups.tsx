@@ -14,7 +14,11 @@ import {
   isAgentRuntimeSession,
   type UnifiedSessionStatus,
 } from "@/features/sessions/types";
-import { botWorkspaceId, parseBotWorkspaceId, type BotRecord } from "@/features/sessions/bot_identity";
+import {
+  botWorkspaceId,
+  parseBotWorkspaceId,
+  type BotRecord,
+} from "@/features/sessions/bot_identity";
 export type AgentRow = {
   workspaceId: string;
   name: string;
@@ -48,11 +52,7 @@ export function AgentRowButton({
   const { session, name, isBot, workspaceId, avatar } = row;
   const title = session.label || session.agent || (isBot ? "Bot" : "Agent");
   const botState =
-    session.state === "blocked"
-      ? "needs_you"
-      : session.state === "working"
-        ? "working"
-        : "idle";
+    session.state === "blocked" ? "needs_you" : session.state === "working" ? "working" : "idle";
   const mark = engineMarkFor(session.agent || session.label);
   return (
     <NavRow

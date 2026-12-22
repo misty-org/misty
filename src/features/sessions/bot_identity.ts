@@ -33,4 +33,3 @@ export function isDedicatedBotHost(deviceId: string | null | undefined): boolean
   const trimmed = deviceId.trim();
   return Boolean(trimmed) && trimmed.toLowerCase() !== "local";
 }
-

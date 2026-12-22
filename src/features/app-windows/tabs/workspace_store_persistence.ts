@@ -44,9 +44,7 @@ function knownClosedItems(value: unknown): ClosedWorkspaceItem[] {
 }
 
 const knownSideKey = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^[A-Za-z0-9_-]{1,100}$/.test(value) &&
-  value !== "spaces";
+  typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value) && value !== "spaces";
 
 function knownAsides(value: unknown): Record<string, AsideWorkspace> | undefined {
   if (!value || typeof value !== "object") return undefined;

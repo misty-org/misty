@@ -335,7 +335,6 @@ export function HostPickerDialog({
                 })}
               </div>
             )}
-
           </div>
         </DialogBody>
         <DialogFooter>

@@ -168,7 +168,9 @@ export function WorkspaceChatTabs(props: {
                 onSelect={() => {
                   const created = chats.create(option.value);
                   if (activeThreadId && typeof created === "string") {
-                    useWorkspaceThreadsStore.getState().assignSessionToThread(created, activeThreadId);
+                    useWorkspaceThreadsStore
+                      .getState()
+                      .assignSessionToThread(created, activeThreadId);
                   }
                   focusDraft();
                 }}

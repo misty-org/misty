@@ -129,8 +129,7 @@ export function startProfileTabs(): () => void {
   const apply = (result: TabsForWindow) => {
     const incoming = result.tabs.filter(
       (tab): tab is { id: string; fields: TabFields } =>
-        usableFields(tab.fields) &&
-        baseline.get(tab.id) !== encodedFields(tab.fields),
+        usableFields(tab.fields) && baseline.get(tab.id) !== encodedFields(tab.fields),
     );
     const removed = new Set(result.removed);
     for (const id of removed) baseline.delete(id);

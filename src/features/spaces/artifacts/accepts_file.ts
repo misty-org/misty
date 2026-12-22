@@ -1,4 +1,3 @@
-
 export function acceptsFile(accept: readonly string[], mime: string, name: string): boolean {
   if (!accept.length) return true;
   const lower = name.toLowerCase();

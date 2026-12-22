@@ -11,9 +11,7 @@ export function LibraryZipButton({ space, files }: { space: string; files: Artif
   const origin = useRef<HTMLButtonElement>(null);
   const loaded = useRef<Map<string, Artifact> | undefined>(undefined);
   const touch = useTouch();
-  const ready = files.filter(
-    (file) => !file.id.startsWith("pending_") && file.space_id === space,
-  );
+  const ready = files.filter((file) => !file.id.startsWith("pending_") && file.space_id === space);
   useLayoutEffect(() => {
     loaded.current = new Map(ready.map((f) => [f.id, f]));
     return () => {

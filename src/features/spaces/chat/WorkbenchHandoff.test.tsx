@@ -74,18 +74,16 @@ it.each(["", "thread-1"])(
   },
 );
 
-it.each([
-  { readable: false },
-  { space_id: "other" },
-  { left_at: "2026-12-15" },
-  { kind: "voice" },
-])("does not write back into an unavailable destination %s", (change) => {
-  Object.assign(model.channel, change);
-  render(<WorkbenchHandoff id="private" spaceId="design" />);
-  fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
-  expect(model.setText).not.toHaveBeenCalled();
-  expect(model.navigate).not.toHaveBeenCalled();
-});
+it.each([{ readable: false }, { space_id: "other" }, { left_at: "2026-12-15" }, { kind: "voice" }])(
+  "does not write back into an unavailable destination %s",
+  (change) => {
+    Object.assign(model.channel, change);
+    render(<WorkbenchHandoff id="private" spaceId="design" />);
+    fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
+    expect(model.setText).not.toHaveBeenCalled();
+    expect(model.navigate).not.toHaveBeenCalled();
+  },
+);
 
 it("does not overwrite a newer human draft", () => {
   model.draft.mockReturnValue({ text: "Wait, this changed", setText: model.setText });

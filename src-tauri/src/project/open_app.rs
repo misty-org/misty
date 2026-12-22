@@ -1,6 +1,6 @@
 //! "Open in": a linked folder (or a file in it) in the person's editor — VS Code, Cursor, a
-//! JetBrains IDE, Zed, Sublime Text, Xcode — or in Finder, a program the person added, or an
-//! HTML file in their browser. Every path is checked against the account's linked folders.
+//! JetBrains IDE, Zed, Sublime Text, Xcode — or in Finder or a program the
+//! person added. Every path is checked against the account's linked folders.
 //!
 //! Only programs on a fixed list are started by name. A program the person adds is picked in
 //! the system's own file dialog and kept natively, in a `misty.db` row windows can't read or
@@ -15,7 +15,6 @@ use tauri::Manager;
 use super::{linked_path, person_window};
 use crate::app::runtime::MistyRuntime;
 
-mod browser;
 mod custom;
 mod presets;
 pub(crate) mod program_icon;
@@ -177,15 +176,4 @@ pub async fn project_reveal(
 ) -> Result<(), String> {
     let path = plain_path(&linked(&app, &webview, &account, &path).await?);
     reveal(&path).await
-}
-
-#[tauri::command]
-pub async fn project_open_in_browser(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    path: String,
-) -> Result<(), String> {
-    let path = plain_path(&linked(&app, &webview, &account, &path).await?);
-    browser::open_in_browser(&path).await
 }

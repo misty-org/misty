@@ -86,9 +86,7 @@ vi.mock("@/features/spaces", () => ({
   spaceCan: (space: Space | undefined, permission: string) => {
     if (!space) return false;
     if (space.role === "owner") return true;
-    return (
-      space.permissions ?? ["space.leave", "direct.start"]
-    ).includes(permission as never);
+    return (space.permissions ?? ["space.leave", "direct.start"]).includes(permission as never);
   },
   spaceNavigationName: (space: Space) => space.name,
   spaceRequest: mocks.spaceRequest,

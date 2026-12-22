@@ -114,7 +114,9 @@ function WorkRowItem({
       className={cn(
         "group/row relative flex min-w-0 items-center rounded-md transition-colors",
         nested && "ms-4.5",
-        hasActiveFill ? "bg-row-active text-[var(--workspace-tab-text)]" : "hover:bg-row-hover hover:text-[var(--workspace-tab-text)]",
+        hasActiveFill
+          ? "bg-row-active text-[var(--workspace-tab-text)]"
+          : "hover:bg-row-hover hover:text-[var(--workspace-tab-text)]",
       )}
       data-workbench-row=""
     >

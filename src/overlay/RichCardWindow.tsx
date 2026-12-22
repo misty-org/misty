@@ -49,9 +49,7 @@ function MermaidView({ code, sketch }: { code: string; sketch: boolean }) {
 
   if (err) {
     return (
-      <div className="p-4 text-caption text-tone-red whitespace-pre-wrap">
-        Diagram error: {err}
-      </div>
+      <div className="p-4 text-caption text-tone-red whitespace-pre-wrap">Diagram error: {err}</div>
     );
   }
   return (
@@ -301,7 +299,9 @@ function RichCardApp() {
 
   const handleDragStart = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    void getCurrentWindow().startDragging().catch(() => undefined);
+    void getCurrentWindow()
+      .startDragging()
+      .catch(() => undefined);
   };
 
   const handleCopy = () => {
@@ -338,9 +338,7 @@ function RichCardApp() {
       onDragHandleMouseDown={handleDragStart}
       onClose={handleClose}
     >
-      {payload.kind === "diagram" ? (
-        <MermaidView code={payload.mermaid} sketch={sketch} />
-      ) : null}
+      {payload.kind === "diagram" ? <MermaidView code={payload.mermaid} sketch={sketch} /> : null}
       {payload.kind === "image" ? (
         <div className="flex h-full w-full items-center justify-center p-3">
           <img

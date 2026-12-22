@@ -60,7 +60,12 @@ function Panel({ request }: { request: SearchRequest }) {
       rows={rows.map((row) => ({
         id: row.id,
         label: row.label,
-        icon: row.kind === "go" || row.kind === "search" ? <Search /> : <SiteMark url={row.url} icon={row.icon} />,
+        icon:
+          row.kind === "go" || row.kind === "search" ? (
+            <Search />
+          ) : (
+            <SiteMark url={row.url} icon={row.icon} />
+          ),
         removable: row.removable,
       }))}
       selected={selected}

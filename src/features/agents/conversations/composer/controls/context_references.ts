@@ -37,8 +37,7 @@ export interface ContextRecord {
   start: number;
   end: number;
 }
-const quoted =
-  /(?:^|(?<=\s))Project “([\p{L}\p{M}\p{N} .,'’_+&-]{1,120})” \(([^\s()]{1,1024})\)/gu;
+const quoted = /(?:^|(?<=\s))Project “([\p{L}\p{M}\p{N} .,'’_+&-]{1,120})” \(([^\s()]{1,1024})\)/gu;
 const linkedPull =
   /(?<![^\s(<])https:\/\/(github\.com|gitlab\.com)\/([a-zA-Z0-9._/-]{1,400}?)(\/pull\/|\/-\/merge_requests\/)([1-9]\d{0,14})(?=$|[\s)>])/gu;
 const file =
@@ -71,8 +70,7 @@ export function composerContextRecords(text: string) {
     );
   }
   for (const match of text.matchAll(quoted)) {
-    if (/^[A-Za-z0-9_-]{1,64}$/.test(match[2]))
-      add("project", match.index, match[0], match[1]);
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(match[2])) add("project", match.index, match[0], match[1]);
   }
   for (const match of text.matchAll(linkedPull)) {
     if (

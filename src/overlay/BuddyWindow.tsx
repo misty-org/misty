@@ -14,10 +14,7 @@ import {
   type BuddyNotchGeometry,
   type BuddyProactiveSnapshot,
 } from "@/features/buddy/buddy_api";
-import {
-  buddyControls,
-  type BuddySnapshot,
-} from "@/features/buddy/buddy_controls";
+import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddy_controls";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "buddy";
@@ -80,11 +77,20 @@ function BuddyApp() {
 
   useEffect(() => {
     let active = true;
-    void buddyControls.state().then((snap) => active && applySnapshot(snap)).catch(() => undefined);
-    void buddyAPI.notchGeometry().then((geom) => active && setNotch(geom)).catch(() => undefined);
+    void buddyControls
+      .state()
+      .then((snap) => active && applySnapshot(snap))
+      .catch(() => undefined);
+    void buddyAPI
+      .notchGeometry()
+      .then((geom) => active && setNotch(geom))
+      .catch(() => undefined);
     void buddyAPI
       .hotkeysGet()
-      .then((cfg) => active && setShortcutLabel(cfg.buddyShortcut === "ctrl+alt" ? "Ctrl+Alt" : "Ctrl+Option"))
+      .then(
+        (cfg) =>
+          active && setShortcutLabel(cfg.buddyShortcut === "ctrl+alt" ? "Ctrl+Alt" : "Ctrl+Option"),
+      )
       .catch(() => undefined);
     void buddyAPI
       .proactiveSnapshot()
@@ -111,10 +117,16 @@ function BuddyApp() {
       if (event.key !== "Escape") return;
       event.preventDefault();
       if (snapshot.busy || snapshot.listening || snapshot.pendingConfirmation) {
-        void buddyControls.escape().then(applySnapshot).catch(() => undefined);
+        void buddyControls
+          .escape()
+          .then(applySnapshot)
+          .catch(() => undefined);
       } else {
         void buddyControls.escape().catch(() => undefined);
-        void buddyControls.hide().then(applySnapshot).catch(() => undefined);
+        void buddyControls
+          .hide()
+          .then(applySnapshot)
+          .catch(() => undefined);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -172,33 +184,54 @@ function BuddyApp() {
         companionMood={snapshot.companionMood}
         mode={snapshot.mode}
         onModeChange={(mode: BuddyMode) => {
-          void buddyControls.setConfig({ mode }).then(applySnapshot).catch(() => undefined);
+          void buddyControls
+            .setConfig({ mode })
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         pendingConfirmation={snapshot.pendingConfirmation}
         onConfirmAction={(id) => {
-          void buddyControls.confirm(id, true).then(applySnapshot).catch(() => undefined);
+          void buddyControls
+            .confirm(id, true)
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         onCancelAction={(id) => {
-          void buddyControls.confirm(id, false).then(applySnapshot).catch(() => undefined);
+          void buddyControls
+            .confirm(id, false)
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         proactiveCards={proactiveCards}
         onConfirmProactive={(id) => {
-          void buddyAPI.proactiveConfirm(id).then(applySnapshot).catch(() => undefined);
+          void buddyAPI
+            .proactiveConfirm(id)
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         onDismissProactive={(id) => {
-          void buddyAPI.proactiveDismiss(id).then((p) => setProactiveCards(p.cards)).catch(() => undefined);
+          void buddyAPI
+            .proactiveDismiss(id)
+            .then((p) => setProactiveCards(p.cards))
+            .catch(() => undefined);
         }}
         onVoiceToggle={() => {
           setDismissedText("");
-          const call = snapshot.listening
-            ? buddyControls.voiceStop()
-            : buddyControls.voiceStart();
+          const call = snapshot.listening ? buddyControls.voiceStop() : buddyControls.voiceStart();
           void call.then(applySnapshot, (err) => {
-            setSnapshot((prev) => ({ ...prev, listening: false, busy: false, error: formatError(err) }));
+            setSnapshot((prev) => ({
+              ...prev,
+              listening: false,
+              busy: false,
+              error: formatError(err),
+            }));
           });
         }}
         onStop={() => {
-          void buddyControls.stop().then(applySnapshot).catch(() => undefined);
+          void buddyControls
+            .stop()
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         drawMode={drawMode}
         onToggleDrawMode={() => {
@@ -208,11 +241,17 @@ function BuddyApp() {
             .catch(() => undefined);
         }}
         onClearAnnotations={() => {
-          void buddyControls.clearAnnotations().then(applySnapshot).catch(() => undefined);
+          void buddyControls
+            .clearAnnotations()
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         onDismissResponse={() => setDismissedText(responseKey)}
         onHide={() => {
-          void buddyControls.hide().then(applySnapshot).catch(() => undefined);
+          void buddyControls
+            .hide()
+            .then(applySnapshot)
+            .catch(() => undefined);
         }}
         shortcutLabel={shortcutLabel}
       />

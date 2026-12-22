@@ -105,11 +105,7 @@ describe("resolveContext", () => {
   it("skips kinds it doesn't know and references with no Space", async () => {
     expect(
       await resolveContext(
-        [
-          ref({ kind: "file" }),
-          ref({ spaceId: " " }),
-          ref({ kind: "space.chat", spaceId: "" }),
-        ],
+        [ref({ kind: "file" }), ref({ spaceId: " " }), ref({ kind: "space.chat", spaceId: "" })],
         true,
       ),
     ).toEqual([]);

@@ -92,8 +92,7 @@ export const buddyControls = {
   state: () => invoke<BuddySnapshot>("buddy_bar_state"),
   toggle: () => invoke<BuddySnapshot>("buddy_bar_toggle"),
   hide: () => invoke<BuddySnapshot>("buddy_bar_hide"),
-  setConfig: (patch: BuddyConfigPatch) =>
-    invoke<BuddySnapshot>("buddy_bar_set_config", { patch }),
+  setConfig: (patch: BuddyConfigPatch) => invoke<BuddySnapshot>("buddy_bar_set_config", { patch }),
   run: (prompt: string) => invoke<BuddySnapshot>("buddy_bar_run", { prompt }),
   confirm: (id: string, approve: boolean) =>
     invoke<BuddySnapshot>("buddy_bar_confirm", { id, approve }),

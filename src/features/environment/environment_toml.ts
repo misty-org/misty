@@ -1,8 +1,4 @@
-import {
-  normalizeDeviceKind,
-  type ApprovalPolicyMode,
-  type EnvironmentTomlDraft,
-} from "./types";
+import { normalizeDeviceKind, type ApprovalPolicyMode, type EnvironmentTomlDraft } from "./types";
 
 const ALLOWED_POLICIES: readonly ApprovalPolicyMode[] = [
   "plan",
@@ -25,9 +21,7 @@ export function generateEnvironmentToml(draft: EnvironmentTomlDraft): string {
   const policy = ALLOWED_POLICIES.includes(draft.approvalPolicy)
     ? draft.approvalPolicy
     : "supervised";
-  const folders = Array.from(
-    new Set(draft.allowedFolders.map((f) => f.trim()).filter(Boolean)),
-  );
+  const folders = Array.from(new Set(draft.allowedFolders.map((f) => f.trim()).filter(Boolean)));
   const providers = Array.from(
     new Set(draft.providers.map((p) => p.trim().toLowerCase()).filter(Boolean)),
   );

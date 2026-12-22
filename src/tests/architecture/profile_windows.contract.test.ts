@@ -15,7 +15,8 @@ describe("Profile window labels contract", () => {
         text
           .split("\n")
           .map((line, index) => [index + 1, line] as const)
-          .filter(([, line]) => line.includes('"main"'))
+          // A checkout named after Git's main branch is not a window.
+          .filter(([, line]) => line.includes('"main"') && !line.includes("checkout_id:"))
           .map(([line]) => `${path}:${line}`),
       );
     expect(failures, failures.join("\n")).toEqual([]);

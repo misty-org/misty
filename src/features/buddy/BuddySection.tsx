@@ -25,10 +25,7 @@ import {
   type WhisperServerProtocol,
   type WhisperServerStatus,
 } from "./buddy_controls";
-import {
-  BuddyOnboarding,
-  type BuddyOnboardingStep,
-} from "./BuddyOnboarding";
+import { BuddyOnboarding, type BuddyOnboardingStep } from "./BuddyOnboarding";
 
 function formatRejection(err: unknown, fallback: string): string {
   if (typeof err === "string" && err.trim()) return err;
@@ -408,9 +405,7 @@ export function BuddySection() {
             <Button
               variant="secondary"
               onClick={() =>
-                void buddyPermissionsAPI
-                  .relaunch()
-                  .catch(() => setError("Couldn't restart Misty."))
+                void buddyPermissionsAPI.relaunch().catch(() => setError("Couldn't restart Misty."))
               }
             >
               Restart Misty

@@ -78,7 +78,11 @@ function normalizeQuery(query: string): string {
   return query.normalize("NFC").trim().toLowerCase().replace(/^\/+/, "");
 }
 
-function scoreField(value: string, query: string, bases: [number, number, number, number]): number | null {
+function scoreField(
+  value: string,
+  query: string,
+  bases: [number, number, number, number],
+): number | null {
   if (!query) return 0;
   const lower = value.normalize("NFC").toLowerCase();
   if (lower === query) return bases[0];
@@ -112,14 +116,20 @@ function scoreItem(item: SlashMenuItem, rawQuery: string): number | null {
     if (!skillQuery) return 0;
     const nameScore = scoreField(item.name, skillQuery, [0, 2, 4, 6]);
     const descScore = scoreField(item.description, skillQuery, [20, 22, 24, 26]);
-    const best = Math.min(nameScore ?? Number.POSITIVE_INFINITY, descScore ?? Number.POSITIVE_INFINITY);
+    const best = Math.min(
+      nameScore ?? Number.POSITIVE_INFINITY,
+      descScore ?? Number.POSITIVE_INFINITY,
+    );
     if (Number.isFinite(best)) return best;
     return "skill".startsWith(query) ? Number.MAX_SAFE_INTEGER : null;
   }
 
   const nameScore = scoreField(item.name, query, [0, 2, 4, 6]);
   const descScore = scoreField(item.description, query, [20, 22, 24, 26]);
-  const best = Math.min(nameScore ?? Number.POSITIVE_INFINITY, descScore ?? Number.POSITIVE_INFINITY);
+  const best = Math.min(
+    nameScore ?? Number.POSITIVE_INFINITY,
+    descScore ?? Number.POSITIVE_INFINITY,
+  );
   return Number.isFinite(best) ? best : null;
 }
 
@@ -234,7 +244,8 @@ export function applySlashSelection(
   const rawInsert =
     item.type === "provider-slash-command"
       ? item.command.insert || `/${item.command.name} `
-      : item.skill.insert || (trigger.kind === "skill" ? `$${item.skill.name} ` : `/${item.skill.name} `);
+      : item.skill.insert ||
+        (trigger.kind === "skill" ? `$${item.skill.name} ` : `/${item.skill.name} `);
   const insert = rawInsert.endsWith(" ") ? rawInsert : `${rawInsert} `;
   const nextText = text.slice(0, trigger.rangeStart) + insert + text.slice(trigger.rangeEnd);
   return { text: nextText, cursor: trigger.rangeStart + insert.length };

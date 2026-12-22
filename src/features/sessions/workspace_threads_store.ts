@@ -83,11 +83,23 @@ interface WorkspaceThreadsState {
 
   renameConversation: (
     sessionId: string,
-    input: { workspaceId: string; threadId?: string; deviceId: string; engineId: string; title: string },
+    input: {
+      workspaceId: string;
+      threadId?: string;
+      deviceId: string;
+      engineId: string;
+      title: string;
+    },
   ) => Promise<void>;
   archiveConversation: (
     sessionId: string,
-    input: { workspaceId: string; threadId?: string; deviceId: string; engineId: string; title: string },
+    input: {
+      workspaceId: string;
+      threadId?: string;
+      deviceId: string;
+      engineId: string;
+      title: string;
+    },
   ) => Promise<void>;
   deleteConversation: (sessionId: string, threadId?: string) => Promise<void>;
 }
@@ -179,7 +191,11 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
     const list = get().threadsByWorkspace[workspaceId] ?? [];
     const target = list.find((t) => t.id === threadId);
     if (!target) throw new Error("Thread not found.");
-    if (list.some((t) => t.id !== threadId && !t.archivedAt && t.name.toLowerCase() === trimmed.toLowerCase())) {
+    if (
+      list.some(
+        (t) => t.id !== threadId && !t.archivedAt && t.name.toLowerCase() === trimmed.toLowerCase(),
+      )
+    ) {
       throw new Error(`A thread named "${trimmed}" already exists in this workspace.`);
     }
     const saved = await upsertWorkspaceThread(workspaceId, {
@@ -216,11 +232,13 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
       expectedRevision: target.revision,
     });
     set((state) => {
-      const remaining = (state.threadsByWorkspace[workspaceId] ?? []).filter((t) => t.id !== threadId);
+      const remaining = (state.threadsByWorkspace[workspaceId] ?? []).filter(
+        (t) => t.id !== threadId,
+      );
       const nextActive =
         state.activeThreadByWorkspace[workspaceId] === threadId
           ? (remaining[0]?.id ?? "")
-          : state.activeThreadByWorkspace[workspaceId] ?? "";
+          : (state.activeThreadByWorkspace[workspaceId] ?? "");
       return {
         threadsByWorkspace: { ...state.threadsByWorkspace, [workspaceId]: remaining },
         activeThreadByWorkspace: nextActive
@@ -233,11 +251,13 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
   async deleteThread(workspaceId, threadId) {
     await deleteWorkspaceThread(workspaceId, threadId);
     set((state) => {
-      const remaining = (state.threadsByWorkspace[workspaceId] ?? []).filter((t) => t.id !== threadId);
+      const remaining = (state.threadsByWorkspace[workspaceId] ?? []).filter(
+        (t) => t.id !== threadId,
+      );
       const nextActive =
         state.activeThreadByWorkspace[workspaceId] === threadId
           ? (remaining[0]?.id ?? "")
-          : state.activeThreadByWorkspace[workspaceId] ?? "";
+          : (state.activeThreadByWorkspace[workspaceId] ?? "");
       const nextTabs = { ...state.openTabsByThread };
       delete nextTabs[threadId];
       return {

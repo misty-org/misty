@@ -148,9 +148,7 @@ export function AgentWorkspaceFrame({
               </div>
             </div>
           </FramedPage>
-          {tools ? (
-            <ChatDialogs agent={agent} />
-          ) : null}
+          {tools ? <ChatDialogs agent={agent} /> : null}
         </div>
       </ChatId.Provider>
     </ChatMessages.Provider>

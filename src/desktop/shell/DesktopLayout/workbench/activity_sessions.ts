@@ -63,7 +63,10 @@ export function buildActivityGroups<
   const botSessionIds = new Set(bots.map((b) => b.sessionId));
 
   // Index live card agent sessions by runtime ID so registry rows can merge live PTY status.
-  const liveCardById = new Map<string, { workspaceId: string; name: string; session: ResourceSession }>();
+  const liveCardById = new Map<
+    string,
+    { workspaceId: string; name: string; session: ResourceSession }
+  >();
   for (const entry of catalog.items) {
     if (entry.archived) continue;
     for (const session of cards.get(entry.id)?.sessions ?? []) {
@@ -124,7 +127,9 @@ export function buildActivityGroups<
     const matchedCard =
       liveCardById.get(runtimeId) ??
       reg.bindings
-        .map((b) => (b.ptyId ? liveCardById.get(b.ptyId) : undefined) ?? liveCardById.get(b.bindingId))
+        .map(
+          (b) => (b.ptyId ? liveCardById.get(b.ptyId) : undefined) ?? liveCardById.get(b.bindingId),
+        )
         .find(Boolean);
 
     // Drop stale registry sessions whose workspace is unavailable or deleted on this computer.

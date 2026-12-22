@@ -50,7 +50,8 @@ afterEach(() => {
 it("reviews sanitized text without opening it anywhere", () => {
   expect(open("misty://new?prompt=read%E2%80%8B%20this&repo=team/repo&provider=codex")).toBeNull();
   render(view());
-  expect(screen.getByRole("textbox", { name: "Draft" })).toHaveProperty("value",
+  expect(screen.getByRole("textbox", { name: "Draft" })).toHaveProperty(
+    "value",
     "read this\n\nhttps://github.com/team/repo",
   );
   expect(screen.getByText(/Removed 1 hidden/)).toBeTruthy();
@@ -71,9 +72,7 @@ it("requires a chosen workspace and opens the edited text", async () => {
   fireEvent.click(await screen.findByRole("option", { name: "Website" }));
   expect(env.open).not.toHaveBeenCalled();
   fireEvent.click(submit);
-  await waitFor(() =>
-    expect(env.open).toHaveBeenCalledExactlyOnceWith("w2", "edited prompt"),
-  );
+  await waitFor(() => expect(env.open).toHaveBeenCalledExactlyOnceWith("w2", "edited prompt"));
   expect(usePromptReview.getState().pending).toBeUndefined();
 });
 it.each(["account", "space", "profile", "session"] as const)(

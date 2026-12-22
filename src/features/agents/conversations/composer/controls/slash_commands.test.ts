@@ -9,13 +9,23 @@ import type { EngineCatalog } from "@/features/agents/engines/engines_api";
 
 const sampleCatalog: EngineCatalog = {
   commands: [
-    { name: "compact", description: "Compact conversation context", source: "codex", insert: "/compact" },
+    {
+      name: "compact",
+      description: "Compact conversation context",
+      source: "codex",
+      insert: "/compact",
+    },
     { name: "clear", description: "Provider clear", source: "codex", insert: "/clear" },
     { name: "goal", description: "Run until goal is met", source: "codex", insert: "/goal" },
     { name: "review", description: "Review local changes", source: "codex", insert: "/review" },
   ],
   skills: [
-    { name: "frontend-design", description: "Build polished UI", source: "project", insert: "/frontend-design" },
+    {
+      name: "frontend-design",
+      description: "Build polished UI",
+      source: "project",
+      insert: "/frontend-design",
+    },
   ],
 };
 

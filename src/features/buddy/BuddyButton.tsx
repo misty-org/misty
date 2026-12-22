@@ -41,10 +41,7 @@ import {
   type BuddySnapshot,
   type WhisperServerStatus,
 } from "./buddy_controls";
-import {
-  BuddyOnboarding,
-  type BuddyOnboardingStep,
-} from "./BuddyOnboarding";
+import { BuddyOnboarding, type BuddyOnboardingStep } from "./BuddyOnboarding";
 import { WhisperSetupControls } from "./WhisperSetupControls";
 
 type Shown = Pick<
@@ -178,9 +175,7 @@ export function BuddyButton() {
     void buddyControls
       .setConfig(patch)
       .then(applyBuddy)
-      .catch((err) =>
-        setError(typeof err === "string" ? err : "Couldn't update Buddy settings."),
-      );
+      .catch((err) => setError(typeof err === "string" ? err : "Couldn't update Buddy settings."));
   };
 
   const openWizard = (step?: BuddyOnboardingStep) => {
@@ -417,7 +412,10 @@ export function BuddyButton() {
 
                     <div className="flex min-h-7 items-center justify-between gap-3">
                       <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                        <MousePointerClick aria-hidden className="size-4 shrink-0 text-cream-muted" />
+                        <MousePointerClick
+                          aria-hidden
+                          className="size-4 shrink-0 text-cream-muted"
+                        />
                         Accessibility
                       </span>
                       {permissions.accessibility ? (

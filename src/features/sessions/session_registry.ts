@@ -16,7 +16,10 @@ interface SessionRegistryState {
   hydrated: boolean;
   hydrate: (account: string) => Promise<void>;
   upsertSession: (
-    session: Omit<AgentSession, "bindings" | "ownerLeaseEpoch" | "archived" | "createdAt" | "lastActivityAt"> & {
+    session: Omit<
+      AgentSession,
+      "bindings" | "ownerLeaseEpoch" | "archived" | "createdAt" | "lastActivityAt"
+    > & {
       bindings?: RuntimeBinding[];
       ownerLeaseEpoch?: number;
       archived?: boolean;
@@ -25,7 +28,11 @@ interface SessionRegistryState {
     },
   ) => AgentSession;
   updateStatus: (sessionId: string, status: UnifiedSessionStatus, statusDetail?: string) => void;
-  switchSessionDevice: (sessionId: string, targetDeviceId: string, targetDeviceName?: string) => boolean;
+  switchSessionDevice: (
+    sessionId: string,
+    targetDeviceId: string,
+    targetDeviceName?: string,
+  ) => boolean;
   reconcileLiveTerminals: (
     workspaceId: string,
     workspaceName: string,
@@ -33,7 +40,10 @@ interface SessionRegistryState {
     liveTerminals: readonly RawLiveTerminalSession[],
   ) => void;
   archiveSession: (sessionId: string) => void;
-  listAgentSessions: (filter?: { workspaceId?: string; includeArchived?: boolean }) => AgentSession[];
+  listAgentSessions: (filter?: {
+    workspaceId?: string;
+    includeArchived?: boolean;
+  }) => AgentSession[];
   findByRuntimeId: (runtimeId: string) => AgentSession | undefined;
 }
 
@@ -138,12 +148,7 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     const persistence = sessionsPersistencePort.maybe();
     if (persistence && existing.account) {
       void persistence
-        .switchDevice(
-          existing.account,
-          sessionId,
-          targetDeviceId,
-          existing.ownerLeaseEpoch,
-        )
+        .switchDevice(existing.account, sessionId, targetDeviceId, existing.ownerLeaseEpoch)
         .catch(() => {});
     }
     return true;
@@ -183,7 +188,9 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
         updatedAt: Date.now(),
       };
 
-      const prevBindings = (existing?.bindings ?? []).filter((b) => b.bindingId !== binding.bindingId);
+      const prevBindings = (existing?.bindings ?? []).filter(
+        (b) => b.bindingId !== binding.bindingId,
+      );
       const next: AgentSession = {
         sessionId,
         account: existing?.account ?? account,
@@ -252,9 +259,7 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
         s.sessionId === runtimeId ||
         s.bindings.some(
           (b) =>
-            b.bindingId === runtimeId ||
-            b.ptyId === runtimeId ||
-            b.nativeSessionId === runtimeId,
+            b.bindingId === runtimeId || b.ptyId === runtimeId || b.nativeSessionId === runtimeId,
         ),
     );
   },

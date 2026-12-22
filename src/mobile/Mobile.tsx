@@ -381,7 +381,7 @@ installUiStorage();
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
-export const mobileStartup = (async () => {
+void (async () => {
   await Promise.race([
     loadServerChoice().catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, 600)),

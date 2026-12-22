@@ -13,7 +13,12 @@ import { engineIcon } from "./workspaces/WorkspaceEngineIcon";
 
 export interface ThreadActionCallbacks {
   onNewThread(workspaceId: string, workspaceName: string, isGit: boolean): void;
-  onRenameThread(workspaceId: string, workspaceName: string, isGit: boolean, thread: WorkspaceThread): void;
+  onRenameThread(
+    workspaceId: string,
+    workspaceName: string,
+    isGit: boolean,
+    thread: WorkspaceThread,
+  ): void;
   onConfirmDelete(input: {
     title: string;
     what: string;
@@ -125,14 +130,17 @@ export function buildWorkspaceThreadRows({
 
     for (const sess of threadSessions) {
       const runtimeTarget =
-        sess.bindings.find((b) => b.alive)?.ptyId ||
-        sess.bindings[0]?.ptyId ||
-        sess.sessionId;
+        sess.bindings.find((b) => b.alive)?.ptyId || sess.bindings[0]?.ptyId || sess.sessionId;
       rows.push({
         id: `conv:${workspaceId}:${thread.id}:${sess.sessionId}`,
         depth: 2,
         title: sess.agentName || sess.provider || "Conversation",
-        detail: sess.status === "needs_you" ? "needs you" : sess.status === "working" ? "working" : undefined,
+        detail:
+          sess.status === "needs_you"
+            ? "needs you"
+            : sess.status === "working"
+              ? "working"
+              : undefined,
         icon: engineIcon(sess.provider),
         statusDot:
           sess.status === "needs_you"
@@ -159,7 +167,10 @@ export function buildWorkspaceThreadRows({
               icon={Pencil}
               label="Rename conversation"
               onSelect={() => {
-                const next = window.prompt("Conversation title", sess.agentName || sess.provider || "");
+                const next = window.prompt(
+                  "Conversation title",
+                  sess.agentName || sess.provider || "",
+                );
                 if (!next || !next.trim()) return;
                 useSessionRegistry.getState().upsertSession({
                   ...sess,
@@ -174,7 +185,9 @@ export function buildWorkspaceThreadRows({
                     engineId: sess.provider || "claude",
                     title: next.trim(),
                   })
-                  .catch(() => notify({ tone: "error", message: "Could not sync renamed conversation." }));
+                  .catch(() =>
+                    notify({ tone: "error", message: "Could not sync renamed conversation." }),
+                  );
               }}
             />
             <MenuSeparator />

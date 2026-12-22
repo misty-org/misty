@@ -98,7 +98,8 @@ function OpenDashboard({ scope, close }: { scope: string; close(): void }) {
       if (route) revealDestination(route, openView);
       else
         notify({
-          message: "This session has no active workspace. Open a terminal in an agent’s side panel.",
+          message:
+            "This session has no active workspace. Open a terminal in an agent’s side panel.",
         });
     } catch {
       if (active.current) {

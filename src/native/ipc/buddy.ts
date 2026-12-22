@@ -2,11 +2,7 @@ import { invoke } from "@/native/invoke";
 
 export type BuddyPermissionKind = "accessibility" | "screenRecording" | "microphone";
 export type MicrophonePermissionState =
-  | "granted"
-  | "denied"
-  | "not_determined"
-  | "restricted"
-  | "unknown";
+  "granted" | "denied" | "not_determined" | "restricted" | "unknown";
 
 export interface BuddyPermissions {
   accessibility: boolean;
@@ -31,10 +27,8 @@ export const buddyPermissionsAPI = {
   permissions: () => invoke<BuddyPermissions>("buddy_permission_status"),
   openSettings: (kind: BuddyPermissionKind) =>
     invoke<void>("buddy_open_permission_settings", { kind }),
-  requestMicrophone: () =>
-    invoke<BuddyPermissions>("buddy_request_microphone_permission"),
-  verifyScreenRecording: () =>
-    invoke<ScreenRecordingCheck>("buddy_verify_screen_recording"),
+  requestMicrophone: () => invoke<BuddyPermissions>("buddy_request_microphone_permission"),
+  verifyScreenRecording: () => invoke<ScreenRecordingCheck>("buddy_verify_screen_recording"),
   resetPermission: (kind: "accessibility" | "screenRecording") =>
     invoke<void>("buddy_reset_permission", { kind }),
   revealApp: () => invoke<void>("buddy_reveal_app"),

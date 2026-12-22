@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{FileOpResult, PasteClipboardResult};
+use super::FileOpResult;
 
 pub(super) fn copy_destination_name(
     source: &Path,
@@ -314,22 +314,6 @@ fn result(path: PathBuf, is_dir: bool) -> FileOpResult {
     }
 }
 
-pub(super) fn duplicate(source: &Path) -> Result<FileOpResult, String> {
-    let meta = ::files::fs::symlink_metadata(source)
-        .map_err(|error| format!("Couldn't read {}: {error}", source.display()))?;
-    if meta.file_type().is_symlink() {
-        return Err(format!(
-            "{} is a link, which can't be copied.",
-            source.display()
-        ));
-    }
-    let parent = source
-        .parent()
-        .ok_or_else(|| format!("{} has no folder.", source.display()))?;
-    let destination = copy_item_into_dir(source, meta.is_dir(), parent, false)?;
-    Ok(result(destination, meta.is_dir()))
-}
-
 pub(super) fn paste(source: &Path, dir: &Path) -> Result<FileOpResult, String> {
     if !::files::fs::is_dir(dir) {
         return Err(format!("{} isn't a folder.", dir.display()));
@@ -344,50 +328,6 @@ pub(super) fn paste(source: &Path, dir: &Path) -> Result<FileOpResult, String> {
     }
     let destination = copy_item_into_dir(source, meta.is_dir(), dir, true)?;
     Ok(result(destination, meta.is_dir()))
-}
-
-pub(super) fn copy_clipboard_items_into(
-    sources: &[String],
-    target_dir: &Path,
-) -> PasteClipboardResult {
-    let mut created = Vec::new();
-    let mut failed = Vec::new();
-    let mut grant = |path: &Path| ::files::allow_picked_file(path, ::files::Access::Read);
-    for raw in sources {
-        let original = Path::new(raw);
-        grant(original);
-        let meta = match ::files::fs::symlink_metadata(original) {
-            Ok(meta) => meta,
-            Err(error) => {
-                failed.push(format!("Couldn't read {}: {error}", original.display()));
-                continue;
-            }
-        };
-        if meta.file_type().is_symlink() {
-            failed.push(format!(
-                "{} is a link, which can't be copied.",
-                original.display()
-            ));
-            continue;
-        }
-        let is_dir = meta.is_dir();
-        let copied = copy_item_into_dir_with(
-            original,
-            is_dir,
-            target_dir,
-            true,
-            &mut grant,
-            &mut |from, to| {
-                ::files::fs::copy(from, to)
-                    .map_err(|error| format!("Couldn't copy {}: {error}", from.display()))
-            },
-        );
-        match copied {
-            Ok(destination) => created.push(result(destination, is_dir)),
-            Err(error) => failed.push(error),
-        }
-    }
-    PasteClipboardResult { created, failed }
 }
 
 #[cfg(test)]

@@ -132,9 +132,9 @@ export function BuddyOnboarding({
   const micState = permissions?.microphone ?? "unknown";
   const whisperReady = Boolean(
     whisperStatus &&
-      (whisperStatus.config.mode === "external"
-        ? whisperStatus.reachable
-        : whisperStatus.cliBinaryAvailable && whisperStatus.installedModels.length > 0),
+    (whisperStatus.config.mode === "external"
+      ? whisperStatus.reachable
+      : whisperStatus.cliBinaryAvailable && whisperStatus.installedModels.length > 0),
   );
 
   const runAction = async (work: () => Promise<void>, fallbackError: string) => {
@@ -200,7 +200,9 @@ export function BuddyOnboarding({
       const next = await buddyPermissionsAPI.requestMicrophone();
       onPermissionsChange(next);
       if (next.microphone !== "granted") {
-        setMessage("Enable Microphone for Misty in System Settings → Privacy & Security → Microphone.");
+        setMessage(
+          "Enable Microphone for Misty in System Settings → Privacy & Security → Microphone.",
+        );
       }
     }, "Couldn't request microphone access.");
 
@@ -372,12 +374,7 @@ export function BuddyOnboarding({
                     >
                       Verify capture
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={busy}
-                      onClick={handleRelaunch}
-                    >
+                    <Button size="sm" variant="primary" disabled={busy} onClick={handleRelaunch}>
                       Restart Misty
                     </Button>
                   </div>

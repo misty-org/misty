@@ -173,9 +173,7 @@ it("accepts only a reviewed reply and hands off a manually edited private questi
   await prepare();
   fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "My question" } });
   await click("Open draft");
-  await waitFor(() =>
-    expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", "My question"),
-  );
+  await waitFor(() => expect(api.open).toHaveBeenCalledExactlyOnceWith("w1", "My question"));
   expect(api.pullRequestDiff).toHaveBeenCalledTimes(2);
 });
 it.each(["viewer", "base", "patch", "profile", "space", "generation"])(

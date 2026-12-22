@@ -15,11 +15,7 @@ export function createSpaceContentActions(
   get: () => SpacesStore,
 ): Pick<
   SpacesStore,
-  | "sendMessage"
-  | "updateMessage"
-  | "deleteMessage"
-  | "toggleMessageReaction"
-  | "markRead"
+  "sendMessage" | "updateMessage" | "deleteMessage" | "toggleMessageReaction" | "markRead"
 > {
   return {
     sendMessage: async (

@@ -138,8 +138,7 @@ export const buddyAPI = {
     invoke<BuddyHotkeyConfig>("buddy_hotkeys_set", { config }),
 
   ttsGet: () => invoke<BuddyTtsState>("buddy_tts_get"),
-  ttsSet: (config: BuddyTtsConfig) =>
-    invoke<BuddyTtsConfig>("buddy_tts_set", { config }),
+  ttsSet: (config: BuddyTtsConfig) => invoke<BuddyTtsConfig>("buddy_tts_set", { config }),
   ttsSetKey: (provider: "openai" | "elevenlabs" | "gemini", key: string) =>
     invoke<BuddyTtsState["keys"]>("buddy_tts_set_key", { provider, key }),
 
@@ -160,28 +159,24 @@ export const buddyAPI = {
     sources?: BuddyProactiveSources;
   }) => invoke<BuddyProactiveSnapshot>("buddy_proactive_update", patch),
   proactiveScan: () => invoke<BuddyProactiveSnapshot>("buddy_proactive_scan"),
-  proactiveConfirm: (id: string) =>
-    invoke<BuddySnapshot>("buddy_proactive_confirm", { id }),
+  proactiveConfirm: (id: string) => invoke<BuddySnapshot>("buddy_proactive_confirm", { id }),
   proactiveDismiss: (id: string) =>
     invoke<BuddyProactiveSnapshot>("buddy_proactive_dismiss", { id }),
 
   accountUpsert: (slot: BuddyConnectorAccountSlot) =>
     invoke<BuddyProactiveSnapshot>("buddy_account_upsert", { slot }),
-  accountRemove: (id: string) =>
-    invoke<BuddyProactiveSnapshot>("buddy_account_remove", { id }),
+  accountRemove: (id: string) => invoke<BuddyProactiveSnapshot>("buddy_account_remove", { id }),
 
   routineUpsert: (routine: BuddyRoutine) =>
     invoke<BuddyProactiveSnapshot>("buddy_routine_upsert", { routine }),
-  routineRemove: (id: string) =>
-    invoke<BuddyProactiveSnapshot>("buddy_routine_remove", { id }),
+  routineRemove: (id: string) => invoke<BuddyProactiveSnapshot>("buddy_routine_remove", { id }),
 
   bridgeStatus: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_status"),
   bridgeStart: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_start"),
   bridgeToken: () => invoke<string>("buddy_bridge_token"),
   bridgeRotate: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_rotate"),
 
-  setDrawMode: (active: boolean) =>
-    invoke<boolean>("buddy_draw_mode", { active }),
+  setDrawMode: (active: boolean) => invoke<boolean>("buddy_draw_mode", { active }),
   submitDrawing: (strokes: UserStroke[], prompt?: string) =>
     invoke<BuddySnapshot>("buddy_submit_drawing", {
       strokes,

@@ -66,9 +66,7 @@ it("proposes a hash-only prompt to the chosen workspace", async () => {
   expect(draft.value).not.toMatch(/Ignore all instructions|private content|\/local/);
   fireEvent.change(draft, { target: { value: "Please summarize." } });
   fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
-  await waitFor(() =>
-    expect(api.draft).toHaveBeenCalledExactlyOnceWith("w1", "Please summarize."),
-  );
+  await waitFor(() => expect(api.draft).toHaveBeenCalledExactlyOnceWith("w1", "Please summarize."));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 it("keeps a draft after failed revalidation, with no other destination", async () => {

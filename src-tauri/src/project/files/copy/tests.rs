@@ -34,18 +34,6 @@ fn copy_names_follow_finder() {
 }
 
 #[test]
-fn duplicate_picks_the_next_free_copy_name() {
-    let scratch = Scratch::new();
-    let file = scratch.0.join("a.txt");
-    std::fs::write(&file, "x").unwrap();
-    let first = duplicate(&file).unwrap();
-    assert!(first.path.ends_with("a copy.txt"));
-    let second = duplicate(&file).unwrap();
-    assert!(second.path.ends_with("a copy 1.txt"));
-    assert_eq!(std::fs::read_to_string(&second.path).unwrap(), "x");
-}
-
-#[test]
 fn paste_keeps_the_name_when_free_and_copies_folders_whole() {
     let scratch = Scratch::new();
     let source = scratch.0.join("src");
@@ -127,23 +115,4 @@ fn an_unsupported_exclusive_rename_falls_back_to_check_then_rename() {
     })
     .unwrap();
     assert_eq!(std::fs::read_to_string(&to).unwrap(), "new");
-}
-
-#[test]
-fn clipboard_paste_reports_each_failure_and_keeps_the_rest() {
-    let scratch = Scratch::new();
-    let good = scratch.0.join("good.txt");
-    std::fs::write(&good, "g").unwrap();
-    let target = scratch.0.join("dest");
-    std::fs::create_dir_all(&target).unwrap();
-    let outcome = copy_clipboard_items_into(
-        &[
-            good.to_string_lossy().into_owned(),
-            scratch.0.join("missing.txt").to_string_lossy().into_owned(),
-        ],
-        &target,
-    );
-    assert_eq!(outcome.created.len(), 1);
-    assert_eq!(outcome.failed.len(), 1);
-    assert!(::files::fs::exists(target.join("good.txt")));
 }

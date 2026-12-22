@@ -1,12 +1,11 @@
 // The file panel: a linked folder's tree one level at a time with its Git-ignore state, a file's
-// text (an image's bytes load by URL; see `file_protocol.rs`), the tree's new, rename, duplicate,
-// copy and paste, move to trash, and search.
+// text (an image's bytes load by URL; see `file_protocol.rs`), the tree's new file,
+// paste, move to trash, and search.
 //
 // Every path a window names passes `linked_path` first, and every read and write goes through the
 // file gate.
 
 pub mod blame;
-pub(crate) mod clipboard;
 #[cfg(test)]
 mod commands_tests;
 mod copy;
@@ -24,8 +23,6 @@ use std::path::Path;
 use tauri::Manager;
 
 use super::{linked_path, person_window};
-
-pub(crate) use clipboard::ClipboardFileSnapshot;
 
 pub(crate) const MAX_READ_BYTES: usize = 1024 * 1024;
 
@@ -61,13 +58,6 @@ pub struct FileContent {
 pub struct FileOpResult {
     pub path: String,
     pub is_dir: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PasteClipboardResult {
-    pub created: Vec<FileOpResult>,
-    pub failed: Vec<String>,
 }
 
 fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
@@ -396,22 +386,6 @@ pub async fn project_write_file<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-pub async fn project_create_dir<R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    webview: tauri::Webview<R>,
-    account: String,
-    path: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let dir = linked_path(&app, &account, &path).await?;
-    blocking(move || {
-        ::files::fs::create_dir_all(&dir)
-            .map_err(|error| format!("Couldn't make {}: {error}", dir.display()))
-    })
-    .await
-}
-
-#[tauri::command]
 pub async fn project_create_file<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     webview: tauri::Webview<R>,
@@ -427,32 +401,6 @@ pub async fn project_create_file<R: tauri::Runtime>(
             .open(&file)
             .map(|_| ())
             .map_err(|error| format!("Couldn't make {}: {error}", file.display()))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn project_rename<R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    webview: tauri::Webview<R>,
-    account: String,
-    from: String,
-    to: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let source = linked_path(&app, &account, &from).await?;
-    let target = linked_path(&app, &account, &to).await?;
-    blocking(move || {
-        if ::files::fs::symlink_metadata(&target).is_ok() {
-            return Err(format!("{} already exists.", target.display()));
-        }
-        ::files::fs::rename(&source, &target).map_err(|error| {
-            format!(
-                "Couldn't rename {} to {}: {error}",
-                source.display(),
-                target.display()
-            )
-        })
     })
     .await
 }
@@ -493,18 +441,6 @@ pub async fn project_trash<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-pub async fn project_duplicate<R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    webview: tauri::Webview<R>,
-    account: String,
-    path: String,
-) -> Result<FileOpResult, String> {
-    person_window(&webview)?;
-    let source = linked_path(&app, &account, &path).await?;
-    blocking(move || copy::duplicate(&source)).await
-}
-
-#[tauri::command]
 pub async fn project_paste<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     webview: tauri::Webview<R>,
@@ -516,53 +452,4 @@ pub async fn project_paste<R: tauri::Runtime>(
     let source = linked_path(&app, &account, &source).await?;
     let dir = linked_path(&app, &account, &target_dir).await?;
     blocking(move || copy::paste(&source, &dir)).await
-}
-
-#[tauri::command]
-pub async fn project_paste_clipboard(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    target_dir: String,
-) -> Result<PasteClipboardResult, String> {
-    person_window(&webview)?;
-    let dir = linked_path(&app, &account, &target_dir).await?;
-    if !::files::fs::is_dir(&dir) {
-        return Err(format!("{} isn't a folder.", dir.display()));
-    }
-    let snapshot = clipboard::snapshot_on_main_thread(&app).await?;
-    blocking(move || Ok(copy::copy_clipboard_items_into(&snapshot.paths, &dir))).await
-}
-
-#[tauri::command]
-pub async fn project_clipboard_snapshot(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-) -> Result<ClipboardFileSnapshot, String> {
-    person_window(&webview)?;
-    clipboard::snapshot_on_main_thread(&app).await
-}
-
-#[tauri::command]
-pub async fn project_clipboard_change_count(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-) -> Result<Option<u64>, String> {
-    person_window(&webview)?;
-    clipboard::change_count_on_main_thread(&app).await
-}
-
-#[tauri::command]
-pub async fn project_clipboard_set_files(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    paths: Vec<String>,
-) -> Result<Option<u64>, String> {
-    person_window(&webview)?;
-    let mut allowed = Vec::new();
-    for path in paths {
-        allowed.push(linked_path(&app, &account, &path).await?);
-    }
-    clipboard::set_files_on_main_thread(&app, allowed).await
 }

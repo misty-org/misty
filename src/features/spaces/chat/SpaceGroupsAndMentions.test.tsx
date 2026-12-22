@@ -37,7 +37,10 @@ beforeEach(() => {
   api.roles.mockResolvedValue([]);
   useSpaceRolesStore.setState({ bySpace: {} });
   useSpacesStore.setState({
-    spaces: [{ id: "cedar", role: "owner" }, { id: "pine", role: "owner" }] as never,
+    spaces: [
+      { id: "cedar", role: "owner" },
+      { id: "pine", role: "owner" },
+    ] as never,
     referenceOnly: false,
     membersBySpace: {
       cedar: [

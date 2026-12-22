@@ -23,16 +23,6 @@ interface FileOpResult {
   isDir: boolean;
 }
 
-interface PasteClipboardResult {
-  created: FileOpResult[];
-  failed: string[];
-}
-
-export interface ClipboardFileSnapshot {
-  paths: string[];
-  changeCount: number | null;
-}
-
 export interface SearchHit {
   path: string;
   line: number;
@@ -57,25 +47,12 @@ export const filesAPI = {
     invoke<DirEntry[]>("project_list_dir", { account: account(), path, gitIgnoreRoot }),
   readFile: (path: string) =>
     invoke<FileContent>("project_read_file", { account: account(), path }),
-  readBytes: (path: string) =>
-    invoke<ArrayBuffer>("project_read_bytes", { account: account(), path }),
   writeFile: (path: string, content: string) =>
     invoke<void>("project_write_file", { account: account(), path, content }),
-  createDir: (path: string) => invoke<void>("project_create_dir", { account: account(), path }),
   createFile: (path: string) => invoke<void>("project_create_file", { account: account(), path }),
-  rename: (from: string, to: string) =>
-    invoke<void>("project_rename", { account: account(), from, to }),
   trash: (path: string) => invoke<void>("project_trash", { account: account(), path }),
-  duplicate: (path: string) =>
-    invoke<FileOpResult>("project_duplicate", { account: account(), path }),
   paste: (source: string, targetDir: string) =>
     invoke<FileOpResult>("project_paste", { account: account(), source, targetDir }),
-  pasteClipboard: (targetDir: string) =>
-    invoke<PasteClipboardResult>("project_paste_clipboard", { account: account(), targetDir }),
-  clipboardSnapshot: () => invoke<ClipboardFileSnapshot>("project_clipboard_snapshot"),
-  clipboardChangeCount: () => invoke<number | null>("project_clipboard_change_count"),
-  clipboardSetFiles: (paths: string[]) =>
-    invoke<number | null>("project_clipboard_set_files", { account: account(), paths }),
   searchText: (path: string, query: string) =>
     invoke<SearchHit[]>("project_search_text", { account: account(), path, query }),
   fileIndex: (path: string) =>
@@ -83,6 +60,4 @@ export const filesAPI = {
   htmlPreview: (path: string) =>
     invoke<string>("project_html_preview_open", { account: account(), path }),
   reveal: (path: string) => invoke<void>("project_reveal", { account: account(), path }),
-  openInBrowser: (path: string) =>
-    invoke<void>("project_open_in_browser", { account: account(), path }),
 };
