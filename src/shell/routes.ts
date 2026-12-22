@@ -4,7 +4,6 @@ export const routes = {
   tasks: "/tasks",
   hub: "/hub",
   automations: "/automations",
-  plugins: "/plugins",
   skills: "/skills",
   mobile: "/mobile",
   chats: "/chats",

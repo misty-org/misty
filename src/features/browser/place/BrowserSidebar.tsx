@@ -15,7 +15,6 @@ import {
   useBrowserProfiles,
 } from "@/features/browser/settings/browser_profiles";
 import { CookieImportDialog } from "@/features/browser/settings/CookieImportDialog";
-import { useBrowserExtensionActions } from "@/shared/lib/plugin_browser_actions";
 import { editAddress, newTab, openFavorite, removeFavorite } from "./browser_actions";
 import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";
 import { NewBrowserProfileDialog, SwitchProfileDialog } from "./BrowserProfileDialogs";
@@ -38,7 +37,6 @@ import { ExtensionIcon } from "./ExtensionIcon";
 import { extensionAction, openExtension, useExtensions, useExtensionsLoaded } from "./extensions";
 import { ExtensionsDialog } from "./ExtensionsDialog";
 import { GroupEditor } from "./GroupEditor";
-import { PluginActions } from "./PluginActions";
 import { BookmarksDialog, HistoryDialog } from "./SavedPagesDialog";
 import { SiteInfo } from "./SiteInfo";
 import { SiteMark } from "./SiteMark";
@@ -71,10 +69,9 @@ export function BrowserSidebar() {
     name: string;
   } | null>(null);
   const extensions = useExtensions((state) => state.items);
-  const pluginActions = useBrowserExtensionActions();
   useExtensionsLoaded();
-  const pinnedExtensions = extensions.filter((item) =>
-    item.pinned && ["Open", "Options"].includes(extensionAction(item)),
+  const pinnedExtensions = extensions.filter(
+    (item) => item.pinned && ["Open", "Options"].includes(extensionAction(item)),
   );
   const tab = tabs.find((item) => item.id === active);
   const activeProfile =
@@ -100,7 +97,7 @@ export function BrowserSidebar() {
     <BrowserSidebarFrame
       data-browser-shortcuts="sidebar"
       foot={
-        pinnedExtensions.length > 0 || pluginActions.length > 0 ? (
+        pinnedExtensions.length > 0 ? (
           <>
             {pinnedExtensions.map((item) => (
               <IconButton
@@ -114,7 +111,6 @@ export function BrowserSidebar() {
                 <ExtensionIcon extension={item} />
               </IconButton>
             ))}
-            <PluginActions />
           </>
         ) : undefined
       }

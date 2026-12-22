@@ -13,7 +13,7 @@ export function knownWorkspaceView(view: WorkspaceView | null | undefined): Work
   if (typeof view.id !== "string" || typeof view.route !== "string") return null;
   if (view.surfaceId === "space") return /^\/spaces(?:\/|$)/.test(view.route) ? view : null;
   if (view.surfaceId === "work")
-    return /^\/(?:work|browser|workbench|terminal|tasks|agent-tasks|activity|plugins|skills|automations|hub|mobile|agent-threads)(?:[/?#]|$)/.test(
+    return /^\/(?:work|browser|workbench|terminal|tasks|agent-tasks|activity|skills|automations|hub|mobile|agent-threads)(?:[/?#]|$)/.test(
       view.route,
     )
       ? view

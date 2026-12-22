@@ -40,14 +40,6 @@ const handlers = new Map<string, HandlerRegistration[]>();
 const claims = new Map<Element, (event: KeyboardEvent) => boolean>();
 const fallbacks = new Set<(event: KeyboardEvent) => boolean>();
 
-/** Contributed bindings run only for unclaimed workspace chords. */
-export function registerShortcutFallback(handler: (event: KeyboardEvent) => boolean) {
-  fallbacks.add(handler);
-  return () => {
-    fallbacks.delete(handler);
-  };
-}
-
 export function claimShortcuts(
   element: Element,
   claim: (event: KeyboardEvent) => boolean,

@@ -2,15 +2,7 @@ import { chatOptions } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export const chatPanes = [
-  "changes",
-  "browser",
-  "files",
-  "terminal",
-  "simulator",
-  "tasks",
-  "plugins",
-] as const;
+export const chatPanes = ["changes", "browser", "files", "terminal", "simulator", "tasks"] as const;
 export type ChatPane = (typeof chatPanes)[number];
 export type ChatTool = ChatPane | "activity";
 

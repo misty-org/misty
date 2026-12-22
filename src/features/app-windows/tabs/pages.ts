@@ -15,7 +15,7 @@ export function pageOfRoute(route: string): MistyPage {
   const page = desktopPageFromRoute(path);
   if (page === "browser") return "browser";
   if (page === "agent-tasks" || /^\/spaces\/[^/]+\/tasks(?:\/|$)/.test(path)) return "tasks";
-  if (page === "hub" || page === "plugins" || page === "skills") return "hub";
+  if (page === "hub" || page === "skills") return "hub";
   const query = new URLSearchParams(rawQuery);
   if (query.get("work") === "1" || query.has("thread")) return "work";
   if (

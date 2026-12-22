@@ -41,12 +41,10 @@ export function HubSkillsView({
   scope,
   query,
   refreshToken,
-  initialSelectedId,
 }: {
   scope: string;
   query: string;
   refreshToken: number;
-  initialSelectedId?: string | null;
 }) {
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -60,7 +58,7 @@ export function HubSkillsView({
   const [folder, setFolder] = useState("");
   const [localRefresh, setLocalRefresh] = useState(0);
   const [engineFilter, setEngineFilter] = useState<string>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [reviewState, setReviewState] = useState<{
     id: string;
@@ -98,9 +96,6 @@ export function HubSkillsView({
         : undefined;
       setScan({ folder, skills, failure });
       setSelectedId((prev) => {
-        if (initialSelectedId && skills.some((s) => s.id === initialSelectedId)) {
-          return initialSelectedId;
-        }
         if (prev && skills.some((s) => s.id === prev)) return prev;
         return skills[0]?.id ?? null;
       });
@@ -108,7 +103,7 @@ export function HubSkillsView({
     return () => {
       current = false;
     };
-  }, [folder, refreshToken, localRefresh, initialSelectedId]);
+  }, [folder, refreshToken, localRefresh]);
 
   async function chooseFolder(create = false) {
     try {
@@ -125,10 +120,7 @@ export function HubSkillsView({
   const allSkills = scan?.skills ?? [];
   const q = query.trim().toLowerCase();
   const visible = allSkills.filter((skill) => {
-    if (
-      engineFilter !== "all" &&
-      !skill.providers.some((p) => p.id === engineFilter)
-    ) {
+    if (engineFilter !== "all" && !skill.providers.some((p) => p.id === engineFilter)) {
       return false;
     }
     if (!q) return true;
@@ -227,7 +219,8 @@ export function HubSkillsView({
         </pre>
       ) : null}
       <Text size="caption" tone="muted" wrap>
-        Discovered read-only from local provider CLI directories. Misty never modifies external CLI configs.
+        Discovered read-only from local provider CLI directories. Misty never modifies external CLI
+        configs.
       </Text>
     </HubInspector>
   ) : null;

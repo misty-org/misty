@@ -46,7 +46,6 @@ import {
   type PaneTab,
 } from "./side_panel_store";
 import { WorkspaceToolsContext } from "./workspace_tools";
-import { isToolkitExtraPane, useToolkitExtraHost } from "./toolkit_extra_panes";
 
 const ChangesPane = lazyTool(() => import("./panes/ChangesPane"));
 const BrowserPane = lazyTool(() => import("./panes/BrowserPane"));
@@ -67,13 +66,10 @@ const toolTab = (id: string) => {
 };
 
 function usePaneAvailable() {
-  const extraHost = useToolkitExtraHost((state) => state.host);
   const tools = useContext(WorkspaceToolsContext);
   return (pane: ChatPane) => {
     if (tools[pane]) return true;
-    if (pane === "simulator") return false;
-    if (!isToolkitExtraPane(pane)) return true;
-    return !!extraHost && (pane !== "plugins" || extraHost.hasPluginPanels);
+    return pane !== "simulator";
   };
 }
 
@@ -179,7 +175,6 @@ function OpenPane(props: {
   conversationId: string;
   agent: AgentProfile;
 }) {
-  const extraHost = useToolkitExtraHost((state) => state.host);
   const tool = useContext(WorkspaceToolsContext)[props.pane];
   const what = chatToolInfo[props.pane].name.toLowerCase();
   const body = (() => {
@@ -209,10 +204,6 @@ function OpenPane(props: {
         return <TasksPane key={props.tabId} conversationId={props.conversationId} />;
       case "simulator":
         return null;
-      case "plugins":
-        return extraHost
-          ? extraHost.render(props.pane, () => useSidePanel.getState().closeTab(props.tabId))
-          : null;
     }
   })();
   return (

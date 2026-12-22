@@ -1,4 +1,4 @@
-import { Plug, Smartphone, type LucideIcon } from "lucide-react";
+import { Smartphone, type LucideIcon } from "lucide-react";
 import { chatToolIcons } from "@misty/ui";
 import type { ChatPane, ChatTool } from "./side_panel_store";
 
@@ -10,7 +10,6 @@ export const chatToolInfo: Record<ChatTool, { name: string; icon: LucideIcon; co
   terminal: { name: "Terminal", icon: chatToolIcons.terminal, command: "chat.terminal" },
   simulator: { name: "Simulator", icon: Smartphone, command: "workspace.show_simulator" },
   tasks: { name: "Background tasks", icon: chatToolIcons.tasks, command: "chat.background_tasks" },
-  plugins: { name: "Plugin Panels", icon: Plug, command: "" },
 };
 
 export const paneOrder: ChatPane[] = [
@@ -20,5 +19,4 @@ export const paneOrder: ChatPane[] = [
   "terminal",
   "simulator",
   "tasks",
-  "plugins",
 ];

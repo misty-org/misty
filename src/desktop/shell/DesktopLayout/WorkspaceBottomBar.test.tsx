@@ -8,10 +8,6 @@ vi.mock("@/features/agents", () => ({
   updateDeviceState: async () => undefined,
 }));
 
-vi.mock("./PluginStatus", () => ({
-  PluginStatusStart: () => <span>Left plugin</span>,
-  PluginStatusEnd: () => <span>Right plugin</span>,
-}));
 vi.mock("./StatusUsage", () => ({ UsageVisibilityOptions: () => <span>Provider options</span> }));
 
 const opened = vi.hoisted(() => [] as unknown[]);
@@ -78,8 +74,6 @@ describe("the window's bottom bar", () => {
     for (const id of ["zoom"]) {
       expect(within(end).getByRole("button", { name: "Show " + id })).toBeTruthy();
     }
-    expect(screen.getByText("Left plugin").closest('[data-slot="status-usage"]')).toBeTruthy();
-    expect(screen.getByText("Right plugin")).toBeTruthy();
     expect(screen.getByText("Show usage").closest('[data-slot="status-usage"]')).toBeTruthy();
     expect(
       screen.getByText("Show attention").closest('[data-slot="status-attention"]'),
@@ -108,8 +102,6 @@ describe("the window's bottom bar", () => {
     for (const id of ["zoom"]) {
       expect(within(end).getByRole("button", { name: "Show " + id })).toBeTruthy();
     }
-    expect(screen.getByText("Left plugin").closest('[data-slot="status-usage"]')).toBeTruthy();
-    expect(screen.getByText("Right plugin")).toBeTruthy();
     expect(screen.getByText("Show usage").closest('[data-slot="status-usage"]')).toBeTruthy();
     expect(
       screen.getByText("Show attention").closest('[data-slot="status-attention"]'),

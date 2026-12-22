@@ -15,7 +15,6 @@
     "paths": {
       "@/*": ["./src/*"],
       "@canvas-engine/*": ["./packages/canvas/*"],
-      "@plugin-protocol/*": ["./packages/plugin-protocol/*"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
       "react-dom": ["./node_modules/@types/react-dom"],
@@ -97,21 +96,7 @@
     "jsx": "react-jsx"
   },
   "include": [
-    "src",
-    "packages/plugin-protocol/grammar/plugin-grammar.worker.ts",
-    "packages/plugin-protocol/plugins/workers/plugin-host-api.ts",
-    "packages/plugin-protocol/plugins/workers/plugin-host-api-releases.ts",
-    "packages/plugin-protocol/plugins/workers/plugin-host-protocol.ts",
-    "packages/plugin-protocol/plugins/workers/plugin-worker-orca-api.ts",
-    "packages/plugin-protocol/plugins/workers/plugin-worker-hooks.ts",
-    "packages/plugin-protocol/plugins/workers/plugin-hook-chain.ts",
-    "packages/plugin-protocol/plugins/frames/plugin-protocol.ts",
-    "packages/plugin-protocol/plugins/frames/plugin-frame-bridge.ts",
-    "packages/plugin-protocol/plugins/frames/plugin-panel-message-budget.ts",
-    "packages/plugin-protocol/plugins/frames/plugin-panel-call-admission.ts",
-    "packages/plugin-protocol/plugins/events/plugin-events.ts",
-    "packages/plugin-protocol/plugins/events/plugin-hook-payloads.ts",
-    "packages/plugin-protocol/plugins/catalog/plugin-kill-list.ts"
+    "src"
   ],
   "references": [],
   "compileOnSave": false

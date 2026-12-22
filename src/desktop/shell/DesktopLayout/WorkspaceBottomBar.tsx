@@ -2,7 +2,6 @@ import { useEffect, useContext } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { WorkspaceView } from "@/features/app-windows";
 import { AgentDashboardHost } from "./AgentDashboardHost";
-import { PluginStatusStart, PluginStatusEnd } from "./PluginStatus";
 import { ProxyStatus } from "./ServerStatusItems";
 import { UsageVisibilityOptions } from "./StatusUsage";
 import { RotateCcw } from "lucide-react";
@@ -129,25 +128,11 @@ export function WorkspaceBottomBar(props: {
           aria-label="Window bar"
           style={{ gridColumn: props.gridColumn, gridRow: 4 }}
           menu={menu}
-          usage={
-            eligible("usage") &&
-            visible("usage") && (
-              <>
-                <PluginStatusStart />
-                {items.usage.node}
-              </>
-            )
-          }
+          usage={eligible("usage") && visible("usage") && items.usage.node}
           attention={eligible("attention") && visible("attention") && items.attention.node}
-          start={
-            <>
-              {eligible("usage") && !visible("usage") && <PluginStatusStart />}
-              {bar("start")}
-            </>
-          }
+          start={<>{bar("start")}</>}
           end={
             <>
-              {eligible("usage") && <PluginStatusEnd />}
               <ProxyStatus />
               {bar("end")}
             </>

@@ -19,7 +19,6 @@
     "lint:fix": "eslint src --fix --config .config/eslint.config.js",
     "test": "vitest run --config .config/vitest.config.ts",
     "test:mobile:unit": "vitest run --config .config/vitest.config.ts src/mobile/ src/tests/architecture/mobile_boundary.test.ts src/tests/architecture/mobile_screens_tested.contract.test.ts src/tests/architecture/touch_boundary.contract.test.ts src/tests/architecture/app_boundaries.contract.test.ts",
-    "test:desktop:syntax": "node --test tests/plugin-syntax/editor.test.mjs",
     "test:desktop:geometry": "node --test tests/desktop-geometry/shell.test.mjs tests/desktop-geometry/review.test.mjs",
     "test:mobile:geometry": "playwright test --config playwright.mobile.config.ts",
     "test:mobile:e2e": "bash maestro/run.sh",

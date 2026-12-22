@@ -5,7 +5,6 @@ import {
   MessagesSquare,
   PanelsTopLeft,
   Bot,
-  Puzzle,
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
@@ -31,7 +30,6 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   if (page === "browser") return <Glyph icon={Globe} />;
   if (page === "skills") return <Glyph icon={BookOpen} />;
   if (page === "agent-tasks") return <Glyph icon={ListChecks} />;
-  if (page === "plugins") return <Glyph icon={Puzzle} />;
   if (page === "hub") return <Glyph icon={Waypoints} />;
   if (view.surfaceId === "chats") return <Glyph icon={MessagesSquare} />;
   if (view.surfaceId === "agents") return <Glyph icon={spaceIcons.agents} />;

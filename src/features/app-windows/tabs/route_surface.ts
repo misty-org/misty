@@ -105,8 +105,7 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-export type DesktopPage =
-  "workbench" | "plugins" | "skills" | "agent-tasks" | "hub" | "browser" | "mobile";
+export type DesktopPage = "workbench" | "skills" | "agent-tasks" | "hub" | "browser" | "mobile";
 const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/work": "workbench",
   "/workbench": "workbench",
@@ -118,7 +117,6 @@ const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/hub": "hub",
   "/activity": "workbench",
   "/automations": "workbench",
-  "/plugins": "plugins",
   "/skills": "skills",
   "/mobile": "mobile",
 };
@@ -127,9 +125,7 @@ export function desktopPageFromRoute(route: string): DesktopPage | null {
   const path = route.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";
   if (TOP_LEVEL_DESKTOP_PAGES[path]) return TOP_LEVEL_DESKTOP_PAGES[path];
   const match =
-    /^\/spaces\/[^/]+\/(terminal|workbench|activity|plugins|skills|agent-tasks|hub|mobile)$/.exec(
-      path,
-    );
+    /^\/spaces\/[^/]+\/(terminal|workbench|activity|skills|agent-tasks|hub|mobile)$/.exec(path);
   if (!match) return null;
   const page = match[1]!;
   return page === "terminal" || page === "activity" ? "workbench" : (page as DesktopPage);
@@ -140,7 +136,6 @@ type SpaceWorkspaceTool =
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   workbench: "Work",
-  plugins: "Plugins",
   skills: "Skills",
   "agent-tasks": "Tasks",
   mobile: "Mobile",
@@ -180,7 +175,6 @@ function request(
 function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
   if (section === "terminal" || section === "activity") return "workbench";
   if (
-    section === "plugins" ||
     section === "skills" ||
     section === "agent-tasks" ||
     section === "workbench" ||

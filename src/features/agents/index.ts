@@ -36,7 +36,6 @@ export {
   useEngineModels,
 } from "./conversations/composer/controls/ComposerControls";
 export { DraftDictation } from "./conversations/composer/DraftDictation";
-export { setToolkitExtraHost } from "./context-panel/toolkit_extra_panes";
 export { readDeviceState, updateDeviceState } from "./context-panel/folders/device_state";
 export { runOnEngine } from "./engines/engine_run";
 export { MistyComposer } from "./conversations/composer/MistyComposer";

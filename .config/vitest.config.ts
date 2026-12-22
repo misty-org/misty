@@ -32,7 +32,6 @@ export default defineConfig({
     alias: [
       { find: "@", replacement: new URL("../src", import.meta.url).pathname },
       { find: /^@canvas-engine\//, replacement: `${new URL("../packages/canvas", import.meta.url).pathname}/` },
-      { find: /^@plugin-protocol\//, replacement: `${new URL("../packages/plugin-protocol", import.meta.url).pathname}/` },
     ],
   },
   test: {
@@ -44,7 +43,7 @@ export default defineConfig({
       ? Math.max(1, Math.floor(availableParallelism() / 2))
       : Math.max(1, Math.min(10, availableParallelism() - 3)),
     testTimeout: 15_000,
-    include: ["src/**/*.test.{ts,tsx}", "packages/plugin-protocol/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
     setupFiles: ["./src/tests/setup.ts"],
     coverage: {

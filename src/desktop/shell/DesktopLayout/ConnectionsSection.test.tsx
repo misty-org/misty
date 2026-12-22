@@ -86,14 +86,13 @@ afterEach(() => {
   useRemoteDevicesStore.getState().reset();
 });
 
-it("keeps Security → Sessions, and exposes scoped access plus MCP in Access", () => {
+it("keeps Security → Sessions, and exposes scoped access in Access", () => {
   expect(settingsPage("sessions")?.area).toBe("security");
   expect(settingsAreaEntry("connections")?.id).toBe("connections");
   expect(settingsAreaEntry("access")?.id).toBe("access");
   expect(searchSettings("terminal readiness").some((r) => r.page === "connections")).toBe(true);
-  render(<AccessSection>Agent grants</AccessSection>);
+  render(<AccessSection />);
   expect(screen.getByText("Filter sessions")).toBeTruthy();
-  expect(screen.getByText("Agent grants")).toBeTruthy();
   expect(screen.getByText("Control log")).toBeTruthy();
   expect(test.inventory).not.toHaveBeenCalled();
 });

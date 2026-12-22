@@ -19,9 +19,7 @@ import { errorText } from "@/features/agents/context-panel/project_api";
 import type { FileContent } from "@/features/agents/context-panel/files/files_api";
 import { fileName, useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
-import { usePluginSyntax } from "@/shared/lib/editor_syntax";
 import { useEditorReveal } from "./editor_reveal";
-import { editorSyntax } from "./plugin_syntax";
 import { editorBinding, useEditorScope, privateEditorKey, privateOrHandled } from "./editor_scope";
 import { useEditorWordWrap } from "./editor_settings";
 import { FilePreviewPane } from "./FilePreviewPane";
@@ -131,14 +129,6 @@ export function FileEditor({
   const editorRef = useRef<EditorView | null>(null);
 
   const name = fileName(path);
-  const syntax = usePluginSyntax(privateBuffer ? "" : name);
-  const pluginLanguage = useMemo(
-    () =>
-      !privateBuffer && syntax && !LanguageDescription.matchFilename(languages, name)
-        ? editorSyntax(syntax)
-        : [],
-    [name, syntax, privateBuffer],
-  );
   const isMarkdown = isMarkdownFile(name);
   const isHtml = isHtmlFile(name);
   // Workspace HTML always uses the current local buffer, never chat file transport.
@@ -313,12 +303,11 @@ export function FileEditor({
       LINE_SELECTION,
       saveKeymap,
       ...languageExtension,
-      pluginLanguage,
       links ?? [],
       ...searchExtensions,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
     ],
-    [languageExtension, pluginLanguage, links, wordWrap, searchExtensions, saveKeymap],
+    [languageExtension, links, wordWrap, searchExtensions, saveKeymap],
   );
 
   const scoped = !!workspace;

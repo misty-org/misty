@@ -62,7 +62,6 @@ export function dedicatedMode(route: string): ShellMode | null {
   const page = desktopPageFromRoute(route);
   if (
     page === "workbench" ||
-    page === "plugins" ||
     page === "skills" ||
     page === "agent-tasks" ||
     page === "hub" ||

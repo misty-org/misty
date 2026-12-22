@@ -1,14 +1,8 @@
 import { useEffect } from "react";
 import { Blocks, Globe, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
-import { PluginRuntime, pluginScope } from "@/features/plugins";
-import { useSpaceWindowStore, type WorkspaceView } from "@/features/app-windows";
-import {
-  spaceArtifactsPath,
-  spaceChatPath,
-  useSpacesStore,
-  useWindowSpace,
-} from "@/features/spaces";
+import { type WorkspaceView } from "@/features/app-windows";
+import { spaceArtifactsPath, spaceChatPath, useSpacesStore } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
@@ -63,8 +57,6 @@ export function FeatureRail({
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const workbench = mode === "workbench";
   const floating = workbench && !collapsed;
-  const space = useWindowSpace();
-  const id = useSpaceWindowStore((s) => s.identity.spaceId);
   const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const pageContext = usePageSpaceContext();
   const unread = useShellUnread();
@@ -78,14 +70,7 @@ export function FeatureRail({
     return () => window.removeEventListener(openProjectsEvent, openTasks);
   }, [tasksPath, onOpen]);
 
-  const chatsSpaceId = pageContext.chatsSpaceId ?? defaultSpaceId;
   const librarySpaceId = pageContext.librarySpaceId ?? defaultSpaceId;
-  const chats =
-    pageContext.chatsView === "dms"
-      ? "/chats"
-      : chatsSpaceId
-        ? spaceChatPath(chatsSpaceId)
-        : "/chats";
   const library = librarySpaceId ? spaceArtifactsPath(librarySpaceId) : "/library";
 
   const items: AppRailItem[] = [
@@ -136,9 +121,6 @@ export function FeatureRail({
 
   return (
     <>
-      {account && (!id || space?.id === id) && (
-        <PluginRuntime scope={pluginScope(account, profile, id)} workspace={!!id} />
-      )}
       <AppRail
         side={side}
         autoHide={floating && autoHide.enabled}

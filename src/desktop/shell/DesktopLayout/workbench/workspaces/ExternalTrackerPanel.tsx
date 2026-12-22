@@ -10,7 +10,6 @@ import {
 import { digest } from "./workspace_recovery";
 import { linkedTrackerWorkspace } from "./catalog";
 import { invoke } from "@/native/invoke";
-import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
 import { addJiraSite, validateRequiredJiraFields } from "./jira_helpers";
 import { JiraSitesBar } from "./JiraSitesBar";
 import { openExternalLink } from "@/shared/platform/open_external_link";
@@ -291,14 +290,6 @@ function ScopedTracker({
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {connection && !connection.connected && (
-        <OAuthBrokerConnect
-          provider={provider}
-          compact
-          deferLoad
-          onConnected={() => void refresh()}
-        />
-      )}
       {provider === "jira" && <JiraSitesBar scope={scope} connectedSite={connection?.siteUrl} />}
       <ExternalTracker
         editor={editorActions()}

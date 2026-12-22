@@ -51,7 +51,6 @@ import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
 import { disposeWorkspaceTab, workspaceTabsById } from "./workspace_view_lifecycle";
 import { AppWorkspaceShell, PaneFrame } from "@misty/ui";
 import { ContentBackdropLayer } from "./ContentBackdropLayer";
-import { useDesktopToolkitHost } from "./WorkspaceRightSidebarPanels";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { RailAccount } from "./SidebarAccountBar";
 import { CallAudioControls } from "@/features/voice";
@@ -228,7 +227,6 @@ export function WorkspaceCanvas(props: {
   const side = props.tabPosition ?? "left";
   const contentColumn = side === "right" ? 1 : 2;
   const sidebarColumn = side === "right" ? 2 : 1;
-  useDesktopToolkitHost();
   const hasContentBackdrop = useContentBackdrop((state) => Boolean(state.url && state.opacity > 0));
   const activeContextSpaceId =
     navigation.section === "library"

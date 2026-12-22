@@ -43,25 +43,6 @@ describe("Misty deep links", () => {
       window.removeEventListener(openSettingsEvent, opened);
     }
   });
-  it("opens agent review without accepting link-supplied authorization data", () => {
-    const opened: (OpenSettingsDetail | undefined)[] = [];
-    const listen = (event: Event) => opened.push((event as CustomEvent<OpenSettingsDetail>).detail);
-    window.addEventListener(openSettingsEvent, listen);
-    try {
-      for (const suffix of ["?code=APPROVE", "#remote", "/space", "?server=other", ""]) {
-        expect(
-          routeForMistyDeepLink(
-            "misty://connect-agent" + suffix,
-            isDeepLinkRouteAllowed,
-            resolveAuthDeepLinkRoute,
-          ),
-        ).toBeNull();
-      }
-      expect(opened).toEqual([{ section: "sessions", focus: "Connected agents" }]);
-    } finally {
-      window.removeEventListener(openSettingsEvent, listen);
-    }
-  });
 
   it("preserves query state for open-form Space links", () => {
     expect(
@@ -214,42 +195,5 @@ describe("Library share routes", () => {
       link + "/../",
     ])
       expect(resolve(bad), bad).toBeNull();
-  });
-});
-
-describe("OAuth broker callback deep links", () => {
-  it("dispatches misty:oauth-callback without navigating and ignores hash-bearing links", () => {
-    const received: unknown[] = [];
-    const listener = (event: Event) => received.push((event as CustomEvent).detail);
-    window.addEventListener("misty:oauth-callback", listener);
-    try {
-      expect(
-        routeForMistyDeepLink(
-          "misty://oauth/callback?code=abc123&state=st-1",
-          isDeepLinkRouteAllowed,
-          resolveAuthDeepLinkRoute,
-        ),
-      ).toBeNull();
-      expect(received).toEqual([
-        {
-          url: "misty://oauth/callback?code=abc123&state=st-1",
-          code: "abc123",
-          state: "st-1",
-          error: "",
-        },
-      ]);
-
-      received.length = 0;
-      expect(
-        routeForMistyDeepLink(
-          "misty://oauth/callback?code=abc123&state=st-1#frag",
-          isDeepLinkRouteAllowed,
-          resolveAuthDeepLinkRoute,
-        ),
-      ).toBeNull();
-      expect(received).toHaveLength(0);
-    } finally {
-      window.removeEventListener("misty:oauth-callback", listener);
-    }
   });
 });

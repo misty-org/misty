@@ -23,7 +23,6 @@ export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
     terminal: useShortcutLabel(chatToolInfo.terminal.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
     simulator: useShortcutLabel(chatToolInfo.simulator.command),
-    plugins: "",
   };
 }
 

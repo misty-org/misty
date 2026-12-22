@@ -5,7 +5,6 @@ import {
   AccountSection,
   ComputersSection,
   SessionsSection,
-  ConnectedAgentsSection,
   PasswordSection,
   ServerSection,
   TwoFactorSection,
@@ -31,7 +30,7 @@ import {
   MenuBarSection,
   WindowSection,
 } from "@/features/app-windows";
-import { SourceControlSection, useSpacesStore } from "@/features/spaces";
+import { SourceControlSection } from "@/features/spaces";
 import { DeviceHubSection } from "@/features/devices/hub";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
 import { ComputerUseSection } from "@/features/computer-use";
@@ -97,12 +96,6 @@ function PermissionRows() {
   );
 }
 
-function AgentConnectionRows() {
-  const spaces = useSpacesStore((state) => state.spaces);
-  const available = useSpacesStore((state) => state.snapshotReady && !state.referenceOnly);
-  return <ConnectedAgentsSection spaces={available ? spaces : []} />;
-}
-
 export const settingsSections = {
   account: AccountSection,
   status: StatusSection,
@@ -127,11 +120,7 @@ export const settingsSections = {
   maintenance: MaintenanceSection,
   projects: ProjectsSection,
   connections: ConnectionsSection,
-  access: () => (
-    <AccessSection>
-      <AgentConnectionRows />
-    </AccessSection>
-  ),
+  access: AccessSection,
   diagnostics: DiagnosticsSection,
   notifications: NotificationsSection,
   appearance: AppearanceSection,

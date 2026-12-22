@@ -1,6 +1,6 @@
 // T3 ConnectionsSettings (3230a8a3, MIT © 2026 T3 Tools Inc.) separates
 // computers we reach from the controls for who can reach this computer.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button, Text } from "@misty/ui";
 import {
@@ -23,8 +23,6 @@ import {
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { readAPISessionGeneration } from "@/api/client/session";
 import { navigationKey, useNavigationOwner } from "./shell_modes";
-import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
-import { FORGE_OAUTH_PROVIDERS } from "@/features/plugins/oauth_broker_client";
 import { HostPickerDialog } from "./workbench/HostPicker";
 
 function ComputerList({ scope }: { scope?: string }) {
@@ -113,10 +111,7 @@ export function ConnectionsSection(_props: SettingsContentProps) {
             </Button>
           </Row>
         )}
-        <Row
-          label="Manage access"
-          description="Review incoming control, device sessions and agent connections."
-        >
+        <Row label="Manage access" description="Review incoming control, and device sessions.">
           <Button variant="secondary" onClick={() => openSettings("access")}>
             View access
           </Button>
@@ -143,16 +138,6 @@ export function ConnectionsSection(_props: SettingsContentProps) {
           </Button>
         </Row>
       </Section>
-      <Section
-        title="Forges and issue trackers"
-        description="Sign in through the stateless OAuth broker. Tokens are stored only in your OS keyring."
-      >
-        <div className="flex flex-col gap-2">
-          {FORGE_OAUTH_PROVIDERS.map((provider) => (
-            <OAuthBrokerConnect key={provider} provider={provider} />
-          ))}
-        </div>
-      </Section>
       <HostPickerDialog
         open={hostsOpen}
         title="SSH remote hosts"
@@ -163,7 +148,7 @@ export function ConnectionsSection(_props: SettingsContentProps) {
   );
 }
 
-export function AccessSection({ children }: { children: ReactNode }) {
+export function AccessSection() {
   const account = useUserStore((state) => state.me?.id);
   if (!account) return <Row label="Sign in to manage access">{null}</Row>;
   return (
@@ -185,7 +170,6 @@ export function AccessSection({ children }: { children: ReactNode }) {
       >
         <SessionsSection filterByDevice />
       </Section>
-      <Section title="Agent access">{children}</Section>
     </>
   );
 }

@@ -66,13 +66,6 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     keywords: ["remove", "close account"],
   },
   {
-    key: "security.connected_agents",
-    label: "Connected agents",
-    page: "sessions",
-    focus: "Connected agents",
-    keywords: ["connect agent", "mcp", "access", "approve", "revoke"],
-  },
-  {
     key: "security.sessions",
     label: "Sessions",
     page: "sessions",
@@ -182,7 +175,7 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     label: "Remote access",
     page: "access",
     focus: "Remote access",
-    keywords: ["access", "control log", "connected agents", "MCP", "allow control"],
+    keywords: ["access", "control log", "allow control"],
   },
   {
     key: "projects.checkout",

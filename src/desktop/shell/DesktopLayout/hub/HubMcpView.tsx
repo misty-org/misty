@@ -21,8 +21,8 @@ import { useOnePasswordAccount } from "@/features/engine-config/onepassword_acco
 import {
   OFFICIAL_REMOTE_MCP_DIRECTORY,
   type RemoteMcpDirectoryEntry,
-} from "@/features/plugins/mcp_directory";
-import type { DirectAppConnection } from "@/features/plugins/use_unified_extensions";
+} from "@/features/engine-config/mcp/mcp_directory";
+import type { DirectConnection } from "@/features/agents/connected-apps/direct_api";
 import { isMobileApp } from "@/shared/platform/mobile";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { markForEngine, markForMcp } from "./brand_helpers";
@@ -47,21 +47,19 @@ export function HubMcpView({
   connectedApps,
   onConnectMcp,
   onDisconnectMcp,
-  initialSelectedId,
 }: {
   query: string;
   refreshToken: number;
-  connectedApps: readonly DirectAppConnection[];
+  connectedApps: readonly DirectConnection[];
   onConnectMcp: (entry: RemoteMcpDirectoryEntry) => Promise<void>;
   onDisconnectMcp: (id: string) => Promise<void>;
-  initialSelectedId?: string | null;
 }) {
   const native = hasTauriInternals();
   const { inventory, reload, setEnabled, pendingId } = useMcpInventory(null);
   const savedOnePasswordAccount = useOnePasswordAccount("default");
   const [secretOpen, setSecretOpen] = useState(false);
   const [category, setCategory] = useState<string>("All");
-  const [selectedKey, setSelectedKey] = useState<string>(initialSelectedId ?? "remote:linear");
+  const [selectedKey, setSelectedKey] = useState<string>("remote:linear");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -69,13 +67,6 @@ export function HubMcpView({
   useEffect(() => {
     if (refreshToken > 0) void reload();
   }, [refreshToken, reload]);
-
-  useEffect(() => {
-    if (initialSelectedId) {
-      setSelectedKey(initialSelectedId);
-      setMobileOpen(true);
-    }
-  }, [initialSelectedId]);
 
   const localEntries = (inventory?.engines ?? []).flatMap((engine) => engine.config.entries);
   const categories = [
@@ -124,7 +115,7 @@ export function HubMcpView({
     }
   };
 
-  const handleDisconnect = async (conn: DirectAppConnection) => {
+  const handleDisconnect = async (conn: DirectConnection) => {
     setBusyKey(selectedKey);
     setActionError(null);
     try {
@@ -184,7 +175,8 @@ export function HubMcpView({
         </Text>
       ) : null}
       <Text size="caption" tone="muted" wrap>
-        Official first-party HTTPS server connected through Misty's Rust host. Tokens stay strictly in your OS keyring.
+        Official first-party HTTPS server connected through Misty's Rust host. Tokens stay strictly
+        in your OS keyring.
       </Text>
     </HubInspector>
   ) : selectedLocal ? (
@@ -269,7 +261,9 @@ export function HubMcpView({
                     id={`local:${entry.id}`}
                     index={idx}
                     name={entry.name}
-                    summary={[engineLabel[entry.engine], shortTarget(entry)].filter(Boolean).join(" · ")}
+                    summary={[engineLabel[entry.engine], shortTarget(entry)]
+                      .filter(Boolean)
+                      .join(" · ")}
                     source={entry.transport ?? undefined}
                     mark={markForEngine(entry.engine)}
                     fallbackIcon="mcp"

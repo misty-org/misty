@@ -9,7 +9,6 @@ const workspaceRoutes = [
   "/tasks",
   "/automations",
   "/skills",
-  "/plugins",
   "/hub",
   "/chats",
   "/library",

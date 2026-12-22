@@ -7,14 +7,16 @@ import { ShellPage } from "./ShellPage";
 
 vi.mock("./workbench/workspaces/BotThreadView", () => ({ BotThreadView: () => null }));
 vi.mock("./workbench/workspaces/WorkspaceHome", () => ({ WorkspaceHome: () => null }));
-vi.mock("./workbench/bot_registry", () => ({ remoteBotRouteId: () => undefined, useRemoteBots: () => [] }));
+vi.mock("./workbench/bot_registry", () => ({
+  remoteBotRouteId: () => undefined,
+  useRemoteBots: () => [],
+}));
 vi.mock("@/features/sessions", () => ({ useBotsStore: () => undefined }));
 const owner = vi.hoisted(() => ({ space: "sample", create: true, shown: true, hints: true }));
 vi.mock("@/features/app-windows", () => ({
   useSpaceWindowStore: () => owner.space,
   useWorkspaceViewShown: () => owner.shown,
 }));
-vi.mock("@/features/plugins", () => ({}));
 const terminal = vi.hoisted(() => ({ desktop: false, scratch: vi.fn(), folder: vi.fn() }));
 vi.mock("@/features/agents", () => ({
   openScratchTerminal: terminal.scratch,

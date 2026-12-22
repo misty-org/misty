@@ -5,10 +5,9 @@ import { ShellTasksHost } from "./ShellTasksHost";
 import { BotThreadView } from "./workbench/workspaces/BotThreadView";
 import { remoteBotRouteId } from "./workbench/bot_registry";
 import { parseBotWorkspaceId, useBotsStore } from "@/features/sessions";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { EmptyState, Surface, WorkbenchLanding } from "@misty/ui";
-import { pluginScope } from "@/features/plugins";
 import {
   useSpaceWindowStore,
   useWorkspaceViewShown,
@@ -46,11 +45,9 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const id = useSpaceWindowStore((state) => state.identity.spaceId);
   const space = useWindowSpace();
   const shown = useWorkspaceViewShown();
-  const navigate = useNavigate();
   const globalPages = new Set<DesktopPage>([
     "workbench",
     "agent-tasks",
-    "plugins",
     "skills",
     "hub",
     "browser",
@@ -79,15 +76,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
     page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("handoff") : null;
   const handoffSpaceId =
     (page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("space") : null) || id;
-  useEffect(() => {
-    if (!account || !shown) return;
-    const onOpenPanel = (event: Event) => {
-      const panelKey = (event as CustomEvent<{ panelKey?: string }>).detail?.panelKey;
-      if (panelKey) navigate(globalPagePath("hub") + "?panel=" + encodeURIComponent(panelKey));
-    };
-    window.addEventListener("misty:open-plugin-panel", onOpenPanel);
-    return () => window.removeEventListener("misty:open-plugin-panel", onOpenPanel);
-  }, [account, shown, id, navigate]);
   useWorkspaceViewTitleSafe(
     tab.id,
     {
@@ -96,7 +84,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         : botId
           ? (unifiedBot?.name ?? "Bot")
           : (local?.name ?? "Work"),
-      plugins: "Plugins",
       skills: "Skills",
       "agent-tasks": "Tasks",
       hub: "Hub",
@@ -121,14 +108,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         </Suspense>
       ) : page === "mobile" ? (
         <MobileSettingsRedirect />
-      ) : page === "hub" || page === "plugins" || page === "skills" ? (
-        <HubPage
-          key={scope}
-          scope={scope}
-          pluginScopeId={pluginScope(account, profile, null)}
-          route={tab.route}
-          initialTab={page === "skills" ? "skills" : page === "plugins" ? "installed" : undefined}
-        />
+      ) : page === "hub" || page === "skills" ? (
+        <HubPage key={scope} scope={scope} route={page === "skills" ? "?tab=skills" : tab.route} />
       ) : page === "agent-tasks" ? (
         <ShellTasksHost
           key={scope}
@@ -157,14 +138,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   );
 }
 
-const keptPages = new Set<DesktopPage>([
-  "workbench",
-  "browser",
-  "agent-tasks",
-  "hub",
-  "plugins",
-  "skills",
-]);
+const keptPages = new Set<DesktopPage>(["workbench", "browser", "agent-tasks", "hub", "skills"]);
 
 function Workbench({ space, scope }: { space?: Space; scope: string }) {
   const navigate = useNavigate();

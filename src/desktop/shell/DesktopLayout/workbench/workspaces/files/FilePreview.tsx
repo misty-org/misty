@@ -19,7 +19,6 @@ import type { useWorkspaceTabs } from "./use_workspace_tabs";
 import { lazy, useLayoutEffect, useMemo } from "react";
 import { EmptyState, ErrorState, PaneLoading, type DatasetViews, ToolSuspense } from "@misty/ui";
 import { EmbeddedUniversalPreview } from "@/features/files";
-import { PluginCustomEditorView, usePluginCustomEditor } from "@/features/plugins";
 import {
   isHtmlFile,
   isMarkdownFile,
@@ -49,7 +48,6 @@ export function FilePreview({
   onRead(path: string): void;
 }) {
   const path = target.relative;
-  const customEditor = usePluginCustomEditor(path);
   const symbols = useMemo(() => workspaceSymbols(owner, path, onOpen), [owner, path, onOpen]);
   const disk = useWorkspaceDisk(owner, path, onRead);
   const { snapshot, retry, draft, external } = disk;
@@ -177,24 +175,6 @@ export function FilePreview({
                   if (disk.visible && current === draft) await saveFile(owner, path);
                 }
           }
-        />
-      ) : customEditor ? (
-        <PluginCustomEditorView
-          editor={customEditor}
-          filePath={path}
-          content={text}
-          readOnly={!!snapshot.file.truncated}
-          active={
-            customEditor.priority === "default" ? target.preview !== false : target.preview === true
-          }
-          source={source}
-          onChange={(next) => {
-            if (!snapshot.file.truncated) editFile(owner, path, original, next);
-          }}
-          onSave={async () => {
-            if (!external) await saveFile(owner, path);
-          }}
-          onToggleSource={(showSource) => onOpen({ relative: path, preview: !showSource })}
         />
       ) : (
         source
