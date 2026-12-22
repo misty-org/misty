@@ -8,5 +8,3 @@
 
 pub mod schema;
 
-use crate::properties::Lexical;
-use schema::{BrushProperty, Ink2016ExtendedBrushPropertyName, Ink2016InkEffectsType};

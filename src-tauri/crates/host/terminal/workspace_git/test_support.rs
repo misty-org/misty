@@ -47,37 +47,6 @@ pub(crate) fn create_repo_with_linked_worktree(name: &str) -> (PathBuf, PathBuf,
     (base, repo, checkout)
 }
 
-pub(crate) fn create_bare_repo_with_linked_worktree(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-    let base = temp_test_dir(name);
-    let seed = base.join("seed");
-    let bare = base.join(".bare");
-    let checkout = base.join("feature");
-    init_repo_with_commit(&seed);
-    run_git(
-        &base,
-        &[
-            "clone",
-            "--quiet",
-            "--bare",
-            seed.to_str().unwrap(),
-            bare.to_str().unwrap(),
-        ],
-    );
-    run_git(
-        &bare,
-        &[
-            "worktree",
-            "add",
-            "--quiet",
-            "-b",
-            "feature",
-            checkout.to_str().unwrap(),
-            "HEAD",
-        ],
-    );
-    (base, bare, checkout)
-}
-
 pub(super) fn write_fake_tracked_repo(root: &Path) {
     let head_oid = "1111111111111111111111111111111111111111";
     let upstream_oid = "2222222222222222222222222222222222222222";

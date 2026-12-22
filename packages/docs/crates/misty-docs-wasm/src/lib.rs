@@ -101,7 +101,7 @@ use misty_docs_model::v1::MediaId;
 use misty_docs_model::v1::SectionType;
 use misty_docs_model::v1::{
     AbstractNumbering, AbstractNumberingId, Alignment, AnchorHorizontal, AnchorVertical, BlockNode,
-    BookmarkId, BorderEdge, CellMargins, CellVerticalAlignment, Color, CommentId, Document,
+    BookmarkId, BorderEdge, CellMargins, CellVerticalAlignment, Color, Document,
     DrawingAnchor, Extent, ExternalTarget, FontName, FontRef, GroupTransform, HeightRule,
     HighlightColor, HorizontalAnchor, HorizontalPosition, Hyperlink, HyperlinkTarget, Indentation,
     InlineNode, InternalTarget, LevelSuffix, MAX_EMU, NumberFormat, NumberingInstance,
@@ -686,22 +686,6 @@ pub struct WasmDocument {
     /// [`WasmDocument::adopt_participant_capabilities`], never from a document and
     /// never from a wire message this engine read itself.
     capabilities: Capabilities,
-    /// The most the **host** has allowed this participant, which `capabilities` is
-    /// never raised above.
-    ///
-    /// Two fields for two authorities, which is the split
-    /// [`misty_docs_edit::access`]'s own header draws and the reason this is not one
-    /// value with two writers. The HOST's grant narrows this one and can only ever
-    /// narrow it; the ROOM's live word
-    /// ([`WasmDocument::apply_room_access`]) moves `capabilities` anywhere **inside**
-    /// it. Before this field existed there was only the ratchet, and the ratchet made
-    /// a legitimate promotion unreachable: an owner restoring a participant they had
-    /// demoted could not be obeyed by that participant's replica, so their chrome
-    /// stayed disabled with a reason that was no longer true.
-    ///
-    /// [`Capabilities::local`] until a host says otherwise — the standalone mode, for
-    /// the reason `capabilities` gives.
-    host_ceiling: Capabilities,
     /// Numeric `w:id` allocator for editor-authored revisions. Imported opaque
     /// ids remain untouched; allocated values are never reused within a session,
     /// including after Undo.
@@ -4403,6 +4387,23 @@ impl WasmDocument {
     // `Operation`. Each applies a closed-set op on `v1::Document` (I2), records its
     // inverse for undo, re-paginates, and returns where the caret should land.
 
+    /// Splits the paragraph at the caret into two (Enter). The caret lands at the
+    /// start of the new trailing paragraph.
+    #[wasm_bindgen(js_name = splitParagraph)]
+    pub fn split_paragraph(&mut self, node: &str, offset: u32) -> Result<EditResult, JsValue> {
+        let nid = node_id(node)?;
+        let new_id = self
+            .edit_ids
+            .next_id()
+            .map_err(|_| to_js("id space exhausted".into()))?;
+        self.apply(Operation::SplitParagraph {
+            at: Pos::new(nid, offset),
+            new_id,
+            properties: None,
+        })
+        .map_err(to_js)
+    }
+
     /// Inserts `text` at a caret anchor. Returns the new caret + revision.
     #[wasm_bindgen(js_name = insertText)]
     pub fn insert_text(
@@ -7542,10 +7543,6 @@ impl WasmDocument {
             regular: table_is_regular(t),
             merged: merge.is_some_and(|m| m.merged),
             grid_column: merge.map_or(col, |m| m.grid_column),
-            merge_first_row: merge.map_or(row, |m| m.first_row),
-            merge_first_column: merge.map_or(col, |m| m.first_column),
-            merge_rows: merge.map_or(1, |m| m.rows),
-            merge_columns: merge.map_or(1, |m| m.columns),
             // Every internal boundary: a merged cell no longer disarms one.
             resizable_column_boundaries: (0..table_column_count(t).saturating_sub(1) as u32)
                 .collect(),
@@ -21328,7 +21325,6 @@ pub struct CellRangeInfo {
     cells: u32,
     expanded: bool,
     reason: String,
-    reason_code: String,
 }
 
 impl CellRangeInfo {
@@ -21343,7 +21339,6 @@ impl CellRangeInfo {
             cells: range.cells().len() as u32,
             expanded: range.expanded(),
             reason: String::new(),
-            reason_code: String::new(),
         }
     }
 
@@ -21356,7 +21351,7 @@ impl CellRangeInfo {
     /// marker or its machine field. Splitting here is what keeps one refusal
     /// mechanism serving both a thrown error and a reported one.
     fn refused(message: String) -> Self {
-        let (text, code) = misty_docs_edit::refusal::split(&message);
+        let (text, _) = misty_docs_edit::refusal::split(&message);
         let reason = text
             .strip_prefix(misty_docs_edit::refusal::MARKER)
             .unwrap_or(text)
@@ -21370,7 +21365,6 @@ impl CellRangeInfo {
             last_column: 0,
             cells: 0,
             expanded: false,
-            reason_code: code.unwrap_or_default().to_owned(),
             reason,
         }
     }
@@ -21481,10 +21475,6 @@ pub struct TableInfo {
     regular: bool,
     merged: bool,
     grid_column: u32,
-    merge_first_row: u32,
-    merge_first_column: u32,
-    merge_rows: u32,
-    merge_columns: u32,
     resizable_column_boundaries: Vec<u32>,
     header_row: bool,
     column_width_twips: i32,
@@ -21512,10 +21502,6 @@ impl TableInfo {
             regular: false,
             merged: false,
             grid_column: 0,
-            merge_first_row: 0,
-            merge_first_column: 0,
-            merge_rows: 0,
-            merge_columns: 0,
             resizable_column_boundaries: Vec::new(),
             header_row: false,
             column_width_twips: -1,
@@ -21973,7 +21959,6 @@ fn session_from_import(
         editing_a_form_field: false,
         form_roles: form_roles::FormRoles::default(),
         capabilities: Capabilities::local(),
-        host_ceiling: Capabilities::local(),
         revision_ids,
         revision: 0,
         // Warm: the open's layout pass filled it and handed it its galley.
@@ -22113,11 +22098,10 @@ fn compatibility_report_json(report: &IoCompatibilityReport) -> Result<String, S
         .map_err(|error| format!("serialize compatibility report: {error}"))
 }
 
-/// A thrown JS `Error`, viewed only to attach the refusal's routing code.
-///
-/// Declared here rather than reached for through `js_sys::Reflect` because
-/// `js-sys` is not a dependency of this crate and is not in the lockfile: one
-/// setter is cheaper than a new dependency and a `dependency-policy` argument.
+// A thrown JS `Error`, viewed only to attach the refusal's routing code.
+//
+// Declared here rather than reached for through `js_sys::Reflect` because
+// `js-sys` is not a dependency of this crate.
 #[wasm_bindgen]
 extern "C" {
     type RefusalError;
@@ -22126,26 +22110,6 @@ extern "C" {
     fn set_code(this: &RefusalError, code: &str);
 }
 
-/// Converts an internal error message to a thrown JS `Error`. Only ever runs at
-/// the `#[wasm_bindgen]` boundary (never under native tests, where constructing a
-/// `JsValue` would panic).
-///
-/// **This is the only place an engine refusal becomes a JS value**,
-/// which is what lets a marked refusal carry two things in one string: the
-/// message arrives here as `refused: <sentence>\u{1f}<code>`, and leaves as an
-/// `Error` whose `message` is `refused: <sentence>` — exactly what
-/// `webapp/src/edit_errors.mjs` already passes through verbatim — and whose
-/// `code` is the stable key a host routes to its own catalogue, so a non-English
-/// reader gets the specific reason rather than the generic one. See
-/// [`misty_docs_edit::refusal`] for the contract and why the code rides inside
-/// the message. An unmarked error is untouched, so nothing here turns internal
-/// vocabulary into prose.
-///
-/// Still the placeholder the structured `SdkError` model will replace when it
-/// carries `code`/`severity` across the boundary (doc 57 §5.5); this key is what
-/// its reader-facing code field will carry.
-///
-/// Complexity: O(message length).
 #[cfg(not(target_arch = "wasm32"))]
 std::thread_local! {
     static LAST_NATIVE_ERROR: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
@@ -22159,9 +22123,12 @@ pub fn take_last_error() -> String {
         .unwrap_or_else(|| "Document operation failed.".to_owned())
 }
 
+/// Turns an engine error into a thrown JS `Error`. A refusal arrives as
+/// `refused: <sentence>\u{1f}<code>` and leaves with the sentence as `message`
+/// and the code as `code`, so the page can show it in the reader's language.
 #[cfg(target_arch = "wasm32")]
 fn to_js(message: String) -> JsValue {
-    let (text, code) = misty_docs_edit::refusal::split(&message);
+    let (text, _) = misty_docs_edit::refusal::split(&message);
     let error: JsValue = JsError::new(text).into();
     if let Some(code) = code {
         error.unchecked_ref::<RefusalError>().set_code(code);
@@ -32511,7 +32478,7 @@ mod tests {
             );
         }
         let message = unpainted_chart_refusal("radar");
-        let (text, code) = misty_docs_edit::refusal::split(&message);
+        let (text, _) = misty_docs_edit::refusal::split(&message);
         assert_eq!(
             code,
             Some("chart.unpainted-family"),

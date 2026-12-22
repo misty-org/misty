@@ -482,8 +482,7 @@ mod windows {
     )]
     pub(super) fn app_folder(own_folder: &Path) -> Option<PathBuf> {
         let source =
-            std::fs::read_to_string(own_folder.join(protocol::login_item::APP_FOLDER_FILE))
-                .ok()?;
+            std::fs::read_to_string(own_folder.join(protocol::login_item::APP_FOLDER_FILE)).ok()?;
         let source = PathBuf::from(source.trim());
         let source = std::fs::canonicalize(&source).unwrap_or(source);
         match own_signer() {
@@ -591,7 +590,10 @@ mod tests {
             Ok(PeerClass::Bridge)
         );
         let tool_argv = parse_proc_cmdline(b"/usr/bin/misty-agents\0host\0status\0").unwrap();
-        assert_eq!(policy().classify(exe, Some(&tool_argv)), Ok(PeerClass::Tool));
+        assert_eq!(
+            policy().classify(exe, Some(&tool_argv)),
+            Ok(PeerClass::Tool)
+        );
         assert_eq!(parse_proc_cmdline(b""), None);
     }
 }

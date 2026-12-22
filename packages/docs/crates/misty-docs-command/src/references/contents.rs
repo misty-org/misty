@@ -891,16 +891,6 @@ fn nothing_to_list(options: &TocOptions) -> String {
 
 // ---- Insert -----------------------------------------------------------------
 
-/// What an insert does when the caret is inside an existing table.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Replace {
-    /// Replace that table — the settings dialog on a generated table.
-    Existing,
-    /// Refuse: the plain insert (and the agent command) never deletes a table
-    /// it was not asked to.
-    Refuse,
-}
-
 /// Inserts a table of contents — or, for [`TocSource::Captions`], a table of
 /// figures — before the top-level body block holding `before`, drawn with
 /// `options`. When `before` is inside an existing table, that table is
@@ -938,7 +928,6 @@ pub fn insert_table_of_contents_with(
         options,
         tab_position_twips,
         ids,
-        Replace::Existing,
     )
 }
 
@@ -950,7 +939,6 @@ fn insert_contents(
     options: &TocOptions,
     tab_position_twips: i32,
     ids: MintId<'_>,
-    replace: Replace,
 ) -> Result<Placed, String> {
     let index = document
         .body()
@@ -967,19 +955,9 @@ fn insert_contents(
     // nest a second one in it: the settings dialog on a generated table is how
     // its settings are changed.
     let replacing = contents_field_covering(document, index);
-    let (index, mut operations) = match (replacing, replace) {
-        (Some((field, first)), Replace::Existing) => {
-            (first, vec![Operation::RemoveFieldRange { field }])
-        }
-        (Some(_), Replace::Refuse) => {
-            return Err(refused!(
-                "toc.inside-contents",
-                "The caret is inside a table of contents. Open its settings to change it, or \
-                 move the caret out of it to insert another."
-            )
-            .to_owned());
-        }
-        (None, _) => (index, Vec::new()),
+    let (index, mut operations) = match replacing {
+        Some((field, first)) => (first, vec![Operation::RemoveFieldRange { field }]),
+        None => (index, Vec::new()),
     };
     let mut entries = toc_entries(document, facts, options)?;
     if entries.is_empty() {

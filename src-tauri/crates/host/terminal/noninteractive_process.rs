@@ -34,7 +34,3 @@ pub(crate) fn harden_git(command: &mut Command) {
             "protocol.file.allow=user",
         ]);
 }
-
-pub(crate) fn curl_command() -> Command {
-    command("curl")
-}

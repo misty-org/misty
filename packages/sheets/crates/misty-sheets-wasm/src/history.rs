@@ -41,16 +41,6 @@ pub fn session_clear_history() {
     });
 }
 
-// --- Collaboration: the client half ---------------------------------------
-//
-// The seam a browser collaboration client sits on. `ClientSession` in
-// `misty-sheets-transaction` holds this participant's revision, what it has sent
-// and what it has not, and rebases in both directions when something arrives —
-// all of it gated, and until now reachable from Rust and from nowhere else, so
-// the browser had no way to join a session even though everything it needed
-// existed.
-//
-
 /// Supply a font for rendering, ahead of the bundled ones.
 ///
 /// The bundled faces cover Latin, and the WebAssembly build carries one family

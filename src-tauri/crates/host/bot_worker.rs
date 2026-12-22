@@ -402,7 +402,9 @@ impl BotWorker {
             updated_at_ms: now,
         };
 
-        state.delegations.insert(delegation_id.clone(), record.clone());
+        state
+            .delegations
+            .insert(delegation_id.clone(), record.clone());
         state
             .delegations_by_request_id
             .insert(idempotency_key, delegation_id);
@@ -712,7 +714,12 @@ impl BotWorker {
             if let Err(error) = self.persist_locked(&state) {
                 tracing::warn!(%error, "couldn't save a Bot schedule, so its run won't start");
                 for due in &taken {
-                    state.finish_run(&due.run.occurrence_id, "failed", String::new(), Some(error.clone()));
+                    state.finish_run(
+                        &due.run.occurrence_id,
+                        "failed",
+                        String::new(),
+                        Some(error.clone()),
+                    );
                 }
                 return Vec::new();
             }
@@ -776,7 +783,8 @@ impl PersistedBotWorkerState {
             if let Some(kept) = self.schedules.get_mut(&schedule.id) {
                 kept.last_outcome = Some("failed".to_owned());
                 kept.last_error = Some(
-                    "Open this Bot in Misty once, so its computer knows how to start it.".to_owned(),
+                    "Open this Bot in Misty once, so its computer knows how to start it."
+                        .to_owned(),
                 );
             }
             return None;
@@ -882,17 +890,26 @@ mod tests {
         let worker = BotWorker::new(dir.path());
         every_minute(&worker);
         let due = worker.take_run_now("sched_1").unwrap();
-        worker.finish_scheduled_run(&due.run.occurrence_id, "completed", "All green.".into(), None);
+        worker.finish_scheduled_run(
+            &due.run.occurrence_id,
+            "completed",
+            "All green.".into(),
+            None,
+        );
         let state = BotWorker::new(dir.path()).snapshot(Some("bot_1"));
         assert_eq!(state["scheduled_runs"][0]["reply"], "All green.");
         assert_eq!(state["scheduled_runs"][0]["run_id"], due.run.run_id);
         assert_eq!(state["schedules"][0]["last_outcome"], "completed");
-        assert!(worker.snapshot(Some("other"))["scheduled_runs"].as_array().unwrap().is_empty());
+        assert!(worker.snapshot(Some("other"))["scheduled_runs"]
+            .as_array()
+            .unwrap()
+            .is_empty());
         assert!(worker.take_run_now("missing").is_err());
     }
 
     #[test]
-    fn durable_worker_persists_two_child_delegations_reconciles_restart_and_enforces_single_approval() {
+    fn durable_worker_persists_two_child_delegations_reconciles_restart_and_enforces_single_approval(
+    ) {
         let dir = tempfile::tempdir().unwrap();
         {
             let worker = BotWorker::new(dir.path());

@@ -5,6 +5,7 @@ use protocol::HostError;
 use crate::terminal::worktree::WorktreeCommand;
 
 pub(crate) struct Confined {
+    #[cfg(target_os = "macos")]
     roots: Vec<PathBuf>,
     root: PathBuf,
     pub(crate) path: PathBuf,
@@ -46,7 +47,12 @@ impl Confined {
                     path.display()
                 ))
             })?;
-        Ok(Self { roots, root, path })
+        Ok(Self {
+            #[cfg(target_os = "macos")]
+            roots,
+            root,
+            path,
+        })
     }
 
     pub(crate) fn for_git(&self) -> PathBuf {

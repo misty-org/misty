@@ -8,7 +8,6 @@ pub mod schema;
 
 use misty_slides_import::math::A14;
 use misty_slides_import::properties::Elem;
-use misty_slides_model::math::schema as m;
 use misty_slides_model::math::{InlineMath, MathAlternate, MathItem, TextMath};
 use misty_slides_model::text::TextItem;
 use misty_slides_ooxml::MARKUP_COMPATIBILITY;

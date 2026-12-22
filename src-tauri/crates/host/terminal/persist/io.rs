@@ -45,12 +45,15 @@ pub(crate) fn save_json_to_path<T: serde::Serialize>(
         .write_all(json.as_bytes())
         .and_then(|()| temporary.sync_all());
     drop(temporary);
-    if let Err(err) = result.and_then(|()| crate::terminal::platform::replace_file(&tmp_path, &target))
+    if let Err(err) =
+        result.and_then(|()| crate::terminal::platform::replace_file(&tmp_path, &target))
     {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(err);
     }
-    crate::terminal::platform::sync_parent_directory(target.parent().unwrap_or_else(|| Path::new(".")))
+    crate::terminal::platform::sync_parent_directory(
+        target.parent().unwrap_or_else(|| Path::new(".")),
+    )
 }
 
 pub(crate) fn clear_path(path: &Path) -> std::io::Result<()> {

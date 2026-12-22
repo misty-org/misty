@@ -600,6 +600,16 @@ impl Viewer {
         Ok(())
     }
 
+    /// A relationship id and media key for a picture added now.
+    pub(crate) fn mint_media(&mut self) -> (String, String) {
+        self.minted = self.minted.saturating_add(1);
+        let tag = self.minted;
+        (
+            format!("{NEW_REL}{tag}"),
+            format!("misty-slides-new-media/{NEW_REL}{tag}"),
+        )
+    }
+
     pub(crate) fn insert_node(
         &mut self,
         index: usize,
@@ -610,17 +620,12 @@ impl Viewer {
         label: Option<&str>,
     ) -> Result<u32, BridgeError> {
         let ordinal = self.slide_ordinal(index)?;
-        // In a shared session, an id from this participant's own range.
-        let mint = self.shared_mint();
         let parts = self.deck.parts();
         let part = parts.get(ordinal).ok_or(BridgeError::BadArgument)?;
         let root = part.shape_tree().ok_or(BridgeError::BadArgument)?;
         let (parent, at) = (root.id, root.children.len());
         let (top_spid, top_node) = highest(part);
-        let id = match mint {
-            Some(m) => m,
-            None => top_spid.checked_add(1).ok_or(BridgeError::BadArgument)?,
-        };
+        let id = top_spid.checked_add(1).ok_or(BridgeError::BadArgument)?;
         let name = if rel.is_some() {
             format!("Picture {}", id.saturating_sub(1))
         } else if let Some(label) = label {
@@ -644,15 +649,11 @@ impl Viewer {
             .and_then(|t| t.children.first())
             .cloned()
             .ok_or(BridgeError::Build("SLIDES-WSM-0007"))?;
-        let node_number = match mint {
-            Some(m) => m,
-            None => top_node.checked_add(1).ok_or(BridgeError::BadArgument)?,
-        };
+        let node_number = top_node.checked_add(1).ok_or(BridgeError::BadArgument)?;
         node.id = ObjectId {
             part: ordinal,
             node: node_number,
         };
-        self.shared_remember(node.id, &element);
         node.children.clear();
         self.typing = None;
         self.history.apply(
@@ -691,8 +692,6 @@ impl Viewer {
             return Err(BridgeError::NotAPicture);
         }
         let ordinal = self.slide_ordinal(index)?;
-        // Shared, its bytes cross with it, within the wire's bound.
-        self.shared_media_fits(bytes.len())?;
         let (rel, key) = self.mint_media();
         self.deck.add_media(ordinal, &rel, &key, bytes.clone());
         self.new_media.insert(

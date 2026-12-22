@@ -410,13 +410,8 @@ impl Viewer {
                 }
             }
             let mut node = shape.node.clone();
-            match self.shared_mint() {
-                Some(m) => (top_spid, top_node) = (m, m),
-                None => {
-                    top_spid = top_spid.checked_add(1).ok_or(BridgeError::BadArgument)?;
-                    top_node = top_node.checked_add(1).ok_or(BridgeError::BadArgument)?;
-                }
-            }
+            top_spid = top_spid.checked_add(1).ok_or(BridgeError::BadArgument)?;
+            top_node = top_node.checked_add(1).ok_or(BridgeError::BadArgument)?;
             node.id = ObjectId {
                 part: ordinal,
                 node: top_node,
@@ -428,7 +423,6 @@ impl Viewer {
             node.start_connection = None;
             node.end_connection = None;
             if let Some(picture) = &shape.picture {
-                self.shared_media_fits(picture.bytes.len())?;
                 let (rel, key) = self.mint_media();
                 let blip = node
                     .properties
@@ -564,12 +558,6 @@ impl Viewer {
         clip: &Clip,
         offset: i64,
     ) -> Result<Vec<u32>, BridgeError> {
-        // Shared, a pasted picture's bytes cross with it, within the wire's bound.
-        for shape in &clip.shapes {
-            if let Some(p) = &shape.picture {
-                self.shared_media_fits(p.bytes.len())?;
-            }
-        }
         let part = self
             .deck
             .parts()
@@ -584,14 +572,8 @@ impl Viewer {
         let mut media = Vec::new();
         for (at, shape) in (first..).zip(&clip.shapes) {
             let mut node = shape.node.clone();
-            // Shared, from this participant's own range, so two pastes never collide.
-            match self.shared_mint() {
-                Some(m) => (top_spid, top_node) = (m, m),
-                None => {
-                    top_spid = top_spid.checked_add(1).ok_or(BridgeError::BadArgument)?;
-                    top_node = top_node.checked_add(1).ok_or(BridgeError::BadArgument)?;
-                }
-            }
+            top_spid = top_spid.checked_add(1).ok_or(BridgeError::BadArgument)?;
+            top_node = top_node.checked_add(1).ok_or(BridgeError::BadArgument)?;
             node.id = ObjectId {
                 part: ordinal,
                 node: top_node,

@@ -485,17 +485,6 @@ pub struct WorkbookSession {
     /// Recalculation, and from step three of docs/66 the precedent graph it
     /// keeps between edits.
     recalc: Recalculator,
-    /// Operations applied since the host last collected them, **narrowed**.
-    ///
-    /// Off unless a host asks for it. A collaborative host has to send what it
-    /// applied, and the alternative is threading a return value through every
-    /// one of the forty-odd entry points that edit — which is the same thing
-    /// done forty times, and wrong the first time somebody adds the forty-first.
-    ///
-    /// Narrowed here rather than by the collector, because narrowing needs the
-    /// state the operation was written against and this is the last moment that
-    /// state exists.
-    applied: Option<Vec<Operation>>,
     /// The package this session was opened from, kept while nothing has been
     /// edited so that saving an untouched file returns it unchanged.
     ///
@@ -621,7 +610,6 @@ impl WorkbookSession {
             report: CompatibilityReport::default(),
             config,
             stale: false,
-            applied: None,
             recalc: Recalculator::new(),
             views: PersonalViews::new(),
             versions: VersionStore::new(),
@@ -656,7 +644,6 @@ impl WorkbookSession {
             report: CompatibilityReport::default(),
             config,
             stale: false,
-            applied: None,
             recalc: Recalculator::new(),
             views: PersonalViews::new(),
             versions: VersionStore::new(),
@@ -729,7 +716,6 @@ impl WorkbookSession {
             // what its author last saw; nothing is stale until something is
             // edited.
             stale: false,
-            applied: None,
             recalc: Recalculator::new(),
             views: PersonalViews::new(),
             versions: VersionStore::new(),
@@ -845,7 +831,6 @@ impl WorkbookSession {
             report,
             config,
             stale: false,
-            applied: None,
             recalc: Recalculator::new(),
             views: PersonalViews::new(),
             versions: VersionStore::new(),
@@ -897,7 +882,6 @@ impl WorkbookSession {
             report,
             config,
             stale: false,
-            applied: None,
             recalc: Recalculator::new(),
             views: PersonalViews::new(),
             versions: VersionStore::new(),
@@ -951,7 +935,6 @@ impl WorkbookSession {
             report: CompatibilityReport::default(),
             config,
             stale: false,
-            applied: None,
             recalc: Recalculator::new(),
             views: PersonalViews::new(),
             versions: VersionStore::new(),
@@ -1478,20 +1461,6 @@ impl WorkbookSession {
             return Err(SdkError::ReadOnly);
         }
         let plan = recalc_plan(&op);
-        // Narrowed **before** the edit is applied, because afterwards the state
-        // it was written against is gone and an operation still claiming to
-        // change everything contends with every concurrent edit.
-        //
-        // Recorded **after** it succeeds, which is a different question and used
-        // to have the same answer. A refused edit was already in the outgoing
-        // log by the time `apply` said no, so this client would send the server
-        // — and through it every peer — an operation it had itself rejected.
-        // Nothing downstream can detect that: the operation is well formed, it
-        // is simply not what happened here.
-        let candidate = self
-            .applied
-            .is_some()
-            .then(|| op.clone().narrowed(&self.workbook));
         // A personal view is keyed by sheet index, so the structural operations
         // renumber it. Done here rather than in the editor because the index is
         // the session's own bookkeeping: leave it and the view keeps hiding
@@ -1514,11 +1483,6 @@ impl WorkbookSession {
                     sh.attribution.insert(at, who);
                 }
             }
-        }
-        if let Some(narrowed) = candidate
-            && let Some(log) = self.applied.as_mut()
-        {
-            log.push(narrowed);
         }
         self.source = None;
         // Dropped **before** the manual-mode return, not inside the match
@@ -1645,16 +1609,7 @@ impl WorkbookSession {
 
     /// Undo the last edit, then recalculate.
     ///
-    /// **An undo is an edit**, and travels like one. It changes the document, so
-    /// a collaborating host has to send it; until it did, one participant
-    /// reverted while the server and every peer kept the change — a divergence
-    /// nothing later disagrees loudly enough to reveal, and one that no amount
-    /// of subsequent editing repairs.
-    ///
-    /// It rides the same outgoing log as [`edit`](Self::edit) rather than a
-    /// second channel: the server transforms whatever arrives against everything
-    /// committed since the sender's revision, which is exactly the treatment an
-    /// inverse needs and already exists.
+    /// Refused when a structural undo would discard work no undo step holds.
     pub fn undo(&mut self) -> Result<(), SdkError> {
         // Before anything is applied, because the state this would destroy is
         // the evidence that it must not be. Cell edits are allowed to
@@ -1674,7 +1629,6 @@ impl WorkbookSession {
         if let Some(op) = &applied {
             self.resequence_views(op);
         }
-        self.record_for_peers(applied);
         self.source = None;
         // Undo replays whatever it reverses, which may have been structural.
         // The history does not say which, and guessing to keep a graph is
@@ -1686,70 +1640,15 @@ impl WorkbookSession {
     }
 
     /// Redo the last undone edit, then recalculate.
-    ///
-    /// A redo is a fresh intention rather than the cancellation of one, and is
-    /// transmitted for the same reason as [`undo`](Self::undo).
     pub fn redo(&mut self) -> Result<(), SdkError> {
         let applied = self.history.redo(&mut self.workbook)?;
         if let Some(op) = &applied {
             self.resequence_views(op);
         }
-        self.record_for_peers(applied);
         self.source = None;
         self.recalc.invalidate();
         self.recalculate_if_automatic();
         Ok(())
-    }
-
-    /// Queue an already-applied operation for collaborators.
-    ///
-    /// Narrowed against the workbook **after** the operation ran, unlike
-    /// [`edit`](Self::edit), which must narrow before. The difference is which
-    /// state the operation describes: an edit is written against the document
-    /// the user was looking at, while an undo's inverse has just been executed
-    /// and is described by the document it produced.
-    ///
-    /// Nothing to do when the stack was empty — pressing undo with nothing to
-    /// undo is not an event anybody needs to hear about.
-    fn record_for_peers(&mut self, applied: Option<Operation>) {
-        let (Some(op), Some(_)) = (applied, self.applied.as_ref()) else {
-            return;
-        };
-        let narrowed = op.narrowed(&self.workbook);
-        if let Some(log) = self.applied.as_mut() {
-            log.push(narrowed);
-        }
-    }
-
-    /// Start recording what this session applies, for a host that has to send
-    /// it on.
-    pub fn record_applied(&mut self) {
-        self.applied.get_or_insert_with(Vec::new);
-    }
-
-    /// Stop recording, discarding anything uncollected.
-    pub fn stop_recording(&mut self) {
-        self.applied = None;
-    }
-
-    /// Whether anything applied is waiting to be collected.
-    ///
-    /// A read, where [`take_applied`](Self::take_applied) is a take. A host
-    /// asking "is there unsaved work" must not empty the queue to find out, and
-    /// must not miss what is sitting here: between an edit and the next flush,
-    /// this buffer is the *only* place that work exists.
-    #[must_use]
-    pub fn has_applied(&self) -> bool {
-        self.applied.as_ref().is_some_and(|log| !log.is_empty())
-    }
-
-    /// Take everything applied since the last call.
-    #[must_use]
-    pub fn take_applied(&mut self) -> Vec<Operation> {
-        self.applied
-            .as_mut()
-            .map(core::mem::take)
-            .unwrap_or_default()
     }
 
     // ---------------------------------------------------------------

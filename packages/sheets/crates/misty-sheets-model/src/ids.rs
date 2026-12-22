@@ -118,7 +118,7 @@ id_newtype!(
 /// their width is the 1M-cell budget: a `u128` costs 16 bytes and, having no
 /// spare bit pattern, makes `Option` cost 32. `NonZeroU32` costs four and its
 /// option costs four, which is why the numbering starts at one
-/// ([58](../../../docs/58-INTERNED-ID-WIDTH.md)).
+/// .
 macro_rules! index_newtype {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*

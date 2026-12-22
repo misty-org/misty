@@ -20,8 +20,7 @@
 //! warnings, never errors, so a file with a rule from a newer version still opens.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use yrs::{Any, Map, Out, ReadTxn, Transact};
+use serde_json::Value;
 
 /// The root name.
 pub const ROOT: &str = "automations";

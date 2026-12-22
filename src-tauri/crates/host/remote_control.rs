@@ -249,7 +249,11 @@ pub(crate) fn normalize_and_cap_approval_policy(
         _ => "supervised",
     };
     let max_rank = crate::environment::approval_policy_rank(max_snake).unwrap_or(1);
-    let effective_snake = if req_rank > max_rank { max_snake } else { snake };
+    let effective_snake = if req_rank > max_rank {
+        max_snake
+    } else {
+        snake
+    };
     let kebab = match effective_snake {
         "plan" => "plan",
         "supervised" => "supervised",
@@ -538,15 +542,16 @@ impl RemoteControl {
         };
         let ended = match started {
             Err(error) => ("failed", String::new(), Some(error)),
-            Ok(()) => {
-                turn_end(&due.run.run_id, &mut hears).await
-            }
+            Ok(()) => turn_end(&due.run.run_id, &mut hears).await,
         };
         self.clients.remove_broadcast_sink(sink);
         ended
     }
 
-    async fn begin_scheduled(self: &Arc<Self>, due: &crate::bot_worker::DueRun) -> Result<(), String> {
+    async fn begin_scheduled(
+        self: &Arc<Self>,
+        due: &crate::bot_worker::DueRun,
+    ) -> Result<(), String> {
         let setup = &due.setup;
         let started = self
             .start_bot_turn(RemoteTurnStartParams {
@@ -590,13 +595,11 @@ impl RemoteControl {
         mut params: RemoteTurnStartParams,
     ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
         if self.engines.session_info(params.session.trim()).is_none() {
-            let memory = tokio::time::timeout(
-                MEMORY_WAIT,
-                crate::bot_memory::notes(&self.realtime),
-            )
-            .await
-            .ok()
-            .flatten();
+            let memory =
+                tokio::time::timeout(MEMORY_WAIT, crate::bot_memory::notes(&self.realtime))
+                    .await
+                    .ok()
+                    .flatten();
             params.instructions = match (params.instructions.take(), memory) {
                 (Some(own), Some(memory)) => Some(format!("{own}\n\n{memory}")),
                 (own, memory) => own.or(memory),
@@ -839,7 +842,8 @@ impl RemoteControl {
                 let stored = TrustedDevices {
                     keys: trusted.clone(),
                 };
-                let _ = crate::terminal::persist::io::save_json_to_path(&self.trusted_path, &stored);
+                let _ =
+                    crate::terminal::persist::io::save_json_to_path(&self.trusted_path, &stored);
                 true
             }
         }
@@ -1146,8 +1150,7 @@ impl RemoteControl {
         if ask_id.trim().is_empty() {
             return Err(("invalid", "Missing request_id.".into()));
         }
-        let normalized =
-            normalize_request_answer(raw_answer).map_err(|msg| ("invalid", msg))?;
+        let normalized = normalize_request_answer(raw_answer).map_err(|msg| ("invalid", msg))?;
         let answer_json =
             serde_json::to_string(&normalized).map_err(|err| ("invalid", err.to_string()))?;
         let key = (session.to_owned(), ask_id.clone());
@@ -1313,7 +1316,10 @@ impl RemoteControl {
                 return self.paired_terminal(request);
             }
             if op == "terminal.open" && args["kind"] == "terminal" {
-                return Err(("denied", "Terminal requires a paired personal project.".into()));
+                return Err((
+                    "denied",
+                    "Terminal requires a paired personal project.".into(),
+                ));
             }
             if let Some(id) = args["id"]
                 .as_str()
@@ -1596,7 +1602,10 @@ impl RemoteControl {
                 Ok(DispatchOutcome::Now(json!({ "runs": runs.len() })))
             }
             "providers.probe" => {
-                let refresh = args.get("refresh").and_then(Value::as_bool).unwrap_or(false);
+                let refresh = args
+                    .get("refresh")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 let host_label = computer_name();
                 let list = self.providers.probe(&host_label, refresh);
                 Ok(DispatchOutcome::Now(json!({ "providers": list })))
@@ -1666,10 +1675,7 @@ impl RemoteControl {
                     request_id: ledger_request_id,
                     client_message_id,
                     provider,
-                    model: args
-                        .get("model")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
+                    model: args.get("model").and_then(Value::as_str).map(str::to_owned),
                     location: args
                         .get("location")
                         .and_then(Value::as_str)
@@ -1697,19 +1703,20 @@ impl RemoteControl {
                     let audit = |result: &str, code: &str| {
                         this.record_audit(&from_device_id, &op, &subject, result, code);
                     };
-                    let answered = |session: String, run_id: String, request_id: String, outcome: Value| {
-                        audit("allowed", "");
-                        this.reply_ok(
-                            &envelope_request_id,
-                            json!({
-                                "accepted": true,
-                                "session": session,
-                                "run_id": run_id,
-                                "request_id": request_id,
-                                "outcome": outcome,
-                            }),
-                        );
-                    };
+                    let answered =
+                        |session: String, run_id: String, request_id: String, outcome: Value| {
+                            audit("allowed", "");
+                            this.reply_ok(
+                                &envelope_request_id,
+                                json!({
+                                    "accepted": true,
+                                    "session": session,
+                                    "run_id": run_id,
+                                    "request_id": request_id,
+                                    "outcome": outcome,
+                                }),
+                            );
+                        };
                     match this.start_bot_turn(params).await {
                         Err((code, message)) => {
                             audit("refused", code);
@@ -1738,7 +1745,11 @@ impl RemoteControl {
                             Err(error) => {
                                 this.rollback_remote_turn_ledger(&request_id);
                                 audit("refused", "failed");
-                                this.reply_error(&envelope_request_id, "failed", &error.to_string());
+                                this.reply_error(
+                                    &envelope_request_id,
+                                    "failed",
+                                    &error.to_string(),
+                                );
                             }
                         },
                     }
@@ -2350,9 +2361,15 @@ fn subject_of(op: &str, args: &Value) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
-        "bot.state.get" | "bot.delegation.dispatch" | "bot.delegation.event"
-        | "bot.delegation.answer" | "bot.delegation.cancel" | "bot.schedule.upsert"
-        | "bot.schedule.set_enabled" | "bot.schedule.delete" | "bot.schedule.evaluate" => args
+        "bot.state.get"
+        | "bot.delegation.dispatch"
+        | "bot.delegation.event"
+        | "bot.delegation.answer"
+        | "bot.delegation.cancel"
+        | "bot.schedule.upsert"
+        | "bot.schedule.set_enabled"
+        | "bot.schedule.delete"
+        | "bot.schedule.evaluate" => args
             .get("delegation_id")
             .or_else(|| args.get("schedule_id"))
             .or_else(|| args.get("bot_id"))
@@ -2794,7 +2811,10 @@ cat > /dev/null
             if run["outcome"] != "running" {
                 break run;
             }
-            assert!(began.elapsed() < Duration::from_secs(20), "the run never ended");
+            assert!(
+                began.elapsed() < Duration::from_secs(20),
+                "the run never ended"
+            );
             std::thread::sleep(Duration::from_millis(50));
         };
         assert_eq!(run["outcome"], "completed", "{run}");
@@ -2849,14 +2869,16 @@ cat > /dev/null
         let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
         remote.set_environment_path(Some(env_toml));
         remote.set_binary_override(Some(fake_bin));
-        remote.providers.set_test_statuses(vec![protocol::HostProviderStatus {
-            id: "claude".into(),
-            installed: true,
-            version: Some("1.0.0".into()),
-            auth_state: protocol::AuthState::SignedIn,
-            checked_at_ms: now_ms(),
-            setup_hint: None,
-        }]);
+        remote
+            .providers
+            .set_test_statuses(vec![protocol::HostProviderStatus {
+                id: "claude".into(),
+                installed: true,
+                version: Some("1.0.0".into()),
+                auth_state: protocol::AuthState::SignedIn,
+                checked_at_ms: now_ms(),
+                setup_hint: None,
+            }]);
         settings
             .apply(HostSettingsPatch {
                 remote_control: Some(true),
@@ -3022,7 +3044,10 @@ cat > /dev/null
         good_ans["two_factor_verified"] = json!(true);
         remote.handle_frame(&good_ans);
         let good_ans_reply = recv_reply(&mut rx);
-        assert_eq!(good_ans_reply["ok"], true, "unexpected answer reply: {good_ans_reply}");
+        assert_eq!(
+            good_ans_reply["ok"], true,
+            "unexpected answer reply: {good_ans_reply}"
+        );
 
         // 7. Replaying the same approval decision is rejected with `already_answered`.
         let mut dup_ans = signed_frame(
@@ -3053,6 +3078,8 @@ cat > /dev/null
             .any(|e| e.op == "remote.turn.answer" && e.subject == "remote-sess-1"));
 
         // Clean up the engine session so child processes exit cleanly.
-        runtime.block_on(remote.engines.close("remote-sess-1")).unwrap();
+        runtime
+            .block_on(remote.engines.close("remote-sess-1"))
+            .unwrap();
     }
 }

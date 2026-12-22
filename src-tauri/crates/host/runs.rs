@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use protocol::{HostEvent, RunInfo, RunNote, RunState};
 
-
 use crate::clients::Clients;
 use crate::journal::{Journal, Meta};
 use crate::notify::Notices;

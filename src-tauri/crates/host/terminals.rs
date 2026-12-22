@@ -9,15 +9,14 @@ use misty_pty::{native_pty_system, MasterPty, PtySize};
 use protocol::{AgentState, HostError, HostEvent, TerminalInfo};
 
 use crate::clients::Clients;
+use crate::notify::Notices;
 use crate::terminal::agent_resume;
 use crate::terminal::background_agent::{AgentJobStatus, AgentJobTracker};
 use crate::terminal::detect;
 use crate::terminal::osc::{AgentOscStateTracker, ProgramStatusQuery};
 use crate::terminal::persist::writer::PersistenceWriter;
-use crate::terminal::terminal::state::TerminalState as RuntimeTerminalState;
-use crate::terminal::terminal::title::stripped_terminal_title;
-use crate::terminal::terminal::TerminalId;
-use crate::notify::Notices;
+use crate::terminal::state::TerminalState;
+use crate::terminal::title::stripped_terminal_title;
 
 #[path = "terminal_agent.rs"]
 mod workspace_agent;
@@ -97,7 +96,7 @@ struct Screen {
     subscribers: HashSet<u64>,
     cwd: Option<PathBuf>,
     osc: AgentOscStateTracker,
-    terminal_state: RuntimeTerminalState,
+    terminal_state: TerminalState,
     job_tracker: AgentJobTracker,
     title: Option<String>,
     seen: Option<Seen>,
@@ -123,15 +122,12 @@ impl Screen {
             vt.write(bytes);
             for change in vt.take_pwd_changes() {
                 if let Some(cwd) = cwd_from_osc7(&change) {
-                    self.cwd = Some(cwd.clone());
-                    self.terminal_state.cwd = cwd;
+                    self.cwd = Some(cwd);
                 }
             }
         }
         if self.osc.observe(bytes) {
             self.title = self.osc.terminal_title().and_then(stripped_terminal_title);
-            self.terminal_state
-                .set_terminal_title(self.osc.terminal_title().map(str::to_owned));
         }
         let queries = self.osc.take_status_queries();
         let reports = self.osc.take_status_reports();
@@ -147,13 +143,13 @@ impl Screen {
 
     fn effective_agent(&self) -> Option<String> {
         self.terminal_state
-            .effective_agent_label()
+            .agent_label()
             .map(str::to_owned)
             .or_else(|| self.seen.as_ref().and_then(|s| s.0.clone()))
     }
 
     fn effective_state(&self) -> AgentState {
-        let current = state_of(self.terminal_state.state);
+        let current = state_of(self.terminal_state.state());
         if current != AgentState::Unknown {
             current
         } else {
@@ -180,8 +176,7 @@ impl Screen {
 
     #[cfg(unix)]
     fn restore_handoff(cols: u16, rows: u16, bytes: &[u8]) -> Option<ghostty_vt::Terminal> {
-        let mut vt =
-            ghostty_vt::Terminal::new(cols.max(2), rows.max(2), SCROLLBACK_LINES).ok()?;
+        let mut vt = ghostty_vt::Terminal::new(cols.max(2), rows.max(2), SCROLLBACK_LINES).ok()?;
         vt.write(bytes);
         Some(vt)
     }
@@ -781,22 +776,6 @@ impl Terminals {
             events,
         })
     }
-
-    #[allow(dead_code)]
-    pub(crate) fn with_persistence(clients: Arc<Clients>, snapshot_dir: PathBuf) -> Arc<Self> {
-        let (events, _) = tokio::sync::broadcast::channel(512);
-        Arc::new(Self {
-            clients,
-            open: Mutex::new(HashMap::new()),
-            home: home_folder(),
-            gate: Arc::new(Gate::new()),
-            snapshot_dir: Some(snapshot_dir),
-            persist_writer: Some(PersistenceWriter::new()),
-            notices: None,
-            events,
-        })
-    }
-
     pub(crate) fn with_persistence_and_notices(
         clients: Arc<Clients>,
         snapshot_dir: PathBuf,
@@ -900,10 +879,8 @@ impl Terminals {
         let terminal = self.get(id)?;
         let (subscribers, seen) = {
             let mut screen = lock(&terminal.screen);
-            match label.map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()) {
-                Some(l) => screen.terminal_state.set_manual_label(l),
-                None => screen.terminal_state.clear_manual_label(),
-            }
+            screen.terminal_state.manual_label =
+                label.map(|l| l.trim().to_owned()).filter(|l| !l.is_empty());
             let seen: Seen = (
                 screen.effective_agent(),
                 screen.effective_state(),
@@ -989,11 +966,7 @@ impl Terminals {
         let (subscribers, previous_state, seen_opt) = {
             let mut screen = lock(&terminal.screen);
             let previous_state = screen.effective_state();
-            if screen
-                .terminal_state
-                .set_program_status_at(status, now)
-                .is_none()
-            {
+            if !screen.terminal_state.set_program_status_at(status, now) {
                 return;
             }
             let seen: Seen = (
@@ -1155,7 +1128,8 @@ impl Terminals {
         let scratch = request.folder.as_os_str().is_empty();
         let folder = if scratch {
             scratch::folder(
-                scratch_owner.as_ref()
+                scratch_owner
+                    .as_ref()
                     .ok_or_else(|| HostError::Denied("Choose a terminal scope.".into()))?,
             )?
         } else {
@@ -1187,7 +1161,9 @@ impl Terminals {
         };
         // Terminal-only launchers never inherit write grants for the other
         // engines' state directories, even when installed alongside them.
-        let catalog = agent_program.as_ref().is_some_and(|(_, engine)| engine.is_catalog());
+        let catalog = agent_program
+            .as_ref()
+            .is_some_and(|(_, engine)| engine.is_catalog());
         let mut writable = if scope == LaunchScope::Desktop && !catalog {
             writable_folders(&request, &self.home)
         } else {
@@ -1222,31 +1198,39 @@ impl Terminals {
         let named = ["--session-id", session.as_str()];
         let mut args = &[][..];
         let program = agent_program.map(|(path, engine)| {
-                args = if engine == protocol::TerminalAgent::Claude {
-                    &named
-                } else {
-                    workspace_agent::flags(engine)
-                };
-                // The in-process strategy runs one local Claude PTY. This process alone gets the
-                // feature switch and Claude state.
-                if engine == protocol::TerminalAgent::ClaudeAgentTeams && scope == LaunchScope::Desktop {
-                    env.push(("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS".into(), "1".into()));
-                    for dir in [".claude", ".local/share/claude", ".local/state/claude", ".cache/claude"] {
-                        let state = self.home.join(dir);
-                        if state.is_dir() && std::fs::canonicalize(&state).is_ok_and(|path| path == state) {
-                            writable.push(state);
-                        }
-                    }
-                }
-                if engine == protocol::TerminalAgent::Gemini && scope == LaunchScope::Desktop {
-                    // Only an explicit Gemini session gets its own existing state directory.
-                    let state = self.home.join(".gemini");
-                    if state.is_dir() && std::fs::canonicalize(&state).is_ok_and(|path| path == state) {
+            args = if engine == protocol::TerminalAgent::Claude {
+                &named
+            } else {
+                workspace_agent::flags(engine)
+            };
+            // The in-process strategy runs one local Claude PTY. This process alone gets the
+            // feature switch and Claude state.
+            if engine == protocol::TerminalAgent::ClaudeAgentTeams && scope == LaunchScope::Desktop
+            {
+                env.push(("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS".into(), "1".into()));
+                for dir in [
+                    ".claude",
+                    ".local/share/claude",
+                    ".local/state/claude",
+                    ".cache/claude",
+                ] {
+                    let state = self.home.join(dir);
+                    if state.is_dir()
+                        && std::fs::canonicalize(&state).is_ok_and(|path| path == state)
+                    {
                         writable.push(state);
                     }
                 }
-                path
-            });
+            }
+            if engine == protocol::TerminalAgent::Gemini && scope == LaunchScope::Desktop {
+                // Only an explicit Gemini session gets its own existing state directory.
+                let state = self.home.join(".gemini");
+                if state.is_dir() && std::fs::canonicalize(&state).is_ok_and(|path| path == state) {
+                    writable.push(state);
+                }
+            }
+            path
+        });
         let running = start(
             &pair,
             &start_cwd,
@@ -1277,13 +1261,8 @@ impl Terminals {
             ghostty_vt::Terminal::new(request.cols.max(2), request.rows.max(2), SCROLLBACK_LINES)
                 .map_err(|error| tracing::warn!(?error, "the terminal emulator didn't start"))
                 .ok();
-        let mut terminal_state = RuntimeTerminalState::new(TerminalId::alloc(), start_cwd.clone());
-        if let Some(label) = restored.as_ref().and_then(|snap| snap.custom_label.clone()) {
-            terminal_state.set_manual_label(label);
-        }
-        if let Some(title) = restored.as_ref().and_then(|snap| snap.title.clone()) {
-            terminal_state.set_terminal_title(Some(title));
-        }
+        let terminal_state =
+            TerminalState::new(restored.as_ref().and_then(|snap| snap.custom_label.clone()));
         let mut initial_screen = Screen {
             vt,
             ring: VecDeque::new(),
@@ -1735,8 +1714,7 @@ impl Terminals {
                     rows,
                     pid: terminal.pid,
                     seq: screen.seq,
-                    screen: base64::engine::general_purpose::STANDARD
-                        .encode(screen.snapshot()),
+                    screen: base64::engine::general_purpose::STANDARD.encode(screen.snapshot()),
                     cwd: screen.cwd.clone(),
                     title: screen.title.clone(),
                     resume_command: screen.resume_command.clone(),
@@ -1763,22 +1741,12 @@ impl Terminals {
         let vt = Screen::restore_handoff(record.cols, record.rows, &drawn);
         let (input, inputs) = mpsc::channel();
         let (detect, detects) = mpsc::channel();
-        let initial_cwd = record.cwd.clone().unwrap_or_else(|| record.folder.clone());
-        let mut terminal_state = RuntimeTerminalState::new(TerminalId::alloc(), initial_cwd);
-        if let Some(label) = record.custom_label.clone() {
-            terminal_state.set_manual_label(label);
-        }
-        if let Some(title) = record.title.clone() {
-            terminal_state.set_terminal_title(Some(title));
-        }
+        let mut terminal_state = TerminalState::new(record.custom_label.clone());
         if record.agent.is_some() || record.state != AgentState::Unknown {
             let parsed_agent = record.agent.as_deref().and_then(detect::parse_agent_label);
-            terminal_state.set_detected_state_with_screen_signals_at(
+            terminal_state.set_detected_at(
                 parsed_agent,
                 terminal_state_of(record.state),
-                record.state == AgentState::Blocked,
-                record.state == AgentState::Idle,
-                record.state == AgentState::Working,
                 false,
                 Instant::now(),
             );
@@ -1920,17 +1888,12 @@ impl Terminals {
                     )
                 {
                     job_status = AgentJobStatus::ReplacedInFront;
-                    screen
-                        .terminal_state
-                        .set_detected_state_with_screen_signals_at(
-                            current_agent,
-                            detect::AgentState::Unknown,
-                            false,
-                            false,
-                            false,
-                            true,
-                            now,
-                        );
+                    screen.terminal_state.set_detected_at(
+                        current_agent,
+                        detect::AgentState::Unknown,
+                        true,
+                        now,
+                    );
                     screen.osc.clear_retained();
                 } else if current_agent.is_some()
                     && identified_agent.is_some()
@@ -1940,24 +1903,18 @@ impl Terminals {
                 }
             }
             let text = screen.tail_text();
-            let found = detect::detect_agent_with_osc(
+            let found = detect::detect_state(
                 effective_agent,
                 &text,
                 screen.osc.latest_title(),
                 screen.osc.latest_progress(),
             );
-            let mutation = screen
-                .terminal_state
-                .set_detected_state_with_screen_signals_at(
-                    effective_agent,
-                    found.state,
-                    found.state == detect::AgentState::Blocked,
-                    found.state == detect::AgentState::Idle,
-                    found.state == detect::AgentState::Working,
-                    process_exited,
-                    now,
-                );
-            if mutation.agent_released {
+            let found = found.unwrap_or_else(|| screen.terminal_state.state());
+            let released =
+                screen
+                    .terminal_state
+                    .set_detected_at(effective_agent, found, process_exited, now);
+            if released {
                 screen.osc.clear_retained();
             }
             let updated_current_agent = screen.terminal_state.detected_agent;
@@ -2057,18 +2014,19 @@ fn paste_payload(text: &str, bracketed: bool) -> Vec<u8> {
 
 fn spawn_writer(id: &str, mut writer: Box<dyn Write + Send>, inputs: mpsc::Receiver<Input>) {
     let id = id.to_owned();
-    let spawned = crate::terminal::thread_spawn::spawn_named("misty-host-terminal-write", move || {
-        for Input::Bytes(bytes) in inputs {
-            if writer
-                .write_all(&bytes)
-                .and_then(|()| writer.flush())
-                .is_err()
-            {
-                tracing::debug!(%id, "a terminal stopped taking input");
-                break;
+    let spawned =
+        crate::terminal::thread_spawn::spawn_named("misty-host-terminal-write", move || {
+            for Input::Bytes(bytes) in inputs {
+                if writer
+                    .write_all(&bytes)
+                    .and_then(|()| writer.flush())
+                    .is_err()
+                {
+                    tracing::debug!(%id, "a terminal stopped taking input");
+                    break;
+                }
             }
-        }
-    });
+        });
     if let Err(error) = spawned {
         tracing::warn!(%error, "couldn't write to a terminal");
     }
@@ -2253,7 +2211,9 @@ fn start(
 ) -> Result<Running, HostError> {
     let launched = program.map(|(path, _)| path);
     let mut command = misty_pty::CommandBuilder::new(
-        launched.map(Path::to_path_buf).unwrap_or_else(|| shell_of(env)),
+        launched
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| shell_of(env)),
     );
     if launched.is_some() || scope != LaunchScope::Desktop {
         command.env_clear();
@@ -2279,7 +2239,9 @@ fn start(
         command.arg("-i");
     }
     if let Some((_, args)) = program {
-        for arg in args { command.arg(*arg); }
+        for arg in args {
+            command.arg(*arg);
+        }
     }
     command.cwd(folder);
     for (name, value) in env {
@@ -2360,7 +2322,7 @@ mod tests {
             subscribers: HashSet::new(),
             cwd: None,
             osc: AgentOscStateTracker::default(),
-            terminal_state: RuntimeTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
+            terminal_state: TerminalState::new(None),
             job_tracker: AgentJobTracker::default(),
             title: None,
             seen: None,
@@ -2387,7 +2349,7 @@ mod tests {
             subscribers: HashSet::new(),
             cwd: None,
             osc: AgentOscStateTracker::default(),
-            terminal_state: RuntimeTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
+            terminal_state: TerminalState::new(None),
             job_tracker: AgentJobTracker::default(),
             title: None,
             seen: None,

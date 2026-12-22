@@ -5680,8 +5680,6 @@ version = "0.0.1"
 dependencies = [
  "misty-docs-edit",
  "misty-docs-model",
- "serde",
- "unicode-segmentation",
 ]
 
 [[package]]
@@ -5858,7 +5856,6 @@ dependencies = [
  "misty-sheets-formula",
  "misty-sheets-model",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -5944,7 +5941,6 @@ name = "misty-slides-transaction"
 version = "0.0.0"
 dependencies = [
  "misty-slides-model",
- "serde",
 ]
 
 [[package]]

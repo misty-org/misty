@@ -10,7 +10,7 @@
 
 use misty_docs_edit::table_structure::MintId;
 use misty_docs_edit::{Operation, Pos, Range};
-use misty_docs_model::v1::{BookmarkId, Document, ExternalTarget, HyperlinkTarget, InternalTarget};
+use misty_docs_model::v1::{BookmarkId, ExternalTarget, HyperlinkTarget, InternalTarget};
 
 fn next(ids: MintId<'_>) -> Result<misty_docs_model::NodeId, String> {
     ids().ok_or_else(|| "id space exhausted".to_owned())

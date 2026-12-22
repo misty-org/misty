@@ -402,60 +402,6 @@ pub(crate) fn show_desktop_notification(title: &str, body: Option<&str>) -> io::
     )
 }
 
-fn parse_activation(uri: &str, scheme: &str) -> Option<(usize, u128)> {
-    let rest = uri.strip_prefix(scheme)?.strip_prefix("://")?;
-    let (window, token) = rest.split_once('/')?;
-    if window.is_empty()
-        || window.len() > 16
-        || token.len() != 32
-        || !window
-            .bytes()
-            .chain(token.bytes())
-            .all(|byte| byte.is_ascii_hexdigit())
-    {
-        return None;
-    }
-    let window = usize::from_str_radix(window, 16).ok()?;
-    (window != 0).then_some((window, u128::from_str_radix(token, 16).ok()?))
-}
-
-pub(crate) fn maybe_activate_desktop_notification(args: &[String]) -> Option<io::Result<()>> {
-    if args.get(1).map(String::as_str) != Some("--notification-activate") {
-        return None;
-    }
-    Some((|| {
-        let scheme = scheme_for_executable(&std::env::current_exe()?);
-        let (window, token) = args
-            .get(2)
-            .filter(|_| args.len() == 3)
-            .and_then(|uri| parse_activation(uri, &scheme))
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    "invalid notification activation",
-                )
-            })?;
-        let window = window as HWND;
-        let mut class = [0u16; 64];
-        let length = unsafe { GetClassNameW(window, class.as_mut_ptr(), class.len() as i32) };
-        if length <= 0 || String::from_utf16_lossy(&class[..length as usize]) != WINDOW_CLASS {
-            return Ok(());
-        }
-        let mut process = 0;
-        unsafe {
-            GetWindowThreadProcessId(window, &mut process);
-            AllowSetForegroundWindow(process);
-        }
-        let message = activation_message();
-        if message == 0
-            || unsafe { PostMessageW(window, message, (token >> 64) as usize, token as isize) } == 0
-        {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
-    })())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -494,23 +440,6 @@ mod tests {
             issue_activation(&mut activations, "endpoint/new-boot/pane", Arc::new(|| {}))
                 .expect("new boot");
         assert_ne!(restarted, original);
-    }
-
-    #[test]
-    fn activation_requires_exact_scheme_window_and_full_issued_token_shape() {
-        let scheme = "misty-notification-test";
-        let token = 0x0123456789abcdef_fedcba9876543210u128;
-        let uri = format!("{scheme}://1a/{token:032x}");
-        assert_eq!(parse_activation(&uri, scheme), Some((0x1a, token)));
-        for invalid in [
-            "other://1a/0123456789abcdeffedcba9876543210",
-            "misty-notification-test://0/0123456789abcdeffedcba9876543210",
-            "misty-notification-test://1a/123",
-            "misty-notification-test://1a/0123456789abcdeffedcba9876543210/extra",
-            "misty-notification-test://1a/+123456789abcdeffedcba9876543210",
-        ] {
-            assert_eq!(parse_activation(invalid, scheme), None, "{invalid}");
-        }
     }
 
     #[test]

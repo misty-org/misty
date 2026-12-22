@@ -160,7 +160,8 @@ impl Notices {
         if !kept.notices {
             return;
         }
-        let route = (route.starts_with('/') && !route.starts_with("//") && !route.contains("://")).then(|| route.to_owned());
+        let route = (route.starts_with('/') && !route.starts_with("//") && !route.contains("://"))
+            .then(|| route.to_owned());
         (self.deliver)(
             Notice {
                 title: clip(title, TITLE_CHARS),

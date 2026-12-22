@@ -14,7 +14,7 @@
 
 use std::collections::HashSet;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The inline node.
 pub const CANVAS_LINK: &str = "canvasLink";

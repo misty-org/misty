@@ -99,17 +99,6 @@ impl PersistenceWriter {
             warn!(path = %path.display(), %error, "couldn't persist snapshot");
         }
     }
-
-    /// Trigger an immediate flush of all queued snapshots without waiting for debounce.
-    #[allow(dead_code)]
-    pub(crate) fn flush(&self) {
-        let (lock, cvar) = &*self.inner;
-        let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        if !state.pending.is_empty() {
-            state.flush_requested = true;
-            cvar.notify_one();
-        }
-    }
 }
 
 impl Drop for PersistenceWriter {
@@ -142,9 +131,7 @@ fn run_worker(inner: Arc<(Mutex<State>, Condvar)>, debounce: Duration, max_wait:
                     if state.shutdown {
                         return;
                     }
-                    state = cvar
-                        .wait(state)
-                        .unwrap_or_else(PoisonError::into_inner);
+                    state = cvar.wait(state).unwrap_or_else(PoisonError::into_inner);
                     continue;
                 }
                 let now = Instant::now();
@@ -229,10 +216,8 @@ mod tests {
     fn writes_after_debounce_without_needing_close() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("periodic.json");
-        let writer = PersistenceWriter::with_timings(
-            Duration::from_millis(30),
-            Duration::from_millis(120),
-        );
+        let writer =
+            PersistenceWriter::with_timings(Duration::from_millis(30), Duration::from_millis(120));
         writer.schedule(
             path.clone(),
             &Dummy {

@@ -3,7 +3,7 @@
 
 //! `.ocanvas` zip: `manifest.json`, `document.json`, `ydoc.bin`.
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 
 use serde::Serialize;
 use serde_json::{Value, json};

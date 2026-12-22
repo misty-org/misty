@@ -353,3 +353,9 @@ fn bar_length(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     BAR_MIN_LENGTH + t * (BAR_MAX_LENGTH - BAR_MIN_LENGTH)
 }
+
+impl CfExpressions for NoExpressions {
+    fn matches(&self, _rule: usize, _row: u32, _col: u32) -> bool {
+        false
+    }
+}

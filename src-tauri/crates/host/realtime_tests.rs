@@ -201,10 +201,7 @@ async fn the_host_connects_with_its_own_session_and_reconnects() {
     let origin = origin_of(&url::Url::parse(&base).unwrap());
     let session = protocol::paths::session_name(&origin, "acct-1");
     let vault = Arc::new(MemoryVault::new());
-    let realtime = Realtime::new(
-        &session,
-        vault.clone(),
-    );
+    let realtime = Realtime::new(&session, vault.clone());
     assert!(!realtime.status().signed_in);
     let proof = realtime
         .proof("POST", &format!("{base}/me/sessions/host"), Some("n-0"))
@@ -282,10 +279,7 @@ async fn two_calls_that_find_the_access_token_stale_refresh_it_once() {
     let base = serve(server.clone()).await;
     let origin = origin_of(&url::Url::parse(&base).unwrap());
     let session = protocol::paths::session_name(&origin, "acct-1");
-    let realtime = Realtime::new(
-        &session,
-        Arc::new(MemoryVault::new()),
-    );
+    let realtime = Realtime::new(&session, Arc::new(MemoryVault::new()));
     realtime
         .keep(
             base.clone(),
@@ -303,4 +297,3 @@ async fn two_calls_that_find_the_access_token_stale_refresh_it_once() {
     assert_eq!(server.refreshes.load(Ordering::SeqCst), 1);
     assert!(realtime.status().signed_in);
 }
-

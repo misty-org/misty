@@ -1,4 +1,3 @@
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 const DEFAULT_WORKTREE_PREFIX: &str = "worktree";
@@ -50,100 +49,6 @@ pub(crate) fn branch_to_path_slug(branch: &str) -> String {
         DEFAULT_WORKTREE_PREFIX.to_string()
     } else {
         trimmed
-    }
-}
-
-pub(crate) fn expand_tilde_path(path: &str) -> PathBuf {
-    expand_tilde_path_from_env(path, cfg!(windows), |key| std::env::var_os(key))
-}
-
-fn expand_tilde_path_from_env(
-    path: &str,
-    is_windows: bool,
-    env: impl Fn(&str) -> Option<OsString> + Copy,
-) -> PathBuf {
-    if path == "~" {
-        return home_dir_from_env(is_windows, env).unwrap_or_else(|_| PathBuf::from(path));
-    }
-
-    let tilde_rest = path.strip_prefix("~/").or_else(|| {
-        if is_windows {
-            path.strip_prefix("~\\")
-        } else {
-            None
-        }
-    });
-    if let Some(rest) = tilde_rest {
-        return home_dir_from_env(is_windows, env)
-            .map(|home| join_tilde_rest(home, rest, is_windows))
-            .unwrap_or_else(|_| PathBuf::from(path));
-    }
-
-    PathBuf::from(path)
-}
-
-fn join_tilde_rest(home: PathBuf, rest: &str, is_windows: bool) -> PathBuf {
-    if is_windows {
-        rest.split(['/', '\\'])
-            .filter(|component| !component.is_empty())
-            .fold(home, |path, component| path.join(component))
-    } else {
-        home.join(rest)
-    }
-}
-
-fn home_dir_from_env(
-    is_windows: bool,
-    env: impl Fn(&str) -> Option<OsString>,
-) -> Result<PathBuf, ()> {
-    if !is_windows {
-        return env("HOME").map(PathBuf::from).ok_or(());
-    }
-
-    if let Some(path) = usable_home_path(env("USERPROFILE")) {
-        return Ok(path);
-    }
-    if let (Some(drive), Some(path)) = (
-        usable_home_component(env("HOMEDRIVE")),
-        usable_home_component(env("HOMEPATH")),
-    ) {
-        let path = path.to_string_lossy();
-        if !path.starts_with(['\\', '/']) {
-            return usable_home_path(env("HOME")).ok_or(());
-        }
-        let combined = format!("{}{}", drive.to_string_lossy(), path);
-        if let Some(path) = usable_home_path(Some(OsString::from(combined))) {
-            return Ok(path);
-        }
-    }
-
-    usable_home_path(env("HOME")).ok_or(())
-}
-
-fn usable_home_path(value: Option<OsString>) -> Option<PathBuf> {
-    let value = value?;
-    if value.is_empty() || value == "~" {
-        return None;
-    }
-    Some(PathBuf::from(value))
-}
-
-fn usable_home_component(value: Option<OsString>) -> Option<OsString> {
-    let value = value?;
-    if value.is_empty() || value == "~" {
-        return None;
-    }
-    Some(value)
-}
-
-pub(crate) fn expand_tilde_absolute_path(path: &str) -> PathBuf {
-    let path = expand_tilde_path(path);
-    if path.is_absolute() {
-        path
-    } else {
-        std::env::current_dir()
-            .map(|cwd| cwd.join(&path))
-            .unwrap_or(path)
     }
 }
 
@@ -275,50 +180,6 @@ pub(crate) fn build_worktree_add_existing_branch_command(
         program: "git".to_string(),
         args,
     }
-}
-
-fn local_branch_exists(
-    repo_root: &Path,
-    branch: &str,
-    trust_repository: bool,
-) -> Result<bool, String> {
-    let output = repository_git_command(repo_root, trust_repository)
-        .args(["show-ref", "--verify", "--quiet"])
-        .arg(format!("refs/heads/{branch}"))
-        .output()
-        .map_err(|err| err.to_string())?;
-
-    if output.status.success() {
-        return Ok(true);
-    }
-    if output.status.code() == Some(1) {
-        return Ok(false);
-    }
-
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if !stderr.is_empty() {
-        Err(stderr)
-    } else if !stdout.is_empty() {
-        Err(stdout)
-    } else {
-        Err(format!("git show-ref failed with status {}", output.status))
-    }
-}
-
-pub(crate) fn run_worktree_add_command(
-    repo_root: &Path,
-    path: &Path,
-    branch: &str,
-    base: &str,
-    trust_repository: bool,
-) -> Result<(), String> {
-    let command = if local_branch_exists(repo_root, branch, trust_repository)? {
-        build_worktree_add_existing_branch_command(repo_root, path, branch, trust_repository)
-    } else {
-        build_worktree_add_new_branch_command(repo_root, path, branch, base, trust_repository)
-    };
-    run_worktree_command(&command)
 }
 
 pub(crate) fn run_worktree_command(command: &WorktreeCommand) -> Result<(), String> {
@@ -528,17 +389,6 @@ pub(crate) mod test_list_gate {
 
     static GATES: Mutex<Vec<Gate>> = Mutex::new(Vec::new());
 
-    pub(crate) fn block(path: &Path) -> (mpsc::Receiver<()>, mpsc::Sender<()>) {
-        let (entered, entry_rx) = mpsc::channel();
-        let (release_tx, release) = mpsc::channel();
-        GATES.lock().unwrap().push(Gate {
-            path: super::canonical_or_original(path),
-            entered,
-            release,
-        });
-        (entry_rx, release_tx)
-    }
-
     pub(super) fn wait(path: &Path) {
         let gate = {
             let mut gates = GATES.lock().unwrap();
@@ -681,103 +531,6 @@ prunable stale
             "issue-137-worktree-spaces"
         );
         assert_eq!(branch_to_path_slug("///"), "worktree");
-    }
-
-    #[test]
-    fn expand_tilde_path_uses_home_when_available() {
-        assert_eq!(
-            expand_tilde_path_from_env("~/.misty/worktrees", false, |key| match key {
-                "HOME" => Some("/home/me".into()),
-                _ => None,
-            }),
-            PathBuf::from("/home/me/.misty/worktrees")
-        );
-        assert_eq!(
-            expand_tilde_path_from_env("/tmp/worktrees", false, |_| None),
-            PathBuf::from("/tmp/worktrees")
-        );
-    }
-
-    #[test]
-    fn home_dir_uses_windows_profile_before_literal_home() {
-        assert_eq!(
-            home_dir_from_env(true, |key| match key {
-                "HOME" => Some("~".into()),
-                "USERPROFILE" => Some(r"C:\Users\misty".into()),
-                _ => None,
-            }),
-            Ok(PathBuf::from(r"C:\Users\misty"))
-        );
-    }
-
-    #[test]
-    fn home_dir_uses_windows_drive_and_path_when_profile_is_missing() {
-        assert_eq!(
-            home_dir_from_env(true, |key| match key {
-                "HOMEDRIVE" => Some("C:".into()),
-                "HOMEPATH" => Some(r"\Users\misty".into()),
-                _ => None,
-            }),
-            Ok(PathBuf::from(r"C:\Users\misty"))
-        );
-    }
-
-    #[test]
-    fn home_dir_rejects_incomplete_windows_drive_and_path() {
-        assert_eq!(
-            home_dir_from_env(true, |key| match key {
-                "HOMEDRIVE" => Some("C:".into()),
-                "HOMEPATH" => Some("".into()),
-                _ => None,
-            }),
-            Err(())
-        );
-        assert_eq!(
-            home_dir_from_env(true, |key| match key {
-                "HOMEDRIVE" => Some("C:".into()),
-                "HOMEPATH" => Some("Users\\misty".into()),
-                _ => None,
-            }),
-            Err(())
-        );
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn non_windows_tilde_expansion_keeps_windows_separator_literal() {
-        assert_eq!(
-            expand_tilde_path_from_env(r"~\.misty\worktrees", false, |key| match key {
-                "HOME" => Some("/home/me".into()),
-                _ => None,
-            }),
-            PathBuf::from(r"~\.misty\worktrees")
-        );
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn windows_tilde_expansion_normalizes_separators() {
-        fn env(key: &str) -> Option<OsString> {
-            match key {
-                "HOME" => Some("~".into()),
-                "USERPROFILE" => Some(r"C:\Users\misty".into()),
-                _ => None,
-            }
-        }
-
-        let default_path = expand_tilde_path_from_env("~/.misty/worktrees", true, env);
-        assert_eq!(
-            default_path,
-            PathBuf::from(r"C:\Users\misty\.misty\worktrees")
-        );
-        assert_eq!(
-            default_path.display().to_string(),
-            r"C:\Users\misty\.misty\worktrees"
-        );
-        assert_eq!(
-            expand_tilde_path_from_env(r"~\.misty\worktrees", true, env),
-            PathBuf::from(r"C:\Users\misty\.misty\worktrees")
-        );
     }
 
     #[test]

@@ -15,8 +15,6 @@ use serde::Serialize;
 use crate::api::Api;
 use crate::clients::{Client, Clients};
 use crate::engines::{self, Engines};
-use crate::terminal::ipc::{self, LocalStream};
-use crate::terminal::shutdown::{ServerStop, ShutdownReason};
 use crate::journal::Journal;
 use crate::notify::Notices;
 use crate::outbox::{Outbox, OUTBOX_LIMIT};
@@ -26,13 +24,12 @@ use crate::realtime::Realtime;
 use crate::runs::Runs;
 use crate::settings::Settings;
 use crate::shells::{self, Shells};
+use crate::terminal::ipc::{self, LocalStream};
+use crate::terminal::shutdown::{ServerStop, ShutdownReason};
 use crate::terminals::{self, Terminals};
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const HELLO_DEADLINE: Duration = Duration::from_secs(5);
-#[cfg(test)]
-const ALONE_GRACE: Duration = Duration::from_millis(300);
-
 #[cfg(unix)]
 fn shut(stream: &LocalStream) {
     use std::os::fd::{AsFd as _, AsRawFd as _};
@@ -487,10 +484,7 @@ impl Host {
         hello: &mut Option<ClientKind>,
         body: ClientMessage,
     ) -> Handled {
-        if let ClientMessage::Hello {
-            protocol, kind, ..
-        } = &body
-        {
+        if let ClientMessage::Hello { protocol, kind, .. } = &body {
             if let VersionCheck::Incompatible(reason) = check_client_version(*protocol) {
                 return Handled::Now(Err(HostError::Incompatible(reason)), true);
             }
@@ -633,9 +627,9 @@ impl Host {
                 now(done(self.terminals.write(&id, bytes)))
             }
             ClientMessage::TerminalPaste { id, text } => now(done(self.terminals.paste(&id, text))),
-            ClientMessage::TerminalResize { id, cols, rows } => now(done(
-                self.terminals.resize(&id, cols, rows),
-            )),
+            ClientMessage::TerminalResize { id, cols, rows } => {
+                now(done(self.terminals.resize(&id, cols, rows)))
+            }
             ClientMessage::TerminalClose { id } => {
                 self.terminals.close(&id);
                 now(Ok(Reply::Done))

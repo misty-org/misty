@@ -121,13 +121,19 @@ mod tests {
     }
 
     fn times(cron: &str, zone: &str, from: &str, to: &str) -> Vec<String> {
-        due(cron, zone, at(from), at(to)).into_iter().map(iso).collect()
+        due(cron, zone, at(from), at(to))
+            .into_iter()
+            .map(iso)
+            .collect()
     }
 
     #[test]
     fn nine_in_the_morning_means_nine_where_the_person_is() {
         let day = ("2026-07-06T00:00:00Z", "2026-07-06T23:59:00Z");
-        assert_eq!(times("0 9 * * *", "UTC", day.0, day.1), ["2026-07-06T09:00:00Z"]);
+        assert_eq!(
+            times("0 9 * * *", "UTC", day.0, day.1),
+            ["2026-07-06T09:00:00Z"]
+        );
         assert_eq!(
             times("0 9 * * *", "America/New_York", day.0, day.1),
             ["2026-07-06T13:00:00Z"]

@@ -1,15 +1,8 @@
-id = "kiro"
-version = "2026.09.19.1"
-min_engine_version = 2
-updated_at = "2026-09-19T00:00:00Z"
-aliases = ["kiro-cli"]
-
 [[rules]]
 id = "live_prompt_idle"
 state = "idle"
 priority = 1100
 region = "bottom_non_empty_lines(4)"
-visible_idle = true
 line_regex = ['(?i)^\s*[>›]\s*ask a question or describe a task(?:\s+(?:enter|↵))?\s*$']
 
 [[rules]]
@@ -17,7 +10,6 @@ id = "tool_approval"
 state = "blocked"
 priority = 1050
 region = "bottom_non_empty_lines(8)"
-visible_blocker = true
 any = [
   { all = [
     { regex = ['(?is)(?:^|\n)\s*esc\s+to\s+close\b(?:[^\n]*\bto\s+navigate\b[^\n]*|.*\bto\s+navigate\b.*\bto\s+select\b.*\btab\s+to\s+edit|[^\n]*\benter\s+to\s+see\s+more\s+options)\s*\z'] },
@@ -48,7 +40,6 @@ id = "tool_approval_edit"
 state = "blocked"
 priority = 1045
 region = "whole_recent"
-visible_blocker = true
 regex = ['(?im)(?:^|\n)[ \t]*[-─]+[ \t]*\n[^\n]*requires\s+approval\s*[·.]\s*modify\s+request[ \t]*\n(?:[ \t]*\n|[^\n]*[^\s─-][^\n]*\n)*?[ \t]*[>›][ \t]*[^\n]*\n(?:[ \t]*\n|[^\n]*[^\s─-][^\n]*\n)*[ \t]*[-─]+[ \t]*\n[ \t]*esc[ \t]+to[ \t]+close[ \t]*\n?\z']
 
 [[rules]]
@@ -56,7 +47,6 @@ id = "crew_approval"
 state = "blocked"
 priority = 1040
 region = "bottom_non_empty_lines(8)"
-visible_blocker = true
 contains = [
   "tool approval",
   "approve all pending",
@@ -69,7 +59,6 @@ id = "question_panel"
 state = "blocked"
 priority = 1030
 region = "bottom_non_empty_lines(8)"
-visible_blocker = true
 contains = ["to navigate", "to submit", "esc to cancel"]
 
 [[rules]]
@@ -77,7 +66,6 @@ id = "live_working_footer"
 state = "working"
 priority = 950
 region = "bottom_non_empty_lines(4)"
-visible_working = true
 contains = ["kiro is working", "type to steer", "ctrl+s to queue"]
 
 [[rules]]
@@ -85,7 +73,6 @@ id = "osc_title_working"
 state = "working"
 priority = 900
 region = "osc_title"
-visible_working = true
 regex = ['(?i)^[◐◓◑◒/|\\-]\s+kiro:']
 
 [[rules]]
@@ -93,5 +80,4 @@ id = "osc_progress_working"
 state = "working"
 priority = 890
 region = "osc_progress"
-visible_working = true
 regex = ['^4;3;?$']

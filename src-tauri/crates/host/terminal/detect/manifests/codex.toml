@@ -1,14 +1,8 @@
-id = "codex"
-version = "2026.10.11.1"
-min_engine_version = 3
-updated_at = "2026-10-11T00:00:00Z"
-
 [[rules]]
 id = "osc_title_blocked"
 state = "blocked"
 priority = 1100
 region = "osc_title"
-visible_blocker = true
 contains = ["Action Required"]
 
 [[rules]]
@@ -16,7 +10,6 @@ id = "osc_title_working"
 state = "working"
 priority = 1050
 region = "osc_title"
-visible_working = true
 regex = ['(?:^| )[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏](?: |$)']
 
 [[rules]]
@@ -36,7 +29,6 @@ id = "trust_directory"
 state = "blocked"
 priority = 950
 region = "top_non_empty_lines(20)"
-visible_blocker = true
 all = [
   { any = [
     { regex = ['\A> You are in [^\r\n]+(?:\r?\n|$)'] },
@@ -59,7 +51,6 @@ id = "startup_update"
 state = "blocked"
 priority = 950
 region = "bottom_non_empty_lines(20)"
-visible_blocker = true
 # Keep the legacy dialog; the shared picker (0.159+) has a different heading
 # and footer. Choices can scroll out of a short viewport, but both gates must
 # remain visible. The passive update history notice has neither picker footer.
@@ -79,7 +70,6 @@ id = "live_strong_blocker"
 state = "blocked"
 priority = 900
 region = "after_last_prompt_marker"
-visible_blocker = true
 any = [
   { contains = ["press enter to confirm or esc to cancel"] },
   { contains = ["enter to submit answer"] },
@@ -107,7 +97,6 @@ id = "screen_working_fallback"
 state = "working"
 priority = 500
 region = "before_current_prompt_marker"
-visible_working = true
 # Support animated and reduced-motion status, including dynamic activity labels.
 # The interrupt hint can be remapped, unbound, or hidden, and queued inputs can
 # sit below the status. Require the live timer suffix with no later response.
@@ -121,7 +110,6 @@ id = "osc_title_idle"
 state = "idle"
 priority = 100
 region = "osc_title"
-visible_idle = true
 regex = ['\S']
 not = [
   { regex = ['(?:^| )[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏](?: |$)'] },

@@ -13,9 +13,7 @@ use engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 use engine::turn_runner::Waker;
 use engine::RequestId;
 use futures_util::future::BoxFuture;
-use protocol::{
-    EngineInfo, HostError, HostEvent, ProcessExit, Reply, RunNote, RunState,
-};
+use protocol::{EngineInfo, HostError, HostEvent, ProcessExit, Reply, RunNote, RunState};
 use tokio::sync::{oneshot, watch};
 
 use crate::clients::Clients;
@@ -293,10 +291,12 @@ impl Engines {
         lock(&self.map).get(key).map(|session| session.info())
     }
 
+    #[cfg(unix)]
     pub(crate) fn count(&self) -> usize {
         lock(&self.map).len()
     }
 
+    #[cfg(unix)]
     pub(crate) fn busy(&self) -> bool {
         lock(&self.map).values().any(|session| {
             session
@@ -307,36 +307,12 @@ impl Engines {
         })
     }
 
-    #[cfg(test)]
-    pub(crate) fn add_test_project(
-        &self,
-        account: &str,
-        folder: PathBuf,
-        ) {
-        let key = folder.to_string_lossy().into_owned();
-        lock(&self.map).insert(
-            key.clone(),
-            Arc::new(Session {
-                key,
-                run_id: "test".into(),
-                account: account.into(),
-                engine: "test".into(),
-                folder,
-                driver: OnceLock::new(),
-                journal: None,
-                state: Mutex::default(),
-            }),
-        );
-    }
-
     // A paired PTY needs only active personal roots. Avoid inspecting drivers,
     // prompts and journals when authorizing its output stream.
     pub(crate) fn personal_folders(&self, account: &str) -> Vec<PathBuf> {
         lock(&self.map)
             .values()
-            .filter(|session| {
-                session.account == account
-            })
+            .filter(|session| session.account == account)
             .map(|session| session.folder.clone())
             .collect()
     }
@@ -536,10 +512,7 @@ impl Engines {
                 request.session
             )));
         }
-        let journal =
-            self.runs
-                .journal()
-                .open(&request.run_id, &request.account);
+        let journal = self.runs.journal().open(&request.run_id, &request.account);
         let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
         let session = Arc::new(Session {
             key: request.session.clone(),
@@ -579,7 +552,7 @@ impl Engines {
                     processes: self.processes.clone(),
                     run_id: request.run_id.clone(),
                     account: request.account.clone(),
-                            grants: request.grants,
+                    grants: request.grants,
                     next: Arc::new(AtomicU64::new(1)),
                     runtime: self.runtime.clone(),
                 }),
@@ -800,6 +773,7 @@ impl Engines {
         }
     }
 
+    #[cfg(unix)]
     pub(crate) fn close_idle(&self) -> BoxFuture<'static, ()> {
         let idle: Vec<Arc<Session>> = lock(&self.map)
             .values()

@@ -14,7 +14,6 @@
 pub mod schema;
 
 use misty_slides_import::properties::{Elem, ns};
-use misty_slides_model::diagram::schema as m;
 use misty_slides_model::properties::Lexical;
 use misty_slides_model::text::CharacterProperties;
 
@@ -28,7 +27,7 @@ pub(crate) mod prelude {
     };
     pub(crate) use crate::properties::Writer;
     pub(crate) use misty_slides_import::properties::{Elem, ns};
-    pub(crate) use misty_slides_model::properties::Lexical;
+    
 }
 
 pub(crate) type R = Result<(), ExportError>;

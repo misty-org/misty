@@ -28,7 +28,7 @@ pub struct OoxmlLimits {
 ///
 /// # Choosing the numbers
 ///
-/// The supported target is 1M populated cells ([30](../../../docs/30-PERFORMANCE-AND-CAPACITY-TARGETS.md)),
+/// The supported target is 1M populated cells,
 /// so the cap sits comfortably above it: a legitimate file larger than the
 /// target should still open, and only a file no deployment could serve is
 /// refused. Bounded is the point, not tight.

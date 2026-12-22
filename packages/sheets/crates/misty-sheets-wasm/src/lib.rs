@@ -29,8 +29,6 @@ use misty_sheets_model::{
     Style, StyleId, Table, ThemeTint, Underline, VAlign, VertAlign, Workbook,
 };
 use misty_sheets_sdk::{EditOperation, SheetMetadata, WorkbookSession, render_sheet_png};
-use misty_sheets_transaction::protocol::ClientMessage;
-use misty_sheets_transaction::session::ClientSession;
 use wasm_bindgen::prelude::*;
 
 // The bridge's surfaces. Unlike the formula library this file
@@ -46,7 +44,6 @@ mod axis;
 mod calc;
 mod cells;
 mod clipboard;
-mod collab;
 mod custom;
 mod data;
 mod find;
@@ -57,6 +54,7 @@ mod io;
 mod macros;
 mod objects;
 mod sheet;
+mod snapshot;
 mod special;
 mod structural;
 mod style;
@@ -69,7 +67,7 @@ pub use axis::*;
 pub use calc::*;
 pub use cells::*;
 pub use clipboard::*;
-pub use collab::*;
+pub use snapshot::*;
 pub use data::*;
 pub use find::*;
 pub use formula::*;
@@ -1806,261 +1804,6 @@ mod base64_tests {
 }
 
 #[cfg(test)]
-mod collab_tests {
-    //! The collaboration seam, exercised the way a browser client would.
-    //!
-    //! These bindings were the missing piece: everything under them was gated
-    //! and reachable from Rust and from nowhere else, so the browser had no way
-    //! to join a session even though the engine could.
-
-    use super::*;
-
-    fn fresh(client: u64, revision: u64) {
-        session_new();
-        collab_begin(client as f64, revision as f64);
-    }
-
-    #[test]
-    fn a_session_starts_from_the_revision_the_server_named() {
-        // Everyone in a session must start from the same revision. A client
-        // that guessed would rebase against a history it never saw.
-        fresh(1, 9);
-        assert!(collab_active());
-        assert_eq!(collab_revision(), 9.0);
-        collab_end();
-        assert!(!collab_active());
-    }
-
-    #[test]
-    fn local_edits_come_out_as_one_chunk_at_a_time() {
-        // One in flight by design: a client with two outstanding chunks cannot
-        // say which the server's acknowledgement was for.
-        fresh(1, 0);
-        assert_eq!(collab_flush(), "", "nothing to send yet");
-
-        session_set_cell(0, 0, 0, "42").unwrap();
-        let first = collab_flush();
-        assert!(first.contains("\"seq\""), "got {first}");
-
-        session_set_cell(0, 1, 0, "43").unwrap();
-        // Sent without waiting for the first to be acknowledged, and chained to
-        // it: only the first chunk after joining knows an absolute revision.
-        // This asserted the opposite before ADR-016, which is the rule that
-        // change removed.
-        let second = collab_flush();
-        assert!(second.contains("\"chained\""), "got {second}");
-
-        collab_acknowledge(2.0, 2.0);
-        assert_eq!(collab_revision(), 2.0);
-        assert_eq!(
-            collab_flush(),
-            "",
-            "and with both settled there is nothing left to send"
-        );
-    }
-
-    #[test]
-    fn a_resend_reuses_its_sequence_number_so_a_reconnect_is_safe() {
-        // The server answers `Duplicate` rather than applying it twice, which
-        // is what makes reconnecting safe rather than merely likely to work.
-        fresh(1, 0);
-        session_set_cell(0, 0, 0, "42").unwrap();
-        let sent = collab_flush();
-        // An array since ADR-016: several chunks may be outstanding, so a
-        // reconnect may have several to send again.
-        let again: Vec<serde_json::Value> =
-            serde_json::from_str(&collab_resend()).expect("a list of messages");
-        assert_eq!(again.len(), 1);
-        // Compared as values, not as text: `serde_json::Value` sorts its keys,
-        // so a string comparison here would fail on field order alone and say
-        // nothing about the content.
-        assert_eq!(
-            again[0],
-            serde_json::from_str::<serde_json::Value>(&sent).unwrap(),
-            "the same chunk, so the server recognises it rather than applying it twice"
-        );
-
-        // And a second, chained chunk comes back with it, in order.
-        session_set_cell(0, 1, 0, "43").unwrap();
-        collab_flush();
-        let again: Vec<serde_json::Value> =
-            serde_json::from_str(&collab_resend()).expect("a list of messages");
-        assert_eq!(again.len(), 2, "both outstanding chunks");
-        assert_eq!(again[0]["seq"], 1, "oldest first");
-        assert_eq!(again[1]["seq"], 2);
-        assert!(
-            again[0]["base"].get("revision").is_some(),
-            "only the first names a revision: {}",
-            again[0]["base"]
-        );
-        assert_eq!(again[1]["base"], "chained");
-    }
-
-    #[test]
-    fn two_participants_editing_different_cells_both_end_up_with_both_edits() {
-        // The whole point, through the bindings a browser would call. One
-        // engine plays each participant in turn, exchanging wire operations the
-        // way a server would relay them.
-        fresh(1, 0);
-        session_set_cell(0, 0, 0, "mine").unwrap();
-        let from_a: misty_sheets_transaction::session::Submission =
-            serde_json::from_str(&collab_flush()).expect("a submission");
-        let a_saw = session_cells(0, 0, 0, 1, 0);
-
-        // The other participant, from the same starting revision.
-        fresh(2, 0);
-        session_set_cell(0, 1, 0, "theirs").unwrap();
-        let from_b: misty_sheets_transaction::session::Submission =
-            serde_json::from_str(&collab_flush()).expect("a submission");
-
-        // B receives A's edit, ordered first.
-        for op in &from_a.ops {
-            collab_receive(&serde_json::to_string(op).unwrap(), 1.0).expect("applied");
-        }
-        collab_acknowledge(1.0, 2.0);
-        let b_final = session_cells(0, 0, 0, 1, 0);
-
-        // And A receives B's, ordered second.
-        fresh(1, 0);
-        session_set_cell(0, 0, 0, "mine").unwrap();
-        collab_flush();
-        collab_acknowledge(1.0, 1.0);
-        for op in &from_b.ops {
-            collab_receive(&serde_json::to_string(op).unwrap(), 2.0).expect("applied");
-        }
-        let a_final = session_cells(0, 0, 0, 1, 0);
-
-        assert!(a_saw.contains("mine"));
-        assert_eq!(
-            a_final, b_final,
-            "the two participants converged on different orders of the same edits"
-        );
-        assert!(a_final.contains("mine") && a_final.contains("theirs"));
-    }
-
-    /// **A draft is presence, and typing must leave no trace of itself in the
-    /// document, the undo history or the applied log.**
-    ///
-    /// The line ADR-011 draws, asserted at the seam where it would be crossed.
-    /// The tempting implementation of "show me what they are typing" is to
-    /// write the cell on every keystroke and let the transform sort it out —
-    /// which converges, and is also wrong in every other way: it fills the undo
-    /// stack with half-words, sends an operation per keypress for everybody
-    /// else to transform and apply, and commits text the author may be about to
-    /// abandon. Every one of those is caught by `collab_flush()` staying empty.
-    ///
-    /// Checked after **each** keystroke rather than at the end, because a
-    /// version that submitted the draft and cleared it again would pass a
-    /// single check at the end.
-    #[test]
-    fn a_draft_is_presence_and_never_reaches_the_document_the_history_or_the_log() {
-        fresh(1, 0);
-        for typed in ["=", "=S", "=SU", "=SUM(A1:A9"] {
-            let message = collab_presence(0, &[3, 1, 3, 1], 3, 1, Some(typed.to_owned()));
-            let parsed: ClientMessage =
-                serde_json::from_str(&message).expect("a presence message: {message}");
-            let ClientMessage::Presence { editing, .. } = parsed else {
-                panic!("a draft must travel as presence, got {message}");
-            };
-            assert_eq!(
-                editing.as_ref().map(|d| d.text.as_str()),
-                Some(typed),
-                "the draft carries the text, which is what was asked for"
-            );
-            assert_eq!(
-                collab_flush(),
-                "",
-                "typing produced an operation to submit: {typed}"
-            );
-        }
-
-        // Nothing in the document...
-        assert_eq!(session_cell_input(0, 3, 1), "", "the cell is still empty");
-        // ...nothing to undo, so the author's own history is untouched...
-        assert!(!session_can_undo(), "a draft entered the undo history");
-        // ...and nothing owed to the server.
-        assert!(!collab_unacknowledged(), "a draft is outstanding work");
-
-        // And committing *does* produce a chunk — so the assertions above are
-        // about drafts being ephemeral, not about the session being inert.
-        session_set_cell(0, 3, 1, "=SUM(A1:A9)").unwrap();
-        assert!(
-            collab_flush().contains("\"seq\""),
-            "the committed value is what travels as an operation"
-        );
-    }
-
-    /// A draft from a hostile or merely careless client is cut back before it
-    /// is put into a message.
-    #[test]
-    fn a_draft_is_bounded_before_it_leaves_this_engine() {
-        fresh(1, 0);
-        let typed = "x".repeat(50_000);
-        let message = collab_presence(0, &[0, 0, 0, 0], 0, 0, Some(typed));
-        let ClientMessage::Presence {
-            editing: Some(draft),
-            ..
-        } = serde_json::from_str(&message).expect("a presence message")
-        else {
-            panic!("expected a draft");
-        };
-        assert_eq!(
-            draft.text.chars().count(),
-            misty_sheets_transaction::protocol::Draft::MAX_TEXT
-        );
-    }
-
-    /// Not typing is the absent field, which is how Escape reaches everybody.
-    #[test]
-    fn a_participant_who_stopped_typing_says_so_by_carrying_no_draft() {
-        fresh(1, 0);
-        let message = collab_presence(0, &[3, 1, 3, 1], 3, 1, None);
-        assert!(
-            !message.contains("editing"),
-            "an abandoned edit must leave nothing behind: {message}"
-        );
-    }
-
-    #[test]
-    fn a_remote_edit_recalculates_what_depends_on_it() {
-        // A remote edit changes values, so it must get the same recalculation a
-        // local one does — otherwise a formula shows a stale answer until its
-        // own cell is touched.
-        fresh(1, 0);
-        session_set_cell(0, 0, 0, "2").unwrap();
-        session_set_cell(0, 1, 0, "=A1*10").unwrap();
-        assert!(session_cells(0, 1, 0, 1, 0).contains("20"));
-
-        // Somebody else changes A1.
-        let other = {
-            session_new();
-            let mut scratch = ClientSession::new(misty_sheets_transaction::session::ClientId(2), 0);
-            let _ = &mut scratch;
-            session_set_cell(0, 0, 0, "5").unwrap();
-            collab_begin(2.0, 0.0);
-            session_set_cell(0, 0, 0, "5").unwrap();
-            collab_flush()
-        };
-        let submission: misty_sheets_transaction::session::Submission =
-            serde_json::from_str(&other).expect("a submission");
-
-        fresh(1, 0);
-        session_set_cell(0, 0, 0, "2").unwrap();
-        session_set_cell(0, 1, 0, "=A1*10").unwrap();
-        collab_flush();
-        collab_acknowledge(1.0, 1.0);
-        for op in &submission.ops {
-            collab_receive(&serde_json::to_string(op).unwrap(), 2.0).expect("applied");
-        }
-        assert!(
-            session_cells(0, 1, 0, 1, 0).contains("50"),
-            "the formula did not recalculate after a remote edit: {}",
-            session_cells(0, 1, 0, 1, 0)
-        );
-    }
-}
-
-#[cfg(test)]
 mod snapshot_boundary_tests {
     //! The snapshot the server hands a joining participant must be one this
     //! engine can load.
@@ -2131,58 +1874,6 @@ mod retained_part_tests {
         workbook.retained_parts.iter().any(|p| p.path == PART)
     }
 
-    /// **Deleting an imported chart reaches the other browser.**
-    ///
-    /// Two things happen on a chart delete: the sheet's chart list changes,
-    /// which travels as `SetSheetMetadata`, and the chart's retained part is
-    /// dropped, which went straight to the workbook through `workbook_mut` and
-    /// so was recorded in no operation at all.
-    ///
-    /// A replica therefore keeps a chart part whose chart is gone. Which copy
-    /// of the file that produces depends on **which node happens to save** —
-    /// the deleting one writes a coherent package, the other writes the deleted
-    /// chart's XML back into it. That is silent divergence, and the retained
-    /// part is exactly the thing the model cannot reconstruct if it is wrong.
-    #[test]
-    fn deleting_an_imported_chart_reaches_a_replica() {
-        let mut replica = with_an_imported_chart();
-        let mut session = WorkbookSession::from_workbook(with_an_imported_chart());
-        // Without this the outgoing log is off and `take_applied` returns
-        // nothing — which fails this test for the wrong reason entirely, by
-        // sending the replica no operations at all rather than the wrong ones.
-        session.record_applied();
-        set_session(session);
-
-        session_delete_chart(0, 0).expect("deleted");
-
-        // Everything this client would send to the server.
-        let sent = SESSION.with(|cell| {
-            cell.borrow_mut()
-                .as_mut()
-                .expect("a session")
-                .take_applied()
-        });
-        assert!(!sent.is_empty(), "the delete produced no operation to send");
-        for op in sent {
-            misty_sheets_transaction::apply(&mut replica, op).expect("the replica applies it");
-        }
-
-        let here = SESSION.with(|cell| {
-            cell.borrow()
-                .as_ref()
-                .expect("a session")
-                .workbook()
-                .clone()
-        });
-
-        assert!(!retains(&here), "the deleting client kept the part");
-        assert!(
-            !retains(&replica),
-            "the replica still holds the deleted chart's part: whichever node saves \
-             decides what the file contains"
-        );
-    }
-
     /// **Undoing a chart deletion brings the chart's bytes back.**
     ///
     /// The part is the chart: the model does not describe one completely enough
@@ -2194,7 +1885,6 @@ mod retained_part_tests {
     #[test]
     fn undoing_a_chart_deletion_restores_its_retained_bytes() {
         let mut session = WorkbookSession::from_workbook(with_an_imported_chart());
-        session.record_applied();
         set_session(session);
 
         session_delete_chart(0, 0).expect("deleted");

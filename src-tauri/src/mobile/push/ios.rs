@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 
 use super::{Capability, Target};
 use block2::RcBlock;

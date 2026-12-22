@@ -28,7 +28,7 @@
 use misty_docs_edit::{Operation, Pos, find_table, surface_block_lists};
 use misty_docs_model::NodeId;
 use misty_docs_model::v1::{
-    BlockNode, Document, InlineNode, MarkRevision, MarkRevisionKind, Revision, RevisionKind, Run,
+    BlockNode, Document, InlineNode, MarkRevision, MarkRevisionKind, Revision, RevisionKind,
     Table,
 };
 

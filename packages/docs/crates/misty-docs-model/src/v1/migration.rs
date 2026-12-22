@@ -2,7 +2,6 @@
 
 use std::fmt;
 
-use super::*;
 use crate::{ModelError, SnapshotError};
 
 /// A deterministic v0-to-v1 migration failure.

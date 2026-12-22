@@ -297,8 +297,6 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.misty-docs-diff]
 opt-level = 3
-[profile.dev.package.misty-docs-ai]
-opt-level = 3
 [profile.dev.package.misty-docs]
 opt-level = 3
 [profile.dev.package.misty-sheets-model]

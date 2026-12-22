@@ -307,18 +307,8 @@ fn root_node(part: &ChartPart) -> N {
     }
 }
 
-/// What a patch does with a new [`Retained`], which it can only name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum NewRetained {
-    /// Refuse, as the save path does.
-    Refuse,
-    /// Write it empty. For [`rewrite_from_model`], whose read back is what is being tested.
-    Empty,
-}
-
 struct Patch<'p, 'w> {
     w: &'p mut Writer<'w>,
-    new_retained: NewRetained,
 }
 
 impl Patch<'_, '_> {
@@ -461,7 +451,7 @@ impl Patch<'_, '_> {
         order_of: &N,
         n: &N,
     ) -> Result<Elem, ExportError> {
-        if matches!(n.payload, Payload::Retained(_)) && self.new_retained == NewRetained::Refuse {
+        if matches!(n.payload, Payload::Retained(_)) {
             return Err(ExportError::UnsupportedEdit {
                 what: "a chart element only named in the model",
                 part: self.w.part.to_owned(),
@@ -715,7 +705,6 @@ pub fn patch_chart_part(
     };
     let mut patch = Patch {
         w: &mut w,
-        new_retained: NewRetained::Refuse,
     };
     patch.node(&root, Some(&root_node(&before)), &root_node(after))?;
     let changes = w.changes;

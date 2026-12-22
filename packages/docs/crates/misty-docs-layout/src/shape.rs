@@ -191,9 +191,9 @@ impl ParleyShaper {
         // fallbacks are appended (not set), a host face registered later for such a
         // script still takes precedence.
         for code in [
-            "Latn", "Grek", "Cyrl", "Copt", "Armn", "Geor", "Hebr", "Zyyy",
+            b"Latn", b"Grek", b"Cyrl", b"Copt", b"Armn", b"Geor", b"Hebr", b"Zyyy",
         ] {
-            let script = Script::from_str_unchecked(code);
+            let script = Script::from_bytes(*code);
             fonts
                 .collection
                 .append_fallbacks(script, bundled_family_ids.iter().copied());
@@ -332,7 +332,10 @@ impl ParleyShaper {
             let registered = fonts.collection.register_fonts(blob.clone(), None);
             let family_ids: Vec<_> = registered.iter().map(|(family, _)| *family).collect();
             for code in scripts {
-                let script = Script::from_str_unchecked(code);
+                let Ok(code) = <[u8; 4]>::try_from(code.as_bytes()) else {
+                    continue;
+                };
+                let script = Script::from_bytes(code);
                 if colour {
                     let ordered: Vec<_> = family_ids
                         .iter()

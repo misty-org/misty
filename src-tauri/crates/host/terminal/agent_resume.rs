@@ -27,32 +27,6 @@ pub struct AgentResumePlan {
     pub dedupe_key: String,
 }
 
-/// A resume command reported by the agent itself, run in the restored pane.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReportedAgentResume {
-    pub source: String,
-    pub agent: String,
-    pub argv: Vec<String>,
-}
-
-impl ReportedAgentResume {
-    /// The same command can name different sessions in different directories,
-    /// for example `agent --continue`, so the directory is part of its identity.
-    pub fn plan(&self, cwd: &Path) -> AgentResumePlan {
-        AgentResumePlan {
-            agent: self.agent.clone(),
-            argv: self.argv.clone(),
-            dedupe_key: format!(
-                "{}\u{0}{}\u{0}{}\u{0}argv\u{0}{}",
-                self.source,
-                self.agent,
-                cwd.display(),
-                self.argv.join("\u{0}")
-            ),
-        }
-    }
-}
-
 /// Restore types the command into the pane's shell, so the executable must be a
 /// bare command name: shells disagree on how to invoke a quoted path.
 pub fn validate_resume_argv(argv: &[String]) -> Result<(), String> {
@@ -150,52 +124,6 @@ pub fn persisted_session_from_launch_args(
         source: "misty:codex".into(),
         agent: "codex".into(),
         session_ref: AgentSessionRef::id(session_id.clone())?,
-    })
-}
-
-pub fn normalize_session_start_source(value: Option<String>) -> Option<String> {
-    match value.as_deref().map(str::trim) {
-        Some(
-            source @ ("startup" | "resume" | "clear" | "compact" | "branch" | "new" | "fork"
-            | "select"),
-        ) => Some(source.to_string()),
-        _ => None,
-    }
-}
-
-pub fn is_reserved_native_state_source(source: &str, agent: &str) -> bool {
-    matches!(
-        (source, agent),
-        ("misty:claude", "claude")
-            | ("misty:codex", "codex")
-            | ("misty:copilot", "copilot")
-            | ("misty:devin", "devin")
-            | ("misty:droid", "droid")
-            | ("misty:qodercli", "qodercli")
-            | ("misty:qwen", "qwen")
-            | ("misty:cursor", "cursor")
-            | ("misty:grok", "grok")
-    )
-}
-
-pub fn session_ref_from_snapshot(
-    source: &str,
-    agent: &str,
-    kind: AgentSessionRefKind,
-    value: &str,
-) -> Option<PersistedAgentSession> {
-    if !is_official_agent_source(source, agent) {
-        return None;
-    }
-    let session_ref = match (agent, kind) {
-        ("pi" | "omp", AgentSessionRefKind::Path) => AgentSessionRef::path(value)?,
-        (_, AgentSessionRefKind::Id) => AgentSessionRef::id(value)?,
-        _ => return None,
-    };
-    Some(PersistedAgentSession {
-        source: source.to_string(),
-        agent: agent.to_string(),
-        session_ref,
     })
 }
 
@@ -405,18 +333,6 @@ mod tests {
         ] {
             assert!(validate_resume_argv(&invalid).is_err(), "{invalid:?}");
         }
-    }
-
-    #[test]
-    fn native_state_reservation_excludes_full_lifecycle_sources() {
-        assert!(is_reserved_native_state_source("misty:claude", "claude"));
-        assert!(is_reserved_native_state_source("misty:codex", "codex"));
-        assert!(is_reserved_native_state_source("misty:devin", "devin"));
-        assert!(!is_reserved_native_state_source("misty:kimi", "kimi"));
-        assert!(!is_reserved_native_state_source(
-            "misty:opencode",
-            "opencode"
-        ));
     }
 
     #[test]
@@ -801,48 +717,6 @@ mod tests {
     }
 
     #[test]
-    fn normalize_session_start_source_allows_known_values() {
-        assert_eq!(
-            normalize_session_start_source(Some("startup".into())),
-            Some("startup".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("resume".into())),
-            Some("resume".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("clear".into())),
-            Some("clear".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("compact".into())),
-            Some("compact".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("branch".into())),
-            Some("branch".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("new".into())),
-            Some("new".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("fork".into())),
-            Some("fork".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some("select".into())),
-            Some("select".into())
-        );
-        assert_eq!(
-            normalize_session_start_source(Some(" resume ".into())),
-            Some("resume".into())
-        );
-        assert_eq!(normalize_session_start_source(Some("other".into())), None);
-        assert_eq!(normalize_session_start_source(None), None);
-    }
-
-    #[test]
     fn ids_are_data_not_shell_text() {
         let id = "abc; rm -rf /";
         let codex_plan = plan("misty:codex", "codex", &AgentSessionRef::id(id).unwrap()).unwrap();
@@ -858,100 +732,5 @@ mod tests {
 
         let devin_plan = plan("misty:devin", "devin", &AgentSessionRef::id(id).unwrap()).unwrap();
         assert_eq!(devin_plan.argv, vec!["devin", "--resume", id]);
-    }
-
-    #[test]
-    fn planner_rejects_path_refs_for_id_only_agents() {
-        let hermes_session = absolute_test_path("hermes-session");
-        let opencode_session = absolute_test_path("opencode-session");
-        let kilo_session = absolute_test_path("kilo-session");
-        let copilot_session = absolute_test_path("copilot-session");
-        let devin_session = absolute_test_path("devin-session");
-        assert!(plan(
-            "misty:hermes",
-            "hermes",
-            &AgentSessionRef::path(&hermes_session).unwrap()
-        )
-        .is_none());
-        assert!(plan(
-            "misty:opencode",
-            "opencode",
-            &AgentSessionRef::path(&opencode_session).unwrap()
-        )
-        .is_none());
-        assert!(plan(
-            "misty:kilo",
-            "kilo",
-            &AgentSessionRef::path(&kilo_session).unwrap()
-        )
-        .is_none());
-        assert!(plan(
-            "misty:copilot",
-            "copilot",
-            &AgentSessionRef::path(&copilot_session).unwrap()
-        )
-        .is_none());
-        assert!(plan(
-            "misty:devin",
-            "devin",
-            &AgentSessionRef::path(&devin_session).unwrap()
-        )
-        .is_none());
-        assert!(session_ref_from_snapshot(
-            "misty:mastracode",
-            "mastracode",
-            AgentSessionRefKind::Id,
-            "mastracode-session"
-        )
-        .is_some());
-        assert!(session_ref_from_snapshot(
-            "misty:hermes",
-            "hermes",
-            AgentSessionRefKind::Id,
-            "hermes-session"
-        )
-        .is_some());
-        assert!(session_ref_from_snapshot(
-            "misty:opencode",
-            "opencode",
-            AgentSessionRefKind::Id,
-            "opencode-session"
-        )
-        .is_some());
-        assert!(session_ref_from_snapshot(
-            "misty:kilo",
-            "kilo",
-            AgentSessionRefKind::Id,
-            "kilo-session"
-        )
-        .is_some());
-        assert!(session_ref_from_snapshot(
-            "misty:copilot",
-            "copilot",
-            AgentSessionRefKind::Id,
-            "copilot-session"
-        )
-        .is_some());
-        assert!(session_ref_from_snapshot(
-            "misty:devin",
-            "devin",
-            AgentSessionRefKind::Id,
-            "devin-session"
-        )
-        .is_some());
-        assert!(session_ref_from_snapshot(
-            "misty:antigravity_cli",
-            "agy",
-            AgentSessionRefKind::Id,
-            "agy-session"
-        )
-        .is_some());
-        let agy_session = absolute_test_path("agy-session");
-        assert!(plan(
-            "misty:antigravity_cli",
-            "agy",
-            &AgentSessionRef::path(&agy_session).unwrap()
-        )
-        .is_none());
     }
 }

@@ -11,10 +11,7 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
-use std::error::Error;
-use std::fmt;
 
-use misty_docs_model::NodeId;
 
 pub mod table_cells;
 

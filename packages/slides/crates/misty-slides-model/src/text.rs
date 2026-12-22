@@ -111,6 +111,10 @@ impl Lexical for TextPoint {
     }
 }
 
+/// Smallest `ST_TextFontScalePercent`, in thousandths.
+pub const FONT_SCALE_MIN: i32 = 1_000;
+/// Largest `ST_TextFontScalePercent`, in thousandths.
+pub const FONT_SCALE_MAX: i32 = 100_000;
 /// Smallest `ST_TextFontSize`.
 pub const FONT_SIZE_MIN: i32 = 100;
 /// Largest `ST_TextFontSize`, `ST_TextNonNegativePoint` and `ST_TextPointUnqualified`.

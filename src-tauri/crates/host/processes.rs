@@ -330,10 +330,7 @@ impl Processes {
                 request.process
             )));
         }
-        let journal =
-            self.runs
-                .journal()
-                .open(&request.run_id, &request.account);
+        let journal = self.runs.journal().open(&request.run_id, &request.account);
         let extra_env = journal
             .as_ref()
             .map(|_| {
@@ -343,12 +340,8 @@ impl Processes {
                     .iter()
                     .find(|(name, _)| name == "PATH")
                     .and_then(|(_, value)| value.as_deref());
-                self.runs.api_env(
-                    &request.run_id,
-                    &request.account,
-                    &request.grants,
-                    path,
-                )
+                self.runs
+                    .api_env(&request.run_id, &request.account, &request.grants, path)
             })
             .unwrap_or_default();
         let mut command = tokio::process::Command::new(&request.spec.program);

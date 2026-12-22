@@ -595,14 +595,6 @@ pub fn hold_for_tests(origin: &str) {
         .insert(origin.to_owned(), Arc::new(key));
 }
 
-#[allow(dead_code)]
-pub fn forget(origin: &str) -> Result<(), String> {
-    if let Ok(mut held) = keys().lock() {
-        held.remove(origin);
-    }
-    keychain::forget(origin)
-}
-
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

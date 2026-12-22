@@ -10,13 +10,10 @@
 
 use misty_sheets_formula::stored::Origin;
 use misty_sheets_model::{
-    Cell, CellRange, CellRef, CellValue, Id, RunFont, Sheet, SheetId, Style, TextRun, Workbook,
+    Cell, CellRange, CellRef, CellValue, Id, RunFont, Sheet, SheetId, TextRun, Workbook,
 };
 
-use crate::{
-    Operation, restore,
-    version::{RetentionPolicy, VersionError, VersionKind, VersionStore},
-};
+use crate::{restore, version::{RetentionPolicy, VersionError, VersionKind, VersionStore}};
 
 fn book(namespace: u64) -> Workbook {
     let mut workbook = Workbook::new(Id::from_parts(namespace, 1));
@@ -712,98 +709,3 @@ fn every_sheet_field_is_carried_by_an_operation_or_counted_as_unexpressed() {
 // ---------------------------------------------------------------------------
 // What a version costs
 // ---------------------------------------------------------------------------
-
-/// What a snapshot costs, and therefore how many of them a budget holds.
-///
-/// Ignored by default because it builds a workbook of a size a unit test has no
-/// business building on every run. Run it deliberately:
-///
-/// ```text
-/// cargo test -p misty-sheets-transaction --release measure_snapshot_cost \
-///     -- --ignored --nocapture
-/// ```
-///
-/// The numbers it prints are what [`RetentionPolicy`]'s defaults were chosen
-/// against, and they are the reason the byte ceiling rather than the count
-/// ceiling is the one that binds on a real workbook.
-#[test]
-#[ignore = "a cost measurement, not a gate: run it with --ignored --nocapture"]
-fn measure_snapshot_cost() {
-    for cells in [10_000usize, 100_000, 300_000] {
-        let cols = 20u32;
-        let rows = cells as u32 / cols;
-        let mut workbook = book(1);
-        let style = workbook.intern_style(Style {
-            bold: true,
-            ..Style::default()
-        });
-        for row in 0..rows {
-            for col in 0..cols {
-                let value = if col % 4 == 0 {
-                    let id = workbook.intern_string(&format!("label {}", row % 500));
-                    CellValue::SharedString(id)
-                } else {
-                    CellValue::Number(f64::from(row * cols + col) * 1.5)
-                };
-                workbook.sheets[0].cells.set(
-                    CellRef::new(row, col),
-                    Cell {
-                        value,
-                        style: (col % 3 == 0).then_some(style),
-                        ..Cell::default()
-                    },
-                );
-            }
-        }
-
-        let start = std::time::Instant::now();
-        let bytes = workbook.to_snapshot().expect("serializes");
-        let capture_ms = start.elapsed().as_secs_f64() * 1e3;
-
-        let start = std::time::Instant::now();
-        let read_back = Workbook::from_snapshot(&bytes).expect("reads back");
-        let parse_ms = start.elapsed().as_secs_f64() * 1e3;
-
-        let mut live = read_back.clone();
-        live.sheets[0].cells.set(
-            CellRef::new(0, 0),
-            Cell::value(CellValue::Number(123_456.0)),
-        );
-        let start = std::time::Instant::now();
-        let report = restore::plan(&mut live, &read_back);
-        let plan_ms = start.elapsed().as_secs_f64() * 1e3;
-
-        // What a restore weighs **on the wire**, which is a different ceiling
-        // from what it weighs in the store: the collaboration server caps a
-        // WebSocket message at 4 MiB by default
-        // (`server/…/net.rs`, `Limits::max_message_bytes`), and a restore is
-        // one `Batch` in one submission — `ClientSession::flush` does not split
-        // by size. So the number that matters is bytes per changed cell.
-        let mut wide = read_back.clone();
-        for row in 0..rows.min(500) {
-            wide.sheets[0]
-                .cells
-                .set(CellRef::new(row, 1), Cell::value(CellValue::Number(-1.0)));
-        }
-        let wide_report = restore::plan(&mut wide, &read_back);
-        let wire = crate::wire::WireOperation::of(wide_report.op, &wide);
-        let wire_bytes = serde_json::to_vec(&wire).expect("serializes").len();
-        let per_cell = wire_bytes as f64 / wide_report.cells_changed.max(1) as f64;
-
-        let policy = RetentionPolicy::default();
-        let fits = policy.max_bytes / bytes.len().max(1) as u64;
-        println!(
-            "{cells:>7} cells: snapshot {:>8.2} MiB  capture {capture_ms:>7.1} ms  \
-             parse {parse_ms:>7.1} ms  one-cell plan {plan_ms:>7.1} ms ({} ops)  \
-             versions in {} MiB: {fits}  wire {per_cell:.0} B/cell \
-             (4 MiB frame holds {} changed cells)",
-            bytes.len() as f64 / (1 << 20) as f64,
-            match &report.op {
-                Operation::Batch(ops) => ops.len(),
-                _ => 1,
-            },
-            policy.max_bytes >> 20,
-            (4.0 * (1 << 20) as f64 / per_cell) as u64,
-        );
-    }
-}

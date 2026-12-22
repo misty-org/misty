@@ -23,7 +23,6 @@ mod git;
     reason = "a handoff moves the host's own files and sockets in its session folder"
 )]
 mod handoff_flow;
-pub(crate) mod terminal;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
@@ -66,6 +65,7 @@ mod runs;
 mod server;
 mod settings;
 pub mod shells;
+pub(crate) mod terminal;
 mod terminals;
 
 #[cfg(test)]
@@ -274,7 +274,6 @@ fn serve(paths: SessionPaths) -> i32 {
 
 fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
     crate::terminal::platform::raise_server_nofile_limit();
-    let launcher_warning = crate::terminal::platform::leave_launcher_job();
     #[cfg(target_os = "macos")]
     let _ = crate::terminal::platform::prepare_server_process(carried.is_some());
     crate::terminal::session::set_active(paths.clone());
@@ -306,9 +305,6 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
     #[cfg(unix)]
     if let Some(imported) = carried {
         handoff_flow::adopt(&host, imported);
-    }
-    if let Some(warning) = launcher_warning {
-        tracing::warn!(%warning, "the host stays in its launchd job");
     }
     {
         let signalled = host.clone();

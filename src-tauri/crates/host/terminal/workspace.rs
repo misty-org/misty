@@ -1,4 +1,3 @@
-pub(crate) use crate::terminal::workspace_git as git;
 pub(crate) use crate::terminal::workspace_git::GitSpaceMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

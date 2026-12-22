@@ -263,7 +263,8 @@ fn misty_agents_itself_may_only_ask_about_the_host() {
 #[test]
 fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
     let running = start(tool_policy());
-    let mut stream = crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
+    let mut stream =
+        crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
     std::thread::sleep(Duration::from_millis(200));
     running.host.broadcast(HostEvent::RunsChanged {
         running: 1,
@@ -403,7 +404,8 @@ fn programs_outside_mistys_folder_are_refused() {
 #[test]
 fn a_request_before_hello_closes_the_connection() {
     let running = start(app_policy());
-    let mut stream = crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
+    let mut stream =
+        crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
     protocol::wire::write_message(
         &mut stream,
         &Request {
@@ -434,7 +436,8 @@ fn a_request_before_hello_closes_the_connection() {
 #[test]
 fn an_older_protocol_is_refused() {
     let running = start(app_policy());
-    let mut stream = crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
+    let mut stream =
+        crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
     protocol::wire::write_message(
         &mut stream,
         &Request {

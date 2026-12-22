@@ -80,8 +80,6 @@ struct RequestHead {
     method: String,
     headers: Vec<(String, String)>,
     has_body: bool,
-    #[allow(dead_code)]
-    progress: tauri::ipc::JavaScriptChannelId,
 }
 
 #[derive(Serialize)]

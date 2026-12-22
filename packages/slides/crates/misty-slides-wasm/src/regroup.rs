@@ -26,7 +26,7 @@ use misty_slides_render::Deck;
 use misty_slides_render::display::Affine;
 use misty_slides_render::scene::group_mapping;
 use misty_slides_style::Chain;
-use misty_slides_transaction::{Operation, TxnError};
+use misty_slides_transaction::Operation;
 
 use crate::build::{NAMESPACES, TREE_HEAD, highest, read_slide, spid};
 use crate::{BridgeError, Viewer, group};
@@ -101,12 +101,8 @@ impl Viewer {
     ///
     /// `SLIDES-WSM-0006` for fewer than two shapes, one not at the top of the slide, a
     /// placeholder, a table, a shape locked with `noGrp` or one without a place of its
-    /// own; `SLIDES-TXN-0015` in a
-    /// shared session.
+    /// own.
     pub fn group(&mut self, index: usize, nodes: &[u32]) -> Result<u32, BridgeError> {
-        if self.is_shared() {
-            return Err(BridgeError::Edit(TxnError::NotShared));
-        }
         let ordinal = self.slide_ordinal(index)?;
         let parts = self.deck.parts();
         let part = parts.get(ordinal).ok_or(BridgeError::BadArgument)?;
@@ -189,12 +185,8 @@ impl Viewer {
     ///
     /// # Errors
     ///
-    /// `SLIDES-WSM-0006` for a node that is not a group, or one locked with `noUngrp`;
-    /// `SLIDES-TXN-0015` in a shared session.
+    /// `SLIDES-WSM-0006` for a node that is not a group, or one locked with `noUngrp`.
     pub fn ungroup(&mut self, index: usize, node: u32) -> Result<Vec<u32>, BridgeError> {
-        if self.is_shared() {
-            return Err(BridgeError::Edit(TxnError::NotShared));
-        }
         let ordinal = self.slide_ordinal(index)?;
         let parts = self.deck.parts();
         let root = parts

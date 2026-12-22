@@ -43,14 +43,11 @@ use misty_slides_model::theme::{ColorScheme, FontScheme, ShapeStyle};
 use misty_slides_model::timing::{SlideTiming, Slot};
 use misty_slides_model::transition::SlideTransition;
 
-pub mod collab;
 mod design;
 pub use design::{Document, MAX_SLIDE_SIZE, MIN_SLIDE_SIZE, SectionMark};
 mod review;
 pub mod rich;
 pub use review::Review;
-mod shared;
-pub use shared::sent_form;
 
 /// An error applying an operation. Each has a stable code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,8 +97,6 @@ pub enum TxnError {
     TableShape,
     /// No chart part of this name is in the document.
     NoChart(String),
-    /// A shared session cannot send this edit yet, so it was not applied.
-    NotShared,
     /// A review operation on a document that holds no comments.
     NoReview,
 }
@@ -124,7 +119,6 @@ impl TxnError {
             Self::NoTable(_) => "SLIDES-TXN-0012",
             Self::TableShape => "SLIDES-TXN-0013",
             Self::NoChart(_) => "SLIDES-TXN-0014",
-            Self::NotShared => "SLIDES-TXN-0015",
             Self::NoReview => "SLIDES-TXN-0016",
         }
     }
@@ -205,11 +199,6 @@ impl core::fmt::Display for TxnError {
                 self.code()
             ),
             Self::NoChart(_) => write!(f, "[{}] no such chart part", self.code()),
-            Self::NotShared => write!(
-                f,
-                "[{}] this edit cannot be shared with other editors yet",
-                self.code()
-            ),
             Self::NoReview => write!(f, "[{}] this document holds no comments", self.code()),
         }
     }
@@ -1560,11 +1549,6 @@ pub struct History {
     applied: u64,
     pushes: u64,
     sealed: u64,
-    /// In a shared session: what may be applied.
-    gate: Option<fn(&Operation) -> bool>,
-    /// In a shared session: every operation applied, with its inverse, in order, for
-    /// the host to send.
-    journal: Option<Vec<(Operation, Operation)>>,
 }
 
 impl History {
@@ -1578,36 +1562,6 @@ impl History {
         Self {
             depth,
             ..Self::default()
-        }
-    }
-
-    /// Start or stop a shared session: while `gate` is set, an operation it
-    /// refuses is not applied, by edit, undo or redo, and fails with
-    /// [`TxnError::NotShared`]; and every operation applied is journaled with its
-    /// inverse for [`History::take_journal`].
-    pub fn share(&mut self, gate: Option<fn(&Operation) -> bool>) {
-        self.gate = gate;
-        self.journal = gate.map(|_| Vec::new());
-    }
-
-    /// Every operation applied since the last call, with its inverse, in order.
-    pub fn take_journal(&mut self) -> Vec<(Operation, Operation)> {
-        self.journal
-            .as_mut()
-            .map(core::mem::take)
-            .unwrap_or_default()
-    }
-
-    fn admit(&self, op: &Operation) -> Result<(), TxnError> {
-        match self.gate {
-            Some(gate) if !gate(op) => Err(TxnError::NotShared),
-            _ => Ok(()),
-        }
-    }
-
-    fn note(&mut self, op: Operation, inverse: &Operation) {
-        if let Some(journal) = self.journal.as_mut() {
-            journal.push((op, inverse.clone()));
         }
     }
 
@@ -1630,23 +1584,10 @@ impl History {
         doc: &mut D,
         op: Operation,
     ) -> Result<bool, TxnError> {
-        self.admit(&op)?;
-        let inverse = if self.journal.is_some() {
-            // Shared: send what another copy applies the same way, and keep for undo
-            // what takes this back over others' edits (`shared`).
-            let (sent, undo, _, changed) = shared::apply_shared(doc, op)?;
-            if !changed {
-                return Ok(false);
-            }
-            self.note(sent, &undo);
-            undo
-        } else {
-            let (inverse, changed) = apply_inner(doc, op)?;
-            if !changed {
-                return Ok(false);
-            }
-            inverse
-        };
+        let (inverse, changed) = apply_inner(doc, op)?;
+        if !changed {
+            return Ok(false);
+        }
         self.applied = self.applied.saturating_add(1);
         self.pushes = self.pushes.saturating_add(1);
         self.undo.push(inverse);
@@ -1699,30 +1640,6 @@ impl History {
         !self.redo.is_empty()
     }
 
-    /// Apply an undo or redo step, journaling it; its inverse, in the shared form when
-    /// a session is on.
-    fn step<D: Document + ?Sized>(
-        &mut self,
-        doc: &mut D,
-        op: Operation,
-    ) -> Result<Operation, TxnError> {
-        if self.journal.is_some() {
-            let (sent, undo, _, _) = shared::apply_shared(doc, op)?;
-            self.note(sent, &undo);
-            Ok(undo)
-        } else {
-            apply(doc, op)
-        }
-    }
-
-    /// Give `f` the undo stack, then the redo stack, each oldest first, to rebase
-    /// over an edit another participant made. The top of each is
-    /// the last entry.
-    pub fn rebase_stacks(&mut self, f: &mut dyn FnMut(&mut [Operation])) {
-        f(&mut self.undo);
-        f(&mut self.redo);
-    }
-
     /// Undo the last step; returns what it applied, `None` with nothing to undo.
     pub fn undo<D: Document + ?Sized>(
         &mut self,
@@ -1731,12 +1648,8 @@ impl History {
         let Some(op) = self.undo.pop() else {
             return Ok(None);
         };
-        if let Err(e) = self.admit(&op) {
-            self.undo.push(op);
-            return Err(e);
-        }
         let applied = op.clone();
-        let inverse = match self.step(doc, op) {
+        let inverse = match apply(doc, op) {
             Ok(i) => i,
             Err(e) => {
                 self.undo.push(applied);
@@ -1757,12 +1670,8 @@ impl History {
         let Some(op) = self.redo.pop() else {
             return Ok(None);
         };
-        if let Err(e) = self.admit(&op) {
-            self.redo.push(op);
-            return Err(e);
-        }
         let applied = op.clone();
-        let inverse = match self.step(doc, op) {
+        let inverse = match apply(doc, op) {
             Ok(i) => i,
             Err(e) => {
                 self.redo.push(applied);

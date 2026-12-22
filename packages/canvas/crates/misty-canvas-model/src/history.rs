@@ -23,7 +23,6 @@
 //! neighbours' diffs are recomputed so the chain stays whole); named and restore versions are
 //! kept until only they remain, then the oldest of them.
 
-use std::io::{Read, Write};
 
 use serde_json::{Map as JsonMap, Value, json};
 

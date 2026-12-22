@@ -10,7 +10,6 @@ use crate::terminal::platform::ServerQuitSignal;
 pub(crate) enum ShutdownReason {
     Signal(ServerQuitSignal),
     ApiStop { caller: Option<String> },
-    HostShutdown,
     Handoff,
     Unknown,
 }
@@ -23,7 +22,6 @@ impl std::fmt::Display for ShutdownReason {
                 caller: Some(caller),
             } => write!(f, "server.stop request from {caller}"),
             Self::ApiStop { caller: None } => f.write_str("server.stop request"),
-            Self::HostShutdown => f.write_str("host shutdown"),
             Self::Handoff => f.write_str("handed over to a newer host"),
             Self::Unknown => f.write_str("unknown"),
         }
@@ -38,10 +36,6 @@ pub(crate) struct ServerStop {
 }
 
 impl ServerStop {
-    pub(crate) fn flag(&self) -> &Arc<AtomicBool> {
-        &self.flag
-    }
-
     pub(crate) fn is_requested(&self) -> bool {
         self.flag.load(Ordering::Acquire)
     }
@@ -61,19 +55,6 @@ impl ServerStop {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn first_stop_reason_wins() {
-        let stop = ServerStop::default();
-        assert!(!stop.is_requested());
-
-        stop.request(ShutdownReason::HostShutdown);
-        stop.request(ShutdownReason::ApiStop { caller: None });
-
-        assert!(stop.is_requested());
-        assert_eq!(stop.take_reason(), Some(ShutdownReason::HostShutdown));
-        assert_eq!(stop.take_reason(), None);
-    }
 
     #[test]
     fn api_stop_reason_names_the_caller() {

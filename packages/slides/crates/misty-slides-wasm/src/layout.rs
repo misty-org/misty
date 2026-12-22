@@ -18,7 +18,7 @@ use misty_slides_model::shape::{
 };
 use misty_slides_render::Deck;
 use misty_slides_style::Chain;
-use misty_slides_transaction::{Operation, TxnError};
+use misty_slides_transaction::Operation;
 
 use crate::build::highest;
 use crate::{BridgeError, Viewer};
@@ -36,15 +36,7 @@ fn role(p: &Placeholder) -> Option<u8> {
             | PlaceholderType::SldNum
             | PlaceholderType::Hdr,
         ) => return None,
-        Some(other) => 3_u8.saturating_add(
-            u8::try_from(
-                PlaceholderType::ALL
-                    .iter()
-                    .position(|t| *t == other)
-                    .unwrap_or(0),
-            )
-            .unwrap_or(0),
-        ),
+        Some(other) => 3 + other as u8,
     })
 }
 
@@ -65,12 +57,8 @@ impl Viewer {
     ///
     /// # Errors
     ///
-    /// `SLIDES-WSM-0006` for a part that is not a layout; `SLIDES-TXN-0015` in a shared
-    /// session; the template's own code if the layout cannot be read.
+    /// `SLIDES-WSM-0006` for a part that is not a layout; the template's own code if the layout cannot be read.
     pub fn change_layout(&mut self, index: usize, layout: u32) -> Result<bool, BridgeError> {
-        if self.is_shared() {
-            return Err(BridgeError::Edit(TxnError::NotShared));
-        }
         let ordinal = self.slide_ordinal(index)?;
         if !self.deck.parts().structure.layouts.contains(&layout) {
             return Err(BridgeError::BadArgument);

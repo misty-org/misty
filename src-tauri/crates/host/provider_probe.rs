@@ -153,10 +153,7 @@ impl ProviderProbeCache {
             entry.auth_state = AuthState::Expired;
             entry.checked_at_ms = now_ms();
             if let Some(spec) = SPECS.iter().find(|s| s.id == target) {
-                entry.setup_hint = Some(format!(
-                    "Run `{}` on {host_label}",
-                    spec.login_hint
-                ));
+                entry.setup_hint = Some(format!("Run `{}` on {host_label}", spec.login_hint));
             }
         }
     }
@@ -236,10 +233,7 @@ fn run_with_timeout(program: &Path, args: &[&str], timeout: Duration) -> Option<
 }
 
 fn sanitize_version(raw: &str) -> Option<String> {
-    let line = raw
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())?;
+    let line = raw.lines().map(str::trim).find(|line| !line.is_empty())?;
     let trimmed: String = line.chars().filter(|c| !c.is_control()).take(64).collect();
     let trimmed = trimmed.trim();
     if trimmed.is_empty() {
@@ -252,7 +246,10 @@ fn sanitize_version(raw: &str) -> Option<String> {
 /// Pure classifier for CLI status output. Never returns the raw text.
 pub fn classify_auth_output(exit_code: i32, output: &str) -> AuthState {
     let lower = output.to_ascii_lowercase();
-    if lower.contains("expired") || lower.contains("re-authenticate") || lower.contains("token invalid") {
+    if lower.contains("expired")
+        || lower.contains("re-authenticate")
+        || lower.contains("token invalid")
+    {
         return AuthState::Expired;
     }
     if lower.contains("not logged in")
@@ -309,7 +306,12 @@ fn has_local_auth_indicator(spec: &ProviderSpec, home: Option<&Path>) -> bool {
     false
 }
 
-fn probe_one(spec: &ProviderSpec, host_label: &str, home: Option<&Path>, now: u64) -> HostProviderStatus {
+fn probe_one(
+    spec: &ProviderSpec,
+    host_label: &str,
+    home: Option<&Path>,
+    now: u64,
+) -> HostProviderStatus {
     let Some(binary_path) = find_in_path(spec.binary) else {
         return HostProviderStatus {
             id: spec.id.to_owned(),
@@ -321,8 +323,14 @@ fn probe_one(spec: &ProviderSpec, host_label: &str, home: Option<&Path>, now: u6
         };
     };
 
-    let version = run_with_timeout(&binary_path, &["--version"], PROBE_TIMEOUT)
-        .and_then(|(code, text)| if code == 0 { sanitize_version(&text) } else { None });
+    let version =
+        run_with_timeout(&binary_path, &["--version"], PROBE_TIMEOUT).and_then(|(code, text)| {
+            if code == 0 {
+                sanitize_version(&text)
+            } else {
+                None
+            }
+        });
 
     let auth_state = if let Some(status_args) = spec.status_args {
         match run_with_timeout(&binary_path, status_args, PROBE_TIMEOUT) {
@@ -381,11 +389,26 @@ mod tests {
 
     #[test]
     fn classifies_auth_states_without_leaking_text() {
-        assert_eq!(classify_auth_output(0, "{\"loggedIn\": true}"), AuthState::SignedIn);
-        assert_eq!(classify_auth_output(0, "Logged in using ChatGPT"), AuthState::SignedIn);
-        assert_eq!(classify_auth_output(1, "Not logged in"), AuthState::SignedOut);
-        assert_eq!(classify_auth_output(0, "{\"logged_in\": false}"), AuthState::SignedOut);
-        assert_eq!(classify_auth_output(1, "Session expired; please re-authenticate"), AuthState::Expired);
+        assert_eq!(
+            classify_auth_output(0, "{\"loggedIn\": true}"),
+            AuthState::SignedIn
+        );
+        assert_eq!(
+            classify_auth_output(0, "Logged in using ChatGPT"),
+            AuthState::SignedIn
+        );
+        assert_eq!(
+            classify_auth_output(1, "Not logged in"),
+            AuthState::SignedOut
+        );
+        assert_eq!(
+            classify_auth_output(0, "{\"logged_in\": false}"),
+            AuthState::SignedOut
+        );
+        assert_eq!(
+            classify_auth_output(1, "Session expired; please re-authenticate"),
+            AuthState::Expired
+        );
         assert_eq!(classify_auth_output(2, "unknown flag"), AuthState::Unknown);
     }
 

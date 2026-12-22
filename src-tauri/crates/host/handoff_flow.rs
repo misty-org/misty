@@ -8,12 +8,12 @@ use std::time::Duration;
 use protocol::{HostError, SessionPaths, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
 
+use crate::processes::ProcessRecord;
+use crate::server::Host;
 use crate::terminal::handoff::{
     accept_with_timeout, bind_listener, close_raw_fds, expect_line, read_line_unbuffered, recv_fds,
     send_fds, write_line, OWNED_ACK_TIMEOUT, READY_TIMEOUT,
 };
-use crate::processes::ProcessRecord;
-use crate::server::Host;
 use crate::terminals::TerminalRecord;
 
 const HANDOFF_VERSION: u32 = 1;
@@ -205,9 +205,7 @@ pub(crate) fn receive(socket: &Path, token: &str) -> std::io::Result<(Imported, 
     let manifest: Manifest = serde_json::from_str(&line).map_err(std::io::Error::other)?;
     // The JSON handoff format stayed at version 1. New terminal fields
     // have serde defaults, even though normal client traffic changed.
-    if manifest.version != HANDOFF_VERSION
-        || !(1..=PROTOCOL_VERSION).contains(&manifest.protocol)
-    {
+    if manifest.version != HANDOFF_VERSION || !(1..=PROTOCOL_VERSION).contains(&manifest.protocol) {
         return Err(std::io::Error::other(format!(
             "this host can't take over from Misty {}",
             manifest.source_version

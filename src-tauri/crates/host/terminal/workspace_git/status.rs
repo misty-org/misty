@@ -1,15 +1,14 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
-use crate::terminal::workspace::{GitSpaceMetadata, WorkspaceGitStatusSnapshot};
+use crate::terminal::workspace::WorkspaceGitStatusSnapshot;
 
 use super::{
     config::{deps_current, read_config, stamp, upstream_full_ref, ConfigCtx, FileDep},
     discovery::{
-        automatic_workspace_label, canonicalize_best_effort_path, fallback_label_from_cwd,
-        git_ref_storage_is_reftable, git_rev_parse_verify, git_space_metadata_from_info,
-        git_symbolic_head_full, git_worktree_info, read_git_ref_file, read_ref_oid,
-        GitWorktreeInfo,
+        automatic_workspace_label, fallback_label_from_cwd, git_ref_storage_is_reftable,
+        git_rev_parse_verify, git_space_metadata_from_info, git_symbolic_head_full,
+        git_worktree_info, read_git_ref_file, read_ref_oid, GitWorktreeInfo,
     },
 };
 
@@ -25,10 +24,6 @@ impl GitStatusRefreshDemand {
         branch: true,
         ahead_behind: true,
     };
-
-    pub fn is_empty(self) -> bool {
-        !self.branch && !self.ahead_behind
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,14 +74,6 @@ pub struct GitUpstreamIdentity {
     pub merge_ref: String,
     pub full_ref: String,
     pub oid: Option<String>,
-}
-
-pub fn git_status_cache_key(cwd: &Path) -> Option<PathBuf> {
-    git_worktree_info(cwd).map(|info| canonicalize_best_effort_path(&info.repo_root))
-}
-
-pub fn git_status_cache_key_for_space(space: &GitSpaceMetadata) -> PathBuf {
-    canonicalize_best_effort_path(&space.repo_root)
 }
 
 #[cfg(test)]
@@ -345,10 +332,15 @@ fn parse_git_ahead_behind_output(stdout: &str) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::terminal::workspace::git::{
-        git_space_metadata,
+    use crate::terminal::workspace_git::{
+        git_worktree_info,
         test_support::{run_git, temp_test_dir, write_fake_tracked_repo},
+        GitSpaceMetadata,
     };
+
+    fn git_space_metadata(root: &Path) -> Option<GitSpaceMetadata> {
+        git_worktree_info(root).map(|info| git_space_metadata_from_info(&info))
+    }
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -366,18 +358,6 @@ mod tests {
             git_status_cache_key_for_space(&space),
             std::fs::canonicalize(&root).unwrap()
         );
-
-        std::fs::remove_dir_all(base).unwrap();
-    }
-
-    #[test]
-    fn git_status_cache_key_ignores_invalid_git_marker() {
-        let base = temp_test_dir("invalid-git-root");
-        let cwd = base.join("workspace");
-        std::fs::create_dir_all(base.join(".git")).unwrap();
-        std::fs::create_dir_all(&cwd).unwrap();
-
-        assert_eq!(git_status_cache_key(&cwd), None);
 
         std::fs::remove_dir_all(base).unwrap();
     }
@@ -579,7 +559,7 @@ mod tests {
     #[test]
     fn linked_worktree_refresh_keeps_checkout_name_as_auto_label() {
         let (base, _, checkout) =
-            crate::terminal::workspace::git::test_support::create_repo_with_linked_worktree(
+            crate::terminal::workspace_git::test_support::create_repo_with_linked_worktree(
                 "linked-refresh-label",
             );
 
@@ -588,39 +568,6 @@ mod tests {
         assert_eq!(
             snapshot.auto_label,
             checkout.file_name().unwrap().to_str().unwrap()
-        );
-
-        std::fs::remove_dir_all(base).unwrap();
-    }
-
-    #[test]
-    fn git_status_cache_key_is_per_linked_worktree_checkout() {
-        let base = temp_test_dir("linked-worktree-keys");
-        let common_dir = base.join("repo/.git");
-        let worktree_one = base.join("one");
-        let worktree_two = base.join("two");
-        let git_dir_one = common_dir.join("worktrees/one");
-        let git_dir_two = common_dir.join("worktrees/two");
-        std::fs::create_dir_all(&git_dir_one).unwrap();
-        std::fs::create_dir_all(&git_dir_two).unwrap();
-        std::fs::create_dir_all(&worktree_one).unwrap();
-        std::fs::create_dir_all(&worktree_two).unwrap();
-        std::fs::write(
-            worktree_one.join(".git"),
-            format!("gitdir: {}\n", git_dir_one.display()),
-        )
-        .unwrap();
-        std::fs::write(
-            worktree_two.join(".git"),
-            format!("gitdir: {}\n", git_dir_two.display()),
-        )
-        .unwrap();
-        std::fs::write(git_dir_one.join("HEAD"), "ref: refs/heads/one\n").unwrap();
-        std::fs::write(git_dir_two.join("HEAD"), "ref: refs/heads/two\n").unwrap();
-
-        assert_ne!(
-            git_status_cache_key(&worktree_one),
-            git_status_cache_key(&worktree_two)
         );
 
         std::fs::remove_dir_all(base).unwrap();

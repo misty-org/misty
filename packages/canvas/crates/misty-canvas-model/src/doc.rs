@@ -8,7 +8,7 @@ use yrs::types::ToJson;
 use yrs::types::text::{Diff, YChange};
 use yrs::types::xml::XmlOut;
 use yrs::{
-    Any, Doc, GetString, Map, MapRef, Out, ReadTxn, Text, Transact, Xml, XmlFragment, XmlTextRef,
+    Any, Doc, GetString, MapRef, Out, ReadTxn, Text, Transact, Xml, XmlFragment, XmlTextRef,
 };
 
 use crate::roots;

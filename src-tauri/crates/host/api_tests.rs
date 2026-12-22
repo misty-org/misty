@@ -11,7 +11,6 @@ use crate::settings::Settings;
 
 struct Fixture {
     runs: Arc<Runs>,
-    clients: Arc<Clients>,
     socket: std::path::PathBuf,
     notices: Arc<Mutex<Vec<Notice>>>,
     _runtime: tokio::runtime::Runtime,
@@ -48,7 +47,6 @@ fn fixture() -> Fixture {
         .unwrap();
     Fixture {
         runs,
-        clients,
         socket,
         notices: seen,
         _runtime: runtime,
@@ -57,14 +55,8 @@ fn fixture() -> Fixture {
 }
 
 fn start(fixture: &Fixture, run_id: &str, account: &str) -> String {
-    let env = fixture
-        .runs
-        .api_env(run_id, account, &[], Some("/usr/bin"));
-    let journal = fixture
-        .runs
-        .journal()
-        .open(run_id, account)
-        .unwrap();
+    let env = fixture.runs.api_env(run_id, account, &[], Some("/usr/bin"));
+    let journal = fixture.runs.journal().open(run_id, account).unwrap();
     journal.process_started(&format!("k-{run_id}"), 0, false, "claude");
     fixture
         .runs
@@ -88,12 +80,7 @@ fn ask(fixture: &Fixture, token: &str, method: &str, params: Value) -> Value {
 #[test]
 fn a_run_gets_its_socket_its_token_and_misty_on_its_path() {
     let fixture = fixture();
-    let env = fixture.runs.api_env(
-        "r1",
-        "acct",
-        &[],
-        Some("/usr/bin"),
-    );
+    let env = fixture.runs.api_env("r1", "acct", &[], Some("/usr/bin"));
     let value = |name: &str| {
         env.iter()
             .find(|(have, _)| have == name)
@@ -284,9 +271,7 @@ fn an_agent_manages_worktrees_only_inside_the_folders_its_run_was_given() {
     assert_eq!(removed["result"]["removed"], true, "{removed}");
     assert!(!lent.join("site-fix").exists());
 
-    let none = fixture
-        .runs
-        .api_env("r2", "acct", &[], None);
+    let none = fixture.runs.api_env("r2", "acct", &[], None);
     let bare = none
         .into_iter()
         .find(|(name, _)| name == TOKEN_ENV)
@@ -306,12 +291,9 @@ fn terminal_api_supports_schema_status_report_wait_state_label_and_events() {
     let fixture = fixture();
     let workspace = tempfile::tempdir().unwrap();
     let folder = workspace.path().canonicalize().unwrap();
-    let env = fixture.runs.api_env(
-        "t-run",
-        "acct",
-        &[(folder.clone(), true)],
-        Some("/usr/bin"),
-    );
+    let env = fixture
+        .runs
+        .api_env("t-run", "acct", &[(folder.clone(), true)], Some("/usr/bin"));
     let token = env
         .into_iter()
         .find(|(name, _)| name == TOKEN_ENV)
@@ -411,7 +393,12 @@ fn terminal_api_supports_schema_status_report_wait_state_label_and_events() {
     assert_eq!(evt["event"], "terminal.state");
     assert_eq!(evt["id"], "api-t1");
 
-    let closed = ask(&fixture, &token, "terminal.close", json!({ "id": "api-t1" }));
+    let closed = ask(
+        &fixture,
+        &token,
+        "terminal.close",
+        json!({ "id": "api-t1" }),
+    );
     assert_eq!(closed["result"]["closed"], true);
 }
 

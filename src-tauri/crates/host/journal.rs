@@ -196,7 +196,8 @@ impl RunJournal {
     }
 
     fn save(&self, meta: &Meta) {
-        if let Err(error) = crate::terminal::persist::io::save_json_to_path(&self.dir.join(META), meta)
+        if let Err(error) =
+            crate::terminal::persist::io::save_json_to_path(&self.dir.join(META), meta)
         {
             tracing::warn!(%error, run = %meta.run_id, "couldn't save a run's journal");
         }
@@ -621,11 +622,7 @@ impl Journal {
         Ok(loaded)
     }
 
-    pub(crate) fn open(
-        &self,
-        run_id: &str,
-        account: &str,
-    ) -> Option<Arc<RunJournal>> {
+    pub(crate) fn open(&self, run_id: &str, account: &str) -> Option<Arc<RunJournal>> {
         if !safe_run_id(run_id) {
             return None;
         }

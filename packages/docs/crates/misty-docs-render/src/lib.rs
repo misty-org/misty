@@ -2537,7 +2537,7 @@ fn size_factor(size: Option<LineEndSize>) -> f32 {
 }
 
 /// A [`GlyphSource`] backed by a single font blob for `FontId(0)` — the current
-/// default face until the font resolver supplies the full set.
+/// default face until the font resolver (`P1C-002`) supplies the full set.
 #[derive(Clone, Copy, Debug)]
 pub struct SingleFontSource<'a> {
     data: &'a [u8],
@@ -2551,11 +2551,23 @@ impl<'a> SingleFontSource<'a> {
     }
 }
 
+impl GlyphSource for SingleFontSource<'_> {
+    fn font_data(&self, font: FontId) -> Option<&[u8]> {
+        (font == FontId(0)).then_some(self.data)
+    }
+}
+
 /// A [`GlyphSource`] over the layout crate's bundled face set — serves the right
 /// Roboto face (regular/bold/italic/bold-italic) for a [`FontId`], matching the
 /// face the shaper resolved.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BundledFontSource;
+
+impl GlyphSource for BundledFontSource {
+    fn font_data(&self, font: FontId) -> Option<&[u8]> {
+        Some(misty_docs_layout::fonts::face_bytes(font))
+    }
+}
 
 /// A [`GlyphSource`] over both the bundled faces *and* the shaper's dynamic
 /// [`FontRegistry`] — the seam that lets the renderer rasterize the same
@@ -2606,6 +2618,12 @@ impl GlyphSource for RegistryFontSource {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoMediaSource;
 
+impl MediaSource for NoMediaSource {
+    fn media_bytes(&self, _media: &str) -> Option<&[u8]> {
+        None
+    }
+}
+
 /// A [`MediaSource`] backed by an in-memory map from media key (package part name)
 /// to encoded bytes — built by the pipeline/example from the package's
 /// `word/media` parts (mirroring how fonts are served).
@@ -2619,6 +2637,17 @@ impl MapMediaSource {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Registers the encoded bytes for a media key (its package part name).
+    pub fn insert(&mut self, media: impl Into<String>, bytes: Vec<u8>) {
+        self.parts.insert(media.into(), bytes);
+    }
+}
+
+impl MediaSource for MapMediaSource {
+    fn media_bytes(&self, media: &str) -> Option<&[u8]> {
+        self.parts.get(media).map(Vec::as_slice)
     }
 }
 

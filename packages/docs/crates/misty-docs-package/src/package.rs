@@ -73,8 +73,6 @@ pub struct BoundedPackage<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
     entries: Vec<PackageEntry>,
     archive_indexes: BTreeMap<String, usize>,
-    total_expanded_bytes: u64,
-    package_bytes: u64,
 }
 
 impl<'a> BoundedPackage<'a> {
@@ -180,8 +178,6 @@ impl<'a> BoundedPackage<'a> {
             archive,
             entries,
             archive_indexes,
-            total_expanded_bytes,
-            package_bytes: usize_to_u64(bytes.len()),
         })
     }
 

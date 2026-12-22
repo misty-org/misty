@@ -17,10 +17,7 @@
 
 use std::error::Error;
 use std::fmt;
-use std::io::{Cursor, Write};
 
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipWriter};
 
 mod chart;
 // Own line (anti-conflict): the values-only workbook a regenerated chart names.

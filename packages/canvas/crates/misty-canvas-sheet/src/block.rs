@@ -9,7 +9,7 @@
 use serde_json::{Map, Value, json};
 
 use misty_sheets_model::HAlign;
-use misty_sheets_sdk::{SessionFormat, Style, WorkbookSession};
+use misty_sheets_sdk::{Style, WorkbookSession};
 
 use crate::engine::{self, BookError, BookSheet};
 use crate::refs;

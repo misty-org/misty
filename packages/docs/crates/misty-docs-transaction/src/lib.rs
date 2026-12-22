@@ -48,7 +48,6 @@ use std::error::Error;
 use std::fmt;
 
 use misty_docs_edit::{EditError, Mint};
-use misty_docs_model::NodeId;
 use misty_docs_model::v1::Document;
 
 

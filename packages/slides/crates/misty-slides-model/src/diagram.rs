@@ -19,7 +19,6 @@ use crate::fill::Fill;
 use crate::line::Line;
 use crate::properties::Lexical;
 use crate::shape::{BlackWhiteMode, Transform};
-use crate::text::TextBody;
 
 /// An `xsd:list`: tokens separated by whitespace.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

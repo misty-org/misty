@@ -224,7 +224,7 @@ pub struct ChartView {
     /// Without this it can only be referred to by its index in the sheet's
     /// list, which stops being the same chart the moment anything is inserted
     /// before it, and which two concurrent editors would both claim
-    /// ([ADR-011](../../../docs/56-COLLABORATION-CONCURRENCY-DESIGN.md)).
+    /// .
     ///
     /// Zero means unassigned — a chart from a snapshot written before this
     /// field existed. Assigned on import in document order, so the same file

@@ -145,3 +145,7 @@ fn set_non_visual(
         changed,
     ))
 }
+
+fn review<D: Document + ?Sized>(doc: &mut D) -> Result<&mut Review, TxnError> {
+    doc.review_mut().ok_or(TxnError::NoReview)
+}

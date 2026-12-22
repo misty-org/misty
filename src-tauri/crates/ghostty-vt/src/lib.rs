@@ -1,13 +1,20 @@
 //! Ghostty's terminal engine, for what the agents host asks of it: feed it a program's output,
 //! then read back the screen, the cursor and the modes.
 
-#[allow(non_camel_case_types, non_upper_case_globals, non_snake_case, clippy::all)]
+#[allow(
+    non_camel_case_types,
+    non_upper_case_globals,
+    non_snake_case,
+    clippy::all
+)]
 mod ffi;
 
 use std::ffi::c_void;
 use std::{fmt, mem, ptr, slice};
 
 const GRAPHEME_CLUSTER: u16 = 2027;
+/// What one terminal's history may take, however wide its lines are. Ghostty's own default.
+const SCROLLBACK_BYTES: usize = 10_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Error(ffi::GhosttyResult);
@@ -92,7 +99,7 @@ fn screen_point(x: u16, y: u32) -> ffi::GhosttyPoint {
 }
 
 impl Terminal {
-    /// `max_scrollback` is in bytes. The engine always keeps at least a page of history.
+    /// `max_scrollback` is in lines, give or take the page (about 400 KB) the engine drops at once.
     pub fn new(cols: u16, rows: u16, max_scrollback: usize) -> Result<Self, Error> {
         let mut raw = ptr::null_mut();
         // SAFETY: a null allocator means the default one, and `raw` is a valid out pointer.
@@ -101,6 +108,7 @@ impl Terminal {
             raw,
             callbacks: Box::default(),
         };
+        let max_bytes = SCROLLBACK_BYTES;
         let no_images = 0_u64;
         let no_glyphs = false;
         let graphemes = ffi::GhosttyTerminalModeConfig {
@@ -121,6 +129,10 @@ impl Terminal {
             )?;
             terminal.set(
                 ffi::GhosttyTerminalOption_GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES,
+                (&raw const max_bytes).cast(),
+            )?;
+            terminal.set(
+                ffi::GhosttyTerminalOption_GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES,
                 (&raw const max_scrollback).cast(),
             )?;
             terminal.set(
@@ -249,14 +261,13 @@ impl Terminal {
         // SAFETY: both handles are live, `cursor` is the type this value has, and the state is
         // freed once.
         let read = unsafe {
-            let read =
-                check(ffi::ghostty_render_state_update(state, self.raw)).and_then(|()| {
-                    check(ffi::ghostty_render_state_get(
-                        state,
-                        ffi::GhosttyRenderStateData_GHOSTTY_RENDER_STATE_DATA_CURSOR,
-                        (&raw mut cursor).cast(),
-                    ))
-                });
+            let read = check(ffi::ghostty_render_state_update(state, self.raw)).and_then(|()| {
+                check(ffi::ghostty_render_state_get(
+                    state,
+                    ffi::GhosttyRenderStateData_GHOSTTY_RENDER_STATE_DATA_CURSOR,
+                    (&raw mut cursor).cast(),
+                ))
+            });
             ffi::ghostty_render_state_free(state);
             read
         };
@@ -295,9 +306,7 @@ impl Terminal {
             ..Default::default()
         };
         // SAFETY: the handle is live and `place` is a valid out pointer with its size set.
-        check(unsafe {
-            ffi::ghostty_terminal_grid_ref(self.raw, screen_point(x, y), &mut place)
-        })?;
+        check(unsafe { ffi::ghostty_terminal_grid_ref(self.raw, screen_point(x, y), &mut place) })?;
         Ok(place)
     }
 
@@ -390,6 +399,16 @@ mod tests {
         assert_eq!(terminal.mode_get(2004), Ok(true));
         assert_eq!(terminal.take_pwd_changes(), [b"file://host/tmp".to_vec()]);
         assert!(terminal.take_pwd_changes().is_empty());
+    }
+
+    #[test]
+    fn keeps_as_many_lines_of_history_as_it_was_asked_to() {
+        let mut terminal = Terminal::new(80, 10, 5_000).unwrap();
+        for line in 0..20_000 {
+            terminal.write(format!("line {line}\r\n").as_bytes());
+        }
+        let rows = terminal.total_rows().unwrap();
+        assert!((4_000..6_000).contains(&rows), "{rows}");
     }
 
     #[test]

@@ -24,21 +24,11 @@ use misty_sheets_model::{
 mod block_shift_tests;
 #[cfg(test)]
 mod grid_edge_tests;
-pub mod protocol;
 pub mod restore;
-pub mod session;
-#[cfg(test)]
-mod session_tests;
 mod structural;
-pub mod transform;
-#[cfg(test)]
-mod transform_move_tests;
-#[cfg(test)]
-mod transform_tests;
 pub mod version;
 #[cfg(test)]
 mod version_tests;
-pub mod wire;
 
 pub use structural::{Axis, defined_names_after_move, repointed_after_move};
 
@@ -942,47 +932,6 @@ impl Operation {
             // A forward edit never carries bytes: `apply` derives which retained
             // parts died from the bundle itself.
             restore: RetainedBytes::default(),
-        }
-    }
-
-    /// Narrow this operation's declared intent to what it actually changes,
-    /// against the state it was written on.
-    ///
-    /// [`apply`] does this internally, which is enough for undo. It is **not**
-    /// enough for the collaboration transform, which reads the mask without
-    /// ever seeing a workbook: an op still claiming [`SheetFields::ALL`] looks
-    /// like it contends with every concurrent metadata edit, and one of them
-    /// gets discarded for nothing.
-    ///
-    /// So an operation is narrowed **before it enters the protocol** — before
-    /// it is sent, logged, or transformed. Doing it here rather than inside
-    /// `transform` is forced: this needs the state the op was written against,
-    /// and by the time two ops meet, that state is gone.
-    #[must_use]
-    pub fn narrowed(self, workbook: &Workbook) -> Self {
-        match self {
-            Self::SetSheetMetadata {
-                sheet,
-                data,
-                changed,
-                restore,
-            } => {
-                let effective = workbook.sheets.get(sheet).map_or(changed, |target| {
-                    changed.intersection(data.diff(&SheetMetadata::capture(target)))
-                });
-                Self::SetSheetMetadata {
-                    sheet,
-                    data,
-                    changed: effective,
-                    restore,
-                }
-            }
-            Self::Batch(ops) => Self::Batch(
-                ops.into_iter()
-                    .map(|op| op.narrowed(workbook))
-                    .collect::<Vec<_>>(),
-            ),
-            other => other,
         }
     }
 

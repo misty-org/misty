@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 fn private_directory(path: &Path) -> Result<(), HostError> {
     let unavailable =
         || HostError::Failed("Misty couldn't open the private terminal folder.".into());
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {

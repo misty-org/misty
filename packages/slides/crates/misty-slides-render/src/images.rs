@@ -235,6 +235,12 @@ pub(crate) fn decode(
     tiny_skia::Pixmap::decode_png(bytes).map_err(|_| UndrawnReason::Undecodable)
 }
 
+impl ImageSource for NoImages {
+    fn part_bytes(&self, _path: &str) -> Option<&[u8]> {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

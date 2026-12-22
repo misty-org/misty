@@ -22,7 +22,10 @@ pub(crate) async fn notes(realtime: &Realtime) -> Option<String> {
         .flatten()
         .filter_map(|space| {
             let id = space["id"].as_str().filter(|id| is_id(id))?;
-            Some((id.to_owned(), space["name"].as_str().unwrap_or(id).to_owned()))
+            Some((
+                id.to_owned(),
+                space["name"].as_str().unwrap_or(id).to_owned(),
+            ))
         });
     let read = spaces.map(|(id, name)| async move {
         let path = format!("/spaces/{id}/memory-publications");
@@ -68,7 +71,10 @@ fn written(parts: &[(String, Vec<(String, String)>)]) -> Option<String> {
         return None;
     }
     if text.len() > MOST {
-        let end = (0..=MOST).rev().find(|at| text.is_char_boundary(*at)).unwrap_or(0);
+        let end = (0..=MOST)
+            .rev()
+            .find(|at| text.is_char_boundary(*at))
+            .unwrap_or(0);
         text.truncate(end);
         text.push_str("\n(The rest was too long to include.)\n");
     }
@@ -90,8 +96,14 @@ mod tests {
         let space = json!({ "publications": [{ "title": "Launch", "body": "May 4" }, {}] });
         let text = written(&[
             ("Private memory".into(), entries(Some(&private), "items")),
-            ("Memory of the Space \"Team\"".into(), entries(Some(&space), "publications")),
-            ("Memory of the Space \"Empty\"".into(), entries(None, "publications")),
+            (
+                "Memory of the Space \"Team\"".into(),
+                entries(Some(&space), "publications"),
+            ),
+            (
+                "Memory of the Space \"Empty\"".into(),
+                entries(None, "publications"),
+            ),
         ])
         .unwrap();
         let (mine, team) = text.split_once("## Memory of the Space \"Team\"").unwrap();

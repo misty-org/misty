@@ -3,11 +3,11 @@
 //! Each pane's live bottom-of-buffer text is read periodically and matched
 //! against known agent output patterns to determine state.
 
-pub mod manifest;
-pub mod manifest_update;
+mod manifest;
 
 /// The detected state of a terminal pane.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum AgentState {
     /// Agent finished, prompt visible, nothing happening.
     Idle,
@@ -24,25 +24,6 @@ pub enum AgentState {
 pub struct ProgramStatus {
     pub state: AgentState,
     pub agent: Option<Agent>,
-}
-
-/// Screen-derived agent state plus confidence metadata used for source arbitration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AgentDetection {
-    pub state: AgentState,
-    /// True when the current screen is an agent-owned viewer that shows
-    /// transcript/history instead of the live prompt state.
-    pub skip_state_update: bool,
-    /// True when the current screen visibly shows live idle chrome.
-    pub visible_idle: bool,
-    /// True when the current screen visibly shows live UI chrome that needs
-    /// human input. This is stronger than arbitrary prompt-like text in the
-    /// scrollback and may override a non-blocked integration state.
-    pub visible_blocker: bool,
-    /// True when the current screen visibly shows live working chrome. PTY
-    /// activity is the normal working authority; this remains diagnostic
-    /// metadata and for non-PTY fallback paths.
-    pub visible_working: bool,
 }
 
 /// Which agent we detected running in a pane.
@@ -74,60 +55,6 @@ pub enum Agent {
     Muse,
 }
 
-impl Agent {
-    pub const ALL: [Self; 24] = [
-        Self::Pi,
-        Self::Claude,
-        Self::Codex,
-        Self::Gemini,
-        Self::Cursor,
-        Self::Devin,
-        Self::Antigravity,
-        Self::Cline,
-        Self::Omp,
-        Self::Mastracode,
-        Self::OpenCode,
-        Self::GithubCopilot,
-        Self::Kimi,
-        Self::Kiro,
-        Self::Droid,
-        Self::Amp,
-        Self::Grok,
-        Self::Hermes,
-        Self::Kilo,
-        Self::Qodercli,
-        Self::Qwen,
-        Self::Letta,
-        Self::Maki,
-        Self::Muse,
-    ];
-
-    pub const SCREEN_MANIFEST_AGENTS: [Self; 22] = [
-        Self::Pi,
-        Self::Claude,
-        Self::Codex,
-        Self::Gemini,
-        Self::Cursor,
-        Self::Devin,
-        Self::Antigravity,
-        Self::Cline,
-        Self::OpenCode,
-        Self::GithubCopilot,
-        Self::Kimi,
-        Self::Kiro,
-        Self::Droid,
-        Self::Amp,
-        Self::Grok,
-        Self::Hermes,
-        Self::Kilo,
-        Self::Qodercli,
-        Self::Qwen,
-        Self::Letta,
-        Self::Maki,
-        Self::Muse,
-    ];
-}
-
 pub fn agent_label(agent: Agent) -> &'static str {
     match agent {
         Agent::Pi => "pi",
@@ -144,41 +71,6 @@ pub fn agent_label(agent: Agent) -> &'static str {
         Agent::GithubCopilot => "copilot",
         Agent::Kimi => "kimi",
         Agent::Kiro => "kiro",
-        Agent::Droid => "droid",
-        Agent::Amp => "amp",
-        Agent::Grok => "grok",
-        Agent::Hermes => "hermes",
-        Agent::Kilo => "kilo",
-        Agent::Qodercli => "qodercli",
-        Agent::Qwen => "qwen",
-        Agent::Letta => "letta",
-        Agent::Maki => "maki",
-        Agent::Muse => "muse",
-    }
-}
-
-pub fn interactive_agent_executable(agent: Agent) -> &'static str {
-    match agent {
-        Agent::Pi => "pi",
-        Agent::Claude => "claude",
-        Agent::Codex => "codex",
-        Agent::Gemini => "gemini",
-        Agent::Cursor => {
-            if cfg!(windows) {
-                "cursor-agent.cmd"
-            } else {
-                "cursor-agent"
-            }
-        }
-        Agent::Devin => "devin",
-        Agent::Antigravity => "agy",
-        Agent::Cline => "cline",
-        Agent::Omp => "omp",
-        Agent::Mastracode => "mastracode",
-        Agent::OpenCode => "opencode",
-        Agent::GithubCopilot => "copilot",
-        Agent::Kimi => "kimi",
-        Agent::Kiro => "kiro-cli",
         Agent::Droid => "droid",
         Agent::Amp => "amp",
         Agent::Grok => "grok",
@@ -253,6 +145,7 @@ pub fn identify_agent(process_name: &str) -> Option<Agent> {
     parse_agent_label(process_name)
 }
 
+#[cfg(any(windows, test))]
 pub fn identify_agent_in_job(
     job: &crate::terminal::platform::ForegroundJob,
 ) -> Option<(Agent, String)> {
@@ -297,64 +190,24 @@ pub fn identify_agent_process_in_job(
     best.map(|(_, agent, name, pid)| (agent, name, pid))
 }
 
-/// Detect the state of an agent from the live terminal tail snapshot.
-/// If `agent` is `None`, returns `Unknown`.
-#[cfg(test)]
-pub fn detect_state(agent: Option<Agent>, screen_content: &str) -> AgentState {
-    detect_agent(agent, screen_content).state
-}
-
-/// Detect state and whether a visible blocker is present on the current screen.
-#[allow(dead_code)] // shim for existing callers; detect_agent_with_osc is the real path
-pub fn detect_agent(agent: Option<Agent>, screen_content: &str) -> AgentDetection {
-    detect_agent_with_osc(agent, screen_content, "", "")
-}
-
-/// Detect state using screen content plus OSC title/progress strings.
-pub fn detect_agent_with_osc(
+/// What an agent is doing, by its screen and its OSC title and progress. `None` while the screen
+/// hides it, such as behind a transcript viewer: whatever it was doing before still stands.
+pub fn detect_state(
     agent: Option<Agent>,
-    screen_content: &str,
+    screen: &str,
     osc_title: &str,
     osc_progress: &str,
-) -> AgentDetection {
+) -> Option<AgentState> {
     let Some(agent) = agent else {
-        return AgentDetection {
-            state: AgentState::Unknown,
-            skip_state_update: false,
-            visible_idle: false,
-            visible_blocker: false,
-            visible_working: false,
-        };
+        return Some(AgentState::Unknown);
     };
-    manifest::detect_with_osc(
+    manifest::detect(
         agent,
-        manifest::DetectionInput {
-            screen: screen_content,
+        manifest::ScreenInput {
+            screen,
             osc_title,
             osc_progress,
         },
-    )
-}
-
-pub(crate) fn full_lifecycle_hook_authority(source: &str, agent_label: &str) -> bool {
-    matches!(
-        (source, agent_label),
-        ("misty:pi", "pi")
-            | ("misty:omp", "omp")
-            | ("misty:mastracode", "mastracode")
-            | ("misty:opencode", "opencode")
-            | ("misty:kilo", "kilo")
-            | ("misty:kimi", "kimi")
-    )
-}
-
-pub(crate) fn session_identity_only_integration(source: &str, agent_label: &str) -> bool {
-    matches!(
-        (source, agent_label),
-        ("misty:hermes", "hermes")
-            | ("misty:qwen", "qwen")
-            | ("misty:letta", "letta")
-            | ("misty:antigravity_cli", "agy")
     )
 }
 
@@ -366,25 +219,6 @@ pub(crate) fn session_identity_only_integration(source: &str, agent_label: &str)
 /// Delegates to platform-specific implementation.
 pub fn foreground_job(child_pid: u32) -> Option<crate::terminal::platform::ForegroundJob> {
     crate::terminal::platform::foreground_job(child_pid)
-}
-
-/// Get the foreground process group leader as a one-process job.
-/// This is cheaper than collecting every process in the foreground job.
-pub fn foreground_group_leader_job(
-    process_group_id: u32,
-) -> Option<crate::terminal::platform::ForegroundJob> {
-    crate::terminal::platform::foreground_group_leader_job(process_group_id)
-}
-
-/// Get the foreground process group for a pane shell PID.
-/// This is cheaper than collecting every process in the foreground job.
-pub fn foreground_process_group_id(child_pid: u32) -> Option<u32> {
-    crate::terminal::platform::foreground_process_group_id(child_pid)
-}
-
-/// True when the pane's own shell is at its prompt with nothing running in it.
-pub fn pane_shell_is_idle(child_pid: u32) -> bool {
-    crate::terminal::platform::available_pane_shell(child_pid).is_some()
 }
 
 fn normalized_process_name(process: &crate::terminal::platform::ForegroundProcess) -> String {
@@ -1080,84 +914,11 @@ mod tests {
     }
 
     #[test]
-    fn every_agent_label_round_trips_through_canonical_and_alias_parsers() {
-        for agent in Agent::ALL {
-            let label = agent_label(agent);
-            assert_eq!(parse_canonical_agent_label(label), Some(agent));
-            assert_eq!(parse_agent_label(label), Some(agent));
-        }
-    }
-
-    #[test]
-    fn every_agent_has_a_canonical_interactive_executable() {
-        let expected = [
-            (Agent::Pi, "pi"),
-            (Agent::Claude, "claude"),
-            (Agent::Codex, "codex"),
-            (Agent::Gemini, "gemini"),
-            (
-                Agent::Cursor,
-                if cfg!(windows) {
-                    "cursor-agent.cmd"
-                } else {
-                    "cursor-agent"
-                },
-            ),
-            (Agent::Devin, "devin"),
-            (Agent::Antigravity, "agy"),
-            (Agent::Cline, "cline"),
-            (Agent::Omp, "omp"),
-            (Agent::Mastracode, "mastracode"),
-            (Agent::OpenCode, "opencode"),
-            (Agent::GithubCopilot, "copilot"),
-            (Agent::Kimi, "kimi"),
-            (Agent::Kiro, "kiro-cli"),
-            (Agent::Droid, "droid"),
-            (Agent::Amp, "amp"),
-            (Agent::Grok, "grok"),
-            (Agent::Hermes, "hermes"),
-            (Agent::Kilo, "kilo"),
-            (Agent::Qodercli, "qodercli"),
-            (Agent::Qwen, "qwen"),
-            (Agent::Letta, "letta"),
-            (Agent::Maki, "maki"),
-            (Agent::Muse, "muse"),
-        ];
-        assert_eq!(expected.len(), Agent::ALL.len());
-        for (agent, executable) in expected {
-            assert_eq!(interactive_agent_executable(agent), executable);
-        }
-    }
-
-    #[test]
     fn canonical_agent_labels_are_strict() {
         assert_eq!(parse_canonical_agent_label("claude-code"), None);
         assert_eq!(parse_canonical_agent_label("Pi"), None);
         assert_eq!(parse_canonical_agent_label(" pi "), None);
         assert_eq!(parse_canonical_agent_label("opencode.exe"), None);
-    }
-
-    #[test]
-    fn mastracode_is_hook_authority_without_screen_manifest() {
-        assert!(full_lifecycle_hook_authority(
-            "misty:mastracode",
-            "mastracode"
-        ));
-        assert!(!Agent::SCREEN_MANIFEST_AGENTS.contains(&Agent::Mastracode));
-    }
-
-    #[test]
-    fn session_identity_integrations_leave_state_to_screen_detection() {
-        for (source, label, agent) in [
-            ("misty:hermes", "hermes", Agent::Hermes),
-            ("misty:qwen", "qwen", Agent::Qwen),
-            ("misty:letta", "letta", Agent::Letta),
-            ("misty:antigravity_cli", "agy", Agent::Antigravity),
-        ] {
-            assert!(!full_lifecycle_hook_authority(source, label));
-            assert!(session_identity_only_integration(source, label));
-            assert!(Agent::SCREEN_MANIFEST_AGENTS.contains(&agent));
-        }
     }
 
     #[test]
@@ -1882,28 +1643,6 @@ mod tests {
         );
     }
 
-    // A plain shell pane launched with misty's injected prompt integration
-    // must still classify as a shell, not an agent, even though its argv now
-    // carries a -Command payload.
-    #[test]
-    fn identify_agent_in_job_ignores_misty_powershell_shell_integration_argv() {
-        let job = crate::terminal::platform::ForegroundJob {
-            process_group_id: 123,
-            processes: vec![foreground_process(
-                1,
-                "powershell.exe",
-                &[
-                    "powershell.exe",
-                    "-NoExit",
-                    "-Command",
-                    crate::terminal::pane::WINDOWS_POWERSHELL_SHELL_INTEGRATION_COMMAND,
-                ],
-            )],
-        };
-
-        assert_eq!(identify_agent_in_job(&job), None);
-    }
-
     #[test]
     fn identify_agent_in_job_detects_opencode2_as_opencode() {
         let job = crate::terminal::platform::ForegroundJob {
@@ -2067,7 +1806,10 @@ mod tests {
 
     #[test]
     fn no_agent_returns_unknown() {
-        assert_eq!(detect_state(None, "anything"), AgentState::Unknown);
+        assert_eq!(
+            detect_state(None, "anything", "", ""),
+            Some(AgentState::Unknown)
+        );
     }
 
     // ---- Process identification (real PTY) ----

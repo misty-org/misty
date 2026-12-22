@@ -190,5 +190,13 @@ pub(crate) fn apply_design<D: Document + ?Sized>(
     Ok(Some(applied))
 }
 
+/// A master's `themeElements`. A theme without them is refused rather than given some,
+/// so an undo always gives back the very theme that was read.
+fn styles<D: Document + ?Sized>(doc: &mut D, master: u32) -> Result<&mut BaseStyles, TxnError> {
+    doc.theme_mut(master)
+        .and_then(|t| t.elements.as_mut())
+        .ok_or(TxnError::NoDesign)
+}
+
 #[cfg(test)]
 mod tests;

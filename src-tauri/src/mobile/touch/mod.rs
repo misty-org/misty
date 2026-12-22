@@ -80,56 +80,6 @@ pub enum KeyboardCurve {
     Android,
 }
 
-#[allow(dead_code)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Contrast {
-    Standard,
-    More,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextRole {
-    Micro,
-    Caption,
-    Meta,
-    Control,
-    Body,
-    Page,
-    Title,
-    Display,
-}
-
-#[allow(dead_code)]
-impl TextRole {
-    pub const ALL: [TextRole; 8] = [
-        TextRole::Micro,
-        TextRole::Caption,
-        TextRole::Meta,
-        TextRole::Control,
-        TextRole::Body,
-        TextRole::Page,
-        TextRole::Title,
-        TextRole::Display,
-    ];
-
-    pub const fn base(self) -> f64 {
-        match self {
-            TextRole::Micro => 12.0,
-            TextRole::Caption => 13.0,
-            TextRole::Meta => 14.0,
-            TextRole::Control => 15.0,
-            TextRole::Body => 16.0,
-            TextRole::Page => 17.0,
-            TextRole::Title => 20.0,
-            TextRole::Display => 26.0,
-        }
-    }
-}
-
-#[allow(dead_code)]
-const MAX_TEXT_GROWTH: f64 = 2.0;
-
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct TextSizes {
     micro: f64,
@@ -142,59 +92,17 @@ pub struct TextSizes {
     display: f64,
 }
 
-#[allow(dead_code)]
 impl TextSizes {
     pub const BASE: TextSizes = TextSizes {
-        micro: TextRole::Micro.base(),
-        caption: TextRole::Caption.base(),
-        meta: TextRole::Meta.base(),
-        control: TextRole::Control.base(),
-        body: TextRole::Body.base(),
-        page: TextRole::Page.base(),
-        title: TextRole::Title.base(),
-        display: TextRole::Display.base(),
+        micro: 12.0,
+        caption: 13.0,
+        meta: 14.0,
+        control: 15.0,
+        body: 16.0,
+        page: 17.0,
+        title: 20.0,
+        display: 26.0,
     };
-
-    pub fn from_fn(size: impl Fn(TextRole) -> f64) -> Self {
-        let mut sizes = TextSizes::BASE;
-        for role in TextRole::ALL {
-            let base = role.base();
-            let scaled = size(role);
-            let value = if scaled.is_finite() && scaled > 0.0 {
-                (scaled.min(base * MAX_TEXT_GROWTH) * 100.0).round() / 100.0
-            } else {
-                base
-            };
-            *sizes.slot(role) = value;
-        }
-        sizes
-    }
-
-    pub fn get(&self, role: TextRole) -> f64 {
-        match role {
-            TextRole::Micro => self.micro,
-            TextRole::Caption => self.caption,
-            TextRole::Meta => self.meta,
-            TextRole::Control => self.control,
-            TextRole::Body => self.body,
-            TextRole::Page => self.page,
-            TextRole::Title => self.title,
-            TextRole::Display => self.display,
-        }
-    }
-
-    fn slot(&mut self, role: TextRole) -> &mut f64 {
-        match role {
-            TextRole::Micro => &mut self.micro,
-            TextRole::Caption => &mut self.caption,
-            TextRole::Meta => &mut self.meta,
-            TextRole::Control => &mut self.control,
-            TextRole::Body => &mut self.body,
-            TextRole::Page => &mut self.page,
-            TextRole::Title => &mut self.title,
-            TextRole::Display => &mut self.display,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -212,7 +120,7 @@ pub struct Frame {
     gesture_right: f64,
     text_sizes: TextSizes,
     bold_text: bool,
-    contrast: Contrast,
+    contrast: &'static str,
     cross_fade: bool,
     reduce_motion: bool,
     long_press_ms: f64,
@@ -241,7 +149,7 @@ impl Frame {
             gesture_right: 0.0,
             text_sizes: TextSizes::BASE,
             bold_text: false,
-            contrast: Contrast::Standard,
+            contrast: "standard",
             cross_fade: false,
             reduce_motion: false,
             long_press_ms: DEFAULT_LONG_PRESS_MS,
@@ -632,17 +540,6 @@ mod tests {
         assert_eq!(value["longPressMs"], 400.0);
     }
 
-    #[test]
-    fn text_sizes_never_grow_past_twice_their_base() {
-        let sizes = TextSizes::from_fn(|role| role.base() * 3.1);
-        for role in TextRole::ALL {
-            assert_eq!(sizes.get(role), role.base() * 2.0);
-        }
-        let smaller = TextSizes::from_fn(|role| role.base() * 0.82);
-        assert_eq!(smaller.get(TextRole::Body), 13.12);
-        let broken = TextSizes::from_fn(|_| f64::NAN);
-        assert_eq!(broken, TextSizes::BASE);
-    }
 
     #[test]
     fn the_init_script_names_the_platform_and_paints_the_first_frame() {

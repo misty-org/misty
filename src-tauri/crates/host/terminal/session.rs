@@ -6,8 +6,6 @@ use protocol::{ClientMessage, HostFrame, Request, SessionPaths, StopRuns};
 
 use crate::terminal::ipc::LocalStream;
 
-pub const SESSION_ENV_VAR: &str = "MISTY_HOST_SESSION";
-
 const STOP_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
 const STOP_WAIT_POLL: Duration = Duration::from_millis(25);
 const MIN_SOCKET_TIMEOUT: Duration = Duration::from_millis(1);
@@ -32,48 +30,11 @@ pub fn active() -> Option<&'static SessionPaths> {
     ACTIVE.get()
 }
 
-pub fn active_name() -> Option<String> {
-    active().map(|paths| paths.session.clone())
-}
-
 pub fn data_dir() -> PathBuf {
     match active() {
         Some(paths) => paths.dir.clone(),
         None => std::env::temp_dir().join("misty-host"),
     }
-}
-
-pub fn validate_name(name: &str) -> Result<(), String> {
-    protocol::paths::validate_name(name)
-}
-
-pub fn list_sessions(misty_root: &Path, channel: &str) -> std::io::Result<Vec<SessionInfo>> {
-    let dir = protocol::paths::host_root(misty_root, channel);
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => return Err(err),
-    };
-
-    let mut names = Vec::new();
-    for entry in entries {
-        let entry = entry?;
-        if !entry.file_type()?.is_dir() {
-            continue;
-        }
-        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
-            continue;
-        };
-        if validate_name(&name).is_ok() {
-            names.push(name);
-        }
-    }
-    names.sort();
-    Ok(names
-        .iter()
-        .filter_map(|name| SessionPaths::new(misty_root, channel, name).ok())
-        .map(|paths| session_info(&paths))
-        .collect())
 }
 
 pub fn session_info(paths: &SessionPaths) -> SessionInfo {
@@ -110,12 +71,13 @@ fn stop_session_with_timeout(
 ) -> Result<SessionInfo, String> {
     let label = format!("host {}", paths.session);
     let deadline = Instant::now() + timeout;
-    let stream = crate::terminal::ipc::connect_local_stream(&paths.client_socket).map_err(|err| {
-        format!(
-            "{label} is not running or cannot be reached at {}: {err}",
-            paths.client_socket.display()
-        )
-    })?;
+    let stream =
+        crate::terminal::ipc::connect_local_stream(&paths.client_socket).map_err(|err| {
+            format!(
+                "{label} is not running or cannot be reached at {}: {err}",
+                paths.client_socket.display()
+            )
+        })?;
     send_stop_request(stream, runs, deadline)?;
     let sockets = [paths.client_socket.clone()];
     if !wait_until_stopped_until(&sockets, deadline) {
@@ -236,28 +198,6 @@ mod tests {
             socket_timeout_from_remaining(Duration::from_secs(2)),
             Some(Duration::from_secs(2))
         );
-    }
-
-    #[test]
-    fn invalid_names_are_rejected() {
-        assert!(validate_name("").is_err());
-        assert!(validate_name("../evil").is_err());
-        assert!(validate_name("a b").is_err());
-        assert!(validate_name("a-0123456789abcdef").is_ok());
-    }
-
-    #[test]
-    fn list_sessions_finds_session_folders_and_skips_the_rest() {
-        let root = tempfile::tempdir().unwrap();
-        let host_root = protocol::paths::host_root(root.path(), "rel");
-        std::fs::create_dir_all(host_root.join("a-1")).unwrap();
-        std::fs::create_dir_all(host_root.join("not valid")).unwrap();
-        std::fs::write(host_root.join("a-file"), b"").unwrap();
-        let sessions = list_sessions(root.path(), "rel").unwrap();
-        assert_eq!(sessions.len(), 1);
-        assert_eq!(sessions[0].name, "a-1");
-        assert!(!sessions[0].running);
-        assert_eq!(sessions[0].connection_error, None);
     }
 
     #[test]

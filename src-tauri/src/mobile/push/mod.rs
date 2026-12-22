@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 
 #[cfg(target_os = "ios")]
 pub(crate) mod ios;
@@ -37,6 +36,7 @@ pub enum Target {
 
 static TARGETS: Mutex<Vec<Target>> = Mutex::new(Vec::new());
 
+#[cfg(target_os = "ios")]
 pub fn environment() -> Environment {
     if cfg!(debug_assertions) {
         Environment::Sandbox
@@ -76,6 +76,7 @@ pub fn targets() -> Vec<Target> {
         .unwrap_or_default()
 }
 
+#[cfg(target_os = "ios")]
 pub(crate) fn learned(target: Target) {
     let Ok(mut targets) = TARGETS.lock() else {
         return;

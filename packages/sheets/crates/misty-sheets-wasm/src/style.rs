@@ -988,13 +988,3 @@ pub fn session_undo_label() -> String {
     with_session(|s| s.undo_label().unwrap_or_default().to_owned()).unwrap_or_default()
 }
 
-/// The protocol version this engine speaks.
-///
-/// Checked by the server on the first message, so a mismatched pair stops at
-/// once rather than proceeding until a missing field produces something more
-/// confusing. Exposed because the *client* has to state it, and hard-coding the
-/// number in JavaScript is how the two drift.
-#[wasm_bindgen]
-pub fn protocol_version() -> u32 {
-    misty_sheets_transaction::protocol::PROTOCOL_VERSION
-}

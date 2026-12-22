@@ -300,7 +300,12 @@ pub fn render_environment_toml(config: &ParsedEnvironmentConfig) -> String {
 
     lines.push(String::new());
     lines.push("[location]".to_owned());
-    if let Some(root) = config.location.root.as_deref().filter(|s| !s.trim().is_empty()) {
+    if let Some(root) = config
+        .location
+        .root
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
         lines.push(format!("root = {:?}", root.trim()));
     }
 
@@ -314,7 +319,10 @@ pub fn render_environment_toml(config: &ParsedEnvironmentConfig) -> String {
     {
         lines.push(format!("profile = {:?}", profile.trim()));
     }
-    lines.push(format!("approval_policy = {:?}", config.sandbox.approval_policy));
+    lines.push(format!(
+        "approval_policy = {:?}",
+        config.sandbox.approval_policy
+    ));
     let folders_toml = config
         .sandbox
         .allowed_folders
@@ -418,7 +426,11 @@ pub fn intersect_with_host_policy(
     }
 }
 
-pub fn load_summary_at(path: &Path, fallback_id: &str, fallback_name: &str) -> HostEnvironmentSummary {
+pub fn load_summary_at(
+    path: &Path,
+    fallback_id: &str,
+    fallback_name: &str,
+) -> HostEnvironmentSummary {
     let path_str = path.to_string_lossy().into_owned();
     let Ok(raw) = std::fs::read_to_string(path) else {
         return HostEnvironmentSummary {

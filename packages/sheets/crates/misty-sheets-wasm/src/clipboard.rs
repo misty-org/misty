@@ -523,7 +523,7 @@ pub fn session_paste_tsv(sheet: usize, row: u32, col: u32, tsv: &str) -> Result<
 /// One cell of a parsed clipboard table.
 ///
 /// The wire between the browser's HTML parser and the engine
-/// ([68](../../../docs/68-CLIPBOARD-HTML-PASTE.md)). Deliberately named
+/// . Deliberately named
 /// properties rather than markup or CSS text: nothing that crosses this boundary
 /// can carry a script, a URL or a selector, so there is no sanitising to get
 /// wrong on this side.

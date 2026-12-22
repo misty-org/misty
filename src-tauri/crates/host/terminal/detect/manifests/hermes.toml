@@ -1,15 +1,8 @@
-id = "hermes"
-version = "2026.07.24.1"
-min_engine_version = 2
-updated_at = "2026-07-24T19:12:54Z"
-aliases = ["hermes-agent"]
-
 [[rules]]
 id = "osc_title_blocked"
 state = "blocked"
 priority = 1100
 region = "osc_title"
-visible_blocker = true
 regex = ['^⚠[\u{fe0e}\u{fe0f}]?(?:\s|$)']
 
 [[rules]]
@@ -17,7 +10,6 @@ id = "osc_title_working"
 state = "working"
 priority = 1050
 region = "osc_title"
-visible_working = true
 regex = ['^⏳[\u{fe0e}\u{fe0f}]?(?:\s|$)']
 
 [[rules]]
@@ -25,7 +17,6 @@ id = "dangerous_command_approval"
 state = "blocked"
 priority = 900
 region = "bottom_non_empty_lines(14)"
-visible_blocker = true
 any = [
   { contains = ["dangerous"] },
   { contains = ["approval"] },
@@ -41,7 +32,6 @@ id = "clarification_prompt"
 state = "blocked"
 priority = 900
 region = "bottom_non_empty_lines(14)"
-visible_blocker = true
 any = [
   { contains = ["hermes needs your"] },
   { line_regex = ['^\s*ask\s+\S'] },
@@ -56,7 +46,6 @@ id = "credential_prompt"
 state = "blocked"
 priority = 900
 region = "bottom_non_empty_lines(14)"
-visible_blocker = true
 any = [
   { contains = ["sudo password"] },
   { contains = ["skill setup"] },
@@ -68,7 +57,6 @@ id = "confirmation_prompt"
 state = "blocked"
 priority = 900
 region = "bottom_non_empty_lines(14)"
-visible_blocker = true
 all = [
   { any = [{ contains = ["approve once", "cancel"] }, { contains = ["start a new session", "keep going"] }] },
   { any = [{ contains = ["enter to confirm"] }, { contains = ["enter confirm"] }, { contains = ["type 1/2/3"] }, { contains = ["y/n quick"] }] },
@@ -79,7 +67,6 @@ id = "interrupt_status_working"
 state = "working"
 priority = 950
 region = "bottom_non_empty_lines(5)"
-visible_working = true
 any = [
   { contains = ["msg=interrupt"] },
   { contains = ["ctrl+c to interrupt"] },
@@ -90,7 +77,6 @@ id = "classic_cancel_working"
 state = "working"
 priority = 500
 region = "bottom_non_empty_lines(5)"
-visible_working = true
 contains = ["ctrl+c cancel"]
 
 [[rules]]
@@ -98,5 +84,4 @@ id = "osc_title_idle"
 state = "idle"
 priority = 100
 region = "osc_title"
-visible_idle = true
 regex = ['^✓[\u{fe0e}\u{fe0f}]?(?:\s|$)']

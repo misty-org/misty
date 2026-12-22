@@ -172,9 +172,7 @@ pub(crate) fn detached_custom_command_process_platform(command: &str) -> std::pr
     command
 }
 
-pub(crate) fn pane_custom_command_pty_builder_platform(
-    command: &str,
-) -> misty_pty::CommandBuilder {
+pub(crate) fn pane_custom_command_pty_builder_platform(command: &str) -> misty_pty::CommandBuilder {
     misty_pty::CommandBuilder::from_argv(raw_command_argv(command, "-c"))
 }
 

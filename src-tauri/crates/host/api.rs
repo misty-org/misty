@@ -3,12 +3,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use protocol::{AgentState, HostError, Reply, WorktreeRequest};
 use interprocess::TryClone as _;
+use protocol::{AgentState, HostError, Reply, WorktreeRequest};
 use serde_json::{json, Value};
 
-use crate::terminal::ipc::{self, LocalStream};
 use crate::runs::{Runs, Scope};
+use crate::terminal::ipc::{self, LocalStream};
 
 const MOST_LINE: usize = 64 * 1024;
 const MOST_WAIT: Duration = Duration::from_secs(600);
@@ -143,10 +143,10 @@ impl Api {
             for stream in crate::terminal::ipc::incoming(&listener) {
                 let Ok(stream) = stream else { continue };
                 let api = api.clone();
-                let _ =
-                    crate::terminal::thread_spawn::spawn_named("misty-host-api-client", move || {
-                        api.serve(stream)
-                    });
+                let _ = crate::terminal::thread_spawn::spawn_named(
+                    "misty-host-api-client",
+                    move || api.serve(stream),
+                );
             }
         })?;
         Ok(())
@@ -220,9 +220,14 @@ impl Api {
 
     fn call(&self, scope: &Scope, method: &str, params: &Value) -> Result<Value, Failure> {
         if method.starts_with("terminal.")
-            && params["id"].as_str().is_some_and(|id| protocol::private_terminal_id(id))
+            && params["id"]
+                .as_str()
+                .is_some_and(|id| protocol::private_terminal_id(id))
         {
-            return Err(failure("denied", "That terminal is local to its desktop window."));
+            return Err(failure(
+                "denied",
+                "That terminal is local to its desktop window.",
+            ));
         }
         match method {
             "ping" => Ok(json!({ "pong": true, "version": crate::server::VERSION })),
@@ -330,8 +335,7 @@ impl Api {
             .filter(|raw| !raw.trim().is_empty())
             .map(str::to_owned)
             .unwrap_or_else(|| {
-                static COUNTER: std::sync::atomic::AtomicU64 =
-                    std::sync::atomic::AtomicU64::new(1);
+                static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
                 let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 format!("api-term-{seq}")
             });
@@ -485,7 +489,9 @@ impl Api {
             .as_u64()
             .ok_or_else(|| failure("bad_request", "say rows"))?
             .clamp(2, 300) as u16;
-        self.terminals.resize(id, cols, rows).map_err(host_failure)?;
+        self.terminals
+            .resize(id, cols, rows)
+            .map_err(host_failure)?;
         Ok(json!({ "id": id, "cols": cols, "rows": rows }))
     }
 
@@ -568,9 +574,12 @@ impl Api {
             .as_str()
             .filter(|raw| !raw.is_empty())
             .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
-        let raw_state = params["state"]
-            .as_str()
-            .ok_or_else(|| failure("bad_request", "say which state (idle, working, blocked, done, clear)"))?;
+        let raw_state = params["state"].as_str().ok_or_else(|| {
+            failure(
+                "bad_request",
+                "say which state (idle, working, blocked, done, clear)",
+            )
+        })?;
         let state = parse_agent_state(raw_state).ok_or_else(|| {
             failure(
                 "bad_request",
@@ -755,7 +764,8 @@ fn answer(
     writer.flush()
 }
 
-pub const CLI_USAGE: &str = "misty <method> [params as JSON], e.g. misty terminal.list, misty events.subscribe";
+pub const CLI_USAGE: &str =
+    "misty <method> [params as JSON], e.g. misty terminal.list, misty events.subscribe";
 
 pub fn cli(args: &[std::ffi::OsString]) -> i32 {
     let args: Vec<String> = args
