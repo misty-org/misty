@@ -28,7 +28,7 @@
 //! Layout could not do that for a while — it had no text advances at all, so it
 //! left the legend out and gave the plot the whole frame, which rendered every
 //! chart with a legend with a plot the width of the legend too wide.
-//! [`misty_sheets_text::advance_width`] measures it now.
+//! [`misty_fonts::advance_width`] measures it now.
 //!
 //! The measurement is of the **bundled** face; the canvas measures the
 //! browser's `system-ui` with `measureText`, so the two do not agree exactly.
@@ -482,13 +482,13 @@ fn legend_label(series: &ResolvedSeries, index: usize) -> String {
 
 /// How wide a legend label is, in twips.
 ///
-/// `misty-sheets-text` measures the bundled face; the canvas measures the
+/// `misty-fonts` measures the bundled face; the canvas measures the
 /// browser's `system-ui` with `measureText`. They differ a little, and that is
 /// the same difference the two already have for every other string. What
 /// matters is that this is measured in the face the PNG *draws* it in, so the
 /// box fits its contents — which is what the plot rectangle is computed from.
 fn label_width(label: &str) -> f64 {
-    f64::from(misty_sheets_text::advance_width(
+    f64::from(misty_fonts::advance_width(
         label,
         LEGEND_PT as f32,
         false,

@@ -657,7 +657,7 @@ impl<'a> Builder<'a> {
         }
         let em = f64::from(size) * EMU_PER_POINT;
         let width_of = |s: &str| {
-            f64::from(misty_slides_text::advance_width(
+            f64::from(misty_fonts::advance_width(
                 s, size, false, false, None,
             )) * EMU_PER_POINT
         };
@@ -906,7 +906,7 @@ impl<'a> Builder<'a> {
         let widest = (0..=ticks)
             .map(|i| label_of(lo + step * i as f64))
             .map(|t| {
-                f64::from(misty_slides_text::advance_width(
+                f64::from(misty_fonts::advance_width(
                     &t, size, false, false, None,
                 )) * EMU_PER_POINT
             })
@@ -917,7 +917,7 @@ impl<'a> Builder<'a> {
             }
             if !cat_deleted {
                 let cats = series[0].cats.iter().map(|t| {
-                    f64::from(misty_slides_text::advance_width(
+                    f64::from(misty_fonts::advance_width(
                         t, size, false, false, None,
                     )) * EMU_PER_POINT
                 });

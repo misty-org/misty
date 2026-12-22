@@ -48,18 +48,6 @@
 //!   character map: since the map is keyed by glyph id rather than by position,
 //!   handing the whole cluster's text to its first glyph would emit that text
 //!   again for every later glyph of the cluster that is itself mapped.
-//!
-//! # Example
-//!
-//! ```no_run
-//! use misty_docs_pdf::{BundledFontSource, NoMediaSource, PdfExportOptions, export_document};
-//! # fn demo(document: &misty_docs_model::v1::Document) {
-//! let export = export_document(document, &NoMediaSource, &PdfExportOptions::default())
-//!     .expect("export");
-//! assert_eq!(&export.bytes[..5], b"%PDF-");
-//! # let _ = BundledFontSource;
-//! # }
-//! ```
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]

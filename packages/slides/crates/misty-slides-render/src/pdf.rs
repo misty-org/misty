@@ -454,7 +454,7 @@ fn write_faces(objects: &mut Objects, res: &Resources) -> Vec<usize> {
         // Only the glyphs the pages draw, at their own ids. A face the subsetter
         // cannot read (CFF) is embedded whole. The `XXXXXX+` prefix marks a
         // subset (ISO 32000-1 §9.6.4), derived from the index for determinism.
-        let subset = crate::subset::subset(face.bytes, face.used.keys().copied());
+        let subset = misty_fonts::subset::subset(face.bytes, face.used.keys().copied());
         let program: &[u8] = subset.as_deref().unwrap_or(face.bytes);
         let base = if subset.is_some() {
             let mut tag = String::new();

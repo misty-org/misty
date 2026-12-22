@@ -319,7 +319,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.misty-sheets-eval]
 opt-level = 3
-[profile.dev.package.misty-sheets-text]
+[profile.dev.package.misty-fonts]
 opt-level = 3
 [profile.dev.package.misty-sheets-layout]
 opt-level = 3

@@ -2739,12 +2739,6 @@ mod tests {
 
     
 
-    /// The run-font-driven single line for a size (Word's default), the target the
-    /// CJK fallback normalization drives a line box to.
-    fn normalized_single_line(size: Twip) -> i32 {
-        (CJK_SINGLE_LINE_FACTOR * size.raw() as f32).round() as i32
-    }
-
     /// Without a fallback face (the deterministic / bundled path), a CJK run shapes
     /// to `.notdef` with a bundled face and is therefore **not** normalized: its line
     /// box stays the bundled face's natural height, identical to a Latin run of the

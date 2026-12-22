@@ -1,9 +1,4 @@
 import { useContext, useMemo, useState, type ReactNode } from "react";
-import type { ToolCallVisibility } from "@/features/settings/chat_options";
-import {
-  visibleActivity,
-  visibleSegments,
-} from "@/features/agents/conversations/view/chat_activity";
 import { useDiffDisplay } from "@/features/settings/diff_display";
 import { useTurnWorkingFile } from "./use_turn_working_file";
 import { ReviewDraftContext, turnReviewFiles } from "./turn_review";
@@ -29,14 +24,10 @@ import {
 import { TurnApprovalCard } from "./TurnApprovalCard";
 import type { TurnView } from "./turn_view";
 
-export function useTurnItemsView(
-  items: readonly Item[],
-  visibility: ToolCallVisibility = "showAll",
-  completed = false,
-) {
+export function useTurnItemsView(items: readonly Item[]) {
   return useMemo(
     () => ({
-      segments: visibleSegments(turnSegments(items), visibility, completed).flatMap((segment) => {
+      segments: turnSegments(items).flatMap((segment) => {
         if (segment.kind === "steps") return [segment];
         const text =
           segment.kind === "text"
@@ -54,14 +45,14 @@ export function useTurnItemsView(
           item.type === "citation" ||
           item.type === "handoff",
       ),
-      progress: visibleActivity(itemsToProgress(items), visibility),
-      thinking: visibility === "zen" ? "" : reasoningOf(items),
+      progress: itemsToProgress(items),
+      thinking: reasoningOf(items),
       todos: todosOf(items),
       approvals: waitingApprovals(items),
       changes: changedFiles(items, countEditLines),
       items,
     }),
-    [items, visibility, completed],
+    [items],
   );
 }
 

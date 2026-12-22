@@ -134,8 +134,6 @@ describe("the debug events kept in development", () => {
   });
 });
 
-describe("files dragged out of Misty's own lists", () => {});
-
 describe("what this computer runs", () => {
   afterEach(() => {
     delete (window as { __MISTY_PLATFORM__?: unknown }).__MISTY_PLATFORM__;

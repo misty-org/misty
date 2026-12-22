@@ -5706,6 +5706,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "misty-fonts"
+version = "0.0.0"
+dependencies = [
+ "brotli-decompressor 5.0.3",
+ "harfrust 0.13.3",
+ "skrifa 0.46.2",
+]
+
+[[package]]
 name = "misty-pty"
 version = "0.0.0"
 dependencies = [
@@ -5771,9 +5780,9 @@ dependencies = [
 name = "misty-sheets-layout"
 version = "0.0.0"
 dependencies = [
+ "misty-fonts",
  "misty-sheets-formula",
  "misty-sheets-model",
- "misty-sheets-text",
  "serde",
 ]
 
@@ -5816,10 +5825,9 @@ dependencies = [
 name = "misty-sheets-render"
 version = "0.0.0"
 dependencies = [
- "harfrust 0.13.3",
  "image",
+ "misty-fonts",
  "misty-sheets-layout",
- "misty-sheets-text",
  "skrifa 0.46.2",
  "tiny-skia 0.11.4",
 ]
@@ -5839,14 +5847,6 @@ dependencies = [
  "misty-sheets-ooxml",
  "misty-sheets-render",
  "misty-sheets-transaction",
-]
-
-[[package]]
-name = "misty-sheets-text"
-version = "0.0.0"
-dependencies = [
- "brotli-decompressor 5.0.3",
- "skrifa 0.46.2",
 ]
 
 [[package]]
@@ -5907,6 +5907,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "image",
+ "misty-fonts",
  "misty-slides-geometry",
  "misty-slides-import",
  "misty-slides-model",
@@ -5928,8 +5929,7 @@ dependencies = [
 name = "misty-slides-text"
 version = "0.0.0"
 dependencies = [
- "brotli-decompressor 5.0.3",
- "harfrust 0.13.3",
+ "misty-fonts",
  "misty-slides-model",
  "misty-slides-style",
  "skrifa 0.46.2",
@@ -5947,6 +5947,7 @@ dependencies = [
 name = "misty-slides-wasm"
 version = "0.0.0"
 dependencies = [
+ "misty-fonts",
  "misty-slides-export",
  "misty-slides-geometry",
  "misty-slides-import",

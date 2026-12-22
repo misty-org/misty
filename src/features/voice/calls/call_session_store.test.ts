@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
-import { callPath, useCallSession, voicePath } from "./call_session_store";
+import { voicePath } from "@/shared/lib/voice_path";
+import { callPath, useCallSession } from "./call_session_store";
 import type { ActiveCall } from "./call_store";
 
 beforeEach(() => useCallSession.getState().clear());

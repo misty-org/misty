@@ -19,7 +19,7 @@ test(
     for (const path of ["src-tauri/target", "node_modules"])
       assert.ok(!existsSync(join(root, path)));
     const result = checkWorkerSources(root);
-    assert.ok(result.embeddedFonts >= 82);
+    assert.ok(result.embeddedFonts >= 34);
     assert.equal(exported.sourceSha256, result.sourceSha256);
     assert.ok(result.sourceFiles > result.files);
     assert.match(result.sourceSha256, /^[a-f0-9]{64}$/);
@@ -49,9 +49,9 @@ test(
     remove("tasks/desktop_licenses.ts", /Missing release sources/);
     remove("packages/docs/LICENSE", /Missing desktop source notice/);
     remove("packages/canvas/crates/misty-canvas-model/fonts/OFL-Geist.txt", /Missing desktop source notice/);
-    remove("packages/docs/crates/misty-docs-layout/fonts/Roboto-Regular.ttf", /requires .*Roboto/);
+    remove("packages/fonts/files/Roboto-Regular.ttf", /requires .*Roboto/);
     remove(
-      "packages/slides/crates/misty-slides-text/fonts/noto/NotoNaskhArabic-Bold.ttf",
+      "packages/fonts/files/noto/NotoNaskhArabic-Bold.ttf",
       /requires .*NotoNaskhArabic/,
     );
     remove("tasks/worker_bundle.ts", /Missing release sources/);

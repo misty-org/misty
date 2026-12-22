@@ -1065,7 +1065,7 @@ impl Viewer {
 /// family it renders as, and how close that is (`exact`, `metric`, `generic`). Copied
 /// from Misty Sheets' `font_families`.
 pub fn font_families_json() -> String {
-    use misty_slides_text::substitution::{PICKER_FAMILIES, SubstituteKind, substitute};
+    use misty_fonts::substitution::{PICKER_FAMILIES, SubstituteKind, substitute};
     let items: Vec<String> = PICKER_FAMILIES
         .iter()
         .filter_map(|name| {
@@ -1206,7 +1206,7 @@ mod tests {
         assert!(json.contains("{\"n\":\"Calibri\",\"f\":\"Carlito\",\"k\":\"metric\"}"));
         assert_eq!(
             json.matches("\"n\":").count(),
-            misty_slides_text::substitution::PICKER_FAMILIES.len()
+            misty_fonts::substitution::PICKER_FAMILIES.len()
         );
     }
 }

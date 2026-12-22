@@ -51,28 +51,26 @@ import {
   useSidePanel,
 } from "@/features/agents";
 import { useWorkComposerControls } from "./use_work_composer_controls";
-import type {
-  GlobalAiConversation,
-  GlobalAiMessage,
-} from "@/features/agents/conversations/state/conversation_types";
-import { AgentTypingLine } from "@/features/agents/conversations/view/AgentTypingLine";
-import { AgentConversationTranscript } from "@/features/agents/conversations/view/AgentConversationTranscript";
-import { buildStructuredTranscript } from "@/features/agents/conversations/view/structured_transcript_adapter";
-import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turn_answers";
-import type { ApprovalDecision } from "@/features/agents/turns/turn_item_types";
-import { baseTurnItems, seedTurnItems } from "@/features/agents/turns/turn_items_store";
+import {
+  type GlobalAiConversation,
+  type GlobalAiMessage,
+  AgentTypingLine,
+  AgentConversationTranscript,
+  buildStructuredTranscript,
+  TurnAnswersContext,
+  type TurnAnswers,
+  type ApprovalDecision,
+  baseTurnItems,
+  seedTurnItems,
+} from "@/features/agents/transcript";
 import {
   computerDevicesOf,
   useHostsStore,
   type HostStreamHandle,
   type HostSubscribeInitial,
-} from "@/features/account/devices/remote_control";
-import {
   checkDeviceRunnable,
   compatibleComputers,
   toUnifiedDevice,
-} from "@/features/account/devices/device_compatibility";
-import {
   hostEnvironmentGet,
   hostProvidersProbe,
   hostRemoteTurnAnswer,
@@ -80,16 +78,16 @@ import {
   hostStopTurn,
   hostSubscribe,
   type RequestAnswer,
-} from "@/features/account/devices/host_transport";
-import { botRunEvent, type BotThreadRun } from "@/features/sessions/bot_runs";
+} from "@/features/account/remote_devices";
+import { botRunEvent, type BotThreadRun } from "@/features/agents/bot_runs";
 import type { HostEnvironmentSummary, HostProviderStatus } from "@/features/environment";
 import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { errorText } from "@/shared/lib/format";
 import type { AgentProfile } from "@/shared/schemas";
-import { BotEditorDialog } from "../BotEditorDialog";
-import { useCurrentDeviceId } from "../bot_registry";
+import { BotEditorDialog } from "@/desktop/shell/DesktopLayout/workbench/BotEditorDialog";
+import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { BotMentionsPanel } from "./BotMentionsPanel";
 import {
   discoverBotCatalog,
@@ -665,6 +663,53 @@ export function BotThreadView({ botId }: { botId: string }) {
     useSessionRegistry.getState().updateStatus(bot.sessionId, "idle", "");
   }, [activeRunId, bot]);
 
+  const localDevice = useMemo(
+    () => ({
+      platform: devicePlatform(typeof navigator === "undefined" ? "" : navigator.userAgent),
+      label: bot?.deviceName || bot?.deviceId || "Remote",
+    }),
+    [bot?.deviceId, bot?.deviceName],
+  );
+  const { items: composerItems, deviceControl } = useWorkComposerControls({
+    account: bot?.account ?? "",
+    scope: `bot:${botId}`,
+    conversationId: bot?.sessionId ?? "",
+    engine: bot?.provider || undefined,
+    localDevice,
+    disabled: Boolean(blockedMessage) || working,
+  });
+
+  const headerActions = useMemo<ActionBarItem[]>(() => {
+    const actions: ActionBarItem[] = [
+      {
+        id: "edit-bot",
+        label: "Edit",
+        icon: Pencil,
+        priority: 2,
+        onSelect: () => setEditing(true),
+      },
+      {
+        id: "activity",
+        label: chatToolInfo.activity.name,
+        icon: chatToolInfo.activity.icon,
+        priority: 4,
+        pressed: overviewOpen,
+        onSelect: () => useSidePanel.getState().toggleActivity(),
+      },
+    ];
+    if (!sideShown || overviewOpen) {
+      actions.push({
+        id: "tools",
+        label: "Toolkit",
+        icon: Wrench,
+        priority: 3,
+        pressed: false,
+        onSelect: () => useSidePanel.getState().togglePanel(),
+      });
+    }
+    return actions;
+  }, [overviewOpen, sideShown]);
+
   if (!bot) {
     return (
       <EmptyState
@@ -752,22 +797,6 @@ export function BotThreadView({ botId }: { botId: string }) {
   }
 
   const effectiveLocation = bot.locationOverride || envSummary?.root || "Not set";
-  const localDevice = useMemo(
-    () => ({
-      platform: devicePlatform(typeof navigator === "undefined" ? "" : navigator.userAgent),
-      label: bot.deviceName || bot.deviceId || "Remote",
-    }),
-    [bot.deviceId, bot.deviceName],
-  );
-  const { items: composerItems, deviceControl } = useWorkComposerControls({
-    account: bot.account,
-    scope: `bot:${bot.botId}`,
-    conversationId: bot.sessionId,
-    engine: bot.provider || undefined,
-    localDevice,
-    disabled: Boolean(blockedMessage) || working,
-  });
-
   const statusLabel =
     session?.status === "needs_you"
       ? "Needs you"
@@ -782,37 +811,6 @@ export function BotThreadView({ botId }: { botId: string }) {
       : !providerStatus.installed
         ? "Not installed"
         : providerStatus.authState;
-
-  const headerActions = useMemo<ActionBarItem[]>(() => {
-    const actions: ActionBarItem[] = [
-      {
-        id: "edit-bot",
-        label: "Edit",
-        icon: Pencil,
-        priority: 2,
-        onSelect: () => setEditing(true),
-      },
-      {
-        id: "activity",
-        label: chatToolInfo.activity.name,
-        icon: chatToolInfo.activity.icon,
-        priority: 4,
-        pressed: overviewOpen,
-        onSelect: () => useSidePanel.getState().toggleActivity(),
-      },
-    ];
-    if (!sideShown || overviewOpen) {
-      actions.push({
-        id: "tools",
-        label: "Toolkit",
-        icon: Wrench,
-        priority: 3,
-        pressed: false,
-        onSelect: () => useSidePanel.getState().togglePanel(),
-      });
-    }
-    return actions;
-  }, [overviewOpen, sideShown]);
 
   const header = (
     <ChannelHeader

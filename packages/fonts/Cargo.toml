@@ -1,0 +1,38 @@
+[package]
+name = "misty-fonts"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88.0"
+license = "Apache-2.0"
+repository = "https://github.com/misty-org/misty"
+publish = false
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[dependencies]
+# Outlines and metrics from the bundled face bytes.
+skrifa = "0.46"
+# The East Asian slices are WOFF2, served to browsers and handed to the
+# exporters as the same files. Pure Rust, BSD-3-Clause/MIT.
+brotli-decompressor = "5"
+
+# Shaping, on the same parser as skrifa, so glyph ids agree.
+harfrust = { version = "0.13", optional = true }
+
+[features]
+# Off by default: Cargo unifies features, and a default that embedded every
+# family would put all of them into the WebAssembly engines. The renderers turn
+# it on for native builds.
+default = []
+all-fonts = []
+shaping = ["dep:harfrust"]

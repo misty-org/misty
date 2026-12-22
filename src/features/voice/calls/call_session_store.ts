@@ -1,3 +1,4 @@
+import { voicePath } from "@/shared/lib/voice_path";
 import { create } from "zustand";
 import type { PipCorner } from "@misty/ui";
 import type { ActiveCall } from "./call_store";
@@ -61,9 +62,6 @@ export const useCallSession = create<CallSessionState>((set) => ({
   pin: (pinned) => set({ pinned }),
   setPipCorner: (pipCorner) => set({ pipCorner }),
 }));
-
-export const voicePath = (spaceId: string, channelId: string) =>
-  `/spaces/${encodeURIComponent(spaceId)}/voice/${encodeURIComponent(channelId)}`;
 
 export function callPath(call: ActiveCall): string {
   return voicePath(call.place.spaceId, call.place.channelId);

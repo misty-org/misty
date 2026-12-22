@@ -25,12 +25,12 @@ pub mod table_style;
 
 pub use axis::Axis;
 pub use display::{Align, BorderLine, DisplayList, PaintItem, Point, Rect};
-// Moved to `misty-sheets-text` and re-exported unchanged, so it is
+// Moved to `misty-fonts` and re-exported unchanged, so it is
 // still reached as `misty_sheets_layout::substitute` by everything that already
 // did — and is still the one substitution table, now somewhere the faces
 // themselves can see it.
 pub use geometry::{DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT, GridGeometry};
-pub use misty_sheets_text::substitution::{
+pub use misty_fonts::substitution::{
     BundledFamily, PICKER_FAMILIES, Substitute, SubstituteKind, css_stack, css_stack_for,
     substitute,
 };

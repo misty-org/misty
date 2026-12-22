@@ -1431,7 +1431,7 @@ mod charts {
     // plot is *what is left over* from that box, so it could not place the plot
     // either. It left the legend out entirely and gave the plot the whole
     // frame, which made every chart with a legend render with a plot the width
-    // of the legend too wide. `misty-sheets-text` measures it now.
+    // of the legend too wide. `misty-fonts` measures it now.
 
     /// Every text item's content, in the order they were emitted.
     fn labels(list: &crate::DisplayList) -> Vec<String> {

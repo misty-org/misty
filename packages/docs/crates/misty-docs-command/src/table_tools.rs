@@ -1273,13 +1273,6 @@ mod tests {
         }
     }
 
-    fn replacement(edit: &TableEdit) -> &Table {
-        match &edit.operations[0] {
-            Operation::ReplaceTable { replacement, .. } => replacement,
-            other => panic!("expected ReplaceTable, got {other:?}"),
-        }
-    }
-
     #[test]
     fn each_look_option_flips_exactly_its_own_bit() {
         let table = grid(2, 2);

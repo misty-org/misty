@@ -7,7 +7,6 @@ import {
 } from "@/features/spaces";
 import { useCallStore, voiceRoom, type ActiveCall } from "./call_store";
 import { checkCallRoom } from "./call_room";
-import { useSignedInAccount } from "@/shared/lib/signed_in_account";
 
 const JOIN_WAIT_MS = 5_000;
 
@@ -165,36 +164,3 @@ export function useActiveVoiceChannel(): VoiceChannel | undefined {
 }
 
 export const useCallSpeaking = () => useCallStore((state) => state.speaking);
-
-export const callsForApps = {
-  current() {
-    const state = useCallStore.getState();
-    const place = isVoice(state.active);
-    return place
-      ? {
-          spaceId: place.spaceId,
-          channelId: place.channelId,
-          micOn: Boolean(state.mic?.on),
-          live: state.active?.state === "live",
-          deafened: Boolean(state.audio?.deafened),
-        }
-      : null;
-  },
-  subscribe(listener: () => void) {
-    return useCallStore.subscribe(listener);
-  },
-  async join(
-    channel: { spaceId: string; channelId: string; name: string },
-    options?: { muted?: boolean },
-  ) {
-    const userId = useSignedInAccount.getState().userId;
-    if (!userId) throw new Error("Sign in to join a voice channel.");
-    await enterVoiceChannel(channel, userId, { muted: options?.muted ?? true });
-  },
-  leave() {
-    if (isVoice(useCallStore.getState().active)) useCallStore.getState().leave();
-  },
-  setMuted(muted: boolean) {
-    useCallStore.getState().mic?.set(!muted);
-  },
-};

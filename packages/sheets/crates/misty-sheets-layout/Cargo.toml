@@ -17,7 +17,7 @@ misty-sheets-formula = { path = "../misty-sheets-formula" }
 # legend box, and the plot rectangle left over from it. Also the
 # home of the font substitution table, which moved down with it because the
 # faces need it and it needs nothing.
-misty-sheets-text = { path = "../misty-sheets-text", default-features = false }
+misty-fonts = { path = "../../../fonts" }
 misty-sheets-model = { path = "../misty-sheets-model" }
 serde = { version = "1", features = ["derive"] }
 

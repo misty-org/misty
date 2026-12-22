@@ -39,14 +39,8 @@ const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
 import { useVoicePresence } from "@/features/spaces";
-import { useSignedInAccount } from "@/shared/lib/signed_in_account";
 import { useCallStore, voiceRoom } from "./call_store";
-import {
-  callsForApps,
-  joinVoiceChannel,
-  useActiveVoiceChannel,
-  useCallSpeaking,
-} from "./voice_channels";
+import { joinVoiceChannel, useActiveVoiceChannel, useCallSpeaking } from "./voice_channels";
 
 const general = { spaceId: "sp_1", channelId: "ch_1", name: "General" };
 const lounge = { spaceId: "sp_1", channelId: "ch_2", name: "Lounge" };
@@ -65,7 +59,6 @@ const listedOnceAsked = (channelId: string, people: string[]) =>
 beforeEach(() => {
   room.checkCallRoom.mockReset().mockResolvedValue({ full: false });
   ui.notify.mockClear();
-  useSignedInAccount.setState({ userId: "ana" });
 });
 
 afterEach(() => {
@@ -178,44 +171,6 @@ it("tells everyone when the person leaves a voice channel", () => {
   useCallStore.getState().join({ kind: "voice", ...general }, voiceRoom("sp_1", "ch_1"));
   useCallStore.getState().leave();
   expect(realtime.sent).toEqual([{ type: "voice", space_id: "sp_1", channel_id: "" }]);
-});
-
-it("lets apps see, join, mute and leave the voice channel", async () => {
-  const heard = vi.fn();
-  const stop = callsForApps.subscribe(heard);
-  expect(callsForApps.current()).toBeNull();
-  callsForApps.leave();
-
-  const joining = callsForApps.join(general);
-  await listedOnceAsked("ch_1", ["ana"]);
-  await joining;
-  expect(useCallStore.getState().active?.muted).toBe(true);
-  expect(heard).toHaveBeenCalled();
-
-  const set = vi.fn();
-  useCallStore.setState({ mic: { on: true, set } });
-  expect(callsForApps.current()).toEqual({
-    spaceId: "sp_1",
-    channelId: "ch_1",
-    micOn: true,
-    live: false,
-    deafened: false,
-  });
-  callsForApps.setMuted(true);
-  expect(set).toHaveBeenCalledWith(false);
-  callsForApps.leave();
-  expect(useCallStore.getState().active).toBeNull();
-  stop();
-
-  useSignedInAccount.setState({ userId: undefined });
-  await expect(callsForApps.join(general)).rejects.toThrow("Sign in to join a voice channel.");
-});
-
-it("passes the join's failure on to an app", async () => {
-  room.checkCallRoom.mockResolvedValue({ full: true });
-  await expect(callsForApps.join(general, { muted: false })).rejects.toThrow(
-    "This channel is full.",
-  );
 });
 
 it("gives screens the voice channel the person is in and who is speaking", () => {

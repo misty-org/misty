@@ -33,7 +33,7 @@ use crate::layout::{
     Align, Anchor, BodyLayout, FontSubstitution, Frame, Insets, ParagraphLayout, Rgba, RunStyle,
     Spacing, StrikeKind, StyledText, TextLayout, layout_body,
 };
-use crate::substitution::{SubstituteKind, substitute};
+use misty_fonts::substitution::{SubstituteKind, substitute};
 
 /// EMU in a point.
 const EMU_PER_POINT: f32 = 12_700.0;
@@ -67,7 +67,7 @@ pub fn layout_text_body<'a>(
         .flat_map(|p| p.bullet.iter().chain(p.runs.iter()))
         .map(|r| r.text.as_str())
         .collect();
-    layout.missing_scripts = crate::faces::missing_scripts(&all);
+    layout.missing_scripts = misty_fonts::faces::missing_scripts(&all);
     layout
 }
 
@@ -342,7 +342,7 @@ fn run_style<'a>(
     text: &str,
     fonts: &mut Fonts<'_>,
 ) -> RunStyle {
-    let east_asian = text.chars().any(crate::cjk::is_cjk);
+    let east_asian = text.chars().any(misty_fonts::cjk::is_cjk);
     fonts.script = script_tag(
         chain
             .run(props, paragraph, |c| c.lang.as_deref())
@@ -558,7 +558,7 @@ fn symbol_bullet(font: &str, ch: char) -> Option<char> {
     } else {
         wingdings_char(ch).unwrap_or('\u{2022}')
     };
-    let drawable = crate::faces::coverage_face_bytes(mapped, false, false).is_some();
+    let drawable = misty_fonts::faces::coverage_face_bytes(mapped, false, false).is_some();
     Some(if drawable { mapped } else { '\u{2022}' })
 }
 
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn wingdings_bullets_become_characters_a_bundled_face_draws() {
         let ch = symbol_bullet("Wingdings", '\u{a7}').expect("a symbol font");
-        assert!(crate::faces::coverage_face_bytes(ch, false, false).is_some());
+        assert!(misty_fonts::faces::coverage_face_bytes(ch, false, false).is_some());
         assert_eq!(symbol_bullet("Arial", '\u{2022}'), None);
         assert_eq!(symbol_bullet("Symbol", '\u{f0b7}'), Some('\u{2022}'));
     }

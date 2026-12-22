@@ -15,21 +15,20 @@
 //! cell's font (via the shared substitution table) to a bundled face and
 //! outlining its glyphs with `skrifa` into a `tiny-skia` path.
 
-use misty_sheets_text::faces as fonts;
+use misty_fonts::faces as fonts;
 mod images;
 pub mod pdf;
-mod subset;
 
 /// Japanese, Chinese and Korean faces, re-exported for hosts that drive this
 /// crate (`XL-FEAT-140`): register the slices, set the default region.
-pub use misty_sheets_text::cjk;
+pub use misty_fonts::cjk;
 
 pub use images::{
     ImageReport, ImageSource, MAX_IMAGE_PIXELS, NoImages, UndrawnImage, UndrawnReason,
 };
-pub use misty_sheets_text::faces::{Resolved, TextFaces, register_face, registered_count, script_of};
+pub use misty_fonts::faces::{Resolved, TextFaces, register_face, registered_count, script_of};
 #[cfg(feature = "shaping")]
-mod shape;
+use misty_fonts::shape;
 
 use misty_sheets_layout::visible_range;
 use misty_sheets_layout::{
@@ -721,7 +720,7 @@ fn draw_glyphs(
     let resolved: Vec<(char, fonts::Resolved)> =
         content.chars().map(|ch| (ch, faces.resolve(ch))).collect();
     let advance =
-        |ch: char, r: &fonts::Resolved| -> f32 { misty_sheets_text::char_advance(r, ch, size_px) };
+        |ch: char, r: &fonts::Resolved| -> f32 { misty_fonts::char_advance(r, ch, size_px) };
     // First pass: total advance width, to place the run for the requested align.
     let total: f32 = resolved.iter().map(|(ch, r)| advance(*ch, r)).sum();
 

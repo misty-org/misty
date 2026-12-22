@@ -45,7 +45,6 @@ const required = [
   host + "/build.rs",
   host + "/crates/agents/main.rs",
   host + "/packaging/README.md",
-  host + "/crates/host/terminal_tui.rs",
   host + "/crates/protocol/conpty.rs",
   host + "/packaging/windows/conpty.json",
 ];
@@ -70,13 +69,13 @@ const paths = [
   host + "/tauri.windows.conf.json",
   host + "/src/lib.rs",
   host + "/src/main.rs",
-  host + "/src/browser/input/tests/browser_native_input.rs",
   "harness/Cargo.toml",
   "harness/crates",
   ...["canvas", "docs", "sheets", "slides"].flatMap((name) => [
     "packages/" + name + "/LICENSE",
   ]),
   "packages/canvas/crates",
+  "packages/fonts",
   ...["docs", "sheets", "slides"].flatMap((name) => [
     "packages/" + name + "/Cargo.toml",
     "packages/" + name + "/crates",
@@ -183,25 +182,28 @@ function sourceFiles(root: string) {
 // could otherwise go unnoticed until the installer build.
 function checkEmbeddedFonts(root: string, present: Set<string>) {
   const fonts = new Set<string>();
-  const shared = ["Carlito", "Liberation"];
-  for (const [workspace, crate, source, licenses] of [
-    ["canvas", "misty-canvas-model", "fonts.rs", ["Geist", "Noto"]],
-    ["docs", "misty-docs-layout", "fonts.rs", [...shared, "NotoEmoji", "NotoSansSymbols2"]],
-    ["sheets", "misty-sheets-text", "faces.rs", shared],
-    ["slides", "misty-slides-text", "faces.rs", [...shared, "NotoArabic"]],
-  ] as const) {
-    const pkg = "packages/" + workspace;
-    const base = pkg + "/crates/" + crate;
-    const prefix = base + "/fonts/" + (workspace === "canvas" ? "OFL-" : "LICENSES/OFL-1.1-");
-    const notices = licenses.map((name) => prefix + name + ".txt");
-    for (const file of [pkg + "/LICENSE", pkg + "/NOTICE", ...notices])
-      if (!present.has(file) || !lstatSync(join(root, file)).size)
-        throw new Error("Missing desktop source notice " + file);
-    const path = base + "/src/" + source;
+  const shared = "packages/fonts/files";
+  const canvas = "packages/canvas/crates/misty-canvas-model";
+  const licenses = ["Carlito", "Liberation", "NotoArabic", "NotoEmoji", "NotoSansSymbols2"];
+  const notices = [
+    ...["canvas", "docs", "fonts", "sheets", "slides"].map((name) => `packages/${name}/LICENSE`),
+    ...["Geist", "Noto"].map((name) => `${canvas}/fonts/OFL-${name}.txt`),
+    ...licenses.map((name) => `${shared}/LICENSES/OFL-1.1-${name}.txt`),
+  ];
+  for (const file of notices)
+    if (!present.has(file) || !lstatSync(join(root, file)).size)
+      throw new Error("Missing desktop source notice " + file);
+  for (const [path, folder] of [
+    [canvas + "/src/fonts.rs", canvas + "/fonts"],
+    ["packages/docs/crates/misty-docs-layout/src/fonts.rs", shared],
+    ["packages/fonts/src/faces.rs", shared],
+  ]) {
     const code = readFileSync(join(root, path), "utf8");
-    const names = code.matchAll(/(?:include_bytes!\(\s*"\.\.\/fonts\/|face!\(\s*")([^"]+\.ttf)"/g);
+    const names = code.matchAll(
+      /(?:include_bytes!\(\s*"(?:\.\.\/)+fonts\/(?:files\/)?|face!\(\s*")([^"]+\.ttf)"/g,
+    );
     for (const [, name] of names) {
-      const file = base + "/fonts/" + name;
+      const file = folder + "/" + name;
       if (!present.has(file) || !lstatSync(join(root, file)).size)
         throw new Error(path + " requires " + file);
       fonts.add(file);

@@ -51,7 +51,7 @@ use misty_sheets_layout::{
     Align, BorderLine, DisplayList, GridGeometry, PaintItem, Point as LayoutPoint,
     Rect as LayoutRect,
 };
-use misty_sheets_text::faces as fonts;
+use misty_fonts::faces as fonts;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef, MetadataProvider};
 
@@ -218,7 +218,7 @@ pub struct GlyphReport {
     /// How many distinct characters were drawn as nothing, listed or not.
     pub undrawn_total: usize,
     /// Characters per wanted CJK variant, at most [`MAX_REPORTED_CHARS`] in all.
-    pub wanted: BTreeMap<misty_sheets_text::cjk::Variant, std::collections::BTreeSet<char>>,
+    pub wanted: BTreeMap<misty_fonts::cjk::Variant, std::collections::BTreeSet<char>>,
     wanted_count: usize,
 }
 
@@ -570,7 +570,7 @@ fn write_faces(objects: &mut Objects, faces: &Faces) -> Vec<usize> {
         // the subsetter cannot read (CFF) is embedded whole, as before. The
         // `XXXXXX+` prefix is the specification's mark of a subset (§9.6.4),
         // derived from the index so the bytes stay deterministic.
-        let subset = crate::subset::subset(face.bytes, face.used.keys().copied());
+        let subset = misty_fonts::subset::subset(face.bytes, face.used.keys().copied());
         let program: &[u8] = subset.as_deref().unwrap_or(face.bytes);
         let base = if subset.is_some() {
             let mut tag = String::new();
@@ -1305,7 +1305,7 @@ fn shape(
             // as the raster backend and the measurement do, so the line is
             // the width the cell was sized for; anything else advances by
             // zero. Either way the character is in the report.
-            let gap = misty_sheets_text::char_advance(r, *ch, size as f32);
+            let gap = misty_fonts::char_advance(r, *ch, size as f32);
             if gap > 0.0 {
                 // Its own run, so the glyph after it starts a new text
                 // position rather than closing up against the one before.

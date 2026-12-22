@@ -200,7 +200,7 @@ impl Deck {
 
     /// Every character the deck's text uses, in slides, layouts, masters, tables and
     /// stored SmartArt drawings: what a host looks up before rendering, to load the
-    /// CJK slices (`misty_slides_text::cjk::SliceDirectory`) that draw them.
+    /// CJK slices (`misty_fonts::cjk::SliceDirectory`) that draw them.
     pub fn characters(&self) -> BTreeSet<char> {
         use misty_slides_model::text::{TextBody, TextItem};
         fn body(out: &mut BTreeSet<char>, b: &TextBody) {

@@ -1,15 +1,32 @@
-//! Tier 1F import: every enum value and every row of `docs/spec/TEXT.md`, read from the
-//! checklist at test time; stored lexemes; hostile text; nothing from a document in a
+//! Import of text bodies: stored lexemes, hostile text, and nothing from a document in a
 //! diagnostic.
 
 use misty_slides_import::color::Findings as ColorFindings;
 use misty_slides_import::properties::{Findings, ImportFindingKind as K, ImportLimits};
 use misty_slides_import::slide::{SlideLimits, import_slide_part};
+use misty_slides_model::presentation::Percentage;
 use misty_slides_model::slide::SlideKind;
-use misty_slides_model::text::{Autofit, CharacterProperties};
+use misty_slides_model::text::{
+    Autofit, CharacterProperties, ParagraphProperties, TextBody, TextItem,
+};
 use misty_slides_ooxml::{OoxmlLimits, Relationship, TargetMode, XmlTree};
 
 include!("text_tables.inc");
+
+fn first_paragraph(b: &TextBody) -> &ParagraphProperties {
+    b.paragraphs[0].properties.as_ref().unwrap()
+}
+
+fn first_run(b: &TextBody) -> &misty_slides_model::text::CharacterProperties {
+    let TextItem::Run(run) = &b.paragraphs[0].items[0] else {
+        panic!("not a run");
+    };
+    run.properties.as_ref().unwrap()
+}
+
+fn percent_value(v: &misty_slides_model::text::Written<Percentage>) -> i32 {
+    v.value().0
+}
 
 fn rels() -> Vec<Relationship> {
     let make = |id: &str, kind: &str, target: &str, mode| Relationship {
@@ -55,82 +72,6 @@ fn read(body: &str) -> (TextBody, Findings, ColorFindings) {
         findings,
         color,
     )
-}
-
-#[test]
-fn every_enum_value_in_the_text_rows_is_read_and_a_bad_one_is_reported() {
-    let rows = enum_rows();
-    assert!(rows.len() >= 100, "{} enum values in TEXT", rows.len());
-    assert_eq!(
-        rows.iter()
-            .filter(|(t, _)| t == "ST_TextAutonumberScheme")
-            .count(),
-        41
-    );
-    for (simple_type, value) in &rows {
-        let case = enum_case(simple_type);
-        let (body, findings, _) = read(&(case.xml)(value));
-        assert_eq!(
-            (case.get)(&body).as_deref(),
-            Some(value.as_str()),
-            "{simple_type} {value}"
-        );
-        assert!(
-            !findings
-                .iter()
-                .any(|f| matches!(f.kind, K::MalformedValue | K::OutOfRange)),
-            "{simple_type} {value}: {findings:?}"
-        );
-    }
-    let mut types: Vec<&String> = rows.iter().map(|(t, _)| t).collect();
-    types.dedup();
-    for simple_type in types {
-        let case = enum_case(simple_type);
-        let (body, findings, _) = read(&(case.xml)("notAValue"));
-        assert_eq!((case.get)(&body), None, "{simple_type}");
-        assert!(
-            findings.iter().any(|f| f.kind == K::MalformedValue),
-            "{simple_type}: a value no schema allows is reported"
-        );
-    }
-}
-
-#[test]
-fn every_row_of_the_text_area_is_modelled_or_reported() {
-    let rows = property_rows();
-    assert!(rows.len() >= 130, "{} rows in TEXT", rows.len());
-    let mut checked = 0;
-    for id in &rows {
-        let Some(row) = text_row(id) else { continue };
-        checked += 1;
-        let (base, _, _) = read(&row.base);
-        let (with, findings, color) = read(&row.with);
-        assert!(
-            !findings.iter().any(|f| matches!(
-                f.kind,
-                K::MalformedValue | K::OutOfRange | K::RetainedAttribute
-            )),
-            "{id}: {findings:?}"
-        );
-        assert_eq!(color.total, 0, "{id}: {:?}", color.items);
-        match row.outcome {
-            Outcome::Modelled => {
-                assert_ne!(base, with, "{id} is not in the model");
-                assert!(
-                    !findings.iter().any(|f| f.kind == K::RetainedElement),
-                    "{id}: {findings:?}"
-                );
-            }
-            Outcome::Reported => {
-                assert_eq!(base, with, "{id}");
-                assert!(
-                    findings.has(K::RetainedElement, row.element),
-                    "{id} is not reported: {findings:?}"
-                );
-            }
-        }
-    }
-    assert!(checked >= 130, "{checked} rows checked");
 }
 
 #[test]

@@ -24,16 +24,6 @@
 //! anything is allocated, and a trailing byte is an error. The bytes come from
 //! our own other module, through the host's JavaScript, so they are treated as
 //! input, not trusted.
-//!
-//! ```
-//! use misty_docs_pdf_wire::{RevisionRequest, PageRequest};
-//! let request = RevisionRequest {
-//!     expected_pages: 2,
-//!     pages: vec![PageRequest { index: 1, object: Some((7, 0)), remove: vec![0, 2] }],
-//! };
-//! let bytes = request.encode();
-//! assert_eq!(RevisionRequest::decode(&bytes).unwrap(), request);
-//! ```
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]

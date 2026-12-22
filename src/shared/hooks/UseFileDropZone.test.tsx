@@ -1,6 +1,5 @@
 import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
 
 const drops = vi.hoisted(() => ({
   zones: [] as {
@@ -10,15 +9,6 @@ const drops = vi.hoisted(() => ({
     drop(files: File[]): void;
     error(message: string): void;
   }[],
-  pointer: undefined as
-    | undefined
-    | {
-        target: { current: HTMLElement | null };
-        options: {
-          hit: (x: number, y: number, drag: { id: string }) => unknown;
-          drop: (drag: { id: string }) => void;
-        };
-      },
 }));
 
 vi.mock("@/shared/platform/native_file_drop", () => ({
@@ -30,15 +20,6 @@ vi.mock("@/shared/platform/native_file_drop", () => ({
   },
 }));
 
-vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof UiModule>()),
-  usePointerDropTarget: (
-    target: { current: HTMLElement | null },
-    options: NonNullable<typeof drops.pointer>["options"],
-  ) => {
-    drops.pointer = { target, options };
-  },
-}));
 import { FILE_DROP_AREA_ATTRIBUTE, useFileDropZone } from "./use_file_drop_zone";
 
 function Zone({
@@ -70,7 +51,6 @@ const carrying = { types: ["Files"], files };
 describe("a place files are dropped onto", () => {
   beforeEach(() => {
     drops.zones = [];
-    drops.pointer = undefined;
   });
   afterEach(cleanup);
 

@@ -295,7 +295,7 @@ pub struct Viewer {
     /// Where each slide's comment part and the author list were found, as opened.
     review_parts: review::ReviewParts,
     /// The CJK characters the last drawn slide had no slice for.
-    cjk_wanted: std::collections::BTreeSet<(misty_slides_text::cjk::Variant, char)>,
+    cjk_wanted: std::collections::BTreeSet<(misty_fonts::cjk::Variant, char)>,
 }
 
 impl Viewer {
@@ -2447,14 +2447,14 @@ pub fn font_families() -> String {
 /// The CSS font stack a family is shown with: its bundled face first.
 #[wasm_bindgen]
 pub fn font_css_stack(name: &str) -> String {
-    misty_slides_text::substitution::css_stack(name)
+    misty_fonts::substitution::css_stack(name)
 }
 
 /// The regular face of the bundled family `name` renders as, for the page to register
 /// as a `FontFace` when the Font list first opens, so each name is shown in its face.
 #[wasm_bindgen]
 pub fn font_face_bytes(name: &str) -> Vec<u8> {
-    misty_slides_text::faces::face_bytes_for(Some(name), false, false).to_vec()
+    misty_fonts::faces::face_bytes_for(Some(name), false, false).to_vec()
 }
 
 /// Copy shapes `nodes` of slide `index` to the engine's clipboard, which outlives the

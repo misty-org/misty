@@ -271,6 +271,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "misty-fonts"
+version = "0.0.0"
+dependencies = [
+ "brotli-decompressor",
+ "harfrust",
+ "skrifa",
+]
+
+[[package]]
 name = "misty-slides-export"
 version = "0.0.0"
 dependencies = [
@@ -320,6 +329,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "image",
+ "misty-fonts",
  "misty-slides-geometry",
  "misty-slides-import",
  "misty-slides-model",
@@ -341,8 +351,7 @@ dependencies = [
 name = "misty-slides-text"
 version = "0.0.0"
 dependencies = [
- "brotli-decompressor",
- "harfrust",
+ "misty-fonts",
  "misty-slides-model",
  "misty-slides-style",
  "skrifa",
@@ -360,6 +369,7 @@ dependencies = [
 name = "misty-slides-wasm"
 version = "0.0.0"
 dependencies = [
+ "misty-fonts",
  "misty-slides-export",
  "misty-slides-geometry",
  "misty-slides-import",

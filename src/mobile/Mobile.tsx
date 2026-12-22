@@ -67,12 +67,12 @@ import {
 import { MobileAuthFlow } from "@/mobile/screens/account/MobileAuthFlow";
 import { MobileSignInSheet } from "@/mobile/screens/account/MobileSignInSheet";
 import { ChannelScreen } from "@/mobile/screens/chat/ChannelScreen";
-import { useChatUnread } from "@/features/spaces/chat/sidebar/use_chat_unread";
-import { voicePath } from "@/features/voice";
+import { useChatUnread } from "@/features/spaces/sidebar";
+import { voicePath } from "@/shared/lib/voice_path";
 import { MobileWorkspaceTargetScreen, WorkScreen } from "@/mobile/screens/work/WorkScreen";
 import { MobileBotThreadScreen } from "@/mobile/screens/work/MobileBotThreadScreen";
 import { useMobileBotThreadsStore } from "@/mobile/screens/work/mobile_bot_thread";
-import { GlobalWorkbenchTasksPage } from "@/features/spaces/tasks/TaskLists";
+import { GlobalWorkbenchTasksPage } from "@/features/spaces";
 import { PersonScreen } from "@/mobile/screens/people/PersonScreen";
 import { SearchScreen } from "@/mobile/screens/search/SearchScreen";
 import { SpaceScreen } from "@/mobile/screens/spaces/SpaceScreen";

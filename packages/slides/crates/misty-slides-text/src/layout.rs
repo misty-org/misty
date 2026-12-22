@@ -32,7 +32,7 @@ use skrifa::{FontRef, MetadataProvider, instance::LocationRef, prelude::Size};
 pub use misty_slides_model::text::UnderlineType;
 
 use crate::breaks::{Break, opportunities};
-use crate::faces::TextFaces;
+use misty_fonts::faces::TextFaces;
 
 /// A rectangle, in points, in whatever space the caller lays out in.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -342,14 +342,14 @@ pub struct TextLayout {
     /// Each requested family that was drawn with another, once, in order of first use.
     pub substitutions: Vec<FontSubstitution>,
     /// Scripts in the text that no available face can draw.
-    pub missing_scripts: Vec<crate::faces::MissingScript>,
+    pub missing_scripts: Vec<misty_fonts::faces::MissingScript>,
     /// Where a caret can stand on each line, in reading order: what an editor
     /// places a caret and hit-tests with.
     pub carets: Vec<CaretLine>,
     /// Each East Asian character and the CJK slice variant meant to draw it that
     /// is not loaded: what a host fetches and registers before drawing again, as
     /// Misty Sheets' PDF export asks. Empty when every slice is in.
-    pub cjk_wanted: std::collections::BTreeSet<(crate::cjk::Variant, char)>,
+    pub cjk_wanted: std::collections::BTreeSet<(misty_fonts::cjk::Variant, char)>,
 }
 
 /// One laid-out line's caret stops, in the frame's space, points.
@@ -375,7 +375,7 @@ pub struct FontSubstitution {
     /// The bundled family drawn instead.
     pub used: &'static str,
     /// How close the match is.
-    pub kind: crate::substitution::SubstituteKind,
+    pub kind: misty_fonts::substitution::SubstituteKind,
 }
 
 /// Line metrics of a face at a size, in points.
@@ -388,13 +388,13 @@ struct Metrics {
 /// A run's line metrics: its own substituted face's, and its East Asian face's where
 /// that is taller, whichever is greater on each side.
 fn style_metrics(style: &RunStyle) -> Metrics {
-    let face = crate::faces::face_bytes_for(style.family.as_deref(), style.bold, style.italic);
+    let face = misty_fonts::faces::face_bytes_for(style.family.as_deref(), style.bold, style.italic);
     let own = metrics(face, style.size);
     let Some(ea) = style.east_asian_family.as_deref() else {
         return own;
     };
     let other = metrics(
-        crate::faces::face_bytes_for(Some(ea), style.bold, style.italic),
+        misty_fonts::faces::face_bytes_for(Some(ea), style.bold, style.italic),
         style.size,
     );
     Metrics {
@@ -507,7 +507,7 @@ struct Prepared<'a> {
     /// Byte length of the bullet's text at the start of `text`; zero without one.
     bullet_len: usize,
     /// CJK characters whose slice is not loaded, with the variant meant for them.
-    wanted: std::collections::BTreeSet<(crate::cjk::Variant, char)>,
+    wanted: std::collections::BTreeSet<(misty_fonts::cjk::Variant, char)>,
 }
 
 fn same_face(a: Option<&'static [u8]>, b: Option<&'static [u8]>) -> bool {
@@ -586,7 +586,7 @@ fn prepare(paragraph: &ParagraphLayout) -> Prepared<'_> {
         };
         for (offset, ch) in run.text.char_indices() {
             let resolved = faces.resolve(ch);
-            if let Some(variant) = resolved.wanted.filter(|_| crate::cjk::is_cjk(ch)) {
+            if let Some(variant) = resolved.wanted.filter(|_| misty_fonts::cjk::is_cjk(ch)) {
                 prepared.wanted.insert((variant, ch));
             }
             // A line feed is never drawn; it stands alone so it shapes to nothing.
@@ -620,7 +620,7 @@ fn prepare(paragraph: &ParagraphLayout) -> Prepared<'_> {
         };
         let size = style.drawn_size();
         item.glyphs = match item.face {
-            Some(face) => crate::shape::run_directed(
+            Some(face) => misty_fonts::shape::run_directed(
                 face,
                 text,
                 size,
@@ -645,7 +645,7 @@ fn prepare(paragraph: &ParagraphLayout) -> Prepared<'_> {
                 .map(|(offset, ch)| Shaped {
                     id: 0,
                     cluster: item.start.saturating_add(offset),
-                    advance: crate::char_advance(
+                    advance: misty_fonts::char_advance(
                         &TextFaces::new(style.family.as_deref(), style.bold, style.italic, text)
                             .resolve(ch),
                         ch,

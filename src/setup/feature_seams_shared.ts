@@ -4,11 +4,16 @@ import { accountResets } from "@/features/account";
 import { withMobileAttachment } from "@/shared/platform/MobileSurface";
 import { spacesGateway } from "@/features/agents";
 import { soundPreviewPort } from "@/features/settings/sound_previews";
-import { callsForApps, endCallsForAccountReset, previewSound } from "@/features/voice";
+import {
+  endCallsForAccountReset,
+  previewSound,
+  useActiveVoiceChannel,
+  useCallSpeaking,
+} from "@/features/voice";
 import {
   artifactGateway,
   handoffGateway,
-  spaceCallsHost,
+  voiceActivity,
   voiceChannelPage,
   resetSpacesAccountState,
   spaceRequest,
@@ -70,7 +75,7 @@ accountResets.listen(() => {
 
 soundPreviewPort.provide(previewSound);
 
-spaceCallsHost.provide(callsForApps);
+voiceActivity.provide({ useActiveVoiceChannel, useCallSpeaking });
 voiceChannelPage.provide(VoiceChannelPage);
 
 spacesGateway.provide({

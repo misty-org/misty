@@ -11,7 +11,7 @@ publish = false
 misty-sheets-layout = { path = "../misty-sheets-layout" }
 # The bundled faces and their advances, which moved below layout so the
 # chart legend could be measured there too.
-misty-sheets-text = { path = "../misty-sheets-text" }
+misty-fonts = { path = "../../../fonts" }
 tiny-skia = "0.11"
 # The raster formats a browser draws and this backend could not.
 # Default features off and named one by one: the full crate carries codecs
@@ -26,29 +26,17 @@ image = { version = "0.25", optional = true, default-features = false, features 
     "tiff",
 ] }
 skrifa = "0.46"
-# Shaping, behind a feature that is off for WebAssembly — see ADR-018. A pure
-# Rust HarfBuzz port: it turns a run of text into positioned glyph *ids*, which
-# `skrifa` then outlines from the same font bytes, so the two agree by
-# construction rather than by a mapping kept in step by hand.
-#
-# `harfrust` rather than `rustybuzz` (`DEP-14`): rustybuzz and its `ttf-parser`
-# are both unmaintained, and rustybuzz parsed the font with a *different*
-# library than the one outlining it. This is maintained under the harfbuzz
-# organisation and reads the font with `read-fonts` — what `skrifa` is built on
-# — so "the same bytes give the same ids to both" is now one parser rather than
-# two that happen to agree.
-harfrust = { version = "0.13", optional = true }
 
 [features]
 # On by default: a native build should be correct for every script. The
 # WebAssembly build turns it off, because the browser already shapes the text a
 # user actually looks at and this crate is in a bundle nobody wants larger.
 default = ["shaping", "all-fonts", "raster"]
-shaping = ["dep:harfrust"]
+shaping = ["misty-fonts/shaping"]
 # Every bundled family. On for native, off for WebAssembly, where the faces were
 # 72% of the bundle and the editor never touches them — it draws with
 # `ctx.fillText` and the browser supplies the fonts.
-all-fonts = ["misty-sheets-text/all-fonts"]
+all-fonts = ["misty-fonts/all-fonts"]
 # Raster decoders beyond PNG. On for native, off for WebAssembly — and that is
 # **not** a fidelity split by deployment, because the browser never reaches this
 # code: nothing in `misty-sheets-wasm` exports a PNG render, and the editor draws

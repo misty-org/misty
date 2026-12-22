@@ -11,7 +11,6 @@ members = [
     "crates/misty-sheets-io",
     "crates/misty-sheets-transaction",
     "crates/misty-sheets-eval",
-    "crates/misty-sheets-text",
     "crates/misty-sheets-layout",
     "crates/misty-sheets-render",
     "crates/misty-sheets-sdk",

@@ -58,7 +58,7 @@ pub struct SceneReport {
     /// East Asian characters drawn without the CJK slice meant for them, with that
     /// slice's variant: what a host loads before drawing the slide again.
     /// Characters, not counts, since that is what a host looks up.
-    pub cjk_wanted: std::collections::BTreeSet<(misty_slides_text::cjk::Variant, char)>,
+    pub cjk_wanted: std::collections::BTreeSet<(misty_fonts::cjk::Variant, char)>,
 }
 
 impl SceneReport {
@@ -1293,7 +1293,7 @@ fn autofit_layout(
     }
     let mut layout = layout_body(&resolved, frame);
     layout.substitutions = substitutions;
-    layout.missing_scripts = misty_slides_text::faces::missing_scripts(&text);
+    layout.missing_scripts = misty_fonts::faces::missing_scripts(&text);
     layout
 }
 

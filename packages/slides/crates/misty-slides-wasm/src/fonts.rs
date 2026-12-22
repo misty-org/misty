@@ -8,7 +8,7 @@
 //! draws again.
 
 use super::*;
-use misty_slides_text::cjk::{Region, Variant, set_default_region};
+use misty_fonts::cjk::{Region, Variant, set_default_region};
 
 /// Set the region Han characters in a Latin-font run default to, as the system
 /// locale does for PowerPoint. Accepts `jp`/`sc`/`tc`/`kr` or a language tag (`ja`,
@@ -31,7 +31,7 @@ pub fn set_cjk_default_region(code: &str) -> bool {
 pub fn register_font_slice(variant: &str, bytes: &[u8]) -> Result<u32, JsError> {
     let variant =
         Variant::from_key(variant).ok_or_else(|| JsError::new("unknown CJK font variant"))?;
-    let chars = misty_slides_text::cjk::register_slice(variant, bytes)
+    let chars = misty_fonts::cjk::register_slice(variant, bytes)
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(u32::try_from(chars).unwrap_or(u32::MAX))
 }

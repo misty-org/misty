@@ -181,15 +181,12 @@ const EDGES: [&str; 4] = ["x0", "y0", "x1", "y1"];
 /// being fixed — fails the gate and forces the entry to be re-reviewed.
 #[derive(Clone, Copy, Debug)]
 struct Divergence {
-    fixture: &'static str,
     page: usize,
     edge: &'static str,
     /// `ours − oracle`, in twips, as measured when the entry was added.
     delta: i32,
     /// The tracker row that owns closing it.
     row: &'static str,
-    /// What is actually different, in one line.
-    reason: &'static str,
 }
 
 /// Every human-readable geometry discrepancy between `ours` and the `oracle`
@@ -469,12 +466,10 @@ mod tests {
     #[test]
     fn a_registered_divergence_recentres_one_edge_without_widening_the_band() {
         let registered: &[Divergence] = &[Divergence {
-            fixture: "f",
             page: 1,
             edge: "y1",
             delta: 263,
             row: "FID-L-21",
-            reason: "test",
         }];
         let oracle = vec![page(12240, 15840, Some([1440, 1440, 10800, 3501]))];
         // Exactly the registered divergence: accepted.

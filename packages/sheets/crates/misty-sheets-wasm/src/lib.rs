@@ -1884,7 +1884,7 @@ mod retained_part_tests {
     /// happened in.
     #[test]
     fn undoing_a_chart_deletion_restores_its_retained_bytes() {
-        let mut session = WorkbookSession::from_workbook(with_an_imported_chart());
+        let session = WorkbookSession::from_workbook(with_an_imported_chart());
         set_session(session);
 
         session_delete_chart(0, 0).expect("deleted");

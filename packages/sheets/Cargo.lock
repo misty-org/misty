@@ -324,6 +324,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "misty-fonts"
+version = "0.0.0"
+dependencies = [
+ "brotli-decompressor",
+ "harfrust",
+ "skrifa",
+]
+
+[[package]]
 name = "misty-sheets-eval"
 version = "0.0.0"
 dependencies = [
@@ -375,9 +384,9 @@ dependencies = [
 name = "misty-sheets-layout"
 version = "0.0.0"
 dependencies = [
+ "misty-fonts",
  "misty-sheets-formula",
  "misty-sheets-model",
- "misty-sheets-text",
  "serde",
  "serde_json",
 ]
@@ -422,11 +431,10 @@ dependencies = [
 name = "misty-sheets-render"
 version = "0.0.0"
 dependencies = [
- "harfrust",
  "image",
+ "misty-fonts",
  "misty-sheets-layout",
  "misty-sheets-model",
- "misty-sheets-text",
  "skrifa",
  "tiny-skia",
 ]
@@ -448,14 +456,6 @@ dependencies = [
  "misty-sheets-transaction",
  "tiny-skia",
  "zip",
-]
-
-[[package]]
-name = "misty-sheets-text"
-version = "0.0.0"
-dependencies = [
- "brotli-decompressor",
- "skrifa",
 ]
 
 [[package]]

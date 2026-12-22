@@ -31,6 +31,7 @@ misty-slides-transaction = { path = "../misty-slides-transaction" }
 misty-slides-import = { path = "../misty-slides-import" }
 misty-slides-model = { path = "../misty-slides-model" }
 misty-slides-style = { path = "../misty-slides-style" }
+misty-fonts = { path = "../../../fonts" }
 misty-slides-text = { path = "../misty-slides-text" }
 # The Shapes gallery's icons and the adjust handles (`SHAPE-01`): presets evaluated by
 # the one geometry engine, as `-render` draws them.

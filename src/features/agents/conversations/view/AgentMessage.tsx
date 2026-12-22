@@ -1,4 +1,3 @@
-import { ChatActivityVisibility, visibleActivity } from "./chat_activity";
 import { memo, useContext, useMemo } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
@@ -60,12 +59,7 @@ export const AgentMessage = memo(AgentMessageView, (previous, next) => {
 
 function AgentMessageView(props: AgentMessageProps) {
   const message = props.message;
-  const visibility = useContext(ChatActivityVisibility);
-  const progress = useMessageProgress(message);
-  const activity = useMemo(
-    () => progress && visibleActivity(progress, visibility),
-    [progress, visibility],
-  );
+  const activity = useMessageProgress(message);
   const shown = visibleConversationContent(message.content, message.role);
   const visible = message.state === "failed" ? currentFailureWords(shown) : shown;
   const ended =
@@ -86,7 +80,7 @@ function AgentMessageView(props: AgentMessageProps) {
   const opened = useOpenHelper((state) => state.open);
   const taskParent = useContext(TaskParentContext);
   const items = useMemo(() => view?.items ?? [], [view]);
-  const body = useTurnItemsView(items, visibility, message.state === "completed");
+  const body = useTurnItemsView(items);
   const itemized = items.length > 0 && Boolean(message.invocationId);
   const helpers = view?.helpers ?? [];
   const openHelperId =
@@ -124,8 +118,7 @@ function AgentMessageView(props: AgentMessageProps) {
     () => (itemized && !live ? answerOf(items) : ""),
     [itemized, live, items],
   );
-  const thinking =
-    visibility === "zen" ? "" : view?.thinking.trim() ? view.thinking : (message.reasoning ?? "");
+  const thinking = view?.thinking.trim() ? view.thinking : (message.reasoning ?? "");
   const answering = view ? view.answering || !live : true;
   const status = turnPhrase({
     progress: activity,
@@ -136,7 +129,7 @@ function AgentMessageView(props: AgentMessageProps) {
     !itemized &&
     !content &&
     !ended &&
-    !progress?.length &&
+    !activity?.length &&
     !message.reasoning &&
     message.state !== "pending" &&
     message.state !== "streaming"

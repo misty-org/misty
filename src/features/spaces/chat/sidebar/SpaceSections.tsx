@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useAuth } from "@/features/account";
-import { useActiveVoiceChannel, useCallSpeaking, voicePath } from "@/features/voice";
+import { voicePath } from "@/shared/lib/voice_path";
+import { voiceActivity } from "@/features/spaces/calls_port";
 import { personInitials } from "@/shared/lib/person_initials";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
@@ -80,8 +81,8 @@ export function SpaceSections({
   const everyoneOpen = inChat && !openConversation;
   useEffect(() => watchVoicePresence(space.id), [space.id]);
   const inVoice = useVoicePresence((state) => state.bySpace[space.id]);
-  const activeVoice = useActiveVoiceChannel();
-  const speaking = useCallSpeaking();
+  const activeVoice = voiceActivity.get().useActiveVoiceChannel();
+  const speaking = voiceActivity.get().useCallSpeaking();
   const members = useSpacesStore((state) => state.membersBySpace[space.id]);
   const spaceThreads = useSpaceThreads(space.id);
   const openThreadId = inChat ? new URLSearchParams(query).get("thread") : null;

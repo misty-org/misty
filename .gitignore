@@ -188,9 +188,7 @@ test-results/
 
 # The desktop Rust crates embed these vendored fonts at compile time.
 !packages/canvas/crates/misty-canvas-model/fonts/*.ttf
-!packages/docs/crates/misty-docs-layout/fonts/**/*.ttf
-!packages/sheets/crates/misty-sheets-text/fonts/**/*.ttf
-!packages/slides/crates/misty-slides-text/fonts/**/*.ttf
+!packages/fonts/files/**/*.ttf
 
 # Versioned architecture diagram and its rendered preview
 !/docs/architecture.svg

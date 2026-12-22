@@ -28,7 +28,6 @@ mod images;
 pub mod pdf;
 pub mod raster;
 pub mod scene;
-mod subset;
 
 pub use deck::Deck;
 pub use display::{DisplayItem, DisplayList};

@@ -1,5 +1,4 @@
-import { ChatActivityVisibility, visibleActivity } from "./chat_activity";
-import { useContext, useState } from "react";
+import { useState } from "react";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { Button, OverflowFadeText, Separator, Text, Tooltip } from "@misty/ui";
@@ -8,9 +7,7 @@ import { useMessageProgress } from "@/features/agents/progress/use_message_progr
 import { visibleConversationContent } from "./conversation_turns";
 
 export function EarlierReply({ message }: { message: GlobalAiMessage }) {
-  const activity = useMessageProgress(message);
-  const visibility = useContext(ChatActivityVisibility);
-  const progress = activity && visibleActivity(activity, visibility);
+  const progress = useMessageProgress(message);
   const content = visibleConversationContent(message.content, message.role);
   return (
     <>

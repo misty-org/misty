@@ -16,6 +16,7 @@ misty-slides-model = { path = "../misty-slides-model" }
 misty-slides-ooxml = { path = "../misty-slides-ooxml" }
 misty-slides-style = { path = "../misty-slides-style" }
 # Text bodies to glyph runs, and glyph outlines (lane B, Tier 2D).
+misty-fonts = { path = "../../../fonts" }
 misty-slides-text = { path = "../misty-slides-text" }
 # The PNG backend, as Misty Sheets.
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "png-format"] }

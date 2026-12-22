@@ -16,7 +16,7 @@ use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::raw::TableProvider as _;
 use skrifa::{FontRef, GlyphId, MetadataProvider, instance::LocationRef, prelude::Size};
 
-use crate::faces::FAMILIES;
+use misty_fonts::faces::FAMILIES;
 
 /// One step of a glyph's outline, y down, origin at the glyph's pen position on
 /// the baseline, in the unit the size was given in.
@@ -197,14 +197,14 @@ mod tests {
             }
         }
         assert_eq!(
-            face_key(crate::faces::CARLITO.face_bytes(true, false)),
+            face_key(misty_fonts::faces::CARLITO.face_bytes(true, false)),
             "Carlito-Bold"
         );
     }
 
     #[test]
     fn another_face_is_named_by_its_bytes_and_found_again() {
-        let mut bytes = crate::faces::CARLITO.face_bytes(false, false).to_vec();
+        let mut bytes = misty_fonts::faces::CARLITO.face_bytes(false, false).to_vec();
         bytes.push(0);
         let copy: &'static [u8] = Box::leak(bytes.into_boxed_slice());
         let key = face_key(copy);
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn a_letter_has_an_outline_scaled_to_the_size_and_above_the_baseline() {
-        let face = crate::faces::CARLITO.face_bytes(false, false);
+        let face = misty_fonts::faces::CARLITO.face_bytes(false, false);
         let id = FontRef::new(face)
             .unwrap()
             .charmap()
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn bad_input_gives_no_outline_and_no_panic() {
-        let face = crate::faces::CARLITO.face_bytes(false, false);
+        let face = misty_fonts::faces::CARLITO.face_bytes(false, false);
         let mut out = Vec::new();
         assert!(!glyph_outline(b"not a font", 1, 10.0, &mut out));
         assert!(!glyph_outline(face, u32::MAX, 10.0, &mut out));

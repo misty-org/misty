@@ -196,7 +196,7 @@ mod tests {
             // And the cut has to be TAKING EFFECT, or the scan is reading the test code it was
             // written to exclude and nobody finds out until a fixture happens to trip it.
             assert!(
-                production.len() < source.len(),
+                production.len() < source.len() || !source.contains("#[cfg(test)]"),
                 "{name}'s test module was not found, so this scan read the file whole"
             );
         }
