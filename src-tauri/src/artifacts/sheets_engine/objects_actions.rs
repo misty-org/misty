@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
-use casual_calc_formula::column_to_letters;
-use casual_calc_model::{
+use misty_sheets_formula::column_to_letters;
+use misty_sheets_model::{
     AutoFilter, CellRange, CellRef, CfRule, ChartGrouping, ChartKind, ChartSeries, ChartView,
     ConditionalFormat, DefinedName, PivotAggregate, PivotAxisField, PivotSort, PivotTable,
     PivotValueField, Table, TableColumn,
 };
-use casual_calc_transaction::Operation;
+use misty_sheets_transaction::Operation;
 use serde_json::{Value, json};
 
 use super::actions::{capture_meta, range_args, u32_arg, usize_arg};
@@ -436,7 +436,7 @@ fn create_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
             .sheets
             .get(sidx)
             .and_then(|s| s.cells.get(CellRef::new(r1, first_val_col)))
-            .is_some_and(|cell| !matches!(cell.value, casual_calc_model::CellValue::Number(_)))
+            .is_some_and(|cell| !matches!(cell.value, misty_sheets_model::CellValue::Number(_)))
     };
     let data_r1 = if has_header { r1 + 1 } else { r1 };
 
@@ -668,7 +668,7 @@ fn create_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
         .map_err(|e| e.to_string())?;
 
     // Compute and materialize the pivot output onto the sheet
-    casual_calc_eval::pivot::refresh(st.session.workbook_mut(), sidx, pivot_index)
+    misty_sheets_eval::pivot::refresh(st.session.workbook_mut(), sidx, pivot_index)
         .map_err(|e| format!("{e:?}"))?;
     st.session.recalculate();
 
@@ -735,7 +735,7 @@ fn update_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
     st.session
         .edit(Operation::set_sheet_metadata(sidx, meta))
         .map_err(|e| e.to_string())?;
-    casual_calc_eval::pivot::refresh(st.session.workbook_mut(), sidx, index)
+    misty_sheets_eval::pivot::refresh(st.session.workbook_mut(), sidx, index)
         .map_err(|e| format!("{e:?}"))?;
     st.session.recalculate();
     Ok(Value::Null)
@@ -743,14 +743,14 @@ fn update_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
 
 fn refresh_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
     let index = usize_arg(p, "index", 0);
-    casual_calc_eval::pivot::refresh(st.session.workbook_mut(), sidx, index)
+    misty_sheets_eval::pivot::refresh(st.session.workbook_mut(), sidx, index)
         .map_err(|e| format!("{e:?}"))?;
     st.session.recalculate();
     Ok(Value::Null)
 }
 
 fn refresh_all_pivots(st: &mut SheetSession) -> Result<Value, String> {
-    let errs = casual_calc_eval::pivot::refresh_all(st.session.workbook_mut());
+    let errs = misty_sheets_eval::pivot::refresh_all(st.session.workbook_mut());
     st.session.recalculate();
     Ok(json!({ "errors": errs.len() }))
 }
@@ -865,7 +865,7 @@ fn set_print_area(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value
         .map(|s| (s.id, s.name.clone()))
         .ok_or_else(|| "Sheet not found.".to_string())?;
     let ref_str = abs_range_ref(&sheet_name, r1, c1, r2, c2);
-    let expr = casual_calc_formula::parse(&ref_str).map_err(|e| e.to_string())?;
+    let expr = misty_sheets_formula::parse(&ref_str).map_err(|e| e.to_string())?;
     let mut list = st.session.workbook().defined_names.clone();
     list.retain(|dn| !(dn.name == "_xlnm.Print_Area" && dn.sheet == Some(sheet_id)));
     list.push(DefinedName {
@@ -919,7 +919,7 @@ fn set_print_titles(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Val
     list.retain(|dn| !(dn.name == "_xlnm.Print_Titles" && dn.sheet == Some(sheet_id)));
     if !parts.is_empty() {
         let joined = parts.join(",");
-        let expr = casual_calc_formula::parse(&joined).map_err(|e| e.to_string())?;
+        let expr = misty_sheets_formula::parse(&joined).map_err(|e| e.to_string())?;
         list.push(DefinedName {
             name: "_xlnm.Print_Titles".to_string(),
             sheet: Some(sheet_id),

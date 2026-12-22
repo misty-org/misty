@@ -8,8 +8,8 @@ mod workbook_actions;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use casual_calc_model::{Cell, Style, Underline};
-use casual_calc_sdk::{Environment, SessionConfig, SessionFormat, WorkbookSession};
+use misty_sheets_model::{Cell, Style, Underline};
+use misty_sheets_sdk::{Environment, SessionConfig, SessionFormat, WorkbookSession};
 use serde_json::{Value, json};
 
 #[derive(Clone)]
@@ -119,7 +119,7 @@ fn sheets_open_blocking(
     }
     if let Some(ref who) = author {
         if !who.trim().is_empty() {
-            session.set_author(Some(casual_calc_model::Author {
+            session.set_author(Some(misty_sheets_model::Author {
                 id: who.trim().to_string(),
                 name: who.trim().to_string(),
             }));

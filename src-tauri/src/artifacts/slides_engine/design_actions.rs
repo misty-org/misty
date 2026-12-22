@@ -1,8 +1,8 @@
-use casual_slide_model::shape::ObjectId;
-use casual_slide_transaction::{
+use misty_slides_model::shape::ObjectId;
+use misty_slides_transaction::{
     EffectKind, EffectOption, EffectStart, TransitionKind, TransitionOption,
 };
-use casual_slide_wasm::{BackgroundChoice, CustomKind, Fit, HeaderFooter, Writer, preset_outline};
+use misty_slides_wasm::{BackgroundChoice, CustomKind, Fit, HeaderFooter, Writer, preset_outline};
 use serde_json::{Value, json};
 
 use super::SlideSession;
@@ -322,8 +322,8 @@ pub(super) fn apply_design_action(
         "apply_template" => {
             let theme = action["theme"].as_u64().map(|v| v as usize);
             let next = match theme {
-                Some(idx) => casual_slide_wasm::Viewer::template(idx).map_err(|e| e.to_string())?,
-                None => casual_slide_wasm::Viewer::blank().map_err(|e| e.to_string())?,
+                Some(idx) => misty_slides_wasm::Viewer::template(idx).map_err(|e| e.to_string())?,
+                None => misty_slides_wasm::Viewer::blank().map_err(|e| e.to_string())?,
             };
             state.viewer = next;
             state.active_slide = 0;

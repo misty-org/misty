@@ -1,4 +1,4 @@
-use casual_slide_wasm::{ChartGrid, Ends, Insert, NewChartKind, Order, TableEdit};
+use misty_slides_wasm::{ChartGrid, Ends, Insert, NewChartKind, Order, TableEdit};
 use serde_json::{Value, json};
 
 use super::SlideSession;

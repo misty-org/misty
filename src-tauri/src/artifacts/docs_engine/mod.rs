@@ -4,10 +4,10 @@ mod extras;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use casual_doc_wasm::{EditResult, WasmDocument};
+use misty_docs_wasm::{EditResult, WasmDocument};
 
 
-use opendoc::{Document as OpenDocSdk, Format as SdkFormat, SaveMode};
+use misty_docs::{Document as DocsSdk, Format as SdkFormat, SaveMode};
 use serde_json::{json, Value};
 
 #[derive(Default, Clone)]
@@ -90,7 +90,7 @@ fn sessions() -> &'static Mutex<HashMap<String, DocSession>> {
 }
 
 pub(super) fn wasm_err<T>(res: Result<T, impl std::fmt::Debug>) -> Result<T, String> {
-    res.map_err(|_| casual_doc_wasm::take_last_error())
+    res.map_err(|_| misty_docs_wasm::take_last_error())
 }
 
 pub(super) fn parse_hex_rgb(hex: &str) -> Result<(u8, u8, u8), String> {
@@ -105,7 +105,7 @@ pub(super) fn parse_hex_rgb(hex: &str) -> Result<(u8, u8, u8), String> {
 }
 
 fn create_blank_docx_bytes() -> Result<Vec<u8>, String> {
-    let doc = OpenDocSdk::create().map_err(|e| e.to_string())?;
+    let doc = DocsSdk::create().map_err(|e| e.to_string())?;
     let (bytes, _) = doc
         .save(SdkFormat::Docx, SaveMode::Semantic)
         .map_err(|e| e.to_string())?;
@@ -393,7 +393,7 @@ fn docs_open_blocking(bytes: Option<Vec<u8>>, author: Option<String>) -> Result<
         Some(b) if !b.is_empty() => b,
         _ => create_blank_docx_bytes()?,
     };
-    let mut doc = wasm_err(casual_doc_wasm::open(&raw))?;
+    let mut doc = wasm_err(misty_docs_wasm::open(&raw))?;
     if let Some(name) = author.filter(|s| !s.trim().is_empty()) {
         let _ = doc.set_active_author(&name, None, None);
     }

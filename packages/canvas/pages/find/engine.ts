@@ -21,7 +21,7 @@ export const MAX_MATCHES = 10_000;
 /** Time budget of one pass over the canvas for a pattern (docs/34 §4.2). */
 export const BUDGET_MS = 50;
 /** Undo origin of replace writes outside the text (cells, board shapes). */
-export const FIND_ORIGIN = { source: "@opencanvas/find" };
+export const FIND_ORIGIN = { source: "@misty/canvas/find" };
 
 export interface Scope {
   text: boolean;

@@ -362,7 +362,7 @@ export interface PastedCell {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The HTML a copy puts next to TSV (Excel and Sheets read its table). `data-oc` marks our own. */
+/** The HTML a copy puts next to TSV (Excel and Sheets read its table). `data-misty-canvas` marks our own. */
 export function toHtml(grid: PastedCell[][], source?: string): string {
   const css = (s?: CellStyle) => {
     if (!s) return "";
@@ -376,7 +376,7 @@ export function toHtml(grid: PastedCell[][], source?: string): string {
     return p.length ? ` style="${esc(p.join(";"))}"` : "";
   };
   const body = grid.map((r) => `<tr>${r.map((c) => `<td${css(c.st)}>${esc(c.v)}</td>`).join("")}</tr>`).join("");
-  return `<table${source ? ` data-oc="${esc(source)}"` : ""}>${body}</table>`;
+  return `<table${source ? ` data-misty-canvas="${esc(source)}"` : ""}>${body}</table>`;
 }
 
 /** Reads the first table of pasted HTML (Excel, Google Sheets, our own); null without one. */
@@ -426,7 +426,7 @@ export function parseHtmlTable(html: string): { cells: PastedCell[][]; source: s
     cells.push(row.map((c) => c ?? { v: "" }));
   });
   if (!cells.length) return null;
-  return { cells, source: table.getAttribute("data-oc") };
+  return { cells, source: table.getAttribute("data-misty-canvas") ?? table.getAttribute("data-oc") };
 }
 
 function styleFrom(css: string, el: HTMLElement): CellStyle | undefined {

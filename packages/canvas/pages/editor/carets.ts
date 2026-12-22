@@ -21,7 +21,7 @@ export function clampCaretLabels(root: HTMLElement) {
 /** Re-clamps after every update (carets move on edits and on awareness changes) and on resize. */
 export function caretClampPlugin() {
   return new Plugin({
-    key: new PluginKey("ocCaretClamp"),
+    key: new PluginKey("canvasCaretClamp"),
     view(view) {
       let raf = 0;
       const run = () => {

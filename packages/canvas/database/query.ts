@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-import type { OcUser } from "../shared";
+import type { CanvasUser } from "../shared";
 import { cellToText, personName } from "./model";
 import type { CellValue, DbField, DbOption, DbRow, DbSnapshot, FieldType, FilterOp, FilterRule, SortRule, ViewPrefs } from "./types";
 
@@ -78,7 +78,7 @@ const shiftDay = (iso: string, n: number) => {
 };
 
 /** Does cell value `v` pass rule `r` on field `f`? `today` is `YYYY-MM-DD`. */
-export function matchRule(f: DbField, r: FilterRule, v: unknown, users: OcUser[] = [], today = isoDate(new Date())): boolean {
+export function matchRule(f: DbField, r: FilterRule, v: unknown, users: CanvasUser[] = [], today = isoDate(new Date())): boolean {
   if (!r.op) {
     const vals = r.vals ?? [];
     if (f.type === "checkbox") return vals.includes(v ? "true" : "false");
@@ -211,7 +211,7 @@ export function highlightParts(text: string, q: string): { t: string; hit: boole
 }
 
 /** Apply a view's filters (all must match), search and sort keys. Returns a new array. */
-export function visibleRows(db: DbSnapshot, prefs: ViewPrefs, users: OcUser[], now = new Date()): DbRow[] {
+export function visibleRows(db: DbSnapshot, prefs: ViewPrefs, users: CanvasUser[], now = new Date()): DbRow[] {
   let rows = db.rows.slice();
   const today = isoDate(now);
   for (const flt of filtersOf(db, prefs)) {

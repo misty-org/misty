@@ -1,4 +1,4 @@
-use casual_slide_wasm::{ShapeBox, THEMES, WORDART_STYLES, font_families_json, preset_names};
+use misty_slides_wasm::{ShapeBox, THEMES, WORDART_STYLES, font_families_json, preset_names};
 use serde_json::{Value, json};
 
 use super::SlideSession;
@@ -54,7 +54,7 @@ pub(super) fn build_snapshot(state: &SlideSession) -> Result<Value, String> {
         let outline = viewer.outline(idx).ok().map(|o| {
             let read_text = |node: Option<u32>| -> String {
                 let Some(n) = node else { return String::new() };
-                let obj = casual_slide_model::shape::ObjectId { part: o.part, node: n };
+                let obj = misty_slides_model::shape::ObjectId { part: o.part, node: n };
                 let len = viewer.text_length(obj).unwrap_or(0);
                 if len == 0 {
                     String::new()
@@ -170,9 +170,9 @@ pub(super) fn build_snapshot(state: &SlideSession) -> Result<Value, String> {
                     .unwrap_or_else(|| "Shape".to_string());
                 let e = &a.entry;
                 let class_name = match e.class {
-                    Some(casual_slide_model::timing::TimeNodePresetClass::Entrance) => "entrance",
-                    Some(casual_slide_model::timing::TimeNodePresetClass::Emphasis) => "emphasis",
-                    Some(casual_slide_model::timing::TimeNodePresetClass::Exit) => "exit",
+                    Some(misty_slides_model::timing::TimeNodePresetClass::Entrance) => "entrance",
+                    Some(misty_slides_model::timing::TimeNodePresetClass::Emphasis) => "emphasis",
+                    Some(misty_slides_model::timing::TimeNodePresetClass::Exit) => "exit",
                     _ => "other",
                 };
                 json!({

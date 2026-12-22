@@ -6,7 +6,7 @@
 // percent and a thin bar.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { OcUser } from "../../shared";
+import type { CanvasUser } from "../../shared";
 import { cellToText } from "../model";
 import type { DbField, DbRow, SortRule } from "../types";
 import { sortOrder, type KeyCol, type SortJob } from "./sortcore";
@@ -16,7 +16,7 @@ export const BUSY_AFTER_MS = 300;
 
 const NUMERIC = new Set(["number", "progress", "formula", "rollup"]);
 
-export function keyColumn(rows: DbRow[], f: DbField, users: OcUser[]): KeyCol {
+export function keyColumn(rows: DbRow[], f: DbField, users: CanvasUser[]): KeyCol {
   const n = rows.length;
   if (NUMERIC.has(f.type) && rows.every((r) => r.v[f.id] == null || typeof r.v[f.id] === "number" || typeof r.v[f.id] === "object")) {
     const col = new Float64Array(n);
@@ -59,7 +59,7 @@ export interface SortBusy {
   pct: number;
 }
 
-export function useSorted(rows: DbRow[], fields: DbField[], sorts: SortRule[], users: OcUser[]): { rows: DbRow[]; busy: SortBusy | null } {
+export function useSorted(rows: DbRow[], fields: DbField[], sorts: SortRule[], users: CanvasUser[]): { rows: DbRow[]; busy: SortBusy | null } {
   const active = sorts.map((s) => ({ s, f: fields.find((x) => x.id === s.f) })).filter((x): x is { s: SortRule; f: DbField } => !!x.f);
   const sig = active.map((x) => x.s.f + x.s.dir).join(",");
   const [state, setState] = useState<{ ids: string[] | null; sig: string }>({ ids: null, sig: "" });

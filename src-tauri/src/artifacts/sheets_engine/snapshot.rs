@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use casual_calc_eval::conditional::CfExpressionRules;
-use casual_calc_layout::conditional::{effect_for, priority_order, range_stats};
-use casual_calc_model::{
+use misty_sheets_eval::conditional::CfExpressionRules;
+use misty_sheets_layout::conditional::{effect_for, priority_order, range_stats};
+use misty_sheets_model::{
     BorderEdge, Borders, CellValue, CfRule, HAlign, SheetVisibility, Style, VAlign,
 };
-use casual_calc_sdk::CalculationMode;
+use misty_sheets_sdk::CalculationMode;
 use serde_json::{Value, json};
 
 use super::SheetSession;
@@ -372,13 +372,13 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
                     let cats = s
                         .categories
                         .as_deref()
-                        .map(|r| casual_calc_layout::chart_data::ref_text(wb, active, r))
+                        .map(|r| misty_sheets_layout::chart_data::ref_text(wb, active, r))
                         .unwrap_or_default();
-                    let vals = casual_calc_layout::chart_data::ref_numbers(wb, active, &s.values);
+                    let vals = misty_sheets_layout::chart_data::ref_numbers(wb, active, &s.values);
                     let x_vals = s
                         .categories
                         .as_deref()
-                        .map(|r| casual_calc_layout::chart_data::ref_numbers(wb, active, r))
+                        .map(|r| misty_sheets_layout::chart_data::ref_numbers(wb, active, r))
                         .unwrap_or_default();
                     json!({
                         "name": s.name,
@@ -408,7 +408,7 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
         }
 
         for (idx, pv) in sheet.pivots.iter().enumerate() {
-            let fields = casual_calc_eval::pivot::field_names(wb, pv);
+            let fields = misty_sheets_eval::pivot::field_names(wb, pv);
             let source_sheet_idx = wb
                 .sheets
                 .iter()
@@ -491,7 +491,7 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
         }
 
         for dv in &sheet.validations {
-            let resolved_values = if dv.kind == casual_calc_model::DvKind::List && dv.values.is_empty() && !dv.formula1.is_empty() {
+            let resolved_values = if dv.kind == misty_sheets_model::DvKind::List && dv.values.is_empty() && !dv.formula1.is_empty() {
                 let trimmed = dv.formula1.trim().trim_start_matches('=');
                 if trimmed.starts_with('"') && trimmed.ends_with('"') {
                     trimmed[1..trimmed.len() - 1]
@@ -499,7 +499,7 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
                         .map(|s| s.trim().to_string())
                         .collect()
                 } else {
-                    casual_calc_layout::chart_data::ref_text(wb, active, trimmed)
+                    misty_sheets_layout::chart_data::ref_text(wb, active, trimmed)
                 }
             } else {
                 dv.values.clone()
@@ -606,9 +606,9 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
             .iter()
             .find(|dn| dn.name == "_xlnm.Print_Area" && dn.sheet == Some(active_sheet_id))
             .map(|dn| {
-                casual_calc_formula::print_at(
+                misty_sheets_formula::print_at(
                     &dn.formula,
-                    casual_calc_formula::stored::Origin { row: 0, col: 0 },
+                    misty_sheets_formula::stored::Origin { row: 0, col: 0 },
                 )
             });
         let print_titles = wb
@@ -616,9 +616,9 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
             .iter()
             .find(|dn| dn.name == "_xlnm.Print_Titles" && dn.sheet == Some(active_sheet_id))
             .map(|dn| {
-                casual_calc_formula::print_at(
+                misty_sheets_formula::print_at(
                     &dn.formula,
-                    casual_calc_formula::stored::Origin { row: 0, col: 0 },
+                    misty_sheets_formula::stored::Origin { row: 0, col: 0 },
                 )
             });
 
@@ -651,9 +651,9 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
             json!({
                 "name": dn.name,
                 "sheet": dn.sheet,
-                "formula": casual_calc_formula::print_at(
+                "formula": misty_sheets_formula::print_at(
                     &dn.formula,
-                    casual_calc_formula::stored::Origin { row: 0, col: 0 },
+                    misty_sheets_formula::stored::Origin { row: 0, col: 0 },
                 ),
                 "comment": dn.comment,
             })

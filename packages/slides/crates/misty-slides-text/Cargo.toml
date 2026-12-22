@@ -1,0 +1,41 @@
+[package]
+name = "misty-slides-text"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+misty-slides-model = { path = "../misty-slides-model" }
+# Effective run, paragraph and body values come from the inheritance chain;
+# this crate never walks it itself (ADR-006).
+misty-slides-style = { path = "../misty-slides-style" }
+# Outlines and metrics from the bundled face bytes. As Misty Sheets (`DEP-14`
+# there): the crate ttf-parser's own advisory recommends it.
+skrifa = "0.46"
+# The CJK slices are WOFF2, as in Misty Sheets (`XL-FEAT-140` there). Pure Rust,
+# no `unsafe` with default features, BSD-3-Clause/MIT.
+brotli-decompressor = "5"
+# Shaping (ADR-019, DEC-18). Not behind a feature, unlike Misty Sheets' renderer:
+# a slide's line breaks are decided by the engine on every host, the browser
+# included, so every collaborator and every export get the same wrap (`docs/42`,
+# which reverses Misty Sheets' ADR-018). Built on `read-fonts`, the parser `skrifa`
+# uses, so glyph ids agree by construction. MIT.
+harfrust = "0.13"
+# UAX #14 break opportunities. Misty Sheets has no line breaker (a cell does not
+# wrap the way a text body does), so this is new here. Apache-2.0, no
+# dependencies, no `unsafe`. No dictionary for Thai (`TXT-07`).
+unicode-linebreak = "0.1"
+
+[features]
+default = []
+all-fonts = []
+
+[dev-dependencies]
+# The corpus test reads every generated and real deck through import.
+misty-slides-import = { path = "../misty-slides-import" }
+misty-slides-ooxml = { path = "../misty-slides-ooxml" }

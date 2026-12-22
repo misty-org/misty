@@ -18,7 +18,7 @@ export const HEADER_ROW = "hdr";
 /** Free rows and columns a new block has past its data. */
 const PAD_ROWS = 20;
 const PAD_COLS = 4;
-export const LINK_ORIGIN = { source: "@opencanvas/sheet/link" };
+export const LINK_ORIGIN = { source: "@misty/canvas/sheet/link" };
 
 /** A database as the view needs it: fields (non-computed) and each record's cells as text. */
 export interface LinkedDb {

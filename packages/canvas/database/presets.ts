@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-import type { OcUser, Tone } from "../shared";
+import type { CanvasUser, Tone } from "../shared";
 import type { CellValue, DbField, FieldType, ViewKind } from "./types";
 
 export type DbPreset =
@@ -27,7 +27,7 @@ export const DB_PRESETS: DbPreset[] = ["blank", "tasks", "bugs", "deals", "hirin
  * Sample people referenced by preset rows. Person values are user ids; when the host's
  * user list does not contain these ids the block falls back to this table for display.
  */
-export const DEMO_PEOPLE: OcUser[] = [
+export const DEMO_PEOPLE: CanvasUser[] = [
   { id: "priya", name: "Priya Shah", color: "#2a5ad7" },
   { id: "asha", name: "Asha Rao", color: "#7a45f0" },
   { id: "ravi", name: "Ravi Menon", color: "#e5602a" },

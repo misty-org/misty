@@ -1,6 +1,6 @@
-use casual_slide_model::shape::ObjectId;
-use casual_slide_transaction::Operation;
-use casual_slide_wasm::{Move, RichParagraph, RichPiece, RunSetting, Toggle};
+use misty_slides_model::shape::ObjectId;
+use misty_slides_transaction::Operation;
+use misty_slides_wasm::{Move, RichParagraph, RichPiece, RunSetting, Toggle};
 use serde_json::{Value, json};
 
 use super::SlideSession;

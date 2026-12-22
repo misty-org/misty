@@ -1,0 +1,19 @@
+[package]
+name = "misty-docs-odf"
+description = "Security-bounded OpenDocument package admission and semantic import/export for Misty Docs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+misty-docs-model.workspace = true
+misty-docs-package.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

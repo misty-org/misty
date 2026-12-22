@@ -47,7 +47,7 @@
 !src-tauri/src/config/
 !src-tauri/src/sessions/
 !src-tauri/crates/storage/keychain/bin/
-!packages/docs/crates/casual-doc-command/src/bin/
+!packages/docs/crates/misty-docs-command/src/bin/
 
 # Images and large binary artifacts
 *.png
@@ -187,10 +187,10 @@ test-results/
 !src-tauri/crates/engine/src/bin/
 
 # The desktop Rust crates embed these vendored fonts at compile time.
-!packages/canvas/crates/oc-model/fonts/*.ttf
-!packages/docs/crates/casual-doc-layout/fonts/**/*.ttf
-!packages/sheets/crates/casual-calc-text/fonts/**/*.ttf
-!packages/slides/crates/casual-slide-text/fonts/**/*.ttf
+!packages/canvas/crates/misty-canvas-model/fonts/*.ttf
+!packages/docs/crates/misty-docs-layout/fonts/**/*.ttf
+!packages/sheets/crates/misty-sheets-text/fonts/**/*.ttf
+!packages/slides/crates/misty-slides-text/fonts/**/*.ttf
 
 # Versioned architecture diagram and its rendered preview
 !/docs/architecture.svg

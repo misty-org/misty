@@ -1,0 +1,37 @@
+[package]
+name = "misty-docs-ai"
+description = "The Rust core of misty-docs-ai: anchored reading, retrieval chunks and closed edit plans for agents, over the same engine the editor uses"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+# `docs/178` §3-§5 and ADR-072. One implementation that every agent front door
+# (the `misty-docs-mcp` server now; the Python and JS packages later) adapts. It
+# never calls a model and opens no network connection.
+
+[dependencies]
+misty-docs-command.workspace = true
+misty-docs-diff.workspace = true
+misty-docs-edit.workspace = true
+misty-docs-io.workspace = true
+misty-docs-layout.workspace = true
+misty-docs-model.workspace = true
+misty-docs-ooxml.workspace = true
+misty-docs-review.workspace = true
+misty-docs-transaction.workspace = true
+misty-docs-viewer.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[features]
+default = []
+
+[dev-dependencies]
+zip.workspace = true
+
+[lints]
+workspace = true

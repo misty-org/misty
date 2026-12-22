@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-import type { OcUser, Tone } from "../shared";
+import type { CanvasUser, Tone } from "../shared";
 import type { DbField, DbOption, FieldType } from "./types";
 
 /**
@@ -133,14 +133,14 @@ export function toneFor(v: string, j: number): Tone {
   return COL[j % COL.length];
 }
 
-export function matchUser(name: string, users: OcUser[]): OcUser | undefined {
+export function matchUser(name: string, users: CanvasUser[]): CanvasUser | undefined {
   const n = name.trim().toLowerCase();
   if (!n) return undefined;
   return users.find((u) => u.name.toLowerCase() === n || u.id.toLowerCase() === n);
 }
 
 /** Detect fields for a parsed CSV (row 0 is the header). First column is always the title. */
-export function detectFields(parsed: string[][], users: OcUser[] = []): DbField[] {
+export function detectFields(parsed: string[][], users: CanvasUser[] = []): DbField[] {
   const hdr = parsed[0] ?? [];
   const data = parsed.slice(1);
   const width = Math.max(hdr.length, ...data.map((r) => r.length), 0);
@@ -166,7 +166,7 @@ export function detectFields(parsed: string[][], users: OcUser[] = []): DbField[
 }
 
 /** Convert one raw CSV string into a typed cell value for a field. */
-export function coerce(raw: string, type: FieldType, users: OcUser[] = []): string | number | boolean | string[] | null {
+export function coerce(raw: string, type: FieldType, users: CanvasUser[] = []): string | number | boolean | string[] | null {
   const x = (raw ?? "").trim();
   switch (type) {
     case "number": {

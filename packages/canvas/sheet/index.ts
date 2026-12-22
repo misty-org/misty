@@ -5,10 +5,10 @@ export { createSheetFrom, linkOf, syncLinked, linkedEdits, HEADER_ROW, LINK_ORIG
 export * from "./undo";
 export { seedSheet, type SeededSheet } from "./seed";
 export * as grid from "./grid/logic";
-export * as opencalc from "./grid/opencalc";
+export * as rules from "./grid/rules";
 
 /** Origin of a spreadsheet block's edits: its undo manager tracks it. */
-export const SHEET_ORIGIN = "oc-sheet";
+export const SHEET_ORIGIN = "misty-canvas-sheet";
 
 /** The parts of y-protocols' Awareness a spreadsheet view uses (peer selections, SHEET-05). */
 export interface AwarenessLike {

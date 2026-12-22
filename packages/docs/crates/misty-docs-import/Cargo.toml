@@ -1,0 +1,29 @@
+[package]
+name = "misty-docs-import"
+description = "Internal WordprocessingML semantic import into the Misty Docs model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+misty-docs-model.workspace = true
+misty-docs-ooxml.workspace = true
+quick-xml.workspace = true
+
+[dev-dependencies]
+zip.workspace = true
+# TEST-ONLY, and only for one guarantee: that a list imported from a Word List
+# Style actually reaches the page with a marker on it. `docs/142` LST-10 was
+# silent precisely because every test in reach of the importer could assert at
+# most "the reference resolved" — the marker is produced by the layout engine, so
+# a guard that cannot paginate cannot tell a fixed import from a broken one. The
+# edge is acyclic (`misty-docs-layout` depends only on `misty-docs-model`) and
+# dev-only, so nothing ships it.
+misty-docs-layout.workspace = true
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 // BRD-22: the style keys in the SVG / PNG export (export.ts). Keep in step with the Rust port
-// (`crates/oc-model/src/board.rs`, `style_*`): both must give `board-style.web.svg` byte for byte.
+// (`crates/misty-canvas-model/src/board.rs`, `style_*`): both must give `board-style.web.svg` byte for byte.
 // A shape without style keys exports exactly as before.
 import type { Shape } from "../model";
 import { dashOf, fontOf, opOf, rotOf, swOf, TONES } from "./style";

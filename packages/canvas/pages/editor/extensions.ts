@@ -16,7 +16,7 @@ import Highlight from "@tiptap/extension-highlight";
 import { Placeholder } from "@tiptap/extensions/placeholder";
 import type * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
-import { accessNote, nameWithDetail, secondLine, type OcUser, type Role } from "../../shared";
+import { accessNote, nameWithDetail, secondLine, type CanvasUser, type Role } from "../../shared";
 import { postToHost } from "../host/host";
 import { bridge } from "../lib/bridge";
 import { readableOn } from "../lib/color";
@@ -37,7 +37,7 @@ import { DateMention, TextColorMark } from "./inline";
 import type { MentionItem } from "./late";
 import { mentionNode } from "./link";
 import { openLinkActions, openLinkEditor } from "./linkstate";
-import { Board, Bookmark, Callout, Chart, Column, Columns, CommentMark, Database, Embed, FileAttachment, OcCodeBlock, OcImage, Spreadsheet, Toggle, ToggleContent, ToggleSummary } from "./nodes";
+import { Board, Bookmark, Callout, Chart, Column, Columns, CommentMark, Database, Embed, FileAttachment, CanvasCodeBlock, CanvasImage, Spreadsheet, Toggle, ToggleContent, ToggleSummary } from "./nodes";
 import { withInputRules } from "./profile";
 import { TableNodes } from "./table";
 import { trackTable } from "./tablestate";
@@ -163,7 +163,7 @@ export const FileDrop = Extension.create({
 
 /** Mentions and links clicked tell the host (`UI_Mention_Click`, `UI_Link_Click`, see `host/host.ts`). */
 export const EditorKeys = Extension.create({
-  name: "ocKeys",
+  name: "canvasKeys",
   addKeyboardShortcuts() {
     const e = this.editor;
     const block = () => (e.isEditable ? topBlockAt(e.state, e.state.selection.from) : null);
@@ -188,7 +188,7 @@ export const EditorKeys = Extension.create({
     const editor = this.editor;
     return [
       new Plugin({
-        key: new PluginKey("ocClicks"),
+        key: new PluginKey("canvasClicks"),
         props: {
           handleClick(view, pos, event) {
             const t = event.target as HTMLElement | null;
@@ -269,7 +269,7 @@ export interface CanvasEditorConfig {
   doc: Y.Doc;
   awareness: Awareness;
   role: Role;
-  me: OcUser;
+  me: CanvasUser;
   /** An editor inside another: no pasting or dropping of files, no link offers, no editor keys. */
   nested?: boolean;
   /** The caret's DOM (default `caretElement`) and the selection's attributes (default `caretSelection`). */
@@ -287,7 +287,7 @@ const MentionNode = mentionNode(colorFor);
 export function canvasExtensions(c: CanvasEditorConfig): AnyExtension[] {
   return [
     ...BASE_EXTENSIONS,
-    OcCodeBlock,
+    CanvasCodeBlock,
     BlockId,
     Collaboration.configure({ document: c.doc, field: "content", ySyncOptions: deferFirstRender() }),
     CollaborationCaret.configure({
@@ -320,7 +320,7 @@ export function canvasExtensions(c: CanvasEditorConfig): AnyExtension[] {
     Bookmark,
     Embed,
     FileAttachment,
-    OcImage,
+    CanvasImage,
     Database,
     Board,
     Spreadsheet,
@@ -345,7 +345,7 @@ export function canvasEditorOptions(c: CanvasEditorConfig) {
 // ---------- after the editor exists ----------
 
 /** Who `@` offers: the host's search mapped to mention items (at most eight). */
-export function mentionSearch(searchUsers: (q: string) => Promise<OcUser[]>) {
+export function mentionSearch(searchUsers: (q: string) => Promise<CanvasUser[]>) {
   return async (q: string): Promise<MentionItem[]> => {
     const people = peopleRef.current;
     return (await searchUsers(q)).slice(0, 8).map((u) => ({
@@ -363,7 +363,7 @@ export function mentionSearch(searchUsers: (q: string) => Promise<OcUser[]>) {
 
 /** Right after first paint: the "/" menu, @mentions, autolink and link-on-paste, and the drop and
  *  gap cursors. Returns a cancel for an editor that goes away first. */
-export function startLatePlugins(editor: Editor, searchUsers: (q: string) => Promise<OcUser[]>, nested = false): () => void {
+export function startLatePlugins(editor: Editor, searchUsers: (q: string) => Promise<CanvasUser[]>, nested = false): () => void {
   let off = false;
   const t = window.setTimeout(() => {
     void import("./late")

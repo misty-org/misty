@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 // The basic text nodes and marks: StarterKit's extensions in its order, minus
-// undo/redo (Yjs owns history), its code block (OcCodeBlock in nodes.tsx) and
+// undo/redo (Yjs owns history), its code block (CanvasCodeBlock in nodes.tsx) and
 // the drop / gap cursors (plugins only, registered by late.ts after first
 // paint). `link` is our linkify-free mark (link.ts). StarterKit itself would
 // bundle @tiptap/extension-link and linkifyjs into the initial JS (docs/02 §7).

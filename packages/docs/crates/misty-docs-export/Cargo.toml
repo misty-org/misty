@@ -1,0 +1,23 @@
+[package]
+name = "misty-docs-export"
+description = "Internal DOCX package writer (no-edit reconstruction from retained source)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+misty-docs-import.workspace = true
+misty-docs-model.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+misty-docs-model.workspace = true
+misty-docs-ooxml.workspace = true
+
+[lints]
+workspace = true

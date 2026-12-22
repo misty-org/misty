@@ -7,11 +7,11 @@ use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
-use oc_model::doc_icons::IconOp;
-use oc_model::icon_clean;
-use oc_model::import::{json_to_any, json_to_in};
-use oc_model::patch::{PatchError, PatchOp, apply_patch};
-use oc_model::roots;
+use misty_canvas_model::doc_icons::IconOp;
+use misty_canvas_model::icon_clean;
+use misty_canvas_model::import::{json_to_any, json_to_in};
+use misty_canvas_model::patch::{PatchError, PatchOp, apply_patch};
+use misty_canvas_model::roots;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map as JsonMap, Value, json};
 use yrs::{Any, Array, ArrayRef, Doc, Map, MapPrelim, MapRef, Out, ReadTxn, Transact, WriteTxn};
@@ -99,7 +99,7 @@ fn apply_bytes(canvas: &Doc, update: &[u8]) -> Result<(), Failure> {
     if update.is_empty() {
         return Ok(());
     }
-    oc_model::ocanvas::apply_update_bytes(canvas, update).map_err(|err| fail(500, "INTERNAL", err.to_string()))
+    misty_canvas_model::canvas_file::apply_update_bytes(canvas, update).map_err(|err| fail(500, "INTERNAL", err.to_string()))
 }
 
 fn sub_map<T: ReadTxn>(txn: &T, map: &MapRef, key: &str) -> Option<MapRef> {
@@ -181,7 +181,7 @@ fn field_id(db: &Value, key: &str) -> Option<String> {
 }
 
 fn upsert_rows(canvas: &Doc, db_id: &str, rows: &[Value]) -> Result<Vec<Value>, Failure> {
-    let json = oc_model::doc_to_json(canvas);
+    let json = misty_canvas_model::doc_to_json(canvas);
     let db = json["databases"]
         .get(db_id)
         .filter(|value| value.is_object())
@@ -275,7 +275,7 @@ fn import_sheet(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
     let block_id = insert_block(
         canvas,
         input,
-        json!({"type": oc_model::export::SHEET_NODE, "attrs": {"sheetId": key}}),
+        json!({"type": misty_canvas_model::export::SHEET_NODE, "attrs": {"sheetId": key}}),
     )?;
     {
         let mut txn = canvas.transact_mut();
@@ -312,10 +312,10 @@ fn import_board(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
         .as_array()
         .filter(|list| !list.is_empty())
         .ok_or_else(|| bad_input("nothing to import"))?;
-    if shapes.len() > oc_model::diagram_import::MAX_SHAPES {
+    if shapes.len() > misty_canvas_model::diagram_import::MAX_SHAPES {
         return Err(bad_input("too many shapes"));
     }
-    let json = oc_model::doc_to_json(canvas);
+    let json = misty_canvas_model::doc_to_json(canvas);
     let mut ids: HashMap<String, String> = HashMap::new();
     let mut groups: HashMap<String, String> = HashMap::new();
     for shape in shapes {
@@ -596,10 +596,10 @@ pub(crate) struct ImportOptions {
 fn import_diagram(
     state: &[u8],
     options: &ImportOptions,
-    format: oc_model::diagram_import::Format,
+    format: misty_canvas_model::diagram_import::Format,
     body: &[u8],
 ) -> Result<Value, Failure> {
-    let converted = oc_model::diagram_import::convert(format, body, options.page.unwrap_or(0)).map_err(|err| {
+    let converted = misty_canvas_model::diagram_import::convert(format, body, options.page.unwrap_or(0)).map_err(|err| {
         if err.code == "too_large" { too_large(err.message) } else { invalid(err.message) }
     })?;
     if options.dry_run {
@@ -634,18 +634,18 @@ fn import_diagram(
 
 fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, Failure> {
     if !IMPORT_FORMATS.contains(&options.format.as_str())
-        && oc_model::diagram_import::Format::parse(&options.format).is_none()
+        && misty_canvas_model::diagram_import::Format::parse(&options.format).is_none()
     {
         return Err(invalid(format!("format must be one of {}", IMPORT_FORMATS.join(", "))));
     }
     if body.len() > MAX_IMPORT_BYTES {
         return Err(too_large(format!("imports are at most {MAX_IMPORT_BYTES} bytes")));
     }
-    if let Some(format) = oc_model::diagram_import::Format::parse(&options.format) {
+    if let Some(format) = misty_canvas_model::diagram_import::Format::parse(&options.format) {
         return import_diagram(state, options, format, body);
     }
     if matches!(options.format.as_str(), "xlsx" | "ods") {
-        let block = oc_model::export::sheet_from_file(body, &options.format).map_err(invalid)?;
+        let block = misty_canvas_model::export::sheet_from_file(body, &options.format).map_err(invalid)?;
         let sheets = block["order"].as_array().map_or(0, Vec::len);
         let mut input = json!({ "block": block });
         if let Some(id) = &options.block_id {
@@ -661,9 +661,9 @@ fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, F
     match options.format.as_str() {
         "md" | "html" => {
             let parsed = if options.format == "md" {
-                oc_model::import::markdown_to_json(text)
+                misty_canvas_model::import::markdown_to_json(text)
             } else {
-                oc_model::html::html_to_json(text)
+                misty_canvas_model::html::html_to_json(text)
             };
             let blocks = parsed["content"].as_array().cloned().unwrap_or_default();
             if blocks.is_empty() {
@@ -781,7 +781,7 @@ fn icon_upload(state: &[u8], body: &[u8], options: &IconOptions) -> Result<Value
             },
         ),
         None => {
-            let name = oc_model::doc_icons::tidy_name(options.name.as_deref().unwrap_or(""));
+            let name = misty_canvas_model::doc_icons::tidy_name(options.name.as_deref().unwrap_or(""));
             if name.is_empty() {
                 return Err(fail(400, "name_required", "Give the icon a name."));
             }
@@ -805,7 +805,7 @@ fn icon_upload(state: &[u8], body: &[u8], options: &IconOptions) -> Result<Value
     };
     out["id"] = json!(id);
     changed(state, |canvas| {
-        let update = oc_model::doc_icons::apply(canvas, &op).map_err(icon_refusal)?;
+        let update = misty_canvas_model::doc_icons::apply(canvas, &op).map_err(icon_refusal)?;
         apply_bytes(canvas, &update)?;
         Ok(out)
     })
@@ -824,7 +824,7 @@ fn icon_change(state: &[u8], id: &str, body: &Value) -> Result<Value, Failure> {
     let op = if body["remove"] == true {
         IconOp::Remove { id: id.to_string() }
     } else {
-        let name = oc_model::doc_icons::tidy_name(body["name"].as_str().unwrap_or(""));
+        let name = misty_canvas_model::doc_icons::tidy_name(body["name"].as_str().unwrap_or(""));
         if name.is_empty() {
             return Err(fail(400, "name_required", "Give the icon a name."));
         }
@@ -839,7 +839,7 @@ fn icon_change(state: &[u8], id: &str, body: &Value) -> Result<Value, Failure> {
         }
     };
     changed(state, |canvas| {
-        let update = oc_model::doc_icons::apply(canvas, &op).map_err(icon_refusal)?;
+        let update = misty_canvas_model::doc_icons::apply(canvas, &op).map_err(icon_refusal)?;
         apply_bytes(canvas, &update)?;
         Ok(json!({"id": id}))
     })
@@ -851,17 +851,17 @@ pub(crate) async fn canvas_server_icon_change(state: Vec<u8>, id: String, body: 
 }
 
 fn board_export(state: &[u8], board_id: &str, format: &str, ids: Option<Vec<String>>) -> Result<Value, Failure> {
-    let kind = oc_model::diagram_export::Format::parse(format).ok_or_else(|| {
+    let kind = misty_canvas_model::diagram_export::Format::parse(format).ok_or_else(|| {
         fail(404, "FORMAT_UNSUPPORTED", "supported: <boardId>.svg, <boardId>.png, <boardId>.drawio, <boardId>.mmd")
     })?;
     let canvas = doc::from_state(state).map_err(|message| fail(400, "BAD_STATE", message))?;
-    let json = oc_model::doc_to_json(&canvas);
+    let json = misty_canvas_model::doc_to_json(&canvas);
     if !json["boards"][board_id].is_object() {
         return Err(fail(404, "BOARD_NOT_FOUND", "no such board in this canvas"));
     }
     let only: Option<HashSet<String>> =
         ids.map(|list| list.into_iter().filter(|id| !id.is_empty()).collect());
-    let out = oc_model::diagram_export::export(kind, &json, board_id, only.as_ref())
+    let out = misty_canvas_model::diagram_export::export(kind, &json, board_id, only.as_ref())
         .ok_or_else(|| fail(500, "INTERNAL", "board vanished"))?;
     let name = json["boards"][board_id]["name"].as_str().unwrap_or("board").to_string();
     Ok(json!({"text": out.text, "report": out.report, "name": name}))

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CasualOffice
+
+[package]
+name = "misty-canvas-sheet"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Misty Canvas Spreadsheet block (ADR-080): the Yjs model's id-based references and the bridge to the Misty Sheets engine"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+serde_json.workspace = true
+# the Misty Sheets engine (ADR-080), pinned; text shaping and rasterising off (no fonts, no drawing).
+misty-sheets-sdk = { path = "../../../sheets/crates/misty-sheets-sdk", default-features = false }
+misty-sheets-model = { path = "../../../sheets/crates/misty-sheets-model" }
+# Precedents and formula trees, so an edit reads back only the cells it can change.
+misty-sheets-eval = { path = "../../../sheets/crates/misty-sheets-eval" }
+misty-sheets-formula = { path = "../../../sheets/crates/misty-sheets-formula" }
+
+[dev-dependencies]
+proptest = "1"
+zip.workspace = true

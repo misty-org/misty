@@ -3,8 +3,8 @@
 
 // Board export: a standalone SVG (and a PNG rendered from it) fitted to the content.
 // Uses a fixed light palette so the file looks the same whatever theme the exporter had.
-// Keep in step with the Rust port (`crates/oc-model/src/board.rs`): both must produce
-// `crates/oc-model/tests/fixtures/board.web.svg` byte for byte (see export.test.ts).
+// Keep in step with the Rust port (`crates/misty-canvas-model/src/board.rs`): both must produce
+// `crates/misty-canvas-model/tests/fixtures/board.web.svg` byte for byte (see export.test.ts).
 import * as Y from "yjs";
 import { exportResolvedArrows } from "./connectors";
 import { bbox, contentBounds, getBoardMap, readShapes, smooth, type Pt, type Shape } from "./model";
@@ -169,7 +169,7 @@ function shapeSvg(s: Shape): string {
       )}</g>`;
     case "rect": {
       // An icon added to the document (DGM-17): the tile and the cleaned file as an <image> with a
-      // data: URL (never inline markup), the label outside. As oc-model's `doc_icon_svg`.
+      // data: URL (never inline markup), the label outside. As misty-canvas-model's `doc_icon_svg`.
       const url = docIconOf(s);
       if (url) {
         const size = Math.min(w, h) * 0.72;
@@ -213,13 +213,13 @@ function shapeSvg(s: Shape): string {
     }
     case "image": {
       if (!s.src) return "";
-      const id = `ocbd-x-clip-${++clipSeq}`;
+      const id = `mcbd-x-clip-${++clipSeq}`;
       return `<g><clipPath id="${id}"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="8"/></clipPath><image href="${esc(s.src)}" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/></g>`;
     }
     case "arrow": {
       if (!s.pts || s.pts.length < 2) return "";
       const col = ink ?? P.fg2;
-      const path = `<path d="M${s.pts.map((q) => n(q[0]) + " " + n(q[1])).join(" L")}" stroke="${col}" stroke-width="${width(1.6)}" fill="none" stroke-linejoin="round" stroke-linecap="round"${dash(1.6)}${arrowEnds(s, col, ink ? String(s.stroke) : "d", "ocbd-x-", heads, P)}/>`;
+      const path = `<path d="M${s.pts.map((q) => n(q[0]) + " " + n(q[1])).join(" L")}" stroke="${col}" stroke-width="${width(1.6)}" fill="none" stroke-linejoin="round" stroke-linecap="round"${dash(1.6)}${arrowEnds(s, col, ink ? String(s.stroke) : "d", "mcbd-x-", heads, P)}/>`;
       const lb = labelBox(s);
       if (!lb) return path;
       const [bx0, by0, bx1, by1] = lb.box;
@@ -296,7 +296,7 @@ function drawSvg(shapes: Shape[], icons: ReadonlyMap<string, string>, background
   const body = list.map((s) => wrapStyled(s, shapeSvg(s), bbox(s), n)).join("");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="${n(x0)} ${n(y0)} ${W} ${H}" font-family="${FONT}">` +
-    `<defs><marker id="ocbd-x-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5 L9 5 L1 8.5" fill="none" stroke="${P.fg2}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>${[...heads.values()].join("")}</defs>` +
+    `<defs><marker id="mcbd-x-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5 L9 5 L1 8.5" fill="none" stroke="${P.fg2}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>${[...heads.values()].join("")}</defs>` +
     (background ? `<rect x="${n(x0)}" y="${n(y0)}" width="${W}" height="${H}" fill="${P.bg}"/>` : "") +
     body +
     `</svg>`

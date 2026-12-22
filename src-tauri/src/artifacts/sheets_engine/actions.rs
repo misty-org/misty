@@ -1,5 +1,5 @@
-use casual_calc_model::{BorderEdge, Borders, CellRange, CellRef, CellValue, HAlign, VAlign};
-use casual_calc_transaction::{CellShift, Operation, SheetMetadata};
+use misty_sheets_model::{BorderEdge, Borders, CellRange, CellRef, CellValue, HAlign, VAlign};
+use misty_sheets_transaction::{CellShift, Operation, SheetMetadata};
 use serde_json::{Value, json};
 
 use super::data_actions::{dispatch_data, validate_cell_input};

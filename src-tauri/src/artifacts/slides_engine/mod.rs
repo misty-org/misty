@@ -6,7 +6,7 @@ mod text_actions;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use casual_slide_wasm::{Clip, SlideClip, Viewer};
+use misty_slides_wasm::{Clip, SlideClip, Viewer};
 use serde_json::{Value, json};
 
 pub(super) struct SlideSession {

@@ -3,7 +3,7 @@ use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 
 /// A document built from a Yjs v1 update (the editor's `Y.encodeStateAsUpdate`).
 pub(crate) fn from_state(state: &[u8]) -> Result<Doc, String> {
-    let doc = oc_model::new_doc();
+    let doc = misty_canvas_model::new_doc();
     if !state.is_empty() {
         let update = Update::decode_v1(state).map_err(|err| format!("The canvas couldn't be read: {err}"))?;
         doc.transact_mut()

@@ -1,28 +1,28 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/casual-calc-model",
-    "crates/casual-calc-formula",
-    "crates/casual-calc-package",
-    "crates/casual-calc-ooxml",
-    "crates/casual-calc-import",
-    "crates/casual-calc-export",
-    "crates/casual-calc-ods",
-    "crates/casual-calc-io",
-    "crates/casual-calc-transaction",
-    "crates/casual-calc-selection",
-    "crates/casual-calc-eval",
-    "crates/casual-calc-text",
-    "crates/casual-calc-layout",
-    "crates/casual-calc-render",
-    "crates/casual-calc-sdk",
-    "crates/casual-calc-wasm",
+    "crates/misty-sheets-model",
+    "crates/misty-sheets-formula",
+    "crates/misty-sheets-package",
+    "crates/misty-sheets-ooxml",
+    "crates/misty-sheets-import",
+    "crates/misty-sheets-export",
+    "crates/misty-sheets-ods",
+    "crates/misty-sheets-io",
+    "crates/misty-sheets-transaction",
+    "crates/misty-sheets-selection",
+    "crates/misty-sheets-eval",
+    "crates/misty-sheets-text",
+    "crates/misty-sheets-layout",
+    "crates/misty-sheets-render",
+    "crates/misty-sheets-sdk",
+    "crates/misty-sheets-wasm",
 ]
 
 [workspace.package]
 edition = "2024"
 license = "Apache-2.0"
-repository = "https://github.com/CasualOffice/opencalc"
+repository = "https://github.com/misty-org/misty"
 rust-version = "1.88.0"
 
 [workspace.lints.rust]

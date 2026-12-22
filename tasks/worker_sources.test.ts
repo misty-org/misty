@@ -50,10 +50,10 @@ test(
     remove("tasks/desktop_licenses.ts", /Missing release sources/);
     remove("packages/sdk/LICENSE", /Missing desktop source notice/);
     remove("packages/docs/LICENSE", /Missing desktop source notice/);
-    remove("packages/canvas/crates/oc-model/fonts/OFL-Geist.txt", /Missing desktop source notice/);
-    remove("packages/docs/crates/casual-doc-layout/fonts/Roboto-Regular.ttf", /requires .*Roboto/);
+    remove("packages/canvas/crates/misty-canvas-model/fonts/OFL-Geist.txt", /Missing desktop source notice/);
+    remove("packages/docs/crates/misty-docs-layout/fonts/Roboto-Regular.ttf", /requires .*Roboto/);
     remove(
-      "packages/slides/crates/casual-slide-text/fonts/noto/NotoNaskhArabic-Bold.ttf",
+      "packages/slides/crates/misty-slides-text/fonts/noto/NotoNaskhArabic-Bold.ttf",
       /requires .*NotoNaskhArabic/,
     );
     remove("tasks/worker_bundle.ts", /Missing release sources/);

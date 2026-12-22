@@ -1,5 +1,5 @@
 {
- "$comment": "Built-in diagram icons (DGM-17). Generic only: Lucide (ISC) or drawn by OpenCanvas in Lucide's style (Apache-2.0). Paths are SVG path data in a 24 x 24 box, stroked 2, round caps and joins, no fill. Product names are search keywords only; no glyph imitates a logo. Shared by web/packages/board and crates/oc-model.",
+ "$comment": "Built-in diagram icons (DGM-17). Generic only: Lucide (ISC) or drawn for Misty in Lucide's style (Apache-2.0). Paths are SVG path data in a 24 x 24 box, stroked 2, round caps and joins, no fill. Product names are search keywords only; no glyph imitates a logo. Shared by web/packages/board and crates/misty-canvas-model.",
  "version": 1,
  "box": 24,
  "categories": [
@@ -87,7 +87,7 @@
     "M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z",
     "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "container",
@@ -123,7 +123,7 @@
     "M12 6.5l5 2.8v5.4l-5 2.8-5-2.8V9.3z",
     "M7 9.3l5 2.8 5-2.8M12 12.1v5.4"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "cluster",
@@ -145,7 +145,7 @@
     "M14 6h3a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1Z",
     "M10.5 13h3a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1Z"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "function",
@@ -256,7 +256,7 @@
     "M4 6l1.8 12.4C6.1 20.2 8.8 21 12 21s5.9-.8 6.2-2.6L20 6",
     "M5.1 11.4C6.8 12.4 9.2 12.9 12 12.9s5.2-.5 6.9-1.5"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "cache",
@@ -274,7 +274,7 @@
     "M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5",
     "m13 9.5-3 4.5h4l-3 4.5"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "data-warehouse",
@@ -298,7 +298,7 @@
     "M13 6v12c0 1.1 1.8 2 4 2s4-.9 4-2V6",
     "M13 12c0 1.1 1.8 2 4 2s4-.9 4-2"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "search-index",
@@ -378,7 +378,7 @@
     "M13.5 12l3-6H22",
     "M13.5 12l3 6H22"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "api-gateway",
@@ -399,7 +399,7 @@
     "M14.5 12H22",
     "m19 9 3 3-3 3"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "reverse-proxy",
@@ -420,7 +420,7 @@
     "M17 12h5",
     "m19.5 9.5 2.5 2.5-2.5 2.5"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "cdn",
@@ -445,7 +445,7 @@
     "M18 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
     "m5.5 5.5 3.7 3.7M18.5 5.5l-3.7 3.7M5.5 18.5l3.7-3.7M18.5 18.5l-3.7-3.7"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "dns",
@@ -464,7 +464,7 @@
     "M9 2.5c2 2 2 11 0 13M9 2.5c-2 2-2 11 0 13",
     "M14 18h8M14 21.5h6"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "firewall",
@@ -503,7 +503,7 @@
     "M8 20v-8a4 4 0 0 1 8 0v8",
     "M2 20h20"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "router",
@@ -577,7 +577,7 @@
     "M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
     "M7 5h10M5 7v10M19 7v10M7 19h10M6.5 6.5l11 11M17.5 6.5l-11 11"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "queue",
@@ -596,7 +596,7 @@
     "M6.5 10v4M10 10v4M13.5 10v4",
     "m17 10 2 2-2 2"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "event-bus",
@@ -619,7 +619,7 @@
     "M9.5 13a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0",
     "M15.5 17a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "webhook",
@@ -700,7 +700,7 @@
     "m13 11 4-2.5v7L13 13",
     "M19.5 6.5 22 4M19.5 12H22M19.5 17.5 22 20"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "relay",
@@ -722,7 +722,7 @@
     "M6 12h3M15 12h3",
     "M12 3.5V7M12 17v3.5"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "video-call",
@@ -801,7 +801,7 @@
     "M3 20c0-3.3 2.7-5.5 6-5.5 1 0 2 .2 2.8.6",
     "M18 12l3.5 1.4v2.8c0 2.2-1.5 3.8-3.5 4.8-2-1-3.5-2.6-3.5-4.8v-2.8Z"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "vault",
@@ -820,7 +820,7 @@
     "M12 8v1.5M12 13.5V15M8.5 11.5H10M14 11.5h1.5",
     "M6 19v2M18 19v2"
    ],
-   "source": "opencanvas"
+   "source": "misty"
   },
   {
    "id": "key",

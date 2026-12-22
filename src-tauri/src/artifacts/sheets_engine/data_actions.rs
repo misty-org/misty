@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
-use casual_calc_eval::goal_seek::GoalSeekOptions;
-use casual_calc_model::{
+use misty_sheets_eval::goal_seek::GoalSeekOptions;
+use misty_sheets_model::{
     CellRange, CellRef, CellValue, CustomFilter, DataValidation, DvKind, DvOperator, FilterOp,
     FilterRule,
 };
-use casual_calc_sdk::autofilter::{filter_hidden_rows, filter_operands, row_passes};
-use casual_calc_transaction::Operation;
+use misty_sheets_sdk::autofilter::{filter_hidden_rows, filter_operands, row_passes};
+use misty_sheets_transaction::Operation;
 use serde_json::{Value, json};
 
 use super::SheetSession;
@@ -97,7 +97,7 @@ pub(super) fn validate_cell_input(
                         .map(|s| s.trim().to_string())
                         .collect()
                 } else {
-                    casual_calc_layout::chart_data::ref_text(wb, sidx, raw)
+                    misty_sheets_layout::chart_data::ref_text(wb, sidx, raw)
                 }
             } else {
                 Vec::new()
@@ -361,7 +361,7 @@ fn sort_range_multi(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Val
 
     let mut rows_data: Vec<(
         Vec<(String, Option<f64>)>,
-        Vec<Option<casual_calc_model::Cell>>,
+        Vec<Option<misty_sheets_model::Cell>>,
     )> = Vec::new();
     for r in r1..=r2 {
         let key_vals: Vec<(String, Option<f64>)> = keys

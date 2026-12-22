@@ -3,7 +3,7 @@
 
 // SHEET-06 (frame 4h): the linked chart block's data. A chart reads a sheet range (the computed
 // values, as the grid shows them) or a database grouped by one field with an aggregate. These
-// rules are mirrored in Rust for exports (crates/oc-model/src/chart.rs); keep them equal.
+// rules are mirrored in Rust for exports (crates/misty-canvas-model/src/chart.rs); keep them equal.
 
 export type ChartKind = "bar" | "line" | "area" | "pie" | "donut" | "scatter";
 export const CHART_KINDS: ChartKind[] = ["bar", "line", "area", "pie", "donut", "scatter"];

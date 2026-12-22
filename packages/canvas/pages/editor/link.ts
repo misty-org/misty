@@ -36,7 +36,7 @@ export function isAllowedUri(uri: string | null | undefined): boolean {
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
-    ocLink: {
+    canvasLinkMark: {
       setLink: (attributes: { href: string; target?: string | null; rel?: string | null; class?: string | null; title?: string | null }) => ReturnType;
       toggleLink: (attributes?: { href: string; target?: string | null; rel?: string | null; class?: string | null; title?: string | null }) => ReturnType;
       unsetLink: () => ReturnType;

@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 // The formula engine in the editor (ADR-078): the same Rust crate as the server
-// (crates/oc-formula), built to WASM by scripts/build-formula-wasm.sh and fetched lazily, only
+// (crates/misty-canvas-formula), built to WASM by scripts/build-formula-wasm.sh and fetched lazily, only
 // when a database has formula or rollup fields. JSON in, JSON out through linear memory.
 
 export interface FormulaError {
@@ -44,9 +44,9 @@ export interface Engine {
 
 interface Exports {
   memory: WebAssembly.Memory;
-  oc_alloc(len: number): number;
-  oc_free(ptr: number, len: number): void;
-  oc_call(op: number, ptr: number, len: number): bigint;
+  misty_canvas_alloc(len: number): number;
+  misty_canvas_free(ptr: number, len: number): void;
+  misty_canvas_call(op: number, ptr: number, len: number): bigint;
 }
 
 export async function instantiate(bytes: BufferSource): Promise<Engine> {
@@ -56,14 +56,14 @@ export async function instantiate(bytes: BufferSource): Promise<Engine> {
   const dec = new TextDecoder();
   const call = (op: number, input: unknown): unknown => {
     const inb = enc.encode(JSON.stringify(input ?? null));
-    const p = x.oc_alloc(inb.length);
+    const p = x.misty_canvas_alloc(inb.length);
     new Uint8Array(x.memory.buffer, p, inb.length).set(inb);
-    const r = x.oc_call(op, p, inb.length);
-    x.oc_free(p, inb.length);
+    const r = x.misty_canvas_call(op, p, inb.length);
+    x.misty_canvas_free(p, inb.length);
     const optr = Number(r >> 32n);
     const olen = Number(r & 0xffffffffn);
     const text = dec.decode(new Uint8Array(x.memory.buffer, optr, olen));
-    x.oc_free(optr, olen);
+    x.misty_canvas_free(optr, olen);
     return JSON.parse(text);
   };
   return {
@@ -80,7 +80,7 @@ let loading: Promise<Engine> | null = null;
 
 /** Where the WASM bytes come from; tests (no fetch of file URLs) set their own. */
 let source = (): Promise<ArrayBuffer> =>
-  fetch(new URL("./oc_formula.wasm", import.meta.url)).then((r) => {
+  fetch(new URL("./misty_canvas_formula.wasm", import.meta.url)).then((r) => {
     if (!r.ok) throw new Error(`formula engine: HTTP ${r.status}`);
     return r.arrayBuffer();
   });

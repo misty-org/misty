@@ -2,14 +2,14 @@
 // Copyright 2026 CasualOffice
 
 import * as Y from "yjs";
-import type { OcUser, Tone } from "../shared";
+import type { CanvasUser, Tone } from "../shared";
 import { coerce, detectFields, parseCsv, splitTags, toCsv, toneFor } from "./csv";
 import { DEMO_PEOPLE, PRESETS, type DbPreset } from "./presets";
 import type { CellValue, DbField, DbOption, DbRow, DbSnapshot, FieldType, RelDef, RollDef, ViewKind, ViewPrefs } from "./types";
 import { VIEW_KINDS } from "./types";
 
 /** Transaction origin for every local database mutation. */
-export const DB_ORIGIN = { source: "@opencanvas/database" };
+export const DB_ORIGIN = { source: "@misty/canvas/database" };
 
 export const nid = (p: string) => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 8);
 
@@ -90,7 +90,7 @@ function writeDb(doc: Y.Doc, d: NewDb): string {
  * sample person takes the next real user (in `users` order, skipping users already matched
  * by id, wrapping when there are fewer users than sample people). No users → empty cells.
  */
-export function presetPeopleMap(users: OcUser[]): Map<string, string | null> {
+export function presetPeopleMap(users: CanvasUser[]): Map<string, string | null> {
   const known = new Set(users.map((u) => u.id));
   const demoIds = new Set(DEMO_PEOPLE.map((d) => d.id));
   const free = users.filter((u) => !demoIds.has(u.id));
@@ -106,7 +106,7 @@ export function presetPeopleMap(users: OcUser[]): Map<string, string | null> {
  * Pass `users` (the host's people) so sample rows are assigned to real people instead of
  * the built-in sample names; see `presetPeopleMap`.
  */
-export function createDatabase(doc: Y.Doc, preset: DbPreset = "blank", users?: OcUser[]): string {
+export function createDatabase(doc: Y.Doc, preset: DbPreset = "blank", users?: CanvasUser[]): string {
   const p = PRESETS[preset] ?? PRESETS.blank;
   const fields = p.fields.map((f) => ({ ...f, options: f.options?.map((o) => ({ ...o })) }));
   const people = users ? presetPeopleMap(users) : null;
@@ -120,7 +120,7 @@ export function createDatabase(doc: Y.Doc, preset: DbPreset = "blank", users?: O
 }
 
 /** Import CSV text as a new database. Returns the new dbId. Pass `users` to detect person columns. */
-export function importCsvToDatabase(doc: Y.Doc, csv: string, name?: string, opts: { users?: OcUser[]; types?: (FieldType | null)[] } = {}): string {
+export function importCsvToDatabase(doc: Y.Doc, csv: string, name?: string, opts: { users?: CanvasUser[]; types?: (FieldType | null)[] } = {}): string {
   const parsed = parseCsv(csv);
   const users = opts.users ?? [];
   if (!parsed.length) parsed.push(["Name"]);
@@ -441,7 +441,7 @@ export function restoreField(doc: Y.Doc, dbId: string, b: FieldBackup) {
  * Append CSV rows to an existing database. Columns match fields by name (case-insensitive);
  * unknown columns become new fields with a detected type. Returns the number of rows added.
  */
-export function appendCsv(doc: Y.Doc, dbId: string, csv: string, users: OcUser[] = []): number {
+export function appendCsv(doc: Y.Doc, dbId: string, csv: string, users: CanvasUser[] = []): number {
   const parsed = parseCsv(csv);
   if (parsed.length < 2) return 0;
   const detected = detectFields(parsed, users);
@@ -490,13 +490,13 @@ export function appendCsv(doc: Y.Doc, dbId: string, csv: string, users: OcUser[]
 
 /* ---------------------------------------------------------------- export */
 
-export function personName(id: unknown, users: OcUser[] = []): string {
+export function personName(id: unknown, users: CanvasUser[] = []): string {
   if (!id) return "";
   const s = String(id);
   return (users.find((u) => u.id === s) ?? DEMO_PEOPLE.find((u) => u.id === s))?.name ?? s;
 }
 
-export function cellToText(f: DbField, v: CellValue | undefined, users: OcUser[] = []): string {
+export function cellToText(f: DbField, v: CellValue | undefined, users: CanvasUser[] = []): string {
   if (v == null) return "";
   switch (f.type) {
     case "person":
@@ -513,14 +513,14 @@ export function cellToText(f: DbField, v: CellValue | undefined, users: OcUser[]
 }
 
 /** Export a database (all rows, in `order`) as CSV. Person cells are written as names. */
-export function databaseToCsv(doc: Y.Doc, dbId: string, users: OcUser[] = []): string {
+export function databaseToCsv(doc: Y.Doc, dbId: string, users: CanvasUser[] = []): string {
   const m = getDbMap(doc, dbId);
   if (!m) return "";
   const db = readDb(dbId, m);
   return toCsv([db.fields.map((f) => f.name), ...db.rows.map((r) => db.fields.map((f) => cellToText(f, r.v[f.id], users)))]);
 }
 
-export function databaseToMarkdown(db: DbSnapshot, users: OcUser[] = []): string {
+export function databaseToMarkdown(db: DbSnapshot, users: CanvasUser[] = []): string {
   const esc = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
   const head = "| " + db.fields.map((f) => esc(f.name)).join(" | ") + " |";
   const sep = "| " + db.fields.map(() => "---").join(" | ") + " |";
@@ -552,7 +552,7 @@ export const OPTION_TYPES: FieldType[] = ["status", "select", "tags"];
  * Options are kept when moving between option types and otherwise built from the distinct
  * values. The title field cannot change type, and no field can become the title.
  */
-export function setFieldType(doc: Y.Doc, dbId: string, fid: string, type: FieldType, users: OcUser[] = []) {
+export function setFieldType(doc: Y.Doc, dbId: string, fid: string, type: FieldType, users: CanvasUser[] = []) {
   if (type === "title") return;
   tx(doc, dbId, (m) => {
     const fy = fieldY(m, fid);
@@ -631,7 +631,7 @@ export function moveField(doc: Y.Doc, dbId: string, fid: string, to: number) {
  * `rowIds[0]` / `fieldIds[0]`. Values are converted for each field's type; rows are added
  * after the last given row when the block is taller. Returns the ids of rows written.
  */
-export function pasteCells(doc: Y.Doc, dbId: string, rowIds: string[], fieldIds: string[], block: string[][], users: OcUser[] = []): string[] {
+export function pasteCells(doc: Y.Doc, dbId: string, rowIds: string[], fieldIds: string[], block: string[][], users: CanvasUser[] = []): string[] {
   const written: string[] = [];
   tx(doc, dbId, (m) => {
     const fields = readFields(m);

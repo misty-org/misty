@@ -1,0 +1,26 @@
+[package]
+name = "misty-sheets-eval"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+misty-sheets-formula = { path = "../misty-sheets-formula" }
+misty-sheets-model = { path = "../misty-sheets-model" }
+# Downward edge (layout is below eval in the DAG): reuse the display's pure
+# number-format engine so the TEXT function and on-screen display never drift.
+misty-sheets-layout = { path = "../misty-sheets-layout" }
+# Downward edge, for the same reason: typed entry's reader (`entry`), so that
+# `VALUE("1,234")` and `="12/31/2026"+0` read text exactly as typing it into a
+# cell does (`XL-FEAT-019`). `-io` depends only on the model and layout, both
+# already beneath this crate, so this adds nothing to the build graph.
+misty-sheets-io = { path = "../misty-sheets-io" }
+
+[dev-dependencies]
+misty-sheets-import = { path = "../misty-sheets-import" }
+
+[lints]
+workspace = true

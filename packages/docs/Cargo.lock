@@ -86,244 +86,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 
 [[package]]
-name = "casual-doc-ai"
-version = "0.0.1"
-dependencies = [
- "casual-doc-command",
- "casual-doc-diff",
- "casual-doc-edit",
- "casual-doc-io",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-review",
- "casual-doc-transaction",
- "opendoc-viewer",
- "serde",
- "serde_json",
- "zip",
-]
-
-[[package]]
-name = "casual-doc-command"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-model",
- "casual-doc-selection",
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-diff"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-edit"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-export"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-model",
- "casual-doc-ooxml",
- "quick-xml",
- "zip",
-]
-
-[[package]]
-name = "casual-doc-import"
-version = "0.0.1"
-dependencies = [
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "quick-xml",
- "zip",
-]
-
-[[package]]
-name = "casual-doc-io"
-version = "0.0.1"
-dependencies = [
- "casual-doc-export",
- "casual-doc-import",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-odf",
- "casual-doc-ooxml",
- "casual-doc-pdf",
- "casual-doc-pdf-wire",
- "casual-doc-rtf",
- "pulldown-cmark",
-]
-
-[[package]]
-name = "casual-doc-layout"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "fontique",
- "parley",
- "serde",
- "serde_json",
- "skrifa 0.43.2",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-model"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-odf"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "casual-doc-package",
- "quick-xml",
- "zip",
-]
-
-[[package]]
-name = "casual-doc-ooxml"
-version = "0.0.1"
-dependencies = [
- "casual-doc-package",
- "quick-xml",
- "zip",
-]
-
-[[package]]
-name = "casual-doc-package"
-version = "0.0.1"
-dependencies = [
- "zip",
-]
-
-[[package]]
-name = "casual-doc-pdf"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-import",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "flate2",
- "image",
- "skrifa 0.43.2",
-]
-
-[[package]]
-name = "casual-doc-pdf-wire"
-version = "0.0.1"
-
-[[package]]
-name = "casual-doc-render"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "image",
- "resvg",
- "serde_json",
- "skrifa 0.43.2",
- "tiny-skia",
- "zip",
-]
-
-[[package]]
-name = "casual-doc-review"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-layout",
- "casual-doc-model",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-rtf"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
-]
-
-[[package]]
-name = "casual-doc-selection"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "casual-doc-transaction",
-]
-
-[[package]]
-name = "casual-doc-transaction"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-model",
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-wasm"
-version = "0.0.1"
-dependencies = [
- "casual-doc-ai",
- "casual-doc-command",
- "casual-doc-diff",
- "casual-doc-edit",
- "casual-doc-export",
- "casual-doc-import",
- "casual-doc-io",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-render",
- "casual-doc-review",
- "casual-doc-selection",
- "casual-doc-transaction",
- "serde",
- "serde_json",
- "sha2",
- "unicode-segmentation",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -814,6 +576,280 @@ dependencies = [
 ]
 
 [[package]]
+name = "misty-docs"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-command",
+ "misty-docs-diff",
+ "misty-docs-edit",
+ "misty-docs-io",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-review",
+ "misty-docs-viewer",
+ "quick-xml",
+ "resvg",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-ai"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-command",
+ "misty-docs-diff",
+ "misty-docs-edit",
+ "misty-docs-io",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-review",
+ "misty-docs-transaction",
+ "misty-docs-viewer",
+ "serde",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-command"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-edit",
+ "misty-docs-model",
+ "misty-docs-selection",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-docs-diff"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-import",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-edit"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-import",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-docs-export"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-import",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "quick-xml",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-import"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "quick-xml",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-io"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-export",
+ "misty-docs-import",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-odf",
+ "misty-docs-ooxml",
+ "misty-docs-pdf",
+ "misty-docs-pdf-wire",
+ "misty-docs-rtf",
+ "pulldown-cmark",
+]
+
+[[package]]
+name = "misty-docs-layout"
+version = "0.0.1"
+dependencies = [
+ "fontique",
+ "misty-docs-model",
+ "parley",
+ "serde",
+ "serde_json",
+ "skrifa 0.43.2",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-model"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-odf"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+ "misty-docs-package",
+ "quick-xml",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-ooxml"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-package",
+ "quick-xml",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-package"
+version = "0.0.1"
+dependencies = [
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-pdf"
+version = "0.0.1"
+dependencies = [
+ "flate2",
+ "image",
+ "misty-docs-edit",
+ "misty-docs-import",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "skrifa 0.43.2",
+]
+
+[[package]]
+name = "misty-docs-pdf-wire"
+version = "0.0.1"
+
+[[package]]
+name = "misty-docs-render"
+version = "0.0.1"
+dependencies = [
+ "image",
+ "misty-docs-import",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "resvg",
+ "serde_json",
+ "skrifa 0.43.2",
+ "tiny-skia",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-review"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-edit",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-docs-rtf"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+]
+
+[[package]]
+name = "misty-docs-selection"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+ "misty-docs-transaction",
+]
+
+[[package]]
+name = "misty-docs-transaction"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-edit",
+ "misty-docs-model",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-viewer"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-import",
+ "misty-docs-io",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-pdf",
+ "misty-docs-render",
+ "serde_json",
+ "wasm-bindgen",
+ "zip",
+]
+
+[[package]]
+name = "misty-docs-wasm"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-ai",
+ "misty-docs-command",
+ "misty-docs-diff",
+ "misty-docs-edit",
+ "misty-docs-export",
+ "misty-docs-import",
+ "misty-docs-io",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-render",
+ "misty-docs-review",
+ "misty-docs-selection",
+ "misty-docs-transaction",
+ "serde",
+ "serde_json",
+ "sha2",
+ "unicode-segmentation",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -893,42 +929,6 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
-name = "opendoc"
-version = "0.0.1"
-dependencies = [
- "casual-doc-command",
- "casual-doc-diff",
- "casual-doc-edit",
- "casual-doc-io",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-review",
- "opendoc-viewer",
- "quick-xml",
- "resvg",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "zip",
-]
-
-[[package]]
-name = "opendoc-viewer"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-io",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-pdf",
- "casual-doc-render",
- "serde_json",
- "wasm-bindgen",
- "zip",
-]
 
 [[package]]
 name = "parlance"

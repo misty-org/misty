@@ -6,15 +6,15 @@
 // e-mail is never read or shown. A mentioned id that is no longer a member keeps its snapshot
 // label and is marked "No longer has access".
 import type * as Y from "yjs";
-import { USER_PALETTE, duplicateNames, foldName, initialsById, type OcUser } from "../../shared";
+import { USER_PALETTE, duplicateNames, foldName, initialsById, type CanvasUser } from "../../shared";
 import { createStore, type Store } from "./store";
 
 export interface PeopleConfig {
   /** The host's member lookup (`""` lists everyone); null when it can't answer. */
-  members?: (q: string) => Promise<OcUser[] | null>;
-  me: OcUser;
+  members?: (q: string) => Promise<CanvasUser[] | null>;
+  me: CanvasUser;
   /** Demo/offline members (no server). */
-  local?: OcUser[];
+  local?: CanvasUser[];
 }
 
 const SEARCH_TTL = 30_000;
@@ -28,7 +28,7 @@ export function colorOf(id: string): string {
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
 /** A user object from the host or the `people` root. Any e-mail is dropped. */
-export function toUser(v: Record<string, unknown>): OcUser | null {
+export function toUser(v: Record<string, unknown>): CanvasUser | null {
   const id = str(v.id);
   if (!id) return null;
   return {
@@ -46,10 +46,10 @@ export class People {
   readonly version: Store<number> = createStore(0);
   /** The member list arrived (until then nobody is marked "No longer has access"). */
   loaded: boolean;
-  private members = new Map<string, OcUser>();
-  private docPeople = new Map<string, OcUser>();
-  private peers = new Map<string, OcUser>();
-  private searchCache = new Map<string, { at: number; list: OcUser[] }>();
+  private members = new Map<string, CanvasUser>();
+  private docPeople = new Map<string, CanvasUser>();
+  private peers = new Map<string, CanvasUser>();
+  private searchCache = new Map<string, { at: number; list: CanvasUser[] }>();
   private derived: { dupes: Set<string>; initials: Map<string, string> } | null = null;
   private off: (() => void) | null = null;
 
@@ -74,10 +74,10 @@ export class People {
     this.off?.();
   }
 
-  private async fetchMembers(q: string): Promise<OcUser[] | null> {
+  private async fetchMembers(q: string): Promise<CanvasUser[] | null> {
     try {
       const list = await this.cfg.members?.(q);
-      return list ? list.map((u) => toUser(u as unknown as Record<string, unknown>)).filter((u): u is OcUser => !!u) : null;
+      return list ? list.map((u) => toUser(u as unknown as Record<string, unknown>)).filter((u): u is CanvasUser => !!u) : null;
     } catch {
       return null;
     }
@@ -89,7 +89,7 @@ export class People {
     if (!this.cfg.members) return;
     const list = await this.fetchMembers("");
     if (list) {
-      const next = new Map<string, OcUser>([[this.cfg.me.id, this.cfg.me]]);
+      const next = new Map<string, CanvasUser>([[this.cfg.me.id, this.cfg.me]]);
       for (const u of list) next.set(u.id, u.id === this.cfg.me.id ? { ...this.cfg.me, ...u, color: this.cfg.me.color } : u);
       this.members = next;
       this.searchCache.clear();
@@ -115,9 +115,9 @@ export class People {
   }
 
   /** Presence: someone here right now has access. */
-  setPeers(list: OcUser[]) {
+  setPeers(list: CanvasUser[]) {
     const next = new Map(list.map((u) => [u.id, u]));
-    const key = (m: Map<string, OcUser>) => JSON.stringify([...m.values()].map((u) => [u.id, u.name, u.detail, u.avatar, u.color]));
+    const key = (m: Map<string, CanvasUser>) => JSON.stringify([...m.values()].map((u) => [u.id, u.name, u.detail, u.avatar, u.color]));
     if (key(next) === key(this.peers)) return;
     this.peers = next;
     this.changed();
@@ -132,7 +132,7 @@ export class People {
    * `id` as shown: the member's current name; else (no longer a member) the `snapshot` label
    * stored with the mention or comment, marked `deactivated` ("No longer has access").
    */
-  get(id: string, snapshot?: string | null): OcUser {
+  get(id: string, snapshot?: string | null): CanvasUser {
     if (id === this.cfg.me.id) return this.members.get(id) ?? this.cfg.me;
     const m = this.members.get(id) ?? this.peers.get(id);
     const d = this.docPeople.get(id);
@@ -141,7 +141,7 @@ export class People {
     return { id, name: snapshot || d?.name || id, color: colorOf(id), deactivated: this.loaded || undefined };
   }
 
-  private allKnown(): OcUser[] {
+  private allKnown(): CanvasUser[] {
     const ids = new Set([...this.members.keys(), ...this.peers.keys(), ...this.docPeople.keys()]);
     return [...ids].map((id) => this.get(id));
   }
@@ -170,8 +170,8 @@ export class People {
 
   /** The canvas's members (who can be mentioned or assigned). Before the list arrives:
    *  everyone who opened the canvas and everyone here. */
-  pickable(): OcUser[] {
-    const out = new Map<string, OcUser>();
+  pickable(): CanvasUser[] {
+    const out = new Map<string, CanvasUser>();
     if (!this.loaded) for (const id of this.docPeople.keys()) out.set(id, this.get(id));
     for (const id of new Set([...this.members.keys(), ...this.peers.keys()])) out.set(id, this.get(id));
     return [...out.values()].filter((u) => !u.deactivated);
@@ -179,9 +179,9 @@ export class People {
 
   /** The mention picker: members matched case- and accent-insensitively on the name or second
    *  line (plus the host's members search for big lists), same-name rows together. */
-  async search(q: string): Promise<OcUser[]> {
+  async search(q: string): Promise<CanvasUser[]> {
     const fq = foldName(q);
-    const out = new Map<string, OcUser>();
+    const out = new Map<string, CanvasUser>();
     for (const u of this.pickable()) out.set(u.id, u);
     for (const h of await this.hostSearch(q)) if (!out.has(h.id)) out.set(h.id, h);
     return [...out.values()]
@@ -189,7 +189,7 @@ export class People {
       .sort((a, b) => foldName(a.name).localeCompare(foldName(b.name)) || (a.detail ?? "").localeCompare(b.detail ?? "") || a.id.localeCompare(b.id));
   }
 
-  private async hostSearch(q: string): Promise<OcUser[]> {
+  private async hostSearch(q: string): Promise<CanvasUser[]> {
     if (!this.cfg.members || !q) return [];
     const hit = this.searchCache.get(q);
     if (hit && Date.now() - hit.at < SEARCH_TTL) return hit.list;

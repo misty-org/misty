@@ -2,7 +2,7 @@
 // no network here: the host owns the Y.Doc, its sync and the awareness.
 import type * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
-import type { OcUser, Role } from "../../shared";
+import type { CanvasUser, Role } from "../../shared";
 import { bridge } from "../lib/bridge";
 import { createStore } from "../lib/store";
 
@@ -10,7 +10,7 @@ export interface Session {
   role: Role;
   doc: Y.Doc;
   awareness: Awareness;
-  user: OcUser;
+  user: CanvasUser;
   /** The open document, for links to its blocks. */
   file?: { id: string; name?: string } | null;
   perms?: { download?: boolean; comment?: boolean; mention?: boolean };

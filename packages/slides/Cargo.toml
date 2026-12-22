@@ -1,23 +1,23 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/casual-slide-package",
-    "crates/casual-slide-ooxml",
-    "crates/casual-slide-model",
-    "crates/casual-slide-import",
-    "crates/casual-slide-export",
-    "crates/casual-slide-geometry",
-    "crates/casual-slide-style",
-    "crates/casual-slide-render",
-    "crates/casual-slide-text",
-    "crates/casual-slide-transaction",
-    "crates/casual-slide-wasm",
+    "crates/misty-slides-package",
+    "crates/misty-slides-ooxml",
+    "crates/misty-slides-model",
+    "crates/misty-slides-import",
+    "crates/misty-slides-export",
+    "crates/misty-slides-geometry",
+    "crates/misty-slides-style",
+    "crates/misty-slides-render",
+    "crates/misty-slides-text",
+    "crates/misty-slides-transaction",
+    "crates/misty-slides-wasm",
 ]
 
 [workspace.package]
 edition = "2024"
 license = "Apache-2.0"
-repository = "https://github.com/CasualOffice/openpresent"
+repository = "https://github.com/misty-org/misty"
 rust-version = "1.88.0"
 
 [workspace.lints.rust]

@@ -239,7 +239,7 @@ export const FileAttachment = Node.create({
 
 export type ImageAlign = "left" | "center" | "right";
 
-export const OcImage = Image.extend({
+export const CanvasImage = Image.extend({
   draggable: true,
   addAttributes() {
     return {
@@ -296,7 +296,7 @@ function ensureHighlight(editor: Editor) {
   );
 }
 
-export const OcCodeBlock = CodeBlock.extend({
+export const CanvasCodeBlock = CodeBlock.extend({
   addNodeView() {
     return nodeViewOf("codeBlock");
   },

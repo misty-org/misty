@@ -38,7 +38,7 @@ export function setEditorProfile(p: EditorProfile | null | undefined): void {
   profileStore.set(p && Array.isArray(p.blocks) ? p : null);
 }
 
-/** Stable core block ids (mirrors `oc_server::editor::CORE_BLOCKS`; a test keeps them equal). */
+/** Stable core block ids (mirrors `CORE_BLOCKS`; a test keeps them equal). */
 export const CORE_BLOCKS = [
   "core.text", "core.heading", "core.checklist", "core.bulleted_list", "core.numbered_list", "core.toggle", "core.quote",
   "core.callout", "core.divider", "core.code", "core.database", "core.kanban", "core.calendar", "core.table", "core.spreadsheet", "core.chart", "core.image",

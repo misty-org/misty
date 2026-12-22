@@ -67,4 +67,4 @@ export function kindIcon(kind: FileKind, mime: string, name: string): string {
 }
 
 /** DOM event the block menu sends to a file card: `preview`, `expand`, `rename`, `menu`. */
-export const FILE_EVENT = "oc:file";
+export const FILE_EVENT = "misty-canvas:file";

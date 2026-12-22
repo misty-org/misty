@@ -3,11 +3,12 @@
 
 // The export background, remembered per person on this device (BRD-20: default Light).
 export type ExportBg = "transparent" | "light" | "dark";
-const KEY = "oc.board.exportBg";
+const KEY = "misty.canvas.board.exportBg";
+const FORMER_KEY = "oc.board.exportBg";
 
 export function readExportBg(): ExportBg {
   try {
-    const v = localStorage.getItem(KEY);
+    const v = localStorage.getItem(KEY) ?? localStorage.getItem(FORMER_KEY);
     return v === "transparent" || v === "dark" || v === "light" ? v : "light";
   } catch {
     return "light";

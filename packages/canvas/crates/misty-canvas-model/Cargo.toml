@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CasualOffice
+
+[package]
+name = "misty-canvas-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+yrs = ["dep:yrs"]
+
+[dependencies]
+misty-canvas-formula.workspace = true
+# SHEET-03 (ADR-080): Spreadsheet blocks computed for exports and search.
+misty-canvas-sheet.workspace = true
+yrs = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+zip.workspace = true
+thiserror.workspace = true
+base64.workspace = true
+resvg.workspace = true
+tracing.workspace = true
+# Same versions as resvg/usvg use; `fs` + `memmap` turn on system and MISTY_CANVAS_FONT_DIRS loading.
+fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "memmap"] }
+skrifa = { version = "0.49", default-features = false, features = ["std"] }
+unicode-script = "0.5"
+# DGM-15 diagram import (ADR-053, Proposed): already in Cargo.lock through resvg/usvg and reqwest.
+roxmltree = "0.21"
+flate2 = "1"
+percent-encoding = "2"
+# BSDK-01 (ADR-058, Proposed): JSON Schema `pattern` (linear-time engine) and manifest SemVer.
+# regex's own dependencies (regex-automata, regex-syntax, aho-corasick, memchr) and semver
+# are already in Cargo.lock; regex itself is the one new crate (MIT OR Apache-2.0).
+regex = "1"
+semver = "1"
+
+[dev-dependencies]
+zip.workspace = true

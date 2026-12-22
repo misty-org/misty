@@ -63,7 +63,7 @@ export function resolveEmbed(raw: string): EmbedInfo | null {
   }
   if (h === "figma.com") {
     if (!/^\/(file|design|proto|board)\//.test(u.pathname)) return null;
-    return { provider: "figma", label: LABEL.figma, src: `https://www.figma.com/embed?embed_host=opencanvas&url=${encodeURIComponent(u.toString())}`, tall: true };
+    return { provider: "figma", label: LABEL.figma, src: `https://www.figma.com/embed?embed_host=misty&url=${encodeURIComponent(u.toString())}`, tall: true };
   }
   if ((h === "google.com" || h === "maps.google.com") && (u.pathname.startsWith("/maps") || h === "maps.google.com")) {
     if (u.pathname.startsWith("/maps/embed")) return { provider: "maps", label: LABEL.maps, src: u.toString(), tall: true };

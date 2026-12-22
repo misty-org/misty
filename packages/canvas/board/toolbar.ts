@@ -5,7 +5,8 @@
 // All sizes are in rem and mirror styles.ts, so the answer holds at any root font size.
 
 /** The personal "Tools on the left" setting (option B as a rail), kept per device. */
-export const TOOLS_LEFT_KEY = "oc.board.toolsLeft";
+export const TOOLS_LEFT_KEY = "misty.canvas.board.toolsLeft";
+const FORMER_TOOLS_LEFT_KEY = "oc.board.toolsLeft";
 
 const EDGE = 0.75 * 2; // the dock's inset on both sides
 const PAD = 0.25 * 2; // the bar's padding
@@ -55,7 +56,7 @@ export function fitRail(boardRem: number, count: number, compact: boolean, extra
 
 export function readToolsLeft(): boolean {
   try {
-    return localStorage.getItem(TOOLS_LEFT_KEY) === "1";
+    return (localStorage.getItem(TOOLS_LEFT_KEY) ?? localStorage.getItem(FORMER_TOOLS_LEFT_KEY)) === "1";
   } catch {
     return false;
   }
@@ -63,7 +64,10 @@ export function readToolsLeft(): boolean {
 export function writeToolsLeft(on: boolean) {
   try {
     if (on) localStorage.setItem(TOOLS_LEFT_KEY, "1");
-    else localStorage.removeItem(TOOLS_LEFT_KEY);
+    else {
+      localStorage.removeItem(TOOLS_LEFT_KEY);
+      localStorage.removeItem(FORMER_TOOLS_LEFT_KEY);
+    }
   } catch {
     /* private window: the setting lasts for this page */
   }

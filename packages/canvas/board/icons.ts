@@ -2,10 +2,10 @@
 // Copyright 2026 CasualOffice
 
 // Built-in diagram icons (DGM-17, approved prototype docs/prototypes/icons-approved, frames 1a-1f).
-// Generic only: Lucide (ISC) or drawn by OpenCanvas in Lucide's style. No vendor or product logo
+// Generic only: Lucide (ISC) or drawn for Misty in Lucide's style. No vendor or product logo
 // ships; product names are search keywords on generic icons, and people add real logos themselves.
 //
-// The data (`icons/generic.json` at the repo root) is shared with `oc-model`, which draws the same
+// The data (`icons/generic.json` at the repo root) is shared with `misty-canvas-model`, which draws the same
 // paths in exports. An icon on a board is one registry kind, `icon:node` on the `rect` base
 // (ADR-045): `props.icon` names the icon, `props.labelPos` puts the label below (default), to the
 // right or hides it. The four side ports are the legacy anchors. Older clients and exporters
@@ -18,7 +18,7 @@ import { LUCIDE_PREFIX, lucideLabel, readPaths } from "./lucide";
 
 export const ICON_KIND = "icon:node";
 /** Drag data type of an icon tile (the icon id); dropped with `KIND_MIME` = `icon:node`. */
-export const ICON_MIME = "application/x-opencanvas-icon";
+export const ICON_MIME = "application/x-misty-canvas-icon";
 /** Default box of a new icon shape (the tile; the label sits outside it). */
 export const ICON_SIZE = 52;
 
@@ -36,7 +36,7 @@ export interface GenericIcon {
   keywords: string[];
   /** SVG path data in a 24 × 24 box, stroked 2, round caps and joins. */
   paths: string[];
-  source: "lucide" | "opencanvas";
+  source: "lucide" | "misty";
 }
 
 export type LabelPos = "below" | "right" | "hidden";
@@ -172,7 +172,7 @@ export function iconLabelLayout(s: Partial<Shape>): { lines: string[]; x: number
 
 /* ---------------------------------------------------------------- icons added to the document */
 
-/** Limits of the `icons` root (enforced by the server, `oc_model::doc_icons`). */
+/** Limits of the `icons` root (enforced by the server, `misty_canvas_model::doc_icons`). */
 export const MAX_DOC_ICONS = 200;
 export const MAX_DOC_ICON_BYTES = 1024 * 1024;
 

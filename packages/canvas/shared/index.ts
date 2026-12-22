@@ -2,8 +2,8 @@
 // Copyright 2026 CasualOffice
 
 // Shared contracts between the editor shell and the block packages.
-// Keep this file small and stable: @opencanvas/editor, @opencanvas/database
-// and @opencanvas/board all import from it.
+// Keep this file small and stable: @misty/canvas/editor, @misty/canvas/database
+// and @misty/canvas/board all import from it.
 
 export type Role = "view" | "comment" | "edit";
 export type Tone = "gray" | "blue" | "green" | "amber" | "red" | "purple" | "pink";
@@ -11,7 +11,7 @@ export type Tone = "gray" | "blue" | "green" | "amber" | "red" | "purple" | "pin
 export * from "./people";
 
 /** A person as this viewer sees them (docs/21 "The user object"). */
-export interface OcUser {
+export interface CanvasUser {
   id: string;
   name: string;
   /** CSS colour, assigned by the server from the session grant. */
@@ -39,14 +39,14 @@ export interface SheetRange {
 /** What every embedded block view (database, board) receives from the editor. */
 export interface BlockEnv {
   role: Role;
-  me: OcUser;
+  me: CanvasUser;
   /** The canvas's members: who can be assigned/mentioned (docs/21 revision 2). */
-  users: OcUser[];
+  users: CanvasUser[];
   /**
    * Optional: any person id as shown (the member's current name, else the document's snapshot
    * with "No longer has access"), for ids that aren't in `users`.
    */
-  person?: (id: string) => OcUser | null;
+  person?: (id: string) => CanvasUser | null;
   /** True below 45em wide (720 px at the default font size; side panel, phone). ADR-050. */
   compact: boolean;
   /** Show a short toast in the editor chrome. */
@@ -161,7 +161,7 @@ export interface IconApi {
   remove(id: string): Promise<void>;
 }
 
-/** The server's diagram export report (`oc_model::diagram_export`). */
+/** The server's diagram export report (`misty_canvas_model::diagram_export`). */
 export interface DiagramExportReport {
   format: "drawio" | "mermaid";
   counts: { shapes: number; connectors: number; containers: number; needLook: number };

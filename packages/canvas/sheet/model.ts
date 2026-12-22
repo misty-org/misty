@@ -18,7 +18,7 @@
 //     styles: Y.Map<styleKey, string>          JSON of a cell style, shared by key
 //   }
 //
-// A formula's references are stored as row and column ids (crates/oc-sheet refs); the engine
+// A formula's references are stored as row and column ids (crates/misty-canvas-sheet refs); the engine
 // turns them into A1. Inserting rows is one insert into `rows`: no formula is rewritten, so two
 // people inserting rows and typing formulas at the same time converge on the same cells. Values
 // are computed on each client and never stored.

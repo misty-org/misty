@@ -102,7 +102,7 @@ export type BoardPreset = "blank" | "flow" | "brainstorm" | "mindmap" | "journey
 export const BOARD_PRESETS: BoardPreset[] = ["blank", "flow", "brainstorm", "mindmap", "journey", "moodboard", "flowchart"];
 
 /** Transaction origin for local board mutations without a per-view undo origin. */
-export const BOARD_ORIGIN = { source: "@opencanvas/board" };
+export const BOARD_ORIGIN = { source: "@misty/canvas/board" };
 
 export const nid = (p: string) => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 8);
 
@@ -230,7 +230,7 @@ interface Created {
   vals: Record<string, unknown>;
 }
 /** Transaction origin of the repair writes (not a user edit: no undo entry). */
-export const PROPS_MERGE_ORIGIN = { source: "@opencanvas/board", propsMerge: true };
+export const PROPS_MERGE_ORIGIN = { source: "@misty/canvas/board", propsMerge: true };
 const created = new WeakMap<Y.Map<unknown>, Created>();
 const watching = new WeakMap<Y.Doc, Set<Created>>();
 

@@ -1080,615 +1080,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "casual-calc-eval"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "casual-calc-io 0.0.0",
- "casual-calc-layout 0.0.0",
- "casual-calc-model 0.0.0",
-]
-
-[[package]]
-name = "casual-calc-eval"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-io 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-layout 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
-]
-
-[[package]]
-name = "casual-calc-export"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "casual-calc-model 0.0.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-calc-export"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-calc-formula"
-version = "0.0.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "casual-calc-formula"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "casual-calc-import"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "casual-calc-model 0.0.0",
- "casual-calc-ooxml 0.0.0",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-calc-import"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-ooxml 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-calc-io"
-version = "0.0.0"
-dependencies = [
- "casual-calc-layout 0.0.0",
- "casual-calc-model 0.0.0",
-]
-
-[[package]]
-name = "casual-calc-io"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-layout 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
-]
-
-[[package]]
-name = "casual-calc-layout"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "casual-calc-model 0.0.0",
- "casual-calc-text 0.0.0",
- "serde",
-]
-
-[[package]]
-name = "casual-calc-layout"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-text 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "serde",
-]
-
-[[package]]
-name = "casual-calc-model"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-calc-model"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-calc-ods"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "casual-calc-import 0.0.0",
- "casual-calc-model 0.0.0",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-calc-ods"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-import 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-calc-ooxml"
-version = "0.0.0"
-dependencies = [
- "casual-calc-package 0.0.0",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-calc-ooxml"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-package 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-calc-package"
-version = "0.0.0"
-dependencies = [
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-calc-package"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-calc-render"
-version = "0.0.0"
-dependencies = [
- "casual-calc-layout 0.0.0",
- "casual-calc-text 0.0.0",
- "harfrust 0.13.3",
- "image",
- "skrifa 0.46.2",
- "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "casual-calc-render"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-layout 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-text 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "skrifa 0.46.2",
- "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "casual-calc-sdk"
-version = "0.0.0"
-dependencies = [
- "casual-calc-eval 0.0.0",
- "casual-calc-export 0.0.0",
- "casual-calc-formula 0.0.0",
- "casual-calc-import 0.0.0",
- "casual-calc-io 0.0.0",
- "casual-calc-layout 0.0.0",
- "casual-calc-model 0.0.0",
- "casual-calc-ods 0.0.0",
- "casual-calc-ooxml 0.0.0",
- "casual-calc-render 0.0.0",
- "casual-calc-transaction 0.0.0",
-]
-
-[[package]]
-name = "casual-calc-sdk"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-eval 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-export 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-import 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-io 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-layout 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-ods 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-ooxml 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-render 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-transaction 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
-]
-
-[[package]]
-name = "casual-calc-text"
-version = "0.0.0"
-dependencies = [
- "brotli-decompressor 5.0.3",
- "skrifa 0.46.2",
-]
-
-[[package]]
-name = "casual-calc-text"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "brotli-decompressor 5.0.3",
- "skrifa 0.46.2",
-]
-
-[[package]]
-name = "casual-calc-transaction"
-version = "0.0.0"
-dependencies = [
- "casual-calc-formula 0.0.0",
- "casual-calc-model 0.0.0",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-calc-transaction"
-version = "0.0.0"
-source = "git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53#88a25229c47a498e42060d9b01fcc7f45bd08b53"
-dependencies = [
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-ai"
-version = "0.0.1"
-dependencies = [
- "casual-doc-command",
- "casual-doc-diff",
- "casual-doc-edit",
- "casual-doc-io",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-review",
- "casual-doc-transaction",
- "opendoc-viewer",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-command"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-model",
- "casual-doc-selection",
- "schemars 1.2.3",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-diff"
-version = "0.0.1"
-dependencies = [
- "casual-doc-layout",
- "casual-doc-model",
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-edit"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "serde",
-]
-
-[[package]]
-name = "casual-doc-export"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-model",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-doc-import"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "casual-doc-ooxml",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-doc-io"
-version = "0.0.1"
-dependencies = [
- "casual-doc-export",
- "casual-doc-import",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-odf",
- "casual-doc-ooxml",
- "casual-doc-pdf",
- "casual-doc-pdf-wire",
- "casual-doc-rtf",
- "pulldown-cmark",
-]
-
-[[package]]
-name = "casual-doc-layout"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "fontique",
- "parley",
- "serde",
- "skrifa 0.43.2",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-model"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-odf"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "casual-doc-package",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-doc-ooxml"
-version = "0.0.1"
-dependencies = [
- "casual-doc-package",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-doc-package"
-version = "0.0.1"
-dependencies = [
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-doc-pdf"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-layout",
- "casual-doc-model",
- "flate2",
- "image",
- "skrifa 0.43.2",
-]
-
-[[package]]
-name = "casual-doc-pdf-wire"
-version = "0.0.1"
-
-[[package]]
-name = "casual-doc-render"
-version = "0.0.1"
-dependencies = [
- "casual-doc-layout",
- "casual-doc-model",
- "image",
- "resvg 0.45.1",
- "skrifa 0.43.2",
- "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "casual-doc-review"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-layout",
- "casual-doc-model",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-doc-rtf"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
-]
-
-[[package]]
-name = "casual-doc-selection"
-version = "0.0.1"
-dependencies = [
- "casual-doc-model",
- "casual-doc-transaction",
-]
-
-[[package]]
-name = "casual-doc-transaction"
-version = "0.0.1"
-dependencies = [
- "casual-doc-edit",
- "casual-doc-model",
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "casual-doc-wasm"
-version = "0.0.1"
-dependencies = [
- "casual-doc-ai",
- "casual-doc-command",
- "casual-doc-diff",
- "casual-doc-edit",
- "casual-doc-export",
- "casual-doc-import",
- "casual-doc-io",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-render",
- "casual-doc-review",
- "casual-doc-selection",
- "casual-doc-transaction",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "unicode-segmentation",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "casual-slide-export"
-version = "0.0.0"
-dependencies = [
- "casual-slide-import",
- "casual-slide-model",
- "casual-slide-ooxml",
- "casual-slide-package",
-]
-
-[[package]]
-name = "casual-slide-geometry"
-version = "0.0.0"
-
-[[package]]
-name = "casual-slide-import"
-version = "0.0.0"
-dependencies = [
- "casual-slide-geometry",
- "casual-slide-model",
- "casual-slide-ooxml",
-]
-
-[[package]]
-name = "casual-slide-model"
-version = "0.0.0"
-
-[[package]]
-name = "casual-slide-ooxml"
-version = "0.0.0"
-dependencies = [
- "casual-slide-package",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "casual-slide-package"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "casual-slide-render"
-version = "0.0.0"
-dependencies = [
- "casual-slide-geometry",
- "casual-slide-import",
- "casual-slide-model",
- "casual-slide-ooxml",
- "casual-slide-style",
- "casual-slide-text",
- "flate2",
- "image",
- "skrifa 0.46.2",
- "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "casual-slide-style"
-version = "0.0.0"
-dependencies = [
- "casual-slide-model",
-]
-
-[[package]]
-name = "casual-slide-text"
-version = "0.0.0"
-dependencies = [
- "brotli-decompressor 5.0.3",
- "casual-slide-model",
- "casual-slide-style",
- "harfrust 0.13.3",
- "skrifa 0.46.2",
- "unicode-linebreak",
-]
-
-[[package]]
-name = "casual-slide-transaction"
-version = "0.0.0"
-dependencies = [
- "casual-slide-model",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "casual-slide-wasm"
-version = "0.0.0"
-dependencies = [
- "casual-slide-export",
- "casual-slide-geometry",
- "casual-slide-import",
- "casual-slide-model",
- "casual-slide-ooxml",
- "casual-slide-render",
- "casual-slide-style",
- "casual-slide-text",
- "casual-slide-transaction",
- "serde_json",
- "tiny-skia 0.11.4",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "cbc"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5946,18 +5337,6 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "block2",
- "casual-calc-eval 0.0.0",
- "casual-calc-formula 0.0.0",
- "casual-calc-layout 0.0.0",
- "casual-calc-model 0.0.0",
- "casual-calc-sdk 0.0.0",
- "casual-calc-transaction 0.0.0",
- "casual-doc-command",
- "casual-doc-wasm",
- "casual-slide-model",
- "casual-slide-render",
- "casual-slide-transaction",
- "casual-slide-wasm",
  "chrono",
  "cocoa",
  "core-foundation 0.10.1",
@@ -5982,7 +5361,21 @@ dependencies = [
  "jni 0.21.1",
  "libc",
  "mac-notification-sys",
+ "misty-canvas-model",
  "misty-cef",
+ "misty-docs",
+ "misty-docs-command",
+ "misty-docs-wasm",
+ "misty-sheets-eval",
+ "misty-sheets-formula",
+ "misty-sheets-layout",
+ "misty-sheets-model",
+ "misty-sheets-sdk",
+ "misty-sheets-transaction",
+ "misty-slides-model",
+ "misty-slides-render",
+ "misty-slides-transaction",
+ "misty-slides-wasm",
  "misty_page_runtime",
  "ndk-context",
  "notify 6.1.1",
@@ -6007,8 +5400,6 @@ dependencies = [
  "objc2-ui-kit",
  "objc2-user-notifications",
  "objc2-web-kit",
- "oc-model",
- "opendoc",
  "p256",
  "parking_lot",
  "percent-encoding",
@@ -6063,6 +5454,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "misty-canvas-formula"
+version = "0.4.4"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "misty-canvas-model"
+version = "0.4.4"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "fontdb",
+ "misty-canvas-formula",
+ "misty-canvas-sheet",
+ "percent-encoding",
+ "regex",
+ "resvg 0.50.0",
+ "roxmltree 0.21.2",
+ "semver",
+ "serde",
+ "serde_json",
+ "skrifa 0.49.0",
+ "thiserror 2.0.21",
+ "tracing",
+ "unicode-script",
+ "yrs",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-canvas-sheet"
+version = "0.4.4"
+dependencies = [
+ "misty-sheets-eval",
+ "misty-sheets-formula",
+ "misty-sheets-model",
+ "misty-sheets-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "misty-cef"
 version = "0.1.0"
 dependencies = [
@@ -6085,6 +5518,497 @@ dependencies = [
  "url",
  "uuid",
  "zip 4.6.1",
+]
+
+[[package]]
+name = "misty-docs"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-command",
+ "misty-docs-diff",
+ "misty-docs-edit",
+ "misty-docs-io",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-review",
+ "misty-docs-viewer",
+ "serde",
+ "serde_json",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-docs-ai"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-command",
+ "misty-docs-diff",
+ "misty-docs-edit",
+ "misty-docs-io",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-review",
+ "misty-docs-transaction",
+ "misty-docs-viewer",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-docs-command"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-edit",
+ "misty-docs-model",
+ "misty-docs-selection",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-docs-diff"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-layout",
+ "misty-docs-model",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-edit"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+ "serde",
+]
+
+[[package]]
+name = "misty-docs-export"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-import",
+ "misty-docs-model",
+ "quick-xml 0.41.0",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-docs-import"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "quick-xml 0.41.0",
+]
+
+[[package]]
+name = "misty-docs-io"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-export",
+ "misty-docs-import",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-odf",
+ "misty-docs-ooxml",
+ "misty-docs-pdf",
+ "misty-docs-pdf-wire",
+ "misty-docs-rtf",
+ "pulldown-cmark",
+]
+
+[[package]]
+name = "misty-docs-layout"
+version = "0.0.1"
+dependencies = [
+ "fontique",
+ "misty-docs-model",
+ "parley",
+ "serde",
+ "skrifa 0.43.2",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-model"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-odf"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+ "misty-docs-package",
+ "quick-xml 0.41.0",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-docs-ooxml"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-package",
+ "quick-xml 0.41.0",
+]
+
+[[package]]
+name = "misty-docs-package"
+version = "0.0.1"
+dependencies = [
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-docs-pdf"
+version = "0.0.1"
+dependencies = [
+ "flate2",
+ "image",
+ "misty-docs-edit",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "skrifa 0.43.2",
+]
+
+[[package]]
+name = "misty-docs-pdf-wire"
+version = "0.0.1"
+
+[[package]]
+name = "misty-docs-render"
+version = "0.0.1"
+dependencies = [
+ "image",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "resvg 0.45.1",
+ "skrifa 0.43.2",
+ "tiny-skia 0.11.4",
+]
+
+[[package]]
+name = "misty-docs-review"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-edit",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-docs-rtf"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+]
+
+[[package]]
+name = "misty-docs-selection"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-model",
+ "misty-docs-transaction",
+]
+
+[[package]]
+name = "misty-docs-transaction"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-edit",
+ "misty-docs-model",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "misty-docs-viewer"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-import",
+ "misty-docs-io",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-pdf",
+ "misty-docs-render",
+]
+
+[[package]]
+name = "misty-docs-wasm"
+version = "0.0.1"
+dependencies = [
+ "misty-docs-ai",
+ "misty-docs-command",
+ "misty-docs-diff",
+ "misty-docs-edit",
+ "misty-docs-export",
+ "misty-docs-import",
+ "misty-docs-io",
+ "misty-docs-layout",
+ "misty-docs-model",
+ "misty-docs-ooxml",
+ "misty-docs-render",
+ "misty-docs-review",
+ "misty-docs-selection",
+ "misty-docs-transaction",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "unicode-segmentation",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "misty-sheets-eval"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "misty-sheets-io",
+ "misty-sheets-layout",
+ "misty-sheets-model",
+]
+
+[[package]]
+name = "misty-sheets-export"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "misty-sheets-model",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-sheets-formula"
+version = "0.0.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "misty-sheets-import"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "misty-sheets-model",
+ "misty-sheets-ooxml",
+ "quick-xml 0.41.0",
+]
+
+[[package]]
+name = "misty-sheets-io"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-layout",
+ "misty-sheets-model",
+]
+
+[[package]]
+name = "misty-sheets-layout"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "misty-sheets-model",
+ "misty-sheets-text",
+ "serde",
+]
+
+[[package]]
+name = "misty-sheets-model"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-sheets-ods"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "misty-sheets-import",
+ "misty-sheets-model",
+ "quick-xml 0.41.0",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-sheets-ooxml"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-package",
+ "quick-xml 0.41.0",
+]
+
+[[package]]
+name = "misty-sheets-package"
+version = "0.0.0"
+dependencies = [
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-sheets-render"
+version = "0.0.0"
+dependencies = [
+ "harfrust 0.13.3",
+ "image",
+ "misty-sheets-layout",
+ "misty-sheets-text",
+ "skrifa 0.46.2",
+ "tiny-skia 0.11.4",
+]
+
+[[package]]
+name = "misty-sheets-sdk"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-eval",
+ "misty-sheets-export",
+ "misty-sheets-formula",
+ "misty-sheets-import",
+ "misty-sheets-io",
+ "misty-sheets-layout",
+ "misty-sheets-model",
+ "misty-sheets-ods",
+ "misty-sheets-ooxml",
+ "misty-sheets-render",
+ "misty-sheets-transaction",
+]
+
+[[package]]
+name = "misty-sheets-text"
+version = "0.0.0"
+dependencies = [
+ "brotli-decompressor 5.0.3",
+ "skrifa 0.46.2",
+]
+
+[[package]]
+name = "misty-sheets-transaction"
+version = "0.0.0"
+dependencies = [
+ "misty-sheets-formula",
+ "misty-sheets-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-slides-export"
+version = "0.0.0"
+dependencies = [
+ "misty-slides-import",
+ "misty-slides-model",
+ "misty-slides-ooxml",
+ "misty-slides-package",
+]
+
+[[package]]
+name = "misty-slides-geometry"
+version = "0.0.0"
+
+[[package]]
+name = "misty-slides-import"
+version = "0.0.0"
+dependencies = [
+ "misty-slides-geometry",
+ "misty-slides-model",
+ "misty-slides-ooxml",
+]
+
+[[package]]
+name = "misty-slides-model"
+version = "0.0.0"
+
+[[package]]
+name = "misty-slides-ooxml"
+version = "0.0.0"
+dependencies = [
+ "misty-slides-package",
+ "quick-xml 0.41.0",
+]
+
+[[package]]
+name = "misty-slides-package"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "zip 9.0.5",
+]
+
+[[package]]
+name = "misty-slides-render"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "image",
+ "misty-slides-geometry",
+ "misty-slides-import",
+ "misty-slides-model",
+ "misty-slides-ooxml",
+ "misty-slides-style",
+ "misty-slides-text",
+ "skrifa 0.46.2",
+ "tiny-skia 0.11.4",
+]
+
+[[package]]
+name = "misty-slides-style"
+version = "0.0.0"
+dependencies = [
+ "misty-slides-model",
+]
+
+[[package]]
+name = "misty-slides-text"
+version = "0.0.0"
+dependencies = [
+ "brotli-decompressor 5.0.3",
+ "harfrust 0.13.3",
+ "misty-slides-model",
+ "misty-slides-style",
+ "skrifa 0.46.2",
+ "unicode-linebreak",
+]
+
+[[package]]
+name = "misty-slides-transaction"
+version = "0.0.0"
+dependencies = [
+ "misty-slides-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "misty-slides-wasm"
+version = "0.0.0"
+dependencies = [
+ "misty-slides-export",
+ "misty-slides-geometry",
+ "misty-slides-import",
+ "misty-slides-model",
+ "misty-slides-ooxml",
+ "misty-slides-render",
+ "misty-slides-style",
+ "misty-slides-text",
+ "misty-slides-transaction",
+ "serde_json",
+ "tiny-skia 0.11.4",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -6857,48 +6781,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oc-formula"
-version = "0.4.4"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "oc-model"
-version = "0.4.4"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "fontdb",
- "oc-formula",
- "oc-sheet",
- "percent-encoding",
- "regex",
- "resvg 0.50.0",
- "roxmltree 0.21.2",
- "semver",
- "serde",
- "serde_json",
- "skrifa 0.49.0",
- "thiserror 2.0.21",
- "tracing",
- "unicode-script",
- "yrs",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "oc-sheet"
-version = "0.4.4"
-dependencies = [
- "casual-calc-eval 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-formula 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-model 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "casual-calc-sdk 0.0.0 (git+https://github.com/CasualOffice/opencalc?rev=88a25229c47a498e42060d9b01fcc7f45bd08b53)",
- "serde_json",
-]
-
-[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6948,36 +6830,6 @@ dependencies = [
  "is-wsl",
  "libc",
  "pathdiff",
-]
-
-[[package]]
-name = "opendoc"
-version = "0.0.1"
-dependencies = [
- "casual-doc-command",
- "casual-doc-diff",
- "casual-doc-edit",
- "casual-doc-io",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-review",
- "opendoc-viewer",
- "serde",
- "serde_json",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "opendoc-viewer"
-version = "0.0.1"
-dependencies = [
- "casual-doc-import",
- "casual-doc-io",
- "casual-doc-layout",
- "casual-doc-model",
- "casual-doc-ooxml",
- "casual-doc-pdf",
- "casual-doc-render",
 ]
 
 [[package]]

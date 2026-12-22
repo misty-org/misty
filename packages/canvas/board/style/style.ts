@@ -126,11 +126,12 @@ export function applyStyle(doc: Y.Doc, boardId: string, list: Shape[], k: StyleK
 /* ------------------------------------------------- the last style picked */
 
 /** The last style each person picked (decision 4): kept on this device, never in the board. */
-export const LAST_KEY = "oc.board.style";
+export const LAST_KEY = "misty.canvas.board.style";
+const FORMER_LAST_KEY = "oc.board.style";
 export type LastStyle = Partial<{ stroke: string; fill: string; sticky: string; sw: number; dash: string; op: number; font: string }>;
 export function readLast(): LastStyle {
   try {
-    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}") as unknown;
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? localStorage.getItem(FORMER_LAST_KEY) ?? "{}") as unknown;
     return v && typeof v === "object" ? (v as LastStyle) : {};
   } catch {
     return {};

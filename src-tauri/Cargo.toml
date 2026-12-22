@@ -82,21 +82,21 @@ misty-cef = { path = "crates/cef" }
 files = { path = "crates/files" }
 thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
-oc-model = { path = "../packages/canvas/crates/oc-model", features = ["yrs"] }
+misty-canvas-model = { path = "../packages/canvas/crates/misty-canvas-model", features = ["yrs"] }
 yrs = { version = "0.28", features = ["sync"] }
-opendoc = { path = "../packages/docs/crates/opendoc" }
-casual-doc-wasm = { path = "../packages/docs/crates/casual-doc-wasm", default-features = false }
-casual-doc-command = { path = "../packages/docs/crates/casual-doc-command" }
-casual-calc-sdk = { path = "../packages/sheets/crates/casual-calc-sdk" }
-casual-calc-model = { path = "../packages/sheets/crates/casual-calc-model" }
-casual-calc-transaction = { path = "../packages/sheets/crates/casual-calc-transaction" }
-casual-calc-formula = { path = "../packages/sheets/crates/casual-calc-formula" }
-casual-calc-eval = { path = "../packages/sheets/crates/casual-calc-eval" }
-casual-calc-layout = { path = "../packages/sheets/crates/casual-calc-layout" }
-casual-slide-wasm = { path = "../packages/slides/crates/casual-slide-wasm" }
-casual-slide-model = { path = "../packages/slides/crates/casual-slide-model" }
-casual-slide-render = { path = "../packages/slides/crates/casual-slide-render" }
-casual-slide-transaction = { path = "../packages/slides/crates/casual-slide-transaction" }
+misty-docs = { path = "../packages/docs/crates/misty-docs" }
+misty-docs-wasm = { path = "../packages/docs/crates/misty-docs-wasm", default-features = false }
+misty-docs-command = { path = "../packages/docs/crates/misty-docs-command" }
+misty-sheets-sdk = { path = "../packages/sheets/crates/misty-sheets-sdk" }
+misty-sheets-model = { path = "../packages/sheets/crates/misty-sheets-model" }
+misty-sheets-transaction = { path = "../packages/sheets/crates/misty-sheets-transaction" }
+misty-sheets-formula = { path = "../packages/sheets/crates/misty-sheets-formula" }
+misty-sheets-eval = { path = "../packages/sheets/crates/misty-sheets-eval" }
+misty-sheets-layout = { path = "../packages/sheets/crates/misty-sheets-layout" }
+misty-slides-wasm = { path = "../packages/slides/crates/misty-slides-wasm" }
+misty-slides-model = { path = "../packages/slides/crates/misty-slides-model" }
+misty-slides-render = { path = "../packages/slides/crates/misty-slides-render" }
+misty-slides-transaction = { path = "../packages/slides/crates/misty-slides-transaction" }
 libc = "0.2"
 rand = "0.10"
 sha2 = "0.10"
@@ -280,67 +280,67 @@ opt-level = 2
 [profile.dev.package.zstd-sys]
 opt-level = 3
 
-[profile.dev.package.casual-doc-model]
+[profile.dev.package.misty-docs-model]
 opt-level = 3
-[profile.dev.package.casual-doc-layout]
+[profile.dev.package.misty-docs-layout]
 opt-level = 3
-[profile.dev.package.casual-doc-render]
+[profile.dev.package.misty-docs-render]
 opt-level = 3
-[profile.dev.package.casual-doc-edit]
+[profile.dev.package.misty-docs-edit]
 opt-level = 3
-[profile.dev.package.casual-doc-wasm]
+[profile.dev.package.misty-docs-wasm]
 opt-level = 3
-[profile.dev.package.casual-doc-selection]
+[profile.dev.package.misty-docs-selection]
 opt-level = 3
-[profile.dev.package.casual-doc-transaction]
+[profile.dev.package.misty-docs-transaction]
 opt-level = 3
-[profile.dev.package.casual-doc-review]
+[profile.dev.package.misty-docs-review]
 opt-level = 3
-[profile.dev.package.casual-doc-command]
+[profile.dev.package.misty-docs-command]
 opt-level = 3
-[profile.dev.package.casual-doc-io]
+[profile.dev.package.misty-docs-io]
 opt-level = 3
-[profile.dev.package.casual-doc-import]
+[profile.dev.package.misty-docs-import]
 opt-level = 3
-[profile.dev.package.casual-doc-export]
+[profile.dev.package.misty-docs-export]
 opt-level = 3
-[profile.dev.package.casual-doc-ooxml]
+[profile.dev.package.misty-docs-ooxml]
 opt-level = 3
-[profile.dev.package.casual-doc-package]
+[profile.dev.package.misty-docs-package]
 opt-level = 3
-[profile.dev.package.casual-doc-diff]
+[profile.dev.package.misty-docs-diff]
 opt-level = 3
-[profile.dev.package.casual-doc-ai]
+[profile.dev.package.misty-docs-ai]
 opt-level = 3
-[profile.dev.package.opendoc]
+[profile.dev.package.misty-docs]
 opt-level = 3
-[profile.dev.package.casual-calc-model]
+[profile.dev.package.misty-sheets-model]
 opt-level = 3
-[profile.dev.package.casual-calc-formula]
+[profile.dev.package.misty-sheets-formula]
 opt-level = 3
-[profile.dev.package.casual-calc-package]
+[profile.dev.package.misty-sheets-package]
 opt-level = 3
-[profile.dev.package.casual-calc-ooxml]
+[profile.dev.package.misty-sheets-ooxml]
 opt-level = 3
-[profile.dev.package.casual-calc-import]
+[profile.dev.package.misty-sheets-import]
 opt-level = 3
-[profile.dev.package.casual-calc-export]
+[profile.dev.package.misty-sheets-export]
 opt-level = 3
-[profile.dev.package.casual-calc-ods]
+[profile.dev.package.misty-sheets-ods]
 opt-level = 3
-[profile.dev.package.casual-calc-io]
+[profile.dev.package.misty-sheets-io]
 opt-level = 3
-[profile.dev.package.casual-calc-transaction]
+[profile.dev.package.misty-sheets-transaction]
 opt-level = 3
-[profile.dev.package.casual-calc-eval]
+[profile.dev.package.misty-sheets-eval]
 opt-level = 3
-[profile.dev.package.casual-calc-text]
+[profile.dev.package.misty-sheets-text]
 opt-level = 3
-[profile.dev.package.casual-calc-layout]
+[profile.dev.package.misty-sheets-layout]
 opt-level = 3
-[profile.dev.package.casual-calc-render]
+[profile.dev.package.misty-sheets-render]
 opt-level = 3
-[profile.dev.package.casual-calc-sdk]
+[profile.dev.package.misty-sheets-sdk]
 opt-level = 3
 [profile.dev.package.parley]
 opt-level = 3

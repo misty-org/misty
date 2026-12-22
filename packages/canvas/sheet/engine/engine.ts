@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-// The Spreadsheet block's engine in the editor (ADR-080): crates/oc-sheet on opencalc, built to
+// The Spreadsheet block's engine in the editor (ADR-080): crates/misty-canvas-sheet on Misty Sheets, built to
 // WASM by scripts/build-sheet-wasm.sh and fetched only when a spreadsheet block comes within a
 // screen. JSON in, JSON out through linear memory, as the formula engine (ADR-078). One instance
 // serves every spreadsheet block; each open block keeps its workbook in it, by block id.
@@ -36,9 +36,9 @@ export interface SheetEngine {
 
 interface Exports {
   memory: WebAssembly.Memory;
-  oc_alloc(len: number): number;
-  oc_free(ptr: number, len: number): void;
-  oc_call(op: number, ptr: number, len: number): bigint;
+  misty_canvas_alloc(len: number): number;
+  misty_canvas_free(ptr: number, len: number): void;
+  misty_canvas_call(op: number, ptr: number, len: number): bigint;
 }
 
 export class EngineError extends Error {}
@@ -67,14 +67,14 @@ export async function instantiate(bytes: BufferSource): Promise<SheetEngine> {
   const dec = new TextDecoder();
   const call = (op: number, input: unknown): Record<string, unknown> => {
     const inb = enc.encode(JSON.stringify(input ?? null));
-    const p = x.oc_alloc(inb.length);
+    const p = x.misty_canvas_alloc(inb.length);
     new Uint8Array(x.memory.buffer, p, inb.length).set(inb);
-    const r = x.oc_call(op, p, inb.length);
-    x.oc_free(p, inb.length);
+    const r = x.misty_canvas_call(op, p, inb.length);
+    x.misty_canvas_free(p, inb.length);
     const optr = Number(r >> 32n);
     const olen = Number(r & 0xffffffffn);
     const out = JSON.parse(dec.decode(new Uint8Array(x.memory.buffer, optr, olen))) as Record<string, unknown>;
-    x.oc_free(optr, olen);
+    x.misty_canvas_free(optr, olen);
     if (typeof out.error === "string") throw new EngineError(out.error);
     return out;
   };
@@ -94,7 +94,7 @@ let loading: Promise<SheetEngine> | null = null;
 
 /** Where the WASM bytes come from; tests (no fetch of file URLs) set their own. */
 let source = (): Promise<ArrayBuffer> =>
-  fetch(new URL("./oc_sheet.wasm", import.meta.url)).then((r) => {
+  fetch(new URL("./misty_canvas_sheet.wasm", import.meta.url)).then((r) => {
     if (!r.ok) throw new Error(`sheet engine: HTTP ${r.status}`);
     return r.arrayBuffer();
   });

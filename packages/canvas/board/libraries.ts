@@ -28,7 +28,7 @@ import { CHARTS } from "./libraries/charts";
 export type { ConnectorPreset } from "./libraries/geo";
 
 /** Drag data type of a shapes-panel tile (the kind id). */
-export const KIND_MIME = "application/x-opencanvas-kind";
+export const KIND_MIME = "application/x-misty-canvas-kind";
 
 export interface Library {
   id: string;

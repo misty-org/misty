@@ -28,7 +28,7 @@ async function install(editor: Editor) {
   editor.registerPlugin(t.tableEditing({ allowTableNodeSelection: false }));
 }
 
-export const OcTable = Node.create({
+export const CanvasTable = Node.create({
   name: "table",
   content: "tableRow+",
   tableRole: "table",
@@ -56,7 +56,7 @@ export const OcTable = Node.create({
   },
 });
 
-export const TableNodes = [OcTable, TableRow, TableHeader, TableCell];
+export const TableNodes = [CanvasTable, TableRow, TableHeader, TableCell];
 
 /** A rows × cols table with a header row, as Tiptap JSON. */
 export function tableJSON(rows: number, cols: number): JSONContent {

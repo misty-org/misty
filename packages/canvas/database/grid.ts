@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 // Spreadsheet-style helpers for the table view: cell ranges, clipboard text, keyboard moves.
-import type { OcUser } from "../shared";
+import type { CanvasUser } from "../shared";
 import { cellToText } from "./model";
 import type { DbField, DbRow } from "./types";
 
@@ -63,7 +63,7 @@ function tsvCell(s: string): string {
 }
 
 /** The cells in `g` as tab-separated text (Excel / Sheets compatible). */
-export function rangeToTsv(g: CellRange, rows: DbRow[], fields: DbField[], users: OcUser[] = []): string {
+export function rangeToTsv(g: CellRange, rows: DbRow[], fields: DbField[], users: CanvasUser[] = []): string {
   const b = rangeBounds(g);
   const out: string[] = [];
   for (let r = b.r0; r <= b.r1; r++) {
@@ -80,7 +80,7 @@ export function rangeToTsv(g: CellRange, rows: DbRow[], fields: DbField[], users
 }
 
 /** The same cells as an HTML table, so rich editors and spreadsheets paste a real grid. */
-export function rangeToHtml(g: CellRange, rows: DbRow[], fields: DbField[], users: OcUser[] = []): string {
+export function rangeToHtml(g: CellRange, rows: DbRow[], fields: DbField[], users: CanvasUser[] = []): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const b = rangeBounds(g);
   let h = "<table>";

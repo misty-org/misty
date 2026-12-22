@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
-use casual_calc_formula::stored::Origin;
-use casual_calc_model::{
+use misty_sheets_formula::stored::Origin;
+use misty_sheets_model::{
     AutoFilter, CellComment, CellRange, CellRef, CellValue, CommentReply, DefinedName, Hyperlink,
     Id, Sheet, SheetId, SheetProtection, SheetVisibility,
 };
-use casual_calc_sdk::CalculationMode;
-use casual_calc_transaction::Operation;
+use misty_sheets_sdk::CalculationMode;
+use misty_sheets_transaction::Operation;
 use serde_json::{Value, json};
 
 use super::actions::{capture_meta, range_args, u32_arg, usize_arg};
@@ -391,7 +391,7 @@ pub(super) fn dispatch_workbook(
                 .map(str::trim)
                 .unwrap_or("");
             let stripped = raw_formula.strip_prefix('=').unwrap_or(raw_formula);
-            let expr = casual_calc_formula::parse(stripped).map_err(|e| e.to_string())?;
+            let expr = misty_sheets_formula::parse(stripped).map_err(|e| e.to_string())?;
             let mut list = st.session.workbook().defined_names.clone();
             list.retain(|dn| !(dn.name.eq_ignore_ascii_case(&name) && dn.sheet == scope_sheet));
             list.push(DefinedName {
@@ -429,13 +429,13 @@ pub(super) fn dispatch_workbook(
                 .find(|d| d.name.eq_ignore_ascii_case(query))
             {
                 let formula_txt =
-                    casual_calc_formula::print_at(&dn.formula, Origin { row: 0, col: 0 });
+                    misty_sheets_formula::print_at(&dn.formula, Origin { row: 0, col: 0 });
                 let default_sh = dn
                     .sheet
                     .and_then(|sid| wb.sheets.iter().position(|s| s.id == sid))
                     .unwrap_or(sidx);
                 let cells =
-                    casual_calc_layout::chart_data::ref_cells(wb, default_sh, &formula_txt);
+                    misty_sheets_layout::chart_data::ref_cells(wb, default_sh, &formula_txt);
                 if let (Some(&(sh, first)), Some(&(_, last))) = (cells.first(), cells.last()) {
                     return Ok(json!({
                         "found": true,
@@ -499,7 +499,7 @@ pub(super) fn dispatch_workbook(
             let mut meta = capture_meta(st, sidx)?;
             if let Some(prot) = &meta.protection {
                 if let Some(stored_hash) = prot.attrs.get("password") {
-                    let supplied = casual_calc_model::protection_hash::legacy_password_hash(password)
+                    let supplied = misty_sheets_model::protection_hash::legacy_password_hash(password)
                         .unwrap_or_default();
                     if !stored_hash.eq_ignore_ascii_case(&supplied) {
                         return Err("The password you supplied is not correct.".to_string());
@@ -531,7 +531,7 @@ pub(super) fn dispatch_workbook(
             let wb = st.session.workbook();
             let at = CellRef::new(row, col);
             let arrows: Vec<Value> = if deps {
-                casual_calc_eval::dependents_of(wb, sidx, at)
+                misty_sheets_eval::dependents_of(wb, sidx, at)
                     .into_iter()
                     .filter(|&(si, _, _)| si == sidx)
                     .map(|(_, r, c)| {
@@ -543,7 +543,7 @@ pub(super) fn dispatch_workbook(
                     })
                     .collect()
             } else {
-                casual_calc_eval::precedents_of(wb, sidx, at)
+                misty_sheets_eval::precedents_of(wb, sidx, at)
                     .into_iter()
                     .filter(|&(si, _, _, _, _)| si == sidx)
                     .map(|(_, r0, c0, r1, c1)| {
@@ -559,7 +559,7 @@ pub(super) fn dispatch_workbook(
             Ok(json!({ "arrows": arrows }))
         }
         "listFunctions" => {
-            let funcs: Vec<Value> = casual_calc_eval::FUNCTIONS
+            let funcs: Vec<Value> = misty_sheets_eval::FUNCTIONS
                 .iter()
                 .map(|(name, sig)| json!({ "name": name, "sig": sig }))
                 .collect();

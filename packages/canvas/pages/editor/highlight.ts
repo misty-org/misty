@@ -5,7 +5,7 @@
 //
 // lowlight + the highlight.js "common" grammars are ~40 KB gzip, so they are
 // not part of the initial JS. The `codeBlock` node (schema, attrs, node view)
-// is defined up front by `OcCodeBlock`; once this module loads, the
+// is defined up front by `CanvasCodeBlock`; once this module loads, the
 // decoration plugin from Tiptap's CodeBlockLowlight is registered on the live
 // editor, so the document is never re-created and collaborators see no flicker.
 import { getExtensionField, type Editor } from "@tiptap/core";
@@ -33,7 +33,7 @@ export function installHighlight(editor: Editor) {
     editor,
     type,
   });
-  // Keep only the lowlight plugin: the CodeBlock plugins are already installed by OcCodeBlock.
+  // Keep only the lowlight plugin: the CodeBlock plugins are already installed by CanvasCodeBlock.
   const plugins = (add?.() ?? []).filter((p) => (p as unknown as { key: string }).key.startsWith("lowlight$"));
   for (const p of plugins) editor.registerPlugin(p);
 }

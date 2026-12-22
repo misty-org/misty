@@ -367,14 +367,14 @@ export interface View {
 const slug = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "_");
 
 export function rootView(ctx: Ctx): View {
-  if (isFlat(ctx)) return { kind: "flat", bands: flatRows(ctx).map((r) => ({ kind: "row", items: [{ kind: "row", id: "oci-f-" + slug(r.key), row: r }] })) };
+  if (isFlat(ctx)) return { kind: "flat", bands: flatRows(ctx).map((r) => ({ kind: "row", items: [{ kind: "row", id: "misty-insert-f-" + slug(r.key), row: r }] })) };
   const quick = quickRows(ctx);
-  const bands: Band[] = [{ head: "Quick insert", label: "Quick insert", kind: "tiles", items: quick.map((r) => ({ kind: "quick", id: "oci-q-" + slug(r.key), row: r })) }];
+  const bands: Band[] = [{ head: "Quick insert", label: "Quick insert", kind: "tiles", items: quick.map((r) => ({ kind: "quick", id: "misty-insert-q-" + slug(r.key), row: r })) }];
   const recent = recentRows(ctx, quick);
-  if (recent.length) bands.push({ head: "Recent", headIcon: "history", label: "Recent", kind: "chips", items: recent.map((r) => ({ kind: "recent", id: "oci-r-" + slug(r.key), row: r })) });
+  if (recent.length) bands.push({ head: "Recent", headIcon: "history", label: "Recent", kind: "chips", items: recent.map((r) => ({ kind: "recent", id: "misty-insert-r-" + slug(r.key), row: r })) });
   const ch = chips(ctx);
-  if (ch.length) bands.push({ head: "Start from a goal", headIcon: "lightbulb", label: "Start from a goal", kind: "chips", items: ch.map((t, i) => ({ kind: "chip", id: "oci-c-" + i, text: t })) });
-  cats(ctx).forEach((c, i) => bands.push({ head: i === 0 ? "Explore" : undefined, label: "Explore", kind: "row", items: [{ kind: "cat", id: "oci-k-" + c.id, cat: c, count: catCount(c.id, ctx) }] }));
+  if (ch.length) bands.push({ head: "Start from a goal", headIcon: "lightbulb", label: "Start from a goal", kind: "chips", items: ch.map((t, i) => ({ kind: "chip", id: "misty-insert-c-" + i, text: t })) });
+  cats(ctx).forEach((c, i) => bands.push({ head: i === 0 ? "Explore" : undefined, label: "Explore", kind: "row", items: [{ kind: "cat", id: "misty-insert-k-" + c.id, cat: c, count: catCount(c.id, ctx) }] }));
   return { kind: "root", bands };
 }
 
@@ -382,25 +382,25 @@ export function searchView(query: string, ctx: Ctx): View {
   const res = search(query, ctx);
   const bands: Band[] = [];
   for (const g of res.groups)
-    g.rows.forEach((r, i) => bands.push({ head: i === 0 ? g.head : undefined, headIcon: i === 0 ? g.icon : undefined, label: g.head, kind: "row", items: [{ kind: "row", id: "oci-s-" + slug(r.key) + "-" + bands.length, row: r }] }));
+    g.rows.forEach((r, i) => bands.push({ head: i === 0 ? g.head : undefined, headIcon: i === 0 ? g.icon : undefined, label: g.head, kind: "row", items: [{ kind: "row", id: "misty-insert-s-" + slug(r.key) + "-" + bands.length, row: r }] }));
   if (!res.groups.length) {
-    if (res.didYouMean) bands.push({ head: "Did you mean", label: "Did you mean", kind: "row", items: [{ kind: "row", id: "oci-dym", row: res.didYouMean }] });
+    if (res.didYouMean) bands.push({ head: "Did you mean", label: "Did you mean", kind: "row", items: [{ kind: "row", id: "misty-insert-dym", row: res.didYouMean }] });
     const ch = isFlat(ctx) ? [] : chips(ctx);
-    if (ch.length) bands.push({ head: "Start from a goal", headIcon: "lightbulb", label: "Start from a goal", kind: "chips", items: ch.map((t, i) => ({ kind: "chip", id: "oci-c-" + i, text: t })) });
+    if (ch.length) bands.push({ head: "Start from a goal", headIcon: "lightbulb", label: "Start from a goal", kind: "chips", items: ch.map((t, i) => ({ kind: "chip", id: "misty-insert-c-" + i, text: t })) });
   }
   return { kind: "search", bands, results: res };
 }
 
 export function catView(id: CatId, ctx: Ctx): View {
   const cat = CATS.find((c) => c.id === id)!;
-  const bands: Band[] = catBlocks(id, ctx).map((b) => ({ label: cat.title, kind: "row" as const, items: [{ kind: "row" as const, id: "oci-x-" + slug(b.key), row: rowOf(b, ctx) }] }));
+  const bands: Band[] = catBlocks(id, ctx).map((b) => ({ label: cat.title, kind: "row" as const, items: [{ kind: "row" as const, id: "misty-insert-x-" + slug(b.key), row: rowOf(b, ctx) }] }));
   return { kind: "cat", bands, cat, title: cat.title };
 }
 
 /** A block's variants: cards two to a row (desktop step, phone step), or a list (phone, seg). */
 export function stepView(b: Block, ctx: Ctx, compact = false): View {
   const vs = variantsOf(b, ctx);
-  const card = (v: Variant): Item => ({ kind: "card", id: "oci-v-" + slug(b.key) + "-" + v.id, row: { key: b.key + ":" + v.id, block: b, variant: v, fixed: true } });
+  const card = (v: Variant): Item => ({ kind: "card", id: "misty-insert-v-" + slug(b.key) + "-" + v.id, row: { key: b.key + ":" + v.id, block: b, variant: v, fixed: true } });
   const bands: Band[] = [];
   if (b.mode === "step") for (let i = 0; i < vs.length; i += 2) bands.push({ kind: "cards", label: b.title, items: vs.slice(i, i + 2).map(card) });
   else if (compact) for (const v of vs) bands.push({ kind: "row", label: b.title, items: [card(v)] });

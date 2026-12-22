@@ -1,0 +1,17 @@
+[package]
+name = "misty-docs-selection"
+description = "Internal logical selection engine for Misty Docs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+misty-docs-model.workspace = true
+misty-docs-transaction.workspace = true
+
+[lints]
+workspace = true

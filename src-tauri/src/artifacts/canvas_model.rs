@@ -18,7 +18,7 @@ pub(crate) fn canvas_export_docx(
 ) -> Result<Vec<u8>, String> {
     person_window(&webview)?;
     let images = images.unwrap_or_default();
-    let (bytes, _notes) = oc_model::docx::to_docx(&doc_json, &images).map_err(|err| err.to_string())?;
+    let (bytes, _notes) = misty_canvas_model::docx::to_docx(&doc_json, &images).map_err(|err| err.to_string())?;
     Ok(bytes)
 }
 
@@ -29,7 +29,7 @@ pub(crate) fn canvas_export_ocanvas(
 ) -> Result<Vec<u8>, String> {
     person_window(&webview)?;
     let doc = super::canvas_server::doc::from_state(&state)?;
-    oc_model::ocanvas::write_ocanvas(&doc, &oc_model::ocanvas::CommitInfo::default())
+    misty_canvas_model::canvas_file::write_canvas_file(&doc, &misty_canvas_model::canvas_file::CommitInfo::default())
         .map_err(|err| err.to_string())
 }
 
@@ -39,5 +39,5 @@ pub(crate) fn canvas_export_markdown(
     doc_json: Value,
 ) -> Result<String, String> {
     person_window(&webview)?;
-    Ok(oc_model::export::to_markdown(&doc_json))
+    Ok(misty_canvas_model::export::to_markdown(&doc_json))
 }

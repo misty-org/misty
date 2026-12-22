@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use oc_model::links::{self, UrlPatterns};
+use misty_canvas_model::links::{self, UrlPatterns};
 use serde_json::{Value, json};
 
 const MOST_BYTES: usize = 64 * 1024 * 1024;
@@ -146,7 +146,7 @@ fn target_json(t: &links::Target) -> Value {
 
 fn index_of(state: &[u8]) -> Result<Value, String> {
     let doc = super::doc::from_state(state)?;
-    let value = oc_model::doc_to_json(&doc);
+    let value = misty_canvas_model::doc_to_json(&doc);
     drop(doc);
     let extracted = links::extract(&value, &UrlPatterns::default());
     let edges: Vec<Value> = extracted
@@ -170,7 +170,7 @@ fn index_of(state: &[u8]) -> Result<Value, String> {
             (id, json!({"parts": parts, "section": b.section}))
         })
         .collect();
-    let search = oc_model::search::search_json(&value, oc_model::search::Options::default());
+    let search = misty_canvas_model::search::search_json(&value, misty_canvas_model::search::Options::default());
     Ok(json!({
         "title": value["meta"]["title"].as_str().unwrap_or_default(),
         "aliases": links::aliases(&value),

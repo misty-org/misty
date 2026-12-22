@@ -1,0 +1,28 @@
+[package]
+name = "misty-docs-command"
+description = "The one capability registry: every document-mutating command declared once, with the one lowering the editor and every agent front door share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+# `docs/181` and ADR-075. A feature's lowering lives here, not inside a wasm
+# method, so the editor, `misty-docs-ai`, `misty-docs-mcp` and the bindings reach
+# it through one function, and a feature that is not classified for agents
+# does not compile.
+
+[dependencies]
+misty-docs-edit.workspace = true
+misty-docs-model.workspace = true
+misty-docs-selection.workspace = true
+# JSON Schema derived from the edit types, so every front door's schema is
+# generated, never hand-written (`docs/181` G4). MIT.
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

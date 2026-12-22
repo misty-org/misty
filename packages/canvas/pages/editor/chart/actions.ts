@@ -5,11 +5,11 @@
 // the editor's initial JS); the work lives in ./place, loaded when an entry is used.
 import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
-import type { BlockEnv, OcUser } from "../../../shared";
+import type { BlockEnv, CanvasUser } from "../../../shared";
 
 const place = () => import("./place");
 
-export function blockActions(editor: Editor, doc: Y.Doc, dbDoc: (id: string) => Y.Doc, users: () => OcUser[], fail: (m: string) => void): Pick<BlockEnv, "sheetActions" | "dbActions"> {
+export function blockActions(editor: Editor, doc: Y.Doc, dbDoc: (id: string) => Y.Doc, users: () => CanvasUser[], fail: (m: string) => void): Pick<BlockEnv, "sheetActions" | "dbActions"> {
   const run = (f: (m: typeof import("./place")) => unknown) => void place().then(f).catch(() => fail("That block couldn't load. Check your connection and try again."));
   return {
     sheetActions: {

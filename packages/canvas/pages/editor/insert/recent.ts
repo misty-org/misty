@@ -27,7 +27,8 @@ const HALF_AFTER_DAYS = 14;
 
 export const emptyRec = (): RecentRec => ({ recent: [], variant: {} });
 
-export const storageKey = (scope: string) => `oc.insert.v1:${scope}`;
+export const storageKey = (scope: string) => `misty.canvas.insert.v1:${scope}`;
+const formerStorageKey = (scope: string) => `oc.insert.v1:${scope}`;
 
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 
@@ -43,7 +44,7 @@ function valid(x: unknown): RecentRec {
 
 export function loadRecent(scope: string, store: Pick<Storage, "getItem"> | null = safeStorage()): RecentRec {
   try {
-    const raw = store?.getItem(storageKey(scope));
+    const raw = store?.getItem(storageKey(scope)) ?? store?.getItem(formerStorageKey(scope));
     return raw ? valid(JSON.parse(raw)) : emptyRec();
   } catch {
     return emptyRec();

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use casual_calc_model::{Cell, CellRef, CellValue, HAlign};
-use casual_calc_transaction::Operation;
+use misty_sheets_model::{Cell, CellRef, CellValue, HAlign};
+use misty_sheets_transaction::Operation;
 use serde_json::{Value, json};
 
 use super::actions::{range_args, u32_arg};
@@ -189,7 +189,7 @@ pub(super) fn dispatch_edit(
                 let target = CellRef::new(start_row + dr, start_col + dc);
                 let text = item.get("text").and_then(Value::as_str).unwrap_or("");
                 ops.push(st.session.input_edit(sidx, target, text));
-                let mut style = casual_calc_model::Style::default();
+                let mut style = misty_sheets_model::Style::default();
                 if item.get("bold").and_then(Value::as_bool) == Some(true) {
                     style.bold = true;
                 }

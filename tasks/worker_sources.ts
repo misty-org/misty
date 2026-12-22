@@ -187,10 +187,10 @@ function checkEmbeddedFonts(root: string, present: Set<string>) {
   const fonts = new Set<string>();
   const shared = ["Carlito", "Liberation"];
   for (const [workspace, crate, source, licenses] of [
-    ["canvas", "oc-model", "fonts.rs", ["Geist", "Noto"]],
-    ["docs", "casual-doc-layout", "fonts.rs", [...shared, "NotoEmoji", "NotoSansSymbols2"]],
-    ["sheets", "casual-calc-text", "faces.rs", shared],
-    ["slides", "casual-slide-text", "faces.rs", [...shared, "NotoArabic"]],
+    ["canvas", "misty-canvas-model", "fonts.rs", ["Geist", "Noto"]],
+    ["docs", "misty-docs-layout", "fonts.rs", [...shared, "NotoEmoji", "NotoSansSymbols2"]],
+    ["sheets", "misty-sheets-text", "faces.rs", shared],
+    ["slides", "misty-slides-text", "faces.rs", [...shared, "NotoArabic"]],
   ] as const) {
     const pkg = "packages/" + workspace;
     const base = pkg + "/crates/" + crate;

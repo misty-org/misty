@@ -1,0 +1,68 @@
+[package]
+name = "misty-docs-layout"
+description = "Layout, pagination, and display-list engine for Misty Docs (Phase 1C-1E)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+# Omits the Roboto asset bytes only when compiling for `wasm32`. Browser hosts
+# supply Roboto through the runtime font registry; native/headless builds retain
+# the complete deterministic bundle even under `--all-features`.
+external-web-fonts = []
+# The Viewer SDK's core font set (`docs/176` §10, Q2), and also only for
+# `wasm32`: Liberation Sans alone is embedded, and every other bundled family
+# (Roboto, Caladea, Carlito, Liberation Serif/Mono, Noto Emoji) is supplied by
+# the host through the font-registry seam. Native builds, `--all-features`
+# included, keep the complete bundle, so no native test or golden moves.
+viewer-core-fonts = []
+# Native OS font fallback. Turns on `fontique`'s system font source (through
+# `parley`) so a run whose code points are not covered by the bundled faces
+# (CJK, symbols, complex scripts) shapes with an installed OS font, which the
+# shaper interns into the shared `font_registry` for the renderer to rasterize.
+# OFF by default: the bundled path stays deterministic and the system source is
+# fully compiled out for `wasm32` and golden/deterministic runs.
+#
+# `fontconfig-dlopen` loads libfontconfig at runtime rather than linking it at
+# build time, so the crate builds on Linux/BSD hosts (incl. CI) without the
+# fontconfig -dev package installed; on macOS/Windows the OS APIs are used and
+# this is a no-op.
+system-fonts = ["parley/system", "fontique/system", "fontique/fontconfig-dlopen"]
+
+[dependencies]
+misty-docs-model.workspace = true
+# The complex-script feature selects ICU's dictionary-backed CJK/Thai/etc.
+# segmenters. Without it, ICU falls back to character breaking but also reports
+# one missing-model error per complex-script segmentation pass (2,150 warnings
+# for the SDS fidelity probe), flooding hosts during otherwise-successful layout.
+parley = { version = "0.11", default-features = false, features = ["std", "complex-scripts"] }
+# Re-exported by `parley` (same 0.11 crate); a direct dependency here so the
+# `system-fonts` feature can select fontique's `fontconfig-dlopen`, and so the
+# shaper/registry can name `fontique::{Blob, Script}` directly.
+fontique = { version = "0.11", default-features = false, features = ["std"] }
+# Parse-only OpenType reader (fontations) for glyph-coverage checks in the font
+# resolver. No system/`fontconfig` access — WASM-clean. Already in the tree via
+# `parley`/`fontique`, so no new version is introduced.
+skrifa = { version = "0.43", default-features = false }
+serde.workspace = true
+# Grapheme-cluster segmentation for coverage reporting: an emoji ZWJ sequence,
+# an emoji-presentation sequence and a regional-indicator pair are each ONE
+# user-perceived character, so a loss report that named only the first scalar
+# named the wrong thing. Already a workspace dependency (`misty-docs-model`
+# addresses text by grapheme cluster), pure Rust and WASM-clean.
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+# Integration tests read a resolved face's own `cmap` to prove a code point was
+# covered rather than name-matched (`tests/cjk_coverage.rs`). Integration tests
+# do not inherit `[dependencies]`, so the same already-present version is
+# declared here; no new crate enters the tree.
+skrifa = { version = "0.43", default-features = false }
+
+[lints]
+workspace = true

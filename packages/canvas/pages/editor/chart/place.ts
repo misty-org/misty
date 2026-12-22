@@ -5,7 +5,7 @@
 // (App's BlockEnv.sheetActions / dbActions import this module when a menu entry runs).
 import type { Editor, JSONContent } from "@tiptap/core";
 import type * as Y from "yjs";
-import type { OcUser, SheetRange } from "../../../shared";
+import type { CanvasUser, SheetRange } from "../../../shared";
 import type { LinkedDb } from "../../../sheet";
 import { loadDatabase, loadSheet } from "../blockdata";
 
@@ -43,7 +43,7 @@ export async function rangeToDatabase(editor: Editor, doc: Y.Doc, r: SheetRange,
 const NOT_LINKED = new Set(["formula", "rollup", "relation"]);
 
 /** A database as the spreadsheet link reads it (cells as text, as the table shows them). */
-export async function linkedSnapshot(dbDoc: Y.Doc, dbId: string, users: OcUser[]): Promise<(LinkedDb & { name: string }) | null> {
+export async function linkedSnapshot(dbDoc: Y.Doc, dbId: string, users: CanvasUser[]): Promise<(LinkedDb & { name: string }) | null> {
   const d = await loadDatabase();
   const m = d.getDbMap(dbDoc, dbId);
   if (!m) return null;
@@ -57,7 +57,7 @@ export async function linkedSnapshot(dbDoc: Y.Doc, dbId: string, users: OcUser[]
 }
 
 /** 8a: a live view of the database, or a copy of its values, placed after it. */
-export async function openAsSheet(editor: Editor, dbDoc: Y.Doc, doc: Y.Doc, dbId: string, mode: "view" | "convert", users: OcUser[]) {
+export async function openAsSheet(editor: Editor, dbDoc: Y.Doc, doc: Y.Doc, dbId: string, mode: "view" | "convert", users: CanvasUser[]) {
   const [s, snap] = await Promise.all([loadSheet(), linkedSnapshot(dbDoc, dbId, users)]);
   if (!snap) return;
   const name = snap.name || "Database";
