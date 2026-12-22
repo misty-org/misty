@@ -34,9 +34,8 @@ function themeVariable(name: string): string | undefined {
   }
 }
 
-export function terminalTheme(on: "card" | "panel" | "terminal" = "card"): ITheme {
-  const result = defaultTheme(on === "terminal" ? "panel" : on);
-  if (on === "terminal") result.background = themeVariable("--misty-theme-bg") ?? result.background;
+export function terminalTheme(on: "card" | "panel" = "card"): ITheme {
+  const result = defaultTheme(on);
   const computed = getComputedStyle(document.documentElement);
   for (const [slot, token] of Object.entries(terminalColorTokens)) {
     const value = xtermColor(computed.getPropertyValue(token));

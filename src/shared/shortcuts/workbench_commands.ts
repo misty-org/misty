@@ -238,7 +238,7 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     "Cmd+Option+Shift+E",
   ),
   // Keep T3 refresh on Mod+R and its all-tab Ctrl+Page* alternates
-  // on Windows/Linux. Herdr and the local PTY retain their input.
+  // on Windows/Linux. Misty and the local PTY retain their input.
   desktop(
     "rename_tab",
     "Rename active tab",

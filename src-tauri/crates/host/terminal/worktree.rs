@@ -706,10 +706,10 @@ prunable stale
         assert_eq!(
             home_dir_from_env(true, |key| match key {
                 "HOME" => Some("~".into()),
-                "USERPROFILE" => Some(r"C:\Users\herdr".into()),
+                "USERPROFILE" => Some(r"C:\Users\misty".into()),
                 _ => None,
             }),
-            Ok(PathBuf::from(r"C:\Users\herdr"))
+            Ok(PathBuf::from(r"C:\Users\misty"))
         );
     }
 
@@ -718,10 +718,10 @@ prunable stale
         assert_eq!(
             home_dir_from_env(true, |key| match key {
                 "HOMEDRIVE" => Some("C:".into()),
-                "HOMEPATH" => Some(r"\Users\herdr".into()),
+                "HOMEPATH" => Some(r"\Users\misty".into()),
                 _ => None,
             }),
-            Ok(PathBuf::from(r"C:\Users\herdr"))
+            Ok(PathBuf::from(r"C:\Users\misty"))
         );
     }
 
@@ -738,7 +738,7 @@ prunable stale
         assert_eq!(
             home_dir_from_env(true, |key| match key {
                 "HOMEDRIVE" => Some("C:".into()),
-                "HOMEPATH" => Some("Users\\herdr".into()),
+                "HOMEPATH" => Some("Users\\misty".into()),
                 _ => None,
             }),
             Err(())
@@ -749,11 +749,11 @@ prunable stale
     #[test]
     fn non_windows_tilde_expansion_keeps_windows_separator_literal() {
         assert_eq!(
-            expand_tilde_path_from_env(r"~\.herdr\worktrees", false, |key| match key {
+            expand_tilde_path_from_env(r"~\.misty\worktrees", false, |key| match key {
                 "HOME" => Some("/home/me".into()),
                 _ => None,
             }),
-            PathBuf::from(r"~\.herdr\worktrees")
+            PathBuf::from(r"~\.misty\worktrees")
         );
     }
 
@@ -763,7 +763,7 @@ prunable stale
         fn env(key: &str) -> Option<OsString> {
             match key {
                 "HOME" => Some("~".into()),
-                "USERPROFILE" => Some(r"C:\Users\herdr".into()),
+                "USERPROFILE" => Some(r"C:\Users\misty".into()),
                 _ => None,
             }
         }
@@ -771,15 +771,15 @@ prunable stale
         let default_path = expand_tilde_path_from_env("~/.misty/worktrees", true, env);
         assert_eq!(
             default_path,
-            PathBuf::from(r"C:\Users\herdr\.herdr\worktrees")
+            PathBuf::from(r"C:\Users\misty\.misty\worktrees")
         );
         assert_eq!(
             default_path.display().to_string(),
-            r"C:\Users\herdr\.herdr\worktrees"
+            r"C:\Users\misty\.misty\worktrees"
         );
         assert_eq!(
-            expand_tilde_path_from_env(r"~\.herdr\worktrees", true, env),
-            PathBuf::from(r"C:\Users\herdr\.herdr\worktrees")
+            expand_tilde_path_from_env(r"~\.misty\worktrees", true, env),
+            PathBuf::from(r"C:\Users\misty\.misty\worktrees")
         );
     }
 
@@ -788,10 +788,10 @@ prunable stale
         assert_eq!(
             default_checkout_path(
                 Path::new("/home/me/.misty/worktrees"),
-                "herdr",
+                "misty",
                 "worktree/brave-river",
             ),
-            PathBuf::from("/home/me/.misty/worktrees/herdr/worktree-brave-river")
+            PathBuf::from("/home/me/.misty/worktrees/misty/worktree-brave-river")
         );
     }
 
@@ -825,7 +825,7 @@ prunable stale
     fn worktree_remove_command_preserves_branch_by_not_deleting_it() {
         let command = build_worktree_remove_command(
             Path::new("/repo/misty"),
-            Path::new("/w/herdr/issue-137"),
+            Path::new("/w/misty/issue-137"),
             false,
             false,
         );
@@ -837,7 +837,7 @@ prunable stale
                 "/repo/misty",
                 "worktree",
                 "remove",
-                "/w/herdr/issue-137"
+                "/w/misty/issue-137"
             ]
         );
     }
@@ -846,7 +846,7 @@ prunable stale
     fn forced_worktree_remove_command_uses_git_force_flag() {
         let command = build_worktree_remove_command(
             Path::new("/repo/misty"),
-            Path::new("/w/herdr/issue-137"),
+            Path::new("/w/misty/issue-137"),
             true,
             false,
         );
@@ -858,7 +858,7 @@ prunable stale
                 "worktree",
                 "remove",
                 "--force",
-                "/w/herdr/issue-137"
+                "/w/misty/issue-137"
             ]
         );
     }
@@ -866,13 +866,13 @@ prunable stale
     #[test]
     fn dirty_remove_error_detection_matches_git_force_hint() {
         assert!(is_dirty_worktree_remove_error(
-            "fatal: '/w/herdr' contains modified or untracked files, use --force to delete it"
+            "fatal: '/w/misty' contains modified or untracked files, use --force to delete it"
         ));
         assert!(!is_dirty_worktree_remove_error(
-            "fatal: '/w/herdr' is a missing but already registered worktree"
+            "fatal: '/w/misty' is a missing but already registered worktree"
         ));
         assert!(!is_dirty_worktree_remove_error(
-            "fatal: '/w/herdr' contains a locked worktree, use --force only if you know why"
+            "fatal: '/w/misty' contains a locked worktree, use --force only if you know why"
         ));
     }
 
@@ -946,7 +946,7 @@ prunable stale
     fn worktree_add_command_creates_new_branch_from_base() {
         let command = build_worktree_add_new_branch_command(
             Path::new("/repo/misty"),
-            Path::new("/w/herdr/worktree-brave-river"),
+            Path::new("/w/misty/worktree-brave-river"),
             "worktree/brave-river",
             "HEAD",
             false,
@@ -961,7 +961,7 @@ prunable stale
                 "add",
                 "-b",
                 "worktree/brave-river",
-                "/w/herdr/worktree-brave-river",
+                "/w/misty/worktree-brave-river",
                 "HEAD"
             ]
         );
@@ -971,7 +971,7 @@ prunable stale
     fn worktree_add_command_checks_out_existing_branch() {
         let command = build_worktree_add_existing_branch_command(
             Path::new("/repo/misty"),
-            Path::new("/w/herdr/worktree-brave-river"),
+            Path::new("/w/misty/worktree-brave-river"),
             "worktree/brave-river",
             false,
         );
@@ -983,7 +983,7 @@ prunable stale
                 "/repo/misty",
                 "worktree",
                 "add",
-                "/w/herdr/worktree-brave-river",
+                "/w/misty/worktree-brave-river",
                 "worktree/brave-river"
             ]
         );

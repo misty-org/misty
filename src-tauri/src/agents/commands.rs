@@ -144,20 +144,16 @@ pub(crate) use crate::agents::run_control::windows::{
     __cmd__agent_window_account, __tauri_command_name_agent_window_account, agent_window_account,
 };
 pub(crate) use crate::agents::shared_folders::commands::{
-    __cmd__agents_adopt_folder_changes, __cmd__agents_allow_folder_changes,
     __cmd__agents_forget_folder, __cmd__agents_share_folder, __cmd__agents_stop_folder_changes,
-    __tauri_command_name_agents_adopt_folder_changes,
-    __tauri_command_name_agents_allow_folder_changes, __tauri_command_name_agents_forget_folder,
+    __tauri_command_name_agents_forget_folder,
     __tauri_command_name_agents_share_folder, __tauri_command_name_agents_stop_folder_changes,
-    agents_adopt_folder_changes, agents_allow_folder_changes, agents_forget_folder,
-    agents_share_folder, agents_stop_folder_changes,
+    agents_forget_folder, agents_share_folder, agents_stop_folder_changes,
 };
 #[cfg(desktop)]
 pub(crate) use crate::agents::shell::commands::{
-    __cmd__agents_forget_workspace, __cmd__device_shell_cancel, __cmd__device_shell_job,
-    __tauri_command_name_agents_forget_workspace, __tauri_command_name_device_shell_cancel,
-    __tauri_command_name_device_shell_job, agents_forget_workspace, device_shell_cancel,
-    device_shell_job,
+    __cmd__device_shell_cancel, __cmd__device_shell_job,
+    __tauri_command_name_device_shell_cancel, __tauri_command_name_device_shell_job,
+    device_shell_cancel, device_shell_job,
 };
 pub(crate) use crate::agents::task_scopes::{
     __cmd__agent_workspace_acquire, __cmd__agent_workspace_bind_scope,

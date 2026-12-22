@@ -55,14 +55,10 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             #[cfg(desktop)]
             crate::agents::commands::device_shell_cancel,
             #[cfg(desktop)]
-            crate::agents::commands::agents_forget_workspace,
-            #[cfg(desktop)]
             crate::agents::commands::agents_share_folder,
             #[cfg(desktop)]
             crate::agents::commands::agents_forget_folder,
-            crate::agents::commands::agents_allow_folder_changes,
             crate::agents::commands::agents_stop_folder_changes,
-            crate::agents::commands::agents_adopt_folder_changes,
             #[cfg(desktop)]
             crate::devices::commands::jobs::device_read_shared_file,
             #[cfg(desktop)]
@@ -71,7 +67,6 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::account::commands::sign_out_misty,
             #[cfg(desktop)]
             crate::browser::commands::browser_webview_create,
-            crate::app::tray::tray_agents,
             crate::app::tray::tray_update,
             crate::app::badge::app_set_badge,
             crate::voice::share_audio::voice_share_audio_start,

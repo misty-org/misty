@@ -145,10 +145,10 @@ impl RemoteControl {
         let args = &request.args;
         let folder = exact_root(&folders, args)?;
         // Never accept an account, client id, profile or socket from the caller.
-        let (id, tui) = match &args["kind"] {
-            Value::Null => (random_id(&owner), None),
-            _ => return Err(denied()),
-        };
+        if !args["kind"].is_null() {
+            return Err(denied());
+        }
+        let id = random_id(&owner);
         let client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
         let info = self
             .terminals
@@ -165,7 +165,6 @@ impl RemoteControl {
                     cols: args["cols"].as_u64().unwrap_or(100).clamp(2, 500) as u16,
                     rows: args["rows"].as_u64().unwrap_or(30).clamp(2, 250) as u16,
                 },
-                tui,
             )
             .map_err(|_| {
                 (
@@ -191,7 +190,7 @@ mod tests {
             json!({"folder":"/work"}),
             json!({"folder":"/work/project/sub"}),
             json!({"folder":"/work/project/../project"}),
-            json!({"folder":"/work/project","id":"tui-elsewhere"}),
+            json!({"folder":"/work/project","id":"paired-elsewhere"}),
         ] {
             assert!(exact_root(&roots, &args).is_err());
         }
@@ -213,6 +212,5 @@ mod tests {
         request.from_device_id = "device".into();
         request.from_jkt = "new-key".into();
         assert_ne!(owner_prefix("a", &request), prefix);
-        assert!(!protocol::valid_tui_id(&random_id(&prefix)));
     }
 }

@@ -22,21 +22,11 @@ use crate::notify::Notices;
 #[path = "terminal_agent.rs"]
 mod workspace_agent;
 
-#[path = "terminal_cursor.rs"]
-mod terminal_cursor;
-use terminal_cursor::TuiCursor;
-
-#[path = "terminal_tui.rs"]
-mod tui;
+#[path = "terminal_scratch.rs"]
+mod scratch;
 
 pub(crate) const MOST_OPEN: usize = 32;
-// A sibling namespace of tui-UUID. It is excluded from shared inventories,
-// snapshots, shell APIs and desktop TUI attachment by the same prefix checks.
-pub(crate) const PAIRED_PREFIX: &str = "tui-paired-";
-
-pub(crate) fn paired_tui(_id: &str) -> bool {
-    false
-}
+pub(crate) use protocol::PAIRED_PREFIX;
 
 const RING_BYTES: usize = 1024 * 1024;
 const SCROLLBACK_LINES: usize = 10_000;
@@ -101,7 +91,6 @@ pub(crate) enum TerminalApiEvent {
 
 struct Screen {
     vt: Option<ghostty_vt::Terminal>,
-    tui_cursor: Option<TuiCursor>,
     ring: VecDeque<u8>,
     ring_start: u64,
     seq: u64,
@@ -130,9 +119,6 @@ impl Screen {
         Vec<Option<detect::ProgramStatus>>,
     ) {
         let start = self.seq;
-        if let Some(cursor) = self.tui_cursor.as_mut() {
-            cursor.observe(bytes);
-        }
         if let Some(vt) = self.vt.as_mut() {
             vt.write(bytes);
             for change in vt.take_pwd_changes() {
@@ -189,75 +175,25 @@ impl Screen {
         let Some(vt) = self.vt.as_ref() else {
             return self.newest_ring();
         };
-        draw(vt, self.tui_cursor.as_ref()).unwrap_or_else(|_| self.newest_ring())
-    }
-
-    // Restore negotiated keyboard
-    // state during a host handoff. The outer terminal client replaces a single
-    // entry (src/terminal_modes.rs). Its server owns the child pane stacks.
-    fn terminal_frame(&self, id: &str) -> Option<Vec<u8>> {
-        let local = protocol::valid_tui_id(id);
-        if !local && !paired_tui(id) {
-            return None;
-        }
-        let vt = self.vt.as_ref()?;
-        if vt.active_screen().ok()? != ghostty_vt::ActiveScreen::Alternate {
-            return None;
-        }
-        let mut frame = draw(vt, self.tui_cursor.as_ref()).ok()?;
-        if let Ok(flags @ 1..=31) = vt.kitty_keyboard_flags() {
-            // Paired viewers accept only normal and report-all modes.
-            if local || matches!(flags, 7 | 31) {
-                frame.extend_from_slice(format!("\x1b[>{flags}u").as_bytes());
-            }
-        }
-        Some(frame)
+        draw(vt).unwrap_or_else(|_| self.newest_ring())
     }
 
     #[cfg(unix)]
-    fn handoff_snapshot(&self, id: &str) -> Vec<u8> {
-        // An intact ring already contains the original mode changes.
-        if self.ring_start != 0 {
-            if let Some(frame) = self.terminal_frame(id) {
-                return frame;
-            }
-        }
-        self.snapshot()
+    fn restore_handoff(cols: u16, rows: u16, bytes: &[u8]) -> Option<ghostty_vt::Terminal> {
+        let mut vt =
+            ghostty_vt::Terminal::new(cols.max(2), rows.max(2), SCROLLBACK_LINES).ok()?;
+        vt.write(bytes);
+        Some(vt)
     }
 
-    #[cfg(unix)]
-    fn restore_handoff(
-        id: &str,
-        cols: u16,
-        rows: u16,
-        bytes: &[u8],
-    ) -> (Option<ghostty_vt::Terminal>, Option<TuiCursor>) {
-        let mut vt = ghostty_vt::Terminal::new(cols.max(2), rows.max(2), SCROLLBACK_LINES).ok();
-        if let Some(vt) = vt.as_mut() {
-            vt.write(bytes);
-        }
-        let mut tui_cursor = TuiCursor::new(id);
-        if let Some(cursor) = tui_cursor.as_mut() {
-            cursor.observe(bytes);
-        }
-        (vt, tui_cursor)
-    }
-
-    // Replaying a whole terminal session into xterm would also replay startup device
-    // queries. Once its full-screen client has drawn, send only the current frame
-    // and active input modes. The initial probe must still reach the first viewer.
+    // A paired viewer gets the drawn screen, never the raw output, so replaying the
+    // session can't make its terminal answer old device queries.
     fn attach_snapshot(&self, id: &str) -> Vec<u8> {
-        if let Some(frame) = self.terminal_frame(id) {
-            // Appearance queries belong only to a viewer, never to a host handoff.
-            #[cfg(unix)]
-            let frame = [frame, b"\x1b[?2031h\x1b[?996n".to_vec()].concat();
-            return frame;
-        }
-        if id.starts_with(PAIRED_PREFIX) && !paired_tui(id) {
+        if id.starts_with(PAIRED_PREFIX) {
             return self
                 .vt
                 .as_ref()
-                .and_then(|vt| draw(vt, None).ok())
+                .and_then(|vt| draw(vt).ok())
                 .unwrap_or_else(|| self.snapshot());
         }
         self.snapshot()
@@ -456,10 +392,7 @@ fn cursor_column(vt: &ghostty_vt::Terminal) -> Result<u16, ghostty_vt::Error> {
     Ok(cursor(vt)?.viewport.map_or(0, |place| place.x))
 }
 
-fn draw(
-    vt: &ghostty_vt::Terminal,
-    tui_cursor: Option<&TuiCursor>,
-) -> Result<Vec<u8>, ghostty_vt::Error> {
+fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
     let total = vt.total_rows()?;
     let cols = vt.cols()?;
     let alternate = vt.active_screen()? == ghostty_vt::ActiveScreen::Alternate;
@@ -494,9 +427,6 @@ fn draw(
     out.extend_from_slice(
         format!("\x1b[{};{}H", vt.cursor_y()? + 1, cursor_column(vt)? + 1).as_bytes(),
     );
-    if let Some(style) = tui_cursor {
-        style.append(&mut out);
-    }
     for mode in KEPT_MODES {
         if vt.mode_get(*mode).unwrap_or(false) {
             out.extend_from_slice(format!("\x1b[?{mode}h").as_bytes());
@@ -778,13 +708,12 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn pty_size(cols: u16, rows: u16, pixels: Option<protocol::TerminalPixels>) -> PtySize {
-    let pixels = pixels.filter(|p| p.valid_for(cols, rows));
+fn pty_size(cols: u16, rows: u16) -> PtySize {
     PtySize {
         cols: cols.max(2),
         rows: rows.max(2),
-        pixel_width: pixels.map_or(0, |p| p.width),
-        pixel_height: pixels.map_or(0, |p| p.height),
+        pixel_width: 0,
+        pixel_height: 0,
     }
 }
 
@@ -1132,7 +1061,7 @@ impl Terminals {
     pub(crate) fn list(&self) -> Vec<TerminalInfo> {
         lock(&self.open)
             .values()
-            // Only the owning desktop window has a scoped list of its TUI clients.
+            // Only the owning desktop window has a scoped list of its private terminals.
             .filter(|terminal| !protocol::private_terminal_id(&terminal.id))
             .map(|terminal| terminal.info(false))
             .collect()
@@ -1151,17 +1080,8 @@ impl Terminals {
         self: &Arc<Self>,
         client: u64,
         request: OpenRequest,
-        owner: Option<protocol::TuiOwner>,
     ) -> Result<TerminalInfo, HostError> {
         if !request.id.starts_with(PAIRED_PREFIX)
-            || owner.is_some() != paired_tui(&request.id)
-            || owner.as_ref().is_some_and(|owner| {
-                owner.account.is_empty()
-                    || owner.space.is_some()
-                    || owner.window_id != "paired"
-                    || !owner.profile.starts_with(PAIRED_PREFIX)
-                    || !request.id.starts_with(&owner.profile)
-            })
             || request.folder.as_os_str().is_empty()
             || request.window != "remote"
             || !request.lent.is_empty()
@@ -1170,7 +1090,7 @@ impl Terminals {
         {
             return Err(HostError::Denied("Invalid paired terminal request.".into()));
         }
-        self.open_pty(client, request, owner, None, None)
+        self.open_pty(client, request, None, None)
     }
 
     pub(crate) fn open(
@@ -1180,31 +1100,20 @@ impl Terminals {
     ) -> Result<TerminalInfo, HostError> {
         if protocol::private_terminal_id(&request.id) {
             return Err(HostError::Denied(
-                "Open this client in Terminal mode.".into(),
+                "Open this terminal from its workspace.".into(),
             ));
         }
-        self.open_pty(client, request, None, None, None)
+        self.open_pty(client, request, None, None)
     }
 
-    #[cfg(test)]
-    pub(crate) fn open_tui(
+    pub(crate) fn open_scratch(
         self: &Arc<Self>,
         client: u64,
         request: OpenRequest,
-        owner: protocol::TuiOwner,
+        owner: protocol::ScratchOwner,
     ) -> Result<TerminalInfo, HostError> {
-        self.open_tui_with_pixels(client, request, owner, None)
-    }
-
-    pub(crate) fn open_tui_with_pixels(
-        self: &Arc<Self>,
-        client: u64,
-        request: OpenRequest,
-        owner: protocol::TuiOwner,
-        pixels: Option<protocol::TerminalPixels>,
-    ) -> Result<TerminalInfo, HostError> {
-        let scratch = request.folder.as_os_str().is_empty();
-        if !(scratch && protocol::valid_scratch_shell_id(&request.id))
+        if !request.folder.as_os_str().is_empty()
+            || !protocol::valid_scratch_shell_id(&request.id)
             || !request.engine_folders.is_empty()
             || request.window.is_empty()
             || owner.account.is_empty()
@@ -1214,11 +1123,9 @@ impl Terminals {
         {
             return Err(HostError::Denied("Invalid local terminal scope.".into()));
         }
-        let mut opened = self.open_pty(client, request, Some(owner), None, pixels)?;
-        if scratch {
-            opened.folder.clear();
-            opened.cwd = None;
-        }
+        let mut opened = self.open_pty(client, request, Some(owner), None)?;
+        opened.folder.clear();
+        opened.cwd = None;
         Ok(opened)
     }
 
@@ -1230,9 +1137,8 @@ impl Terminals {
         self: &Arc<Self>,
         client: u64,
         request: OpenRequest,
-        tui: Option<protocol::TuiOwner>,
+        scratch_owner: Option<protocol::ScratchOwner>,
         agent_program: Option<(PathBuf, protocol::TerminalAgent)>,
-        pixels: Option<protocol::TerminalPixels>,
     ) -> Result<TerminalInfo, HostError> {
         if request.id.is_empty() || request.id.len() > 128 {
             return Err(HostError::Denied("that isn't a terminal".into()));
@@ -1259,8 +1165,8 @@ impl Terminals {
         }
         let scratch = request.folder.as_os_str().is_empty();
         let folder = if scratch {
-            tui::scratch(
-                tui.as_ref()
+            scratch::folder(
+                scratch_owner.as_ref()
                     .ok_or_else(|| HostError::Denied("Choose a terminal scope.".into()))?,
             )?
         } else {
@@ -1299,7 +1205,7 @@ impl Terminals {
             Vec::new()
         };
         let pair = native_pty_system()
-            .openpty(pty_size(request.cols, request.rows, pixels))
+            .openpty(pty_size(request.cols, request.rows))
             .map_err(|error| {
                 HostError::Failed(format!("A terminal could not be opened: {error}"))
             })?;
@@ -1318,7 +1224,6 @@ impl Terminals {
             env.retain(|(key, _)| key != "TMPDIR");
             env.push(("TMPDIR".into(), folder.to_string_lossy().into_owned()));
         }
-        let program: Option<PathBuf> = None;
         // A workspace's chat reads Claude Code's own saved session, found by this name.
         let session = request
             .id
@@ -1327,8 +1232,7 @@ impl Terminals {
             .to_owned();
         let named = ["--session-id", session.as_str()];
         let mut args = &[][..];
-        let program = program.or_else(|| {
-            agent_program.map(|(path, engine)| {
+        let program = agent_program.map(|(path, engine)| {
                 args = if engine == protocol::TerminalAgent::Claude {
                     &named
                 } else {
@@ -1353,11 +1257,7 @@ impl Terminals {
                     }
                 }
                 path
-            })
-        });
-        if paired_tui(&request.id) {
-            env.push(("MISTY_MANAGED_PAIRED".into(), "1".into()));
-        }
+            });
         let running = start(
             &pair,
             &start_cwd,
@@ -1397,7 +1297,6 @@ impl Terminals {
         }
         let mut initial_screen = Screen {
             vt,
-            tui_cursor: TuiCursor::new(&request.id),
             ring: VecDeque::new(),
             ring_start: 0,
             seq: 0,
@@ -1598,18 +1497,8 @@ impl Terminals {
     }
 
     pub(crate) fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), HostError> {
-        self.resize_with_pixels(id, cols, rows, None)
-    }
-
-    pub(crate) fn resize_with_pixels(
-        &self,
-        id: &str,
-        cols: u16,
-        rows: u16,
-        pixels: Option<protocol::TerminalPixels>,
-    ) -> Result<(), HostError> {
         let terminal = self.get(id)?;
-        let size = pty_size(cols, rows, pixels);
+        let size = pty_size(cols, rows);
         *lock(&terminal.size) = (size.cols, size.rows);
         if let Some(vt) = lock(&terminal.screen).vt.as_mut() {
             let _ = vt.resize(size.cols, size.rows, 1, 1);
@@ -1858,7 +1747,7 @@ impl Terminals {
                     pid: terminal.pid,
                     seq: screen.seq,
                     screen: base64::engine::general_purpose::STANDARD
-                        .encode(screen.handoff_snapshot(&terminal.id)),
+                        .encode(screen.snapshot()),
                     cwd: screen.cwd.clone(),
                     title: screen.title.clone(),
                     resume_command: screen.resume_command.clone(),
@@ -1882,7 +1771,7 @@ impl Terminals {
         let drawn = base64::engine::general_purpose::STANDARD
             .decode(record.screen.as_bytes())
             .unwrap_or_default();
-        let (vt, tui_cursor) = Screen::restore_handoff(&record.id, record.cols, record.rows, &drawn);
+        let vt = Screen::restore_handoff(record.cols, record.rows, &drawn);
         let (input, inputs) = mpsc::channel();
         let (detect, detects) = mpsc::channel();
         let initial_cwd = record.cwd.clone().unwrap_or_else(|| record.folder.clone());
@@ -1928,7 +1817,6 @@ impl Terminals {
             window: Mutex::new(record.window),
             screen: Mutex::new(Screen {
                 vt,
-                tui_cursor,
                 ring: VecDeque::new(),
                 ring_start: record.seq.max(1),
                 seq: record.seq,
@@ -2333,14 +2221,14 @@ fn start(
     program: Option<(&Path, &[&str])>,
     scope: LaunchScope,
 ) -> Result<Running, HostError> {
-    let tui = program.map(|(path, _)| path);
+    let launched = program.map(|(path, _)| path);
     let master = pair
         .master
         .as_raw_fd()
         .ok_or_else(|| HostError::Failed("A terminal could not be opened.".into()))?;
     let shell = shell_of(env);
     let terminal = ::files::sandbox::seatbelt::PersonTerminal {
-        shell: tui.unwrap_or(&shell),
+        shell: launched.unwrap_or(&shell),
         workspace: folder,
         writable,
         home,
@@ -2348,9 +2236,9 @@ fn start(
         master,
     };
     let mut command = if scope == LaunchScope::Scratch {
-        ::files::sandbox::seatbelt::scratch_terminal_command(&terminal, tui.is_none())
-    } else if tui.is_some() {
-        ::files::sandbox::seatbelt::person_tui_command(&terminal)
+        ::files::sandbox::seatbelt::scratch_terminal_command(&terminal)
+    } else if launched.is_some() {
+        ::files::sandbox::seatbelt::person_program_command(&terminal)
     } else {
         ::files::sandbox::seatbelt::person_terminal_command(&terminal)
     }
@@ -2374,11 +2262,11 @@ fn start(
     program: Option<(&Path, &[&str])>,
     scope: LaunchScope,
 ) -> Result<Running, HostError> {
-    let tui = program.map(|(path, _)| path);
+    let launched = program.map(|(path, _)| path);
     let mut command = portable_pty::CommandBuilder::new(
-        tui.map(Path::to_path_buf).unwrap_or_else(|| shell_of(env)),
+        launched.map(Path::to_path_buf).unwrap_or_else(|| shell_of(env)),
     );
-    if tui.is_some() || scope != LaunchScope::Desktop {
+    if launched.is_some() || scope != LaunchScope::Desktop {
         command.env_clear();
         #[cfg(windows)]
         for name in [
@@ -2397,7 +2285,7 @@ fn start(
         }
     }
     #[cfg(not(windows))]
-    if tui.is_none() {
+    if launched.is_none() {
         command.arg("-l");
         command.arg("-i");
     }
@@ -2439,37 +2327,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unmeasured_or_invalid_grids_keep_cell_only_pty_sizes() {
-        for pixels in [
-            None,
-            Some(protocol::TerminalPixels {
-                width: 640,
-                height: 0,
-            }),
-        ] {
-            let size = pty_size(80, 24, pixels);
-            assert_eq!((size.cols, size.rows), (80, 24));
-            assert_eq!((size.pixel_width, size.pixel_height), (0, 0));
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn terminal_pixels_reach_the_kernel_on_open_and_resize() {
-        let measured =
-            |width, height| pty_size(80, 24, Some(protocol::TerminalPixels { width, height }));
-        // Allocate only a disposable PTY. No command, host session or shell.
-        let pty = native_pty_system().openpty(measured(640, 384)).unwrap();
-        let size = pty.master.get_size().unwrap();
-        assert_eq!((size.cols, size.rows), (80, 24));
-        assert_eq!((size.pixel_width, size.pixel_height), (640, 384));
-        pty.master.resize(measured(720, 432)).unwrap();
-        let size = pty.master.get_size().unwrap();
-        assert_eq!((size.cols, size.rows), (80, 24));
-        assert_eq!((size.pixel_width, size.pixel_height), (720, 432));
-    }
-
-    #[test]
     fn a_paste_is_bracketed_only_when_the_program_asked() {
         assert_eq!(paste_payload("ls\n", false), b"ls\n");
         assert_eq!(
@@ -2508,7 +2365,6 @@ mod tests {
     fn the_ring_keeps_the_newest_megabyte_and_counts_every_byte() {
         let mut screen = Screen {
             vt: None,
-            tui_cursor: None,
             ring: VecDeque::new(),
             ring_start: 0,
             seq: 0,
@@ -2536,7 +2392,6 @@ mod tests {
     fn screen_with(vt: ghostty_vt::Terminal) -> Screen {
         Screen {
             vt: Some(vt),
-            tui_cursor: None,
             ring: VecDeque::new(),
             ring_start: 1,
             seq: 1,
@@ -2552,102 +2407,6 @@ mod tests {
             closed: false,
             code: None,
         }
-    }
-
-    #[test]
-    #[cfg(unix)]
-    fn terminal_handoff_preserves_keyboard_and_cursor_after_ring_rollover() {
-        for id in [
-            "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-term-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        ] {
-            let vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
-            let mut screen = screen_with(vt);
-            screen.tui_cursor = TuiCursor::new(id);
-            screen.ring_start = 0;
-            screen.seq = 0;
-            let setup = b"\x1b[?1049h\x1b[>7u\x1b[?u\x1b[4 q\x1b[<1u\x1b[>31u";
-            screen.push(setup);
-            assert_eq!(screen.handoff_snapshot(id), setup.as_slice());
-            // Fill the ring with ignored NULs, leaving every mode unchanged.
-            screen.push(&vec![0; RING_BYTES]);
-            assert!(screen.ring_start > 0);
-            let frame = screen.handoff_snapshot(id);
-            let text = String::from_utf8_lossy(&frame);
-            assert!(text.contains("\x1b[4 q") && text.contains("\x1b[>31u"));
-            assert!(!text.contains("\x1b[>7u") && !text.contains("\x1b[?u"));
-            assert!(!text.contains("\x1b[?996n"));
-            let (vt, tui_cursor) = Screen::restore_handoff(id, 40, 10, &frame);
-            let mut next = screen_with(vt.unwrap());
-            next.tui_cursor = tui_cursor;
-            assert_eq!(next.attach_snapshot(id), screen.attach_snapshot(id));
-            next.push(b"\x1b[<1u\x1b[>7u\x1b[0 q");
-            let replay = String::from_utf8(next.attach_snapshot(id)).unwrap();
-            assert!(replay.contains("\x1b[>7u"));
-            assert!(!replay.contains("\x1b[>31u") && !replay.contains("\x1b[4 q"));
-        }
-    }
-
-    #[test]
-    fn terminal_cursor_snapshot_restores_explicit_shape_before_visibility() {
-        for id in [
-            "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-term-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        ] {
-            let vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
-            let mut screen = screen_with(vt);
-            screen.tui_cursor = TuiCursor::new(id);
-            screen.push(b"\x1b[?1049h\x1b[2;3H\x1b[4");
-            assert!(!String::from_utf8_lossy(&screen.attach_snapshot(id)).contains(" q"));
-            screen.push(b" q\x1b[?25l");
-            let frame = String::from_utf8(screen.attach_snapshot(id)).unwrap();
-            assert!(frame.contains("\x1b[2;3H\x1b[4 q"), "{frame:?}");
-            assert!(frame.find("\x1b[4 q").unwrap() < frame.find("\x1b[?25l").unwrap());
-            screen.push(b"\x1b[0 q\x1b[?25h");
-            assert!(!String::from_utf8_lossy(&screen.attach_snapshot(id)).contains(" q"));
-        }
-    }
-
-    #[test]
-    fn local_terminal_snapshot_restores_only_active_keyboard_flags_without_querying() {
-        let local = "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-        let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
-        vt.write(b"\x1b[?1049h\x1b[>7u\x1b[?u\x1b[<1u\x1b[>31u");
-        let mut screen = screen_with(vt);
-        let replay = |s: &Screen, id: &str| String::from_utf8(s.attach_snapshot(id)).unwrap();
-        let frame = replay(&screen, local);
-        assert!(frame.contains("\x1b[>31u"), "{frame:?}");
-        assert!(!frame.contains("\x1b[>7u") && !frame.contains("\x1b[?u"));
-        assert!(!replay(&screen, "mode-terminal-abc").contains("\x1b[>31u"));
-        screen.vt.as_mut().unwrap().write(b"\x1b[<1u");
-        assert!(!replay(&screen, local).contains("\x1b[>31u"));
-    }
-
-    #[test]
-    fn paired_terminal_snapshot_restores_negotiated_keys_without_shell_or_query_replay() {
-        let owner = "a".repeat(32);
-        let client = "b".repeat(32);
-        let paired = format!("{PAIRED_PREFIX}{owner}-term-{client}");
-        let shell = format!("{PAIRED_PREFIX}{owner}-{client}");
-        let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
-        vt.write(b"\x1b[?1049h\x1b[>7u\x1b[?u");
-        let mut screen = screen_with(vt);
-        let replay = |s: &Screen, id: &str| String::from_utf8(s.attach_snapshot(id)).unwrap();
-        let frame = replay(&screen, &paired);
-        assert!(frame.contains("\x1b[>7u"), "{frame:?}");
-        assert!(!frame.contains("\x1b[?u"));
-        for id in [
-            &shell[..],
-            "tui-paired-owner-term-client",
-            &format!("{paired}0"),
-        ] {
-            assert!(!replay(&screen, id).contains("\x1b[>7u"));
-        }
-        screen.vt.as_mut().unwrap().write(b"\x1b[<1u\x1b[>31u");
-        let frame = replay(&screen, &paired);
-        assert!(frame.contains("\x1b[>31u") && !frame.contains("\x1b[>7u"));
-        screen.vt.as_mut().unwrap().write(b"\x1b[<1u\x1b[>11u");
-        assert!(!replay(&screen, &paired).contains("\x1b[>11u"));
     }
 
     #[test]

@@ -71,7 +71,6 @@ arboard = "3.6.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6.0.0"
 hex = "0.4"
-httpdate = "1"
 storage = { path = "crates/storage" }
 documents = { path = "crates/documents" }
 protocol = { path = "crates/protocol" }
@@ -86,7 +85,6 @@ misty-canvas-model = { path = "../packages/canvas/crates/misty-canvas-model", fe
 yrs = { version = "0.28", features = ["sync"] }
 misty-docs = { path = "../packages/docs/crates/misty-docs" }
 misty-docs-wasm = { path = "../packages/docs/crates/misty-docs-wasm", default-features = false }
-misty-docs-command = { path = "../packages/docs/crates/misty-docs-command" }
 misty-sheets-sdk = { path = "../packages/sheets/crates/misty-sheets-sdk" }
 misty-sheets-model = { path = "../packages/sheets/crates/misty-sheets-model" }
 misty-sheets-transaction = { path = "../packages/sheets/crates/misty-sheets-transaction" }
@@ -102,8 +100,6 @@ rand = "0.10"
 sha2 = "0.10"
 # Content hashes of the files agents read and write, with BLAKE3 (CC0-1.0 or Apache-2.0).
 blake3 = "1"
-# Content-defined chunking of a thread's working folder for its sync (MIT).
-fastcdc = "5"
 tempfile = "3"
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
@@ -125,7 +121,6 @@ zeroize = "1"
 image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
 ed25519-dalek = "2"
 futures-util = { version = "0.3", features = ["sink"] }
-zstd = { version = "0.13", default-features = false }
 # desktop-cc-gui's engine layer (src/engines) and engine settings (src/engine_config):
 # the CLIs' TOML and YAML configs, a lock for live registries and caches, process trees and
 # figures for the performance panel, and program lookup. All MIT or Apache-2.0.
@@ -170,12 +165,8 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAc
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSUUID", "NSString", "NSURL", "NSURLResponse", "NSHTTPCookie", "NSDate", "NSSet", "NSJSONSerialization", "NSNotification", "NSNull", "NSFileHandle", "NSFileManager", "NSPathUtilities", "NSRegularExpression", "NSLocale", "NSCharacterSet", "NSRange", "NSValue", "NSOrderedSet", "NSTask", "NSURLRequest", "NSThread", "NSRunLoop", "NSGeometry", "NSEnumerator", "NSTimer", "NSOperation", "block2", "NSObjCRuntime"] }
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["WKSecurityOrigin", "WKSnapshotConfiguration", "WKFindConfiguration", "WKFindResult", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "objc2-app-kit", "WKWebView", "WKWebViewConfiguration", "WKUserContentController", "WKUserScript", "WKNavigationResponse", "WKNavigationDelegate", "WKHTTPCookieStore", "WKWebsiteDataStore", "block2", "WKNavigationAction", "WKNavigation", "WKWebsiteDataRecord", "WKDownload", "WKUIDelegate", "WKWindowFeatures", "WKError"] }
 # Agent pointer, mist, desktop control and capture (src/agents/*/macos).
-objc2-screen-capture-kit = "0.3.2"
 objc2-quartz-core = "0.3.2"
 objc2-core-graphics = "0.3.2"
-objc2-core-image = "0.3.2"
-objc2-core-media = "0.3.2"
-objc2-core-video = "0.3.2"
 objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "std"] }
 objc2-application-services = "0.3.2"
 
@@ -191,7 +182,6 @@ dunce = "1"
 # Confined helpers and agent commands (AppContainer and Job objects).
 webview2-com = "0.39"
 windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-windows-collections = "0.3"
 windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
@@ -276,9 +266,6 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.serde_json]
 opt-level = 2
-
-[profile.dev.package.zstd-sys]
-opt-level = 3
 
 [profile.dev.package.misty-docs-model]
 opt-level = 3
@@ -385,12 +372,6 @@ strip = "symbols"
 [profile.release.build-override]
 strip = false
 
-[profile.release.package.zstd]
-opt-level = 3
-[profile.release.package.zstd-safe]
-opt-level = 3
-[profile.release.package.zstd-sys]
-opt-level = 3
 [profile.release.package.image]
 opt-level = 3
 [profile.release.package.png]
@@ -437,7 +418,6 @@ opt-level = 3
 [dev-dependencies]
 ctor = "0.8"
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
-flate2 = "1"
 # The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
 tauri = { version = "2", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }

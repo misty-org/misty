@@ -7,7 +7,7 @@ use std::sync::{Mutex, OnceLock};
 use misty_docs_wasm::{EditResult, WasmDocument};
 
 
-use misty_docs::{Document as DocsSdk, Format as SdkFormat, SaveMode};
+use misty_docs::{Document, Format, SaveMode};
 use serde_json::{json, Value};
 
 #[derive(Default, Clone)]
@@ -105,9 +105,9 @@ pub(super) fn parse_hex_rgb(hex: &str) -> Result<(u8, u8, u8), String> {
 }
 
 fn create_blank_docx_bytes() -> Result<Vec<u8>, String> {
-    let doc = DocsSdk::create().map_err(|e| e.to_string())?;
+    let doc = Document::create().map_err(|e| e.to_string())?;
     let (bytes, _) = doc
-        .save(SdkFormat::Docx, SaveMode::Semantic)
+        .save(Format::Docx, SaveMode::Semantic)
         .map_err(|e| e.to_string())?;
     Ok(bytes)
 }

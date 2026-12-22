@@ -328,7 +328,7 @@ pub fn launch_server_daemon_command(command: &mut std::process::Command) -> std:
 }
 
 /// Starts the daemon through launchd, so quitting the terminal app that
-/// started it does not take the server down (herdr#4920). Over SSH, or when
+/// started it does not take the server down. Over SSH, or when
 /// launchd cannot carry the command exactly, it spawns a detached child.
 /// Returns the child's pid, or 0 when launchd started it.
 #[cfg(target_os = "macos")]

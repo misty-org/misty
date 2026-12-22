@@ -4,7 +4,6 @@ use tauri::{AppHandle, Wry};
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(super) enum Glyph {
     Symbol(&'static str),
-    Named(&'static str),
 }
 
 #[cfg(target_os = "macos")]
@@ -70,7 +69,6 @@ mod macos {
                     &NSString::from_str(name),
                     None,
                 ),
-                Glyph::Named(name) => NSImage::imageNamed(&NSString::from_str(name)),
             };
             if let Some(image) = image {
                 item.setImage(Some(&image));

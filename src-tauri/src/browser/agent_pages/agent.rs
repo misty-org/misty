@@ -3,19 +3,6 @@ use crate::browser::*;
 mod operations;
 use operations::{type_browser, visual_browser};
 
-#[tauri::command]
-pub async fn browser_agent_execute(
-    caller: Webview,
-    app: AppHandle,
-    state: State<'_, BrowserSessionState>,
-    request: BrowserAgentExecuteRequest,
-) -> Result<Value, String> {
-    if !crate::browser::app_windows::is_person_window(caller.label()) {
-        return Err("Only a profile's window can run agents.".to_owned());
-    }
-    execute_agent_request(app, state, request).await
-}
-
 pub(crate) async fn execute_agent_request(
     app: AppHandle,
     state: State<'_, BrowserSessionState>,
@@ -69,18 +56,6 @@ pub(crate) async fn execute_agent_request(
         if target["authentication"] == "required" {
             return Err("browser_authentication_required: complete sign-in in the original browser before continuing".into());
         }
-    }
-    if request
-        .input
-        .get("__mistyTaskId")
-        .and_then(Value::as_str)
-        .is_some_and(|id| !id.is_empty())
-    {
-        let _ = app.emit_to(
-            browser_owner_label(&app, &id),
-            "misty://agent-target",
-            json!({"id":id}),
-        );
     }
     if crate::browser::agent_pages::page_agent::handles(&request.operation) {
         return crate::browser::agent_pages::page_agent::execute(&app, &state, &id, &request).await;

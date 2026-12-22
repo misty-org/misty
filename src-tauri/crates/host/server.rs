@@ -52,51 +52,6 @@ pub(crate) fn admits(class: PeerClass, remote_control: bool) -> bool {
     class != PeerClass::Bridge || (remote_control && cfg!(unix))
 }
 
-#[derive(Default)]
-struct Greeting {
-    kind: Option<ClientKind>,
-    terminal_catalog: bool,
-}
-
-impl Greeting {
-    fn welcome(&mut self, peer: PeerClass, kind: ClientKind, app_version: &str) -> String {
-        let (version, catalog) = if kind == ClientKind::App && peer == PeerClass::App {
-            protocol::desktop_welcome(VERSION, app_version)
-        } else {
-            (VERSION.to_owned(), false)
-        };
-        self.kind = Some(kind);
-        self.terminal_catalog = catalog;
-        version
-    }
-}
-
-#[test]
-fn terminal_catalog_is_only_echoed_to_an_opted_in_desktop_peer() {
-    let mut greeting = Greeting::default();
-    let previous = protocol::with_desktop_capabilities("1.2.3", true, true);
-    let offered =
-        protocol::with_desktop_capabilities(&protocol::with_terminal_catalog("1.2.3"), true, true);
-    assert_eq!(
-        greeting.welcome(PeerClass::App, ClientKind::App, &offered),
-        protocol::with_desktop_capabilities(&protocol::with_terminal_catalog(VERSION), true, true)
-    );
-    assert!(greeting.terminal_catalog);
-    assert_eq!(
-        greeting.welcome(PeerClass::App, ClientKind::App, &previous),
-        protocol::with_desktop_capabilities(VERSION, true, true)
-    );
-    assert!(!greeting.terminal_catalog);
-    for (peer, kind) in [
-        (PeerClass::Tool, ClientKind::App),
-        (PeerClass::Bridge, ClientKind::App),
-        (PeerClass::App, ClientKind::Bridge),
-    ] {
-        assert_eq!(greeting.welcome(peer, kind, &offered), VERSION);
-        assert!(!greeting.terminal_catalog);
-    }
-}
-
 #[derive(Debug, Serialize)]
 struct HostFile<'a> {
     pid: u32,
@@ -457,7 +412,7 @@ impl Host {
             "a client attached"
         );
         let mut reader = stream;
-        let mut hello = Greeting::default();
+        let mut hello: Option<ClientKind> = None;
         loop {
             let request: Request = match read_message(&mut reader, MAX_FRAME) {
                 Ok(request) => request,
@@ -468,9 +423,9 @@ impl Host {
                 }
             };
             let req = request.req;
-            let was_greeted = hello.kind.is_some();
+            let was_greeted = hello.is_some();
             let handled = self.handle(id, req, &peer, &mut hello, request.body);
-            if !was_greeted && hello.kind.is_some() {
+            if !was_greeted && hello.is_some() {
                 greeted.store(true, Ordering::SeqCst);
                 self.clients.insert(id, client.clone());
             }
@@ -529,13 +484,11 @@ impl Host {
         client: u64,
         req: u64,
         peer: &Peer,
-        hello: &mut Greeting,
+        hello: &mut Option<ClientKind>,
         body: ClientMessage,
     ) -> Handled {
         if let ClientMessage::Hello {
-            protocol,
-            app_version,
-            kind,
+            protocol, kind, ..
         } = &body
         {
             if let VersionCheck::Incompatible(reason) = check_client_version(*protocol) {
@@ -555,10 +508,11 @@ impl Host {
                     true,
                 );
             }
+            *hello = Some(kind);
             return Handled::Now(
                 Ok(Reply::Welcome(Welcome {
                     protocol: PROTOCOL_VERSION,
-                    host_version: hello.welcome(peer.class, kind, app_version),
+                    host_version: VERSION.to_owned(),
                     session: self.paths.session.clone(),
                     pid: std::process::id(),
                     started_at_ms: self.started_at_ms,
@@ -566,7 +520,7 @@ impl Host {
                 false,
             );
         }
-        if hello.kind.is_none() {
+        if hello.is_none() {
             return Handled::Now(Err(HostError::NoHello), true);
         }
         if self.handing_off.load(Ordering::SeqCst) {
@@ -583,21 +537,11 @@ impl Host {
             );
         }
         if matches!(body, ClientMessage::TerminalAgentOpen(_))
-            && (peer.class != PeerClass::App || hello.kind != Some(ClientKind::App))
+            && (peer.class != PeerClass::App || *hello != Some(ClientKind::App))
         {
             return Handled::Now(
                 Err(HostError::Denied(
                     "Start an agent from Misty on this computer.".into(),
-                )),
-                false,
-            );
-        }
-        if !hello.terminal_catalog
-            && matches!(&body, ClientMessage::TerminalAgentOpen(launch) if launch.engine.is_catalog())
-        {
-            return Handled::Now(
-                Err(HostError::Incompatible(
-                    "This desktop did not negotiate the terminal CLI catalog.".into(),
                 )),
                 false,
             );
@@ -613,25 +557,6 @@ impl Host {
         }
         let done = |result: Result<(), HostError>| result.map(|()| Reply::Done);
         let now = |result| Handled::Now(result, false);
-        // Admit pixel metadata only from the desktop and only for a terminal ID.
-        // Reuse the existing private open/resize dispatch and ownership checks.
-        if let ClientMessage::TerminalTuiGrid {
-            id,
-            cols,
-            rows,
-            pixels,
-            ..
-        } = &body
-        {
-            if peer.class != PeerClass::App
-                || hello.kind != Some(ClientKind::App)
-                || !protocol::valid_tui_id(id)
-                || !pixels.valid_for(*cols, *rows)
-            {
-                return now(Err(HostError::Denied("Invalid local terminal grid.".into())));
-            }
-        }
-        let (body, tui_pixels) = body.into_cell_grid();
         match body {
             ClientMessage::Ping => now(Ok(Reply::Pong)),
             ClientMessage::Info => now(Ok(Reply::Info(self.info()))),
@@ -644,32 +569,29 @@ impl Host {
                 .terminals
                 .open_workspace_agent(client, launch)
                 .map(Reply::Terminal)),
-            ClientMessage::TerminalTuiOpen {
+            ClientMessage::TerminalScratchOpen {
                 id,
                 owner,
                 window,
-                folder,
-                engine_folders,
                 env,
                 cols,
                 rows,
             } => now(self
                 .terminals
-                .open_tui_with_pixels(
+                .open_scratch(
                     client,
                     terminals::OpenRequest {
                         id,
                         account: (!owner.account.is_empty()).then(|| owner.account.clone()),
                         window,
-                        folder,
-                        engine_folders,
+                        folder: PathBuf::new(),
+                        engine_folders: Vec::new(),
                         lent: Vec::new(),
                         env,
                         cols,
                         rows,
                     },
                     owner,
-                    tui_pixels,
                 )
                 .map(Reply::Terminal)),
             ClientMessage::TerminalOpen {
@@ -712,8 +634,7 @@ impl Host {
             }
             ClientMessage::TerminalPaste { id, text } => now(done(self.terminals.paste(&id, text))),
             ClientMessage::TerminalResize { id, cols, rows } => now(done(
-                self.terminals
-                    .resize_with_pixels(&id, cols, rows, tui_pixels),
+                self.terminals.resize(&id, cols, rows),
             )),
             ClientMessage::TerminalClose { id } => {
                 self.terminals.close(&id);

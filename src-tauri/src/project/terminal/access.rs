@@ -1,44 +1,29 @@
 //! Authorize both the original owner and current project before a terminal
 //! consumes any input. Only the private scratch sentinel needs no folder grant.
-use super::{tracked, ModeOwner, ELSEWHERE, GONE};
+use super::{tracked, ModeOwner, ELSEWHERE};
 use crate::app::runtime::MistyRuntime;
 use std::path::Path;
 use tauri::Manager;
 
-// A startup capability describes a fresh desktop viewport only. It cannot
-// be used to select a terminal, reopen it, or expand its project access.
 pub(super) fn check_open(
     id: &str,
     scratch: bool,
     attach_only: Option<bool>,
     replay: Option<bool>,
-    mode_scope: Option<&str>,
-    tui_keyboard: Option<&str>,
 ) -> Result<(), String> {
     let private = protocol::private_terminal_id(id);
-    if let Some(keyboard) = tui_keyboard {
-        if keyboard != protocol::TUI_KEYBOARD_V1
-            || !protocol::valid_tui_id(id)
-            || mode_scope.is_none()
-            || attach_only != Some(false)
-            || replay != Some(false)
-        {
-            return Err(ELSEWHERE.into());
-        }
-    }
     if scratch && !private {
         return Err(ELSEWHERE.into());
     }
     if private
-        && (!(protocol::valid_tui_id(id)
-            || (scratch && protocol::valid_scratch_shell_id(id))
+        && (!((scratch && protocol::valid_scratch_shell_id(id))
             || (protocol::valid_agent_terminal_id(id) && !scratch && attach_only == Some(true)))
             || !matches!(
                 (attach_only, replay),
                 (Some(true), _) | (Some(false), Some(false))
             ))
     {
-        return Err("Open the terminal interface explicitly.".into());
+        return Err("That terminal can't be opened this way.".into());
     }
     Ok(())
 }
@@ -62,9 +47,9 @@ pub(super) fn owned<R: tauri::Runtime>(
     }
 }
 
-// Private terminals run many shells under the client's original sandbox. A scratch folder, an
-// unrelated file grant and a descendant of another project cannot become its root.
-pub(super) async fn require_tui_project<R: tauri::Runtime>(
+// An unrelated file grant or a descendant of another project cannot become a private
+// terminal's root.
+pub(super) async fn require_project<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     owner: &ModeOwner,
     folder: &Path,
@@ -103,7 +88,7 @@ pub(super) async fn require_tui_project<R: tauri::Runtime>(
     Ok(())
 }
 
-pub(super) async fn check_tui_owner<R: tauri::Runtime>(
+pub(super) async fn check_private_owner<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     id: &str,
 ) -> Result<(), String> {
@@ -117,21 +102,5 @@ pub(super) async fn check_tui_owner<R: tauri::Runtime>(
     if protocol::valid_agent_terminal_id(id) {
         return super::workspace_agent::verify_folder(webview, &owner, &folder).await;
     }
-    require_tui_project(webview, &owner, &folder).await
-}
-
-pub(super) async fn check_tui_input<R: tauri::Runtime>(
-    webview: &tauri::Webview<R>,
-    id: &str,
-) -> Result<(), String> {
-    if !protocol::private_terminal_id(id) {
-        return Ok(());
-    }
-    check_tui_owner(webview, id).await?;
-    // The client may have detached while we were checking its project grant.
-    // A hidden PTY stays in the inventory but must not accept stale input.
-    if tracked().get(id).ok_or(GONE)?.tui_detached {
-        return Err("Reattach the terminal before sending input.".into());
-    }
-    Ok(())
+    require_project(webview, &owner, &folder).await
 }

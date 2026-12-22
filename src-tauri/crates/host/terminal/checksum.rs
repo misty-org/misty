@@ -58,11 +58,11 @@ mod tests {
 
     #[test]
     fn verifies_matching_sha256() {
-        let path = std::env::temp_dir().join(format!("herdr-checksum-test-{}", std::process::id()));
-        fs::write(&path, b"herdr").unwrap();
+        let path = std::env::temp_dir().join(format!("misty-checksum-test-{}", std::process::id()));
+        fs::write(&path, b"misty").unwrap();
         let result = super::verify_sha256(
             &path,
-            "78193ef266c1e3c2ce4ea2a86d7fc87e8c52799653faaac8536533a1c9300f82",
+            "054442e3d5a92cba98291560bbb8adc85d34fcabca97bf780c3c20351b7474e8",
         );
         let _ = fs::remove_file(&path);
         assert!(result.is_ok());

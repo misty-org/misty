@@ -97,12 +97,6 @@ pub enum BrowserEngineEvent {
         tab_id: String,
         urls: Vec<String>,
     },
-    FindResult {
-        tab_id: String,
-        count: i32,
-        active_match_ordinal: i32,
-        final_update: bool,
-    },
     DownloadUpdated(downloads::DownloadRecord),
     ExtensionChanged {
         profile_id: String,
@@ -140,11 +134,6 @@ pub enum BrowserEngineEvent {
     Focused {
         tab_id: String,
     },
-    BlockedNavigation {
-        tab_id: String,
-        url: String,
-        reason: String,
-    },
     CdpReady {
         tab_id: String,
         target_id: String,
@@ -180,12 +169,10 @@ impl BrowserEngineEvent {
             Self::PageState { tab_id, .. }
             | Self::TitleChanged { tab_id, .. }
             | Self::FaviconChanged { tab_id, .. }
-            | Self::FindResult { tab_id, .. }
             | Self::PageFailed { tab_id, .. }
             | Self::PermissionAsked { tab_id, .. }
             | Self::SearchRequested { tab_id, .. }
             | Self::Focused { tab_id }
-            | Self::BlockedNavigation { tab_id, .. }
             | Self::CdpReady { tab_id, .. }
             | Self::DialogHeld { tab_id }
             | Self::WebStoreAction { tab_id, .. }

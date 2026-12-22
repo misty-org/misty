@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe("the sidebar drawer", () => {
   it.each(["left", "right"] as const)(
-    "reserves only the %s rail for Herdr while preserving the saved sidebar preference",
+    "reserves only the %s rail while preserving the saved sidebar preference",
     (side) => {
       const drawerWith = (railOnly: boolean) => (
         <SidebarDrawer

@@ -97,7 +97,6 @@ impl Terminals {
             },
             None,
             Some((launch.program, launch.engine)),
-            None,
         )
     }
 }
@@ -238,7 +237,7 @@ printf '%s:%s:%s\n' "${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS-none}" "$GIT_TERMINA
         extra.engine_folders.push(bin.clone());
         assert!(checked(extra).is_err());
         for fake in [
-            "tui-other",
+            "paired-other",
             "mode-terminal-other",
             "mode-terminal-scratch-other",
             "bridge-other",

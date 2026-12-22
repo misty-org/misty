@@ -37,7 +37,7 @@ test(
     assert.notEqual(changed.sourceSha256, result.sourceSha256);
     writeFileSync(app, initial);
     assert.ok(result.includes > 0 && result.modules > 0);
-    assert.match(result.herdr, /^[0-9a-f]{40}$/);
+    assert.match(result.misty, /^[0-9a-f]{40}$/);
     function remove(path: string, reason: RegExp) {
       const file = join(root, path);
       const bytes = readFileSync(file);

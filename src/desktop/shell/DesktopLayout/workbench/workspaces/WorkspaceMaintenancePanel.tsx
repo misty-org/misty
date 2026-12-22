@@ -196,7 +196,7 @@ export function WorkspaceMaintenancePanel(props: Props) {
     }
     const ids = sessionIds(sessionKey(scope, entry.id));
     const sessions = data?.sessions?.filter(
-      (s) => (!!verified && rootsOverlap(s.folder, verified)) || (!s.tui && ids.includes(s.id)),
+      (s) => (!!verified && rootsOverlap(s.folder, verified)) || ids.includes(s.id),
     );
     let ports: number | "pending" | "unknown" = "pending";
     if (data?.ports === null) {
@@ -224,9 +224,9 @@ export function WorkspaceMaintenancePanel(props: Props) {
       ports,
       sessions: sessions
         ? {
-            clients: sessions.filter((s) => s.tui).length,
-            agents: sessions.filter((s) => !s.tui && s.agent).length,
-            shells: sessions.filter((s) => !s.tui && !s.agent).length,
+            clients: 0,
+            agents: sessions.filter((s) => s.agent).length,
+            shells: sessions.filter((s) => !s.agent).length,
           }
         : data?.sessions === null
           ? "unknown"

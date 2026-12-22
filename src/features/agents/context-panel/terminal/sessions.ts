@@ -20,9 +20,9 @@ let listening: Promise<void> | undefined;
 
 export function receiveTerminalOutput(chunks: TerminalOutputChunk[]): void {
   for (const { id, data, reset = false } of chunks) {
-    // Herdr and mode shells always replay a fresh, owner-checked frame from
+    // Mode shells always replay a fresh, owner-checked frame from
     // the host. Only legacy terminal views use a local replay buffer.
-    if (!id.startsWith("tui-") && !id.startsWith("mode-terminal-")) {
+    if (!id.startsWith("mode-terminal-")) {
       const next = (reset ? "" : (buffers.get(id) ?? "")) + data;
       buffers.set(
         id,
@@ -42,10 +42,6 @@ export function onTerminalClosed(listener: (id: string) => void) {
 
 export function receiveTerminalClosed(id: string): void {
   for (const listener of closedListeners) listener(id);
-  if (id.startsWith("tui-")) {
-    clearTerminalSessionState(id);
-    return;
-  }
   if (id.startsWith("mode-terminal-")) forgetTerminalState(id);
   if (!openSessions.has(id)) return;
   openSessions.delete(id);
@@ -97,10 +93,7 @@ export function subscribeTerminalOutput(id: string, writer: Writer) {
   writers.set(id, group);
   return () => {
     group.delete(writer);
-    if (!group.size && group === writers.get(id)) {
-      writers.delete(id);
-      if (id.startsWith("tui-")) markTerminalClosed(id);
-    }
+    if (!group.size && group === writers.get(id)) writers.delete(id);
   };
 }
 

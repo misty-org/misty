@@ -361,24 +361,6 @@ fn windows_extra_search_paths_cover_openai_codex_installer() {
 }
 
 #[test]
-fn windows_extra_search_paths_cover_codemoss_bundled_claude() {
-    let temp = std::env::temp_dir().join(format!("ccgui-codemoss-sdk-{}", std::process::id()));
-    let scope_dir = temp.join(".codemoss\\dependencies\\claude-sdk\\node_modules\\@anthropic-ai");
-    let sdk_dir = scope_dir.join("claude-agent-sdk-win32-x64");
-    std::fs::create_dir_all(&sdk_dir).expect("create sdk dir");
-    std::fs::create_dir_all(scope_dir.join("sdk")).expect("create unrelated dir");
-
-    let paths = build_windows_extra_search_paths(None, Some(&temp), None, None, None);
-    assert!(
-        paths.iter().any(|p| p == &sdk_dir),
-        "missing {} in {paths:?}",
-        sdk_dir.display()
-    );
-
-    let _ = std::fs::remove_dir_all(temp);
-}
-
-#[test]
 fn expand_windows_env_vars_resolves_known_and_keeps_unknown() {
     std::env::set_var("CCGUI_TEST_EXPAND_ROOT", r"C:\Users\demo");
     let expanded = expand_windows_env_vars(

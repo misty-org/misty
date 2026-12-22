@@ -20,7 +20,7 @@ use tauri::{Emitter, Manager};
 use crate::app::runtime::MistyRuntime;
 
 use super::{linked_path, person_window};
-use access::{check_tui_input, check_tui_owner, owned, require_tui_project};
+use access::{check_private_owner, owned, require_project};
 
 mod access;
 mod adopt;
@@ -42,7 +42,7 @@ const ELSEWHERE: &str = "That terminal belongs to another window.";
 const MODE_PREFIX: &str = "mode-terminal-";
 
 fn scoped(id: &str) -> bool {
-    id.starts_with(MODE_PREFIX) || id.starts_with(protocol::TUI_PREFIX)
+    id.starts_with(MODE_PREFIX)
 }
 
 type Emit = Box<dyn Fn(&str, &str, Box<serde_json::value::RawValue>) + Send + Sync>;
@@ -74,7 +74,6 @@ struct Tracked {
     expected: u64,
     text: Utf8Stream,
     catching_up: bool,
-    tui_detached: bool,
 }
 
 // Mirror navigationKey's [account, profile, window id, Space] tuple. The renderer's
@@ -289,9 +288,6 @@ fn deliver(held: &mut HashMap<String, Tracked>, id: &str, seq: u64, bytes: &[u8]
     let Some(terminal) = held.get_mut(id) else {
         return Delivered::Nothing;
     };
-    if terminal.tui_detached {
-        return Delivered::Nothing;
-    }
     let end = seq + bytes.len() as u64;
     if end <= terminal.expected {
         return Delivered::Nothing;
@@ -313,7 +309,7 @@ fn catch_up(id: String, since: Option<u64>) {
         let Ok(hub) = crate::host::current() else {
             return;
         };
-        if tracked().get(&id).is_none_or(|t| t.tui_detached) {
+        if !tracked().contains_key(&id) {
             return;
         }
         let attached = hub
@@ -368,7 +364,6 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
         Notice::Event(HostEvent::TerminalSnapshot { id, seq, ansi }) => {
             let shown = tracked()
                 .get_mut(id.as_str())
-                .filter(|t| !t.tui_detached)
                 .map(|terminal| {
                     terminal.expected = *seq;
                     terminal.catching_up = false;
@@ -391,11 +386,10 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
             let window = tracked()
                 .get(id.as_str())
                 .filter(|terminal| {
-                    !terminal.tui_detached
-                        && terminal
-                            .mode
-                            .as_ref()
-                            .is_none_or(|o| o.matches(&terminal.window))
+                    terminal
+                        .mode
+                        .as_ref()
+                        .is_none_or(|o| o.matches(&terminal.window))
                 })
                 .map(|terminal| terminal.window.clone());
             if let Some(window) = window {
@@ -416,7 +410,6 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
         Notice::Connected { again: true } | Notice::Lagged => {
             let behind: Vec<(String, u64)> = tracked()
                 .iter_mut()
-                .filter(|(_, t)| !t.tui_detached)
                 .map(|(id, terminal)| {
                     terminal.catching_up = true;
                     (id.clone(), terminal.expected)
@@ -506,23 +499,18 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
     replay: Option<bool>,
     attach_only: Option<bool>,
     mode_scope: Option<String>,
-    pixels: Option<protocol::TerminalPixels>,
-    tui_keyboard: Option<String>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if id.is_empty() || id.len() > 128 {
         return Err("That isn't a terminal.".into());
     }
     let scratch = folder.is_empty();
-    let tui = id.starts_with(protocol::TUI_PREFIX);
     let private = protocol::private_terminal_id(&id);
     access::check_open(
         &id,
         scratch,
         attach_only,
         replay,
-        mode_scope.as_deref(),
-        tui_keyboard.as_deref(),
     )?;
     let folder = if scratch {
         PathBuf::new()
@@ -543,7 +531,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             if protocol::valid_agent_terminal_id(&id) {
                 workspace_agent::verify_folder(&webview, &owner, &folder).await?;
             } else if private {
-                require_tui_project(&webview, &owner, &folder).await?;
+                require_project(&webview, &owner, &folder).await?;
             }
             Some(owner)
         }
@@ -569,15 +557,12 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             needs_adopt = true;
         }
     }
-    if needs_adopt && !adopt::take_and_track(&id, &window, &account, &folder, &mode, tui) {
+    if needs_adopt && !adopt::take_and_track(&id, &window, &account, &folder, &mode) {
         return Err(GONE.into());
     }
     // Restoring a view may replay a live shell but must never recreate a closed one.
     if attach_only == Some(true) {
         let hub = crate::host::current()?;
-        if tui {
-            tracked().get_mut(&id).ok_or(GONE)?.tui_detached = false;
-        }
         let attached = hub
             .request(ClientMessage::TerminalAttach {
                 id: id.clone(),
@@ -588,45 +573,24 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             ended(&id);
             return Err(GONE.into());
         }
-        if tui && attached.is_err() {
-            if let Some(terminal) = tracked().get_mut(&id) {
-                terminal.tui_detached = true;
-            }
-        }
         return attached.map(|_| ()).map_err(host_error);
     }
     let hub = crate::host::current()?;
     let request = if private {
         let owner = mode.as_ref().ok_or(ELSEWHERE)?;
-        let mut env = terminal_env();
-        if tui_keyboard.is_some() {
-            env.push((
-                protocol::TUI_KEYBOARD_ENV.into(),
-                protocol::TUI_KEYBOARD_V1.into(),
-            ));
+        ClientMessage::TerminalScratchOpen {
+            id: id.clone(),
+            owner: protocol::ScratchOwner {
+                account: owner.0.clone(),
+                profile: owner.1.clone(),
+                window_id: owner.2.clone(),
+                space: owner.3.clone(),
+            },
+            window: window.clone(),
+            env: terminal_env(),
+            cols: cols.clamp(2, 500),
+            rows: rows.clamp(2, 250),
         }
-        ClientMessage::tui_grid(
-            id.clone(),
-            cols.clamp(2, 500),
-            rows.clamp(2, 250),
-            Some(protocol::TuiLaunch {
-                owner: protocol::TuiOwner {
-                    account: owner.0.clone(),
-                    profile: owner.1.clone(),
-                    window_id: owner.2.clone(),
-                    space: owner.3.clone(),
-                },
-                window: window.clone(),
-                folder: folder.clone(),
-                engine_folders: if scratch {
-                    Vec::new()
-                } else {
-                    engine_folders()
-                },
-                env,
-            }),
-            pixels,
-        )
     } else {
         let lent = {
             let db = app.state::<MistyRuntime>().environment.store();
@@ -670,7 +634,6 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             expected: if info.created { 0 } else { info.seq },
             text: Utf8Stream::default(),
             catching_up: !info.created,
-            tui_detached: tui,
         },
     );
     if !info.created {
@@ -694,16 +657,16 @@ pub async fn project_terminal_write<R: tauri::Runtime>(
     if !owned(&webview, &id)? {
         return Err(GONE.into());
     }
-    check_tui_input(&webview, &id).await?;
+    check_private_owner(&webview, &id).await?;
     let hub = crate::host::current()?;
     for (part, piece) in data.as_bytes().chunks(MOST_PER_WRITE).enumerate() {
-        // A Space change, project unlink or detach can land while the previous
+        // A Space change or project unlink can land while the previous
         // part of a large paste awaits its host acknowledgement.
         if part > 0 && scoped(&id) {
             if !owned(&webview, &id)? {
                 return Err(GONE.into());
             }
-            check_tui_input(&webview, &id).await?;
+            check_private_owner(&webview, &id).await?;
         }
         match hub
             .request(ClientMessage::TerminalWrite {
@@ -729,57 +692,20 @@ pub async fn project_terminal_resize<R: tauri::Runtime>(
     id: String,
     cols: u16,
     rows: u16,
-    pixels: Option<protocol::TerminalPixels>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if !owned(&webview, &id)? {
         return Ok(());
     }
-    check_tui_input(&webview, &id).await?;
+    check_private_owner(&webview, &id).await?;
     let hub = crate::host::current()?;
     match hub
-        .request(ClientMessage::tui_grid(id, cols, rows, None, pixels))
+        .request(ClientMessage::TerminalResize { id, cols, rows })
         .await
     {
         Ok(_) | Err(HostError::NotFound(_)) => Ok(()),
         Err(other) => Err(host_error(other)),
     }
-}
-
-// Hiding a terminal view releases its subscription only. Its PTY and the
-// multiplexer remain alive. A late cleanup after a Space switch may detach
-// only its original window, scope and UUID, and never reads any data.
-#[tauri::command]
-pub async fn project_terminal_detach<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    mode_scope: String,
-    id: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    if !protocol::valid_tui_id(&id) {
-        return Err(ELSEWHERE.into());
-    }
-    let owner: ModeOwner = serde_json::from_str(&mode_scope).map_err(|_| ELSEWHERE)?;
-    {
-        let mut held = tracked();
-        let Some(terminal) = held.get_mut(&id) else {
-            return Ok(());
-        };
-        if terminal.mode.as_ref() != Some(&owner) || terminal.window != webview.label() {
-            return Err(ELSEWHERE.into());
-        }
-        if terminal.tui_detached {
-            return Ok(());
-        }
-        terminal.tui_detached = true;
-        terminal.catching_up = false;
-        terminal.text = Utf8Stream::default();
-    }
-    crate::host::current()?
-        .request(ClientMessage::TerminalDetach { id })
-        .await
-        .map(|_| ())
-        .map_err(host_error)
 }
 
 #[tauri::command]
@@ -832,7 +758,7 @@ pub async fn project_terminal_scrollback<R: tauri::Runtime>(
     let window = webview.label();
     let owner = ModeOwner::checked(window, &mode_scope).await?;
     let folder = mode_folder(window, &id, &owner)?;
-    check_tui_owner(&webview, &id).await?;
+    check_private_owner(&webview, &id).await?;
     let path = folder.to_string_lossy();
     if !path.is_empty() && linked_path(&app, &owner.0, &path).await? != folder {
         return Err(ELSEWHERE.into());
@@ -866,7 +792,7 @@ pub async fn project_terminal_label<R: tauri::Runtime>(
     person_window(&webview)?;
     let owner = ModeOwner::checked(webview.label(), &mode_scope).await?;
     mode_folder(webview.label(), &id, &owner)?;
-    check_tui_owner(&webview, &id).await?;
+    check_private_owner(&webview, &id).await?;
     let label = pane_label(&name)?;
     crate::host::current()?
         .request(ClientMessage::TerminalSetLabel { id, label })
@@ -904,7 +830,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
                         folder: terminal.folder.to_string_lossy().into_owned(),
                         title: None,
                         running: true,
-                        shown: !terminal.tui_detached,
+                        shown: true,
                     },
                 )
             })
@@ -912,7 +838,7 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
         adopt::claim_global_list(&webview, &owner, &mut kept).await;
         let mut visible = Vec::new();
         for terminal in kept {
-            if check_tui_owner(&webview, &terminal.id).await.is_ok() {
+            if check_private_owner(&webview, &terminal.id).await.is_ok() {
                 visible.push(terminal);
             }
         }

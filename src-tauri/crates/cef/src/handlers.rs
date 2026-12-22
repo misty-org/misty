@@ -1,9 +1,9 @@
 //! Native CEF C-API handler implementations (`Client`, `DisplayHandler`,
-//! `LoadHandler`, `FindHandler`, `DownloadHandler`, `RequestHandler`,
+//! `LoadHandler`, `DownloadHandler`, `RequestHandler`,
 //! `ResourceRequestHandler`, `LifeSpanHandler`, and `DevToolsMessageObserver`).
 //!
 //! Connects CEF's live browser callbacks directly into `CefBrowserManager`
-//! so navigation, title, find, downloads, network-layer `SiteBlocks` / SSRF
+//! so navigation, title, downloads, network-layer `SiteBlocks` / SSRF
 //! enforcement, and in-process CDP messaging work end-to-end.
 
 use crate::downloads::{DownloadRecord, DownloadState};
@@ -281,32 +281,6 @@ wrap_client! {
     }
 }
 
-wrap_find_handler! {
-    pub struct MistyFindHandler {
-        tab_id: String,
-        manager: Arc<CefBrowserManager>,
-    }
-
-    impl FindHandler {
-        fn on_find_result(
-            &self,
-            _browser: Option<&mut Browser>,
-            _identifier: ::std::os::raw::c_int,
-            count: ::std::os::raw::c_int,
-            _selection_rect: Option<&Rect>,
-            active_match_ordinal: ::std::os::raw::c_int,
-            final_update: ::std::os::raw::c_int,
-        ) {
-            self.manager.emit(BrowserEngineEvent::FindResult {
-                tab_id: self.tab_id.clone(),
-                count,
-                active_match_ordinal,
-                final_update: final_update != 0,
-            });
-        }
-    }
-}
-
 wrap_download_handler! {
     pub struct MistyDownloadHandler {
         tab_id: String,
@@ -441,7 +415,6 @@ wrap_download_handler! {
 
 wrap_resource_request_handler! {
     pub struct MistyResourceRequestHandler {
-        tab_id: String,
         is_agent_tab: bool,
         manager: Arc<CefBrowserManager>,
     }
@@ -460,14 +433,7 @@ wrap_resource_request_handler! {
             let url = CefString::from(&request.url()).to_string();
             match self.manager.network_guard.check_url(&url, self.is_agent_tab) {
                 BlockDecision::Allow => ReturnValue::CONTINUE,
-                BlockDecision::Block { reason, .. } => {
-                    self.manager.emit(BrowserEngineEvent::BlockedNavigation {
-                        tab_id: self.tab_id.clone(),
-                        url,
-                        reason,
-                    });
-                    ReturnValue::CANCEL
-                }
+                BlockDecision::Block { .. } => ReturnValue::CANCEL,
             }
         }
     }
@@ -534,7 +500,6 @@ wrap_request_handler! {
             _disable_default_handling: Option<&mut ::std::os::raw::c_int>,
         ) -> Option<ResourceRequestHandler> {
             Some(MistyResourceRequestHandler::new(
-                self.tab_id.clone(),
                 self.is_agent_tab,
                 self.manager.clone(),
             ))
@@ -977,13 +942,6 @@ wrap_client! {
 
         fn load_handler(&self) -> Option<LoadHandler> {
             Some(MistyLoadHandler::new(
-                self.tab_id.clone(),
-                self.manager.clone(),
-            ))
-        }
-
-        fn find_handler(&self) -> Option<FindHandler> {
-            Some(MistyFindHandler::new(
                 self.tab_id.clone(),
                 self.manager.clone(),
             ))

@@ -18,11 +18,9 @@ type Inventory = {
   scope: string;
   folders: string[];
   terminals: HostTerminalInfo[];
-  herdr?: boolean;
 };
 
-const validId = /^tui-paired-[a-f0-9]{32}-(?:term-)?[a-f0-9]{32}$/;
-export const isPairedTui = (id: string) => validId.test(id) && id.includes("-term-");
+const validId = /^paired-[a-f0-9]{32}-[a-f0-9]{32}$/;
 const disconnected =
   "The paired computer disconnected. Reconnect to the same shell when it is online.";
 const snapshotChunk = 4096;
@@ -121,35 +119,24 @@ export async function pairedInventory(scope: string, machine: Machine) {
       ? [{ machine, scope, id: entry.id, folder: entry.folder }]
       : [],
   );
-  return { folders, shells, tui: result.herdr === true };
+  return { folders, shells };
 }
 
 export async function openPairedShell(
   scope: string,
   machine: Machine,
   folder: string,
-  herdr = false,
-  grid?: { cols: number; rows: number },
 ): Promise<PairedShell> {
   requireMachine(scope, machine);
   if (!folder) throw new Error("Choose an active personal project on that computer.");
   // Match compact_args on hosts using serde_json's sorted map. The device
   // proof authenticates the exact JSON bytes, including the order of keys.
   const shell = await hostTransport().request<HostTerminalInfo>(machine.id, "terminal.open", {
-    ...(herdr && grid ? { cols: grid.cols } : {}),
     folder,
-    ...(herdr ? { kind: "terminal" } : {}),
-    ...(herdr && grid ? { rows: grid.rows } : {}),
     scope: "personal",
   });
   requireMachine(scope, machine);
-  if (
-    !shell.created ||
-    !shell.running ||
-    shell.folder !== folder ||
-    !validId.test(shell.id) ||
-    isPairedTui(shell.id) !== herdr
-  )
+  if (!shell.created || !shell.running || shell.folder !== folder || !validId.test(shell.id))
     throw new Error("That computer did not open the requested terminal in the selected project.");
   return { scope, machine, folder, id: shell.id };
 }

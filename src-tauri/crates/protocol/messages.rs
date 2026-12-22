@@ -2,105 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 2;
-
-// v2 uses positional bincode frames. Sending an unknown request closes the
-// *shared* connection, including unrelated agent sessions. Negotiate optional
-// terminal support in the existing Hello/Welcome semver build metadata. Only
-// echo it to an app that opted in, and strip it before version comparisons.
-const TUI_CAPABILITY: &str = "misty.tui.1";
-
-pub fn with_tui_capability(version: &str) -> String {
-    let separator = if version.contains('+') { '.' } else { '+' };
-    format!("{version}{separator}{TUI_CAPABILITY}")
-}
-
-pub fn without_tui_capability(version: &str) -> Option<&str> {
-    let prefix = version.strip_suffix(TUI_CAPABILITY)?;
-    prefix
-        .strip_suffix('+')
-        .or_else(|| prefix.strip_suffix('.').filter(|base| base.contains('+')))
-}
-
-// Keep the TUI marker last so a host with terminals but no direct CLI support
-// still accepts its existing frame. Unknown v2 frames terminate the connection.
-const AGENT_CAPABILITY: &str = "misty.agent.1";
-
-pub fn with_terminal_capabilities(version: &str) -> String {
-    let separator = if version.contains('+') { '.' } else { '+' };
-    with_tui_capability(&format!("{version}{separator}{AGENT_CAPABILITY}"))
-}
-
-pub fn without_agent_capability(version: &str) -> Option<&str> {
-    let prefix = version.strip_suffix(AGENT_CAPABILITY)?;
-    prefix
-        .strip_suffix('+')
-        .or_else(|| prefix.strip_suffix('.').filter(|base| base.contains('+')))
-}
-
-// Independent, append-only features. Keep the agent + TUI suffix recognizable
-// to v2 hosts which only understand those two earlier capabilities.
-const GEMINI_CAPABILITY: &str = "misty.gemini.1";
-const PIXEL_CAPABILITY: &str = "misty.pixels.1";
-// Newer launch variants are unknown bincode discriminants to earlier hosts.
-// Put this marker *before* Gemini and pixels so their old parser still works.
-const CATALOG_CAPABILITY: &str = "misty.catalog.1";
-
-pub fn with_terminal_catalog(version: &str) -> String {
-    let separator = if version.contains('+') { '.' } else { '+' };
-    format!("{version}{separator}{CATALOG_CAPABILITY}")
-}
-
-pub fn without_terminal_catalog(version: &str) -> Option<&str> {
-    let prefix = version.strip_suffix(CATALOG_CAPABILITY)?;
-    prefix
-        .strip_suffix('+')
-        .or_else(|| prefix.strip_suffix('.').filter(|base| base.contains('+')))
-}
-
-pub fn with_desktop_capabilities(version: &str, gemini: bool, pixels: bool) -> String {
-    let mut version = version.to_owned();
-    for (enabled, marker) in [(gemini, GEMINI_CAPABILITY), (pixels, PIXEL_CAPABILITY)] {
-        if enabled {
-            version.push(if version.contains('+') { '.' } else { '+' });
-            version.push_str(marker);
-        }
-    }
-    with_terminal_capabilities(&version)
-}
-
-// Call only after stripping the recognized TUI and agent markers.
-pub fn desktop_capabilities(version: &str) -> (&str, bool, bool) {
-    fn strip<'a>(version: &'a str, marker: &str) -> Option<&'a str> {
-        let prefix = version.strip_suffix(marker)?;
-        prefix
-            .strip_suffix('+')
-            .or_else(|| prefix.strip_suffix('.').filter(|base| base.contains('+')))
-    }
-    let pixels = strip(version, PIXEL_CAPABILITY);
-    let base = pixels.unwrap_or(version);
-    let gemini = strip(base, GEMINI_CAPABILITY);
-    (gemini.unwrap_or(base), gemini.is_some(), pixels.is_some())
-}
-
-/// Echo only the capabilities offered by an authenticated desktop. Return
-/// whether this particular connection negotiated the terminal-only catalog.
-pub fn desktop_welcome(host_version: &str, app_version: &str) -> (String, bool) {
-    let Some(version) = without_tui_capability(app_version) else {
-        return (host_version.to_owned(), false);
-    };
-    let Some(base) = without_agent_capability(version) else {
-        return (with_tui_capability(host_version), false);
-    };
-    let (version, gemini, pixels) = desktop_capabilities(base);
-    let catalog = without_terminal_catalog(version).is_some();
-    let host = if catalog {
-        with_terminal_catalog(host_version)
-    } else {
-        host_version.to_owned()
-    };
-    (with_desktop_capabilities(&host, gemini, pixels), catalog)
-}
+pub const PROTOCOL_VERSION: u32 = 3;
 
 pub const AGENT_TERMINAL_PREFIX: &str = "mode-terminal-agent-";
 pub fn valid_agent_terminal_id(id: &str) -> bool {
@@ -127,22 +29,14 @@ pub struct TerminalAgentLaunch {
     pub rows: u16,
 }
 
-/// Reserved for the installed desktop TUI. Never accept this namespace on shell/bridge APIs.
-pub const TUI_PREFIX: &str = "tui-";
-// Fixed viewer capability, never an input payload or a permission. Older
-// hosts drop unknown environment names without changing the wire schema.
-pub const TUI_KEYBOARD_ENV: &str = "MISTY_TUI_KEYBOARD";
-pub const TUI_KEYBOARD_V1: &str = "kitty-v1";
+/// Shells a signed-in device opened on this computer. Never on shell or bridge APIs.
+pub const PAIRED_PREFIX: &str = "paired-";
 pub const SCRATCH_SHELL_PREFIX: &str = "mode-terminal-scratch-";
 
 pub fn private_terminal_id(id: &str) -> bool {
-    id.starts_with(TUI_PREFIX)
+    id.starts_with(PAIRED_PREFIX)
         || id.starts_with(SCRATCH_SHELL_PREFIX)
         || id.starts_with(AGENT_TERMINAL_PREFIX)
-}
-
-pub fn valid_tui_id(id: &str) -> bool {
-    id.strip_prefix(TUI_PREFIX).is_some_and(valid_client_uuid)
 }
 
 pub fn valid_scratch_shell_id(id: &str) -> bool {
@@ -161,35 +55,11 @@ fn valid_client_uuid(uuid: &str) -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TuiOwner {
+pub struct ScratchOwner {
     pub account: String,
     pub profile: String,
     pub window_id: String,
     pub space: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TuiLaunch {
-    pub owner: TuiOwner,
-    pub window: String,
-    pub folder: PathBuf,
-    pub engine_folders: Vec<PathBuf>,
-    pub env: Vec<(String, String)>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TerminalPixels {
-    pub width: u16,
-    pub height: u16,
-}
-
-impl TerminalPixels {
-    pub fn valid_for(self, cols: u16, rows: u16) -> bool {
-        (3..=500).contains(&cols)
-            && (2..=250).contains(&rows)
-            && (cols..=cols.saturating_mul(256)).contains(&self.width)
-            && (rows..=rows.saturating_mul(256)).contains(&self.height)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -561,27 +431,16 @@ pub enum ClientMessage {
         lines: usize,
     },
     RemoteControlGet,
-    // Append only. The client checks capability support before writing this frame.
-    TerminalTuiOpen {
+    /// A private shell with no project. The host derives its folder from the owner.
+    TerminalScratchOpen {
         id: String,
-        owner: TuiOwner,
+        owner: ScratchOwner,
         window: String,
-        folder: PathBuf,
-        engine_folders: Vec<PathBuf>,
         env: Vec<(String, String)>,
         cols: u16,
         rows: u16,
     },
     TerminalAgentOpen(TerminalAgentLaunch),
-    // A measured local TUI open or resize. Older hosts receive the corresponding
-    // cell-only frame instead, before any bytes have been written to the stream.
-    TerminalTuiGrid {
-        id: String,
-        cols: u16,
-        rows: u16,
-        pixels: TerminalPixels,
-        launch: Option<TuiLaunch>,
-    },
     ProvidersProbe {
         refresh: bool,
     },
@@ -592,50 +451,6 @@ pub enum ClientMessage {
 }
 
 impl ClientMessage {
-    pub fn tui_grid(
-        id: String,
-        cols: u16,
-        rows: u16,
-        launch: Option<TuiLaunch>,
-        pixels: Option<TerminalPixels>,
-    ) -> Self {
-        if let Some(pixels) = pixels.filter(|p| valid_tui_id(&id) && p.valid_for(cols, rows)) {
-            return Self::TerminalTuiGrid {
-                id,
-                cols,
-                rows,
-                pixels,
-                launch,
-            };
-        }
-        match launch {
-            Some(launch) => Self::TerminalTuiOpen {
-                id,
-                owner: launch.owner,
-                window: launch.window,
-                folder: launch.folder,
-                engine_folders: launch.engine_folders,
-                env: launch.env,
-                cols,
-                rows,
-            },
-            None => Self::TerminalResize { id, cols, rows },
-        }
-    }
-
-    pub fn into_cell_grid(self) -> (Self, Option<TerminalPixels>) {
-        match self {
-            Self::TerminalTuiGrid {
-                id,
-                cols,
-                rows,
-                pixels,
-                launch,
-            } => (Self::tui_grid(id, cols, rows, launch, None), Some(pixels)),
-            other => (other, None),
-        }
-    }
-
     pub fn name(&self) -> &'static str {
         match self {
             Self::Hello { .. } => "hello",
@@ -690,9 +505,8 @@ impl ClientMessage {
             Self::TerminalResume { .. } => "terminal.resume",
             Self::TerminalRead { .. } => "terminal.read",
             Self::RemoteControlGet => "remote.get",
-            Self::TerminalTuiOpen { .. } => "terminal.tui.open",
+            Self::TerminalScratchOpen { .. } => "terminal.scratch.open",
             Self::TerminalAgentOpen(_) => "terminal.agent.open",
-            Self::TerminalTuiGrid { .. } => "terminal.tui.grid",
             Self::ProvidersProbe { .. } => "providers.probe",
             Self::EnvironmentGet => "environment.get",
             Self::EnvironmentApply { .. } => "environment.apply",

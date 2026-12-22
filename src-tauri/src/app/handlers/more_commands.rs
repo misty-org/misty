@@ -96,8 +96,6 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_agent_grant_revoke,
             #[cfg(desktop)]
-            crate::browser::commands::browser_agent_execute,
-            #[cfg(desktop)]
             crate::browser::commands::browser_agent_execute_bounded,
             #[cfg(desktop)]
             crate::browser::commands::browser_agent_execution_cancel,
@@ -210,7 +208,6 @@ macro_rules! with_more_commands {
             crate::project::terminal::project_terminal_scrollback,
             crate::project::terminal::chat::project_terminal_chat,
             crate::project::terminal::project_terminal_close,
-            crate::project::terminal::project_terminal_detach,
             crate::project::terminal::project_terminal_label,
             crate::project::terminal::project_terminal_list,
             crate::project::terminal::status::project_host_resources,
@@ -389,7 +386,6 @@ macro_rules! with_more_commands {
             crate::agents::file_grants::agent_file_grant_revoke,
             crate::agents::recent_folders::agent_recent_folders,
             crate::files::pick::files_read_bytes,
-            crate::files::new_text::files_save_new_text,
             crate::files::pick::files_pick,
             crate::files::pick::files_pick_read,
             crate::files::agent_delete::files_agent_delete_status,

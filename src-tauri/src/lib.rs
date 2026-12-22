@@ -102,7 +102,6 @@ pub fn run() {
             let window = webview.window();
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
                 && webview.label() == window.label()
-                && !webview.label().starts_with("misty-browser-")
             {
                 browser::close_window_pages(webview.app_handle(), window.label());
             }

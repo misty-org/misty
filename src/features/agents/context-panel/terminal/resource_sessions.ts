@@ -11,11 +11,10 @@ import { clearTerminalSessionState } from "./sessions";
 import { terminalAPI, type KeptTerminal } from "./terminal_api";
 import { useTerminalLive } from "./terminal_live";
 import { modeTerminalKey, terminalPanes, useTerminalStore } from "./terminal_store";
-import { revealLocalShell } from "./paired_selection";
 import { focusPane } from "./tile_layout";
 
 // The host checks the exact window, account, profile and Space. Never fall back
-// to the unscoped list or offer Herdr's private tui-* clients as shell tabs.
+// to the unscoped list.
 async function liveShells(scope: string) {
   if (!scope) throw new Error("Choose a workspace to see its terminals.");
   const kept = await terminalAPI.modeTabs(scope);
@@ -90,5 +89,4 @@ export async function controlResourceSession(
   if (!tab) throw new Error("Couldn't locate that terminal tab.");
   editLayout(chat, tab.id, (layout) => focusPane(layout, id));
   useTerminalStore.getState().selectTab(chat, tab.id);
-  revealLocalShell(scope);
 }

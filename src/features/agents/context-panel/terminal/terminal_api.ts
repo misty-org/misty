@@ -1,9 +1,6 @@
 import type { TerminalAgentId } from "./terminal_catalog";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
-import { terminalClientId } from "./terminal_surface";
-
-import type { TerminalPixels } from "./terminal_rendering";
 
 export const TERMINAL_OUTPUT_EVENT = "misty://terminal-output";
 export const TERMINAL_CLOSED_EVENT = "misty://terminal-closed";
@@ -53,7 +50,6 @@ export const terminalAPI = {
     replay = false,
     attachOnly = false,
     modeScope?: string,
-    pixels?: TerminalPixels,
   ) =>
     invoke<void>("project_terminal_open", {
       account: agentAccountId(),
@@ -63,12 +59,6 @@ export const terminalAPI = {
       rows,
       replay,
       attachOnly,
-      // The local Herdr viewport handles Kitty flags 7 and 31, even if
-      // its first authenticated snapshot arrives after the probe deadline.
-      ...(modeScope && !replay && !attachOnly && terminalClientId.test(id)
-        ? { tuiKeyboard: "kitty-v1" }
-        : {}),
-      ...(pixels ? { pixels } : {}),
       modeScope,
     }),
   startAgent: (id: string, folder: string, modeScope: string, engine: TerminalAgentId) =>
@@ -80,10 +70,8 @@ export const terminalAPI = {
       engine,
     }),
   write: (id: string, data: string) => invoke<void>("project_terminal_write", { id, data }),
-  resize: (id: string, cols: number, rows: number, pixels?: TerminalPixels) =>
-    invoke<void>("project_terminal_resize", { id, cols, rows, ...(pixels ? { pixels } : {}) }),
-  detach: (modeScope: string, id: string) =>
-    invoke<void>("project_terminal_detach", { modeScope, id }),
+  resize: (id: string, cols: number, rows: number) =>
+    invoke<void>("project_terminal_resize", { id, cols, rows }),
   close: (id: string) => invoke<void>("project_terminal_close", { id }),
   scrollback: (modeScope: string, id: string) =>
     invoke<string>("project_terminal_scrollback", { modeScope, id }),

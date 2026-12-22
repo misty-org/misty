@@ -70,19 +70,6 @@
   position: absolute;
   inset: calc(var(--spacing) * 2) var(--spacing) 0 calc(var(--spacing) * 3);
 }
-
-.terminal-view[data-terminal-renderer="terminal"] > .terminal-host {
-  background: var(--misty-terminal-background, var(--misty-theme-bg));
-  color: var(--misty-terminal-foreground, var(--misty-theme-text));
-  inset: 0;
-  padding: 0;
-  /* The DOM renderer needs individual cells when WebGL isn't available. */
-  font-variant-ligatures: none;
-  font-kerning: none;
-}
-.terminal-view[data-terminal-renderer="terminal"] > .terminal-host .xterm {
-  padding: 0;
-}
 .terminal-host .xterm,
 .terminal-host .xterm-viewport {
   background: transparent !important;

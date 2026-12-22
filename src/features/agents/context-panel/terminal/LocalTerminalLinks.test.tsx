@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(mode: "legacy" | "terminal" | "shells", active = () => true) {
+function setup(mode: "legacy" | "shells", active = () => true) {
   const providers: ILinkProvider[] = [];
   const term = {
     options: {},
@@ -63,7 +63,7 @@ it("keeps the terminal mounted while confirming the actual OSC 8 destination", a
   render(<Panel />);
   const host = screen.getByTestId("terminal-host");
   const { activate } = setup(
-    "terminal",
+    "shells",
     () => host.isConnected && !host.closest('[inert], [hidden], [aria-hidden="true"]'),
   );
   activate("https://EXAMPLE.org/document");
@@ -101,11 +101,11 @@ it("rejects unsupported or credentialed targets, unmodified clicks and stale con
   expect(open).not.toHaveBeenCalled();
 });
 
-it("adds only web links to local Herdr and leaves Ctrl-click to its native pane", async () => {
-  const { providers } = setup("terminal");
-  expect(providers).toHaveLength(1);
+it("opens web links on the platform modifier and leaves the legacy link handler alone", async () => {
+  const { providers } = setup("shells");
+  expect(providers).toHaveLength(2);
   const links = await new Promise<ILink[] | undefined>((resolve) =>
-    providers[0]!.provideLinks(1, resolve),
+    providers[1]!.provideLinks(1, resolve),
   );
   const link = links![0]!;
   link.activate(new MouseEvent("click", { ctrlKey: true }), link.text);

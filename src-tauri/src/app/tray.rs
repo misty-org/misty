@@ -3,7 +3,7 @@ use std::sync::{
     Mutex, OnceLock,
 };
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::{
     menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
@@ -20,15 +20,11 @@ pub fn hidden() -> bool {
 const OPEN: &str = "tray_open";
 const RESTART: &str = "tray_restart";
 pub(super) const QUIT: &str = "tray_quit";
-const STOP_AGENTS: &str = "tray_stop_agents";
 const STOP_SCREEN: &str = "tray_stop_screen";
 const BUDDY: &str = "tray_buddy";
 const UPDATES: &str = "tray_updates";
 const SETTINGS: &str = "tray_settings";
-const CHAT_PREFIX: &str = "tray_chat:";
 
-const OPEN_CHAT_EVENT: &str = "misty://tray-open-chat";
-const STOP_AGENTS_EVENT: &str = "misty://tray-stop-agents";
 const CHECK_UPDATES_EVENT: &str = "misty://tray-check-updates";
 const SHORTCUT_EVENT: &str = "misty://shortcut-command";
 const OPEN_SETTINGS_COMMAND: &str = "app.open_settings";
@@ -36,22 +32,8 @@ const OPEN_SETTINGS_COMMAND: &str = "app.open_settings";
 #[cfg(not(target_os = "macos"))]
 const TRAY_ICON: &[u8] = include_bytes!("../../icons/32x32.png");
 
-const MOST_CHATS: usize = 6;
-const MOST_TITLE: usize = 200;
-
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct TrayChat {
-    pub id: String,
-    pub agent_id: String,
-    pub title: String,
-    pub agent_name: String,
-    pub status: String,
-}
-
 #[derive(Default)]
 struct TrayMenuState {
-    chats: Vec<TrayChat>,
     update: Option<String>,
 }
 
@@ -63,7 +45,7 @@ use glyphs::{set_glyphs, Glyph};
 #[path = "tray_windows.rs"]
 mod windows;
 pub(crate) use windows::show_main_window;
-use windows::{open_chat, to_main_window};
+use windows::to_main_window;
 
 struct BuiltMenu {
     menu: Menu<Wry>,
@@ -134,41 +116,6 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     add(&item("tray_version", &version, false, None)?, None)?;
     add(&separator()?, None)?;
 
-    add(&item("tray_agents", "Agents", false, None)?, None)?;
-    if state.chats.is_empty() {
-        add(
-            &item("tray_no_agents", "None at work right now", false, None)?,
-            None,
-        )?;
-    }
-    for chat in &state.chats {
-        let title = if chat.title.trim().is_empty() {
-            "New chat"
-        } else {
-            chat.title.trim()
-        };
-        let waiting = chat.status == "needs-you";
-        let text = if waiting {
-            format!("{} needs you in {title}", chat.agent_name)
-        } else {
-            format!("{title} with {}", chat.agent_name)
-        };
-        let dot = if waiting {
-            "NSStatusPartiallyAvailable"
-        } else {
-            "NSStatusAvailable"
-        };
-        add(
-            &item(&format!("{CHAT_PREFIX}{}", chat.id), &text, true, None)?,
-            Some(Glyph::Named(dot)),
-        )?;
-    }
-    if !state.chats.is_empty() {
-        add(
-            &item(STOP_AGENTS, "Stop All Agents", true, None)?,
-            Some(Glyph::Symbol("stop.circle")),
-        )?;
-    }
     if crate::buddy::screen_in_use() {
         add(
             &item(STOP_SCREEN, "Device use is on — Stop", true, None)?,
@@ -268,17 +215,12 @@ fn update(app: &AppHandle<Wry>, change: impl FnOnce(&mut TrayMenuState) -> bool)
 }
 
 pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
-    if let Some(chat) = id.strip_prefix(CHAT_PREFIX) {
-        open_chat(app, chat);
-        return;
-    }
     match id {
         OPEN => {
             let _ = show_main_window(app);
         }
         RESTART => app.restart(),
         QUIT => app.exit(0),
-        STOP_AGENTS => to_main_window(app, STOP_AGENTS_EVENT, ()),
         STOP_SCREEN => crate::buddy::buddy_stop(),
         #[cfg(any(target_os = "macos", windows))]
         BUDDY => {
@@ -288,33 +230,6 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         SETTINGS => to_main_window(app, SHORTCUT_EVENT, OPEN_SETTINGS_COMMAND),
         _ => {}
     }
-}
-
-#[tauri::command]
-pub fn tray_agents(
-    webview: tauri::Webview,
-    app: AppHandle<Wry>,
-    chats: Vec<TrayChat>,
-) -> Result<(), String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only Misty's own windows can change the menu bar.".into());
-    }
-    let chats = chats
-        .into_iter()
-        .filter(|chat| chat.status == "working" || chat.status == "needs-you")
-        .take(MOST_CHATS)
-        .map(|mut chat| {
-            chat.title = chat.title.chars().take(MOST_TITLE).collect();
-            chat.agent_name = chat.agent_name.chars().take(MOST_TITLE).collect();
-            chat
-        })
-        .collect::<Vec<_>>();
-    update(&app, |state| {
-        let changed = state.chats != chats;
-        state.chats = chats;
-        changed
-    });
-    Ok(())
 }
 
 #[tauri::command]

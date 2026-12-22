@@ -12,7 +12,7 @@ use tauri::State;
 
 use crate::agents::shell::{self, SharedFolder, ShellOutcome, ShellRequest};
 use crate::app::runtime::MistyRuntime;
-use crate::devices::agent_grants::{self, AGENT_SCOPE};
+use crate::devices::agent_grants;
 use crate::devices::commands::{local_device_id, require_device_window};
 use crate::devices::records::SignedRecord;
 
@@ -119,20 +119,4 @@ pub async fn device_shell_cancel(webview: tauri::Webview, job_id: String) -> Res
         stop.send_replace(true);
     }
     Ok(())
-}
-
-#[tauri::command]
-pub async fn agents_forget_workspace(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    conversation_id: String,
-) -> Result<(), String> {
-    require_device_window(&webview)?;
-    let misty_dir = state.environment.misty_dir();
-    let _ = state
-        .agents
-        .stop_folder_changes(conversation_id.clone(), None)
-        .await;
-    let key = workspace_key(AGENT_SCOPE, &conversation_id);
-    shell::forget_workspace(&misty_dir, &key).await
 }

@@ -62,7 +62,7 @@ vi.mock("@/features/agents/personal/agent_account", () => ({
 const settings = { onOpenResource: test.open } as unknown as SettingsContentProps;
 const view = () => <ConnectionsSection {...settings} />;
 const check = () => screen.findByRole("button", { name: "Check terminal on Studio" });
-const probe = { scope: "personal", folders: ["/sensitive"], terminals: [], herdr: true };
+const probe = { scope: "personal", folders: ["/sensitive"], terminals: [] };
 
 beforeEach(() => {
   vi.resetAllMocks();

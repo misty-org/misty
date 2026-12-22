@@ -247,7 +247,7 @@ impl Registration {
     fn new(prefix: &str, watcher: Arc<Watcher>) -> io::Result<Self> {
         // SAFETY: a NULL attribute creates a serial queue; the label is NUL-terminated.
         let queue =
-            unsafe { dispatch_queue_create(c"herdr.host-shutdown".as_ptr(), std::ptr::null()) };
+            unsafe { dispatch_queue_create(c"misty.host-shutdown".as_ptr(), std::ptr::null()) };
         if queue.is_null() {
             return Err(io::Error::other("dispatch_queue_create failed"));
         }

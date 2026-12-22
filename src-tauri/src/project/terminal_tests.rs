@@ -57,8 +57,6 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
             None,
             None,
             None,
-            None,
-            None,
         )
     };
     let folder = fixture.folder.to_string_lossy().into_owned();
@@ -73,8 +71,6 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
             24,
             Some(true),
             Some(true),
-            None,
-            None,
             None,
         )
     };
@@ -126,7 +122,6 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
             expected: 0,
             text: Utf8Stream::default(),
             catching_up: false,
-            tui_detached: false,
         },
     );
     assert_eq!(
@@ -152,7 +147,7 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
         GONE
     );
     assert!(
-        project_terminal_resize(fixture.webview("window-31"), "t-none".into(), 100, 40, None)
+        project_terminal_resize(fixture.webview("window-31"), "t-none".into(), 100, 40)
             .await
             .is_ok()
     );
@@ -208,7 +203,6 @@ async fn mode_tabs_only_recover_in_their_original_window_and_space() {
             expected: 0,
             text: Utf8Stream::default(),
             catching_up: false,
-            tui_detached: false,
         },
     );
     let listed = project_terminal_list(fixture.webview(window), Some(scope.clone()))
@@ -228,8 +222,6 @@ async fn mode_tabs_only_recover_in_their_original_window_and_space() {
             None,
             None,
             Some(scope.clone()),
-            None,
-            None,
         )
         .await
         .unwrap_err(),
@@ -278,8 +270,6 @@ async fn mode_tabs_only_recover_in_their_original_window_and_space() {
             Some(true),
             Some(true),
             Some(other),
-            None,
-            None,
         )
         .await
         .unwrap_err(),
@@ -319,23 +309,16 @@ fn a_terminal_gets_the_engines_folders_and_a_utf8_locale() {
 }
 
 #[test]
-fn desktop_keyboard_requires_a_fresh_scoped_terminal_open() {
-    let id = "tui-d347b9da-651a-40d8-9adf-58ff119413dd";
-    let fresh = Some(false);
-    let scope = Some("scope");
-    let hint = Some(protocol::TUI_KEYBOARD_V1);
-    for scratch in [true, false] {
-        assert!(access::check_open(id, scratch, fresh, fresh, scope, hint).is_ok());
-        assert!(access::check_open(id, scratch, fresh, fresh, scope, None).is_ok());
-        assert!(access::check_open(id, scratch, fresh, fresh, None, hint).is_err());
-        assert!(access::check_open(id, scratch, Some(true), fresh, scope, hint).is_err());
-        assert!(access::check_open(id, scratch, fresh, Some(true), scope, hint).is_err());
-        assert!(
-            access::check_open(id, scratch, fresh, fresh, scope, Some("kitty-v1\x1b[c")).is_err()
-        );
-    }
+fn a_private_terminal_opens_only_as_a_fresh_scratch_shell_or_a_reattach() {
     let shell = "mode-terminal-scratch-d347b9da-651a-40d8-9adf-58ff119413dd";
-    assert!(access::check_open(shell, true, fresh, fresh, scope, hint).is_err());
+    let (yes, no) = (Some(true), Some(false));
+    assert!(access::check_open(shell, true, no, no).is_ok());
+    assert!(access::check_open(shell, true, yes, no).is_ok());
+    assert!(access::check_open(shell, true, no, yes).is_err());
+    assert!(access::check_open(shell, false, no, no).is_err());
+    assert!(access::check_open("mode-terminal-one", true, no, no).is_err());
+    let paired = format!("paired-{}-{}", "a".repeat(32), "b".repeat(32));
+    assert!(access::check_open(&paired, false, yes, no).is_err());
 }
 
 #[tokio::test]
@@ -460,8 +443,6 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
         Some(true),
         Some(true),
         Some(global_scope.clone()),
-        None,
-        None,
     )
     .await;
     assert!(wrong.is_err());

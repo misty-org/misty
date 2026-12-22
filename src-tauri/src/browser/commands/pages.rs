@@ -4,7 +4,7 @@ pub(crate) use crate::browser::input::shortcuts::{
     browser_shortcuts_update,
 };
 pub(crate) use crate::browser::{
-    __cmd__browser_agent_execute, __cmd__browser_agent_grant_register,
+    __cmd__browser_agent_grant_register,
     __cmd__browser_agent_grant_revoke, __cmd__browser_agent_set_locked,
     __cmd__browser_runtime_for_scope, __cmd__browser_webview_await_load,
     __cmd__browser_webview_back, __cmd__browser_webview_close, __cmd__browser_webview_create,
@@ -12,7 +12,7 @@ pub(crate) use crate::browser::{
     __cmd__browser_webview_navigate, __cmd__browser_webview_picture,
     __cmd__browser_webview_reconcile, __cmd__browser_webview_reload, __cmd__browser_webview_sleep,
     __cmd__browser_webviews_close_except, __cmd__browser_webviews_set_overlay_active,
-    __tauri_command_name_browser_agent_execute, __tauri_command_name_browser_agent_grant_register,
+    __tauri_command_name_browser_agent_grant_register,
     __tauri_command_name_browser_agent_grant_revoke, __tauri_command_name_browser_agent_set_locked,
     __tauri_command_name_browser_runtime_for_scope,
     __tauri_command_name_browser_webview_await_load, __tauri_command_name_browser_webview_back,
@@ -22,7 +22,7 @@ pub(crate) use crate::browser::{
     __tauri_command_name_browser_webview_picture, __tauri_command_name_browser_webview_reconcile,
     __tauri_command_name_browser_webview_reload, __tauri_command_name_browser_webview_sleep,
     __tauri_command_name_browser_webviews_close_except,
-    __tauri_command_name_browser_webviews_set_overlay_active, browser_agent_execute,
+    __tauri_command_name_browser_webviews_set_overlay_active,
     browser_agent_grant_register, browser_agent_grant_revoke, browser_agent_set_locked,
     browser_runtime_for_scope, browser_webview_await_load, browser_webview_back,
     browser_webview_close, browser_webview_create, browser_webview_find, browser_webview_forward,

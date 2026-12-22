@@ -65,7 +65,7 @@ impl BootstrapApi {
     fn load() -> io::Result<Self> {
         // These bootstrap interfaces are private macOS APIs, also used by tmux.
         // Resolve all symbols before changing anything so their removal cannot
-        // prevent Herdr from launching with its inherited context.
+        // prevent Misty from launching with its inherited context.
         let bootstrap = symbol(c"bootstrap_port")?.cast::<mach_port_t>();
         let get_root = symbol(c"bootstrap_get_root")?;
         let lookup_user = symbol(c"bootstrap_look_up_per_user")?;
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn missing_private_symbol_is_a_recoverable_error() {
-        let error = symbol(c"herdr_nonexistent_bootstrap_symbol").unwrap_err();
+        let error = symbol(c"misty_nonexistent_bootstrap_symbol").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
     }
 
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn handoff_commands_remove_even_an_inherited_launch_marker() {
-        let mut command = Command::new("herdr");
+        let mut command = Command::new("misty");
         command.args(["server", "--handoff-import", "socket", "token"]);
         command.env(SERVER_CONTEXT_ENV, USER_CONTEXT);
         crate::terminal::platform::detach_server_daemon_command(&mut command);
@@ -298,9 +298,9 @@ mod tests {
 
     #[test]
     fn only_detached_server_commands_request_user_context() {
-        let direct = Command::new("herdr");
+        let direct = Command::new("misty");
         assert!(!direct.get_envs().any(|(key, _)| key == SERVER_CONTEXT_ENV));
-        let mut detached = Command::new("herdr");
+        let mut detached = Command::new("misty");
         crate::terminal::platform::detach_server_daemon_command(&mut detached);
         assert!(detached.get_envs().any(|(key, value)| {
             key == SERVER_CONTEXT_ENV && value == Some(OsStr::new(USER_CONTEXT))

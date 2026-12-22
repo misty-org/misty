@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use rusqlite::{params, Connection, OptionalExtension};
 
 const SCOPE: &str = "grant:agent-folder-changes";
-pub const DRAFT_KEY: &str = "draft";
 
 type Answers = BTreeSet<(String, String)>;
 
@@ -46,16 +45,6 @@ fn change(connection: &Connection, work: impl FnOnce(&mut Answers)) -> rusqlite:
     }
 }
 
-pub(in crate::agents) fn allow(
-    connection: &Connection,
-    key: &str,
-    folder: &str,
-) -> rusqlite::Result<()> {
-    change(connection, |answers| {
-        answers.insert((key.to_owned(), folder.to_owned()));
-    })
-}
-
 pub(in crate::agents) fn stop(
     connection: &Connection,
     key: &str,
@@ -83,28 +72,15 @@ pub(in crate::agents) fn allowed(
     Ok(read(connection)?.contains(&(key.to_owned(), folder.to_owned())))
 }
 
-pub(in crate::agents) fn adopt(
-    connection: &Connection,
-    from: &str,
-    chat: &str,
-) -> rusqlite::Result<()> {
-    if from != DRAFT_KEY || chat.is_empty() || chat == DRAFT_KEY {
-        return Ok(());
-    }
-    change(connection, |answers| {
-        let adopted: Vec<_> = answers
-            .iter()
-            .filter(|(key, _)| key == from)
-            .map(|(_, folder)| (chat.to_owned(), folder.clone()))
-            .collect();
-        answers.retain(|(key, _)| key != from);
-        answers.extend(adopted);
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn allow(connection: &Connection, key: &str, folder: &str) -> rusqlite::Result<()> {
+        change(connection, |answers| {
+            answers.insert((key.to_owned(), folder.to_owned()));
+        })
+    }
 
     fn connection() -> Connection {
         let connection = Connection::open_in_memory().unwrap();
@@ -139,23 +115,5 @@ mod tests {
         assert!(allowed(&db, "other", "a").unwrap());
         forget_folder(&db, "a").unwrap();
         assert!(!allowed(&db, "other", "a").unwrap());
-    }
-
-    #[test]
-    fn a_draft_is_spent() {
-        let db = connection();
-        allow(&db, DRAFT_KEY, "folder").unwrap();
-        adopt(&db, DRAFT_KEY, "chat").unwrap();
-        assert!(allowed(&db, "chat", "folder").unwrap());
-        adopt(&db, DRAFT_KEY, "second-chat").unwrap();
-        assert!(!allowed(&db, "second-chat", "folder").unwrap());
-    }
-
-    #[test]
-    fn one_chats_answer_cant_be_passed_to_another() {
-        let db = connection();
-        allow(&db, "chat", "folder").unwrap();
-        adopt(&db, "chat", "stolen").unwrap();
-        assert!(!allowed(&db, "stolen", "folder").unwrap());
     }
 }

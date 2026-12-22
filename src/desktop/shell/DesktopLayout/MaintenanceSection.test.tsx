@@ -65,8 +65,6 @@ const button = (name: string) => screen.getByRole("button", { name });
 const rows = [
   { id: "mode-terminal-1", running: true, shown: true, folder: "/private/path" },
   { id: "mode-terminal-2", running: false, shown: false },
-  { id: "tui-1", running: true, shown: true },
-  { id: "tui-2", running: true, shown: false },
   { id: "other", running: true, shown: true },
 ];
 beforeEach(() => {
@@ -98,7 +96,7 @@ it("reuses app update and startup preferences, and keeps provider review and dia
   window.addEventListener(openSettingsEvent, requested);
   try {
     render(view());
-    await screen.findByText("1 shell, 2 terminal clients, 1 detached");
+    await screen.findByText("1 shell");
     expect(host.set).not.toHaveBeenCalled();
     expect(requested).not.toHaveBeenCalled();
     expect(screen.getByText("Keep devices awake")).toBeTruthy();
@@ -124,7 +122,7 @@ it("uses only the calling scope, never displays paths or private activity, and s
   const scope = JSON.stringify(["alice", "desk", "win", "team"]);
   host.invoke.mockResolvedValue({ bytes: 2048, files: 5, partial: false });
   render(view());
-  await screen.findByText("1 shell, 2 terminal clients, 1 detached");
+  await screen.findByText("1 shell");
   expect(host.inspect).toHaveBeenCalledExactlyOnceWith(scope);
   expect(host.invoke).not.toHaveBeenCalled();
   expect(document.body.textContent).not.toContain("private");
@@ -165,11 +163,11 @@ it("cancels storage and drops late counts at a Space change, including after fai
   await screen.findByText("Session counts are unavailable.");
   expect(screen.getByText(/No linked workspace folders/)).toBeTruthy();
   await act(async () => finish(rows));
-  expect(screen.queryByText(/Herdr clients/)).toBeNull();
+  expect(screen.queryByText("1 shell")).toBeNull();
   expect(document.body.textContent).not.toContain("private");
   fireEvent.click(button("Refresh local activity"));
   await waitFor(() => expect(host.inspect).toHaveBeenCalledTimes(3));
-  await screen.findByText("1 shell, 2 terminal clients, 1 detached");
+  await screen.findByText("1 shell");
 });
 
 it.each([

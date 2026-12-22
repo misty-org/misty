@@ -114,24 +114,6 @@ impl AgentService {
         }
     }
 
-    pub async fn folder_name(&self, scope_id: String) -> APIResult<String> {
-        run_db(self.database_path.clone(), move |connection| {
-            connection.query_row(
-                "SELECT display_name FROM local_agent_scopes WHERE id=?1",
-                [&scope_id],
-                |row| row.get(0),
-            )
-        })
-        .await
-    }
-
-    pub async fn allow_folder_changes(&self, key: String, scope_id: String) -> APIResult<()> {
-        run_db(self.database_path.clone(), move |connection| {
-            shared_folders::folder_changes::allow(connection, &key, &scope_id)
-        })
-        .await
-    }
-
     pub async fn stop_folder_changes(
         &self,
         key: String,
@@ -139,13 +121,6 @@ impl AgentService {
     ) -> APIResult<()> {
         run_db(self.database_path.clone(), move |connection| {
             shared_folders::folder_changes::stop(connection, &key, scope_id.as_deref())
-        })
-        .await
-    }
-
-    pub async fn adopt_folder_changes(&self, from: String, chat: String) -> APIResult<()> {
-        run_db(self.database_path.clone(), move |connection| {
-            shared_folders::folder_changes::adopt(connection, &from, &chat)
         })
         .await
     }

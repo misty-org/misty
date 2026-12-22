@@ -201,9 +201,11 @@ pub fn person_terminal_command(
     person_pty_command(terminal, true, false)
 }
 
-/// The bundled terminal UI owns the PTY directly. Keep all shell sandbox and tty
-/// handling, but do not pass a login-shell flag to the application.
-pub fn person_tui_command(terminal: &PersonTerminal<'_>) -> Result<std::process::Command, String> {
+/// An agent CLI owns the PTY directly. Keep all shell sandbox and tty
+/// handling, but do not pass it a login-shell flag.
+pub fn person_program_command(
+    terminal: &PersonTerminal<'_>,
+) -> Result<std::process::Command, String> {
     person_pty_command(terminal, false, false)
 }
 
@@ -211,9 +213,8 @@ pub fn person_tui_command(terminal: &PersonTerminal<'_>) -> Result<std::process:
 // home, login scripts, private credentials, other Spaces or shared temp files.
 pub fn scratch_terminal_command(
     terminal: &PersonTerminal<'_>,
-    login_shell: bool,
 ) -> Result<std::process::Command, String> {
-    person_pty_command(terminal, login_shell, true)
+    person_pty_command(terminal, true, true)
 }
 
 fn scratch_terminal_profile(writable: usize) -> String {

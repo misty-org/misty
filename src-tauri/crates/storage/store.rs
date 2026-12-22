@@ -2,6 +2,7 @@ use ::files::fs;
 use rusqlite::{Connection, TransactionBehavior};
 use std::path::{Path, PathBuf};
 
+// A database counts how many of these it has run, so a step whose table is gone stays as "".
 const MIGRATIONS: &[&str] = &[
     "CREATE TABLE IF NOT EXISTS secrets (
          profile TEXT NOT NULL,
@@ -21,13 +22,7 @@ const MIGRATIONS: &[&str] = &[
          revision INTEGER NOT NULL,
          document TEXT NOT NULL
      ) WITHOUT ROWID;",
-    "CREATE TABLE legacy_imports (name TEXT PRIMARY KEY) WITHOUT ROWID;
-     CREATE TABLE navigation_names (
-         account TEXT NOT NULL,
-         key TEXT NOT NULL,
-         name TEXT NOT NULL,
-         PRIMARY KEY (account, key)
-     ) WITHOUT ROWID;",
+    "CREATE TABLE legacy_imports (name TEXT PRIMARY KEY) WITHOUT ROWID;",
     "CREATE TABLE shortcut_overrides (
          command_id TEXT PRIMARY KEY,
          primary_binding TEXT,
@@ -37,10 +32,7 @@ const MIGRATIONS: &[&str] = &[
          id INTEGER PRIMARY KEY CHECK (id = 1),
          document TEXT NOT NULL
      );",
-    "CREATE TABLE device_trust (
-         key TEXT PRIMARY KEY,
-         document TEXT NOT NULL
-     ) WITHOUT ROWID;",
+    "",
     "CREATE TABLE kura_approvals (hash TEXT PRIMARY KEY) WITHOUT ROWID;",
     "CREATE TABLE site_permissions (
          profile TEXT NOT NULL,
@@ -912,22 +904,9 @@ const MIGRATIONS: &[&str] = &[
          landed_at INTEGER NOT NULL,
          PRIMARY KEY (account, conversation_id, path)
      ) WITHOUT ROWID;",
-    "CREATE VIRTUAL TABLE agent_memory_recall USING fts5(
-         text, title UNINDEXED, space_id UNINDEXED, agent_id UNINDEXED,
-         file UNINDEXED, stamp UNINDEXED, tokenize = 'trigram'
-     );",
-    "CREATE TABLE registry_shards (
-         sha256 TEXT PRIMARY KEY,
-         body TEXT NOT NULL
-     ) WITHOUT ROWID;",
-    "CREATE TABLE registry_installs (
-         kind TEXT NOT NULL,
-         id TEXT NOT NULL,
-         digest TEXT NOT NULL,
-         placed TEXT NOT NULL,
-         installed_at INTEGER NOT NULL,
-         PRIMARY KEY (kind, id)
-     ) WITHOUT ROWID;",
+    "",
+    "",
+    "",
     "CREATE TABLE browser_history (
          url TEXT PRIMARY KEY,
          title TEXT NOT NULL DEFAULT '',
@@ -947,12 +926,7 @@ const MIGRATIONS: &[&str] = &[
          finished_at INTEGER
      ) WITHOUT ROWID;
      CREATE INDEX browser_downloads_started ON browser_downloads(started_at);",
-    "CREATE TABLE installed_apps (
-         app_id TEXT PRIMARY KEY,
-         version TEXT NOT NULL,
-         permissions TEXT NOT NULL DEFAULT '[]',
-         installed_at INTEGER NOT NULL
-     ) WITHOUT ROWID;",
+    "",
     "ALTER TABLE agent_run_ledger ADD COLUMN agent_id TEXT NOT NULL DEFAULT '';",
     "CREATE TABLE agent_file_grants (
          id TEXT PRIMARY KEY,
@@ -984,7 +958,7 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX agent_file_audit_agent ON agent_file_audit (agent_id, at DESC);",
     "DROP TABLE IF EXISTS thread_work;
      DROP TABLE IF EXISTS thread_outputs;
-     DELETE FROM agent_memory_recall;
+     DROP TABLE IF EXISTS agent_memory_recall;
      DELETE FROM settings_state WHERE scope IN ('drive:cache-limit', 'drive:large-file-limit');
      CREATE TABLE project_clones (
          account_id TEXT NOT NULL,
@@ -1117,7 +1091,7 @@ const MIGRATIONS: &[&str] = &[
          PRIMARY KEY (account, project_id, branch)
      ) WITHOUT ROWID;",
     "DROP TABLE IF EXISTS projects_home;",
-    "DELETE FROM agent_memory_recall WHERE space_id = '';",
+    "",
     "CREATE TABLE IF NOT EXISTS chat_outputs (
          account TEXT NOT NULL,
          conversation TEXT NOT NULL,
@@ -1153,8 +1127,7 @@ const MIGRATIONS: &[&str] = &[
     "DROP TABLE IF EXISTS registry_shards;
      DROP TABLE IF EXISTS registry_installs;",
     "DROP TABLE IF EXISTS project_key_groups;
-     DROP TABLE IF EXISTS project_trust_pins;
-     DELETE FROM agent_memory_recall WHERE instr(space_id, '/') = 0;",
+     DROP TABLE IF EXISTS project_trust_pins;",
     "CREATE TABLE IF NOT EXISTS repository_clones (
          account TEXT NOT NULL,
          remote_key TEXT NOT NULL,
@@ -1229,46 +1202,6 @@ const MIGRATIONS: &[&str] = &[
      );
      CREATE INDEX IF NOT EXISTS outbox_effects_pending ON outbox_effects (account, status, id);
 
-     CREATE TABLE IF NOT EXISTS environment_presets (
-         preset_id TEXT PRIMARY KEY,
-         account TEXT NOT NULL,
-         name TEXT NOT NULL,
-         spec_json TEXT NOT NULL,
-         revision INTEGER NOT NULL DEFAULT 1,
-         updated_at INTEGER NOT NULL
-     ) WITHOUT ROWID;
-
-     CREATE TABLE IF NOT EXISTS workspace_env_overrides (
-         account TEXT NOT NULL,
-         workspace_id TEXT NOT NULL,
-         preset_id TEXT,
-         override_json TEXT NOT NULL,
-         updated_at INTEGER NOT NULL,
-         PRIMARY KEY (account, workspace_id)
-     ) WITHOUT ROWID;
-
-     CREATE TABLE IF NOT EXISTS session_env_overrides (
-         account TEXT NOT NULL,
-         session_id TEXT NOT NULL,
-         override_json TEXT NOT NULL,
-         updated_at INTEGER NOT NULL,
-         PRIMARY KEY (account, session_id)
-     ) WITHOUT ROWID;
-
-     CREATE TABLE IF NOT EXISTS device_checkout_bindings (
-         account TEXT NOT NULL,
-         device_id TEXT NOT NULL,
-         workspace_id TEXT NOT NULL,
-         checkout_id TEXT NOT NULL,
-         is_git INTEGER NOT NULL DEFAULT 1,
-         branch TEXT,
-         worktree_name TEXT,
-         local_path TEXT NOT NULL,
-         head_sha TEXT,
-         updated_at INTEGER NOT NULL,
-         PRIMARY KEY (account, device_id, workspace_id, checkout_id)
-     ) WITHOUT ROWID;
-
      CREATE TABLE IF NOT EXISTS agent_sessions (
          session_id TEXT PRIMARY KEY,
          account TEXT NOT NULL,
@@ -1330,45 +1263,7 @@ const MIGRATIONS: &[&str] = &[
          structured_json TEXT NOT NULL,
          created_at INTEGER NOT NULL
      ) WITHOUT ROWID;
-     CREATE INDEX IF NOT EXISTS context_checkpoints_session ON context_checkpoints (session_id, version DESC);
-
-     CREATE TABLE IF NOT EXISTS remote_host_projections (
-         account TEXT NOT NULL,
-         host_device_id TEXT NOT NULL,
-         last_seq INTEGER NOT NULL DEFAULT 0,
-         snapshot_json TEXT NOT NULL,
-         updated_at INTEGER NOT NULL,
-         PRIMARY KEY (account, host_device_id)
-     ) WITHOUT ROWID;
-
-     CREATE TABLE IF NOT EXISTS task_execution_queue (
-         execution_id TEXT PRIMARY KEY,
-         account TEXT NOT NULL,
-         space_id TEXT NOT NULL,
-         task_id TEXT NOT NULL,
-         session_id TEXT,
-         workspace_id TEXT NOT NULL,
-         checkout_id TEXT NOT NULL,
-         target_device_id TEXT NOT NULL,
-         mode TEXT NOT NULL,
-         completion_policy TEXT NOT NULL DEFAULT 'human_review',
-         state TEXT NOT NULL DEFAULT 'queued',
-         idempotency_key TEXT NOT NULL UNIQUE,
-         progress_summary TEXT NOT NULL DEFAULT '',
-         last_error TEXT,
-         created_at INTEGER NOT NULL,
-         updated_at INTEGER NOT NULL
-     ) WITHOUT ROWID;
-     CREATE INDEX IF NOT EXISTS task_execution_queue_task ON task_execution_queue (space_id, task_id, updated_at DESC);
-
-     CREATE VIRTUAL TABLE IF NOT EXISTS workspace_memory_recall USING fts5(
-         text,
-         title,
-         workspace_id UNINDEXED,
-         file UNINDEXED,
-         stamp UNINDEXED,
-         tokenize = 'trigram'
-     );",
+     CREATE INDEX IF NOT EXISTS context_checkpoints_session ON context_checkpoints (session_id, version DESC);",
     "CREATE TABLE IF NOT EXISTS bots (
          bot_id TEXT PRIMARY KEY,
          account TEXT NOT NULL,

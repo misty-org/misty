@@ -35,7 +35,7 @@ beforeEach(() => {
   host.listen.mockResolvedValue(host.close);
   host.read.mockResolvedValue([
     session,
-    { ...session, id: "tui-123" },
+    { ...session, id: "other-123" },
     { ...session, id: "mode-terminal-other" },
   ]);
 });
@@ -49,7 +49,7 @@ it("refreshes the exact local inventory after a native exit, without automatic a
   await waitFor(() => expect(result.current.sessions).toEqual([session]));
   expect(host.control).not.toHaveBeenCalled();
   const closed = host.listen.mock.calls[0]![1];
-  act(() => closed({ payload: { id: "tui-123" } }));
+  act(() => closed({ payload: { id: "other-123" } }));
   expect(host.read).toHaveBeenCalledOnce();
   host.read.mockResolvedValue([]);
   act(() => closed({ payload: { id: session.id } }));
@@ -59,7 +59,7 @@ it("refreshes the exact local inventory after a native exit, without automatic a
 it("stops only a selected session, retaining its layout hint until the host confirms", async () => {
   const { result } = renderHook(() => useWorkspaceSessions("mine", key));
   await waitFor(() => expect(result.current.sessions).toEqual([session]));
-  await expect(result.current.stop({ ...session, id: "tui-other" })).rejects.toThrow(
+  await expect(result.current.stop({ ...session, id: "other-shell" })).rejects.toThrow(
     "no longer attached",
   );
   expect(host.control).not.toHaveBeenCalled();

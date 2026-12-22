@@ -5,7 +5,7 @@ use std::{
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, Runtime, Webview};
+use tauri::{AppHandle, Runtime, Webview};
 
 use super::windows::{account_of_window, emit_to_account, note_window};
 
@@ -235,11 +235,6 @@ pub async fn agent_run_follow(
         follow.events.clear();
     }
     Ok(follow)
-}
-
-#[cfg(debug_assertions)]
-pub(crate) fn cancel_run(run_id: &str) {
-    crate::engines::runs::cancel(run_id);
 }
 
 #[cfg(test)]

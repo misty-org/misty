@@ -1,3 +1,4 @@
+#[cfg(not(target_os = "macos"))]
 pub fn own_group(command: &mut tokio::process::Command) {
     #[cfg(unix)]
     command.process_group(0);

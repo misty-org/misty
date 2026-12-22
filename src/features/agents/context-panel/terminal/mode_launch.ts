@@ -2,7 +2,6 @@ import type { TerminalAgentId } from "./terminal_catalog";
 import { officialGemini } from "@/features/engine-config/gemini";
 import { invoke } from "@/native/invoke";
 import { terminalAPI } from "./terminal_api";
-import { revealLocalShell } from "./paired_selection";
 import { modeTerminalKey, useTerminalStore } from "./terminal_store";
 import { modeIdPrefix, newModePaneId, recoverModeTabs } from "./mode_sessions";
 
@@ -57,7 +56,6 @@ async function openTerminal(
     return;
   }
   useTerminalStore.getState().reopenTab(chat, id, folder);
-  if (current()) revealLocalShell(scope);
   return id;
 }
 

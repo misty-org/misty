@@ -53,7 +53,6 @@ export { TerminalView } from "./context-panel/terminal/TerminalView";
 export {
   closePairedShell,
   connectPairedShell,
-  isPairedTui,
   openPairedShell,
   type PairedShell,
 } from "./context-panel/terminal/paired_terminal";

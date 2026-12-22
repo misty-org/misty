@@ -55,7 +55,6 @@ fn tracking(expected: u64) -> HashMap<String, Tracked> {
             expected,
             text: Utf8Stream::default(),
             catching_up: false,
-            tui_detached: false,
         },
     )])
 }
@@ -72,22 +71,6 @@ fn a_host_that_is_gone_closes_every_terminal_it_kept() {
         deliver(&mut held, "t", 4, b"late"),
         Delivered::Nothing
     ));
-}
-
-#[test]
-fn a_detached_tui_does_not_render_output_or_request_recovery() {
-    let mut held = tracking(4);
-    held.get_mut("t").unwrap().tui_detached = true;
-    assert!(matches!(
-        deliver(&mut held, "t", 4, b"while away"),
-        Delivered::Nothing
-    ));
-    assert!(matches!(
-        deliver(&mut held, "t", 90, b"new frame"),
-        Delivered::Nothing
-    ));
-    assert_eq!(held["t"].expected, 4);
-    assert!(!held["t"].catching_up);
 }
 
 #[test]

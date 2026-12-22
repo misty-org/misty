@@ -23,17 +23,14 @@ async function followHyperlink(text: string, active: () => boolean) {
     openTerminalUrl(target);
 }
 
-/** Local PTYs only. Herdr owns mouse actions and Ctrl-click in its panes. */
+/** Local PTYs only. */
 export function localTerminalLinks(
   term: Terminal,
   cwd: string,
-  mode: "legacy" | "terminal" | "shells",
+  mode: "legacy" | "shells",
   active: () => boolean,
 ): IDisposable[] {
-  const herdr = mode === "terminal";
-  const mac = isMacPlatform();
-  if (herdr && !mac) return [];
-  if (mac && mode !== "legacy") {
+  if (isMacPlatform() && mode !== "legacy") {
     // WebKit's default xterm window.open path bypasses Misty's desktop opener.
     term.options.linkHandler = {
       activate(event, text) {
@@ -43,7 +40,7 @@ export function localTerminalLinks(
     };
   }
   const providers: IDisposable[] = [];
-  if (!herdr && cwd) {
+  if (cwd) {
     providers.push(
       term.registerLinkProvider(
         createPathLinkProvider({
@@ -63,7 +60,6 @@ export function localTerminalLinks(
         onActivate: (url) => {
           if (mode === "legacy" || active()) openTerminalUrl(url);
         },
-        herdr,
         localPorts: mode !== "legacy",
       }),
     ),

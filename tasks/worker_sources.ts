@@ -294,7 +294,7 @@ export function checkWorkerSources(root: string) {
         throw new Error("Missing Tauri externalBin " + name + " in tauri" + suffix + ".conf.json");
     }
   }
-  // Both crates must lock Herdr's same PTY and VT fork. A missing
+  // Both crates must lock Misty's same PTY and VT fork. A missing
   // patch can silently turn one of them back into a registry dependency.
   const pins = new Set<string>();
   for (const crate of [host]) {
@@ -304,13 +304,13 @@ export function checkWorkerSources(root: string) {
         .split("[[package]]")
         .find((block) => block.trimStart().startsWith('name = "' + dependency + '"'));
       const pin = entry?.match(
-        /source = "git\+https:\/\/github\.com\/herdrdev\/herdr\?rev=([0-9a-f]{40})#\1"/,
+        /source = "git\+https:\/\/github\.com\/mistydev\/misty\?rev=([0-9a-f]{40})#\1"/,
       );
       if (!pin) throw new Error("Unpinned " + dependency + " in " + crate);
       pins.add(pin[1]);
     }
   }
-  if (pins.size !== 1) throw new Error("Worker Herdr revisions differ");
+  if (pins.size !== 1) throw new Error("Worker Misty revisions differ");
   let includes = 0;
   let modules = 0;
   const digest = createHash("sha256");
@@ -372,7 +372,7 @@ export function checkWorkerSources(root: string) {
     files: workerFiles.length,
     includes,
     modules,
-    herdr: [...pins][0],
+    misty: [...pins][0],
     sha256: digest.digest("hex"),
   };
 }

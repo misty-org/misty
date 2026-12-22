@@ -312,10 +312,6 @@ pub fn uninstall(paths: &SessionPaths) -> io::Result<()> {
 }
 
 pub const APP_FOLDER_FILE: &str = "app-folder";
-// Windows can keep a running executable locked. A failed optional update
-// must not leave a previous TUI advertised next to a newer login host.
-pub const TUI_UNAVAILABLE_FILE: &str = ".misty-tui-unavailable";
-
 #[allow(
     clippy::disallowed_methods,
     reason = "stages the bundled desktop executables in the host's versioned folder"
@@ -368,27 +364,12 @@ pub fn versioned_copy_in(root: &Path, program: &Path, version: &str) -> io::Resu
     crate::paths::validate_name(version).map_err(io::Error::other)?;
     let folder = root.join(version);
     let copy = stage_program(&folder, program)?;
-    // The Windows login host only launches a TUI beside its own executable.
-    // A missing or inaccessible optional sidecar must not prevent T3 sessions
-    // from starting. The host reports an absent executable on explicit launch.
     if program.file_name() == Some(std::ffi::OsStr::new("misty-agents.exe")) {
         // The app-local PTY runtime is optional. A missing or incomplete
         // bundle leaves the system ConPTY fallback and T3 available.
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(source) = program.parent() {
             let _ = conpty::install(source, &folder);
-        }
-        let tui = program.with_file_name("misty-tui.exe");
-        let unavailable = folder.join(TUI_UNAVAILABLE_FILE);
-        if std::fs::symlink_metadata(&tui).is_ok_and(|meta| meta.is_file() && meta.len() > 0)
-            && stage_program(&folder, &tui).is_ok()
-        {
-            let _ = std::fs::remove_file(unavailable);
-        } else {
-            // A missing sidecar or a locked stale image disables the TUI sidecar only.
-            // create_new refuses to follow an unexpected symlink.
-            let _ = std::fs::File::create_new(unavailable);
-            let _ = std::fs::remove_file(folder.join("misty-tui.exe"));
         }
     }
     if let Some(source) = program.parent() {
@@ -447,52 +428,6 @@ mod tests {
         versioned_copy_in(&copies, &program, "0.2.0").unwrap();
         assert_eq!(std::fs::read(&second).unwrap(), b"version two");
         assert!(versioned_copy_in(&copies, &program, "../x").is_err());
-    }
-
-    #[test]
-    #[allow(clippy::disallowed_methods, reason = "a test's own temporary folder")]
-    fn windows_host_stages_only_the_bundled_tui_beside_its_versioned_program() {
-        let root = tempfile::tempdir().unwrap();
-        let program = root.path().join("misty-agents.exe");
-        let tui = root.path().join("misty-tui.exe");
-        std::fs::write(&program, b"host").unwrap();
-        let copies = root.path().join("host");
-        let host = versioned_copy_in(&copies, &program, "1.0.0").unwrap();
-        let staged = host.with_file_name("misty-tui.exe");
-        assert_eq!(std::fs::read(&host).unwrap(), b"host");
-        assert!(!staged.exists());
-        let unavailable = host.with_file_name(TUI_UNAVAILABLE_FILE);
-        assert!(unavailable.exists());
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(&program, &tui).unwrap();
-            versioned_copy_in(&copies, &program, "1.0.0").unwrap();
-            assert!(!staged.exists());
-            std::fs::remove_file(&tui).unwrap();
-        }
-        for contents in [b"tui1", b"tui2"] {
-            std::fs::write(&tui, contents).unwrap();
-            versioned_copy_in(&copies, &program, "1.0.0").unwrap();
-            assert_eq!(std::fs::read(&staged).unwrap(), contents);
-            assert!(!unavailable.exists());
-            assert_eq!(std::fs::read(&host).unwrap(), b"host");
-        }
-        std::fs::write(&tui, []).unwrap();
-        versioned_copy_in(&copies, &program, "1.0.0").unwrap();
-        assert!(!staged.exists());
-        assert!(unavailable.exists());
-        // A destination that cannot be replaced simulates the locked-file
-        // failure path without starting any process or using Windows APIs.
-        std::fs::create_dir(&staged).unwrap();
-        std::fs::write(&tui, b"updated").unwrap();
-        std::fs::remove_file(&unavailable).unwrap();
-        versioned_copy_in(&copies, &program, "1.0.0").unwrap();
-        assert!(unavailable.exists());
-        std::fs::remove_dir(&staged).unwrap();
-        versioned_copy_in(&copies, &program, "1.0.0").unwrap();
-        assert!(!unavailable.exists());
-        assert_eq!(std::fs::read(&staged).unwrap(), b"updated");
-        assert_eq!(std::fs::read(&host).unwrap(), b"host");
     }
 
     #[test]

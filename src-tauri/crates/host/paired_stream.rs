@@ -188,7 +188,7 @@ mod tests {
     fn maximum_replay_fits_the_relay_envelope_and_shared_rate_limit() {
         // Model the relay's token bucket independently at each virtual send
         // time. The protocol limit is a little larger than a real VT image.
-        let id = format!("tui-paired-{}-term-{}", "a".repeat(32), "f".repeat(32));
+        let id = format!("paired-{}-{}", "a".repeat(32), "f".repeat(32));
         let ansi = vec![0x80; protocol::wire::MAX_FRAME];
         let image = frames(HostEvent::TerminalSnapshot {
             id: id.clone(),
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn output_continues_at_raw_byte_offsets_and_short_snapshots_keep_their_shape() {
-        let id = "tui-paired-test".to_owned();
+        let id = "paired-test".to_owned();
         let seq = 711;
         for size in [0, CHUNK, CHUNK + 1, 64 * 1024] {
             let bytes: Vec<_> = (0..size).map(|n| n as u8).collect();

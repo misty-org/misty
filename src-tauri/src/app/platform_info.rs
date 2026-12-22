@@ -19,8 +19,7 @@ pub(crate) fn script() -> String {
     });
     format!(
         r#"(() => {{
-  const label = window.__TAURI_INTERNALS__?.metadata?.currentWebview?.label ?? '';
-  if (window !== window.top || label.startsWith('misty-browser-') || label.startsWith('misty-app-') || label === 'render-control') return;
+  if (window !== window.top) return;
   Object.defineProperty(window, '__MISTY_PLATFORM__', {{ value: Object.freeze({info}) }});
 }})();"#
     )

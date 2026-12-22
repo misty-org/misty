@@ -143,16 +143,3 @@ it("opens from a context menu and keeps the Find field focused after it closes",
   expect(fireEvent.keyDown(host, { key: "F", ctrlKey: true, shiftKey: true })).toBe(false);
   expect(screen.getByLabelText("Find")).toBeTruthy();
 });
-
-it("leaves native Herdr find and keyboard reporting untouched", async () => {
-  vi.stubGlobal("navigator", { ...navigator, platform: "MacIntel" });
-  apiMocks.claim.mockClear();
-  const client = "tui-" + crypto.randomUUID();
-  render(<TerminalView id={client} cwd="" attachOnly modeScope="one" onCloseTab={vi.fn()} />);
-  const host = screen.getByTestId("terminal-host");
-  await waitFor(() => expect(host.classList.contains("invisible")).toBe(false));
-  expect(fireEvent.keyDown(host, { key: "f", metaKey: true })).toBe(true);
-  expect(screen.queryByRole("search")).toBeNull();
-  expect(apiMocks.claim).not.toHaveBeenCalled();
-  clearTerminalSessionState(client);
-});

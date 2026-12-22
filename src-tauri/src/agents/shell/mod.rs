@@ -48,22 +48,6 @@ fn shell_error(error: HostError) -> String {
     }
 }
 
-pub async fn forget_workspace(misty_dir: &Path, key: &str) -> Result<(), String> {
-    let folder = workspace::folder(misty_dir, key);
-    if let Ok(hub) = crate::host::current() {
-        hub.request(ClientMessage::ShellForget {
-            workspace: folder.clone(),
-        })
-        .await
-        .map_err(shell_error)?;
-    }
-    let misty_dir = misty_dir.to_path_buf();
-    let key = key.to_owned();
-    tokio::task::spawn_blocking(move || workspace::forget(&misty_dir, &key))
-        .await
-        .map_err(|error| error.to_string())?
-}
-
 pub async fn run(
     misty_dir: &Path,
     request: ShellRequest,

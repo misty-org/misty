@@ -12,9 +12,8 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
-pub const HOTKEY_EVENT: &str = "misty://buddy-hotkey";
 const DOUBLE_TAP_WINDOW: Duration = Duration::from_millis(360);
 const HOLD_THRESHOLD: Duration = Duration::from_millis(220);
 
@@ -279,7 +278,6 @@ fn dispatch_actions(actions: Vec<HotkeyAction>) {
         return;
     };
     for action in actions {
-        let _ = app.emit(HOTKEY_EVENT, action);
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
             match action {

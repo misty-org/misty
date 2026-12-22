@@ -42,42 +42,6 @@ fn folder_changes_key(key: &str) -> APIResult<()> {
 }
 
 #[tauri::command]
-pub async fn agents_allow_folder_changes(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    key: String,
-    scope_id: String,
-) -> APIResult<bool> {
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-    require_main(&webview)?;
-    folder_changes_key(&key)?;
-    let name = state.agents.folder_name(scope_id.clone()).await?;
-    let (send, receive) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .message(format!(
-            "Agents in this chat will be able to add and edit files in \u{201c}{name}\u{201d}. \
-             They can't delete, rename or move anything, but an edit can overwrite a file's \
-             contents, and there's no undo. A script or Git hook left there could run later if you \
-             run that project yourself."
-        ))
-        .title("Allow changes")
-        .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            "Allow changes".to_owned(),
-            "Cancel".to_owned(),
-        ))
-        .show(move |answer| {
-            let _ = send.send(answer);
-        });
-    if !receive.await.unwrap_or(false) {
-        return Ok(false);
-    }
-    state.agents.allow_folder_changes(key, scope_id).await?;
-    Ok(true)
-}
-
-#[tauri::command]
 pub async fn agents_stop_folder_changes(
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
@@ -87,18 +51,6 @@ pub async fn agents_stop_folder_changes(
     require_main(&webview)?;
     folder_changes_key(&key)?;
     state.agents.stop_folder_changes(key, scope_id).await
-}
-
-#[tauri::command]
-pub async fn agents_adopt_folder_changes(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    from: String,
-    chat: String,
-) -> APIResult<()> {
-    require_main(&webview)?;
-    folder_changes_key(&chat)?;
-    state.agents.adopt_folder_changes(from, chat).await
 }
 
 #[tauri::command]

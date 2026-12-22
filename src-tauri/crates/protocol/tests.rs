@@ -13,18 +13,16 @@ where
     read_message(&mut Cursor::new(bytes), MAX_FRAME).unwrap()
 }
 
-fn tui_open() -> ClientMessage {
-    ClientMessage::TerminalTuiOpen {
-        id: "tui-d347b9da-651a-40d8-9adf-58ff119413dd".into(),
-        owner: TuiOwner {
+fn scratch_open() -> ClientMessage {
+    ClientMessage::TerminalScratchOpen {
+        id: "mode-terminal-scratch-d347b9da-651a-40d8-9adf-58ff119413dd".into(),
+        owner: ScratchOwner {
             account: "acct".into(),
             profile: "profile".into(),
             window_id: "window".into(),
             space: None,
         },
         window: "main".into(),
-        folder: PathBuf::from("/tmp/thread"),
-        engine_folders: Vec::new(),
         env: Vec::new(),
         cols: 80,
         rows: 24,
@@ -46,301 +44,6 @@ fn agent_open() -> ClientMessage {
     })
 }
 
-fn gemini_open() -> ClientMessage {
-    let ClientMessage::TerminalAgentOpen(mut launch) = agent_open() else {
-        unreachable!();
-    };
-    launch.engine = TerminalAgent::Gemini;
-    launch.program = PathBuf::from("/tools/gemini");
-    ClientMessage::TerminalAgentOpen(launch)
-}
-
-fn catalog_open() -> ClientMessage {
-    let ClientMessage::TerminalAgentOpen(mut launch) = agent_open() else {
-        unreachable!();
-    };
-    launch.engine = TerminalAgent::Aider;
-    launch.program = PathBuf::from("/tools/aider");
-    ClientMessage::TerminalAgentOpen(launch)
-}
-
-fn measured_grid(open: bool) -> ClientMessage {
-    let ClientMessage::TerminalTuiOpen {
-        id,
-        owner,
-        window,
-        folder,
-        engine_folders,
-        env,
-        cols,
-        rows,
-    } = tui_open()
-    else {
-        unreachable!();
-    };
-    ClientMessage::tui_grid(
-        id,
-        cols,
-        rows,
-        open.then_some(TuiLaunch {
-            owner,
-            window,
-            folder,
-            engine_folders,
-            env,
-        }),
-        Some(TerminalPixels {
-            width: 640,
-            height: 384,
-        }),
-    )
-}
-
-#[test]
-fn measured_grids_are_limited_to_local_terminals_and_bounded_dimensions() {
-    let pixels = TerminalPixels {
-        width: 640,
-        height: 384,
-    };
-    let id = "tui-d347b9da-651a-40d8-9adf-58ff119413dd";
-    for (target, cols, rows, size) in [
-        ("mode-terminal-private", 80, 24, pixels),
-        ("bridge-private", 80, 24, pixels),
-        (id, 1, 24, pixels),
-        (id, 80, 251, pixels),
-        (
-            id,
-            80,
-            24,
-            TerminalPixels {
-                width: 0,
-                height: 384,
-            },
-        ),
-        (
-            id,
-            80,
-            24,
-            TerminalPixels {
-                width: 640,
-                height: u16::MAX,
-            },
-        ),
-    ] {
-        assert_eq!(
-            ClientMessage::tui_grid(target.into(), cols, rows, None, Some(size)),
-            ClientMessage::TerminalResize {
-                id: target.into(),
-                cols,
-                rows
-            }
-        );
-    }
-    assert_eq!(
-        measured_grid(true).into_cell_grid(),
-        (tui_open(), Some(pixels))
-    );
-    assert_eq!(
-        measured_grid(false).into_cell_grid(),
-        (
-            ClientMessage::TerminalResize {
-                id: id.into(),
-                cols: 80,
-                rows: 24
-            },
-            Some(pixels)
-        )
-    );
-}
-
-#[test]
-fn terminal_catalog_preserves_pre_catalog_hello_and_welcome_suffixes() {
-    for peer in ["1.0.0", "1.0.0+desktop.build.47"] {
-        let host = "2.0.0+worker.build.31";
-        assert_eq!(desktop_welcome(host, peer), (host.to_owned(), false));
-        assert_eq!(
-            desktop_welcome(host, &with_tui_capability(peer)),
-            (with_tui_capability(host), false)
-        );
-        // Partial or unrecognized markers never add authority to a connection.
-        assert_eq!(
-            desktop_welcome(host, &with_tui_capability(&with_terminal_catalog(peer))),
-            (with_tui_capability(host), false)
-        );
-        for gemini in [false, true] {
-            for pixels in [false, true] {
-                let legacy = with_desktop_capabilities(peer, gemini, pixels);
-                let previous = with_desktop_capabilities(host, gemini, pixels);
-                assert_eq!(desktop_welcome(host, &legacy), (previous.clone(), false));
-                let new = with_desktop_capabilities(&with_terminal_catalog(peer), gemini, pixels);
-                assert_eq!(
-                    desktop_welcome(host, &new),
-                    (
-                        with_desktop_capabilities(&with_terminal_catalog(host), gemini, pixels),
-                        true
-                    )
-                );
-                // A previous v2 host peels only its known suffixes and responds
-                // using its own version, without reflecting unrecognized metadata.
-                let base = without_tui_capability(&new)
-                    .and_then(without_agent_capability)
-                    .unwrap();
-                let (_, old_gemini, old_pixels) = desktop_capabilities(base);
-                assert_eq!(
-                    with_desktop_capabilities(host, old_gemini, old_pixels),
-                    previous
-                );
-                assert_eq!(
-                    desktop_welcome(host, &new.replace("misty.catalog.1", "misty.catalog.2")),
-                    (previous, false)
-                );
-            }
-        }
-    }
-}
-
-#[tokio::test]
-async fn tui_negotiates_per_connection_and_keeps_older_v2_sessions_alive() {
-    for (supports_tui, supports_agent, gemini, pixels, catalog) in [
-        (false, false, false, false, false),
-        (true, false, false, false, false),
-        (true, true, false, false, false),
-        (true, true, true, false, false),
-        (true, true, false, true, false),
-        (true, true, true, true, false),
-        (true, true, false, false, true),
-        (true, true, true, false, true),
-        (true, true, false, true, true),
-        (true, true, true, true, true),
-    ] {
-        let (mut server, stream) = tokio::io::duplex(4096);
-        let serve = async {
-            let hello: Request = read_message_async(&mut server, MAX_FRAME).await.unwrap();
-            let ClientMessage::Hello { app_version, .. } = hello.body else {
-                panic!("expected hello");
-            };
-            assert_eq!(
-                app_version,
-                "1.0.0+test.misty.catalog.1.misty.gemini.1.misty.pixels.1.misty.agent.1.misty.tui.1"
-            );
-            let welcome = Welcome {
-                protocol: PROTOCOL_VERSION,
-                host_version: if catalog {
-                    with_desktop_capabilities(&with_terminal_catalog("1.0.0"), gemini, pixels)
-                } else if supports_agent {
-                    with_desktop_capabilities("1.0.0", gemini, pixels)
-                } else if supports_tui {
-                    with_tui_capability("1.0.0")
-                } else {
-                    "1.0.0".into()
-                },
-                session: "local".into(),
-                pid: 123,
-                started_at_ms: 0,
-            };
-            write_message_async(
-                &mut server,
-                &HostFrame::Reply {
-                    req: hello.req,
-                    result: Ok(Reply::Welcome(welcome)),
-                },
-            )
-            .await
-            .unwrap();
-            let mut expected = Vec::new();
-            if supports_tui {
-                expected.push(if pixels {
-                    measured_grid(true)
-                } else {
-                    tui_open()
-                });
-                let resize = measured_grid(false);
-                expected.push(if pixels {
-                    resize
-                } else {
-                    resize.into_cell_grid().0
-                });
-            }
-            if supports_agent {
-                expected.push(agent_open());
-            }
-            if gemini {
-                expected.push(gemini_open());
-            }
-            if catalog {
-                expected.push(catalog_open());
-            }
-            for body in expected {
-                let request: Request = read_message_async(&mut server, MAX_FRAME).await.unwrap();
-                assert_eq!(request.body, body);
-                write_message_async(
-                    &mut server,
-                    &HostFrame::Reply {
-                        req: request.req,
-                        result: Ok(Reply::Done),
-                    },
-                )
-                .await
-                .unwrap();
-            }
-            // A legacy host must see no unfamiliar frame between hello and ping.
-            let ping: Request = read_message_async(&mut server, MAX_FRAME).await.unwrap();
-            assert_eq!(ping.body, ClientMessage::Ping);
-            write_message_async(
-                &mut server,
-                &HostFrame::Reply {
-                    req: ping.req,
-                    result: Ok(Reply::Pong),
-                },
-            )
-            .await
-            .unwrap();
-        };
-        let run = async {
-            let client = crate::HostClient::over(stream, "1.0.0+test", ClientKind::App)
-                .await
-                .unwrap();
-            assert_eq!(client.welcome().host_version, "1.0.0");
-            assert_eq!(client.supports_terminal_catalog(), catalog);
-            assert_eq!(
-                client.supports_current_desktop(),
-                supports_tui && supports_agent && gemini && pixels && catalog
-            );
-            assert_eq!(
-                client.supports_desktop_terminals(),
-                supports_tui && supports_agent
-            );
-            let response = client.request(measured_grid(true)).await;
-            if supports_tui {
-                assert_eq!(response, Ok(Reply::Done));
-                assert_eq!(client.request(measured_grid(false)).await, Ok(Reply::Done));
-            } else {
-                assert!(matches!(response, Err(HostError::Incompatible(_))));
-            }
-            let launch = client.request(agent_open()).await;
-            if supports_agent {
-                assert_eq!(launch, Ok(Reply::Done));
-            } else {
-                assert!(matches!(launch, Err(HostError::Incompatible(_))));
-            }
-            let launch = client.request(gemini_open()).await;
-            if gemini {
-                assert_eq!(launch, Ok(Reply::Done));
-            } else {
-                assert!(matches!(launch, Err(HostError::Incompatible(_))));
-            }
-            let launch = client.request(catalog_open()).await;
-            if catalog {
-                assert_eq!(launch, Ok(Reply::Done));
-            } else {
-                assert!(matches!(launch, Err(HostError::Incompatible(_))));
-            }
-            assert_eq!(client.request(ClientMessage::Ping).await, Ok(Reply::Pong));
-        };
-        tokio::join!(serve, run);
-    }
-}
-
 #[test]
 fn every_request_and_frame_survives_the_wire() {
     let requests = [
@@ -360,7 +63,8 @@ fn every_request_and_frame_survives_the_wire() {
             cols: 80,
             rows: 24,
         },
-        tui_open(),
+        scratch_open(),
+        agent_open(),
         ClientMessage::ProcessSpawn {
             process: "r1.1".into(),
             run_id: "r1".into(),
@@ -597,6 +301,7 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
     use crate::{HostClient, SessionPaths};
     use std::os::unix::fs::PermissionsExt;
 
+    const LEGACY: u32 = PROTOCOL_VERSION - 1;
     let root = tempfile::tempdir().unwrap();
     std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
     let mut paths = SessionPaths::new(root.path(), "dev", "account").unwrap();
@@ -611,13 +316,13 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
             assert!(matches!(
                 hello.body,
                 ClientMessage::Hello {
-                    protocol: 1,
+                    protocol: LEGACY,
                     kind: ClientKind::App,
                     ..
                 }
             ));
             let welcome = Welcome {
-                protocol: 1,
+                protocol: LEGACY,
                 host_version: "same".into(),
                 session: session.into(),
                 pid: 123,
@@ -654,7 +359,7 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
             .await
             .unwrap();
         };
-        let (result, ()) = tokio::join!(HostClient::handoff_v1(&paths, "same", &program), server);
+        let (result, ()) = tokio::join!(HostClient::handoff_legacy(&paths, "same", &program), server);
         assert_eq!(result.is_ok(), session == paths.session);
     }
 }

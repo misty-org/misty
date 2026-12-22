@@ -182,7 +182,7 @@ pub async fn project_terminal_ports<R: tauri::Runtime>(
         for (id, folder) in sessions {
             let path = folder.to_string_lossy();
             if !owner.matches(label)
-                || super::check_tui_owner(&webview, &id).await.is_err()
+                || super::check_private_owner(&webview, &id).await.is_err()
                 || (!path.is_empty()
                     && linked_path(&app, &owner.0, &path).await.as_ref() != Ok(&folder))
             {
@@ -299,7 +299,7 @@ mod tests {
         assert!(requested_shells(Some(vec![]), true).is_err());
         for id in [
             "",
-            "tui-private",
+            "paired-private",
             "thread",
             "mode-terminal-",
             "mode-terminal-\n",

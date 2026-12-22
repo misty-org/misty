@@ -5,7 +5,6 @@
 
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use sha2::Digest;
 use storage::event_sink::{self, NewDomainEvent};
 use storage::store::Store;
 use tauri::State;

@@ -8,6 +8,7 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
+#[cfg(mobile)]
 use tauri::Manager;
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 

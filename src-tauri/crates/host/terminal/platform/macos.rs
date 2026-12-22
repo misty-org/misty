@@ -554,7 +554,7 @@ pub(crate) fn process_argv(pid: u32) -> Option<Vec<String>> {
     procargs2_argv(&buf)
 }
 
-/// Read a Herdr agent identity hint from a process environment.
+/// Read a Misty agent identity hint from a process environment.
 pub fn process_agent_hint(pid: u32) -> Option<crate::terminal::detect::Agent> {
     if pid == 0 {
         return None;

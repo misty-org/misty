@@ -130,7 +130,6 @@ it("deduplicates roots, checks current projects only, and reports local Git, dra
   host.pending.mockReturnValue(true);
   host.tabs.mockResolvedValue([
     { id: "mode-terminal-agent", folder: "/linked", running: true },
-    { id: "tui-client", folder: "/linked", running: true },
     { id: "mode-terminal-shell", folder: "/linked", running: true },
     { id: "mode-terminal-stopped", folder: "/linked", running: false },
     { id: "unrelated", folder: "/linked", running: true },
@@ -166,7 +165,6 @@ it("deduplicates roots, checks current projects only, and reports local Git, dra
     "Shared checkout",
     "1 agent terminal",
     "1 running shell",
-    "1 Herdr client",
     "1 unsaved file",
     "Unsaved chat editor changes",
     "Git operation in progress",

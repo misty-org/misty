@@ -315,22 +315,6 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
                 );
             }
         }
-        BrowserEngineEvent::FindResult {
-            tab_id,
-            count,
-            active_match_ordinal,
-            final_update,
-        } => {
-            let _ = app.emit(
-                "misty://browser-find",
-                serde_json::json!({
-                    "id": tab_id,
-                    "count": count,
-                    "activeMatchOrdinal": active_match_ordinal,
-                    "finalUpdate": final_update,
-                }),
-            );
-        }
         BrowserEngineEvent::DownloadUpdated(rec) => {
             let _ = app.emit("misty://browser-download-progress", rec);
         }
@@ -363,16 +347,6 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
         }
         BrowserEngineEvent::Focused { tab_id } => {
             let _ = app.emit("misty://browser-focus", serde_json::json!({ "id": tab_id }));
-        }
-        BrowserEngineEvent::BlockedNavigation {
-            tab_id,
-            url,
-            reason,
-        } => {
-            let _ = app.emit(
-                "misty://browser-blocked",
-                serde_json::json!({ "id": tab_id, "url": url, "reason": reason }),
-            );
         }
         BrowserEngineEvent::PopupRequested {
             source_tab_id,

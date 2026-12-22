@@ -93,20 +93,18 @@ fn the_app_says_hello_pings_and_reads_the_host() {
         };
         assert_eq!(info.session, running.paths.session);
         assert_eq!(client.welcome().host_version, info.host_version);
-        // An invalid id exercises the negotiated request without starting a PTY.
+        // An invalid id exercises the request without starting a PTY.
         assert!(matches!(
             client
-                .request(ClientMessage::TerminalTuiOpen {
+                .request(ClientMessage::TerminalScratchOpen {
                     id: "invalid".into(),
-                    owner: protocol::TuiOwner {
+                    owner: protocol::ScratchOwner {
                         account: "account".into(),
                         profile: "profile".into(),
                         window_id: "window".into(),
                         space: None,
                     },
                     window: "main".into(),
-                    folder: PathBuf::new(),
-                    engine_folders: Vec::new(),
                     env: Vec::new(),
                     cols: 80,
                     rows: 24,

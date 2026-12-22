@@ -31,7 +31,7 @@ description = "Placeholder tokens"
 condition = "AND"
 paths = [
   '''^src-tauri/src/engines/hosted_tests\.rs$''',
-  '''^src-tauri/crates/host/herdr/platform/windows/notifications\.rs$''',
+  '''^src-tauri/crates/host/terminal/platform/windows/notifications\.rs$''',
 ]
 regexTarget = "match"
 regexes = ['''0123456789abcdef''']

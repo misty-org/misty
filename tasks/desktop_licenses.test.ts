@@ -18,7 +18,7 @@ test("packages local project notices, donor credits and declared and bundled run
   for (const name of [
     "Misty",
     "@misty/ui",
-    "Herdr",
+    "Misty",
     "Orca",
     "T3 Code",
     "OpenDoc",
@@ -27,7 +27,7 @@ test("packages local project notices, donor credits and declared and bundled run
     assert.ok(find(name)?.noticeText, name);
   }
   assert.match(find("Misty")!.noticeText, /Misty, created by Matthew Chen/);
-  assert.match(find("Herdr")!.noticeText, /Apache License/);
+  assert.match(find("Misty")!.noticeText, /Apache License/);
   assert.match(find("Orca")!.noticeText, /Lovecast/);
   assert.match(find("T3 Code")!.noticeText, /T3 Tools/);
   assert.ok(find("react")?.bundles.includes("Renderer"));

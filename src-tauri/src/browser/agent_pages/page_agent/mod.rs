@@ -5,7 +5,7 @@ use crate::browser::{
 };
 use serde_json::{json, Value};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 mod batch;
 mod consent;

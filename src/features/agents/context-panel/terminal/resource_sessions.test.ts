@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { controlResourceSession, readResourceSessions } from "./resource_sessions";
 import { modeTerminalKey, useTerminalStore } from "./terminal_store";
 import { receiveTerminalState, useTerminalLive } from "./terminal_live";
-import { useTerminalSurface } from "./terminal_surface";
 
 const api = vi.hoisted(() => ({ modeTabs: vi.fn(), close: vi.fn() }));
 vi.mock("./terminal_api", () => ({ terminalAPI: api, TERMINAL_GONE: "Gone" }));
@@ -27,18 +26,16 @@ beforeEach(() => {
   sessionStorage.clear();
   useTerminalStore.setState({ tabsByChat: {}, activeByChat: {} });
   useTerminalLive.setState({ byId: {} });
-  useTerminalSurface.setState({}, true);
   api.modeTabs.mockResolvedValue([
     shell,
     pane,
     { ...shell, id: "mode-terminal-gone", running: false },
-    { ...shell, id: "tui-herdr" },
     { ...shell, id: "agent-tool" },
   ]);
 });
 
 describe("resource manager terminals", () => {
-  it("never exposes TUI clients, agent tools or closed shells and does not restore layouts on read", async () => {
+  it("never exposes agent tools or closed shells and does not restore layouts on read", async () => {
     const sessions = await readResourceSessions(scope);
     expect(sessions.map((s) => s.id)).toEqual([shell.id, pane.id]);
     expect(sessions[0]?.binding).toBe("pending");

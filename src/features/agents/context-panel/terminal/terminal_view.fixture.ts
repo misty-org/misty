@@ -10,7 +10,6 @@ const apiMocks = vi.hoisted(() => ({
   write: vi.fn<(id: string, data: string) => Promise<void>>(async () => {}),
   resize: vi.fn(async () => {}),
   close: vi.fn(async () => {}),
-  detach: vi.fn(async () => {}),
 }));
 vi.mock("@/features/shortcuts", async () => {
   const { terminalCommands } = await import("@/shared/shortcuts/terminal_commands");

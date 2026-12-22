@@ -18,7 +18,6 @@ import {
 export const modeIdPrefix = "mode-terminal-";
 export const scratchTerminalLabel = "Misty terminal";
 export function isSharedHostTerminalId(id: string): boolean {
-  if (id.startsWith("tui-")) return false;
   return id.startsWith(modeIdPrefix) || id.startsWith("workspace-");
 }
 /** Empty is a private host marker. It must never be interpreted as cwd. */

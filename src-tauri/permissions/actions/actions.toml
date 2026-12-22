@@ -189,11 +189,8 @@ permissions = [
   "allow-agent-workspace-bind-scope",
   "allow-agent-workspace-release",
   "allow-agents-device-snapshot",
-  "allow-agents-adopt-folder-changes",
-  "allow-agents-allow-folder-changes",
   "allow-agents-forget-folder",
   "allow-agents-stop-folder-changes",
-  "allow-agents-forget-workspace",
   "allow-agents-list-scoped-files",
   "allow-agents-prepare-scoped-document",
   "allow-agents-share-folder",
@@ -260,7 +257,6 @@ permissions = [
 identifier = "action-browser"
 description = "Browse: agents' tabs, pages and downloads"
 permissions = [
-  "allow-browser-agent-execute",
   "allow-browser-agent-execute-bounded",
   "allow-browser-agent-execution-cancel",
   "allow-browser-agent-grant-register",
@@ -305,7 +301,6 @@ permissions = [
 identifier = "action-tray"
 description = "The tray and menu bar"
 permissions = [
-  "allow-tray-agents",
   "allow-tray-update",
 ]
 
@@ -612,7 +607,6 @@ permissions = [
   "allow-agent-file-grant-create",
   "allow-agent-file-grant-revoke",
   "allow-agent-file-grants-list",
-  "allow-files-save-new-text",
   "allow-files-pick",
   "allow-files-pick-read",
   "allow-files-read-bytes",

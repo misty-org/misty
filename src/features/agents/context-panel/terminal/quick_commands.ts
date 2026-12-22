@@ -10,7 +10,6 @@ import {
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
 import { currentProfile, currentWindowId, spaceWindow } from "@/features/app-windows";
 import { modeTerminalKey, terminalPanes, useTerminalStore } from "./terminal_store";
-import { useTerminalSurface } from "./terminal_surface";
 import { useTerminalLive } from "./terminal_live";
 import { terminalAPI } from "./terminal_api";
 
@@ -48,15 +47,12 @@ export function sourcePosition(scope: string) {
 }
 function ownerMatches(scope: string, generation: number) {
   const account = agentAccountId();
-  const view = useTerminalSurface.getState()[scope];
   return (
     !!account &&
     isSignedIn() &&
     readAPIAccountId() === account &&
     !isAPISessionTransitioning() &&
     generation === readAPISessionGeneration() &&
-    view?.view !== "herdr" &&
-    !view?.shellsDetached &&
     scope ===
       JSON.stringify([account, currentProfile().id, currentWindowId(), spaceWindow().spaceId])
   );

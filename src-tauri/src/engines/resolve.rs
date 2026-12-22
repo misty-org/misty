@@ -170,21 +170,6 @@ fn build_windows_extra_search_paths(
         paths.push(user_profile.join(".local\\share\\mise\\shims"));
         paths.push(user_profile.join(".cargo\\bin"));
         paths.push(user_profile.join(".bun\\bin"));
-        let codemoss_sdk_root =
-            user_profile.join(".codemoss\\dependencies\\claude-sdk\\node_modules\\@anthropic-ai");
-        if let Ok(entries) = std::fs::read_dir(&codemoss_sdk_root) {
-            for entry in entries.flatten() {
-                let candidate = entry.path();
-                if candidate.is_dir()
-                    && entry
-                        .file_name()
-                        .to_string_lossy()
-                        .starts_with("claude-agent-sdk-win32-")
-                {
-                    paths.push(candidate);
-                }
-            }
-        }
         paths.push(user_profile.join("scoop\\shims"));
         paths.push(user_profile.join("scoop\\apps\\nodejs\\current"));
         paths.push(user_profile.join("scoop\\apps\\nodejs-lts\\current"));

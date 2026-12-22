@@ -35,14 +35,3 @@ export async function waitForLayout(family: string, size: number) {
   ]);
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
-
-// Overlay and mode switches can hide a pane without changing its geometry.
-// Observe only this terminal's ancestors, never the high-volume xterm DOM.
-export function observeTerminalVisibility(host: HTMLElement, refresh: () => void) {
-  const observer = new MutationObserver(refresh);
-  const attributeFilter = ["hidden", "inert", "aria-hidden"];
-  for (let node: HTMLElement | null = host; node; node = node.parentElement) {
-    observer.observe(node, { attributes: true, attributeFilter });
-  }
-  return { dispose: () => observer.disconnect() };
-}

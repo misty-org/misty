@@ -2,7 +2,18 @@
 // and lib/text-search/find-query-bounds (MIT, Copyright (c) 2026 Lovecast Inc.).
 import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import type { ITheme } from "@xterm/xterm";
-import { terminalRgb } from "./terminal_appearance";
+
+function terminalRgb(value?: string) {
+  const color = value?.trim() ?? "";
+  const hex = color.match(/^#([a-f0-9]{6}|[a-f0-9]{8}|[a-f0-9]{3,4})$/i)?.[1];
+  const digits = hex && hex.length < 5 ? hex.replace(/./g, "$&$&") : hex;
+  return digits
+    ? [0, 2, 4].map((offset) => Number.parseInt(digits.slice(offset, offset + 2), 16))
+    : color
+        .match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i)
+        ?.slice(1)
+        .map(Number);
+}
 
 export function validTerminalQuery(query: string) {
   return query.length <= 2048 && new TextEncoder().encode(query).length <= 2048;

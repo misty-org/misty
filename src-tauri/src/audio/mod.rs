@@ -1,4 +1,5 @@
 mod capture;
+#[cfg(any(target_os = "windows", test))]
 mod resample;
 mod types;
 
@@ -11,6 +12,7 @@ mod windows;
 
 pub use capture::{start, start_share, Capture};
 
+#[cfg(target_os = "windows")]
 pub use resample::Resampler;
 
 pub use types::{

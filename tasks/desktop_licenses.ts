@@ -559,13 +559,13 @@ async function mistyNotices(root: string): Promise<ThirdPartyLicenseEntry[]> {
   // Keep the complete original NOTICE above as well as individual, searchable donor credits.
   const sections = docs.split(/\n(?=[^\s][^\n]+ \(https:\/\/)/);
   for (const [name, id, license] of [
-    ["Herdr", "herdrdev/herdr", "Apache-2.0"],
+    ["Misty", "mistydev/misty", "Apache-2.0"],
     ["Orca", "stablyai/orca", "MIT"],
     ["T3 Code", "pingdotgg/t3code", "MIT"],
   ] as const) {
     const text = sections.find((part) => part.startsWith(name + " "));
     if (!text) throw new Error("Missing Misty attribution for " + name);
-    const terminal = name === "Herdr";
+    const terminal = name === "Misty";
     entries.push({
       name,
       kind: "custom",

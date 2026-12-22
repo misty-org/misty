@@ -27,7 +27,7 @@ fn scratch_shells_keep_their_space_across_a_viewer_handoff() {
             .args([
                 "--ignored",
                 "--exact",
-                "terminals::tui::scratch_shells_keep_their_space_across_a_viewer_handoff",
+                "terminals::scratch::scratch_shells_keep_their_space_across_a_viewer_handoff",
             ])
             .status()
             .unwrap();
@@ -64,13 +64,13 @@ fn scratch_shells_keep_their_space_across_a_viewer_handoff() {
         }
     };
     let open = |id: &str, space: &str| {
-        let owner = TuiOwner {
+        let owner = ScratchOwner {
             account: "scratch-local".into(),
             profile: "test-profile".into(),
             window_id: "test-window".into(),
             space: Some(space.into()),
         };
-        let folder = scratch(&owner).unwrap();
+        let folder = folder(&owner).unwrap();
         assert!(folder.starts_with(home.join(".misty/terminal-scratch")));
         let request = || OpenRequest {
             id: id.into(),
@@ -88,9 +88,9 @@ fn scratch_shells_keep_their_space_across_a_viewer_handoff() {
         };
         let mut with_grant = request();
         with_grant.engine_folders.push(home.clone());
-        assert!(terminals.open_tui(7, with_grant, owner.clone()).is_err());
+        assert!(terminals.open_scratch(7, with_grant, owner.clone()).is_err());
         assert!(terminals.open(7, request()).is_err());
-        let opened = terminals.open_tui(7, request(), owner).unwrap();
+        let opened = terminals.open_scratch(7, request(), owner).unwrap();
         assert!(opened.created && opened.running && opened.folder.as_os_str().is_empty());
         assert!(opened.cwd.is_none() && terminals.list().is_empty());
         terminals.attach(7, id, None).unwrap();

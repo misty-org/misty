@@ -90,7 +90,6 @@ describe("TerminalView wiring", () => {
     apiMocks.scrollback.mockClear();
     apiMocks.write.mockClear();
     apiMocks.resize.mockClear();
-    apiMocks.detach.mockClear();
     clearTerminalSessionState(ID);
     vi.stubGlobal("ResizeObserver", resizeMocks.FakeResizeObserver);
     Object.defineProperty(document, "fonts", {
@@ -297,14 +296,14 @@ describe("TerminalView wiring", () => {
     }
   });
 
-  it("keeps paired Herdr input, mouse and resize on the chosen host without local fallback", async () => {
+  it("keeps paired shell input and resize on the chosen host without local fallback", async () => {
     const peer = {
       ready: Promise.resolve(),
       release: vi.fn(),
       resize: vi.fn(async () => {}),
       input: vi.fn(async () => {}),
     };
-    const id = "tui-paired-" + "a".repeat(32) + "-term-" + "b".repeat(32);
+    const id = "paired-" + "a".repeat(32) + "-" + "b".repeat(32);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -314,7 +313,6 @@ describe("TerminalView wiring", () => {
           id={id}
           cwd={CWD}
           connectPeer={() => peer}
-          pairedTui
           focused
           attachOnly
           onCloseTab={() => {}}
@@ -326,7 +324,7 @@ describe("TerminalView wiring", () => {
     const term = xtermMocks.instances[0]!;
     expect(term.focus).toHaveBeenCalledOnce();
     vi.spyOn(term.openedWith!, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
-    const input = "\x02v\x1b[<0;3;2M";
+    const input = "ls\r";
     await act(async () => {
       term.emitData(input);
       term.cols = 103;
@@ -341,60 +339,6 @@ describe("TerminalView wiring", () => {
     expect(apiMocks.open).not.toHaveBeenCalled();
     expect(apiMocks.write).not.toHaveBeenCalled();
     expect(apiMocks.resize).not.toHaveBeenCalled();
-    expect(apiMocks.detach).not.toHaveBeenCalled();
-  });
-
-  it("passes Herdr's prefix, SGR mouse, bracketed paste and live sizes to the attached PTY", async () => {
-    const id = "tui-" + crypto.randomUUID();
-    const onGone = vi.fn();
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => {
-      root!.render(
-        <TerminalView
-          id={id}
-          cwd={CWD}
-          modeScope="one"
-          focused
-          attachOnly
-          onGone={onGone}
-          onCloseTab={() => {}}
-        />,
-      );
-    });
-    await flush();
-    await started();
-    expect(apiMocks.open).toHaveBeenCalledExactlyOnceWith(id, CWD, 80, 24, true, true, "one");
-    const term = xtermMocks.instances[0]!;
-    const surface = term.openedWith!;
-    expect(term.focus).toHaveBeenCalledOnce();
-    vi.spyOn(surface, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
-    const incoming = "\x1b[?1049h\x1b[?1006h\x1b[?2004h";
-    receiveTerminalOutput([{ id, data: incoming, reset: true }]);
-    expect(term.writes).toEqual([incoming]);
-    const input = ["\x02", "v", "\x1b[<0;3;2M", "\x1b[200~foo\nbar\x1b[201~"];
-    await act(async () => {
-      input.forEach((data) => term.emitData(data));
-      term.cols = 125;
-      term.rows = 40;
-      resizeMocks.callbacks[0]!([], {} as ResizeObserver);
-      await vi.advanceTimersByTimeAsync(170);
-    });
-    expect(apiMocks.write.mock.calls.every(([target]) => target === id)).toBe(true);
-    expect(apiMocks.write.mock.calls.map(([, bytes]) => bytes).join("")).toBe(input.join(""));
-    expect(apiMocks.resize).toHaveBeenLastCalledWith(id, 125, 40);
-    apiMocks.write.mockRejectedValueOnce(new Error(TERMINAL_GONE));
-    await act(async () => term.emitData("q"));
-    await flush();
-    expect(onGone).toHaveBeenCalledOnce();
-    expect(apiMocks.open).toHaveBeenCalledTimes(1);
-    expect(apiMocks.detach).toHaveBeenCalledExactlyOnceWith("one", id);
-    receiveTerminalOutput([{ id, data: "late output" }]);
-    expect(term.writes).toEqual([incoming]);
-    await unmount();
-    expect(apiMocks.detach).toHaveBeenCalledExactlyOnceWith("one", id);
-    clearTerminalSessionState(id);
   });
 
   it("reads the scoped PTY without sending copy commands, reopening it or losing live output", async () => {

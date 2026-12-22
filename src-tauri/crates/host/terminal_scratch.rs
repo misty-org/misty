@@ -5,7 +5,7 @@
     reason = "Only prepares the host's own private scratch terminal storage"
 )]
 
-use protocol::{HostError, TuiOwner};
+use protocol::{HostError, ScratchOwner};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
@@ -38,7 +38,7 @@ fn private_directory(path: &Path) -> Result<(), HostError> {
     Ok(())
 }
 
-fn scratch_at(root: &Path, owner: &TuiOwner) -> Result<PathBuf, HostError> {
+fn scratch_at(root: &Path, owner: &ScratchOwner) -> Result<PathBuf, HostError> {
     let key = serde_json::to_vec(&(&owner.account, &owner.profile, &owner.space))
         .map_err(|_| HostError::Denied("Invalid terminal scope.".into()))?;
     let digest = format!("{:x}", Sha256::digest(key));
@@ -49,7 +49,7 @@ fn scratch_at(root: &Path, owner: &TuiOwner) -> Result<PathBuf, HostError> {
     Ok(directory)
 }
 
-pub(super) fn scratch(owner: &TuiOwner) -> Result<PathBuf, HostError> {
+pub(super) fn folder(owner: &ScratchOwner) -> Result<PathBuf, HostError> {
     let root = protocol::paths::misty_root()
         .filter(|path| path.is_absolute() && !path.is_symlink())
         .and_then(|path| path.canonicalize().ok())

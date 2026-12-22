@@ -1,14 +1,7 @@
 use tauri::{plugin::TauriPlugin, Manager, Runtime};
 use url::Url;
 
-pub(crate) fn hosts_websites(label: &str) -> bool {
-    label.starts_with("misty-browser-") || label == "render-control"
-}
-
-pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
-    if hosts_websites(label) {
-        return true;
-    }
+pub fn allows(url: &Url, dev_origin: Option<&str>) -> bool {
     match url.scheme() {
         "tauri" => url.host_str() == Some("localhost"),
         "http" | "https" if url.host_str() == Some("tauri.localhost") => {
@@ -18,7 +11,7 @@ pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {
         "http" | "https" => {
             dev_origin.is_some_and(|origin| url.origin().ascii_serialization() == origin)
         }
-        "blob" => Url::parse(url.path()).is_ok_and(|inner| allows(label, &inner, dev_origin)),
+        "blob" => Url::parse(url.path()).is_ok_and(|inner| allows(&inner, dev_origin)),
         "about" => url.as_str() == "about:blank" || url.as_str() == "about:srcdoc",
         _ => false,
     }
@@ -31,7 +24,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 .then(|| webview.app_handle().config().build.dev_url.as_ref())
                 .flatten()
                 .map(|dev| dev.origin().ascii_serialization());
-            allows(webview.label(), url, dev_origin.as_deref())
+            allows(url, dev_origin.as_deref())
         })
         .build()
 }
@@ -46,67 +39,36 @@ mod tests {
 
     #[test]
     fn privileged_views_load_only_the_bundled_app() {
-        for label in [
-            "space-personal",
-            "misty-agent-01951d32-40ac-7000-8000-000000000001",
-            "misty-cursor-1",
+        assert!(allows(&url("tauri://localhost/index.html"), None));
+        assert!(allows(&url("http://tauri.localhost/settings"), None));
+        assert!(allows(&url("https://tauri.localhost/"), None));
+        assert!(allows(&url("about:blank"), None));
+        assert!(allows(
+            &url("blob:tauri://localhost/3f1c0f7e-2c4b-4a6e-9a55-0b1f5f0f8f10"),
+            None
+        ));
+        for denied in [
+            "asset://localhost/%2FUsers%2Fme%2FDownloads%2Fpage.html",
+            "http://asset.localhost/%2FUsers%2Fme%2FDownloads%2Fpage.html",
+            "https://example.com/",
+            "http://127.0.0.1:5173/",
+            "http://tauri.localhost:8080/",
+            "tauri://evil.example/",
+            "file:///Users/me/Downloads/page.html",
+            "data:text/html,<script>alert(1)</script>",
+            "blob:https://example.com/3f1c0f7e-2c4b-4a6e-9a55-0b1f5f0f8f10",
+            "ipc://localhost/",
+            "javascript:alert(1)",
         ] {
-            assert!(allows(label, &url("tauri://localhost/index.html"), None));
-            assert!(allows(label, &url("http://tauri.localhost/settings"), None));
-            assert!(allows(label, &url("https://tauri.localhost/"), None));
-            assert!(allows(label, &url("about:blank"), None));
-            assert!(allows(
-                label,
-                &url("blob:tauri://localhost/3f1c0f7e-2c4b-4a6e-9a55-0b1f5f0f8f10"),
-                None
-            ));
-            for denied in [
-                "asset://localhost/%2FUsers%2Fme%2FDownloads%2Fpage.html",
-                "http://asset.localhost/%2FUsers%2Fme%2FDownloads%2Fpage.html",
-                "https://example.com/",
-                "http://127.0.0.1:5173/",
-                "http://tauri.localhost:8080/",
-                "tauri://evil.example/",
-                "file:///Users/me/Downloads/page.html",
-                "data:text/html,<script>alert(1)</script>",
-                "blob:https://example.com/3f1c0f7e-2c4b-4a6e-9a55-0b1f5f0f8f10",
-                "ipc://localhost/",
-                "javascript:alert(1)",
-            ] {
-                assert!(!allows(label, &url(denied), None), "{label}: {denied}");
-            }
+            assert!(!allows(&url(denied), None), "{denied}");
         }
     }
 
     #[test]
     fn the_dev_server_is_allowed_only_when_configured() {
         let dev = Some("http://127.0.0.1:5173");
-        assert!(allows(
-            "space-personal",
-            &url("http://127.0.0.1:5173/"),
-            dev
-        ));
-        assert!(!allows(
-            "space-personal",
-            &url("http://127.0.0.1:5174/"),
-            dev
-        ));
-        assert!(!allows(
-            "space-personal",
-            &url("http://localhost:5173/"),
-            dev
-        ));
-    }
-
-    #[test]
-    fn website_views_keep_their_own_policy() {
-        for label in [
-            "misty-browser-a",
-            "misty-browser-storage-1",
-            "misty-browser-capture-1",
-            "render-control",
-        ] {
-            assert!(allows(label, &url("https://example.com/"), None));
-        }
+        assert!(allows(&url("http://127.0.0.1:5173/"), dev));
+        assert!(!allows(&url("http://127.0.0.1:5174/"), dev));
+        assert!(!allows(&url("http://localhost:5173/"), dev));
     }
 }

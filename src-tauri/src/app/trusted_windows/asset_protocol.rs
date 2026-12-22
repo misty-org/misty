@@ -16,10 +16,6 @@ pub fn handle<R: Runtime>(
     responder: UriSchemeResponder,
 ) {
     let origin = app_origin(context.app_handle());
-    if super::navigation_guard::hosts_websites(context.webview_label()) {
-        responder.respond(status(StatusCode::FORBIDDEN, &origin));
-        return;
-    }
     let scope = context.app_handle().asset_protocol_scope();
     tauri::async_runtime::spawn(async move {
         let response = serve(&request, &scope, &origin)

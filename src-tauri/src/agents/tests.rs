@@ -79,8 +79,6 @@ async fn shared(folder: &Path) -> (tempfile::TempDir, AgentService, String) {
 async fn a_shared_folder_is_named_found_and_revoked() {
     let folder = tempfile::tempdir().unwrap();
     let (_state, service, id) = shared(folder.path()).await;
-    let name = folder.path().file_name().unwrap().to_string_lossy();
-    assert_eq!(service.folder_name(id.clone()).await.unwrap(), name);
     assert_eq!(
         service.folder_root(id.clone()).await.unwrap(),
         canonical(folder.path()).unwrap()
@@ -91,7 +89,6 @@ async fn a_shared_folder_is_named_found_and_revoked() {
     assert_eq!(snapshot["scopes"][0]["kind"], "local_folder");
     service.restore_folder_grants();
     service.revoke_folder_scope(id.clone()).await.unwrap();
-    assert!(service.folder_name(id.clone()).await.is_err());
     assert!(service.folder_root(id.clone()).await.is_err());
     service.revoke_folder_scope(id).await.unwrap();
     assert_eq!(
@@ -113,64 +110,6 @@ async fn a_file_cannot_be_shared_as_a_folder() {
         .share_folder(folder.path().join("missing"), &[])
         .await
         .is_err());
-}
-
-#[tokio::test]
-async fn folder_changes_are_allowed_per_chat_and_carried_from_a_draft() {
-    let folder = tempfile::tempdir().unwrap();
-    let (_state, service, id) = shared(folder.path()).await;
-    assert!(
-        !service
-            .folder_changes_allowed("draft".into(), id.clone())
-            .await
-    );
-    service
-        .allow_folder_changes("draft".into(), id.clone())
-        .await
-        .unwrap();
-    assert!(
-        service
-            .folder_changes_allowed("draft".into(), id.clone())
-            .await
-    );
-    service
-        .adopt_folder_changes("draft".into(), "chat-1".into())
-        .await
-        .unwrap();
-    assert!(
-        !service
-            .folder_changes_allowed("draft".into(), id.clone())
-            .await
-    );
-    assert!(
-        service
-            .folder_changes_allowed("chat-1".into(), id.clone())
-            .await
-    );
-    service
-        .stop_folder_changes("chat-1".into(), Some("other".into()))
-        .await
-        .unwrap();
-    assert!(
-        service
-            .folder_changes_allowed("chat-1".into(), id.clone())
-            .await
-    );
-    service
-        .stop_folder_changes("chat-1".into(), None)
-        .await
-        .unwrap();
-    assert!(
-        !service
-            .folder_changes_allowed("chat-1".into(), id.clone())
-            .await
-    );
-    service
-        .allow_folder_changes("chat-2".into(), id.clone())
-        .await
-        .unwrap();
-    service.revoke_folder_scope(id.clone()).await.unwrap();
-    assert!(!service.folder_changes_allowed("chat-2".into(), id).await);
 }
 
 #[tokio::test]

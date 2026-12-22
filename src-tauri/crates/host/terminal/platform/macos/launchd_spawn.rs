@@ -6,7 +6,7 @@
 //! A process started from a terminal stays in that terminal app's launchd job
 //! and resource coalition, even after `setsid`. When the app quits, macOS
 //! removes its job and kills what is left inside it, so a server started from
-//! Ghostty died with every pane on Cmd-Q (herdr#4920).
+//! Ghostty died with every pane on Cmd-Q.
 //!
 //! The daemon is therefore submitted as a one-shot job in the user's GUI
 //! launchd domain, which gives it a coalition of its own. The job immediately
@@ -89,7 +89,7 @@ struct PrivateDir(PathBuf);
 
 impl PrivateDir {
     fn create() -> io::Result<Self> {
-        let template = std::env::temp_dir().join("herdr-launchd.XXXXXXXX");
+        let template = std::env::temp_dir().join("misty-launchd.XXXXXXXX");
         let mut bytes = CString::new(template.as_os_str().as_bytes())
             .map_err(|_| io::Error::other("temporary path contains a NUL byte"))?
             .into_bytes_with_nul();
@@ -149,7 +149,7 @@ fn job_is_running(target: &str) -> bool {
     })
 }
 
-/// Removes finished herdr server jobs from earlier launches. Running jobs and
+/// Removes finished misty server jobs from earlier launches. Running jobs and
 /// recent ones (which may still be starting) are left alone.
 fn remove_stale_jobs(domain: &str, now: Duration) {
     let Ok(list) = launchctl(&["list"]) else {
@@ -303,7 +303,7 @@ mod tests {
     use std::os::unix::ffi::OsStringExt;
 
     #[test]
-    fn only_old_finished_herdr_jobs_are_stale() {
+    fn only_old_finished_misty_jobs_are_stale() {
         let now = Duration::from_secs(1_000);
         let old = Duration::from_secs(900).as_nanos();
         let recent = Duration::from_secs(990).as_nanos();
@@ -485,7 +485,7 @@ mod tests {
         command
             .args([
                 "--exact",
-                "herdr::platform::macos::launchd_spawn::tests::detach_helper",
+                "terminal::platform::macos::launchd_spawn::tests::detach_helper",
             ])
             .args(["--ignored", "--test-threads=1"])
             .env(DETACH_HELPER_OUT, &out);

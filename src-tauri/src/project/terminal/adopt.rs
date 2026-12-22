@@ -4,7 +4,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use tauri::Manager as _;
 
-use super::access::require_tui_project;
+use super::access::require_project;
 use super::{linked_path, lock, scoped, tracked, workspace_agent, KeptTerminal, ModeOwner, Tracked, Utf8Stream};
 
 #[derive(Clone)]
@@ -51,7 +51,6 @@ pub(super) fn take_and_track(
     account: &str,
     folder: &Path,
     mode: &Option<ModeOwner>,
-    tui: bool,
 ) -> bool {
     if account.is_empty() {
         return false;
@@ -80,7 +79,6 @@ pub(super) fn take_and_track(
             expected: entry.seq,
             text: Utf8Stream::default(),
             catching_up: true,
-            tui_detached: tui,
         },
     );
     true
@@ -130,7 +128,7 @@ pub(super) async fn claim_global_list<R: tauri::Runtime>(
                 .await
                 .is_ok()
         } else if protocol::private_terminal_id(&id) {
-            require_tui_project(webview, owner, &entry.folder)
+            require_project(webview, owner, &entry.folder)
                 .await
                 .is_ok()
         } else if entry.folder.as_os_str().is_empty() {
@@ -149,7 +147,6 @@ pub(super) async fn claim_global_list<R: tauri::Runtime>(
         if !folder_ok || pool().remove(&id).is_none() {
             continue;
         }
-        let tui_detached = id.starts_with(protocol::TUI_PREFIX);
         tracked().insert(
             id.clone(),
             Tracked {
@@ -160,7 +157,6 @@ pub(super) async fn claim_global_list<R: tauri::Runtime>(
                 expected: entry.seq,
                 text: Utf8Stream::default(),
                 catching_up: true,
-                tui_detached,
             },
         );
         kept.push(KeptTerminal {
@@ -168,7 +164,7 @@ pub(super) async fn claim_global_list<R: tauri::Runtime>(
             folder: entry.folder.to_string_lossy().into_owned(),
             title: entry.title,
             running: true,
-            shown: !tui_detached,
+            shown: true,
         });
     }
 }

@@ -8,7 +8,7 @@ use cocoa::{
     foundation::NSString,
 };
 use objc::{class, msg_send, sel, sel_impl};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 static FLOATING: AtomicBool = AtomicBool::new(false);
 
@@ -36,7 +36,6 @@ fn apply(app: &AppHandle, present: bool) {
         let _ = main.show();
         let _ = main.set_focus();
     }
-    let _ = app.emit("misty://pip-window-closed", ());
 }
 
 unsafe fn floating_window_visible(window: id) -> Option<bool> {

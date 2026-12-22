@@ -369,8 +369,8 @@ fn handoff_wanted() -> &'static std::sync::atomic::AtomicBool {
 // rebuilt binary at the same app version and protocol. Replace it through the
 // normal, busy-aware handoff. A newer host is never downgraded.
 #[cfg(unix)]
-fn needs_handoff(host: &str, app: &str, current_desktop: bool, binary_newer: bool) -> bool {
-    older(host, app) || (host == app && (!current_desktop || binary_newer))
+fn needs_handoff(host: &str, app: &str, binary_newer: bool) -> bool {
+    older(host, app) || (host == app && binary_newer)
 }
 
 #[cfg(unix)]
@@ -529,7 +529,6 @@ async fn hand_off_later() {
     if !needs_handoff(
         &welcome.host_version,
         APP_VERSION,
-        client.supports_current_desktop(),
         program_newer_than_host(welcome.started_at_ms),
     ) {
         handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
@@ -810,7 +809,6 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
     if needs_handoff(
         &welcome.host_version,
         APP_VERSION,
-        client.supports_current_desktop(),
         program_newer_than_host(welcome.started_at_ms),
     ) && first_handoff_to(welcome.pid)
     {
@@ -931,11 +929,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_same_build_number_can_still_need_a_terminal_host_upgrade() {
-        assert!(needs_handoff(APP_VERSION, APP_VERSION, false, false));
-        assert!(needs_handoff(APP_VERSION, APP_VERSION, true, true));
-        assert!(!needs_handoff(APP_VERSION, APP_VERSION, true, false));
-        assert!(needs_handoff("0.9.4", "0.9.5", true, false));
-        assert!(!needs_handoff("0.9.5", "0.9.4", false, true));
+        assert!(needs_handoff(APP_VERSION, APP_VERSION, true));
+        assert!(!needs_handoff(APP_VERSION, APP_VERSION, false));
+        assert!(needs_handoff("0.9.4", "0.9.5", false));
+        assert!(!needs_handoff("0.9.5", "0.9.4", true));
     }
 
     #[test]

@@ -3,7 +3,6 @@ import { computerDevicesOf, useRemoteDevicesStore } from "@/features/account";
 import {
   closePairedShell,
   connectPairedShell,
-  isPairedTui,
   openPairedShell,
   TERMINAL_CLOSED_EVENT,
   TERMINAL_GONE,
@@ -45,7 +44,6 @@ export type ExecutionPeerConnector = {
     write: (bytes: Uint8Array, reset: boolean) => void,
     interrupt: (error: unknown) => void,
   ) => ReturnType<typeof connectPairedShell>;
-  pairedTui: boolean;
   dependsOnLocalBridge?: boolean;
 };
 
@@ -295,7 +293,6 @@ export function createExecutionPeerConnector(
   if (isSshBridgeTarget(target)) {
     return {
       connectPeer: (write, interrupt) => connectSshBridgePeer(target, write, interrupt),
-      pairedTui: false,
       dependsOnLocalBridge: true,
     };
   }
@@ -312,7 +309,6 @@ export function createExecutionPeerConnector(
     };
     return {
       connectPeer: (write, interrupt) => connectPairedShell(shell, write, interrupt),
-      pairedTui: isPairedTui(parsed.id),
     };
   }
   return null;

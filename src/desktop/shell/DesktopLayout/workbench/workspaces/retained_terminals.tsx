@@ -43,7 +43,7 @@ export function DockSlot({ dock }: { dock: HTMLElement }) {
 }
 
 export function isScopedTerminalId(id: string): boolean {
-  return id.startsWith("mode-terminal-") || id.startsWith("tui-");
+  return id.startsWith("mode-terminal-");
 }
 
 function RetainedTerminal({
@@ -60,7 +60,7 @@ function RetainedTerminal({
   live: { workspaceId: string };
 }) {
   const projection = useProjections((state) => (active ? state.byId[id] : undefined));
-  // Only scoped PTY IDs (mode-terminal-* / tui-*) can attach via project_terminal_open.
+  // Only scoped PTY IDs (mode-terminal-*) can attach via project_terminal_open.
   // Structured sessions (sess_*) have no retained PTY; agent terminals also need a resolved folder.
   if (!isScopedTerminalId(id)) return null;
   if (!folder && id.startsWith("mode-terminal-agent-")) return null;

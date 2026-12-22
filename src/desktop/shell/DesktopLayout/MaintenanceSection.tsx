@@ -35,30 +35,20 @@ function LocalActivity({
   open: OpenResource;
 }) {
   const [revision, setRevision] = useState(0);
-  const [snapshot, setSnapshot] = useState<{
-    shells: number;
-    tuis: number;
-    detached: number;
-  } | null>();
+  const [shells, setShells] = useState<number | null>();
   useEffect(() => {
     let current = true;
-    setSnapshot(undefined);
+    setShells(undefined);
     // modeTabs is restricted by the calling window, account, profile and Space.
     // Never use the host-wide list or inspect terminal output, labels or paths.
     void terminalAPI
       .modeTabs(scope)
       .then((rows) => {
         if (!current) return;
-        const live = rows.filter((row) => row.running);
-        const tuis = live.filter((row) => row.id.startsWith("tui-"));
-        setSnapshot({
-          shells: live.filter((row) => row.id.startsWith("mode-terminal-")).length,
-          tuis: tuis.length,
-          detached: tuis.filter((row) => !row.shown).length,
-        });
+        setShells(rows.filter((row) => row.running && row.id.startsWith("mode-terminal-")).length);
       })
       .catch(() => {
-        if (current) setSnapshot(null);
+        if (current) setShells(null);
       });
     return () => {
       current = false;
@@ -72,21 +62,21 @@ function LocalActivity({
         action={{
           label: "Refresh local activity",
           icon: RefreshCw,
-          disabled: snapshot === undefined,
+          disabled: shells === undefined,
           onSelect: () => setRevision((n) => n + 1),
         }}
       >
         <Row
           label="Terminal sessions"
           description={
-            snapshot === undefined
+            shells === undefined
               ? undefined
-              : snapshot === null
+              : shells === null
                 ? "Session counts are unavailable."
-                : `${snapshot.shells} ${snapshot.shells === 1 ? "shell" : "shells"}, ${snapshot.tuis} terminal ${snapshot.tuis === 1 ? "client" : "clients"}, ${snapshot.detached} detached`
+                : `${shells} ${shells === 1 ? "shell" : "shells"}`
           }
         >
-          {snapshot === undefined ? <PaneLoading row label="Reading local sessions" /> : null}
+          {shells === undefined ? <PaneLoading row label="Reading local sessions" /> : null}
         </Row>
         <Row label="Host resources" description="Inspect CPU, memory and recent requests.">
           <Button

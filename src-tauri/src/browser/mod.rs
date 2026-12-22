@@ -63,17 +63,6 @@ fn renderer(label: &str) -> RendererState {
         .and_then(|map| map.get(label).cloned())
         .unwrap_or_default()
 }
-pub(crate) fn browser_owner_label(app: &AppHandle, id: &str) -> String {
-    app.try_state::<BrowserSessionState>()
-        .and_then(|state| {
-            let sessions = state.sessions.lock().ok()?;
-            sessions.get(id).map(|page| page.window.clone())
-        })
-        .filter(|window| !window.is_empty())
-        .or_else(|| crate::browser::app_windows::primary_label(app))
-        .unwrap_or_default()
-}
-
 fn webview_label(id: &str) -> Result<String, String> {
     let valid = !id.is_empty()
         && id.len() <= 96

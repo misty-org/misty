@@ -158,7 +158,7 @@ describe("execution_host_terminal", () => {
       openExecutionHostTerminal(scope, "device:dev-offline", "/Users/alice/app"),
     ).rejects.toThrow("offline");
 
-    const pairedId = "tui-paired-0123456789abcdef0123456789abcdef-0123456789abcdef0123456789abcdef";
+    const pairedId = "paired-0123456789abcdef0123456789abcdef-0123456789abcdef0123456789abcdef";
     openPairedShellMock.mockResolvedValue({
       scope,
       machine: { id: "dev-online", name: "Studio" },

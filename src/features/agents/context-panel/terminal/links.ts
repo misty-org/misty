@@ -231,7 +231,6 @@ export function createPathLinkProvider(options: {
 export function createUrlLinkProvider(options: {
   term: Terminal;
   onActivate: (url: string) => void;
-  herdr?: boolean;
   localPorts?: boolean;
 }): ILinkProvider {
   const { term, onActivate } = options;
@@ -263,7 +262,6 @@ export function createUrlLinkProvider(options: {
           text,
           decorations: { pointerCursor: true, underline: true },
           activate: (event) => {
-            if (options.herdr && (event.ctrlKey || event.button !== 0)) return;
             if (holdsLinkModifier(event)) onActivate(url);
           },
         });

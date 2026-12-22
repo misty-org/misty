@@ -79,10 +79,6 @@ pub async fn project_terminal_agent_list<R: tauri::Runtime>(
     if owner.0 != account {
         return Err(ELSEWHERE.into());
     }
-    let client = crate::host::current()?.client().await.map_err(host_error)?;
-    if !client.supports_terminal_catalog() {
-        return Ok(Vec::new());
-    }
     let agents = tokio::task::spawn_blocking(|| {
         let config = crate::config::channels::read_config()?;
         let search = catalog_path()?;
@@ -192,7 +188,6 @@ pub async fn project_terminal_agent_open<R: tauri::Runtime>(
             expected: 0,
             text: Utf8Stream::default(),
             catching_up: false,
-            tui_detached: false,
         },
     );
     Ok(())
