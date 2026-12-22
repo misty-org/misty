@@ -35,3 +35,21 @@ export interface MentionRunAsks {
 export const mentionRunAsks = createPort<(runIds: readonly string[]) => MentionRunAsks>(
   "the asks of the mention runs this device runs",
 );
+
+export interface RemoteBotSummary {
+  id: string;
+  name: string;
+  hostLabel: string;
+}
+
+export interface RemoteBotsBridge {
+  useBots(scope: string | undefined): readonly RemoteBotSummary[];
+  routeFor(botId: string): string;
+}
+
+export const remoteBotsPort = createPort<RemoteBotsBridge>(
+  "the user's remote Bots in Work for @mentions and direct access",
+);
+
+export const channelHostingPort =
+  createPort<typeof import("@/features/agents").ChannelHostingSection>("desktop channel hosting");

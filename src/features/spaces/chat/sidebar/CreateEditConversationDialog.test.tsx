@@ -151,47 +151,11 @@ describe("making a channel", () => {
     expect(api.setChannelOverwrites).not.toHaveBeenCalled();
   });
 
-  it("makes an agent channel with a new agent on the first installed engine", async () => {
-    agents.save.mockResolvedValue({ id: "scout", revision: 1 });
-    api.createConversation.mockResolvedValue(channel("scout-room", { kind: "agent" }));
-    const { onSaved } = show();
-    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
-    expect(
-      (await screen.findByRole("radio", { name: /Claude Code/ })).getAttribute("aria-checked"),
-    ).toBe("true");
-    fireEvent.change(nameField(), { target: { value: "Scout" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(agents.save).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Scout", engine: "claude", enabled: true }),
-      undefined,
-      { spaceId },
-    );
-    expect(api.createConversation).toHaveBeenCalledWith(spaceId, "Scout", {
-      kind: "agent",
-      agentId: "scout",
-      categoryId: null,
-    });
-  });
-
-  it("says the agent didn't reach the Space and makes no channel when it isn't published", async () => {
-    agents.save.mockResolvedValue({ id: "personal_local", revision: 0 });
-    const { onSaved } = show();
-    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
-    await screen.findByRole("radio", { name: /Claude Code/ });
-    fireEvent.change(nameField(), { target: { value: "Scout" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() =>
-      expect(ui.notify).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message:
-            "Channel could not be saved. The agent couldn't reach the Space. Try again once you're online.",
-        }),
-      ),
-    );
-    expect(agents.remove).toHaveBeenCalledWith("personal_local");
-    expect(api.createConversation).not.toHaveBeenCalled();
-    expect(onSaved).not.toHaveBeenCalled();
+  it("does not offer creating agent channels in Space Chats", () => {
+    show();
+    expect(screen.getByRole("radio", { name: "Text" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Voice" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Agent" })).toBeNull();
   });
 
   it("sets no access on a direct chat after access was changed for a group", async () => {
@@ -208,61 +172,6 @@ describe("making a channel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(api.setChannelOverwrites).not.toHaveBeenCalled();
-  });
-
-  it("sends the person to install an engine when none is installed", async () => {
-    agents.engines = [{ id: "codex", name: "Codex", installed: false }];
-    const { onOpenChange } = show();
-    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
-    fireEvent.click(await screen.findByText("Install an engine"));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(agents.openHub).toHaveBeenCalledWith("clis");
-  });
-
-  it("makes a single agent channel with an agent already in the Space, and no access to set", async () => {
-    agents.list.mockResolvedValue({
-      agents: [
-        { agent_id: "scout", agent_name: "Scout", visibility: "private", owner_user_id: "me" },
-      ],
-    });
-    useSpaceRolesStore.setState({ bySpace: { [spaceId]: [role("all", "@everyone", true)] } });
-    api.createConversation.mockResolvedValue(
-      channel("mine", { kind: "agent", audience: "single" }),
-    );
-    const { onSaved } = show();
-    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Single" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    expect(await screen.findByText("Pick an agent.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Agent" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Scout" }));
-    expect((nameField() as HTMLInputElement).value).toBe("Scout");
-    expect(screen.queryByRole("checkbox", { name: "@everyone" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(agents.save).not.toHaveBeenCalled();
-    expect(api.createConversation).toHaveBeenCalledWith(spaceId, "Scout", {
-      kind: "agent",
-      audience: "single",
-      agentId: "scout",
-      categoryId: null,
-    });
-  });
-
-  it("says a private agent of the person's own becomes the Space's in a multi channel", async () => {
-    auth.id = "me";
-    agents.list.mockResolvedValue({
-      agents: [
-        { agent_id: "scout", agent_name: "Scout", visibility: "private", owner_user_id: "me" },
-        { agent_id: "other", agent_name: "Theirs", visibility: "private", owner_user_id: "bo" },
-      ],
-    });
-    show();
-    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
-    fireEvent.click(screen.getByRole("button", { name: "Agent" }));
-    expect(screen.queryByRole("option", { name: "Theirs" })).toBeNull();
-    fireEvent.click(await screen.findByRole("option", { name: "Scout" }));
-    expect(screen.getByText("Scout becomes visible to everyone in the Space.")).toBeTruthy();
   });
 
   it("starts a direct chat with a member, with no name to give", async () => {
@@ -298,9 +207,8 @@ describe("making a channel", () => {
     show();
     expect(screen.queryByRole("radio", { name: "Voice" })).toBeNull();
     expect(screen.queryByRole("radio", { name: "Group" })).toBeNull();
-    expect(screen.queryByRole("radio", { name: "Multi" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
-    expect(screen.queryByRole("radio", { name: "Single" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Agent" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Person" })).toBeTruthy();
   });
 
   it("leaves a category it doesn't know out", async () => {

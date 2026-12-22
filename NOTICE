@@ -362,9 +362,6 @@ Herdr (https://github.com/herdrdev/herdr)
   (herdr/persist/writer.rs) and run journal, platform process inspection and daemon launch, its
   API's waits, subscriptions and Herdr-manifest-compatible plugin runtime, and its SSH remote
   transport with agent forwarding.
-  packages/terminal-tui/ contains Herdr's CLI, daemon, layout, renderer, client, schemas,
-  integrations and tests with Misty-specific changes. Its README.md describes modifications.
-  Its upstream Apache-2.0 license is in packages/terminal-tui/LICENSE.
   Misty also builds, from Herdr's repository at commit fc0f99a5 (pinned in src-tauri/Cargo.toml):
   Herdr's patched portable-pty 0.9.0 (itself MIT, Copyright (c) 2018 Wez Furlong) and Herdr's
   binding to libghostty-vt (Ghostty, MIT, Copyright (c) 2024 Mitchell Hashimoto, Ghostty

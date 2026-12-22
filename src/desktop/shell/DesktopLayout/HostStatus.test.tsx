@@ -1,3 +1,7 @@
+import { sessionDestination } from "./workbench/workspaces/open_workspace_session";
+vi.mock("./workbench/workspaces/open_workspace_session", () => ({
+  sessionDestination: vi.fn(() => "/work?workspace=task"),
+}));
 import type * as MistyUI from "@misty/ui";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
@@ -128,7 +132,9 @@ describe("local host status", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Open Shell in Terminal" }));
     };
     await select();
-    await waitFor(() => expect(host.openSurface).toHaveBeenCalledWith("terminal"));
+    await waitFor(() =>
+      expect(sessionDestination).toHaveBeenCalledExactlyOnceWith('["alice","p","w","one"]', session),
+    );
     expect(host.control).toHaveBeenCalledWith(
       '["alice","p","w","one"]',
       session,
@@ -146,7 +152,7 @@ describe("local host status", () => {
     expect(active()).toBe(false);
     expect(host.sessions.mock.lastCall).toEqual(['["alice","p","w","two"]']);
     expect(screen.queryByText("Shell")).toBeNull();
-    expect(host.openSurface).toHaveBeenCalledTimes(1);
+    expect(sessionDestination).toHaveBeenCalledTimes(1);
   });
 
   it("renders real host usage and refreshes from the popover", async () => {

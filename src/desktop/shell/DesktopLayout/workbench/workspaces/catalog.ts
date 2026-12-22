@@ -1,92 +1,29 @@
 import type { CardActionRequest } from "./workspace_card_actions";
 import {
-  workspaceStatus,
   clampWorkspaceBoardColumnWidth,
   moveWorkspaceCards,
   type WorkspaceStatus,
   type WorkspaceDraft,
   type WorkspaceEntry,
-  type WorkspaceGrouping,
 } from "@misty/ui";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { create } from "zustand";
 import { createHooks } from "@/shared/lib/seams";
 import { globalPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
 
-export type LocalWorkspaceEntry = WorkspaceEntry & {
-  taskId?: string;
-  trackerRef?: string;
-  parentId?: string;
-  sleeping?: boolean;
-  folded?: boolean;
-};
-export type WorkspaceCatalog = {
-  items: LocalWorkspaceEntry[];
-  groupBy: WorkspaceGrouping;
-  showSleeping?: boolean;
-};
+import {
+  normalizeCatalog,
+  validId,
+  validTrackerRef,
+  type LocalWorkspaceEntry,
+  type WorkspaceCatalog,
+} from "@/features/work/catalog";
+export { normalizeCatalog, type LocalWorkspaceEntry, type WorkspaceCatalog };
 const empty: WorkspaceCatalog = { items: [], groupBy: "none" };
-const validTrackerRef = (ref: unknown) =>
-  typeof ref === "string" && /^[a-f0-9]{64}$/.test(ref) ? ref : undefined;
-const validId = /^local-[a-f0-9-]{36}$/;
-const timestamp = (raw: unknown) =>
-  typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 0;
-
-// Strictly local. Never store prompts, paths, credentials or terminal output in
-// the catalog. Project membership is rechecked against the current Space.
-export function normalizeCatalog(raw: unknown): WorkspaceCatalog | undefined {
-  if (!raw || typeof raw !== "object") return;
-  const { items, groupBy, showSleeping } = raw as Partial<WorkspaceCatalog>;
-  if (!Array.isArray(items)) return;
-  const ids = new Set<string>();
-  const saved: LocalWorkspaceEntry[] = [];
-  for (const item of items) {
-    if (
-      !item ||
-      typeof item.id !== "string" ||
-      !validId.test(item.id) ||
-      ids.has(item.id) ||
-      typeof item.name !== "string" ||
-      !item.name.trim()
-    )
-      continue;
-    ids.add(item.id);
-    saved.push({
-      id: item.id,
-      name: item.name.trim().slice(0, 80),
-      trackerRef: validTrackerRef(item.trackerRef),
-      status: workspaceStatus(item.status).id,
-      projectId:
-        typeof item.projectId === "string" && item.projectId.trim() ? item.projectId : undefined,
-      taskId:
-        typeof item.projectId === "string" &&
-        item.projectId.trim() &&
-        typeof item.taskId === "string" &&
-        /^[a-zA-Z0-9_-]{1,128}$/.test(item.taskId)
-          ? item.taskId
-          : undefined,
-      lastActivityAt: timestamp(item.lastActivityAt),
-      visitedAt: timestamp(item.visitedAt) || undefined,
-      archived: item.archived === true,
-      ...(item.sleeping === true && !item.archived ? { sleeping: true } : {}),
-      ...(item.folded === true ? { folded: true } : {}),
-      ...(typeof item.parentId === "string" &&
-      validId.test(item.parentId) &&
-      item.parentId !== item.id
-        ? { parentId: item.parentId }
-        : {}),
-    });
-  }
-  return {
-    items: saved,
-    ...(showSleeping === true ? { showSleeping: true } : {}),
-    groupBy: groupBy === "workspace-status" || groupBy === "project" ? groupBy : "none",
-  };
-}
-
 const storage = createDeviceSettingMap<WorkspaceCatalog>({
   scope: "shell.local-workspaces.v1",
   normalize: normalizeCatalog,
+  keyOf: accountGlobalKey,
 });
 
 export function useWorkspaceCatalog(scope: string | undefined) {
@@ -94,6 +31,12 @@ export function useWorkspaceCatalog(scope: string | undefined) {
 }
 export function getWorkspaceCatalog(scope: string): WorkspaceCatalog {
   return storage.get(scope) ?? empty;
+}
+export function replaceWorkspaceCatalog(scope: string, catalog: WorkspaceCatalog): void {
+  storage.set(scope, catalog);
+}
+export function subscribeWorkspaceCatalog(listener: () => void): () => void {
+  return storage.subscribe(listener);
 }
 export function currentWorkspace(scope: string, id: string) {
   return storage.get(scope)?.items.find((item) => item.id === id && !item.archived);
@@ -108,9 +51,6 @@ export function removeLocalWorkspace(scope: string, id: string) {
 }
 export function toggleSleepingWorkspaces(scope: string) {
   storage.set(scope, (prev = empty) => ({ ...prev, showSleeping: !prev.showSleeping }));
-}
-export function setWorkspaceGrouping(scope: string, groupBy: WorkspaceGrouping) {
-  storage.set(scope, (previous) => ({ ...(previous ?? empty), groupBy }));
 }
 // As in Orca's openLinearIssueWorkspaceOrStart, re-read current links at click
 // time. Never restore an archived workspace implicitly or treat hashes as grants.
@@ -163,60 +103,12 @@ export function updateLocalWorkspace(
   }));
 }
 
-/** Keep filtered rows, other groups and archives in their original slots. If this
- * group changed during a drag, its latest order wins over the stale gesture. */
-export function reorderWorkspaceRows(
-  scope: string,
-  snapshot: WorkspaceCatalog,
-  before: readonly string[],
-  after: readonly string[],
-) {
-  const keys = new Set(before);
-  if (
-    !scope ||
-    before.length < 2 ||
-    keys.size !== before.length ||
-    before.length !== after.length ||
-    new Set(after).size !== keys.size ||
-    after.some((id) => !keys.has(id))
-  )
-    return;
-  const expected = new Map(snapshot.items.map((item) => ["local:" + item.id, item]));
-  storage.set(scope, (previous) => {
-    if (!previous || previous.groupBy !== snapshot.groupBy) return previous;
-    const selected = previous.items.filter((item) => keys.has("local:" + item.id));
-    if (
-      selected.length !== keys.size ||
-      selected.some((item, index) => {
-        const old = expected.get(before[index]!);
-        return (
-          !old ||
-          item.archived ||
-          old.archived ||
-          item.id !== old.id ||
-          item.projectId !== old.projectId ||
-          item.status !== old.status
-        );
-      })
-    )
-      return previous;
-    const byId = new Map(selected.map((item) => ["local:" + item.id, item]));
-    let index = 0;
-    return {
-      ...previous,
-      items: previous.items.map((item) =>
-        keys.has("local:" + item.id) ? byId.get(after[index++]!)! : item,
-      ),
-    };
-  });
-}
-
 export function workspacePath(_spaceId: string | null, id: string) {
   return globalPagePath("workbench") + "?" + new URLSearchParams({ workspace: id });
 }
 export function workspaceRouteId(route?: string) {
   const [path, query] = route?.split("?") ?? [];
-  if (!path?.endsWith("/workbench") || !query) return;
+  if ((path !== "/work" && !path?.endsWith("/workbench")) || !query) return;
   const id = new URLSearchParams(query).get("workspace");
   return id && validId.test(id) ? id : undefined;
 }
@@ -225,7 +117,6 @@ export type WorkspaceIntent =
   | { kind: "board" }
   | { kind: "maintenance" }
   | { kind: "trackers" }
-  | { kind: "inspector"; initialTab?: "terminals" }
   | { kind: "switch" }
   | {
       kind: "new";

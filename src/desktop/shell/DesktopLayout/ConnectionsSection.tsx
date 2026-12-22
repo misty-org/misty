@@ -22,18 +22,12 @@ import {
 } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { readAPISessionGeneration } from "@/api/client/session";
-import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
+import { navigationKey, useNavigationOwner } from "./shell_modes";
 import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
 import { FORGE_OAUTH_PROVIDERS } from "@/features/plugins/oauth_broker_client";
 import { HostPickerDialog } from "./workbench/HostPicker";
 
-function ComputerList({
-  scope,
-  open,
-}: {
-  scope?: string;
-  open: SettingsContentProps["onOpenResource"];
-}) {
+function ComputerList({ scope }: { scope?: string }) {
   const [local, setLocal] = useState<string | null>();
   const [attempt, again] = useState(0);
   const load = useHostsStore((state) => state.load);
@@ -94,7 +88,6 @@ function ComputerList({
               key={device.id}
               scope={scope}
               machine={{ id: device.id, name: device.name || "Computer" }}
-              openTerminal={open ? () => open(localPagePath(null, "terminal")) : undefined}
             />
           );
         }}
@@ -103,7 +96,7 @@ function ComputerList({
   );
 }
 
-export function ConnectionsSection({ onOpenResource }: SettingsContentProps) {
+export function ConnectionsSection(_props: SettingsContentProps) {
   const { account, profile, windowId } = useNavigationOwner();
   const signedIn = useUserStore((state) => state.me?.id);
   const space = useSpaceWindowStore((state) => state.identity.spaceId);
@@ -133,7 +126,6 @@ export function ConnectionsSection({ onOpenResource }: SettingsContentProps) {
         <ComputerList
           key={JSON.stringify([scope, readAPISessionGeneration()])}
           scope={profile && windowId && space === null && hasTauriInternals() ? scope : undefined}
-          open={onOpenResource}
         />
       ) : (
         <Row label="Sign in to see your computers">{null}</Row>

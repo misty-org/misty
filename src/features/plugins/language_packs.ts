@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import type { PluginManifest } from "@plugin-protocol/plugins/manifest/plugin-manifest";
 import type { ThemeFiles } from "./themes";
 
@@ -100,17 +99,6 @@ export function registerLanguagePacks(
       emit();
     }
   };
-}
-
-export function usePluginLanguagePacks(): readonly PluginLanguagePack[] {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => activePacks,
-    () => activePacks,
-  );
 }
 
 export function translatePluginString(locale: string, key: string, fallback: string): string {

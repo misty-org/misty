@@ -8,6 +8,7 @@ use tauri::{AppHandle, Runtime, Webview};
 use tokio::sync::oneshot;
 
 use crate::agents::run_control::windows::emit_to_account;
+use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::BrowserAgentExecuteRequest;
 
 pub(in crate::browser) const KINDS: [&str; 4] = misty_page_runtime::CONSEQUENCE_KINDS;
@@ -65,7 +66,7 @@ fn granted(set: Option<&GrantSet>, origin: &str, kind: &str) -> bool {
             .any(|grant| grant.kind == kind && grant.origin == origin)
 }
 
-pub(in crate::browser) fn page_origin(view: &Webview) -> String {
+pub(in crate::browser) fn page_origin(view: &AgentPage) -> String {
     view.url().map(|url| origin_of(&url)).unwrap_or_default()
 }
 
@@ -129,7 +130,7 @@ fn pending() -> &'static Mutex<HashMap<String, oneshot::Sender<bool>>> {
 
 pub(in crate::browser) async fn ask(
     app: &AppHandle,
-    view: &Webview,
+    view: &AgentPage,
     request: &BrowserAgentExecuteRequest,
     kind: &str,
     control: &str,

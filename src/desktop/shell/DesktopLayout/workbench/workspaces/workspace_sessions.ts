@@ -1,3 +1,11 @@
+import type { ResourceSession } from "@misty/ui";
+
+// openWorkspaceAgent assigns this prefix before the host can identify the CLI.
+// Only classify live rows returned by the scoped session inventory.
+export function isWorkspaceAgentSession(session: ResourceSession) {
+  return Boolean(session.agent) || session.id.startsWith("mode-terminal-agent-");
+}
+
 const changes = new Set<(key: string) => void>();
 export function onSessionsChanged(keys: ReadonlySet<string>, refresh: () => void) {
   const listener = (changed: string) => {

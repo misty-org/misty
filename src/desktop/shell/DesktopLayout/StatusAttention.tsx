@@ -13,7 +13,7 @@ import {
   Text,
 } from "@misty/ui";
 import { agentThreadPath, useThreadStore } from "@/features/agents";
-import { useSpaceWindowStore } from "@/features/app-windows";
+import { useSpaceWindowStore, type WorkspaceView } from "@/features/app-windows";
 import { useSpaceConversationList, useWindowSpace } from "@/features/spaces";
 import {
   useSelfUpdate,
@@ -67,13 +67,18 @@ function useThreadAlerts() {
   return alerts.sort((a, b) => Number(b.failed) - Number(a.failed));
 }
 
-export function StatusAttention() {
+export function StatusAttention(props?: {
+  popoverSide?: "top" | "bottom";
+  onOpen?(view: WorkspaceView): void;
+}) {
   const alerts = useThreadAlerts();
   const [open, setOpen] = useState(false);
   const update = useSelfUpdate();
   const navigate = useNavigate();
   const here = useLocation();
-  const openView = useBottomBarOpen();
+  const contextOpen = useBottomBarOpen();
+  const openView = props?.onOpen ?? contextOpen;
+  const popoverSide = props?.popoverSide ?? "top";
   const failure = update.phase === "failed" && !isNoReleaseError(update.error);
   const available = ["available", "downloading", "ready"].includes(update.phase);
   const total = alerts.length + Number(available || failure);
@@ -99,7 +104,7 @@ export function StatusAttention() {
           {progress === null ? total : `${progress}%`}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" side="top" size="md">
+      <PopoverContent align="end" side={popoverSide} size="md" kind="list">
         <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
           <Text size="control" weight="semibold" className="px-2 py-1">
             Needs attention

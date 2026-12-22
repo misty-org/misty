@@ -220,6 +220,7 @@ export function TurnItemsBody(props: {
         <LiveStatus
           phrase={props.runBy ? `${phrase} on ${props.runBy}'s device` : phrase}
           waiting={waiting}
+          retrying={Boolean(props.engine?.retry)}
           since={status.since}
           tokens={props.tokens}
           output={runningOutput(view.progress)}

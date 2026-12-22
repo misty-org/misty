@@ -1,7 +1,14 @@
-import type { InspectorTerminal, ResourceSession, WorkspaceEntry } from "@misty/ui";
+import type { ResourceSession, WorkspaceEntry } from "@misty/ui";
 import { readResourceSessions } from "@/features/agents";
 import { invoke } from "@/native/invoke";
 import { sessionIds, sessionKey } from "./workspace_sessions";
+
+export type InspectorTerminal = {
+  id: string;
+  label?: string;
+  workspace?: { id: string; name: string };
+  origins: string[];
+};
 
 export function validTerminalOrigin(value: unknown): value is string {
   if (typeof value !== "string") return false;

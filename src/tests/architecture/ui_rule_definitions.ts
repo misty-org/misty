@@ -231,8 +231,7 @@ export const uiRules = {
     guidance:
       "never a row of category chips or section buttons: stack a list's groups as Shelfs or under " +
       "SectionHeadings, give a page's sections headed groups down the page, filter " +
-      "with CollectionFilterMenu, and put a bar's controls in CollectionControls (the app " +
-      "launcher's category chips are AppLauncher's own)",
+      "with CollectionFilterMenu, and put a bar's controls in CollectionControls",
   },
   "sparkles-icon": {
     pattern: /\b\w*Sparkles?\w*\b/g,

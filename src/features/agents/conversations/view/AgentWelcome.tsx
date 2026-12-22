@@ -6,7 +6,7 @@ export function AgentWelcome({ agent, line }: { agent?: AgentProfile; line: stri
   return (
     <div className="px-4">
       <ChannelWelcome
-        mark={<AgentAvatar agent={agent} large />}
+        mark={<AgentAvatar agent={agent} size="lg" />}
         title={agent?.name || "Misty"}
         line={line}
       />

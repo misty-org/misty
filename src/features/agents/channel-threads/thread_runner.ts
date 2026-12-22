@@ -47,6 +47,7 @@ import { decodeBody, newNonce, personBody, stayedList, storedMessage } from "./t
 import {
   addPending,
   dropLive,
+  patchThreadRow,
   refreshQueue,
   rememberRow,
   setLive,
@@ -195,7 +196,7 @@ function sendLive(turn: RunningTurn) {
   }
 }
 
-async function storeTurn(turn: RunningTurn, done: boolean): Promise<void> {
+async function storeTurn(turn: RunningTurn, done: boolean): Promise<boolean> {
   const previous = turn.storing ?? Promise.resolve();
   const next = previous
     .catch(() => undefined)
@@ -203,39 +204,40 @@ async function storeTurn(turn: RunningTurn, done: boolean): Promise<void> {
       const { place } = turn;
       const body = turnBody(turn, done);
       const viaHost = hostConnectionId() !== null && hostConnectionId() === turn.connectionId;
-      const payload = turn.storedId
-        ? {
-            body,
-            turn_nonce: turn.nonce,
-            connection_id: turn.connectionId,
-            done,
-          }
-        : {
-            body,
-            turn_nonce: turn.nonce,
-            connection_id: turn.connectionId,
-            reply_to: turn.replyTo || undefined,
-            done,
-          };
-      const answer = viaHost
-        ? await storeTurnThroughHost<Awaited<ReturnType<typeof threadAPI.postTurn>>>(
-            place,
-            payload,
-            turn.storedId,
-          )
-        : turn.storedId
-          ? await threadAPI.patchTurn(
-              place.spaceId,
-              place.channelId,
-              place.threadId,
-              turn.storedId,
+      const wasStored = Boolean(turn.storedId);
+      const persist = (storedId?: string) => {
+        const payload = storedId
+          ? { body, turn_nonce: turn.nonce, connection_id: turn.connectionId, done }
+          : {
+              body,
+              turn_nonce: turn.nonce,
+              connection_id: turn.connectionId,
+              reply_to: turn.replyTo || undefined,
+              done,
+            };
+        return viaHost
+          ? storeTurnThroughHost<Awaited<ReturnType<typeof threadAPI.postTurn>>>(
+              place,
               payload,
+              storedId,
             )
-          : await threadAPI.postTurn(place.spaceId, place.channelId, place.threadId, payload);
+          : storedId
+            ? threadAPI.patchTurn(place.spaceId, place.channelId, place.threadId, storedId, payload)
+            : threadAPI.postTurn(place.spaceId, place.channelId, place.threadId, payload);
+      };
+      let answer = await persist(turn.storedId);
       turn.storedId = answer.message.id;
+      if (done && answer.lease && !wasStored) {
+        answer = await persist(turn.storedId);
+        turn.storedId = answer.message.id;
+      }
       if (done) await rememberRow(place, answer.message);
+      return !answer.lease;
     });
-  turn.storing = next;
+  turn.storing = next.then(
+    () => undefined,
+    () => undefined,
+  );
   return next;
 }
 
@@ -291,6 +293,7 @@ async function finish(turn: RunningTurn, sessionVersion: number | null) {
   turn.unsubscribe?.();
   const { place } = turn;
   const finalLive = liveMessage(turn);
+  let leaseReleased = false;
   try {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stalled = new Promise<never>((_, reject) => {
@@ -305,7 +308,8 @@ async function finish(turn: RunningTurn, sessionVersion: number | null) {
               ? saveSession(turn, sessionVersion).catch(() => undefined)
               : undefined,
           ]);
-          await storeTurn(turn, true);
+          leaseReleased = await storeTurn(turn, true);
+          if (!leaseReleased) throw new Error("The run lease wasn't released.");
         })(),
         stalled,
       ]);
@@ -319,11 +323,22 @@ async function finish(turn: RunningTurn, sessionVersion: number | null) {
     });
     await threadAPI
       .release(place.spaceId, place.channelId, place.threadId, turn.connectionId)
+      .then(() => {
+        leaseReleased = true;
+      })
       .catch(() => undefined);
   } finally {
     running.delete(place.threadId);
     useHostedRunsStore.getState().remove(place.threadId);
     dropLive(place.threadId, turn.nonce);
+    if (leaseReleased && threadRowOf(place.threadId)?.run_message_id === turn.replyTo) {
+      patchThreadRow(place.threadId, {
+        lease_user_id: null,
+        run_message_id: null,
+        run_sender_user_id: null,
+        active_turn_id: null,
+      });
+    }
     if (turn.connectionId === hostConnectionId())
       void releaseThroughHost(place).catch(() => undefined);
     if (turn.coreTask) {

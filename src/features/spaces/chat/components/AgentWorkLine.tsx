@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChannelMessage, TurnStatus } from "@misty/ui";
+import { Button, ChannelMessage, TurnStatus } from "@misty/ui";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { mentionRunAsks, type MentionRunAsks } from "@/features/spaces/chat/chat_agent_ports";
 import { doingLabel } from "@/features/spaces/list/member_agents";
 import type { AgentInChannel } from "@/features/spaces/chat/hooks/use_agents_in_channel";
@@ -39,7 +40,7 @@ export function AgentWorkLine({
   const waiting = asks.count > 0 || status.state === "needs-you";
   const files = (status.files ?? []).map(fileName);
   const phrase = asks.count
-    ? "Waiting for you"
+    ? "Waiting in Work"
     : !waiting && asks.phrase
       ? asks.phrase
       : !waiting && files.length
@@ -53,8 +54,18 @@ export function AgentWorkLine({
       timeFull={fullDateTime.format(since)}
       dateTime={since.toISOString()}
     >
-      {asks.cards}
-      <TurnStatus phrase={phrase} waiting={waiting} />
+      <div className="flex items-center gap-2">
+        <TurnStatus phrase={phrase} waiting={waiting} />
+        {asks.count > 0 && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => requestOpenRoute("/activity", false)}
+          >
+            Open in Work
+          </Button>
+        )}
+      </div>
     </ChannelMessage>
   );
 }

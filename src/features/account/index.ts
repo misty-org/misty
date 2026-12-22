@@ -14,7 +14,7 @@ export * from "./sessions/use_account_store";
 export * from "./sessions/use_auth_token_store";
 export * from "./sessions/use_user_store";
 export { SignInSheet } from "./sign-in-sheet/SignInSheet";
-export { openSignOutSheet, SignOutSheet } from "./sign-in-sheet/SignOutSheet";
+export { openSignOutSheet } from "./sign-in-sheet/SignOutSheet";
 export { openSignInSheet, useSignInSheetStore } from "./sign-in-sheet/sign_in_sheet_store";
 
 export { useNativeSessionStore } from "./native-session";
@@ -30,25 +30,28 @@ export {
   activeHostOf,
   computerDevicesOf,
   installRemoteControlRealtime,
-  mainComputerOf,
-  openHostStream,
   sendHostRequest,
   useHostsStore,
   useRemoteDevicesStore,
   type HostChangesResult,
   type HostEngineSession,
   type HostFolderEntry,
-  type HostFolderListResult,
-  type HostFolderReadResult,
   type HostRunInfo,
-  type HostRunsResult,
   type HostStatusResult,
-  type HostStreamEvent,
   type HostStreamHandle,
   type HostSubscribeInitial,
   type HostTerminalInfo,
   type TerminalStreamEvent,
 } from "./devices/remote_control";
+export {
+  checkDeviceRunnable,
+  compatibleComputers,
+  isComputerPlatform,
+  listUnifiedDevices,
+  toUnifiedDevice,
+  type DeviceCompatibility,
+  type UnifiedDevice,
+} from "./devices/device_compatibility";
 export {
   hostAnswerApproval,
   hostAttachTerminal,
@@ -56,9 +59,6 @@ export {
   hostListFolder,
   hostOpenTerminal,
   hostReadFile,
-  hostRuns,
-  hostStatus,
-  hostSteerTurn,
   hostStopTurn,
   hostSubscribe,
   hostTerminalClose,
@@ -67,7 +67,6 @@ export {
   hostTransport,
   hostTransportPort,
   relayHostTransport,
-  type HostTransport,
 } from "./devices/host_transport";
 export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
@@ -78,11 +77,7 @@ export {
   formatDeviceCode,
   isDeviceCode,
 } from "./devices/device_code";
-export {
-  deviceSignInAPI,
-  type DeviceSignInStart,
-  type DeviceSignInWaitResult,
-} from "./devices/device_sign_in_api";
+export { deviceSignInAPI, type DeviceSignInStart } from "./devices/device_sign_in_api";
 export { useSessionsStore } from "./settings/sessions_store";
 export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
 export { SecurityNotices } from "./SecurityNotices";

@@ -8,12 +8,13 @@ import type { WorkspaceSurfaceId, WorkspaceView } from "@/features/app-windows";
 
 const surfaceLabels: Record<WorkspaceSurfaceId, string> = {
   space: "Space",
-  home: "Home",
+  chats: "Chats",
+  work: "Work",
   agents: "Agents",
 };
 
 export function workspaceAiAdapter(tab: WorkspaceView | undefined): AiSurfaceAdapter | null {
-  if (!tab || tab.surfaceId === "home") return null;
+  if (!tab || tab.surfaceId === "chats" || tab.surfaceId === "work") return null;
   const surfaceId = aiSurfaceForView(tab);
   const context = aiContextForView(tab);
   return {

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Users } from "lucide-react";
 import { ChannelWelcome, composerDockClass, Text } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import { channelAudience } from "@/features/spaces/api/channel_audience";
@@ -27,8 +28,12 @@ function DirectClosed(props: { line: string }) {
 
 export function useDirectChat(spaceId: string, conversation: SpaceConversation | undefined) {
   const { user } = useAuth();
-  const direct = conversation && channelAudience(conversation) === "direct" ? conversation : null;
-  const peerId = direct ? (directPeer(direct, user?.id)?.user_id ?? direct.left_user_id ?? "") : "";
+  const audience = conversation ? channelAudience(conversation) : undefined;
+  const direct =
+    conversation && (audience === "direct" || audience === "group") ? conversation : null;
+  const isGroup = audience === "group";
+  const peerId =
+    direct && !isGroup ? (directPeer(direct, user?.id)?.user_id ?? direct.left_user_id ?? "") : "";
   const member = useSpacesStore((state) =>
     state.membersBySpace[spaceId]?.find((item) => item.user_id === peerId),
   );
@@ -40,30 +45,36 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
     const readOnly = !(direct.permissions ?? []).includes("messages.write");
     const people = new Set(direct.participants.map((person) => person.user_id));
     const outline = avatarOutline(member?.avatar_decoration);
+    const face = isGroup ? (
+      <Users className="h-4 w-4 text-muted" aria-hidden="true" />
+    ) : (
+      <ChatAvatar
+        id={peerId || direct.id}
+        name={name}
+        size="xs"
+        src={picture ?? undefined}
+        outline={outline}
+      />
+    );
     return {
       name,
-      group: false,
+      group: isGroup,
       readOnly,
-      face: (
-        <ChatAvatar
-          id={peerId || direct.id}
-          name={name}
-          size="xs"
-          src={picture ?? undefined}
-          outline={outline}
-        />
-      ),
+      face,
       welcome: (
         <ChannelWelcome
           mark={
-            <ChatAvatar
-              id={peerId || direct.id}
-              name={name}
-              size="xl"
-              src={picture ?? undefined}
-              outline={outline}
-            />
+            isGroup ? undefined : (
+              <ChatAvatar
+                id={peerId || direct.id}
+                name={name}
+                size="xl"
+                src={picture ?? undefined}
+                outline={outline}
+              />
+            )
           }
+          icon={isGroup ? Users : undefined}
           title={name}
           line="This is the start of the conversation."
         />
@@ -78,5 +89,5 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
       ) : undefined,
       footer: readOnly ? <DirectClosed line={directClosedLine(direct, name)} /> : undefined,
     };
-  }, [direct, user?.id, peerId, picture, member?.avatar_decoration, space, spaceId]);
+  }, [direct, isGroup, user?.id, peerId, picture, member?.avatar_decoration, space, spaceId]);
 }

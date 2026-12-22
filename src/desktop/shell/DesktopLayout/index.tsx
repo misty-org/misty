@@ -26,6 +26,8 @@ import { useDesktopBootstrap } from "./use_desktop_bootstrap";
 import { useDesktopFrameStyle } from "./use_desktop_frame_style";
 import { useDesktopRouteEffects } from "./use_desktop_route_effects";
 import { useDesktopShortcuts } from "./use_desktop_shortcuts";
+import { useDesktopPluginBridge } from "./workbench/plugin_workspace_bridge";
+import { useWorkSync } from "./workbench/work_sync";
 import { useDesktopTitlebarGeometry } from "./use_desktop_titlebar_geometry";
 import { useDesktopWindowChrome } from "./use_desktop_window_chrome";
 import {
@@ -102,6 +104,8 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
     openSettingsOverlay,
   });
   useDesktopShortcuts({ openSettingsOverlay, signedIn: Boolean(user) });
+  useDesktopPluginBridge();
+  useWorkSync(Boolean(user));
 
   useEffect(() => {
     setBrowserWebviewsSuspended(accountMenuOpen || settingsOpen, "shell-overlay");

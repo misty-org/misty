@@ -21,6 +21,20 @@ export function ChatSection({
   return (
     <>
       <SettingsRow
+        label="Fallback compaction model"
+        description="Model used locally when compacting thread context without a provider-native summary."
+      >
+        <DropdownControl
+          disabled={working}
+          value={settings.compactionModel}
+          options={[
+            { value: "active_session", label: "Session's active model (default)" },
+            { value: "fast_local", label: "Fast lightweight local model" },
+          ]}
+          onValueChange={(value) => onSettingChange("chat", "compaction_model", value)}
+        />
+      </SettingsRow>
+      <SettingsRow
         label="Send shortcut"
         description="Choose how to send a prompt in agent chats on this device. Shift+Enter always adds a new line."
       >

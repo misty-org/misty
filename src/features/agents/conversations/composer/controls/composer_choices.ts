@@ -67,7 +67,6 @@ const savedEfforts = createDeviceSetting<Record<string, string>>({
   scope: "model-efforts",
   defaults: {},
   normalize: normalizeEfforts,
-  legacyKey: "misty:model-efforts",
 });
 
 export const useModelEfforts = create<{

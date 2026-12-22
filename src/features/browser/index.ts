@@ -1,3 +1,8 @@
+export { BrowserTravel } from "./place/BrowserTravel";
+export { SignInsButton } from "./place/SignInsButton";
+export { personStore, showTab, useBrowserTabs } from "./place/browser_tabs";
+export { useLivePages } from "./place/web_pages";
+export { allBrowsingData, clearBrowsingData } from "./place/browsing_data";
 export { browserLibrary } from "./library/native";
 export { BrowserNavigationButtons } from "./webviews/BrowserNavigationButtons";
 export { visibleBrowserBounds } from "./webviews/browser_host_bounds";
@@ -16,15 +21,9 @@ export {
   actOnPageMedia,
   closePageMedia,
   followPageMedia,
-  pageMediaKey,
   setPageMuted,
   usePageMedia,
 } from "./media/page_media";
-export type { PageMedia, PageMediaAction, PageMediaPage, PlayingPage } from "./media/page_media";
+export type { PlayingPage } from "./media/page_media";
 export { BrowserSection } from "./settings/BrowserSection";
 export { WebsiteDataSection } from "./settings/WebsiteDataSection";
-export {
-  browserProfileScope,
-  isValidDataStoreIdentifier,
-  useBrowserProfiles,
-} from "./settings/browser_profiles";

@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { WorkspaceView } from "@/features/app-windows";
 import { AgentDashboardHost } from "./AgentDashboardHost";
 import { PluginStatusStart, PluginStatusEnd } from "./PluginStatus";
+import { ProxyStatus } from "./ServerStatusItems";
 import { UsageVisibilityOptions } from "./StatusUsage";
 import { RotateCcw } from "lucide-react";
 import { BottomBarModeContext } from "./bottom_bar_open_context";
@@ -38,10 +39,7 @@ const technical: BottomBarItemId[] = [
   "awake",
   "blame",
   "resources",
-  "ports",
   "machines",
-  "terminal",
-  "floating",
   "attention",
 ];
 const pinned = new Set<BottomBarItemId>(["usage", "attention"]);
@@ -61,8 +59,7 @@ export function WorkspaceBottomBar(props: {
   const eligible = (id: BottomBarItemId) => {
     if (!technical.includes(id)) return true;
     if (!mode) return false;
-    if (id === "blame") return mode === "workbench";
-    return mode !== "terminal" || id !== "floating";
+    return id !== "blame" || mode === "workbench";
   };
   const visible = (id: BottomBarItemId) => start.includes(id) || end.includes(id);
   const toggle = (id: BottomBarItemId, enabled: boolean) => {
@@ -151,6 +148,7 @@ export function WorkspaceBottomBar(props: {
           end={
             <>
               {eligible("usage") && <PluginStatusEnd />}
+              <ProxyStatus />
               {bar("end")}
             </>
           }

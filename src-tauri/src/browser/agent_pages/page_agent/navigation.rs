@@ -4,7 +4,7 @@ pub(in crate::browser) async fn first_load(app: &AppHandle, id: &str) -> bool {
     let started = tokio::time::Instant::now();
     loop {
         let elapsed = started.elapsed();
-        if let Ok(view) = webview(app, id) {
+        if let Ok(view) = AgentPage::open(app, id) {
             let blank = view
                 .url()
                 .map(|url| url.as_str() == "about:blank")
@@ -34,8 +34,8 @@ pub(in crate::browser) async fn navigate(
     go: misty_page_runtime::Go<'_>,
     include_snapshot: bool,
 ) -> Result<Value, String> {
-    let (id, _) = resolve_agent_webview(app, state, request)?;
-    let view = webview(app, &id)?;
+    let (id, _) = resolve_agent_page(app, state, request)?;
+    let view = AgentPage::open(app, &id)?;
     let host = TabHost {
         app,
         state,
@@ -50,8 +50,8 @@ pub(in crate::browser) async fn picture(
     state: &BrowserSessionState,
     request: &BrowserAgentExecuteRequest,
 ) -> Result<Value, String> {
-    let (id, _) = resolve_agent_webview(app, state, request)?;
-    let view = webview(app, &id)?;
+    let (id, _) = resolve_agent_page(app, state, request)?;
+    let view = AgentPage::open(app, &id)?;
     let host = TabHost {
         app,
         state,

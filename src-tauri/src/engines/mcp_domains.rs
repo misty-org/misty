@@ -1,7 +1,7 @@
 //! Route a unified Misty domain to its native tool or its SDK handler.
 //! Both paths use the same LocalToolHost for permission checks and audit logs.
 use super::*;
-use crate::engines::{agent_memory, app_gateway, domain_router, recall};
+use crate::engines::{agent_memory, app_gateway, domain_router, recall, space_claims};
 
 #[derive(Debug, PartialEq, Eq)]
 enum MemoryRoute {
@@ -36,6 +36,9 @@ fn memory_route(action: &str, args: &Value) -> Result<MemoryRoute, &'static str>
     }
     if action == "recall" {
         return Ok(MemoryRoute::Recall);
+    }
+    if action == "space_claims" {
+        return Ok(MemoryRoute::Native(space_claims::SPACE_CLAIMS));
     }
     agent_memory::domain_wire(action)
         .map(MemoryRoute::Native)
@@ -125,7 +128,9 @@ pub(super) async fn dispatch(
                 return Box::pin(call_tool(app, caller, &inner)).await;
             }
             Ok(MemoryRoute::Native(wire)) => {
-                let Some(internal) = agent_memory::internal_name(&caller.run_id, wire) else {
+                let Some(internal) = agent_memory::internal_name(&caller.run_id, wire)
+                    .or_else(|| space_claims::internal_name(&caller.run_id, wire))
+                else {
                     return tool_error("Memory is not available in this run.".into());
                 };
                 return run(

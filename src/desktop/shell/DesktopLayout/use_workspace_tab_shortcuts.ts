@@ -1,4 +1,6 @@
-import { registerShortcutHandler, useShortcutHandler } from "@/features/shortcuts";
+import { useCallback, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useShortcutHandler } from "@/features/shortcuts";
 import {
   canCloseWorkspaceView,
   dockLeaves,
@@ -6,92 +8,51 @@ import {
   useWorkspaceStore,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { useCallback, useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { useTabNavigationCommands } from "./use_tab_navigation_commands";
-import { openNewTab } from "./space_navigation";
+import { openWorkspaceRoute } from "./space_navigation";
 
+/**
+ * Pages have no tabs, so closing one only ever closes a pane opened beside another. The Browser
+ * answers the tab shortcuts for its own pages.
+ */
 export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) {
   const location = useLocation();
   const navigate = useNavigate();
-  const closeActiveTab = useCallback(() => {
+  const closePane = useCallback(() => {
     const state = useWorkspaceStore.getState();
-    const id = state.layout.activeTabId;
-    const pane = findDockLeaf(state.layout.root, state.layout.focusedPaneId);
-    const closed =
-      dockLeaves(state.layout.root).length > 1
-        ? pane?.views[0] && state.closeView(pane.views[0].id)
-        : id && state.closeTab(id);
-    if (closed) navigateToActiveLayoutTab();
+    if (dockLeaves(state.layout.root).length < 2) return;
+    const view = findDockLeaf(state.layout.root, state.layout.focusedPaneId)?.views[0];
+    if (view && state.closeView(view.id)) navigateToActiveLayoutTab();
   }, [navigateToActiveLayoutTab]);
-
-  const canCloseActiveTab = useCallback(() => {
-    const state = useWorkspaceStore.getState();
-    return canCloseWorkspaceView(
-      findDockLeaf(state.layout.root, state.layout.focusedPaneId)?.views[0],
+  const canClosePane = useCallback(() => {
+    const { layout } = useWorkspaceStore.getState();
+    return (
+      dockLeaves(layout.root).length > 1 &&
+      canCloseWorkspaceView(findDockLeaf(layout.root, layout.focusedPaneId)?.views[0])
     );
   }, []);
-
-  const openSelectedTab = useCallback(
-    (tab: WorkspaceView | null) => {
-      if (tab && `${location.pathname}${location.search}` !== tab.route)
-        navigate(tab.route, { replace: true });
+  const open = useCallback(
+    (view: WorkspaceView) => {
+      if (`${location.pathname}${location.search}` !== view.route)
+        navigate(view.route, { replace: true });
     },
     [location.pathname, location.search, navigate],
   );
-
-  useTabNavigationCommands(openSelectedTab);
-  useShortcutHandler("workspace.close_tab", closeActiveTab, canCloseActiveTab);
+  useShortcutHandler("workspace.close_tab", closePane, canClosePane);
   useShortcutHandler(
-    "workspace.reopen_tab",
-    useCallback(
-      () => openSelectedTab(useWorkspaceStore.getState().reopenClosedView()),
-      [openSelectedTab],
-    ),
+    "app.open_chat",
+    useCallback(() => openWorkspaceRoute("/chats", open), [open]),
   );
-  useShortcutHandler(
-    "workspace.next_tab",
-    useCallback(
-      () => openSelectedTab(useWorkspaceStore.getState().cycleView(1)),
-      [openSelectedTab],
-    ),
-  );
-  useShortcutHandler(
-    "workspace.previous_tab",
-    useCallback(
-      () => openSelectedTab(useWorkspaceStore.getState().cycleView(-1)),
-      [openSelectedTab],
-    ),
-  );
-  const openChat = useCallback(() => openNewTab(openSelectedTab), [openSelectedTab]);
-  useShortcutHandler(
-    "workspace.new_tab",
-    useCallback(() => openSelectedTab(useWorkspaceStore.getState().newTab()), [openSelectedTab]),
-  );
-  useShortcutHandler("app.open_chat", openChat);
-  useEffect(() => {
-    const unregister = Array.from({ length: 9 }, (_, index) =>
-      registerShortcutHandler(`workspace.tab_${index + 1}`, () => {
-        const state = useWorkspaceStore.getState();
-        const tab = state.selectView(index === 8 ? "last" : index);
-        openSelectedTab(tab);
-      }),
-    );
-    return () => unregister.forEach((remove) => remove());
-  }, [openSelectedTab]);
 
   useEffect(() => {
-    const focusRequestedTab = (event: Event) => {
-      const tabId = (event as CustomEvent<{ tabId?: string }>).detail?.tabId;
-      if (!tabId) return;
-      const workspace = useWorkspaceStore.getState();
-      if (!workspace.focusView(tabId)) return;
-      const tab = dockLeaves(useWorkspaceStore.getState().layout.root)
+    const focusRequestedView = (event: Event) => {
+      const id = (event as CustomEvent<{ tabId?: string }>).detail?.tabId;
+      if (!id || !useWorkspaceStore.getState().focusView(id)) return;
+      const view = dockLeaves(useWorkspaceStore.getState().layout.root)
         .flatMap((pane) => pane.views)
-        .find((candidate) => candidate.id === tabId);
-      openSelectedTab(tab ?? null);
+        .find((candidate) => candidate.id === id);
+      if (view) open(view);
     };
-    window.addEventListener("misty:focus-workspace-tab", focusRequestedTab);
-    return () => window.removeEventListener("misty:focus-workspace-tab", focusRequestedTab);
-  }, [openSelectedTab]);
+    window.addEventListener("misty:focus-workspace-tab", focusRequestedView);
+    return () => window.removeEventListener("misty:focus-workspace-tab", focusRequestedView);
+  }, [open]);
 }

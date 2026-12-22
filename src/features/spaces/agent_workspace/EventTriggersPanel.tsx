@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { WebhookTriggers, type WebhookTriggerDraft } from "@misty/ui";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { useHostsStore } from "@/features/account";
+import { StrayAutomations } from "./StrayAutomations";
+import { useAutomationOwners } from "./automation_owners";
 import { triggerSession, type TriggerRecord } from "./event_triggers";
 import { useAutomationTargets, type AutomationProps } from "./use_automation";
 
 type Session = ReturnType<typeof triggerSession>;
-type Props = Pick<AutomationProps, "spaceId" | "channels" | "onEditingChange"> & {
+type Props = Pick<AutomationProps, "spaceId" | "channels" | "workspace" | "onEditingChange"> & {
   accountId: string;
 };
 function failure(error: unknown) {
@@ -27,7 +29,14 @@ function failure(error: unknown) {
   }
 }
 
-export function EventTriggersPanel({ spaceId, accountId, channels, onEditingChange }: Props) {
+export function EventTriggersPanel({
+  spaceId,
+  accountId,
+  channels,
+  workspace,
+  onEditingChange,
+}: Props) {
+  const owners = useAutomationOwners(accountId, spaceId, workspace);
   const target = useAutomationTargets(
     spaceId,
     channels.filter((c) => c.audience === "single"),
@@ -131,6 +140,7 @@ export function EventTriggersPanel({ spaceId, accountId, channels, onEditingChan
         setEntries((rows) =>
           prior ? rows.map((old) => (old.row.id === id ? saved : old)) : [saved, ...rows],
         );
+        if (!prior) owners.claim(saved.row.id);
         if (!prior || rotate) setKey(saved.row.id);
       };
     });
@@ -140,31 +150,41 @@ export function EventTriggersPanel({ spaceId, accountId, channels, onEditingChan
       return () => {};
     });
   return (
-    <WebhookTriggers
-      triggers={visible.map((item) => item.row)}
-      channels={ready ? target.available.map((c) => ({ value: c.id, label: c.title })) : []}
-      devices={
-        target.loaded && !target.error
-          ? target.hosts.map((d) => ({ value: d.id, label: d.name || "Computer" }))
-          : []
-      }
-      busy={loading}
-      error={error ?? (target.error ? "Refresh to check your computers." : undefined)}
-      signingKeyFor={issued?.row.id}
-      onEditingChange={onEditingChange}
-      onSave={save}
-      onCopyAddress={(id) => copy(id, false)}
-      onCopySigningKey={(id) => copy(id, true)}
-      onDismissSigningKey={dismiss}
-      onRefresh={refresh}
-      onRotateKey={(id) => save(find(id).row, id, true)}
-      onSetEnabled={(id, enabled) => save({ ...find(id).row, enabled }, id)}
-      onDelete={(id) =>
-        act(async (s) => {
-          await s.remove(find(id));
-          return () => setEntries((rows) => rows.filter((item) => item.row.id !== id));
-        })
-      }
-    />
+    <div className="flex min-w-0 flex-col gap-3">
+      <WebhookTriggers
+        triggers={visible.filter((item) => owners.here(item.row.id)).map((item) => item.row)}
+        channels={ready ? target.available.map((c) => ({ value: c.id, label: c.title })) : []}
+        devices={
+          target.loaded && !target.error
+            ? target.hosts.map((d) => ({ value: d.id, label: d.name || "Computer" }))
+            : []
+        }
+        busy={loading}
+        error={error ?? (target.error ? "Refresh to check your computers." : undefined)}
+        signingKeyFor={issued?.row.id}
+        onEditingChange={onEditingChange}
+        onSave={save}
+        onCopyAddress={(id) => copy(id, false)}
+        onCopySigningKey={(id) => copy(id, true)}
+        onDismissSigningKey={dismiss}
+        onRefresh={refresh}
+        onRotateKey={(id) => save(find(id).row, id, true)}
+        onSetEnabled={(id, enabled) => save({ ...find(id).row, enabled }, id)}
+        onDelete={(id) =>
+          act(async (s) => {
+            await s.remove(find(id));
+            return () => {
+              owners.forget(id);
+              setEntries((rows) => rows.filter((item) => item.row.id !== id));
+            };
+          })
+        }
+      />
+      <StrayAutomations
+        items={owners.strays(visible.map(({ row }) => row))}
+        disabled={loading}
+        onAdd={owners.claim}
+      />
+    </div>
   );
 }

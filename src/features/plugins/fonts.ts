@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import {
   PLUGIN_FONT_FILE_MAX_BYTES,
   PLUGIN_FONT_MIME,
@@ -170,15 +169,4 @@ export function registerPluginFonts(
       emit();
     }
   };
-}
-
-export function usePluginFonts(): readonly PluginFontEntry[] {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => activeFonts,
-    () => activeFonts,
-  );
 }

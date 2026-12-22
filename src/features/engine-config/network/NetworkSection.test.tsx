@@ -22,6 +22,7 @@ vi.mock("@/native/invoke", () => ({
 }));
 
 import { NetworkSection } from "./NetworkSection";
+import { PROXY_CHANGED_EVENT, resetProxyStatusForTests } from "./use_proxy_status";
 import { clearCachedResources } from "@/api/cache/cached_resource";
 
 function show() {
@@ -36,6 +37,7 @@ function show() {
 beforeEach(() => {
   clearCachedResources();
   resetNotices();
+  resetProxyStatusForTests();
   native.proxy = { enabled: false, url: null };
   native.fail = {};
   native.sets.length = 0;
@@ -44,16 +46,39 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the engines' proxy", () => {
-  it("turns the proxy on at the usual address and says it applies to engines started from now", async () => {
+  it("reveals an empty address input on toggle without auto-saving, and toggling back off does not save", async () => {
     show();
-    fireEvent.click(await screen.findByRole("switch", { name: "Use a proxy" }));
-    await waitFor(() =>
-      expect(native.sets).toEqual([{ enabled: true, url: "http://127.0.0.1:7890" }]),
-    );
-    expect(await screen.findByText("The proxy is on for engines started from now.")).toBeTruthy();
-    expect((screen.getByRole("textbox", { name: "Proxy address" }) as HTMLInputElement).value).toBe(
-      "http://127.0.0.1:7890",
-    );
+    const toggle = await screen.findByRole("switch", { name: "Use a proxy" });
+    fireEvent.click(toggle);
+    const field = (await screen.findByRole("textbox", {
+      name: "Proxy address",
+    })) as HTMLInputElement;
+    expect(field.value).toBe("");
+    expect(field.placeholder).toBe("http://127.0.0.1:7890");
+    expect(native.sets).toHaveLength(0);
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("textbox", { name: "Proxy address" })).toBeNull();
+    expect(native.sets).toHaveLength(0);
+  });
+
+  it("saves the proxy only when clicking Save and notifies listeners", async () => {
+    const onChanged = vi.fn();
+    window.addEventListener(PROXY_CHANGED_EVENT, onChanged);
+    try {
+      show();
+      fireEvent.click(await screen.findByRole("switch", { name: "Use a proxy" }));
+      const field = await screen.findByRole("textbox", { name: "Proxy address" });
+      fireEvent.change(field, { target: { value: "http://127.0.0.1:7890" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() =>
+        expect(native.sets).toEqual([{ enabled: true, url: "http://127.0.0.1:7890" }]),
+      );
+      expect(await screen.findByText("The proxy is on for new requests.")).toBeTruthy();
+      expect(onChanged).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(PROXY_CHANGED_EVENT, onChanged);
+    }
   });
 
   it("saves a new address only once it changed", async () => {
@@ -78,13 +103,46 @@ describe("the engines' proxy", () => {
     expect(native.sets).toHaveLength(0);
   });
 
-  it("puts the switch back when saving fails", async () => {
-    native.fail.engine_proxy_set = "Not a proxy address";
+  it("keeps the draft open with the typed address when Save fails", async () => {
+    native.fail.engine_proxy_set =
+      "Can't reach proxy at http://127.0.0.1:7890 (connection refused).";
     show();
     const toggle = await screen.findByRole("switch", { name: "Use a proxy" });
     fireEvent.click(toggle);
-    expect(await screen.findByText("Not a proxy address")).toBeTruthy();
-    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    const field = (await screen.findByRole("textbox", {
+      name: "Proxy address",
+    })) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "http://127.0.0.1:7890" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Can't reach proxy at http://127.0.0.1:7890 (connection refused)."),
+    ).toBeTruthy();
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(field.value).toBe("http://127.0.0.1:7890");
+  });
+
+  it("disables an enabled proxy immediately on toggle off, and reverts if disabling fails", async () => {
+    native.proxy = { enabled: true, url: "http://127.0.0.1:7890" };
+    show();
+    const toggle = await screen.findByRole("switch", { name: "Use a proxy" });
+    const field = await screen.findByRole("textbox", { name: "Proxy address" });
+    fireEvent.change(field, { target: { value: "not-saved-broken" } });
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(native.sets).toEqual([{ enabled: false, url: "http://127.0.0.1:7890" }]),
+    );
+    expect(await screen.findByText("The proxy is off; new requests go direct.")).toBeTruthy();
+
+    cleanup();
+    clearCachedResources();
+    resetNotices();
+    native.proxy = { enabled: true, url: "http://127.0.0.1:7890" };
+    native.fail.engine_proxy_set = "Disk read-only";
+    show();
+    const toggleAgain = await screen.findByRole("switch", { name: "Use a proxy" });
+    fireEvent.click(toggleAgain);
+    expect(await screen.findByText("Disk read-only")).toBeTruthy();
+    await waitFor(() => expect(toggleAgain.getAttribute("aria-checked")).toBe("true"));
   });
 
   it("says when the proxy couldn't be read, and tries again", async () => {

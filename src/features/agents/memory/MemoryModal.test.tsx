@@ -11,6 +11,25 @@ vi.mock("./memory_api", () => ({
   },
 }));
 
+vi.mock("./memory_v2_api", () => ({
+  memoryV2API: {
+    listSpacePublications: vi.fn().mockResolvedValue([]),
+    listPrivateMemory: vi.fn().mockResolvedValue([]),
+    putEncryptedBlob: vi.fn(),
+    createPrivateMemory: vi.fn(),
+    deletePrivateMemory: vi.fn(),
+    publishSpaceMemory: vi.fn(),
+    correctSpaceMemory: vi.fn(),
+    withdrawSpaceMemory: vi.fn(),
+  },
+  importWorkspaceMarkdownToPrivateMemory: vi.fn().mockResolvedValue({
+    imported: 0,
+    skipped: 0,
+    items: [],
+    sourceRefs: [],
+  }),
+}));
+
 vi.mock("@/features/account/core", () => ({
   useUserStore: (selector: (state: { me?: { username?: string } }) => unknown) =>
     selector({ me: { username: "ana" } }),

@@ -1,12 +1,21 @@
 import { useMemo } from "react";
 import { useAgentBrowser } from "@/features/agents";
 import { useWorkspaceStore, workspaceTabsById, type WorkspaceView } from "@/features/app-windows";
-import { pageLabel, usePageMedia, type PlayingPage } from "@/features/browser";
+import {
+  pageLabel,
+  showTab,
+  useBrowserTabs,
+  useLivePages,
+  usePageMedia,
+  type PlayingPage,
+} from "@/features/browser";
 
 export interface PlayingSource {
   page: PlayingPage;
   view?: WorkspaceView;
   name: string;
+  site?: { url: string; icon?: string };
+  focus?(): void;
 }
 
 function routeParts(route: string) {
@@ -30,6 +39,8 @@ export function usePlayingSources(): PlayingSource[] {
   const pages = usePageMedia((state) => state.pages);
   const agentTabs = useAgentBrowser((state) => state.tabs);
   const chats = useAgentBrowser((state) => state.chats);
+  const live = useLivePages();
+  const webTabs = useBrowserTabs((state) => state.tabs);
   const layout = useWorkspaceStore((state) => state.layout);
   const asides = useWorkspaceStore((state) => state.asides);
   return useMemo(() => {
@@ -50,7 +61,19 @@ export function usePlayingSources(): PlayingSource[] {
         continue;
       }
       const scope = Object.entries(agentTabs).find(([, tab]) => tab.viewId === page.id)?.[0];
-      if (!scope) continue;
+      if (!scope) {
+        const own = Object.entries(live).find(([, item]) => item.view === page.id)?.[0];
+        const webTab = webTabs.find((item) => item.id === own);
+        if (!webTab) continue;
+        sources.push({
+          page,
+          view: routed.find(({ parts }) => parts[0] === "browser")?.view,
+          name: pageLabel(webTab.url, webTab.title),
+          site: webTab.url ? { url: webTab.url, icon: webTab.icon } : undefined,
+          focus: () => showTab(webTab.id),
+        });
+        continue;
+      }
       const tab = agentTabs[scope]!;
       const conversation = Object.values(chats).find((chat) =>
         chat.views.some((view) => view.tabs.includes(scope)),
@@ -60,8 +83,13 @@ export function usePlayingSources(): PlayingSource[] {
             ({ view, conversation: open }) => view.surfaceId === "agents" && open === conversation,
           )?.view
         : undefined;
-      sources.push({ page, view: found, name: pageLabel(tab.url, tab.title) });
+      sources.push({
+        page,
+        view: found,
+        name: pageLabel(tab.url, tab.title),
+        site: tab.url ? { url: tab.url } : undefined,
+      });
     }
     return sources;
-  }, [pages, agentTabs, chats, layout, asides]);
+  }, [pages, agentTabs, chats, layout, asides, live, webTabs]);
 }

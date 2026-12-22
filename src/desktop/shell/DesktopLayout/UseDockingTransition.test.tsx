@@ -64,8 +64,8 @@ it("waits for actual motion completion and keeps open work mounted", async () =>
   rerender(<Shell edge="right" />);
   expect(getByRole("textbox")).toBe(editor);
   expect(animate).toHaveBeenCalledWith([{ translate: "-100px 0px" }, { translate: "0px 0px" }], {
-    duration: 300,
-    easing: "ease-in-out",
+    duration: 150,
+    easing: "cubic-bezier(0.16, 1, 0.3, 1)",
   });
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);

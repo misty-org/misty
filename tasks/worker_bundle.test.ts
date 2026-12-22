@@ -13,10 +13,8 @@ function pair(t: TestContext) {
   const folder = mkdtempSync(join(tmpdir(), "misty-bundle-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const host = join(folder, "misty-agents-" + target + ".exe");
-  const tui = join(folder, "misty-tui-" + target + ".exe");
   writeFileSync(host, "host");
-  writeFileSync(tui, "terminal");
-  return { folder, host, tui };
+  return { folder, host };
 }
 
 test("worker profiles match Tauri's short and long debug flags before the Cargo separator", () => {
@@ -30,38 +28,35 @@ test("worker profiles match Tauri's short and long debug flags before the Cargo 
   }
 });
 
-test("a build reuses its pair but rejects changed workers, mismatched profile and placeholders", (t) => {
-  const { folder, host, tui } = pair(t);
+test("a build reuses its worker but rejects a changed one, mismatched profile and placeholders", (t) => {
+  const { folder, host } = pair(t);
   const checked = { ...env, MISTY_BUILD_WORKERS_SHA256: workerDigest(target, true, folder) };
   const verify = (options: NodeJS.ProcessEnv = checked) =>
     beforeBundle(options, folder, () => assert.fail("unexpected second compilation"));
   verify();
   assert.throws(() => verify({ ...checked, TAURI_ENV_DEBUG: "true" }), /changed/);
-  for (const file of [tui, host]) {
-    const original = file === tui ? "terminal" : "host";
-    writeFileSync(file, original.toUpperCase());
-    assert.throws(() => verify(), /changed/);
-    writeFileSync(file, "");
-    assert.throws(() => verify(), /Invalid desktop worker/);
-    writeFileSync(file, original);
-  }
-  rmSync(tui);
+  writeFileSync(host, "HOST");
+  assert.throws(() => verify(), /changed/);
+  writeFileSync(host, "");
+  assert.throws(() => verify(), /Invalid desktop worker/);
+  rmSync(host);
   assert.throws(() => verify(), /ENOENT/);
   if (process.platform !== "win32") {
-    symlinkSync(host, tui);
+    writeFileSync(join(folder, "other"), "host");
+    symlinkSync(join(folder, "other"), host);
     assert.throws(() => verify(), /Invalid desktop worker/);
   }
 });
 
-test("a standalone bundle stages both workers before accepting the pair", (t) => {
-  const { folder, tui } = pair(t);
+test("a standalone bundle stages the worker before accepting it", (t) => {
+  const { folder, host } = pair(t);
   const builds: string[][] = [];
   const prepare = (args: string[]) => {
     builds.push(args);
-    writeFileSync(tui, "built terminal");
+    writeFileSync(host, "built host");
     return agentsBuilds(args);
   };
-  writeFileSync(tui, "");
+  writeFileSync(host, "");
   beforeBundle(env, folder, prepare);
   beforeBundle({ ...env, TAURI_ENV_DEBUG: "true" }, folder, prepare);
   for (const platform of ["ios", "android"])

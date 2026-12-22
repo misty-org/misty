@@ -31,7 +31,7 @@ function show(agents?: Direct["agents"]) {
         members: [{ user_id: "me", username: "Alex", avatar_version: 0 }],
         agents,
       }}
-      friends={[{ user_id: "bo", username: "Bo", avatar_version: 0 }]}
+      people={[{ user_id: "bo", username: "Bo", avatar_version: 0 }]}
       me="me"
       close={close}
       leave={vi.fn()}
@@ -42,18 +42,17 @@ function show(agents?: Direct["agents"]) {
 
 it("keeps inviting people separate from agent tools", () => {
   show();
-  expect(screen.getByText("Add a friend")).toBeTruthy();
+  expect(screen.getByText("Add a person")).toBeTruthy();
   expect(screen.getByText("Bo")).toBeTruthy();
   expect(screen.queryByText("Invite a published agent")).toBeNull();
   expect(socialAPI.publications).not.toHaveBeenCalled();
 });
 
-it("shows prior membership and opens Workbench without forwarding conversation data", () => {
-  const close = show([{ name: "Scout", publication_id: "p1", join_seq: 4 }]);
-  expect(screen.getByText("Scout")).toBeTruthy();
-  expect(screen.getByText(/Joined after message 4/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Open agents in Workbench" }));
-  expect(close).toHaveBeenCalledOnce();
-  expect(requestOpenRoute).toHaveBeenCalledWith("/home/agents", true);
+it("never renders legacy linked agents in direct message members", () => {
+  show([{ name: "Scout", publication_id: "p1", join_seq: 4 }]);
+  expect(screen.queryByText("Linked agents")).toBeNull();
+  expect(screen.queryByText("Scout")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open agents in Workbench" })).toBeNull();
+  expect(requestOpenRoute).not.toHaveBeenCalled();
   expect(socialAPI.addAgent).not.toHaveBeenCalled();
 });

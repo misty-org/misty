@@ -73,10 +73,6 @@ export function formatPortForwardCommand(
   return `ssh -N -L ${localPort}:127.0.0.1:${remotePort} ${clean}`;
 }
 
-export function listSshRemotes(): Promise<SshRemote[]> {
-  return invoke<SshRemote[]>("host_remotes_list");
-}
-
 export function saveSshRemote(input: {
   name: string;
   target: string;

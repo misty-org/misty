@@ -1,4 +1,5 @@
 import {
+  activeLayoutView,
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
   type DockDropZone,
@@ -7,26 +8,17 @@ import {
 
 export function openWorkspaceRoute(route: string, onOpen: (view: WorkspaceView) => void) {
   const surface = workspaceSurfaceFromRoute(route);
-  if (!surface) return;
-  const workspace = useWorkspaceStore.getState();
-  const view = workspace.openDestination(surface);
-  if (view.route !== route) workspace.updateViewRoute(view.id, route, true);
-  onOpen({ ...view, route });
+  if (surface) onOpen(useWorkspaceStore.getState().openDestination({ ...surface, route }));
 }
 
-export function openSidebarRoute(
-  route: string,
-  onOpen: (view: WorkspaceView) => void,
-  event?: Pick<MouseEvent, "ctrlKey" | "metaKey">,
-) {
-  if (event?.ctrlKey || event?.metaKey) return openWorkspaceRouteIn(route, "tab", onOpen);
+export function openSidebarRoute(route: string, onOpen: (view: WorkspaceView) => void) {
   const surface = workspaceSurfaceFromRoute(route);
   if (!surface) return;
   const view = useWorkspaceStore.getState().openSidebarDestination({ ...surface, route });
   if (view) onOpen(view);
 }
 
-export type OpenPlace = "tab" | "left" | "right" | "up" | "down";
+export type OpenPlace = "left" | "right" | "up" | "down";
 
 export function openWorkspaceRouteIn(
   route: string,
@@ -38,7 +30,7 @@ export function openWorkspaceRouteIn(
   const workspace = useWorkspaceStore.getState();
   const paneId = workspace.layout.focusedPaneId;
   const view = workspace.addSurface({ ...surface, route });
-  if (place !== "tab") useWorkspaceStore.getState().dockView(view.id, paneId, place);
+  useWorkspaceStore.getState().dockView(view.id, paneId, place);
   onOpen({ ...view, route });
 }
 
@@ -48,6 +40,7 @@ export function openWorkspaceRouteAt(
   zone: DockDropZone,
   onOpen: (view: WorkspaceView) => void,
 ) {
+  if (zone === "center") return openWorkspaceRoute(route, onOpen);
   const surface = workspaceSurfaceFromRoute(route);
   if (!surface) return;
   const view = useWorkspaceStore.getState().addSurface({ ...surface, route });
@@ -55,6 +48,23 @@ export function openWorkspaceRouteAt(
   onOpen({ ...view, route });
 }
 
-export function openNewTab(onOpen: (view: WorkspaceView) => void) {
-  onOpen(useWorkspaceStore.getState().newTab());
+const WORK_ROUTE_PREFIXES = ["/work", "/workbench", "/automations"];
+
+function isWorkRoute(route: string): boolean {
+  const path = route.split(/[?#]/)[0] ?? "";
+  return WORK_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix + "/"));
+}
+
+/** Moves between Work's own pages in place. */
+export function openWorkPage(route: string, onOpen: (view: WorkspaceView) => void) {
+  const surface = workspaceSurfaceFromRoute(route);
+  if (!surface) return;
+  const store = useWorkspaceStore.getState();
+  const active = activeLayoutView(store.layout);
+  if (active && !active.placeholder && isWorkRoute(active.route)) {
+    if (active.route !== route) store.updateViewRoute(active.id, route, true);
+    onOpen({ ...active, route });
+    return;
+  }
+  openSidebarRoute(route, onOpen);
 }

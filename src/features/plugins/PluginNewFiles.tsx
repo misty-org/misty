@@ -1,6 +1,6 @@
 // Adapted from Orca's plugin-new-files.ts and tab-create-menu-options.ts.
 // Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState } from "react";
 import { NewFileDraft } from "@misty/ui";
 import { commandRegistry } from "@/features/commands";
 import { invoke } from "@/shared/platform/native_invoke";
@@ -26,10 +26,6 @@ export function collectActivePluginNewFiles(installed: Installation[]): FileDraf
         initialText: template ? release.assets[template] : "",
       })),
     );
-}
-export function usePluginNewFiles() {
-  const commands = useSyncExternalStore(commandRegistry.subscribe, commandRegistry.getSnapshot);
-  return commands.filter((c) => c.id.startsWith(prefix));
 }
 
 export function PluginNewFiles({ installed }: { installed: Installation[] }) {

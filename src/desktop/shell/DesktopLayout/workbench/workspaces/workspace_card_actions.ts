@@ -4,7 +4,6 @@ import { failureText, revealWorktree } from "@/desktop/shell/DesktopLayout/workb
 import { readWorkspaceFolder } from "./workspace_folder";
 import { useFileTarget } from "./files/workspace_file_target";
 import { workspaceRouteId } from "./catalog";
-import { startCreatedWorkspace } from "./workspace_start";
 
 export interface CardActionRequest {
   kind: "card";
@@ -59,11 +58,7 @@ export function runCardAction(
   const current = () =>
     mounted() && focused()?.id === viewId && workspaceRouteId(focused()?.route) === id;
   if (!viewId || !current()) return;
-  if (!path) {
-    if (action === "terminal")
-      void startCreatedWorkspace(scope, id, undefined, "terminal", current, "");
-    return;
-  }
+  if (!path) return;
   let stopped = false;
   const stop = () => {
     stopped = true;

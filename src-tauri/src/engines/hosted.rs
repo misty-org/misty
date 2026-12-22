@@ -72,8 +72,23 @@ fn text(value: &OsString) -> Option<String> {
 }
 
 pub(crate) fn run_env(own: &[(OsString, OsString)], path: OsString) -> Vec<(String, String)> {
-    let mut env: Vec<(String, String)> = std::env::vars_os()
-        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
+    build_run_env(std::env::vars_os(), own, path)
+}
+
+pub(crate) fn build_run_env(
+    inherited: impl IntoIterator<Item = (OsString, OsString)>,
+    own: &[(OsString, OsString)],
+    path: OsString,
+) -> Vec<(String, String)> {
+    let mut env: Vec<(String, String)> = inherited
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let key = key.into_string().ok()?;
+            if crate::host::process::is_blocked_inherited_env(&key) {
+                return None;
+            }
+            Some((key, value.into_string().ok()?))
+        })
         .collect();
     let mut set = |key: String, value: String| {
         env.retain(|(have, _)| have != &key);

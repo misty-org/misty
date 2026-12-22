@@ -75,7 +75,8 @@ class NoiseReduction implements TrackProcessor<Track.Kind.Audio, AudioProcessorO
 
   async restart(options: AudioProcessorOptions) {
     await this.destroy();
-    await this.init(options);
+    // LiveKit can omit the context when replacing a track after unmute.
+    await this.init({ ...options, audioContext: options.audioContext ?? audioContext() });
   }
 
   async destroy() {

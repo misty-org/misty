@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
-  spaceRequest: vi.fn(async () => ({ friends: [] })),
+  spaceRequest: vi.fn(async () => ({})),
 }));
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "me" } }),

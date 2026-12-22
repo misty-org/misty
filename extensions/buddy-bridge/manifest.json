@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Misty Buddy Bridge",
+  "version": "0.1.0",
+  "description": "Connects Chrome, Edge, Brave, Arc, or Vivaldi tabs to Misty Buddy over a token-authenticated localhost bridge for scroll-locked drawings.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1:47821/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Misty Buddy Bridge"
+  }
+}

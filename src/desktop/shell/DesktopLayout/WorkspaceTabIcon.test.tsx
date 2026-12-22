@@ -76,6 +76,10 @@ describe("a tab's icon", () => {
     }
   });
 
+  it("wears the browser glyph for the browser page", () => {
+    expect(icon("work", "/browser").kind).toBe("glyph");
+  });
+
   it("shows nothing for a surface it doesn't know", () => {
     expect(icon("other", "/other").kind).toBeUndefined();
   });

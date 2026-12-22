@@ -28,6 +28,7 @@ import {
 } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { matchScore } from "@/features/search";
 import { SearchControls } from "./SearchControls";
+import { grouped } from "@/features/search/search_groups";
 import { readQuery } from "./search_query";
 import { icon } from "./SearchIcons";
 import { useSearchDialog, useSearchUses } from "./search_store";
@@ -114,39 +115,19 @@ export function WorkspaceSearch({
   );
 }
 
-const splits: { place: Exclude<OpenIn, "tab">; label: string; key: string; Icon: LucideIcon }[] = [
+const splits: { place: OpenIn; label: string; key: string; Icon: LucideIcon }[] = [
   { place: "right", label: "Split right", key: "→", Icon: PanelRight },
   { place: "left", label: "Split left", key: "←", Icon: PanelLeft },
   { place: "down", label: "Split down", key: "↓", Icon: PanelBottom },
   { place: "up", label: "Split up", key: "↑", Icon: PanelTop },
 ];
 
-const splitKeys: Record<string, Exclude<OpenIn, "tab">> = {
+const splitKeys: Record<string, OpenIn> = {
   ArrowRight: "right",
   ArrowLeft: "left",
   ArrowDown: "down",
   ArrowUp: "up",
 };
-
-function grouped(hits: SearchHit[], kind: SearchKind, typed: boolean) {
-  const groups = new Map<string, SearchHit[]>();
-  const cap = kind === "all" ? (typed ? 4 : 5) : 40;
-  for (const [index, hit] of hits.entries()) {
-    if (!typed && kind === "all" && hit.group === "Actions") continue;
-    const heading =
-      typed && index === 0 && kind === "all"
-        ? "Top hit"
-        : !typed && hit.group !== "Actions" && kind !== "commands" && hit.kind !== "workspaces"
-          ? "Recents"
-          : hit.group;
-    const list = groups.get(heading) ?? [];
-    if (!typed && kind === "all" && hit.group === "Open tabs") {
-      if (list.length < 9) list.push({ ...hit, shortcutId: "workspace.tab_" + (list.length + 1) });
-    } else if (list.length < (heading === "Actions" ? 6 : cap)) list.push(hit);
-    groups.set(heading, list);
-  }
-  return [...groups];
-}
 
 function SearchBody({
   jump,
@@ -187,18 +168,10 @@ function SearchBody({
   const text = scope ? raw.trim() : query.text;
   const kind: SearchKind = scope ? "files" : (query.kind ?? "all");
   const typed = text.length > 0;
-  const newTab = useSearchDialog((state) => state.newTab);
   const openRoute = useCallback(
     (route: string) => {
       if (!interaction.current()) return;
-      if (newTab) openWorkspaceRouteIn(route, "tab", onOpen);
-      else openWorkspaceRoute(route, onOpen);
-    },
-    [newTab, onOpen, interaction],
-  );
-  const openTab = useCallback(
-    (route: string) => {
-      if (interaction.current()) openWorkspaceRouteIn(route, "tab", onOpen);
+      openWorkspaceRoute(route, onOpen);
     },
     [onOpen, interaction],
   );
@@ -212,18 +185,14 @@ function SearchBody({
   const [acting, setActing] = useState<SearchHit | null>(null);
   const [splitting, setSplitting] = useState<false | "direct" | "list">(false);
   const [actionText, setActionText] = useState("");
-  const places = useSearchPlaces(onOpen, newTab);
+  const places = useSearchPlaces(onOpen);
   const space = useWindowSpace();
   const launching = !scope && !typed && !query.kind;
   const quickOnly = kind === "workspaces";
-  const activate = useCallback(
-    (view: WorkspaceView) => (newTab ? openTab(view.route) : onOpen(view)),
-    [newTab, openTab, onOpen],
-  );
   const quickHits = useQuickOpenRows(
     !scope && !query.ask && (quickOnly || kind === "all") ? jump : undefined,
     text,
-    activate,
+    onOpen,
     openRoute,
     openIn,
   );
@@ -234,7 +203,6 @@ function SearchBody({
     kind: scope ? "all" : kind,
     here,
     openRoute,
-    openTab,
     openIn,
     places,
   });
@@ -324,13 +292,6 @@ function SearchBody({
       { id: "open", label: "Open", mark: icon(CornerDownLeft), keys: ["↵"], run: () => run(hit) },
     ];
     if (hit.openIn) {
-      list.push({
-        id: "tab",
-        label: "Open in new tab",
-        mark: icon(Plus),
-        keys: ["⌘", "↵"],
-        run: () => openHitIn(hit, "tab"),
-      });
       list.push({
         id: "split",
         label: "Split…",
@@ -439,7 +400,7 @@ function SearchBody({
         if (event.key !== "Enter") return;
         if (event.metaKey || event.ctrlKey) {
           event.preventDefault();
-          openHitIn(current, "tab");
+          void run(current);
         } else if (event.altKey && current.openIn) {
           event.preventDefault();
           startActing(current, true);
@@ -447,6 +408,7 @@ function SearchBody({
       }}
     >
       <SearchControls
+        clearScope={() => useSearchDialog.getState().clearScope()}
         kind={kind}
         scope={scope}
         acting={acting}

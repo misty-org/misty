@@ -414,9 +414,15 @@ fn build_domain_tool(
                     if key != "action" {
                         // task-list and gate-list have different status enums.
                         // Per-action constraints are returned by help.
-                        properties[key] = json!({ "type": field["type"] });
-                        if field["type"] == "array" {
-                            properties[key]["items"] = field["items"].clone();
+                        if let Some(ty) = field.get("type").and_then(Value::as_str) {
+                            properties[key] = json!({ "type": ty });
+                            if ty == "array" {
+                                properties[key]["items"] = field["items"].clone();
+                            }
+                        } else if let Some(any_of) = field.get("anyOf") {
+                            properties[key] = json!({ "anyOf": any_of });
+                        } else if let Some(one_of) = field.get("oneOf") {
+                            properties[key] = json!({ "oneOf": one_of });
                         }
                     }
                 }
@@ -498,6 +504,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
     }
     match (domain, action) {
         ("memory", "recall") => Some(super::recall::tool()),
+        ("memory", "space_claims") => Some(super::space_claims::tool_schema()),
         // Return None for channel_* so help uses the live SDK file schemas.
         ("memory", action) => super::agent_memory::domain_schema(action),
         ("agents", "message_send") => Some(

@@ -7,7 +7,10 @@ import {
   stringSetting,
   SwitchControl,
 } from "@/features/settings/SettingsControls";
-import { Button } from "@misty/ui";
+import { useState } from "react";
+import { Button, notify } from "@misty/ui";
+import { personStore } from "@/features/browser/place/browser_tabs";
+import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   defaultDisplay,
   zoomOptions,
@@ -19,8 +22,10 @@ import {
 } from "./browser_display";
 import { browserSearchEngine, browserSearchOptions } from "@/features/browser/browser_search";
 import { BrowserProfileManager } from "./BrowserProfileManager";
+import { CookieImportDialog } from "./CookieImportDialog";
 
 export function BrowserSection({ document, working, onSettingChange }: SettingsContentProps) {
+  const [importStore, setImportStore] = useState("");
   const page = defaultDisplay(document);
   const engine = browserSearchEngine(
     stringSetting(document, "general", "browser_search_engine", "google"),
@@ -108,6 +113,30 @@ export function BrowserSection({ document, working, onSettingChange }: SettingsC
           Manage data
         </Button>
       </DesktopSettingsRow>
+      {hasTauriInternals() && (
+        <DesktopSettingsRow
+          label="Import cookies"
+          description="Bring your sign-ins from another browser on this computer."
+        >
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const store = personStore();
+              if (store) setImportStore(store);
+              else notify({ message: "Sign in to import cookies.", tone: "error" });
+            }}
+          >
+            Import
+          </Button>
+        </DesktopSettingsRow>
+      )}
+      {importStore && (
+        <CookieImportDialog
+          name="your Browser"
+          store={importStore}
+          onClose={() => setImportStore("")}
+        />
+      )}
       <BrowserProfileManager />
     </>
   );

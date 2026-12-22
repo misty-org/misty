@@ -118,8 +118,6 @@ type TaskPropertyArgs = {
   onLabelMade(): void;
 };
 
-const chipLabels = ["Status", "Priority", "Assignee", "Due date"];
-
 function propertyItems(
   {
     spaceId,
@@ -385,28 +383,4 @@ export function TaskProperties({
   ...args
 }: TaskPropertyArgs & { layout?: "side" | "stacked" | "rail" }) {
   return <PropertyList label="Properties" layout={layout} items={propertyItems(args, false)} />;
-}
-
-export function TaskChips(args: TaskPropertyArgs) {
-  return (
-    <div role="group" aria-label="Properties" className="grid grid-cols-2 gap-2">
-      {propertyItems(args, true)
-        .filter((item) => chipLabels.includes(item.label))
-        .map((item) => (
-          <div key={item.label} className="flex min-w-0 [&>*]:w-full [&>*]:min-w-0">
-            {item.value}
-          </div>
-        ))}
-    </div>
-  );
-}
-
-export function TaskDetails(args: TaskPropertyArgs) {
-  return (
-    <PropertyList
-      label="Details"
-      layout="grouped"
-      items={propertyItems(args, true).filter((item) => !chipLabels.includes(item.label))}
-    />
-  );
 }

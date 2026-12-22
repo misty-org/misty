@@ -1,20 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Avatar,
   AvatarFallback,
-  ClosedMark,
   CountMark,
-  DisclosureButton,
-  NavBranch,
   NavRow,
   NavRowLabel,
   PresenceFace,
-  StateMark,
   VoiceFaces,
   spaceIcons,
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
-import { AgentAvatar } from "@/features/agents";
 import { VoiceLobbySheet, useActiveVoiceChannel, useCallSpeaking } from "@/features/voice";
 import {
   ChatAvatar,
@@ -22,7 +17,6 @@ import {
   channelAudience,
   conversationName,
   directPeer,
-  spaceRequest,
   useMemberPicture,
   useSpaceEveryoneUnread,
   useSpacesStore,
@@ -36,51 +30,10 @@ import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import { personInitials } from "@/shared/lib/person_initials";
 import { openMobilePlace } from "@/mobile/shell/mobile_navigation";
-import { useSpaceAgent } from "@/mobile/shell/space_agents";
 import { ChannelRowContainer } from "./SpaceChannelRowMenu";
 
 const ChannelIcon = spaceIcons.channel;
 const VoiceIcon = spaceIcons.voice;
-const firstThreads = 5;
-
-type AgentThreadSummary = {
-  id: string;
-  main: boolean;
-  open: boolean;
-  title?: string;
-  last_seq: number;
-  read_seq: number;
-  lease_user_id?: string | null;
-  updated_at: string;
-};
-
-function useAgentChannelThreadList(spaceId: string, conversation: SpaceConversation) {
-  const [threads, setThreads] = useState<AgentThreadSummary[]>([]);
-  const readable = Boolean(conversation.readable);
-  const reachable = readable && Boolean(conversation.agent_id || conversation.agent_unavailable);
-
-  useEffect(() => {
-    if (!reachable) return;
-    let active = true;
-    const path = `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversation.id)}/agent-threads`;
-    void spaceRequest<{ threads?: AgentThreadSummary[] }>(path)
-      .then((result) => {
-        if (active && Array.isArray(result?.threads)) setThreads(result.threads);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [reachable, spaceId, conversation.id]);
-
-  return {
-    threads: threads
-      .filter((item) => !item.main)
-      .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
-    working: threads.some((item) => Boolean(item.lease_user_id)),
-    unread: threads.some((item) => item.last_seq > item.read_seq),
-  };
-}
 
 function useRowMuted(spaceId: string, conversationId: string) {
   return useMessageNotices((state) => noticesMuted(state.value, spaceId, conversationId));
@@ -135,7 +88,7 @@ export function ChannelRow({
   threads: SpaceThread[];
 }) {
   if (conversation.kind === "voice") return <VoiceRow space={space} conversation={conversation} />;
-  if (conversation.kind === "agent") return <AgentRow space={space} conversation={conversation} />;
+  if (conversation.kind === "agent") return null;
   if (channelAudience(conversation) === "direct")
     return <DirectRow space={space} conversation={conversation} />;
   return <GroupRow space={space} conversation={conversation} threads={threads} />;
@@ -227,76 +180,6 @@ function DirectRow({ space, conversation }: { space: Space; conversation: SpaceC
         <CountMark count={unread} label={`${unread} unread`} />
       </NavRow>
     </ChannelRowContainer>
-  );
-}
-
-function AgentRow({ space, conversation }: { space: Space; conversation: SpaceConversation }) {
-  const { agent } = useSpaceAgent(space.id, conversation.agent_id);
-  const single = channelAudience(conversation) === "single";
-  const agentThreads = useAgentChannelThreadList(space.id, conversation);
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? agentThreads.threads : agentThreads.threads.slice(0, firstThreads);
-
-  return (
-    <div>
-      <ChannelRowContainer space={space} conversation={conversation}>
-        <NavRow face tone="page" onClick={() => openChannel(space, conversation)}>
-          <AgentAvatar agent={agent} face />
-          <NavRowLabel className="min-w-0">{conversation.title}</NavRowLabel>
-          {single ? <ClosedMark label="Only you" /> : null}
-          <span className="flex-1" />
-          {agentThreads.working ? (
-            <StateMark kind="working" label="Working" />
-          ) : agentThreads.unread ? (
-            <StateMark kind="results" />
-          ) : null}
-        </NavRow>
-      </ChannelRowContainer>
-      {shown.length > 0 ? (
-        <NavBranch under="face">
-          {shown.map((thread) => {
-            const unread = thread.last_seq > thread.read_seq;
-            return (
-              <NavRow
-                key={thread.id}
-                nested="face"
-                tone="page"
-                className="text-meta"
-                onClick={() =>
-                  openMobilePlace(
-                    {
-                      kind: "channel",
-                      spaceId: space.id,
-                      conversationId: conversation.id,
-                      threadId: thread.id,
-                    },
-                    true,
-                  )
-                }
-              >
-                <NavRowLabel bright={unread} className="min-w-0 text-meta">
-                  {thread.title?.trim() || "Thread"}
-                </NavRowLabel>
-                {thread.open ? null : <ClosedMark />}
-                <span className="flex-1" />
-                {thread.lease_user_id ? (
-                  <StateMark kind="working" label="Working" />
-                ) : unread ? (
-                  <StateMark kind="results" />
-                ) : null}
-              </NavRow>
-            );
-          })}
-          {agentThreads.threads.length > firstThreads ? (
-            <div className="pl-10">
-              <DisclosureButton open={showAll} onClick={() => setShowAll((value) => !value)}>
-                {showAll ? "Show fewer" : "Show all"}
-              </DisclosureButton>
-            </div>
-          ) : null}
-        </NavBranch>
-      ) : null}
-    </div>
   );
 }
 

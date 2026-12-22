@@ -52,22 +52,6 @@ export type SpacePermission =
   | "space.transfer"
   | "space.delete";
 
-export const channelPermissions = [
-  "messages.read",
-  "messages.write",
-  "threads.create",
-  "attachments.upload",
-  "messages.react",
-  "messages.pin",
-  "messages.manage",
-  "voice.connect",
-  "voice.speak",
-  "voice.video",
-  "voice.screen",
-  "voice.mute",
-  "agents.approve",
-] as const satisfies readonly SpacePermission[];
-
 export type RoleInput = Partial<
   Pick<SpaceRoleDef, "name" | "color" | "hoist" | "mentionable" | "permissions">
 >;

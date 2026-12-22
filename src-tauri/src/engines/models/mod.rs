@@ -168,32 +168,45 @@ fn default_models_for(engine: &str) -> Vec<EngineModel> {
         context_window: None,
     };
     match engine {
+        "codex" => vec![
+            entry("gpt-6.3-astra", "GPT-6.3 Astra", "codex"),
+            entry("gpt-6.1-sol", "GPT-6.1 Sol", "codex"),
+            entry("gpt-6-astra", "GPT-6 Astra", "codex"),
+            entry("gpt-6-luna", "GPT-6 Luna", "codex"),
+        ],
+        "grok" => vec![
+            entry("grok-4.6", "Grok 4.6", "grok"),
+            entry("grok-4.5", "Grok 4.5", "grok"),
+        ],
         "opencode" => vec![
             entry("default", "Default", "opencode"),
-            entry("anthropic/claude-sonnet-4-5", "Claude Sonnet 4.5", "anthropic"),
-            entry("openai/gpt-5", "GPT-5", "openai"),
-            entry("google/gemini-2.5-pro", "Gemini 2.5 Pro", "google"),
+            entry("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
+            entry("anthropic/claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
+            entry("anthropic/claude-fable-5-2", "Claude Fable 5.2", "anthropic"),
+            entry("openai/gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
+            entry("google/gemini-4-carbon", "Gemini 4 Carbon", "google"),
         ],
         "cursor" => vec![
             entry("default", "Auto", "cursor"),
-            entry("claude-4-sonnet", "Claude 4 Sonnet", "anthropic"),
-            entry("claude-4-opus", "Claude 4 Opus", "anthropic"),
-            entry("gpt-5", "GPT-5", "openai"),
+            entry("claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
+            entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
+            entry("gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
         ],
         "kiro" => vec![
             entry("default", "Auto", "kiro"),
-            entry("claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
-            entry("claude-3.7-sonnet", "Claude 3.7 Sonnet", "anthropic"),
+            entry("claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
+            entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
         ],
         "pi" => vec![
             entry("default", "Default", "pi"),
-            entry("claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
-            entry("gpt-5", "GPT-5", "openai"),
-            entry("gemini-2.5-pro", "Gemini 2.5 Pro", "google"),
+            entry("claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
+            entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
+            entry("gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
+            entry("gemini-4-carbon", "Gemini 4 Carbon", "google"),
         ],
         "muse" => vec![
             entry("default", "Default", "muse"),
-            entry("claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
+            entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
         ],
         "fx" => vec![entry("default", "Default", "fx")],
         _ => Vec::new(),
@@ -278,11 +291,19 @@ async fn codex_catalog() -> EngineCatalog {
             );
         }
     }
-    EngineCatalog::authoritative(codex::codex_config_model().into_iter().collect())
+    let configured: Vec<EngineModel> = codex::codex_config_model().into_iter().collect();
+    if !configured.is_empty() {
+        return EngineCatalog::authoritative(configured);
+    }
+    EngineCatalog::authoritative(default_models_for("codex"))
 }
 
 fn grok_catalog() -> EngineCatalog {
-    EngineCatalog::authoritative(grok::grok_local_models())
+    let local = grok::grok_local_models();
+    if !local.is_empty() {
+        return EngineCatalog::authoritative(local);
+    }
+    EngineCatalog::authoritative(default_models_for("grok"))
 }
 
 fn claude_catalog() -> EngineCatalog {

@@ -122,6 +122,69 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_agent_execution_cancel,
             #[cfg(desktop)]
+            crate::browser::commands::browser_cef_status,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_record,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_title,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_suggest,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_search_suggest,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_forget,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_tab_control,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cef_tab_register,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extensions_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_install_web_store,
+            #[cfg(desktop)]
+            crate::browser::extension_pages::browser_extension_open,
+            #[cfg(desktop)]
+            crate::browser::extension_pages::browser_extension_place,
+            #[cfg(desktop)]
+            crate::browser::extension_pages::browser_extension_close,
+            #[cfg(desktop)]
+            crate::browser::signins::browser_signins,
+            #[cfg(desktop)]
+            crate::browser::signins::browser_signin_allow,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_permission_answer,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_site_settings,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_site_setting_set,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_site_data_clear,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_data_clear,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_install_unpacked,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_set_enabled,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_set_pinned,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_uninstall,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_downloads_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_download_control,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_devtools_toggle,
+            crate::browser::commands::browser_webstore_sync_state,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cdp_grant_create,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cdp_grant_revoke,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_agent_take_control,
+            #[cfg(desktop)]
             crate::app::permission_commands::sandbox_permissions_list,
             #[cfg(desktop)]
             crate::app::permission_commands::sandbox_permission_set,
@@ -174,8 +237,12 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::engines::thread_workspace::thread_workspace_bind_session,
             crate::engines::commands::thread_folder,
-            crate::engines::recall::agent_memory_list,
-            crate::engines::recall::agent_memory_delete,
+            crate::memory::workspace_memory::workspace_memory_list,
+            crate::memory::workspace_memory::workspace_memory_read,
+            crate::memory::workspace_memory::workspace_memory_write,
+            crate::memory::workspace_memory::workspace_memory_delete,
+            crate::memory::workspace_memory::workspace_memory_search,
+            crate::memory::workspace_memory::workspace_memory_set_git_tracking,
             crate::engines::folder_grant::space_folder_grant,
             crate::engines::folder_grant::space_folder_grant_scope,
             crate::project::files::project_list_dir,
@@ -202,6 +269,7 @@ macro_rules! with_more_commands {
             crate::project::terminal::project_terminal_resize,
             crate::project::terminal::project_terminal_scrollback,
             crate::project::terminal::chat::project_terminal_chat,
+            crate::project::terminal::transcript::project_terminal_messages,
             crate::project::terminal::project_terminal_close,
             crate::project::terminal::project_terminal_detach,
             crate::project::terminal::project_terminal_label,
@@ -291,6 +359,27 @@ macro_rules! with_more_commands {
             crate::engines::skills_secrets::onepassword_check,
             crate::project::misty_json::project_misty_json_read,
             crate::project::misty_json::project_misty_json_run,
+            crate::project::misty_json::project_misty_json_trust,
+            crate::project::misty_json::project_misty_json_trust_revoke,
+            crate::project::misty_json::project_misty_json_trust_check,
+            crate::sessions::registry::sessions_list,
+            crate::sessions::registry::sessions_upsert,
+            crate::sessions::registry::sessions_bind_runtime,
+            crate::sessions::registry::sessions_update_status,
+            crate::sessions::registry::sessions_switch_device,
+            crate::sessions::registry::sessions_archive,
+            crate::sessions::registry::sessions_events_since,
+            crate::sessions::bots::bots_list,
+            crate::sessions::bots::bots_upsert,
+            crate::sessions::bots::bots_delete,
+            crate::sessions::task_queue::task_exec_enqueue,
+            crate::sessions::task_queue::task_exec_transition,
+            crate::sessions::task_queue::task_exec_list,
+            crate::context::compaction::context_record_turn,
+            crate::context::compaction::context_commit_checkpoint,
+            crate::context::compaction::context_hydrate,
+            crate::context::handoff::context_save_remote_projection,
+            crate::context::handoff::context_read_remote_projection,
             crate::devices::simulators::devices_simulators_list,
             crate::devices::simulators::devices_simulator_action,
             crate::devices::simulators::stream::devices_simulator_stream,
@@ -298,6 +387,9 @@ macro_rules! with_more_commands {
             crate::devices::simulators::serve_sim::devices_install_serve_sim,
             crate::host::commands::host_alerts,
             crate::host::commands::host_remote_control_get,
+            crate::host::commands::host_providers_probe,
+            crate::host::commands::host_environment_get,
+            crate::host::commands::host_environment_apply,
             crate::host::commands::host_remote_control_set,
             crate::host::commands::host_remote_control_audit,
             crate::host::commands::host_remote_control_trust,
@@ -352,6 +444,7 @@ macro_rules! with_more_commands {
             crate::config::provider_models::engine_channels_models,
             crate::config::proxy::engine_proxy_get,
             crate::config::proxy::engine_proxy_set,
+            crate::config::proxy::engine_proxy_status,
             crate::config::usage_limits::engine_usage_limits,
             crate::config::usage_limits::engine_cached_usage_limits,
             crate::config::usage_limits::cli_usage::engine_check_cli_usage,
@@ -426,6 +519,26 @@ macro_rules! with_more_commands {
             #[cfg(any(target_os = "macos", windows))]
             crate::computer_use::computer_use_stop,
             #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_app_identity,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_reveal_app,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_request_microphone_permission,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_verify_screen_recording,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_reset_permission,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_relaunch,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_open_setup,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::macos_onboarding::computer_use_start_app_drag,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::overlay::computer_use_cursor_state,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::overlay::computer_use_preview_cursor,
+            #[cfg(any(target_os = "macos", windows))]
             crate::computer_use::copilot::computer_use_annotations_snapshot,
             #[cfg(any(target_os = "macos", windows))]
             crate::computer_use::copilot::computer_use_copilot_state,
@@ -451,6 +564,60 @@ macro_rules! with_more_commands {
             crate::computer_use::copilot::computer_use_copilot_voice_start,
             #[cfg(any(target_os = "macos", windows))]
             crate::computer_use::copilot::computer_use_copilot_voice_stop,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_hotkeys_get,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_hotkeys_set,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_tts_get,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_tts_set,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_tts_set_key,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_notch_geometry,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_card_snapshot,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_card_dismiss,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_card_ask_part,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_card_show_demo,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_test_math,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_proactive_snapshot,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_proactive_update,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_proactive_scan,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_proactive_confirm,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_proactive_dismiss,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_account_upsert,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_account_remove,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_routine_upsert,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_routine_remove,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_bridge_status,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_bridge_start,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_bridge_token,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_bridge_rotate,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_dom_anchor_update,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_draw_mode,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::computer_use::copilot::computer_use_buddy_submit_drawing,
             crate::artifacts::canvas_model::canvas_import_diagram,
             crate::artifacts::canvas_model::canvas_export_diagram,
             crate::artifacts::canvas_model::canvas_export_docx,
@@ -495,6 +662,8 @@ macro_rules! with_more_commands {
             crate::host::commands::host_remote_terminal_write,
             crate::host::commands::host_remote_terminal_resize,
             crate::host::commands::host_remote_terminal_close,
+            crate::host::commands::host_bridge_turn_start,
+            crate::host::commands::host_bridge_turn_answer,
             crate::host::forwards::host_remote_forward_start,
             crate::host::forwards::host_remote_forward_stop,
             crate::host::forwards::host_remote_forward_list,

@@ -55,7 +55,7 @@ const SPACE_TOOLS: [&str; 11] = [
     "integration.",
 ];
 
-const BROWSER_TOOLS: [&str; 22] = [
+const BROWSER_TOOLS: [&str; 23] = [
     "screen.open",
     "screen.close",
     "browser.snapshot",
@@ -68,6 +68,7 @@ const BROWSER_TOOLS: [&str; 22] = [
     "browser.emulate",
     "browser.pdf",
     "browser.page_tools",
+    "browser.signins",
     "browser.wait_for",
     "browser.visual",
     "browser.downloads.list",
@@ -171,6 +172,9 @@ impl Caller {
         );
         if let Some(memory) = super::agent_memory::instructions(&self.run_id) {
             base = format!("{base} {memory}");
+        }
+        if let Some(claims) = super::space_claims::instructions(&self.run_id) {
+            base = format!("{base} {claims}");
         }
         if let Some(mail) = super::agent_mailbox::instructions(&self.run_id) {
             base = format!("{base} {mail}");
@@ -322,6 +326,7 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         super::bridge::note_mcp_call(wire, &format!("mcp__misty__{name}"), &params["arguments"]);
     }
     if let Some(internal) = super::agent_memory::internal_name(&caller.run_id, name)
+        .or_else(|| super::space_claims::internal_name(&caller.run_id, name))
         .or_else(|| super::agent_mailbox::internal_name(&caller.run_id, name))
         .or_else(|| crate::artifacts::tools::internal_name(&caller.run_id, name))
     {

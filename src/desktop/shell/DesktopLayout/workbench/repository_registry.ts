@@ -1,4 +1,4 @@
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 
 export interface LocalRepositoryEntry {
   id: string;
@@ -70,6 +70,7 @@ export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | 
 const storage = createDeviceSettingMap<LocalRepositoryEntry[]>({
   scope: "shell.local-repositories.v1",
   normalize: normalizeRepositoryList,
+  keyOf: accountGlobalKey,
 });
 
 export function useRepositoryRegistry(scope: string | undefined): LocalRepositoryEntry[] {
@@ -137,12 +138,6 @@ export function updateLocalRepository(
           }
         : item,
     ),
-  );
-}
-
-export function toggleRepositoryFolded(scope: string, id: string) {
-  storage.set(scope, (prev = empty) =>
-    prev.map((item) => (item.id === id ? { ...item, folded: !item.folded } : item)),
   );
 }
 

@@ -21,7 +21,6 @@ getrandom = "0.3"
 ghostty-vt = { git = "https://github.com/herdrdev/herdr", rev = "fc0f99a5c54e40e60270c4f91c20ebaef03bb924" }
 protocol = { path = "../protocol" }
 interprocess = "2.4.2"
-keyring = { version = "3", features = ["apple-native", "windows-native"] }
 libc = "0.2"
 portable-pty = "0.9"
 regex = "1"
@@ -32,6 +31,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 session = { path = "../session" }
 sha2 = "0.10"
+storage = { path = "../storage" }
 thread-folder = { path = "../thread-folder" }
 time = { version = "0.3", features = ["formatting", "parsing"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }

@@ -19,17 +19,20 @@ import {
   Text,
   notify,
 } from "@misty/ui";
+import { DelegationStatusCards } from "@/features/spaces/chat/components/DelegationStatusCards";
+import { TeamRequestActions } from "@/features/spaces/chat/composer/TeamRequestActions";
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { insertEmoji } from "@/features/spaces/chat/emoji/insert_emoji";
+import { useDirectMentions } from "./DirectMentions";
 import { DirectMessageRow } from "./DirectMessageRow";
-import { FriendFace } from "./FriendFace";
+import { SocialFace } from "./SocialFace";
 import {
   directName,
   mergeMessages,
   socialAPI,
   type ChatPage,
   type Direct,
-  type Friend,
+  type SocialPerson,
 } from "./social_api";
 import { refreshDirectory, useDirectory } from "./social_directory";
 import { PickAttachment, ConversationMembers } from "./DirectOptions";
@@ -37,7 +40,7 @@ import { useDirectDraft } from "./use_direct_draft";
 
 interface Props {
   dm: Direct;
-  friends: Friend[];
+  people: SocialPerson[];
   me: string;
   focused: boolean;
   close: () => void;
@@ -45,7 +48,7 @@ interface Props {
 
 const failed = () =>
   notify({ message: "That didn’t go through. Check your access and try again.", tone: "error" });
-export function DirectConversation({ dm, me, friends, focused, close }: Props) {
+export function DirectConversation({ dm, me, people, focused, close }: Props) {
   const name = directName(dm, me);
   const [query, setQuery] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -78,6 +81,7 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
   const [firstUnread] = useState(() => (dm.read_seq < dm.last_seq ? dm.read_seq + 1 : null));
   const lastRead = useRef(dm.read_seq);
   const active = focused && visible;
+  const mentions = useDirectMentions({ me, dmId: dm.id, name, draft, setDraft, inputRef });
   const refresh = () => setRetry((n) => n + 1);
   useEffect(() => {
     const update = () => setVisible(document.visibilityState === "visible");
@@ -241,7 +245,7 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
       toolbar={
         <ChannelHeader
           icon={peer ? undefined : Users}
-          leading={peer ? <FriendFace person={peer} size="xs" /> : undefined}
+          leading={peer ? <SocialFace person={peer} size="xs" /> : undefined}
           name={name}
           actions={[
             {
@@ -270,6 +274,13 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
       }
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col">
+        <div
+          role="note"
+          className="shrink-0 border-b border-edge bg-surface-muted/40 px-4 py-2 text-xs text-muted"
+        >
+          Historical global conversation (read-only compatibility). Start new direct messages and
+          groups inside a Space.
+        </div>
         {search && (
           <>
             <div className="shrink-0 px-3 py-2">
@@ -321,16 +332,10 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
               {!page.next_before && !query ? (
                 <div className="px-4">
                   <ChannelWelcome
-                    mark={peer ? <FriendFace person={peer} size="xl" /> : undefined}
+                    mark={peer ? <SocialFace person={peer} size="xl" /> : undefined}
                     icon={peer ? undefined : Users}
-                    title={page.messages.length ? name : "Say hello"}
-                    line={
-                      dm.kind === "group"
-                        ? "Anyone added later can read the full history."
-                        : dm.agents?.length
-                          ? "See conversation members for linked agents."
-                          : "Only you and " + name + " are in this chat."
-                    }
+                    title={name}
+                    line="This is the start of the conversation."
                   />
                 </div>
               ) : !page.messages.length ? (
@@ -357,15 +362,18 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
                   }
                 />
               ))}
+              <DelegationStatusCards spaceId="direct" conversationId={dm.id} />
             </div>
           )}
         </div>
         <ComposerDock aria-label="Message composer">
           {deliveryStatus}
+          <TeamRequestActions context={mentions.team} text={draft} />
           <MessageComposer
             variant="dock"
             inputRef={inputRef}
             validationMessage={validationMessage}
+            overlay={mentions.overlay}
             status={
               reply && page && !error ? (
                 <ComposerStatusRow
@@ -396,9 +404,10 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
               placeholder: "Message " + name,
               value: draft,
               readOnly: sending,
-              onChange: (e) => setDraft(e.target.value),
+              onChange: (e) => mentions.onChange(e.target.value),
               onKeyDown: (e) => {
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (mentions.onKeyDown(e)) return;
                 if (e.key === "Escape" && reply && !e.shiftKey) {
                   e.preventDefault();
                   e.stopPropagation();
@@ -446,7 +455,7 @@ export function DirectConversation({ dm, me, friends, focused, close }: Props) {
         {members && (
           <ConversationMembers
             dm={dm}
-            friends={friends}
+            people={people}
             me={me}
             close={() => setMembers(false)}
             leave={close}

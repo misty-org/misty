@@ -1,5 +1,12 @@
 import { AccountAvatar, useAccountFace } from "@/features/account";
-import { Button, PresenceFace, Text, cn, type MemberPresence } from "@misty/ui";
+import {
+  Button,
+  PresenceFace,
+  Text,
+  cn,
+  type MemberPresence,
+  type PresenceFaceSize,
+} from "@misty/ui";
 import { UserCircle } from "lucide-react";
 import { forwardRef, memo, type ButtonHTMLAttributes } from "react";
 import { useSpacesStore, useWindowSpace } from "@/features/spaces";
@@ -17,10 +24,21 @@ export const AccountNavButton = memo(
       label?: string | null;
       showAccountName?: boolean;
       presence?: MemberPresence;
+      faceSize?: PresenceFaceSize;
       line?: string;
     }
   >(function AccountNavButton(
-    { open, className, avatarClassName, label, showAccountName, presence, line, ...buttonProps },
+    {
+      open,
+      className,
+      avatarClassName,
+      label,
+      showAccountName,
+      presence,
+      faceSize = "sm",
+      line,
+      ...buttonProps
+    },
     ref,
   ) {
     const props = { open, className, avatarClassName, label, showAccountName, presence, line };
@@ -32,7 +50,7 @@ export const AccountNavButton = memo(
         : undefined,
     );
     const avatar = props.presence ? (
-      <AccountAvatar portraitSlot={slot} size="sm" shape="circle" />
+      <AccountAvatar portraitSlot={slot} size={faceSize} shape="circle" />
     ) : (
       <AccountAvatar className={props.avatarClassName} />
     );
@@ -51,7 +69,7 @@ export const AccountNavButton = memo(
       >
         {face.signedIn ? (
           props.presence ? (
-            <PresenceFace presence={props.presence} face="sm">
+            <PresenceFace presence={props.presence} face={faceSize}>
               {avatar}
             </PresenceFace>
           ) : (

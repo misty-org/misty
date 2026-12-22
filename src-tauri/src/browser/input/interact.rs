@@ -65,10 +65,8 @@ pub(in crate::browser) async fn interact_browser(
         session.element_targets.clear();
         (target, session.snapshot_generation)
     };
-    let webview = app
-        .get_webview(&webview_label(id)?)
-        .ok_or_else(|| "Browser tab is not running.".to_owned())?;
-    let origin = browser_page_origin(&webview.url().map_err(|error| error.to_string())?);
+    let webview = AgentPage::open(app, id)?;
+    let origin = browser_page_origin(&webview.url()?);
     let encoded_target = serde_json::to_string(&target).map_err(|error| error.to_string())?;
     let encoded_action = serde_json::to_string(action).map_err(|error| error.to_string())?;
     let encoded_origin = serde_json::to_string(&origin).map_err(|error| error.to_string())?;
@@ -78,7 +76,7 @@ pub(in crate::browser) async fn interact_browser(
         "({})({encoded_target}, {encoded_action}, {encoded_origin}, {encoded_document})",
         misty_page_runtime::browser::INSPECTION_INTERACT
     );
-    let result = eval_json(webview.clone(), script).await?;
+    let result = eval_json(&webview, script).await?;
     if result.get("ok").and_then(Value::as_bool) != Some(true) {
         if result.get("errorCode").and_then(Value::as_str) == Some("browser_snapshot_stale") {
             return Err("browser_snapshot_stale: inspected content changed before dispatch".into());
@@ -100,9 +98,8 @@ pub(in crate::browser) async fn interact_browser(
         {
             return Ok(stopped);
         }
-        return crate::browser::input::native_input::dispatch(
-            app,
-            webview,
+        return crate::browser::agent_pages::page::input::dispatch(
+            &webview,
             request,
             &action["input"],
             &origin,

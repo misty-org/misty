@@ -57,17 +57,3 @@ export async function fetchSpaceExtensionBundle(spaceId: string): Promise<SpaceB
     return [];
   }
 }
-
-export async function saveSpaceExtensionBundle(
-  spaceId: string,
-  items: readonly SpaceBundleItem[],
-): Promise<SpaceBundleItem[]> {
-  const res = await apiRequest<{ items?: unknown[] }>(
-    `/spaces/${encodeURIComponent(spaceId)}/extension-bundle`,
-    {
-      method: "PUT",
-      body: JSON.stringify({ items }),
-    },
-  );
-  return Array.isArray(res?.items) ? res.items.filter(isValidSpaceBundleItem) : [];
-}

@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -26,6 +26,9 @@ mod paired_terminal;
 
 const TRUSTED_FILE: &str = "trusted_devices.json";
 const AUDIT_FILE: &str = "remote_control_audit.jsonl";
+const LEDGER_FILE: &str = "remote_turn_ledger.json";
+const MAX_LEDGER_ENTRIES: usize = 512;
+const REMOTE_ENGINE_CLIENT: u64 = 0;
 const AUDIT_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 const MAX_SEEN_JTIS: usize = 512;
 const MAX_READ_BYTES: usize = 256 * 1024;
@@ -59,6 +62,8 @@ fn computer_name() -> String {
         .unwrap_or_else(|| {
             if cfg!(target_os = "macos") {
                 "Mac".to_owned()
+            } else if cfg!(target_os = "linux") {
+                "Linux".to_owned()
             } else {
                 "Windows PC".to_owned()
             }
@@ -68,6 +73,8 @@ fn computer_name() -> String {
 fn host_platform() -> &'static str {
     if cfg!(target_os = "macos") {
         "macos"
+    } else if cfg!(target_os = "linux") {
+        "linux"
     } else {
         "windows"
     }
@@ -112,12 +119,160 @@ fn requires_two_factor(op: &str) -> bool {
             | "folder.list"
             | "folder.read"
             | "turn.steer"
+            | "environment.apply"
+            | "remote.turn.start"
+            | "remote.turn.answer"
+            | "bot.delegation.dispatch"
+            | "bot.delegation.event"
+            | "bot.delegation.answer"
+            | "bot.delegation.cancel"
+            | "bot.schedule.upsert"
+            | "bot.schedule.set_enabled"
+            | "bot.schedule.delete"
+            | "bot.schedule.evaluate"
     )
 }
 
 #[derive(Default, Serialize, Deserialize)]
 struct TrustedDevices {
     keys: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct RequestLedgerEntry {
+    pub request_id: String,
+    pub session: String,
+    pub run_id: String,
+    pub prompt: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<Value>,
+    pub created_at_ms: u64,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct StoredLedger {
+    entries: HashMap<String, RequestLedgerEntry>,
+}
+
+pub(crate) struct RemoteTurnStartParams {
+    pub session: String,
+    pub run_id: String,
+    pub request_id: String,
+    pub client_message_id: String,
+    pub provider: String,
+    pub model: Option<String>,
+    pub location: Option<String>,
+    pub instructions: Option<String>,
+    pub approval_policy: Option<String>,
+    pub prompt: String,
+    pub sender: String,
+    pub owner_client: u64,
+    pub host_label: String,
+}
+
+pub(crate) enum RemoteTurnStartResult {
+    Replayed(RequestLedgerEntry),
+    Dispatched {
+        session: String,
+        run_id: String,
+        request_id: String,
+        fut: futures_util::future::BoxFuture<'static, Result<Reply, protocol::HostError>>,
+    },
+}
+
+pub(crate) fn normalize_and_cap_approval_policy(
+    requested: Option<&str>,
+    max_policy: &str,
+) -> Result<engine::modes::MistyMode, String> {
+    let raw = requested
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("supervised");
+    let snake = match raw.to_ascii_lowercase().as_str() {
+        "plan" => "plan",
+        "supervised" => "supervised",
+        "accept_edits" | "accept-edits" => "accept_edits",
+        "auto" => "auto",
+        "full_access" | "full-access" => "full_access",
+        other => {
+            return Err(format!(
+                "Invalid approval_policy `{other}`; expected plan, supervised, accept_edits, auto, or full_access."
+            ));
+        }
+    };
+    let req_rank = crate::environment::approval_policy_rank(snake).unwrap_or(1);
+    let max_snake = match max_policy.trim().to_ascii_lowercase().as_str() {
+        "plan" => "plan",
+        "supervised" => "supervised",
+        "accept_edits" | "accept-edits" => "accept_edits",
+        "auto" => "auto",
+        "full_access" | "full-access" => "full_access",
+        _ => "supervised",
+    };
+    let max_rank = crate::environment::approval_policy_rank(max_snake).unwrap_or(1);
+    let effective_snake = if req_rank > max_rank { max_snake } else { snake };
+    let kebab = match effective_snake {
+        "plan" => "plan",
+        "supervised" => "supervised",
+        "accept_edits" => "accept-edits",
+        "auto" => "auto",
+        "full_access" => "full-access",
+        _ => "supervised",
+    };
+    engine::modes::MistyMode::from_id(kebab)
+        .ok_or_else(|| format!("Unsupported approval policy `{effective_snake}`."))
+}
+
+pub(crate) fn normalize_request_answer(
+    raw: &Value,
+) -> Result<engine::adapter::RequestAnswer, String> {
+    if let Value::String(text) = raw {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return Err("Answer cannot be empty.".into());
+        }
+        if trimmed.starts_with('{') {
+            let parsed: Value = serde_json::from_str(trimmed)
+                .map_err(|err| format!("Invalid answer JSON: {err}"))?;
+            return normalize_request_answer(&parsed);
+        }
+        let decision = match trimmed {
+            "allow_once" => engine::approvals::ApprovalDecision::AllowOnce,
+            "allow_thread" => engine::approvals::ApprovalDecision::AllowThread,
+            "allow_always" => engine::approvals::ApprovalDecision::AllowAlways,
+            "deny" => engine::approvals::ApprovalDecision::Deny,
+            "cancel" => engine::approvals::ApprovalDecision::Cancel,
+            other => {
+                return Err(format!(
+                    "Invalid answer `{other}`; expected canonical RequestAnswer or approval decision."
+                ));
+            }
+        };
+        return Ok(engine::adapter::RequestAnswer::Approval(decision));
+    }
+    if let Ok(answer) = serde_json::from_value::<engine::adapter::RequestAnswer>(raw.clone()) {
+        return Ok(answer);
+    }
+    if let Ok(decision) = serde_json::from_value::<engine::approvals::ApprovalDecision>(raw.clone())
+    {
+        return Ok(engine::adapter::RequestAnswer::Approval(decision));
+    }
+    if let Ok(plan) = serde_json::from_value::<engine::adapter::PlanDecision>(raw.clone()) {
+        return Ok(engine::adapter::RequestAnswer::Plan(plan));
+    }
+    Err("Invalid RequestAnswer payload.".into())
+}
+
+pub(crate) fn extract_outcome(raw: &str) -> (Value, String) {
+    let parsed = serde_json::from_str::<Value>(raw).unwrap_or(Value::Null);
+    if let Some(outcome) = parsed.get("outcome").and_then(Value::as_str) {
+        (Value::String(outcome.to_owned()), outcome.to_owned())
+    } else if !parsed.is_null() {
+        let text = parsed.to_string();
+        (parsed, text)
+    } else {
+        (Value::String("started".to_owned()), "started".to_owned())
+    }
 }
 
 enum StreamKind {
@@ -203,19 +358,27 @@ pub(crate) struct RemoteControl {
     device_id: Mutex<Option<String>>,
     trusted_path: PathBuf,
     audit_path: PathBuf,
+    ledger_path: PathBuf,
+    environment_path: Mutex<Option<PathBuf>>,
     settings: Arc<Settings>,
     clients: Arc<Clients>,
     runs: Arc<Runs>,
     terminals: Arc<Terminals>,
     engines: Arc<Engines>,
+    providers: Arc<crate::provider_probe::ProviderProbeCache>,
+    bot_worker: Arc<crate::bot_worker::BotWorker>,
     realtime: Arc<Realtime>,
     runtime: tokio::runtime::Handle,
     trusted: Mutex<HashMap<String, String>>,
+    request_ledger: Mutex<HashMap<String, RequestLedgerEntry>>,
+    answered_asks: Mutex<HashSet<(String, String)>>,
     seen_jtis: Mutex<VecDeque<(String, u64)>>,
     streams: Mutex<HashMap<String, ActiveStream>>,
     paired_budget: Mutex<paired_stream::Budget>,
     next_virtual_client: AtomicU64,
     audit_lock: Mutex<()>,
+    #[cfg(test)]
+    binary_override: Mutex<Option<PathBuf>>,
 }
 
 impl RemoteControl {
@@ -232,28 +395,62 @@ impl RemoteControl {
     ) -> Arc<Self> {
         let trusted_path = dir.join(TRUSTED_FILE);
         let audit_path = dir.join(AUDIT_FILE);
+        let ledger_path = dir.join(LEDGER_FILE);
         let stored: TrustedDevices =
             crate::herdr::persist::io::load_json(&trusted_path).unwrap_or_default();
+        let stored_ledger: StoredLedger =
+            crate::herdr::persist::io::load_json(&ledger_path).unwrap_or_default();
+        let bot_worker = crate::bot_worker::BotWorker::new(dir);
         let control = Arc::new(Self {
             device_id: Mutex::new(None),
             trusted_path,
             audit_path,
+            ledger_path,
+            environment_path: Mutex::new(crate::environment::environment_toml_path()),
             settings,
             clients,
             runs,
             terminals,
             engines,
+            providers: Arc::new(crate::provider_probe::ProviderProbeCache::default()),
+            bot_worker,
             realtime,
             runtime,
             trusted: Mutex::new(stored.keys),
+            request_ledger: Mutex::new(stored_ledger.entries),
+            answered_asks: Mutex::new(HashSet::new()),
             seen_jtis: Mutex::new(VecDeque::new()),
             streams: Mutex::new(HashMap::new()),
             paired_budget: Mutex::default(),
             next_virtual_client: AtomicU64::new(VIRTUAL_CLIENT_BASE),
             audit_lock: Mutex::new(()),
+            #[cfg(test)]
+            binary_override: Mutex::new(None),
         });
         control.prune_audit();
+        control.spawn_bot_scheduler();
         control
+    }
+
+    fn spawn_bot_scheduler(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        self.runtime.spawn(async move {
+            // Evaluate once shortly after startup so due occurrences missed across a host restart
+            // are reconciled and executed without requiring any open desktop/mobile viewer.
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                let Some(this) = weak.upgrade() else {
+                    break;
+                };
+                let roots = this.authorized_roots();
+                let now = crate::bot_worker::now_ms();
+                let _ = this
+                    .bot_worker
+                    .evaluate_due_schedules(None, None, now, &roots);
+            }
+        });
     }
 
     pub(crate) fn set_device_id(&self, device_id: Option<String>) {
@@ -496,6 +693,362 @@ impl RemoteControl {
         }
     }
 
+    pub(crate) fn providers(&self) -> Arc<crate::provider_probe::ProviderProbeCache> {
+        self.providers.clone()
+    }
+
+    pub(crate) fn authorized_root_strings(&self) -> Vec<String> {
+        self.authorized_roots()
+            .into_iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    pub(crate) fn host_max_approval_policy(&self) -> &'static str {
+        if self.settings.kept().remote_control {
+            "accept_edits"
+        } else {
+            "supervised"
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_environment_path(&self, path: Option<PathBuf>) {
+        *lock(&self.environment_path) = path;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_binary_override(&self, path: Option<PathBuf>) {
+        *lock(&self.binary_override) = path;
+    }
+
+    fn environment_path(&self) -> Option<PathBuf> {
+        lock(&self.environment_path).clone()
+    }
+
+    fn save_ledger_locked(&self, entries: &HashMap<String, RequestLedgerEntry>) {
+        let stored = StoredLedger {
+            entries: entries.clone(),
+        };
+        let _ = crate::herdr::persist::io::save_json_to_path(&self.ledger_path, &stored);
+    }
+
+    pub(crate) fn complete_remote_turn_ledger(&self, request_id: &str, outcome: Value) {
+        let mut ledger = lock(&self.request_ledger);
+        if let Some(entry) = ledger.get_mut(request_id) {
+            entry.outcome = Some(outcome);
+            self.save_ledger_locked(&ledger);
+        }
+    }
+
+    pub(crate) fn rollback_remote_turn_ledger(&self, request_id: &str) {
+        let mut ledger = lock(&self.request_ledger);
+        if ledger.remove(request_id).is_some() {
+            self.save_ledger_locked(&ledger);
+        }
+    }
+
+    pub(crate) fn clear_answered_ask(&self, session: &str, ask_id: &str) {
+        lock(&self.answered_asks).remove(&(session.to_owned(), ask_id.to_owned()));
+    }
+
+    pub(crate) fn start_remote_turn(
+        &self,
+        params: RemoteTurnStartParams,
+    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+        let session = params.session.trim().to_owned();
+        if session.is_empty() {
+            return Err(("invalid", "Missing session.".into()));
+        }
+        if params.prompt.is_empty() {
+            return Err(("invalid", "Missing prompt.".into()));
+        }
+        let ledger_key = if !params.request_id.trim().is_empty() {
+            params.request_id.trim().to_owned()
+        } else if !params.client_message_id.trim().is_empty() {
+            params.client_message_id.trim().to_owned()
+        } else {
+            random_id("req_")
+        };
+
+        // 1. Check idempotency ledger BEFORE any side effects.
+        {
+            let ledger = lock(&self.request_ledger);
+            if let Some(existing) = ledger.get(&ledger_key) {
+                if existing.session == session && existing.prompt == params.prompt {
+                    return Ok(RemoteTurnStartResult::Replayed(existing.clone()));
+                }
+                return Err((
+                    "request_conflict",
+                    format!(
+                        "Request `{ledger_key}` already exists with a different session or prompt."
+                    ),
+                ));
+            }
+        }
+
+        // 2. Enforce thread-ownership guard.
+        if self.engines.owned_by_runner(&session) {
+            return Err((
+                "forbidden",
+                "Use the conversation to control this run.".into(),
+            ));
+        }
+        let existing_session = self.engines.session_info(&session);
+        if existing_session
+            .as_ref()
+            .is_some_and(|info| info.thread.is_some())
+        {
+            return Err((
+                "forbidden",
+                "Use the conversation to control this run.".into(),
+            ));
+        }
+
+        // 3. Validate provider via EngineKind + ProviderProbeCache.
+        let provider = params.provider.trim().to_ascii_lowercase();
+        let engine_kind = engine::EngineKind::ALL
+            .into_iter()
+            .find(|kind| kind.id() == provider)
+            .ok_or_else(|| ("invalid", format!("Unsupported provider `{provider}`.")))?;
+        let statuses = self.providers.probe(&params.host_label, false);
+        if let Some(status) = statuses.iter().find(|s| s.id == provider) {
+            if !status.installed {
+                return Err((
+                    "provider_not_installed",
+                    status.setup_hint.clone().unwrap_or_else(|| {
+                        format!("Install `{provider}` on {}.", params.host_label)
+                    }),
+                ));
+            }
+            if matches!(
+                status.auth_state,
+                protocol::AuthState::SignedOut | protocol::AuthState::Expired
+            ) {
+                return Err((
+                    "provider_signed_out",
+                    status.setup_hint.clone().unwrap_or_else(|| {
+                        format!("Sign in to `{provider}` on {}.", params.host_label)
+                    }),
+                ));
+            }
+        }
+
+        // 4. Validate canonical location against authorized_roots() (no silent fallback).
+        let validated_location = match params
+            .location
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(raw) => Some(self.authorized_path(raw)?),
+            None => None,
+        };
+
+        // 5. Normalize approval_policy and cap by host policy ceiling.
+        let mode = normalize_and_cap_approval_policy(
+            params.approval_policy.as_deref(),
+            self.host_max_approval_policy(),
+        )
+        .map_err(|msg| ("invalid", msg))?;
+
+        let run_id = if params.run_id.trim().is_empty() {
+            random_id("run_")
+        } else {
+            params.run_id.trim().to_owned()
+        };
+
+        // 6. Auto-open a real engine session if not already active.
+        if existing_session.is_none() {
+            let folder = match validated_location {
+                Some(folder) => folder,
+                None => self.authorized_roots().into_iter().next().ok_or_else(|| {
+                    (
+                        "denied",
+                        "No authorized folder is active on this device.".into(),
+                    )
+                })?,
+            };
+            #[cfg(test)]
+            let binary = lock(&self.binary_override).clone().unwrap_or_else(|| {
+                crate::provider_probe::find_in_path(engine_kind.binary_name())
+                    .unwrap_or_else(|| PathBuf::from(engine_kind.binary_name()))
+            });
+            #[cfg(not(test))]
+            let binary = crate::provider_probe::find_in_path(engine_kind.binary_name())
+                .unwrap_or_else(|| PathBuf::from(engine_kind.binary_name()));
+            let spec = engine::hosted::HostedSpec {
+                engine: engine_kind,
+                thread: engine::ThreadId::from(session.as_str()),
+                folder: folder.clone(),
+                extra_dirs: Vec::new(),
+                binary,
+                env: Vec::new(),
+                resume: None,
+                selection: engine::adapter::Selection::new(params.model.clone(), None, None),
+                policy: engine::adapter::RuntimePolicy::of(mode, true),
+                mcp: Value::Null,
+                system: params.instructions.clone(),
+                budget_usd: None,
+                args: Vec::new(),
+                reported_modes: Vec::new(),
+                thread_config: Value::Null,
+                writable: vec![folder.clone()],
+                observe: Vec::new(),
+                caps: engine::turn_runner::Caps::default(),
+                interrupt_timeout_ms: None,
+            };
+            let spec_json =
+                serde_json::to_string(&spec).map_err(|err| ("failed", err.to_string()))?;
+            self.engines
+                .open(
+                    params.owner_client,
+                    crate::engines::OpenRequest {
+                        session: session.clone(),
+                        run_id: run_id.clone(),
+                        account: params.sender.clone(),
+                        thread: None,
+                        spec: spec_json,
+                        grants: vec![(folder, true)],
+                        wake: false,
+                    },
+                )
+                .map_err(|err| ("failed", err.to_string()))?;
+        }
+
+        // 7. Build valid engine::adapter::TurnInput.
+        let turn_input = engine::adapter::TurnInput {
+            turn: engine::TurnId::from(run_id.as_str()),
+            text: params.prompt.clone(),
+            attachments: Vec::new(),
+            sender: params.sender.clone(),
+            intent: engine::items::InputIntent::TurnStart,
+        };
+        let input_json =
+            serde_json::to_string(&turn_input).map_err(|err| ("failed", err.to_string()))?;
+
+        // 8. Persist idempotency ledger entry BEFORE dispatching engines.send().
+        {
+            let mut ledger = lock(&self.request_ledger);
+            if let Some(existing) = ledger.get(&ledger_key) {
+                if existing.session == session && existing.prompt == params.prompt {
+                    return Ok(RemoteTurnStartResult::Replayed(existing.clone()));
+                }
+                return Err((
+                    "request_conflict",
+                    format!(
+                        "Request `{ledger_key}` already exists with a different session or prompt."
+                    ),
+                ));
+            }
+            if ledger.len() >= MAX_LEDGER_ENTRIES {
+                if let Some(oldest_key) = ledger
+                    .iter()
+                    .min_by_key(|(_, entry)| entry.created_at_ms)
+                    .map(|(key, _)| key.clone())
+                {
+                    ledger.remove(&oldest_key);
+                }
+            }
+            ledger.insert(
+                ledger_key.clone(),
+                RequestLedgerEntry {
+                    request_id: ledger_key.clone(),
+                    session: session.clone(),
+                    run_id: run_id.clone(),
+                    prompt: params.prompt.clone(),
+                    outcome: None,
+                    created_at_ms: now_ms(),
+                },
+            );
+            self.save_ledger_locked(&ledger);
+        }
+        if let Some(journal) = self.runs.journal().get(&run_id) {
+            journal.set_request_id(ledger_key.clone());
+        }
+
+        let client_msg_id = if params.client_message_id.trim().is_empty() {
+            ledger_key.clone()
+        } else {
+            params.client_message_id.trim().to_owned()
+        };
+        let fut = match self.engines.send(
+            &session,
+            run_id.clone(),
+            &input_json,
+            client_msg_id,
+            Vec::new(),
+        ) {
+            Ok(fut) => fut,
+            Err(err) => {
+                self.rollback_remote_turn_ledger(&ledger_key);
+                return Err(("failed", err.to_string()));
+            }
+        };
+
+        Ok(RemoteTurnStartResult::Dispatched {
+            session,
+            run_id,
+            request_id: ledger_key,
+            fut,
+        })
+    }
+
+    pub(crate) fn answer_remote_turn(
+        &self,
+        session: &str,
+        ask_id: String,
+        raw_answer: &Value,
+        sender: String,
+    ) -> Result<
+        futures_util::future::BoxFuture<'static, Result<Reply, protocol::HostError>>,
+        (&'static str, String),
+    > {
+        let session = session.trim();
+        if session.is_empty() {
+            return Err(("invalid", "Missing session.".into()));
+        }
+        if ask_id.trim().is_empty() {
+            return Err(("invalid", "Missing request_id.".into()));
+        }
+        if self.engines.owned_by_runner(session) {
+            return Err((
+                "forbidden",
+                "Use the conversation to control this run.".into(),
+            ));
+        }
+        if let Some(info) = self.engines.session_info(session) {
+            if info.thread.is_some() {
+                return Err((
+                    "forbidden",
+                    "Use the conversation to control this run.".into(),
+                ));
+            }
+        }
+        let normalized =
+            normalize_request_answer(raw_answer).map_err(|msg| ("invalid", msg))?;
+        let answer_json =
+            serde_json::to_string(&normalized).map_err(|err| ("invalid", err.to_string()))?;
+        let key = (session.to_owned(), ask_id.clone());
+        {
+            let mut answered = lock(&self.answered_asks);
+            if answered.contains(&key) {
+                return Err((
+                    "already_answered",
+                    format!("Approval `{ask_id}` for session `{session}` was already answered."),
+                ));
+            }
+            answered.insert(key.clone());
+        }
+        match self.engines.answer(session, ask_id, &answer_json, sender) {
+            Ok(fut) => Ok(fut),
+            Err(err) => {
+                lock(&self.answered_asks).remove(&key);
+                Err(("failed", err.to_string()))
+            }
+        }
+    }
+
     fn authorized_roots(&self) -> Vec<PathBuf> {
         let mut roots = BTreeSet::new();
         for info in self.engines.list() {
@@ -511,6 +1064,24 @@ impl RemoteControl {
         for term in self.terminals.list() {
             if let Ok(canon) = std::fs::canonicalize(term.folder) {
                 roots.insert(canon);
+            }
+        }
+        if let Some(env_path) = self.environment_path() {
+            if let Ok(raw) = std::fs::read_to_string(&env_path) {
+                if let Ok(parsed) = crate::environment::parse_environment_toml(&raw) {
+                    for folder in parsed.sandbox.allowed_folders {
+                        let path = Path::new(&folder);
+                        if path.is_absolute()
+                            && !path
+                                .components()
+                                .any(|component| matches!(component, Component::ParentDir))
+                        {
+                            if let Ok(canon) = std::fs::canonicalize(path) {
+                                roots.insert(canon);
+                            }
+                        }
+                    }
+                }
             }
         }
         roots.into_iter().collect()
@@ -780,12 +1351,25 @@ impl RemoteControl {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_owned();
+                let turn_id = if run_id.is_empty() {
+                    random_id("turn_")
+                } else {
+                    run_id.clone()
+                };
                 let client_msg_id = args
                     .get("client_message_id")
                     .and_then(Value::as_str)
                     .map(str::to_owned)
                     .unwrap_or_else(|| random_id("msg_"));
-                let input_json = json!({ "text": text }).to_string();
+                let turn_input = engine::adapter::TurnInput {
+                    turn: engine::TurnId::from(turn_id.as_str()),
+                    text: text.to_owned(),
+                    attachments: Vec::new(),
+                    sender: request.from_device_id.clone(),
+                    intent: engine::items::InputIntent::Steer,
+                };
+                let input_json = serde_json::to_string(&turn_input)
+                    .map_err(|err| ("failed", err.to_string()))?;
                 let fut = self
                     .engines
                     .send(&session, run_id, &input_json, client_msg_id, Vec::new())
@@ -902,6 +1486,337 @@ impl RemoteControl {
                 let runs = self.runs.list();
                 Ok(DispatchOutcome::Now(json!({ "runs": runs.len() })))
             }
+            "providers.probe" => {
+                let refresh = args.get("refresh").and_then(Value::as_bool).unwrap_or(false);
+                let host_label = computer_name();
+                let list = self.providers.probe(&host_label, refresh);
+                Ok(DispatchOutcome::Now(json!({ "providers": list })))
+            }
+            "environment.get" => {
+                let path = crate::environment::environment_toml_path()
+                    .unwrap_or_else(|| PathBuf::from(".misty/environment.toml"));
+                let fallback_id = self
+                    .device_id
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.clone())
+                    .unwrap_or_else(|| "remote".to_owned());
+                let summary =
+                    crate::environment::load_summary_at(&path, &fallback_id, &computer_name());
+                Ok(DispatchOutcome::Now(json!(summary)))
+            }
+            "environment.apply" => {
+                let raw = str_arg(args, "toml")?;
+                let parsed = crate::environment::parse_environment_toml(raw)
+                    .map_err(|err| ("invalid", err))?;
+                let path = crate::environment::environment_toml_path()
+                    .unwrap_or_else(|| PathBuf::from(".misty/environment.toml"));
+                let path_display = path.to_string_lossy().into_owned();
+                let roots = self.authorized_root_strings();
+                let result = crate::environment::intersect_with_host_policy(
+                    &parsed,
+                    path_display,
+                    &roots,
+                    self.host_max_approval_policy(),
+                );
+                if result.accepted {
+                    crate::environment::save_environment_toml(&path, &parsed)
+                        .map_err(|err| ("failed", err))?;
+                }
+                Ok(DispatchOutcome::Now(json!(result)))
+            }
+            "remote.turn.start" => {
+                let provider = str_arg(args, "provider")?.to_owned();
+                let session = str_arg(args, "session")?.to_owned();
+                let prompt = str_arg(args, "prompt")?.to_owned();
+                let run_id = args
+                    .get("run_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                let ledger_request_id = args
+                    .get("request_id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        args.get("client_message_id")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                    })
+                    .unwrap_or(&request.request_id)
+                    .to_owned();
+                let client_message_id = args
+                    .get("client_message_id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| ledger_request_id.clone());
+                let params = RemoteTurnStartParams {
+                    session,
+                    run_id,
+                    request_id: ledger_request_id,
+                    client_message_id,
+                    provider,
+                    model: args
+                        .get("model")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    location: args
+                        .get("location")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    instructions: args
+                        .get("instructions")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    approval_policy: args
+                        .get("approval_policy")
+                        .or_else(|| args.get("mode"))
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    prompt,
+                    sender: request.from_device_id.clone(),
+                    owner_client: REMOTE_ENGINE_CLIENT,
+                    host_label: computer_name(),
+                };
+                match self.start_remote_turn(params)? {
+                    RemoteTurnStartResult::Replayed(entry) => Ok(DispatchOutcome::Now(json!({
+                        "accepted": true,
+                        "session": entry.session,
+                        "run_id": entry.run_id,
+                        "request_id": entry.request_id,
+                        "outcome": entry.outcome.unwrap_or_else(|| json!("started")),
+                    }))),
+                    RemoteTurnStartResult::Dispatched {
+                        session,
+                        run_id,
+                        request_id: ledger_key,
+                        fut,
+                    } => {
+                        let this = self.clone();
+                        let envelope_request_id = request.request_id.clone();
+                        let from_device_id = request.from_device_id.clone();
+                        let op = request.op.clone();
+                        let subject = subject.to_owned();
+                        self.runtime.spawn(async move {
+                            match fut.await {
+                                Ok(Reply::Engine(raw)) => {
+                                    let (outcome_val, _) = extract_outcome(&raw);
+                                    this.complete_remote_turn_ledger(
+                                        &ledger_key,
+                                        outcome_val.clone(),
+                                    );
+                                    this.record_audit(
+                                        &from_device_id,
+                                        &op,
+                                        &subject,
+                                        "allowed",
+                                        "",
+                                    );
+                                    this.reply_ok(
+                                        &envelope_request_id,
+                                        json!({
+                                            "accepted": true,
+                                            "session": session,
+                                            "run_id": run_id,
+                                            "request_id": ledger_key,
+                                            "outcome": outcome_val,
+                                        }),
+                                    );
+                                }
+                                Ok(_) => {
+                                    let outcome_val = json!("started");
+                                    this.complete_remote_turn_ledger(
+                                        &ledger_key,
+                                        outcome_val.clone(),
+                                    );
+                                    this.record_audit(
+                                        &from_device_id,
+                                        &op,
+                                        &subject,
+                                        "allowed",
+                                        "",
+                                    );
+                                    this.reply_ok(
+                                        &envelope_request_id,
+                                        json!({
+                                            "accepted": true,
+                                            "session": session,
+                                            "run_id": run_id,
+                                            "request_id": ledger_key,
+                                            "outcome": outcome_val,
+                                        }),
+                                    );
+                                }
+                                Err(err) => {
+                                    this.rollback_remote_turn_ledger(&ledger_key);
+                                    this.record_audit(
+                                        &from_device_id,
+                                        &op,
+                                        &subject,
+                                        "refused",
+                                        "failed",
+                                    );
+                                    this.reply_error(
+                                        &envelope_request_id,
+                                        "failed",
+                                        &err.to_string(),
+                                    );
+                                }
+                            }
+                        });
+                        Ok(DispatchOutcome::Async)
+                    }
+                }
+            }
+            "remote.turn.answer" => {
+                let session = str_arg(args, "session")?.to_owned();
+                let ask_id = str_arg(args, "request_id")?.to_owned();
+                let raw_answer = args
+                    .get("answer")
+                    .ok_or_else(|| ("invalid", "Missing answer.".into()))?;
+                let fut = self.answer_remote_turn(
+                    &session,
+                    ask_id.clone(),
+                    raw_answer,
+                    request.from_device_id.clone(),
+                )?;
+                let this = self.clone();
+                let envelope_request_id = request.request_id.clone();
+                let from_device_id = request.from_device_id.clone();
+                let op = request.op.clone();
+                let subject = subject.to_owned();
+                self.runtime.spawn(async move {
+                    match fut.await {
+                        Ok(_) => {
+                            this.record_audit(&from_device_id, &op, &subject, "allowed", "");
+                            this.reply_ok(
+                                &envelope_request_id,
+                                json!({
+                                    "ok": true,
+                                    "session": session,
+                                    "request_id": ask_id,
+                                }),
+                            );
+                        }
+                        Err(err) => {
+                            this.clear_answered_ask(&session, &ask_id);
+                            this.record_audit(&from_device_id, &op, &subject, "refused", "failed");
+                            this.reply_error(&envelope_request_id, "failed", &err.to_string());
+                        }
+                    }
+                });
+                Ok(DispatchOutcome::Async)
+            }
+            "bot.state.get" => {
+                let bot_id = args
+                    .get("bot_id")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                Ok(DispatchOutcome::Now(self.bot_worker.snapshot(bot_id)))
+            }
+            "bot.delegation.dispatch" => {
+                let parsed: crate::bot_worker::DispatchDelegationArgs =
+                    serde_json::from_value(args.clone())
+                        .map_err(|err| ("invalid", format!("Invalid delegation payload: {err}")))?;
+                let (delegation, idempotent_replay) = self
+                    .bot_worker
+                    .dispatch_delegation(parsed)
+                    .map_err(|err| ("invalid", err))?;
+                Ok(DispatchOutcome::Now(json!({
+                    "delegation": delegation,
+                    "idempotent_replay": idempotent_replay,
+                })))
+            }
+            "bot.delegation.event" => {
+                let delegation_id = str_arg(args, "delegation_id")?;
+                let kind = str_arg(args, "kind")?;
+                let payload = args.get("payload").cloned().unwrap_or_else(|| json!({}));
+                let delegation = self
+                    .bot_worker
+                    .record_delegation_event(delegation_id, kind, &payload)
+                    .map_err(|err| ("failed", err))?;
+                Ok(DispatchOutcome::Now(json!({ "delegation": delegation })))
+            }
+            "bot.delegation.answer" => {
+                let delegation_id = str_arg(args, "delegation_id")?;
+                let approval_request_id = str_arg(args, "request_id")?;
+                let decision = str_arg(args, "decision")?;
+                let note = args
+                    .get("note")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
+                let delegation = self
+                    .bot_worker
+                    .answer_delegation_approval(delegation_id, approval_request_id, decision, note)
+                    .map_err(|err| ("denied", err))?;
+                Ok(DispatchOutcome::Now(json!({
+                    "ok": true,
+                    "delegation": delegation,
+                })))
+            }
+            "bot.delegation.cancel" => {
+                let delegation_id = str_arg(args, "delegation_id")?;
+                let delegation = self
+                    .bot_worker
+                    .cancel_delegation(delegation_id)
+                    .map_err(|err| ("failed", err))?;
+                Ok(DispatchOutcome::Now(json!({
+                    "ok": true,
+                    "delegation": delegation,
+                })))
+            }
+            "bot.schedule.upsert" => {
+                let parsed: crate::bot_worker::UpsertScheduleArgs =
+                    serde_json::from_value(args.clone())
+                        .map_err(|err| ("invalid", format!("Invalid schedule payload: {err}")))?;
+                let schedule = self
+                    .bot_worker
+                    .upsert_schedule(parsed)
+                    .map_err(|err| ("invalid", err))?;
+                Ok(DispatchOutcome::Now(json!({ "schedule": schedule })))
+            }
+            "bot.schedule.set_enabled" => {
+                let schedule_id = str_arg(args, "schedule_id")?;
+                let enabled = args
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .ok_or_else(|| ("invalid", "Missing enabled boolean.".into()))?;
+                let schedule = self
+                    .bot_worker
+                    .set_schedule_enabled(schedule_id, enabled)
+                    .map_err(|err| ("not_found", err))?;
+                Ok(DispatchOutcome::Now(json!({ "schedule": schedule })))
+            }
+            "bot.schedule.delete" => {
+                let schedule_id = str_arg(args, "schedule_id")?;
+                let deleted = self
+                    .bot_worker
+                    .delete_schedule(schedule_id)
+                    .map_err(|err| ("failed", err))?;
+                Ok(DispatchOutcome::Now(json!({ "deleted": deleted })))
+            }
+            "bot.schedule.evaluate" => {
+                let bot_id = args
+                    .get("bot_id")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                let from_ms = args.get("from_ms").and_then(Value::as_u64);
+                let now_val = args
+                    .get("now_ms")
+                    .and_then(Value::as_u64)
+                    .unwrap_or_else(crate::bot_worker::now_ms);
+                let roots = self.authorized_roots();
+                let outcomes = self
+                    .bot_worker
+                    .evaluate_due_schedules(bot_id, from_ms, now_val, &roots)
+                    .map_err(|err| ("failed", err))?;
+                Ok(DispatchOutcome::Now(json!({ "outcomes": outcomes })))
+            }
             _ => Err(("unsupported", format!("Operation {op} is not supported."))),
         }
     }
@@ -992,6 +1907,31 @@ impl RemoteControl {
                     HostEvent::RunInterrupted { run_id } => json!({
                         "event": "run.interrupted",
                         "run_id": run_id,
+                    }),
+                    HostEvent::EngineOutput {
+                        session,
+                        seq,
+                        output,
+                    } => json!({
+                        "event": "engine.output",
+                        "session": session,
+                        "engine_seq": seq,
+                        "output": serde_json::from_str::<Value>(&output).unwrap_or(Value::String(output)),
+                    }),
+                    HostEvent::EngineGate { session, ask, gate } => json!({
+                        "event": "engine.gate",
+                        "session": session,
+                        "ask": ask,
+                        "gate": serde_json::from_str::<Value>(&gate).unwrap_or(Value::String(gate)),
+                    }),
+                    HostEvent::EngineGranted { session, grant } => json!({
+                        "event": "engine.granted",
+                        "session": session,
+                        "grant": serde_json::from_str::<Value>(&grant).unwrap_or(Value::String(grant)),
+                    }),
+                    HostEvent::EngineClosed { session } => json!({
+                        "event": "engine.closed",
+                        "session": session,
                     }),
                     _ => return,
                 };
@@ -1336,9 +2276,19 @@ fn subject_of(op: &str, args: &Value) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
-        "approval.answer" | "turn.steer" | "turn.stop" => args
+        "approval.answer" | "turn.steer" | "turn.stop" | "remote.turn.start"
+        | "remote.turn.answer" => args
             .get("session")
             .or_else(|| args.get("run_id"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        "bot.state.get" | "bot.delegation.dispatch" | "bot.delegation.event"
+        | "bot.delegation.answer" | "bot.delegation.cancel" | "bot.schedule.upsert"
+        | "bot.schedule.set_enabled" | "bot.schedule.delete" | "bot.schedule.evaluate" => args
+            .get("delegation_id")
+            .or_else(|| args.get("schedule_id"))
+            .or_else(|| args.get("bot_id"))
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
@@ -1621,5 +2571,356 @@ mod tests {
             waiting: 0,
         });
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn approval_policy_normalizes_snake_case_and_caps_at_host_ceiling() {
+        assert_eq!(
+            normalize_and_cap_approval_policy(Some("accept_edits"), "accept_edits").unwrap(),
+            engine::modes::MistyMode::AcceptEdits
+        );
+        assert_eq!(
+            normalize_and_cap_approval_policy(Some("full_access"), "accept_edits").unwrap(),
+            engine::modes::MistyMode::AcceptEdits
+        );
+        assert_eq!(
+            normalize_and_cap_approval_policy(Some("full_access"), "full_access").unwrap(),
+            engine::modes::MistyMode::FullAccess
+        );
+        assert_eq!(
+            normalize_and_cap_approval_policy(None, "supervised").unwrap(),
+            engine::modes::MistyMode::Supervised
+        );
+        assert!(normalize_and_cap_approval_policy(Some("yolo"), "accept_edits").is_err());
+    }
+
+    #[test]
+    fn host_subscribe_streams_structured_engine_events_separately_from_terminal_events() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, settings, clients, mut rx) = harness(dir.path(), &runtime);
+        settings
+            .apply(HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        let phone = ProofKey::generate().unwrap();
+        let sub = signed_frame(
+            &phone,
+            "req_eng_sub_0123456789",
+            "dev-phone",
+            "dev-computer",
+            "host.subscribe",
+            json!({}),
+        );
+        remote.handle_frame(&sub);
+        let answer: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(answer["ok"], true);
+        let stream_id = answer["stream_id"].as_str().unwrap().to_owned();
+
+        clients.broadcast(HostEvent::EngineOutput {
+            session: "sess-1".into(),
+            seq: 1,
+            output: json!({"type": "turn_updated", "turn": "t1"}).to_string(),
+        });
+        clients.broadcast(HostEvent::EngineGate {
+            session: "sess-1".into(),
+            ask: 7,
+            gate: json!({"tool": "Bash"}).to_string(),
+        });
+        clients.broadcast(HostEvent::EngineGranted {
+            session: "sess-1".into(),
+            grant: json!({"scope": "thread"}).to_string(),
+        });
+        clients.broadcast(HostEvent::TerminalClosed {
+            id: "term-1".into(),
+            code: Some(0),
+        });
+        clients.broadcast(HostEvent::EngineClosed {
+            session: "sess-1".into(),
+        });
+
+        let ev1: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ev1["stream_id"], stream_id);
+        assert_eq!(ev1["seq"], 1);
+        assert_eq!(ev1["data"]["event"], "engine.output");
+        assert_eq!(ev1["data"]["session"], "sess-1");
+        assert_eq!(ev1["data"]["engine_seq"], 1);
+        assert_eq!(ev1["data"]["output"]["type"], "turn_updated");
+
+        let ev2: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ev2["seq"], 2);
+        assert_eq!(ev2["data"]["event"], "engine.gate");
+        assert_eq!(ev2["data"]["ask"], 7);
+        assert_eq!(ev2["data"]["gate"]["tool"], "Bash");
+
+        let ev3: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ev3["seq"], 3);
+        assert_eq!(ev3["data"]["event"], "engine.granted");
+        assert_eq!(ev3["data"]["grant"]["scope"], "thread");
+
+        let ev4: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ev4["seq"], 4);
+        assert_eq!(ev4["data"]["event"], "terminal.closed");
+        assert_eq!(ev4["data"]["id"], "term-1");
+
+        let ev5: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ev5["seq"], 5);
+        assert_eq!(ev5["data"]["event"], "engine.closed");
+        assert_eq!(ev5["data"]["session"], "sess-1");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn remote_turn_start_and_answer_lifecycle_idempotency_and_replay_protection() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().unwrap();
+        let granted = dir.path().join("granted-work");
+        let ungranted = dir.path().join("ungranted-work");
+        std::fs::create_dir_all(&granted).unwrap();
+        std::fs::create_dir_all(&ungranted).unwrap();
+
+        // Fake Claude CLI that emits an approval request and waits for an answer.
+        let fake_bin = dir.path().join("fake-claude");
+        std::fs::write(
+            &fake_bin,
+            r#"#!/bin/sh
+read line
+printf '%s\n' "$line" >> "$PWD/received_turns.log"
+echo '{"type":"system","subtype":"init","session_id":"sess-remote","model":"haiku","tools":[],"mcp_servers":[]}'
+echo '{"type":"control_request","request_id":"ask-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"echo hi","description":"Echo"},"tool_use_id":"toolu_1","display_name":"Bash"}}'
+read answer
+printf '%s\n' "$answer" > "$PWD/answered.log"
+echo '{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"sess-remote","usage":{"input_tokens":1,"output_tokens":1}}'
+cat > /dev/null
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        // Persist granted folder in environment.toml on a fresh host (no open terminals).
+        let env_toml = dir.path().join("environment.toml");
+        let granted_canon = std::fs::canonicalize(&granted).unwrap();
+        std::fs::write(
+            &env_toml,
+            format!(
+                "schema = 1\n[device]\nid = \"dev-1\"\nname = \"Test\"\nkind = \"remote\"\n[sandbox]\napproval_policy = \"accept_edits\"\nallowed_folders = [{:?}]\n",
+                granted_canon.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
+        remote.set_environment_path(Some(env_toml));
+        remote.set_binary_override(Some(fake_bin));
+        remote.providers.set_test_statuses(vec![protocol::HostProviderStatus {
+            id: "claude".into(),
+            installed: true,
+            version: Some("1.0.0".into()),
+            auth_state: protocol::AuthState::SignedIn,
+            checked_at_ms: now_ms(),
+            setup_hint: None,
+        }]);
+        settings
+            .apply(HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+
+        // Fresh host picks up granted folder from environment.toml even with no open terminals.
+        assert!(remote.authorized_roots().contains(&granted_canon));
+
+        let phone = ProofKey::generate().unwrap();
+        let recv_reply = |rx: &mut mpsc::UnboundedReceiver<String>| -> Value {
+            runtime
+                .block_on(async { tokio::time::timeout(Duration::from_secs(10), rx.recv()).await })
+                .expect("timed out waiting for host.answer")
+                .expect("channel closed")
+                .parse::<Value>()
+                .unwrap()
+        };
+
+        // 1. Ungranted folder is rejected cleanly (no silent fallback).
+        let mut bad_folder = signed_frame(
+            &phone,
+            "req_bad_folder_00001",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.start",
+            json!({
+                "request_id": "idem-bad",
+                "session": "remote-sess-1",
+                "provider": "claude",
+                "location": ungranted.to_string_lossy(),
+                "prompt": "hello",
+            }),
+        );
+        bad_folder["two_factor_verified"] = json!(true);
+        remote.handle_frame(&bad_folder);
+        let denied = recv_reply(&mut rx);
+        assert_eq!(denied["ok"], false);
+        assert_eq!(denied["error"]["code"], "denied");
+
+        // 2. Valid remote.turn.start opens session, sends valid TurnInput, and returns structured ack.
+        let mut start_req = signed_frame(
+            &phone,
+            "req_start_0000000001",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.start",
+            json!({
+                "request_id": "idem-turn-1",
+                "session": "remote-sess-1",
+                "run_id": "run-remote-1",
+                "provider": "claude",
+                "location": granted_canon.to_string_lossy(),
+                "approval_policy": "accept_edits",
+                "prompt": "say hello",
+            }),
+        );
+        start_req["two_factor_verified"] = json!(true);
+        remote.handle_frame(&start_req);
+        let ack = recv_reply(&mut rx);
+        assert_eq!(ack["ok"], true, "unexpected reply: {ack}");
+        assert_eq!(ack["result"]["accepted"], true);
+        assert_eq!(ack["result"]["session"], "remote-sess-1");
+        assert_eq!(ack["result"]["run_id"], "run-remote-1");
+        assert_eq!(ack["result"]["request_id"], "idem-turn-1");
+        assert_eq!(ack["result"]["outcome"], "started");
+
+        // 3. Identical retry with same request_id returns original ack without duplicate turn.
+        let mut replay_req = signed_frame(
+            &phone,
+            "req_start_0000000002",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.start",
+            json!({
+                "request_id": "idem-turn-1",
+                "session": "remote-sess-1",
+                "run_id": "run-remote-1",
+                "provider": "claude",
+                "location": granted_canon.to_string_lossy(),
+                "prompt": "say hello",
+            }),
+        );
+        replay_req["two_factor_verified"] = json!(true);
+        remote.handle_frame(&replay_req);
+        let replayed = recv_reply(&mut rx);
+        assert_eq!(replayed["ok"], true);
+        assert_eq!(replayed["result"]["accepted"], true);
+        assert_eq!(replayed["result"]["run_id"], "run-remote-1");
+        assert_eq!(replayed["result"]["request_id"], "idem-turn-1");
+
+        // 4. Conflicting prompt for existing request_id returns explicit `request_conflict`.
+        let mut conflict_req = signed_frame(
+            &phone,
+            "req_start_0000000003",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.start",
+            json!({
+                "request_id": "idem-turn-1",
+                "session": "remote-sess-1",
+                "provider": "claude",
+                "location": granted_canon.to_string_lossy(),
+                "prompt": "DIFFERENT PROMPT",
+            }),
+        );
+        conflict_req["two_factor_verified"] = json!(true);
+        remote.handle_frame(&conflict_req);
+        let conflict = recv_reply(&mut rx);
+        assert_eq!(conflict["ok"], false);
+        assert_eq!(conflict["error"]["code"], "request_conflict");
+
+        // Wait briefly for the fake engine to emit the waiting approval request.
+        let ask_id = {
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            loop {
+                if let Some(info) = remote.engines.session_info("remote-sess-1") {
+                    if let Some(first) = info.waiting.first() {
+                        break first.clone();
+                    }
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "fake engine never emitted waiting approval request"
+                );
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        };
+
+        // 5. Invalid answer payload is rejected cleanly.
+        let mut bad_ans = signed_frame(
+            &phone,
+            "req_ans_bad_00000001",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.answer",
+            json!({
+                "session": "remote-sess-1",
+                "request_id": ask_id,
+                "answer": { "kind": "approval", "answer": { "decision": "not_a_real_decision" } },
+            }),
+        );
+        bad_ans["two_factor_verified"] = json!(true);
+        remote.handle_frame(&bad_ans);
+        let bad_ans_reply = recv_reply(&mut rx);
+        assert_eq!(bad_ans_reply["ok"], false);
+        assert_eq!(bad_ans_reply["error"]["code"], "invalid");
+
+        // 6. Valid canonical RequestAnswer succeeds.
+        let mut good_ans = signed_frame(
+            &phone,
+            "req_ans_ok_000000001",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.answer",
+            json!({
+                "session": "remote-sess-1",
+                "request_id": ask_id,
+                "answer": { "kind": "approval", "answer": { "decision": "allow_once" } },
+            }),
+        );
+        good_ans["two_factor_verified"] = json!(true);
+        remote.handle_frame(&good_ans);
+        let good_ans_reply = recv_reply(&mut rx);
+        assert_eq!(good_ans_reply["ok"], true, "unexpected answer reply: {good_ans_reply}");
+
+        // 7. Replaying the same approval decision is rejected with `already_answered`.
+        let mut dup_ans = signed_frame(
+            &phone,
+            "req_ans_dup_00000001",
+            "dev-phone",
+            "dev-computer",
+            "remote.turn.answer",
+            json!({
+                "session": "remote-sess-1",
+                "request_id": ask_id,
+                "answer": { "kind": "approval", "answer": { "decision": "allow_once" } },
+            }),
+        );
+        dup_ans["two_factor_verified"] = json!(true);
+        remote.handle_frame(&dup_ans);
+        let dup_ans_reply = recv_reply(&mut rx);
+        assert_eq!(dup_ans_reply["ok"], false);
+        assert_eq!(dup_ans_reply["error"]["code"], "already_answered");
+
+        // Verify audit subjects for both remote.turn.start and remote.turn.answer.
+        let audit = remote.audit(20);
+        assert!(audit
+            .iter()
+            .any(|e| e.op == "remote.turn.start" && e.subject == "remote-sess-1"));
+        assert!(audit
+            .iter()
+            .any(|e| e.op == "remote.turn.answer" && e.subject == "remote-sess-1"));
+
+        // Clean up the engine session so child processes exit cleanly.
+        runtime.block_on(remote.engines.close("remote-sess-1")).unwrap();
     }
 }

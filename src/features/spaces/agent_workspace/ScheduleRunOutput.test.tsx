@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { WorkbenchAutomationsPage } from "./WorkbenchAutomationsPage";
-import { HubWorkflowsPanel } from "./HubWorkflowsPanel";
 import { scheduleRunInspection } from "./schedule_run_output";
 import type { ScheduleAttempt } from "./hub_automation";
 
@@ -426,31 +425,6 @@ it("rechecks account generation at confirmation", async () => {
   fireEvent.click(confirm);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(host.history.mock.calls.every(([, opts]) => !opts.method)).toBe(true);
-});
-
-it("lets a shared schedule owner end tracking from Workflows without private output or rerun access", async () => {
-  activeRun();
-  const shared = {
-    ...channel,
-    audience: "space" as const,
-    permissions: ["messages.write" as const],
-    created_by_user_id: "owner",
-    created_at: run.attempted_at,
-    updated_at: run.attempted_at,
-    participants: [],
-  };
-  render(<HubWorkflowsPanel spaceId="team" channels={[shared]} />);
-  fireEvent.click(button("Runs"));
-  fireEvent.click(await screen.findByText("Running"));
-  expect(screen.queryByRole("button", { name: "Inspect output" })).toBeNull();
-  expect(button("Rerun").hasAttribute("disabled")).toBe(true);
-  fireEvent.click(button("Stop tracking"));
-  fireEvent.click(await screen.findByRole("button", { name: "Stop tracking run" }));
-  await screen.findByText("Tracking ended");
-  expect(host.request).not.toHaveBeenCalled();
-  expect(
-    host.history.mock.calls.filter(([, options]) => options.method).map(([url]) => url),
-  ).toEqual([history + "/auto_007/cancel"]);
 });
 
 it("refuses confirmation when an active row has already settled on focus", async () => {

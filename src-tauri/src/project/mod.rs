@@ -76,7 +76,7 @@ pub(super) fn workspace_spelling(path: &Path) -> &Path {
     }
 }
 
-pub(super) async fn workspace_folder<R: tauri::Runtime>(
+pub(crate) async fn workspace_folder<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     account: &str,
     requested: &str,

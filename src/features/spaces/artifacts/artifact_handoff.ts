@@ -29,9 +29,34 @@ const pendingArtifacts = new Map<string, PendingArtifact>();
 
 const cacheKey = (spaceId: string, artifactId: string) => `${spaceId}:${artifactId}`;
 
+// Expiration on read alone retains files that are never reopened. Keep one
+// timer per cache and visit only the expired prefix in insertion order.
+function expiringCache<T extends { at: number }>(cache: Map<string, T>, ttl: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function expire() {
+    timer = undefined;
+    const now = Date.now();
+    for (const [key, entry] of cache) {
+      const remaining = entry.at + ttl + 1 - now;
+      if (remaining > 0) {
+        timer = setTimeout(expire, remaining);
+        break;
+      }
+      cache.delete(key);
+    }
+  }
+  return (key: string, entry: T) => {
+    cache.delete(key);
+    cache.set(key, entry);
+    timer ??= setTimeout(expire, ttl + 1);
+  };
+}
+
+const cacheArtifact = expiringCache(artifactCache, ARTIFACT_TTL_MS);
+const cacheBytes = expiringCache(bytesCache, BYTES_TTL_MS);
+
 function storeBytes(key: string, bytes: Uint8Array) {
-  bytesCache.delete(key);
-  bytesCache.set(key, { bytes, at: Date.now() });
+  cacheBytes(key, { bytes, at: Date.now() });
   while (bytesCache.size > MAX_CACHED_BYTES_ENTRIES) {
     const oldest = bytesCache.keys().next().value;
     if (oldest === undefined) break;
@@ -41,7 +66,7 @@ function storeBytes(key: string, bytes: Uint8Array) {
 
 export function seedArtifact(artifact: Artifact, bytes?: Uint8Array) {
   const key = cacheKey(artifact.space_id, artifact.id);
-  artifactCache.set(key, { artifact, at: Date.now() });
+  cacheArtifact(key, { artifact, at: Date.now() });
   if (bytes) {
     storeBytes(key, bytes);
   }
@@ -50,7 +75,7 @@ export function seedArtifact(artifact: Artifact, bytes?: Uint8Array) {
 export function seedArtifacts(artifacts: readonly Artifact[]) {
   const now = Date.now();
   for (const artifact of artifacts) {
-    artifactCache.set(cacheKey(artifact.space_id, artifact.id), { artifact, at: now });
+    cacheArtifact(cacheKey(artifact.space_id, artifact.id), { artifact, at: now });
   }
 }
 
@@ -73,15 +98,6 @@ export function peekArtifactBytes(spaceId: string, artifactId: string): Uint8Arr
     bytesCache.delete(key);
     return null;
   }
-  return hit.bytes;
-}
-
-export function takeArtifactBytes(spaceId: string, artifactId: string): Uint8Array | null {
-  const key = cacheKey(spaceId, artifactId);
-  const hit = bytesCache.get(key);
-  if (!hit) return null;
-  bytesCache.delete(key);
-  if (Date.now() - hit.at > BYTES_TTL_MS) return null;
   return hit.bytes;
 }
 
@@ -150,8 +166,4 @@ export function registerPendingArtifact(
 
 export function getPendingArtifact(pendingId: string): PendingArtifact | null {
   return pendingArtifacts.get(pendingId) ?? null;
-}
-
-export function clearPendingArtifact(pendingId: string) {
-  pendingArtifacts.delete(pendingId);
 }

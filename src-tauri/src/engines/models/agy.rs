@@ -1,6 +1,15 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/models/agy.rs.
 use super::{run_probe, EngineModel};
 
+const MANIFEST_AGY_MODELS: &[(&str, &str)] = &[
+    ("gemini-4-carbon", "Gemini 4 Carbon"),
+    ("gemini-4-argon", "Gemini 4 Argon"),
+    ("gemini-3.8-flash", "Gemini 3.8 Flash"),
+    ("gemini-3.8-flash-high", "Gemini 3.8 Flash (High)"),
+    ("gemini-3.8-flash-medium", "Gemini 3.8 Flash (Medium)"),
+    ("gemini-3.8-flash-low", "Gemini 3.8 Flash (Low)"),
+];
+
 pub(super) async fn agy_catalog(bin: &str) -> super::EngineCatalog {
     if let Ok(stdout) = run_probe(bin, &["models"], "models").await {
         let models = parse_agy_models_tsv(&stdout);
@@ -8,7 +17,17 @@ pub(super) async fn agy_catalog(bin: &str) -> super::EngineCatalog {
             return super::EngineCatalog::authoritative(models);
         }
     }
-    super::EngineCatalog::unknown()
+    let fallback = MANIFEST_AGY_MODELS
+        .iter()
+        .map(|(id, name)| EngineModel {
+            id: (*id).to_string(),
+            name: Some((*name).to_string()),
+            description: Some((*id).to_string()),
+            provider: provider_of(id).to_string(),
+            context_window: None,
+        })
+        .collect();
+    super::EngineCatalog::authoritative(fallback)
 }
 
 pub fn parse_agy_models_tsv(stdout: &str) -> Vec<EngineModel> {

@@ -3,7 +3,6 @@ import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { layoutTabs, tabLabel } from "@/features/app-windows";
 import type { WorkspaceLayout, WorkspaceTab } from "@/features/app-windows";
 import { cn, PaneFrame } from "@misty/ui";
-import { WorkspaceMistyDock } from "./WorkspaceMistyDock";
 import { treeKeepsLayoutWhileHidden } from "./kept_tabs";
 
 export function WorkspaceTabPanels(props: {
@@ -46,7 +45,6 @@ export function WorkspaceTabPanels(props: {
         inert={!active && !kept}
       >
         <div className="relative z-[1] min-h-0 min-w-0 flex-1">{props.renderTree(tab, active)}</div>
-        {active ? <WorkspaceMistyDock /> : null}
       </PaneFrame>
     );
   });

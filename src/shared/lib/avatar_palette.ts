@@ -18,7 +18,7 @@ export function avatarColorClass(seed: string): string {
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
 }
 
-export type AvatarTone = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
+type AvatarTone = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
 export function avatarTone(seed: string): AvatarTone {
   return avatarColorClass(seed).slice("bg-avatar-".length) as AvatarTone;

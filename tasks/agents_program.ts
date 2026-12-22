@@ -19,21 +19,6 @@ import { workerBuild, checkWindowsImage } from "./windows_workers.ts";
 
 const tauri = fileURLToPath(new URL("../src-tauri", import.meta.url));
 
-const terminal = fileURLToPath(new URL("../packages/terminal-tui", import.meta.url));
-
-export function tuiCargoArgs(target: string, release: boolean, explicitTarget: boolean): string[] {
-  return [
-    "build",
-    "--locked",
-    "--manifest-path",
-    join(terminal, "Cargo.toml"),
-    "--bin",
-    "misty-tui",
-    ...(release ? ["--release"] : []),
-    ...(explicitTarget ? ["--target", target] : []),
-  ];
-}
-
 function targetOf(args: string[]): string | undefined {
   for (const [index, arg] of args.entries()) {
     if (arg === "--") break;
@@ -104,12 +89,11 @@ function brewZigPrefix(): string | undefined {
   }
 }
 
-const programs = ["misty-agents", "misty-tui"] as const;
+const programs = ["misty-agents"] as const;
 type Program = (typeof programs)[number];
 type Outputs = Record<Program, readonly string[]>;
 
-// Build and validate the complete pair before replacing either staged worker.
-// A failed second build must not strand a new host next to an old TUI.
+// Validate the build before replacing the staged worker.
 export function stageDesktopPrograms(
   workers: string,
   bundle: string,
@@ -121,7 +105,7 @@ export function stageDesktopPrograms(
 
 // Tauri copies externalBin during its build, but a dev reload can reuse the
 // last Cargo build. Keep the host in the same directory for authenticated
-// handoff, with the matching TUI next to it. Never search PATH for a worker.
+// handoff. Never search PATH for a worker.
 export function installDevelopmentPrograms(
   binary: string,
   workers = join(tauri, "target", "workers"),
@@ -146,7 +130,6 @@ export function installDevelopmentPrograms(
     bundle,
     {
       "misty-agents": [join(workers, `misty-agents-${bundle}`)],
-      "misty-tui": [join(workers, `misty-tui-${bundle}`)],
     },
     true,
   );
@@ -305,10 +288,9 @@ export function buildAgentsProgram(args: string[], standalone = false) {
   const explicitTarget = Boolean(targetOf(args) || process.env.CARGO_BUILD_TARGET);
   const suffix = bundle.includes("windows") ? ".exe" : "";
   const workers = join(tauri, "target", "workers");
-  const outputs: Outputs = { "misty-agents": [], "misty-tui": [] };
+  const outputs: Outputs = { "misty-agents": [] };
   for (const [program, root, command] of [
     ["misty-agents", tauri, cargoArgs],
-    ["misty-tui", terminal, tuiCargoArgs],
   ] as const) {
     const built = targets.map((target) => {
       const targetDir = join(root, "target");
@@ -328,7 +310,7 @@ export function buildAgentsProgram(args: string[], standalone = false) {
   }
   stageDesktopPrograms(workers, bundle, outputs);
   // A worker-only dev build has no Tauri bundling step. Install each CPU's
-  // TUI beside its matching Cargo host so the host and its isolated tests
+  // worker beside its matching Cargo host so the host and its isolated tests
   // resolve the same executable even before the first desktop launch.
   if (args[0] === "dev" || standalone) {
     targets.forEach((target, index) => {
@@ -342,7 +324,7 @@ export function buildAgentsProgram(args: string[], standalone = false) {
       publishPrograms(
         dirname(host),
         target,
-        { "misty-agents": [host], "misty-tui": [outputs["misty-tui"][index]] },
+        { "misty-agents": [host] },
         true,
       );
     });
@@ -351,7 +333,7 @@ export function buildAgentsProgram(args: string[], standalone = false) {
 }
 
 // A source-only export has no Tauri CLI, Node dependencies or frontend.
-// Keep both workers on the same build path as the desktop and never start it.
+// Keep the worker on the same build path as the desktop and never start it.
 export function workerCommand(args: string[], envTarget?: string) {
   const [mode, ...options] = args;
   if (mode !== "dev" && mode !== "build")

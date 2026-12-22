@@ -8,17 +8,15 @@ export const useSearchDialog = create<{
   open: boolean;
   initial: string;
   scope: SearchScope | null;
-  newTab: boolean;
-  setOpen(open: boolean, initial?: string, newTab?: boolean): void;
+  setOpen(open: boolean, initial?: string): void;
   openScoped(scope: SearchScope): void;
   clearScope(): void;
 }>((set) => ({
   open: false,
   initial: "",
   scope: null,
-  newTab: false,
-  setOpen: (open, initial = "", newTab = false) => set({ open, initial, scope: null, newTab }),
-  openScoped: (scope) => set({ open: true, initial: "", scope, newTab: false }),
+  setOpen: (open, initial = "") => set({ open, initial, scope: null }),
+  openScoped: (scope) => set({ open: true, initial: "", scope }),
   clearScope: () => set({ scope: null }),
 }));
 

@@ -16,6 +16,8 @@ import {
   clearPluginEventSubscriptions,
   createDefaultHostServices,
   dispatchPluginHostCall,
+  registerPluginEventSink,
+  type PluginHostServiceOptions,
 } from "./host_api";
 import type { PluginCustomEditorEntry } from "./plugin_surfaces";
 
@@ -39,6 +41,7 @@ export interface PluginCustomEditorViewProps {
   active: boolean;
   isolatedAvailable?: boolean;
   source: ReactNode;
+  hostContext?: PluginHostServiceOptions;
   activeAgents?: readonly { id: string; name: string }[];
   onChange: (next: string) => void;
   onSave?: () => void | Promise<void>;
@@ -53,6 +56,7 @@ export function PluginCustomEditorView({
   active,
   isolatedAvailable,
   source,
+  hostContext,
   activeAgents = [],
   onChange,
   onSave,
@@ -183,11 +187,26 @@ export function PluginCustomEditorView({
     [session, paused, onSave, postToFrame],
   );
 
-  const hostServices = useMemo(() => createDefaultHostServices(), []);
+  const hostServices = useMemo(
+    () =>
+      createDefaultHostServices({
+        scope: hostContext?.scope,
+        libraryScope: hostContext?.libraryScope,
+        workspaceId: hostContext?.workspaceId,
+        spaceId: hostContext?.spaceId,
+      }),
+    [hostContext?.scope, hostContext?.libraryScope, hostContext?.workspaceId, hostContext?.spaceId],
+  );
 
   useEffect(() => {
     if (!active || !hasTauriInternals() || !nativeReady) return;
     let alive = true;
+    const disposeSink = registerPluginEventSink(frameId, (event, payload) => {
+      void invoke("plugin_frame_post", {
+        frameId,
+        message: { type: "event", event, payload },
+      }).catch(() => undefined);
+    });
     const dispatch = createPluginBridgeDispatcher({
       frameId,
       onRequest: async (req) =>
@@ -214,6 +233,7 @@ export function PluginCustomEditorView({
     });
     return () => {
       alive = false;
+      disposeSink();
       clearPluginEventSubscriptions(frameId);
       void pending.then((unlisten) => unlisten()).catch(() => undefined);
     };

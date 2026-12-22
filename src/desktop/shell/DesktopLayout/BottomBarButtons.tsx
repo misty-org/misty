@@ -1,13 +1,10 @@
-import { Keyboard, Moon, PanelRight, Plus, Search, Sun, ZoomIn } from "lucide-react";
+import { Keyboard, Moon, Search, Sun, ZoomIn } from "lucide-react";
 import { useWindowDockingLayout } from "@/features/app-windows";
 import { useSidebarCollapsedStore } from "@/shell";
-import { useMistyPanelStore } from "@/features/agents";
 import { openSettings, useAppThemeStore, useSettingsStore } from "@/features/settings";
 import { appZoomDefault, setAppZoom, useAppZoomValue } from "@/shared/hooks/use_app_zoom";
 import { Button, IconButton, SidebarToggle, Tooltip } from "@misty/ui";
-import { useBottomBarOpen as useOpen } from "./bottom_bar_open_context";
 import { useSearchDialog } from "./search/search_store";
-import { openNewTab } from "./space_navigation";
 
 export function ZoomLevel() {
   const zoom = useAppZoomValue();
@@ -29,32 +26,10 @@ export function ShortcutsButton() {
   );
 }
 
-export function NewTabButton() {
-  const open = useOpen();
-  return (
-    <IconButton label="New tab" onClick={() => openNewTab(open)}>
-      <Plus />
-    </IconButton>
-  );
-}
-
 export function SearchButton() {
   return (
     <IconButton label="Search" onClick={() => useSearchDialog.getState().setOpen(true)}>
       <Search />
-    </IconButton>
-  );
-}
-
-export function MistyPanelButton() {
-  const open = useMistyPanelStore((state) => state.chatOpen);
-  return (
-    <IconButton
-      label={open ? "Hide the Misty panel" : "Show the Misty panel"}
-      aria-pressed={open}
-      onClick={() => useMistyPanelStore.getState().toggle()}
-    >
-      <PanelRight />
     </IconButton>
   );
 }

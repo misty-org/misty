@@ -1,6 +1,18 @@
 pub mod api;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "bot_worker persists authoritative durable schedules, delegations, and approvals on the Bot home host"
+)]
+mod bot_worker;
 mod clients;
 mod engines;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "environment.toml lives in ~/.misty/environment.toml on the host"
+)]
+pub mod environment;
 mod git;
 #[cfg(unix)]
 #[allow(
@@ -26,6 +38,12 @@ mod outbox;
 mod peer;
 mod plugins;
 mod processes;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "provider_probe inspects local CLI installation and read-only auth state on the host"
+)]
+pub mod provider_probe;
 mod realtime;
 #[allow(
     clippy::disallowed_methods,
@@ -54,8 +72,6 @@ mod thread_folder;
 )]
 mod space_runner;
 mod terminals;
-#[cfg(all(test, unix))]
-mod worker_fixture;
 
 #[cfg(test)]
 #[allow(
@@ -204,6 +220,7 @@ pub fn run(args: &[OsString]) -> i32 {
 
 #[cfg(unix)]
 fn import(socket: &std::path::Path, token: &str) -> i32 {
+    crate::herdr::platform::raise_server_nofile_limit();
     let (imported, _stream) = match handoff_flow::receive(socket, token) {
         Ok(received) => received,
         Err(error) => {
@@ -261,6 +278,7 @@ fn serve(paths: SessionPaths) -> i32 {
 }
 
 fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
+    crate::herdr::platform::raise_server_nofile_limit();
     let launcher_warning = crate::herdr::platform::leave_launcher_job();
     #[cfg(target_os = "macos")]
     let _ = crate::herdr::platform::prepare_server_process(carried.is_some());

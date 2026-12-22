@@ -1,4 +1,12 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import type { WorkingTreeFilesProps } from "@misty/ui";
 import {
@@ -13,43 +21,34 @@ import { filterSourceControlPathEntries, getSourceControlFileFilterState } from 
 type Area = WorkingTreeFilesProps["area"];
 type Selection = { area: Area; path: string };
 type Snapshot = {
-  status: GitRepoStatus;
-  diff: GitPatchDiff;
-  staged: GitPatchDiff["files"];
-  unstaged: GitPatchDiff["files"];
+  status?: GitRepoStatus;
+  diff?: GitPatchDiff;
+  staged?: GitPatchDiff["files"];
+  unstaged?: GitPatchDiff["files"];
 };
 
-// A single file can contain two different patches. HEAD vs working tree
-// can even be empty after a staged edit was undone only on disk.
-async function readSnapshot(
-  checkout: string,
-  scope: WorkingDiffScope,
-  base: string,
-  current: () => boolean,
-): Promise<Snapshot | undefined> {
-  const read = (side: WorkingDiffScope) =>
-    repositoryForgeAPI.workingDiff(checkout, side, base || undefined);
-  const [status, diff] = await Promise.all([repositoryForgeAPI.status(checkout), read(scope)]);
-  if (!current()) return;
-  const stagedPaths = new Set(status.staged.map(({ path }) => path));
-  const mixed =
-    scope === "all" &&
-    stagedPaths.size > 0 &&
-    (status.unstaged.some(({ path }) => stagedPaths.has(path)) ||
-      status.untracked.some((path) => stagedPaths.has(path)));
-  if (!mixed) return { status, diff, staged: diff.files, unstaged: diff.files };
-  const [index, worktree] = await Promise.all([read("staged"), read("unstaged")]);
-  return { status, diff, staged: index.files, unstaged: worktree.files };
+const MAX_CACHED_SNAPSHOTS = 12;
+const snapshotCache = new Map<string, Snapshot>();
+
+function cacheSnapshot(key: string, next: Snapshot) {
+  snapshotCache.delete(key);
+  snapshotCache.set(key, next);
+  if (snapshotCache.size > MAX_CACHED_SNAPSHOTS) {
+    const oldest = snapshotCache.keys().next();
+    if (!oldest.done) snapshotCache.delete(oldest.value);
+  }
 }
 
 function stillListed(snapshot: Snapshot, selection: Selection) {
   const { area, path } = selection;
-  if (area === "untracked") return snapshot.status.untracked.includes(path);
+  if (area === "untracked") return snapshot.status?.untracked.includes(path) ?? false;
   if (area === "conflicts" || area === "unstaged")
-    return snapshot.status.unstaged.some(
-      (entry) => entry.path === path && (entry.status === "U") === (area === "conflicts"),
+    return (
+      snapshot.status?.unstaged.some(
+        (entry) => entry.path === path && (entry.status === "U") === (area === "conflicts"),
+      ) ?? false
     );
-  const entries = area === "base" ? snapshot.diff.files : snapshot.status[area];
+  const entries = area === "base" ? (snapshot.diff?.files ?? []) : (snapshot.status?.[area] ?? []);
   return entries.some((entry) => entry.path === path);
 }
 
@@ -59,7 +58,9 @@ export function useWorkingTree(
   base: string,
   query: string,
 ) {
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const cacheKey = `${checkout}\0${scope}\0${base}`;
+  const deferredQuery = useDeferredValue(query);
+  const [snapshot, setSnapshot] = useState<Snapshot | undefined>(() => snapshotCache.get(cacheKey));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, select] = useState<Selection | null>(null);
@@ -70,35 +71,96 @@ export function useWorkingTree(
     const current = () => request.current === id;
     setLoading(true);
     setError(null);
+    const read = (side: WorkingDiffScope) =>
+      repositoryForgeAPI.workingDiff(checkout, side, base || undefined);
+
+    // Fetch fast git status immediately so the file list appears without waiting for full diffs.
+    const statusPromise = repositoryForgeAPI.status(checkout).then((status) => {
+      if (!current()) return undefined;
+      startTransition(() => {
+        setSnapshot((prev) => {
+          const next: Snapshot = { ...prev, status };
+          cacheSnapshot(cacheKey, next);
+          select((sel) => (sel && stillListed(next, sel) ? sel : null));
+          return next;
+        });
+      });
+      return status;
+    });
+
+    // Yield one tick before invoking the heavier workingDiff IPC so tab switches paint first.
+    const diffPromise = new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => {
+      if (!current()) return undefined;
+      return read(scope).then((diff) => {
+        if (!current()) return undefined;
+        startTransition(() => {
+          setSnapshot((prev) => {
+            const next: Snapshot = {
+              ...prev,
+              diff,
+              staged: prev?.staged ?? diff.files,
+              unstaged: prev?.unstaged ?? diff.files,
+            };
+            cacheSnapshot(cacheKey, next);
+            return next;
+          });
+        });
+        return diff;
+      });
+    });
+
     try {
-      const next = await readSnapshot(checkout, scope, base, current);
-      if (!current() || !next) return;
-      setSnapshot(next);
-      select((prev) => (prev && stillListed(next, prev) ? prev : null));
+      const [status, diff] = await Promise.all([statusPromise, diffPromise]);
+      if (!current() || !status || !diff) return;
+      const stagedPaths = new Set(status.staged.map(({ path }) => path));
+      const mixed =
+        scope === "all" &&
+        stagedPaths.size > 0 &&
+        (status.unstaged.some(({ path }) => stagedPaths.has(path)) ||
+          status.untracked.some((path) => stagedPaths.has(path)));
+      if (!mixed) {
+        startTransition(() => {
+          const next: Snapshot = { status, diff, staged: diff.files, unstaged: diff.files };
+          cacheSnapshot(cacheKey, next);
+          setSnapshot(next);
+          select((prev) => (prev && stillListed(next, prev) ? prev : null));
+        });
+        return;
+      }
+      const [index, worktree] = await Promise.all([read("staged"), read("unstaged")]);
+      if (!current()) return;
+      startTransition(() => {
+        const next: Snapshot = { status, diff, staged: index.files, unstaged: worktree.files };
+        cacheSnapshot(cacheKey, next);
+        setSnapshot(next);
+        select((prev) => (prev && stillListed(next, prev) ? prev : null));
+      });
     } catch (cause) {
       if (!current()) return;
+      snapshotCache.delete(cacheKey);
       setSnapshot(undefined);
       setError(formatForgeError(cause, "Couldn't load repository changes."));
     } finally {
       if (current()) setLoading(false);
     }
-  }, [checkout, scope, base]);
+  }, [checkout, scope, base, cacheKey]);
 
-  useLayoutEffect(() => {
-    setSnapshot(undefined);
-    select(null);
+  useEffect(() => {
+    const cached = snapshotCache.get(cacheKey);
+    setSnapshot(cached);
+    select((prev) => (prev && cached && stillListed(cached, prev) ? prev : null));
     void load();
     return () => {
       request.current = null;
     };
-  }, [load]);
+  }, [load, cacheKey]);
 
   useCheckoutUpdates(checkout, load);
   // A keystroke in the commit box must not rebuild every file and its stats.
   return useMemo(() => {
     const status = snapshot?.status;
     const diff = snapshot?.diff;
-    const filter = getSourceControlFileFilterState(query);
+    const filter = getSourceControlFileFilterState(deferredQuery);
     const filtered = filter.tooLarge || !!filter.normalizedFilter;
     const matching = <T extends { path: string }>(entries: T[]) =>
       filterSourceControlPathEntries(entries, filter);
@@ -170,5 +232,5 @@ export function useWorkingTree(
       skipped,
       untracked,
     };
-  }, [snapshot, query, selected, scope, error, loading, load]);
+  }, [snapshot, deferredQuery, selected, scope, error, loading, load]);
 }

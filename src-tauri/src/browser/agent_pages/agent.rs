@@ -40,7 +40,7 @@ pub(crate) async fn execute_agent_request(
             .and_then(Value::as_str)
             .unwrap_or(""),
     )?;
-    let (id, agent_id) = resolve_agent_webview(&app, &state, &request)?;
+    let (id, agent_id) = resolve_agent_page(&app, &state, &request)?;
     if matches!(
         request.operation.as_str(),
         "browser.click"
@@ -51,11 +51,7 @@ pub(crate) async fn execute_agent_request(
             | "browser.fill_form"
             | "browser.skill"
     ) {
-        let url = app
-            .get_webview(&webview_label(&id)?)
-            .ok_or("Browser tab is not running.")?
-            .url()
-            .map_err(|error| error.to_string())?;
+        let url = AgentPage::open(&app, &id)?.url()?;
         if let Some(reason) = crate::browser::agent_pages::page_agent::site_blocked(
             &url,
             &request.policy.site_blocks.clone().unwrap_or_default(),
@@ -111,6 +107,7 @@ pub(crate) async fn execute_agent_request(
                 crate::agents::run_control::tool_gate::program_opens(&app, &store, active, url)
                     .await?;
             }
+            crate::browser::signins::prepare_page(&app, &id, &target).await;
             let snapshot = request.input["includeSnapshot"] != false;
             crate::browser::agent_pages::page_agent::navigate(
                 &app,

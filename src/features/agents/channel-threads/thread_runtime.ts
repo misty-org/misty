@@ -125,6 +125,7 @@ export function handleThreadEvent(event: SpaceEventLike) {
         lease_user_id: holder || null,
         run_message_id: (holder && text(payload.run_message_id)) || null,
         run_sender_user_id: (holder && text(payload.run_sender_user_id)) || null,
+        active_turn_id: null,
       });
       if (!holder && place && loaded) {
         settleWatchedTurns(place);
@@ -154,6 +155,17 @@ function settleWatchedTurns(place: ThreadPlace) {
         .catch(() => undefined)
         .finally(settle);
     else settle();
+  }
+  const pending = openings.get(place.threadId);
+  if (pending) {
+    void pending.finally(() => {
+      if (threadRowOf(place.threadId)?.lease_user_id) return;
+      const current = useThreadStore.getState().threads[place.threadId];
+      if (!current) return;
+      for (const live of Object.values(current.live)) {
+        if (!live.mine) dropLive(place.threadId, live.nonce);
+      }
+    });
   }
 }
 
@@ -202,6 +214,11 @@ export function installThreadRuntime() {
   if (typeof window !== "undefined") {
     window.addEventListener("misty:engine-channels-changed", () => {
       void publishDeviceReadiness(true);
+    });
+    window.addEventListener("misty:spaces-resync", () => {
+      for (const channel of Object.values(useThreadStore.getState().channels)) {
+        if (channel.loaded) void loadChannel(channel.place);
+      }
     });
   }
   watchHostRealtime({

@@ -4,7 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import { herdrKeyboard } from "./herdr_keyboard";
 
 const corpus = new Map(
-  readFileSync("packages/terminal-tui/tests/fixtures/keyboard_protocol_corpus.tsv", "utf8")
+  readFileSync("src/features/agents/context-panel/terminal/keyboard_protocol_corpus.tsv", "utf8")
     .split(/\r?\n/)
     .filter((row) => !!row && !row.startsWith("#"))
     .map((line) => {

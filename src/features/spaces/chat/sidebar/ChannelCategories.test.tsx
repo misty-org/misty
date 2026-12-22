@@ -30,7 +30,6 @@ import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { ChannelCategoryList, ChannelHeadingTools, ChannelList } from "./ChannelCategories";
 import { channelLayout } from "./channel_layout";
 import { useCollapsedCategories } from "./collapsed_categories";
-import { NewChannelButton } from "./NewChannelButton";
 import { useSpaceConversations } from "./use_space_conversations";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
@@ -313,37 +312,5 @@ describe("channel categories in the sidebar", () => {
     api.conversations.mockResolvedValue({ conversations: [channel("general")], categories: [] });
     await show();
     expect(screen.queryByRole("region")).toBeNull();
-  });
-});
-
-describe("the new channel button", () => {
-  it("creates a channel for someone who may manage channels", async () => {
-    api.createConversation.mockResolvedValue(channel("fresh"));
-    const onCreated = vi.fn();
-    render(<NewChannelButton spaceId={spaceId} onCreated={onCreated} />);
-    fireEvent.click(screen.getByRole("button", { name: "Create channel" }));
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "fresh" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith(channel("fresh")));
-    expect(api.createConversation).toHaveBeenCalledWith(spaceId, "fresh", {
-      kind: "text",
-      categoryId: null,
-    });
-  });
-
-  it("isn't there for a member, nor in reference mode", () => {
-    setSpace({ role: "member", permissions: ["channels.manage"] }, true);
-    render(<NewChannelButton spaceId={spaceId} onCreated={() => undefined} />);
-    expect(screen.queryByRole("button", { name: "Create channel" })).toBeNull();
-    cleanup();
-    setSpace({ role: "member", permissions: [] });
-    render(<NewChannelButton spaceId={spaceId} onCreated={() => undefined} />);
-    expect(screen.queryByRole("button", { name: "Create channel" })).toBeNull();
-  });
-
-  it("is there for a member given channel management", () => {
-    setSpace({ role: "member", permissions: ["channels.manage"] });
-    render(<NewChannelButton spaceId={spaceId} onCreated={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Create channel" })).toBeTruthy();
   });
 });

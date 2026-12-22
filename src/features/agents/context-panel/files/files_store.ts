@@ -1,5 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import { create } from "zustand";
+import { createContext, useContext } from "react";
+import { create, useStore } from "zustand";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import { filesAPI, type FileContent } from "./files_api";
 
@@ -34,7 +35,8 @@ const emptyFile = (path: string): OpenFileState => ({
   loadNonce: 0,
 });
 
-export const useFilesStore = create<FilesStore>((set, get) => ({
+export const createFilesStore = () =>
+  create<FilesStore>((set, get) => ({
   openFiles: [],
   fileStates: {},
   activeFilePath: null,
@@ -167,4 +169,24 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
       else delete dirtyPaths[path];
       return { dirtyPaths };
     }),
-}));
+  }));
+
+const defaultFilesStore = createFilesStore();
+export const FilesStoreContext = createContext(defaultFilesStore);
+
+export const useFilesStore = Object.assign(
+  function useFilesStore<T>(select: (state: FilesStore) => T): T {
+    return useStore(useContext(FilesStoreContext), select);
+  },
+  {
+    getState: defaultFilesStore.getState,
+    setState: defaultFilesStore.setState,
+    subscribe: defaultFilesStore.subscribe,
+  },
+);
+
+export const useScopedFilesStore = useFilesStore;
+
+export function useFilesStoreApi() {
+  return useContext(FilesStoreContext);
+}

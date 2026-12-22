@@ -23,9 +23,10 @@ import {
 } from "@/features/spaces";
 import { FileNameIcon } from "@/features/files";
 import { itemToneClass } from "@misty/ui";
-import { excerpt, fieldScore, matchScore, rank } from "@/features/search";
+import { excerpt, fieldScore, matchScore } from "@/features/search";
 import { useSearchUses } from "./search_store";
 import { icon } from "./SearchIcons";
+import { rankHits } from "@/features/search/search_groups";
 import { useRemoteHits } from "./UseRemoteHits";
 import type { SearchQuery } from "./search_query";
 import type { SearchPlace } from "./search_places";
@@ -36,29 +37,12 @@ const pages: { label: string; icon: LucideIcon; route(base: string): string; spa
   { label: "Space chat", icon: MessagesSquare, route: (base) => `${base}/chat`, space: true },
 ];
 
-const weights: Record<string, number> = {
-  Actions: 3,
-  Open: 1.5,
-  "Go to": 1.3,
-  Chats: 1.2,
-  Agents: 1.1,
-  Space: 1,
-  Files: 0.9,
-  Artifacts: 0.95,
-  Settings: 0.9,
-  Commands: 0.9,
-  Notebooks: 1,
-  Messages: 0.8,
-  Apps: 0.7,
-};
-
 interface SearchContext {
   enabled?: boolean;
   query: SearchQuery;
   kind: SearchKind;
   here?: SearchKind;
   openRoute(route: string): void;
-  openTab(route: string): void;
   openIn(route: string, place: OpenIn): void;
   places: SearchPlace[];
   quickHits?: readonly SearchHit[];
@@ -399,36 +383,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
       ...local,
       ...(remote.key === remoteKey ? remote.hits : []),
     ];
-    const best = new Map<string, SearchHit>();
-    for (const hit of found) {
-      const known = best.get(hit.id);
-      if (
-        !known ||
-        hit.match > known.match ||
-        (hit.excerpt && !known.excerpt && hit.match === known.match)
-      )
-        best.set(hit.id, hit);
-    }
-    const fits = (hit: SearchHit) =>
-      kind === "all" || hit.kind === kind || hit.also?.includes(kind);
-    const shown = [...best.values()].filter(fits);
-    const score = (hit: SearchHit) => {
-      const use = uses[hit.id];
-      if (!words)
-        return Math.max(Date.parse(hit.updatedAt ?? "") || 0, use?.last ?? 0) + (use?.count ?? 0);
-      return rank({
-        match: hit.match,
-        weight: (weights[hit.group] ?? 1) * (context.here && hit.kind === context.here ? 1.3 : 1),
-        updatedAt: hit.updatedAt,
-        use,
-        query: words,
-        now,
-      });
-    };
-    const ranked = shown
-      .map((hit) => ({ hit, score: score(hit) }))
-      .sort((a, b) => b.score - a.score)
-      .map(({ hit }) => hit);
+    const { ranked, fits } = rankHits(found, kind, words, uses, context.here, now);
     const doing = actions.filter((hit) => fits(hit) || hit.match >= 10);
     return [
       ...doing.filter((hit) => hit.match >= 10),

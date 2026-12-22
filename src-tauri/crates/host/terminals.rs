@@ -34,33 +34,8 @@ pub(crate) const MOST_OPEN: usize = 32;
 // snapshots, shell APIs and desktop TUI attachment by the same prefix checks.
 pub(crate) const PAIRED_PREFIX: &str = "tui-paired-";
 
-pub(crate) fn paired_tui(id: &str) -> bool {
-    let Some((owner, client)) = id
-        .strip_prefix(PAIRED_PREFIX)
-        .and_then(|s| s.split_once("-herdr-"))
-    else {
-        return false;
-    };
-    [owner, client].iter().all(|s| {
-        s.len() == 32 && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
-    })
-}
-
-pub(crate) fn bundled_tui_available() -> bool {
-    tui::program().is_ok()
-}
-
-#[cfg(all(test, unix))]
-pub(crate) fn isolated_tui(
-    owner: &protocol::TuiOwner,
-    folder: &Path,
-) -> (PathBuf, Vec<(String, String)>) {
-    let home = PathBuf::from(std::env::var_os("MISTY_TEST_PAIRED_HOME").unwrap());
-    assert_eq!(std::env::current_dir().unwrap(), home);
-    let mut env = terminal_env(&[], &home);
-    let program = tui::prepare(owner, folder, &mut env, &mut Vec::new()).unwrap();
-    assert_eq!(program, home.join("misty-tui"));
-    (program, env)
+pub(crate) fn paired_tui(_id: &str) -> bool {
+    false
 }
 
 const RING_BYTES: usize = 1024 * 1024;
@@ -834,6 +809,10 @@ impl Terminal {
             state: screen.effective_state(),
             custom_label: screen.custom_label(),
             cwd: screen.cwd.clone(),
+            session_id: self
+                .id
+                .strip_prefix("mode-terminal-agent-")
+                .map(|rest| format!("sess_pty_{rest}")),
         }
     }
 
@@ -1225,9 +1204,8 @@ impl Terminals {
         pixels: Option<protocol::TerminalPixels>,
     ) -> Result<TerminalInfo, HostError> {
         let scratch = request.folder.as_os_str().is_empty();
-        if !(protocol::valid_tui_id(&request.id)
-            || (scratch && protocol::valid_scratch_shell_id(&request.id)))
-            || (scratch && !request.engine_folders.is_empty())
+        if !(scratch && protocol::valid_scratch_shell_id(&request.id))
+            || !request.engine_folders.is_empty()
             || request.window.is_empty()
             || owner.account.is_empty()
             || owner.profile.is_empty()
@@ -1340,19 +1318,22 @@ impl Terminals {
             env.retain(|(key, _)| key != "TMPDIR");
             env.push(("TMPDIR".into(), folder.to_string_lossy().into_owned()));
         }
-        let program = tui
-            .as_ref()
-            .filter(|_| protocol::valid_tui_id(&request.id) || paired_tui(&request.id))
-            .map(|owner| tui::prepare(owner, &folder, &mut env, &mut writable))
-            .transpose()?;
-        #[cfg(unix)]
-        if program.is_some() && scope != LaunchScope::Paired {
-            tui::desktop_keyboard(&request.id, &request.env, &mut env);
-        }
+        let program: Option<PathBuf> = None;
+        // A workspace's chat reads Claude Code's own saved session, found by this name.
+        let session = request
+            .id
+            .strip_prefix(protocol::AGENT_TERMINAL_PREFIX)
+            .unwrap_or_default()
+            .to_owned();
+        let named = ["--session-id", session.as_str()];
         let mut args = &[][..];
         let program = program.or_else(|| {
             agent_program.map(|(path, engine)| {
-                args = workspace_agent::flags(engine);
+                args = if engine == protocol::TerminalAgent::Claude {
+                    &named
+                } else {
+                    workspace_agent::flags(engine)
+                };
                 // Orca's in-process strategy runs one local Claude PTY. This
                 // process alone gets the feature switch and Claude state.
                 if engine == protocol::TerminalAgent::ClaudeAgentTeams && scope == LaunchScope::Desktop {

@@ -74,18 +74,15 @@ export function SpaceRailNav(props: {
   start?: ReactNode;
   picker?: {
     query: string;
+    selectedId?: string | null;
+    keepWindowSpace?: boolean;
     modeForSpace?: (spaceId: string) => string;
     onPick(space?: Space): void;
   };
   side: "left" | "right";
   onOpen?: (view: WorkspaceView) => void;
 }) {
-  const allSpaces = useSpacesStore((state) => state.spaces);
-  const hasHome = Boolean(props.start || props.picker);
-  const spaces = useMemo(
-    () => (hasHome ? allSpaces.filter((space) => !space.is_personal) : allSpaces),
-    [allSpaces, hasHome],
-  );
+  const spaces = useSpacesStore((state) => state.spaces);
   const invitations = useSpacesStore((state) => state.invitations.length);
   const openSpace = useShellActiveSpace();
   const focusedRoute = useShellFocusedRoute();
@@ -104,7 +101,7 @@ export function SpaceRailNav(props: {
   const tooltipSide = props.side === "right" ? "left" : "right";
 
   const selectSpace = (space: Space) => {
-    if (space.id !== openSpace?.id) shellSwitchSpace(space.id);
+    if (!props.picker?.keepWindowSpace && space.id !== openSpace?.id) shellSwitchSpace(space.id);
     props.picker?.onPick(space);
     if (!props.picker && isNewTab) shellOpenRoute(spaceChatPath(space.id));
   };
@@ -182,6 +179,9 @@ export function SpaceRailNav(props: {
     const sKey = spaceEntryKey(space.id);
     const hint = dropHint?.targetKey === sKey ? dropHint.position : null;
 
+    const activeSpaceId =
+      props.picker?.selectedId !== undefined ? props.picker.selectedId : openSpace?.id;
+
     return (
       <SpaceEntry
         key={space.id}
@@ -215,7 +215,7 @@ export function SpaceRailNav(props: {
         }
         label={space.name}
         compact={Boolean(group)}
-        selected={space.id === openSpace?.id}
+        selected={space.id === activeSpaceId}
         count={mark?.count}
         state={mark?.state}
         tooltipSide={tooltipSide}

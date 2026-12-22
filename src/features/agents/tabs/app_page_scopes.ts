@@ -7,8 +7,6 @@ export interface AppPage {
 
 const pages = new Map<string, AppPage>();
 
-export const appPageScope = (mount: string) => `app-scope-${mount}`;
-
 export function registerAppPage(page: AppPage) {
   pages.set(page.scopeId, page);
   return () => {

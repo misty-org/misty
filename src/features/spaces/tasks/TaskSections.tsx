@@ -165,12 +165,6 @@ const relationGroups: { kind: TaskRelationKind; title: string; icon: typeof Ban 
   { kind: "related", title: "Related", icon: Link2 },
 ];
 
-export const relationNames: Record<TaskRelationKind, string> = {
-  blocked_by: "Blocked by",
-  blocks: "Blocks",
-  related: "Related",
-};
-
 export function RelationPicker({
   task,
   candidates,

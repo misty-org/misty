@@ -85,7 +85,7 @@ export function routeForMistyDeepLink(
   }
   const [first, ...rest] = parts;
   if (!first || ignoredMistyHosts.has(first)) return null;
-  if (first === "open" && rest[0] === "home" && rest[1] === "library") {
+  if (first === "open" && rest[0] === "library") {
     const route = libraryShareRoute(rawUrl);
     return route && isRouteAllowed(route) ? route : null;
   }
@@ -185,6 +185,9 @@ function normalizeDeepLinkRoute(
   search: string,
   isRouteAllowed: (route: string) => boolean,
 ): string | null {
+  if (search && new URLSearchParams(search).has("share")) {
+    return null;
+  }
   const route = `/${parts.join("/")}`;
   if (!isRouteAllowed(route)) {
     return null;

@@ -363,7 +363,7 @@ export function getThreadFamily(scope: string, threadId: string): ThreadFamilyVi
   };
 }
 
-export function createResumableCursor(scope: string, streamKey: string) {
+function createResumableCursor(scope: string, streamKey: string) {
   return {
     read: () => cursorStorage.get(scope)?.[streamKey] ?? 0,
     advance: (seq: number) => {
@@ -385,7 +385,7 @@ export function createResumableCursor(scope: string, streamKey: string) {
   };
 }
 
-export function subscribeOrderedStream<T extends { seq: number }>(input: {
+function subscribeOrderedStream<T extends { seq: number }>(input: {
   scope: string;
   streamKey: string;
   subscribe: (sinceSeq: number, deliver: (event: T) => void) => () => void;
@@ -405,7 +405,6 @@ export function subscribeOrderedStream<T extends { seq: number }>(input: {
   });
 }
 
-export const subscribeShell = subscribeOrderedStream;
 export const subscribeThread = subscribeOrderedStream;
 
 export async function forceStopThread(input: {

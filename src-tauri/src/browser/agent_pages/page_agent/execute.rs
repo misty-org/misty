@@ -6,7 +6,7 @@ pub(in crate::browser) async fn execute(
     id: &str,
     request: &BrowserAgentExecuteRequest,
 ) -> Result<Value, String> {
-    let view = webview(app, id)?;
+    let view = AgentPage::open(app, id)?;
     let host = TabHost {
         app,
         state,
@@ -33,10 +33,11 @@ pub(in crate::browser) async fn execute(
         "browser.storage" => return misty_page_runtime::storage(&host, &request.input).await,
         "browser.emulate" => return misty_page_runtime::emulate(&host, &request.input).await,
         "browser.pdf" => return save_pdf(&host, request).await,
+        "browser.signins" => return crate::browser::signins::tool(app, &view, request).await,
         "browser.page_tools" => return misty_page_runtime::page_tools(&host, &request.input).await,
         _ => {}
     }
-    let observed_url = view.url().map_err(|error| error.to_string())?;
+    let observed_url = view.url()?;
     let target = {
         let sessions = state
             .sessions
@@ -189,7 +190,6 @@ pub(in crate::browser) async fn execute(
             if result["ok"] != true {
                 return Err(page_error(&result, "The page could not be read."));
             }
-            #[cfg(any(target_os = "macos", windows))]
             {
                 let reads = frames::markdown(&view).await;
                 if let (false, Some(markdown)) = (reads.is_empty(), result["markdown"].as_str()) {
@@ -225,7 +225,7 @@ pub(in crate::browser) async fn execute(
         }
         _ => return Err("Unsupported browser agent operation.".into()),
     };
-    if !acts(&request.operation) && view.url().map_err(|error| error.to_string())? != observed_url {
+    if !acts(&request.operation) && view.url()? != observed_url {
         return Err(
             "browser_document_changed: the page navigated while it was read; read it again".into(),
         );
@@ -303,10 +303,10 @@ async fn save_pdf(
     }
 }
 
-fn dismiss_later(view: tauri::Webview) {
+fn dismiss_later(view: AgentPage) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(180)).await;
-        if crate::browser::pages::native_page::answer_dialog(&view, false, None)
+        if view.answer_dialog(false, None)
             .await
             .is_some()
         {

@@ -71,6 +71,16 @@ describe("a turn read from its items", () => {
     const live = turnView(fold([upsert(retry)]))!;
     expect(live.retry).toEqual({ attempt: 2, max: 5, message: "Overloaded" });
     expect(turnPhrase({ progress: [], engine: live, writing: false }).phrase).toBe(
+      "Retrying, attempt 2 of 5 — Overloaded",
+    );
+    const noReason: Item = {
+      ...base("e2", 0),
+      type: "error",
+      failure: { class: "provider_error", message: "  " },
+      retry: { attempt: 2, maxAttempts: 5 },
+    };
+    const liveNoReason = turnView(fold([upsert(noReason)]))!;
+    expect(turnPhrase({ progress: [], engine: liveNoReason, writing: false }).phrase).toBe(
       "Retrying, attempt 2 of 5",
     );
     const ended = turnView({ ...fold([upsert(retry)]), ended: true })!;

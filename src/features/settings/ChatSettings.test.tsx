@@ -64,6 +64,8 @@ function Consumer() {
 
 it("keeps the existing defaults and indexes all chat controls for device settings search", () => {
   expect(chatOptions()).toEqual({
+    workLayout: "chat",
+    compactionModel: "active_session",
     sendShortcut: "enter",
     followUpBehavior: "steer",
     showSkillsInSlashMenu: false,
@@ -124,6 +126,7 @@ it("stages, previews, discards, saves, reloads and resets device-local reading p
 });
 it("saves all interaction preferences without mixing a second profile's settings", async () => {
   for (const [key, value] of Object.entries({
+    work_layout: "chat",
     send_shortcut: "mod-enter-multiline",
     follow_up_behavior: "queue",
     side_thread_open_target: "main",
@@ -135,6 +138,7 @@ it("saves all interaction preferences without mixing a second profile's settings
     await store.getState().edit("app.chat." + key, value);
   const values = chatOptions();
   expect(values).toMatchObject({
+    workLayout: "chat",
     sendShortcut: "mod-enter-multiline",
     followUpBehavior: "queue",
     showSkillsInSlashMenu: true,

@@ -5,7 +5,7 @@ import { glyphSize, hasMark, LogoInitial, Mark, PaneLoading, Surface, Text } fro
 import { useEngineReadiness } from "./engine_readiness";
 import { EngineNextStep } from "./EngineNextStep";
 
-export { engineSetupState, type EngineSetupState } from "./engine_readiness";
+export { type EngineSetupState } from "./engine_readiness";
 import type { EngineSetupState } from "./engine_readiness";
 
 export function EngineSetupRow({

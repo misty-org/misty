@@ -51,7 +51,6 @@ function transferFocus(frame: HTMLElement, opening: boolean) {
 export function usePanelShortcuts(
   ref: RefObject<HTMLElement | null>,
   active: boolean,
-  browserSplit?: () => void,
 ) {
   function focused() {
     const frame = ref.current;
@@ -104,15 +103,6 @@ export function usePanelShortcuts(
       return true;
     }),
     available,
-  );
-  useShortcutHandler(
-    "tab.newBrowserSplitRight",
-    handle(() => {
-      if (!browserSplit) return false;
-      browserSplit();
-      return true;
-    }),
-    () => Boolean(browserSplit) && available(),
   );
   const menu = (open: boolean) =>
     handle((frame) => {

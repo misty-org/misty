@@ -9,11 +9,11 @@ const model = vi.hoisted(() => ({
     conversationId: "launch",
     threadId: "",
     channelName: "#launch",
-    agent: { agent_name: "Scout" },
+    agent: { agent_id: "scout-1", agent_name: "Scout", kind: "agent" as "agent" | "bot" },
     text: "@Scout summarize the change",
     prompt: "Summarize the change",
     result: "A reviewable draft",
-    status: "review",
+    status: "review" as "draft" | "running" | "review",
   },
   channel: { id: "launch", space_id: "design", kind: "text", readable: true, archived_at: "" },
   owner: true,
@@ -22,6 +22,7 @@ const model = vi.hoisted(() => ({
   draft: vi.fn(),
   navigate: vi.fn(),
   run: vi.fn(),
+  openBot: vi.fn(),
 }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: model.navigate }));
 vi.mock("./composer/use_space_chat_draft", () => ({ useSpaceChatDraft: model.draft }));
@@ -37,12 +38,15 @@ vi.mock("./mention_runs", () => ({
     select({ entries: { private: model.request } }),
   currentOwner: () => model.owner,
   runPrivateRequest: model.run,
+  openBotHandoff: model.openBot,
 }));
 
 beforeEach(() => {
   model.writable = true;
   model.owner = true;
   model.request.threadId = "";
+  model.request.status = "review";
+  model.request.agent = { agent_id: "scout-1", agent_name: "Scout", kind: "agent" };
   Object.assign(model.channel, {
     readable: true,
     kind: "text",
@@ -70,8 +74,7 @@ it.each(["", "thread-1"])(
     fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
     expect(model.setText).toHaveBeenCalledWith("A reviewable draft");
     expect(model.navigate).toHaveBeenCalledWith(
-      "/spaces/design/social/misty?team=1&conversation=launch" +
-        (threadId ? "&thread=thread-1" : ""),
+      "/spaces/design/social/misty?conversation=launch" + (threadId ? "&thread=thread-1" : ""),
     );
     expect(model.run).not.toHaveBeenCalled();
   },
@@ -107,4 +110,21 @@ it("checks ownership again at click time", () => {
   fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
   expect(model.setText).not.toHaveBeenCalled();
   expect(model.navigate).not.toHaveBeenCalled();
+});
+
+it("shows review preview with source, stable destination ID, and routes Bot mentions only on confirmation", () => {
+  model.request.status = "draft";
+  model.request.agent = { agent_id: "bot_build_1", agent_name: "BuildBot", kind: "bot" };
+  render(<WorkbenchHandoff id="private" spaceId="design" />);
+  const preview = screen.getByTestId("mention-handoff-preview");
+  expect(preview.textContent).toContain("#launch");
+  expect(preview.textContent).toContain("design");
+  expect(preview.textContent).toContain("BuildBot");
+  expect(preview.textContent).toContain("Bot · bot_build_1");
+  expect(preview.textContent).toContain("Draft");
+  expect(model.openBot).not.toHaveBeenCalled();
+  expect(model.run).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /Run|Ask|Continue/i }));
+  expect(model.openBot).toHaveBeenCalledWith(model.request);
+  expect(model.run).not.toHaveBeenCalled();
 });

@@ -223,11 +223,3 @@ export function usePluginCustomEditor(path: string): PluginCustomEditorEntry | u
   void editors;
   return findPluginCustomEditor(path);
 }
-
-export function usePluginTools(): readonly PluginToolEntry[] {
-  return useSyncExternalStore(
-    subscribe,
-    () => current.tools,
-    () => EMPTY_STATE.tools,
-  );
-}

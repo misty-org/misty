@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 1;
 
 // v2 uses positional bincode frames. Sending an unknown request closes the
 // *shared* connection, including unrelated agent sessions. Negotiate optional
@@ -298,6 +298,10 @@ pub struct RunInfo {
     pub exit: Option<ProcessExit>,
     pub resumed: bool,
     pub started_at_ms: u64,
+    #[serde(default)]
+    pub request_id: Option<String>,
+    #[serde(default)]
+    pub needs_review: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -624,6 +628,28 @@ pub enum ClientMessage {
         pixels: TerminalPixels,
         launch: Option<TuiLaunch>,
     },
+    ProvidersProbe {
+        refresh: bool,
+    },
+    EnvironmentGet,
+    EnvironmentApply {
+        toml: String,
+    },
+    RemoteTurnStart {
+        session: String,
+        run_id: String,
+        provider: String,
+        model: Option<String>,
+        location: Option<String>,
+        instructions: Option<String>,
+        prompt: String,
+        client_message_id: String,
+    },
+    RemoteTurnAnswer {
+        session: String,
+        request_id: String,
+        answer: String,
+    },
 }
 
 impl ClientMessage {
@@ -739,6 +765,11 @@ impl ClientMessage {
             Self::TerminalTuiOpen { .. } => "terminal.tui.open",
             Self::TerminalAgentOpen(_) => "terminal.agent.open",
             Self::TerminalTuiGrid { .. } => "terminal.tui.grid",
+            Self::ProvidersProbe { .. } => "providers.probe",
+            Self::EnvironmentGet => "environment.get",
+            Self::EnvironmentApply { .. } => "environment.apply",
+            Self::RemoteTurnStart { .. } => "remote.turn.start",
+            Self::RemoteTurnAnswer { .. } => "remote.turn.answer",
         }
     }
 
@@ -754,6 +785,9 @@ impl ClientMessage {
                 | Self::EngineCall { .. }
                 | Self::PluginInstall { .. }
                 | Self::PluginInvoke { .. }
+                | Self::ProvidersProbe { .. }
+                | Self::RemoteTurnStart { .. }
+                | Self::RemoteTurnAnswer { .. }
         )
     }
 
@@ -818,6 +852,63 @@ pub enum Reply {
     TerminalText { id: String, text: String },
     Json(String),
     RemoteControl(bool),
+    Providers(Vec<HostProviderStatus>),
+    Environment(HostEnvironmentSummary),
+    EnvironmentApplied(HostEnvironmentApplyResult),
+    RemoteTurnAck {
+        session: String,
+        run_id: String,
+        accepted: bool,
+        message: Option<String>,
+        #[serde(default)]
+        request_id: Option<String>,
+        #[serde(default)]
+        outcome: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthState {
+    SignedIn,
+    SignedOut,
+    Expired,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostProviderStatus {
+    pub id: String,
+    pub installed: bool,
+    pub version: Option<String>,
+    pub auth_state: AuthState,
+    pub checked_at_ms: u64,
+    pub setup_hint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostEnvironmentSummary {
+    pub device_id: String,
+    pub device_name: String,
+    pub kind: String,
+    pub root: Option<String>,
+    pub sandbox_profile: Option<String>,
+    pub approval_policy: String,
+    pub allowed_folders: Vec<String>,
+    pub required_providers: Vec<String>,
+    pub path: String,
+    pub loaded: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostEnvironmentApplyResult {
+    pub accepted: bool,
+    pub summary: HostEnvironmentSummary,
+    pub pending_local_approvals: Vec<String>,
+    pub blocked_reasons: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -889,6 +980,8 @@ pub struct TerminalInfo {
     pub custom_label: Option<String>,
     #[serde(default)]
     pub cwd: Option<PathBuf>,
+    #[serde(default)]
+    pub session_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -25,6 +25,7 @@ use access::{check_tui_input, check_tui_owner, owned, require_tui_project};
 mod access;
 mod adopt;
 pub mod chat;
+pub mod transcript;
 pub mod status;
 pub mod workspace_agent;
 pub mod workspace_storage;

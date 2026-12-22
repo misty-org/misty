@@ -11,33 +11,11 @@ fn running_webview(app: &AppHandle, id: &str) -> Result<Webview, String> {
 
 #[tauri::command]
 pub async fn browser_webview_stop(
-    caller: Webview,
+    _caller: Webview,
     app: AppHandle,
     request: BrowserWebviewIdRequest,
 ) -> Result<(), String> {
-    let webview = running_webview(&app, &request.id)?;
-    if request.id.starts_with("preview-") {
-        let owner = caller.label().to_owned();
-        if !app_windows::is_person_window(&owner) || webview.window().label() != owner {
-            return Err("The local preview is unavailable.".into());
-        }
-        #[cfg(target_os = "macos")]
-        return stop_preview(&webview, owner, request.id).await;
-        #[cfg(not(target_os = "macos"))]
-        return Err("The local preview is unavailable.".into());
-    }
-    #[cfg(target_os = "macos")]
-    webview
-        .with_webview(|platform_webview| unsafe {
-            let view: &objc2::runtime::AnyObject = &*platform_webview.inner().cast();
-            let _: () = objc2::msg_send![view, stopLoading];
-        })
-        .map_err(|error| error.to_string())?;
-    #[cfg(not(target_os = "macos"))]
-    webview
-        .eval("window.stop();")
-        .map_err(|error| error.to_string())?;
-    let _ = webview.eval(browser_status_update_script(&json!({ "loading": false })));
+    crate::browser::cef_bridge::stop(&app, request.id);
     Ok(())
 }
 

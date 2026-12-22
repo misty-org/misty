@@ -21,7 +21,7 @@ function show(kind: Direct["kind"] = "direct", id = "dm", me = "me") {
   const dm = { kind, id, members: [], title: "Design", last_seq: 0, read_seq: 0 };
   return render(
     <TooltipProvider>
-      <DirectConversation dm={dm} me={me} friends={[]} focused close={vi.fn()} />
+      <DirectConversation dm={dm} me={me} people={[]} focused close={vi.fn()} />
     </TooltipProvider>,
   );
 }
@@ -37,7 +37,7 @@ it.each(["direct", "group"] as const)(
   async (kind) => {
     api.messages.mockResolvedValue({ messages: [] });
     const first = show(kind);
-    await screen.findByText("Say hello");
+    await screen.findByText("This is the start of the conversation.");
     fireEvent.change(screen.getByLabelText("Message Design"), {
       target: { value: "Private draft" },
     });
@@ -64,7 +64,7 @@ it("keeps unconfirmed messages and reuses their original nonce after closing a g
     created_at: "2026-12-11T00:00:00Z",
   });
   const first = show("group");
-  await screen.findByText("Say hello");
+  await screen.findByText("This is the start of the conversation.");
   const draft = screen.getByLabelText("Message Design");
   fireEvent.change(draft, { target: { value: "Retry me" } });
   fireEvent.keyDown(draft, { key: "Enter", shiftKey: true });
@@ -74,7 +74,7 @@ it("keeps unconfirmed messages and reuses their original nonce after closing a g
   await screen.findByText("Send unconfirmed. Retry to check delivery.");
   first.unmount();
   show("group");
-  await screen.findByText("Say hello");
+  await screen.findByText("This is the start of the conversation.");
   expect(api.send).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
   await waitFor(() => expect(screen.queryByDisplayValue("Retry me")).toBeNull());
@@ -89,17 +89,17 @@ it.each(["direct", "group"] as const)(
   async (kind) => {
     api.messages.mockResolvedValue({ messages: [] });
     show(kind);
-    await screen.findByText("Say hello");
+    await screen.findByText("This is the start of the conversation.");
     const toggle = screen.getByRole("button", { name: "Search messages" });
     fireEvent.change(screen.getByLabelText("Message Design"), { target: { value: "Draft" } });
     fireEvent.click(toggle);
     const field = screen.getByLabelText("Search in conversation");
     expect(document.activeElement).toBe(field);
-    expect(screen.getByText("Say hello")).toBeTruthy();
+    expect(screen.getByText("This is the start of the conversation.")).toBeTruthy();
     fireEvent.keyDown(field, { key: "Escape" });
     expect(document.activeElement).toBe(toggle);
     expect(screen.getByDisplayValue("Draft")).toBeTruthy();
-    expect(screen.getByText("Say hello")).toBeTruthy();
+    expect(screen.getByText("This is the start of the conversation.")).toBeTruthy();
     expect(api.messages).toHaveBeenCalledOnce();
     expect(api.send).not.toHaveBeenCalled();
   },
@@ -108,14 +108,14 @@ it.each(["direct", "group"] as const)(
 it("clears the query before Escape exits the search", async () => {
   api.messages.mockResolvedValue({ messages: [] });
   show();
-  await screen.findByText("Say hello");
+  await screen.findByText("This is the start of the conversation.");
   fireEvent.click(screen.getByRole("button", { name: "Search messages" }));
   const field = screen.getByLabelText("Search in conversation");
   fireEvent.change(field, { target: { value: "notes" } });
   await screen.findByText("No matching messages");
   fireEvent.keyDown(field, { key: "Escape" });
   expect(screen.getByLabelText("Search in conversation")).toBeTruthy();
-  await screen.findByText("Say hello");
+  await screen.findByText("This is the start of the conversation.");
   fireEvent.keyDown(field, { key: "Escape" });
   expect(screen.queryByLabelText("Search in conversation")).toBeNull();
 });

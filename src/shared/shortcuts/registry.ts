@@ -17,16 +17,6 @@ import { workbenchCommands } from "./workbench_commands";
 import { workspaceCommands } from "./workspace_commands";
 export type * from "./shortcut_types";
 const shellCommands: ShortcutCommandDefinition[] = [
-  command("misty.contextual_companion", "Toggle chat panel", {
-    description: "Open or close the chat panel beside the page.",
-    category: "Misty",
-    aliases: ["assistant", "ask misty"],
-    mac: "Cmd+Shift+K",
-    windows: "Ctrl+Shift+K",
-    allowInEditable: true,
-    nativeMenu: false,
-    allowShadowing: true,
-  }),
   command("app.open_settings", "Open settings", {
     description: "Open Misty settings.",
     category: "Misty",
@@ -58,10 +48,10 @@ const shellCommands: ShortcutCommandDefinition[] = [
     windows: "Ctrl+Shift+J",
     allowInEditable: true,
   }),
-  command("space.open_tasks", "Open Projects", {
-    description: "Open the Space's projects and tasks.",
+  command("space.open_tasks", "Open Tasks", {
+    description: "Open tasks across Personal, Spaces, and agents.",
     category: "Spaces",
-    aliases: ["projects", "issues", "todo", "tracker", "board"],
+    aliases: ["projects", "tasks", "issues", "todo", "tracker", "board"],
     mac: "Cmd+Shift+L",
     windows: "Ctrl+Shift+L",
     allowInEditable: true,
@@ -131,7 +121,7 @@ const shellCommands: ShortcutCommandDefinition[] = [
   }),
 ];
 
-const spaceSections = ["Chat", "Projects"] as const;
+const spaceSections = ["Chat", "Tasks"] as const;
 
 const tabAndToolCommands = [
   ...spaceSections.map((label, index) =>

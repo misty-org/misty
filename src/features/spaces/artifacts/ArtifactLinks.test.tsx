@@ -130,7 +130,7 @@ it("resolves only the current recipient’s active share before preview and drop
   expect(mock.clip).not.toHaveBeenCalled();
   fireEvent.click(button("Copy private link for planning.txt"));
   await waitFor(() =>
-    expect(mock.clip).toHaveBeenCalledExactlyOnceWith("misty://open/home/library?share=" + id),
+    expect(mock.clip).toHaveBeenCalledExactlyOnceWith("misty://open/library?share=" + id),
   );
   rows = [];
   act(() => mock.events.forEach((event) => event({ action: "library.changed" })));

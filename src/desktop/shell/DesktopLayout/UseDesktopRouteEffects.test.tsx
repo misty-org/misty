@@ -54,9 +54,9 @@ describe("desktop routes", () => {
     expect(at()).toBe("/agents?agent=remembered");
   });
 
-  it("sends retired web pages to Home", () => {
+  it("sends retired web pages to Work", () => {
     const { at } = setup("/discover");
-    expect(at()).toBe("/home");
+    expect(at()).toBe("/work");
   });
 
   it("opens a route's surface as the active tab", () => {
@@ -98,12 +98,12 @@ describe("desktop routes", () => {
   it("respects explicit pages, mismatched restores and windows without an active Space", () => {
     configureStartupPreference({ reopenLastSession: false, openPrivateDraft: true });
     useSpaceWindowStore.setState({ identity: { key: "none", spaceId: null } });
-    useWorkspaceStore.getState().addSurface(workspaceSurfaceFromRoute("/home")!);
-    expect(setup("/").at()).toBe("/home");
+    useWorkspaceStore.getState().addSurface(workspaceSurfaceFromRoute("/chats")!);
+    expect(setup("/").at()).toBe("/chats");
     cleanup();
     useSpaceWindowStore.setState({ identity: { key: "s1", spaceId: "s1" } });
     useWorkspaceStore.setState({ side: "s2" });
-    expect(setup("/").at()).toBe("/home");
+    expect(setup("/").at()).toBe("/chats");
     cleanup();
     useWorkspaceStore.setState({ side: "s1" });
     expect(setup("/spaces/s1/files").at()).toBe("/spaces/s1/files");

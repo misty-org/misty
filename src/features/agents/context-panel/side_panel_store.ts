@@ -2,7 +2,17 @@ import { chatOptions } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export const chatPanes = ["changes", "browser", "files", "terminal", "sideChat", "tasks"] as const;
+export const chatPanes = [
+  "changes",
+  "browser",
+  "files",
+  "terminal",
+  "simulator",
+  "sideChat",
+  "tasks",
+  "automations",
+  "plugins",
+] as const;
 export type ChatPane = (typeof chatPanes)[number];
 export type ChatTool = ChatPane | "activity";
 
@@ -16,7 +26,72 @@ export const ACTIVITY_MAX_WIDTH = 560;
 
 const isPane = (value: unknown): value is ChatPane => chatPanes.includes(value as ChatPane);
 
+export interface PaneTab {
+  id: string;
+  pane: ChatPane;
+}
+
+/** Keeps `tabs` in sync even if a caller/test uses `setState({ panes, active })` directly. */
+export function sidePanelTabs(
+  state: Pick<SidePanelState, "tabs" | "panes" | "active" | "activeTabId">,
+): { tabs: PaneTab[]; activeTabId: string | null } {
+  const uniqueFromTabs: ChatPane[] = [];
+  for (const tab of state.tabs) {
+    if (!uniqueFromTabs.includes(tab.pane)) uniqueFromTabs.push(tab.pane);
+  }
+  const samePanes =
+    uniqueFromTabs.length === state.panes.length &&
+    uniqueFromTabs.every((pane, i) => pane === state.panes[i]);
+  if (samePanes) {
+    const activeTab =
+      (state.activeTabId
+        ? state.tabs.find((tab) => tab.id === state.activeTabId)
+        : undefined) ??
+      (state.active ? state.tabs.find((tab) => tab.pane === state.active) : undefined) ??
+      state.tabs[0] ??
+      null;
+    if (activeTab && (!state.active || activeTab.pane === state.active)) {
+      return { tabs: state.tabs, activeTabId: activeTab.id };
+    }
+    const matching = state.active
+      ? state.tabs.find((tab) => tab.pane === state.active)
+      : undefined;
+    return { tabs: state.tabs, activeTabId: matching?.id ?? activeTab?.id ?? null };
+  }
+  const tabs = state.panes.map((pane) => ({ id: pane, pane }));
+  const activeTabId =
+    state.active && tabs.some((tab) => tab.id === state.active)
+      ? state.active
+      : (tabs[0]?.id ?? null);
+  return { tabs, activeTabId };
+}
+
+function derive(tabs: PaneTab[], activeTabId: string | null) {
+  const panes: ChatPane[] = [];
+  for (const tab of tabs) {
+    if (!panes.includes(tab.pane)) panes.push(tab.pane);
+  }
+  const activeTab =
+    (activeTabId ? tabs.find((tab) => tab.id === activeTabId) : undefined) ?? tabs[0] ?? null;
+  return {
+    tabs,
+    activeTabId: activeTab?.id ?? null,
+    panes,
+    active: activeTab?.pane ?? null,
+  };
+}
+
+function nextTabId(tabs: readonly PaneTab[], pane: ChatPane): string {
+  const taken = new Set(tabs.map((tab) => tab.id));
+  if (!taken.has(pane)) return pane;
+  let n = 2;
+  while (taken.has(`${pane}:${n}`)) n++;
+  return `${pane}:${n}`;
+}
+
 interface SidePanelState {
+  tabs: PaneTab[];
+  activeTabId: string | null;
   panes: ChatPane[];
   active: ChatPane | null;
   panelOpen: boolean;
@@ -26,9 +101,14 @@ interface SidePanelState {
   // Opening an alternate view must not overwrite the saved width for other tools.
   threadWide?: boolean;
   open(pane: ChatPane, alternate?: boolean): void;
+  spawn(pane: ChatPane, alternate?: boolean): string;
   toggle(pane: ChatPane): void;
   close(pane: ChatPane): void;
+  closeTab(id: string): void;
   select(pane: ChatPane): void;
+  selectTab(id: string): void;
+  reorder(pane: ChatPane, index: number): void;
+  reorderTab(id: string, index: number): void;
   hide(): void;
   togglePanel(): void;
   toggleWidened(): void;
@@ -55,6 +135,8 @@ function threadWidth(state: SidePanelState, pane: ChatPane, alternate?: boolean)
 }
 
 export const useSidePanel = create<SidePanelState>((set, get) => ({
+  tabs: [],
+  activeTabId: null,
   panes: [],
   active: null,
   panelOpen: false,
@@ -62,43 +144,128 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
   activity: false,
   parked: false,
   open: (pane, alternate) =>
-    set((state) => ({
-      threadWide: threadWidth(state, pane, alternate),
-      panes: state.panes.includes(pane) ? state.panes : [...state.panes, pane],
-      active: pane,
-      panelOpen: true,
-      parked: false,
-      activity: false,
-    })),
+    set((state) => {
+      const current = sidePanelTabs(state);
+      const existing =
+        (current.activeTabId
+          ? current.tabs.find((tab) => tab.id === current.activeTabId && tab.pane === pane)
+          : undefined) ?? current.tabs.find((tab) => tab.pane === pane);
+      const nextTab = existing ?? { id: nextTabId(current.tabs, pane), pane };
+      const tabs = existing ? current.tabs : [...current.tabs, nextTab];
+      return {
+        ...derive(tabs, nextTab.id),
+        threadWide: threadWidth(state, pane, alternate),
+        panelOpen: true,
+        parked: false,
+        activity: false,
+      };
+    }),
+  spawn: (pane, alternate) => {
+    let createdId: string = pane;
+    set((state) => {
+      const current = sidePanelTabs(state);
+      createdId = nextTabId(current.tabs, pane);
+      const tabs = [...current.tabs, { id: createdId, pane }];
+      return {
+        ...derive(tabs, createdId),
+        threadWide: threadWidth(state, pane, alternate),
+        panelOpen: true,
+        parked: false,
+        activity: false,
+      };
+    });
+    return createdId;
+  },
   toggle: (pane) => {
     const { panes, active, parked } = get();
     if (!parked && panes.includes(pane) && active === pane) get().close(pane);
     else get().open(pane);
   },
-  close: (pane) =>
+  close: (pane) => {
+    const current = sidePanelTabs(get());
+    const target =
+      (current.activeTabId
+        ? current.tabs.find((tab) => tab.id === current.activeTabId && tab.pane === pane)
+        : undefined) ?? [...current.tabs].reverse().find((tab) => tab.pane === pane);
+    if (target) get().closeTab(target.id);
+  },
+  closeTab: (id) =>
     set((state) => {
-      const index = state.panes.indexOf(pane);
+      const current = sidePanelTabs(state);
+      const index = current.tabs.findIndex((tab) => tab.id === id);
       if (index < 0) return state;
-      const panes = state.panes.filter((each) => each !== pane);
-      const active =
-        state.active === pane ? (panes[Math.min(index, panes.length - 1)] ?? null) : state.active;
+      const closing = current.tabs[index]!;
+      const tabs = current.tabs.filter((tab) => tab.id !== id);
+      const nextActiveId =
+        current.activeTabId === id
+          ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? null)
+          : current.activeTabId;
+      const derived = derive(tabs, nextActiveId);
       return {
-        panes,
-        active,
-        widened: panes.length ? state.widened : false,
+        ...derived,
+        widened: derived.tabs.length ? state.widened : false,
         threadWide:
-          state.active !== pane
+          current.activeTabId !== closing.id
             ? state.threadWide
-            : active
-              ? threadWidth(state, active)
+            : derived.active
+              ? threadWidth(state, derived.active)
               : undefined,
       };
     }),
   select: (pane) =>
-    set((state) => ({
-      active: pane,
-      threadWide: state.active === pane ? state.threadWide : threadWidth(state, pane),
-    })),
+    set((state) => {
+      const current = sidePanelTabs(state);
+      const target =
+        (current.activeTabId
+          ? current.tabs.find((tab) => tab.id === current.activeTabId && tab.pane === pane)
+          : undefined) ?? current.tabs.find((tab) => tab.pane === pane);
+      if (!target) {
+        return {
+          active: pane,
+          threadWide: state.active === pane ? state.threadWide : threadWidth(state, pane),
+        };
+      }
+      return {
+        ...derive(current.tabs, target.id),
+        threadWide: state.active === pane ? state.threadWide : threadWidth(state, pane),
+      };
+    }),
+  selectTab: (id) =>
+    set((state) => {
+      const current = sidePanelTabs(state);
+      const target = current.tabs.find((tab) => tab.id === id);
+      if (!target) return state;
+      return {
+        ...derive(current.tabs, target.id),
+        threadWide:
+          state.active === target.pane ? state.threadWide : threadWidth(state, target.pane),
+      };
+    }),
+  reorder: (pane, index) =>
+    set((state) => {
+      const current = sidePanelTabs(state);
+      const from = state.panes.indexOf(pane);
+      if (from < 0) return state;
+      const clamped = Math.max(0, Math.min(state.panes.length - 1, index));
+      if (from === clamped) return state;
+      const nextOrder = [...state.panes];
+      nextOrder.splice(from, 1);
+      nextOrder.splice(clamped, 0, pane);
+      const tabs = nextOrder.flatMap((kind) => current.tabs.filter((tab) => tab.pane === kind));
+      return derive(tabs, current.activeTabId);
+    }),
+  reorderTab: (id, index) =>
+    set((state) => {
+      const current = sidePanelTabs(state);
+      const from = current.tabs.findIndex((tab) => tab.id === id);
+      if (from < 0) return state;
+      const clamped = Math.max(0, Math.min(current.tabs.length - 1, index));
+      if (from === clamped) return state;
+      const tabs = [...current.tabs];
+      const [moved] = tabs.splice(from, 1);
+      tabs.splice(clamped, 0, moved!);
+      return derive(tabs, current.activeTabId);
+    }),
   hide: () => set({ panelOpen: false, widened: false, parked: true }),
   togglePanel: () => {
     if (sidePanelShown(get())) get().hide();
@@ -134,6 +301,8 @@ export const sidePanelShown = (state: Pick<SidePanelState, "panes" | "panelOpen"
   (state.panelOpen || state.panes.length > 0) && !state.parked;
 
 interface SavedSidePanel {
+  tabs?: PaneTab[];
+  activeTabId?: string | null;
   panes: ChatPane[];
   active: ChatPane | null;
   widened: boolean;
@@ -141,15 +310,32 @@ interface SavedSidePanel {
 
 const saved = createDeviceSetting<SavedSidePanel>({
   scope: "chat-side-panel",
-  defaults: { panes: [], active: null, widened: false },
+  defaults: { tabs: [], activeTabId: null, panes: [], active: null, widened: false },
   normalize: (stored) => {
     const value = stored as Partial<SavedSidePanel>;
-    const panes = [...new Set((value.panes ?? []).filter(isPane))];
-    const active = isPane(value.active) && panes.includes(value.active) ? value.active : null;
+    let tabs: PaneTab[];
+    if (Array.isArray(value.tabs) && value.tabs.length > 0) {
+      const seen = new Set<string>();
+      tabs = [];
+      for (const item of value.tabs) {
+        if (!item || typeof item.id !== "string" || !isPane(item.pane) || seen.has(item.id))
+          continue;
+        seen.add(item.id);
+        tabs.push({ id: item.id, pane: item.pane });
+      }
+    } else {
+      tabs = [...new Set((value.panes ?? []).filter(isPane))].map((pane) => ({ id: pane, pane }));
+    }
+    const wantedId =
+      typeof value.activeTabId === "string" && tabs.some((tab) => tab.id === value.activeTabId)
+        ? value.activeTabId
+        : isPane(value.active)
+          ? (tabs.find((tab) => tab.pane === value.active)?.id ?? null)
+          : null;
+    const derived = derive(tabs, wantedId);
     return {
-      panes,
-      active: active ?? panes[0] ?? null,
-      widened: panes.length > 0 && value.widened === true,
+      ...derived,
+      widened: derived.tabs.length > 0 && value.widened === true,
     };
   },
 });
@@ -173,6 +359,8 @@ useSidePanel.subscribe((state, previous) => {
   if (applying) return;
   if (!restored) touchedEarly = true;
   if (
+    state.tabs === previous.tabs &&
+    state.activeTabId === previous.activeTabId &&
     state.panes === previous.panes &&
     state.active === previous.active &&
     state.widened === previous.widened &&
@@ -181,10 +369,14 @@ useSidePanel.subscribe((state, previous) => {
     return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const { panes, active, widened, parked } = useSidePanel.getState();
+    const { tabs, activeTabId, panes, active, widened, parked } = useSidePanel.getState();
     saved
       .getState()
-      .set(parked ? { panes: [], active: null, widened: false } : { panes, active, widened });
+      .set(
+        parked
+          ? { tabs: [], activeTabId: null, panes: [], active: null, widened: false }
+          : { tabs, activeTabId, panes, active, widened },
+      );
   }, 250);
 });
 

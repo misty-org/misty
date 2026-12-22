@@ -1,10 +1,8 @@
-import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import type { AgentProfile } from "@/shared/schemas";
 import {
   Button,
-  ConfirmDeleteDialog,
   Dialog,
   DialogBody,
   DialogContent,
@@ -17,32 +15,23 @@ import {
   hasMark,
   Input,
   Mark,
-  MenuItem,
   PaneLoading,
-  PersonRow,
-  RenameItemDialog,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@misty/ui";
-import type { EngineId } from "@/features/engine-config/channels";
-import { GetReadyButton, useAgentReadiness } from "@/features/agents/kit/AgentReadiness";
-import { EngineNextStep } from "@/features/agents/engines/EngineNextStep";
 import {
   mistyEngine,
   useEnginesList,
   type EngineInfo,
 } from "@/features/agents/engines/engines_api";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { personalAgentsAPI } from "@/features/agents/personal/personal_agents_api";
-import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { freshAgentName } from "@/features/agents/personal/agent_names";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
-import { saveAgent, updateAgent } from "@/features/agents/personal/save_agent";
+import { saveAgent } from "@/features/agents/personal/save_agent";
 import { AgentProjectField } from "@/features/agents/personal/AgentProjectField";
 import { openAgentsHub } from "./agents_hub_store";
 import { openAgentThread } from "@/features/agents/threads/open_agent_thread";
@@ -191,109 +180,6 @@ function NewAgentDialog({
   );
 }
 
-async function deleteAgent(agent: AgentProfile) {
-  await personalAgentsAPI.remove(agent.id);
-  setTimeout(() => void forgetAgent(agent), 0);
-}
-
-async function forgetAgent(agent: AgentProfile) {
-  usePersonalAgentsStore.setState((state) => ({
-    agents: state.agents.filter((known) => known.id !== agent.id),
-    selected: state.selected.global === agent.id ? {} : state.selected,
-  }));
-  const store = useMistyStore.getState();
-  for (const chat of store.conversations.filter((chat) => chat.agentId === agent.id))
-    await store.deleteConversation(chat.id).catch(() => undefined);
-}
-
-function AgentPersonRow({
-  agent,
-  engineName,
-  onOpen,
-}: {
-  agent: AgentProfile;
-  engineName: string;
-  onOpen?: () => void;
-}) {
-  const readiness = useAgentReadiness(agent);
-  const { engine, view, state } = readiness;
-  const held = readiness.engineHeld;
-  const [renaming, setRenaming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const chatCount = useMistyStore(
-    (state) => state.conversations.filter((chat) => chat.agentId === agent.id).length,
-  );
-  return (
-    <>
-      <PersonRow
-        face={<AgentAvatar agent={agent} />}
-        name={agent.name}
-        line={
-          held
-            ? `${engineName} isn't ${state === "sign-in" ? "signed in" : "installed"}`
-            : readiness.kitHeld
-              ? readiness.kitLine
-              : engineName
-        }
-        onOpen={() => {
-          openAgentThread(agent.id, undefined, (route) => requestOpenRoute(route));
-          onOpen?.();
-        }}
-        actions={
-          engine && held ? (
-            <EngineNextStep engine={engine as EngineId} view={view} state={state} size="sm" />
-          ) : readiness.kitHeld ? (
-            <GetReadyButton missing={readiness.missing} size="sm" />
-          ) : undefined
-        }
-        menu={
-          agent.can_edit === false ? undefined : (
-            <>
-              <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(true)} />
-              <MenuItem icon={Trash2} label="Delete" danger onSelect={() => setDeleting(true)} />
-            </>
-          )
-        }
-      />
-      {renaming ? (
-        <RenameItemDialog
-          key={agent.id}
-          title="Rename agent"
-          initialName={agent.name}
-          onConfirm={(name) => updateAgent(agent, { name })}
-          onClose={() => setRenaming(false)}
-        />
-      ) : null}
-      <ConfirmDeleteDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={`Delete “${agent.name}”?`}
-        what={
-          chatCount
-            ? `${agent.name} and its ${chatCount === 1 ? "chat" : `${chatCount} chats`} will be deleted from this device. This can't be undone.`
-            : `${agent.name} will be deleted from this device. This can't be undone.`
-        }
-        onConfirm={() => deleteAgent(agent)}
-      />
-    </>
-  );
-}
-
-export function useListedAgents(query = ""): AgentProfile[] {
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  const needle = query.trim().toLowerCase();
-  return useMemo(
-    () =>
-      agents.filter(
-        (agent) =>
-          agent.enabled &&
-          !agent.system_managed &&
-          (!needle || agent.name.toLowerCase().includes(needle)),
-      ),
-    [agents, needle],
-  );
-}
-
 export function useSpaceAgents(spaceId: string): AgentProfile[] {
   const account = useAgentAccountId();
   const agents = usePersonalAgentsStore((state) => state.agents);
@@ -306,29 +192,6 @@ export function useSpaceAgents(spaceId: string): AgentProfile[] {
         (agent) => agent.enabled && !agent.system_managed && homeSpaceOf(agent) === spaceId,
       ),
     [agents, spaceId],
-  );
-}
-
-export function AgentPersonRows({
-  agents,
-  onOpen,
-}: {
-  agents: AgentProfile[];
-  onOpen?: () => void;
-}) {
-  const engines = useEngines();
-  const engineName = (id?: string) => engines?.find((item) => item.id === id)?.name ?? "";
-  return (
-    <>
-      {agents.map((agent) => (
-        <AgentPersonRow
-          key={agent.id}
-          agent={agent}
-          engineName={engineName(agent.engine)}
-          onOpen={onOpen}
-        />
-      ))}
-    </>
   );
 }
 

@@ -17,7 +17,7 @@ describe("ThreadPreviewMiniPlayer", () => {
       usePreviewMiniPlayer.getState().show({
         threadId: "t-1",
         title: "Refactor auth",
-        route: "/home/workbench?workspace=local-1",
+        route: "/work?workspace=local-1",
         status: "Working",
         previewText: "Running vitest suite",
       });

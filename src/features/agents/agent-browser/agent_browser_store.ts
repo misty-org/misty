@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { forgetClosedPages } from "./closed_browser_pages";
 
 export interface PrivateTabProfile {
   scope: string;
@@ -222,32 +221,6 @@ export function addBrowserTab(
   });
 }
 
-export function addPersonView(conversationId: string, tab: AgentBrowserTab) {
-  const id = `person-${conversationId}`;
-  set((state) => ({
-    chats: {
-      ...state.chats,
-      [conversationId]: {
-        conversationId,
-        views: [
-          {
-            id,
-            label: "Main",
-            taskId: "",
-            tabs: [tab.scopeId],
-            shownScope: tab.scopeId,
-            status: "done",
-            lastActed: Date.now(),
-          },
-        ],
-        shownView: id,
-        expanded: true,
-      },
-    },
-    tabs: { ...state.tabs, [tab.scopeId]: tab },
-  }));
-}
-
 export const isBrowserOpen = (chat: AgentBrowserChat | undefined) =>
   Boolean(chat?.expanded && !chat.hidden && chat.views.some((view) => view.tabs.length > 0));
 
@@ -281,37 +254,6 @@ export function updateBrowserTab(scopeId: string, change: Partial<AgentBrowserTa
       ? { tabs: { ...state.tabs, [scopeId]: { ...state.tabs[scopeId]!, ...change } } }
       : {},
   );
-}
-
-// Only reorder the selected browser view, leaving the chat's other views and
-// active page in place. New tabs are always appended after the pinned group.
-export function pinBrowserTab(
-  conversation: string,
-  viewId: string,
-  scopeId: string,
-  pinned: boolean,
-) {
-  set((state) => {
-    const chat = state.chats[conversation];
-    const tab = state.tabs[scopeId];
-    if (
-      !chat ||
-      !tab ||
-      chat.shownView !== viewId ||
-      !chat.views.some((view) => view.id === viewId && view.tabs.includes(scopeId))
-    )
-      return {};
-    const updated = withView(chat, viewId, (view) => {
-      const tabs = view.tabs.filter((id) => id !== scopeId);
-      const boundary = tabs.filter((id) => state.tabs[id]?.pinned).length;
-      tabs.splice(boundary, 0, scopeId);
-      return { ...view, tabs };
-    });
-    return {
-      chats: { ...state.chats, [conversation]: updated },
-      tabs: { ...state.tabs, [scopeId]: { ...tab, pinned } },
-    };
-  });
 }
 
 export function removeBrowserTab(scopeId: string) {
@@ -439,6 +381,5 @@ export const closeAgentBrowser = (conversationId: string) =>
   );
 
 export function resetAgentBrowser() {
-  forgetClosedPages();
   useAgentBrowser.setState({ chats: {}, tabs: {} });
 }

@@ -1,7 +1,7 @@
 use crate::browser::*;
 
 #[tauri::command]
-pub fn browser_webviews_set_overlay_active(
+pub async fn browser_webviews_set_overlay_active(
     caller: Webview,
     app: AppHandle,
     active: bool,
@@ -14,6 +14,7 @@ pub fn browser_webviews_set_overlay_active(
                 .or_default()
                 .overlay = active;
         }
+        crate::browser::cef_bridge::set_overlay(&app, caller.window().label()).await?;
         let mut errors = Vec::new();
         for (label, webview) in app.webviews() {
             if label.starts_with("misty-browser-")

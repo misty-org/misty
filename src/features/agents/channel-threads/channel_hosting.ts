@@ -195,7 +195,3 @@ export async function publishDeviceReadiness(force = false): Promise<void> {
     return;
   }
 }
-
-export function resetPublishedReadiness(): void {
-  lastPublishedEnginesKey = "";
-}

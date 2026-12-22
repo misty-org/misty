@@ -133,7 +133,6 @@ vi.mock("@/features/agents", async (importOriginal) => {
   const actual = await importOriginal<typeof AgentsModule>();
   return {
     ...actual,
-    MistyPanel: () => <div data-testid="misty-panel" />,
   };
 });
 
@@ -141,7 +140,6 @@ import { SavedAccountSessionUnavailableError } from "@/features/account/sessions
 import SignIn from "@/features/account/pages/SignInPage";
 import { notifyAccountScopeReset } from "@/features/account/sessions/account_events";
 import { useSettingsStore } from "@/features/settings";
-import { useMistyPanelStore } from "@/features/agents";
 import { NoticeViewport } from "@misty/ui";
 import { DesktopLayout } from "./index";
 
@@ -156,7 +154,6 @@ describe("DesktopLayout on Auth Routes", () => {
     mocks.user = null;
     vi.clearAllMocks();
     vi.spyOn(useSettingsStore.getState(), "updateSetting").mockImplementation(() => {});
-    useMistyPanelStore.setState({ chatOpen: false });
   });
 
   afterEach(async () => {

@@ -3,8 +3,6 @@ import type { AgentConversationFolder } from "@/features/agents/api/conversation
 import { localChats } from "@/features/agents/conversations/state/local_chats";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
-export type { AgentConversationFolder };
-
 interface AgentFoldersStore {
   accountId: string;
   folders: AgentConversationFolder[];

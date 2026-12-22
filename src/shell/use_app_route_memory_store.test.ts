@@ -7,12 +7,12 @@ describe("workspace route memory", () => {
     useAppRouteMemoryStore.getState().resetAppRoute();
   });
 
-  it("starts in Agents and keeps agent conversation destinations", () => {
-    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents");
+  it("starts in Work and keeps agent conversation destinations", () => {
+    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/work");
     useAppRouteMemoryStore.getState().rememberAppRoute("/agents?conversation=thread-1");
     expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents?conversation=thread-1");
     useAppRouteMemoryStore.getState().rememberAppRoute("/browser?url=https%3A%2F%2Fexample.com");
-    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents");
+    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/work");
   });
 
   it("does not remember retired tools, overlays, or external URLs", () => {
@@ -35,14 +35,14 @@ describe("workspace route memory", () => {
   });
 
   it.each(["/code", "/marketplace", "/home", "/browser"])(
-    "recovers an old %s startup into Agents",
+    "recovers an old %s startup into Work",
     async (lastAppRoute) => {
       localStorage.setItem(
         "misty:app-route-memory",
         JSON.stringify({ state: { lastAppRoute, lastSpacesRoute: "/spaces/old" }, version: 0 }),
       );
       await useAppRouteMemoryStore.persist.rehydrate();
-      expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents");
+      expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/work");
       expect(useAppRouteMemoryStore.getState()).not.toHaveProperty("lastSpacesRoute");
     },
   );

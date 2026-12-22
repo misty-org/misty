@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { buildChatDisplayRows, formatChatMessageTime } from "./ChatDisplay";
+import { buildChatDisplayRows } from "./ChatDisplay";
 import { messageReplyPreviewText } from "./message_text";
 import { mergeSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
 import { ChatMessageList } from "@/features/spaces/chat/components/ChatMessageList";
@@ -142,13 +142,6 @@ describe("Space chat display rows", () => {
       false,
       false,
     ]);
-  });
-
-  it("formats message metadata as a time without a calendar date", () => {
-    const formatted = formatChatMessageTime("2026-07-21T19:00:00.000Z");
-    expect(formatted).toMatch(/\d/);
-    expect(formatted).not.toContain("2026");
-    expect(formatted).not.toContain("July");
   });
 
   it("builds a compact one-line preview for replied-to messages", () => {

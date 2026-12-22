@@ -100,8 +100,8 @@ it("never dispatches from listing, filters human, shared and unauthorized entrie
 it("uses the explicit schedule editor and paired computer for a new private schedule", async () => {
   world.request.mockResolvedValueOnce({ schedules: [] }).mockResolvedValueOnce(schedule);
   render(<WorkbenchAutomationsPage spaceId="space" />);
-  await screen.findByText("No schedules yet.");
-  fireEvent.click(screen.getByText("New schedule"));
+  await screen.findByText("No automations yet");
+  fireEvent.click(screen.getByText("New Automation"));
   fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Check" } });
   fireEvent.change(screen.getByLabelText("Schedule message"), {
     target: { value: "Look at tests" },
@@ -166,8 +166,9 @@ it("queues only the workflow step reviewed on this computer, with no human send"
     .mockResolvedValueOnce({ runs: [run] })
     .mockResolvedValueOnce({ ...run, status: "queued", pending_approval: undefined });
   render(<WorkbenchAutomationsPage spaceId="space" />);
-  await screen.findByText("No schedules yet.");
-  fireEvent.click(screen.getByText("Workflows"));
+  await screen.findByText("No automations yet");
+  fireEvent.keyDown(screen.getAllByRole("button", { name: "Filters" })[0]!, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Workflows" }));
   fireEvent.click(await screen.findByText("Approve step"));
   await screen.findByText("Prompts queued. Check the thread for results.");
   expect(world.request).toHaveBeenNthCalledWith(3, "/spaces/space/workflows/runs/run/approve", {
@@ -395,7 +396,7 @@ it("edits a schedule from Runs and preserves its original cron spelling and the 
   fireEvent.click(screen.getByText("Edit schedule"));
   const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
-  fireEvent.click(screen.getByText("Workflows"));
+  fireEvent.click(screen.getByRole("radio", { name: "Automations" }));
   fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Nightly" } });
   fireEvent.click(save);
   await screen.findByText("Nightly");
@@ -475,8 +476,9 @@ it("loads older approvals without moving the inspected run and drops older data 
     .mockResolvedValueOnce({ runs: [waiting] })
     .mockResolvedValueOnce({ runs: [latest, base] });
   render(<WorkbenchAutomationsPage spaceId="space" />);
-  await screen.findByText("No schedules yet.");
-  fireEvent.click(screen.getByText("Workflows"));
+  await screen.findByText("No automations yet");
+  fireEvent.keyDown(screen.getAllByRole("button", { name: "Filters" })[0]!, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Workflows" }));
   await screen.findByText("Current detail");
   fireEvent.click(await screen.findByText("Load older runs"));
   await screen.findByText("Older review");

@@ -65,31 +65,3 @@ export const canvasCodec: RoomCodec = {
   load: loadCanvas,
   save: saveCanvas,
 };
-
-const ROOTS = ["meta", "comments", "databases", "boards", "sheets", "people", "icons"] as const;
-
-const copyValue = (value: unknown) => (value instanceof Y.AbstractType ? value.clone() : value);
-
-export function restoreCanvas(live: Y.Doc, text: string) {
-  const version = new Y.Doc();
-  loadCanvas(version, text);
-  live.transact(() => {
-    const content = live.getXmlFragment("content");
-    content.delete(0, content.length);
-    const from = version.getXmlFragment("content");
-    content.insert(0, from.toArray().map((node) => node.clone()) as (Y.XmlElement | Y.XmlText)[]);
-    for (const name of ROOTS) {
-      const target = live.getMap<unknown>(name);
-      const source = version.getMap<unknown>(name);
-      if (name === "comments") {
-        source.forEach((value, key) => {
-          if (!target.has(key)) target.set(key, copyValue(value));
-        });
-        continue;
-      }
-      for (const key of [...target.keys()]) if (!source.has(key)) target.delete(key);
-      source.forEach((value, key) => target.set(key, copyValue(value)));
-    }
-  });
-  version.destroy();
-}

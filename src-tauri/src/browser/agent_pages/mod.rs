@@ -8,7 +8,7 @@ pub(crate) mod agent_tab_close;
 pub(crate) mod agent_tone;
 #[cfg(all(desktop, debug_assertions))]
 pub(crate) mod eval_bridge;
-pub(crate) mod frames;
+pub(crate) mod page;
 pub(crate) mod page_agent;
 pub(crate) mod page_tools;
 pub(crate) mod run_picture;

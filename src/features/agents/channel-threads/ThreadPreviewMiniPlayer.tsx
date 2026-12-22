@@ -83,7 +83,7 @@ export function ThreadPreviewMiniPlayer({ onOpenRoute }: { onOpenRoute(route: st
         </IconButton>
       }
       picture={
-        <div className="flex size-full flex-col justify-between bg-[var(--surface-panel)] p-3 text-left">
+        <div className="flex size-full flex-col justify-between bg-pane p-3 text-left">
           <Text size="meta" tone="muted" wrap>
             {item.previewText || "Live thread preview"}
           </Text>

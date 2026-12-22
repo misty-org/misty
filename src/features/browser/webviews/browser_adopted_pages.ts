@@ -22,7 +22,11 @@ export function showAdoptedBrowserPage(
   adoptedPages.set(runtimeId, presentedKey);
   desiredVisibleRuntimeIds.add(runtimeId);
   cancelDeferredHide(runtimeId);
-  if (visibleRuntimeIds.has(runtimeId) && lastBounds.get(runtimeId) === serializeBounds(bounds))
+  if (
+    !adoptedBounds.has(runtimeId) &&
+    visibleRuntimeIds.has(runtimeId) &&
+    lastBounds.get(runtimeId) === serializeBounds(bounds)
+  )
     return Promise.resolve();
   const queued = adoptedBounds.has(runtimeId);
   adoptedBounds.set(runtimeId, bounds);
@@ -32,6 +36,8 @@ export function showAdoptedBrowserPage(
     adoptedBounds.delete(runtimeId);
     if (!latest || !adoptedPages.has(runtimeId) || !desiredVisibleRuntimeIds.has(runtimeId)) return;
     const arriving = !visibleRuntimeIds.has(runtimeId);
+    // An in-flight resize invalidates the previous frame even if the host snaps back.
+    lastBounds.delete(runtimeId);
     const exists = await invoke<boolean>("browser_webview_reconcile", {
       request: { id: runtimeId, nativeLiveResize: false, ...latest },
     });
@@ -46,10 +52,14 @@ export function showAdoptedBrowserPage(
   });
 }
 
-export function hideAdoptedBrowserPage(runtimeId: string, graceMs = 0): Promise<void> {
+export function hideAdoptedBrowserPage(
+  runtimeId: string,
+  graceMs = 0,
+  replaced = false,
+): Promise<void> {
   if (!adoptedPages.has(runtimeId)) return Promise.resolve();
   adoptedBounds.delete(runtimeId);
-  return hideBrowserRuntime(runtimeId, graceMs).then(() => {
+  return hideBrowserRuntime(runtimeId, graceMs, replaced).then(() => {
     if (desiredVisibleRuntimeIds.has(runtimeId)) return;
     adoptedPages.delete(runtimeId);
     lastBounds.delete(runtimeId);

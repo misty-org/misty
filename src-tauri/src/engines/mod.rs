@@ -16,6 +16,8 @@ pub(crate) mod acp_core;
 mod acp_session;
 pub(crate) mod agent_mailbox;
 pub(crate) mod agent_memory;
+pub(crate) mod run_place;
+pub(crate) mod space_claims;
 pub mod agy;
 mod always_grants;
 mod app_gateway;

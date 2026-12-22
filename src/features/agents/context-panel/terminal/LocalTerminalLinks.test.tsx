@@ -1,8 +1,7 @@
-import { useState } from "react";
 import type { ILink, ILinkProvider, Terminal } from "@xterm/xterm";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FloatingTerminalPanel, TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty/ui";
 import { ConfirmActionHost } from "@/setup/ConfirmActionHost";
 import { useConfirmRequest } from "@/shared/lib/confirm_action";
 import { localTerminalLinks } from "./local_links";
@@ -52,23 +51,15 @@ function setup(mode: "legacy" | "herdr" | "shells", active = () => true) {
 }
 
 function Panel() {
-  const [shown, setShown] = useState(true);
   return (
     <TooltipProvider>
-      <FloatingTerminalPanel
-        open={shown}
-        onOpenChange={setShown}
-        onLayoutChange={vi.fn()}
-        onExpand={vi.fn()}
-      >
-        <div data-testid="terminal-host" />
-      </FloatingTerminalPanel>
+      <div data-testid="terminal-host" />
       <ConfirmActionHost />
     </TooltipProvider>
   );
 }
 
-it("keeps the floating panel open while confirming the actual OSC 8 destination", async () => {
+it("keeps the terminal mounted while confirming the actual OSC 8 destination", async () => {
   render(<Panel />);
   const host = screen.getByTestId("terminal-host");
   const { activate } = setup(

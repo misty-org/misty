@@ -1,27 +1,10 @@
 import { useEffect, type Dispatch, type RefObject, type SetStateAction } from "react";
-import { formatPickedElementPrompt, type PickedElementPayload } from "./use_browser_picker";
 
 export const BROWSER_ELEMENT_TO_CHAT_EVENT = "misty:browser-element-to-chat";
 
 export interface BrowserElementToChatDetail {
   conversationId?: string;
   prompt: string;
-}
-
-export function dispatchBrowserElementToChat(detail: BrowserElementToChatDetail): void {
-  window.dispatchEvent(
-    new CustomEvent<BrowserElementToChatDetail>(BROWSER_ELEMENT_TO_CHAT_EVENT, { detail }),
-  );
-}
-
-export function sendPickedElementToChat(
-  conversationId: string | undefined,
-  payload: PickedElementPayload,
-): void {
-  dispatchBrowserElementToChat({
-    conversationId,
-    prompt: formatPickedElementPrompt(payload),
-  });
 }
 
 export function useBrowserElementToChatListener(

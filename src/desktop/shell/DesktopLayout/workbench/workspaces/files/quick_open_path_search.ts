@@ -19,8 +19,6 @@ import {
 
 export const QUICK_OPEN_RESULT_LIMIT = 50;
 export const QUICK_OPEN_QUERY_MAX_BYTES = 2 * 1024;
-export const QUICK_OPEN_REMOTE_QUERY_MAX_CODE_UNITS = 256;
-export const QUICK_OPEN_SEARCH_VERSION = 3;
 
 export type QuickOpenIndexedFile = {
   path: string;
@@ -54,10 +52,6 @@ export function isQuickOpenQueryTooLarge(
   maxBytes = QUICK_OPEN_QUERY_MAX_BYTES,
 ): boolean {
   return query.length > maxBytes || new TextEncoder().encode(query).byteLength > maxBytes;
-}
-
-export function isQuickOpenRemoteQueryTooLarge(query: string): boolean {
-  return query.length > QUICK_OPEN_REMOTE_QUERY_MAX_CODE_UNITS || isQuickOpenQueryTooLarge(query);
 }
 
 // Typing extends a query, and every term match is a greedy prefix walk, so a longer term can only
@@ -110,45 +104,6 @@ function narrowsQuickOpenQuery(
   next: readonly QuickOpenQueryTerm[],
 ): boolean {
   return previous.every(({ text }) => next.some((term) => term.text.startsWith(text)));
-}
-
-export class QuickOpenPathRanker {
-  private readonly normalizedQuery: readonly QuickOpenQueryTerm[] | null;
-  private readonly retained: QuickOpenRankedResult[] = [];
-  private inputIndex = 0;
-  private matchCount = 0;
-
-  constructor(
-    query: string,
-    private readonly limit: number,
-  ) {
-    this.normalizedQuery =
-      limit <= 0 || isQuickOpenQueryTooLarge(query) ? null : normalizeQuickOpenQuery(query);
-  }
-
-  consider(path: string): void {
-    const file = prepareQuickOpenFile(path, this.inputIndex++);
-    if (this.normalizedQuery === null) {
-      return;
-    }
-    const score = scoreQuickOpenTerms(this.normalizedQuery, file);
-    if (score === null) {
-      return;
-    }
-    this.matchCount++;
-    retainTopResult(
-      this.retained,
-      { path: file.path, score, inputIndex: file.inputIndex },
-      this.limit,
-    );
-  }
-
-  result(): { paths: string[]; totalCount: number } {
-    return {
-      paths: finalizeResults(this.retained).map((result) => result.path),
-      totalCount: this.matchCount,
-    };
-  }
 }
 
 type QuickOpenQueryTerm = { text: string; withoutSeparators: string | undefined };

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
-import { ProjectSessionImport } from "./ProjectSessionImport";
+import { ProjectSessionImport } from "@/features/agents/ProjectSessionImport";
 import type { SessionAccess } from "@/features/agents/session_import";
 
 const CODEX_ID = "a".repeat(64);

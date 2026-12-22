@@ -1,8 +1,9 @@
 import { useInRouterContext, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { useFocusedPaneHistory } from "@/features/app-windows";
 import { IconButton } from "@misty/ui";
+import { requestRendererReload } from "./renderer_reload";
 
 function NavButtons(props: {
   canBack: boolean;
@@ -17,6 +18,9 @@ function NavButtons(props: {
       </IconButton>
       <IconButton label="Forward" disabled={!props.canForward} onClick={props.onForward}>
         <ArrowRight />
+      </IconButton>
+      <IconButton label="Hard reload" onClick={() => void requestRendererReload()}>
+        <RefreshCw />
       </IconButton>
     </div>
   );

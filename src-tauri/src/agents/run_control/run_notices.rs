@@ -41,6 +41,10 @@ fn clip(text: &str, limit: usize) -> String {
 }
 
 fn misty_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {
+    #[cfg(target_os = "macos")]
+    if misty_cef::chrome::has_keyboard() {
+        return true;
+    }
     app.windows()
         .values()
         .any(|window| window.is_focused().unwrap_or(false))

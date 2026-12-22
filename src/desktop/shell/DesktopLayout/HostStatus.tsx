@@ -1,3 +1,4 @@
+import { sessionDestination } from "./workbench/workspaces/open_workspace_session";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy, ExternalLink, Plug, RefreshCw } from "lucide-react";
 import {
@@ -23,12 +24,8 @@ import { readHostResources } from "@/native/host_resources";
 import { formatBytes } from "@/shared/lib/format";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import {
-  AgentDashboardContext,
-  BottomBarModeContext,
-  useBottomBarOpen,
-} from "./bottom_bar_open_context";
-import { globalPagePath, globalScopeKey, useNavigationOwner } from "./shell_modes";
+import { AgentDashboardContext, useBottomBarOpen } from "./bottom_bar_open_context";
+import { globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { requestWorkspace, workspacePath } from "./workbench/workspaces/catalog";
 import { WorkspaceStorage } from "./WorkspaceStorage";
 import { validTerminalOrigin } from "./workbench/workspaces/inspector_ports";
@@ -88,7 +85,6 @@ function Resources({
   scope: string;
   spaceId: string | null;
 }) {
-  const navigation = useContext(BottomBarModeContext);
   const dashboard = useContext(AgentDashboardContext);
   const openView = useBottomBarOpen();
   const [open, setOpen] = useState(false);
@@ -148,9 +144,13 @@ function Resources({
       onReveal={async (session) => {
         await controlResourceSession(scope, session, "reveal", () => active.current);
         if (!active.current) return;
-        if (navigation?.mode === "terminal")
-          revealDestination(globalPagePath("terminal"), openView);
-        else navigation?.openSurface("terminal");
+        setOpen(false);
+        const route = sessionDestination(scope, session);
+        if (route) revealDestination(route, openView);
+        else
+          notify({
+            message: "This session has no active workspace. Open Terminal from an agent’s Toolkit.",
+          });
       }}
       onEnd={(session) => controlResourceSession(scope, session, "end", () => active.current)}
     />
@@ -199,16 +199,7 @@ function ScopedPorts({ scope }: { scope: string }) {
         {device ? (
           <DevicePorts scope={scope} back={() => setDevice(false)} />
         ) : (
-          <PortResults
-            sample={sample}
-            read={read}
-            device={false}
-            inspect={() => {
-              setOpen(false);
-              requestWorkspace.run(scope, { kind: "inspector" });
-            }}
-            toggle={() => setDevice(true)}
-          />
+          <PortResults sample={sample} read={read} device={false} toggle={() => setDevice(true)} />
         )}
       </PopoverContent>
     </Popover>

@@ -5,6 +5,7 @@ import {
   ChannelMessage,
   FileInput,
   IconButton,
+  isOutgoingConversationMessage,
   MessageTools,
   SectionHeading,
   Surface,
@@ -17,6 +18,7 @@ import {
   type TaskStatus,
 } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
+import { useUserStore } from "@/features/account/core";
 import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { TaskTextEditor, type TaskEditorHandle, type UploadedTaskFile } from "./TaskTextEditor";
 import { plainDay } from "./task_dates";
@@ -234,6 +236,7 @@ export function TaskConversation({
   onFiles(files: File[]): Promise<UploadedTaskFile[]>;
   onPosted(): void;
 }) {
+  const viewerUserId = useUserStore((state) => state.me?.id || state.accountId);
   const [sending, setSending] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -300,6 +303,13 @@ export function TaskConversation({
           item.comment ? (
             <ChannelMessage
               key={item.comment.id}
+              outgoing={isOutgoingConversationMessage(
+                {
+                  role: item.comment.author_agent_id ? "agent" : "human",
+                  userId: item.comment.author_user_id,
+                },
+                viewerUserId,
+              )}
               avatar={
                 <PersonOrAgentFace
                   userId={item.comment.author_user_id}

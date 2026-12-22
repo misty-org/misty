@@ -125,4 +125,9 @@ describe("AppearanceSection app zoom", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("always shows the Screensaver setting even without a video background", () => {
+    render(<AppearanceSection {...props} />);
+    expect(screen.getByText("Screensaver")).toBeTruthy();
+  });
 });

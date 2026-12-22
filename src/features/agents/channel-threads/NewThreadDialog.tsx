@@ -11,6 +11,7 @@ import {
   FieldError,
   Input,
   RowGroupStack,
+  useTouch,
 } from "@misty/ui";
 
 export interface NewThreadChoice {
@@ -28,16 +29,20 @@ export function NewThreadDialog({
   onCreate(choice: NewThreadChoice): Promise<unknown>;
   onClose(): void;
 }) {
+  const touch = useTouch();
+  const [open, setOpen] = useState(true);
+  // The parent unmounts this form on close. Let the touch sheet finish its exit first.
+  const close = () => (touch ? setOpen(false) : onClose());
   const [title, setTitle] = useState(initialTitle);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const create = async () => {
-    if (busy) return;
+    if (busy || !open) return;
     setBusy(true);
     setError("");
     try {
       await onCreate({ title: title.trim(), open: true, members: [] });
-      onClose();
+      close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       setBusy(false);
@@ -45,12 +50,17 @@ export function NewThreadDialog({
   };
   return (
     <Dialog
-      open
+      open={open}
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busy) close();
       }}
     >
-      <DialogContent size="sm" aria-describedby={undefined}>
+      <DialogContent
+        size="sm"
+        aria-describedby={undefined}
+        hideClose={touch}
+        onCloseAutoFocus={touch && !open ? onClose : undefined}
+      >
         <DialogHeader>
           <DialogTitle>New thread</DialogTitle>
         </DialogHeader>
@@ -76,8 +86,14 @@ export function NewThreadDialog({
             {error ? <FieldError message={error} /> : null}
           </RowGroupStack>
         </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" disabled={busy} onClick={onClose}>
+        <DialogFooter
+          className={
+            touch
+              ? "flex-row items-center justify-end [&>button]:min-h-11 [&>button]:px-5"
+              : undefined
+          }
+        >
+          <Button variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Button>
           <Button variant="primary" disabled={busy} onClick={() => void create()}>

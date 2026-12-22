@@ -18,9 +18,7 @@ vi.mock("@/features/agents", () => ({
   TERMINAL_CLOSED_EVENT: "closed",
   useTerminalLive: () => ({ "mode-terminal-a": { agent: "claude", state: "blocked" } }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/floating_terminal_open", () => ({
-  showFloatingTerminal: { run: f.reveal },
-}));
+vi.mock("./open_workspace_session", () => ({ openWorkspaceSession: f.reveal }));
 vi.mock("./workspace_folder", () => ({ useWorkspaceFolders: () => ({ task: "/trees/linked" }) }));
 afterEach(() => {
   cleanup();
@@ -72,7 +70,7 @@ it("only joins exact linked worktrees and terminals verified in this window and 
     await card.reveal(card.sessions[0]!);
   });
   await waitFor(() => expect(result.current.get("task")?.sessions[0]?.binding).toBe("bound"));
-  await waitFor(() => expect(f.reveal).toHaveBeenCalledWith("one"));
+  await waitFor(() => expect(f.reveal).toHaveBeenCalledWith("one", "task", card.sessions[0]));
   rerender("two");
   expect(result.current.get("task")?.sessions).toEqual([]);
   await waitFor(() => expect(f.read).toHaveBeenLastCalledWith("two"));

@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong) and
 // Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) 7-state companion cursor.
-//! The Freefall companion cursor: a small transparent, click-through, always-on-top window that
-//! glides to targets and shows Misty's 7 live states (`idle`, `listening`, `thinking`, `working`,
+//! Buddy's floating companion cursor: a small transparent, click-through, always-on-top window that
+//! glides to targets and shows the 7 live states (`idle`, `listening`, `thinking`, `working`,
 //! `paused`, `error`, `done`) plus an optional short action label.
 
 use crate::browser::site_data::app_store::OwnStore;
@@ -149,6 +149,34 @@ fn present(window: &tauri::WebviewWindow) {
     let _ = window.show();
 }
 
+pub(crate) fn current_state() -> CompanionStatePayload {
+    let held = inner();
+    CompanionStatePayload {
+        mood: held.mood,
+        caption: held.caption.clone(),
+    }
+}
+
+fn default_anchor_coords() -> (f64, f64) {
+    if let Some((x, y)) = super::driver::current_pointer_location() {
+        return (f64::from(x) + 28.0, f64::from(y) - 18.0);
+    }
+    if let Ok((display, _, _)) = super::driver::display_geometry(None) {
+        let scale = if display.scale > 0.0 {
+            display.scale
+        } else {
+            1.0
+        };
+        let logical_w = f64::from(display.width) / scale;
+        let logical_h = f64::from(display.height) / scale;
+        return (
+            f64::from(display.x) + logical_w * 0.5 + 180.0,
+            f64::from(display.y) + logical_h - 160.0,
+        );
+    }
+    (480.0, 360.0)
+}
+
 pub(crate) fn show_state(
     mood: CompanionMood,
     coords: Option<(f64, f64)>,
@@ -157,16 +185,83 @@ pub(crate) fn show_state(
     let clean_caption = caption
         .map(|s| s.trim().chars().take(48).collect::<String>())
         .filter(|s| !s.is_empty());
-    {
+    let already_visible = {
         let mut held = inner();
         held.mood = mood;
         held.caption = clean_caption.clone();
         held.last_event = Instant::now();
-    }
+        held.visible
+    };
     if let Some((x, y)) = coords {
         show_at_with_state(x, y, mood, clean_caption);
-    } else if inner().visible {
+    } else if already_visible {
         emit_mood(mood, clean_caption);
+    } else if mood != CompanionMood::Idle {
+        // Pop Buddy's floating cursor out near the pointer even for Accessibility/voice/thinking
+        // turns that haven't dispatched a raw mouse coordinate yet.
+        let (ax, ay) = default_anchor_coords();
+        show_at_with_state(ax, ay, mood, clean_caption);
+    }
+}
+
+/// Gently glide Buddy's floating cursor across a short arc so the person can see it working.
+pub(crate) fn preview_glide() {
+    let (cx, cy) = default_anchor_coords();
+    let (ox, oy) = if let Ok((display, _, _)) = super::driver::display_geometry(None) {
+        let scale = if display.scale > 0.0 {
+            display.scale
+        } else {
+            1.0
+        };
+        let logical_w = f64::from(display.width) / scale;
+        let logical_h = f64::from(display.height) / scale;
+        (
+            f64::from(display.x) + logical_w * 0.5,
+            f64::from(display.y) + logical_h * 0.42,
+        )
+    } else {
+        (cx, cy)
+    };
+    show_at_with_state(cx, cy, CompanionMood::Listening, Some("Buddy is here".into()));
+    let after_first = inner().generation;
+    tauri::async_runtime::spawn(async move {
+        let waypoints = [
+            (ox - 160.0, oy - 30.0, CompanionMood::Thinking, "Thinking…", 550u64),
+            (ox + 120.0, oy + 20.0, CompanionMood::Working, "Gliding…", 550u64),
+            (ox, oy - 60.0, CompanionMood::Done, "Ready", 650u64),
+        ];
+        let mut expected_gen = after_first;
+        for (wx, wy, mood, label, wait_ms) in waypoints {
+            tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+            if inner().generation != expected_gen {
+                return;
+            }
+            show_at_with_state(wx, wy, mood, Some(label.into()));
+            expected_gen = inner().generation;
+        }
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        if inner().generation == expected_gen {
+            hide();
+        }
+    });
+}
+
+#[tauri::command]
+pub fn computer_use_cursor_state() -> CompanionStatePayload {
+    current_state()
+}
+
+#[tauri::command]
+pub fn computer_use_preview_cursor(webview: tauri::Webview) -> Result<(), String> {
+    let label = webview.label();
+    if label == super::copilot::LABEL
+        || label == super::annotations::LABEL
+        || crate::browser::app_windows::is_person_window(label)
+    {
+        preview_glide();
+        Ok(())
+    } else {
+        Err("Only Misty windows can preview the Buddy cursor.".into())
     }
 }
 

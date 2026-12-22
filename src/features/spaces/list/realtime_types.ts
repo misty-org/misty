@@ -26,7 +26,6 @@ export type RealtimeEnvelope =
         | "member.left"
         | "space.deleted"
         | "invitation.changed"
-        | "friends.changed"
         | "direct.changed"
         | "library.changed"
         | "personal_agent.changed";

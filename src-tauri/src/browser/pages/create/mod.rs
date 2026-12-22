@@ -1,7 +1,6 @@
 use crate::browser::app_windows;
 use crate::browser::*;
 
-mod events;
 mod preview;
 pub(in crate::browser) mod private_profiles;
 #[cfg(target_os = "macos")]
@@ -10,8 +9,7 @@ pub(in crate::browser) use preview::shortcuts::{
 };
 pub use private_profiles::*;
 mod setup;
-use events::{new_window, page_load};
-use setup::{adopt_existing, record_request};
+use setup::record_request;
 
 fn resolve_requested_store_id(
     requested: Option<&str>,
@@ -52,10 +50,26 @@ pub async fn browser_webview_create(
         .store_id
         .as_deref()
         .is_some_and(|s| !s.trim().is_empty());
-    if private || has_custom_store {
+    if let Some(id) = request.private_tabs.as_deref() {
+        let fresh = uuid::Uuid::parse_str(id).is_ok_and(|value| value.to_string() == id);
+        if !fresh
+            || private
+            || has_custom_store
+            || is_agent_page(&request.id)
+            || request.local_preview.is_some()
+        {
+            return Err("This private tab can't open.".into());
+        }
+    }
+    if private
+        || has_custom_store
+        || request.person_store.is_some()
+        || request.private_tabs.is_some()
+    {
         crate::project::person_window(&caller)?;
     }
     let owner = caller.window().label().to_owned();
+    let started = crate::browser::cef_bridge::window_start(&owner);
     let profile =
         app_windows::profile_for_owner(&owner).ok_or("Only a profile's window can open pages.")?;
     if request.local_preview.is_some() || request.id.starts_with("preview-") {
@@ -72,7 +86,6 @@ pub async fn browser_webview_create(
         is_agent_page(&request.id),
         private,
     )?;
-    let store_identifier = webkit_store_identifier(store_id.as_deref())?;
     external_url(&request.url)?;
     remember_main_macos_webview(&app, caller.window().label())?;
     let label = webview_label(&request.id)?;
@@ -107,138 +120,88 @@ pub async fn browser_webview_create(
     record_request(
         &state,
         &request,
-        if private { None } else { store_id.clone() },
+        if private || request.private_tabs.is_some() {
+            None
+        } else {
+            store_id.clone()
+        },
         &profile,
+        &owner,
     )?;
-    let shortcut_token = shortcut_token_for(&state, &request.id)?;
-    if let Some(webview) = app.get_webview(&label) {
-        if private {
-            return Err("Profile pages cannot be adopted.".into());
+    if has_custom_store {
+        if let Some((chromium, store)) =
+            misty_cef::CefBrowserManager::global().zip(store_id.as_deref())
+        {
+            let _ = chromium.extensions.set_owner(store);
         }
-        return adopt_existing(&app, &state, webview, &request, position, size);
     }
-
-    let page_app = app.clone();
-    let page_id = request.id.clone();
-    let title_app = app.clone();
-    let title_id = request.id.clone();
-    let popup_app = app.clone();
-    let popup_id = request.id.clone();
-    let download_app = app.clone();
-    let download_id = request.id.clone();
-    let initial_url = external_url(&request.url)?;
-    let builder = WebviewBuilder::new(label, WebviewUrl::External(initial_url.clone()))
-        .background_throttling(BackgroundThrottlingPolicy::Disabled);
-    let builder = if let Some(binding) = &request.private_profile {
-        private_profiles::configure(&app, &owner, binding, builder.incognito(true)).await?
-    } else {
-        with_store_data(builder, &app, store_id.as_deref())?
-            .data_store_identifier(store_identifier)
-            .incognito(is_agent_page(&request.id))
+    let cef_bounds = misty_cef::tab::TabBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
     };
-    #[cfg(windows)]
-    let builder = builder.general_autofill_enabled(false);
-    let builder = if let Some(user_agent) = native_macos_safari_user_agent() {
-        builder.user_agent(&user_agent)
+    let agent = is_agent_page(&request.id);
+    let cef_profile_id = if let Some(id) = &request.private_tabs {
+        format!("{}{id}", misty_cef::profile::PRIVATE_TABS)
+    } else if private {
+        format!("private-{}", request.id)
+    } else if agent {
+        crate::browser::signins::agents_profile(request.person_store.as_deref())
     } else {
-        builder
+        request
+            .store_id
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "default".to_owned())
     };
-    let initial_bindings = crate::browser::input::shortcuts::current_shortcut_bindings(&state);
-    let builder = builder
-        .focused(false)
-        .accept_first_mouse(true)
-        .initialization_script(browser_viewport_script(
-            &shortcut_token,
-            renderer(caller.window().label()).tracking,
-            &initial_bindings,
-        ))
-        .initialization_script(browser_status_script(&shortcut_token))
-        .initialization_script(web_api::page_script())
-        .initialization_script(misty_page_runtime::PAGE);
-    let builder = if !private && is_agent_page(&request.id) {
-        builder.initialization_script(misty_page_runtime::WEBMCP)
-    } else {
-        builder
-    };
-    let builder = if !private && !is_agent_page(&request.id) {
-        crate::plugins::browser_ext::scripts_for_url(initial_url.as_str(), "document_start")
-            .into_iter()
-            .fold(builder, |b, script| b.initialization_script(script))
-    } else {
-        builder
-    };
-    let builder = builder
-        .on_navigation(move |url| external_url(url.as_str()).is_ok())
-        .on_new_window(move |url, features| {
-            if private {
-                NewWindowResponse::Deny
+    if agent && !private {
+        let url = external_url(&request.url)?;
+        crate::browser::signins::prepare(&app, request.person_store.as_deref(), &url).await;
+    }
+    let created = crate::browser::cef_bridge::create_tab(
+        &app,
+        window,
+        misty_cef::tab::TabCreateSpec {
+            id: request.id.clone(),
+            url: request.url.clone(),
+            profile_id: cef_profile_id,
+            bounds: cef_bounds,
+            scope_id: request.scope_id.clone(),
+            headless: request.parked,
+            is_agent_tab: agent,
+            start_script: if agent && !private {
+                crate::browser::agent_pages::page::start_script()
+            } else if !agent {
+                include_str!("../../webstore_page.js").to_owned()
             } else {
-                new_window(&popup_app, &popup_id, url, features)
-            }
-        })
-        .on_page_load(move |webview, payload| {
-            page_load(&page_app, &page_id, webview, payload);
-        })
-        .on_document_title_changed(move |webview, title| {
-            let _ = title_app.emit_to(
-                browser_owner_label(&title_app, &title_id).as_str(),
-                "misty://browser-title",
-                BrowserTitleEvent {
-                    id: title_id.clone(),
-                    title,
-                },
-            );
-            request_browser_favicon(&webview, &title_app, &title_id);
-        })
-        .on_download(move |_webview, event| {
-            handle_download_event(&download_app, &download_id, event)
-        });
-    #[cfg(windows)]
-    let initial_position = {
-        hold_until_first_paint(&app, &request.id);
-        PARKED_POSITION
-    };
-    #[cfg(not(windows))]
-    let initial_position = position;
-    let created = {
-        let _creating = super::creation_guard::Creating::enter();
-        window.add_child(builder, initial_position, size)
-    };
-    let webview = match created {
-        Ok(webview) => webview,
-        Err(error) => {
-            release_first_paint(&app, &request.id);
-            return Err(error.to_string());
-        }
-    };
-    #[cfg(target_os = "macos")]
-    crate::browser::pages::first_paint::clear_canvas_until_drawn(&webview);
-    crate::browser::web_api_link::host_messages::install(&webview)?;
-    if !private {
-        crate::browser::agent_pages::frames::install(&webview)?;
+                String::new()
+            },
+        },
+    )
+    .await?;
+    if !created {
+        return Err(
+            "CEF Chromium framework is not bundled in this binary. Launch Misty via `misty desktop dev` (or `npm run tauri dev`) so Misty.app includes Chromium Embedded Framework.framework."
+                .to_owned(),
+        );
     }
-    crate::browser::page_media::install(&webview)?;
-    crate::browser::file_inputs::install(&webview)?;
-    #[cfg(target_os = "macos")]
-    crate::browser::pages::url_observer::install(&app, &webview, &request.id)?;
-    #[cfg(windows)]
-    crate::browser::pages::process_ended::watch_page_process(&webview);
-    #[cfg(windows)]
-    watch_page_focus(&webview, &request.id);
-    #[cfg(windows)]
-    crate::browser::app_windows::windows::focus::watch(&webview);
-    #[cfg(windows)]
-    crate::browser::menus::engine_menu::install(&webview, false);
-    #[cfg(target_os = "macos")]
-    crate::browser::history_downloads::downloads::macos::install(&webview)?;
-    #[cfg(windows)]
-    crate::browser::history_downloads::downloads::webview2_operations::install(&webview)?;
-    configure_browser_frame_rate(&webview)?;
-    apply_macos_webview_theme(&webview)?;
-    configure_browser_webview(&webview, request.native_live_resize)?;
-    apply_shortcuts(&webview, &state)?;
-    set_webview_bounds_if_changed(&app, &webview, position, size)?;
-    present_macos_webview(&webview)
+    if crate::browser::cef_bridge::window_start(&owner) != started {
+        close_browser_webview(
+            app.clone(),
+            app.state::<BrowserSessionState>(),
+            BrowserWebviewIdRequest {
+                id: request.id.clone(),
+            },
+        )?;
+        return Err("Misty reloaded while this page was opening.".into());
+    }
+    let _ = app.emit_to(
+        &owner,
+        "misty://browser-reveal",
+        serde_json::json!({ "id": request.id }),
+    );
+    Ok(())
 }
 
 #[cfg(test)]

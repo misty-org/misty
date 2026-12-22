@@ -129,6 +129,13 @@ impl Clients {
             sink(event.clone());
         }
     }
+
+    pub(crate) fn broadcast_sinks(&self, event: HostEvent) {
+        let sinks: Vec<EventSink> = lock(&self.broadcast_sinks).values().cloned().collect();
+        for sink in sinks {
+            sink(event.clone());
+        }
+    }
 }
 
 #[cfg(test)]

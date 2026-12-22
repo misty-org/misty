@@ -1,5 +1,5 @@
 use super::{
-    call, page_error, resolve_agent_webview, webview, BrowserAgentExecuteRequest,
+    call, page_error, resolve_agent_page, AgentPage, BrowserAgentExecuteRequest,
     BrowserSessionState,
 };
 use serde_json::{json, Value};
@@ -12,14 +12,14 @@ pub(in crate::browser) async fn upload(
     request: &BrowserAgentExecuteRequest,
     input: &Value,
 ) -> Result<Value, String> {
-    let view = webview(app, id)?;
+    let view = AgentPage::open(app, id)?;
     crate::agents::task_scopes::authorize_scope(
         app,
         &request.scope_id,
         &request.agent_id,
         input["__mistyTaskId"].as_str().unwrap_or(""),
     )?;
-    resolve_agent_webview(app, state, request)?;
+    resolve_agent_page(app, state, request)?;
     let document = input["documentId"]
         .as_str()
         .ok_or("browser_snapshot_stale: take a snapshot first")?;

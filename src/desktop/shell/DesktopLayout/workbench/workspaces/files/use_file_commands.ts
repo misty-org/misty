@@ -62,7 +62,7 @@ export function useFileCommands(
   useShortcutHandler(
     "workspace.show_changes",
     () => source?.run?.("review"),
-    () => current() && git && !pending,
+    () => current() && git,
   );
   useShortcutHandler(
     "workspace.choose_local_agent",

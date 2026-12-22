@@ -1,7 +1,5 @@
 import { loadRunEntry, usePersonalAgentsStore } from "@/features/agents";
 
-export const AGENT_META = "misty/agent";
-
 export interface AppAgent {
   id: string;
   name: string;

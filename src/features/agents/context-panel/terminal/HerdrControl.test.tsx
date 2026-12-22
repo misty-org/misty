@@ -7,11 +7,14 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   OptionSelect,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  RailModeMenu,
   TooltipProvider,
 } from "@misty/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -163,14 +166,6 @@ async function settlePopup() {
 
 it.each([
   {
-    name: "Misty mode menu",
-    popup: <RailModeMenu mode="terminal" side="left" onModeChange={vi.fn()} />,
-    open: () =>
-      fireEvent.keyDown(screen.getByRole("button", { name: /Switch mode/ }), { key: "Enter" }),
-    role: "menu",
-    modal: true,
-  },
-  {
     name: "context menu",
     popup: (
       <ContextMenu>
@@ -256,7 +251,14 @@ it("keeps the chosen controller through a dialog and its nested menu", async () 
       <Dialog defaultOpen>
         <DialogContent aria-describedby={undefined}>
           <DialogTitle>Preferences</DialogTitle>
-          <RailModeMenu mode="terminal" side="left" onModeChange={vi.fn()} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button">Switch mode</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem>Terminal</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </DialogContent>
       </Dialog>
     </TooltipProvider>,

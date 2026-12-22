@@ -67,14 +67,14 @@ function send(
   );
 }
 it("waits only for the selected owner's active view, and only dispatches once", () => {
-  send("terminal");
+  send("review");
   target.setState({ source: { ...source, scope: "another" } });
   target.setState({ source: { ...source, account: "other" } });
   target.setState({ source: { ...source, viewId: "second" } });
   expect(f.run).not.toHaveBeenCalled();
   target.setState({ source });
   target.setState({ source });
-  expect(f.run).toHaveBeenCalledExactlyOnceWith("terminal");
+  expect(f.run).toHaveBeenCalledExactlyOnceWith("review");
   expect(f.scratch).not.toHaveBeenCalled();
 });
 it("discards a stale root and never replays actions after switching view", () => {
@@ -98,22 +98,7 @@ it("uses the current verified branch without changing views, ignores stale resul
   expect(f.directory).toHaveBeenCalledWith("person", "/tree");
   expect(f.visit).not.toHaveBeenCalled();
 });
-it("only the explicit private terminal action launches a folderless session", () => {
+it("never launches a shell for a folderless workspace", () => {
   runCardAction("space", "person", { kind: "card", id: "w", action: "agent" }, () => true, f.visit);
   expect(f.scratch).not.toHaveBeenCalled();
-  runCardAction(
-    "space",
-    "person",
-    { kind: "card", id: "w", action: "terminal" },
-    () => true,
-    f.visit,
-  );
-  expect(f.scratch).toHaveBeenCalledExactlyOnceWith(
-    "space",
-    "w",
-    undefined,
-    "terminal",
-    expect.any(Function),
-    "",
-  );
 });

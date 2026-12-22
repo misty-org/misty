@@ -17,6 +17,10 @@ fn every_tool_says_whether_it_only_reads() {
             "computer_wait",
             "computer_annotate",
             "computer_clear_annotations",
+            "computer_show_diagram",
+            "computer_show_image",
+            "computer_show_3d",
+            "computer_dismiss_card",
             "computer_say",
         ]
     );

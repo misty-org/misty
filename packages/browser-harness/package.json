@@ -1,0 +1,22 @@
+{
+  "name": "@misty/browser-harness",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Misty TypeScript CDP browser harness built on browser-use/browser-harness-js",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./sdk": {
+      "types": "./sdk/session.ts",
+      "default": "./sdk/session.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

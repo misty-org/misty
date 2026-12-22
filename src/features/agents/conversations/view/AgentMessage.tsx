@@ -6,7 +6,7 @@ import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { LinkPreviews } from "@/features/files";
-import { Button, ChannelMessage, Text } from "@misty/ui";
+import { Button, ChannelMessage, Text, isOutgoingConversationMessage } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { messageStamp, PersonFace, useYou, YouFace } from "./AgentChatFaces";
@@ -39,6 +39,7 @@ import { ForceStopCard } from "@/features/agents/turns/ForceStopCard";
 import { engineDisplayName } from "@/features/agents/personal/engine_display_name";
 
 type AgentMessageProps = {
+  personal?: boolean;
   conversationId?: string;
   agent?: AgentProfile;
   message: GlobalAiMessage;
@@ -224,11 +225,15 @@ function AgentMessageView(props: AgentMessageProps) {
       render={(bar, active, reactions) => (
         <ChannelMessage
           ready={ready}
+          outgoing={isOutgoingConversationMessage(
+            { role: "agent", userId: message.author?.id ?? null },
+            null,
+          )}
           className="agent-message-assistant"
           data-parent-run={message.invocationId}
           data-state={message.state ?? "completed"}
           data-message-id={message.id}
-          avatar={<AgentAvatar agent={props.agent} />}
+          avatar={<AgentAvatar agent={props.agent} compact />}
           name={props.agent?.name || "Misty"}
           time={stamp.time}
           timeFull={live ? stamp.full : replyDetails(message, stamp.full)}
@@ -295,10 +300,10 @@ function AgentMessageView(props: AgentMessageProps) {
                 <div data-assistant-citation-source="reply">
                   <MistyMarkdown size="body">{content}</MistyMarkdown>
                 </div>
-                {!live && <LinkPreviews text={content} />}
+                {!live && !ended && <LinkPreviews text={content} />}
               </Text>
             ) : null}
-            {itemAnswer ? <LinkPreviews text={itemAnswer} /> : null}
+            {itemAnswer && !ended ? <LinkPreviews text={itemAnswer} /> : null}
             {message.notes?.length && !live
               ? message.notes.map((note) => (
                   <Text key={note} as="p" bare size="meta" tone="muted" wrap className="mt-2">
@@ -313,6 +318,7 @@ function AgentMessageView(props: AgentMessageProps) {
                   message.runBy ? `${status.phrase} on ${message.runBy}'s device` : status.phrase
                 }
                 waiting={status.waiting}
+                retrying={Boolean(view?.retry)}
                 since={status.since}
                 tokens={message.usage?.output}
                 output={runningOutput(activity)}
@@ -325,6 +331,7 @@ function AgentMessageView(props: AgentMessageProps) {
             />
             {ended ? (
               <AgentRunOutcome
+                compact={props.personal && Boolean(content || itemAnswer)}
                 message={message}
                 remaining={remaining}
                 failure={failure}
@@ -370,6 +377,12 @@ function YouMessage(
   const { message, reply } = props;
   const you = useYou();
   const someoneElse = message.author && !message.author.mine ? message.author : undefined;
+  const viewerUserId = you.id || (message.author?.mine ? message.author.id : "__viewer__");
+  const authorUserId = message.author ? message.author.id : viewerUserId;
+  const outgoing = isOutgoingConversationMessage(
+    { role: "human", userId: authorUserId },
+    viewerUserId,
+  );
   const stamp = messageStamp(message.createdAt);
   return (
     <AgentMessageFrame
@@ -387,8 +400,15 @@ function YouMessage(
       render={(bar, active, reactions) => (
         <ChannelMessage
           className="agent-message-user"
+          outgoing={outgoing}
           data-message-id={message.id}
-          avatar={someoneElse ? <PersonFace person={someoneElse} /> : <YouFace you={you} />}
+          avatar={
+            someoneElse ? (
+              <PersonFace person={someoneElse} />
+            ) : (
+              <YouFace you={you} />
+            )
+          }
           name={someoneElse ? someoneElse.name : you.name}
           time={stamp.time}
           timeFull={stamp.full}
@@ -396,7 +416,13 @@ function YouMessage(
           tools={bar}
           active={active}
         >
-          <Text bare as="div" size="body" tone="default" className="max-w-[72ch]">
+          <Text
+            bare
+            as="div"
+            size="body"
+            tone="default"
+            className="max-w-[72ch]"
+          >
             <MistyMessageAttachments attachments={message.attachments} />
             {reply.quote ? (
               <blockquote className="m-0 mb-2 border-l-2 pl-2.5">

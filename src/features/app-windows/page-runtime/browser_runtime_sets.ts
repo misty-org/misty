@@ -41,11 +41,15 @@ export function serializeBounds(bounds: BrowserBounds, nativeLiveResize = false)
 }
 
 export function enqueue(id: string, operation: () => Promise<void>): Promise<void> {
-  const pending = runtimeQueues.get(id) ?? Promise.resolve();
+  // All personal tabs share a single native viewport in this window. An old
+  // reconcile must finish before the next tab is shown. Split agent panes
+  // and previews still have independent queues.
+  const queue = id.startsWith("page-") ? "personal-browser" : id;
+  const pending = runtimeQueues.get(queue) ?? Promise.resolve();
   const next = pending.catch(() => undefined).then(operation);
-  runtimeQueues.set(id, next);
+  runtimeQueues.set(queue, next);
   const cleanup = () => {
-    if (runtimeQueues.get(id) === next) runtimeQueues.delete(id);
+    if (runtimeQueues.get(queue) === next) runtimeQueues.delete(queue);
   };
   void next.then(cleanup, cleanup);
   return next;

@@ -82,6 +82,7 @@ export const deviceTools: Record<string, LocalToolHandler> = {
   "browser.emulate": browser("browser.emulate"),
   "browser.pdf": browser("browser.pdf"),
   "browser.page_tools": browser("browser.page_tools"),
+  "browser.signins": browser("browser.signins"),
   "browser.extract": browser("browser.extract"),
   "browser.wait_for": browser("browser.wait_for"),
   "browser.steps": browser("browser.steps"),

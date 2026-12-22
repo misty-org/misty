@@ -36,13 +36,51 @@ export interface ParsedPairedTarget {
   folder: string;
 }
 
+export type SshBridgePeer = ReturnType<typeof connectPairedShell> & {
+  /** Indicates this session routes through the local desktop's SSH bridge process. */
+  dependsOnLocalBridge: true;
+  bridgeTarget: string;
+};
+
 export type ExecutionPeerConnector = {
   connectPeer: (
     write: (bytes: Uint8Array, reset: boolean) => void,
     interrupt: (error: unknown) => void,
   ) => ReturnType<typeof connectPairedShell>;
   pairedHerdr: boolean;
+  dependsOnLocalBridge?: boolean;
 };
+
+function formatSshBridgeError(error: unknown, hostLabel?: string): Error {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  const lower = raw.toLowerCase();
+  const targetSuffix = hostLabel ? ` (${hostLabel})` : "";
+  if (
+    lower.includes("remote host identification has changed") ||
+    lower.includes("host key verification failed") ||
+    lower.includes("known_hosts") ||
+    lower.includes("host key")
+  ) {
+    return new Error(
+      `SSH host identity check failed${targetSuffix}: ${raw || "host key could not be verified."}`,
+    );
+  }
+  if (
+    lower.includes("timed out") ||
+    lower.includes("connection refused") ||
+    lower.includes("could not resolve") ||
+    lower.includes("no route to host") ||
+    lower.includes("network is unreachable") ||
+    lower.includes("has closed") ||
+    lower.includes("offline") ||
+    lower.includes("disconnected")
+  ) {
+    return new Error(
+      `SSH host is offline or unreachable via the local desktop bridge${targetSuffix}: ${raw || "connection failed."}`,
+    );
+  }
+  return error instanceof Error ? error : new Error(raw || "SSH bridge connection failed.");
+}
 
 function matchExecutionHostId(repos: readonly LocalRepositoryEntry[], folder?: string): string {
   const normalized = folder ? normalizeRepositoryPath(folder) : "";
@@ -101,13 +139,18 @@ export async function openExecutionHostTerminal(
   if (hostId.startsWith("ssh:")) {
     const name = hostId.slice(4).trim();
     if (!name) throw new Error("Choose a valid SSH host.");
-    const result = await invoke<RemoteAttachResult>("host_remote_attach", {
-      name,
-      folder: folder?.trim() || null,
-      cols: 100,
-      rows: 30,
-      useBridge: true,
-    });
+    let result: RemoteAttachResult;
+    try {
+      result = await invoke<RemoteAttachResult>("host_remote_attach", {
+        name,
+        folder: folder?.trim() || null,
+        cols: 100,
+        rows: 30,
+        useBridge: true,
+      });
+    } catch (error) {
+      throw formatSshBridgeError(error, name);
+    }
     if (!result.bridged) {
       throw new Error("Remote host bridge is required for SSH execution tabs.");
     }
@@ -161,7 +204,7 @@ export function connectSshBridgePeer(
   id: string,
   write: (bytes: Uint8Array, reset: boolean) => void,
   interrupt: (error: unknown) => void,
-): ReturnType<typeof connectPairedShell> {
+): SshBridgePeer {
   const encoder = new TextEncoder();
   let active = true;
   let unlistenOutput: (() => void) | undefined;
@@ -176,6 +219,12 @@ export function connectSshBridgePeer(
   };
 
   const attach = async () => {
+    if (!isSshBridgeTarget(id)) {
+      release();
+      throw new Error(
+        `Invalid SSH bridge target "${id}"; refusing to fall back to local execution.`,
+      );
+    }
     try {
       const webview = getCurrentWebview();
       unlistenOutput = await webview.listen<TerminalOutputChunk[]>(
@@ -214,20 +263,30 @@ export function connectSshBridgePeer(
       }
     } catch (reason) {
       release();
-      throw reason;
+      throw formatSshBridgeError(reason, id);
     }
   };
 
   return {
+    dependsOnLocalBridge: true,
+    bridgeTarget: id,
     ready: attach(),
     release,
     async resize(cols: number, rows: number) {
       if (!active) return;
-      await invoke<void>("host_remote_terminal_resize", { id, cols, rows });
+      try {
+        await invoke<void>("host_remote_terminal_resize", { id, cols, rows });
+      } catch (reason) {
+        throw formatSshBridgeError(reason, id);
+      }
     },
     async input(data: string) {
       if (!active) return;
-      await invoke<void>("host_remote_terminal_write", { id, data });
+      try {
+        await invoke<void>("host_remote_terminal_write", { id, data });
+      } catch (reason) {
+        throw formatSshBridgeError(reason, id);
+      }
     },
   };
 }
@@ -261,6 +320,7 @@ export function createExecutionPeerConnector(
     return {
       connectPeer: (write, interrupt) => connectSshBridgePeer(target, write, interrupt),
       pairedHerdr: false,
+      dependsOnLocalBridge: true,
     };
   }
   const parsed = parsePairedTarget(target);

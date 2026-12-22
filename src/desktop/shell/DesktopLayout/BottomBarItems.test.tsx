@@ -15,9 +15,6 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/agents", () => ({
-  useMistyPanelStore: Object.assign(() => false, {
-    getState: () => ({ toggle: () => undefined }),
-  }),
   readDeviceState: async () => null,
   updateDeviceState: async () => undefined,
 }));

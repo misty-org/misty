@@ -128,7 +128,7 @@ export function PromoteThreadsDialog({
               No idle unpromoted threads are eligible right now.
             </Text>
           ) : (
-            <div className="flex max-h-56 flex-col gap-1.5 overflow-y-auto rounded-lg border border-[var(--border)] p-2">
+            <div className="flex max-h-56 flex-col gap-1.5 overflow-y-auto rounded-lg border border-[var(--workbench-divider)] p-2">
               {eligible.map((thread) => {
                 const checked = selectedIds.includes(thread.id);
                 const disabled = busy || (!checked && selectedIds.length >= MAX_PROMOTE_THREADS);
@@ -139,7 +139,7 @@ export function PromoteThreadsDialog({
                 return (
                   <label
                     key={thread.id}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-[var(--surface-hover)]"
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-row-hover"
                   >
                     <Checkbox
                       checked={checked}

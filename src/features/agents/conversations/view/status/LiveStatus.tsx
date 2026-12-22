@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
-import { ToolBody, ToolList, TurnStatus } from "@misty/ui";
+import { Button, Text, ToolBody, ToolList, TurnStatus } from "@misty/ui";
+import { useProxyStatus } from "@/features/engine-config/network";
+import { openSettings } from "@/features/settings";
 import { useNow } from "@/shared/hooks/use_now";
 import { Fold } from "@/features/agents/progress/WorkGroup";
 import { tookText } from "@/features/agents/conversations/view/meta/format";
@@ -10,17 +12,20 @@ export function LiveStatus({
   since,
   tokens = 0,
   waiting = false,
+  retrying = false,
   output,
 }: {
   phrase: string;
   since?: number;
   tokens?: number;
   waiting?: boolean;
+  retrying?: boolean;
   output?: ReactNode;
 }) {
   const now = useNow("second");
   const [open, setOpen] = useState(false);
   const outputId = useId();
+  const proxy = useProxyStatus(retrying, { refresh: true });
   const elapsed = since === undefined ? 0 : Math.max(0, now - since);
   return (
     <>
@@ -40,6 +45,18 @@ export function LiveStatus({
         onToggle={output ? () => setOpen(!open) : undefined}
         controls={output ? outputId : undefined}
       />
+      {retrying && proxy?.enabled ? (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <Text as="span" bare size="meta" tone={proxy.reachable ? "muted" : "danger"} wrap>
+            {proxy.reachable
+              ? `Using proxy ${proxy.url ?? ""}.`
+              : (proxy.error ?? `Proxy ${proxy.url ?? ""} is unreachable.`)}
+          </Text>
+          <Button variant="quiet" size="sm" onClick={() => openSettings("network")}>
+            Network settings
+          </Button>
+        </div>
+      ) : null}
       {output ? (
         <Fold id={outputId} open={open} onReveal={() => setOpen(true)}>
           <ToolList label={phrase}>

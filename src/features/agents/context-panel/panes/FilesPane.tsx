@@ -37,7 +37,12 @@ import {
   type FileIndexEntry,
   type SearchHit,
 } from "@/features/agents/context-panel/files/files_api";
-import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import {
+  createFilesStore,
+  FilesStoreContext,
+  useFilesStore,
+  useFilesStoreApi,
+} from "@/features/agents/context-panel/files/files_store";
 import { isUnder, joinPath } from "@/features/agents/context-panel/files/paths";
 import { chatActivityAPI } from "@/features/agents/context-panel/chat_activity_api";
 import { nameOf, useFolderGrants } from "@/features/agents/context-panel/ChatActivity";
@@ -45,7 +50,7 @@ import { useChatDialog } from "@/features/agents/context-panel/side_panel_store"
 import { useFolderRound } from "@/features/agents/context-panel/folder_synced";
 import {
   formatSyncTooltip,
-  isMultiplayerThread,
+  hasThreadFolderSync,
   syncThreadById,
   useThreadFolderSyncState,
 } from "@/features/agents/channel-threads/thread_folder_sync";
@@ -163,13 +168,14 @@ function Tree(props: { roots: Root[]; query: string; collapse: number }) {
   const { roots } = props;
   const { listed, load } = useListings(roots);
   const [open, setOpen] = useState<Set<string>>(() => new Set(roots.map((root) => root.path)));
+  const filesStore = useFilesStoreApi();
   const active = useFilesStore((state) => state.activeFilePath);
   const found = useFound(roots, props.query);
   const confirm = useConfirmDelete();
   useEffect(() => {
     if (props.collapse) setOpen(new Set());
   }, [props.collapse]);
-  const pick = (path: string) => void useFilesStore.getState().openFile(path);
+  const pick = (path: string) => void filesStore.getState().openFile(path);
   const undo = async (path: string) => {
     try {
       const versions = await disk.versions(path);
@@ -183,7 +189,7 @@ function Tree(props: { roots: Root[]; query: string; collapse: number }) {
       if (!ok) return;
       await disk.restoreVersion(path, latest.id);
       notify({ message: `${nameOf(path)} is back as it was.` });
-      void useFilesStore.getState().reloadFile(path);
+      void filesStore.getState().reloadFile(path);
     } catch (cause) {
       failed(cause, "The change couldn't be undone.");
     }
@@ -316,24 +322,25 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
     ],
     [props.folder, grants.data],
   );
+  const filesStore = useFilesStoreApi();
   const active = useFilesStore((state) => state.activeFilePath);
   const [query, setQuery] = useState("");
   const [collapse, setCollapse] = useState(0);
   const [round, setRound] = useState(0);
   const synced = useFolderRound(props.conversationId);
   const folderSync = useThreadFolderSyncState(props.conversationId);
-  const multiplayer = isMultiplayerThread(props.conversationId);
+  const canSyncFolder = hasThreadFolderSync(props.conversationId);
   const syncing = folderSync?.phase === "syncing";
   const refresh = () => {
-    if (multiplayer) void syncThreadById(props.conversationId);
+    if (canSyncFolder) void syncThreadById(props.conversationId);
     setRound((n) => n + 1);
   };
   useEffect(() => {
     if (!synced) return;
-    const files = useFilesStore.getState();
+    const files = filesStore.getState();
     for (const path of files.openFiles)
       if (!files.dirtyPaths[path] && isUnder(path, props.folder)) void files.reloadFile(path);
-  }, [synced, props.folder]);
+  }, [synced, props.folder, filesStore]);
   return (
     <SplitPanes direction="horizontal" autoSaveId="chat-files" className="min-h-0 min-w-0 flex-1">
       {active ? (
@@ -360,7 +367,7 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
             />
           }
         >
-          {multiplayer ? (
+          {canSyncFolder ? (
             syncing ? (
               <span aria-label="Syncing folder" className="flex size-8 items-center justify-center">
                 <Spinner />
@@ -400,10 +407,20 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
   );
 }
 
-export default function FilesPane(props: { conversationId: string; agent: AgentProfile }) {
+export default function FilesPane(props: {
+  conversationId: string;
+  agent: AgentProfile;
+  tabId?: string;
+}) {
+  const inherited = useFilesStoreApi();
+  const [isolated] = useState(() =>
+    props.tabId && props.tabId !== "files" ? createFilesStore() : inherited,
+  );
   return (
-    <PaneFolder conversationId={props.conversationId}>
-      {(folder) => <Files {...props} folder={folder} />}
-    </PaneFolder>
+    <FilesStoreContext value={isolated}>
+      <PaneFolder conversationId={props.conversationId}>
+        {(folder) => <Files {...props} folder={folder} />}
+      </PaneFolder>
+    </FilesStoreContext>
   );
 }

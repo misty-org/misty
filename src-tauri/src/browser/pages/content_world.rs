@@ -6,70 +6,7 @@ pub(crate) async fn evaluate_in_content_world(
     world_name: &'static str,
     function_body: String,
 ) -> Result<String, String> {
-    evaluate_in(webview, Some(world_name), function_body, None).await
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) async fn evaluate_in_frame(
-    webview: Webview,
-    world_name: &'static str,
-    function_body: String,
-    frame: u64,
-) -> Result<String, String> {
-    let result = evaluate_in(
-        webview.clone(),
-        Some(world_name),
-        function_body,
-        Some(frame),
-    )
-    .await;
-    if result.is_err() {
-        let _ = webview.with_webview(move |platform| unsafe {
-            crate::browser::agent_pages::frames::forget(&*platform.inner().cast(), frame);
-        });
-    }
-    result
-}
-
-#[cfg(windows)]
-pub(crate) async fn evaluate_in_frame(
-    webview: Webview,
-    world_name: &'static str,
-    function_body: String,
-    frame: u64,
-) -> Result<String, String> {
-    use crate::browser::pages::windows::webview2::{
-        cdp, cdp_in_session, evaluate, evaluate_in_session, CdpError,
-    };
-    use serde_json::json;
-
-    let target = crate::browser::agent_pages::frames::target(webview.label(), frame)
-        .ok_or("The frame is gone.")?;
-    let session = target.session.as_deref();
-    let result = async {
-        let parameters =
-            json!({ "frameId": target.frame, "worldName": world_name, "grantUniveralAccess": false });
-        let created = match session {
-            Some(session) => {
-                cdp_in_session(&webview, session, "Page.createIsolatedWorld", &parameters).await?
-            }
-            None => cdp(&webview, "Page.createIsolatedWorld", &parameters).await?,
-        };
-        let context = created["executionContextId"]
-            .as_i64()
-            .ok_or(CdpError::Invalid)?;
-        let expression = format!("(async () => {{\n{function_body}\n}})()");
-        match session {
-            Some(session) => evaluate_in_session(&webview, session, expression, context).await,
-            None => evaluate(&webview, expression, Some(context)).await,
-        }
-    }
-    .await;
-    let result = answer(result);
-    if result.is_err() {
-        crate::browser::agent_pages::frames::forget(webview.label(), frame);
-    }
-    result
+    evaluate_in(webview, Some(world_name), function_body).await
 }
 
 #[cfg(windows)]
@@ -90,7 +27,6 @@ async fn evaluate_in(
     webview: Webview,
     world_name: Option<&'static str>,
     function_body: String,
-    frame: Option<u64>,
 ) -> Result<String, String> {
     use block2::RcBlock;
     use objc2::{rc::Retained, runtime::AnyObject, MainThreadMarker};
@@ -129,16 +65,6 @@ async fn evaluate_in(
                 }),
                 None => WKContentWorld::pageWorld(mtm),
             };
-            let frame = match frame {
-                Some(id) => match crate::browser::agent_pages::frames::info(view, id) {
-                    Some(info) => Some(info),
-                    None => {
-                        fail(Err("The frame is gone.".to_owned()));
-                        return;
-                    }
-                },
-                None => None,
-            };
             let done = finish.clone();
             let handler = RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
                 let result = if !error.is_null() {
@@ -155,7 +81,7 @@ async fn evaluate_in(
             view.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
                 &NSString::from_str(&function_body),
                 None,
-                frame.as_deref(),
+                None,
                 &world,
                 Some(&*handler),
             );

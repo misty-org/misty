@@ -17,7 +17,6 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const checkout = fileURLToPath(new URL("../", import.meta.url));
-const terminal = "packages/terminal-tui";
 const host = "src-tauri";
 const required = [
   "LICENSE",
@@ -31,6 +30,7 @@ const required = [
   "tasks/tauri.ts",
   "tasks/dev_signing.ts",
   "tasks/dev_app_bundle.ts",
+  "tasks/cef_helper.ts",
   "tasks/run_signed_desktop.ts",
   "tasks/run_windows_desktop.ts",
   "tasks/desktop_cache.ts",
@@ -44,16 +44,10 @@ const required = [
   host + "/tauri.windows.conf.json",
   host + "/build.rs",
   host + "/crates/agents/main.rs",
-  host + "/crates/agents/tests/terminal_recovery.rs",
   host + "/packaging/README.md",
   host + "/crates/host/terminal_tui.rs",
   host + "/crates/protocol/conpty.rs",
   host + "/packaging/windows/conpty.json",
-  terminal + "/Cargo.toml",
-  terminal + "/Cargo.lock",
-  terminal + "/src/main.rs",
-  terminal + "/CHANGELOG.md",
-  terminal + "/LICENSE",
 ];
 // Cargo resolves the desktop workspace's other local manifests even when
 // the requested binary is misty-agents. Include just their Rust sources.
@@ -78,7 +72,6 @@ const paths = [
   host + "/src/lib.rs",
   host + "/src/main.rs",
   host + "/src/browser/input/tests/browser_native_input.rs",
-  terminal,
   "harness/Cargo.toml",
   "harness/crates",
   ...["canvas", "docs", "sheets", "slides"].flatMap((name) => [
@@ -283,7 +276,7 @@ export function checkWorkerSources(root: string) {
   if (missing.length) throw new Error("Missing release sources:\n" + missing.join("\n"));
   // The desktop license plugin reads these directly during release
   // bundling. Cargo can still succeed when a source notice was omitted.
-  for (const file of ["NOTICE", "LICENSE", "packages/sdk/LICENSE", terminal + "/LICENSE"]) {
+  for (const file of ["NOTICE", "LICENSE", "packages/sdk/LICENSE"]) {
     if (!present.has(file) || !readFileSync(join(root, file), "utf8").trim())
       throw new Error("Missing desktop source notice " + file);
   }
@@ -297,7 +290,7 @@ export function checkWorkerSources(root: string) {
     const bundle = { ...config.bundle, ...override.bundle };
     if (build.beforeBundleCommand !== "node tasks/worker_bundle.ts")
       throw new Error("Missing desktop worker preflight in tauri" + suffix + ".conf.json");
-    for (const name of ["misty-agents", "misty-tui"]) {
+    for (const name of ["misty-agents"]) {
       if (!bundle.externalBin?.includes("target/workers/" + name))
         throw new Error("Missing Tauri externalBin " + name + " in tauri" + suffix + ".conf.json");
     }
@@ -305,7 +298,7 @@ export function checkWorkerSources(root: string) {
   // Both crates must lock Herdr's same PTY and VT fork. A missing
   // patch can silently turn one of them back into a registry dependency.
   const pins = new Set<string>();
-  for (const crate of [host, terminal]) {
+  for (const crate of [host]) {
     const lock = readFileSync(join(root, crate, "Cargo.lock"), "utf8");
     for (const dependency of ["ghostty-vt", "portable-pty"]) {
       const entry = lock
@@ -324,10 +317,7 @@ export function checkWorkerSources(root: string) {
   const digest = createHash("sha256");
   const sourceDigest = createHash("sha256");
   const workerFiles = files.filter(
-    (file) =>
-      file.startsWith(terminal + "/") ||
-      file.startsWith(host + "/crates/") ||
-      required.includes(file),
+    (file) => file.startsWith(host + "/crates/") || required.includes(file),
   );
   const workers = new Set(workerFiles);
   for (const file of files) {
@@ -366,14 +356,6 @@ export function checkWorkerSources(root: string) {
       if (!present.has(name)) throw new Error(file + " requires " + name);
       includes++;
     }
-    if (file.startsWith(terminal + "/"))
-      for (const match of code.matchAll(
-        /include_str!\(concat!\(\s*env!\("CARGO_MANIFEST_DIR"\),\s*"([^"]+)"/g,
-      )) {
-        if (!present.has(terminal + match[1]))
-          throw new Error(file + " requires " + terminal + match[1]);
-        includes++;
-      }
   }
   const resources = JSON.parse(
     readFileSync(join(root, host, "packaging/windows/conpty.json"), "utf8"),
@@ -384,13 +366,11 @@ export function checkWorkerSources(root: string) {
       throw new Error("Missing or invalid resource " + notice.source);
   }
   metadata(root, host + "/Cargo.toml", "misty-agents");
-  metadata(root, terminal + "/Cargo.toml", "misty-tui");
   return {
     sourceFiles: files.length,
     embeddedFonts,
     sourceSha256: sourceDigest.digest("hex"),
     files: workerFiles.length,
-    terminal: files.filter((file) => file.startsWith(terminal + "/")).length,
     includes,
     modules,
     herdr: [...pins][0],

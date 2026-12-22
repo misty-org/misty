@@ -30,16 +30,6 @@ export async function requestPushPermission(): Promise<PushCapability> {
   return cap;
 }
 
-export async function setMobileBadge(count: number): Promise<void> {
-  if (!canInvokeMobilePush()) return;
-  await invoke("push_set_badge", { count: Math.max(0, Math.floor(count)) }).catch(() => undefined);
-}
-
-export async function removeDeliveredNotifications(thread: string): Promise<void> {
-  if (!canInvokeMobilePush()) return;
-  await invoke("push_remove_delivered", { thread }).catch(() => undefined);
-}
-
 export async function syncMobilePushTargets(): Promise<void> {
   if (!canInvokeMobilePush()) return;
   const targets = await invoke<PushTarget[]>("push_targets");

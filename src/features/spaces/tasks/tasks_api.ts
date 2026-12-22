@@ -191,4 +191,40 @@ export const tasksAPI = {
     spaceRequest<{ labels: TaskLabel[] }>(`${space(spaceId)}/task-labels`),
   createLabel: (spaceId: string, name: string, tone: number) =>
     spaceRequest<TaskLabel>(`${space(spaceId)}/task-labels`, json("POST", { name, tone })),
+  listExecutions: (spaceId: string, taskId: string) =>
+    spaceRequest<{
+      executions: Array<{
+        id: string;
+        owner_user_id: string;
+        agent_id: string;
+        agent_display_name: string;
+        status: string;
+        progress_summary: string;
+        completion_policy: "human_review" | "auto_complete";
+        updated_at: string;
+      }>;
+    }>(`${task(spaceId, taskId)}/executions`),
+  createExecution: (
+    spaceId: string,
+    taskId: string,
+    input: {
+      id: string;
+      agent_id?: string;
+      agent_display_name: string;
+      status: string;
+      progress_summary: string;
+      completion_policy: "human_review" | "auto_complete";
+    },
+  ) =>
+    spaceRequest<{ execution: unknown }>(`${task(spaceId, taskId)}/executions`, json("POST", input)),
+  updateExecution: (
+    spaceId: string,
+    taskId: string,
+    executionId: string,
+    input: { status: string; progress_summary: string },
+  ) =>
+    spaceRequest<{ execution: unknown }>(
+      `${task(spaceId, taskId)}/executions/${encodeURIComponent(executionId)}`,
+      json("PATCH", input),
+    ),
 };

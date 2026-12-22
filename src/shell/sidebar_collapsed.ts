@@ -5,7 +5,6 @@ const savedCollapsed = createDeviceSetting<boolean>({
   scope: "sidebar-collapsed",
   defaults: false,
   normalize: (stored) => stored === true || stored === "true",
-  legacyKey: "misty:sidebar-collapsed:v1",
 });
 
 export const useSidebarCollapsedStore = create<{ collapsed: boolean; toggle(): void }>(

@@ -15,7 +15,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     crate::app::macos_window_effects::mac_pip_observer::install(app.handle());
     #[cfg(target_os = "macos")]
-    crate::app::macos_window_effects::mac_live_resize::install();
+    crate::app::macos_window_effects::mac_live_resize::install(app.handle());
     #[cfg(target_os = "macos")]
     crate::app::macos_window_effects::mac_traffic_lights::install();
     #[cfg(target_os = "macos")]

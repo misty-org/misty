@@ -109,11 +109,6 @@ export interface DocSnapshot {
   revision: number;
 }
 
-export interface DocsPageStamps {
-  all: number;
-  pages: Record<number, number>;
-}
-
 export interface DocOpenResult {
   sessionId: string;
   snapshot: DocSnapshot;
@@ -140,41 +135,6 @@ export function docsSnapshot(sessionId: string): Promise<DocSnapshot> {
   return invoke<DocSnapshot>("docs_snapshot", { sessionId });
 }
 
-export interface DocPageBand {
-  width: number;
-  height: number;
-  x: number;
-  y: number;
-  bandWidth: number;
-  bandHeight: number;
-  png: Uint8Array;
-}
-
-export async function docsRenderPage(
-  sessionId: string,
-  page: number,
-  dpi: number,
-  base: boolean,
-): Promise<DocPageBand> {
-  const raw = await invoke<ArrayBuffer | number[]>("docs_render_page", {
-    sessionId,
-    page,
-    dpi,
-    base,
-  });
-  const bytes = raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return {
-    width: view.getUint32(0, true),
-    height: view.getUint32(4, true),
-    x: view.getUint32(8, true),
-    y: view.getUint32(12, true),
-    bandWidth: view.getUint32(16, true),
-    bandHeight: view.getUint32(20, true),
-    png: bytes.subarray(24),
-  };
-}
-
 export function docsAction(
   sessionId: string,
   action: string,
@@ -198,38 +158,6 @@ export function docsRedo(sessionId: string): Promise<DocActionResult> {
 export async function docsExport(sessionId: string, format: string): Promise<Uint8Array> {
   const bytes = await invoke<ArrayBuffer | number[]>("docs_export", { sessionId, format });
   return bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : new Uint8Array(bytes);
-}
-
-export const DOCS_MIME_FOR: Record<string, string> = {
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  odt: "application/vnd.oasis.opendocument.text",
-  rtf: "application/rtf",
-  pdf: "application/pdf",
-  html: "text/html",
-  md: "text/markdown",
-  txt: "text/plain",
-};
-
-export function downloadDocBytes(name: string, bytes: Uint8Array, mime: string) {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const url = URL.createObjectURL(new Blob([copy], { type: mime }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.rel = "noopener";
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
-export function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
 }
 
 export async function createBlankDocxBytes(): Promise<Uint8Array> {

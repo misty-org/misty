@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { personStore } from "@/features/browser";
 import { browserHomeUrl } from "@/features/app-windows";
 import { devicesNative } from "@/features/devices";
 import {
@@ -33,6 +34,7 @@ export async function openSessionTab(
         scopeId,
         url,
         originSpaceId: "",
+        personStore: personStore() || undefined,
         agentRunId: session.runId,
         ...agentPageBounds(),
       },

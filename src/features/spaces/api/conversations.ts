@@ -27,6 +27,7 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
         agentId?: string;
         categoryId?: string | null;
         userId?: string;
+        participantUserIds?: string[];
       } = {},
     ) =>
       request<SpaceConversation>(`/spaces/${encodeURIComponent(spaceId)}/conversations`, {
@@ -160,12 +161,21 @@ function conversationBody(
     agentId?: string;
     categoryId?: string | null;
     userId?: string;
+    participantUserIds?: string[];
   },
 ) {
   const audience = options.audience ?? "space";
   const category = options.categoryId ? { category_id: options.categoryId } : {};
   if (audience === "direct")
     return { kind: "text", audience, user_id: options.userId ?? "", ...category };
+  if (audience === "group")
+    return {
+      title,
+      kind: "text",
+      audience,
+      participant_user_ids: options.participantUserIds ?? [],
+      ...category,
+    };
   const kind = audience === "single" ? "agent" : (options.kind ?? "text");
   return {
     title,

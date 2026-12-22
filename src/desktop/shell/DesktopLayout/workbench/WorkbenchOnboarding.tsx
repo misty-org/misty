@@ -38,7 +38,10 @@ import { useMessageNotices } from "@/shared/lib/message_notices";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { projectRemote } from "@/shared/lib/project_remote";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { localPagePath, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
+import {
+  localPagePath,
+  useNavigationOwner,
+} from "@/desktop/shell/DesktopLayout/shell_modes";
 import { openSidebarRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
 
 type Progress = {
@@ -47,7 +50,6 @@ type Progress = {
   botSeen?: boolean;
   notifications?: boolean;
   skills?: boolean;
-  terminal?: boolean;
   automations?: boolean;
   sessions?: boolean;
 };
@@ -155,7 +157,7 @@ function Checklist({
     desktopPageFromRoute(activeLayoutView(s.layout)?.route ?? ""),
   );
   useEffect(() => {
-    if (page !== "skills" && page !== "terminal" && page !== "automations") return;
+    if (page !== "skills" && page !== "automations") return;
     if (!progress[page]) record(owner, { [page]: true });
   }, [page, owner, progress]);
   const visit = (route: string) => openSidebarRoute(route, onOpen);
@@ -303,17 +305,6 @@ function Checklist({
       },
     });
   }
-  steps.push({
-    id: "terminal",
-    name: "Explore Terminal",
-    done: !!progress.terminal,
-    description: "Switch to Terminal to work with local command-line tools.",
-    action: "Open Terminal",
-    onSelect: () => {
-      visit(localPagePath(spaceId, "terminal"));
-      record(owner, { terminal: true });
-    },
-  });
   return (
     <>
       <WorkbenchSetupGuide

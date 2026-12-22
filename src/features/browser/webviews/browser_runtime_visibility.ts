@@ -29,6 +29,7 @@ export async function presentReconciledPage(id: string, createdNow: boolean): Pr
     createdNow || awaitingFirstPaint.has(id) || hasPendingHandoff()
       ? await invoke<boolean>("browser_webview_held", { request: { id } }).catch(() => false)
       : false;
+  if (!desiredVisibleRuntimeIds.has(id)) return;
   if (held) awaitingFirstPaint.add(id);
   else awaitingFirstPaint.delete(id);
   markBrowserPerf(id, held ? "held for first paint" : "presented");
@@ -36,7 +37,9 @@ export async function presentReconciledPage(id: string, createdNow: boolean): Pr
   if (!held) completeHandoff(id);
 }
 
-export function hideBrowserRuntime(id: string, graceMs = 0): Promise<void> {
+/** `replaced` means another tab takes its place, so it stays up until that one has drawn. */
+export function hideBrowserRuntime(id: string, graceMs = 0, replaced = false): Promise<void> {
+  awaitingFirstPaint.delete(id);
   desiredVisibleRuntimeIds.delete(id);
   visibleRuntimeIds.delete(id);
   if (graceMs > 0) {
@@ -56,6 +59,8 @@ export function hideBrowserRuntime(id: string, graceMs = 0): Promise<void> {
   setBrowserPagePresented(id, false);
   return enqueue(id, async () => {
     if (desiredVisibleRuntimeIds.has(id)) return;
-    await invoke("browser_webview_hide", { request: hideRequest(id) }).catch(() => undefined);
+    await invoke("browser_webview_hide", { request: { ...hideRequest(id), replaced } }).catch(
+      () => undefined,
+    );
   });
 }

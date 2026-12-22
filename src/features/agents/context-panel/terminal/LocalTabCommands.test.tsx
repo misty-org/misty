@@ -43,7 +43,7 @@ it("cycles existing local tab IDs and opens the existing tab rename dialog witho
   expect(api.close).not.toHaveBeenCalled();
   expect(api.label).not.toHaveBeenCalled();
 });
-it("respects xterm, other dialogs and active floating-terminal chrome", () => {
+it("respects xterm and dialogs before cycling Toolkit tabs", () => {
   setup();
   const control = screen.getAllByRole("tab")[0]!;
   const panel = control.closest(".terminal-panel")!.parentElement!;
@@ -61,7 +61,7 @@ it("respects xterm, other dialogs and active floating-terminal chrome", () => {
   };
   control.focus();
   expect(press()).toBe(false);
-  panel.setAttribute("data-floating-terminal-panel", "");
+  panel.removeAttribute("role");
   control.classList.add("xterm");
   expect(press()).toBe(false);
   control.classList.remove("xterm");

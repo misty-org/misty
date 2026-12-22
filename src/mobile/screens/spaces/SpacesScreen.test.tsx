@@ -21,7 +21,7 @@ const spacesState = vi.hoisted(() => ({
 vi.mock("@/features/spaces", () => ({
   NoSpaces: () => <div data-testid="no-spaces">No spaces yet</div>,
   SpaceInvitations: () => <div data-testid="space-invitations" />,
-  SpaceRailNav: () => <div data-testid="space-rail" />,
+  useWindowSpace: () => undefined,
   inviteToken: (raw: string) => {
     const match = raw.trim().match(/invite\/([a-zA-Z0-9_-]+)/);
     return match ? match[1] : null;
@@ -42,16 +42,14 @@ vi.mock("@/mobile/shell/mobile_navigation", () => ({
   }),
 }));
 
-vi.mock("./SpaceScreen", () => ({
-  SpaceScreen: ({ spaceId, onJoinInvite }: { spaceId: string; onJoinInvite?: () => void }) => (
-    <div data-testid="space-screen" data-space-id={spaceId}>
-      {onJoinInvite ? (
-        <button type="button" onClick={onJoinInvite}>
-          Trigger join
-        </button>
-      ) : null}
-    </div>
-  ),
+vi.mock("@/features/spaces/chat/sidebar/SpaceSwitcher", () => ({
+  SpaceSwitcher: ({ value }: { value: string }) => <span>{value}</span>,
+}));
+vi.mock("@/features/spaces/chat/sidebar/SpaceSections", () => ({
+  SpaceSections: () => <div>Channels list</div>,
+}));
+vi.mock("@/features/spaces/chat/sidebar/DirectMessagesSidebar", () => ({
+  DirectMessagesSidebar: () => <div>DM list</div>,
 }));
 
 const { SpacesScreen } = await import("./SpacesScreen");
@@ -74,7 +72,7 @@ describe("SpacesScreen", () => {
   it("shows loading state before snapshot is ready", () => {
     spacesState.state = { spaces: [], snapshotReady: false, error: null, load: vi.fn() };
     renderScreen();
-    expect(screen.getByRole("heading", { name: "Spaces" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Chats" })).toBeTruthy();
     expect(screen.queryByTestId("no-spaces")).toBeNull();
     expect(screen.queryByText("Spaces couldn’t load")).toBeNull();
   });
@@ -96,14 +94,23 @@ describe("SpacesScreen", () => {
     expect(load).toHaveBeenCalledWith({ force: true });
   });
 
-  it("renders active space and lets users with spaces join with an invite", () => {
-    const space = { id: "sp-1", name: "Acme", role: "owner" } as Space;
-    spacesState.state = { spaces: [space], snapshotReady: true, error: null, load: vi.fn() };
+  it("shares the desktop Channels and Direct Messages toggle", () => {
+    spacesState.state = {
+      spaces: [{ id: "sp-1", name: "Acme" } as Space],
+      snapshotReady: true,
+      error: null,
+      load: vi.fn(),
+    };
     renderScreen();
-
-    expect(screen.getByTestId("space-rail")).toBeTruthy();
-    expect(screen.getByTestId("space-screen").getAttribute("data-space-id")).toBe("sp-1");
-
+    expect(screen.getByText("sp-1")).toBeTruthy();
+    expect(screen.getByText("Channels list")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Direct Messages" }));
+    expect(screen.getByText("DM list")).toBeTruthy();
+    expect(screen.queryByText("Channels list")).toBeNull();
+  });
+  it("accepts invitations before the first Space", () => {
+    spacesState.state = { spaces: [], snapshotReady: true, error: null, load: vi.fn() };
+    renderScreen();
     fireEvent.click(screen.getByRole("button", { name: "Join with an invite" }));
     expect(screen.getByText("Join with an invite")).toBeTruthy();
 

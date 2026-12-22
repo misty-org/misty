@@ -1,21 +1,14 @@
 use crate::browser::*;
 
-pub(in crate::browser) fn apply_agent_input_lock(
-    webview: &Webview,
-    locked: bool,
-) -> Result<(), String> {
-    crate::browser::input::native_input::set_locked(webview, locked)?;
+pub(in crate::browser) fn apply_agent_input_lock(page: &AgentPage, locked: bool) {
+    page.set_locked(locked);
     if !locked {
-        webview
-            .eval("window[Symbol.for('misty.browser.agent.cursor')]?.hide()")
-            .map_err(|e| e.to_string())?;
+        page.run("window[Symbol.for('misty.browser.agent.cursor')]?.hide()");
     }
-    let script = format!(
-        "({})({locked}, window, 0, {})",
+    page.run(format!(
+        "({})({locked}, window, 0, true)",
         misty_page_runtime::browser::AGENT_INPUT_GUARD,
-        cfg!(any(target_os = "macos", windows))
-    );
-    webview.eval(&script).map_err(|e| e.to_string())
+    ));
 }
 #[tauri::command]
 pub fn browser_agent_set_locked(
@@ -27,10 +20,8 @@ pub fn browser_agent_set_locked(
     ring: Option<bool>,
     agent: Option<String>,
 ) -> Result<(), String> {
-    let view = app
-        .get_webview(&webview_label(&request.id)?)
-        .ok_or("browser_context_closed")?;
-    if view.window().label() != caller.window().label() {
+    let view = AgentPage::open(&app, &request.id)?;
+    if view.window() != caller.window().label() {
         return Err("browser_window_mismatch".into());
     }
     let controlled = {
@@ -52,7 +43,8 @@ pub fn browser_agent_set_locked(
         })
     };
     sync_agent_ring(&app, &request.id, controlled.unwrap_or(locked));
-    apply_agent_input_lock(&view, locked)
+    apply_agent_input_lock(&view, locked);
+    Ok(())
 }
 
 pub(in crate::browser) async fn upload_browser(
@@ -92,10 +84,8 @@ pub(in crate::browser) async fn upload_browser(
         session.element_targets.clear();
         target
     };
-    let webview = app
-        .get_webview(&webview_label(id)?)
-        .ok_or("browser_context_closed")?;
-    let origin = browser_page_origin(&webview.url().map_err(|e| e.to_string())?);
+    let webview = AgentPage::open(app, id)?;
+    let origin = browser_page_origin(&webview.url()?);
     crate::agents::task_scopes::authorize_scope(
         app,
         &request.scope_id,
@@ -105,7 +95,7 @@ pub(in crate::browser) async fn upload_browser(
             .and_then(Value::as_str)
             .unwrap_or(""),
     )?;
-    resolve_agent_webview(app, state, request)?;
+    resolve_agent_page(app, state, request)?;
     let script = format!(
         "({})({},{},{})",
         misty_page_runtime::browser::INSPECTION_UPLOAD,
@@ -113,7 +103,7 @@ pub(in crate::browser) async fn upload_browser(
         serde_json::to_string(&input).map_err(|e| e.to_string())?,
         serde_json::to_string(&origin).unwrap()
     );
-    let result = eval_json(webview, script).await?;
+    let result = eval_json(&webview, script).await?;
     if result["ok"] != true {
         return Err(result["error"]
             .as_str()

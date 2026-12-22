@@ -90,9 +90,13 @@ function snapshotReader(interrupt: () => void) {
 
 export function requireMachine(scope: string, machine: Machine) {
   const { profile, windowId } = useProfileWindowStore.getState();
-  const current = JSON.stringify([agentAccountId(), profile.id, windowId, spaceWindow().spaceId]);
-  if (!isSignedIn() || current !== scope || spaceWindow().spaceId !== null)
-    throw new Error("Return to the original Personal workspace to use this computer.");
+  const account = agentAccountId();
+  const spaceId = spaceWindow().spaceId;
+  const personalScope = JSON.stringify([account, profile.id, windowId, null]);
+  const globalScope = JSON.stringify([account, profile.id, windowId, "global"]);
+  const allowed =
+    isSignedIn() && (scope === globalScope || (scope === personalScope && spaceId === null));
+  if (!allowed) throw new Error("Return to the original Personal workspace to use this computer.");
   const host = useRemoteDevicesStore.getState().devices.find((row) => row.id === machine.id);
   if (!host?.online || !host.remote_control) throw new Error(disconnected);
 }

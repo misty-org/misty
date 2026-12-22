@@ -35,34 +35,13 @@ pub(in crate::browser) fn ring_agent(app: &AppHandle, id: &str) -> Option<String
 }
 
 pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: bool) {
-    let Some(webview) = webview_label(id)
-        .ok()
-        .and_then(|label| app.get_webview(&label))
-    else {
+    let Ok(page) = AgentPage::open(app, id) else {
         return;
     };
-    let agent = ring_agent(app, id);
-    #[cfg(target_os = "macos")]
-    {
-        let tint = super::agent_tone::agent_rgb(agent.as_deref());
-        let _ = webview.with_webview(move |platform| {
-            crate::agents::macos_screen::ring_views::page_ring(
-                platform.inner().cast(),
-                active,
-                Some(tint),
-            );
-        });
-    }
-    #[cfg(not(target_os = "macos"))]
-    draw_agent_ring(&webview, active, agent.as_deref());
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(in crate::browser) fn draw_agent_ring(webview: &Webview, active: bool, agent: Option<&str>) {
-    let _ = webview.eval(format!(
+    page.run(format!(
         "({})({active}, \"{}\")",
         misty_page_runtime::browser::AGENT_RING,
-        super::agent_tone::agent_css(agent)
+        super::agent_tone::agent_css(ring_agent(app, id).as_deref())
     ));
 }
 
@@ -192,6 +171,7 @@ pub(in crate::browser) fn is_browser_capability(value: &str) -> bool {
             | "browser.emulate"
             | "browser.pdf"
             | "browser.page_tools"
+            | "browser.signins"
             | "browser.find"
             | "browser.extract"
             | "browser.wait_for"
@@ -201,7 +181,7 @@ pub(in crate::browser) fn is_browser_capability(value: &str) -> bool {
     )
 }
 
-pub(in crate::browser) fn resolve_agent_webview(
+pub(in crate::browser) fn resolve_agent_page(
     app: &AppHandle,
     state: &BrowserSessionState,
     request: &BrowserAgentExecuteRequest,
@@ -215,9 +195,7 @@ pub(in crate::browser) fn resolve_agent_webview(
         .find(|(_, session)| session.scope_id == request.scope_id)
         .ok_or_else(|| "The granted browser tab is not open.".to_owned())?;
     let agent_id = validate_browser_grant(session, request)?;
-    if app.get_webview(&webview_label(id)?).is_none() {
-        return Err("The granted browser tab is not running.".to_owned());
-    }
+    AgentPage::open(app, id)?;
     Ok((id.clone(), agent_id))
 }
 

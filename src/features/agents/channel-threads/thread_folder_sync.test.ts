@@ -20,7 +20,7 @@ import { useThreadStore } from "./thread_store";
 import { handleThreadEvent } from "./thread_runtime";
 import {
   formatSyncTooltip,
-  isMultiplayerThread,
+  hasThreadFolderSync,
   noteThreadFolderPending,
   noteThreadFolderPushed,
   registerThreadFolderPlace,
@@ -71,7 +71,7 @@ describe("thread_folder_sync", () => {
     expect(entry?.pendingPush).toBe(false);
     expect(typeof entry?.lastSyncedAt).toBe("number");
     expect(useFolderSynced.getState().rounds["thread-1"]).toBe(1);
-    expect(isMultiplayerThread("thread-1")).toBe(true);
+    expect(hasThreadFolderSync("thread-1")).toBe(true);
   });
 
   it("coalesces overlapping pulls and runs one follow-up pull", async () => {

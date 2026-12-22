@@ -182,7 +182,11 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
         tauri::WindowEvent::Destroyed => {
             window_geometry::forget(label);
             crate::app::macos_window_effects::mac_rounded_corners::forget_window(label);
-            crate::browser::forget_closed_pages(window.app_handle());
+            // From another thread, because the window is still being taken apart on this one.
+            let (app, closed) = (window.app_handle().clone(), label.to_owned());
+            tauri::async_runtime::spawn(async move {
+                crate::browser::close_window_pages(&app, &closed);
+            });
             crate::agents::run_control::local_tools::window_closed(label);
             crate::agents::keep_awake::window_closed(window.app_handle(), label);
             crate::project::terminal::close_window(label);

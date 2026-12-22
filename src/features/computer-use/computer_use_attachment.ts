@@ -12,7 +12,14 @@ import type {
 import { invoke } from "@/native/invoke";
 
 import type { ComputerUsePermissions } from "@/native/ipc/computer_use";
-export { computerUseAPI, type ComputerUsePermissions } from "@/native/ipc/computer_use";
+export {
+  computerUseAPI,
+  type ComputerUseAppIdentity,
+  type ComputerUsePermissionKind,
+  type ComputerUsePermissions,
+  type MicrophonePermissionState,
+  type ScreenRecordingCheck,
+} from "@/native/ipc/computer_use";
 
 const attached = new Set<string>();
 const draftKey = "draft";

@@ -50,9 +50,9 @@ it("limits tasks to the active Space and opens the real project forms in a separ
   render(<WorkbenchTasksPage spaceId="team" />);
   expect(screen.queryByText("Hidden")).toBeNull();
   fireEvent.click(screen.getByText("Local item"));
-  expect(open).toHaveBeenCalledWith("/spaces/team/tasks?task=one", true);
+  expect(open).toHaveBeenCalledWith("/spaces/team/tasks?task=one", false);
   fireEvent.click(screen.getByRole("button", { name: "New task" }));
-  expect(open).toHaveBeenCalledWith("/spaces/team/tasks?project=a&newTask=1", true);
+  expect(open).toHaveBeenCalledWith("/spaces/team/tasks?project=a&newTask=1", false);
 });
 it("keeps the repository selector and provider views scoped to this project", () => {
   render(<WorkbenchTasksPage spaceId="team" />);
@@ -84,7 +84,7 @@ it("offers a workspace action only for tasks in this Space while preserving the 
   fireEvent.click(screen.getByRole("button", { name: "Resume workspace for Local item" }));
   expect(action).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByText("Local item"));
-  expect(open).toHaveBeenCalledWith("/spaces/team/tasks?task=one", true);
+  expect(open).toHaveBeenCalledWith("/spaces/team/tasks?task=one", false);
 });
 
 it("keeps the desktop tracker reachable through More when the Tasks header is narrow", async () => {

@@ -1,4 +1,8 @@
 fn main() {
+    #[cfg(all(desktop, not(target_os = "macos")))]
+    if let Some(code) = misty_cef::run_subprocess_if_helper() {
+        std::process::exit(code);
+    }
     #[cfg(all(target_os = "macos", debug_assertions))]
     dev_responsibility::stand_alone();
     misty_lib::run();
@@ -34,7 +38,8 @@ mod dev_responsibility {
             std::thread::sleep(Duration::from_millis(500));
             if unsafe { libc::getppid() } != parent {
                 eprintln!("Misty: the process that started this copy is gone, so it quits too");
-                std::process::exit(0);
+                // Chromium is still running on the main thread, and an ordinary exit can hang on it.
+                unsafe { libc::_exit(0) };
             }
         });
     }

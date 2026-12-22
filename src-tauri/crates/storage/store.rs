@@ -1179,6 +1179,213 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE agent_run_ledger ADD COLUMN usage_snapshot TEXT;
      CREATE INDEX agent_run_usage ON agent_run_ledger(account, usage_profile, usage_space, started_at DESC)
          WHERE usage_snapshot IS NOT NULL;",
+    "CREATE TABLE web_history (
+         store TEXT NOT NULL,
+         url TEXT NOT NULL,
+         title TEXT NOT NULL DEFAULT '',
+         visits INTEGER NOT NULL DEFAULT 0,
+         typed INTEGER NOT NULL DEFAULT 0,
+         last_visit INTEGER NOT NULL,
+         PRIMARY KEY (store, url)
+     ) WITHOUT ROWID;
+     CREATE INDEX web_history_recent ON web_history (store, last_visit);",
+    "CREATE TABLE agent_signins (
+         store TEXT NOT NULL,
+         site TEXT NOT NULL,
+         PRIMARY KEY (store, site)
+     ) WITHOUT ROWID;",
+    "CREATE TABLE IF NOT EXISTS event_store (
+         seq INTEGER PRIMARY KEY AUTOINCREMENT,
+         account TEXT NOT NULL,
+         aggregate_kind TEXT NOT NULL,
+         aggregate_id TEXT NOT NULL,
+         event_kind TEXT NOT NULL,
+         payload_json TEXT NOT NULL,
+         created_at INTEGER NOT NULL
+     );
+     CREATE INDEX IF NOT EXISTS event_store_account_seq ON event_store (account, seq);
+     CREATE INDEX IF NOT EXISTS event_store_aggregate ON event_store (aggregate_kind, aggregate_id, seq);
+
+     CREATE TABLE IF NOT EXISTS command_receipts (
+         command_id TEXT PRIMARY KEY,
+         account TEXT NOT NULL,
+         result_seq INTEGER NOT NULL,
+         status TEXT NOT NULL,
+         response_json TEXT NOT NULL,
+         created_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS outbox_effects (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         account TEXT NOT NULL,
+         seq INTEGER NOT NULL,
+         effect_kind TEXT NOT NULL,
+         payload_json TEXT NOT NULL,
+         status TEXT NOT NULL DEFAULT 'pending',
+         attempts INTEGER NOT NULL DEFAULT 0,
+         last_error TEXT,
+         created_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL
+     );
+     CREATE INDEX IF NOT EXISTS outbox_effects_pending ON outbox_effects (account, status, id);
+
+     CREATE TABLE IF NOT EXISTS environment_presets (
+         preset_id TEXT PRIMARY KEY,
+         account TEXT NOT NULL,
+         name TEXT NOT NULL,
+         spec_json TEXT NOT NULL,
+         revision INTEGER NOT NULL DEFAULT 1,
+         updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS workspace_env_overrides (
+         account TEXT NOT NULL,
+         workspace_id TEXT NOT NULL,
+         preset_id TEXT,
+         override_json TEXT NOT NULL,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account, workspace_id)
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS session_env_overrides (
+         account TEXT NOT NULL,
+         session_id TEXT NOT NULL,
+         override_json TEXT NOT NULL,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account, session_id)
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS device_checkout_bindings (
+         account TEXT NOT NULL,
+         device_id TEXT NOT NULL,
+         workspace_id TEXT NOT NULL,
+         checkout_id TEXT NOT NULL,
+         is_git INTEGER NOT NULL DEFAULT 1,
+         branch TEXT,
+         worktree_name TEXT,
+         local_path TEXT NOT NULL,
+         head_sha TEXT,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account, device_id, workspace_id, checkout_id)
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS agent_sessions (
+         session_id TEXT PRIMARY KEY,
+         account TEXT NOT NULL,
+         workspace_id TEXT NOT NULL,
+         checkout_id TEXT NOT NULL,
+         active_device_id TEXT NOT NULL,
+         owner_lease_epoch INTEGER NOT NULL DEFAULT 1,
+         agent_name TEXT NOT NULL,
+         provider TEXT NOT NULL,
+         model TEXT NOT NULL DEFAULT '',
+         status TEXT NOT NULL DEFAULT 'idle',
+         status_detail TEXT NOT NULL DEFAULT '',
+         linked_task_id TEXT,
+         linked_space_id TEXT,
+         archived INTEGER NOT NULL DEFAULT 0,
+         created_at INTEGER NOT NULL,
+         last_activity_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS agent_sessions_account ON agent_sessions (account, archived, last_activity_at DESC);
+
+     CREATE TABLE IF NOT EXISTS runtime_bindings (
+         binding_id TEXT PRIMARY KEY,
+         session_id TEXT NOT NULL,
+         device_id TEXT NOT NULL,
+         kind TEXT NOT NULL,
+         native_session_id TEXT,
+         pty_id TEXT,
+         alive INTEGER NOT NULL DEFAULT 1,
+         updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS runtime_bindings_session ON runtime_bindings (session_id, alive);
+
+     CREATE TABLE IF NOT EXISTS thread_turns (
+         session_id TEXT NOT NULL,
+         turn_seq INTEGER NOT NULL,
+         user_prompt TEXT NOT NULL,
+         assistant_reply TEXT NOT NULL DEFAULT '',
+         tool_summaries_json TEXT NOT NULL DEFAULT '[]',
+         touched_files_json TEXT NOT NULL DEFAULT '[]',
+         diff_stat TEXT NOT NULL DEFAULT '',
+         attachment_refs_json TEXT NOT NULL DEFAULT '[]',
+         task_refs_json TEXT NOT NULL DEFAULT '[]',
+         input_tokens INTEGER NOT NULL DEFAULT 0,
+         output_tokens INTEGER NOT NULL DEFAULT 0,
+         created_at INTEGER NOT NULL,
+         PRIMARY KEY (session_id, turn_seq)
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS context_checkpoints (
+         checkpoint_id TEXT PRIMARY KEY,
+         session_id TEXT NOT NULL,
+         version INTEGER NOT NULL,
+         parent_checkpoint_id TEXT,
+         from_turn_seq INTEGER NOT NULL,
+         to_turn_seq INTEGER NOT NULL,
+         sha256 TEXT NOT NULL,
+         source TEXT NOT NULL,
+         summary_markdown TEXT NOT NULL,
+         structured_json TEXT NOT NULL,
+         created_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS context_checkpoints_session ON context_checkpoints (session_id, version DESC);
+
+     CREATE TABLE IF NOT EXISTS remote_host_projections (
+         account TEXT NOT NULL,
+         host_device_id TEXT NOT NULL,
+         last_seq INTEGER NOT NULL DEFAULT 0,
+         snapshot_json TEXT NOT NULL,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account, host_device_id)
+     ) WITHOUT ROWID;
+
+     CREATE TABLE IF NOT EXISTS task_execution_queue (
+         execution_id TEXT PRIMARY KEY,
+         account TEXT NOT NULL,
+         space_id TEXT NOT NULL,
+         task_id TEXT NOT NULL,
+         session_id TEXT,
+         workspace_id TEXT NOT NULL,
+         checkout_id TEXT NOT NULL,
+         target_device_id TEXT NOT NULL,
+         mode TEXT NOT NULL,
+         completion_policy TEXT NOT NULL DEFAULT 'human_review',
+         state TEXT NOT NULL DEFAULT 'queued',
+         idempotency_key TEXT NOT NULL UNIQUE,
+         progress_summary TEXT NOT NULL DEFAULT '',
+         last_error TEXT,
+         created_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS task_execution_queue_task ON task_execution_queue (space_id, task_id, updated_at DESC);
+
+     CREATE VIRTUAL TABLE IF NOT EXISTS workspace_memory_recall USING fts5(
+         text,
+         title,
+         workspace_id UNINDEXED,
+         file UNINDEXED,
+         stamp UNINDEXED,
+         tokenize = 'trigram'
+     );",
+    "CREATE TABLE IF NOT EXISTS bots (
+         bot_id TEXT PRIMARY KEY,
+         account TEXT NOT NULL,
+         name TEXT NOT NULL,
+         avatar TEXT,
+         device_id TEXT NOT NULL,
+         device_name TEXT NOT NULL DEFAULT '',
+         location_override TEXT,
+         provider TEXT NOT NULL,
+         model TEXT NOT NULL DEFAULT '',
+         instructions TEXT NOT NULL DEFAULT '',
+         session_id TEXT NOT NULL,
+         archived INTEGER NOT NULL DEFAULT 0,
+         created_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS bots_account_updated ON bots (account, archived, updated_at DESC);",
 ];
 
 #[derive(Debug, Clone)]

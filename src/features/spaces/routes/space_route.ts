@@ -5,10 +5,6 @@ export function spaceAgentsPath(spaceId: string) {
   return `/spaces/${encodeURIComponent(spaceId)}/agents`;
 }
 
-export function spaceHubPath(spaceId: string) {
-  return `/spaces/${encodeURIComponent(spaceId)}/hub`;
-}
-
 const validSections = new Set([
   "home",
   "hub",

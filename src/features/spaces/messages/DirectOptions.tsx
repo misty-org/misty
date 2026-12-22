@@ -14,8 +14,7 @@ import {
 import { PersonalFiles } from "@/features/spaces/artifacts/MyLibrary";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { blockPerson } from "@/features/spaces/members/blocks";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { directName, socialAPI, type Direct, type Friend } from "./social_api";
+import { directName, socialAPI, type Direct, type SocialPerson } from "./social_api";
 import { refreshDirectory } from "./social_directory";
 import { blockConsequences } from "./block_consequences";
 
@@ -55,20 +54,20 @@ export function PickAttachment({
 
 export function ConversationMembers({
   dm,
-  friends,
+  people,
   me,
   close,
   leave,
 }: {
   dm: Direct;
-  friends: Friend[];
+  people: SocialPerson[];
   me: string;
   close: () => void;
   leave: () => void;
 }) {
   const { confirm, dialog } = useConfirmDelete();
   const name = directName(dm, me);
-  const others = friends.filter((f) => !dm.members.some((m) => m.user_id === f.user_id));
+  const others = people.filter((p) => !dm.members.some((m) => m.user_id === p.user_id));
   async function ask(
     title: string,
     what: string,
@@ -135,7 +134,7 @@ export function ConversationMembers({
               ))}
               {dm.kind === "group" && others.length > 0 && (
                 <>
-                  <Text weight="semibold">Add a friend</Text>
+                  <Text weight="semibold">Add a person</Text>
                   {others.map((p) => (
                     <ListRow
                       key={p.user_id}
@@ -152,27 +151,6 @@ export function ConversationMembers({
                   ))}
                 </>
               )}
-              {dm.agents?.length ? (
-                <>
-                  <Text weight="semibold">Linked agents</Text>
-                  {dm.agents.map((a) => (
-                    <ListRow
-                      key={a.publication_id}
-                      label={a.name}
-                      description={"Joined after message " + a.join_seq + ". No earlier context."}
-                    />
-                  ))}
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      close();
-                      requestOpenRoute("/home/agents", true);
-                    }}
-                  >
-                    Open agents in Workbench
-                  </Button>
-                </>
-              ) : null}
             </div>
           </DialogBody>
           <DialogFooter>

@@ -1,5 +1,4 @@
 import { agentDraftsPath } from "@/shared/lib/agent_draft_route";
-import { routes } from "./routes";
 
 const startupPreferenceKey = "misty:startup-preference:v1";
 
@@ -33,9 +32,13 @@ export function resolveStartupRoute(lastRoute: string, hasSpace = false): string
   if (hasSpace && preference.openPrivateDraft) return agentDraftsPath;
   if (preference.reopenLastSession) {
     const path = lastRoute.split(/[?#]/)[0];
-    return /^\/spaces(\/|$)/.test(path) ? lastRoute : routes.spaces;
+    return /^\/(?:spaces|work|browser|terminal|tasks|activity|automations|skills|plugins|hub|chats|library|mobile)(\/|$)/.test(
+      path,
+    )
+      ? lastRoute
+      : "/work";
   }
-  return routes.spaces;
+  return "/work";
 }
 
 export function startsWithLocalDraft(): boolean {

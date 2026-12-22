@@ -1,7 +1,7 @@
 // Private desktop-to-desktop shells. Only reached through the authenticated,
 // two-factor-checked terminal operations in remote_control::handle_frame.
 use super::{random_id, DispatchOutcome, IncomingRequest, RemoteControl, TerminalOpenRequest};
-use crate::terminals::{bundled_tui_available, PAIRED_PREFIX};
+use crate::terminals::PAIRED_PREFIX;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -139,29 +139,14 @@ impl RemoteControl {
                     |info| json!({"id":info.id,"folder":info.folder,"running":true,"seq":info.seq}),
                 )
                 .collect();
-            let mut inventory = json!({"scope":"personal","folders":folders,"terminals":terminals});
-            if bundled_tui_available() {
-                inventory["herdr"] = json!(true);
-            }
+            let inventory = json!({"scope":"personal","folders":folders,"terminals":terminals});
             return Ok(DispatchOutcome::Now(inventory));
         }
         let args = &request.args;
         let folder = exact_root(&folders, args)?;
         // Never accept an account, client id, profile or socket from the caller.
-        // A paired Herdr server has its own persistent namespace per approved
-        // root and requesting device key, separate from desktop and Space PTYs.
         let (id, tui) = match &args["kind"] {
             Value::Null => (random_id(&owner), None),
-            Value::String(kind) if kind == "herdr" && bundled_tui_available() => {
-                let id = random_id(&format!("{owner}herdr-"));
-                let owner = protocol::TuiOwner {
-                    account,
-                    profile: owner,
-                    window_id: "paired".into(),
-                    space: None,
-                };
-                (id, Some(owner))
-            }
             _ => return Err(denied()),
         };
         let client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);

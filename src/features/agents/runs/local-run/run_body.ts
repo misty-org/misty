@@ -307,6 +307,9 @@ export async function buildRunBody(
       : {}),
     ...(scratch ? { private_scratch: true } : {}),
     ...(worktree ? { private_worktree: worktree.base } : {}),
+    ...(!isolated && !input.delegatedFrom && input.workspaceFolder
+      ? { workspace_folder: input.workspaceFolder }
+      : {}),
     ...(target?.worktree ? { worker_worktree: target.worktree } : {}),
     ...(target?.repo !== undefined ? { worker_repo: target.repo } : {}),
     ...(target?.baseBranch !== undefined ? { worker_base_branch: target.baseBranch } : {}),

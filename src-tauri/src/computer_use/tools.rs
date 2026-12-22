@@ -108,23 +108,46 @@ pub(crate) fn offered() -> Vec<Value> {
         tool("computer_wait", "Wait for the screen to settle (after opening an app, say), then take a fresh screenshot.", schema(json!({
             "ms": { "type": "integer", "minimum": 0, "maximum": 10000 },
         }), &["ms"]), true),
-        tool("computer_annotate", "Draw Freefall visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, or floating \"card\"). Never clicks or acts. Coordinates are in screenshot pixels.", schema(json!({
-            "kind": { "type": "string", "enum": ["label", "box", "highlight", "circle", "ellipse", "line", "arrow", "step", "card"], "description": "Visual drawing shape." },
+        tool("computer_annotate", "Draw Buddy visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, floating \"card\", \"math\" LaTeX equation via KaTeX, or sanitized \"svg\" vector diagram). Never clicks or acts. Coordinates are in screenshot pixels.", schema(json!({
+            "kind": { "type": "string", "enum": ["label", "box", "highlight", "circle", "ellipse", "line", "arrow", "step", "card", "math", "svg"], "description": "Visual drawing shape." },
             "x": { "type": "number", "description": "Horizontal position in screenshot pixels." },
             "y": { "type": "number", "description": "Vertical position in screenshot pixels." },
-            "width": { "type": "number", "description": "Width in screenshot pixels (for box, highlight, ellipse)." },
-            "height": { "type": "number", "description": "Height in screenshot pixels (for box, highlight, ellipse)." },
+            "width": { "type": "number", "description": "Width in screenshot pixels (for box, highlight, ellipse, svg)." },
+            "height": { "type": "number", "description": "Height in screenshot pixels (for box, highlight, ellipse, svg)." },
             "radius": { "type": "number", "description": "Radius in screenshot pixels (for circle)." },
             "to_x": { "type": "number", "description": "Endpoint X in screenshot pixels (for line, arrow)." },
             "to_y": { "type": "number", "description": "Endpoint Y in screenshot pixels (for line, arrow)." },
             "step": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Step number (for kind=\"step\")." },
             "color": { "type": "string", "enum": ["blue", "red", "green", "amber", "orange", "violet", "teal", "pink"], "description": "Optional semantic highlight color." },
-            "text": { "type": "string", "maxLength": 600, "description": "Callout label or card text." },
+            "text": { "type": "string", "maxLength": 2000, "description": "Callout label, card text, or math formula fallback." },
+            "latex": { "type": "string", "maxLength": 2000, "description": "LaTeX equation rendered via KaTeX (for kind=\"math\")." },
+            "svg": { "type": "string", "maxLength": 24000, "description": "Sanitized inline SVG markup (for kind=\"svg\")." },
+            "dom_selector": { "type": "string", "maxLength": 256, "description": "Optional CSS selector for Tier 2 browser scroll-locking." },
+            "sketchy": { "type": "boolean", "description": "Optional hand-drawn sketch stroke styling (default false)." },
+            "anchor": { "type": "boolean", "description": "Keep drawing anchored to the target UI element/window while scrolling (default true)." },
             "keep": { "type": "boolean", "description": "Keep visible longer than the default 6 s fade (default false)." },
             "clear_previous": { "type": "boolean", "description": "Clear earlier drawings first (default true)." },
             "display_id": { "type": "integer", "description": DISPLAY },
         }), &["kind", "x", "y"]), true),
-        tool("computer_clear_annotations", "Clear all active Freefall drawings, labels, and highlights from the screen.", schema(json!({}), &[]), true),
+        tool("computer_clear_annotations", "Clear all active Buddy drawings, labels, equations, and highlights from the screen.", schema(json!({}), &[]), true),
+        tool("computer_show_diagram", "Open a floating draggable card rendering a Mermaid diagram (flowchart, sequence, class, state, erDiagram) with optional Excalidraw sketch toggle.", schema(json!({
+            "title": { "type": "string", "maxLength": 120 },
+            "mermaid": { "type": "string", "maxLength": 16000 },
+            "sketch": { "type": "boolean", "description": "Render in Excalidraw hand-drawn style (default false)." },
+            "caption": { "type": "string", "maxLength": 300 },
+        }), &["title", "mermaid"]), true),
+        tool("computer_show_image", "Open a floating draggable card showing a rendered raster image (PNG/JPEG/WebP/GIF data URL or local file path).", schema(json!({
+            "title": { "type": "string", "maxLength": 120 },
+            "data_url": { "type": "string", "description": "Base64 data:image/(png|jpeg|webp|gif) URL." },
+            "path": { "type": "string", "description": "Optional absolute path to a local PNG/JPEG/WebP/GIF file." },
+            "caption": { "type": "string", "maxLength": 300 },
+        }), &["title"]), true),
+        tool("computer_show_3d", "Open an interactive draggable 3D card using a validated Three.js Scene Spec JSON (orbit, explode slider, click-a-part to ask). Zero arbitrary JS.", schema(json!({
+            "title": { "type": "string", "maxLength": 120 },
+            "spec": { "type": "object", "description": "Validated Scene3dSpec JSON: { camera: [x,y,z], autoRotate?, explodeEnabled?, objects: [{ id, label, description?, shape: { type: 'box'|'sphere'|'cylinder'|'cone'|'torus'|'plane'|'tube', ... }, position, rotation, scale, color, explodeOffset?, spinY? }] }" },
+            "caption": { "type": "string", "maxLength": 300 },
+        }), &["title", "spec"]), true),
+        tool("computer_dismiss_card", "Close and destroy the floating Buddy diagram/image/3D card window.", schema(json!({}), &[]), true),
         tool("computer_say", "Speak a short helpful reply out loud on-device when the user has Speak replies turned on (no-op when muted; never acts).", schema(json!({
             "text": { "type": "string", "maxLength": 500, "description": "Short spoken reply." },
         }), &["text"]), true),
@@ -397,6 +420,8 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
             let y = required(input, "y")?;
             let clear_previous = input["clear_previous"].as_bool().unwrap_or(true);
             let keep = input["keep"].as_bool().unwrap_or(false);
+            let anchor = input["anchor"].as_bool().unwrap_or(true);
+            let sketchy = input["sketchy"].as_bool().unwrap_or(false);
             let step = input["step"]
                 .as_u64()
                 .and_then(|n| u32::try_from(n).ok());
@@ -412,6 +437,12 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
                 step,
                 color: input["color"].as_str().map(str::to_string),
                 text: input["text"].as_str().map(str::to_string),
+                svg: input["svg"].as_str().map(str::to_string),
+                latex: input["latex"].as_str().map(str::to_string),
+                clip_rect: None,
+                anchor,
+                dom_selector: input["dom_selector"].as_str().map(str::to_string),
+                sketchy,
                 clear_previous,
                 keep,
                 display_id: display,
@@ -421,6 +452,52 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
         "computer.clear_annotations" => {
             super::annotations::clear();
             Ok(json!({ "content": [text_block("Cleared screen drawings.")] }))
+        }
+        "computer.show_diagram" => {
+            let title = input["title"].as_str().unwrap_or("Diagram").to_string();
+            let mermaid = input["mermaid"].as_str().ok_or("mermaid is missing.")?.to_string();
+            let sketch = input["sketch"].as_bool().unwrap_or(false);
+            let caption = input["caption"].as_str().map(str::to_string);
+            let msg = super::rich_card::show(super::rich_card::RichCardPayload::Diagram {
+                title,
+                mermaid,
+                sketch,
+                caption,
+            })?;
+            Ok(json!({ "content": [text_block(msg)] }))
+        }
+        "computer.show_image" => {
+            let title = input["title"].as_str().unwrap_or("Image").to_string();
+            let data_url = if let Some(raw) = input["data_url"].as_str() {
+                super::rich_card::validate_image_data_url(raw)?
+            } else if let Some(path) = input["path"].as_str() {
+                super::rich_card::load_local_image_as_data_url(path)?
+            } else {
+                return Err("Provide either `data_url` or `path`.".into());
+            };
+            let caption = input["caption"].as_str().map(str::to_string);
+            let msg = super::rich_card::show(super::rich_card::RichCardPayload::Image {
+                title,
+                data_url,
+                caption,
+            })?;
+            Ok(json!({ "content": [text_block(msg)] }))
+        }
+        "computer.show_3d" => {
+            let title = input["title"].as_str().unwrap_or("3D Model").to_string();
+            let spec: super::rich_card::Scene3dSpec = serde_json::from_value(input["spec"].clone())
+                .map_err(|e| format!("Invalid 3D scene spec: {e}"))?;
+            let caption = input["caption"].as_str().map(str::to_string);
+            let msg = super::rich_card::show(super::rich_card::RichCardPayload::Scene3d {
+                title,
+                spec,
+                caption,
+            })?;
+            Ok(json!({ "content": [text_block(msg)] }))
+        }
+        "computer.dismiss_card" => {
+            super::rich_card::dismiss();
+            Ok(json!({ "content": [text_block("Closed Buddy card.")] }))
         }
         "computer.say" => {
             let text = input["text"].as_str().ok_or("text is missing.")?;

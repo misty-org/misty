@@ -7,6 +7,7 @@ export * from "./tabs/account_scope";
 export * from "./profiles/profile_window";
 export * from "./tabs/space_window";
 export * from "./tabs/route_surface";
+export * from "./tabs/pages";
 export { useWindowDockingLayout } from "./panes/use_window_docking_layout";
 export * from "./tabs/use_workspace_store";
 export { useFocusedPaneHistory } from "./panes/use_focused_pane_history";

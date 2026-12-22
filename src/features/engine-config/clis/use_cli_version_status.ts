@@ -5,7 +5,6 @@ import { useCallback } from "react";
 import {
   refreshCachedResource,
   useCachedResource,
-  useCachedResources,
 } from "@/api/cache/cached_resource";
 import { cliAPI, type CliSignInStatus, type CliVersionStatus } from "./api";
 import { errorText } from "@/shared/lib/format";
@@ -53,28 +52,6 @@ export function useCliVersionStatus(engine: string): CliVersionStatusView {
     error: resource.error ? errorText(resource.error) : null,
     refresh: useCallback(() => void refreshCliStatus(engine), [engine]),
   };
-}
-
-export function useCliStatuses(
-  engines: readonly string[],
-  options: { probe?: boolean } = {},
-): {
-  statuses: Record<string, CliVersionStatus | null>;
-  settled: boolean;
-} {
-  const keys = engines.map(keyOf);
-  const read = useCachedResources<Probe>(keys, (key) => probe(engines[keys.indexOf(key)] ?? key), {
-    persist: "device",
-    load: options.probe ?? true,
-  });
-  const statuses: Record<string, CliVersionStatus | null> = {};
-  let settled = true;
-  engines.forEach((engine, index) => {
-    const entry = read[keys[index]];
-    statuses[engine] = entry?.data?.status ?? null;
-    if (!entry?.data && !entry?.error) settled = false;
-  });
-  return { statuses, settled };
 }
 
 export function resetCliStatusForTests() {

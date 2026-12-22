@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { hasTauriInternals } from "@/shared/platform/tauri";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 
 export interface ScriptTrustRecord {
@@ -66,14 +68,23 @@ export function trustScriptConfig(
 ): void {
   const path = normalizePath(repoPath);
   if (!path || !file.trim() || !/^[a-f0-9]{64}$/i.test(sha256)) return;
+  const trimmedFile = file.trim();
+  const normalizedSha = sha256.toLowerCase();
   storage.set(scope, (prev) => ({
     ...(prev ?? {}),
     [path]: {
-      file: file.trim(),
-      sha256: sha256.toLowerCase(),
+      file: trimmedFile,
+      sha256: normalizedSha,
       trustedAt: Date.now(),
     },
   }));
+  if (hasTauriInternals()) {
+    void invoke("project_misty_json_trust", {
+      folder: path,
+      file: trimmedFile,
+      sha256: normalizedSha,
+    }).catch(() => {});
+  }
 }
 
 export function revokeScriptConfigTrust(scope: string, repoPath: string): void {
@@ -84,4 +95,7 @@ export function revokeScriptConfigTrust(scope: string, repoPath: string): void {
     delete next[path];
     return next;
   });
+  if (hasTauriInternals()) {
+    void invoke("project_misty_json_trust_revoke", { folder: path }).catch(() => {});
+  }
 }

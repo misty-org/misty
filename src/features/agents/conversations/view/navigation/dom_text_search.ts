@@ -92,15 +92,6 @@ function createMatcher(query: string, options: TextSearchOptions): TextMatcher |
   };
 }
 
-export function findStringMatches(
-  text: string,
-  query: string,
-  options: TextSearchOptions = {},
-): TextMatchRange[] {
-  const matcher = createMatcher(query, options);
-  return matcher ? matcher.exec(text) : [];
-}
-
 export function findTextMatches(
   root: Node,
   query: string,

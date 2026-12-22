@@ -177,24 +177,3 @@ export async function approveEnvRecipe(
     return false;
   }
 }
-
-export async function runEnvRecipe(args: {
-  installId: string;
-  recipeJson: string;
-  approvedHash: string;
-  phase: "create" | "suspend" | "resume" | "destroy";
-  workspaceDir: string;
-}): Promise<{ ok: boolean; status?: number | null; stdout?: string; stderr?: string }> {
-  return invoke("ext_env_recipe_run", args);
-}
-
-export async function detectEnvRecipeProvider(): Promise<{
-  provider: string | null;
-  available: boolean;
-}> {
-  try {
-    return await invoke("ext_env_recipe_provider", {});
-  } catch {
-    return { provider: null, available: false };
-  }
-}

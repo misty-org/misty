@@ -2,6 +2,7 @@ import { clearAPICache } from "@/api/cache/api_cache";
 import { useAuth } from "@/features/account";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { browserLibrary } from "@/features/browser/library/native";
+import { clearBrowsingData } from "@/features/browser/place/browsing_data";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, notify } from "@misty/ui";
@@ -22,6 +23,7 @@ export function WebsiteDataSection() {
     if (!confirmed) return;
     setClearingBrowser(true);
     try {
+      await clearBrowsingData(["cookies", "cache"]);
       await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
       notify({ message: "Browser data cleared." });
     } catch {

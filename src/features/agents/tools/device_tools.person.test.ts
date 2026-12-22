@@ -11,7 +11,7 @@ import {
   tab,
   workspace,
 } from "./device_tools.test_fixtures";
-import { useAgentInterventions } from "@/features/agents/interventions/store";
+import { decideLocalWait, localWaits } from "@/features/agents/interventions/local_waits";
 import { followLocalRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import type {
   AiInvocationDeviceContext,
@@ -70,9 +70,7 @@ describe("screen requests", () => {
 describe("waiting for the person", () => {
   const input = { scopeId: scope, action: "sign_in", reason: "Sign in to continue" };
 
-  beforeEach(() => useAgentInterventions.getState().setAccount("account"));
-
-  const pending = () => useAgentInterventions.getState().items.find((item) => item.runId === "run");
+  const pending = () => localWaits().find((item) => item.runId === "run");
 
   it("holds the call until they continue, with no trip to the server", async () => {
     await start();
@@ -88,7 +86,7 @@ describe("waiting for the person", () => {
     expect(pending()).toMatchObject({ action: "sign_in", targetLabel: "Browser" });
     expect(settled).toBe(false);
     mocks.apiRequest.mockClear();
-    await useAgentInterventions.getState().decide("account", pending()!.id, true);
+    decideLocalWait(pending()!.id, true);
     await expect(held).resolves.toMatchObject({
       ready: true,
       scopeId: scope,
@@ -103,7 +101,7 @@ describe("waiting for the person", () => {
     await start();
     const held = call("browser.request_user_action", input);
     await vi.waitFor(() => expect(pending()).toBeTruthy());
-    await useAgentInterventions.getState().decide("account", pending()!.id, false);
+    decideLocalWait(pending()!.id, false);
     await expect(held).resolves.toMatchObject({
       denied: true,
       reason: "user_action_declined_or_expired",

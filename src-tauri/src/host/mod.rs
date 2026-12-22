@@ -116,9 +116,231 @@ pub(crate) fn going() -> Going {
     }
 }
 
+const STABLE_CONNECTION: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Default)]
+struct HostLifecycle {
+    last_pid: Option<u32>,
+    consecutive_failures: u32,
+    healing: bool,
+}
+
+fn lifecycle_slot() -> &'static Mutex<HostLifecycle> {
+    static LIFECYCLE: OnceLock<Mutex<HostLifecycle>> = OnceLock::new();
+    LIFECYCLE.get_or_init(Default::default)
+}
+
+fn intentional_stop() -> &'static std::sync::atomic::AtomicBool {
+    static STOPPING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &STOPPING
+}
+
+fn watchdog_started() -> &'static std::sync::atomic::AtomicBool {
+    static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &STARTED
+}
+
+fn backoff_for_failure(failures: u32) -> Duration {
+    match failures {
+        0 => Duration::ZERO,
+        1 => Duration::from_millis(500),
+        2 => Duration::from_secs(2),
+        3 => Duration::from_secs(5),
+        _ => Duration::from_secs(15),
+    }
+}
+
+#[cfg(unix)]
+fn is_pid_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    // SAFETY: kill(pid, 0) sends no signal and only probes process existence.
+    let rc = unsafe { libc::kill(pid as i32, 0) };
+    if rc == 0 {
+        return true;
+    }
+    std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
+#[cfg(unix)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "checks the host's own lock file under ~/.misty/shared/host, which no grant covers"
+)]
+fn host_lock_held(paths: &SessionPaths) -> bool {
+    let Ok(file) = std::fs::File::options().write(true).open(&paths.lock) else {
+        return false;
+    };
+    matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock))
+}
+
+#[cfg(not(unix))]
+fn host_lock_held(_paths: &SessionPaths) -> bool {
+    false
+}
+
+#[cfg(not(unix))]
+fn is_pid_alive(_pid: u32) -> bool {
+    false
+}
+
+fn note_host_connected(pid: u32) {
+    let mut state = lifecycle_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    state.last_pid = Some(pid);
+}
+
+fn note_connection_ended(uptime: Duration) {
+    if uptime >= STABLE_CONNECTION {
+        let mut state = lifecycle_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state.consecutive_failures = 0;
+    }
+}
+
+/// Immediately watches a connected `HostClient`'s `closed()` future so any crash
+/// or unexpected exit triggers zero-latency self-healing without user intervention.
+fn watch_client_lifecycle(client: Arc<HostClient>) {
+    let pid = client.welcome().pid;
+    let connected_at = std::time::Instant::now();
+    note_host_connected(pid);
+    in_background(async move {
+        client.closed().await;
+        if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        if signed().is_none() {
+            return;
+        }
+        note_connection_ended(connected_at.elapsed());
+        if is_pid_alive(pid) {
+            eprintln!(
+                "[host-supervisor] lost connection to misty-agents host (pid {pid} still alive); self-healing"
+            );
+        } else {
+            eprintln!(
+                "[host-supervisor] misty-agents host (pid {pid}) exited unexpectedly; self-healing"
+            );
+        }
+        self_heal_now().await;
+    });
+}
+
+/// Transparently repairs and restarts `misty-agents host` on crash, stale socket,
+/// updated binary, or wedged launchd job. Deduplicated so concurrent triggers coalesce.
+async fn self_heal_now() {
+    let (attempt, last_pid) = {
+        let mut state = lifecycle_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if state.healing {
+            return;
+        }
+        state.healing = true;
+        let attempt = state.consecutive_failures;
+        state.consecutive_failures = state.consecutive_failures.saturating_add(1);
+        (attempt, state.last_pid)
+    };
+
+    let delay = backoff_for_failure(attempt);
+    if !delay.is_zero() {
+        tokio::time::sleep(delay).await;
+    }
+
+    let result = async {
+        if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) {
+            return Ok(());
+        }
+        let Some((paths, origin, account)) = ({
+            let guard = signed_slot().lock().unwrap_or_else(PoisonError::into_inner);
+            guard.as_ref().map(|s| {
+                (
+                    s.paths.clone(),
+                    s.api_base.origin().ascii_serialization(),
+                    s.account.clone(),
+                )
+            })
+        }) else {
+            return Ok(());
+        };
+
+        let lock_held = host_lock_held(&paths);
+        let pid_alive = lock_held || last_pid.is_some_and(is_pid_alive);
+
+        // 1. Clean up stale dead Unix socket only when no live host owns host.lock
+        #[cfg(unix)]
+        if !pid_alive && paths.client_socket.exists() {
+            let _ = std::fs::remove_file(&paths.client_socket);
+        }
+
+        // 2. Re-install latest binary plist and restart cleanly if host died or previous attempt failed
+        if !pid_alive || attempt > 0 {
+            if let Ok(program) = crate::app::workers::program() {
+                let ready = socket_appears(&paths.client_socket);
+                let started = if attempt == 0 {
+                    start(&paths, &program).or_else(|_| restart_platform(&paths, &program))
+                } else {
+                    restart_platform(&paths, &program)
+                };
+                if let Err(err) = started {
+                    return Err(err.to_string());
+                }
+                let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
+            }
+        }
+
+        // 3. Reconnect Hub (triggers Notice::Connected -> after_connect() -> re-adoption)
+        ensure_running(&origin, &account).await.map(|_| ())
+    }
+    .await;
+
+    {
+        let mut state = lifecycle_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state.healing = false;
+    }
+
+    if let Err(err) = result {
+        eprintln!("[host-supervisor] self-heal attempt {} failed: {err}", attempt + 1);
+    }
+}
+
+/// Secondary background safety net: pings every 15s while signed in in case the
+/// host failed before an initial `HostClient` connection was ever established.
+fn start_watchdog() {
+    if watchdog_started().swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    in_background(async {
+        loop {
+            tokio::time::sleep(Duration::from_secs(15)).await;
+            if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) || signed().is_none() {
+                continue;
+            }
+            let healthy = match current() {
+                Ok(hub) => tokio::time::timeout(
+                    Duration::from_secs(2),
+                    hub.request(ClientMessage::Ping),
+                )
+                .await
+                .is_ok_and(|res| res.is_ok()),
+                Err(_) => false,
+            };
+            if !healthy {
+                self_heal_now().await;
+            }
+        }
+    });
+}
+
 // Close each desktop connection before the host goes away so its reconnect
 // loop cannot restart misty-agents. Keep the account and login preferences.
 pub(crate) async fn stop_hosts() {
+    intentional_stop().store(true, std::sync::atomic::Ordering::SeqCst);
     let hosts: Vec<_> = hubs()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -147,12 +369,40 @@ fn handoff_wanted() -> &'static std::sync::atomic::AtomicBool {
     &WANTED
 }
 
-// A long-lived host can predate measured grids or new launchers at the same app
-// version and protocol. Replace it through the normal, busy-aware handoff.
-// A newer host is never downgraded based on a missing capability.
+// A long-lived host can predate measured grids, new launchers, or a freshly
+// rebuilt binary at the same app version and protocol. Replace it through the
+// normal, busy-aware handoff. A newer host is never downgraded.
 #[cfg(unix)]
-fn needs_handoff(host: &str, app: &str, current_desktop: bool) -> bool {
-    older(host, app) || (host == app && !current_desktop)
+fn needs_handoff(host: &str, app: &str, current_desktop: bool, binary_newer: bool) -> bool {
+    older(host, app) || (host == app && (!current_desktop || binary_newer))
+}
+
+#[cfg(unix)]
+fn program_newer_than_host(started_at_ms: u64) -> bool {
+    let Ok(program) = crate::app::workers::program() else {
+        return false;
+    };
+    binary_newer_than(&program, started_at_ms)
+}
+
+#[cfg(unix)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "checks the mtime of Misty's own misty-agents binary to auto-update a stale host"
+)]
+fn binary_newer_than(program: &Path, started_at_ms: u64) -> bool {
+    let Ok(meta) = std::fs::metadata(program) else {
+        return false;
+    };
+    let Ok(modified) = meta.modified() else {
+        return false;
+    };
+    let Ok(since_epoch) = modified.duration_since(std::time::UNIX_EPOCH) else {
+        return false;
+    };
+    let mtime_ms = u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX);
+    // 2s grace margin avoids spurious handoffs from filesystem timestamp jitter.
+    mtime_ms > started_at_ms.saturating_add(2_000)
 }
 
 #[cfg_attr(not(unix), allow(dead_code))]
@@ -286,6 +536,9 @@ async fn after_connect() {
     let (Ok(hub), Some((api_base, account))) = (current(), signed()) else {
         return;
     };
+    if let Ok(client) = hub.client().await {
+        watch_client_lifecycle(client);
+    }
     if let Err(error) = provide_session(&hub, &api_base, &account).await {
         eprintln!("Misty's agents host has no session of its own yet: {error}");
     }
@@ -315,10 +568,12 @@ async fn hand_off_later() {
     let Ok(client) = hub.client().await else {
         return;
     };
+    let welcome = client.welcome();
     if !needs_handoff(
-        &client.welcome().host_version,
+        &welcome.host_version,
         APP_VERSION,
         client.supports_current_desktop(),
+        program_newer_than_host(welcome.started_at_ms),
     ) {
         handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
         return;
@@ -476,6 +731,8 @@ pub(crate) async fn ensure_running(
     origin: &str,
     account_id: &str,
 ) -> Result<Arc<HostClient>, String> {
+    intentional_stop().store(false, std::sync::atomic::Ordering::SeqCst);
+    start_watchdog();
     let paths = session_paths(origin, account_id)?;
     drop(signing_out().lock().await);
     let hub = {
@@ -503,17 +760,20 @@ async fn connect_or_start(paths: &SessionPaths) -> Result<HostClient, HostError>
         // A running launch agent ignores kickstart. Ask the old host to
         // transfer its work even when the app version hasn't changed.
         #[cfg(unix)]
-        Err(error @ HostError::Incompatible(_)) if protocol::PROTOCOL_VERSION == 2 => {
+        Err(error @ HostError::Incompatible(_)) if protocol::PROTOCOL_VERSION > 1 => {
             let program = crate::app::workers::program().map_err(HostError::Failed)?;
             let ready = socket_appears(&paths.client_socket);
-            match HostClient::handoff_v1(paths, APP_VERSION, &program).await {
-                Ok(()) => {}
-                // A newer host rejects both hellos. Keep its original diagnosis.
+            match HostClient::handoff_legacy(paths, APP_VERSION, &program).await {
+                Ok(()) => {
+                    let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
+                    return connect(paths).await;
+                }
+                // A newer host rejects all older hellos. Keep its original diagnosis.
                 Err(HostError::Incompatible(_)) => return Err(error),
+                // If the stale host died during handoff, fall through to start a fresh one.
+                Err(HostError::Gone) => {}
                 Err(other) => return Err(other),
             }
-            let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
-            return connect(paths).await;
         }
         Err(error @ HostError::Incompatible(_)) => return Err(error),
         Err(error @ HostError::Denied(_)) => return Err(error),
@@ -594,6 +854,7 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
         &welcome.host_version,
         APP_VERSION,
         client.supports_current_desktop(),
+        program_newer_than_host(welcome.started_at_ms),
     ) && first_handoff_to(welcome.pid)
     {
         let welcome = welcome.clone();
@@ -601,9 +862,24 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
             return Ok(newer);
         }
         eprintln!(
-            "Misty {APP_VERSION} couldn't hand its agents host over from Misty {}",
+            "Misty {APP_VERSION} couldn't hand its agents host over from Misty {}; attempting fresh start",
             welcome.host_version
         );
+        if let Ok(recovered) = connect_session(paths).await {
+            return Ok(recovered);
+        }
+        // Never unlink the socket while a live host still owns host.lock; a new
+        // launchd host would see WouldBlock and exit 0, leaving the live host unreachable.
+        if host_lock_held(paths) {
+            return Err(HostError::Failed(
+                "Misty's agents host couldn't hand off and is still running.".into(),
+            ));
+        }
+        let _ = std::fs::remove_file(&paths.client_socket);
+        let program = crate::app::workers::program().map_err(HostError::Failed)?;
+        let ready = socket_appears(&paths.client_socket);
+        restart_platform(paths, &program).map_err(|error| HostError::Failed(error.to_string()))?;
+        let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
         return connect_session(paths).await;
     }
     if welcome.host_version != APP_VERSION {
@@ -621,6 +897,11 @@ fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
     protocol::login_item::start(paths)
 }
 
+#[cfg(target_os = "macos")]
+fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
+    protocol::login_item::restart(paths, program)
+}
+
 #[cfg(windows)]
 fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
     let program = protocol::login_item::versioned_copy(program, APP_VERSION)?;
@@ -628,11 +909,21 @@ fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
     protocol::login_item::start_program(paths, &program)
 }
 
+#[cfg(windows)]
+fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
+    start(paths, program)
+}
+
 #[cfg(not(any(target_os = "macos", windows)))]
 fn start(_paths: &SessionPaths, _program: &Path) -> std::io::Result<()> {
     Err(std::io::Error::other(
         "the agents host runs on macOS and Windows",
     ))
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
+    start(paths, program)
 }
 
 #[allow(
@@ -683,10 +974,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_same_build_number_can_still_need_a_terminal_host_upgrade() {
-        assert!(needs_handoff(APP_VERSION, APP_VERSION, false));
-        assert!(!needs_handoff(APP_VERSION, APP_VERSION, true));
-        assert!(needs_handoff("0.9.4", "0.9.5", true));
-        assert!(!needs_handoff("0.9.5", "0.9.4", false));
+        assert!(needs_handoff(APP_VERSION, APP_VERSION, false, false));
+        assert!(needs_handoff(APP_VERSION, APP_VERSION, true, true));
+        assert!(!needs_handoff(APP_VERSION, APP_VERSION, true, false));
+        assert!(needs_handoff("0.9.4", "0.9.5", true, false));
+        assert!(!needs_handoff("0.9.5", "0.9.4", false, true));
     }
 
     #[test]
@@ -714,5 +1006,42 @@ mod tests {
                 .join(channel())
                 .join(&paths.session)
         ));
+    }
+
+    #[test]
+    fn self_heal_backoff_starts_immediate_and_caps_cleanly() {
+        assert_eq!(backoff_for_failure(0), Duration::ZERO);
+        assert_eq!(backoff_for_failure(1), Duration::from_millis(500));
+        assert_eq!(backoff_for_failure(2), Duration::from_secs(2));
+        assert_eq!(backoff_for_failure(3), Duration::from_secs(5));
+        assert_eq!(backoff_for_failure(10), Duration::from_secs(15));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn detects_live_current_pid_and_dead_zero_pid() {
+        assert!(is_pid_alive(std::process::id()));
+        assert!(!is_pid_alive(0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn host_lock_held_reports_true_while_locked_and_false_otherwise() {
+        let dir = std::env::temp_dir().join(format!("misty-host-lock-test-{}", std::process::id()));
+        let paths = SessionPaths::new(&dir, "dev-test", "sess-test").unwrap();
+        std::fs::create_dir_all(&paths.dir).unwrap();
+        assert!(!host_lock_held(&paths));
+        let file = std::fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&paths.lock)
+            .unwrap();
+        assert!(!host_lock_held(&paths));
+        file.try_lock().unwrap();
+        assert!(host_lock_held(&paths));
+        drop(file);
+        assert!(!host_lock_held(&paths));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

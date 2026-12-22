@@ -12,7 +12,14 @@ export function knownWorkspaceView(view: WorkspaceView | null | undefined): Work
   if (!view || typeof view !== "object") return null;
   if (typeof view.id !== "string" || typeof view.route !== "string") return null;
   if (view.surfaceId === "space") return /^\/spaces(?:\/|$)/.test(view.route) ? view : null;
-  if (view.surfaceId === "home") return /^\/home(?:[/?#]|$)/.test(view.route) ? view : null;
+  if (view.surfaceId === "work")
+    return /^\/(?:work|browser|workbench|terminal|tasks|agent-tasks|activity|plugins|skills|automations|hub|mobile|agent-threads)(?:[/?#]|$)/.test(
+      view.route,
+    )
+      ? view
+      : null;
+  if (view.surfaceId === "chats")
+    return /^\/(?:chats|library)(?:[/?#]|$)/.test(view.route) ? view : null;
   if (view.surfaceId === "agents") return /^\/agents(?:[/?#]|$)/.test(view.route) ? view : null;
   return null;
 }

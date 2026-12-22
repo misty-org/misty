@@ -198,6 +198,10 @@ export const deviceToolSchemas: Record<string, Schema> = {
     args: { type: "object", open: true },
     allowConsequential: flag,
   }),
+  "browser.signins": page({
+    action: { type: "string", enum: ["list", "use"] },
+    site: text(1, 253),
+  }),
   "browser.extract": page({ instruction: text(1, 4000), schema: { type: "object", open: true } }, [
     "instruction",
     "schema",

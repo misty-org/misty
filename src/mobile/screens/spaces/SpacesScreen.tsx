@@ -4,16 +4,23 @@ import {
   ErrorState,
   IconButton,
   LargeTitleHeader,
-  PaneFrame,
   PaneLoading,
-  SafeArea,
   StackPage,
   Surface,
 } from "@misty/ui";
-import { NoSpaces, SpaceInvitations, SpaceRailNav, useSpacesStore } from "@/features/spaces";
+import { NoSpaces, SpaceInvitations, useSpacesStore } from "@/features/spaces";
 import { useMobileNavigation } from "@/mobile/shell/mobile_navigation";
 import { JoinWithInviteDialog } from "./SpaceDialogs";
-import { SpaceScreen } from "./SpaceScreen";
+import { SpaceSwitcher } from "@/features/spaces/chat/sidebar/SpaceSwitcher";
+import { SpaceSections } from "@/features/spaces/chat/sidebar/SpaceSections";
+import { SpaceSidebarLayout } from "@/features/spaces/chat/sidebar/SpaceSidebarLayout";
+import {
+  ChatsViewToggle,
+  ModeSidebarHeader,
+  type ChatsViewMode,
+} from "@/features/spaces/chat/sidebar/ModeSidebar";
+import { DirectMessagesSidebar } from "@/features/spaces/chat/sidebar/DirectMessagesSidebar";
+import { shellOpenRoute, useShellAttentionCounts } from "@/shell/shell_navigation_port";
 
 export function SpacesScreen() {
   const spaces = useSpacesStore((state) => state.spaces);
@@ -22,25 +29,31 @@ export function SpacesScreen() {
   const load = useSpacesStore((state) => state.load);
   const activeSpaceId = useMobileNavigation((state) => state.activeSpaceId);
   const setActiveSpace = useMobileNavigation((state) => state.setActiveSpace);
+  const [view, setView] = useState<ChatsViewMode>("channels");
+  const counts = useShellAttentionCounts();
   const [joinOpen, setJoinOpen] = useState(false);
 
   const activeSpace = spaces.find((space) => space.id === activeSpaceId) ?? spaces[0];
 
   useEffect(() => {
     if (activeSpace && activeSpace.id !== activeSpaceId) {
-      setActiveSpace(activeSpace.id);
+      // All tab roots mount together. Resolving the default Space must not change tabs.
+      setActiveSpace(activeSpace.id, false);
     }
   }, [activeSpace, activeSpaceId, setActiveSpace]);
 
-  if (ready && !spaces.length && !error)
+  if (view === "channels" && ready && !spaces.length && !error)
     return (
       <StackPage className="flex flex-col">
         <LargeTitleHeader
-          title="Spaces"
+          title="Chats"
           actions={
-            <IconButton label="Join with an invite" onClick={() => setJoinOpen(true)}>
-              <Link2 />
-            </IconButton>
+            <>
+              <ChatsViewToggle value={view} onChange={setView} />
+              <IconButton label="Join with an invite" onClick={() => setJoinOpen(true)}>
+                <Link2 />
+              </IconButton>
+            </>
           }
         />
         <div className="min-h-0 flex-1">
@@ -51,10 +64,10 @@ export function SpacesScreen() {
       </StackPage>
     );
 
-  if (!spaces.length) {
+  if (view === "channels" && !spaces.length && (!ready || error)) {
     return (
       <StackPage>
-        <LargeTitleHeader title="Spaces" />
+        <LargeTitleHeader title="Chats" />
         {error ? (
           <ErrorState
             inline
@@ -74,40 +87,40 @@ export function SpacesScreen() {
   }
 
   return (
-    <Surface tone="chrome" className="h-full w-full">
-      <SafeArea className="flex h-full min-h-0 w-full overflow-hidden">
-        <div className="flex h-full shrink-0 flex-col items-center">
-          <div className="min-h-0 flex-1">
-            <SpaceRailNav side="left" />
-          </div>
-          <div className="pb-[calc(var(--inset-bottom)+var(--spacing)*2)]">
-            <IconButton label="Join with an invite" onClick={() => setJoinOpen(true)}>
-              <Link2 />
-            </IconButton>
-          </div>
-        </div>
-        <PaneFrame
-          className={[
-            "h-full min-w-0 flex-1",
-            "[--pane-edge:var(--color-charcoal-border)] [--pane-seam-color:transparent]",
-            "[--pane-seam-top:calc(var(--spacing)*1.5)] [--pane-seam-bottom:0px]",
-            "[--pane-seam-left:var(--hairline)] [--pane-seam-right:0px]",
-            "[--pane-corner-top-left:calc(var(--pane-radius,0.75rem)+var(--pane-seam-top,0px))]",
-            "[--pane-corner-bottom-left:0px]",
-            "[--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
-          ].join(" ")}
-        >
-          <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <SpaceInvitations />
-            <div className="min-h-0 flex-1 overflow-hidden">
-              {activeSpace ? (
-                <SpaceScreen spaceId={activeSpace.id} onJoinInvite={() => setJoinOpen(true)} />
-              ) : null}
-            </div>
-          </div>
-        </PaneFrame>
-      </SafeArea>
-      <JoinWithInviteDialog open={joinOpen} onOpenChange={setJoinOpen} />
-    </Surface>
+    <StackPage className="flex min-h-0 flex-col pt-(--inset-top)">
+      <Surface tone="sidebar" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ModeSidebarHeader
+          spaceId={activeSpace?.id ?? null}
+          spaceSwitcher={
+            <SpaceSwitcher
+              isolated
+              counts={{ bySpace: counts.bySpace, total: 0 }}
+              value={activeSpace?.id}
+              onSelect={(id) => {
+                if (id) {
+                  setActiveSpace(id);
+                  setView("channels");
+                }
+              }}
+            />
+          }
+          trailing={<ChatsViewToggle value={view} onChange={setView} />}
+        />
+        {view === "dms" ? (
+          <DirectMessagesSidebar spaceId={activeSpace?.id ?? null} route="" open={shellOpenRoute} />
+        ) : (
+          activeSpace && (
+            <SpaceSidebarLayout heading={null} places={null}>
+              <SpaceSections
+                key={activeSpace.id}
+                space={activeSpace}
+                route=""
+                open={shellOpenRoute}
+              />
+            </SpaceSidebarLayout>
+          )
+        )}
+      </Surface>
+    </StackPage>
   );
 }

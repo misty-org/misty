@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Track } from "livekit-client";
-import { useNotice } from "@misty/ui";
+import { requestOpenRoute } from "@/shared/lib/open_route";
+import { useTouch, useNotice } from "@misty/ui";
 import { useUserStore } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces";
 import type { ActiveCall } from "./call_store";
@@ -41,6 +42,7 @@ export function CallSession({ call, maxPeople }: { call: ActiveCall; maxPeople: 
   const live = call.state === "live";
   useCallShortcuts(controls, live);
   useCallOrchestrator(call, controls, live, nameOf);
+  const touch = useTouch();
   const navigate = useNavigate();
   const title = call.place.name;
   const homePath = callPath(call);
@@ -52,11 +54,11 @@ export function CallSession({ call, maxPeople }: { call: ActiveCall; maxPeople: 
       canShow: true,
       voiceSpaceId: call.place.spaceId,
       voiceChannelId: call.place.channelId,
-      open: () => navigate(homePath),
+      open: () => (touch ? requestOpenRoute(homePath) : navigate(homePath)),
       isHome: ({ pathname }: { pathname: string }) =>
         pathname === homePath || pathname.startsWith(`${homePath}/`),
     }),
-    [title, live, call.place.spaceId, call.place.channelId, navigate, homePath],
+    [title, live, call.place.spaceId, call.place.channelId, navigate, homePath, touch],
   );
 
   useEffect(() => {

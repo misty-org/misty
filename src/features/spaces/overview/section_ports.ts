@@ -53,3 +53,6 @@ export const desktopHubPort = createPort<{
 }>("desktop Hub");
 
 export const computerKitPort = createPort<typeof useComputerKit>("local agent tools");
+
+export const librarySpaceSwitcherPort =
+  createPort<ComponentType<{ spaceId: string }>>("library space switcher");

@@ -45,23 +45,6 @@ export function buildChatDisplayRows(messages: SpaceMessage[]): ChatDisplayRow[]
   });
 }
 
-export function formatChatMessageTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
-
-export function formatChatMessageStamp(value: string, now = new Date()): string {
-  const date = new Date(value);
-  const time = formatChatMessageTime(value);
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (sameLocalDate(date.toISOString(), now.toISOString())) return `Today at ${time}`;
-  if (sameLocalDate(date.toISOString(), yesterday.toISOString())) return `Yesterday at ${time}`;
-  return `${new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(date)} ${time}`;
-}
-
 function formatChatDateDivider(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     month: "long",

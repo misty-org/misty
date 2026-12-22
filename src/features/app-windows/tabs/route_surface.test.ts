@@ -1,18 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { isRetiredWebRoute, workspaceSurfaceFromRoute } from "./route_surface";
 
-describe("Personal Home", () => {
+describe("Top-level Chats and Work routes", () => {
+  it.each(["/chats", "/chats/dm_1"])("keeps %s in one chats tab", (route) => {
+    expect(workspaceSurfaceFromRoute(route)).toMatchObject({
+      surfaceId: "chats",
+      groupKey: "tool:chats",
+      instanceKey: "chats",
+      instancePolicy: "single",
+      route,
+    });
+    expect(isRetiredWebRoute(route)).toBe(false);
+  });
   it.each(["/home", "/home/friends", "/home/messages/dm_1", "/home/library", "/home/agents"])(
-    "keeps %s in one account tab",
+    "treats legacy %s as retired",
     (route) => {
-      expect(workspaceSurfaceFromRoute(route)).toMatchObject({
-        surfaceId: "home",
-        groupKey: "tool:home",
-        instanceKey: "home",
-        instancePolicy: "single",
-        route,
-      });
-      expect(isRetiredWebRoute(route)).toBe(false);
+      expect(workspaceSurfaceFromRoute(route)).toBeNull();
+      expect(isRetiredWebRoute(route)).toBe(true);
     },
   );
 });
@@ -24,18 +28,13 @@ describe("browser workspace deep links", () => {
       expect(workspaceSurfaceFromRoute(route)).toBeNull();
     },
   );
-  it.each([
-    "/",
-    "/new",
-    "/browser",
-    "/browser?url=https%3A%2F%2Fexample.com",
-    "/browser/web-aaaaaaaa",
-    "/apps/journal",
-    "/discover",
-  ])("opens nothing for %s, which once opened a web page for the person", (route) => {
-    expect(workspaceSurfaceFromRoute(route)).toBeNull();
-    expect(isRetiredWebRoute(route)).toBe(true);
-  });
+  it.each(["/", "/new", "/browser/web-aaaaaaaa", "/apps/journal", "/discover"])(
+    "opens nothing for %s, which once opened a web page for the person",
+    (route) => {
+      expect(workspaceSurfaceFromRoute(route)).toBeNull();
+      expect(isRetiredWebRoute(route)).toBe(true);
+    },
+  );
   it.each(["/agents", "/apps/agents", "/spaces/family/chat", "/settings", "/scheduled"])(
     "doesn't take %s for a web page's route",
     (route) => expect(isRetiredWebRoute(route)).toBe(false),
@@ -64,7 +63,7 @@ it("restores Space tools as split-capable surfaces in the current global workspa
   expect(workspaceSurfaceFromRoute("/spaces/family/tasks")).toMatchObject({
     surfaceId: "space",
     groupKey: "space:family:tasks",
-    title: "Projects",
+    title: "Tasks",
     route: "/spaces/family/tasks",
   });
   for (const old of ["/spaces/family/files", "/spaces/family/library", "/spaces/family/media"])
@@ -95,8 +94,8 @@ it.each([
     route,
   });
 });
-it("supports skills in personal mode", () => {
-  expect(workspaceSurfaceFromRoute("/home/skills")).toMatchObject({
+it("supports top-level skills route", () => {
+  expect(workspaceSurfaceFromRoute("/skills")).toMatchObject({
     groupKey: "app:skills",
     title: "Skills",
   });

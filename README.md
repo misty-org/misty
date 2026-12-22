@@ -12,12 +12,14 @@
   <a href="https://github.com/misty-org/misty/releases">Download</a>
 </p>
 
-Misty is an open-source desktop app (Tauri, Rust, and React) where people and their AI agents work together. Local agents run on your computer on engines you already use (Claude Code, Codex, Grok, or Antigravity) under your own sign-in, with optional SSH remotes or ephemeral cloud VMs. Misty holds no model keys and sends no local prompts to `misty-server`. Shared Spaces for chat, voice and video calls, and live documents sync through a [Misty server](https://github.com/misty-org/misty-server), hosted or self-hosted.
+Misty is an open-source agentic development environment for desktop and mobile. Your agents run on authorized computers using your own engine sign-ins. A [Misty server](https://github.com/misty-org/misty-server) coordinates the team's Spaces. People and their agents can edit the same live document while each person controls their own work.
+
+Read the [architecture decision](docs/architecture.md), [implementation plan](docs/delivery.md) and [migration gates](docs/migration.md) for the target design, including server-backed memory and dedicated Bot computers. The plan distinguishes planned capabilities from current behavior.
 
 ## What's inside
 
 - **Agents on any engine.** Run Claude Code, Codex, Grok, or Antigravity side-by-side inside granted folders or isolated git worktrees (locally, over SSH, or on optional cloud VMs), with approval cards, activity timelines, persistent terminal sessions, and an embedded browser you can watch or take over.
-- **Spaces.** Text channels, voice and video calls, direct messages, and shared agent threads with whoever you invite.
+- **Spaces.** Channels, calls, private conversations and live artifacts for people and their agents.
 - **Work & Tasks.** Local repositories, git worktrees, native diffs (staging, unstaging, commits, push/pull), pull requests, issues, commit history, and tasks.
 - **Library & Office.** Collaborative docs, canvases, sheets, slides, and artifacts shared with teammates and agents.
 - **Plugins & Mobile.** Declarative and worker plugins, MCP servers, external connectors, and mobile companion pairing.

@@ -9,18 +9,12 @@ import { PluginPanelHost } from "./PluginPanelHost";
 import { PluginApprovalSections } from "./PluginApprovalSections";
 import { ExternalConnectorsSection } from "./ExternalConnectorsSection";
 import { HerdrPluginInstallDialog } from "./HerdrPluginInstallDialog";
-import { card, contributionDetails, label } from "./plugin_labels";
+import { card, contributionDetails } from "./plugin_labels";
 import { SpaceBundleBanner } from "./SpaceBundleBanner";
 import { usePluginPanels, type PluginPanelEntry } from "./plugin_surfaces";
 import { usePluginServers } from "./use_plugin_servers";
 import { useUnifiedExtensions } from "./use_unified_extensions";
-import {
-  buildUnifiedReview,
-  hostPluginCard,
-  providerSkillCard,
-  remoteMcpCard,
-  type UnifiedReviewTarget,
-} from "./unified_cards";
+import { buildUnifiedReview, type UnifiedReviewTarget } from "./unified_cards";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import {
   browseEnabledCatalogs,
@@ -36,11 +30,26 @@ import {
   type SpaceBundleItem,
 } from "./api/space_bundles";
 import { loadPluginFolder } from "./folder";
+import {
+  buildPluginCardEntries,
+  catalogFilterForMode,
+  type PluginsPageMode,
+} from "./plugin_page_helpers";
 
 type Review = { release: Release; revision: number; current?: Installation };
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function PluginsPage({ scope, route }: { scope: string; route?: string }) {
+export function PluginsPage({
+  scope,
+  route,
+  mode = "all",
+  embedded = false,
+}: {
+  scope: string;
+  route?: string;
+  mode?: PluginsPageMode;
+  embedded?: boolean;
+}) {
   const { installed, revision, error, refresh, write } = usePluginLibrary(scope);
   const unified = useUnifiedExtensions(scope);
   const registeredPanels = usePluginPanels();
@@ -86,36 +95,18 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
   const records = new Map(installed.map((row) => [row.release.key, row]));
   for (const { release } of installed)
     if (!catalog.has(release.key)) catalog.set(release.key, release);
-  const cards = new Map(
-    Array.from(catalog, ([key, release]) => [key, card(release, records.get(key))]),
-  );
-  for (const { key, release: listing, description, id, sourceId } of remote ?? []) {
-    const row = records.get(key);
-    cards.set(key, {
-      id: key,
-      name: listing.name ?? id,
-      description,
-      version: listing.version,
-      source: sourceId === "community" ? "Community catalog" : "Orca catalog",
-      enabled: row?.enabled,
-      update: !!row && row.release.pin?.contentHash !== listing.contentHash,
-      tags: [...new Set(listing.contributes?.map((item) => label(item.kind)))],
-      preview: listing.themePreview,
-    });
-  }
-  for (const plugin of unified.hostPlugins) {
-    const entry = hostPluginCard(plugin);
-    cards.set(entry.id, entry);
-  }
-  for (const skill of unified.providerSkills) {
-    const entry = providerSkillCard(skill);
-    cards.set(entry.id, entry);
-  }
-  for (const mcp of OFFICIAL_REMOTE_MCP_DIRECTORY) {
-    const connection = unified.connectedApps.find((app) => app.url === mcp.url);
-    const entry = remoteMcpCard(mcp, connection);
-    cards.set(entry.id, entry);
-  }
+  const entries = buildPluginCardEntries({ catalog, records, remote, unified, mode });
+  const cards = new Map(entries.map((entry) => [entry.id, entry]));
+  const autoFetchedScope = useRef<string | null>(null);
+  const fetchCatalogRef = useRef(fetchCatalog);
+  fetchCatalogRef.current = fetchCatalog;
+  useEffect(() => {
+    if (mode !== "discover" || remote !== undefined || busy || fetching.current) return;
+    if (autoFetchedScope.current === scope) return;
+    autoFetchedScope.current = scope;
+    void fetchCatalogRef.current();
+  }, [mode, remote, busy, scope]);
+
   async function fetchCatalog(listing?: CatalogListing) {
     if (busy || fetching.current) return;
     const controller = new AbortController();
@@ -293,7 +284,10 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
               {activePanel.title}
             </Text>
           </div>
-          <PluginPanelHost panel={activePanel} />
+          <PluginPanelHost
+            panel={activePanel}
+            hostContext={{ scope, libraryScope: scope, spaceId }}
+          />
         </div>
       )}
       <div hidden={anyReview}>
@@ -316,7 +310,10 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
           onChanged={() => setRemote(undefined)}
         />
         <PluginCatalog
-          entries={Array.from(cards.values())}
+          entries={entries}
+          filter={mode === "all" ? undefined : catalogFilterForMode(mode)}
+          hideHeader={embedded}
+          hideFilterBar={embedded}
           onBrowse={!remote ? () => void fetchCatalog() : undefined}
           catalogBusy={busy && !!fetching.current}
           busy={busy || (!error && revision < 0)}
@@ -351,12 +348,14 @@ export function PluginsPage({ scope, route }: { scope: string; route?: string })
             if (remote) void fetchCatalog();
           }}
         />
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-end px-5 pb-4">
-          <Button variant="secondary" size="sm" onClick={() => setInstallingHerdr(true)}>
-            Install Herdr plugin
-          </Button>
-        </div>
-        <ExternalConnectorsSection />
+        {mode !== "mcp" && (
+          <div className="mx-auto flex w-full max-w-5xl items-center justify-end px-5 pb-4">
+            <Button variant="secondary" size="sm" onClick={() => setInstallingHerdr(true)}>
+              Install Herdr plugin
+            </Button>
+          </div>
+        )}
+        {!embedded && <ExternalConnectorsSection />}
       </div>
       <HerdrPluginInstallDialog
         open={installingHerdr}

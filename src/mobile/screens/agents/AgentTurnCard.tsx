@@ -41,10 +41,12 @@ function ApprovalCard({
   threadId,
   item,
   allowed,
+  onAnswer,
 }: {
   threadId: string;
   item: Extract<MobileTurnItem, { type: "approval_request" }>;
   allowed: boolean;
+  onAnswer?: (requestId: string, decision: MobileApprovalDecision) => Promise<void>;
 }) {
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -54,7 +56,11 @@ function ApprovalCard({
     setSending(true);
     setError("");
     try {
-      await answerMobileTurn(threadId, item.requestId, decision);
+      if (onAnswer) {
+        await onAnswer(item.requestId, decision);
+      } else {
+        await answerMobileTurn(threadId, item.requestId, decision);
+      }
     } catch (reason) {
       setError(errorText(reason));
       setSending(false);
@@ -125,10 +131,12 @@ function PlanReviewCard({
   threadId,
   item,
   allowed,
+  onAnswer,
 }: {
   threadId: string;
   item: Extract<MobileTurnItem, { type: "proposed_plan" }>;
   allowed: boolean;
+  onAnswer?: (requestId: string, decision: MobileApprovalDecision) => Promise<void>;
 }) {
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -140,7 +148,11 @@ function PlanReviewCard({
     setSending(true);
     setError("");
     try {
-      await answerMobileTurn(threadId, waitingRequestId, decision);
+      if (onAnswer) {
+        await onAnswer(waitingRequestId, decision);
+      } else {
+        await answerMobileTurn(threadId, waitingRequestId, decision);
+      }
     } catch (reason) {
       setError(errorText(reason));
       setSending(false);
@@ -209,6 +221,7 @@ export function AgentTurnContent({
   stopRequested,
   stopRequestedAt,
   onForceStop,
+  onAnswer,
 }: {
   threadId: string;
   items: MobileTurnItem[];
@@ -219,6 +232,7 @@ export function AgentTurnContent({
   stopRequested?: boolean;
   stopRequestedAt?: number;
   onForceStop?: () => void;
+  onAnswer?: (requestId: string, decision: MobileApprovalDecision) => Promise<void>;
 }) {
   const [forceStopReady, setForceStopReady] = useState(false);
 
@@ -299,11 +313,23 @@ export function AgentTurnContent({
       ) : null}
 
       {plans.map((plan) => (
-        <PlanReviewCard key={plan.id} threadId={threadId} item={plan} allowed={canAnswer && live} />
+        <PlanReviewCard
+          key={plan.id}
+          threadId={threadId}
+          item={plan}
+          allowed={canAnswer && live}
+          onAnswer={onAnswer}
+        />
       ))}
 
       {approvals.map((approval) => (
-        <ApprovalCard key={approval.id} threadId={threadId} item={approval} allowed={canAnswer} />
+        <ApprovalCard
+          key={approval.id}
+          threadId={threadId}
+          item={approval}
+          allowed={canAnswer}
+          onAnswer={onAnswer}
+        />
       ))}
 
       {errors.map((err) => (

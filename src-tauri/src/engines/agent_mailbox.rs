@@ -50,7 +50,7 @@ struct Agents {
 }
 
 pub(crate) fn instructions(run_id: &str) -> Option<&'static str> {
-    super::agent_memory::place_of(run_id).map(|_| INSTRUCTIONS)
+    super::run_place::place_of(run_id).map(|_| INSTRUCTIONS)
 }
 
 pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
@@ -59,11 +59,11 @@ pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
         AGENT_INBOX => "mailbox.read",
         _ => return None,
     };
-    super::agent_memory::place_of(run_id).map(|_| internal)
+    super::run_place::place_of(run_id).map(|_| internal)
 }
 
 pub(crate) fn offered(run_id: &str) -> Vec<Value> {
-    if super::agent_memory::place_of(run_id).is_none() {
+    if super::run_place::place_of(run_id).is_none() {
         return Vec::new();
     }
     vec![
@@ -120,7 +120,7 @@ pub(crate) async fn prompt_note(
     channel: &str,
     text: &str,
 ) -> Result<Value, String> {
-    let place = super::agent_memory::place_of(run_id)
+    let place = super::run_place::place_of(run_id)
         .ok_or("Only an agent's own chats in a Project may write to another agent.")?;
     if place.space.is_empty() || place.space != space {
         return Err("An agent writes only to agents of its own Space.".into());
@@ -163,7 +163,7 @@ pub(crate) async fn call(
     name: &str,
     input: Value,
 ) -> Result<Value, (String, String)> {
-    let Some(place) = super::agent_memory::place_of(&facts.run_id) else {
+    let Some(place) = super::run_place::place_of(&facts.run_id) else {
         return Err(refused(
             "mailbox_unavailable",
             "Only an agent's own chats in its Project have an inbox.",

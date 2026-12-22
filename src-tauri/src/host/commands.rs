@@ -177,6 +177,45 @@ pub async fn host_remote_control_get(webview: tauri::Webview) -> Result<bool, St
 }
 
 #[tauri::command]
+pub async fn host_providers_probe(
+    webview: tauri::Webview,
+    refresh: Option<bool>,
+) -> Result<Vec<protocol::HostProviderStatus>, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::ProvidersProbe {
+        refresh: refresh.unwrap_or(false),
+    })
+    .await?
+    {
+        Reply::Providers(statuses) => Ok(statuses),
+        _ => Err("This device couldn't report its installed agent CLIs.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_environment_get(
+    webview: tauri::Webview,
+) -> Result<protocol::HostEnvironmentSummary, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::EnvironmentGet).await? {
+        Reply::Environment(summary) => Ok(summary),
+        _ => Err("This device couldn't read its environment.toml.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_environment_apply(
+    webview: tauri::Webview,
+    toml: String,
+) -> Result<protocol::HostEnvironmentApplyResult, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::EnvironmentApply { toml }).await? {
+        Reply::EnvironmentApplied(result) => Ok(result),
+        _ => Err("This device couldn't apply environment.toml.".into()),
+    }
+}
+
+#[tauri::command]
 pub async fn host_remote_control_set(
     webview: tauri::Webview,
     enabled: bool,
@@ -759,6 +798,142 @@ pub async fn host_remote_terminal_resize(
     Ok(())
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BridgeRemoteTurnAck {
+    pub accepted: bool,
+    pub session: String,
+    pub run_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BridgeRemoteTurnAnswerAck {
+    pub ok: bool,
+    pub session: String,
+    pub request_id: String,
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn host_bridge_turn_start(
+    webview: tauri::Webview,
+    bridge_id: String,
+    session: String,
+    run_id: String,
+    provider: String,
+    prompt: String,
+    model: Option<String>,
+    location: Option<String>,
+    instructions: Option<String>,
+    request_id: Option<String>,
+    client_message_id: Option<String>,
+) -> Result<BridgeRemoteTurnAck, String> {
+    person_window(&webview)?;
+    let bridge = remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&bridge_id)
+        .cloned()
+        .ok_or_else(|| {
+            "That SSH host bridge is offline or disconnected; local fallback is disabled."
+                .to_owned()
+        })?;
+    let guard = bridge.host.lock().await;
+    let host = guard.as_ref().ok_or_else(|| {
+        "That SSH host bridge is offline or disconnected; local fallback is disabled.".to_owned()
+    })?;
+    let effective_client_msg_id = request_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            client_message_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or("")
+        .to_owned();
+    match host
+        .client()
+        .request(ClientMessage::RemoteTurnStart {
+            session,
+            run_id,
+            provider,
+            model,
+            location,
+            instructions,
+            prompt,
+            client_message_id: effective_client_msg_id,
+        })
+        .await
+        .map_err(host_said)?
+    {
+        Reply::RemoteTurnAck {
+            session,
+            run_id,
+            accepted,
+            message,
+            request_id,
+            outcome,
+        } => Ok(BridgeRemoteTurnAck {
+            accepted,
+            session,
+            run_id,
+            request_id,
+            outcome,
+            message,
+        }),
+        _ => Err("Remote SSH host returned an unexpected reply to remote.turn.start.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_bridge_turn_answer(
+    webview: tauri::Webview,
+    bridge_id: String,
+    session: String,
+    request_id: String,
+    answer: serde_json::Value,
+) -> Result<BridgeRemoteTurnAnswerAck, String> {
+    person_window(&webview)?;
+    let bridge = remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&bridge_id)
+        .cloned()
+        .ok_or_else(|| {
+            "That SSH host bridge is offline or disconnected; local fallback is disabled."
+                .to_owned()
+        })?;
+    let guard = bridge.host.lock().await;
+    let host = guard.as_ref().ok_or_else(|| {
+        "That SSH host bridge is offline or disconnected; local fallback is disabled.".to_owned()
+    })?;
+    let answer_str = match answer {
+        serde_json::Value::String(s) => s,
+        other => serde_json::to_string(&other).map_err(|err| err.to_string())?,
+    };
+    host.client()
+        .request(ClientMessage::RemoteTurnAnswer {
+            session: session.clone(),
+            request_id: request_id.clone(),
+            answer: answer_str,
+        })
+        .await
+        .map_err(host_said)?;
+    Ok(BridgeRemoteTurnAnswerAck {
+        ok: true,
+        session,
+        request_id,
+    })
+}
+
 #[tauri::command]
 pub async fn host_remote_terminal_close(
     webview: tauri::Webview,
@@ -819,6 +994,34 @@ pub async fn host_terminal_read(
     person_window(&webview)?;
     if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
     let lines = lines.unwrap_or(2000).clamp(1, 10_000);
+    if id.starts_with("bridge-") || id.starts_with("cloud-") {
+        let bridge = remote_bridges()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| {
+                "That SSH host bridge is offline or disconnected; local fallback is disabled."
+                    .to_owned()
+            })?;
+        let guard = bridge.host.lock().await;
+        let host = guard.as_ref().ok_or_else(|| {
+            "That SSH host bridge is offline or disconnected; local fallback is disabled."
+                .to_owned()
+        })?;
+        return match host
+            .client()
+            .request(ClientMessage::TerminalRead {
+                id: bridge.remote_id.clone(),
+                lines,
+            })
+            .await
+            .map_err(host_said)?
+        {
+            Reply::TerminalText { text, .. } => Ok(text),
+            _ => Ok(String::new()),
+        };
+    }
     let bridge = remote_bridges()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

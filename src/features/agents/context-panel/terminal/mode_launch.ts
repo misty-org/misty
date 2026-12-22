@@ -2,12 +2,9 @@ import type { TerminalAgentId } from "./terminal_catalog";
 import { officialGemini } from "@/features/engine-config/gemini";
 import { invoke } from "@/native/invoke";
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
-import { initialHerdrGrid, pixelArgs } from "./herdr_launch_grid";
-import type { TerminalGrid } from "./terminal_rendering";
 import { chooseTerminalFolder } from "./choose_terminal_folder";
 import { terminalAPI } from "./terminal_api";
 import { revealLocalShell } from "./paired_selection";
-import { herdrClientId, selectHerdrClient } from "./terminal_surface";
 import { modeTerminalKey, useTerminalStore } from "./terminal_store";
 import { modeIdPrefix, newModePaneId, recoverModeTabs } from "./mode_sessions";
 
@@ -72,56 +69,6 @@ export const openQuickTerminal = (scope: string, current: () => boolean) =>
 export const openScratchTerminal = (scope: string, current: () => boolean) =>
   openLinkedTerminal(scope, "", current);
 
-// A transition can briefly mount two viewers. Share only a pending launch
-// within one owner. Once it settles the host inventory is authoritative again.
-const starting = new Map<string, Promise<{ id: string; folder: string }>>();
-export function startPrivateHerdr(scope: string, grid: TerminalGrid) {
-  const pending = starting.get(scope);
-  if (pending) return pending;
-  const pane = { id: "tui-" + crypto.randomUUID(), folder: "" };
-  const opening = terminalAPI
-    .open(pane.id, pane.folder, grid.cols, grid.rows, false, false, scope, ...pixelArgs(grid))
-    .then(() => pane)
-    .finally(() => starting.delete(scope));
-  starting.set(scope, opening);
-  return opening;
-}
-
-/** Switch an existing shell's approved project to its private Herdr client. */
-export async function openLinkedHerdr(
-  scope: string,
-  folder: string,
-  current: () => boolean,
-  stage: HTMLElement | null = null,
-) {
-  const clients = await terminalAPI.modeTabs(scope);
-  if (!current()) return;
-  const existing = clients.find(
-    (entry) => entry.running && herdrClientId.test(entry.id) && entry.folder === folder,
-  );
-  if (existing) {
-    selectHerdrClient(scope, { id: existing.id, folder });
-    return;
-  }
-  const grid = await initialHerdrGrid(stage);
-  if (!current()) return;
-  const pane = folder
-    ? { id: "tui-" + crypto.randomUUID(), folder }
-    : await startPrivateHerdr(scope, grid);
-  if (folder)
-    await terminalAPI.open(
-      pane.id,
-      folder,
-      grid.cols,
-      grid.rows,
-      false,
-      false,
-      scope,
-      ...pixelArgs(grid),
-    );
-  if (current()) selectHerdrClient(scope, { id: pane.id, folder });
-}
-
 export async function openTerminalFolder(scope: string, mounted: () => boolean) {
   const chat = modeTerminalKey(scope);
   if (!useTerminalStore.getState().tabsByChat[chat]) {
@@ -143,7 +90,7 @@ export function canChooseComputer(scope: string) {
     return (
       Array.isArray(key) &&
       key.length === 4 &&
-      key[3] === null &&
+      (key[3] === null || key[3] === "global") &&
       key.slice(0, 3).every((field) => typeof field === "string" && field.length > 0) &&
       key[0] === agentAccountId() &&
       isSignedIn()

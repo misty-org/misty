@@ -98,7 +98,7 @@ function typeFamily(extension: string, mimeType?: string | null): string {
   return "file";
 }
 
-export type PreviewKind = "image" | "video" | "audio" | "pdf" | "text" | "document" | "other";
+type PreviewKind = "image" | "video" | "audio" | "pdf" | "text" | "document" | "other";
 
 export function previewKind(name: string, mimeType: string): PreviewKind {
   const extension = sourceExtension({ path: "", name });

@@ -229,6 +229,7 @@ mod tests {
             state: AgentState::Idle,
             custom_label: None,
             cwd: None,
+            session_id: None,
         };
         let read = |info: &TerminalInfo| identity(info, "pane", "window", Path::new("/work"));
         assert!(read(&info).is_none());

@@ -176,27 +176,12 @@ it("defers while focus is outside the active chat, IME, dictation, terminal, edi
   expect(panel().parked).toBe(true);
 });
 
-it("adds a blank browser tab in the right split without stealing Terminal, editor or guest input", async () => {
-  useAgentBrowser.setState({ chats: {}, tabs: {} });
+it("parks the open panel with the Toolkit toggle and retains its tabs", () => {
   render(<Frame />);
-  const open = (name: string) =>
-    shortcut(focus(name), "B", { ctrlKey: true, altKey: false, shiftKey: false });
-  for (const name of ["Terminal", "Herdr", "Editor", "Browser", "Other workspace"]) open(name);
-  expect(useAgentBrowser.getState().chats.chat).toBeUndefined();
-  expect(open("Composer")).toBe(false);
-  expect(panel()).toMatchObject({
-    panelOpen: true,
-    active: "browser",
-    widened: false,
-    panes: ["files", "browser"],
-  });
-  const active = () => useAgentBrowser.getState().chats.chat!.views[0]!;
-  expect(active().tabs).toHaveLength(1);
-  fireEvent.pointerDown(screen.getByRole("button", { name: "Open a pane" }), {
-    button: 0,
-    pointerType: "mouse",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: /New browser tab in right split/ }));
-  expect(active().tabs).toHaveLength(2);
-  useAgentBrowser.setState({ chats: {}, tabs: {} });
+  act(() => panel().togglePanel());
+  const toggle = screen.getByRole("button", { name: "Toolkit" });
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(toggle);
+  expect(panel()).toMatchObject({ parked: true, panes: ["files"] });
+  expect(screen.queryByRole("button", { name: "Toolkit" })).toBeNull();
 });

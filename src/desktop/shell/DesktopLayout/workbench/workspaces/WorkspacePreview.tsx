@@ -122,6 +122,7 @@ export function useWorkspacePreview(
   }, [scope, workspace, view, root, focused, owner]);
   if (!request || request.owner !== owner)
     return {
+      active: undefined,
       surface: null,
       recovery:
         focused && saved ? (
@@ -184,6 +185,7 @@ export function useWorkspacePreview(
   };
   return {
     recovery: null,
+    active: request.active,
     surface: (
       <div
         ref={section}

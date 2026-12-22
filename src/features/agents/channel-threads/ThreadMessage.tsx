@@ -5,6 +5,7 @@ import {
   ChannelMessage,
   ChannelMessageText,
   GuestCommentFiles,
+  isOutgoingConversationMessage,
 } from "@misty/ui";
 import { Bot, UserRound } from "lucide-react";
 import type { AgentProfile } from "@/shared/schemas";
@@ -99,6 +100,34 @@ export function threadIdentity(
     : undefined;
 }
 
+function threadMessageOutgoing(message: OpenedMessage, viewerUserId?: string | null): boolean {
+  if (message.row.kind === "person") {
+    return isOutgoingConversationMessage(
+      { role: "human", userId: message.row.sender_user_id },
+      viewerUserId,
+    );
+  }
+  if (message.row.kind === "comment") {
+    const body = decodeBody<Record<string, unknown>>(message.row.body);
+    const isGuest = Boolean(body && ("guest_name" in body || "guest_link_id" in body));
+    const isMcp = Boolean(body && "via_mcp_client" in body);
+    if (isGuest || isMcp) {
+      return isOutgoingConversationMessage(
+        { role: isMcp ? "agent" : "human", userId: null },
+        viewerUserId,
+      );
+    }
+    return isOutgoingConversationMessage(
+      { role: "human", userId: message.row.sender_user_id },
+      viewerUserId,
+    );
+  }
+  return isOutgoingConversationMessage(
+    { role: "agent", userId: message.row.sender_user_id },
+    viewerUserId,
+  );
+}
+
 export function ThreadMessage({
   message,
   agent,
@@ -119,9 +148,11 @@ export function ThreadMessage({
   const stamp = messageStamp(message.row.created_at);
   const comment = message.row.kind === "comment";
   const files = comment && guestCommentFiles(message);
+  const outgoing = threadMessageOutgoing(message, people.me);
   return (
     <ChannelMessage
       {...author}
+      outgoing={outgoing}
       data-message-id={message.nonce}
       {...(comment
         ? {

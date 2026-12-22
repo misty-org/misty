@@ -14,6 +14,7 @@ import { ChatStarters } from "./ChatStarters";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 import { MessageRow } from "./ChatMessageRow";
 import { AgentWorkLine } from "./AgentWorkLine";
+import { DelegationStatusCards } from "./DelegationStatusCards";
 import { useAgentsInChannel } from "@/features/spaces/chat/hooks/use_agents_in_channel";
 import { useMentionRuns, workLines } from "@/features/spaces/chat/mention_run_store";
 
@@ -86,6 +87,13 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
         onlyWhenAsked={onlyWhenAsked}
       />,
     );
+  stream.push(
+    <DelegationStatusCards
+      key="delegation-status"
+      spaceId={props.spaceId}
+      conversationId={props.messages[0]?.conversation_id}
+    />,
+  );
   return (
     <div
       ref={props.scrollRef}
@@ -98,7 +106,7 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
       <div
         role="log"
         aria-label="Messages"
-        className={`${quiet ? "my-auto" : "mt-auto"} flex min-w-0 flex-col pt-4 pb-6`}
+        className={`${quiet ? "my-auto" : "mt-auto"} flex min-w-0 flex-col pt-4`}
       >
         {props.error ? (
           <div className="px-4 pb-2">

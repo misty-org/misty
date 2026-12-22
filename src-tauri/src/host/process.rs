@@ -191,10 +191,41 @@ fn text(value: &std::ffi::OsStr, what: &str) -> io::Result<String> {
     })
 }
 
+pub(crate) fn is_blocked_inherited_env(key: &str) -> bool {
+    if matches!(key, "CARGO_HOME" | "RUSTUP_HOME") {
+        return false;
+    }
+    matches!(
+        key,
+        "CLAUDECODE"
+            | "CLAUDE_PID"
+            | "CLAUDE_EFFORT"
+            | "AI_AGENT"
+            | "CARGO"
+            | "RUSTC"
+            | "RUSTDOC"
+            | "OUT_DIR"
+            | "BAGGAGE"
+    ) || key.starts_with("CLAUDE_CODE_")
+        || key.starts_with("CLAUDE_PREVIEW_")
+        || key.starts_with("CARGO_")
+        || key.starts_with("RUSTC_")
+        || key.starts_with("TAURI_")
+        || key.starts_with("MISTY_DESKTOP_DEV_")
+        || key.starts_with("MISTY_DEV_")
+        || key.starts_with("SENTRY_")
+}
+
 pub fn spec_of(command: &tokio::process::Command) -> io::Result<CommandSpec> {
     let command = command.as_std();
     let mut env: Vec<(String, Option<String>)> = std::env::vars_os()
-        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok())))
+        .filter_map(|(name, value)| {
+            let name = name.into_string().ok()?;
+            if is_blocked_inherited_env(&name) {
+                return None;
+            }
+            Some((name, value.into_string().ok()))
+        })
         .collect();
     for (name, value) in command.get_envs() {
         let name = text(name, "environment")?;
@@ -393,6 +424,40 @@ mod tests {
         assert_eq!(value("MISTY_SPEC_TEST").as_deref(), Some("yes"));
         assert_eq!(value("HOME"), None);
         assert!(spec.process_group);
+    }
+
+    #[test]
+    fn inherited_env_filter_strips_nested_session_and_dev_vars_while_allowing_explicit_overrides() {
+        for blocked in [
+            "CLAUDECODE",
+            "CLAUDE_CODE_ENTRYPOINT",
+            "CLAUDE_PID",
+            "CARGO_MANIFEST_DIR",
+            "TAURI_ENV_DEBUG",
+            "MISTY_DEV_MODE",
+            "SENTRY_DSN",
+        ] {
+            assert!(is_blocked_inherited_env(blocked), "expected {blocked} to be blocked");
+        }
+        for allowed in [
+            "CARGO_HOME",
+            "RUSTUP_HOME",
+            "CLAUDE_CONFIG_DIR",
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ANTHROPIC_API_KEY",
+        ] {
+            assert!(!is_blocked_inherited_env(allowed), "expected {allowed} to be allowed");
+        }
+        let mut command = tokio::process::Command::new("claude");
+        command.env("CLAUDE_CODE_EFFORT_LEVEL", "low");
+        let spec = spec_of(&command).unwrap();
+        let effort = spec
+            .env
+            .iter()
+            .find(|(have, _)| have == "CLAUDE_CODE_EFFORT_LEVEL")
+            .and_then(|(_, value)| value.as_deref());
+        assert_eq!(effort, Some("low"));
     }
 
     #[test]

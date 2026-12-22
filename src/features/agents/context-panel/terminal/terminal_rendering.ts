@@ -20,12 +20,29 @@ export function terminalTypography(herdr: boolean) {
   return { fontFamily, fontSize: uiPx(TERMINAL_FONT_SIZE) };
 }
 
+const IMAGE_SEQUENCE_LIMIT = 8 * 1024 * 1024;
+const IMAGE_STORAGE_MB = 32;
+
+export const inlineImageOptions = {
+  enableSizeReports: false,
+  showPlaceholder: false,
+  storageLimit: IMAGE_STORAGE_MB,
+  pixelLimit: (IMAGE_STORAGE_MB * 1000000) / 4,
+  sixelSizeLimit: IMAGE_SEQUENCE_LIMIT,
+  iipSizeLimit: IMAGE_SEQUENCE_LIMIT,
+  kittySizeLimit: IMAGE_SEQUENCE_LIMIT,
+  // Kitty file and shared-memory transfers need a host file reader Misty doesn't have, so tools
+  // are not told Kitty exists and fall back to Sixel or iTerm images.
+  kittySupport: false,
+};
+
+export const shellWindowOptions = { getCellSizePixels: true, getWinSizePixels: true };
+
 export function herdrGridOptions(): ITerminalOptions {
   return {
     // The TUI owns scrollback and mouse wheel handling. FitAddon otherwise
     // reserves a shell scrollbar even on the alternate screen.
     scrollback: 0,
-    customGlyphs: true,
     rescaleOverlappingGlyphs: true,
     drawBoldTextInBrightColors: false,
     ...terminalCellMetrics,

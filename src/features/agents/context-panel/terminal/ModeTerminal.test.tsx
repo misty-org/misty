@@ -84,8 +84,7 @@ describe("Native shells", () => {
     const id = "mode-terminal-scratch-" + crypto.randomUUID();
     api.modeTabs.mockResolvedValue([{ id, folder: "", running: true }]);
     render(<ModeTerminal scope="one" />);
-    await screen.findByText("Open Herdr");
-    fireEvent.click(screen.getByRole("radio", { name: "Shells" }));
+    expect(screen.queryByRole("radio", { name: "Herdr" })).toBeNull();
     const attached = await screen.findByText(`Attached to ${id}`);
     expect(attached.getAttribute("data-cwd")).toBe("");
     expect(screen.getByText("Misty terminal")).toBeTruthy();

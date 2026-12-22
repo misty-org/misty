@@ -12,8 +12,10 @@ vi.mock("./shell_modes", () => ({
   useNavigationOwner: () => host.owner,
 }));
 vi.mock("@/features/app-windows", () => ({
-  useSpaceWindowStore: (selector: (state: unknown) => unknown) =>
-    selector({ identity: { spaceId: host.space } }),
+  useSpaceWindowStore: Object.assign(
+    (selector: (state: unknown) => unknown) => selector({ identity: { spaceId: host.space } }),
+    { subscribe: () => () => {} },
+  ),
 }));
 vi.mock("@/features/settings", () => ({ openSettings: host.settings }));
 vi.mock("@/features/spaces", () => ({ useWindowSpace: () => ({ id: host.space }) }));

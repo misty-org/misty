@@ -1,4 +1,14 @@
 import "./feature_seams_shared";
+import { channelHostingPort } from "@/features/spaces/chat/chat_agent_ports";
+import { ChannelHostingSection } from "@/features/agents";
+import { taskDispatchPort } from "@/features/spaces/tasks/project_ports";
+import {
+  confirmAndQueueTaskDispatch,
+  getLastCheckouts,
+} from "@/features/spaces/tasks/task_dispatch";
+import { useSessionRegistry } from "@/features/sessions";
+import { botsPersistencePort, sessionsPersistencePort } from "@/features/sessions/persistence_port";
+import { desktopBotsPersistence, desktopSessionsPersistence } from "@/features/sessions/desktop_persistence";
 import { workflowFamilyPort } from "@/shared/lib/workflow_family_port";
 import { clearRequestTraces, followRequestTraces } from "@/api/client/request_traces";
 import { useUserStore } from "@/features/account/core";
@@ -58,15 +68,23 @@ import { workspaceViewTitlePort } from "@/shared/lib/workspace_title_port";
 import { shellNavigationPort } from "@/shell/shell_navigation_port";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useAttentionCounts } from "@/desktop/shell/DesktopLayout/attention";
+import { LibrarySpaceSwitcher } from "@/desktop/shell/DesktopLayout/LibrarySpaceSwitcher";
 import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
+import { remoteBotPath, useRemoteBots } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
-import { browserLibrary } from "@/features/browser";
+import {
+  allBrowsingData,
+  browserLibrary,
+  clearBrowsingData,
+  personStore,
+} from "@/features/browser";
 import { screenAudioPort, shareScreenAudio, voiceThreadPort } from "@/features/voice";
 import {
   agentChannelPagePort,
   desktopHubPort,
   computerKitPort,
+  librarySpaceSwitcherPort,
   projectRepositoryPort,
   followProjectCheckouts,
   agentReadiness,
@@ -76,6 +94,7 @@ import {
   hubRunSenderPort,
   beginTeamHandoff,
   mentionRunAsks,
+  remoteBotsPort,
   teamHandoff,
   openAgentThreadPort,
   startTaskThreadPort,
@@ -96,10 +115,16 @@ workspaceViewTitlePort.provide(useWorkspaceViewTitle);
 linkPreviewPort.provide(loadLinkPreview);
 const loadHub = async () => ({
   default: function RetiredHubRedirect(_props: { spaceId: string }) {
-    return createElement(Navigate, { to: "/home/workbench", replace: true });
+    return createElement(Navigate, { to: "/work", replace: true });
   },
 });
 desktopHubPort.provide({ Page: lazyTool(loadHub), preload: loadHub });
+channelHostingPort.provide(ChannelHostingSection);
+taskDispatchPort.provide({
+  confirmAndQueueTaskDispatch,
+  getLastCheckouts,
+  listSessions: () => useSessionRegistry.getState().listAgentSessions(),
+});
 projectRepositoryPort.provide({
   Views: lazyTool(async () => ({
     default: (await import("@/features/spaces/tasks/ProjectRepositoryViews"))
@@ -139,6 +164,7 @@ if (import.meta.hot)
   });
 const DesktopAgentChannelPage = lazyTool(loadAgentChannelPage);
 agentChannelPagePort.provide((props) => createElement(DesktopAgentChannelPage, props));
+librarySpaceSwitcherPort.provide((props) => createElement(LibrarySpaceSwitcher, props));
 openAgentThreadPort.provide((agentId, threadId) => openAgentThread(agentId, threadId));
 startTaskThreadPort.provide(startTaskThread);
 workflowFamilyPort.provide(async (query, signal) => {
@@ -178,6 +204,10 @@ blankOfficeFilesPort.provide({
     import("@/features/spaces/slides/slides_native").then((m) => m.createBlankPptxBytes()),
 });
 teamHandoff.provide(beginTeamHandoff);
+remoteBotsPort.provide({
+  useBots: useRemoteBots,
+  routeFor: (botId) => remoteBotPath(botId),
+});
 mentionRunAsks.provide(useMentionRunAsks);
 chatAiSurface.provide(useAiSurfaceAdapter);
 agentRequests.provide(draftRequestForAgent);
@@ -189,6 +219,7 @@ accountResets.listen((previousAccountId) => {
 });
 
 deviceDataErasers.listen(async () => {
+  if (personStore()) await clearBrowsingData(allBrowsingData);
   await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
 });
 
@@ -232,3 +263,5 @@ hubRunSenderPort.provide({
 });
 
 hostTransportPort.provide(relayHostTransport);
+sessionsPersistencePort.provide(desktopSessionsPersistence);
+botsPersistencePort.provide(desktopBotsPersistence);

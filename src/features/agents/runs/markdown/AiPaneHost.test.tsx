@@ -1,4 +1,4 @@
-import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { cleanup, render, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -22,7 +22,7 @@ vi.mock("@/features/agents/runs/invocations/store", async () => {
   };
 });
 
-import { AiPaneHost, useAiSurfaceActions, useAiSurfaceAdapter } from "./AiPaneHost";
+import { AiPaneHost, useAiSurfaceAdapter } from "./AiPaneHost";
 import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
 
 type Store = {
@@ -145,66 +145,17 @@ describe("pane hooks", () => {
 
   it("takes a feature's adapter, updates it, and drops it when the feature goes", () => {
     const first = adapter([{ privacy: "private" }]);
-    const { rerender, unmount, result } = renderHook(
+    const { rerender, unmount } = renderHook(
       ({ value }) => {
         useAiSurfaceAdapter(value);
-        return useAiSurfaceActions();
       },
       { wrapper, initialProps: { value: first } },
     );
-    expect(result.current.available).toBe(true);
     expect(store().updatePaneAdapter).toHaveBeenCalledWith("acct", "pane", first);
     const second = adapter([{ privacy: "provider" }]);
     rerender({ value: second });
     expect(store().updatePaneAdapter).toHaveBeenLastCalledWith("acct", "pane", second);
     expect(store().setContextBoundary).toHaveBeenCalledWith("acct", "pane", "provider");
     unmount();
-  });
-
-  it("summons the companion and runs actions for the pane", async () => {
-    const plain = adapter([]);
-    const { result } = renderHook(
-      () => {
-        useAiSurfaceAdapter(plain);
-        return useAiSurfaceActions();
-      },
-      { wrapper },
-    );
-    act(() => result.current.open());
-    act(() => result.current.summon());
-    expect(store().summon).toHaveBeenCalledWith("acct", "pane");
-    await expect(result.current.runAction({ id: "go" } as never)).resolves.toBe("submitted");
-    await expect(result.current.decideProposal("accept")).resolves.toBeUndefined();
-  });
-
-  it("decides a proposal waiting in this pane and says when it is stale", async () => {
-    setStore({
-      companion: { accountId: "acct", paneId: "pane", approval: { artifact: { id: "art" } } },
-    });
-    const stale = adapter([], { canApply: () => false });
-    const { result } = renderHook(
-      () => {
-        useAiSurfaceAdapter(stale);
-        return useAiSurfaceActions();
-      },
-      { wrapper },
-    );
-    expect(result.current.proposal).toEqual({ id: "art" });
-    expect(result.current.proposalStale).toBe(true);
-    await expect(result.current.decideProposal("reject")).resolves.toBe("decided");
-    expect(store().decideArtifact).toHaveBeenCalledWith(
-      "acct",
-      "pane",
-      expect.anything(),
-      { id: "art" },
-      "reject",
-    );
-  });
-
-  it("is unavailable outside a pane", async () => {
-    const { result } = renderHook(() => useAiSurfaceActions());
-    expect(result.current.available).toBe(false);
-    expect(result.current.proposal).toBeUndefined();
-    await expect(result.current.runAction({ id: "x" } as never)).resolves.toBeUndefined();
   });
 });

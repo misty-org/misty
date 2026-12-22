@@ -56,6 +56,50 @@ fn a_hosted_run_gets_mistys_environment_with_its_own_changes_and_the_search_path
 }
 
 #[test]
+fn build_run_env_strips_blocked_inherited_vars_but_preserves_allowed_and_explicit_overrides() {
+    let inherited = [
+        ("CLAUDECODE", "1"),
+        ("CLAUDE_CODE_ENTRYPOINT", "claude-desktop"),
+        ("CLAUDE_PID", "77789"),
+        ("CARGO_MANIFEST_DIR", "/tmp/build"),
+        ("TAURI_ENV_DEBUG", "true"),
+        ("MISTY_DEV_MODE", "1"),
+        ("SENTRY_DSN", "https://example"),
+        ("HTTP_PROXY", "http://127.0.0.1:8888"),
+        ("CLAUDE_CONFIG_DIR", "/Users/me/.claude"),
+        ("CARGO_HOME", "/Users/me/.cargo"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (OsString::from(k), OsString::from(v)));
+    let env = build_run_env(
+        inherited,
+        &[(OsString::from("CLAUDE_CODE_EFFORT_LEVEL"), OsString::from("low"))],
+        OsString::from("/usr/bin:/bin"),
+    );
+    let value = |name: &str| {
+        env.iter()
+            .find(|(have, _)| have == name)
+            .map(|(_, value)| value.as_str())
+    };
+    for blocked in [
+        "CLAUDECODE",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_PID",
+        "CARGO_MANIFEST_DIR",
+        "TAURI_ENV_DEBUG",
+        "MISTY_DEV_MODE",
+        "SENTRY_DSN",
+    ] {
+        assert_eq!(value(blocked), None, "expected {blocked} to be stripped");
+    }
+    assert_eq!(value("HTTP_PROXY"), Some("http://127.0.0.1:8888"));
+    assert_eq!(value("CLAUDE_CONFIG_DIR"), Some("/Users/me/.claude"));
+    assert_eq!(value("CARGO_HOME"), Some("/Users/me/.cargo"));
+    assert_eq!(value("CLAUDE_CODE_EFFORT_LEVEL"), Some("low"));
+    assert_eq!(value("PATH"), Some("/usr/bin:/bin"));
+}
+
+#[test]
 fn outputs_arrive_once_in_order_and_keep_the_open_turn() {
     let seen = Arc::new(AtomicUsize::new(0));
     let closed = Arc::new(AtomicUsize::new(0));

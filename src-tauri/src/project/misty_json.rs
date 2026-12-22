@@ -72,6 +72,138 @@ pub struct MistyJsonHookReport {
 
 static SYNC_WATCHERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeScriptTrustRecord {
+    pub file: String,
+    pub sha256: String,
+    pub trusted_at_ms: u64,
+}
+
+static SCRIPT_TRUST_CACHE: LazyLock<Mutex<Option<BTreeMap<String, NativeScriptTrustRecord>>>> =
+    LazyLock::new(|| Mutex::new(None));
+
+fn script_trust_store_path() -> Option<PathBuf> {
+    ::files::paths::misty_home_dir().map(|home| home.join("script_trust.json"))
+}
+
+fn canonical_repo_key(repo_root: &Path) -> String {
+    let canonical = std::fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
+    let text = canonical.to_string_lossy().trim().to_owned();
+    if text.len() > 1 {
+        text.trim_end_matches(['/', '\\']).to_owned()
+    } else {
+        text
+    }
+}
+
+fn valid_sha256_hex(raw: &str) -> bool {
+    raw.len() == 64 && raw.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn load_trust_map_locked(
+    guard: &mut Option<BTreeMap<String, NativeScriptTrustRecord>>,
+) -> &mut BTreeMap<String, NativeScriptTrustRecord> {
+    if guard.is_none() {
+        let loaded = script_trust_store_path()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .and_then(|raw| serde_json::from_str::<BTreeMap<String, NativeScriptTrustRecord>>(&raw).ok())
+            .unwrap_or_default();
+        *guard = Some(loaded);
+    }
+    guard.as_mut().expect("script trust cache initialized")
+}
+
+fn persist_trust_map(map: &BTreeMap<String, NativeScriptTrustRecord>) -> Result<(), String> {
+    let Some(path) = script_trust_store_path() else {
+        return Ok(());
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Couldn't prepare script trust directory: {e}"))?;
+    }
+    let bytes = serde_json::to_vec_pretty(map)
+        .map_err(|e| format!("Couldn't serialize script trust records: {e}"))?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, &bytes)
+        .map_err(|e| format!("Couldn't write script trust file: {e}"))?;
+    std::fs::rename(&tmp, &path)
+        .map_err(|e| format!("Couldn't save script trust file: {e}"))?;
+    Ok(())
+}
+
+pub fn trust_repo_script(repo_root: &Path, file: &str, sha256: &str) -> Result<(), String> {
+    let file = file.trim();
+    let sha = sha256.trim().to_ascii_lowercase();
+    if file.is_empty() || !valid_sha256_hex(&sha) {
+        return Err("Invalid script trust parameters.".into());
+    }
+    let key = canonical_repo_key(repo_root);
+    let mut guard = SCRIPT_TRUST_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let map = load_trust_map_locked(&mut guard);
+    let trusted_at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    map.insert(
+        key,
+        NativeScriptTrustRecord {
+            file: file.to_owned(),
+            sha256: sha,
+            trusted_at_ms,
+        },
+    );
+    persist_trust_map(map)
+}
+
+pub fn revoke_repo_script_trust(repo_root: &Path) -> Result<(), String> {
+    let key = canonical_repo_key(repo_root);
+    let mut guard = SCRIPT_TRUST_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let map = load_trust_map_locked(&mut guard);
+    if map.remove(&key).is_some() {
+        persist_trust_map(map)?;
+    }
+    Ok(())
+}
+
+pub fn is_repo_script_trusted(repo_root: &Path, file: &str, sha256: &str) -> bool {
+    let file = file.trim();
+    let sha = sha256.trim().to_ascii_lowercase();
+    if file.is_empty() || !valid_sha256_hex(&sha) {
+        return false;
+    }
+    let key = canonical_repo_key(repo_root);
+    let mut guard = SCRIPT_TRUST_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let map = load_trust_map_locked(&mut guard);
+    map.get(&key)
+        .is_some_and(|rec| rec.file == file && rec.sha256 == sha)
+}
+
+pub fn verify_script_trust(repo_root: &Path, cfg: &MistyJsonConfig) -> Result<(), String> {
+    let file = cfg
+        .source_file
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Repository script config has no source file.".to_owned())?;
+    let sha = cfg
+        .sha256
+        .as_deref()
+        .filter(|s| valid_sha256_hex(s))
+        .ok_or_else(|| "Repository script config has no valid SHA-256 digest.".to_owned())?;
+    if !is_repo_script_trusted(repo_root, file, sha) {
+        return Err(format!(
+            "Repository script config `{file}` is not trusted for this SHA-256 digest. Review and approve it before running."
+        ));
+    }
+    Ok(())
+}
+
 fn sha256_hex(raw: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(raw);
@@ -314,6 +446,7 @@ pub fn apply_worktree_create_hooks(
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
+        verify_script_trust(repo_root, &cfg)?;
         report.setup_output = Some(run_shell_script(worktree_path, "setup", setup_cmd)?);
     }
 
@@ -331,9 +464,11 @@ pub fn apply_worktree_settle_hooks(
     worktree_path: &Path,
 ) -> Result<MistyJsonHookReport, String> {
     let mut report = MistyJsonHookReport::default();
-    let cfg = read_config(&repo_root.to_string_lossy())?
-        .or(read_config(&worktree_path.to_string_lossy())?);
-    let Some(cfg) = cfg else {
+    let (cfg_root, cfg) = if let Some(c) = read_config(&repo_root.to_string_lossy())? {
+        (repo_root, c)
+    } else if let Some(c) = read_config(&worktree_path.to_string_lossy())? {
+        (worktree_path, c)
+    } else {
         return Ok(report);
     };
 
@@ -344,6 +479,7 @@ pub fn apply_worktree_settle_hooks(
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
+        verify_script_trust(cfg_root, &cfg)?;
         let run_dir = if worktree_path.is_dir() {
             worktree_path
         } else {
@@ -503,12 +639,13 @@ pub async fn project_misty_json_run(folder: String, script: String) -> Result<St
                 .ok_or_else(|| "keepDefaultBranchCurrent is not enabled in misty.json.".into());
         }
         let command = match script.as_str() {
-            "setup" => cfg.scripts.setup,
-            "dev" => cfg.scripts.dev,
-            "settle" => cfg.scripts.settle,
+            "setup" => cfg.scripts.setup.clone(),
+            "dev" => cfg.scripts.dev.clone(),
+            "settle" => cfg.scripts.settle.clone(),
             other => cfg.custom_scripts.get(other).cloned(),
         }
         .ok_or_else(|| format!("Config has no `{script}` script."))?;
+        verify_script_trust(Path::new(&folder), &cfg)?;
         run_shell_script(Path::new(&folder), &script, &command)
     })
     .await
@@ -546,6 +683,35 @@ pub async fn project_misty_json_sync_default_branch(folder: String) -> Result<Op
         .map_err(|err| err.to_string())?
 }
 
+#[tauri::command]
+pub fn project_misty_json_trust(
+    webview: tauri::Webview,
+    folder: String,
+    file: String,
+    sha256: String,
+) -> Result<(), String> {
+    crate::project::person_window(&webview)?;
+    trust_repo_script(Path::new(&folder), &file, &sha256)
+}
+
+#[tauri::command]
+pub fn project_misty_json_trust_revoke(
+    webview: tauri::Webview,
+    folder: String,
+) -> Result<(), String> {
+    crate::project::person_window(&webview)?;
+    revoke_repo_script_trust(Path::new(&folder))
+}
+
+#[tauri::command]
+pub fn project_misty_json_trust_check(
+    folder: String,
+    file: String,
+    sha256: String,
+) -> bool {
+    is_repo_script_trusted(Path::new(&folder), &file, &sha256)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -573,6 +739,17 @@ mod tests {
         )
         .unwrap();
 
+        // Untrusted config must be rejected before running setup script.
+        assert!(apply_worktree_create_hooks(&repo, &wt).is_err());
+
+        let cfg = read_config(&repo.to_string_lossy()).unwrap().unwrap();
+        trust_repo_script(
+            &repo,
+            cfg.source_file.as_deref().unwrap(),
+            cfg.sha256.as_deref().unwrap(),
+        )
+        .unwrap();
+
         let report = apply_worktree_create_hooks(&repo, &wt).unwrap();
         assert_eq!(report.copied_files, vec![".env.local"]);
         assert_eq!(report.symlinked_files, vec!["shared.txt"]);
@@ -589,6 +766,7 @@ mod tests {
             .as_deref()
             .unwrap_or("")
             .contains("setup-ok"));
+        let _ = revoke_repo_script_trust(&repo);
         let _ = std::fs::remove_dir_all(&scratch);
     }
 

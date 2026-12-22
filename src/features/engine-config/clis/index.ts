@@ -4,7 +4,4 @@
 export { ClisSection } from "./ClisSection";
 export { SignInButton } from "./SignInButton";
 export { SignInDialog } from "./SignInDialog";
-export { refreshCliStatus, useCliStatuses, useCliVersionStatus } from "./use_cli_version_status";
-export { versionText } from "./ClisSection";
-export { cliAPI } from "./api";
-export type { CliVersionStatus } from "./api";
+export { useCliVersionStatus } from "./use_cli_version_status";

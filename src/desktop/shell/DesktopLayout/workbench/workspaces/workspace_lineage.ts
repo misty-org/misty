@@ -55,5 +55,3 @@ export function projectWorkspaceTree(catalog: WorkspaceCatalog, active?: string)
   }
   return { ordered, byId, children, lineage, canParent, toggleTarget };
 }
-
-export type WorkspaceTree = ReturnType<typeof projectWorkspaceTree>;

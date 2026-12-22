@@ -40,11 +40,11 @@ export function findTimelineMatches(
 const HIGHLIGHT_ALL = FIND_MATCH_HIGHLIGHT;
 const HIGHLIGHT_CURRENT = FIND_CURRENT_HIGHLIGHT;
 
-export function searchHighlightSupported(): boolean {
+function searchHighlightSupported(): boolean {
   return highlightSupported();
 }
 
-export function clearSearchHighlights(): void {
+function clearSearchHighlights(): void {
   if (!searchHighlightSupported()) return;
   CSS.highlights.delete(HIGHLIGHT_ALL);
   CSS.highlights.delete(HIGHLIGHT_CURRENT);

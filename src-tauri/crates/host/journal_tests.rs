@@ -243,3 +243,66 @@ fn a_hosted_runs_items_are_kept_by_sequence_and_its_tool_tokens_while_it_lives()
     again.load().unwrap();
     assert_eq!(again.get("run-h").unwrap().outputs_since(2).len(), 1);
 }
+
+#[test]
+fn load_keeping_marks_uncarried_interrupted_runs_as_needs_review_and_loads_legacy_meta() {
+    let root = tempfile::tempdir().unwrap();
+    let journal = Journal::new(root.path().join("runs"));
+    journal.load().unwrap();
+
+    let in_flight = journal.open("run-inflight", "acct", None).unwrap();
+    in_flight.process_started("p.1.inflight", u32::MAX - 5, false, "claude");
+    in_flight.set_request_id("req-123".into());
+    assert!(!in_flight.meta().needs_review);
+    assert_eq!(in_flight.meta().request_id.as_deref(), Some("req-123"));
+
+    let carried = journal.open("run-carried", "acct", None).unwrap();
+    carried.process_started("p.1.carried", u32::MAX - 6, false, "claude");
+
+    // Simulate a legacy meta.json written before `request_id` and `needs_review` existed.
+    let legacy_dir = root.path().join("runs").join("run-legacy");
+    std::fs::create_dir_all(&legacy_dir).unwrap();
+    let legacy_meta = serde_json::json!({
+        "run_id": "run-legacy",
+        "account": "acct",
+        "thread": null,
+        "engine": "claude",
+        "agent": null,
+        "title": null,
+        "session_id": "s-legacy",
+        "request": null,
+        "state": "Exited",
+        "waiting": false,
+        "resumed": false,
+        "started_at_ms": now_ms(),
+        "exited_at_ms": now_ms(),
+        "forgotten_at_ms": null,
+        "processes": []
+    });
+    std::fs::write(
+        legacy_dir.join("meta.json"),
+        serde_json::to_vec(&legacy_meta).unwrap(),
+    )
+    .unwrap();
+
+    let again = Journal::new(root.path().join("runs"));
+    let mut kept = std::collections::HashSet::new();
+    kept.insert("p.1.carried".to_owned());
+    let loaded = again.load_keeping(&kept).unwrap();
+    assert_eq!(loaded.interrupted, vec!["run-inflight".to_owned()]);
+
+    let interrupted_meta = again.get("run-inflight").unwrap().meta();
+    assert_eq!(interrupted_meta.state, RunState::Interrupted);
+    assert!(interrupted_meta.needs_review);
+    assert_eq!(interrupted_meta.request_id.as_deref(), Some("req-123"));
+    assert!(interrupted_meta.info().needs_review);
+
+    let carried_meta = again.get("run-carried").unwrap().meta();
+    assert_eq!(carried_meta.state, RunState::Running);
+    assert!(!carried_meta.needs_review);
+
+    let legacy_loaded = again.get("run-legacy").unwrap().meta();
+    assert_eq!(legacy_loaded.state, RunState::Exited);
+    assert!(!legacy_loaded.needs_review);
+    assert_eq!(legacy_loaded.request_id, None);
+}

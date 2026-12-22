@@ -149,12 +149,6 @@ function plainInline(line: string): string {
     .replace(SINGLE_STAR_EMPHASIS, "$1$2");
 }
 
-/** One line of Markdown as plain words: no `**`, `#`, list marks, code ticks or link syntax. Code
- *  spans keep their contents as written. */
-export function markdownPlainLine(line: string): string {
-  return plainLine(line, plainInline, replaceInlineCodeSpans);
-}
-
 type CodeSpanPass = (line: string, onCodeSpan: (code: string) => string) => string;
 
 function plainLine(

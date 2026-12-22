@@ -115,7 +115,7 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
           data-settings-scroller
           className="misty-scrollbar misty-scrollbar-floating mb-3 min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
         >
-          <div className={cn("w-full px-6 pb-12", overlay ? "pt-4" : "pt-6")}>
+          <div className={cn("mx-auto w-full max-w-2xl px-6 pb-12", overlay ? "pt-4" : "pt-6")}>
             {props.contentHeader}
             <SettingsBarSlotContext.Provider value={overlay ? barSlot : undefined}>
               {props.children}

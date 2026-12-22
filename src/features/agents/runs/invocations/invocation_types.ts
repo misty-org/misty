@@ -188,6 +188,8 @@ export interface AiInvocationRequest {
   reasoningEffort?: "" | "low" | "medium" | "high" | "xhigh";
   requestedArtifactKind?: AiArtifactKind;
   conversationId?: string;
+  /** Desktop workspace checkout folder path (host-verified against linked project grants). */
+  workspaceFolder?: string;
   collaborationMode?: "act" | "plan";
   parentRunId?: string;
   notebookKey?: string;

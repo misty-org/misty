@@ -4,7 +4,6 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { openingSpaceKey } from "@/features/app-windows/profiles/profile_window";
 
 const noSpaceKey = "none";
-const legacyPersonalKey = "personal";
 
 export interface SpaceWindowIdentity {
   key: string;
@@ -16,12 +15,10 @@ function validKey(key: unknown): key is string {
 }
 
 function identityFor(key: string | null): SpaceWindowIdentity {
-  if (!validKey(key) || key === noSpaceKey || key === legacyPersonalKey)
+  if (!validKey(key) || key === noSpaceKey)
     return { key: noSpaceKey, spaceId: null };
   return { key, spaceId: key };
 }
-
-export const isLegacyPersonalSide = (side: unknown) => side === legacyPersonalKey;
 
 export const useSpaceWindowStore = create<{ identity: SpaceWindowIdentity }>(() => ({
   identity: identityFor(openingSpaceKey()),

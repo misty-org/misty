@@ -48,20 +48,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a mention run's work line", () => {
-  it("shows the run's approval card to the person who ran it, who answers it here", async () => {
-    invoke.mockResolvedValue(undefined);
+  it("shows a talk-only Waiting in Work status with an Open in Work action", () => {
     baseTurnItems("run1", [ask]);
     line({ runIds: ["run1"] });
-    expect(screen.getByText("Bash: ls ~/Desktop")).toBeTruthy();
-    expect(screen.getByText("Waiting for you")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Allow once" }));
-    await waitFor(() =>
-      expect(invoke).toHaveBeenCalledWith("engine_answer_approval", {
-        runId: "run1",
-        requestId: "request:run1:abc",
-        decision: { decision: "allow_once" },
-      }),
-    );
+    expect(screen.getByText("Waiting in Work")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open in Work" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow once" })).toBeNull();
   });
 
   it("draws nothing of its own until the run asks, when presence hasn't shown the agent", () => {

@@ -27,7 +27,6 @@ import { create } from "zustand";
 import type { SettingsSection, SettingValue } from "./settings_store_types";
 import { settingsBoolean } from "./preferences";
 import { applySettingsSideEffects, currentShortcutOverrides } from "./settings_side_effects";
-export type { SettingsSection } from "./settings_store_types";
 export * from "./preferences";
 
 let settingsLoad: Promise<void> | null = null;

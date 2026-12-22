@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileText, Folder, Plus, Trash2 } from "lucide-react";
+import { Download, FileText, Folder, Globe, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   Button,
   ChoiceGroup,
@@ -25,8 +25,16 @@ import {
 } from "@misty/ui";
 import { useUserStore } from "@/features/account/core";
 import { memoryAPI, type ChannelMemoryFile } from "./memory_api";
+import {
+  importWorkspaceMarkdownToPrivateMemory,
+  memoryV2API,
+  type OwnerMemoryItem,
+  type SpaceMemoryPublication,
+} from "./memory_v2_api";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export type MemoryVisibilityChoice = "private" | "space";
 
 export interface MemoryModalProps {
   open: boolean;
@@ -34,7 +42,17 @@ export interface MemoryModalProps {
   spaceId: string;
   channelId: string;
   channelName?: string;
+  spaceName?: string;
+  workspaceId?: string;
+  workspaceFolder?: string;
 }
+
+type Selection =
+  | { kind: "file"; key: string }
+  | { kind: "publication"; id: string }
+  | { kind: "private"; id: string }
+  | { kind: "compose" }
+  | null;
 
 function formatUpdatedTime(iso: string): string {
   const parsed = Date.parse(iso);
@@ -77,41 +95,81 @@ function fileKey(file: Pick<ChannelMemoryFile, "owner_handle" | "name">): string
   return `${file.owner_handle}/${file.name}`;
 }
 
-export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryModalProps) {
+function encodeUTF8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const b of bytes) {
+    binary += String.fromCharCode(b);
+  }
+  return btoa(binary);
+}
+
+export function MemoryModal({
+  open,
+  onOpenChange,
+  spaceId,
+  channelId,
+  channelName,
+  spaceName,
+  workspaceId,
+  workspaceFolder,
+}: MemoryModalProps) {
   const me = useUserStore((state) => state.me);
   const myHandle = useMemo(() => normalizeHandle(me?.username), [me?.username]);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
 
   const [files, setFiles] = useState<ChannelMemoryFile[]>([]);
+  const [publications, setPublications] = useState<SpaceMemoryPublication[]>([]);
+  const [privateItems, setPrivateItems] = useState<OwnerMemoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [creating, setCreating] = useState(false);
+  const [creatingFile, setCreatingFile] = useState(false);
   const [newScope, setNewScope] = useState<"space" | "user">("user");
   const [newName, setNewName] = useState("");
+
+  // Memory v2 composer state (two visibility choices: Private default, Space with preview).
+  const [composeVisibility, setComposeVisibility] = useState<MemoryVisibilityChoice>("private");
+  const [composeTitle, setComposeTitle] = useState("");
+  const [composeBody, setComposeBody] = useState("");
+
+  // Space publication correction (supersession) state.
+  const [correctingId, setCorrectingId] = useState<string | null>(null);
+  const [correctTitle, setCorrectTitle] = useState("");
+  const [correctBody, setCorrectBody] = useState("");
+
+  const destinationSpaceLabel = spaceName?.trim() || channelName?.trim() || spaceId;
 
   useEffect(() => {
     if (!open || !spaceId || !channelId) return;
     let active = true;
     setLoading(true);
     setError(null);
-    void memoryAPI
-      .list(spaceId, channelId)
-      .then((loaded) => {
+    void Promise.all([
+      memoryAPI.list(spaceId, channelId),
+      memoryV2API.listSpacePublications(spaceId).catch(() => [] as SpaceMemoryPublication[]),
+      memoryV2API.listPrivateMemory().catch(() => [] as OwnerMemoryItem[]),
+    ])
+      .then(([loadedFiles, loadedPubs, loadedPrivate]) => {
         if (!active) return;
-        setFiles(loaded);
-        if (loaded.length > 0) {
-          setSelectedKey((prev) => {
-            const exists = prev && loaded.some((f) => fileKey(f) === prev);
-            return exists ? prev : fileKey(loaded[0]);
-          });
-        } else {
-          setSelectedKey(null);
-        }
+        setFiles(loadedFiles);
+        setPublications(loadedPubs);
+        setPrivateItems(loadedPrivate);
+        setSelection((prev) => {
+          if (prev?.kind === "compose") return prev;
+          if (prev?.kind === "file" && loadedFiles.some((f) => fileKey(f) === prev.key)) return prev;
+          if (prev?.kind === "publication" && loadedPubs.some((p) => p.id === prev.id)) return prev;
+          if (prev?.kind === "private" && loadedPrivate.some((m) => m.id === prev.id)) return prev;
+          if (loadedFiles.length > 0) return { kind: "file", key: fileKey(loadedFiles[0]) };
+          if (loadedPubs.length > 0) return { kind: "publication", id: loadedPubs[0].id };
+          if (loadedPrivate.length > 0) return { kind: "private", id: loadedPrivate[0].id };
+          return null;
+        });
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -125,15 +183,32 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
     };
   }, [open, spaceId, channelId, attempt]);
 
-  const selected = useMemo(
-    () => files.find((item) => fileKey(item) === selectedKey) ?? null,
-    [files, selectedKey],
+  const selectedFile = useMemo(
+    () =>
+      selection?.kind === "file"
+        ? (files.find((item) => fileKey(item) === selection.key) ?? null)
+        : null,
+    [files, selection],
+  );
+  const selectedPublication = useMemo(
+    () =>
+      selection?.kind === "publication"
+        ? (publications.find((item) => item.id === selection.id) ?? null)
+        : null,
+    [publications, selection],
+  );
+  const selectedPrivate = useMemo(
+    () =>
+      selection?.kind === "private"
+        ? (privateItems.find((item) => item.id === selection.id) ?? null)
+        : null,
+    [privateItems, selection],
   );
 
-  const selectedContent = selected?.content ?? "";
+  const selectedContent = selectedFile?.content ?? "";
   useEffect(() => {
     setDraft(selectedContent);
-  }, [selected?.id, selected?.version, selectedContent]);
+  }, [selectedFile?.id, selectedFile?.version, selectedContent]);
 
   const { spaceFiles, userFolders } = useMemo(() => {
     const root: ChannelMemoryFile[] = [];
@@ -157,17 +232,17 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
     return { spaceFiles: root, userFolders: folders };
   }, [files]);
 
-  const dirty = selected !== null && draft !== selected.content;
+  const dirty = selectedFile !== null && draft !== selectedFile.content;
 
-  const handleSave = async () => {
-    if (!selected || !dirty || saving) return;
+  const handleSaveFile = async () => {
+    if (!selectedFile || !dirty || saving) return;
     setSaving(true);
     try {
       const updated = await memoryAPI.put(spaceId, channelId, {
-        owner_handle: selected.owner_handle,
-        name: selected.name,
+        owner_handle: selectedFile.owner_handle,
+        name: selectedFile.name,
         content: draft,
-        expected_version: selected.version,
+        expected_version: selectedFile.version,
       });
       setFiles((prev) => prev.map((f) => (fileKey(f) === fileKey(updated) ? updated : f)));
       setDraft(updated.content);
@@ -178,7 +253,7 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
     }
   };
 
-  const handleCreate = async () => {
+  const handleCreateFile = async () => {
     const fileName = ensureMdName(newName);
     if (!fileName || saving) return;
     const ownerHandle = newScope === "space" ? "" : myHandle;
@@ -191,13 +266,12 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
       });
       setFiles((prev) => {
         const key = fileKey(created);
-        const filtered = prev.filter((f) => fileKey(f) !== key);
-        return [...filtered, created];
+        return [...prev.filter((f) => fileKey(f) !== key), created];
       });
-      setSelectedKey(fileKey(created));
+      setSelection({ kind: "file", key: fileKey(created) });
       setDraft(created.content);
       setNewName("");
-      setCreating(false);
+      setCreatingFile(false);
     } catch (err: unknown) {
       notify({ message: errorText(err), tone: "error" });
     } finally {
@@ -205,7 +279,7 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
     }
   };
 
-  const handleDelete = (file: ChannelMemoryFile) => {
+  const handleDeleteFile = (file: ChannelMemoryFile) => {
     void confirm({
       title: `Delete ${file.name}?`,
       what: `This removes ${file.path} for everyone in this Space. This can't be undone.`,
@@ -213,13 +287,151 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
         await memoryAPI.remove(spaceId, channelId, file.owner_handle, file.name);
         setFiles((prev) => {
           const next = prev.filter((item) => fileKey(item) !== fileKey(file));
-          if (selectedKey === fileKey(file)) {
-            setSelectedKey(next[0] ? fileKey(next[0]) : null);
+          if (selection?.kind === "file" && selection.key === fileKey(file)) {
+            setSelection(next[0] ? { kind: "file", key: fileKey(next[0]) } : null);
           }
           return next;
         });
       },
     });
+  };
+
+  const openComposer = () => {
+    setComposeVisibility("private");
+    setComposeTitle("");
+    setComposeBody("");
+    setCorrectingId(null);
+    setSelection({ kind: "compose" });
+  };
+
+  const handleSubmitMemory = async () => {
+    const title = composeTitle.trim();
+    const body = composeBody.trim();
+    if (!title || !body || saving) return;
+    setSaving(true);
+    try {
+      if (composeVisibility === "private") {
+        const id = `mem_${Date.now()}`;
+        const blob = await memoryV2API.putEncryptedBlob({
+          id: `blob_${id}`,
+          kind: "memory",
+          object_id: id,
+          expected_revision: 0,
+          aad_metadata: { schema: "memory.v2", visibility: "private" },
+          ciphertext: encodeUTF8Base64(JSON.stringify({ title, body })),
+          wrapped_keys_json: { local: "client-managed" },
+        });
+        const created = await memoryV2API.createPrivateMemory({
+          blob_id: blob.id,
+          source_ref: `manual:${title.toLowerCase().replace(/\s+/g, "-")}`,
+        });
+        setPrivateItems((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+        setSelection({ kind: "private", id: created.id });
+        notify({ message: "Saved to private memory." });
+      } else {
+        const published = await memoryV2API.publishSpaceMemory(spaceId, {
+          title,
+          body,
+        });
+        setPublications((prev) => [published, ...prev]);
+        setSelection({ kind: "publication", id: published.id });
+        notify({ message: `Published to ${destinationSpaceLabel}.` });
+      }
+      setComposeTitle("");
+      setComposeBody("");
+    } catch (err: unknown) {
+      notify({ message: errorText(err), tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleStartCorrection = (pub: SpaceMemoryPublication) => {
+    setCorrectingId(pub.id);
+    setCorrectTitle(pub.title);
+    setCorrectBody(pub.body);
+  };
+
+  const handleSaveCorrection = async (pub: SpaceMemoryPublication) => {
+    const nextTitle = correctTitle.trim();
+    const nextBody = correctBody.trim();
+    if (!nextTitle || !nextBody || saving) return;
+    setSaving(true);
+    try {
+      const superseded = await memoryV2API.correctSpaceMemory(spaceId, pub.id, {
+        title: nextTitle,
+        body: nextBody,
+        supersede: true,
+        expected_revision: pub.revision,
+      });
+      setPublications((prev) => [superseded, ...prev.filter((item) => item.id !== pub.id)]);
+      setSelection({ kind: "publication", id: superseded.id });
+      setCorrectingId(null);
+      notify({ message: "Published corrected Space memory." });
+    } catch (err: unknown) {
+      notify({ message: errorText(err), tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleWithdrawPublication = (pub: SpaceMemoryPublication) => {
+    void confirm({
+      title: `Withdraw "${pub.title}"?`,
+      what: `This removes the published memory from ${destinationSpaceLabel} immediately. Previously read copies cannot be recalled.`,
+      onConfirm: async () => {
+        await memoryV2API.withdrawSpaceMemory(spaceId, pub.id);
+        setPublications((prev) => {
+          const next = prev.filter((item) => item.id !== pub.id);
+          if (selection?.kind === "publication" && selection.id === pub.id) {
+            setSelection(next[0] ? { kind: "publication", id: next[0].id } : null);
+          }
+          return next;
+        });
+      },
+    });
+  };
+
+  const handleDeletePrivate = (item: OwnerMemoryItem) => {
+    void confirm({
+      title: "Delete private memory?",
+      what: "This removes the encrypted memory reference from your private memory.",
+      onConfirm: async () => {
+        await memoryV2API.deletePrivateMemory(item.id);
+        setPrivateItems((prev) => {
+          const next = prev.filter((m) => m.id !== item.id);
+          if (selection?.kind === "private" && selection.id === item.id) {
+            setSelection(next[0] ? { kind: "private", id: next[0].id } : null);
+          }
+          return next;
+        });
+      },
+    });
+  };
+
+  const handleImportWorkspaceMarkdown = async () => {
+    if (!workspaceId || !workspaceFolder || importing) return;
+    setImporting(true);
+    try {
+      const result = await importWorkspaceMarkdownToPrivateMemory({
+        workspaceId,
+        workspaceFolder,
+      });
+      if (result.items.length > 0) {
+        setPrivateItems((prev) => {
+          const byId = new Map(prev.map((item) => [item.id, item]));
+          for (const item of result.items) byId.set(item.id, item);
+          return [...byId.values()];
+        });
+      }
+      notify({
+        message: `Imported ${result.imported} private ${result.imported === 1 ? "memory" : "memories"} (${result.skipped} unchanged). Original Markdown files left untouched.`,
+      });
+    } catch (err: unknown) {
+      notify({ message: errorText(err), tone: "error" });
+    } finally {
+      setImporting(false);
+    }
   };
 
   const renderFileRow = (file: ChannelMemoryFile, depth: number) => (
@@ -228,11 +440,14 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
       label={file.name}
       depth={depth}
       icon={<FileText />}
-      selected={fileKey(file) === selectedKey}
-      onOpen={() => setSelectedKey(fileKey(file))}
+      selected={selection?.kind === "file" && selection.key === fileKey(file)}
+      onOpen={() => {
+        setCorrectingId(null);
+        setSelection({ kind: "file", key: fileKey(file) });
+      }}
       end={
         <RowTools reveal="hover">
-          <IconButton label={`Delete ${file.name}`} onClick={() => handleDelete(file)}>
+          <IconButton label={`Delete ${file.name}`} onClick={() => handleDeleteFile(file)}>
             <Trash2 />
           </IconButton>
         </RowTools>
@@ -251,7 +466,8 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
         action={{ label: "Try again", onClick: () => setAttempt((count) => count + 1) }}
       />
     );
-  else if (!files.length) list = <EmptyState inline title="No memory files yet" />;
+  else if (!files.length && !publications.length && !privateItems.length)
+    list = <EmptyState inline title="No memory files yet" />;
   else
     list = (
       <>
@@ -276,12 +492,72 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
             </div>
           );
         })}
+        {publications.length > 0 ? (
+          <div className="mt-2 flex flex-col">
+            <Text size="meta" tone="muted" className="px-2 py-1">
+              Space publications
+            </Text>
+            {publications.map((pub) => (
+              <TreeRow
+                key={pub.id}
+                label={pub.title}
+                depth={0}
+                icon={<Globe />}
+                selected={selection?.kind === "publication" && selection.id === pub.id}
+                onOpen={() => {
+                  setCorrectingId(null);
+                  setSelection({ kind: "publication", id: pub.id });
+                }}
+                end={
+                  <RowTools reveal="hover">
+                    <IconButton
+                      label={`Withdraw ${pub.title}`}
+                      onClick={() => handleWithdrawPublication(pub)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </RowTools>
+                }
+              />
+            ))}
+          </div>
+        ) : null}
+        {privateItems.length > 0 ? (
+          <div className="mt-2 flex flex-col">
+            <Text size="meta" tone="muted" className="px-2 py-1">
+              Private memory
+            </Text>
+            {privateItems.map((item) => (
+              <TreeRow
+                key={item.id}
+                label={item.source_ref || item.id}
+                depth={0}
+                icon={<Lock />}
+                selected={selection?.kind === "private" && selection.id === item.id}
+                onOpen={() => {
+                  setCorrectingId(null);
+                  setSelection({ kind: "private", id: item.id });
+                }}
+                end={
+                  <RowTools reveal="hover">
+                    <IconButton
+                      label={`Delete private memory ${item.source_ref || item.id}`}
+                      onClick={() => handleDeletePrivate(item)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </RowTools>
+                }
+              />
+            ))}
+          </div>
+        ) : null}
       </>
     );
 
   const rail = (
     <div className="flex min-h-0 flex-1 flex-col">
-      {creating ? (
+      {creatingFile ? (
         <div className="flex flex-col gap-2 p-2">
           <ChoiceGroup
             label="Where the file goes"
@@ -301,22 +577,22 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
             placeholder="notes.md"
             aria-label="New memory file name"
             onKeyDown={(event) => {
-              if (event.key === "Enter") void handleCreate();
+              if (event.key === "Enter") void handleCreateFile();
               if (event.key === "Escape") {
                 event.stopPropagation();
-                setCreating(false);
+                setCreatingFile(false);
               }
             }}
           />
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="quiet" onClick={() => setCreating(false)}>
+            <Button size="sm" variant="quiet" onClick={() => setCreatingFile(false)}>
               Cancel
             </Button>
             <Button
               size="sm"
               variant="primary"
               disabled={!newName.trim() || saving}
-              onClick={() => void handleCreate()}
+              onClick={() => void handleCreateFile()}
             >
               Create
             </Button>
@@ -333,8 +609,68 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
           {files.length} {files.length === 1 ? "file" : "files"}
         </Text>
       </div>
+      {workspaceId && workspaceFolder ? (
+        <div className="flex shrink-0 px-2 pb-2">
+          <Button
+            size="sm"
+            variant="quiet"
+            icon={Download}
+            disabled={importing}
+            onClick={() => void handleImportWorkspaceMarkdown()}
+          >
+            {importing ? "Importing..." : "Import workspace Markdown"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
+
+  const headerBar =
+    selection?.kind === "compose" ? (
+      <FramedBar
+        start={
+          <Text size="control" weight="semibold" tone="bright" full>
+            New memory
+          </Text>
+        }
+      />
+    ) : selectedFile ? (
+      <FramedBar
+        start={
+          <Text size="control" weight="semibold" tone="bright" full>
+            {selectedFile.name}
+          </Text>
+        }
+      >
+        <Text size="meta" tone="muted">
+          {formatUpdatedTime(selectedFile.updated_at)}
+        </Text>
+      </FramedBar>
+    ) : selectedPublication ? (
+      <FramedBar
+        start={
+          <Text size="control" weight="semibold" tone="bright" full>
+            {selectedPublication.title}
+          </Text>
+        }
+      >
+        <Text size="meta" tone="muted">
+          Rev {selectedPublication.revision}
+        </Text>
+      </FramedBar>
+    ) : selectedPrivate ? (
+      <FramedBar
+        start={
+          <Text size="control" weight="semibold" tone="bright" full>
+            {selectedPrivate.source_ref || selectedPrivate.id}
+          </Text>
+        }
+      >
+        <Text size="meta" tone="muted">
+          Private
+        </Text>
+      </FramedBar>
+    ) : undefined;
 
   return (
     <>
@@ -359,47 +695,103 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
                       </Text>
                     }
                   >
-                    <Button
-                      variant="quiet"
-                      icon={Plus}
-                      onClick={() => setCreating((value) => !value)}
-                    >
-                      New file
+                    <Button variant="quiet" icon={Plus} onClick={openComposer}>
+                      New memory
                     </Button>
                   </FramedBar>
                 ),
                 content: rail,
               }}
-              header={
-                selected ? (
-                  <FramedBar
-                    start={
-                      <Text size="control" weight="semibold" tone="bright" full>
-                        {selected.name}
-                      </Text>
-                    }
-                  >
-                    <Text size="meta" tone="muted">
-                      {formatUpdatedTime(selected.updated_at)}
-                    </Text>
-                  </FramedBar>
-                ) : undefined
-              }
+              header={headerBar}
             >
               <section aria-label="Memory editor" className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {selected ? (
+                {selection?.kind === "compose" ? (
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+                    <ChoiceGroup
+                      label="Memory visibility"
+                      size="sm"
+                      fill
+                      value={composeVisibility}
+                      onChange={setComposeVisibility}
+                      options={[
+                        { value: "private", label: "Private" },
+                        { value: "space", label: "Space" },
+                      ]}
+                    />
+                    <Input
+                      value={composeTitle}
+                      onChange={(event) => setComposeTitle(event.target.value)}
+                      placeholder="Memory title"
+                      aria-label="Memory title"
+                    />
+                    <Textarea
+                      value={composeBody}
+                      onChange={(event) => setComposeBody(event.target.value)}
+                      placeholder={
+                        composeVisibility === "private"
+                          ? "Encrypted private note for your account only..."
+                          : "Reviewed decision or fact to share with this Space..."
+                      }
+                      aria-label="Memory body"
+                      className="min-h-32 flex-1 resize-none"
+                    />
+                    {composeVisibility === "space" ? (
+                      <div
+                        aria-label="Destination Space preview"
+                        className="flex flex-col gap-1.5 rounded-md border border-border-subtle bg-surface-muted p-3"
+                      >
+                        <Text size="meta" weight="semibold" tone="bright">
+                          Destination Space: {destinationSpaceLabel}
+                        </Text>
+                        <Text size="meta" tone="bright">
+                          {composeTitle.trim() || "Untitled memory"}
+                        </Text>
+                        <Text size="caption" tone="muted">
+                          {composeBody.trim() || "Enter the reviewed summary to publish."}
+                        </Text>
+                        <Text size="caption" tone="muted">
+                          Source transcripts and private files remain private. Previously read
+                          copies cannot be recalled after withdrawal.
+                        </Text>
+                      </div>
+                    ) : (
+                      <Text size="caption" tone="muted">
+                        Stored encrypted in your private vault. Never shared with other accounts or
+                        Spaces.
+                      </Text>
+                    )}
+                    <div className="flex shrink-0 justify-end gap-2">
+                      <Button
+                        variant="quiet"
+                        disabled={saving}
+                        onClick={() =>
+                          setSelection(files[0] ? { kind: "file", key: fileKey(files[0]) } : null)
+                        }
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="primary"
+                        disabled={!composeTitle.trim() || !composeBody.trim() || saving}
+                        onClick={() => void handleSubmitMemory()}
+                      >
+                        {composeVisibility === "space" ? "Publish to Space" : "Save private memory"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : selectedFile ? (
                   <>
                     <div className="flex min-w-0 items-center justify-between gap-3 px-3 pt-3">
                       <Text size="meta" tone="muted" className="min-w-0" full>
-                        {selected.path}
+                        {selectedFile.path}
                       </Text>
                       <Text size="meta" tone="muted">
-                        {contributorLabel(selected)}
+                        {contributorLabel(selectedFile)}
                       </Text>
                     </div>
                     <div className="flex min-h-0 flex-1 p-3">
                       <Textarea
-                        aria-label={`Contents of ${selected.name}`}
+                        aria-label={`Contents of ${selectedFile.name}`}
                         value={draft}
                         onChange={(event) => setDraft(event.target.value)}
                         placeholder="Write Markdown notes for this Space and agent..."
@@ -411,24 +803,115 @@ export function MemoryModal({ open, onOpenChange, spaceId, channelId }: MemoryMo
                         <Button
                           variant="quiet"
                           disabled={saving}
-                          onClick={() => setDraft(selected.content)}
+                          onClick={() => setDraft(selectedFile.content)}
                         >
                           Discard
                         </Button>
                         <Button
                           variant="primary"
                           disabled={saving}
-                          onClick={() => void handleSave()}
+                          onClick={() => void handleSaveFile()}
                         >
                           Save changes
                         </Button>
                       </div>
                     ) : null}
                   </>
+                ) : selectedPublication ? (
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Text size="meta" tone="muted">
+                        Published by{" "}
+                        {selectedPublication.published_by_name || selectedPublication.published_by}
+                        {selectedPublication.source_ref
+                          ? ` · ref ${selectedPublication.source_ref}`
+                          : ""}
+                      </Text>
+                      <div className="flex items-center gap-1.5">
+                        {correctingId !== selectedPublication.id ? (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            icon={Pencil}
+                            onClick={() => handleStartCorrection(selectedPublication)}
+                          >
+                            Correct
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          icon={Trash2}
+                          onClick={() => handleWithdrawPublication(selectedPublication)}
+                        >
+                          Withdraw
+                        </Button>
+                      </div>
+                    </div>
+                    {correctingId === selectedPublication.id ? (
+                      <>
+                        <Input
+                          value={correctTitle}
+                          onChange={(event) => setCorrectTitle(event.target.value)}
+                          aria-label="Corrected title"
+                        />
+                        <Textarea
+                          value={correctBody}
+                          onChange={(event) => setCorrectBody(event.target.value)}
+                          aria-label="Corrected body"
+                          className="min-h-32 flex-1 resize-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            disabled={saving}
+                            onClick={() => setCorrectingId(null)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={!correctTitle.trim() || !correctBody.trim() || saving}
+                            onClick={() => void handleSaveCorrection(selectedPublication)}
+                          >
+                            Save correction
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
+                        <Text size="body" tone="bright">
+                          {selectedPublication.body}
+                        </Text>
+                      </div>
+                    )}
+                  </div>
+                ) : selectedPrivate ? (
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Text size="meta" tone="muted">
+                        Private encrypted memory · rev {selectedPrivate.revision}
+                      </Text>
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        icon={Trash2}
+                        onClick={() => handleDeletePrivate(selectedPrivate)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                    <Text size="caption" tone="muted">
+                      Blob: {selectedPrivate.blob_id}
+                      {selectedPrivate.source_ref ? ` · Source: ${selectedPrivate.source_ref}` : ""}
+                    </Text>
+                  </div>
                 ) : (
                   <EmptyState
-                    title="No file selected"
-                    action={{ label: "New file", onClick: () => setCreating(true) }}
+                    title="No memory selected"
+                    action={{ label: "New memory", onClick: openComposer }}
                   />
                 )}
               </section>

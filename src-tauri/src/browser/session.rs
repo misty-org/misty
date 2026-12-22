@@ -21,12 +21,16 @@ pub(super) struct BrowserSession {
     pub(super) store_id: Option<String>,
     pub(super) profile: Option<String>,
     pub(super) scope_id: String,
+    pub(super) window: String,
     pub(super) grants: HashMap<String, BrowserGrant>,
     pub(super) snapshot_generation: u64,
     pub(super) element_targets: HashMap<String, String>,
     pub(super) downloads: Vec<BrowserDownload>,
     pub(super) pending_agent_download: Option<PendingAgentDownload>,
     pub(super) agent_run_id: Option<String>,
+    pub(super) loading: bool,
+    /// The person whose sign-ins an agent here may ask to use.
+    pub(super) person_store: Option<String>,
 }
 
 pub(crate) fn is_agent_page(id: &str) -> bool {

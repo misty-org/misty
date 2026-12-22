@@ -15,7 +15,7 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
     <SidebarRow
       label="Library"
       icon={<spaceIcons.artifacts aria-hidden="true" />}
-      current={route.startsWith(library) || (space?.is_personal && route === "/home/library")}
+      current={route.startsWith(library)}
       onPointerEnter={() => {
         void preloadSpaceSection("artifacts").catch(() => undefined);
         if (space) void loadSpaceArtifacts(space.id);
@@ -24,7 +24,7 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
         void preloadSpaceSection("artifacts").catch(() => undefined);
         if (space) void loadSpaceArtifacts(space.id);
       }}
-      onOpen={(event) => openSidebarRoute(library, props.onOpen, event)}
+      onOpen={() => openSidebarRoute(library, props.onOpen)}
     />
   );
 }

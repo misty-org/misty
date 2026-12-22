@@ -36,7 +36,7 @@ import { registerShortcutSurface, useShortcutLabel } from "@/features/shortcuts"
 import { invoke } from "@/native/invoke";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { projectRemote } from "@/shared/lib/project_remote";
-import { ProjectSessionImport } from "./ProjectSessionImport";
+import { ProjectSessionImport } from "@/features/agents/ProjectSessionImport";
 export { projectRemote };
 import { requestWorkspace } from "./workspaces/catalog";
 import { revealWorktree, type LinkedRepository } from "./worktrees";

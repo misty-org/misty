@@ -72,6 +72,10 @@ pub(crate) struct Meta {
     pub invocations: Vec<String>,
     #[serde(default)]
     pub mcp_tokens: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(default)]
+    pub needs_review: bool,
 }
 
 impl Meta {
@@ -94,6 +98,8 @@ impl Meta {
             processes: Vec::new(),
             invocations: Vec::new(),
             mcp_tokens: Vec::new(),
+            request_id: None,
+            needs_review: false,
         }
     }
 
@@ -119,6 +125,8 @@ impl Meta {
             exit,
             resumed: self.resumed,
             started_at_ms: self.started_at_ms,
+            request_id: self.request_id.clone(),
+            needs_review: self.needs_review,
         }
     }
 
@@ -195,6 +203,14 @@ impl RunJournal {
         {
             tracing::warn!(%error, run = %meta.run_id, "couldn't save a run's journal");
         }
+    }
+
+    pub(crate) fn set_request_id(&self, request_id: String) -> Meta {
+        self.update(|meta| {
+            if !request_id.is_empty() {
+                meta.request_id = Some(request_id);
+            }
+        })
     }
 
     pub(crate) fn update(&self, change: impl FnOnce(&mut Meta)) -> Meta {
@@ -592,6 +608,7 @@ impl Journal {
                 if (lost || meta.processes.is_empty()) && !carried {
                     meta.state = RunState::Interrupted;
                     meta.waiting = false;
+                    meta.needs_review = true;
                     meta.exited_at_ms = Some(now);
                     loaded.interrupted.push(meta.run_id.clone());
                 }

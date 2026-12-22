@@ -1,80 +1,59 @@
 import { useListCommands } from "./use_list_commands";
 import { useWorkspaceCards } from "./workspaces/workspace_cards";
-import { OpenElsewhere } from "./ProjectRow";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { requestWorkspace, useWorkspaceCatalog, worktreesChanged } from "./workspaces/catalog";
-import { workspaceSections } from "./workspaces/WorkspaceSections";
+import {
+  requestWorkspace,
+  useWorkspaceCatalog,
+  workspaceRouteId,
+  worktreesChanged,
+} from "./workspaces/catalog";
+import { useWorkspacesSection } from "./WorkspacesSection";
 import {
   type DragEvent,
-  type ReactNode,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { Pencil, Plus, Settings2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { BotIcon, ConfirmDeleteDialog, IconButton, MenuItem, notify } from "@misty/ui";
+import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import {
-  IconButton,
-  MenuItem,
-  RenameItemDialog,
-  WorkbenchSidebar,
-  notify,
-  type WorkbenchRow,
-  type WorkbenchSection,
-} from "@misty/ui";
+  botWorkspaceId,
+  useBotsStore,
+  useSessionRegistry,
+  type BotRecord,
+  type UnifiedSessionStatus,
+} from "@/features/sessions";
+import { BotEditorDialog } from "./BotEditorDialog";
+import { WorkspaceThreadDialog } from "./workspaces/WorkspaceThreadDialog";
 import {
-  NewAgentDialogOpen,
-  agentThreadPath,
-  openLinkedTerminal,
-  usePersonalAgentsStore,
-  useSpaceAgents,
-} from "@/features/agents";
-import {
-  activeLayoutView,
-  allLayoutViews,
-  useWorkspaceStore,
-  workspaceSurfaceFromRoute,
-  type WorkspaceView,
-} from "@/features/app-windows";
-import { useSpaceConversationList, useWindowSpace, type Space } from "@/features/spaces";
+  useWorkspaceThreadsStore,
+  type WorkspaceThread,
+} from "@/features/sessions/workspace_threads_store";
+import { remoteBotPath, remoteBotRouteId } from "./bot_registry";
 import { invoke } from "@/native/invoke";
-import { defaults, preferences } from "./preferences";
-import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
-import { WorkspaceTabIcon } from "@/desktop/shell/DesktopLayout/WorkspaceTabIcon";
-import {
-  globalPagePath,
-  globalScopeKey,
-  useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/shell_modes";
-import { openNewTab, openSidebarRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
-import { revealDestination } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
+import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { WorkbenchOnboarding } from "./WorkbenchOnboarding";
-import { WorkbenchBotProfile } from "./WorkbenchBotProfile";
-import { WorkbenchBotTools } from "./WorkbenchBotTools";
+import { WorkspaceAgentGroups } from "./WorkspaceAgentGroups";
+import { buildActivityGroups } from "./activity_sessions";
+import { WorkSidebarList } from "./WorkSidebarList";
 import { WorktreeDialog } from "./WorktreeDialog";
+import { workspacePath } from "./workspaces/catalog";
 import {
   updateLocalRepository,
   useRepositoryRegistry,
   type LocalRepositoryEntry,
 } from "./repository_registry";
 import { HostPickerDialog } from "./HostPicker";
-import {
-  admitLocalFolder,
-  CloneRepositoryDialog,
-  useRepositoryTreeSection,
-} from "./RepositoryTreeSection";
+import { admitLocalFolder, CloneRepositoryDialog } from "./RepositoryTreeSection";
 import { isScriptConfigTrusted, trustScriptConfig } from "./script_trust";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
 import { failureText, revealWorktree, useWorktrees, type LinkedRepository } from "./worktrees";
 
-type SessionRow = Pick<WorkbenchRow, "id" | "title"> & {
-  agentId?: string | null;
-  current: boolean;
-  content: ReactNode;
-};
 type Open = (view: WorkspaceView) => void;
-type Rename = { name: string; save(name: string): void };
 
 interface RepoScriptConfig {
   sourceFile?: string | null;
@@ -87,31 +66,21 @@ type PendingWorktreeHook = ScriptTrustPrompt & { worktreePath: string };
 function WorkbenchList({
   account,
   scope,
-  sessions,
-  sessionsNotice,
-  space,
   onOpen,
 }: {
   account: string;
   scope: string;
-  sessions: readonly SessionRow[];
-  sessionsNotice?: ReactNode;
-  space?: Space;
   onOpen: Open;
 }) {
-  const spaceId = space?.id ?? "";
   const layout = useWorkspaceStore((s) => s.layout);
   const current = activeLayoutView(layout);
-  const state = preferences.useEntry(scope) ?? defaults;
-  const [addingBot, setAddingBot] = useState(false);
   const [cloning, setCloning] = useState(false);
   const [hostRepo, setHostRepo] = useState<LocalRepositoryEntry | null>(null);
-  const [rename, setRename] = useState<Rename>();
   const [creating, setCreating] = useState<LinkedRepository>();
   const [pendingHook, setPendingHook] = useState<PendingWorktreeHook | null>(null);
   const [runningHook, setRunningHook] = useState(false);
   const desktop = hasTauriInternals();
-  const focusWorkspacesRef = useListCommands(scope, desktop, true);
+  useListCommands(scope, desktop, true);
   const catalog = useWorkspaceCatalog(desktop ? scope : undefined);
   const repos = useRepositoryRegistry(scope);
   const gitRepos = useMemo<LinkedRepository[]>(
@@ -131,9 +100,6 @@ function WorkbenchList({
       }),
     [scope, refreshTrees],
   );
-  const agents = useSpaceAgents(spaceId);
-  const owner = usePersonalAgentsStore((s) => s.accountId);
-  const conversations = useSpaceConversationList(spaceId).data;
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -142,14 +108,10 @@ function WorkbenchList({
     };
   }, []);
 
-  async function visitFolder(path: string, show = false) {
+  async function visitFolder(path: string) {
     if (!mounted.current) return;
     try {
-      if (show) await revealWorktree(account, path);
-      else {
-        await openLinkedTerminal(scope, path);
-        if (mounted.current) revealDestination(globalPagePath("terminal"), onOpen);
-      }
+      await revealWorktree(account, path);
     } catch (error) {
       if (mounted.current) notify({ tone: "error", message: failureText(error) });
     }
@@ -210,127 +172,187 @@ function WorkbenchList({
     );
   }
 
-  const projectsSection = useRepositoryTreeSection({
+  const [botDialogOpen, setBotDialogOpen] = useState(false);
+  const [editingBot, setEditingBot] = useState<BotRecord | null>(null);
+  const [threadDialog, setThreadDialog] = useState<{
+    workspaceId: string;
+    workspaceName: string;
+    isGit: boolean;
+    existing?: WorkspaceThread | null;
+  } | null>(null);
+  const botsById = useBotsStore((s) => s.botsById);
+  const hydrateBots = useBotsStore((s) => s.hydrate);
+  const upsertBot = useBotsStore((s) => s.upsertBot);
+  const deleteBot = useBotsStore((s) => s.deleteBot);
+  const sessionsById = useSessionRegistry((s) => s.sessionsById);
+  const hydrateSessions = useSessionRegistry((s) => s.hydrate);
+
+  useEffect(() => {
+    void hydrateBots(account || "local");
+    void hydrateSessions(account || "local");
+  }, [account, hydrateBots, hydrateSessions]);
+
+  const botList = useMemo(
+    () =>
+      Object.values(botsById)
+        .filter((b) => !b.archived)
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    [botsById],
+  );
+
+  const botStatusMap = useMemo(() => {
+    const map = new Map<string, UnifiedSessionStatus>();
+    for (const bot of botList) {
+      map.set(bot.sessionId, sessionsById[bot.sessionId]?.status ?? "idle");
+    }
+    return map;
+  }, [botList, sessionsById]);
+
+  // Reconcile live workspace agent sessions into the authoritative SessionRegistry
+  useEffect(() => {
+    const reg = useSessionRegistry.getState();
+    for (const entry of catalog.items) {
+      if (entry.archived) continue;
+      const card = cards.get(entry.id);
+      if (!card?.sessions.length) continue;
+      reg.reconcileLiveTerminals(
+        entry.id,
+        entry.name,
+        card.branch ?? "default",
+        card.sessions.map((s) => ({
+          id: s.id,
+          agent: s.agent,
+          state: s.state,
+          title: s.label,
+        })),
+      );
+    }
+  }, [cards, catalog.items]);
+
+  const { groups, count, workspaceCounts } = useMemo(
+    () =>
+      buildActivityGroups({
+        catalog,
+        cards,
+        sessionsById,
+        bots: botList,
+        botStatuses: botStatusMap,
+      }),
+    [botList, botStatusMap, cards, catalog, sessionsById],
+  );
+
+  const [deleteTarget, setDeleteTarget] = useState<{
+    title: string;
+    what: string;
+    onConfirm(): void;
+  } | null>(null);
+
+  const workspacesSection = useWorkspacesSection({
     account,
     scope,
     repos,
     trees: trees.rows,
-    treesBusy: trees.busy,
     onRefreshTrees: trees.refresh,
     catalog,
     current: current ?? undefined,
     cards,
+    workspaceCounts,
     onOpen,
     onVisitFolder: visitFolder,
     onCreateWorktree: setCreating,
     onOpenClone: () => setCloning(true),
     onPickHost: setHostRepo,
+    onRequestDelete: setDeleteTarget,
+    onNewThread: (workspaceId, workspaceName, isGit) =>
+      setThreadDialog({ workspaceId, workspaceName, isGit, existing: null }),
+    onRenameThread: (workspaceId, workspaceName, isGit, existing) =>
+      setThreadDialog({ workspaceId, workspaceName, isGit, existing }),
   });
 
-  const sections: WorkbenchSection[] = [];
-  const tabs = allLayoutViews(layout).filter((v) => !v.placeholder);
-  sections.push({
-    id: "tabs",
-    title: "Open tabs",
+  const activity = {
+    id: "activity",
+    title: "Activity",
+    rows: [],
+    notice: (
+      <WorkspaceAgentGroups
+        activeId={workspaceRouteId(current?.route)}
+        scope={scope}
+        groups={groups}
+        onOpen={onOpen}
+      />
+    ),
+  };
+
+  const activeRouteId = workspaceRouteId(current?.route);
+  const botsSection = {
+    id: "bots",
+    title: "Bots",
     tools: (
-      <IconButton label="New tab" onClick={() => openNewTab(onOpen)}>
-        <Plus />
+      <IconButton
+        label="New Bot"
+        size="md"
+        onClick={() => {
+          setEditingBot(null);
+          setBotDialogOpen(true);
+        }}
+      >
+        <Plus className="h-4 w-4" />
       </IconButton>
     ),
-    empty: tabs.length ? undefined : "No tabs open",
-    rows: tabs.map((view) => ({
-      id: "tab:" + view.id,
-      title: view.title || "New tab",
-      icon: <WorkspaceTabIcon view={view} />,
-      current: current?.id === view.id,
-      updatedAt: view.lastFocusedAt,
-      onOpen: () => onOpen(view),
-      actions: () => (
-        <>
-          <MenuItem
-            icon={Pencil}
-            label="Rename tab"
-            onSelect={() =>
-              setRename({
-                name: view.title,
-                save: (name) => useWorkspaceStore.getState().renameView(view.id, name),
-              })
-            }
+    rows: botList.map((bot) => {
+      const status = botStatusMap.get(bot.sessionId) ?? "idle";
+      const wsId = botWorkspaceId(bot.botId);
+      return {
+        id: wsId,
+        title: bot.name,
+        detail: `${bot.provider} on ${bot.deviceName || bot.deviceId}`,
+        icon: (
+          <BotIcon
+            state={status}
+            seed={bot.botId}
+            variant={bot.avatar ?? undefined}
+            className="h-5 w-5"
           />
-          {workspaceSurfaceFromRoute(view.route) && (
-            <OpenElsewhere route={view.route} onOpen={onOpen} />
-          )}
-        </>
-      ),
-    })),
-  });
-
-  if (desktop)
-    sections.push(
-      ...workspaceSections(scope, null, catalog, [], current ?? undefined, onOpen, cards),
-    );
-
-  sections.push(projectsSection);
-
-  const available = owner === account ? agents : [];
-  const byAgent = new Map(available.map((a) => [a.id, a]));
-  const represented = new Set(sessions.map((s) => s.agentId));
-  sections.unshift({
-    id: "agents",
-    title: "Bots",
-    tools: <WorkbenchBotTools spaceId={spaceId} onOpen={onOpen} onAdd={() => setAddingBot(true)} />,
-    notice:
-      sessionsNotice ??
-      (available.length || sessions.length ? undefined : (
-        <WorkbenchOnboarding slot="bots" onOpen={onOpen} />
-      )),
-    rows: [
-      ...sessions.map((session): WorkbenchRow => {
-        const agent = session.agentId ? byAgent.get(session.agentId) : undefined;
-        return {
-          id: "session:" + session.id,
-          title: session.title,
-          icon: null,
-          current: session.current,
-          content: session.content,
-          keywords: [agent?.name, agent?.engine, agent?.description].join(" "),
-          onOpen: (event) => openSidebarRoute(agentThreadPath(spaceId, session.id), onOpen, event),
-        };
-      }),
-      ...available
-        .filter((a) => !represented.has(a.id))
-        .map((agent): WorkbenchRow => {
-          const channel = conversations?.find(
-            (c) =>
-              c.space_id === spaceId &&
-              c.kind === "agent" &&
-              c.agent_id === agent.id &&
-              c.readable !== false &&
-              !c.archived_at,
-          );
-          const route = channel ? agentThreadPath(spaceId, channel.id) : null;
-          return {
-            id: "agent:" + agent.id,
-            title: agent.name,
-            icon: null,
-            face: <WorkbenchBotProfile agent={agent} />,
-            keywords: [agent.engine, agent.description].join(" "),
-            onOpen: (event) =>
-              route ? openSidebarRoute(route, onOpen, event) : requestAgentSettings(agent.id),
-            actions: () => (
-              <>
-                {route && <OpenElsewhere route={route} onOpen={onOpen} />}
-                <MenuItem
-                  icon={Settings2}
-                  label="Agent settings"
-                  onSelect={() => requestAgentSettings(agent.id)}
-                />
-              </>
-            ),
-          };
-        }),
-    ],
-  });
+        ),
+        current: activeRouteId === wsId || remoteBotRouteId(current?.route) === bot.botId,
+        statusDot:
+          status === "needs_you"
+            ? ("waiting" as const)
+            : status === "working"
+              ? ("running" as const)
+              : ("idle" as const),
+        onOpen: () => openWorkPage(remoteBotPath(bot.botId), onOpen),
+        actions: () => (
+          <>
+            <MenuItem
+              icon={Pencil}
+              label="Edit Bot"
+              onSelect={() => {
+                setEditingBot(bot);
+                setBotDialogOpen(true);
+              }}
+            />
+            <MenuItem
+              icon={Trash2}
+              label="Delete Bot"
+              danger
+              onSelect={() => {
+                setDeleteTarget({
+                  title: `Delete “${bot.name}”?`,
+                  what: "This permanently deletes this Bot and removes it from your Work list.",
+                  onConfirm: () => {
+                    void deleteBot(bot.botId).catch((err: unknown) =>
+                      notify({ tone: "error", message: failureText(err) }),
+                    );
+                  },
+                });
+              }}
+            />
+          </>
+        ),
+      };
+    }),
+  };
 
   return (
     <div
@@ -340,7 +362,35 @@ function WorkbenchList({
       }}
       onDrop={handleDrop}
     >
-      <NewAgentDialogOpen open={addingBot} onOpenChange={setAddingBot} spaceId={spaceId} />
+      <BotEditorDialog
+        open={botDialogOpen}
+        account={account || "local"}
+        existing={editingBot}
+        onSave={async (input) => {
+          const saved = await upsertBot(input);
+          openWorkPage(workspacePath(null, botWorkspaceId(saved.botId)), onOpen);
+        }}
+        onDelete={async (botId) => {
+          await deleteBot(botId);
+        }}
+        onClose={() => {
+          setBotDialogOpen(false);
+          setEditingBot(null);
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={deleteTarget?.title ?? "Delete workspace?"}
+        what={deleteTarget?.what ?? "This removes the workspace entry from Misty."}
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          deleteTarget?.onConfirm();
+          setDeleteTarget(null);
+        }}
+      />
       <CloneRepositoryDialog
         open={cloning}
         account={account}
@@ -357,8 +407,23 @@ function WorkbenchList({
         }}
         onClose={() => setHostRepo(null)}
       />
-      <WorkbenchSidebar
-        focusWorkspacesRef={focusWorkspacesRef}
+      <WorkspaceThreadDialog
+        open={Boolean(threadDialog)}
+        workspaceName={threadDialog?.workspaceName ?? ""}
+        isGit={Boolean(threadDialog?.isGit)}
+        existing={threadDialog?.existing}
+        onSave={async ({ name, gitBranch }) => {
+          if (!threadDialog) return;
+          const store = useWorkspaceThreadsStore.getState();
+          if (threadDialog.existing) {
+            await store.renameThread(threadDialog.workspaceId, threadDialog.existing.id, name);
+          } else {
+            await store.createThread(threadDialog.workspaceId, { name, gitBranch });
+          }
+        }}
+        onClose={() => setThreadDialog(null)}
+      />
+      <WorkSidebarList
         checklist={
           <WorkbenchOnboarding
             slot="checklist"
@@ -366,18 +431,11 @@ function WorkbenchList({
             onOpen={onOpen}
           />
         }
-        sections={sections}
-        state={state}
-        onChange={(next) => preferences.set(scope, next)}
+        workspaces={workspacesSection}
+        activity={activity}
+        bots={botsSection}
+        activityCount={count}
       />
-      {rename && (
-        <RenameItemDialog
-          title="Rename tab"
-          initialName={rename.name}
-          onConfirm={async (name) => rename.save(name)}
-          onClose={() => setRename(undefined)}
-        />
-      )}
       {creating && gitRepos.some((r) => r.id === creating.id && r.path === creating.path) && (
         <WorktreeDialog
           account={account}
@@ -413,26 +471,14 @@ function WorkbenchList({
   );
 }
 
-export function WorkbenchViews({
-  onOpen,
-  sessions = [],
-  sessionsNotice,
-}: {
-  onOpen: Open;
-  sessions?: readonly SessionRow[];
-  sessionsNotice?: ReactNode;
-}) {
+export function WorkbenchViews({ onOpen }: { onOpen: Open }) {
   const { account, profile, windowId } = useNavigationOwner();
-  const space = useWindowSpace();
   const scope = globalScopeKey(account, profile, windowId);
   return (
     <WorkbenchList
-      sessions={sessions}
-      sessionsNotice={sessionsNotice}
       key={scope}
       account={account}
       scope={scope}
-      space={space}
       onOpen={onOpen}
     />
   );

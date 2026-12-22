@@ -51,6 +51,7 @@ export const settingsSections = [
   "engines-clis",
   "engines-channels",
   "device-hub",
+  "mobile-pairing",
   "agents-behavior",
   "agents-screens",
   "agents-permissions",

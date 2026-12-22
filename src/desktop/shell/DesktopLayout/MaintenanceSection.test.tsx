@@ -142,11 +142,10 @@ it("uses only the calling scope, never displays paths or private activity, and s
     requestId: expect.any(String),
   });
   fireEvent.click(button("Open workspace Sample"));
-  fireEvent.click(button("Open Terminal"));
+  expect(screen.queryByText("Open Terminal")).toBeNull();
   fireEvent.click(button("View threads"));
   expect(host.open.mock.calls.map(([route]) => route)).toEqual([
     "/spaces/team/workbench?workspace=w1",
-    "/spaces/team/terminal",
     "/spaces/team/agent-threads",
   ]);
   expect(document.body.textContent).not.toContain("private");

@@ -66,11 +66,7 @@ pub(in crate::browser) async fn click_browser(
         "({})({encoded_target})",
         misty_page_runtime::browser::INSPECTION_CLICK
     );
-    let result = eval_json(
-        app.get_webview(&webview_label(id)?)
-            .ok_or_else(|| "Browser tab is not running.".to_owned())?,
-        script,
-    )
+    let result = eval_json(&AgentPage::open(app, id)?, script)
     .await?;
     if result.get("ok").and_then(Value::as_bool) != Some(true) {
         if result.get("errorCode").and_then(Value::as_str) == Some("browser_snapshot_stale") {

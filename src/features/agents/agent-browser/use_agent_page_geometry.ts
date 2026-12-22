@@ -42,7 +42,7 @@ export function useAgentPageGeometry(
     let shown = false;
     const synchronize = () => {
       frame = 0;
-      if (disposed || isBrowserLayoutMoving()) return;
+      if (disposed) return;
       const host = hostRef.current;
       const bounds = host && agentPageHostShown(host) ? visibleBrowserBounds(host) : null;
       if (!bounds) {
@@ -54,6 +54,7 @@ export function useAgentPageGeometry(
         shown = false;
         return;
       }
+      if (isBrowserLayoutMoving()) return;
       shown = true;
       const placement = display.current ? { ...bounds, presentation: display.current } : bounds;
       void showAdoptedBrowserPage(viewId, agentPageKey(viewId), placement).catch(() => undefined);

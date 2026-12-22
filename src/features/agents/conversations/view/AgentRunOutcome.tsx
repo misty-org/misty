@@ -1,11 +1,12 @@
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
-import { Button } from "@misty/ui";
+import { Button, Text } from "@misty/ui";
 import { LedgerTable } from "@/features/agents/checkpoints/LedgerTable";
 import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 import type { UnfinishedItem } from "@/features/agents/progress/unfinished";
 
 export function AgentRunOutcome({
+  compact,
   message,
   remaining,
   failure,
@@ -17,6 +18,7 @@ export function AgentRunOutcome({
   onResume,
   onLedgerChange,
 }: {
+  compact?: boolean;
   message: GlobalAiMessage;
   remaining: UnfinishedItem[];
   failure: string;
@@ -61,6 +63,24 @@ export function AgentRunOutcome({
           {message.stoppedBy ? `${message.stoppedBy} stopped this task` : "You stopped this task"}
         </StatusRow>
       </StatusTable>
+    );
+  if (compact)
+    return (
+      <div role="status" className="mt-2 flex flex-wrap items-center gap-2">
+        <Text size="caption" tone="danger" wrap>
+          {failure || "Run failed"}
+        </Text>
+        {retryPrompt && message.retryable !== false && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={working}
+            onClick={() => onRetry(retryPrompt)}
+          >
+            Try again
+          </Button>
+        )}
+      </div>
     );
   return (
     <StatusTable label="Run didn't finish" actions={retry}>

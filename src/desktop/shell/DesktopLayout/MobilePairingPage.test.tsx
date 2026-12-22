@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MobilePairingPage } from "./MobilePairingPage";
+import { MobilePairingSection } from "./MobilePairingSection";
 
 const mocks = vi.hoisted(() => ({
   openDeviceApproval: vi.fn(),
@@ -69,9 +69,9 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-describe("MobilePairingPage", () => {
+describe("MobilePairingSection", () => {
   it("opens approval dialog for a valid XXXX-XXXX code", () => {
-    render(<MobilePairingPage />);
+    render(<MobilePairingSection />);
 
     fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "bcdfghjk" } });
     fireEvent.click(screen.getByRole("button", { name: "Approve code" }));
@@ -80,7 +80,7 @@ describe("MobilePairingPage", () => {
   });
 
   it("generates a pairing QR code and revokes a paired phone session", async () => {
-    render(<MobilePairingPage />);
+    render(<MobilePairingSection />);
 
     fireEvent.click(screen.getByRole("button", { name: "Generate pairing code" }));
     await waitFor(() => {

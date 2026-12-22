@@ -15,6 +15,7 @@ import {
   composerScrollClass,
   FramedBar,
   IconButton,
+  isOutgoingConversationMessage,
   TypingLine,
   MessageComposer,
   MessageComposerSend,
@@ -33,6 +34,7 @@ import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
 import { useSpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
+import { useUserStore } from "@/features/account/core";
 
 const MAX_REPLY_LENGTH = 3000;
 
@@ -93,6 +95,7 @@ export function ChatThreadColumn({
   canWrite,
   typingLabel,
   channelName,
+  currentUserId,
   memberColors,
   onTypingInput,
   onStopTyping,
@@ -112,6 +115,7 @@ export function ChatThreadColumn({
   canWrite: boolean;
   typingLabel: string;
   channelName: string;
+  currentUserId?: string;
   memberColors?: Map<string, string>;
   onTypingInput: (text: string) => void;
   onStopTyping: () => void;
@@ -119,6 +123,8 @@ export function ChatThreadColumn({
   onSend(text: string): Promise<void>;
   onRetry?: (message: SpaceMessage) => void;
 }) {
+  const accountUserId = useUserStore((state) => state.me?.id || state.accountId);
+  const viewerUserId = currentUserId ?? accountUserId;
   const { text, setText } = useSpaceChatDraft(spaceId, `thread:${threadId}`);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -151,11 +157,22 @@ export function ChatThreadColumn({
     });
   const entry = (message: SpaceMessage, grouped: boolean): ReactNode => {
     const agent = isAgentAuthoredMessage(message);
+    const outgoing = isOutgoingConversationMessage(
+      {
+        role:
+          agent || message.sender_kind === "agent" || Boolean(message.sender_agent_id)
+            ? "agent"
+            : "human",
+        userId: message.sender_user_id,
+      },
+      viewerUserId,
+    );
     const failed = message.local_delivery_state === "failed";
     const avatarUrl = message.origin?.author_avatar_url || avatars.get(message.sender_user_id);
     return (
       <ChannelMessage
         key={message.id}
+        outgoing={outgoing}
         data-message-id={message.id}
         data-delivery={message.local_delivery_state}
         name={message.sender_name}

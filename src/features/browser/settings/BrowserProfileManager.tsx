@@ -3,38 +3,27 @@ import { Cookie, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   EmptyState,
-  Field,
   IconButton,
   Input,
-  OptionSelect,
   OverflowFadeText,
-  PaneLoading,
   SectionHeading,
   Text,
   notify,
 } from "@misty/ui";
 import { readAPIAccountId } from "@/api/client/session";
-import { currentProfile } from "@/features/app-windows";
+import { accountScopeFor, currentProfile } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   browserProfileScope,
   cloneBrowserProfile,
   createBrowserProfile,
-  importBrowserCookies,
-  listCookieBrowserSources,
   recordProfileCookieImport,
   removeBrowserProfile,
   useBrowserProfiles,
-  type CookieBrowserSource,
   type NamedBrowserProfile,
 } from "./browser_profiles";
+import { CookieImportDialog } from "./CookieImportDialog";
 
 export function BrowserProfileManager({
   account,
@@ -43,7 +32,7 @@ export function BrowserProfileManager({
   account?: string;
   profileId?: string;
 }) {
-  const resolvedAccount = account ?? readAPIAccountId() ?? "local";
+  const resolvedAccount = accountScopeFor(account ?? readAPIAccountId());
   const resolvedProfile = profileId ?? currentProfile().id ?? "default";
   const scope = browserProfileScope(resolvedAccount, resolvedProfile);
   const profiles = useBrowserProfiles(scope);
@@ -51,12 +40,6 @@ export function BrowserProfileManager({
   const [newName, setNewName] = useState("");
   const [formError, setFormError] = useState("");
   const [importTarget, setImportTarget] = useState<NamedBrowserProfile | null>(null);
-  const [sources, setSources] = useState<CookieBrowserSource[]>([]);
-  const [sourceId, setSourceId] = useState("");
-  const [domainsText, setDomainsText] = useState("");
-  const [loadingSources, setLoadingSources] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState("");
 
   const desktop = hasTauriInternals();
 
@@ -83,71 +66,11 @@ export function BrowserProfileManager({
     }
   };
 
-  const openCookieImport = async (profile: NamedBrowserProfile) => {
-    setImportTarget(profile);
-    setImportError("");
-    setDomainsText(profile.lastCookieImport?.domains?.join(", ") ?? "");
-    if (!desktop) {
-      setSources([]);
-      setSourceId("");
-      return;
-    }
-    setLoadingSources(true);
-    try {
-      const found = await listCookieBrowserSources();
-      const available = found.filter((s) => s.available);
-      setSources(available);
-      const preferred =
-        profile.lastCookieImport?.sourceId &&
-        available.some((s) => s.id === profile.lastCookieImport?.sourceId)
-          ? profile.lastCookieImport.sourceId
-          : (available[0]?.id ?? "");
-      setSourceId(preferred);
-    } catch (error) {
-      setImportError(error instanceof Error ? error.message : "Could not inspect local browsers.");
-    } finally {
-      setLoadingSources(false);
-    }
-  };
-
-  const confirmCookieImport = async () => {
-    if (!importTarget || !sourceId || importing) return;
-    setImporting(true);
-    setImportError("");
-    try {
-      const domains = domainsText
-        .split(",")
-        .map((d) => d.trim())
-        .filter(Boolean);
-      const result = await importBrowserCookies({
-        sourceId,
-        profileId: importTarget.dataStoreIdentifier,
-        ...(domains.length ? { domains } : {}),
-      });
-      recordProfileCookieImport(scope, importTarget.id, {
-        sourceId: result.sourceId,
-        browser: result.browser,
-        imported: result.imported,
-        importedAt: Date.now(),
-        domains: result.domains,
-      });
-      notify({
-        message: `Imported ${result.imported} cookies from ${result.browser} into ${importTarget.name}.`,
-      });
-      setImportTarget(null);
-    } catch (error) {
-      setImportError(error instanceof Error ? error.message : "Cookie import failed.");
-    } finally {
-      setImporting(false);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-3 border-t border-edge pt-4">
-      <SectionHeading title="Named WebKit profiles" />
+      <SectionHeading title="Named profiles" />
       <Text size="meta" tone="muted">
-        Each profile uses an isolated macOS WebKit WebsiteDataStore scoped to this account and
-        desktop profile.
+        Each profile keeps its own sign-ins, apart from your Browser.
       </Text>
 
       <div className="flex items-center gap-2">
@@ -191,7 +114,7 @@ export function BrowserProfileManager({
                 <Text size="meta" tone="muted">
                   {profile.lastCookieImport && profile.lastCookieImport.imported > 0
                     ? `${profile.lastCookieImport.imported} cookies from ${profile.lastCookieImport.browser}`
-                    : "Isolated WebKit store"}
+                    : "No imported cookies"}
                 </Text>
               </div>
               <div className="flex items-center gap-1.5">
@@ -199,7 +122,7 @@ export function BrowserProfileManager({
                   size="sm"
                   variant="quiet"
                   disabled={!desktop}
-                  onClick={() => void openCookieImport(profile)}
+                  onClick={() => setImportTarget(profile)}
                 >
                   {profile.lastCookieImport?.imported ? <RefreshCw /> : <Cookie />}
                   {profile.lastCookieImport?.imported ? "Refresh cookies" : "Import cookies"}
@@ -219,67 +142,24 @@ export function BrowserProfileManager({
         </div>
       )}
 
-      <Dialog open={Boolean(importTarget)} onOpenChange={(next) => !next && setImportTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {importTarget ? `Import cookies into ${importTarget.name}` : "Import cookies"}
-            </DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <div className="flex flex-col gap-3">
-              <Text size="meta" tone="muted">
-                Confirm to copy matching cookies from a local browser profile into this isolated
-                WebKit store. Cookies never leave this computer.
-              </Text>
-              {loadingSources ? (
-                <PaneLoading inline label="Scanning installed browsers" />
-              ) : sources.length > 0 ? (
-                <Field label="Source browser">
-                  <OptionSelect
-                    aria-label="Source browser"
-                    value={sourceId}
-                    options={sources.map((s) => ({
-                      value: s.id,
-                      label: `${s.browser} (${s.profileName})`,
-                    }))}
-                    onValueChange={setSourceId}
-                  />
-                </Field>
-              ) : (
-                <Text size="meta" tone="muted">
-                  No readable local browser cookie stores found.
-                </Text>
-              )}
-              <Field label="Domain filter (optional, comma-separated)">
-                <Input
-                  aria-label="Domain filter"
-                  value={domainsText}
-                  onChange={(e) => setDomainsText(e.target.value)}
-                  placeholder="github.com, linear.app"
-                />
-              </Field>
-              {importError && (
-                <Text role="alert" size="meta" tone="danger">
-                  {importError}
-                </Text>
-              )}
-            </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="secondary" disabled={importing} onClick={() => setImportTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={importing || !sourceId}
-              onClick={() => void confirmCookieImport()}
-            >
-              Confirm import
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {importTarget && (
+        <CookieImportDialog
+          key={importTarget.id}
+          name={importTarget.name}
+          store={importTarget.dataStoreIdentifier}
+          last={importTarget.lastCookieImport}
+          onClose={() => setImportTarget(null)}
+          onImported={(result) =>
+            recordProfileCookieImport(scope, importTarget.id, {
+              sourceId: result.sourceId,
+              browser: result.browser,
+              imported: result.imported,
+              importedAt: Date.now(),
+              domains: result.domains,
+            })
+          }
+        />
+      )}
     </div>
   );
 }

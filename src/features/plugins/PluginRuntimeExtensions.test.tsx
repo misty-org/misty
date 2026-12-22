@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BrowserExtensionActions } from "@/features/agents/agent-browser/BrowserExtensionActions";
+import { PluginActions } from "@/features/browser/place/PluginActions";
 import {
   registerBrowserActionRenderer,
   setBrowserExtensionActions,
@@ -180,7 +180,7 @@ describe("Browser extensions, Docker envRecipes, OAuth providers, and Space bund
     );
   });
 
-  it("renders BrowserExtensionActions in normal tabs and hides them in private tabs", () => {
+  it("shows plugin actions in the Browser", () => {
     const unregister = registerBrowserActionRenderer((action) => (
       <div>Popup content for {action.title}</div>
     ));
@@ -199,10 +199,7 @@ describe("Browser extensions, Docker envRecipes, OAuth providers, and Space bund
     ]);
 
     try {
-      const { rerender } = render(<BrowserExtensionActions isPrivate={true} />);
-      expect(screen.queryByRole("button", { name: "Inspect PR" })).toBeNull();
-
-      rerender(<BrowserExtensionActions isPrivate={false} />);
+      render(<PluginActions />);
       const btn = screen.getByRole("button", { name: "Inspect PR" });
       fireEvent.click(btn);
       expect(screen.getByText("Popup content for Inspect PR")).toBeTruthy();

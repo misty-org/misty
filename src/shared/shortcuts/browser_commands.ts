@@ -55,6 +55,15 @@ export const browserCommands = [
     windows: "Ctrl+H",
     allowInEditable: true,
   }),
+  command("browser.devtools", "Toggle developer tools", {
+    description: "Open or close Chrome Developer Tools for the active browser tab.",
+    category: "Browser",
+    scope: "tool:browser",
+    mac: "Cmd+Alt+I",
+    windows: "Ctrl+Shift+I",
+    allowInEditable: true,
+    allowShadowing: true,
+  }),
 ];
 
 export function visibleBrowserSurface(host: HTMLElement | null): host is HTMLElement {

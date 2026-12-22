@@ -1,43 +1,6 @@
 import { CORE_SYSTEM_INSTRUCTIONS } from "@misty/sdk";
 import { spaceAgentsAPI, type SpaceAgent, type SpaceAgentDefinition } from "@/features/agents";
 import { hubAPI, type SpaceHub, type SpaceHubMemory } from "./hub_api";
-import { spacesAPI } from "@/features/spaces/api/api";
-
-async function createHubAgentChannel(
-  spaceId: string,
-  { name, purpose, engine }: { name: string; purpose: string; engine: string },
-) {
-  const slug =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "agent";
-  const agentId = `${slug}-${Math.random().toString(36).slice(2, 8)}`;
-  await spaceAgentsAPI.put(spaceId, agentId, {
-    name,
-    role: purpose.slice(0, 140),
-    description: purpose.slice(0, 500),
-    instructions: purpose,
-    icon: "",
-    avatar: {},
-    engine_id: engine,
-    engine_model: "",
-    reasoning_effort: "",
-    origin: "orchestrator",
-    revision: 0,
-    skills: [],
-    plugins: [],
-    mcp_servers: [],
-    connectors: [],
-  });
-  const created = await spacesAPI.createConversation(spaceId, name, {
-    kind: "agent",
-    agentId,
-    audience: "space",
-  });
-  return { channelId: created.id, name: created.title, agentId };
-}
 
 export function hubInstructions(hub: SpaceHub, memories: SpaceHubMemory[] = []): string {
   const remembered = memories
@@ -52,19 +15,6 @@ export function hubInstructions(hub: SpaceHub, memories: SpaceHubMemory[] = []):
   ]
     .filter(Boolean)
     .join("\n");
-}
-
-export async function setUpHub(spaceId: string, hub: SpaceHub, engine: string): Promise<SpaceHub> {
-  const made = await createHubAgentChannel(spaceId, {
-    name: hub.name,
-    purpose: hubInstructions(hub),
-    engine,
-  });
-  return hubAPI.update(spaceId, {
-    enabled: true,
-    conversation_id: made.channelId,
-    agent_id: made.agentId,
-  });
 }
 
 async function hubAgent(spaceId: string, hub: SpaceHub): Promise<SpaceAgent | undefined> {
@@ -102,27 +52,4 @@ export async function syncHubAgent(spaceId: string, hub: SpaceHub): Promise<void
     return;
   }
   await putHubAgent(spaceId, agent, { name: hub.name, instructions });
-}
-
-export async function setHubEngine(spaceId: string, hub: SpaceHub, engine: string): Promise<void> {
-  const agent = await hubAgent(spaceId, hub);
-  if (!agent) throw new Error("The Orchestrator is unavailable.");
-  await putHubAgent(spaceId, agent, {
-    engine_id: engine,
-    engine_model: "",
-    reasoning_effort: "",
-  });
-}
-
-export async function setHubServers(
-  spaceId: string,
-  hub: SpaceHub,
-  servers: string[],
-): Promise<SpaceAgent> {
-  const agent = await hubAgent(spaceId, hub);
-  if (!agent) throw new Error("The Orchestrator is unavailable.");
-  await putHubAgent(spaceId, agent, { mcp_servers: [...new Set(servers)] });
-  const saved = await hubAgent(spaceId, hub);
-  if (!saved) throw new Error("The Orchestrator is unavailable.");
-  return saved;
 }

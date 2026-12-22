@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ErrorState, FramedBar, FramedPage, PaneLoading, Text, notify, useTouch } from "@misty/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ErrorState, FramedBar, FramedPage, PaneLoading, Text, notify } from "@misty/ui";
 import { takeLinkedTracker } from "@/features/agents/tracker_links";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import type { Space } from "@/features/spaces/api/dto/core";
@@ -11,7 +11,7 @@ import { LabelsPage } from "./LabelsPage";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskPage, TaskPanel } from "./TaskPanel";
 import { ProjectPicker, rememberedProject, scopeKey, type TaskScope } from "./TasksRail";
-import { projectArtifacts } from "./project_ports";
+import { projectArtifacts, projectRepositoryPort } from "./project_ports";
 import { TaskMenuItems } from "./TaskMenus";
 import { ProjectJumpDialog, TaskShortcutsDialog } from "./TaskShortcuts";
 import { tasksAPI } from "./tasks_api";
@@ -26,8 +26,18 @@ import { ArchiveDialog } from "./TaskArchiveDialog";
 import { useProjectCheckout } from "./project_repository_store";
 import { ProjectRepositorySurface } from "./ProjectRepositorySurface";
 
-export function TasksPage({ spaceId, space }: { spaceId: string; space: Space }) {
-  const s = useTasksPageState(spaceId);
+export function TasksPage({
+  spaceId,
+  space,
+  spacePicker,
+  initialSearch,
+}: {
+  spaceId: string;
+  space: Space;
+  spacePicker?: ReactNode;
+  initialSearch?: string;
+}) {
+  const s = useTasksPageState(spaceId, initialSearch);
   const g = useTaskPageGroups(s);
   const a = useTaskPageActions(s, g);
   const onPageKeyDown = taskPageKeys(s, g, a);
@@ -135,7 +145,6 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
     if (!data.projects.some((item) => item.id === scope.id && !item.archived_at))
       setScope({ kind: "home" });
   }, [scope, data.projects, data.projectsReady, setScope]);
-  const touch = useTouch();
   const mayCreate = spaceCan(space, "projects.create");
   const tool = scope.kind === "tool" ? scope : null;
   const Tool = tool ? { artifacts: projectArtifacts }[tool.tool].maybe() : undefined;
@@ -154,6 +163,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   const noProjects = data.projectsReady && projects.length === 0;
 
   const onRailScope = (next: TaskScope) => {
+    setPageId(null);
     setOpenId(null);
     setScope(next);
     if (next.kind !== "project") setView("tasks");
@@ -162,36 +172,44 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   };
 
   const nav = (
-    <ProjectPicker
-      spaceId={spaceId}
-      scope={scope}
-      projects={data.projects}
-      onScope={onRailScope}
-      onNewProject={
-        mayCreate
-          ? () => {
-              setGuided(false);
-              setMakingProject(true);
-            }
-          : undefined
-      }
-      onConfirm={confirm}
-    />
-  );
-
-  const fallbackHeader =
-    !pageTask && (touch || scope.kind === "home") ? (
-      <FramedBar
-        start={
-          <>
-            <MobileBackSlot />
-            <Text size="page" weight="semibold">
-              Projects
+    <>
+      {spacePicker ? (
+        <>
+          <div className="flex min-w-0">{spacePicker}</div>
+          {mayCreate || projects.length > 0 ? (
+            <Text aria-hidden="true" tone="muted" className="shrink-0">
+              /
             </Text>
-          </>
+          ) : null}
+        </>
+      ) : null}
+      <ProjectPicker
+        spaceId={spaceId}
+        scope={scope}
+        projects={data.projects}
+        onScope={onRailScope}
+        onNewProject={
+          mayCreate
+            ? () => {
+                setGuided(false);
+                setMakingProject(true);
+              }
+            : undefined
         }
       />
-    ) : undefined;
+    </>
+  );
+
+  const fallbackHeader = (
+    <FramedBar
+      start={
+        <div className="flex min-w-0 items-center gap-2">
+          <MobileBackSlot />
+          {nav}
+        </div>
+      }
+    />
+  );
 
   useEffect(() => {
     setRepoSurface("tasks");
@@ -202,7 +220,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   // Consume a Workbench destination once. The project picker and toolbar then
   // retain ownership of the view, even when a background reload finishes.
   const appliedDestination = useRef<string | undefined>(undefined);
-  const { location, linkedTask, navigate } = s;
+  const { location, linkedTask, consumeDestination } = s;
   useEffect(() => {
     const token = JSON.stringify([spaceId, location.key, location.search]);
     if (!data.projectsReady || appliedDestination.current === token) return;
@@ -242,14 +260,13 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
       setMakingProject(true);
     }
     appliedDestination.current = token;
-    if (!linkedTask && (id || query.has("newProject")))
-      navigate(location.pathname, { replace: true });
+    if (!linkedTask && (id || query.has("newProject"))) consumeDestination();
   }, [
     spaceId,
     location.key,
     location.search,
     location.pathname,
-    navigate,
+    consumeDestination,
     setPageId,
     setFocusId,
     setPicked,
@@ -300,23 +317,26 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           noProjects || !toolbarShown ? (
             fallbackHeader
           ) : (
-            <TasksToolbar
-              s={s}
-              g={g}
-              a={a}
-              nav={nav}
-              surface={repoSurface}
-              onSurfaceChange={selectSurface}
-              onPreferences={
-                project ? () => setScope({ kind: "settings", id: project.id }) : undefined
-              }
-            />
+            <>
+              {a.pickedTasks.length > 0 ? fallbackHeader : null}
+              <TasksToolbar
+                s={s}
+                g={g}
+                a={a}
+                nav={nav}
+                surface={repoSurface}
+                onSurfaceChange={projectRepositoryPort.maybe() ? selectSurface : undefined}
+                onPreferences={
+                  project ? () => setScope({ kind: "settings", id: project.id }) : undefined
+                }
+              />
+            </>
           )
         }
       >
         <main
           tabIndex={-1}
-          aria-label="Projects"
+          aria-label="Tasks"
           data-scope={scopeKey(scope)}
           className={
             pageTask || wholePage || layout !== "list" || (project && repoSurface !== "tasks")
@@ -327,15 +347,15 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           {scope.kind === "home" &&
           ((data.tasksError && !data.tasksReady) || (data.projectsError && !data.projectsReady)) ? (
             <ErrorState
-              title="Projects couldn't load"
+              title="Tasks couldn't load"
               action={{ label: "Try again", onClick: data.retry }}
             />
           ) : scope.kind === "home" && (!data.tasksReady || !data.projectsReady) ? (
-            <PaneLoading label="Loading projects" />
+            <PaneLoading label="Loading tasks" />
           ) : scope.kind === "home" ? (
             <ProjectStarters
               spaceId={spaceId}
-              title={mayCreate ? "Start your first project" : "No projects yet"}
+              title={mayCreate ? "Start your first board" : "No task boards yet"}
               onNewProject={
                 mayCreate
                   ? (withSteps) => {

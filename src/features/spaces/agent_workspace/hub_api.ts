@@ -15,24 +15,6 @@ export interface HubAppearance {
   accessory: HubAccessory;
 }
 
-export const defaultHubAppearance: HubAppearance = {
-  shape: "cloud",
-  eyes: "sparkle",
-  mouth: "calm",
-  color: "blue",
-  accessory: "headphones",
-};
-
-export function normalizeHubAppearance(raw?: Partial<HubAppearance> | null): HubAppearance {
-  return {
-    shape: raw?.shape ?? defaultHubAppearance.shape,
-    eyes: raw?.eyes ?? defaultHubAppearance.eyes,
-    mouth: raw?.mouth ?? defaultHubAppearance.mouth,
-    color: raw?.color ?? defaultHubAppearance.color,
-    accessory: raw?.accessory ?? defaultHubAppearance.accessory,
-  };
-}
-
 export interface SpaceHub {
   space_id: string;
   conversation_id: string;

@@ -169,7 +169,7 @@ fn reserve_desktop_programs(manifest_dir: &Path) {
     };
     let folder = manifest_dir.join("target").join("workers");
     std::fs::create_dir_all(&folder).expect("make the misty-agents folder");
-    for program in ["misty-agents", "misty-tui"] {
+    for program in ["misty-agents"] {
         let placed = folder.join(format!("{program}-{target}{suffix}"));
         if !placed.exists() {
             std::fs::write(&placed, b"").expect("reserve desktop sidecar for the bundle");

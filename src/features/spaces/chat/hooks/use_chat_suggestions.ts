@@ -44,7 +44,9 @@ export function useChatSuggestions(options: {
         id: agent.agent_id,
         label: agent.agent_name,
         detail:
-          notReady(agent.agent_id) || (teamHandoff.maybe() ? "Private Workbench draft" : "Agent"),
+          agent.kind === "bot"
+            ? agent.detail || "Bot in Work"
+            : notReady(agent.agent_id) || (teamHandoff.maybe() ? "Work agent" : "Agent"),
       }));
     const roles: ChatComposerSuggestion[] = (options.roles ?? []).map((role) => ({
       kind: "role",

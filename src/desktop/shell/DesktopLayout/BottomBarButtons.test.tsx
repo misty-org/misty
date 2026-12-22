@@ -5,8 +5,6 @@ import { TooltipProvider } from "@misty/ui";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 
 const host = vi.hoisted(() => ({
-  panelOpen: false,
-  togglePanel: vi.fn(),
   theme: "dark",
   updateSetting: vi.fn(),
   openSettings: vi.fn(),
@@ -19,10 +17,6 @@ vi.mock("@/features/app-windows", () => ({
   useWindowDockingLayout: () => ({ tabs: "right" }),
 }));
 vi.mock("@/features/agents", () => ({
-  useMistyPanelStore: Object.assign(
-    (select: (state: { chatOpen: boolean }) => unknown) => select({ chatOpen: host.panelOpen }),
-    { getState: () => ({ toggle: host.togglePanel }) },
-  ),
   readDeviceState: async () => null,
   updateDeviceState: async () => undefined,
 }));
@@ -51,11 +45,10 @@ function show(node: ReactNode) {
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
-  host.panelOpen = false;
   host.theme = "dark";
   host.zoom = 1;
   host.opened.length = 0;
-  for (const fn of [host.togglePanel, host.updateSetting, host.openSettings, host.setZoom])
+  for (const fn of [host.updateSetting, host.openSettings, host.setZoom])
     fn.mockClear();
   useSidebarCollapsedStore.setState({ collapsed: false });
 });
@@ -72,30 +65,17 @@ describe("the window bar's buttons", () => {
     expect(host.setZoom).toHaveBeenCalledWith(1);
   });
 
-  it("opens the shortcuts, a new tab and search", () => {
+  it("opens the shortcuts and search", () => {
     show(
       <>
         <buttons.ShortcutsButton />
-        <buttons.NewTabButton />
         <buttons.SearchButton />
       </>,
     );
     press("Shortcuts");
     expect(host.openSettings).toHaveBeenCalledWith("shortcuts");
-    press("New tab");
-    expect(host.opened).toEqual(["tab"]);
     press("Search");
     expect(useSearchDialog.getState().open).toBe(true);
-  });
-
-  it("shows or hides the Misty panel", () => {
-    show(<buttons.MistyPanelButton />);
-    press("Show the Misty panel");
-    expect(host.togglePanel).toHaveBeenCalled();
-    cleanup();
-    host.panelOpen = true;
-    show(<buttons.MistyPanelButton />);
-    expect(screen.getByRole("button", { name: "Hide the Misty panel" })).toBeTruthy();
   });
 
   it.each(["left", "right"] as const)("points toward the next action on the %s", (side) => {

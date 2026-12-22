@@ -25,34 +25,21 @@ pub async fn browser_webview_reconcile(
     app: AppHandle,
     request: BrowserWebviewBoundsRequest,
 ) -> Result<bool, String> {
-    let Some(webview) = app.get_webview(&webview_label(&request.id)?) else {
-        return Ok(false);
-    };
     let (position, size) = logical_bounds(request.x, request.y, request.width, request.height);
-    let display = match request.presentation {
-        Some(settings) => {
-            super::presentation::permitted(&app, &webview, &caller, &request.id, settings)?
-        }
-        None => None,
+    let bounds = misty_cef::tab::TabBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
     };
-    let (position, size, zoom) = super::presentation::layout(display, position, size);
-    configure_browser_webview(&webview, request.native_live_resize)?;
-    set_webview_bounds_if_changed(&app, &webview, position, size)?;
-    #[cfg(target_os = "macos")]
-    round_macos_webview_corners(&webview, request.corner_radii.unwrap_or_default())?;
-    #[cfg(windows)]
-    crate::browser::pages::windows::page_frame::set_corners(
-        &webview,
+    crate::browser::cef_bridge::reconcile_tab(
+        &app,
+        caller.window().label(),
+        request.id,
+        bounds,
         request.corner_radii.unwrap_or_default(),
-        request.corner_color.as_deref().and_then(hex_color),
-    )?;
-    if let (Some(display), Some(zoom)) = (display, zoom) {
-        super::presentation::apply(&webview, display, zoom).await?;
-    }
-    present_macos_webview(&webview)?;
-    #[cfg(target_os = "macos")]
-    crate::browser::web_api_link::host_messages::replay_page_background(&app, &request.id);
-    Ok(true)
+    )
+    .await
 }
 
 #[tauri::command]
@@ -61,9 +48,12 @@ pub async fn browser_webview_navigate(
     request: BrowserNavigateRequest,
 ) -> Result<(), String> {
     let url = external_url(&request.url)?;
-    with_webview(&app, &request.id, |webview| {
-        webview.navigate(url).map_err(|e| e.to_string())
-    })
+    let ok = crate::browser::cef_bridge::navigate_tab(&app, request.id, url.to_string()).await?;
+    if ok {
+        Ok(())
+    } else {
+        Err("Browser tab is not running.".to_owned())
+    }
 }
 
 pub(in crate::browser) fn with_webview(

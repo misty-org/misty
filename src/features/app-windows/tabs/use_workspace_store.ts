@@ -42,6 +42,7 @@ export interface WorkspaceStore extends WorkspaceWindowsState {
   closeTab: (id: string) => boolean;
   renameTab: (id: string, title: string) => void;
   reorderTabs: (ids: string[]) => void;
+  keepOnePerPage: () => void;
   openSurface: (request: OpenWorkspaceSurfaceRequest) => WorkspaceView;
   openSidebarDestination: (request: OpenWorkspaceSurfaceRequest) => WorkspaceView | null;
   openDestination: (request: OpenWorkspaceSurfaceRequest) => WorkspaceView;

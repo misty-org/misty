@@ -1,16 +1,17 @@
 export { dispatchPluginHostCall, PLUGIN_HOST_HANDLERS } from "./dispatcher";
-export { createDefaultHostServices } from "./default_services";
-export { usePluginStatusBarStore, type PluginStatusBarItem } from "./desktop_handlers";
-export { clearPluginEventSubscriptions, getPluginEventSubscriptions } from "./panel_handlers";
-export { clearPluginAutomationsForTest } from "./automation_handlers";
-export type {
-  PluginAgentRow,
-  PluginAgentSessionRow,
-  PluginEditorTypographyResult,
-  PluginHostContext,
-  PluginHostHandler,
-  PluginHostServices,
-  PluginProjectRow,
-  PluginWorkspaceContext,
-  PluginWorkspaceRow,
-} from "./types";
+export { createDefaultHostServices, type PluginHostServiceOptions } from "./default_services";
+export { usePluginStatusBarStore } from "./desktop_handlers";
+export {
+  clearPluginEventSubscriptions,
+  emitPluginHostEvent,
+  getPluginEventSubscriptions,
+  registerPluginEventSink,
+} from "./panel_handlers";
+export {
+  clearPluginAutomationsForTest,
+  computeNextCronRun,
+  setPluginAutomationRunner,
+  tickDuePluginAutomations,
+} from "./automation_handlers";
+export { registerPluginWorkspaceBridge, usePluginAppearanceStore } from "./runtime_bridge";
+export type { PluginHostContext, PluginHostServices } from "./types";

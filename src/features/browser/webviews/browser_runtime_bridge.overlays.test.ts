@@ -55,10 +55,10 @@ it("leaves the page inside a peek and floating agent surfaces live", () => {
   expect(browserBlockingOverlayOpen(root)).toBe(false);
 });
 
-it("leaves native pages live beside the Misty panel", () => {
+it("leaves native pages live beside a docked tool", () => {
   const root = document.createElement("div");
   const panel = document.createElement("aside");
-  panel.setAttribute("data-misty-panel", "right");
+  panel.setAttribute("data-workspace-tool", "right");
   root.append(panel);
   expect(browserBlockingOverlayOpen(root)).toBe(false);
 });

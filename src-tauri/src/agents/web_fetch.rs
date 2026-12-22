@@ -1,4 +1,6 @@
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -6,6 +8,80 @@ use futures_util::StreamExt;
 const MAX_REDIRECTS: usize = 5;
 const TIMEOUT: Duration = Duration::from_secs(20);
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 MistyFetch/1";
+
+struct PublicDnsResolver;
+
+impl reqwest::dns::Resolve for PublicDnsResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().trim_start_matches('[').trim_end_matches(']').to_owned();
+        Box::pin(async move {
+            let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
+                .await
+                .map_err(|err| -> Box<dyn std::error::Error + Send + Sync> { Box::new(err) })?
+                .collect();
+            if addresses.is_empty() || addresses.iter().any(|address| !is_public(address.ip())) {
+                return Err(Box::new(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "private_address",
+                )) as Box<dyn std::error::Error + Send + Sync>);
+            }
+            let iter: reqwest::dns::Addrs = Box::new(addresses.into_iter());
+            Ok(iter)
+        })
+    }
+}
+
+fn shared_client() -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .user_agent(USER_AGENT)
+                .pool_idle_timeout(Duration::from_secs(90))
+                .pool_max_idle_per_host(4)
+                .connect_timeout(Duration::from_secs(4))
+                .redirect(reqwest::redirect::Policy::none())
+                .dns_resolver(Arc::new(PublicDnsResolver))
+                .build()
+                .map_err(|_| "fetch_failed".to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+fn check_url_public_literal(url: &url::Url) -> Result<(), String> {
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err("invalid_url".into());
+    }
+    let host = url.host_str().ok_or_else(|| "invalid_url".to_string())?;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        if !is_public(ip) {
+            return Err("private_address".into());
+        }
+    }
+    Ok(())
+}
+
+fn is_private_error(error: &(dyn std::error::Error + 'static)) -> bool {
+    let mut current: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(err) = current {
+        if err.to_string().contains("private_address") {
+            return true;
+        }
+        current = err.source();
+    }
+    false
+}
+
+fn contains_head_end(bytes: &[u8]) -> bool {
+    bytes
+        .windows(7)
+        .any(|window| window.eq_ignore_ascii_case(b"</head>"))
+}
 
 pub struct RawResponse {
     pub final_url: url::Url,
@@ -21,24 +97,31 @@ pub async fn fetch_raw(
     max_bytes: usize,
     allowed: fn(&str) -> bool,
 ) -> Result<RawResponse, String> {
+    fetch_raw_with_options(address, accept, max_bytes, TIMEOUT, false, allowed).await
+}
+
+pub async fn fetch_raw_with_options(
+    address: &str,
+    accept: &str,
+    max_bytes: usize,
+    timeout: Duration,
+    stop_after_head: bool,
+    allowed: fn(&str) -> bool,
+) -> Result<RawResponse, String> {
     let mut current = url::Url::parse(address.trim()).map_err(|_| "invalid_url".to_string())?;
+    let client = shared_client()?;
     for _ in 0..=MAX_REDIRECTS {
-        let target = public_target(&current).await?;
-        let host = current.host_str().unwrap_or_default().to_string();
-        let client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .resolve(&host, target)
-            .build()
-            .map_err(|_| "fetch_failed".to_string())?;
+        check_url_public_literal(&current)?;
         let response = client
             .get(current.clone())
+            .timeout(timeout)
             .header("Accept", accept)
             .send()
             .await
             .map_err(|error| {
-                if error.is_timeout() {
+                if is_private_error(&error) {
+                    "private_address".to_string()
+                } else if error.is_timeout() {
                     "fetch_timeout".to_string()
                 } else {
                     "fetch_failed".to_string()
@@ -65,6 +148,8 @@ pub async fn fetch_raw(
         if !allowed(&content_type) {
             return Err("unsupported_content".into());
         }
+        let check_head = stop_after_head
+            && (content_type.contains("text/html") || content_type.contains("application/xhtml"));
         let mut body = Vec::new();
         let mut truncated = false;
         let mut stream = response.bytes_stream();
@@ -76,7 +161,11 @@ pub async fn fetch_raw(
                 truncated = true;
                 break;
             }
+            let scan_from = body.len().saturating_sub(6);
             body.extend_from_slice(&chunk);
+            if check_head && contains_head_end(&body[scan_from..]) {
+                break;
+            }
         }
         return Ok(RawResponse {
             final_url: current,
@@ -87,28 +176,6 @@ pub async fn fetch_raw(
         });
     }
     Err("too_many_redirects".into())
-}
-
-async fn public_target(url: &url::Url) -> Result<SocketAddr, String> {
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return Err("invalid_url".into());
-    }
-    let host = url.host_str().ok_or_else(|| "invalid_url".to_string())?;
-    let port = url
-        .port_or_known_default()
-        .ok_or_else(|| "invalid_url".to_string())?;
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
-        .await
-        .map_err(|_| "fetch_failed".to_string())?
-        .collect();
-    if addresses.is_empty() || addresses.iter().any(|address| !is_public(address.ip())) {
-        return Err("private_address".into());
-    }
-    Ok(addresses[0])
 }
 
 pub async fn host_resolves_public(host: &str) -> bool {

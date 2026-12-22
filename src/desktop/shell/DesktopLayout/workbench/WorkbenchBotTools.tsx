@@ -20,7 +20,7 @@ export function WorkbenchBotTools({
         <IconButton
           label="Bot groups"
           onClick={(event) =>
-            openSidebarRoute(localPagePath(spaceId, "workbench") + "?botRoom=list", onOpen, event)
+            openSidebarRoute(localPagePath(spaceId, "workbench") + "?botRoom=list", onOpen)
           }
         >
           <UsersRound />
@@ -29,14 +29,12 @@ export function WorkbenchBotTools({
       {spaceId && (
         <IconButton
           label="Browse agent threads"
-          onClick={(event) =>
-            openSidebarRoute(localPagePath(spaceId, "agent-threads"), onOpen, event)
-          }
+          onClick={(event) => openSidebarRoute(localPagePath(spaceId, "agent-threads"), onOpen)}
         >
           <ListTree />
         </IconButton>
       )}
-      <IconButton label="New bot" onClick={onAdd}>
+      <IconButton label="Connect device" onClick={onAdd}>
         <Plus />
       </IconButton>
     </>

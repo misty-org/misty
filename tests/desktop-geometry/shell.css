@@ -4,6 +4,3 @@
 @source "./";
 @source "../../src/desktop/shell/DesktopLayout/SidebarAccountBar.tsx";
 @source "../../src/desktop/shell/DesktopLayout/SidebarDrawer.tsx";
-@source "../../src/features/agents/panel/MistyPanelDock.tsx";
-@source "../../src/features/spaces/chat/ChatPanelFrame.tsx";
-@source "../../src/features/spaces/chat/ChatPanelPicker.tsx";

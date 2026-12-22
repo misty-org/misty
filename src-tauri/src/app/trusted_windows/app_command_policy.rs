@@ -8,10 +8,10 @@ pub fn allows_command(label: &str, command: &str) -> bool {
     if allows(label) {
         return true;
     }
-    matches!(
-        label,
-        "misty-desktop-copilot" | "misty-computer-annotations"
-    ) && (command.starts_with("computer_use_") || command.starts_with("voice_whisper_server_"))
+    (label == "misty-desktop-copilot"
+        || label == crate::computer_use::rich_card::LABEL
+        || crate::computer_use::annotations::is_annotation_label(label))
+        && (command.starts_with("computer_use_") || command.starts_with("voice_whisper_server_"))
 }
 
 #[cfg(test)]

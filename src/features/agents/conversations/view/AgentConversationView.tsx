@@ -11,11 +11,12 @@ import { keptMessages, rewound, useThreadTurns } from "./thread_rewind";
 import { MessageDeleteHost } from "./MessageDeleteHost";
 
 const transcriptClass = [
-  "agent-transcript flex min-h-full w-full flex-col justify-end pt-4 pb-6",
+  "agent-transcript flex min-h-full w-full flex-col pt-4 pb-6",
   "[&_:is(p,li,a,pre)]:[overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto",
 ].join(" ");
 
 export const AgentConversationView = memo(function AgentConversationView(props: {
+  personal?: boolean;
   conversation?: GlobalAiConversation;
   agent?: AgentProfile;
   working: boolean;
@@ -60,14 +61,15 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
 
   return (
     <MessageDeleteHost>
-      <div className={transcriptClass}>
-        {props.conversation.hasOlderMessages ? null : (
+      <div className={`${transcriptClass} ${props.personal ? "justify-start" : "justify-end"}`}>
+        {props.personal || props.conversation.hasOlderMessages ? null : (
           <AgentWelcome agent={props.agent} line="This is the start of the conversation." />
         )}
         <div className="flex flex-col">
           {props.renderAfter?.()}
           {turns.map((turn) => {
             const handlers = {
+              personal: props.personal,
               conversationId: props.conversation?.id,
               agent: props.agent,
               working: props.working,

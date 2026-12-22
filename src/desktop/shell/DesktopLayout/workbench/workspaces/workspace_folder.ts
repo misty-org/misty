@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@/native/invoke";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 
@@ -8,6 +8,7 @@ import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 // projects, the catalog, or a new grant without a person's explicit action.
 const folders = createDeviceSettingMap<Record<string, string>>({
   scope: "shell.workspace-folders.v1",
+  keyOf: accountGlobalKey,
   normalize(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
     return Object.fromEntries(

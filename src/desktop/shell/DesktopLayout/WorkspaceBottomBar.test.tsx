@@ -44,7 +44,7 @@ const { WorkspaceBottomBar } = await import("./WorkspaceBottomBar");
 const { bottomBarDefaults, useBottomBar } = await import("./bottom_bar_store");
 
 const { BottomBarModeContext } = await import("./bottom_bar_open_context");
-function show(mode: "workbench" | "terminal" | "humans" = "humans") {
+function show(mode: "workbench" | "humans" = "humans") {
   return render(
     <TooltipProvider>
       <BottomBarModeContext.Provider value={{ mode, openSurface: vi.fn() }}>
@@ -75,7 +75,7 @@ describe("the window's bottom bar", () => {
   it("keeps the usage roster and attention outside the scrollable controls", () => {
     show("workbench");
     const end = screen.getByRole("toolbar", { name: "Window bar end" });
-    for (const id of ["awake", "blame", "ports", "resources", "machines", "floating", "terminal"]) {
+    for (const id of ["zoom"]) {
       expect(within(end).getByRole("button", { name: "Show " + id })).toBeTruthy();
     }
     expect(screen.getByText("Left plugin").closest('[data-slot="status-usage"]')).toBeTruthy();
@@ -89,19 +89,23 @@ describe("the window's bottom bar", () => {
   it("uses one visibility menu on either side and keeps the other items when hiding one", async () => {
     show("workbench");
     fireEvent.contextMenu(screen.getByText("Show server"));
-    const ports = await screen.findByRole("menuitemcheckbox", { name: "Item ports" });
-    fireEvent.click(ports);
-    expect(screen.queryByText("Show ports")).toBeNull();
-    expect(useBottomBar.getState().end).toContain("resources");
+    const attention = await screen.findByRole("menuitemcheckbox", { name: "Item attention" });
+    fireEvent.click(attention);
+    expect(screen.queryByText("Show attention")).toBeNull();
+    expect(useBottomBar.getState().end).toContain("zoom");
     expect(useBottomBar.getState().start).toContain("server");
     fireEvent.click(screen.getByText("Reset to default"));
-    expect(useBottomBar.getState().end).toContain("ports");
+    expect(useBottomBar.getState().end).toContain("attention");
   });
 
   it("shows the shared bottom bar in Chat while preserving mode-only preferences", () => {
+    useBottomBar.setState({
+      start: ["usage", "server"],
+      end: ["zoom", "blame", "attention"],
+    });
     const view = show("humans");
     const end = screen.getByRole("toolbar", { name: "Window bar end" });
-    for (const id of ["awake", "ports", "resources", "machines", "floating", "terminal"]) {
+    for (const id of ["zoom"]) {
       expect(within(end).getByRole("button", { name: "Show " + id })).toBeTruthy();
     }
     expect(screen.getByText("Left plugin").closest('[data-slot="status-usage"]')).toBeTruthy();
@@ -113,12 +117,6 @@ describe("the window's bottom bar", () => {
     expect(screen.queryByText("Show blame")).toBeNull();
     expect(useBottomBar.getState().end).toContain("blame");
     view.unmount();
-
-    show("terminal");
-    expect(screen.queryByText("Show floating")).toBeNull();
-    expect(screen.queryByText("Show blame")).toBeNull();
-    expect(useBottomBar.getState().end).toContain("floating");
-    expect(useBottomBar.getState().end).toContain("blame");
   });
 
   it("follows a changed layout", () => {

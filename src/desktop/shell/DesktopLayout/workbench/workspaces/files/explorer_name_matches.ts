@@ -84,12 +84,6 @@ export function createFileNameFilterMatcher(tokens: readonly string[]) {
   return { matches, usesUnicode: unicodeTokens.some(Boolean) };
 }
 
-export const NAME_MATCH_PREVIEW_LIMIT = 5;
-
-export function isNameFilterQueryTooLarge(query: string): boolean {
-  return isFileNameFilterQueryTooLarge(query);
-}
-
 function getNameFilterTokens(query: string): string[] {
   return isFileNameFilterQueryTooLarge(query) ? [] : splitFileNameFilterTokens(query);
 }

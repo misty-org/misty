@@ -1,8 +1,20 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-const defaultAppRoute = "/agents";
-const workspaceRoutes = ["/agents", "/spaces"];
+const defaultAppRoute = "/work";
+const workspaceRoutes = [
+  "/agents",
+  "/spaces",
+  "/work",
+  "/tasks",
+  "/automations",
+  "/skills",
+  "/plugins",
+  "/hub",
+  "/chats",
+  "/library",
+  "/mobile",
+];
 
 interface AppRouteMemoryStore {
   lastAppRoute: string;
@@ -41,7 +53,11 @@ export function isRememberableAppRoute(path: string): boolean {
 function normalizeRememberedRoute(path: string): string | null {
   if (typeof path !== "string") return null;
   const pathname = path.split(/[?#]/, 1)[0];
-  if (["/home", "/new", "/browser", "/apps/browser"].includes(pathname)) return defaultAppRoute;
+  if (
+    ["/home", "/new", "/browser", "/apps/browser"].includes(pathname) ||
+    pathname.startsWith("/home/")
+  )
+    return defaultAppRoute;
   if (pathname === "/apps/agents") return path.replace("/apps/agents", "/agents");
   if (!workspaceRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`)))
     return null;

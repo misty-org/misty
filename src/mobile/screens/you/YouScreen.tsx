@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import {
+  appIcons,
   Button,
   Dialog,
   DialogContent,
@@ -33,6 +34,7 @@ import {
   notify,
   useStack,
 } from "@misty/ui";
+import { devicesRoute } from "../computers/ComputersScreen";
 import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
 import {
   AccountAvatar,
@@ -328,6 +330,12 @@ export function YouScreen() {
                 </LoadedAccountGate>,
               )
             }
+          />
+          <NavigationRow
+            label="Devices"
+            leading={appIcons.computers}
+            trailing="View"
+            onSelect={() => stack?.push(devicesRoute)}
           />
           <NavigationRow
             label="Devices & sessions"

@@ -357,6 +357,31 @@ fn claude_model_details_from(
         .collect()
 }
 
+// Bundled fallback defaults aligned with T3 Code's `model-manifest.json`.
+// Used when the installed Claude Code CLI binary format does not match the
+// embedded string scraper.
+const MANIFEST_CLAUDE_DEFAULTS: &[(&str, &str, &str)] = &[
+    ("opus", "Claude Opus 5.5", "claude-opus-5-5"),
+    ("fable", "Claude Fable 5.2", "claude-fable-5-2"),
+    ("sonnet", "Claude Sonnet 5.5", "claude-sonnet-5-5"),
+    ("haiku", "Claude Haiku 5.5", "claude-haiku-5-5"),
+];
+
+fn manifest_claude_display(raw: &str) -> String {
+    let base = raw.strip_suffix("[1m]").unwrap_or(raw);
+    let is_1m = base.len() != raw.len();
+    let label = MANIFEST_CLAUDE_DEFAULTS
+        .iter()
+        .find(|(alias, _, slug)| *alias == base || *slug == base)
+        .map(|(_, label, _)| (*label).to_string())
+        .unwrap_or_else(|| raw.to_string());
+    if is_1m && !label.contains("1M") {
+        format!("{label} (1M)")
+    } else {
+        label
+    }
+}
+
 pub(super) fn claude_models(bin: Option<&std::path::Path>) -> Vec<EngineModel> {
     claude_models_from(read_cli_config(), bin.and_then(embedded_registry).as_ref())
 }
@@ -367,7 +392,8 @@ fn claude_models_from(
 ) -> Vec<EngineModel> {
     let resolved_default = config
         .resolved_default()
-        .or_else(|| registry.and_then(|r| r.best.clone()));
+        .or_else(|| registry.and_then(|r| r.best.clone()))
+        .or_else(|| Some("opus".to_string()));
     CLI_ALIASES
         .iter()
         .map(|(id, name)| {
@@ -375,6 +401,9 @@ fn claude_models_from(
                 .iter()
                 .find(|(f, _, _)| *f == *id)
                 .map(|(_, _, d)| *d);
+            let manifest_entry = MANIFEST_CLAUDE_DEFAULTS
+                .iter()
+                .find(|(alias, _, _)| *alias == *id);
             let custom = config.override_for(id);
             let (name, description) = match (display, custom) {
                 (Some(display), Some(custom)) => (
@@ -386,17 +415,24 @@ fn claude_models_from(
                     resolved_default.as_ref().map(|d| {
                         let line = registry
                             .map(|r| r.display_line(d))
-                            .unwrap_or_else(|| d.clone());
+                            .filter(|l| l != d)
+                            .unwrap_or_else(|| manifest_claude_display(d));
                         format!("Use the default model (currently {line})")
                     }),
                 ),
                 _ => (
-                    Some(name.to_string()),
-                    registry.and_then(|r| {
-                        r.alias_defaults
-                            .get(*id)
-                            .map(|model_id| r.display_line(model_id))
-                    }),
+                    Some(
+                        manifest_entry
+                            .map(|(_, label, _)| (*label).to_string())
+                            .unwrap_or_else(|| name.to_string()),
+                    ),
+                    registry
+                        .and_then(|r| {
+                            r.alias_defaults
+                                .get(*id)
+                                .map(|model_id| r.display_line(model_id))
+                        })
+                        .or_else(|| manifest_entry.map(|(_, _, slug)| (*slug).to_string())),
                 ),
             };
             EngineModel {

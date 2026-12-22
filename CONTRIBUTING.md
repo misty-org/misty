@@ -14,7 +14,6 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 | `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
 | `packages/sdk/` | The private `@misty/sdk` workspace supplies Space APIs, document tools and the MCP router. A root install links it automatically. |
 | `packages/plugin-protocol/` | Plugin host API protocol definitions and manifest validation rules. |
-| `packages/terminal-tui/` | Terminal multiplexer crate and TUI (`misty-tui`). |
 | `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
 | `src-tauri/` | Rust Tauri 2 host, native commands, permissions/ACLs (`src-tauri/permissions/`), and worker binaries. |
 | `src-tauri/crates/web-api/` | Native web API layer for embedded browser webviews. |

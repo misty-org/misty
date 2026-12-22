@@ -4,8 +4,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { DesktopSettingsNotice, DesktopSettingsRow } from "@/features/settings";
-import { Button, ErrorState, Input, PaneLoading, Switch } from "@misty/ui";
+import { Button, ErrorState, Input, PaneLoading, Switch, Text } from "@misty/ui";
 import { proxyAPI, type ProxySettings } from "./api";
+import { notifyProxyChanged, useProxyStatus } from "./use_proxy_status";
 import { errorText } from "@/shared/lib/format";
 
 const DEFAULT_PROXY_URL = "http://127.0.0.1:7890";
@@ -17,7 +18,7 @@ export function NetworkSection() {
   const settings = proxy.data ?? null;
   const setProxy = proxy.set;
   const [enabledDraft, setEnabledDraft] = useState(() => settings?.enabled ?? false);
-  const [urlDraft, setUrlDraft] = useState(() => settings?.url ?? DEFAULT_PROXY_URL);
+  const [urlDraft, setUrlDraft] = useState(() => settings?.url ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -31,13 +32,12 @@ export function NetworkSection() {
     if (!settings || settings === synced.current) return;
     const before = synced.current;
     const edited = before
-      ? drafts.current.enabled !== before.enabled ||
-        drafts.current.url !== (before.url ?? DEFAULT_PROXY_URL)
-      : drafts.current.enabled !== false || drafts.current.url !== DEFAULT_PROXY_URL;
+      ? drafts.current.enabled !== before.enabled || drafts.current.url !== (before.url ?? "")
+      : drafts.current.enabled !== false || drafts.current.url !== "";
     synced.current = settings;
     if (edited) return;
     setEnabledDraft(settings.enabled);
-    setUrlDraft(settings.url ?? DEFAULT_PROXY_URL);
+    setUrlDraft(settings.url ?? "");
   }, [settings]);
   const loadError = proxy.error && !settings && !proxy.loading ? errorText(proxy.error) : null;
 
@@ -47,8 +47,18 @@ export function NetworkSection() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  const persisted: ProxySettings = settings ?? { enabled: false, url: null };
+  const persistedUrl = persisted.url ?? "";
+  const proxyStatus = useProxyStatus(Boolean(persisted.enabled));
+
   const persist = useCallback(
-    async (enabled: boolean, url: string | null, done: string, rollback: ProxySettings) => {
+    async (
+      enabled: boolean,
+      url: string | null,
+      done: string,
+      rollback: ProxySettings,
+      revertOnFail: boolean,
+    ) => {
       setSaving(true);
       setError(null);
       setNotice(null);
@@ -57,10 +67,13 @@ export function NetworkSection() {
         synced.current = saved;
         setProxy(saved);
         setNotice(done);
+        notifyProxyChanged();
         return true;
       } catch (e) {
-        setEnabledDraft(rollback.enabled);
-        setUrlDraft(rollback.url ?? DEFAULT_PROXY_URL);
+        if (revertOnFail) {
+          setEnabledDraft(rollback.enabled);
+          setUrlDraft(rollback.url ?? "");
+        }
         setError(errorText(e));
         return false;
       } finally {
@@ -70,24 +83,22 @@ export function NetworkSection() {
     [setProxy],
   );
 
-  const persisted: ProxySettings = settings ?? { enabled: false, url: null };
-  const persistedUrl = persisted.url ?? DEFAULT_PROXY_URL;
-
   const onToggle = (checked: boolean) => {
     if (saving || !settings) return;
-    const trimmed = urlDraft.trim();
-    if (checked && !trimmed) {
-      setError("Enter a proxy address to turn the proxy on.");
+    setError(null);
+    setNotice(null);
+    if (checked) {
+      setEnabledDraft(true);
       return;
     }
-    setEnabledDraft(checked);
+    setEnabledDraft(false);
+    if (!persisted.enabled) return;
     void persist(
-      checked,
-      trimmed || null,
-      checked
-        ? "The proxy is on for engines started from now."
-        : "The proxy is off; new requests go direct.",
+      false,
+      persisted.url,
+      "The proxy is off; new requests go direct.",
       persisted,
+      true,
     );
   };
 
@@ -98,10 +109,25 @@ export function NetworkSection() {
       setError("Enter a proxy address to turn the proxy on.");
       return;
     }
-    void persist(enabledDraft, trimmed || null, "Proxy saved.", persisted);
+    void persist(
+      enabledDraft,
+      trimmed || null,
+      persisted.enabled ? "Proxy saved." : "The proxy is on for new requests.",
+      persisted,
+      false,
+    );
   };
 
   const dirty = persisted.enabled !== enabledDraft || persistedUrl !== urlDraft;
+  const unreachableNote =
+    persisted.enabled &&
+    !error &&
+    !notice &&
+    proxyStatus?.enabled &&
+    !proxyStatus.reachable &&
+    proxyStatus.error
+      ? proxyStatus.error
+      : null;
 
   return (
     <>
@@ -136,21 +162,32 @@ export function NetworkSection() {
               label="Proxy address"
               description="http, https or socks5. SOCKS reaches the engines only."
             >
-              <div className="flex items-center gap-2">
-                <Input
-                  aria-label="Proxy address"
-                  className="w-64"
-                  value={urlDraft}
-                  placeholder={DEFAULT_PROXY_URL}
-                  disabled={!settings}
-                  onChange={(event) => {
-                    setUrlDraft(event.target.value);
-                    setError(null);
-                  }}
-                />
-                <Button variant="primary" disabled={!settings || saving || !dirty} onClick={onSave}>
-                  Save
-                </Button>
+              <div className="flex flex-col items-end gap-1.5">
+                <div className="flex items-center gap-2">
+                  <Input
+                    aria-label="Proxy address"
+                    className="w-64"
+                    value={urlDraft}
+                    placeholder={DEFAULT_PROXY_URL}
+                    disabled={!settings}
+                    onChange={(event) => {
+                      setUrlDraft(event.target.value);
+                      setError(null);
+                    }}
+                  />
+                  <Button
+                    variant="primary"
+                    disabled={!settings || saving || !dirty}
+                    onClick={onSave}
+                  >
+                    {saving && enabledDraft ? "Checking…" : "Save"}
+                  </Button>
+                </div>
+                {unreachableNote ? (
+                  <Text as="p" bare size="meta" tone="danger" wrap className="max-w-80 text-right">
+                    {unreachableNote}
+                  </Text>
+                ) : null}
               </div>
             </DesktopSettingsRow>
           ) : null}

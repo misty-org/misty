@@ -58,6 +58,30 @@ async fn navigate(
     action: Action,
 ) -> Result<(), String> {
     let owner = caller.label().to_owned();
+    if !app_windows::is_person_window(&owner) || !allowed(&app, &owner, &id, &action) {
+        return Err(UNAVAILABLE.into());
+    }
+    let ok = match action {
+        Action::Back => crate::browser::cef_bridge::go_back(&app, id).await?,
+        Action::Forward => crate::browser::cef_bridge::go_forward(&app, id).await?,
+        Action::Reload => crate::browser::cef_bridge::reload(&app, id, false).await?,
+        Action::HardReload(_) => crate::browser::cef_bridge::reload(&app, id, true).await?,
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(UNAVAILABLE.into())
+    }
+}
+
+#[allow(dead_code)]
+async fn _legacy_navigate_unused(
+    caller: Webview,
+    app: AppHandle,
+    id: String,
+    action: Action,
+) -> Result<(), String> {
+    let owner = caller.label().to_owned();
     let webview = app.get_webview(&webview_label(&id)?).ok_or(UNAVAILABLE)?;
     if !app_windows::is_person_window(&owner)
         || webview.window().label() != owner

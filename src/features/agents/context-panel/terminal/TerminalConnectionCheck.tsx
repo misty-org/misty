@@ -19,9 +19,9 @@ import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_stor
 import { pairedInventory, requireMachine, type Machine } from "./paired_terminal";
 
 type Report = { herdr: boolean; projects: number; sessions: number };
-type Props = { scope: string; machine: Machine; openTerminal?: () => void };
+type Props = { scope: string; machine: Machine };
 
-export function TerminalConnectionCheck({ scope, machine, openTerminal }: Props) {
+export function TerminalConnectionCheck({ scope, machine }: Props) {
   const [report, setReport] = useState<Report | null | "checking">();
   const request = useRef<symbol | null>(null);
   const eligible = useRemoteDevicesStore(
@@ -105,7 +105,7 @@ export function TerminalConnectionCheck({ scope, machine, openTerminal }: Props)
                 />
                 <Text size="meta" tone="muted" wrap>
                   {report.projects
-                    ? "Choose this computer in Personal Terminal to attach to a session or start one."
+                    ? "Open Terminal in the agent Toolkit for a workspace on this computer."
                     : "Open an approved Personal project on that computer before starting a shell."}
                 </Text>
               </>
@@ -126,17 +126,6 @@ export function TerminalConnectionCheck({ scope, machine, openTerminal }: Props)
             <Button variant="quiet" onClick={cancel}>
               {report === "checking" ? "Cancel" : "Done"}
             </Button>
-            {report && report !== "checking" && openTerminal && (
-              <Button
-                variant="primary"
-                onClick={() => {
-                  cancel();
-                  openTerminal();
-                }}
-              >
-                Open Terminal
-              </Button>
-            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

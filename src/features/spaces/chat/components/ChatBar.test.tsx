@@ -29,12 +29,7 @@ import { showPicturePreview } from "@/shared/lib/picture_previews";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 import { useChatBar } from "./ChatBarButtons";
-import {
-  formatChatMessageStamp,
-  messageSenderOutline,
-  useMemberAvatarUrls,
-  useMemberOutlines,
-} from "./ChatDisplay";
+import { messageSenderOutline, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
 import { ConversationLoadState, ConversationUnavailable } from "./ConversationStates";
 import { DeleteMessageDialog } from "./DeleteMessageDialog";
 import { hasAnyAttachment, threadRootOf } from "./message_text";
@@ -148,19 +143,6 @@ describe("deleting a message", () => {
 });
 
 describe("faces and stamps beside messages", () => {
-  it("says today, yesterday or the date", () => {
-    const now = new Date("2026-11-30T15:00:00");
-    expect(formatChatMessageStamp(new Date("2026-11-30T09:00:00").toISOString(), now)).toMatch(
-      /^Today at /,
-    );
-    expect(formatChatMessageStamp(new Date("2026-11-29T09:00:00").toISOString(), now)).toMatch(
-      /^Yesterday at /,
-    );
-    expect(formatChatMessageStamp(new Date("2026-11-01T09:00:00").toISOString(), now)).not.toMatch(
-      /Today|Yesterday/,
-    );
-  });
-
   it("takes a face's outline from the member, or the message when they've left", () => {
     useSpacesStore.setState({
       membersBySpace: {

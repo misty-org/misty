@@ -4,13 +4,6 @@ import { onRealtimeMessage, onRealtimeOpen, sendRealtimeMessage } from "@/featur
 import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
 import { presenceAPI, type AccountStatus, type ChosenStatus, type PresenceStatus } from "./api";
 
-export const statusWords: Record<PresenceStatus, string> = {
-  online: "Online",
-  idle: "Idle",
-  dnd: "Do not disturb",
-  offline: "Offline",
-};
-
 function mirrorDoNotDisturb(status: ChosenStatus) {
   const dnd = status.chosen === "dnd";
   if (useDoNotDisturb.getState().value !== dnd) useDoNotDisturb.getState().set(dnd);
@@ -122,19 +115,6 @@ export const useStatusStore = create<StatusState>((set, get) => ({
 export async function setStatusFromApp(patch: Record<string, unknown>): Promise<ChosenStatus> {
   await useStatusStore.getState().setMine(patch as Partial<ChosenStatus>);
   return useStatusStore.getState().mine;
-}
-
-export function usePresence(userId: string | undefined): PresenceStatus {
-  return useStatusStore((state) =>
-    userId ? (state.byUser[userId]?.status ?? "offline") : "offline",
-  );
-}
-
-export function useCustomStatus(userId: string | undefined): string {
-  return useStatusStore((state) => {
-    const status = userId ? state.byUser[userId] : undefined;
-    return [status?.custom_emoji, status?.custom_text].filter(Boolean).join(" ");
-  });
 }
 
 export function useMyPresence(): PresenceStatus {

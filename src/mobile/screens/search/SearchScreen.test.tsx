@@ -1,11 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Button, StackNavigator, TooltipProvider, useStack } from "@misty/ui";
+import { FormFactorProvider, Button, StackNavigator, TooltipProvider, useStack } from "@misty/ui";
 import type { Space, SpaceConversation, SpaceSearchHit } from "@/features/spaces";
+import type { BotRecord } from "@/features/sessions/bots_store";
 import type { AgentProfile } from "@/shared/schemas";
 
 const mocks = vi.hoisted(() => ({
   spaces: [] as Space[],
+  botsById: {} as Record<string, BotRecord>,
+  hydrateBots: vi.fn<(account: string) => Promise<void>>(),
   conversationsBySpace: {} as Record<string, SpaceConversation[]>,
   agentsBySpace: {} as Record<string, { agents: AgentProfile[] } | { error: string }>,
   loadAgents: vi.fn<(spaceId: string) => Promise<void>>(),
@@ -20,13 +23,18 @@ const mocks = vi.hoisted(() => ({
       ) => Promise<SpaceSearchHit[]>
     >(),
   nav: {
-    tab: "search" as "spaces" | "search" | "computers" | "you",
+    searchOpen: true,
+    dismissSearch: vi.fn(),
+    tab: "search" as "spaces" | "search" | "tasks" | "you",
     activeSpaceId: "space-1",
     setTab: vi.fn(),
     open: vi.fn(),
   },
 }));
 
+vi.mock("../computers/ComputersScreen", () => ({
+  devicesRoute: { key: "computers", render: () => <div>Remote devices</div> },
+}));
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "user-1", username: "alex", email: "alex@example.com" } }),
   AccountSection: () => <div>AccountSectionView</div>,
@@ -45,8 +53,29 @@ vi.mock("@/features/settings", () => ({
 }));
 
 vi.mock("@/features/agents", () => ({
+  shortAgo: () => "1d",
   AgentAvatar: ({ agent }: { agent?: AgentProfile }) => (
     <span data-testid={`agent-avatar-${agent?.id ?? "unknown"}`} />
+  ),
+}));
+
+vi.mock("@/features/sessions/bots_store", () => ({
+  useBotsStore: Object.assign(
+    (
+      selector: (state: {
+        botsById: typeof mocks.botsById;
+        hydrated: boolean;
+        account: string;
+      }) => unknown,
+    ) => selector({ botsById: mocks.botsById, hydrated: true, account: "user-1" }),
+    {
+      getState: () => ({
+        botsById: mocks.botsById,
+        hydrated: true,
+        account: "user-1",
+        hydrate: mocks.hydrateBots,
+      }),
+    },
   ),
 }));
 
@@ -166,18 +195,23 @@ const agentNova = {
 
 function renderSearch() {
   return render(
-    <TooltipProvider shortcutHints={false}>
-      <StackNavigator
-        label="Search"
-        initialRoutes={[{ key: "search", render: () => <SearchScreen /> }]}
-      />
-    </TooltipProvider>,
+    <FormFactorProvider value="touch">
+      <TooltipProvider shortcutHints={false}>
+        <StackNavigator
+          label="Search"
+          initialRoutes={[{ key: "search", render: () => <SearchScreen /> }]}
+        />
+      </TooltipProvider>
+    </FormFactorProvider>,
   );
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView ??= () => undefined;
   vi.useFakeTimers();
   mocks.spaces = [spaceA, spaceB];
+  mocks.botsById = {};
+  mocks.hydrateBots.mockReset().mockResolvedValue(undefined);
   mocks.conversationsBySpace = {
     "space-1": conversationsA,
     "space-2": conversationsB,
@@ -202,14 +236,42 @@ afterEach(() => {
 });
 
 describe("SearchScreen", () => {
-  it("suggests nothing when the query is empty", () => {
+  it("shows destinations without fetching results until a query is entered", () => {
     renderSearch();
-    expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Search" })).toBeTruthy();
+    expect(screen.getByText("Jump to")).toBeTruthy();
     expect(screen.queryByText("Harbor")).toBeNull();
     expect(screen.queryByText("Atlas")).toBeNull();
     expect(screen.queryByText("Profile")).toBeNull();
     expect(screen.queryByText(/Nothing matches/)).toBeNull();
     expect(mocks.searchSpaceText).not.toHaveBeenCalled();
+  });
+
+  it("opens the existing tabs from Jump to", () => {
+    renderSearch();
+    for (const [label, tab] of [
+      ["Work", "work"],
+      ["Tasks", "tasks"],
+      ["Chats", "spaces"],
+      ["You", "you"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(mocks.nav.setTab).toHaveBeenLastCalledWith(tab);
+    }
+  });
+
+  it("excludes unreadable channels and skips desktop-only scopes", async () => {
+    mocks.conversationsBySpace["space-1"] = [{ ...conversationsA[0]!, readable: false }];
+    renderSearch();
+    const input = screen.getByRole("combobox", { name: "Search" });
+    fireEvent.change(input, { target: { value: "#design-crit" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(220);
+    });
+    expect(mocks.conversations).toHaveBeenCalledWith("space-1");
+    expect(screen.queryByRole("option", { name: "design-crit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Files" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Commands" })).toBeNull();
   });
 
   it("finds Spaces, channels, agents, tasks, messages, and settings and opens them on tap", async () => {
@@ -236,23 +298,23 @@ describe("SearchScreen", () => {
     });
 
     renderSearch();
-    const input = screen.getByRole("searchbox", { name: "Search" });
+    const input = screen.getByRole("combobox", { name: "Search" });
 
     fireEvent.change(input, { target: { value: "Harbor" } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Harbor" }));
+    fireEvent.click(screen.getByRole("option", { name: "Harbor" }));
     expect(mocks.nav.open).toHaveBeenCalledWith({ kind: "space", spaceId: "space-1" }, false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Harbor launch checklist" }));
+    fireEvent.click(screen.getByRole("option", { name: "Harbor launch checklist" }));
     expect(mocks.nav.open).toHaveBeenCalledWith(
-      { kind: "section", spaceId: "space-1", section: "tasks" },
+      { kind: "section", spaceId: "space-1", section: "tasks", taskSearch: "?task=task-1" },
       false,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "design-crit" }));
+    fireEvent.click(screen.getByRole("option", { name: "design-crit" }));
     expect(mocks.nav.open).toHaveBeenCalledWith(
       {
         kind: "channel",
@@ -267,19 +329,19 @@ describe("SearchScreen", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Atlas" }));
+    fireEvent.click(screen.getByRole("option", { name: "Atlas" }));
     expect(mocks.nav.open).toHaveBeenCalledWith(
       { kind: "channel", spaceId: "space-1", conversationId: "conv-agent-atlas" },
       false,
     );
 
     fireEvent.change(input, { target: { value: "theme" } });
-    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    fireEvent.click(screen.getByRole("option", { name: "Theme" }));
     expect(mocks.nav.setTab).toHaveBeenCalledWith("you");
 
     fireEvent.change(input, { target: { value: "computers" } });
-    fireEvent.click(screen.getByRole("button", { name: "Devices" }));
-    expect(mocks.nav.setTab).toHaveBeenCalledWith("computers");
+    fireEvent.click(screen.getByRole("option", { name: "Devices" }));
+    expect(screen.getByText("Remote devices")).toBeTruthy();
   });
 
   it("narrows results with @, /, #, and ! prefixes", async () => {
@@ -295,21 +357,21 @@ describe("SearchScreen", () => {
     ]);
 
     renderSearch();
-    const input = screen.getByRole("searchbox", { name: "Search" });
+    const input = screen.getByRole("combobox", { name: "Search" });
 
     fireEvent.change(input, { target: { value: "@" } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(screen.getByRole("button", { name: "Atlas" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Nova" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Harbor" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Profile" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Atlas" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Nova" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Harbor" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Profile" })).toBeNull();
 
     fireEvent.change(input, { target: { value: "/security" } });
-    expect(screen.getByRole("button", { name: "Security" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Atlas" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Security" }));
+    expect(screen.getByRole("option", { name: "Security" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Atlas" })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "Security" }));
     expect(screen.getByText("TwoFactorSectionView")).toBeTruthy();
     expect(screen.getByText("PasswordSectionView")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -318,10 +380,10 @@ describe("SearchScreen", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(screen.getByRole("button", { name: "design-crit" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Atlas" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "soundcheck" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Nova" })).toBeNull();
+    expect(screen.getByRole("option", { name: "design-crit" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Atlas" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "soundcheck" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Nova" })).toBeNull();
 
     fireEvent.change(input, { target: { value: "!release" } });
     await act(async () => {
@@ -333,8 +395,8 @@ describe("SearchScreen", () => {
       expect.any(AbortSignal),
       { tasks: false, limit: 8 },
     );
-    expect(screen.getByRole("button", { name: "design-crit" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "soundcheck" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "design-crit" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "soundcheck" })).toBeTruthy();
   });
 
   it("shows loading while remote search is in flight and no-results when nothing matches", async () => {
@@ -347,7 +409,7 @@ describe("SearchScreen", () => {
     );
 
     renderSearch();
-    const input = screen.getByRole("searchbox", { name: "Search" });
+    const input = screen.getByRole("combobox", { name: "Search" });
 
     fireEvent.change(input, { target: { value: "zzzz-missing" } });
     expect(screen.getByRole("status", { name: "Searching" })).toBeTruthy();
@@ -375,7 +437,7 @@ describe("SearchScreen", () => {
     mocks.searchSpaceText.mockRejectedValueOnce(new Error("Network offline"));
 
     renderSearch();
-    const input = screen.getByRole("searchbox", { name: "Search" });
+    const input = screen.getByRole("combobox", { name: "Search" });
 
     fireEvent.change(input, { target: { value: "!budget" } });
     await act(async () => {
@@ -407,6 +469,37 @@ describe("SearchScreen", () => {
     });
 
     expect(screen.queryByText("Search couldn’t finish")).toBeNull();
-    expect(screen.getByRole("button", { name: "design-crit" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "design-crit" })).toBeTruthy();
+  });
+
+  it("includes owner Bots in search hits and opens the remote Bot thread without local CLI", async () => {
+    mocks.botsById = {
+      "bot-deploy": {
+        botId: "bot-deploy",
+        account: "user-1",
+        name: "Deploy Bot",
+        avatar: null,
+        deviceId: "host-1",
+        deviceName: "Studio Mac",
+        locationOverride: null,
+        provider: "codex",
+        model: "",
+        instructions: "",
+        sessionId: "sess-deploy",
+        archived: false,
+        createdAt: 1000,
+        updatedAt: 2000,
+      },
+    };
+
+    renderSearch();
+    const input = screen.getByRole("combobox", { name: "Search" });
+    fireEvent.change(input, { target: { value: "Deploy" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    fireEvent.click(screen.getByRole("option", { name: "Deploy Bot" }));
+    expect(mocks.nav.open).toHaveBeenCalledWith({ kind: "bot", botId: "bot-deploy" }, false);
   });
 });

@@ -28,8 +28,6 @@ export const FORGE_OAUTH_PROVIDERS = [
   "jira",
 ] as const;
 
-export const BOT_OAUTH_PROVIDERS = ["slack", "discord", "lark", "google"] as const;
-
 export const BYO_CONNECTOR_PROVIDERS = ["telegram", "whatsapp", "teams"] as const;
 export type ByoConnectorProviderId = (typeof BYO_CONNECTOR_PROVIDERS)[number] | "twilio";
 
@@ -97,17 +95,6 @@ export const GOOGLE_WORKSPACE_SCOPE_GROUPS = {
 } as const;
 
 export type GoogleWorkspaceScopeGroupId = keyof typeof GOOGLE_WORKSPACE_SCOPE_GROUPS;
-
-export const GOOGLE_WORKSPACE_CONNECTOR_SPEC = {
-  id: "google_workspace",
-  provider: "google" as const,
-  allowedHosts: [
-    "gmail.googleapis.com",
-    "www.googleapis.com",
-    "calendar.googleapis.com",
-    "docs.googleapis.com",
-  ] as const,
-};
 
 export function buildGoogleWorkspaceScope(
   selected: readonly GoogleWorkspaceScopeGroupId[],

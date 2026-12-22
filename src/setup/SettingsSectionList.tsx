@@ -33,6 +33,7 @@ import {
 } from "@/features/app-windows";
 import { ArchivedThreadsSection, SourceControlSection, useSpacesStore } from "@/features/spaces";
 import { DeviceHubSection } from "@/features/devices/hub";
+import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
 import { ComputerUseSection } from "@/features/computer-use";
 import { McpServersSection } from "@/features/engine-config/mcp";
 import { NetworkSection } from "@/features/engine-config/network";
@@ -108,7 +109,6 @@ export const settingsSections = {
   "account-removal": AccountRemovalSection,
   sessions: () => (
     <>
-      <AgentConnectionRows />
       <ComputersSection />
       <SessionsSection />
     </>
@@ -156,6 +156,7 @@ export const settingsSections = {
   shortcuts: ShortcutsSection,
   models: EngineSection,
   "device-hub": DeviceHubSection,
+  "mobile-pairing": MobilePairingSection,
   "agents-computer-use": ComputerUseSection,
   "agents-behavior": AgentBehaviorSection,
   "agents-permissions": AgentPermissionsSection,

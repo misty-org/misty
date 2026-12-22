@@ -5,9 +5,9 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::{watch, Mutex};
 
@@ -16,6 +16,7 @@ use crate::messages::HostError;
 
 const INITIAL_RETRY_DELAY: Duration = Duration::from_millis(500);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(120);
+const STABLE_CONNECTION: Duration = Duration::from_secs(5);
 
 pub fn retry_delay(attempt: u32) -> Duration {
     INITIAL_RETRY_DELAY
@@ -37,6 +38,7 @@ pub struct Endpoint {
     current: Mutex<Option<Arc<HostClient>>>,
     connected: watch::Sender<Option<Arc<HostClient>>>,
     closed: AtomicBool,
+    rapid_disconnects: AtomicU32,
 }
 
 impl Endpoint {
@@ -47,6 +49,7 @@ impl Endpoint {
             current: Mutex::new(None),
             connected: watch::Sender::new(None),
             closed: AtomicBool::new(false),
+            rapid_disconnects: AtomicU32::new(0),
         })
     }
 
@@ -77,20 +80,41 @@ impl Endpoint {
             return Ok(client.clone());
         }
         let client = Arc::new((self.connect)().await?);
+        let connected_at = Instant::now();
         *current = Some(client.clone());
         drop(current);
         self.connected.send_replace(Some(client.clone()));
         (self.on_connect)(client.clone());
-        self.keep(client.clone());
+        self.keep(client.clone(), connected_at);
         Ok(client)
     }
 
-    fn keep(self: &Arc<Self>, client: Arc<HostClient>) {
+    fn keep(self: &Arc<Self>, client: Arc<HostClient>, connected_at: Instant) {
         let endpoint = Arc::downgrade(self);
         tokio::spawn(async move {
             client.closed().await;
             drop(client);
-            let mut attempt = 0_u32;
+            let mut attempt = {
+                let Some(endpoint) = endpoint.upgrade() else {
+                    return;
+                };
+                if endpoint.is_closed() {
+                    return;
+                }
+                endpoint.connected.send_replace(None);
+                if connected_at.elapsed() >= STABLE_CONNECTION {
+                    endpoint.rapid_disconnects.store(0, Ordering::SeqCst);
+                    0_u32
+                } else {
+                    endpoint
+                        .rapid_disconnects
+                        .fetch_add(1, Ordering::SeqCst)
+                        .saturating_add(1)
+                }
+            };
+            if attempt > 0 {
+                tokio::time::sleep(retry_delay(attempt)).await;
+            }
             loop {
                 let Some(endpoint) = endpoint.upgrade() else {
                     return;

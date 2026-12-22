@@ -15,7 +15,7 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { FolderOpen, Laptop, LogOut, PanelsTopLeft, SquareTerminal, X } from "lucide-react";
+import { FolderOpen, Laptop, LogOut, SquareTerminal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { computerDevicesOf, useRemoteDevicesStore } from "@/features/account";
 import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
@@ -23,8 +23,6 @@ import { claimShortcuts } from "@/features/shortcuts";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { errorText } from "@/shared/lib/format";
 import { folderName } from "@/features/agents/engines/engines_api";
-import { useHerdrLaunchStage } from "./HerdrLaunchFrame";
-import { initialHerdrGrid } from "./herdr_launch_grid";
 import { TerminalView } from "./TerminalView";
 import {
   closePairedShell,
@@ -57,7 +55,6 @@ function ComputerPicker({
   const [retry, setRetry] = useState(0);
   const [opening, setOpening] = useState(false);
   const mounted = useRef(false);
-  const stage = useHerdrLaunchStage();
   const authorized = useRef(inventory);
   const devices = useRemoteDevicesStore((state) => state.devices);
   const computers = computerDevicesOf(devices).filter(
@@ -114,14 +111,11 @@ function ComputerPicker({
     onSelect(shell);
     onPick(false);
   };
-  const start = async (folder: string, herdr = false) => {
+  const start = async (folder: string) => {
     if (opening || lostAccess || !machine || !inventory?.folders.includes(folder)) return;
-    if (herdr && !inventory.herdr) return;
     setOpening(true);
     try {
-      const grid = herdr ? await initialHerdrGrid(stage.current) : undefined;
-      if (!mounted.current || authorized.current !== inventory) return;
-      const shell = await openPairedShell(scope, machine, folder, herdr, grid);
+      const shell = await openPairedShell(scope, machine, folder, false);
       if (mounted.current && authorized.current === inventory) pick(shell);
     } catch (reason) {
       if (mounted.current) notify({ tone: "error", message: errorText(reason) });
@@ -149,21 +143,14 @@ function ComputerPicker({
               <Text size="meta" tone="muted">
                 Commands run on {machine.name}. Misty relays input and output between your devices.
               </Text>
-              {!inventory.herdr && inventory.folders.length > 0 && (
-                <Text size="meta" tone="muted">
-                  Shells are available. Update Misty on {machine.name} to start Herdr.
-                </Text>
-              )}
-              {inventory.shells.map((shell) => (
+              {inventory.shells
+                .filter((shell) => !isPairedHerdr(shell.id))
+                .map((shell) => (
                 <ListRow
                   key={shell.id}
                   asChild
-                  leading={isPairedHerdr(shell.id) ? PanelsTopLeft : SquareTerminal}
-                  label={
-                    (isPairedHerdr(shell.id) ? "Herdr" : "Shell") +
-                    " in " +
-                    folderName(shell.folder)
-                  }
+                  leading={SquareTerminal}
+                  label={"Shell in " + folderName(shell.folder)}
                   description={shell.folder}
                   trailing={
                     <Button disabled={opening} onClick={() => pick(shell)}>
@@ -186,14 +173,6 @@ function ComputerPicker({
                       project={folder}
                       busy={opening}
                       onShell={() => void start(folder)}
-                      onHerdr={
-                        inventory.herdr &&
-                        !inventory.shells.some(
-                          (shell) => shell.folder === folder && isPairedHerdr(shell.id),
-                        )
-                          ? () => void start(folder, true)
-                          : undefined
-                      }
                     />
                   }
                 >

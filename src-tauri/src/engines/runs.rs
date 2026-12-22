@@ -142,6 +142,12 @@ pub fn stop_parked() {
     super::codex_core::close_all();
 }
 
+pub fn stop_idle() {
+    super::claude_core::close_idle();
+    super::acp_core::close_idle();
+    super::codex_core::close_idle();
+}
+
 pub(crate) fn install(app: &AppHandle) -> Result<support::EngineState, String> {
     let _ = APP.set(app.clone());
     let runtime = app.state::<MistyRuntime>();
@@ -288,6 +294,28 @@ async fn launch(
     #[cfg(desktop)]
     let workspace = super::thread_workspace::select(app, &body, _caller).await?;
     #[cfg(desktop)]
+    let requested_workspace_folder = if !isolated
+        && comparison.is_none()
+        && checkout.is_none()
+        && workspace.is_none()
+    {
+        if let Some(requested) = body["workspace_folder"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let label = _caller.ok_or("That workspace is no longer linked to this window.")?;
+            let webview = app
+                .get_webview(label)
+                .ok_or("That workspace is no longer linked to this window.")?;
+            Some(crate::project::workspace_folder(&webview, &facts.account, requested).await?)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    #[cfg(desktop)]
     let selected_native_session = workspace.as_ref().and_then(|w| w.native_session.clone());
     #[cfg(desktop)]
     if selected_native_session.is_some() && fresh {
@@ -320,6 +348,8 @@ async fn launch(
                     .map_err(|_| worker_checkout::REJECTED.to_owned())?,
                 #[cfg(desktop)]
                 None if selected.is_some() => selected.unwrap(),
+                #[cfg(desktop)]
+                None if requested_workspace_folder.is_some() => requested_workspace_folder.unwrap(),
                 None => super::chat_folder::for_run(&db, &account, &conversation, &agent, &run)?,
             };
             let folder_text = folder.to_string_lossy().into_owned();
@@ -465,6 +495,9 @@ async fn launch(
         let mut key = key;
         if let Some(selected) = workspace.as_ref() {
             key.push(format!("workspace:{}", selected.revision()));
+        }
+        if let Some(proxy_fp) = crate::config::proxy::fingerprint() {
+            key.push(proxy_fp);
         }
         key
     };

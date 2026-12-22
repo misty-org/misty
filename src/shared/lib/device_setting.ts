@@ -78,7 +78,6 @@ export function createDeviceSetting<T>(options: {
   scope: string;
   defaults: T;
   normalize?: (stored: unknown) => T;
-  legacyKey?: string;
   seed?: () => unknown;
 }): UseBoundStore<StoreApi<DeviceSetting<T>>> {
   const { scope, defaults } = options;
@@ -91,22 +90,21 @@ export function createDeviceSetting<T>(options: {
     }
   };
   const cacheKey = `misty.device:${scope}`;
-  const legacy = () =>
-    (options.legacyKey ? parse(readWebStorage(options.legacyKey)) : undefined) ?? options.seed?.();
+  const seedValue = () => options.seed?.();
   const cached = parse(readWebStorage(cacheKey));
   let changes = 0;
   let saving = 0;
   let reloadAfterSave = false;
 
   const store = create<DeviceSetting<T>>((set, get) => ({
-    value: normalize(cached !== undefined ? cached : legacy()),
+    value: normalize(cached !== undefined ? cached : seedValue()),
     loaded: false,
     async load() {
       const changesBefore = changes;
       try {
         const stored = await invoke<Stored>("settings_session_state", { scope });
         let value = unwrap(stored.state);
-        const moved = stored.state === null ? legacy() : undefined;
+        const moved = stored.state === null ? seedValue() : undefined;
         if (moved !== undefined) {
           value = normalize(moved);
           await invoke("settings_session_commit", {
@@ -114,7 +112,6 @@ export function createDeviceSetting<T>(options: {
             revision: stored.revision,
             document: wrap(value),
           });
-          if (options.legacyKey) writeWebStorage(options.legacyKey, null);
         }
         if (changes !== changesBefore || saving > 0) {
           if (saving > 0) reloadAfterSave = true;

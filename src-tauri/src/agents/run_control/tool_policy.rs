@@ -240,6 +240,10 @@ pub(crate) const COMPUTER_READS: &[&str] = &[
     "computer.wait",
     "computer.annotate",
     "computer.clear_annotations",
+    "computer.show_diagram",
+    "computer.show_image",
+    "computer.show_3d",
+    "computer.dismiss_card",
     "computer.say",
 ];
 

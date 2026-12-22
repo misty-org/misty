@@ -1,11 +1,11 @@
-use crate::browser::input::native_input;
+use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::{
-    browser_target_observation, resolve_agent_webview, BrowserAgentExecuteRequest,
+    browser_target_observation, resolve_agent_page, BrowserAgentExecuteRequest,
     BrowserSessionState,
 };
 use serde_json::{json, Value};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager};
 
 mod batch;
 mod consent;
@@ -14,7 +14,6 @@ use consent::decline_consent;
 mod execute;
 mod judge;
 pub(crate) use judge::{judge_point, page_controls, scope_site};
-#[cfg(any(target_os = "macos", windows))]
 mod frames;
 pub(in crate::browser) use execute::execute;
 mod navigation;
@@ -23,15 +22,11 @@ mod host;
 mod site_blocks;
 use host::TabHost;
 pub(crate) use host::CURSOR_GLIDE_MS;
-#[cfg(windows)]
-pub mod windows;
 pub(in crate::browser) use batch::upload;
 pub(in crate::browser) use site_blocks::blocked as site_blocked;
 pub(crate) use site_blocks::SiteBlocks;
 
 const RUNTIME: &str = misty_page_runtime::RUNTIME;
-#[cfg(any(target_os = "macos", windows))]
-const WORLD: &str = "misty-agent-page";
 const SNAPSHOT_CHARS: u64 = 24_000;
 
 pub(in crate::browser) fn handles(operation: &str) -> bool {
@@ -49,6 +44,7 @@ pub(in crate::browser) fn handles(operation: &str) -> bool {
             | "browser.emulate"
             | "browser.pdf"
             | "browser.page_tools"
+            | "browser.signins"
             | "browser.steps"
             | "browser.fill_form"
             | "browser.skill"
@@ -63,28 +59,20 @@ pub(in crate::browser) fn acts(operation: &str) -> bool {
 }
 
 async fn call(
-    webview: &Webview,
+    page: &AgentPage,
     operation: &str,
     args: Value,
     semantic: bool,
 ) -> Result<Value, String> {
-    call_at(webview, None, operation, args, semantic).await
+    call_at(page, None, operation, args, semantic).await
 }
 
-fn frame_of(view: &Webview, reference: Option<&str>) -> Option<(u64, String)> {
-    #[cfg(any(target_os = "macos", windows))]
-    {
-        reference.and_then(|reference| frames::frame_of(view.label(), reference))
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        let _ = (view, reference);
-        None
-    }
+fn frame_of(view: &AgentPage, reference: Option<&str>) -> Option<(u64, String)> {
+    reference.and_then(|reference| frames::frame_of(view.id(), reference))
 }
 
 async fn call_at(
-    webview: &Webview,
+    page: &AgentPage,
     frame: Option<u64>,
     operation: &str,
     args: Value,
@@ -102,65 +90,22 @@ async fn call_at(
         "const args = {}; {semantic}",
         serde_json::to_string(&args).map_err(|error| error.to_string())?
     );
-    #[cfg(any(target_os = "macos", windows))]
-    {
-        let evaluate = |body: String| async move {
-            match frame {
-                Some(frame) => {
-                    crate::browser::pages::content_world::evaluate_in_frame(
-                        webview.clone(),
-                        WORLD,
-                        body,
-                        frame,
-                    )
-                    .await
-                }
-                None => {
-                    crate::browser::pages::content_world::evaluate_in_content_world(
-                        webview.clone(),
-                        WORLD,
-                        body,
-                    )
-                    .await
-                }
-            }
-        };
-        let mut raw = evaluate(misty_page_runtime::light_body(operation, &invocation)).await?;
-        if misty_page_runtime::missing(&raw) {
-            raw = evaluate(misty_page_runtime::full_body(operation, &invocation)).await?;
-        }
-        serde_json::from_str(&raw)
-            .map_err(|error| format!("The page returned invalid data: {error}"))
+    let light = misty_page_runtime::light_body(operation, &invocation);
+    let mut raw = page.beside(frame, light).await?;
+    if misty_page_runtime::missing(&raw) {
+        raw = page
+            .beside(frame, misty_page_runtime::full_body(operation, &invocation))
+            .await?;
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        let _ = frame;
-        if operation == "settle" {
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            return Ok(json!({"ok": true}));
-        }
-        let operation = serde_json::to_string(operation).map_err(|error| error.to_string())?;
-        crate::browser::eval_json(
-            webview.clone(),
-            format!(
-                "(() => {{ {RUNTIME}\n{invocation}\nconst page = globalThis.__mistyAgentPageV1;\nreturn page.call({operation}, args); }})()"
-            ),
-        )
-        .await
-    }
+    serde_json::from_str(&raw).map_err(|error| format!("The page returned invalid data: {error}"))
 }
 
-async fn with_frame_trees(view: &Webview, snapshot: &mut Value) {
-    #[cfg(any(target_os = "macos", windows))]
-    {
-        let reads = frames::trees(view).await;
-        if let (false, Some(tree)) = (reads.is_empty(), snapshot["tree"].as_str()) {
-            snapshot["tree"] = json!(frames::splice_trees(tree, &reads));
-            snapshot["skills"] = frames::merge_skills(&snapshot["skills"], &reads);
-        }
+async fn with_frame_trees(view: &AgentPage, snapshot: &mut Value) {
+    let reads = frames::trees(view).await;
+    if let (false, Some(tree)) = (reads.is_empty(), snapshot["tree"].as_str()) {
+        snapshot["tree"] = json!(frames::splice_trees(tree, &reads));
+        snapshot["skills"] = frames::merge_skills(&snapshot["skills"], &reads);
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let _ = (view, snapshot);
 }
 
 fn page_error(result: &Value, fallback: &str) -> String {
@@ -173,9 +118,4 @@ fn page_error(result: &Value, fallback: &str) -> String {
 
 fn rejected(code: &str, message: impl Into<String>) -> Value {
     json!({"status": "failure", "attempted": false, "tool_error": {"code": code, "message": message.into()}})
-}
-
-fn webview(app: &AppHandle, id: &str) -> Result<Webview, String> {
-    app.get_webview(&crate::browser::webview_label(id)?)
-        .ok_or_else(|| "Browser tab is not running.".to_owned())
 }

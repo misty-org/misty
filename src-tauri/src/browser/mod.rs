@@ -41,6 +41,11 @@ use menus::popups::open_popup_in_place;
 #[cfg(windows)]
 use pages::stacked_pages::{is_stacked, stack_windows_webview, unstack, wake};
 
+pub(crate) mod extension_pages;
+pub(crate) mod signins;
+#[cfg(desktop)]
+pub(crate) mod site_data_commands;
+pub(crate) use agent_pages::page::AgentPage;
 pub(crate) use agent_pages::page_agent::{page_controls, scope_site, SiteBlocks};
 use input::interact::interact_browser;
 
@@ -133,10 +138,12 @@ fn watch_page_focus(webview: &Webview, id: &str) {
 }
 
 pub(crate) fn browser_owner_label(app: &AppHandle, id: &str) -> String {
-    webview_label(id)
-        .ok()
-        .and_then(|label| app.get_webview(&label))
-        .map(|view| view.window().label().to_owned())
+    app.try_state::<BrowserSessionState>()
+        .and_then(|state| {
+            let sessions = state.sessions.lock().ok()?;
+            sessions.get(id).map(|page| page.window.clone())
+        })
+        .filter(|window| !window.is_empty())
         .or_else(|| crate::browser::app_windows::primary_label(app))
         .unwrap_or_default()
 }
@@ -159,13 +166,14 @@ fn browser_page_origin(url: &Url) -> String {
 fn external_url(raw: &str) -> Result<Url, String> {
     let url = Url::parse(raw).map_err(|_| "Enter a valid web address or search.".to_owned())?;
     if url.as_str() == "about:blank"
+        || matches!(url.scheme(), "chrome" | "chrome-extension")
         || (matches!(url.scheme(), "http" | "https")
             && url.username().is_empty()
             && url.password().is_none())
     {
         return Ok(url);
     }
-    Err("Misty Browser supports only http and https pages.".to_owned())
+    Err("Misty Browser supports http, https, chrome, and chrome-extension pages.".to_owned())
 }
 
 use pages::bounds::{logical_bounds, set_webview_bounds_if_changed};
@@ -182,6 +190,14 @@ fn apply_browser_pointer_tracking(webview: &Webview, enabled: bool) -> Result<()
 pub mod agent_pages;
 #[cfg(desktop)]
 pub mod app_windows;
+#[cfg(desktop)]
+pub mod cef_bridge;
+#[cfg(desktop)]
+pub mod cef_commands;
+#[cfg(desktop)]
+pub mod web_history;
+#[cfg(desktop)]
+pub mod search_suggest;
 pub mod file_inputs;
 pub mod history_downloads;
 pub mod input;

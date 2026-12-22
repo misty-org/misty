@@ -54,6 +54,10 @@ const newId = () => `terminal-${crypto.randomUUID()}`;
 const STORAGE_KEY = "misty.chatTerminalTabs";
 const MODE_PREFIX = "mode-terminal:";
 export const modeTerminalKey = (scope: string) => MODE_PREFIX + scope;
+/** The folder a shell was opened with, which attaching to it has to name again. */
+export const modeTerminalFolder = (scope: string, id: string) =>
+  useTerminalStore.getState().tabsByChat[modeTerminalKey(scope)]?.find((tab) => tab.id === id)
+    ?.folder;
 
 // Shell mode only attaches within this window. Its paths and ids must never be
 // restored from another renderer's shared chat storage.

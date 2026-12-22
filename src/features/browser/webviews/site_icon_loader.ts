@@ -160,15 +160,19 @@ function pageSource(url: string): string {
 export function knownPageIcon(url: string, reported?: string): SiteIconImage | null | undefined {
   if (reported) {
     const found = knownSiteIcon(reported);
-    if (found !== null) return found;
+    if (found) return found;
   }
   return knownSiteIcon(pageSource(url));
 }
 
 export async function loadPageIcon(url: string, reported?: string): Promise<SiteIconImage | null> {
+  const origin = pageSource(url);
   if (reported) {
     const found = await loadSiteIcon(reported);
-    if (found) return found;
+    if (found) {
+      if (!loadsDirectly(origin) && !known.get(origin)?.image) remember(origin, found);
+      return found;
+    }
   }
-  return loadSiteIcon(pageSource(url));
+  return loadSiteIcon(origin);
 }

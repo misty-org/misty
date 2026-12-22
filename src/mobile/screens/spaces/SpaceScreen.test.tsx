@@ -279,7 +279,7 @@ describe("SpaceScreen", () => {
     );
   });
 
-  it("opens main as an agent channel only in a shared Space", () => {
+  it("never renders legacy agent channels as sidebar rows in shared or personal Spaces", () => {
     mocks.spaces = [{ id: "sp-1", name: "Acme", role: "owner" } as Space];
     mocks.categories = [{ id: "cat-1", name: "Channels", default: true }];
     mocks.conversations = [
@@ -295,11 +295,7 @@ describe("SpaceScreen", () => {
     ];
     renderSpace("sp-1");
     expect(screen.queryByText("AI chat")).toBeNull();
-    fireEvent.click(screen.getByText("main"));
-    expect(nav.openMobilePlace).toHaveBeenCalledWith(
-      { kind: "channel", spaceId: "sp-1", conversationId: "ch-main" },
-      true,
-    );
+    expect(screen.queryByText("main")).toBeNull();
     cleanup();
     mocks.spaces = [{ ...mocks.spaces[0]!, is_personal: true }];
     renderSpace("sp-1");

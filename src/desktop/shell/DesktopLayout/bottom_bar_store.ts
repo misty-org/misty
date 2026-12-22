@@ -7,23 +7,17 @@ export const bottomBarItemIds = [
   "awake",
   "blame",
   "resources",
-  "ports",
   "machines",
-  "floating",
   "attention",
   "server",
   "connection",
   "space",
   "presence",
-  "newTab",
   "search",
-  "mistyPanel",
   "sidebar",
   "theme",
   "zoom",
   "shortcuts",
-  "terminal",
-  "activity",
 ] as const;
 export type BottomBarItemId = (typeof bottomBarItemIds)[number];
 
@@ -36,19 +30,7 @@ export interface BottomBarLayout {
 const scope = "bottom-bar";
 export const bottomBarDefaults: BottomBarLayout = {
   start: ["usage", "server"],
-  end: [
-    "zoom",
-    "awake",
-    "blame",
-    "resources",
-    "ports",
-    "machines",
-    "floating",
-    "shortcuts",
-    "terminal",
-    "activity",
-    "attention",
-  ],
+  end: ["zoom", "attention"],
   known: [...bottomBarItemIds],
 };
 

@@ -666,3 +666,46 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
         assert_eq!(result.is_ok(), session == paths.session);
     }
 }
+
+#[test]
+fn remote_turn_ack_and_run_info_round_trip_structured_fields() {
+    let ack = Reply::RemoteTurnAck {
+        session: "sess-1".into(),
+        run_id: "run-1".into(),
+        accepted: true,
+        message: None,
+        request_id: Some("req-1".into()),
+        outcome: Some("started".into()),
+    };
+    let encoded = encode_frame(&HostFrame::Reply {
+        req: 1,
+        result: Ok(ack.clone()),
+    })
+    .unwrap();
+    let decoded: HostFrame =
+        read_message(&mut encoded.as_slice(), MAX_FRAME).unwrap();
+    assert_eq!(
+        decoded,
+        HostFrame::Reply {
+            req: 1,
+            result: Ok(ack),
+        }
+    );
+
+    let legacy_run_json = serde_json::json!({
+        "run_id": "run-old",
+        "state": "Interrupted",
+        "engine": "claude",
+        "agent": null,
+        "session_id": "s1",
+        "thread": null,
+        "request": null,
+        "processes": [],
+        "exit": null,
+        "resumed": false,
+        "started_at_ms": 42
+    });
+    let info: RunInfo = serde_json::from_value(legacy_run_json).unwrap();
+    assert_eq!(info.request_id, None);
+    assert!(!info.needs_review);
+}

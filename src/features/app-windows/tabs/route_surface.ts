@@ -4,7 +4,8 @@ import type { OpenWorkspaceSurfaceRequest, WorkspaceSurfaceId } from "./workspac
 export function isRetiredWebRoute(pathname: string): boolean {
   const path = pathname.split(/[?#]/)[0];
   return (
-    ["/", "/new", "/browser", "/discover"].includes(path) ||
+    ["/", "/new", "/home", "/discover"].includes(path) ||
+    path.startsWith("/home/") ||
     path.startsWith("/browser/") ||
     (path.startsWith("/apps") && path !== "/apps/agents")
   );
@@ -31,11 +32,13 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
       "single",
     );
   const local = desktopPageFromRoute(path);
-  if (local && path.startsWith("/home/")) {
-    return request("home", `app:${local}`, spaceToolTitles[local], pathname, local, "single");
+  if (local && !path.startsWith("/spaces/")) {
+    return request("work", `app:${local}`, spaceToolTitles[local], pathname, local, "single");
   }
-  if (path === "/home" || path.startsWith("/home/"))
-    return request("home", "tool:home", "Home", pathname, "home", "single");
+  if (path === "/chats" || path.startsWith("/chats/"))
+    return request("chats", "tool:chats", "Chats", pathname, "chats", "single");
+  if (path === "/library" || path.startsWith("/library/"))
+    return request("chats", "app:library", "Library", pathname, "library", "single");
   if (path === "/scheduled")
     return request("agents", "tool:agents", "Agents", "/agents", "agents", "single");
   if (path === "/spaces" || path.startsWith("/spaces/")) {
@@ -116,31 +119,49 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
 }
 
 export type DesktopPage =
-  | "terminal"
-  | "activity"
   | "workbench"
   | "plugins"
   | "skills"
   | "automations"
   | "agent-tasks"
   | "agent-threads"
+  | "hub"
+  | "browser"
   | "mobile";
+const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
+  "/work": "workbench",
+  "/workbench": "workbench",
+  // Retired pages. A saved tab or an old link lands on Work.
+  "/terminal": "workbench",
+  "/browser": "browser",
+  "/tasks": "agent-tasks",
+  "/agent-tasks": "agent-tasks",
+  "/hub": "hub",
+  "/activity": "workbench",
+  "/automations": "automations",
+  "/plugins": "plugins",
+  "/skills": "skills",
+  "/mobile": "mobile",
+};
+
 export function desktopPageFromRoute(route: string): DesktopPage | null {
-  if (/^\/spaces\/[^/]+\/agent-threads$/.test(route.split(/[?#]/)[0]!)) return "agent-threads";
+  const path = route.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";
+  if (TOP_LEVEL_DESKTOP_PAGES[path]) return TOP_LEVEL_DESKTOP_PAGES[path];
+  if (/^\/spaces\/[^/]+\/agent-threads$/.test(path)) return "agent-threads";
   const match =
-    /^\/(?:home|spaces\/[^/]+)\/(terminal|workbench|activity|plugins|skills|automations|agent-tasks|mobile)$/.exec(
-      route.split(/[?#]/)[0]!,
+    /^\/spaces\/[^/]+\/(terminal|workbench|activity|plugins|skills|automations|agent-tasks|hub|mobile)$/.exec(
+      path,
     );
-  return match ? (match[1] as DesktopPage) : null;
+  if (!match) return null;
+  const page = match[1]!;
+  return page === "terminal" || page === "activity" ? "workbench" : (page as DesktopPage);
 }
 
 type SpaceWorkspaceTool =
-  "ai" | "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage | "hub";
+  "ai" | "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
-  terminal: "Shell",
   workbench: "Work",
-  activity: "Activity",
   plugins: "Plugins",
   skills: "Skills",
   automations: "Automations",
@@ -148,9 +169,10 @@ const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   "agent-threads": "Agent threads",
   mobile: "Mobile",
   hub: "Hub",
+  browser: "Browser",
   ai: "main",
   agents: "Agents",
-  tasks: "Projects",
+  tasks: "Tasks",
   artifacts: "Library",
   social: "Chat",
   space: "Space",
@@ -180,9 +202,8 @@ function request(
 }
 
 function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
+  if (section === "terminal" || section === "activity") return "workbench";
   if (
-    section === "terminal" ||
-    section === "activity" ||
     section === "plugins" ||
     section === "skills" ||
     section === "automations" ||

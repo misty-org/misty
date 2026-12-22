@@ -1,0 +1,194 @@
+<?xml version="1.0" ?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2160" viewBox="0 0 1800 2160" role="img" aria-labelledby="title desc">
+  <title id="title">Misty · System architecture</title>
+  <desc id="desc">Desktop and mobile connect to the Misty server. An owner delegates from a Bot to independent agents on local, paired and SSH hosts. People share live artifacts and reviewed knowledge.</desc>
+  <defs>
+    <linearGradient id="banner">
+      <stop stop-color="#443bac"/>
+      <stop offset="1" stop-color="#165a95"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1800" height="2160" fill="#0a1221" stroke="#0a1221" stroke-width="1.7" rx="0"/>
+  <text font-family="Arial, sans-serif" x="56" y="58" font-size="19" font-weight="700" fill="#7cd6ff" text-anchor="start">MISTY     /     AGENTIC DEVELOPMENT ENVIRONMENT</text>
+  <text font-family="Arial, sans-serif" x="1744" y="58" font-size="18" font-weight="700" fill="#b9cbe2" text-anchor="end">TARGET ARCHITECTURE     •     01</text>
+  <text font-family="Arial, sans-serif" x="56" y="127" font-size="58" font-weight="700" fill="#f4f8ff" text-anchor="start">One server, independent agents</text>
+  <text font-family="Arial, sans-serif" x="56" y="173" font-size="27" font-weight="400" fill="#b9cbe2" text-anchor="start">People and agents build shared knowledge through live work. Each run belongs to one person.</text>
+  <text font-family="Arial, sans-serif" x="56" y="242" font-size="21" font-weight="700" fill="#7cd6ff" text-anchor="start">01</text>
+  <text font-family="Arial, sans-serif" x="110" y="242" font-size="30" font-weight="700" fill="#f4f8ff" text-anchor="start">Clients</text>
+  <text font-family="Arial, sans-serif" x="1744" y="242" font-size="20" font-weight="400" fill="#b9cbe2" text-anchor="end">Two native clients   •   One conversation model   •   Owner messages on the right</text>
+  <rect x="56" y="270" width="832" height="154" fill="#142e49" stroke="#7cd6ff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(80 294)">
+    <path d="M1 3h30v20H1zM16 23v6m-9 0h18" fill="none" stroke="#7cd6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="128" y="319" font-size="27" font-weight="700" fill="#7cd6ff" text-anchor="start">Desktop</text>
+  <text font-family="Arial, sans-serif" x="80" y="360" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Workspaces, code review, terminal, Git and embedded browser</text>
+  <text font-family="Arial, sans-serif" x="80" y="391" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Space channels, DMs, live apps and personal Bot conversations</text>
+  <rect x="912" y="270" width="832" height="154" fill="#282344" stroke="#c1adff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(936 294)">
+    <path d="M7 1h18v30H7zM14 27h4" fill="none" stroke="#c1adff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="984" y="319" font-size="27" font-weight="700" fill="#c1adff" text-anchor="start">Mobile</text>
+  <text font-family="Arial, sans-serif" x="936" y="360" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Browse devices and workspaces, start work and review approvals</text>
+  <text font-family="Arial, sans-serif" x="936" y="391" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Follow the same threads, notifications, shared edits and results</text>
+  <path d="M471 428v48m-8 -8l8 8 8 -8M471 428l-8 8m8 -8l8 8" fill="none" stroke="#7cd6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1328 428v48m-8 -8l8 8 8 -8M1328 428l-8 8m8 -8l8 8" fill="none" stroke="#c1adff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text font-family="Arial, sans-serif" x="900" y="460" font-size="20" font-weight="700" fill="#b9cbe2" text-anchor="middle">Device-bound sign-in    /    API requests    /    Realtime events</text>
+  <rect x="56" y="480" width="1688" height="618" fill="#111e32" stroke="#364965" stroke-width="1.7" rx="24"/>
+  <rect x="76" y="500" width="1648" height="96" fill="url(#banner)" stroke="none" stroke-width="1.7" rx="18"/>
+  <g transform="translate(106 532)">
+    <path d="M1 4h30v10H1zM1 19h30v10H1zM6 9h3M6 24h3" fill="none" stroke="#f4f8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="159" y="559" font-size="36" font-weight="700" fill="#f4f8ff" text-anchor="start">02     Misty server</text>
+  <text font-family="Arial, sans-serif" x="1690" y="542" font-size="23" font-weight="700" fill="#f4f8ff" text-anchor="end">Hosted or self-hosted VPS    /    Go API    /    PostgreSQL</text>
+  <text font-family="Arial, sans-serif" x="1690" y="574" font-size="20" font-weight="400" fill="#f4f8ff" text-anchor="end">Accounts • Device directory • Membership • Authorization • Sync • Recovery</text>
+  <path d="M276 600v32m-8 -8l8 8 8 -8M276 600l-8 8m8 -8l8 8" fill="none" stroke="#7cd6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="76" y="636" width="400" height="214" fill="#142e49" stroke="#7cd6ff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(100 660)">
+    <path d="M1 7h12l4 5h14v17H1zM2 15h28" fill="none" stroke="#7cd6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="148" y="685" font-size="27" font-weight="700" fill="#7cd6ff" text-anchor="start">Workspaces</text>
+  <text font-family="Arial, sans-serif" x="100" y="726" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Device-bound catalog</text>
+  <text font-family="Arial, sans-serif" x="100" y="757" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Repository and worktree IDs</text>
+  <text font-family="Arial, sans-serif" x="100" y="788" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Environment metadata</text>
+  <text font-family="Arial, sans-serif" x="100" y="819" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Workflow definitions</text>
+  <path d="M692 600v32m-8 -8l8 8 8 -8M692 600l-8 8m8 -8l8 8" fill="none" stroke="#c1adff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="492" y="636" width="400" height="214" fill="#282344" stroke="#c1adff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(516 660)">
+    <path d="M2 4h28v24H2zM8 11l5 5 -5 5m9 0h7" fill="none" stroke="#c1adff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="564" y="685" font-size="27" font-weight="700" fill="#c1adff" text-anchor="start">Agents</text>
+  <text font-family="Arial, sans-serif" x="516" y="726" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Private session history</text>
+  <text font-family="Arial, sans-serif" x="516" y="757" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Run owner and target host</text>
+  <text font-family="Arial, sans-serif" x="516" y="788" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Structured tools and events</text>
+  <text font-family="Arial, sans-serif" x="516" y="819" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Approvals and results</text>
+  <path d="M1108 600v32m-8 -8l8 8 8 -8M1108 600l-8 8m8 -8l8 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="908" y="636" width="400" height="214" fill="#0c3439" stroke="#64e6c4" stroke-width="1.7" rx="18"/>
+  <g transform="translate(932 660)">
+    <path d="M2 4h22v15H12l-7 6v-6H2zM29 10v16h-4v5l-7 -5h-4" fill="none" stroke="#64e6c4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="980" y="685" font-size="27" font-weight="700" fill="#64e6c4" text-anchor="start">Spaces</text>
+  <text font-family="Arial, sans-serif" x="932" y="726" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Channels, DMs and groups</text>
+  <text font-family="Arial, sans-serif" x="932" y="757" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Live apps, calls and projects</text>
+  <text font-family="Arial, sans-serif" x="932" y="788" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Tasks and shared artifacts</text>
+  <text font-family="Arial, sans-serif" x="932" y="819" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Membership and audiences</text>
+  <path d="M1524 600v32m-8 -8l8 8 8 -8M1524 600l-8 8m8 -8l8 8" fill="none" stroke="#ffc581" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1324" y="636" width="400" height="214" fill="#392b24" stroke="#ffc581" stroke-width="1.7" rx="18"/>
+  <g transform="translate(1348 660)">
+    <path d="M4 9h24v20H4zM16 9V3m-3 0h6M11 16v4m10 -4v4M1 15v7m30 -7v7" fill="none" stroke="#ffc581" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="1396" y="685" font-size="27" font-weight="700" fill="#ffc581" text-anchor="start">Bots</text>
+  <text font-family="Arial, sans-serif" x="1348" y="726" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">One identity and home host</text>
+  <text font-family="Arial, sans-serif" x="1348" y="757" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Persistent private thread</text>
+  <text font-family="Arial, sans-serif" x="1348" y="788" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Schedules and instructions</text>
+  <text font-family="Arial, sans-serif" x="1348" y="819" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Delegations and progress</text>
+  <text font-family="Arial, sans-serif" x="97" y="896" font-size="18" font-weight="700" fill="#b9cbe2" text-anchor="start">DURABLE DATA</text>
+  <text font-family="Arial, sans-serif" x="1704" y="896" font-size="20" font-weight="400" fill="#b9cbe2" text-anchor="end">Private by default    •    One visibility control    •    Each publication belongs to one Space</text>
+  <rect x="76" y="921" width="660" height="151" fill="#39233a" stroke="#ff9ab9" stroke-width="1.7" rx="18"/>
+  <g transform="translate(100 945)">
+    <path d="M6 14h20v16H6zM10 14V8a6 6 0 0 1 12 0v6M16 21v3" fill="none" stroke="#ff9ab9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="148" y="970" font-size="27" font-weight="700" fill="#ff9ab9" text-anchor="start">Private memory</text>
+  <text font-family="Arial, sans-serif" x="100" y="1011" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Encrypted transcripts, checkpoints and personal context</text>
+  <text font-family="Arial, sans-serif" x="100" y="1042" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Owner devices and authorized Bot computers retrieve it</text>
+  <path d="M757 998h282m-9 -8l9 8 -9 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text font-family="Arial, sans-serif" x="898" y="978" font-size="20" font-weight="700" fill="#64e6c4" text-anchor="middle">Review &amp; publish</text>
+  <text font-family="Arial, sans-serif" x="898" y="1032" font-size="19" font-weight="400" fill="#b9cbe2" text-anchor="middle">Selected content only</text>
+  <rect x="1064" y="921" width="660" height="151" fill="#0c3439" stroke="#64e6c4" stroke-width="1.7" rx="18"/>
+  <g transform="translate(1088 945)">
+    <path d="M2 6l14 -4 14 4v21l-14 -4 -14 4zM16 3v20" fill="none" stroke="#64e6c4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="1136" y="970" font-size="27" font-weight="700" fill="#64e6c4" text-anchor="start">Space memory</text>
+  <text font-family="Arial, sans-serif" x="1088" y="1011" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Decisions, provenance, revisions and shared conventions</text>
+  <text font-family="Arial, sans-serif" x="1088" y="1042" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Server checks membership on every read and delivery</text>
+  <path d="M390 1102v62m-8 -8l8 8 8 -8M390 1102l-8 8m8 -8l8 8" fill="none" stroke="#7cd6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1410 1102v62m-8 -8l8 8 8 -8M1410 1102l-8 8m8 -8l8 8" fill="none" stroke="#ffc581" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text font-family="Arial, sans-serif" x="900" y="1141" font-size="21" font-weight="700" fill="#b9cbe2" text-anchor="middle">Authorized requests down    /    Ordered status and results up</text>
+  <rect x="56" y="1168" width="1688" height="119" fill="#162740" stroke="#46678b" stroke-width="1.7" rx="18"/>
+  <text font-family="Arial, sans-serif" x="85" y="1214" font-size="29" font-weight="700" fill="#7cd6ff" text-anchor="start">03    Host connections</text>
+  <text font-family="Arial, sans-serif" x="1710" y="1214" font-size="23" font-weight="700" fill="#f4f8ff" text-anchor="end">Local process     •     Paired direct link     •     Misty relay     •     SSH bridge</text>
+  <text font-family="Arial, sans-serif" x="85" y="1257" font-size="22" font-weight="400" fill="#b9cbe2" text-anchor="start">The server checks ownership and routes work. Direct connections can carry files and terminal traffic. The selected host enforces grants.</text>
+  <path d="M327 1291v45m-8 -8l8 8 8 -8M327 1291l-8 8m8 -8l8 8" fill="none" stroke="#7cd6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M900 1291v45m-8 -8l8 8 8 -8M900 1291l-8 8m8 -8l8 8" fill="none" stroke="#c1adff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1473 1291v45m-8 -8l8 8 8 -8M1473 1291l-8 8m8 -8l8 8" fill="none" stroke="#ffc581" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="56" y="1340" width="544" height="211" fill="#142e49" stroke="#7cd6ff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(80 1364)">
+    <path d="M1 3h30v20H1zM16 23v6m-9 0h18" fill="none" stroke="#7cd6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="128" y="1389" font-size="27" font-weight="700" fill="#7cd6ff" text-anchor="start">Local computer</text>
+  <text font-family="Arial, sans-serif" x="80" y="1430" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Workspace A  /  checkout and local tools</text>
+  <text font-family="Arial, sans-serif" x="80" y="1461" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Claude Code session  •  one owner</text>
+  <text font-family="Arial, sans-serif" x="80" y="1492" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Shell, Git, browser and file changes</text>
+  <text font-family="Arial, sans-serif" x="80" y="1523" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Background host survives client close</text>
+  <rect x="628" y="1340" width="544" height="211" fill="#282344" stroke="#c1adff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(652 1364)">
+    <path d="M2 4h28v24H2zM8 11l5 5 -5 5m9 0h7" fill="none" stroke="#c1adff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="700" y="1389" font-size="27" font-weight="700" fill="#c1adff" text-anchor="start">Remote computer</text>
+  <text font-family="Arial, sans-serif" x="652" y="1430" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Workspace B  /  paired device or SSH VPS</text>
+  <text font-family="Arial, sans-serif" x="652" y="1461" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Codex session  •  one owner</text>
+  <text font-family="Arial, sans-serif" x="652" y="1492" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Server, container or provisioned VM</text>
+  <text font-family="Arial, sans-serif" x="652" y="1523" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Offline target waits for reconnection</text>
+  <rect x="1200" y="1340" width="544" height="211" fill="#392b24" stroke="#ffc581" stroke-width="1.7" rx="18"/>
+  <g transform="translate(1224 1364)">
+    <path d="M4 9h24v20H4zM16 9V3m-3 0h6M11 16v4m10 -4v4M1 15v7m30 -7v7" fill="none" stroke="#ffc581" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="1272" y="1389" font-size="27" font-weight="700" fill="#ffc581" text-anchor="start">Dedicated Bot computer</text>
+  <text font-family="Arial, sans-serif" x="1224" y="1430" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Always-on host  /  durable recovery</text>
+  <text font-family="Arial, sans-serif" x="1224" y="1461" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Discovers the owner’s authorized work</text>
+  <text font-family="Arial, sans-serif" x="1224" y="1492" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Delegates to A or B through the server</text>
+  <text font-family="Arial, sans-serif" x="1224" y="1523" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Reports back in one personal thread</text>
+  <rect x="56" y="1576" width="1688" height="120" fill="#181e35" stroke="#364965" stroke-width="1.7" rx="18"/>
+  <text font-family="Arial, sans-serif" x="84" y="1621" font-size="28" font-weight="700" fill="#f4f8ff" text-anchor="start">04    Shared runtime</text>
+  <text font-family="Arial, sans-serif" x="1712" y="1620" font-size="22" font-weight="700" fill="#b9cbe2" text-anchor="end">misty-agents host    /    Local grants, credentials, sandbox and approval checks</text>
+  <text font-family="Arial, sans-serif" x="85" y="1665" font-size="22" font-weight="700" fill="#7cd6ff" text-anchor="start">Herdr</text>
+  <text font-family="Arial, sans-serif" x="158" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Persistent host, PTY and reattach</text>
+  <text font-family="Arial, sans-serif" x="625" y="1665" font-size="22" font-weight="700" fill="#c1adff" text-anchor="start">T3 Code</text>
+  <text font-family="Arial, sans-serif" x="737" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Providers, turns and replay</text>
+  <text font-family="Arial, sans-serif" x="1172" y="1665" font-size="22" font-weight="700" fill="#ffc581" text-anchor="start">Orca</text>
+  <text font-family="Arial, sans-serif" x="1235" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Workspaces and worker supervision</text>
+  <text font-family="Arial, sans-serif" x="56" y="1764" font-size="21" font-weight="700" fill="#7cd6ff" text-anchor="start">05</text>
+  <text font-family="Arial, sans-serif" x="110" y="1764" font-size="30" font-weight="700" fill="#f4f8ff" text-anchor="start">How the team learns</text>
+  <text font-family="Arial, sans-serif" x="1744" y="1764" font-size="20" font-weight="400" fill="#b9cbe2" text-anchor="end">An example across three people   •   Each edit uses the app’s normal permissions</text>
+  <rect x="56" y="1796" width="383" height="226" fill="#142e49" stroke="#7cd6ff" stroke-width="1.7" rx="18"/>
+  <g transform="translate(80 1820)">
+    <path d="M2 4h28v24H2zM8 11l5 5 -5 5m9 0h7" fill="none" stroke="#7cd6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="128" y="1845" font-size="27" font-weight="700" fill="#7cd6ff" text-anchor="start">Independent work</text>
+  <text font-family="Arial, sans-serif" x="80" y="1886" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Alex and Sam each guide</text>
+  <text font-family="Arial, sans-serif" x="80" y="1917" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">their own agent. Either can</text>
+  <text font-family="Arial, sans-serif" x="80" y="1948" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">stop without affecting</text>
+  <text font-family="Arial, sans-serif" x="80" y="1979" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">the other person’s run.</text>
+  <path d="M445 1908h39m-9 -8l9 8 -9 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="491" y="1796" width="383" height="226" fill="#0c3439" stroke="#64e6c4" stroke-width="1.7" rx="18"/>
+  <g transform="translate(515 1820)">
+    <path d="M3 3h18l8 8v19H3zM20 3v9h8M9 18h14M9 24h10" fill="none" stroke="#64e6c4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="563" y="1845" font-size="27" font-weight="700" fill="#64e6c4" text-anchor="start">Live collaboration</text>
+  <text font-family="Arial, sans-serif" x="515" y="1886" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Both edit a Doc, Slides,</text>
+  <text font-family="Arial, sans-serif" x="515" y="1917" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Canvas or Whiteboard.</text>
+  <text font-family="Arial, sans-serif" x="515" y="1948" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">The app merges changes</text>
+  <text font-family="Arial, sans-serif" x="515" y="1979" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">and attributes each edit.</text>
+  <path d="M880 1908h39m-9 -8l9 8 -9 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="926" y="1796" width="383" height="226" fill="#392b24" stroke="#ffc581" stroke-width="1.7" rx="18"/>
+  <g transform="translate(950 1820)">
+    <path d="M2 6l14 -4 14 4v21l-14 -4 -14 4zM16 3v20" fill="none" stroke="#ffc581" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="998" y="1845" font-size="27" font-weight="700" fill="#ffc581" text-anchor="start">Reviewed memory</text>
+  <text font-family="Arial, sans-serif" x="950" y="1886" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Sam publishes a decision</text>
+  <text font-family="Arial, sans-serif" x="950" y="1917" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">to the team’s Space. The</text>
+  <text font-family="Arial, sans-serif" x="950" y="1948" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">original conversation stays</text>
+  <text font-family="Arial, sans-serif" x="950" y="1979" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">private to its owner.</text>
+  <path d="M1315 1908h39m-9 -8l9 8 -9 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1361" y="1796" width="383" height="226" fill="#39233a" stroke="#ff9ab9" stroke-width="1.7" rx="18"/>
+  <g transform="translate(1385 1820)">
+    <path d="M4 5h24v22H4zM10 1v8m12 -8v8M5 13h22M11 20h3m5 0h2" fill="none" stroke="#ff9ab9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text font-family="Arial, sans-serif" x="1433" y="1845" font-size="27" font-weight="700" fill="#ff9ab9" text-anchor="start">Future work</text>
+  <text font-family="Arial, sans-serif" x="1385" y="1886" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">A teammate’s agent finds</text>
+  <text font-family="Arial, sans-serif" x="1385" y="1917" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">the current decision in a</text>
+  <text font-family="Arial, sans-serif" x="1385" y="1948" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">later session and cites the</text>
+  <text font-family="Arial, sans-serif" x="1385" y="1979" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">permitted source.</text>
+  <path d="M56 2064H1744" fill="none" stroke="#364965" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text font-family="Arial, sans-serif" x="56" y="2118" font-size="23" font-weight="700" fill="#f4f8ff" text-anchor="start">One run owner   /   No cross-user queue   /   No silent host fallback   /   No credentials in sync</text>
+  <text font-family="Arial, sans-serif" x="1744" y="2118" font-size="17" font-weight="700" fill="#7cd6ff" text-anchor="end">MISTY   •   SYSTEM DESIGN</text>
+</svg>

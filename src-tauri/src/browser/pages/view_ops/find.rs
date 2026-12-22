@@ -45,6 +45,14 @@ pub(super) fn eligible_page(
         // registration must also match in the native callback.
         return session.is_none() && scope_id.is_none() && uuid::Uuid::parse_str(key).is_ok();
     }
+    // A tab in the Browser belongs to the person, never to an agent.
+    if id.starts_with("page-") {
+        return session.is_some_and(|s| {
+            scope_id == Some(&s.scope_id)
+                && s.profile.as_deref() == Some(profile)
+                && !agent_controls_page(s)
+        });
+    }
     is_agent_page(id)
         && session.is_some_and(|s| {
             s.scope_id.starts_with("person-")
@@ -81,19 +89,22 @@ pub async fn browser_webview_find(
     if !app_windows::is_person_window(&owner) || !valid(&request) {
         return Err(UNAVAILABLE.into());
     }
-    let view = app
-        .get_webview(&webview_label(&request.id)?)
-        .ok_or(UNAVAILABLE)?;
-    if owner != view.window().label() || !permitted(&app, &owner, &request) {
+    if !permitted(&app, &owner, &request) {
         return Err(UNAVAILABLE.into());
     }
-    #[cfg(any(target_os = "macos", windows))]
-    return tokio::time::timeout(Duration::from_secs(5), find(&view, app, owner, request))
-        .await
-        .map_err(|_| UNAVAILABLE.to_owned())?;
-
-    #[cfg(not(any(target_os = "macos", windows)))]
-    Err(UNAVAILABLE.into())
+    let forward = !matches!(request.operation, Operation::Previous);
+    let find_next = matches!(request.operation, Operation::Next | Operation::Previous);
+    let stop = matches!(request.operation, Operation::Stop);
+    let ok = crate::browser::cef_bridge::find(
+        &app,
+        request.id,
+        request.query,
+        forward,
+        find_next,
+        stop,
+    )
+    .await?;
+    Ok(if ok { Some(true) } else { None })
 }
 
 #[cfg(target_os = "macos")]

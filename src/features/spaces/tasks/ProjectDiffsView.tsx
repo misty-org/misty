@@ -56,6 +56,7 @@ function CheckoutChanges({
   workspaceAccount,
   readConflictFile,
   hasPendingEdits,
+  stacked = false,
 }: {
   checkout: string;
   repoLabel: string;
@@ -67,6 +68,8 @@ function CheckoutChanges({
   workspaceAccount?: string;
   readConflictFile?: ReadConflictFile;
   hasPendingEdits?(): boolean;
+  /** The changes over their files, for a narrow panel. */
+  stacked?: boolean;
 }) {
   const [panel, setPanel] = useState<"history" | "prs" | "issues">();
   const [scope, setScope] = useState<WorkingDiffScope>("all");
@@ -241,11 +244,14 @@ function CheckoutChanges({
       aria-label="Diffs"
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <SplitPanes direction="horizontal" className="min-h-0 flex-1 overflow-hidden">
+      <SplitPanes
+        direction={stacked ? "vertical" : "horizontal"}
+        className="min-h-0 flex-1 overflow-hidden"
+      >
         <SplitPane
-          defaultSize={30}
+          defaultSize={stacked ? 45 : 30}
           minSize={22}
-          maxSize={48}
+          maxSize={stacked ? 78 : 48}
           className="flex min-h-0 flex-col overflow-hidden"
         >
           <div className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -447,7 +453,11 @@ function CheckoutChanges({
           </div>
         </SplitPane>
 
-        <SplitHandle direction="horizontal" seam label="Resize file list" />
+        <SplitHandle
+          direction={stacked ? "vertical" : "horizontal"}
+          seam
+          label="Resize file list"
+        />
 
         <SplitPane className="flex min-h-0 flex-col overflow-hidden">
           {selection?.area === "conflicts" && diff ? (

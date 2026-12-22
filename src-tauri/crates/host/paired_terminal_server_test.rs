@@ -88,21 +88,6 @@ fn authenticated_server() {
         .list_paired(crate::terminals::PAIRED_PREFIX)
     {
         assert_eq!(term.folder, folder);
-        let owner = protocol::TuiOwner {
-            account: account.clone(),
-            profile: term.id.split_once("herdr-").unwrap().0.to_owned(),
-            window_id: "paired".into(),
-            space: None,
-        };
-        let (program, env) = crate::terminals::isolated_tui(&owner, &folder);
         remote.terminals.close(&term.id);
-        let stopped = Command::new(program)
-            .current_dir(&folder)
-            .env_clear()
-            .envs(env)
-            .args(["server", "stop"])
-            .output()
-            .unwrap();
-        assert!(stopped.status.success());
     }
 }

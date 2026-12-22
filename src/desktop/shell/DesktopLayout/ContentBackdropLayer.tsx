@@ -208,17 +208,12 @@ export function ContentBackdropLayer({ side }: { side: TabSide }) {
   }, [activeVideo, clearWatchdog, idlePaused]);
 
   useEffect(() => {
-    if (!activeVideo) {
-      clearIdleTimer();
-      return;
-    }
-
     if (idlePauseSeconds === 0 && intentionallyPausedRef.current) {
       resumeFromIdle();
     }
 
     const ensurePlaying = () => {
-      if (intentionallyPausedRef.current) return;
+      if (!activeVideo || intentionallyPausedRef.current) return;
       const video = videoRef.current;
       if (!video) return;
       configureBackdropVideo(video);
@@ -227,6 +222,7 @@ export function ContentBackdropLayer({ side }: { side: TabSide }) {
     };
 
     const persistPosition = () => {
+      if (!activeVideo) return;
       const video = videoRef.current;
       if (video && video.readyState >= 1) saveBackdropTime(name, video.currentTime);
     };
@@ -309,117 +305,119 @@ export function ContentBackdropLayer({ side }: { side: TabSide }) {
   }, [activeVideo, clearIdleTimer, enterIdlePause, idlePauseSeconds, name, resumeFromIdle, url]);
 
   useEffect(() => {
-    setBrowserWebviewsSuspended(activeVideo && idlePaused, "backdrop-screensaver");
+    setBrowserWebviewsSuspended(idlePaused, "backdrop-screensaver");
     return () => setBrowserWebviewsSuspended(false, "backdrop-screensaver");
-  }, [activeVideo, idlePaused]);
+  }, [idlePaused]);
 
-  if (!url || !kind || opacity <= 0) return null;
+  const hasBackdrop = Boolean(url && kind && opacity > 0);
   const strength = backdropMaxStrength * opacity ** backdropCurve;
   const frameClass = backdropFrameClass(side);
 
   return (
     <>
-      <div
-        aria-hidden="true"
-        data-content-backdrop=""
-        style={{ gridColumn: "1 / -1", gridRow: 3 }}
-        className={cn("pointer-events-none relative z-0 overflow-hidden", frameClass)}
-      >
-        {kind === "video" ? (
-          <>
-            <video
-              ref={attachVideoRef}
-              key={url}
-              src={url}
-              autoPlay
-              loop
-              muted
-              playsInline
-              controls={false}
-              disablePictureInPicture
-              disableRemotePlayback
-              preload="auto"
-              onLoadedMetadata={(event) => {
-                const el = event.currentTarget;
-                configureBackdropVideo(el);
-                if (restoredForUrlRef.current !== url) {
-                  restoredForUrlRef.current = url;
-                  const saved = readSavedBackdropTime(name);
-                  if (saved > 0 && Number.isFinite(el.duration) && saved < el.duration) {
-                    el.currentTime = saved;
-                  }
-                }
-                if (!intentionallyPausedRef.current) {
-                  playBackdropVideo(el, () => enterIdlePauseRef.current());
-                }
-              }}
-              onLoadedData={(event) => {
-                const el = event.currentTarget;
-                configureBackdropVideo(el);
-                freezeFrame();
-                if (!intentionallyPausedRef.current) {
-                  playBackdropVideo(el, () => enterIdlePauseRef.current());
-                }
-              }}
-              onCanPlay={(event) => {
-                const el = event.currentTarget;
-                configureBackdropVideo(el);
-                if (!hasFrozenFrame) freezeFrame();
-                if (el.paused && !intentionallyPausedRef.current) {
-                  playBackdropVideo(el, () => enterIdlePauseRef.current());
-                }
-              }}
-              onCanPlayThrough={(event) => {
-                const el = event.currentTarget;
-                configureBackdropVideo(el);
-                if (el.paused && !intentionallyPausedRef.current) {
-                  playBackdropVideo(el, () => enterIdlePauseRef.current());
-                }
-              }}
-              onPlaying={() => {
-                if (!intentionallyPausedRef.current) setVideoPlaying(true);
-              }}
-              onPause={(event) => {
-                setVideoPlaying(false);
-                if (intentionallyPausedRef.current) return;
-                const el = event.currentTarget;
-                freezeFrame();
-                configureBackdropVideo(el);
-                playBackdropVideo(el, () => enterIdlePauseRef.current());
-              }}
-              onStalled={(event) => {
-                if (intentionallyPausedRef.current) return;
-                const el = event.currentTarget;
-                configureBackdropVideo(el);
-                if (el.paused) playBackdropVideo(el, () => enterIdlePauseRef.current());
-              }}
-              onEnded={(event) => {
-                if (intentionallyPausedRef.current) return;
-                const el = event.currentTarget;
-                el.currentTime = 0;
-                playBackdropVideo(el, () => enterIdlePauseRef.current());
-              }}
-              style={{ opacity: videoPlaying && !idlePaused ? 1 : 0 }}
-              className="h-full w-full rounded-[inherit] object-cover"
-            />
-            <canvas
-              ref={canvasRef}
-              aria-hidden="true"
-              style={{ opacity: hasFrozenFrame && (!videoPlaying || idlePaused) ? 1 : 0 }}
-              className="pointer-events-none absolute inset-0 h-full w-full rounded-[inherit] object-cover"
-            />
-          </>
-        ) : (
-          <img src={url} alt="" className="h-full w-full rounded-[inherit] object-cover" />
-        )}
-        <Surface
-          tone="workspace"
+      {hasBackdrop && url ? (
+        <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit]"
-          style={{ opacity: 1 - strength }}
-        />
-      </div>
-      {activeVideo ? <BackdropIdleOverlay open={idlePaused} onResume={resumeFromIdle} /> : null}
+          data-content-backdrop=""
+          style={{ gridColumn: "1 / -1", gridRow: 3 }}
+          className={cn("pointer-events-none relative z-0 overflow-hidden", frameClass)}
+        >
+          {kind === "video" ? (
+            <>
+              <video
+                ref={attachVideoRef}
+                key={url}
+                src={url}
+                autoPlay
+                loop
+                muted
+                playsInline
+                controls={false}
+                disablePictureInPicture
+                disableRemotePlayback
+                preload="auto"
+                onLoadedMetadata={(event) => {
+                  const el = event.currentTarget;
+                  configureBackdropVideo(el);
+                  if (restoredForUrlRef.current !== url) {
+                    restoredForUrlRef.current = url;
+                    const saved = readSavedBackdropTime(name);
+                    if (saved > 0 && Number.isFinite(el.duration) && saved < el.duration) {
+                      el.currentTime = saved;
+                    }
+                  }
+                  if (!intentionallyPausedRef.current) {
+                    playBackdropVideo(el, () => enterIdlePauseRef.current());
+                  }
+                }}
+                onLoadedData={(event) => {
+                  const el = event.currentTarget;
+                  configureBackdropVideo(el);
+                  freezeFrame();
+                  if (!intentionallyPausedRef.current) {
+                    playBackdropVideo(el, () => enterIdlePauseRef.current());
+                  }
+                }}
+                onCanPlay={(event) => {
+                  const el = event.currentTarget;
+                  configureBackdropVideo(el);
+                  if (!hasFrozenFrame) freezeFrame();
+                  if (el.paused && !intentionallyPausedRef.current) {
+                    playBackdropVideo(el, () => enterIdlePauseRef.current());
+                  }
+                }}
+                onCanPlayThrough={(event) => {
+                  const el = event.currentTarget;
+                  configureBackdropVideo(el);
+                  if (el.paused && !intentionallyPausedRef.current) {
+                    playBackdropVideo(el, () => enterIdlePauseRef.current());
+                  }
+                }}
+                onPlaying={() => {
+                  if (!intentionallyPausedRef.current) setVideoPlaying(true);
+                }}
+                onPause={(event) => {
+                  setVideoPlaying(false);
+                  if (intentionallyPausedRef.current) return;
+                  const el = event.currentTarget;
+                  freezeFrame();
+                  configureBackdropVideo(el);
+                  playBackdropVideo(el, () => enterIdlePauseRef.current());
+                }}
+                onStalled={(event) => {
+                  if (intentionallyPausedRef.current) return;
+                  const el = event.currentTarget;
+                  configureBackdropVideo(el);
+                  if (el.paused) playBackdropVideo(el, () => enterIdlePauseRef.current());
+                }}
+                onEnded={(event) => {
+                  if (intentionallyPausedRef.current) return;
+                  const el = event.currentTarget;
+                  el.currentTime = 0;
+                  playBackdropVideo(el, () => enterIdlePauseRef.current());
+                }}
+                style={{ opacity: videoPlaying && !idlePaused ? 1 : 0 }}
+                className="h-full w-full rounded-[inherit] object-cover"
+              />
+              <canvas
+                ref={canvasRef}
+                aria-hidden="true"
+                style={{ opacity: hasFrozenFrame && (!videoPlaying || idlePaused) ? 1 : 0 }}
+                className="pointer-events-none absolute inset-0 h-full w-full rounded-[inherit] object-cover"
+              />
+            </>
+          ) : (
+            <img src={url} alt="" className="h-full w-full rounded-[inherit] object-cover" />
+          )}
+          <Surface
+            tone="workspace"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[inherit]"
+            style={{ opacity: 1 - strength }}
+          />
+        </div>
+      ) : null}
+      <BackdropIdleOverlay open={idlePaused} onResume={resumeFromIdle} />
     </>
   );
 }

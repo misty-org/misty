@@ -1,22 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { showWorkspaceSession } from "./workspace_session_view";
 import { notify } from "@misty/ui";
 import {
   listEngines,
   type InstalledTerminalAgent,
   type TerminalAgentId,
-  openLinkedTerminal,
-  openScratchTerminal,
   openWorkspaceAgent,
 } from "@/features/agents";
 import { activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
-import { showFloatingTerminal } from "@/desktop/shell/DesktopLayout/floating_terminal_open";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { workspaceRouteId, updateLocalWorkspace } from "./catalog";
 import { rememberSession, sessionKey } from "./workspace_sessions";
 import { useFileTarget } from "./files/workspace_file_target";
 
-export type WorkspaceStart = "workspace" | "files" | "terminal" | TerminalAgentId;
+export type WorkspaceStart = "workspace" | "files" | TerminalAgentId;
 export function useWorkspaceStart(scope: string, folder: string | undefined, isolated: boolean) {
   const owner = JSON.stringify([scope, folder]);
   const [choice, setChoice] = useState<{ owner: string; value: WorkspaceStart }>();
@@ -46,9 +44,7 @@ export function useWorkspaceStart(scope: string, folder: string | undefined, iso
       ? undefined
       : value === "files"
         ? "browse files"
-        : value === "terminal"
-          ? "open terminal"
-          : "start " + (agents.find((agent) => agent.id === value)?.name ?? value);
+        : "start " + (agents.find((agent) => agent.id === value)?.name ?? value);
   return {
     label: action ? (isolated ? "Create worktree and " : "Create and ") + action : undefined,
     start: {
@@ -80,8 +76,7 @@ export function useWorkspaceStart(scope: string, folder: string | undefined, iso
         );
       },
       onChange(next: string) {
-        if (next === "workspace" || next === "terminal" || (next === "files" && folder))
-          setChoice({ value: next, owner });
+        if (next === "workspace" || (next === "files" && folder)) setChoice({ value: next, owner });
         else {
           const found = agents.find(
             (agent) => agent.id === next && agent.installed && !agent.unavailable,
@@ -130,18 +125,19 @@ export async function startCreatedWorkspace(
     return;
   }
   try {
-    const session =
-      destination === "terminal"
-        ? folder
-          ? await openLinkedTerminal(scope, folder, current)
-          : await openScratchTerminal(scope, current)
-        : folder
-          ? await openWorkspaceAgent(scope, folder, destination, current)
-          : undefined;
+    if (!folder) return;
+    const session = await openWorkspaceAgent(scope, folder, destination, current);
     if (!session) return;
     rememberSession(sessionKey(scope, id), session);
     updateLocalWorkspace(scope, id, { lastActivityAt: Date.now() });
-    if (current()) showFloatingTerminal.run(scope);
+    if (current())
+      showWorkspaceSession(scope, id, {
+        kind: "agent",
+        target: session,
+        provider: destination,
+        title: destination,
+        mode: "chat",
+      });
   } catch (cause) {
     if (current()) notify({ tone: "error", message: errorPrefix + failureText(cause) });
   }

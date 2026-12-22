@@ -170,15 +170,12 @@ export function dispatchShortcutEvent(
   const commands = browser
     ? [...browserCommands, ...shortcutCommandRegistry]
     : shortcutCommandRegistry;
-  // The floating terminal is a dialog. Only its own local tab handlers
-  // can use these commands there. Keep nested dialogs and PTY input intact.
   const reserved =
     event.target instanceof Element
       ? event.target.closest(
           ".xterm,.cm-editor,[data-private-editor],[role=dialog],[role=alertdialog],[role=menu]",
         )
       : null;
-  const floating = reserved?.hasAttribute("data-floating-terminal-panel");
   const candidates = commands
     .filter(
       (definition) =>
@@ -193,14 +190,7 @@ export function dispatchShortcutEvent(
         (!browser &&
           !event.isComposing &&
           !event.getModifierState("AltGraph") &&
-          (!reserved ||
-            surface?.actions.has(definition.id) ||
-            (floating &&
-              [
-                "workspace.rename_tab",
-                "workspace.next_terminal_tab",
-                "workspace.previous_terminal_tab",
-              ].includes(definition.id)))),
+          (!reserved || surface?.actions.has(definition.id))),
     )
     .filter(
       (definition) => definition.repeatable || !event.repeat || surface?.actions.has(definition.id),
@@ -223,7 +213,6 @@ export function dispatchShortcutEvent(
     }
     const registrations = orderedRegistrations(definition.id);
     for (const registration of registrations) {
-      if (floating && definition.desktopOnly && registration.priority < 100) continue;
       if (!registration.enabled()) continue;
       const handled = registration.handler({
         command: definition,

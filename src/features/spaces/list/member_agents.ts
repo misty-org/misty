@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { spaceRequest } from "@/features/spaces/api/api";
 
 export interface MemberAgentStatus {
   id: string;
@@ -7,16 +6,6 @@ export interface MemberAgentStatus {
   state: "working" | "needs-you" | "resting";
   doing: string;
   files?: string[];
-}
-
-export interface AgentActivityLine {
-  id: number;
-  user_id: string;
-  agent_id: string;
-  name: string;
-  state: MemberAgentStatus["state"];
-  doing: string;
-  created_at: string;
 }
 
 const STALE_AFTER = 75_000;
@@ -66,10 +55,3 @@ export function doingLabel(doing: string, state: MemberAgentStatus["state"]): st
     }[doing] ?? "Working"
   );
 }
-
-export const agentActivityAPI = {
-  list: (spaceId: string) =>
-    spaceRequest<{ activity: AgentActivityLine[] }>(
-      `/spaces/${encodeURIComponent(spaceId)}/agent-activity`,
-    ),
-};

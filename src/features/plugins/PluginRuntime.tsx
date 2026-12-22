@@ -1,10 +1,12 @@
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   PluginStatusBarItems,
   usePluginFileIcons,
   usePluginPalette,
+  type PluginStatusBarItem as UiPluginStatusBarItem,
   type PluginStatusContribution,
 } from "@misty/ui";
+import { terminalAPI, type TerminalAgentId } from "@/features/agents";
 import { commandRegistry } from "@/features/commands";
 import {
   detectShortcutPlatform,
@@ -15,7 +17,14 @@ import { keyMatches, modifierStateMatches } from "@plugin-protocol/keybindings/m
 import { parseKeybinding } from "@plugin-protocol/keybindings/parser";
 import { pluginCommandKeybindingActionId } from "@plugin-protocol/plugins/contributions/plugin-command-actions";
 import { registerBrowserActionRenderer } from "@/shared/lib/plugin_browser_actions";
+import { hasTauriInternals } from "@/shared/platform/tauri";
 import { syncExtensionPageScripts } from "./browser_scripts";
+import {
+  setPluginAutomationRunner,
+  tickDuePluginAutomations,
+  usePluginAppearanceStore,
+  usePluginStatusBarStore,
+} from "./host_api";
 import { usePluginLibrary, type Installation } from "./library";
 import { registerPluginFonts } from "./fonts";
 import { registerLanguagePacks } from "./language_packs";
@@ -50,6 +59,9 @@ export function activatePlugins(installed: Installation[], workspace: boolean, s
   disposers.push(registerPluginSurfaces(installed));
   disposers.push(registerExtensionTools(installed, scope));
   for (const row of installed) {
+    if (!row.enabled || row.release.unsupported.length) {
+      usePluginStatusBarStore.getState().clearPlugin(row.release.key);
+    }
     if (!row.release.pageScripts.length) continue;
     const key = row.release.key;
     if (row.enabled && !row.release.unsupported.length) {
@@ -147,26 +159,70 @@ export function activatePlugins(installed: Installation[], workspace: boolean, s
   return () => {
     live = false;
     disposers.forEach((dispose) => dispose());
+    for (const row of installed) {
+      usePluginStatusBarStore.getState().clearPlugin(row.release.key);
+    }
   };
+}
+
+const VALID_STATUS_TONES = new Set<NonNullable<UiPluginStatusBarItem["tone"]>>([
+  "neutral",
+  "accent",
+  "success",
+  "warning",
+  "danger",
+]);
+
+function normalizeStatusTone(tone: string | undefined): UiPluginStatusBarItem["tone"] | undefined {
+  return tone && VALID_STATUS_TONES.has(tone as NonNullable<UiPluginStatusBarItem["tone"]>)
+    ? (tone as NonNullable<UiPluginStatusBarItem["tone"]>)
+    : undefined;
 }
 
 type RuntimeProps = { scope: string; workspace: boolean };
 export function PluginRuntime({ scope, workspace }: RuntimeProps) {
   const { installed } = usePluginLibrary(scope);
+  const liveAppearance = usePluginAppearanceStore();
   const selected = installed.flatMap((row) =>
     row.enabled ? row.release.palettes.filter((p) => row.selected?.[p.kind] === p.id) : [],
   );
   usePluginFileIcons(selected.find((p) => p.kind === "icons")?.icons);
   usePluginPalette(
-    selected.find((p) => p.kind === "app")?.colors,
-    selected.find((p) => p.kind === "terminal")?.colors,
+    liveAppearance.appColors ?? selected.find((p) => p.kind === "app")?.colors,
+    liveAppearance.terminalColors ?? selected.find((p) => p.kind === "terminal")?.colors,
   );
+  useEffect(() => {
+    if (!scope) return;
+    setPluginAutomationRunner(async (record) => {
+      if (!hasTauriInternals()) return;
+      const terminalId = `mode-terminal-agent-${crypto.randomUUID()}`;
+      await terminalAPI.startAgent(
+        terminalId,
+        record.workspaceId ?? "",
+        scope,
+        record.agent as TerminalAgentId,
+      );
+      if (record.prompt) {
+        await terminalAPI.write(terminalId, `${record.prompt}\n`);
+      }
+    });
+    const timer = setInterval(() => {
+      void tickDuePluginAutomations();
+    }, 60_000);
+    return () => {
+      clearInterval(timer);
+      setPluginAutomationRunner(null);
+    };
+  }, [scope]);
   useLayoutEffect(
     () =>
       registerBrowserActionRenderer((action) => (
-        <PluginPanelHost panel={{ ...action, whenHidden: "close" }} />
+        <PluginPanelHost
+          panel={{ ...action, whenHidden: "close" }}
+          hostContext={{ scope, libraryScope: scope }}
+        />
       )),
-    [],
+    [scope],
   );
   useLayoutEffect(
     () => activatePlugins(installed, workspace, scope),
@@ -181,23 +237,47 @@ export function InstalledPluginStatus({
   alignment,
 }: RuntimeProps & { alignment: "left" | "right" }) {
   const { installed } = usePluginLibrary(scope);
+  const dynamicItems = usePluginStatusBarStore((s) => s.items);
   const actions = new Map<string, () => void>();
   const contributions: PluginStatusContribution[] = active(installed, workspace).map(
     ({ release, commands }, i) => {
-      const { manifest: m } = release;
+      const { manifest: m, key } = release;
+      const dynamicForPlugin = Object.values(dynamicItems).filter((item) => item.installId === key);
+      const dynamicById = new Map(dynamicForPlugin.map((item) => [item.id, item]));
+      const mergedItems: UiPluginStatusBarItem[] = m.contributes.statusBarItems.map((item, j) => {
+        const dyn = dynamicById.get(item.id);
+        if (dyn) dynamicById.delete(item.id);
+        const patched: UiPluginStatusBarItem = dyn
+          ? {
+              ...item,
+              ...(dyn.text !== undefined ? { text: dyn.text } : {}),
+              ...(dyn.tooltip !== undefined ? { tooltip: dyn.tooltip } : {}),
+              ...(normalizeStatusTone(dyn.tone) ? { tone: normalizeStatusTone(dyn.tone) } : {}),
+              visible: dyn.visible,
+            }
+          : item;
+        if (!patched.command) return patched;
+        const target = commands.get(patched.command)?.target;
+        const id = `installed.${i}.${j}`;
+        if (target)
+          actions.set(id, () => {
+            if (!invokeShortcutCommand(target)) throw new Error("Action unavailable");
+          });
+        return { ...patched, command: id };
+      });
+      for (const extra of dynamicById.values()) {
+        mergedItems.push({
+          id: extra.id,
+          text: extra.text,
+          tooltip: extra.tooltip,
+          tone: normalizeStatusTone(extra.tone),
+          visible: extra.visible,
+        });
+      }
       return {
         id: `installed-${i}`,
         name: m.name,
-        items: m.contributes.statusBarItems.map((item, j) => {
-          if (!item.command) return item;
-          const target = commands.get(item.command)?.target;
-          const id = `installed.${i}.${j}`;
-          if (target)
-            actions.set(id, () => {
-              if (!invokeShortcutCommand(target)) throw new Error("Action unavailable");
-            });
-          return { ...item, command: id };
-        }),
+        items: mergedItems,
       };
     },
   );

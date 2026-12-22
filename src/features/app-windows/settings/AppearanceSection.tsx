@@ -128,27 +128,25 @@ export function AppearanceSection(props: SettingsContentProps) {
           />
         </SettingsRow>
       ) : null}
-      {backdropKind === "video" ? (
-        <SettingsRow
-          label="Pause video when away"
-          description="Freeze the background video after you leave the window to save GPU and battery."
-        >
-          <DropdownControl
-            value={String(backdropIdlePauseSeconds)}
-            disabled={props.working}
-            options={[
-              { value: "10", label: "10 seconds" },
-              { value: "15", label: "15 seconds" },
-              { value: "30", label: "30 seconds" },
-              { value: "60", label: "1 minute" },
-              { value: "120", label: "2 minutes" },
-              { value: "300", label: "5 minutes" },
-              { value: "0", label: "Never" },
-            ]}
-            onValueChange={(value) => setContentBackdropIdlePauseSeconds(Number(value))}
-          />
-        </SettingsRow>
-      ) : null}
+      <SettingsRow
+        label="Screensaver"
+        description="Show the idle screen after you leave the window and pause any background video to save GPU and battery."
+      >
+        <DropdownControl
+          value={String(backdropIdlePauseSeconds)}
+          disabled={props.working}
+          options={[
+            { value: "10", label: "10 seconds" },
+            { value: "15", label: "15 seconds" },
+            { value: "30", label: "30 seconds" },
+            { value: "60", label: "1 minute" },
+            { value: "120", label: "2 minutes" },
+            { value: "300", label: "5 minutes" },
+            { value: "0", label: "Never" },
+          ]}
+          onValueChange={(value) => setContentBackdropIdlePauseSeconds(Number(value))}
+        />
+      </SettingsRow>
     </>
   );
 }

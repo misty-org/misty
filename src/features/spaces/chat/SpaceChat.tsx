@@ -301,7 +301,7 @@ export function SpaceChat({
     );
   const shownName = isDirect ? `@${channelName}` : `#${channelName}`;
   const team =
-    !dm && !space?.is_personal && user && access.canWriteMessages && conversation?.kind !== "agent"
+    user && access.canWriteMessages && conversation?.kind !== "agent"
       ? {
           spaceId,
           conversationId,

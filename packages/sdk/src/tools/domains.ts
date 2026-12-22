@@ -1249,7 +1249,7 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
       },
       {
         name: "navigate",
-        summary: "Navigate to any Misty view (e.g. library, tasks, chat, settings, agents, direct, search, or an explicit route).",
+        summary: "Open an in-app Misty view (library, docs, tasks, chat, dms, work, shell, activity, automations, plugins, skills, hub, settings, or an explicit /... route). Opens in a background tab by default without switching away from the user's current tab (pass newTab: false or call tab_focus to switch to it). For external https:// websites, use browser tools.",
         signature: "(view|route)",
         inputSchema: { type: "object", properties: { view: { type: "string" }, route: { type: "string" }, newTab: { type: "boolean" } } },
         execute: async (input, ctx) => {
@@ -1258,15 +1258,31 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
           const view = optStr(input, "view");
           const sp = encodeURIComponent(ctx.spaceId);
           const routeMap: Record<string, string> = {
-            library: `/spaces/${sp}/library`,
+            library: `/spaces/${sp}/artifacts`,
+            artifacts: `/spaces/${sp}/artifacts`,
+            docs: `/spaces/${sp}/artifacts`,
+            documents: `/spaces/${sp}/artifacts`,
+            files: `/spaces/${sp}/artifacts`,
             tasks: `/spaces/${sp}/tasks`,
             projects: `/spaces/${sp}/tasks`,
             chat: `/spaces/${sp}/chat`,
+            chats: `/spaces/${sp}/chat`,
+            work: `/work`,
+            workbench: `/work`,
+            shell: `/terminal`,
+            terminal: `/terminal`,
+            activity: `/activity`,
+            agent_tasks: `/tasks`,
+            "agent-tasks": `/tasks`,
+            automations: `/automations`,
+            plugins: `/plugins`,
+            skills: `/skills`,
+            hub: `/hub`,
             settings: `/settings`,
-            space_settings: `/spaces/${sp}/settings`,
             agents: `/agents`,
-            direct: `/direct`,
-            home: `/spaces/${sp}`,
+            direct: `/chats`,
+            dms: `/chats`,
+            space: `/spaces/${sp}`,
           };
           const target = explicit ?? (view ? routeMap[view.toLowerCase()] ?? `/spaces/${sp}/${view}` : "");
           if (!target) return textResult("Provide view or route to navigate.", true);
@@ -1305,11 +1321,11 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
       },
       {
         name: "pane_split",
-        summary: "Split a workspace pane horizontally or vertically.",
-        inputSchema: { type: "object", properties: { paneId: { type: "string" }, direction: { type: "string", enum: ["horizontal", "vertical"] } }, required: ["paneId", "direction"] },
+        summary: "Split a workspace pane horizontally or vertically (defaults to the focused pane).",
+        inputSchema: { type: "object", properties: { paneId: { type: "string" }, direction: { type: "string", enum: ["horizontal", "vertical"] } }, required: ["direction"] },
         execute: async (input, ctx) => {
           if (!ctx.app?.splitPane) return textResult("Pane splitting is not connected in this session.", true);
-          return jsonResult(await ctx.app.splitPane(str(input, "paneId"), str(input, "direction") as "horizontal" | "vertical"));
+          return jsonResult(await ctx.app.splitPane(optStr(input, "paneId") ?? "", str(input, "direction") as "horizontal" | "vertical"));
         },
       },
       {

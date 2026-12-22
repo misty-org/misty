@@ -18,8 +18,6 @@ const spacePath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/a
 const artifactPath = (spaceId: string, id: string) =>
   `${spacePath(spaceId)}/${encodeURIComponent(id)}`;
 
-export { readDeviceHeaders };
-
 const knownFailures: Record<string, string> = {
   storage_limit: "This Space is out of storage. Delete some artifacts or versions to make room.",
   current_version: "The current version can't be deleted. Restore another version first.",

@@ -10,43 +10,13 @@ pub(super) async fn visual_browser(
     if observed["target"]["authentication"] == "required" {
         return Ok(observed);
     }
-    let view = app
-        .get_webview(&webview_label(id)?)
-        .ok_or("browser_context_closed")?;
-    view.show().map_err(|e| e.to_string())?;
-    #[cfg(any(target_os = "macos", windows))]
-    {
-        let picture = crate::browser::agent_pages::page_agent::picture(app, state, request).await?;
-        if picture["dataUrl"].is_string() {
-            observed["viewport"] = picture["view"].clone();
-            observed["image"] = picture;
-            return Ok(observed);
-        }
-        if picture["ok"] == false {
-            return Ok(picture);
-        }
+    let picture = crate::browser::agent_pages::page_agent::picture(app, state, request).await?;
+    if picture["dataUrl"].is_string() {
+        observed["viewport"] = picture["view"].clone();
+        observed["image"] = picture;
+        return Ok(observed);
     }
-    let size = view
-        .size()
-        .map_err(|e| e.to_string())?
-        .to_logical::<f64>(view.window().scale_factor().map_err(|e| e.to_string())?);
-    #[cfg(target_os = "macos")]
-    let capture = crate::browser::pages::macos::capture_webview_region(
-        view,
-        0.0,
-        0.0,
-        size.width,
-        size.height,
-    )
-    .await?;
-    #[cfg(windows)]
-    let capture = crate::browser::pages::windows::capture::capture(view).await?;
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let capture: Value =
-        return Err("Visual browser inspection isn't available on this system.".into());
-    observed["image"] = capture;
-    observed["viewport"] = json!({"width":size.width,"height":size.height});
-    Ok(observed)
+    Ok(picture)
 }
 
 pub(super) async fn type_browser(
@@ -84,13 +54,9 @@ pub(super) async fn type_browser(
         serde_json::to_string(&target).unwrap(),
         serde_json::to_string(text).unwrap()
     );
-    let result = eval_json(
-        app.get_webview(&webview_label(id)?)
-            .ok_or("Browser tab is not running.")?,
-        script,
-    )
+    let result = eval_json(&AgentPage::open(app, id)?, script)
     .await?;
-    resolve_agent_webview(app, state, request)?;
+    resolve_agent_page(app, state, request)?;
     if result.get("ok").and_then(Value::as_bool) != Some(true) {
         if result.get("errorCode").and_then(Value::as_str) == Some("browser_snapshot_stale") {
             return Err("browser_snapshot_stale: inspected content changed before dispatch".into());

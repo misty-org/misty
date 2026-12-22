@@ -280,6 +280,8 @@ fn normalize_spoken(input: &str) -> String {
         "hey misty ",
         "misty, ",
         "misty ",
+        "hey buddy, ",
+        "hey buddy ",
         "hey freefall, ",
         "hey freefall ",
         "can you ",

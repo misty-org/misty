@@ -37,26 +37,15 @@ pub(crate) struct Keychain;
 
 impl Vault for Keychain {
     fn load(&self, service: &str, account: &str) -> Result<Option<String>, String> {
-        let entry = keyring::Entry::new(service, account).map_err(|error| error.to_string())?;
-        match entry.get_password() {
-            Ok(value) => Ok(Some(value)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(error.to_string()),
-        }
+        storage::keychain::load(service, account).map_err(|error| error.to_string())
     }
 
     fn store(&self, service: &str, account: &str, value: &str) -> Result<(), String> {
-        keyring::Entry::new(service, account)
-            .and_then(|entry| entry.set_password(value))
-            .map_err(|error| error.to_string())
+        storage::keychain::store(service, account, value).map_err(|error| error.to_string())
     }
 
     fn delete(&self, service: &str, account: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new(service, account).map_err(|error| error.to_string())?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(error.to_string()),
-        }
+        storage::keychain::delete(service, account).map_err(|error| error.to_string())
     }
 }
 

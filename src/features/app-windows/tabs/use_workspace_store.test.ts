@@ -144,7 +144,7 @@ describe("desktop dock store", () => {
     expect(fileTabs.map((tab) => tab.id)).toEqual([first.id, second.id]);
   });
 
-  it("treats singleton policy as one instance per pane", () => {
+  it("fills an empty split with a page that is already open", () => {
     const inboxRequest = workspaceSurfaceFromRoute("/agents");
     if (!inboxRequest) throw new Error("Expected an Agents workspace surface");
     const first = useWorkspaceStore.getState().openSurface(inboxRequest);
@@ -163,7 +163,7 @@ describe("desktop dock store", () => {
     expect(useWorkspaceStore.getState().openSurface(inboxRequest).id).toBe(second.id);
   });
 
-  it("opens and reuses the same app independently in each pane", () => {
+  it("opens the same app in an empty pane and reuses the one last used", () => {
     const first = useWorkspaceStore.getState().openSurface(pageRequest);
     const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
     const secondPaneId = useWorkspaceStore.getState().splitPane(firstPane.id, "right");
@@ -173,8 +173,7 @@ describe("desktop dock store", () => {
     expect(second.id).not.toBe(first.id);
     expect(useWorkspaceStore.getState().openSurface(pageRequest).id).toBe(second.id);
 
-    useWorkspaceStore.getState().focusPane(firstPane.id);
-    expect(useWorkspaceStore.getState().openSurface(pageRequest).id).toBe(first.id);
+    expect(dockLeaves(useWorkspaceStore.getState().layout.root)).toHaveLength(2);
   });
 
   it("can focus a new pane on its default tab", () => {
@@ -278,17 +277,16 @@ describe("desktop dock store", () => {
     ).toMatchObject({ route: "/code" });
   });
 
-  it("keeps Space pages and other pages together in the global workspace", () => {
+  it("shows every Space's library in the one Library page", () => {
     const store = useWorkspaceStore.getState();
-    const first = store.openSurface(workspaceSurfaceFromRoute("/spaces/one/files")!);
-    const browser = openPage(store, { url: "https://example.com" });
-    const second = store.openSurface(workspaceSurfaceFromRoute("/spaces/two/files")!);
+    const first = store.openSurface(workspaceSurfaceFromRoute("/spaces/one/artifacts")!);
+    const agents = openPage(store, { url: "https://example.com" });
+    const second = store.openSurface(workspaceSurfaceFromRoute("/spaces/two/artifacts")!);
+    expect(second).toMatchObject({ id: first.id, route: "/spaces/two/artifacts" });
     expect(allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.id)).toEqual([
       first.id,
-      browser.id,
-      second.id,
+      agents.id,
     ]);
-    expect(store.openSurface(workspaceSurfaceFromRoute("/spaces/one/files")!).id).toBe(first.id);
   });
 
   it("opens Chat and the Library as separate reusable tabs in one Space", () => {

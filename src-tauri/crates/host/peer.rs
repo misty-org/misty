@@ -170,6 +170,16 @@ fn identify(
     Ok((pid, exe, None))
 }
 
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn parse_proc_cmdline(bytes: &[u8]) -> Option<Vec<String>> {
+    let args: Vec<String> = bytes
+        .split(|&byte| byte == 0)
+        .filter(|part| !part.is_empty())
+        .map(|part| String::from_utf8_lossy(part).into_owned())
+        .collect();
+    (!args.is_empty()).then_some(args)
+}
+
 #[cfg(not(any(target_os = "macos", windows)))]
 fn identify(
     _stream: &LocalStream,
@@ -181,7 +191,13 @@ fn identify(
         .ok_or("can't tell which process connected")?;
     let exe = std::fs::read_link(format!("/proc/{pid}/exe"))
         .map_err(|_| format!("can't find the program of pid {pid}"))?;
-    Ok((pid, exe, None))
+    #[cfg(target_os = "linux")]
+    let argv = std::fs::read(format!("/proc/{pid}/cmdline"))
+        .ok()
+        .and_then(|bytes| parse_proc_cmdline(&bytes));
+    #[cfg(not(target_os = "linux"))]
+    let argv = None;
+    Ok((pid, exe, argv))
 }
 
 #[cfg(target_os = "macos")]
@@ -563,5 +579,19 @@ mod tests {
             ),
             Ok(PeerClass::Bridge)
         );
+    }
+
+    #[test]
+    fn linux_proc_cmdline_parsing_classifies_bridge_and_tool() {
+        let exe = Path::new("/Applications/Misty.app/Contents/MacOS/misty-agents");
+        let bridge_argv =
+            parse_proc_cmdline(b"/usr/bin/misty-agents\0host\0bridge\0--session\0s1\0").unwrap();
+        assert_eq!(
+            policy().classify(exe, Some(&bridge_argv)),
+            Ok(PeerClass::Bridge)
+        );
+        let tool_argv = parse_proc_cmdline(b"/usr/bin/misty-agents\0host\0status\0").unwrap();
+        assert_eq!(policy().classify(exe, Some(&tool_argv)), Ok(PeerClass::Tool));
+        assert_eq!(parse_proc_cmdline(b""), None);
     }
 }

@@ -181,7 +181,7 @@ export function ChannelRowMenu(props: {
         {touch ? (
           <Surface
             tone="sidebar"
-            className="absolute inset-y-0 right-1 flex items-center"
+            className="absolute inset-y-0 right-0 flex items-center"
             data-reorder-ignore=""
           >
             {tools}

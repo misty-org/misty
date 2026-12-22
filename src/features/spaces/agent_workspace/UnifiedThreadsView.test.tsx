@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as hubLive from "./hub_live";
 import type { HubThreadRow } from "./hub_live";
-import { UnifiedThreadsView, computeSnoozeUntil } from "./UnifiedThreadsView";
+import { UnifiedThreadsView } from "./UnifiedThreadsView";
 
 function makeThread(overrides: Partial<HubThreadRow> & { id: string }): HubThreadRow {
   return {
@@ -155,19 +155,6 @@ describe("UnifiedThreadsView", () => {
       });
     });
     expect(onReload).toHaveBeenCalled();
-  });
-
-  it("computes 1h, tomorrow, and next_week snooze timestamps", () => {
-    const base = new Date("2026-12-14T10:00:00.000Z"); // Monday
-    const oneHour = new Date(computeSnoozeUntil("1h", base));
-    expect(oneHour.getTime() - base.getTime()).toBe(60 * 60 * 1000);
-
-    const tomorrow = new Date(computeSnoozeUntil("tomorrow", base));
-    expect(tomorrow.getTime()).toBeGreaterThan(base.getTime());
-
-    const nextWeek = new Date(computeSnoozeUntil("next_week", base));
-    expect(nextWeek.getDay()).toBe(1); // Monday
-    expect(nextWeek.getTime()).toBeGreaterThan(base.getTime());
   });
 });
 

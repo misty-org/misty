@@ -1,6 +1,6 @@
 // Adapted from Orca 298e0587 artifact-link-actions and artifact-published-link-client.
 // A grant ID is a locator only. Never put a file path, version, username or credential in a link.
-const prefix = "/home/library?share=";
+const prefix = "/library?share=";
 const scheme = "misty://open";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

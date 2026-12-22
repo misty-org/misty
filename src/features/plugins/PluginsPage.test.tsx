@@ -66,7 +66,7 @@ const file = (version = "1.0.0") => ({
 });
 
 it("gives Personal and each Space distinct routable plugin tabs", () => {
-  for (const root of ["/home", "/spaces/a", "/spaces/b"]) {
+  for (const root of ["", "/spaces/a", "/spaces/b"]) {
     expect(desktopPageFromRoute(root + "/plugins?preview")).toBe("plugins");
     expect(workspaceSurfaceFromRoute(root + "/plugins")).toMatchObject({
       title: "Plugins",
@@ -129,7 +129,7 @@ it("imports declarative v2 from file, binds the command, updates and rolls back"
 it("fails closed on native revision conflicts", async () => {
   render(renderHost(scope));
   await waitFor(() => expect(button("Import manifest").hasAttribute("disabled")).toBe(false));
-  fireEvent.click(button("Chat panel, Misty"));
+  fireEvent.click(button("Workspace history, Misty"));
   store.set("plugins.v1:" + scope, { revision: 1, state: { plugins: [] } });
   fireEvent.click(button("Install"));
   await screen.findByText(/another window/);

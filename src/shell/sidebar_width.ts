@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
 const sidebarWidthDefault = 320;
-export const sidebarWidthMin = 200;
+export const sidebarWidthMin = 180;
 const sidebarWidthMax = 480;
 
 const clamp = (value: number) =>
@@ -15,7 +15,6 @@ const savedWidth = createDeviceSetting<number>({
     const width = Number(stored);
     return Number.isFinite(width) && width > 0 ? clamp(width) : sidebarWidthDefault;
   },
-  legacyKey: "misty:sidebar-width:v1",
 });
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;

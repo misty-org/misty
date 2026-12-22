@@ -32,7 +32,6 @@ const savedSetup = createDeviceSetting<SetupChoices>({
   scope: "first-run-setup",
   defaults: { welcomed: false, tabSidePending: false },
   normalize,
-  legacyKey: setupStorageKey,
 });
 
 const change = (patch: Partial<SetupChoices>) =>

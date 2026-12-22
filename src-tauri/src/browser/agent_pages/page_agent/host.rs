@@ -1,6 +1,6 @@
 use super::*;
 use crate::browser::agent_pages::action_confirm as confirm;
-use crate::browser::pages::native_page;
+use crate::browser::agent_pages::page::{dialogs_held, input};
 use misty_page_runtime::{Approval, PageHost};
 
 pub(crate) const CURSOR_GLIDE_MS: u64 = 320;
@@ -8,7 +8,7 @@ pub(crate) const CURSOR_GLIDE_MS: u64 = 320;
 pub(super) struct TabHost<'a> {
     pub app: &'a AppHandle,
     pub state: &'a BrowserSessionState,
-    pub view: &'a Webview,
+    pub view: &'a AgentPage,
     pub request: &'a BrowserAgentExecuteRequest,
 }
 
@@ -33,8 +33,8 @@ impl PageHost for TabHost<'_> {
         args: Value,
         semantic: bool,
     ) -> Result<Value, String> {
-        let mut held = native_page::held_events().subscribe();
-        if native_page::HOLDS_DIALOGS && self.held_dialog().await.is_some() {
+        let mut held = dialogs_held().subscribe();
+        if self.held_dialog().await.is_some() {
             return Err(misty_page_runtime::DIALOG_HELD.to_owned());
         }
         let call = call_at(self.view, frame, operation, args, semantic);
@@ -55,26 +55,19 @@ impl PageHost for TabHost<'_> {
     }
 
     fn holds_dialogs(&self) -> bool {
-        native_page::HOLDS_DIALOGS
-    }
-
-    async fn hold_dialogs(&self, on: bool) {
-        native_page::hold_dialogs(self.view, on).await;
+        true
     }
 
     async fn held_dialog(&self) -> Option<Value> {
-        native_page::held_dialog(self.view).await
+        self.view.held_dialog().await
     }
 
     async fn answer_dialog(&self, accept: bool, text: Option<String>) -> Option<Value> {
-        native_page::answer_dialog(self.view, accept, text).await
+        self.view.answer_dialog(accept, text).await
     }
 
     async fn native(&self, input: Value, prepared: &Value) -> Result<Option<Value>, String> {
-        if !cfg!(any(target_os = "macos", windows)) {
-            return Ok(None);
-        }
-        let (id, _) = resolve_agent_webview(self.app, self.state, self.request)?;
+        let (id, _) = resolve_agent_page(self.app, self.state, self.request)?;
         let generation = self
             .state
             .sessions
@@ -84,24 +77,12 @@ impl PageHost for TabHost<'_> {
             .map(|session| session.snapshot_generation)
             .ok_or("Browser tab is not running.")?;
         let origin = crate::browser::browser_page_origin(
-            &self.view.url().map_err(|error| error.to_string())?,
+            &self.view.url()?,
         );
         let observed = json!({"viewport": prepared["viewport"], "editable": prepared["editable"]});
-        match native_input::dispatch(
-            self.app,
-            self.view.clone(),
-            self.request,
-            &input,
-            &origin,
-            &observed,
-            generation,
-        )
-        .await
-        {
-            Ok(result) => Ok(Some(result)),
-            Err(error) if error.contains("must be visible") => Ok(None),
-            Err(error) => Err(error),
-        }
+        input::dispatch(self.view, self.request, &input, &origin, &observed, generation)
+            .await
+            .map(Some)
     }
 
     async fn approve(&self, kind: &str, control: &str, reason: &str) -> Approval {
@@ -123,7 +104,7 @@ impl PageHost for TabHost<'_> {
             &self.request.agent_id,
             self.request.input["__mistyTaskId"].as_str().unwrap_or(""),
         )?;
-        resolve_agent_webview(self.app, self.state, self.request)?;
+        resolve_agent_page(self.app, self.state, self.request)?;
         Ok(())
     }
 
@@ -141,30 +122,35 @@ impl PageHost for TabHost<'_> {
         image_width: f64,
         lossless: bool,
     ) -> Result<Value, String> {
-        native_page::capture(self.view, region, image_width, lossless).await
+        self.view.capture(region, image_width, lossless).await
     }
 
     async fn cookies(&self, request: Value) -> Result<Value, String> {
-        native_page::cookies(self.view, request).await
+        self.view
+            .cookies(
+                request,
+                crate::browser::signins::lent_to(self.app, self.view.id()),
+            )
+            .await
     }
 
     async fn emulate(&self, request: Value) -> Result<Value, String> {
-        native_page::emulate(self.view, request).await
+        self.view.emulate(request).await
     }
 
     async fn resize(&self, size: Option<(f64, f64)>) -> Result<(), String> {
-        crate::browser::pages::emulated_size::set(self.app, self.view, size)
+        self.view.resize(size).await
     }
 
     async fn pdf(&self) -> Result<Vec<u8>, String> {
-        native_page::pdf(self.view).await
+        self.view.pdf().await
     }
 
     fn downloads(&self) -> Vec<Value> {
         let task = self.request.input["__mistyTaskId"]
             .as_str()
             .filter(|task| !task.is_empty());
-        let Ok((id, _)) = resolve_agent_webview(self.app, self.state, self.request) else {
+        let Ok((id, _)) = resolve_agent_page(self.app, self.state, self.request) else {
             return Vec::new();
         };
         let Ok(sessions) = self.state.sessions.lock() else {
@@ -193,25 +179,14 @@ impl PageHost for TabHost<'_> {
 
     fn go(&self, to: misty_page_runtime::Go<'_>) -> Result<(), String> {
         match to {
-            misty_page_runtime::Go::Address(address) => {
-                let target = url::Url::parse(address).map_err(|error| error.to_string())?;
-                self.view
-                    .navigate(target)
-                    .map_err(|error| error.to_string())
-            }
-            misty_page_runtime::Go::Back => self
+            misty_page_runtime::Go::Address(address) => self
                 .view
-                .eval("history.back()")
-                .map_err(|error| error.to_string()),
-            misty_page_runtime::Go::Forward => self
-                .view
-                .eval("history.forward()")
-                .map_err(|error| error.to_string()),
-            misty_page_runtime::Go::Reload => self
-                .view
-                .eval("location.reload()")
-                .map_err(|error| error.to_string()),
+                .navigate(&url::Url::parse(address).map_err(|error| error.to_string())?),
+            misty_page_runtime::Go::Back => self.view.back(),
+            misty_page_runtime::Go::Forward => self.view.forward(),
+            misty_page_runtime::Go::Reload => self.view.reload(),
         }
+        Ok(())
     }
 
     async fn before_read(&self) -> Option<String> {
@@ -224,9 +199,8 @@ impl PageHost for TabHost<'_> {
 
     async fn point(&self, prepared: &Value) {
         if let Some(cursor) = cursor_script(prepared) {
-            if self.view.eval(cursor).is_ok() {
-                tokio::time::sleep(Duration::from_millis(CURSOR_GLIDE_MS)).await;
-            }
+            self.view.run(cursor);
+            tokio::time::sleep(Duration::from_millis(CURSOR_GLIDE_MS)).await;
         }
     }
 
@@ -235,19 +209,12 @@ impl PageHost for TabHost<'_> {
             "location.assign({})",
             serde_json::to_string(href).unwrap_or_default()
         );
-        self.view.eval(script).is_ok()
+        self.view.run(script);
+        true
     }
 
     async fn frames_show(&self, condition: &Value) -> bool {
-        #[cfg(any(target_os = "macos", windows))]
-        {
-            frames::shows(self.view, condition).await
-        }
-        #[cfg(not(any(target_os = "macos", windows)))]
-        {
-            let _ = condition;
-            false
-        }
+        frames::shows(self.view, condition).await
     }
 
     async fn with_frame_trees(&self, snapshot: &mut Value) {

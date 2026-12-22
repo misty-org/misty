@@ -4,7 +4,6 @@ import { canMoveQueued, queuedDeadline } from "./queued_deadline";
 import type { OpenedQueueEntry } from "./thread_types";
 
 // Adapted from T3 Code queuedRunMoves and QueuedRunsControl (3230a8a3, MIT).
-// A shared queue may only move within one sender's consecutive, readable rows.
 export function QueueOrderMenu({
   entries,
   index,

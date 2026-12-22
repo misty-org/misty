@@ -110,8 +110,7 @@ it("checks only an eligible second computer explicitly, never opening a shell or
   });
   expect(document.body.textContent).not.toContain("/sensitive");
   expect(test.open).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Open Terminal" }));
-  expect(test.open).toHaveBeenCalledExactlyOnceWith("/home/terminal");
+  expect(screen.queryByRole("button", { name: "Open Terminal" })).toBeNull();
   expect(test.inventory).toHaveBeenCalledTimes(1);
 });
 

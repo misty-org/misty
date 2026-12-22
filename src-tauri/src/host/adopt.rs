@@ -18,8 +18,9 @@ pub(crate) enum Step {
     },
     Tell {
         run: String,
-        thread: ThreadRef,
+        thread: Option<ThreadRef>,
         agent: Option<String>,
+        needs_review: bool,
     },
     Drop {
         run: String,
@@ -28,6 +29,27 @@ pub(crate) enum Step {
 
 fn body_of(run: &RunInfo) -> Option<Value> {
     serde_json::from_str(run.request.as_deref()?).ok()
+}
+
+fn has_pending_activity(body: Option<&Value>) -> bool {
+    let Some(body) = body else {
+        return false;
+    };
+    let pending_tools = body
+        .get("pending_tools")
+        .or_else(|| body.get("pendingTools"))
+        .and_then(Value::as_array)
+        .is_some_and(|items| !items.is_empty());
+    let pending_gates = body
+        .get("waiting")
+        .and_then(Value::as_array)
+        .is_some_and(|items| !items.is_empty());
+    let needs_review_flag = body
+        .get("needs_review")
+        .or_else(|| body.get("needsReview"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    pending_tools || pending_gates || needs_review_flag
 }
 
 pub(crate) fn plan(runs: &[RunInfo], account: &str) -> Vec<Step> {
@@ -45,11 +67,21 @@ pub(crate) fn plan(runs: &[RunInfo], account: &str) -> Vec<Step> {
             if theirs {
                 return None;
             }
+            let needs_review = run.needs_review || has_pending_activity(body.as_ref());
             if let Some(thread) = run.thread.clone() {
                 return Some(Step::Tell {
                     run: run.run_id.clone(),
-                    thread,
+                    thread: Some(thread),
                     agent: run.agent.clone(),
+                    needs_review,
+                });
+            }
+            if needs_review {
+                return Some(Step::Tell {
+                    run: run.run_id.clone(),
+                    thread: None,
+                    agent: run.agent.clone(),
+                    needs_review: true,
                 });
             }
             match (body, run.session_id.as_deref()) {
@@ -166,7 +198,12 @@ pub(crate) async fn after_connect(hub: &Arc<Hub>, account: &str) {
                     }
                 }
             }
-            Step::Tell { run, thread, agent } => {
+            Step::Tell {
+                run,
+                thread,
+                agent,
+                needs_review,
+            } => {
                 let _ = hub
                     .request(ClientMessage::RunNote {
                         run_id: run.clone(),
@@ -180,9 +217,10 @@ pub(crate) async fn after_connect(hub: &Arc<Hub>, account: &str) {
                         serde_json::json!({
                             "runId": run,
                             "agent": agent,
-                            "spaceId": thread.space,
-                            "channelId": thread.channel,
-                            "threadId": thread.thread,
+                            "spaceId": thread.as_ref().map(|t| t.space.as_str()),
+                            "channelId": thread.as_ref().map(|t| t.channel.as_str()),
+                            "threadId": thread.as_ref().map(|t| t.thread.as_str()),
+                            "needsReview": needs_review,
                         }),
                     );
                 }
@@ -221,6 +259,8 @@ mod tests {
             exit: None,
             resumed: false,
             started_at_ms: 0,
+            request_id: None,
+            needs_review: false,
         }
     }
 
@@ -261,6 +301,7 @@ mod tests {
             state: protocol::AgentState::Unknown,
             custom_label: None,
             cwd: None,
+            session_id: None,
         };
         let list = vec![
             mk("t-mine", Some("acct"), true),
@@ -386,6 +427,22 @@ mod tests {
         assert_eq!(steps[0], Step::Drop { run: "r2".into() });
         assert!(
             matches!(&steps[1], Step::Tell { run, agent, .. } if run == "r3" && agent.as_deref() == Some("Scout"))
+        );
+    }
+
+    #[test]
+    fn interrupted_run_marked_needs_review_is_told_not_silently_resumed() {
+        let mut ambiguous = run("r-ambig", RunState::Interrupted, false, true, Some(body("acct")));
+        ambiguous.needs_review = true;
+        let steps = plan(&[ambiguous], "acct");
+        assert_eq!(
+            steps,
+            [Step::Tell {
+                run: "r-ambig".into(),
+                thread: None,
+                agent: Some("Scout".into()),
+                needs_review: true,
+            }]
         );
     }
 }

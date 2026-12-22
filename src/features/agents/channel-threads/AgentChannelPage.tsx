@@ -121,11 +121,14 @@ function ThreadBar({
             open: view === "threads",
             toggle: () => toggleChannelView(channel.id, "threads"),
           }),
-          mute: chatMuteItem(mute),
-          pinned: chatPinnedItem({
-            open: view === "pinned",
-            toggle: () => toggleChannelView(channel.id, "pinned"),
-          }),
+          mute: { ...chatMuteItem(mute), overflow: "always" },
+          pinned: {
+            ...chatPinnedItem({
+              open: view === "pinned",
+              toggle: () => toggleChannelView(channel.id, "pinned"),
+            }),
+            overflow: "always",
+          },
           members: personal
             ? undefined
             : chatMembersItem({
@@ -142,6 +145,7 @@ function ThreadBar({
                         icon: Link2,
                         label: "Share with guest",
                         priority: 2,
+                        overflow: "always" as const,
                         onSelect: () => setGuest(scope),
                       },
                     ]
@@ -155,15 +159,19 @@ function ThreadBar({
                   pressed: activity,
                   onSelect: () => useSidePanel.getState().toggleActivity(),
                 },
-                {
-                  id: "tools",
-                  icon: Wrench,
-                  label: "Toolkit",
-                  shortcut: shortcuts.toolkit || undefined,
-                  priority: 3,
-                  pressed: sideShown && !activity,
-                  onSelect: () => useSidePanel.getState().togglePanel(),
-                },
+                ...(!sideShown || activity
+                  ? [
+                      {
+                        id: "tools",
+                        icon: Wrench,
+                        label: "Toolkit",
+                        shortcut: shortcuts.toolkit || undefined,
+                        priority: 3,
+                        pressed: false,
+                        onSelect: () => useSidePanel.getState().togglePanel(),
+                      },
+                    ]
+                  : []),
               ]
             : [],
         })}

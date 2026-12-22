@@ -1,5 +1,6 @@
 import { Server } from "lucide-react";
 import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { useProxyStatus } from "@/features/engine-config/network";
 import { useSpacesConnection } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
 import { Button, StateMark } from "@misty/ui";
@@ -52,6 +53,36 @@ export function ConnectionProblem() {
       onClick={() => openSettings("server")}
     >
       {`Can't reach ${name}`}
+    </Button>
+  );
+}
+
+function proxyHostLabel(url: string | null): string {
+  if (!url) return "proxy";
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url;
+  }
+}
+
+export function ProxyStatus() {
+  const status = useProxyStatus();
+  if (!status?.enabled) return null;
+  const host = proxyHostLabel(status.url);
+  const label = status.reachable
+    ? `Proxy active (${host})`
+    : (status.error ?? `Can't reach proxy (${host})`);
+  return (
+    <Button
+      variant="quiet"
+      className="max-w-60"
+      icon={<StateMark kind={status.reachable ? "online" : "failed"} label={label} />}
+      onClick={() => openSettings("network")}
+    >
+      <span className="truncate">
+        {status.reachable ? `Proxy (${host})` : `Proxy unreachable (${host})`}
+      </span>
     </Button>
   );
 }

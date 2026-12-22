@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { personStore } from "@/features/browser";
 import { appPageOfScope } from "@/features/agents/tabs/app_page_scopes";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
@@ -151,6 +152,7 @@ export async function startHostedSession(
           scopeId,
           url: startUrl(input.url),
           originSpaceId: "",
+          personStore: personStore() || undefined,
           agentRunId: job.runId,
           ...agentPageBounds(),
         },

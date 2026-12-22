@@ -70,6 +70,9 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
   const animate = vi.fn(() => ({ cancel: vi.fn() }) as unknown as Animation);
 
   beforeEach(() => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      media, matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
     animate.mockClear();
     Object.defineProperty(HTMLElement.prototype, "animate", {
       configurable: true,
@@ -81,6 +84,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     useSearchDialog.getState().setOpen(false);
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     cleanup();
     localStorage.removeItem("misty:startup-preference:v1");
     useSpaceWindowStore.setState({ identity: originalIdentity });
@@ -94,7 +98,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     configureStartupPreference({ reopenLastSession: true, openPrivateDraft: true });
     useSpaceWindowStore.setState({ identity: { key: "work", spaceId: "work" } });
     useWorkspaceStore.setState({ side: "work" });
-    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/work/files")!);
+    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/work/artifacts")!);
     const ui = render(
       <MemoryRouter initialEntries={["/"]}>
         <StartupCanvas />
@@ -103,7 +107,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     await waitFor(() => expect(ui.getByTestId("location").textContent).toBe("/draft"));
     const views = allLayoutViews(useWorkspaceStore.getState().layout);
     expect(views.map((view) => view.route)).toEqual(
-      expect.arrayContaining(["/draft", "/spaces/work/files"]),
+      expect.arrayContaining(["/draft", "/spaces/work/artifacts"]),
     );
     expect(views.filter((view) => view.route === "/draft")).toHaveLength(1);
   });
@@ -111,68 +115,33 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
   it("keeps the rail, title bar and status controls connected while changing modes", async () => {
     useUserStore.setState({ accountId: "test-owner" });
     const ui = render(
-      <MemoryRouter initialEntries={["/home"]}>
+      <MemoryRouter initialEntries={["/chats"]}>
         <WorkspaceCanvas />
         <LocationProbe />
       </MemoryRouter>,
     );
     const rail = ui.getByRole("toolbar", { name: "App navigation" });
     const status = ui.getByRole("status", { name: "Window bar" });
-    expect(ui.getByRole("button", { name: "Switch to Shell" })).toBeTruthy();
-    expect(ui.getByRole("button", { name: "Show floating terminal" })).toBeTruthy();
+    expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
     expect(status.querySelector('[data-slot="status-bar-usage"]')).toBeTruthy();
     await act(async () => {
       invokeShortcutCommand("app.previous_mode");
     });
-    const terminal = await ui.findByRole("button", { name: "Switch to Shell" });
-    expect(ui.getByRole("button", { name: "Show floating terminal" })).toBeTruthy();
-    expect(status.querySelector('[data-slot="status-bar-usage"]')).toBeTruthy();
-    fireEvent.click(terminal);
+    expect(await ui.findByRole("button", { name: "Switch Space, Spaces" })).toBeTruthy();
     expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
-    expect(ui.getByTestId("location").textContent).toBe("/home/terminal");
-    fireEvent.click(ui.getByRole("button", { name: "Return to Work" }));
-    expect(ui.getByTestId("location").textContent).toBe("/home/workbench");
+    expect(status.querySelector('[data-slot="status-bar-usage"]')).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Work" }));
+    expect(ui.queryByRole("radio", { name: "Terminal" })).toBeNull();
+    expect(ui.queryByRole("radio", { name: "Threads" })).toBeNull();
+    expect(ui.queryByRole("button", { name: "Agents" })).toBeNull();
+    expect(ui.queryByRole("button", { name: "Automations" })).toBeNull();
+    expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
+    expect(ui.getByTestId("location").textContent).toBe("/work");
     expect(ui.getByRole("toolbar", { name: "App navigation" })).toBe(rail);
     expect(ui.getByRole("status", { name: "Window bar" })).toBe(status);
-    fireEvent.click(ui.getByRole("button", { name: "Open activity" }));
-    expect(ui.getByTestId("location").textContent).toBe("/home/activity");
     await act(async () => {
       invokeShortcutCommand("app.previous_mode");
     });
-  });
-
-  it("opens a new tab from the tab strip's +, adding no shell history", () => {
-    const ui = render(
-      <MemoryRouter initialEntries={["/before", "/browser"]} initialIndex={1}>
-        <WorkspaceCanvas />
-        <LocationProbe />
-      </MemoryRouter>,
-    );
-    fireEvent.click(ui.getByRole("button", { name: "New tab" }));
-    const views = allLayoutViews(useWorkspaceStore.getState().layout);
-    expect(views).toHaveLength(1);
-    expect(views[0]?.placeholder).toBe(true);
-    expect(ui.getByTestId("location").textContent).toBe(views[0]?.route);
-    fireEvent.click(ui.getByRole("button", { name: "Go back in shell" }));
-    expect(ui.getByTestId("location").textContent).toBe("/before");
-  });
-
-  it("leaves the final tab closed, and the new-tab command opens a new tab", async () => {
-    const initial = useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/agents")!);
-    render(
-      <MemoryRouter initialEntries={["/agents"]}>
-        <ShortcutRuntime />
-        <WorkspaceCanvas />
-      </MemoryRouter>,
-    );
-    act(() => {
-      expect(useWorkspaceStore.getState().closeView(initial.id)).toBe(true);
-    });
-    await waitFor(() => expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual([]));
-    act(() => void invokeShortcutCommand("workspace.new_tab"));
-    const views = allLayoutViews(useWorkspaceStore.getState().layout);
-    expect(views).toHaveLength(1);
-    expect(views[0]?.placeholder).toBe(true);
   });
 
   it("opens a new Agents page in a split while preserving the Agents panel", async () => {
@@ -204,26 +173,24 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     });
   });
 
-  it("lists open pages as tabs that select and reorder", () => {
-    useWorkspaceStore.getState().reset();
-    const first = useWorkspaceStore
-      .getState()
-      .openSurface(workspaceSurfaceFromRoute("/spaces/s1/files")!);
-    const second = useWorkspaceStore.getState().newTab();
+  it("has no tabs, and switches pages from the rail without losing one", () => {
+    useUserStore.setState({ accountId: "test-owner" });
     const view = render(
-      <MemoryRouter initialEntries={["/agents"]}>
+      <MemoryRouter initialEntries={["/hub"]}>
         <LocationProbe />
         <WorkspaceCanvas />
       </MemoryRouter>,
     );
-    const strip = view.getByRole("tablist", { name: "Open pages" });
-    expect(strip.querySelectorAll('[role="tab"]')).toHaveLength(2);
-    expect(useWorkspaceStore.getState().layout.activeTabId).toBe(`layout:${second.id}`);
-    fireEvent.click(view.getAllByRole("tab")[0]);
-    expect(useWorkspaceStore.getState().layout.activeTabId).toBe(`layout:${first.id}`);
-    act(() => {
-      useWorkspaceStore.getState().reorderTabs([`layout:${second.id}`, `layout:${first.id}`]);
-    });
-    expect(view.getAllByRole("tab")[0].getAttribute("aria-selected")).toBe("false");
+    expect(view.queryByRole("tablist", { name: "Open pages" })).toBeNull();
+    expect(view.queryByRole("button", { name: "New tab" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Hub" }));
+    const hub = allLayoutViews(useWorkspaceStore.getState().layout)[0]!;
+    fireEvent.click(view.getByRole("button", { name: "Tasks" }));
+    expect(view.getByTestId("location").textContent).toBe("/tasks");
+    fireEvent.click(view.getByRole("button", { name: "Hub" }));
+    expect(view.getByTestId("location").textContent).toBe("/hub");
+    expect(allLayoutViews(useWorkspaceStore.getState().layout).map((item) => item.id)).toContain(
+      hub.id,
+    );
   });
 });

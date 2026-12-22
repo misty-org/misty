@@ -1,4 +1,4 @@
-import { Check, Folder, Plus, RefreshCw, Square, Star, Terminal, X } from "lucide-react";
+import { Check, Folder, RefreshCw, Square, Star, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -21,7 +21,6 @@ import {
 import {
   computerDevicesOf,
   hostAnswerApproval,
-  hostOpenTerminal,
   hostStopTurn,
   hostSubscribe,
   installRemoteControlRealtime,
@@ -32,12 +31,10 @@ import {
   type HostStatusResult,
   type HostStreamHandle,
   type HostSubscribeInitial,
-  type HostTerminalInfo,
 } from "@/features/account";
 import { errorText } from "@/shared/lib/format";
 import { MobilePageWrapper } from "@/shared/platform/MobileSurface";
 import { RemoteFolderScreen } from "./RemoteFolderScreen";
-import { RemoteTerminalScreen } from "./RemoteTerminalScreen";
 
 function folderLabel(path: string): string {
   const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
@@ -54,11 +51,9 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
   const [status, setStatus] = useState<HostStatusResult | null>(null);
   const [runs, setRuns] = useState<HostRunInfo[]>([]);
   const [engines, setEngines] = useState<HostEngineSession[]>([]);
-  const [terminals, setTerminals] = useState<HostTerminalInfo[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [checking, setChecking] = useState(false);
   const [promoting, setPromoting] = useState(false);
-  const [openingTerminal, setOpeningTerminal] = useState(false);
 
   const inspect = async () => {
     if (!device?.online || !device.remote_control) return;
@@ -89,14 +84,6 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
           );
           setRuns(event.runs.runs);
           setEngines(event.runs.engines);
-        } else if (event.event === "terminal.closed") {
-          setTerminals((prev) => prev.filter((item) => item.id !== event.id));
-        } else if (event.event === "terminal.state") {
-          setTerminals((prev) =>
-            prev.map((item) =>
-              item.id === event.id ? { ...item, title: event.title ?? item.title } : item,
-            ),
-          );
         }
       },
       onClose: () => {
@@ -113,7 +100,6 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
         setStatus(stream.initial.status);
         setRuns(stream.initial.runs.runs);
         setEngines(stream.initial.runs.engines);
-        setTerminals(stream.initial.terminals);
       })
       .catch(() => {
         if (active) void inspect();
@@ -140,25 +126,6 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
   const folders = status?.folders ?? [];
   const waitingEngines = engines.filter((engine) => engine.waiting.length > 0);
   const isActiveTarget = activeHostId === device.id || (!activeHostId && device.is_main);
-
-  const openNewTerminal = async () => {
-    setOpeningTerminal(true);
-    try {
-      const opened = await hostOpenTerminal(device.id, { folder: folders[0] });
-      setTerminals((prev) => (prev.some((t) => t.id === opened.id) ? prev : [...prev, opened]));
-      stack?.push({
-        key: `remote-term:${opened.id}`,
-        title: opened.title || "Terminal",
-        render: () => (
-          <RemoteTerminalScreen hostId={device.id} terminalId={opened.id} title={opened.title} />
-        ),
-      });
-    } catch (reason) {
-      notify({ message: errorText(reason), tone: "error" });
-    } finally {
-      setOpeningTerminal(false);
-    }
-  };
 
   return (
     <StackPage>
@@ -287,50 +254,6 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
             </div>
           ) : null}
 
-          {reachable ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between px-1">
-                <Text size="meta" tone="muted">
-                  Terminals
-                </Text>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  icon={Plus}
-                  disabled={openingTerminal}
-                  onClick={() => void openNewTerminal()}
-                >
-                  New terminal
-                </Button>
-              </div>
-              {terminals.length > 0 ? (
-                <Surface tone="card" radius="xl" className="flex flex-col overflow-hidden">
-                  {terminals.map((term) => (
-                    <ListRow
-                      key={term.id}
-                      leading={Terminal}
-                      label={term.title || "Terminal"}
-                      description={term.folder ? folderLabel(term.folder) : undefined}
-                      onClick={() =>
-                        stack?.push({
-                          key: `remote-term:${term.id}`,
-                          title: term.title || "Terminal",
-                          render: () => (
-                            <RemoteTerminalScreen
-                              hostId={device.id}
-                              terminalId={term.id}
-                              title={term.title}
-                            />
-                          ),
-                        })
-                      }
-                    />
-                  ))}
-                </Surface>
-              ) : null}
-            </div>
-          ) : null}
-
           {reachable && folders.length > 0 ? (
             <div className="flex flex-col gap-2">
               <Text size="meta" tone="muted" className="px-1">
@@ -404,6 +327,12 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
     </StackPage>
   );
 }
+
+export const devicesRoute = {
+  key: "computers",
+  title: "Devices",
+  render: () => <ComputersScreen />,
+};
 
 export function ComputersScreen() {
   const stack = useStack();

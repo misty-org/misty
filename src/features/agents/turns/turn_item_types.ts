@@ -73,8 +73,6 @@ export type ApprovalDecision =
   | { decision: "deny_with_note"; note: string }
   | { decision: "cancel" };
 
-export type ApprovalDecisionName = ApprovalDecision["decision"];
-
 export interface ApprovalOption {
   warning?: string;
   id: string;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { activeHostOf, computerDevicesOf, useHostsStore } from "@/features/account";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { errorText } from "@/shared/lib/format";
+import type { AutomationWorkspace } from "./automation_owners";
 import {
   hubAutomation as api,
   ownedBy,
@@ -14,6 +15,10 @@ export type AutomationProps = {
   spaceId: string;
   channels: readonly SpaceConversation[];
   mode: AutomationMode;
+  /** Shows and creates only this workspace's automations. Left out, all of them are listed. */
+  workspace?: AutomationWorkspace;
+  createSignal?: number;
+  searchQuery?: string;
   onEditingChange?: (locked: boolean) => void;
   openThread: (channelId: string, threadId: string) => void;
 };

@@ -104,10 +104,36 @@ export type HostStreamEvent =
       agent?: string | null;
       state: string;
       title?: string | null;
+      custom_label?: string | null;
+      resume_command?: string[] | null;
       cwd?: string | null;
     }
   | { event: "terminal.closed"; id: string; code?: number | null }
-  | { event: "run.interrupted"; run_id: string };
+  | { event: "run.interrupted"; run_id: string }
+  | {
+      event: "engine.output";
+      session: string;
+      engine_seq?: number;
+      seq?: number;
+      run_id?: string;
+      output: unknown;
+    }
+  | {
+      event: "engine.gate";
+      session: string;
+      ask?: number;
+      run_id?: string;
+      request_id?: string;
+      gate: unknown;
+    }
+  | {
+      event: "engine.granted";
+      session: string;
+      grant?: unknown;
+      run_id?: string;
+      request_id?: string;
+    }
+  | { event: "engine.closed"; session: string; reason?: string };
 
 export type TerminalStreamEvent =
   | {
@@ -179,9 +205,50 @@ function randomRequestId(): string {
   return out;
 }
 
-function isComputer(device: AccountDeviceRow): boolean {
+function compareLexicographic(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Recursively canonicalizes a JSON-serializable value by sorting all object
+ * keys lexicographically (matching Rust `serde_json::Value` without
+ * `preserve_order`) and omitting `undefined`/non-JSON object properties just
+ * like `JSON.stringify`.
+ */
+export function canonicalizeJsonValue(value: unknown): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (typeof (value as { toJSON?: unknown }).toJSON === "function") {
+    return canonicalizeJsonValue((value as { toJSON: () => unknown }).toJSON());
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) =>
+      item === undefined || typeof item === "function" || typeof item === "symbol"
+        ? null
+        : canonicalizeJsonValue(item),
+    );
+  }
+  const source = value as Record<string, unknown>;
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(source).sort(compareLexicographic)) {
+    const entry = source[key];
+    if (entry === undefined || typeof entry === "function" || typeof entry === "symbol") {
+      continue;
+    }
+    sorted[key] = canonicalizeJsonValue(entry);
+  }
+  return sorted;
+}
+
+export function canonicalJsonStringify(value: unknown): string {
+  const serialized = JSON.stringify(canonicalizeJsonValue(value));
+  return serialized === undefined ? "null" : serialized;
+}
+
+export function isComputer(device: AccountDeviceRow): boolean {
   const platform = device.platform.toLowerCase();
-  return platform === "macos" || platform === "windows";
+  return platform === "macos" || platform === "windows" || platform === "linux";
 }
 
 function sortDevices(devices: AccountDeviceRow[]): AccountDeviceRow[] {
@@ -407,7 +474,8 @@ async function rawHostRequest(
   installRemoteControlRealtime();
   const generation = transportGeneration;
   const requestId = randomRequestId();
-  const serializedArgs = JSON.stringify(args);
+  const canonicalArgs = canonicalizeJsonValue(args) as Record<string, unknown>;
+  const serializedArgs = canonicalJsonStringify(canonicalArgs);
   const apiBase = resolveAPIBase();
   const proof = await invoke<string>("auth_host_proof", {
     apiBase,
@@ -428,7 +496,7 @@ async function rawHostRequest(
       request_id: requestId,
       target_device_id: targetDeviceId,
       op,
-      args,
+      args: canonicalArgs,
       proof,
     });
     if (!sent) {

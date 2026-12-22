@@ -7,11 +7,8 @@ import {
 } from "@/features/app-windows";
 import { useAgentAccountId } from "@/features/agents";
 
-export const modeLabels = { workbench: "Work", terminal: "Shell", humans: "Chats" };
+export const modeLabels = { workbench: "Work", humans: "Chats" };
 export type ShellMode = keyof typeof modeLabels;
-export function isMode(value: unknown): value is ShellMode {
-  return value === "terminal" || value === "workbench" || value === "humans";
-}
 
 export function navigationKey(
   account: string,
@@ -32,9 +29,9 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-export const defaultPins = ["work", "shell", "tasks", "activity"];
+export const defaultPins = ["work", "browser", "tasks", "hub", "chats", "library"];
 export const railPins = createDeviceSettingMap<string[]>({
-  scope: "shell.rail-pins.v2",
+  scope: "shell.rail-pins.v4",
   normalize: (raw) =>
     Array.isArray(raw)
       ? [...new Set(raw.filter((id): id is string => typeof id === "string"))]
@@ -48,21 +45,41 @@ export const lastSocialSection = createDeviceSettingMap<SocialSection>({
 });
 
 export function socialSectionKey(account: string, profile: string, spaceId: string | null) {
-  return JSON.stringify([account, profile, spaceId ?? "personal"]);
+  return JSON.stringify([account, profile, spaceId ?? "default"]);
 }
 
 export function globalPagePath(page: DesktopPage) {
-  return `/home/${page}`;
+  if (page === "workbench") return "/work";
+  if (page === "agent-tasks") return "/tasks";
+  return `/${page}`;
 }
 
 export function localPagePath(spaceId: string | null, page: DesktopPage) {
-  return spaceId ? `/spaces/${encodeURIComponent(spaceId)}/${page}` : `/home/${page}`;
+  return spaceId ? `/spaces/${encodeURIComponent(spaceId)}/${page}` : globalPagePath(page);
+}
+
+export function isLibraryRoute(route: string): boolean {
+  const path = route.split(/[?#]/)[0]!;
+  return (
+    path === "/library" ||
+    /^\/spaces\/[^/]+\/(?:artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(path)
+  );
+}
+
+export function isChatRoute(route: string): boolean {
+  const [path = "", rawQuery = ""] = route.split(/[?#]/);
+  const query = new URLSearchParams(rawQuery);
+  if (query.get("work") === "1" || query.has("thread")) return false;
+  return (
+    path === "/chats" ||
+    path.startsWith("/chats/") ||
+    /^\/spaces\/[^/]+\/(?:social|chat|voice)(?:\/|$)/.test(path)
+  );
 }
 
 export function dedicatedMode(route: string): ShellMode | null {
   if (agentDraftRoute(route)) return "workbench";
   const page = desktopPageFromRoute(route);
-  if (page === "terminal") return "terminal";
   if (
     page === "workbench" ||
     page === "agent-threads" ||
@@ -70,23 +87,24 @@ export function dedicatedMode(route: string): ShellMode | null {
     page === "skills" ||
     page === "automations" ||
     page === "agent-tasks" ||
-    page === "activity" ||
+    page === "hub" ||
+    page === "browser" ||
     page === "mobile"
   )
     return "workbench";
-  const path = route.split(/[?#]/)[0]!;
+  const [path = "", rawQuery = ""] = route.split(/[?#]/);
+  const query = new URLSearchParams(rawQuery);
+  if (query.get("work") === "1" || query.has("thread")) return "workbench";
   if (
-    path === "/home" ||
-    path === "/home/friends" ||
-    path === "/home/library" ||
-    path.startsWith("/home/messages/") ||
+    path === "/chats" ||
+    path.startsWith("/chats/") ||
+    path === "/library" ||
     /^\/spaces\/[^/]+\/(?:social|chat|voice|artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(
       path,
     )
   )
     return "humans";
-  if (/^\/(?:home\/agents|spaces\/[^/]+\/(?:hub|agents|ai|tasks))(?:\/|$)/.test(path))
-    return "workbench";
+  if (/^\/spaces\/[^/]+\/(?:hub|agents|ai|tasks)(?:\/|$)/.test(path)) return "workbench";
   return null;
 }
 

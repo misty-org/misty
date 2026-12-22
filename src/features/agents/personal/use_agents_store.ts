@@ -13,10 +13,6 @@ export async function thisComputerDeviceId(): Promise<string | null> {
   return local?.device && local.device.status !== "revoked" ? local.device.id : null;
 }
 
-export function allowFolderChanges(key: string, scopeId: string): Promise<boolean> {
-  return invoke<boolean>("agents_allow_folder_changes", { key, scopeId });
-}
-
 export function stopFolderChanges(key: string, scopeId?: string): Promise<void> {
   return invoke<void>("agents_stop_folder_changes", { key, scopeId: scopeId ?? null });
 }

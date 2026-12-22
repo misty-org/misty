@@ -18,45 +18,16 @@ beforeEach(() => {
   store().reset();
 });
 
-it("returns to the most recently used page of a destination, keeping each one's route", () => {
-  const one = openPage(store(), { url: "https://one.example" });
-  const two = openPage(store(), { url: "https://two.example" });
-  store().focusView(one.id);
-  go("/spaces/family/chat");
-  const resumed = go("/agents");
-  expect(resumed).toMatchObject({
-    id: one.id,
-    instanceKey: one.instanceKey,
-    route: "/agents?conversation=one.example",
-  });
-  expect(allLayoutViews(store().layout).find((view) => view.id === two.id)?.route).toBe(
-    "/agents?conversation=two.example",
-  );
-  const before = store();
-  expect(go("/agents").id).toBe(one.id);
-  expect(store()).toBe(before);
-});
-
-it("fills a fresh tab even when the selected destination is already open", () => {
-  const first = go("/agents");
-  store().newTab();
-  const layoutId = store().layout.activeTabId;
-  const second = go("/agents");
-  expect(second.id).not.toBe(first.id);
-  expect(store().layout.activeTabId).toBe(layoutId);
-  expect(layoutTabs(store().layout)).toHaveLength(2);
-  expect(store().navigatePane(-1)).toBeNull();
-});
-
-it("fills a new chat tab from + with a Space already open in another tab", () => {
+it("keeps one view for a page and goes back through what it showed", () => {
   const first = go("/spaces/family/chat");
-  const fresh = store().newTab("/agents?agent=misty&new=1");
-  const layoutId = store().layout.activeTabId;
-  const second = go("/spaces/family/chat");
-  expect(second.id).not.toBe(first.id);
-  expect(store().layout.activeTabId).toBe(layoutId);
-  expect(allLayoutViews(store().layout).some((view) => view.id === fresh.id)).toBe(false);
+  expect(go("/spaces/work/chat").id).toBe(first.id);
+  expect(layoutTabs(store().layout)).toHaveLength(1);
+  expect(store().navigatePane(-1)?.route).toBe("/spaces/family/chat");
+  go("/agents");
   expect(layoutTabs(store().layout)).toHaveLength(2);
+  const before = store();
+  expect(go("/agents").route).toBe("/agents");
+  expect(allLayoutViews(store().layout)).toEqual(allLayoutViews(before.layout));
 });
 
 it("treats a new chat tab as any other once something is typed or clicked in it", () => {
@@ -81,16 +52,6 @@ it("fills a fresh split and later restores the whole split without replacing occ
   expect(store().layout.activeTabId).toBe(splitTabId);
   expect(dockLeaves(store().layout.root)).toHaveLength(2);
   expect(findDockLeaf(store().layout.root, pane)?.views[0].id).toBe(second.id);
-});
-
-it("treats each Space as one destination and resumes its last section", () => {
-  const space = go("/spaces/family/chat");
-  store().updateViewRoute(space.id, "/spaces/family/files?collection=recent");
-  go("/spaces/work/chat");
-  expect(go("/spaces/family/chat")).toMatchObject({
-    id: space.id,
-    route: "/spaces/family/files?collection=recent",
-  });
 });
 
 it("keeps destination reuse inside the current window", () => {

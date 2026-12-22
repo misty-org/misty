@@ -235,23 +235,23 @@ it("accepts only opaque local draft IDs and rejects prompt-bearing variants", ()
     expect(open(invalid)).toBeNull();
 });
 
-describe("Personal Library share routes", () => {
+describe("Library share routes", () => {
   const id = "f12e6d5b-b2be-45ab-ad27-8b61f0d41184";
-  const route = "/home/library?share=" + id;
+  const route = "/library?share=" + id;
   const link = "misty://open" + route;
   const resolve = (value: string) =>
     routeForMistyDeepLink(value, isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute);
-  it("accepts a canonical opaque grant id only on the personal library route", () => {
+  it("accepts a canonical opaque grant id only on the library route", () => {
     expect(resolve(link)).toBe(route);
     expect(routeForMistyDeepLink(link, () => false, resolveAuthDeepLinkRoute)).toBeNull();
     for (const bad of [
-      "misty://open/home/library",
-      "misty://open/home/library?share=bad",
-      "misty://open/home/agents?share=" + id,
+      "misty://open/library",
+      "misty://open/library?share=bad",
+      "misty://open/agents?share=" + id,
       link.replace("open/", "user@open/"),
       link.replace("open/", "open:9000/"),
-      link.replace("/home", "/x/../home"),
-      link.replace("open/home", "home"),
+      link.replace("/library", "/x/../library"),
+      link.replace("open/library", "library"),
       link.replace("misty://", "https://"),
       link + "#token",
       link + "&share=" + id,

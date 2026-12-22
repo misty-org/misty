@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SidebarPlaces } from "./SidebarPlaces";
 import { useSearchPlaces } from "./search/search_places";
 import { openSidebarRoute, openWorkspaceRoute } from "./space_navigation";
-import { personalChannelRoute } from "./use_space_landing";
 
 vi.mock("@/features/spaces", () => ({
   useWindowSpace: () => ({ id: "mine", is_personal: true }),
@@ -18,7 +17,7 @@ vi.mock("@/features/shortcuts", () => ({
   useShortcutHandler: () => {},
   useShortcutLabel: () => "",
 }));
-vi.mock("./SpaceNavigator", () => ({ useFocusedRoute: () => "/home" }));
+vi.mock("./SpaceNavigator", () => ({ useFocusedRoute: () => "/work" }));
 vi.mock("./space_navigation", () => ({ openSidebarRoute: vi.fn(), openWorkspaceRoute: vi.fn() }));
 
 afterEach(cleanup);
@@ -30,22 +29,14 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
   expect(screen.queryByRole("button", { name: "Projects" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
-  for (const modifiers of [
-    { ctrlKey: false, metaKey: false },
-    { ctrlKey: true, metaKey: false },
-    { ctrlKey: false, metaKey: true },
-  ]) {
-    fireEvent.click(screen.getByRole("button", { name: "Library" }), modifiers);
-    expect(openSidebarRoute).toHaveBeenLastCalledWith(
-      "/spaces/mine/artifacts",
-      open,
-      expect.objectContaining(modifiers),
-    );
-  }
+  fireEvent.click(screen.getByRole("button", { name: "Library" }));
+  expect(openSidebarRoute).toHaveBeenLastCalledWith("/spaces/mine/artifacts", open);
   const { result } = renderHook(() => useSearchPlaces(open));
   expect(result.current.map((place) => place.id)).toEqual([
+    "chat",
     "projects",
     "artifacts",
+    "browser",
     "agents",
     "agent-threads",
     "workflows",
@@ -61,10 +52,4 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
     result.current.find((place) => place.id === id)?.open();
     expect(openWorkspaceRoute).toHaveBeenLastCalledWith("/spaces/mine/" + route, open);
   }
-});
-
-it("keeps personal assistant and project tabs when clearing legacy channels", () => {
-  for (const section of ["ai", "tasks"])
-    expect(personalChannelRoute("mine", "/spaces/mine/" + section)).toBe(false);
-  expect(personalChannelRoute("mine", "/spaces/mine/chat")).toBe(true);
 });

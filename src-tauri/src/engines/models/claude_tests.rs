@@ -199,7 +199,7 @@ fn catalog_names_the_concrete_model_each_alias_runs() {
         by_id("default").description.as_deref(),
         Some("Use the default model (currently Opus 5 · claude-opus-5)")
     );
-    assert_eq!(by_id("sonnet").description, None);
+    assert_eq!(by_id("sonnet").description.as_deref(), Some("claude-sonnet-5-5"));
 }
 
 #[test]
@@ -212,7 +212,10 @@ fn catalog_falls_back_to_registry_best_when_unconfigured() {
         Some("Use the default model (currently Fable 5 · claude-fable-5)")
     );
     let models = claude_models_from(CliModelConfig::default(), None);
-    assert_eq!(models[0].description, None);
+    assert_eq!(
+        models[0].description.as_deref(),
+        Some("Use the default model (currently Claude Opus 5.5)")
+    );
 }
 
 #[test]

@@ -10,17 +10,16 @@ beforeEach(() => {
   store().reset();
 });
 
-it("keeps each tab's history to itself, so back in one tab never lands in another", () => {
+it("keeps each page's history to itself, so back in one page never lands in another", () => {
   const home = open("/spaces/one/home");
   store().updateViewRoute(home.id, "/spaces/one/home?filter=notes");
   store().updateViewRoute(home.id, "/spaces/one/home?filter=drawings");
 
-  store().newTab();
-  const chat = open("/spaces/one/files");
-  store().updateViewRoute(chat.id, "/spaces/one/files?collection=recent");
+  const chat = open("/spaces/one/chat");
+  store().updateViewRoute(chat.id, "/spaces/one/chat?conversation=c1");
   expect(chat.id).not.toBe(home.id);
 
-  expect(store().navigatePane(-1)).toMatchObject({ id: chat.id, route: "/spaces/one/files" });
+  expect(store().navigatePane(-1)).toMatchObject({ id: chat.id, route: "/spaces/one/chat" });
   expect(store().navigatePane(-1)).toBeNull();
 
   store().focusView(home.id);
@@ -36,10 +35,7 @@ it("keeps each tab's history to itself, so back in one tab never lands in anothe
 it("gives each split pane its own history too", () => {
   const first = open("/spaces/one/home");
   const paneId = store().splitPane(store().layout.focusedPaneId, "right")!;
-  const second = store().openSurface({
-    ...workspaceSurfaceFromRoute("/spaces/two/home")!,
-    paneId,
-  });
+  const second = open("/spaces/two/home");
   store().updateViewRoute(first.id, "/spaces/one/home?filter=notes");
   store().updateViewRoute(second.id, "/spaces/two/home?filter=code");
 

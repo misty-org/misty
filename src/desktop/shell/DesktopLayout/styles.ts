@@ -1,20 +1,13 @@
-import { glyphSlotClass } from "@misty/ui";
-
 export const navigatorMotionClass =
-  "duration-[var(--shell-motion-duration,300ms)] ease-[var(--shell-motion-easing,ease-in-out)] motion-reduce:transition-none";
+  "duration-[var(--shell-motion-duration,150ms)] ease-[var(--shell-motion-easing,cubic-bezier(0.16,1,0.3,1))] motion-reduce:transition-none";
 
 export { markSlotClass } from "@/shared/lib/mark_slot";
 
-// All leading slots share the same width even when an identity face is larger.
-export const sidebarMarkSlotClass = [
-  glyphSlotClass,
-  "opacity-70 transition-opacity",
-  "group-hover/nav-row:opacity-100 group-aria-[current=page]/nav-row:opacity-100",
-].join(" ");
-
-export const faceSlotClass = glyphSlotClass;
-
-export const chatSectionClass = "flex flex-none flex-col gap-0.5";
+export {
+  sidebarMarkSlotClass,
+  faceSlotClass,
+  chatSectionClass,
+} from "@/features/spaces/chat/sidebar/styles";
 
 export const profileDockClass = [
   "group/profile relative grid size-12 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0",

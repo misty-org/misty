@@ -69,17 +69,6 @@ export const chatCommands = [
     allowInEditable: true,
     allowShadowing: true,
   }),
-  // Orca definitions-core-2. Preserve Board and the T3 panel toggle on Mac.
-  command("tab.newBrowserSplitRight", "New browser tab in right split", {
-    description: "Open a blank person-owned browser tab beside this agent chat.",
-    category: "Agent side panel",
-    scope: "workspace",
-    aliases: ["browser", "page", "pane", "side", "split"],
-    mac: "Ctrl+Cmd+B",
-    windows: null,
-    desktopOnly: true,
-    allowInEditable: true,
-  }),
   command("chat.files", "Files", {
     description: "Open the chat's working folder and the folders it can reach in the side panel.",
     category: "Chat",

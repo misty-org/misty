@@ -242,7 +242,7 @@ describe("search", () => {
     expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c9"]);
   });
 
-  it("opens the highlighted result in a new tab with ⌘↵", async () => {
+  it("opens the highlighted result with ⌘↵ too", async () => {
     type("budget");
     await settle();
     await act(async () => {
@@ -250,7 +250,7 @@ describe("search", () => {
         new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }),
       );
     });
-    expect(calls.routes).toEqual(["tab:/spaces/s1/chat?conversation=ch1&thread=c1"]);
+    expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c1"]);
   });
 
   it("lists what can be done with a result on Tab", async () => {
@@ -262,7 +262,7 @@ describe("search", () => {
     const labels = [...document.querySelectorAll<HTMLElement>("[cmdk-item]")].map(
       (row) => row.textContent ?? "",
     );
-    expect(labels.some((label) => label.startsWith("Open in new tab"))).toBe(true);
+    expect(labels.some((label) => label.startsWith("Open in new tab"))).toBe(false);
     expect(labels.some((label) => label.startsWith("Ask Codex about it"))).toBe(true);
   });
 
@@ -326,7 +326,7 @@ describe("Workbench Quick Open", () => {
     jump(scope, [
       tab("archive", "Launch stale", workspacePath("s1", archived)),
       tab("outside", "Launch outside", "/spaces/s12/settings"),
-      tab("personal", "Launch personal", "/home"),
+      tab("personal", "Launch personal", "/chats"),
     ]);
     type("w: launch");
     await settle();
@@ -344,23 +344,6 @@ describe("Workbench Quick Open", () => {
     await settle();
     expect(rows()).toEqual([]);
     expect(calls.searched).toEqual([]);
-  });
-  it("switches to the exact last tab using its number without opening a duplicate", async () => {
-    const newest = tab("newest", "Second tab", "/spaces/s1/notes", 4);
-    jump(windowScope(), [
-      tab("old", "First tab", newest.route),
-      newest,
-      tab("active", "Current tab", "/spaces/s1/inbox", 20),
-    ]);
-    await settle();
-    expect(rows()).toContain("Second tab");
-    expect(rows()).not.toContain("Current tab");
-    act(() => {
-      calls.shortcuts.get("workspace.tab_1")?.();
-    });
-    expect(calls.selected).toHaveBeenCalledWith(newest);
-    expect(calls.routes).toEqual([]);
-    expect(calls.shortcuts.size).toBe(0);
   });
   it("switches search filters in place and suppresses underlying number commands", async () => {
     jump(windowScope(), [tab("review", "Budget review", "/spaces/s1/notes")]);

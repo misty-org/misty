@@ -8,7 +8,7 @@ use crate::agents::run_control::{
     local_tools::sdk_for_run,
     tool_policy::{sdk_offered, RunFacts},
 };
-use crate::engines::{agent_memory, mcp::tool_error};
+use crate::engines::{agent_memory, mcp::tool_error, space_claims};
 use serde_json::{json, Value};
 
 fn native(domain: &str, action: &str) -> bool {
@@ -48,6 +48,9 @@ impl Catalog {
             .unwrap_or_default();
         Self::build(&facts, live, |domain, action| match domain {
             "files" => crate::files::agent_paths::tools::offered(app, &format!("files_{action}")),
+            "memory" if action == "space_claims" => {
+                space_claims::internal_name(run_id, space_claims::SPACE_CLAIMS).is_some()
+            }
             "memory" if action != "recall" => agent_memory::domain_wire(action)
                 .and_then(|wire| agent_memory::internal_name(run_id, wire))
                 .is_some(),
@@ -263,6 +266,14 @@ mod tests {
             let c = Catalog::build(&facts, vec![sdk("orchestration", &["untrusted"])], |_, _| true);
             let tool = c.tools.iter().find(|tool| tool["name"] == "orchestration").unwrap();
             assert!(!c.sdk.iter().any(|tool| tool["name"] == "orchestration"));
+            for (prop, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
+                assert!(
+                    schema.get("type").and_then(Value::as_str).is_some()
+                        || schema.get("anyOf").and_then(Value::as_array).is_some()
+                        || schema.get("oneOf").and_then(Value::as_array).is_some(),
+                    "invalid JSON schema for orchestration property {prop}: {schema}"
+                );
+            }
             let actions = actions(tool).map(str::to_owned).collect::<Vec<_>>();
             for name in &actions {
                 let response = body(c.help(&json!({"domain":"orchestration","action":name})));

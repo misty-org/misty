@@ -13,14 +13,23 @@
 
 pub(crate) mod annotations;
 mod ax;
+pub(crate) mod browser_bridge;
 pub(crate) mod clocks;
 pub(crate) mod copilot;
 pub(crate) mod driver;
+pub(crate) mod global_dictation;
+pub(crate) mod hotkeys;
 pub(crate) mod local_commands;
+pub(crate) mod macos_onboarding;
 pub(crate) mod overlay;
+pub(crate) mod proactive;
+pub(crate) mod rich_card;
 pub(crate) mod safety_gate;
 pub(crate) mod speech_reply;
+pub(crate) mod sticky;
 pub(crate) mod tools;
+pub(crate) mod tts;
+pub(crate) mod win_platform;
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -37,16 +46,27 @@ pub const STOPPED_EVENT: &str = "misty://computer-use-stopped";
 pub struct PermissionStatus {
     pub accessibility: bool,
     pub screen_recording: bool,
+    pub microphone: String,
     pub os_permissions_required: bool,
     pub active: bool,
+    pub app_name: String,
+    pub app_path: String,
+    pub bundle_id: Option<String>,
+    pub is_app_bundle: bool,
 }
 
 pub fn permission_status() -> PermissionStatus {
+    let identity = macos_onboarding::app_identity();
     PermissionStatus {
         accessibility: driver::accessibility_granted(),
         screen_recording: driver::screen_recording_granted(),
+        microphone: macos_onboarding::microphone_status(),
         os_permissions_required: cfg!(target_os = "macos"),
         active: !active().is_empty(),
+        app_name: identity.app_name,
+        app_path: identity.app_path,
+        bundle_id: identity.bundle_id,
+        is_app_bundle: identity.is_app_bundle,
     }
 }
 
@@ -67,6 +87,9 @@ pub fn computer_use_open_permission_settings(kind: String) -> Result<(), String>
             "screenRecording" => {
                 let _ = objc2_core_graphics::CGRequestScreenCaptureAccess();
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+            }
+            "microphone" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
             }
             other => return Err(format!("There's no settings pane named {other}.")),
         };
@@ -195,6 +218,8 @@ fn stop_all<R: tauri::Runtime>(app: &AppHandle<R>) {
         stop_run(app, &run);
     }
     annotations::clear();
+    rich_card::dismiss();
+    win_platform::set_edge_glow(false, false);
     copilot::stop_active();
 }
 
@@ -220,8 +245,12 @@ pub(crate) fn acting<T>(app: &AppHandle, run_id: &str, work: impl FnOnce() -> T)
 pub fn init(app: &AppHandle) {
     overlay::init(app);
     annotations::init(app);
+    rich_card::init(app);
+    tts::init(app);
     clocks::init(app);
+    proactive::init(app);
     copilot::init(app);
+    hotkeys::init(app);
 }
 
 #[cfg(test)]

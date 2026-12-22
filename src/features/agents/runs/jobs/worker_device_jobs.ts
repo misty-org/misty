@@ -46,6 +46,7 @@ const browserReads = new Set([
   "browser.emulate",
   "browser.pdf",
   "browser.page_tools",
+  "browser.signins",
   "browser.extract",
   "browser.wait_for",
   "browser.inspect",

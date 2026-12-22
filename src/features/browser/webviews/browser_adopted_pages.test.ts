@@ -112,7 +112,9 @@ it("hides an adopted page and lets it go", async () => {
   expect(commands("browser_webview_hide")).toEqual([]);
   await showAdoptedBrowserPage("page-1", "key", bounds);
   await hideAdoptedBrowserPage("page-1");
-  expect(commands("browser_webview_hide")).toEqual([{ id: "page-1", keepLive: true }]);
+  expect(commands("browser_webview_hide")).toEqual([
+    { id: "page-1", keepLive: true, replaced: false },
+  ]);
   expect(windows.adoptedPages.has("page-1")).toBe(false);
   expect(windows.lastBounds.has("page-1")).toBe(false);
   expect(windows.setBrowserPagePresented).toHaveBeenLastCalledWith("page-1", false);
@@ -147,4 +149,17 @@ it("cancels a queued hide when the page is already wanted again", async () => {
   await hiding;
   expect(commands("browser_webview_hide")).toEqual([]);
   expect(windows.visibleRuntimeIds.has("page-1")).toBe(true);
+});
+
+it("keeps the final geometry when a sidebar snaps back during a queued move", async () => {
+  await showAdoptedBrowserPage("page-1", "key", bounds);
+  let flush = async () => {};
+  windows.enqueue.mockImplementationOnce((_id, task) => {
+    flush = task;
+    return Promise.resolve();
+  });
+  await showAdoptedBrowserPage("page-1", "key", { ...bounds, x: 260 });
+  await showAdoptedBrowserPage("page-1", "key", bounds);
+  await flush();
+  expect(commands("browser_webview_reconcile").at(-1)).toMatchObject(bounds);
 });

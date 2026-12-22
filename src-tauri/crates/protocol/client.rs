@@ -11,7 +11,7 @@ use crate::messages::{
     ClientKind, ClientMessage, HostError, HostEvent, HostFrame, Reply, Request, Welcome,
     PROTOCOL_VERSION,
 };
-use crate::wire::{read_message_async, write_message_async, MAX_FRAME};
+use crate::wire::{read_message_async, write_message_async, FramingError, MAX_FRAME};
 
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 pub const LONG_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -80,19 +80,50 @@ impl HostClient {
         Self::over_version(stream, app_version, kind, PROTOCOL_VERSION).await
     }
 
-    // Hello and Handoff have the same wire layout in v1 and v2. Never expose
-    // the legacy connection to callers that could send other requests.
+    // Hello and Handoff have the same wire layout across v1..=PROTOCOL_VERSION.
+    // Never expose a legacy connection to callers that could send other requests.
+    #[cfg(unix)]
+    pub async fn handoff_legacy(
+        paths: &crate::SessionPaths,
+        app_version: &str,
+        program: &Path,
+    ) -> Result<(), HostError> {
+        let mut last_incompatible = None;
+        for protocol in (1..PROTOCOL_VERSION).rev() {
+            match Self::handoff_protocol(paths, app_version, program, protocol).await {
+                Ok(()) => return Ok(()),
+                Err(error @ HostError::Incompatible(_)) => {
+                    last_incompatible = Some(error);
+                }
+                Err(other) => return Err(other),
+            }
+        }
+        Err(last_incompatible.unwrap_or_else(|| {
+            HostError::Incompatible("No legacy protocol version available for handoff".into())
+        }))
+    }
+
     #[cfg(unix)]
     pub async fn handoff_v1(
         paths: &crate::SessionPaths,
         app_version: &str,
         program: &Path,
     ) -> Result<(), HostError> {
+        Self::handoff_protocol(paths, app_version, program, 1).await
+    }
+
+    #[cfg(unix)]
+    async fn handoff_protocol(
+        paths: &crate::SessionPaths,
+        app_version: &str,
+        program: &Path,
+        protocol: u32,
+    ) -> Result<(), HostError> {
         let stream = connect_local(&paths.client_socket)
             .await
             .map_err(|error| HostError::Failed(error.to_string()))?;
-        let client = Self::over_version(stream, app_version, ClientKind::App, 1).await?;
-        if client.welcome.protocol != 1 || client.welcome.session != paths.session {
+        let client = Self::over_version(stream, app_version, ClientKind::App, protocol).await?;
+        if client.welcome.protocol != protocol || client.welcome.session != paths.session {
             return Err(HostError::Failed(
                 "Unexpected agents host during upgrade".into(),
             ));
@@ -354,7 +385,12 @@ async fn read_loop<S: HostStream>(
             Ok(HostFrame::Event(event)) => {
                 let _ = events.send(event);
             }
-            Err(_) => break,
+            Err(err) => {
+                if !matches!(err, FramingError::UnexpectedEof) {
+                    eprintln!("[host-client] read error: {err}");
+                }
+                break;
+            }
         }
     }
     fail_pending(&pending, &closed);

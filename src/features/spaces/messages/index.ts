@@ -1,5 +1,6 @@
-export { FriendFace, StartGroup } from "./Friends";
-export { directName, socialAPI } from "./social_api";
+export { SocialFace } from "./SocialFace";
+export { StartGroup } from "./StartGroup";
+export { directName, socialAPI, type SocialPerson } from "./social_api";
 export {
   refreshDirectory,
   useDirectory,

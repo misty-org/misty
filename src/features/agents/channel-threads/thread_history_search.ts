@@ -30,7 +30,7 @@ export interface TranscriptSearchHit {
   source: "indexed" | "fetched";
 }
 
-export interface ThreadMetadataSummary {
+interface ThreadMetadataSummary {
   id: string;
   title: string;
   worktreePath?: string;
@@ -131,7 +131,7 @@ export function recordTurnCheckpoint(
   });
 }
 
-export function listTurnCheckpoints(scope: string, threadId: string): TurnCheckpoint[] {
+function listTurnCheckpoints(scope: string, threadId: string): TurnCheckpoint[] {
   return checkpointStorage.get(scope)?.[threadId] ?? [];
 }
 

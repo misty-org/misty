@@ -112,6 +112,7 @@ struct Turn {
     plan_approved: bool,
     wrote: bool,
     calls: Vec<(String, [u64; 4])>,
+    last_compaction_item: Option<ItemId>,
 }
 
 pub struct State {
@@ -509,6 +510,7 @@ impl State {
             plan_approved: false,
             wrote: false,
             calls: Vec::new(),
+            last_compaction_item: None,
         });
         self.last = Some((input.turn.clone(), Some(input.sender.clone())));
         self.more = 0;
@@ -584,6 +586,7 @@ impl State {
             plan_approved: false,
             wrote: false,
             calls: Vec::new(),
+            last_compaction_item: None,
         });
         vec![EngineOutput::TurnUpdated(record)]
     }
@@ -715,6 +718,7 @@ impl State {
                     );
                     out.extend(upsert);
                     out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+                    turn.last_compaction_item = Some(id);
                 }
             }
             "compact_boundary" => {
@@ -739,6 +743,7 @@ impl State {
                     );
                     out.extend(upsert);
                     out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+                    turn.last_compaction_item = Some(id);
                 }
             }
             "background_tasks_changed" => {
@@ -1196,6 +1201,24 @@ impl State {
 
     fn on_user(&mut self, value: &Value, now: i64) -> Vec<EngineOutput> {
         let mut out = Vec::new();
+        if value["isSynthetic"].as_bool() == Some(true) {
+            if let Some(summary_text) = value["message"]["content"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if let Some(turn) = self.turn.as_mut() {
+                    if let Some(compaction_id) = turn.last_compaction_item.take() {
+                        out.extend(turn.store.update(&compaction_id, now, |item| {
+                            if let ItemBody::Compaction { summary, .. } = &mut item.body {
+                                *summary = Some(summary_text.to_owned());
+                            }
+                        }));
+                        return out;
+                    }
+                }
+            }
+        }
         let blocks: Vec<Value> = value["message"]["content"]
             .as_array()
             .cloned()

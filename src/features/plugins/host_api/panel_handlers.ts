@@ -2,13 +2,43 @@ import type { PluginJsonValue } from "@plugin-protocol/plugins/workers/plugin-ho
 import type { PluginHostHandler } from "./types";
 
 const subscriptionsByFrame = new Map<string, Set<string>>();
+const sinksByFrame = new Map<string, (event: string, payload: unknown) => void>();
 
 export function getPluginEventSubscriptions(frameId: string): readonly string[] {
   return Array.from(subscriptionsByFrame.get(frameId) ?? []);
 }
 
+export function registerPluginEventSink(
+  frameId: string,
+  send: (event: string, payload: unknown) => void,
+): () => void {
+  sinksByFrame.set(frameId, send);
+  return () => {
+    if (sinksByFrame.get(frameId) === send) {
+      sinksByFrame.delete(frameId);
+    }
+  };
+}
+
+export function emitPluginHostEvent(event: string, payload: unknown): number {
+  let delivered = 0;
+  for (const [frameId, events] of subscriptionsByFrame.entries()) {
+    if (!events.has(event) && !events.has("*")) continue;
+    const sink = sinksByFrame.get(frameId);
+    if (!sink) continue;
+    try {
+      sink(event, payload);
+      delivered += 1;
+    } catch {
+      // Frame sink errors must not disrupt other subscribers.
+    }
+  }
+  return delivered;
+}
+
 export function clearPluginEventSubscriptions(frameId: string): void {
   subscriptionsByFrame.delete(frameId);
+  sinksByFrame.delete(frameId);
 }
 
 export const panelHandlers: Record<

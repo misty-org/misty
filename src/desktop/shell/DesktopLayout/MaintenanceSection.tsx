@@ -17,7 +17,11 @@ import { KeepAwakeSection, terminalAPI } from "@/features/agents";
 import { MenuBarSection, useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { navigationKey, localPagePath, useNavigationOwner } from "./shell_modes";
+import {
+  localPagePath,
+  navigationKey,
+  useNavigationOwner,
+} from "./shell_modes";
 import { useResourceChats } from "./resource_chat_rows";
 import { workspacePath } from "./workbench/workspaces/catalog";
 import { WorkspaceStorage } from "./WorkspaceStorage";
@@ -90,15 +94,7 @@ function LocalActivity({
         >
           {snapshot === undefined ? (
             <PaneLoading row label="Reading local sessions" />
-          ) : (
-            <Button
-              variant="secondary"
-              disabled={!open}
-              onClick={() => open?.(localPagePath(spaceId, "terminal"))}
-            >
-              Open Terminal
-            </Button>
-          )}
+          ) : null}
         </Row>
         {spaceId && (
           <Row

@@ -84,6 +84,12 @@ mod ffi {
         ) -> AXError;
         pub fn AXUIElementPerformAction(element: AXUIElementRef, action: CFStringRef) -> AXError;
         pub fn AXUIElementGetPid(element: AXUIElementRef, pid: *mut i32) -> AXError;
+        pub fn AXUIElementCopyElementAtPosition(
+            application: AXUIElementRef,
+            x: f32,
+            y: f32,
+            element: *mut AXUIElementRef,
+        ) -> AXError;
         pub fn AXValueGetValue(value: AXValueRef, value_type: u32, out: *mut c_void) -> bool;
     }
 }
@@ -464,12 +470,284 @@ mod imp {
             value.chars().count()
         ))
     }
+
+    pub struct StickyElementRef(RawElement);
+
+    pub fn element_at_point(x: f64, y: f64) -> Option<(StickyElementRef, (f64, f64, f64, f64))> {
+        let system = unsafe { AXUIElementCreateSystemWide() };
+        if system.is_null() {
+            return None;
+        }
+        let mut hit: AXUIElementRef = std::ptr::null_mut();
+        let status = unsafe { AXUIElementCopyElementAtPosition(system, x as f32, y as f32, &mut hit) };
+        release(system as CFTypeRef);
+        if status != AX_SUCCESS || hit.is_null() {
+            return None;
+        }
+        let elem = RawElement(hit);
+        let (px, py) = point_attr(elem.0, "AXPosition")?;
+        let (pw, ph) = size_attr(elem.0, "AXSize")?;
+        Some((StickyElementRef(elem), (px, py, pw, ph)))
+    }
+
+    pub fn element_bounds(handle: &StickyElementRef) -> Option<(f64, f64, f64, f64)> {
+        let (px, py) = point_attr(handle.0 .0, "AXPosition")?;
+        let (pw, ph) = size_attr(handle.0 .0, "AXSize")?;
+        if pw <= 0.0 || ph <= 0.0 {
+            return None;
+        }
+        Some((px, py, pw, ph))
+    }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 mod imp {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Mutex;
+    use windows::core::BSTR;
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
+    };
+    use windows::Win32::UI::Accessibility::{
+        CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationInvokePattern,
+        IUIAutomationValuePattern, TreeScope_Descendants, UIA_InvokePatternId, UIA_ValuePatternId,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+    pub struct StickyElementRef(String);
+
+    struct CachedNode {
+        runtime_id: String,
+        rect: (i32, i32, i32, i32),
+        name: String,
+    }
+
+    struct UiaState {
+        id: String,
+        nodes: Vec<CachedNode>,
+    }
+
+    static STATE_SEQ: AtomicU64 = AtomicU64::new(0);
+    static CURRENT: Mutex<Option<UiaState>> = Mutex::new(None);
+
+    fn with_uia<T>(f: impl FnOnce(&IUIAutomation) -> Result<T, String>) -> Result<T, String> {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let uia: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| format!("UIAutomation init failed: {e}"))?;
+            f(&uia)
+        }
+    }
+
+    fn runtime_id_str(el: &IUIAutomationElement) -> String {
+        unsafe {
+            el.GetRuntimeId()
+                .ok()
+                .and_then(|sa| {
+                    if sa.is_null() {
+                        return None;
+                    }
+                    let mut out = String::new();
+                    let lb = windows::Win32::System::Ole::SafeArrayGetLBound(sa, 1).ok()?;
+                    let ub = windows::Win32::System::Ole::SafeArrayGetUBound(sa, 1).ok()?;
+                    for i in lb..=ub {
+                        let mut val: i32 = 0;
+                        if windows::Win32::System::Ole::SafeArrayGetElement(
+                            sa,
+                            &i,
+                            &mut val as *mut i32 as _,
+                        )
+                        .is_ok()
+                        {
+                            if !out.is_empty() {
+                                out.push('.');
+                            }
+                            out.push_str(&val.to_string());
+                        }
+                    }
+                    Some(out)
+                })
+                .unwrap_or_default()
+        }
+    }
+
+    fn find_by_runtime_id(
+        uia: &IUIAutomation,
+        target: &str,
+    ) -> Result<IUIAutomationElement, String> {
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd.0.is_null() {
+            return Err("No active foreground window.".into());
+        }
+        let root = unsafe { uia.ElementFromHandle(hwnd) }.map_err(|e| format!("UIA root: {e}"))?;
+        if runtime_id_str(&root) == target {
+            return Ok(root);
+        }
+        let cond = unsafe { uia.CreateTrueCondition() }.map_err(|e| e.to_string())?;
+        let all = unsafe { root.FindAll(TreeScope_Descendants, &cond) }
+            .map_err(|e| format!("UIA FindAll: {e}"))?;
+        let len = unsafe { all.Length() }.unwrap_or(0).min(400);
+        for i in 0..len {
+            if let Ok(el) = unsafe { all.GetElement(i) } {
+                if runtime_id_str(&el) == target {
+                    return Ok(el);
+                }
+            }
+        }
+        Err("Accessibility element is no longer present.".into())
+    }
+
+    pub fn app_state() -> Result<String, String> {
+        with_uia(|uia| {
+            let hwnd = unsafe { GetForegroundWindow() };
+            if hwnd.0.is_null() {
+                return Err("No active foreground window.".into());
+            }
+            let root =
+                unsafe { uia.ElementFromHandle(hwnd) }.map_err(|e| format!("UIA root: {e}"))?;
+            let cond = unsafe { uia.CreateTrueCondition() }.map_err(|e| e.to_string())?;
+            let all = unsafe { root.FindAll(TreeScope_Descendants, &cond) }
+                .map_err(|e| format!("UIA FindAll: {e}"))?;
+            let len = unsafe { all.Length() }.unwrap_or(0).min(180);
+            let seq = STATE_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+            let state_id = format!("s{seq}");
+            let mut lines = vec![format!(
+                "state_id: {state_id}  (Windows UIAutomation — pass to press_element / set_element_value)"
+            )];
+            let mut nodes = Vec::new();
+            for i in 0..len {
+                let Ok(el) = (unsafe { all.GetElement(i) }) else {
+                    continue;
+                };
+                let Ok(rect) = (unsafe { el.CurrentBoundingRectangle() }) else {
+                    continue;
+                };
+                let w = rect.right - rect.left;
+                let h = rect.bottom - rect.top;
+                if w <= 2 || h <= 2 {
+                    continue;
+                }
+                let name = unsafe { el.CurrentName() }
+                    .map(|s| s.to_string())
+                    .unwrap_or_default();
+                let rid = runtime_id_str(&el);
+                if name.trim().is_empty() && rid.is_empty() {
+                    continue;
+                }
+                let ref_id = nodes.len();
+                lines.push(format!(
+                    "[{ref_id}] \"{}\" @ ({},{}) {}x{}",
+                    name.trim().chars().take(60).collect::<String>(),
+                    rect.left,
+                    rect.top,
+                    w,
+                    h
+                ));
+                nodes.push(CachedNode {
+                    runtime_id: rid,
+                    rect: (rect.left, rect.top, w, h),
+                    name,
+                });
+                if nodes.len() >= 120 {
+                    break;
+                }
+            }
+            *CURRENT.lock().unwrap_or_else(|p| p.into_inner()) = Some(UiaState {
+                id: state_id,
+                nodes,
+            });
+            Ok(lines.join("\n"))
+        })
+    }
+
+    pub fn press(state_id: &str, ref_id: usize) -> Result<String, String> {
+        let (rid, (x, y, w, h), label) = {
+            let guard = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
+            let st = guard.as_ref().ok_or("No UIA state cached; call get_app_state first.")?;
+            if st.id != state_id {
+                return Err(format!("Stale state_id {state_id}; current is {}.", st.id));
+            }
+            let node = st.nodes.get(ref_id).ok_or("Element ref out of range.")?;
+            (node.runtime_id.clone(), node.rect, node.name.clone())
+        };
+        with_uia(|uia| {
+            let el = find_by_runtime_id(uia, &rid)?;
+            let inv: IUIAutomationInvokePattern = unsafe { el.GetCurrentPatternAs(UIA_InvokePatternId) }
+                .map_err(|_| format!("Element [{ref_id}] does not support Invoke."))?;
+            unsafe { inv.Invoke() }.map_err(|e| format!("Invoke failed: {e}"))?;
+            let cx = x + w / 2;
+            let cy = y + h / 2;
+            super::super::driver::notify_cursor(cx, cy);
+            Ok(format!("Pressed element [{ref_id}] \"{label}\" ({cx},{cy})."))
+        })
+    }
+
+    pub fn set_value(state_id: &str, ref_id: usize, value: &str) -> Result<String, String> {
+        let rid = {
+            let guard = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
+            let st = guard.as_ref().ok_or("No UIA state cached; call get_app_state first.")?;
+            if st.id != state_id {
+                return Err(format!("Stale state_id {state_id}; current is {}.", st.id));
+            }
+            st.nodes.get(ref_id).ok_or("Element ref out of range.")?.runtime_id.clone()
+        };
+        with_uia(|uia| {
+            let el = find_by_runtime_id(uia, &rid)?;
+            let vp: IUIAutomationValuePattern = unsafe { el.GetCurrentPatternAs(UIA_ValuePatternId) }
+                .map_err(|_| format!("Element [{ref_id}] does not support Value pattern."))?;
+            unsafe { vp.SetValue(&BSTR::from(value)) }.map_err(|e| format!("SetValue failed: {e}"))?;
+            Ok(format!("Set element [{ref_id}] value ({} chars).", value.chars().count()))
+        })
+    }
+
+    pub fn element_at_point(x: f64, y: f64) -> Option<(StickyElementRef, (f64, f64, f64, f64))> {
+        with_uia(|uia| {
+            let el = unsafe {
+                uia.ElementFromPoint(POINT {
+                    x: x.round() as i32,
+                    y: y.round() as i32,
+                })
+            }
+            .map_err(|e| e.to_string())?;
+            let rid = runtime_id_str(&el);
+            if rid.is_empty() {
+                return Err("empty runtime id".into());
+            }
+            let r = unsafe { el.CurrentBoundingRectangle() }.map_err(|e| e.to_string())?;
+            Ok((
+                StickyElementRef(rid),
+                (
+                    f64::from(r.left),
+                    f64::from(r.top),
+                    f64::from((r.right - r.left).max(1)),
+                    f64::from((r.bottom - r.top).max(1)),
+                ),
+            ))
+        })
+        .ok()
+    }
+
+    pub fn element_bounds(handle: &StickyElementRef) -> Option<(f64, f64, f64, f64)> {
+        with_uia(|uia| {
+            let el = find_by_runtime_id(uia, &handle.0)?;
+            let r = unsafe { el.CurrentBoundingRectangle() }.map_err(|e| e.to_string())?;
+            let w = r.right - r.left;
+            let h = r.bottom - r.top;
+            if w <= 0 || h <= 0 {
+                return Err("empty bounds".into());
+            }
+            Ok((f64::from(r.left), f64::from(r.top), f64::from(w), f64::from(h)))
+        })
+        .ok()
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+mod imp {
+    pub struct StickyElementRef;
     fn unsupported() -> String {
-        "accessibility-tree state is macOS-only; use screenshot + pixel actions on this platform"
+        "accessibility-tree state is macOS/Windows only; use screenshot + pixel actions on this platform"
             .into()
     }
     pub fn app_state() -> Result<String, String> {
@@ -481,6 +759,12 @@ mod imp {
     pub fn set_value(_state_id: &str, _ref_id: usize, _value: &str) -> Result<String, String> {
         Err(unsupported())
     }
+    pub fn element_at_point(_x: f64, _y: f64) -> Option<(StickyElementRef, (f64, f64, f64, f64))> {
+        None
+    }
+    pub fn element_bounds(_handle: &StickyElementRef) -> Option<(f64, f64, f64, f64)> {
+        None
+    }
 }
 
-pub use imp::{app_state, press, set_value};
+pub use imp::{app_state, element_at_point, element_bounds, press, set_value, StickyElementRef};

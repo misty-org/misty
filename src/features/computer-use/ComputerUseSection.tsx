@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
+import { BuddyAdvancedPanel } from "./BuddyAdvancedPanel";
 import {
   Badge,
   Button,
@@ -18,6 +19,7 @@ import {
   computerUseAPI,
   desktopCopilotAPI,
   whisperServerAPI,
+  type ComputerUsePermissionKind,
   type ComputerUsePermissions,
   type DesktopCopilotConfigPatch,
   type DesktopCopilotSnapshot,
@@ -25,6 +27,10 @@ import {
   type WhisperServerProtocol,
   type WhisperServerStatus,
 } from "./computer_use_attachment";
+import {
+  ComputerUseOnboarding,
+  type ComputerUseOnboardingStep,
+} from "./ComputerUseOnboarding";
 
 function formatRejection(err: unknown, fallback: string): string {
   if (typeof err === "string" && err.trim()) return err;
@@ -36,6 +42,7 @@ function Grant(props: {
   label: string;
   granted: boolean | undefined;
   checkError: string | null;
+  actionLabel?: string;
   onOpen(): void;
   onRetry(): void;
 }) {
@@ -55,13 +62,13 @@ function Grant(props: {
           Allowed
         </Text>
       ) : (
-        <Button onClick={props.onOpen}>Open System Settings</Button>
+        <Button onClick={props.onOpen}>{props.actionLabel ?? "Open System Settings"}</Button>
       )}
     </DesktopSettingsRow>
   );
 }
 
-function FreefallModeSettings(props: { onError: (message: string) => void }) {
+function ComputerUseModeSettings(props: { onError: (message: string) => void }) {
   const [copilot, setCopilot] = useState<DesktopCopilotSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -96,20 +103,32 @@ function FreefallModeSettings(props: { onError: (message: string) => void }) {
   return (
     <>
       <DesktopSettingsRow
-        label="Desktop Copilot"
-        description="Freefall-powered voice & screen copilot with Background, Dry-run, Guide, and Drive modes."
+        label="Buddy"
+        description="Voice & screen assistant with Background, Dry-run, Guide, and Drive modes."
       >
-        <Button
-          onClick={() =>
-            void desktopCopilotAPI
-              .toggle()
-              .then(setCopilot, (err) =>
-                props.onError(formatRejection(err, "Desktop Copilot couldn't open.")),
-              )
-          }
-        >
-          Toggle floating bar
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void computerUseAPI
+                .previewCursor()
+                .catch(() => props.onError("Couldn't preview Buddy's cursor."))
+            }
+          >
+            Preview cursor
+          </Button>
+          <Button
+            onClick={() =>
+              void desktopCopilotAPI
+                .toggle()
+                .then(setCopilot, (err) =>
+                  props.onError(formatRejection(err, "Buddy couldn't open.")),
+                )
+            }
+          >
+            Toggle floating bar
+          </Button>
+        </div>
       </DesktopSettingsRow>
 
       <DesktopSettingsRow
@@ -117,7 +136,7 @@ function FreefallModeSettings(props: { onError: (message: string) => void }) {
         description="Background acts via Accessibility without moving your pointer; Dry-run previews without clicking; Guide draws and explains."
       >
         <OptionSelect
-          aria-label="Freefall control mode"
+          aria-label="Buddy control mode"
           className="w-44"
           disabled={busy}
           value={mode}
@@ -322,6 +341,8 @@ export function ComputerUseSection() {
   const [status, setStatus] = useState<ComputerUsePermissions>();
   const [error, setError] = useState("");
   const [checkError, setCheckError] = useState<string | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<ComputerUseOnboardingStep | null>(null);
   const load = useCallback(() => {
     computerUseAPI.permissions().then(
       (permissions) => {
@@ -340,14 +361,19 @@ export function ComputerUseSection() {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, [load]);
-  const open = (kind: "accessibility" | "screenRecording") =>
+  const open = (kind: ComputerUsePermissionKind) =>
     computerUseAPI.openSettings(kind).catch(() => setError("System Settings couldn't open."));
+  const openOnboarding = (step?: ComputerUseOnboardingStep) => {
+    setOnboardingStep(step ?? null);
+    setOnboardingOpen(true);
+  };
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
 
   const copilotRows = (
     <>
-      <FreefallModeSettings onError={setError} />
+      <ComputerUseModeSettings onError={setError} />
       <WhisperServerSettings onError={setError} />
+      <BuddyAdvancedPanel onError={setError} />
       <DesktopSettingsRow label="Stop screen control">
         <Button
           onClick={() => void computerUseAPI.stop().catch(() => setError("Couldn't stop it."))}
@@ -372,21 +398,59 @@ export function ComputerUseSection() {
   }
   return (
     <>
+      <DesktopSettingsRow
+        label="Guided permission setup"
+        description="Drag Misty directly into macOS System Settings, verify capture, or reset a stale toggle."
+      >
+        <div className="flex items-center gap-2">
+          <Button variant="primary" onClick={() => openOnboarding()}>
+            Set up permissions
+          </Button>
+          {status && !status.screenRecording ? (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void computerUseAPI
+                  .relaunch()
+                  .catch(() => setError("Couldn't restart Misty."))
+              }
+            >
+              Restart Misty
+            </Button>
+          ) : null}
+        </div>
+      </DesktopSettingsRow>
       <Grant
         label="Screen Recording"
         granted={status?.screenRecording}
         checkError={checkError}
-        onOpen={() => void open("screenRecording")}
+        actionLabel="Set up"
+        onOpen={() => openOnboarding("screenRecording")}
         onRetry={retry}
       />
       <Grant
         label="Accessibility"
         granted={status?.accessibility}
         checkError={checkError}
-        onOpen={() => void open("accessibility")}
+        actionLabel="Set up"
+        onOpen={() => openOnboarding("accessibility")}
+        onRetry={retry}
+      />
+      <Grant
+        label="Microphone"
+        granted={status ? status.microphone === "granted" : undefined}
+        checkError={checkError}
+        onOpen={() => void open("microphone")}
         onRetry={retry}
       />
       {copilotRows}
+      <ComputerUseOnboarding
+        open={onboardingOpen}
+        onOpenChange={setOnboardingOpen}
+        initialStep={onboardingStep}
+        permissions={status ?? null}
+        onPermissionsChange={setStatus}
+      />
     </>
   );
 }

@@ -54,7 +54,7 @@ const actions = [
   ],
 ] as const;
 export const contextCommands = actions.map(([id, label, key, description, category]) => {
-  // Preserve the floating terminal, companion and native edit Undo bindings.
+  // Preserve companion and native edit Undo bindings.
   const chord = id === "thread.undo" ? key : "Shift+" + key;
   return command(id, label, {
     category,

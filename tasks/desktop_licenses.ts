@@ -580,7 +580,7 @@ async function mistyNotices(root: string): Promise<ThirdPartyLicenseEntry[]> {
       bundles: [terminal ? "Terminal" : "Workbench"],
       sourceUrl: "https://github.com/" + id,
       license,
-      noticeText: terminal ? text + "\n\n" + (await read("packages/terminal-tui/LICENSE")) : text,
+      noticeText: text,
     });
   }
   for (const [folder, project] of [

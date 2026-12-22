@@ -60,8 +60,7 @@
     ],
     "createUpdaterArtifacts": true,
     "externalBin": [
-      "target/workers/misty-agents",
-      "target/workers/misty-tui"
+      "target/workers/misty-agents"
     ]
   },
   "plugins": {

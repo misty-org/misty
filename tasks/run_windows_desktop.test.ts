@@ -5,11 +5,11 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { prepareDevelopmentCopy } from "./run_windows_desktop.ts";
 
-test("Windows dev copies stay next to both sidecars and leave earlier runs intact", (t) => {
+test("Windows dev copies stay next to the worker and leave earlier runs intact", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "misty-win-test-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const binary = join(directory, "misty-desktop.exe");
-  const sidecars = ["misty-agents.exe", "misty-tui.exe"];
+  const sidecars = ["misty-agents.exe"];
   for (const name of sidecars) writeFileSync(join(directory, name), name);
   writeFileSync(binary, "first");
   const first = prepareDevelopmentCopy(binary);

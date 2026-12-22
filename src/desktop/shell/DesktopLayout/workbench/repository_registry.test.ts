@@ -4,7 +4,6 @@ import {
   getRepositoryRegistry,
   normalizeRepositoryPath,
   removeLocalRepository,
-  toggleRepositoryFolded,
   updateLocalRepository,
 } from "./repository_registry";
 
@@ -23,9 +22,6 @@ describe("device-local repository registry", () => {
     const folder = addLocalRepository(scope, { path: "/Users/alice/notes", isGit: false });
     expect(folder?.isGit).toBe(false);
     expect(getRepositoryRegistry(scope)).toHaveLength(2);
-
-    toggleRepositoryFolded(scope, first!.id);
-    expect(getRepositoryRegistry(scope).find((r) => r.id === first!.id)?.folded).toBe(true);
 
     updateLocalRepository(scope, first!.id, { pinned: true, hidden: true });
     expect(getRepositoryRegistry(scope).find((r) => r.id === first!.id)?.pinned).toBe(true);

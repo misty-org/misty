@@ -1,5 +1,5 @@
-use super::{RUNTIME, WORLD};
-use crate::browser::agent_pages::frames::{self, Frame};
+use super::RUNTIME;
+use crate::browser::agent_pages::page::{frames::Frame, AgentPage};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -8,7 +8,6 @@ use std::{
         Mutex, OnceLock,
     },
 };
-use tauri::Webview;
 
 mod splice;
 #[cfg(test)]
@@ -99,7 +98,7 @@ pub(super) fn frame_of(tab: &str, reference: &str) -> Option<(u64, String)> {
     Some((entry.frame, entry.document.clone()))
 }
 
-async fn call_in_frame(view: &Webview, frame: u64, operation: &str, args: Value) -> Option<Value> {
+async fn call_in_frame(view: &AgentPage, frame: u64, operation: &str, args: Value) -> Option<Value> {
     let invocation = format!(
         "const args = {}; const page = globalThis.__mistyAgentPageV1;",
         serde_json::to_string(&args).ok()?
@@ -108,10 +107,7 @@ async fn call_in_frame(view: &Webview, frame: u64, operation: &str, args: Value)
     let body = format!(
         "{RUNTIME}\n{invocation}\nif (innerWidth < 80 || innerHeight < 40) return JSON.stringify({{ ok: false, hidden: true }});\nreturn JSON.stringify(await page.call({operation}, args));"
     );
-    let raw =
-        crate::browser::pages::content_world::evaluate_in_frame(view.clone(), WORLD, body, frame)
-            .await
-            .ok()?;
+    let raw = view.beside(Some(frame), body).await.ok()?;
     serde_json::from_str::<Value>(&raw)
         .ok()
         .filter(|value| value["ok"] == true)
@@ -124,26 +120,26 @@ fn recent(mut frames: Vec<Frame>) -> Vec<Frame> {
     frames
 }
 
-pub(super) async fn trees(view: &Webview) -> Vec<FrameRead> {
+pub(super) async fn trees(view: &AgentPage) -> Vec<FrameRead> {
     read(view, "snapshot", "tree", FRAME_TREE_CHARS, true).await
 }
 
-pub(super) async fn markdown(view: &Webview) -> Vec<FrameRead> {
+pub(super) async fn markdown(view: &AgentPage) -> Vec<FrameRead> {
     read(view, "markdown", "markdown", FRAME_MARKDOWN_CHARS, false).await
 }
 
 async fn read(
-    view: &Webview,
+    view: &AgentPage,
     operation: &str,
     field: &str,
     chars: usize,
     refs: bool,
 ) -> Vec<FrameRead> {
-    let frames = recent(frames::list(view).await);
+    let frames = recent(view.frames().await);
     if frames.is_empty() {
         return Vec::new();
     }
-    let tab = view.label().to_owned();
+    let tab = view.id().to_owned();
     let reads = frames.iter().map(|frame| {
         let slot = refs.then(|| slot_for(&tab, frame.id));
         let mut args = json!({"candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": chars, "maxRefs": 0});
@@ -180,8 +176,8 @@ async fn read(
     out
 }
 
-pub(super) async fn shows(view: &Webview, condition: &Value) -> bool {
-    let frames = recent(frames::list(view).await);
+pub(super) async fn shows(view: &AgentPage, condition: &Value) -> bool {
+    let frames = recent(view.frames().await);
     let checks = frames
         .iter()
         .map(|frame| call_in_frame(view, frame.id, "waitCheck", condition.clone()));

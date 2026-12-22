@@ -3,7 +3,6 @@ import { TooltipProvider } from "@misty/ui";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HerdrLaunchFrame } from "./HerdrLaunchFrame";
-import * as measurement from "./herdr_launch_grid";
 import PairedTerminal from "./PairedTerminal";
 import type { PairedShell } from "./paired_terminal";
 
@@ -51,7 +50,7 @@ vi.mock("./TerminalView", () => ({
 const scope = JSON.stringify(["me", "profile", "main", null]);
 const machine = { id: "other", name: "Studio" };
 const folder = "/project";
-const client = { id: "tui-paired-herdr-existing", folder, machine, scope };
+const client = { id: "tui-paired-existing", folder, machine, scope };
 
 function Picker() {
   const [shell, select] = useState<PairedShell>();
@@ -77,29 +76,22 @@ beforeEach(() => {
 afterEach(cleanup);
 afterEach(() => vi.restoreAllMocks());
 
-it("requires choosing another online computer and an approved project before starting Herdr", async () => {
-  api.list.mockResolvedValue({ folders: [folder], shells: [], herdr: true });
+it("requires choosing another online computer and an approved project before starting a paired shell", async () => {
+  api.list.mockResolvedValue({ folders: [folder], shells: [], herdr: false });
   api.open.mockResolvedValue(client);
-  const grid = { cols: 132, rows: 41 };
-  const measured = vi.spyOn(measurement, "initialHerdrGrid").mockResolvedValue(grid);
-  const { container } = render(<Picker />);
-  const stage = container.querySelector(
-    "[data-misty-herdr]:not([data-herdr-portaled]) > [data-herdr-measure]",
-  );
-  expect(stage).toBeTruthy();
+  render(<Picker />);
   const computer = await screen.findByRole("button", { name: "Studio" });
   expect(screen.queryByText("Me")).toBeNull();
   expect(screen.getByRole("button", { name: "Travel" }).hasAttribute("disabled")).toBe(true);
   expect(api.list).not.toHaveBeenCalled();
   fireEvent.click(computer);
-  const start = await screen.findByRole("button", { name: "Start Herdr" });
+  const start = await screen.findByRole("button", { name: "New shell" });
+  expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
   expect(api.list).toHaveBeenCalledExactlyOnceWith(scope, machine);
   expect(api.open).not.toHaveBeenCalled();
   fireEvent.click(start);
-  await screen.findByText("Paired Herdr " + client.id);
-  expect(measured).toHaveBeenCalledExactlyOnceWith(stage);
-  expect(api.open).toHaveBeenCalledExactlyOnceWith(scope, machine, folder, true, grid);
-  expect(screen.getByRole("radio", { name: "Herdr" }).getAttribute("aria-checked")).toBe("true");
+  await screen.findByText("Plain shell " + client.id);
+  expect(api.open).toHaveBeenCalledExactlyOnceWith(scope, machine, folder, false);
   fireEvent.click(screen.getByRole("button", { name: "Detach and return to this computer" }));
   expect(api.close).not.toHaveBeenCalled();
 });
@@ -133,10 +125,8 @@ it("reconnects to the original client and keeps a workspace switch on that machi
   const resume = await screen.findByRole("button", { name: "Reconnect" });
   expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
   fireEvent.click(resume);
-  await screen.findByText("Paired Herdr " + client.id);
-  fireEvent.click(screen.getByRole("radio", { name: "Shells" }));
-  await screen.findByRole("button", { name: "New shell" });
-  expect(api.list).toHaveBeenCalledTimes(2);
+  await screen.findByText("Plain shell " + client.id);
+  expect(api.list).toHaveBeenCalledTimes(1);
   expect(api.list).toHaveBeenLastCalledWith(scope, machine);
   expect(api.open).not.toHaveBeenCalled();
   expect(api.close).not.toHaveBeenCalled();
@@ -159,7 +149,6 @@ it("refreshes the selected computer and drops stale grants without opening a ses
   expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
   await act(async () => finish({ folders: ["/new"], shells: [], herdr: false }));
   await screen.findByText("/new");
-  expect(await screen.findByText(/Update Misty on Studio/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
   expect(api.open).not.toHaveBeenCalled();
   expect(api.close).not.toHaveBeenCalled();
@@ -210,21 +199,11 @@ it("suppresses the previous Personal session after the scope changes", () => {
   expect(screen.queryByText("Paired Herdr " + client.id)).toBeNull();
 });
 
-it("does not start a paired Herdr client if control is revoked during measurement", async () => {
+it("never offers paired Herdr clients even when an older peer advertises herdr", async () => {
   api.list.mockResolvedValue({ folders: [folder], shells: [], herdr: true });
-  let finish!: (grid: { cols: number; rows: number }) => void;
-  vi.spyOn(measurement, "initialHerdrGrid").mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  const { rerender } = render(<Picker />);
+  render(<Picker />);
   fireEvent.click(await screen.findByRole("button", { name: "Studio" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Start Herdr" }));
-  api.control = false;
-  rerender(<Picker />);
-  await screen.findByText(/remote control is enabled/);
-  await act(async () => finish({ cols: 120, rows: 40 }));
+  await screen.findByText(folder);
+  expect(screen.queryByRole("button", { name: "Start Herdr" })).toBeNull();
   expect(api.open).not.toHaveBeenCalled();
 });

@@ -28,11 +28,7 @@ export function SpacePageShortcuts({ space }: { space: Space }) {
   const base = `/spaces/${encodeURIComponent(space.id)}`;
   const focused = useWorkspaceViewFocused();
   const page = (index: number) => `${base}/${shortcutPages[index]}`;
-  useShortcutHandler(
-    "space.section_1",
-    () => void openPage(space.is_personal ? "/home" : page(0)),
-    focused,
-  );
+  useShortcutHandler("space.section_1", () => void openPage(page(0)), focused);
   useShortcutHandler("space.section_2", () => void openPage(page(1)), focused);
 
   return null;

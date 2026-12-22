@@ -94,6 +94,10 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         }
     }
     if matches!(event, RunEvent::Exit) {
+        #[cfg(desktop)]
+        if let Some(cef) = misty_cef::CefBrowserManager::global() {
+            cef.shutdown();
+        }
         crate::host::forwards::stop_all();
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();

@@ -1,13 +1,5 @@
 import { Separator } from "@misty/ui";
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { openLinkedHerdr } from "./mode_launch";
+import { createContext, useContext, useRef, type ReactNode, type RefObject } from "react";
 
 const Stage = createContext<RefObject<HTMLDivElement | null>>({ current: null });
 
@@ -58,17 +50,4 @@ export function HerdrLaunchFrame({
       </div>
     </Stage.Provider>
   );
-}
-
-export function useOpenLinkedHerdr(scope: string, focusId?: string) {
-  const stage = useHerdrLaunchStage();
-  const focus = useRef(focusId);
-  useLayoutEffect(() => {
-    focus.current = focusId;
-    return () => {
-      focus.current = undefined;
-    };
-  }, [focusId]);
-  return (folder: string) =>
-    openLinkedHerdr(scope, folder, () => !!focusId && focus.current === focusId, stage.current);
 }

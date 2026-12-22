@@ -14,7 +14,7 @@ export function workerDigest(target: string, release: boolean, folder = workers)
   const hash = createHash("sha256").update(JSON.stringify([target, release]));
   const windows = target.endsWith("-pc-windows-msvc");
   if (!lstatSync(folder).isDirectory()) throw new Error("Invalid desktop worker folder.");
-  for (const name of ["misty-agents", "misty-tui"]) {
+  for (const name of ["misty-agents"]) {
     const file = join(folder, name + "-" + target + (windows ? ".exe" : ""));
     const entry = lstatSync(file);
     if (!entry.isFile() || !entry.size || (!windows && !(entry.mode & 0o111)))

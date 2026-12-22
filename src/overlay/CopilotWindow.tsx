@@ -1,11 +1,20 @@
 import "@/styles/styles.css";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { DesktopCopilotBar, TooltipProvider, type FreefallMode } from "@misty/ui";
 import {
-  computerUseAPI,
+  BuddyNotchIsland,
+  type BuddyCaptionState,
+  type BuddyProactiveCardItem,
+  type FreefallMode,
+} from "@misty/ui";
+import {
+  buddyAPI,
+  type BuddyDictationEvent,
+  type BuddyNotchGeometry,
+  type BuddyProactiveSnapshot,
+} from "@/features/computer-use/buddy_api";
+import {
   desktopCopilotAPI,
   type DesktopCopilotSnapshot,
 } from "@/features/computer-use/computer_use_attachment";
@@ -37,14 +46,11 @@ const DEFAULT_SNAPSHOT: DesktopCopilotSnapshot = {
   recentClocks: [],
   pendingConfirmation: null,
   engineId: "codex",
-  availableEngines: [
-    { id: "codex", name: "Codex", installed: true },
-    { id: "claude", name: "Claude Code", installed: false },
-  ],
+  availableEngines: [{ id: "codex", name: "Codex", installed: true }],
   mode: "background",
   driveConsent: false,
   privateMode: false,
-  speakReplies: false,
+  speakReplies: true,
   voiceAvailable: false,
   permissions: {
     accessibility: true,
@@ -55,8 +61,14 @@ const DEFAULT_SNAPSHOT: DesktopCopilotSnapshot = {
 
 function CopilotApp() {
   const [snapshot, setSnapshot] = useState<DesktopCopilotSnapshot>(DEFAULT_SNAPSHOT);
+  const [notch, setNotch] = useState<BuddyNotchGeometry | null>(null);
+  const [caption, setCaption] = useState<BuddyCaptionState | null>(null);
+  const [dictating, setDictating] = useState(false);
+  const [drawMode, setDrawMode] = useState(false);
+  const [proactiveCards, setProactiveCards] = useState<BuddyProactiveCardItem[]>([]);
+  const [shortcutLabel, setShortcutLabel] = useState("Ctrl+Option");
   const [draft, setDraft] = useState("");
-  const [dismissedText, setDismissedText] = useState<string>("");
+  const [dismissedText, setDismissedText] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
   const applySnapshot = useCallback((next: DesktopCopilotSnapshot) => {
@@ -68,31 +80,41 @@ function CopilotApp() {
 
   useEffect(() => {
     let active = true;
-    void desktopCopilotAPI
-      .state()
-      .then((snap) => {
-        if (active) applySnapshot(snap);
-      })
+    void desktopCopilotAPI.state().then((snap) => active && applySnapshot(snap)).catch(() => undefined);
+    void buddyAPI.notchGeometry().then((geom) => active && setNotch(geom)).catch(() => undefined);
+    void buddyAPI
+      .hotkeysGet()
+      .then((cfg) => active && setShortcutLabel(cfg.buddyShortcut === "ctrl+alt" ? "Ctrl+Alt" : "Ctrl+Option"))
+      .catch(() => undefined);
+    void buddyAPI
+      .proactiveSnapshot()
+      .then((p) => active && setProactiveCards(p.cards))
       .catch(() => undefined);
 
-    const unlisten = listen<DesktopCopilotSnapshot>("misty://copilot-state", (event) => {
-      if (active) applySnapshot(event.payload);
+    const uState = listen<DesktopCopilotSnapshot>("misty://copilot-state", (e) => {
+      if (active) applySnapshot(e.payload);
+    });
+    const uCaption = listen<BuddyCaptionState>("misty://buddy-caption", (e) => {
+      if (active) setCaption(e.payload);
+    });
+    const uDict = listen<BuddyDictationEvent>("misty://buddy-dictation", (e) => {
+      if (active) setDictating(e.payload.active || e.payload.transcribing);
+    });
+    const uPro = listen<BuddyProactiveSnapshot>("misty://buddy-proactive", (e) => {
+      if (active) setProactiveCards(e.payload.cards);
+    });
+    const uAnn = listen<{ drawMode?: boolean }>("misty://computer-annotations", (e) => {
+      if (active && typeof e.payload.drawMode === "boolean") setDrawMode(e.payload.drawMode);
     });
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       if (snapshot.busy || snapshot.listening || snapshot.pendingConfirmation) {
-        void desktopCopilotAPI
-          .escape()
-          .then(applySnapshot)
-          .catch(() => undefined);
+        void desktopCopilotAPI.escape().then(applySnapshot).catch(() => undefined);
       } else {
         void desktopCopilotAPI.escape().catch(() => undefined);
-        void desktopCopilotAPI
-          .hide()
-          .then(applySnapshot)
-          .catch(() => undefined);
+        void desktopCopilotAPI.hide().then(applySnapshot).catch(() => undefined);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -100,7 +122,11 @@ function CopilotApp() {
     return () => {
       active = false;
       window.removeEventListener("keydown", onKeyDown);
-      void unlisten.then((stop) => stop()).catch(() => undefined);
+      void uState.then((stop) => stop()).catch(() => undefined);
+      void uCaption.then((stop) => stop()).catch(() => undefined);
+      void uDict.then((stop) => stop()).catch(() => undefined);
+      void uPro.then((stop) => stop()).catch(() => undefined);
+      void uAnn.then((stop) => stop()).catch(() => undefined);
     };
   }, [applySnapshot, snapshot.busy, snapshot.listening, snapshot.pendingConfirmation]);
 
@@ -119,151 +145,78 @@ function CopilotApp() {
     return () => observer.disconnect();
   }, []);
 
-  const handleSubmit = (prompt: string) => {
-    setDraft("");
-    setDismissedText("");
-    void desktopCopilotAPI.run(prompt).then(applySnapshot, (err) => {
-      setSnapshot((prev) => ({ ...prev, busy: false, error: formatError(err) }));
-    });
-  };
-
-  const handleVoiceToggle = () => {
-    setDismissedText("");
-    const call = snapshot.listening
-      ? desktopCopilotAPI.voiceStop()
-      : desktopCopilotAPI.voiceStart();
-    void call.then(applySnapshot, (err) => {
-      setSnapshot((prev) => ({
-        ...prev,
-        listening: false,
-        busy: false,
-        error: formatError(err),
-      }));
-    });
-  };
-
-  const handleConfirm = (id: string, approve: boolean) => {
-    void desktopCopilotAPI.confirm(id, approve).then(applySnapshot, (err) => {
-      setSnapshot((prev) => ({
-        ...prev,
-        pendingConfirmation: null,
-        error: formatError(err),
-      }));
-    });
-  };
-
-  const handleStop = () => {
-    void desktopCopilotAPI.stop().then(applySnapshot, (err) => {
-      setSnapshot((prev) => ({ ...prev, error: formatError(err) }));
-    });
-  };
-
-  const handleClearAnnotations = () => {
-    void desktopCopilotAPI
-      .clearAnnotations()
-      .then(applySnapshot)
-      .catch(() => undefined);
-  };
-
-  const handleEngineChange = (engineId: string) => {
-    void desktopCopilotAPI
-      .setConfig({ engineId })
-      .then(applySnapshot)
-      .catch(() => undefined);
-  };
-
-  const handleModeChange = (mode: FreefallMode) => {
-    void desktopCopilotAPI
-      .setConfig({ mode })
-      .then(applySnapshot)
-      .catch(() => undefined);
-  };
-
-  const handlePrivateModeChange = (privateMode: boolean) => {
-    void desktopCopilotAPI
-      .setConfig({ privateMode })
-      .then(applySnapshot)
-      .catch(() => undefined);
-  };
-
-  const handleSpeakRepliesChange = (speakReplies: boolean) => {
-    void desktopCopilotAPI
-      .setConfig({ speakReplies })
-      .then(applySnapshot)
-      .catch(() => undefined);
-  };
-
-  const handleHide = () => {
-    void desktopCopilotAPI
-      .hide()
-      .then(applySnapshot)
-      .catch(() => undefined);
-  };
-
-  const handleOpenPermissionSettings = (kind: "screenRecording" | "accessibility") => {
-    void computerUseAPI.openSettings(kind).catch((err) => {
-      setSnapshot((prev) => ({ ...prev, error: formatError(err) }));
-    });
-  };
-
-  const handleDragMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    void getCurrentWindow()
-      .startDragging()
-      .catch(() => undefined);
-  };
-
-  const responseKey = `${snapshot.status}|${snapshot.answer}|${snapshot.error}`;
-  const dismissed = dismissedText === responseKey;
-  const missingScreenRecording =
-    snapshot.permissions.osPermissionsRequired && !snapshot.permissions.screenRecording;
-  const missingAccessibility =
-    snapshot.permissions.osPermissionsRequired && !snapshot.permissions.accessibility;
+  const responseKey = `${snapshot.error}|${snapshot.answer}`;
+  const hideResponse = dismissedText === responseKey;
 
   return (
-    <TooltipProvider>
-      <div ref={containerRef} className="w-full">
-        <DesktopCopilotBar
-          value={draft}
-          onValueChange={setDraft}
-          onSubmit={handleSubmit}
-          busy={snapshot.busy}
-          listening={snapshot.listening}
-          status={dismissed ? "" : snapshot.status}
-          answer={dismissed ? "" : snapshot.answer}
-          error={dismissed ? "" : snapshot.error}
-          companionMood={snapshot.companionMood}
-          lastRoute={snapshot.lastRoute}
-          lastLatencyMs={snapshot.lastLatencyMs}
-          timings={snapshot.timings}
-          lastClocks={snapshot.lastClocks}
-          pendingConfirmation={snapshot.pendingConfirmation}
-          onConfirmAction={(id) => handleConfirm(id, true)}
-          onCancelAction={(id) => handleConfirm(id, false)}
-          engineId={snapshot.engineId}
-          engines={snapshot.availableEngines}
-          mode={snapshot.mode}
-          driveConsent={snapshot.driveConsent}
-          privateMode={snapshot.privateMode}
-          speakReplies={snapshot.speakReplies}
-          onEngineChange={handleEngineChange}
-          onModeChange={handleModeChange}
-          onPrivateModeChange={handlePrivateModeChange}
-          onSpeakRepliesChange={handleSpeakRepliesChange}
-          voiceAvailable={snapshot.voiceAvailable}
-          onVoiceToggle={handleVoiceToggle}
-          onStop={handleStop}
-          onClearAnnotations={handleClearAnnotations}
-          onDismissResponse={() => setDismissedText(responseKey)}
-          onHide={handleHide}
-          onDragHandleMouseDown={handleDragMouseDown}
-          missingScreenRecording={missingScreenRecording}
-          missingAccessibility={missingAccessibility}
-          onOpenPermissionSettings={handleOpenPermissionSettings}
-        />
-      </div>
-    </TooltipProvider>
+    <div ref={containerRef} className="w-full">
+      <BuddyNotchIsland
+        hasNotch={Boolean(notch?.hasNotch)}
+        safeTop={notch?.safeTop ?? 0}
+        value={draft}
+        onValueChange={setDraft}
+        onSubmit={(prompt) => {
+          setDraft("");
+          setDismissedText("");
+          void desktopCopilotAPI.run(prompt).then(applySnapshot, (err) => {
+            setSnapshot((prev) => ({ ...prev, busy: false, error: formatError(err) }));
+          });
+        }}
+        busy={snapshot.busy}
+        listening={snapshot.listening}
+        dictating={dictating}
+        status={snapshot.status}
+        answer={hideResponse ? "" : snapshot.answer}
+        error={hideResponse ? "" : snapshot.error}
+        caption={caption}
+        companionMood={snapshot.companionMood}
+        mode={snapshot.mode}
+        onModeChange={(mode: FreefallMode) => {
+          void desktopCopilotAPI.setConfig({ mode }).then(applySnapshot).catch(() => undefined);
+        }}
+        pendingConfirmation={snapshot.pendingConfirmation}
+        onConfirmAction={(id) => {
+          void desktopCopilotAPI.confirm(id, true).then(applySnapshot).catch(() => undefined);
+        }}
+        onCancelAction={(id) => {
+          void desktopCopilotAPI.confirm(id, false).then(applySnapshot).catch(() => undefined);
+        }}
+        proactiveCards={proactiveCards}
+        onConfirmProactive={(id) => {
+          void buddyAPI.proactiveConfirm(id).then(applySnapshot).catch(() => undefined);
+        }}
+        onDismissProactive={(id) => {
+          void buddyAPI.proactiveDismiss(id).then((p) => setProactiveCards(p.cards)).catch(() => undefined);
+        }}
+        onVoiceToggle={() => {
+          setDismissedText("");
+          const call = snapshot.listening
+            ? desktopCopilotAPI.voiceStop()
+            : desktopCopilotAPI.voiceStart();
+          void call.then(applySnapshot, (err) => {
+            setSnapshot((prev) => ({ ...prev, listening: false, busy: false, error: formatError(err) }));
+          });
+        }}
+        onStop={() => {
+          void desktopCopilotAPI.stop().then(applySnapshot).catch(() => undefined);
+        }}
+        drawMode={drawMode}
+        onToggleDrawMode={() => {
+          void buddyAPI
+            .setDrawMode(!drawMode)
+            .then((next) => setDrawMode(next))
+            .catch(() => undefined);
+        }}
+        onClearAnnotations={() => {
+          void desktopCopilotAPI.clearAnnotations().then(applySnapshot).catch(() => undefined);
+        }}
+        onDismissResponse={() => setDismissedText(responseKey)}
+        onHide={() => {
+          void desktopCopilotAPI.hide().then(applySnapshot).catch(() => undefined);
+        }}
+        shortcutLabel={shortcutLabel}
+      />
+    </div>
   );
 }
 

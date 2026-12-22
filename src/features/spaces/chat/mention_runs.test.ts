@@ -1,6 +1,8 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
+import { useBotsStore } from "@/features/sessions/bots_store";
 import {
   beginTeamHandoff,
+  openBotHandoff,
   runPrivateRequest,
   usePrivateRequests,
   editRequest,
@@ -15,7 +17,7 @@ const m = vi.hoisted(() => ({
   profile: "profile",
   window: "window",
   engines: vi.fn(),
-  directory: vi.fn(),
+  kit: vi.fn(),
   open: vi.fn(),
   notify: vi.fn(),
   missing: vi.fn(),
@@ -36,7 +38,6 @@ vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: { agentReply: m.agentRe
 vi.mock("@/features/agents", () => ({
   agentAccountId: () => m.user,
   runOnEngine: m.engines,
-  spaceAgentsAPI: { list: m.directory },
   watchTurnItems: vi.fn(),
   usePersonalAgentsStore: {
     getState: () => ({
@@ -44,7 +45,7 @@ vi.mock("@/features/agents", () => ({
       agents: [{ id: "scout", enabled: true, space_id: "s1", engine: "claude" }],
     }),
   },
-  computerKit: async () => ({}),
+  computerKit: m.kit,
   missingKit: m.missing,
   kitOf: () => ({}),
   missingKitLine: () => "Needs Linear on this device",
@@ -65,7 +66,29 @@ beforeEach(() => {
   Object.assign(m, { session: 1, user: "me", space: "s1", profile: "profile", window: "window" });
   m.engines.mockResolvedValue({ text: "@Scout finished!", runId: "run" });
   m.missing.mockReturnValue([]);
-  m.directory.mockResolvedValue({ agents: [{ agent_id: "scout", project_member: true }] });
+  m.kit.mockResolvedValue({});
+  useBotsStore.setState({
+    account: "me",
+    hydrated: true,
+    botsById: {
+      "bot-1": {
+        botId: "bot-1",
+        account: "me",
+        name: "BuildBot",
+        avatar: null,
+        deviceId: "dev-1",
+        deviceName: "mac-mini",
+        locationOverride: null,
+        provider: "claude",
+        model: "",
+        instructions: "",
+        sessionId: "sess-1",
+        archived: false,
+        createdAt: 1,
+        updatedAt: 10,
+      },
+    },
+  });
   usePrivateRequests.setState({ entries: {} });
 });
 describe("private Team mention", () => {
@@ -98,10 +121,27 @@ describe("private Team mention", () => {
     window.dispatchEvent(new CustomEvent("misty:space-message-event", { detail }));
     beginTeamHandoff(input);
     expect(Object.values(usePrivateRequests.getState().entries)).toHaveLength(1);
-    expect(m.open).toHaveBeenCalledWith("/spaces/s1/workbench?handoff=" + row.id, true);
-    expect(m.directory).not.toHaveBeenCalled();
+    expect(m.open).toHaveBeenCalledWith(`/work?handoff=${row.id}&space=s1`, false);
     expect(m.engines).not.toHaveBeenCalled();
     expect(m.agentReply).not.toHaveBeenCalled();
+  });
+  it("stages Bot mentions for review and routes by stable botId via useBotsStore on confirmation", () => {
+    beginTeamHandoff({
+      ...input,
+      agent: { agent_id: "bot-1", agent_name: "BuildBot", kind: "bot" },
+      text: "@BuildBot deploy staging",
+    });
+    const row = draft();
+    expect(row).toMatchObject({
+      status: "draft",
+      prompt: "@BuildBot deploy staging",
+      agent: { agent_id: "bot-1", agent_name: "BuildBot", kind: "bot" },
+    });
+    expect(m.open).toHaveBeenCalledWith(`/work?handoff=${row.id}&space=s1`, false);
+    expect(m.engines).not.toHaveBeenCalled();
+
+    expect(openBotHandoff(row)).toBe(true);
+    expect(m.open).toHaveBeenLastCalledWith("/work?workspace=bot%3Abot-1", false);
   });
   it("uses only reviewed text on one local run and leaves the answer private even with another mention", async () => {
     beginTeamHandoff(input);
@@ -119,33 +159,27 @@ describe("private Team mention", () => {
     expect(draft()).toMatchObject({ result: "@Scout finished!", status: "review" });
     expect(m.agentReply).not.toHaveBeenCalled();
   });
-  it.each([
-    { space: "other" },
-    { profile: "elsewhere" },
-    { window: "other" },
-    { user: "other" },
-    { session: 2 },
-  ])("won’t resume in another scope %s", async (other) => {
+  it.each([{ profile: "elsewhere" }, { window: "other" }, { user: "other" }, { session: 2 }])(
+    "won’t resume in another scope %s",
+    async (other) => {
+      beginTeamHandoff(input);
+      Object.assign(m, other);
+      expect(currentOwner(draft())).toBe(false);
+      await runPrivateRequest(draft().id);
+      expect(m.engines).not.toHaveBeenCalled();
+    },
+  );
+  it("rechecks identity when computer kit returns", async () => {
     beginTeamHandoff(input);
-    Object.assign(m, other);
-    expect(currentOwner(draft())).toBe(false);
-    await runPrivateRequest(draft().id);
-    expect(m.engines).not.toHaveBeenCalled();
-  });
-  it("rechecks identity when membership returns", async () => {
-    beginTeamHandoff(input);
-    m.directory.mockImplementationOnce(async () => {
+    m.kit.mockImplementationOnce(async () => {
       m.user = "other";
-      return { agents: [{ ...scout, project_member: true }] };
+      return {};
     });
     await runPrivateRequest(draft().id);
     expect(m.engines).not.toHaveBeenCalled();
   });
-  it("refuses absent project access or missing dependencies before running", async () => {
+  it("refuses missing dependencies before running", async () => {
     beginTeamHandoff(input);
-    m.directory.mockResolvedValueOnce({ agents: [{ ...scout, project_member: false }] });
-    await runPrivateRequest(draft().id);
-    expect(draft().error).toContain("project");
     m.missing.mockReturnValue([{}]);
     await runPrivateRequest(draft().id);
     expect(draft().error).toContain("Needs Linear");

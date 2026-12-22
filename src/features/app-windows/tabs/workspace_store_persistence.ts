@@ -16,7 +16,6 @@ import type { ClosedWorkspaceItem } from "./closed_workspace_items";
 import { currentWindowId } from "@/features/app-windows/profiles/profile_window";
 import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 import type { AsideWorkspace } from "./workspace_sides";
-import { isLegacyPersonalSide } from "./space_window";
 
 const knownLayout = (layout: WorkspaceLayout) =>
   normalizeWorkspaceLayout(withKnownWorkspaceViews(layout));
@@ -47,8 +46,7 @@ function knownClosedItems(value: unknown): ClosedWorkspaceItem[] {
 const knownSideKey = (value: unknown): value is string =>
   typeof value === "string" &&
   /^[A-Za-z0-9_-]{1,100}$/.test(value) &&
-  value !== "spaces" &&
-  !isLegacyPersonalSide(value);
+  value !== "spaces";
 
 function knownAsides(value: unknown): Record<string, AsideWorkspace> | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -82,7 +80,7 @@ export function migrateWorkspaceStore(persisted: unknown, version: number): Work
     };
     return fresh as WorkspaceStore;
   }
-  const legacyLayout = state.side === "spaces" || isLegacyPersonalSide(state.side);
+  const legacyLayout = state.side === "spaces";
   return {
     ...state,
     layout: knownLayout(

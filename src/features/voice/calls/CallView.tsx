@@ -19,6 +19,7 @@ import {
   VideoOff,
 } from "lucide-react";
 import {
+  useTouch,
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -88,6 +89,7 @@ function Face({ person, name }: { person: CallPerson; name: string }) {
 const zoomLevels = [1, 1.5, 2, 3];
 
 export function CallStageView() {
+  const touch = useTouch();
   const where = useCallSession((state) => state.where);
   const controls = useCallSession((state) => state.controls);
   const nameOf = useCallSession((state) => state.nameOf);
@@ -241,8 +243,10 @@ export function CallStageView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col p-3">
-      <div className="flex min-h-0 flex-1 gap-3">
-        <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 gap-3">
+        <div
+          className={touch && transcriptOpen ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}
+        >
           <CallStage focus={focus} pip={pipTile} dimmed={controls.reconnecting}>
             {rest.map((person) => tile(person, false))}
             {orchestrator?.joined ? (
@@ -261,7 +265,7 @@ export function CallStageView() {
         </div>
         <CallTranscriptDrawer />
       </div>
-      <CallBar>
+      <CallBar className={touch ? "flex-wrap" : undefined}>
         <CallControl
           label={controls.micOn ? "Mute" : "Unmute"}
           off={!controls.micOn}
@@ -286,7 +290,7 @@ export function CallStageView() {
           menuLabel="Sound settings"
           menuOpen={devicesOpen === "sound"}
           onMenuOpenChange={(open) => setDevicesOpen(open ? "sound" : null)}
-          menu={<SpeakerMenu audio={controls} />}
+          menu={touch ? undefined : <SpeakerMenu audio={controls} />}
         >
           {controls.deafened ? <HeadphoneOff /> : <Headphones />}
         </CallControl>
@@ -310,54 +314,56 @@ export function CallStageView() {
             >
               {controls.cameraOn ? <Video /> : <VideoOff />}
             </CallControl>
-            <CallControl
-              label={controls.screenOn ? "Stop sharing" : "Share screen"}
-              off={controls.screenOn}
-              disabled={!live}
-              onClick={() => controls.toggleScreen(screenPreset)}
-              menuLabel="Screen share settings"
-              menu={
-                <>
-                  <MenuRadioGroup
-                    value={screenPreset.resolution}
-                    onValueChange={(value) =>
-                      setScreenPreset((current) => ({
-                        ...current,
-                        resolution: value as Required<ScreenSharePreset>["resolution"],
-                      }))
-                    }
-                  >
-                    <MenuRadioItem value="720p" label="720p" />
-                    <MenuRadioItem value="1080p" label="1080p" />
-                    <MenuRadioItem value="1440p" label="1440p" />
-                  </MenuRadioGroup>
-                  <MenuSeparator />
-                  <MenuRadioGroup
-                    value={String(screenPreset.fps)}
-                    onValueChange={(value) =>
-                      setScreenPreset((current) => ({
-                        ...current,
-                        fps: Number(value) as Required<ScreenSharePreset>["fps"],
-                      }))
-                    }
-                  >
-                    <MenuRadioItem value="15" label="15 fps" />
-                    <MenuRadioItem value="30" label="30 fps" />
-                    <MenuRadioItem value="60" label="60 fps" />
-                  </MenuRadioGroup>
-                  <MenuSeparator />
-                  <MenuCheckItem
-                    label="Share audio"
-                    checked={screenPreset.audio}
-                    onCheckedChange={(checked) =>
-                      setScreenPreset((current) => ({ ...current, audio: checked }))
-                    }
-                  />
-                </>
-              }
-            >
-              <MonitorUp />
-            </CallControl>
+            {!touch && (
+              <CallControl
+                label={controls.screenOn ? "Stop sharing" : "Share screen"}
+                off={controls.screenOn}
+                disabled={!live}
+                onClick={() => controls.toggleScreen(screenPreset)}
+                menuLabel="Screen share settings"
+                menu={
+                  <>
+                    <MenuRadioGroup
+                      value={screenPreset.resolution}
+                      onValueChange={(value) =>
+                        setScreenPreset((current) => ({
+                          ...current,
+                          resolution: value as Required<ScreenSharePreset>["resolution"],
+                        }))
+                      }
+                    >
+                      <MenuRadioItem value="720p" label="720p" />
+                      <MenuRadioItem value="1080p" label="1080p" />
+                      <MenuRadioItem value="1440p" label="1440p" />
+                    </MenuRadioGroup>
+                    <MenuSeparator />
+                    <MenuRadioGroup
+                      value={String(screenPreset.fps)}
+                      onValueChange={(value) =>
+                        setScreenPreset((current) => ({
+                          ...current,
+                          fps: Number(value) as Required<ScreenSharePreset>["fps"],
+                        }))
+                      }
+                    >
+                      <MenuRadioItem value="15" label="15 fps" />
+                      <MenuRadioItem value="30" label="30 fps" />
+                      <MenuRadioItem value="60" label="60 fps" />
+                    </MenuRadioGroup>
+                    <MenuSeparator />
+                    <MenuCheckItem
+                      label="Share audio"
+                      checked={screenPreset.audio}
+                      onCheckedChange={(checked) =>
+                        setScreenPreset((current) => ({ ...current, audio: checked }))
+                      }
+                    />
+                  </>
+                }
+              >
+                <MonitorUp />
+              </CallControl>
+            )}
           </>
         ) : null}
         <IconButton
@@ -370,7 +376,7 @@ export function CallStageView() {
           <Hand />
         </IconButton>
         <CallReactions reactions={callReactions} onPick={controls.react} disabled={!live} />
-        <ToolbarDivider />
+        {!touch && <ToolbarDivider />}
         {orchestrator ? (
           <>
             {orchestrator.joined ? (
@@ -409,18 +415,20 @@ export function CallStageView() {
         >
           <Captions />
         </IconButton>
-        {pictureInPicture ? (
+        {!touch && pictureInPicture ? (
           <IconButton label="Picture in picture" onClick={pictureInPicture}>
             <PictureInPicture2 />
           </IconButton>
         ) : null}
-        <IconButton
-          label={fullscreen ? "Exit full screen" : "Full screen"}
-          onClick={() => setFullscreen(!fullscreen)}
-        >
-          {fullscreen ? <Minimize /> : <Maximize />}
-        </IconButton>
-        <ToolbarDivider />
+        {!touch && (
+          <IconButton
+            label={fullscreen ? "Exit full screen" : "Full screen"}
+            onClick={() => setFullscreen(!fullscreen)}
+          >
+            {fullscreen ? <Minimize /> : <Maximize />}
+          </IconButton>
+        )}
+        {!touch && <ToolbarDivider />}
         <CallLeave onClick={controls.leave} />
       </CallBar>
     </div>

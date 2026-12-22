@@ -1,4 +1,3 @@
-import { useNewTerminalTab } from "./use_new_terminal_tab";
 import { requestArchive } from "./workspace_archive";
 import { useWorkspaceGroups } from "./use_workspace_groups";
 import { useWorktreeNavigation } from "./workspace_navigation_history";
@@ -7,11 +6,11 @@ import { runCardAction } from "./workspace_card_actions";
 import { startCreatedWorkspace } from "./workspace_start";
 import { canArchiveWorkspace } from "./files/workspace_drafts";
 import { useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
-import { WorkspaceInspectorPanel } from "./WorkspaceInspectorPanel";
 import { ExternalTrackerPanel } from "./ExternalTrackerPanel";
 import { WorkspaceMaintenancePanel } from "./WorkspaceMaintenancePanel";
 import { WorkspaceSetup } from "./WorkspaceSetup";
-import { bindWorkspaceFolder } from "./workspace_folder";
+import { bindWorkspaceFolder, getWorkspaceFolders } from "./workspace_folder";
+import { canonicalWorkspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces_helpers";
 import { WorkspaceBoard, WorkspaceJumpPalette, workspaceNavigationOrder } from "@misty/ui";
 import {
   activeLayoutView,
@@ -91,7 +90,6 @@ function WorkspaceCommandsInScope({
     };
   }, [scope, boardOpen]);
   const overlaid = !!intent;
-  useNewTerminalTab(scope, !overlaid);
   useLayoutEffect(() => {
     if (!overlaid) return;
     setBrowserWebviewsSuspended(true, "workbench-workspaces");
@@ -151,12 +149,24 @@ function WorkspaceCommandsInScope({
           }
           return;
         }
-        if (next.kind === "inspector") {
-          setIntent(undefined);
-          return;
+        if (next.kind === "new" && next.folder && !next.isolated) {
+          const targetKey = canonicalWorkspacePath(next.folder);
+          const folders = getWorkspaceFolders(scope) ?? {};
+          const existing = targetKey
+            ? items.find(
+                (item) => !item.archived && canonicalWorkspacePath(folders[item.id]) === targetKey,
+              )
+            : undefined;
+          if (existing) {
+            setIntent(undefined);
+            revealDestination(workspacePath(spaceId, existing.id), onOpen);
+            return;
+          }
         }
         setIntent((previous) =>
-          next.kind === "board" && previous?.kind === "board" ? undefined : next,
+          next.kind === "board" && previous?.kind === next.kind
+            ? undefined
+            : next,
         );
       }),
     [scope, account, spaceId, projects, items, onOpen],
@@ -190,12 +200,6 @@ function WorkspaceCommandsInScope({
         : (index + delta + visible.length) % visible.length;
     visit(visible[next]!.id);
   }
-  useShortcutHandler(
-    "workspace.open_inspector",
-    () =>
-      setIntent((current) => (current?.kind === "inspector" ? undefined : { kind: "inspector" })),
-    !intent || intent.kind === "inspector",
-  );
   useShortcutHandler(
     "workspace.open_board",
     () => setIntent((current) => (current?.kind === "board" ? undefined : { kind: "board" })),
@@ -252,21 +256,8 @@ function WorkspaceCommandsInScope({
         onOpen={visit}
         onInspector={() => {
           close();
-          requestWorkspace.run(scope, { kind: "inspector", initialTab: "terminals" });
         }}
         onBoard={() => setIntent({ kind: "board" })}
-        onClose={close}
-      />
-    );
-  if (intent.kind === "inspector")
-    return (
-      <WorkspaceInspectorPanel
-        key={current ?? "root"}
-        initialTab={intent.initialTab}
-        scope={scope}
-        active={activeId}
-        entries={items}
-        spaceId={spaceId}
         onClose={close}
       />
     );

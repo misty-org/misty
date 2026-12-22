@@ -48,6 +48,7 @@ vi.mock("@/features/browser", async () => {
     closePageMedia: media.close,
     followPageMedia: media.follow,
     setPageMuted: media.mute,
+    SiteIcon: ({ url }: { url: string }) => <img data-testid="site-icon" data-url={url} alt="" />,
     usePageMedia: store,
     pageLabel: (url: string, title: string) => title || new URL(url).host,
   };

@@ -4,11 +4,10 @@ use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
 };
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
-use crate::browser::{
-    site_data::profile_store::webkit_store_identifier, webview_label,
-};
+use crate::browser::{signins::valid, site_data_commands::ask};
+use misty_cef::cookies::{OutsideCookie, SameSite};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,10 +26,7 @@ pub struct BrowserCookieImportRequest {
     pub source_id: String,
     #[serde(default)]
     pub domains: Option<Vec<String>>,
-    #[serde(default)]
-    pub profile_id: Option<String>,
-    #[serde(default)]
-    pub tab_id: Option<String>,
+    pub profile_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,18 +37,23 @@ pub struct CookieImportResult {
     pub imported: usize,
     pub skipped: usize,
     pub domains: Vec<String>,
-    pub hydrated_tab_id: Option<String>,
 }
 
-#[derive(Debug, Clone)]
-struct ImportedCookie {
-    domain: String,
-    name: String,
-    value: String,
-    path: String,
-    expires_unix: Option<f64>,
-    is_secure: bool,
-    is_http_only: bool,
+const MAC_EPOCH: f64 = 978_307_200.0;
+const CHROMIUM_EPOCH: i64 = 11_644_473_600;
+
+fn expired(cookie: &OutsideCookie) -> bool {
+    cookie
+        .expires
+        .is_some_and(|at| at <= chrono::Utc::now().timestamp())
+}
+
+fn firefox_expiry(value: i64) -> i64 {
+    if value > 100_000_000_000 {
+        value / 1000
+    } else {
+        value
+    }
 }
 
 fn discover_sources() -> Vec<CookieBrowserSource> {
@@ -81,10 +82,12 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
         for (slug, label, root) in chromium_roots {
             collect_chromium_profiles(&mut sources, slug, label, &root);
         }
-        collect_firefox_profiles(
-            &mut sources,
-            &app_support.join("Firefox/Profiles"),
-        );
+        for (slug, label, folder) in [
+            ("firefox", "Firefox", "Firefox/Profiles"),
+            ("zen", "Zen", "zen/Profiles"),
+        ] {
+            collect_firefox_profiles(&mut sources, slug, label, &app_support.join(folder));
+        }
         let safari_candidates = [
             home.join("Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies"),
             home.join("Library/Cookies/Cookies.binarycookies"),
@@ -118,7 +121,7 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
             }
         }
         if let Some(roaming) = dirs::data_dir() {
-            collect_firefox_profiles(&mut sources, &roaming.join("Mozilla/Firefox/Profiles"));
+            collect_firefox_profiles(&mut sources, "firefox", "Firefox", &roaming.join("Mozilla/Firefox/Profiles"));
         }
     }
 
@@ -134,7 +137,7 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
                 collect_chromium_profiles(&mut sources, slug, label, &root);
             }
         }
-        collect_firefox_profiles(&mut sources, &home.join(".mozilla/firefox"));
+        collect_firefox_profiles(&mut sources, "firefox", "Firefox", &home.join(".mozilla/firefox"));
     }
 
     sources
@@ -178,7 +181,12 @@ fn collect_chromium_profiles(
     }
 }
 
-fn collect_firefox_profiles(out: &mut Vec<CookieBrowserSource>, root: &Path) {
+fn collect_firefox_profiles(
+    out: &mut Vec<CookieBrowserSource>,
+    slug: &str,
+    browser: &str,
+    root: &Path,
+) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
@@ -187,8 +195,8 @@ fn collect_firefox_profiles(out: &mut Vec<CookieBrowserSource>, root: &Path) {
         if cookies.exists() {
             let profile_name = entry.file_name().to_string_lossy().into_owned();
             out.push(CookieBrowserSource {
-                id: format!("firefox:{profile_name}"),
-                browser: "Firefox".into(),
+                id: format!("{slug}:{profile_name}"),
+                browser: browser.to_owned(),
                 profile_name,
                 db_path: cookies.to_string_lossy().into_owned(),
                 kind: "firefox".into(),
@@ -215,11 +223,7 @@ pub async fn browser_cookies_import(
     request: BrowserCookieImportRequest,
 ) -> Result<CookieImportResult, String> {
     crate::project::person_window(&caller)?;
-    if let Some(ref profile_id) = request.profile_id {
-        if !profile_id.trim().is_empty() {
-            webkit_store_identifier(Some(profile_id))?;
-        }
-    }
+    let profile = valid(&request.profile_id)?.to_owned();
     let sources = tokio::task::spawn_blocking(discover_sources)
         .await
         .map_err(|err| err.to_string())?;
@@ -250,28 +254,16 @@ pub async fn browser_cookies_import(
         .into_iter()
         .collect();
 
-    let imported = inject_cookies(
-        &app,
-        request.profile_id.as_deref(),
-        request.tab_id.as_deref(),
-        &cookies,
-    )
-    .await?;
-
-    let hydrated_tab_id = if let Some(ref tab_id) = request.tab_id {
-        if let Ok(label) = webview_label(tab_id) {
-            if let Some(webview) = app.get_webview(&label) {
-                let _ = webview.eval("window.location && window.location.href !== 'about:blank' && window.location.reload();");
-                Some(tab_id.clone())
-            } else {
-                None
-            }
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    if cookies.is_empty() {
+        return Err(format!("No matching cookies were found in {}.", source.browser));
+    }
+    let imported = keep_cookies(&app, profile, cookies).await?;
+    if imported == 0 {
+        return Err(format!(
+            "The Browser couldn't keep the cookies from {}.",
+            source.browser
+        ));
+    }
 
     Ok(CookieImportResult {
         source_id: source.id,
@@ -279,7 +271,6 @@ pub async fn browser_cookies_import(
         imported,
         skipped,
         domains,
-        hydrated_tab_id,
     })
 }
 
@@ -310,7 +301,7 @@ fn copy_temp_db(path: &Path) -> Result<tempfile::TempDir, String> {
 fn read_cookies_from_source(
     source: &CookieBrowserSource,
     filters: &[String],
-) -> Result<(Vec<ImportedCookie>, usize), String> {
+) -> Result<(Vec<OutsideCookie>, usize), String> {
     let path = Path::new(&source.db_path);
     match source.kind.as_str() {
         "firefox" => read_firefox_cookies(path, filters),
@@ -323,7 +314,7 @@ fn read_cookies_from_source(
 fn read_firefox_cookies(
     path: &Path,
     filters: &[String],
-) -> Result<(Vec<ImportedCookie>, usize), String> {
+) -> Result<(Vec<OutsideCookie>, usize), String> {
     let temp = copy_temp_db(path)?;
     let conn = Connection::open_with_flags(
         temp.path().join("cookies.db"),
@@ -331,25 +322,31 @@ fn read_firefox_cookies(
     )
     .map_err(|err| format!("Couldn't open Firefox cookies DB: {err}"))?;
     let mut stmt = conn
-        .prepare("SELECT host, name, value, path, expiry, isSecure, isHttpOnly FROM moz_cookies")
+        .prepare("SELECT host, name, value, path, expiry, isSecure, isHttpOnly, sameSite FROM moz_cookies WHERE originAttributes = ''")
         .map_err(|err| format!("Couldn't query Firefox cookies: {err}"))?;
     let mut out = Vec::new();
     let mut skipped = 0usize;
     let rows = stmt
         .query_map([], |row| {
-            Ok(ImportedCookie {
+            Ok(OutsideCookie {
                 domain: row.get::<_, String>(0)?,
                 name: row.get::<_, String>(1)?,
                 value: row.get::<_, String>(2)?,
                 path: row.get::<_, String>(3)?,
-                expires_unix: row.get::<_, Option<i64>>(4)?.map(|s| s as f64),
-                is_secure: row.get::<_, i64>(5).unwrap_or(0) != 0,
-                is_http_only: row.get::<_, i64>(6).unwrap_or(0) != 0,
+                expires: row.get::<_, Option<i64>>(4)?.map(firefox_expiry),
+                secure: row.get::<_, i64>(5).unwrap_or(0) != 0,
+                http_only: row.get::<_, i64>(6).unwrap_or(0) != 0,
+                same_site: match row.get::<_, i64>(7).unwrap_or(256) {
+                    0 => SameSite::None,
+                    1 => SameSite::Lax,
+                    2 => SameSite::Strict,
+                    _ => SameSite::Unset,
+                },
             })
         })
         .map_err(|err| err.to_string())?;
     for cookie in rows.flatten() {
-        if cookie.name.is_empty() || !domain_matches(&cookie.domain, filters) {
+        if cookie.name.is_empty() || expired(&cookie) || !domain_matches(&cookie.domain, filters) {
             skipped += 1;
             continue;
         }
@@ -362,7 +359,7 @@ fn read_chromium_cookies(
     source: &CookieBrowserSource,
     path: &Path,
     filters: &[String],
-) -> Result<(Vec<ImportedCookie>, usize), String> {
+) -> Result<(Vec<OutsideCookie>, usize), String> {
     let temp = copy_temp_db(path)?;
     let key = chromium_decryption_key(source, path);
     let conn = Connection::open_with_flags(
@@ -371,9 +368,10 @@ fn read_chromium_cookies(
     )
     .map_err(|err| format!("Couldn't open Chromium cookies DB: {err}"))?;
     let mut stmt = conn
-        .prepare("SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly FROM cookies")
+        .prepare("SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly, samesite FROM cookies WHERE top_frame_site_key = ''")
         .map_err(|err| format!("Couldn't query Chromium cookies: {err}"))?;
     let mut out = Vec::new();
+    let mut locked = 0usize;
     let mut skipped = 0usize;
     let rows = stmt
         .query_map([], |row| {
@@ -385,6 +383,12 @@ fn read_chromium_cookies(
             let expires_utc: i64 = row.get(5).unwrap_or(0);
             let is_secure = row.get::<_, i64>(6).unwrap_or(0) != 0;
             let is_http_only = row.get::<_, i64>(7).unwrap_or(0) != 0;
+            let same_site = match row.get::<_, i64>(8).unwrap_or(-1) {
+                0 => SameSite::None,
+                1 => SameSite::Lax,
+                2 => SameSite::Strict,
+                _ => SameSite::Unset,
+            };
             Ok((
                 domain,
                 name,
@@ -394,12 +398,14 @@ fn read_chromium_cookies(
                 expires_utc,
                 is_secure,
                 is_http_only,
+                same_site,
             ))
         })
         .map_err(|err| err.to_string())?;
 
     for row in rows.flatten() {
-        let (domain, name, plain, encrypted, path, expires_utc, is_secure, is_http_only) = row;
+        let (domain, name, plain, encrypted, path, expires_utc, is_secure, is_http_only, same_site) =
+            row;
         if name.is_empty() || !domain_matches(&domain, filters) {
             skipped += 1;
             continue;
@@ -410,6 +416,7 @@ fn read_chromium_cookies(
             match decrypt_chromium_value(&encrypted, key.as_deref()) {
                 Some(decrypted) => decrypted,
                 None => {
+                    locked += 1;
                     skipped += 1;
                     continue;
                 }
@@ -417,21 +424,27 @@ fn read_chromium_cookies(
         } else {
             String::new()
         };
-        // Chromium timestamps are microseconds since 1601-01-01.
-        let expires_unix = if expires_utc > 11_644_473_600_000_000 {
-            Some(((expires_utc - 11_644_473_600_000_000) / 1_000_000) as f64)
-        } else {
-            None
-        };
-        out.push(ImportedCookie {
+        let cookie = OutsideCookie {
             domain,
             name,
             value,
             path,
-            expires_unix,
-            is_secure,
-            is_http_only,
-        });
+            expires: (expires_utc > 0).then(|| expires_utc / 1_000_000 - CHROMIUM_EPOCH),
+            secure: is_secure,
+            http_only: is_http_only,
+            same_site,
+        };
+        if expired(&cookie) {
+            skipped += 1;
+            continue;
+        }
+        out.push(cookie);
+    }
+    if out.is_empty() && locked > 0 {
+        return Err(format!(
+            "Misty couldn't unlock the cookies saved by {}.",
+            source.browser
+        ));
     }
     Ok((out, skipped))
 }
@@ -619,7 +632,7 @@ fn decrypt_chromium_value(_encrypted: &[u8], _key: Option<&[u8]>) -> Option<Stri
 fn read_safari_binary_cookies(
     path: &Path,
     filters: &[String],
-) -> Result<(Vec<ImportedCookie>, usize), String> {
+) -> Result<(Vec<OutsideCookie>, usize), String> {
     let data = std::fs::read(path)
         .map_err(|err| format!("Couldn't read Safari Cookies.binarycookies (Full Disk Access may be required): {err}"))?;
     if data.len() < 8 || &data[0..4] != b"cook" {
@@ -691,201 +704,64 @@ fn read_safari_binary_cookies(
                 skipped += 1;
                 continue;
             }
-            out.push(ImportedCookie {
+            let expiry = c[40..48].try_into().map(f64::from_le_bytes).unwrap_or(0.0);
+            let cookie = OutsideCookie {
                 domain,
                 name,
                 value,
-                path: if path_str.is_empty() { "/".into() } else { path_str },
-                expires_unix: None,
-                is_secure: (flags & 1) != 0,
-                is_http_only: (flags & 4) != 0,
-            });
+                path: path_str,
+                expires: (expiry > 0.0).then(|| (expiry + MAC_EPOCH) as i64),
+                secure: (flags & 1) != 0,
+                http_only: (flags & 4) != 0,
+                same_site: SameSite::Unset,
+            };
+            if expired(&cookie) {
+                skipped += 1;
+                continue;
+            }
+            out.push(cookie);
         }
     }
     Ok((out, skipped))
 }
 
-async fn inject_cookies(
+async fn keep_cookies(
     app: &AppHandle,
-    profile_id: Option<&str>,
-    tab_id: Option<&str>,
-    cookies: &[ImportedCookie],
+    profile: String,
+    cookies: Vec<OutsideCookie>,
 ) -> Result<usize, String> {
-    if cookies.is_empty() {
-        return Ok(0);
-    }
+    ask(app, move |chromium, done| {
+        let cookies = cookies.into_iter().map(Into::into).collect();
+        misty_cef::cookies::write(&chromium, &profile, cookies, done)
+    })
+    .await
+}
 
-    #[cfg(target_os = "macos")]
-    {
-        let _ = tab_id;
-        let identifier = profile_id
-            .filter(|id| !id.trim().is_empty())
-            .and_then(|id| webkit_store_identifier(Some(id)).ok());
-        let cookies_owned: Vec<ImportedCookie> = cookies.iter().take(2000).cloned().collect();
-        let count = cookies_owned.len();
-        let (tx, rx) = tokio::sync::oneshot::channel::<usize>();
-        app.run_on_main_thread(move || {
-            use block2::RcBlock;
-            use objc2::{runtime::AnyObject, MainThreadMarker};
-            use objc2_foundation::{NSDate, NSDictionary, NSHTTPCookie, NSString, NSUUID};
-            use objc2_web_kit::WKWebsiteDataStore;
-            use std::sync::{
-                atomic::{AtomicUsize, Ordering},
-                Arc, Mutex,
-            };
+#[cfg(test)]
+#[allow(clippy::disallowed_methods)]
+mod tests {
+    use super::*;
 
-            let Some(mtm) = MainThreadMarker::new() else {
-                let _ = tx.send(0);
-                return;
-            };
-            let store = unsafe {
-                if let Some(id) = identifier {
-                    WKWebsiteDataStore::dataStoreForIdentifier(&NSUUID::from_bytes(id), mtm)
-                } else {
-                    WKWebsiteDataStore::defaultDataStore(mtm)
-                }
-            };
-            let cookie_store = unsafe { store.httpCookieStore() };
-            let remaining = Arc::new(AtomicUsize::new(0));
-            let inserted = Arc::new(AtomicUsize::new(0));
-            let tx_slot = Arc::new(Mutex::new(Some(tx)));
-
-            let mut prepared = Vec::new();
-            for item in &cookies_owned {
-                unsafe {
-                    let k_domain = NSString::from_str("Domain");
-                    let k_name = NSString::from_str("Name");
-                    let k_value = NSString::from_str("Value");
-                    let k_path = NSString::from_str("Path");
-                    let v_domain = NSString::from_str(&item.domain);
-                    let v_name = NSString::from_str(&item.name);
-                    let v_value = NSString::from_str(&item.value);
-                    let v_path = NSString::from_str(if item.path.is_empty() { "/" } else { &item.path });
-
-                    let mut keys: Vec<&NSString> = vec![&k_domain, &k_name, &k_value, &k_path];
-                    let mut vals: Vec<&AnyObject> = vec![
-                        &*(v_domain.as_ref() as *const NSString as *const AnyObject),
-                        &*(v_name.as_ref() as *const NSString as *const AnyObject),
-                        &*(v_value.as_ref() as *const NSString as *const AnyObject),
-                        &*(v_path.as_ref() as *const NSString as *const AnyObject),
-                    ];
-                    let k_secure = NSString::from_str("Secure");
-                    let v_true = NSString::from_str("TRUE");
-                    if item.is_secure {
-                        keys.push(&k_secure);
-                        vals.push(&*(v_true.as_ref() as *const NSString as *const AnyObject));
-                    }
-                    let k_expires = NSString::from_str("Expires");
-                    let exp_date = item.expires_unix.map(NSDate::dateWithTimeIntervalSince1970);
-                    if let Some(ref d) = exp_date {
-                        keys.push(&k_expires);
-                        vals.push(&*(d.as_ref() as *const NSDate as *const AnyObject));
-                    }
-                    let dict = NSDictionary::from_slices(&keys, &vals);
-                    let cookie_ptr: *mut NSHTTPCookie =
-                        objc2::msg_send![objc2::class!(NSHTTPCookie), cookieWithProperties: &*dict];
-                    if !cookie_ptr.is_null() {
-                        prepared.push(objc2::rc::Retained::retain(cookie_ptr));
-                    }
-                }
-            }
-            let total = prepared.iter().flatten().count();
-            if total == 0 {
-                if let Some(sender) = tx_slot.lock().ok().and_then(|mut s| s.take()) {
-                    let _ = sender.send(0);
-                }
-                return;
-            }
-            remaining.store(total, Ordering::SeqCst);
-            for cookie in prepared.into_iter().flatten() {
-                let rem = Arc::clone(&remaining);
-                let ins = Arc::clone(&inserted);
-                let tx_ref = Arc::clone(&tx_slot);
-                let handler = RcBlock::new(move || {
-                    ins.fetch_add(1, Ordering::SeqCst);
-                    if rem.fetch_sub(1, Ordering::SeqCst) == 1 {
-                        if let Some(sender) = tx_ref.lock().ok().and_then(|mut s| s.take()) {
-                            let _ = sender.send(ins.load(Ordering::SeqCst));
-                        }
-                    }
-                });
-                unsafe {
-                    let _: () = objc2::msg_send![&*cookie_store, setCookie: &*cookie, completionHandler: &*handler];
-                }
-            }
-        })
-        .map_err(|err| err.to_string())?;
-        let injected = tokio::time::timeout(std::time::Duration::from_secs(15), rx)
-            .await
-            .map_err(|_| "Cookie injection timed out.".to_owned())?
-            .unwrap_or(count);
-        Ok(injected)
-    }
-
-    #[cfg(windows)]
-    {
-        let _ = profile_id;
-        let target_label = tab_id
-            .and_then(|id| webview_label(id).ok())
-            .or_else(|| {
-                app.webviews()
-                    .into_keys()
-                    .find(|k| k.starts_with("misty-browser-"))
-            });
-        let Some(label) = target_label else {
-            return Ok(0);
-        };
-        let Some(webview) = app.get_webview(&label) else {
-            return Ok(0);
-        };
-        let cookies_owned: Vec<ImportedCookie> = cookies.iter().take(2000).cloned().collect();
-        let (tx, rx) = tokio::sync::oneshot::channel::<usize>();
-        webview
-            .with_webview(move |platform| {
-                use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_2;
-                use windows::core::{Interface, HSTRING};
-                let mut injected = 0usize;
-                unsafe {
-                    if let Ok(core) = platform.controller().CoreWebView2() {
-                        if let Ok(core2) = core.cast::<ICoreWebView2_2>() {
-                            if let Ok(mgr) = core2.CookieManager() {
-                                for item in &cookies_owned {
-                                    let name = HSTRING::from(&item.name);
-                                    let value = HSTRING::from(&item.value);
-                                    let domain = HSTRING::from(&item.domain);
-                                    let path = HSTRING::from(if item.path.is_empty() {
-                                        "/"
-                                    } else {
-                                        &item.path
-                                    });
-                                    if let Ok(cookie) = mgr.CreateCookie(&name, &value, &domain, &path) {
-                                        let _ = cookie.SetIsSecure(item.is_secure);
-                                        let _ = cookie.SetIsHttpOnly(item.is_http_only);
-                                        if let Some(exp) = item.expires_unix {
-                                            let _ = cookie.SetExpires(exp);
-                                        }
-                                        if mgr.AddOrUpdateCookie(&cookie).is_ok() {
-                                            injected += 1;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                let _ = tx.send(injected);
-            })
-            .map_err(|err| err.to_string())?;
-        let injected = tokio::time::timeout(std::time::Duration::from_secs(15), rx)
-            .await
-            .map_err(|_| "Cookie injection timed out.".to_owned())?
-            .unwrap_or(0);
-        Ok(injected)
-    }
-
-    #[cfg(all(not(target_os = "macos"), not(windows)))]
-    {
-        let _ = (app, profile_id, tab_id);
-        Ok(cookies.len())
+    #[test]
+    fn firefox_cookies_keep_their_rules_and_leave_expired_and_container_ones() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("cookies.sqlite");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE moz_cookies (originAttributes TEXT, host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, sameSite INTEGER);
+                 INSERT INTO moz_cookies VALUES
+                   ('', '.a.com', 'live', '1', '/', 4102444800000, 1, 1, 0),
+                   ('', '.a.com', 'old', '1', '/', 1, 1, 1, 0),
+                   ('^userContextId=1', '.a.com', 'work', '1', '/', 4102444800, 1, 1, 0),
+                   ('', '.b.com', 'other', '1', '/', 4102444800, 1, 1, 0);",
+            )
+            .unwrap();
+        let (cookies, skipped) = read_firefox_cookies(&path, &["a.com".to_owned()]).unwrap();
+        assert_eq!(cookies.len(), 1);
+        assert_eq!(skipped, 2);
+        assert_eq!(cookies[0].name, "live");
+        assert_eq!(cookies[0].expires, Some(4_102_444_800));
+        assert_eq!(cookies[0].same_site, SameSite::None);
     }
 }

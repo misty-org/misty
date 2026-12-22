@@ -4,7 +4,6 @@ import { registerShortcutHandler } from "@/features/shortcuts";
 import type { SearchScope } from "@/shared/lib/scoped_search";
 import { useSearchDialog } from "./search_store";
 import { useEffect, useMemo, useLayoutEffect, useRef } from "react";
-import { PanelsTopLeft } from "lucide-react";
 import { workspaceStatus } from "@misty/ui";
 import type { WorkspaceView } from "@/features/app-windows";
 import { fieldScore } from "@/features/search";
@@ -65,11 +64,16 @@ export function useQuickOpenRows(
     if (!source) return [];
     const hits: SearchHit[] = [];
     const { tabs, current, spaceId } = source;
-    const routeRoot = spaceId ? "/spaces/" + encodeURIComponent(spaceId) : "/home";
+    const routeRoot = spaceId ? "/spaces/" + encodeURIComponent(spaceId) : "";
     const active = tabs.find((view) => view.id === current);
     const available = tabs.filter((view) => {
       const path = view.route.split(/[?#]/)[0]!;
-      return !view.placeholder && (path === routeRoot || path.startsWith(routeRoot + "/"));
+      return (
+        !view.placeholder &&
+        (routeRoot
+          ? path === routeRoot || path.startsWith(routeRoot + "/")
+          : !path.startsWith("/spaces/"))
+      );
     });
     const existing = new Map(available.map((view) => [view.route, view]));
     // Reuse the immediately preceding tab when the user switches back, without
@@ -115,26 +119,6 @@ export function useQuickOpenRows(
         },
         openIn: (place) => {
           if (availableWorkspace(item.id)) openIn(route, place);
-        },
-      });
-    }
-    for (const tab of available) {
-      if ((!words && current === tab.id) || workspaceRouteId(tab.route) || !tab.title?.trim())
-        continue;
-      const match = words ? fieldScore(words, tab.title, "Open tab") : 1;
-      if (!match) continue;
-      hits.push({
-        id: "open-tab:" + tab.id,
-        kind: "workspaces",
-        group: "Open tabs",
-        title: tab.title,
-        detail: "Open tab",
-        icon: icon(PanelsTopLeft),
-        match,
-        updatedAt: updated(tab.lastFocusedAt),
-        open: () => activate(tab),
-        openIn: (place) => {
-          if (present(tab)) openIn(tab.route, place);
         },
       });
     }

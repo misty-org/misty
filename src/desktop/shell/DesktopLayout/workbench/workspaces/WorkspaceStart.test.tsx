@@ -39,9 +39,7 @@ vi.mock("@/features/engine-config/channels", () => ({
   ENGINE_NAMES: { codex: "Codex", claude: "Claude Code", gemini: "Gemini CLI" },
 }));
 vi.mock("@/features/spaces", () => ({ useProjectRepositoryStore: () => undefined }));
-vi.mock("@/desktop/shell/DesktopLayout/floating_terminal_open", () => ({
-  showFloatingTerminal: { run: f.show },
-}));
+vi.mock("./workspace_session_view", () => ({ showWorkspaceSession: f.show }));
 vi.mock("@/desktop/shell/DesktopLayout/workbench/worktrees", () => ({
   failureText: String,
   allowedWorkspaceRef: () => true,
@@ -107,20 +105,11 @@ afterEach(() => {
   sessionStorage.removeItem(sessionKey(scope, name));
   useFileTarget.setState({ source: undefined });
 });
-it("requires submit before opening a private terminal with no picker or CLI discovery", async () => {
-  f.prefs = { branchPrefix: "feat", startFromRemote: true };
+it("does not offer standalone terminals during workspace creation", async () => {
   render(<WorkspaceSetup {...props} />);
-  expect(f.branches).not.toHaveBeenCalled();
-  expect(f.engines).not.toHaveBeenCalled();
-  await choose("Open private terminal");
+  await choose("Open workspace");
+  expect(screen.queryByText("Open private terminal")).toBeNull();
   expect(f.scratch).not.toHaveBeenCalled();
-  expect(f.extras).not.toHaveBeenCalled();
-  fireEvent.click(button("Create and open terminal"));
-  expect(f.save).toHaveBeenCalledWith(expect.anything(), undefined, "terminal");
-  await startCreatedWorkspace(scope, name, undefined, "terminal", () => true);
-  expect(f.scratch).toHaveBeenCalledExactlyOnceWith(scope, expect.any(Function));
-  expect(f.show).toHaveBeenCalledWith(scope);
-  expect(f.engines).not.toHaveBeenCalled();
 });
 it("inherits worktree settings in the workspace form without launching or creating anything", async () => {
   f.prefs = { branchPrefix: "feat", startFromRemote: true };

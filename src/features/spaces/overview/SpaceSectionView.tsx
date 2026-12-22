@@ -15,10 +15,6 @@ async function loadChat() {
   return { default: SpaceChatEntry };
 }
 const Chat = lazyTool(loadChat);
-async function loadAgents() {
-  const { SpaceAgentsPage } = await import("./SpaceAgentsPage");
-  return { default: SpaceAgentsPage };
-}
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
@@ -50,9 +46,6 @@ export async function preloadSpaceSection(section: string) {
     case "hub":
       await (desktopHubPort.maybe()?.preload() ?? loadTasks());
       break;
-    case "agents":
-      await loadAgents();
-      break;
     case "tasks":
       await loadTasks();
       break;
@@ -78,7 +71,7 @@ export async function preloadSpaceSection(section: string) {
 const sectionTabTitles: Record<string, string> = {
   hub: "Hub",
   agents: "Agents",
-  tasks: "Projects",
+  tasks: "Tasks",
   artifacts: "Library",
   ai: "main",
 };
@@ -87,6 +80,7 @@ export function SpaceSectionView(props: {
   spaceId: string;
   section: string;
   itemId?: string;
+  taskSearch?: string;
   workspaceTabId?: string;
 }) {
   const { spaceId, itemId = "" } = props;
@@ -149,7 +143,13 @@ export function SpaceSectionView(props: {
   };
 
   return (
-    <div className="relative h-full min-h-0 overflow-hidden">
+    <div
+      className={
+        props.taskSearch !== undefined
+          ? "relative h-full min-h-0 overflow-hidden pb-(--inset-bottom)"
+          : "relative h-full min-h-0 overflow-hidden"
+      }
+    >
       <ToolSuspense label="Loading page" what="the page">
         {section === "hub" && Hub ? (
           <Hub key={spaceId} spaceId={spaceId} />
@@ -161,9 +161,9 @@ export function SpaceSectionView(props: {
             workspaceTabId={props.workspaceTabId}
           />
         ) : section === "agents" ? (
-          <Navigate to="/home/workbench" replace />
+          <Navigate to="/work" replace />
         ) : section === "tasks" || section === "hub" ? (
-          <Tasks spaceId={spaceId} space={space} />
+          <Tasks spaceId={spaceId} space={space} initialSearch={props.taskSearch} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />
         ) : section === "voice" ? (

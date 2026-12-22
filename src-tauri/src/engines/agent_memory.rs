@@ -27,14 +27,11 @@ pub(crate) const MEMORY_READ: &str = "memory_read";
 pub(crate) const MEMORY_WRITE: &str = "memory_write";
 pub(crate) const MEMORY_EDIT: &str = "memory_edit";
 pub(crate) const MEMORY_FORGET: &str = "memory_forget";
-pub(crate) const SPACE_CLAIMS: &str = "space_claims";
-
-pub(crate) const WIRE_NAMES: [&str; 5] = [
+pub(crate) const WIRE_NAMES: [&str; 4] = [
     MEMORY_READ,
     MEMORY_WRITE,
     MEMORY_EDIT,
     MEMORY_FORGET,
-    SPACE_CLAIMS,
 ];
 
 const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory in this channel, kept on the Space's server, one folder \
@@ -49,9 +46,6 @@ memory. The Space keeps a memory of its own beside yours, shared by every member
 memory tool to read it or write into it. Keep what is about the Space itself (how the team works, its \
 decisions and conventions) in the Space's memory, and what is about your own work with these people in yours.";
 
-const CLAIMS_INSTRUCTIONS: &str =
-    "space_claims lists the files other members' agents are changing \
-in this Space right now; check it before changing files others may be working on.";
 
 #[derive(Clone)]
 pub(crate) struct Place {
@@ -177,13 +171,6 @@ pub(crate) fn place_of(run_id: &str) -> Option<Place> {
     place_in(run_id, &body)
 }
 
-fn in_space(run_id: &str) -> bool {
-    super::runs::request_of(run_id).is_some_and(|body| {
-        body["engine"]["space"]
-            .as_str()
-            .is_some_and(|space| !space.is_empty())
-    })
-}
 
 fn mirror_dir(place: &Place) -> Option<PathBuf> {
     ::files::paths::misty_home_dir().map(|home| {
@@ -202,10 +189,7 @@ fn mirror_dir(place: &Place) -> Option<PathBuf> {
 }
 
 pub(crate) fn instructions(run_id: &str) -> Option<String> {
-    let memory = memory_of(run_id).map(|_| MEMORY_INSTRUCTIONS);
-    let claims = in_space(run_id).then_some(CLAIMS_INSTRUCTIONS);
-    let text: Vec<&str> = memory.into_iter().chain(claims).collect();
-    (!text.is_empty()).then(|| text.join(" "))
+    memory_of(run_id).map(|_| MEMORY_INSTRUCTIONS.to_owned())
 }
 
 pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
@@ -214,15 +198,9 @@ pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
         MEMORY_WRITE => "memory.write",
         MEMORY_EDIT => "memory.edit",
         MEMORY_FORGET => "memory.forget",
-        SPACE_CLAIMS => "space.claims",
         _ => return None,
     };
-    let offered = if wire == SPACE_CLAIMS {
-        in_space(run_id)
-    } else {
-        memory_of(run_id).is_some()
-    };
-    offered.then_some(internal)
+    memory_of(run_id).map(|_| internal)
 }
 
 fn topic_schema(description: &str) -> Value {
@@ -238,7 +216,7 @@ fn scope_schema() -> Value {
 }
 
 pub(crate) fn offered(run_id: &str) -> Vec<Value> {
-    definitions(memory_of(run_id).is_some(), in_space(run_id))
+    definitions(memory_of(run_id).is_some())
 }
 
 pub(super) fn domain_wire(action: &str) -> Option<&'static str> {
@@ -247,19 +225,18 @@ pub(super) fn domain_wire(action: &str) -> Option<&'static str> {
         "write" => Some(MEMORY_WRITE),
         "edit" => Some(MEMORY_EDIT),
         "forget" => Some(MEMORY_FORGET),
-        "space_claims" => Some(SPACE_CLAIMS),
         _ => None,
     }
 }
 
 pub(super) fn domain_schema(action: &str) -> Option<Value> {
     let wire = domain_wire(action)?;
-    definitions(true, true)
+    definitions(true)
         .into_iter()
         .find(|tool| tool["name"] == wire)
 }
 
-fn definitions(has_memory: bool, has_claims: bool) -> Vec<Value> {
+fn definitions(has_memory: bool) -> Vec<Value> {
     let mut tools = Vec::new();
     if has_memory {
         tools.push(json!({
@@ -324,14 +301,6 @@ fn definitions(has_memory: bool, has_claims: bool) -> Vec<Value> {
                     "scope": scope_schema(),
                 },
             },
-        }));
-    }
-    if has_claims {
-        tools.push(json!({
-            "name": SPACE_CLAIMS,
-            "description": "List the files other members' agents in this Space are changing right now, with whose agent it is and what it is doing. Paths are relative to each agent's own folder.",
-            "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} },
-            "annotations": { "readOnlyHint": true },
         }));
     }
     tools
@@ -943,10 +912,10 @@ async fn push_back(place: &Place, dir: PathBuf, store: &Store) {
 }
 
 pub(crate) fn claude_memory_dir(req: &super::SendRequest) -> Option<String> {
-    let token = super::mcp::token_in(req.mcp_servers.as_ref())?;
-    let run = super::mcp::run_of(&token)?;
-    let place = memory_of(&run)?;
-    let dir = mirror_dir(&place)?;
+    if req.workspace.as_os_str().is_empty() {
+        return None;
+    }
+    let dir = crate::memory::workspace_memory::resolve_memory_dir(&req.workspace).ok()?;
     ::files::fs::create_dir_all(&dir).ok()?;
     Some(dir.to_string_lossy().into_owned())
 }

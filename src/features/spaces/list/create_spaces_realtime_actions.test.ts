@@ -245,7 +245,7 @@ describe("the Spaces realtime connection", () => {
     expect(resynced).toHaveBeenCalled();
   });
 
-  it.each(["friends.changed", "direct.changed", "library.changed", "personal_agent.changed"])(
+  it.each(["direct.changed", "library.changed", "personal_agent.changed"])(
     "delivers %s to Home without refreshing Spaces",
     async (action) => {
       const socket = await connected();

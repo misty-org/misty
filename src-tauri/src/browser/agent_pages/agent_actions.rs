@@ -9,10 +9,8 @@ pub(in crate::browser) async fn inspect_browser(
     id: &str,
     request: &BrowserAgentExecuteRequest,
 ) -> Result<Value, String> {
-    let webview = app
-        .get_webview(&webview_label(id)?)
-        .ok_or("Browser tab is not running.")?;
-    let observed_url = webview.url().map_err(|error| error.to_string())?;
+    let webview = AgentPage::open(app, id)?;
+    let observed_url = webview.url()?;
     let target = {
         let sessions = state
             .sessions
@@ -51,8 +49,8 @@ pub(in crate::browser) async fn inspect_browser(
     {
         return Err("Extensions are not available.".into());
     }
-    let raw = eval_json(webview.clone(), script).await?;
-    if webview.url().map_err(|error| error.to_string())? != observed_url {
+    let raw = eval_json(&webview, script).await?;
+    if webview.url()? != observed_url {
         return Err("browser_document_changed: inspect the current page again".into());
     }
     let snapshot: RawSnapshot = serde_json::from_value(raw)
@@ -158,26 +156,9 @@ pub(in crate::browser) async fn wait_for_agent_download(
     }
 }
 
-pub(in crate::browser) async fn eval_json(
-    webview: Webview,
-    script: String,
-) -> Result<Value, String> {
+pub(in crate::browser) async fn eval_json(page: &AgentPage, script: String) -> Result<Value, String> {
     let script = format!("{}\n{}", misty_page_runtime::browser::AGENT_CURSOR, script);
-    let (sender, receiver) = tokio::sync::oneshot::channel();
-    let sender = Mutex::new(Some(sender));
-    webview
-        .eval_with_callback(script, move |value| {
-            if let Ok(mut sender) = sender.lock() {
-                if let Some(sender) = sender.take() {
-                    let _ = sender.send(value);
-                }
-            }
-        })
-        .map_err(|error| error.to_string())?;
-    let serialized = tokio::time::timeout(Duration::from_secs(10), receiver)
+    tokio::time::timeout(Duration::from_secs(10), page.evaluate(script))
         .await
         .map_err(|_| "Browser page evaluation timed out.".to_owned())?
-        .map_err(|_| "Browser page evaluation was canceled.".to_owned())?;
-    serde_json::from_str(&serialized)
-        .map_err(|error| format!("Browser page returned invalid data: {error}"))
 }

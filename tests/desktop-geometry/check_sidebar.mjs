@@ -233,39 +233,18 @@ export async function checkSidebar(page) {
         };
       };
       const hub = root.querySelector("[data-workspace-pane]");
-      const chat = root.querySelector("[data-misty-panel]");
-      const edge = root.querySelector('[aria-label="Resize chat panel"]');
-      const seam = edge.firstElementChild;
-      const hits = [-4, 4].every((x) =>
-        edge.contains(
-          document.elementFromPoint(chat.getBoundingClientRect().left + x, innerHeight / 2),
-        ),
-      );
       return {
         hub: rect(hub),
-        chat: rect(chat),
-        seam: rect(seam),
-        edge: rect(edge),
-        hits,
         tiles: Array.from(hub.querySelectorAll("[data-hub-pane]"), rect),
       };
     });
     const {
       hub,
-      chat,
-      seam,
-      edge,
-      hits,
       tiles: [a, b],
     } = geometry;
     const context = JSON.stringify(geometry);
     assert.ok(
-      [hub, chat, a, b].every((s) => s.radius === 0),
-      context,
-    );
-    assert.ok(hub.right === chat.left && seam.left === chat.left && seam.width === 1, context);
-    assert.ok(
-      seam.top === chat.top && seam.bottom === chat.bottom && hits && edge.width >= 12,
+      [hub, a, b].every((s) => s.radius === 0),
       context,
     );
     if (hub.width < 768) assert.equal(b.top - a.bottom, 1, context);
@@ -273,42 +252,6 @@ export async function checkSidebar(page) {
   };
   await splits(1856);
   await splits(1320);
-  for (const width of [480, 640, 1090]) {
-    await page.setViewportSize({ width, height: 720 });
-    const geometry = await root.evaluate(async (root) => {
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const chat = root.querySelector("[data-misty-panel]");
-      const box = chat.getBoundingClientRect();
-      const controls = Array.from(chat.querySelectorAll("[data-slot=framed-bar] button"), (el) => {
-        const rect = el.getBoundingClientRect();
-        return {
-          left: rect.left,
-          right: rect.right,
-          hit: el.contains(
-            document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
-          ),
-        };
-      });
-      return { left: box.left, right: box.right, width: box.width, controls };
-    });
-    const detail = JSON.stringify({ width, geometry });
-    assert.ok(geometry.right <= width, detail);
-    assert.equal(geometry.controls.length, 3, detail);
-    for (const [index, button] of geometry.controls.entries()) {
-      assert.ok(
-        button.hit &&
-          button.left >= (geometry.controls[index - 1]?.right ?? geometry.left) &&
-          button.right <= geometry.right,
-        detail,
-      );
-    }
-    await root.getByRole("button", { name: "Open full chat" }).click();
-    assert.equal(await page.locator("body").getAttribute("data-chat-action"), "open");
-    await root.getByRole("button", { name: "Close chat" }).click();
-    assert.equal(await page.locator("body").getAttribute("data-chat-action"), "close");
-    // A saved 400 design pixels at the desktop's 4.4px spacing step.
-    if (width === 1090) assert.equal(geometry.width, 440, detail);
-  }
   await page.setViewportSize({ width: 1856, height: 780 });
   for (const side of ["left", "right"]) {
     if (side === "right") await action("Mirror");

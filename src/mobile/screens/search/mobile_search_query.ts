@@ -1,35 +1,27 @@
-export type MobileSearchScope = "all" | "agents" | "settings" | "space" | "messages";
+import { readQuery } from "@/features/search/search_query";
 
-export interface ParsedMobileSearch {
-  raw: string;
-  typed: boolean;
-  scope: MobileSearchScope;
-  text: string;
-}
+// The phone only offers settings under / and never resolves @ into a local prompt.
+export const mobileFilters = [
+  { prefix: "@", label: "Agents" },
+  { prefix: "/", label: "Settings" },
+  { prefix: "#", label: "This Space" },
+  { prefix: "!", label: "Messages" },
+];
 
-const PREFIX_SCOPES: Record<string, Exclude<MobileSearchScope, "all">> = {
-  "@": "agents",
-  "/": "settings",
-  "#": "space",
-  "!": "messages",
-};
-
-export function parseMobileSearch(raw: string): ParsedMobileSearch {
-  const trimmed = raw.trimStart();
-  if (!trimmed) return { raw, typed: false, scope: "all", text: "" };
-  const scope = PREFIX_SCOPES[trimmed[0]];
-  if (scope) {
-    return {
-      raw,
-      typed: true,
-      scope,
-      text: trimmed.slice(1).trim(),
-    };
-  }
+export function parseMobileSearch(raw: string) {
+  const query = readQuery(raw, []);
+  const scope =
+    query.kind === "commands"
+      ? "settings"
+      : query.kind === "chats"
+        ? "agents"
+        : query.kind === "space" || query.kind === "messages"
+          ? query.kind
+          : "all";
   return {
-    raw,
-    typed: true,
-    scope: "all",
-    text: trimmed.trim(),
-  };
+    typed: !!raw.trim(),
+    scope,
+    text: query.kind === "files" ? raw.trim() : query.text,
+  } as const;
 }
+export type MobileSearchScope = ReturnType<typeof parseMobileSearch>["scope"];

@@ -8,6 +8,8 @@ export type ToolCallVisibility = "showAll" | "hideSuccessful" | "hideAll" | "zen
 export type ScreenReaderAnnouncements = "status" | "messages" | "everything";
 export type SideThreadOpenTarget = "panel" | "main";
 interface ChatOptions {
+  workLayout: "chat";
+  compactionModel: "active_session" | "fast_local";
   sendShortcut: ComposerSendShortcut;
   followUpBehavior: FollowUpBehavior;
   showSkillsInSlashMenu: boolean;
@@ -23,6 +25,8 @@ export function readChatOptions(raw: unknown): ChatOptions {
   const tools = value.tool_call_visibility;
   const announcements = value.screen_reader_announcements;
   return {
+    workLayout: "chat",
+    compactionModel: value.compaction_model === "fast_local" ? "fast_local" : "active_session",
     sendShortcut:
       shortcut === "mod-enter" || shortcut === "mod-enter-multiline" ? shortcut : "enter",
     followUpBehavior: value.follow_up_behavior === "queue" ? "queue" : "steer",
@@ -39,6 +43,8 @@ export function readChatOptions(raw: unknown): ChatOptions {
 }
 
 const fields = [
+  "work_layout",
+  "compaction_model",
   "send_shortcut",
   "follow_up_behavior",
   "show_skills_in_slash_menu",

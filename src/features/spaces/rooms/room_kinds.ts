@@ -73,10 +73,3 @@ export function roomOf(artifact: { name: string }): RoomKind | null {
 
 export const roomPath = (spaceId: string, kind: RoomKind, artifactId: string) =>
   `/spaces/${encodeURIComponent(spaceId)}/${kind}/${encodeURIComponent(artifactId)}`;
-
-export const isRoomKind = (value: string | null | undefined): value is RoomKind =>
-  value === "docs" ||
-  value === "slides" ||
-  value === "sheets" ||
-  value === "canvas" ||
-  value === "whiteboard";

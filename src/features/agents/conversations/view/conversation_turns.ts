@@ -27,7 +27,9 @@ export function conversationTurns(messages: GlobalAiMessage[]): Turn[] {
     const visible =
       visibleConversationContent(message.content, message.role) ||
       message.state === "pending" ||
-      message.state === "streaming";
+      message.state === "streaming" ||
+      (message.role === "assistant" &&
+        (message.state === "failed" || message.state === "canceled"));
     if (!visible) continue;
     if (!turns.length)
       turns.push({ key: message.id, replies: [], steps: [], compacted: message.compactedAfter });

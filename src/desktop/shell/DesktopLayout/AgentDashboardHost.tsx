@@ -1,14 +1,7 @@
+import { sessionDestination } from "./workbench/workspaces/open_workspace_session";
 // Orca hooks/app-commands/agent-dashboard-command + dashboard/AgentDashboardDrawer.
 // Copyright (c) 2026 Lovecast Inc. MIT, see NOTICE.
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AgentDashboard, notify, type DashboardAgent, type ResourceSession } from "@misty/ui";
 import { controlResourceSession, readResourceSessions } from "@/features/agents";
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@/features/app-windows";
@@ -16,12 +9,8 @@ import { useDashboardThreads, useWindowSpace } from "@/features/spaces";
 import { claimShortcuts, shortcutBindingMatches, useShortcutHandler } from "@/features/shortcuts";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import {
-  AgentDashboardContext,
-  BottomBarModeContext,
-  useBottomBarOpen,
-} from "./bottom_bar_open_context";
-import { globalPagePath, globalScopeKey, useNavigationOwner } from "./shell_modes";
+import { AgentDashboardContext, useBottomBarOpen } from "./bottom_bar_open_context";
+import { globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { revealDestination } from "./use_shell_navigation";
 
 export function AgentDashboardHost({ children }: { children: ReactNode }) {
@@ -74,7 +63,6 @@ function OpenDashboard({
   close(): void;
 }) {
   const active = useRef(false);
-  const navigation = useContext(BottomBarModeContext);
   const openView = useBottomBarOpen();
   const [waiting, setWaiting] = useState(false);
   const [sessions, setSessions] = useState<ResourceSession[]>();
@@ -131,8 +119,12 @@ function OpenDashboard({
       await controlResourceSession(scope, session, "reveal", () => active.current);
       if (!active.current) return;
       close();
-      if (navigation?.mode === "terminal") revealDestination(globalPagePath("terminal"), openView);
-      else navigation?.openSurface("terminal");
+      const route = sessionDestination(scope, session);
+      if (route) revealDestination(route, openView);
+      else
+        notify({
+          message: "This session has no active workspace. Open Terminal from an agent’s Toolkit.",
+        });
     } catch {
       if (active.current) {
         setWaiting(false);

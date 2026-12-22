@@ -61,24 +61,26 @@ export function WorkspaceCheckout({
       </Text>
     );
   return (
-    <div className="flex w-full min-w-0 items-center gap-1">
-      <NavRow className="min-w-0 flex-1" disabled={busy} onClick={onReview}>
+    <div className="-mx-2 flex min-w-0 items-center gap-1">
+      <NavRow className="min-w-0 flex-1 px-2" disabled={busy} onClick={onReview}>
         <GitBranch />
         <NavRowLabel className="min-w-0 flex-1">
           {lastSegment(folder.path)}, {git.branch || "Detached HEAD"}
         </NavRowLabel>
         {summary?.folder === folder ? (
-          <Text size="meta" tone="muted">
+          <Text size="meta" tone="muted" className="shrink-0 tabular-nums">
             {summary.line}
           </Text>
         ) : (
           <PaneLoading inline label="Checking changes" />
         )}
       </NavRow>
-      <CheckoutEditor folder={folder.path} busy={busy} />
-      <IconButton disabled={busy} label="Refresh checkout" onClick={onRefresh}>
-        <RefreshCw />
-      </IconButton>
+      <div className="flex flex-none items-center pr-1">
+        <CheckoutEditor folder={folder.path} busy={busy} />
+        <IconButton size="sm" disabled={busy} label="Refresh checkout" onClick={onRefresh}>
+          <RefreshCw />
+        </IconButton>
+      </div>
     </div>
   );
 }
@@ -111,6 +113,7 @@ function CheckoutEditor({ folder, busy }: { folder: string; busy: boolean }) {
   return (
     <>
       <IconButton
+        size="sm"
         label="Open checkout in editor"
         shortcut={editor.shortcut || undefined}
         onClick={() => editor.begin()}

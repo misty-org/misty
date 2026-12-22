@@ -140,3 +140,28 @@ it("takes the window's seam color and corners from a seam pane", () => {
   pseudo.set(pane, { backgroundImage: "linear-gradient(rgba(0, 0, 0, 0.1), rgba(0,0,0,0.2))" });
   expect(visibleBrowserBounds(page)!.cornerColor).toBeUndefined();
 });
+
+it("fills a borderless browser pane while preserving the outer corner and framed insets", () => {
+  const shell = document.createElement("div");
+  const edge = document.createElement("div");
+  edge.dataset.shellEdge = "";
+  const pane = document.createElement("div");
+  pane.dataset.browserCornerClip = "seam";
+  const page = document.createElement("div");
+  document.body.append(shell);
+  shell.append(edge, pane);
+  pane.append(page);
+  place(pane, { left: 100, top: 36, right: 900, bottom: 700 });
+  place(page, { left: 100, top: 40, right: 896, bottom: 700 });
+  const frame = { paddingTop: "4px", paddingRight: "4px", "--pane-corner-top-right": "16px" };
+  styles.set(pane, { ...frame, "--pane-edge": "transparent" });
+  expect(visibleBrowserBounds(page)).toEqual({
+    x: 100,
+    y: 40,
+    width: 796,
+    height: 660,
+    cornerRadii: [0, 12, 0, 0],
+  });
+  styles.set(pane, frame);
+  expect(visibleBrowserBounds(page)).toMatchObject({ x: 100, y: 41, width: 795, height: 658 });
+});

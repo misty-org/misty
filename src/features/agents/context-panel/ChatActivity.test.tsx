@@ -37,18 +37,16 @@ it("opens environment settings from chat activity and returns to the workspace",
       <ChatActivity conversationId="draft" agent={agent} />
     </TooltipProvider>,
   );
-  for (const name of ["Add folder", "Agent pace", "Instructions", "Memory", "Choose connectors"])
-    expect(screen.getByRole("button", { name: new RegExp(name) })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Agent pace/ }));
-  expect(toggleMode).toHaveBeenCalledTimes(1);
+  for (const name of [/^Add$/, /^Instructions$/, /^Memory$/, /Choose connectors/])
+    expect(screen.getByRole("button", { name })).toBeTruthy();
   const settings = vi.fn();
   window.addEventListener(openAgentSettingsEvent, settings, { once: true });
-  fireEvent.click(screen.getByRole("button", { name: "Main" }));
+  fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
   expect(settings).toHaveBeenCalledWith(expect.objectContaining({ detail: { agentId: "main" } }));
   fireEvent.click(screen.getByRole("button", { name: "Configure" }));
   expect(screen.getByText("Engine")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  expect(screen.getByText("Workspace")).toBeTruthy();
+  expect(screen.getByText("Folder")).toBeTruthy();
   await act(async () => {});
 });
 
@@ -84,6 +82,7 @@ it("opens the linked project in a new tab, discards old labels and stops lookup 
         detail: {
           route: "/spaces/team/tasks?project=my%2Fproject",
           newTab: true,
+          background: false,
         },
       }),
     );

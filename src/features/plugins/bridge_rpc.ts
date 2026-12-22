@@ -1,10 +1,6 @@
 import {
   PLUGIN_PROTOCOL_VERSION,
-  pluginError,
-  pluginFailure,
   pluginOutcomeResponse,
-  pluginResult,
-  readPluginEnvelope,
   type PluginEnvelope,
   type PluginHostCallOutcome,
   type PluginSurface,
@@ -130,4 +126,4 @@ export function createPluginBridgeDispatcher(options: PluginBridgeDispatcherOpti
   };
 }
 
-export { PLUGIN_PROTOCOL_VERSION, pluginError, pluginFailure, pluginResult, readPluginEnvelope };
+export { PLUGIN_PROTOCOL_VERSION };

@@ -7,12 +7,14 @@ export const dockingMetrics = {
   sideTabInset: 0,
   sideTabs: 280,
   gap: 6,
+  // Matches the left rail's outer padding: (--app-rail-size 52px - --ui-control-size 30px) / 2.
+  sideGap: 11,
   tab: 28,
   edge: 6,
   spaceBar: 36,
   paneRadius: 13,
 };
-export const dockingMotion = { duration: 300, easing: "ease-in-out" };
+export const dockingMotion = { duration: 150, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
 type ShellStyle = CSSProperties & Record<`--${string}`, string | number>;
 
 export function dockingGeometry({
@@ -21,7 +23,7 @@ export function dockingGeometry({
 }: DockingLayout & {
   sideTabsWidth?: number;
 }) {
-  const { titlebar, gap, edge, paneRadius } = dockingMetrics;
+  const { titlebar, gap, sideGap, edge, paneRadius } = dockingMetrics;
   const frame: ShellStyle = {
     gridTemplateColumns: "0px minmax(0, 1fr) 0px",
     gridTemplateRows: `${remCss(titlebar)} 0px minmax(0, 1fr) 0px`,
@@ -37,8 +39,8 @@ export function dockingGeometry({
   const seams = {
     top: gap,
     bottom: 0,
-    left: navigation === "right" ? gap : 0,
-    right: navigation === "right" ? 0 : gap,
+    left: sideGap,
+    right: sideGap,
   };
   frame["--pane-frame"] = remCss(edge);
   frame["--pane-seam-color"] = "transparent";

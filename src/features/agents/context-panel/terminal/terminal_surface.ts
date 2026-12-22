@@ -76,7 +76,19 @@ export function selectTerminalSurface(
   useTerminalSurface.setState((state) => ({ [scope]: { ...state[scope], view, shellsDetached } }));
 }
 
-export function selectHerdrClient(scope: string, pane: string | TerminalPane, detached = false) {
+export function selectHerdrClient(
+  scope: string,
+  pane: string | TerminalPane,
+  detached = false,
+  preserveView = false,
+) {
   const { id, folder } = typeof pane === "string" ? { id: pane, folder: undefined } : pane;
-  useTerminalSurface.setState({ [scope]: { view: "herdr", client: id, folder, detached } });
+  useTerminalSurface.setState((state) => ({
+    [scope]: {
+      view: preserveView ? state[scope]?.view : "herdr",
+      client: id,
+      folder,
+      detached,
+    },
+  }));
 }

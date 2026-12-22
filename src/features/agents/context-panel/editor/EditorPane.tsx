@@ -5,7 +5,15 @@ import { languages } from "@codemirror/language-data";
 import { EditorSelection, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button, PaneLoading, Text, WorkspaceHtmlPreview } from "@misty/ui";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import type { FileContent } from "@/features/agents/context-panel/files/files_api";
@@ -46,6 +54,18 @@ import {
 import { FileEditorHeader } from "./FileEditorHeader";
 import { HtmlPreview } from "./HtmlPreview";
 import { MarkdownPreview } from "./MarkdownPreview";
+
+function observeDocumentTheme(changed: () => void) {
+  if (typeof document === "undefined") return () => {};
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+function readDocumentTheme(): "light" | "dark" {
+  if (typeof document === "undefined") return "dark";
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
 
 export default function EditorPane({ path }: { path: string }) {
   const entry = useFilesStore((state) => state.fileStates[path]);
@@ -96,6 +116,11 @@ export function FileEditor({
   onToggleWordWrap(): void;
 }) {
   const workspace = editorBinding(input);
+  const documentTheme = useSyncExternalStore<"light" | "dark">(
+    observeDocumentTheme,
+    readDocumentTheme,
+    () => "dark",
+  );
   const privateBuffer = !!workspace?.privateBuffer;
   const path = privateBuffer ? fileName(filePath) : filePath;
   const setFileDirty = useFilesStore((state) => state.setFileDirty);
@@ -463,7 +488,7 @@ export function FileEditor({
               className="min-h-0 flex-1 overflow-hidden"
               height="100%"
               value={draft}
-              theme={workspace?.theme ?? "dark"}
+              theme={workspace?.theme ?? documentTheme}
               onCreateEditor={(view) => {
                 editorRef.current = view;
                 setEditorView(view);

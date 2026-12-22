@@ -2,21 +2,16 @@ import { assertStableAPISession, readAPISessionGeneration } from "@/api/client";
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { spaceRequest } from "@/features/spaces/api/api";
 
-export interface Friend {
+export interface SocialPerson {
   user_id: string;
   username: string;
   avatar_version: number;
-}
-export interface Friends {
-  friends: Friend[];
-  incoming: Friend[];
-  outgoing: Friend[];
 }
 export interface Direct {
   id: string;
   kind: "direct" | "group";
   title: string;
-  members: Friend[];
+  members: SocialPerson[];
   last_preview?: string;
   last_at?: string;
   last_seq: number;
@@ -74,11 +69,6 @@ export function mergeMessages(older: ChatPost[], newer: ChatPost[]) {
 }
 
 export const socialAPI = {
-  friends: (signal?: AbortSignal) => request<Friends>("/friends", "GET", undefined, signal),
-  requestFriend: (name: string) =>
-    request("/friends", "POST", { username: name.trim().replace(/^@/, "") }),
-  respond: (userId: string, accept: boolean) =>
-    request("/friends/" + encodeURIComponent(userId), accept ? "PUT" : "DELETE"),
   dms: (signal?: AbortSignal) =>
     request<{ conversations: Direct[] }>("/dms", "GET", undefined, signal),
   create: (ids: string[], title: string, history: boolean) => {

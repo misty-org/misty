@@ -55,6 +55,26 @@ pub(super) const WHISPER_MODELS: &[ModelCatalogEntry] = &[
         sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
         multilingual: true,
     },
+    ModelCatalogEntry {
+        id: "ggml-large-v3-turbo-q5_0",
+        name: "Whisper Large v3 Turbo Q5 (Multilingual, Fast)",
+        filename: "ggml-large-v3-turbo-q5_0.bin",
+        size_mb: 547,
+        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+        bytes: 574041195,
+        sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        multilingual: true,
+    },
+    ModelCatalogEntry {
+        id: "ggml-large-v3-turbo",
+        name: "Whisper Large v3 Turbo (Multilingual, Best)",
+        filename: "ggml-large-v3-turbo.bin",
+        size_mb: 1549,
+        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+        bytes: 1624555275,
+        sha256: "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+        multilingual: true,
+    },
  ];
 
 pub(in crate::voice) fn multilingual(id: &str) -> bool {

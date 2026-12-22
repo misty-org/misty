@@ -6,7 +6,7 @@ vi.mock("@/native/invoke", () => ({
   invoke: invokeMock,
 }));
 
-import { createTwilioByoAdapter, saveTwilioByoCredentials, validateE164 } from "./phone_adapter";
+import { saveTwilioByoCredentials, validateE164 } from "./phone_adapter";
 
 describe("phone_adapter (Twilio BYO)", () => {
   beforeEach(() => {
@@ -48,28 +48,5 @@ describe("phone_adapter (Twilio BYO)", () => {
       }),
       refreshToken: null,
     });
-  });
-
-  it("returns clean unconfigured errors and sends SMS when credentials are provided", async () => {
-    const unconfigured = createTwilioByoAdapter();
-    await expect(unconfigured.sendSms({ to: "+15559990000", body: "Hello" })).rejects.toThrow(
-      /not configured/,
-    );
-
-    const fetchImpl = vi.fn(async () =>
-      Response.json({ sid: "SM12345", status: "queued" }),
-    ) as unknown as typeof fetch;
-    const adapter = createTwilioByoAdapter({
-      fetchImpl,
-      readCredentials: async () => ({
-        accountSid: "AC0123456789abcdef",
-        authToken: "tok-1",
-        fromNumber: "+15551112222",
-      }),
-    });
-
-    const sent = await adapter.sendSms({ to: "+15559990000", body: "Build green" });
-    expect(sent).toEqual({ sid: "SM12345", status: "queued" });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

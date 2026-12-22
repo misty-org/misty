@@ -181,7 +181,7 @@ describe("WorkspaceTabRouteScope", () => {
     }
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/home"]}>
+        <MemoryRouter initialEntries={["/chats"]}>
           <OuterDriver />
           <WorkspaceViewRouteScope tab={tab}>
             <NavigatingChild />

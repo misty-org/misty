@@ -332,6 +332,8 @@ mod tests {
             forgotten_at_ms: None,
             invocations: Vec::new(),
             mcp_tokens: Vec::new(),
+            request_id: None,
+            needs_review: false,
             processes: vec![ProcRecord {
                 key: "k".into(),
                 index: 0,

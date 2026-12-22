@@ -15,14 +15,14 @@ export function HubAutomation(props: AutomationProps) {
   if (props.mode === "events")
     return (
       <EventTriggersPanel
-        key={JSON.stringify([user.id, props.spaceId])}
+        key={JSON.stringify([user.id, props.spaceId, props.workspace?.id])}
         accountId={user.id}
         {...props}
       />
     );
   return (
     <HubAutomationPanel
-      key={JSON.stringify([user.id, props.spaceId, props.mode])}
+      key={JSON.stringify([user.id, props.spaceId, props.mode, props.workspace?.id])}
       accountId={user.id}
       {...props}
     />

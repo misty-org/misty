@@ -26,15 +26,14 @@ afterEach(() => {
 });
 
 describe("Declarative extensions", () => {
-  it("maps all 15 Orca declarative command actions", () => {
-    expect(actionIds.size).toBe(15);
+  it("maps supported Orca declarative command actions", () => {
+    expect(actionIds.size).toBe(14);
     for (const action of [
       "worktree.history.back",
       "worktree.history.forward",
       "workspace.openBoard",
       "workspace.rename",
       "floatingWorkspace.maximize",
-      "sidebar.right.toggle",
       "view.tasks",
       "sidebar.left.toggle",
       "sidebar.sleepingWorkspaces.toggle",

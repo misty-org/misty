@@ -19,7 +19,12 @@ import {
   type EditorOwner,
 } from "./workspace_drafts";
 
-type Snapshot = { file: WorkspaceFile; url?: string; blocked?: "unavailable" | "nontext" };
+type Snapshot = {
+  file: WorkspaceFile;
+  url?: string;
+  mime?: string;
+  blocked?: "unavailable" | "nontext";
+};
 
 function editable(
   file: WorkspaceFile | undefined | null,
@@ -60,7 +65,7 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
   const draft = useWorkspaceDrafts((state) => state.drafts.get(key));
   const retry = () => setReload((n) => n + 1);
   const apply = useCallback(
-    (file: WorkspaceFile | null, url?: string) => {
+    (file: WorkspaceFile | null, url?: string, mime?: string) => {
       const existing = getDraft();
       if (editable(file)) {
         hostRevisions.current = !!file.revision;
@@ -83,7 +88,7 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
               }
             : undefined;
         if (retained) return { file: retained, blocked: file ? "nontext" : "unavailable" };
-        return file ? { file, url } : null;
+        return file ? { file, url, mime } : null;
       });
       return null;
     },
@@ -144,10 +149,10 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
     let url: string | undefined;
     setSnapshot(undefined);
     void readWorkspaceFile(owner, path).then(
-      ({ file, blob }) => {
+      ({ file, blob, mime }) => {
         if (!live.current || token !== sequence.current) return;
         if (blob) url = URL.createObjectURL(blob);
-        apply(file, url);
+        apply(file, url, mime);
         onRead(path);
       },
       () => {

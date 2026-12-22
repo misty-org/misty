@@ -1,5 +1,11 @@
 import { isDataset } from "./editor_tabs";
 import { invoke } from "@/native/invoke";
+import {
+  audioMimeTypes,
+  imageMimeTypes,
+  officeExtensions,
+  videoMimeTypes,
+} from "@/features/files/preview/preview_media_tables";
 import { compareDirEntries, compareFileNames } from "./file_name_sort";
 import { rankQuickOpenFilesWithHistory } from "./quick_open_history_ranking";
 import { parseQuickOpenQueryTarget } from "./quick_open_query_target";
@@ -59,13 +65,31 @@ export async function listWorkspaceDirectory(owner: WorkspaceRoot, relative: str
       ),
     );
 }
+export function previewMimeType(relative: string): string | undefined {
+  const name = relative.split("/").pop() ?? relative;
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return undefined;
+  const ext = name.slice(dot + 1).toLowerCase();
+  return (
+    imageMimeTypes[ext] ??
+    videoMimeTypes[ext] ??
+    audioMimeTypes[ext] ??
+    (ext === "pdf"
+      ? "application/pdf"
+      : officeExtensions.has(ext)
+        ? "application/octet-stream"
+        : undefined)
+  );
+}
+
 export async function readWorkspaceFile(owner: WorkspaceRoot, relative: string) {
   if (!validRelative(relative)) throw new Error("Choose a file in this workspace.");
   const args = location(owner, relative);
   const file = await invoke<WorkspaceFile>("project_read_file", args);
-  if (file.kind !== "image") return { file };
+  const mime = previewMimeType(relative);
+  if (file.kind !== "image" && !(file.kind === "binary" && mime)) return { file };
   const bytes = await invoke<ArrayBuffer>("project_read_bytes", args);
-  return { file, blob: new Blob([bytes]) };
+  return { file, blob: new Blob([bytes], mime ? { type: mime } : undefined), mime };
 }
 // A host that predates rangeRevision would ignore the optional range argument
 // and read the entire file. Never request bytes unless it advertised support.

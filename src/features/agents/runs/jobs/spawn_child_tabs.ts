@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { personStore } from "@/features/browser";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { browserHomeUrl } from "@/features/app-windows";
 import { devicesNative } from "@/features/devices";
@@ -59,6 +60,7 @@ export async function spawnChildTabs(
           scopeId,
           url: browserHomeUrl(),
           originSpaceId: execution.spaceId,
+          personStore: personStore() || undefined,
           agentRunId: job.runId,
           ...agentPageBounds(),
         },

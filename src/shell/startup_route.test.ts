@@ -4,15 +4,16 @@ import { configureStartupPreference, resolveStartupRoute } from "./startup_route
 beforeEach(() => localStorage.clear());
 
 describe("where Misty opens", () => {
-  it("reopens the last Space page by default, and Spaces otherwise", () => {
-    expect(resolveStartupRoute("/agents?agent=scout")).toBe("/spaces");
+  it("reopens the last Space or Work page by default, and Work otherwise", () => {
+    expect(resolveStartupRoute("/agents?agent=scout")).toBe("/work");
     expect(resolveStartupRoute("/spaces/team/files")).toBe("/spaces/team/files");
-    expect(resolveStartupRoute("/settings")).toBe("/spaces");
+    expect(resolveStartupRoute("/work")).toBe("/work");
+    expect(resolveStartupRoute("/settings")).toBe("/work");
   });
 
-  it("opens Spaces when the last session isn't reopened", () => {
+  it("opens Work when the last session isn't reopened", () => {
     configureStartupPreference({ reopenLastSession: false });
-    expect(resolveStartupRoute("/agents")).toBe("/spaces");
+    expect(resolveStartupRoute("/agents")).toBe("/work");
   });
 
   it("only starts with a blank private draft on explicit opt-in in a Space", () => {
@@ -23,7 +24,7 @@ describe("where Misty opens", () => {
     expect(resolveStartupRoute(last, false)).toBe(last);
     configureStartupPreference({ reopenLastSession: false, openPrivateDraft: true });
     expect(resolveStartupRoute(last, true)).toBe("/draft");
-    expect(resolveStartupRoute(last, false)).toBe("/spaces");
+    expect(resolveStartupRoute(last, false)).toBe("/work");
     localStorage.setItem("misty:startup-preference:v1", '{"openPrivateDraft":"true"}');
     expect(resolveStartupRoute(last, true)).toBe(last);
   });

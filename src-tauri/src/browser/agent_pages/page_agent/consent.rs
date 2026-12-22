@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn answer_consent_after_load(view: Webview) {
+pub(crate) fn answer_consent_after_load(view: AgentPage) {
     tauri::async_runtime::spawn(async move {
         let mut consent = false;
         let mut popups = 0;
@@ -16,7 +16,7 @@ pub(crate) fn answer_consent_after_load(view: Webview) {
     });
 }
 
-pub(super) async fn dismiss_popup(view: &Webview) -> Option<String> {
+pub(super) async fn dismiss_popup(view: &AgentPage) -> Option<String> {
     let result = call(view, "dismissPopup", json!({}), false).await.ok()?;
     let label = result["dismissed"]
         .as_str()
@@ -32,7 +32,7 @@ pub(super) async fn dismiss_popup(view: &Webview) -> Option<String> {
     Some(label)
 }
 
-pub(super) async fn decline_consent(view: &Webview) -> Option<String> {
+pub(super) async fn decline_consent(view: &AgentPage) -> Option<String> {
     let result = call(view, "declineConsent", json!({}), false).await.ok()?;
     let label = result["declined"]
         .as_str()

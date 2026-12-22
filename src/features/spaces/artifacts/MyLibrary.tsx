@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, Library, Upload } from "lucide-react";
 import {
   Button,
@@ -143,14 +143,14 @@ export function PersonalFiles({ pick }: { pick: (file: Artifact) => void }) {
   return <FileRows {...files} pick={pick} />;
 }
 
-type LibraryProps = { initialGrant?: string };
-export function MyLibrary({ initialGrant }: LibraryProps) {
+type LibraryProps = { initialGrant?: string; lead?: ReactNode };
+export function MyLibrary({ initialGrant, lead }: LibraryProps) {
   return useLibraryAccount() ? (
-    <AccountLibrary key={initialGrant} initialGrant={initialGrant} />
+    <AccountLibrary key={initialGrant} initialGrant={initialGrant} lead={lead} />
   ) : null;
 }
 
-function AccountLibrary({ initialGrant }: LibraryProps) {
+function AccountLibrary({ initialGrant, lead }: LibraryProps) {
   const [scope, setScope] = useState<Scope>(initialGrant ? "shared" : "mine");
   const [id, select] = useState(initialGrant ?? "");
   const [expiry, filter] = useState("all");
@@ -217,9 +217,11 @@ function AccountLibrary({ initialGrant }: LibraryProps) {
       toolbar={
         <FramedBar
           start={
-            <Text size="page" weight="semibold">
-              My Library
-            </Text>
+            lead ?? (
+              <Text size="page" weight="semibold">
+                My Library
+              </Text>
+            )
           }
         >
           {own && !busy && !mine.error && mine.files && <LibraryZipButton files={mine.files} />}

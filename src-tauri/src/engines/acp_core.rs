@@ -323,6 +323,15 @@ pub(crate) fn close_all() {
     }
 }
 
+pub(crate) fn close_idle() {
+    let lives: Vec<Arc<Live>> = held(&LIVE).values().cloned().collect();
+    for live in lives {
+        if live.hosted.open_turn().is_none() {
+            close(live);
+        }
+    }
+}
+
 struct MistyGate {
     live: Arc<OnceLock<Weak<Live>>>,
 }

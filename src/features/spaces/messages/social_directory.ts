@@ -2,12 +2,11 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime_extras";
 import { readAPISessionGeneration } from "@/api/client";
-import { socialAPI, type Friends, type Direct } from "./social_api";
+import { socialAPI, type Direct } from "./social_api";
 import { pruneDirectDrafts } from "./use_direct_draft";
 
 interface Directory {
   owner: string;
-  friends?: Friends;
   conversations?: Direct[];
   error?: boolean;
   revision: number;
@@ -27,29 +26,21 @@ export async function refreshDirectory() {
   const request = new AbortController();
   pending = request;
   try {
-    const [friends, rooms] = await Promise.all([
-      socialAPI.friends(request.signal),
-      socialAPI.dms(request.signal),
-    ]);
+    const rooms = await socialAPI.dms(request.signal);
     if (request.signal.aborted) return;
     if (
-      !Array.isArray(friends?.friends) ||
-      !Array.isArray(friends?.incoming) ||
-      !Array.isArray(friends?.outgoing) ||
       !Array.isArray(rooms?.conversations) ||
       !rooms.conversations.every((dm) => Array.isArray(dm?.members))
     )
       throw new Error("Messages unavailable");
     pruneDirectDrafts(rooms.conversations);
     useDirectory.setState((state) => ({
-      friends,
       conversations: rooms.conversations,
       error: false,
       revision: state.revision + 1,
     }));
   } catch {
-    if (!request.signal.aborted)
-      useDirectory.setState({ friends: undefined, conversations: undefined, error: true });
+    if (!request.signal.aborted) useDirectory.setState({ conversations: undefined, error: true });
   } finally {
     if (pending === request) pending = undefined;
   }
@@ -69,7 +60,7 @@ export function useDirectorySync(account: string) {
         }, 120);
     };
     const off = onRealtimeMessage("control", (event) => {
-      if (event.action === "direct.changed" || event.action === "friends.changed") queue();
+      if (event.action === "direct.changed") queue();
     });
     const connected = onRealtimeConnection((id) => {
       if (id) queue();

@@ -60,7 +60,7 @@ import { formatCost, turnStats } from "./chat_usage";
 import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
 import {
   formatSyncTooltip,
-  isMultiplayerThread,
+  hasThreadFolderSync,
   syncThreadById,
   useThreadFolderSyncState,
 } from "@/features/agents/channel-threads/thread_folder_sync";
@@ -80,10 +80,18 @@ import {
 } from "./activity_details";
 import { AlwaysGrantRows } from "./AlwaysGrantRows";
 import { EnvironmentSettings } from "./EnvironmentSettings";
+import { ResolvedEnvironmentRows } from "./ResolvedEnvironmentOverview";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
-export { folderGrantsKey, useFolderGrants, reloadFolderGrants } from "./AgentFolders";
+export { useFolderGrants } from "./AgentFolders";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
+const SESSION_ID_FOLDER = /^sess_[a-zA-Z0-9_-]+$/;
+const visibleFolderName = (path: string | undefined) => {
+  if (!path) return undefined;
+  const name = nameOf(path);
+  return SESSION_ID_FOLDER.test(name) ? undefined : name;
+};
 
 const failed = (cause: unknown, fallback: string) =>
   notify({ message: cause instanceof Error ? cause.message : fallback, tone: "error" });
@@ -185,23 +193,27 @@ const showChatFolder = (conversationId: string) =>
 function EnvironmentSection({
   conversationId,
   agent,
+  workingFolder,
   onConfigure,
 }: {
   conversationId: string;
   agent: AgentProfile;
+  workingFolder?: string;
   onConfigure(): void;
 }) {
   const { folder } = useChatFolder(conversationId);
+  const effectiveFolder =
+    workingFolder || (folder && !SESSION_ID_FOLDER.test(nameOf(folder)) ? folder : undefined);
   const grants = useFolderGrants(agent.id);
   const sync = useThreadFolderSyncState(conversationId);
-  const multiplayer = isMultiplayerThread(conversationId);
+  const canSyncFolder = hasThreadFolderSync(conversationId);
   const syncing = sync?.phase === "syncing";
   return (
     <ActivitySection
       title="Environment"
       end={
         <div className="flex items-center gap-1">
-          {multiplayer ? (
+          {canSyncFolder ? (
             syncing ? (
               <span aria-label="Syncing folder" className="flex size-8 items-center justify-center">
                 <Spinner />
@@ -221,24 +233,17 @@ function EnvironmentSection({
         </div>
       }
     >
-      <ActivityRow
-        leading={
-          <Mark
-            of={
-              agent.engine && hasMark("engine:" + agent.engine) ? "engine:" + agent.engine : "misty"
-            }
-          />
-        }
-        label={agent.name}
-        onOpen={() => requestAgentSettings(agent.id)}
-      />
       {agent.project_id ? (
         <ActivityProject spaceId={agent.space_id} projectId={agent.project_id} />
       ) : null}
       <ActivityRow
         icon={FolderOpen}
-        label="Workspace"
-        value={folder ? <OverflowFadeText>{nameOf(folder)}</OverflowFadeText> : undefined}
+        label="Folder"
+        value={
+          visibleFolderName(effectiveFolder) ? (
+            <OverflowFadeText>{visibleFolderName(effectiveFolder)}</OverflowFadeText>
+          ) : undefined
+        }
         onOpen={() => showChatFolder(conversationId)}
       />
       {(grants.data ?? []).map((grant) => (
@@ -252,8 +257,13 @@ function EnvironmentSection({
           menu={<GrantMenu grant={grant} />}
         />
       ))}
-      <ActivityRow icon={FolderPlus} label="Add folder" onOpen={() => void addFolder(agent.id)} />
+      <ActivityRow icon={FolderPlus} label="Add" onOpen={() => void addFolder(agent.id)} />
       <AlwaysGrantRows conversationId={conversationId} />
+      <ResolvedEnvironmentRows
+        conversationId={conversationId}
+        agent={agent}
+        workingFolder={effectiveFolder}
+      />
     </ActivitySection>
   );
 }
@@ -437,10 +447,12 @@ function ChangeSection({ conversationId }: { conversationId: string }) {
 }
 
 export function ChatActivity(props: {
+  overview?: ReactNode;
   conversationId: string;
   agent: AgentProfile;
   channelName?: string;
   channelId?: string;
+  workingFolder?: string;
 }) {
   const [configuring, setConfiguring] = useState(false);
   const { value, set } = useActivityLayout();
@@ -459,6 +471,7 @@ export function ChatActivity(props: {
   };
   return (
     <ActivityPanel>
+      {props.overview}
       {items.map(({ id, visible }) =>
         visible ? <Fragment key={id}>{sections[id]}</Fragment> : null,
       )}

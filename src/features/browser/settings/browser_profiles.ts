@@ -32,8 +32,7 @@ export interface CookieBrowserSource {
 export interface BrowserCookieImportRequest {
   sourceId: string;
   domains?: string[];
-  profileId?: string;
-  tabId?: string;
+  profileId: string;
 }
 
 export interface CookieImportResult {
@@ -42,7 +41,6 @@ export interface CookieImportResult {
   imported: number;
   skipped: number;
   domains: string[];
-  hydratedTabId?: string | null;
 }
 
 const MAX_PROFILES = 24;
@@ -129,6 +127,8 @@ export function useBrowserProfiles(scope: string | undefined): NamedBrowserProfi
 export function getBrowserProfiles(scope: string): NamedBrowserProfile[] {
   return storage.get(scope) ?? empty;
 }
+
+export const browserProfilesReady = () => storage.ready();
 
 export function createBrowserProfile(scope: string, rawName: string): NamedBrowserProfile {
   const name = validateBrowserProfileName(rawName);

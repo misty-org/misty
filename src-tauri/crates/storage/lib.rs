@@ -1,3 +1,5 @@
+pub mod browser_profiles;
+pub mod event_sink;
 pub mod keychain;
 pub mod tabs;
 pub mod environment;

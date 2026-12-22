@@ -24,11 +24,9 @@ export interface SpaceMessageSender {
 
 export type ChannelKind = "text" | "voice" | "agent";
 
-export type ChannelAudience = "space" | "single" | "direct";
+export type ChannelAudience = "space" | "single" | "direct" | "group";
 
 export type AgentUnavailable = "removed" | "private";
-
-export type ChannelMode = "group" | "direct" | "multi" | "single" | "voice";
 
 export interface SpaceConversation {
   id: string;

@@ -1,3 +1,7 @@
+import { sessionDestination } from "./workbench/workspaces/open_workspace_session";
+vi.mock("./workbench/workspaces/open_workspace_session", () => ({
+  sessionDestination: vi.fn(() => "/work?workspace=task"),
+}));
 import { useContext } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
@@ -68,7 +72,7 @@ function Trigger() {
     </button>
   );
 }
-function fixture(mode: "humans" | "workbench" | "terminal" = "workbench", hidden = false) {
+function fixture(mode: "humans" | "workbench" = "workbench", hidden = false) {
   return (
     <TooltipProvider>
       <BottomBarModeContext.Provider value={{ mode, openSurface: state.mode }}>
@@ -143,13 +147,15 @@ it("rechecks the precise shell before revealing and opens an existing thread by 
     "reveal",
     expect.any(Function),
   );
-  await waitFor(() => expect(state.mode).toHaveBeenCalledExactlyOnceWith("terminal"));
+  await waitFor(() =>
+    expect(sessionDestination).toHaveBeenCalledExactlyOnceWith("account-profile-window-space", shell),
+  );
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => {
     expect(invokeShortcutCommand("dashboard.toggle")).toBe(true);
   });
   fireEvent.click(await screen.findByText("Build"));
-  expect(state.reveal).toHaveBeenCalledExactlyOnceWith("space/agent/thread", expect.any(Function));
+  expect(state.reveal).toHaveBeenLastCalledWith("space/agent/thread", expect.any(Function));
   expect(state.control).toHaveBeenCalledOnce();
 });
 
@@ -177,7 +183,7 @@ it("stays available across social views and disables controls with incomplete Sp
   const view = render(fixture("humans"));
   expect(invokeShortcutCommand("dashboard.toggle")).toBe(true);
   state.identity.spaceId = "other";
-  view.rerender(fixture("terminal"));
+  view.rerender(fixture("workbench"));
   expect(invokeShortcutCommand("dashboard.toggle")).toBe(false);
   fireEvent.click(screen.getByText("Review agents"));
   expect(state.read).not.toHaveBeenCalled();

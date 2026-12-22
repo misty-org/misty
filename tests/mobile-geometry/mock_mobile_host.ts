@@ -4,6 +4,10 @@ import { IPHONE_17_PRO_VIEWPORT } from "./geometry_assertions";
 export interface MockMobileHostOptions {
   /** Whether the user starts signed in (default: true). */
   signedIn?: boolean;
+  work?: boolean;
+  tasks?: boolean;
+  chats?: boolean;
+  livekit?: { token: string; url: string };
   /** Whether an online computer with remote control enabled is available (default: true). */
   onlineComputer?: boolean;
   /** Safe-area top inset in CSS px (default: 59). */
@@ -373,7 +377,7 @@ export async function installMockMobileHost(
   const keyboardHeight = options.keyboardHeight ?? 0;
 
   await page.addInitScript(
-    ({ signedIn, insetTop, insetBottom, keyboardHeight, mockUser, mockApiBase }) => {
+    ({ signedIn, insetTop, insetBottom, keyboardHeight, mockUser, mockApiBase, work }) => {
       // 1. Mark iOS touch environment & initial device frame before React mounts.
       const w = window as unknown as Record<string, unknown>;
       w.__mistyTouch = true;
@@ -482,9 +486,67 @@ export async function installMockMobileHost(
             const ev = new Event("open");
             this.onopen?.(ev);
             this.dispatchEvent(ev);
+            if (work) this.receive({ type: "replay", connection_id: "work-test", events: [] });
           });
         }
-        send() {}
+        receive(payload: object) {
+          const ev = new MessageEvent("message", { data: JSON.stringify(payload) });
+          this.onmessage?.(ev);
+          this.dispatchEvent(ev);
+        }
+        send(payload: string) {
+          if (!work) return;
+          const req = JSON.parse(payload);
+          if (req.type === "voice")
+            queueMicrotask(() =>
+              this.receive({
+                type: "voice",
+                space_id: req.space_id,
+                channels: req.channel_id
+                  ? [{ channel_id: req.channel_id, people: [{ user_id: mockUser.id }] }]
+                  : [],
+              }),
+            );
+          if (req.type === "host.request" && req.op === "host.subscribe") {
+            queueMicrotask(() =>
+              this.receive({
+                type: "host.answer",
+                ok: true,
+                request_id: req.request_id,
+                stream_id: req.request_id,
+                result: {
+                  status: {
+                    folders: ["/projects/misty"],
+                    running: 1,
+                    waiting: 1,
+                    terminals: 0,
+                    engines: 2,
+                  },
+                  runs: {
+                    runs: [],
+                    engines: [
+                      {
+                        session: "one",
+                        run_id: "a",
+                        engine: "Codex",
+                        waiting: ["req1"],
+                        request: "Review changes",
+                      },
+                      {
+                        session: "two",
+                        run_id: "b",
+                        engine: "Claude",
+                        waiting: [],
+                        open_turn: "turn2",
+                      },
+                    ],
+                  },
+                  terminals: [],
+                },
+              }),
+            );
+          }
+        }
         close() {
           this.readyState = 3;
           const ev = new CloseEvent("close", { wasClean: true, code: 1000 });
@@ -595,6 +657,7 @@ export async function installMockMobileHost(
       insetTop,
       insetBottom,
       keyboardHeight,
+      work: options.work,
       mockUser: MOCK_USER,
       mockApiBase: MOCK_API_BASE,
     },
@@ -614,6 +677,40 @@ export async function installMockMobileHost(
         body: JSON.stringify(body),
       });
 
+    if (path === "/dms")
+      return json({
+        conversations: options.chats
+          ? [
+              {
+                id: "direct_1",
+                kind: "direct",
+                title: "",
+                members: [
+                  { user_id: "usr_ava", username: "ava", avatar_version: 0 },
+                  { user_id: "usr_eli", username: "Eli", avatar_version: 0 },
+                ],
+                last_seq: 1,
+                read_seq: 1,
+              },
+            ]
+          : [],
+      });
+    if (path === "/dms/direct_1/messages")
+      return json({
+        messages: [
+          {
+            id: "m_1",
+            seq: 1,
+            sender_user_id: "usr_eli",
+            body: "Check the layout",
+            created_at: "2026-12-10T12:00:00Z",
+          },
+        ],
+      });
+    if (path === "/calls/config")
+      return json({ enabled: !!options.livekit, max_people: 8, url: options.livekit?.url });
+    if (options.livekit && path.startsWith("/calls/") && path.endsWith("/token"))
+      return json({ ...options.livekit, room: "space:spc_studio:voice:voice_1" });
     // Auth & account endpoints
     if (path === "/auth/google") return json({ enabled: true });
     if (path === "/health") return json({ ok: true });
@@ -622,6 +719,14 @@ export async function installMockMobileHost(
       if (!signedIn) return json({ code: "not_authenticated" }, 401);
       return json(MOCK_USER);
     }
+    if (path === "/me/work-sync" && method === "GET")
+      return json({
+        revision: 1,
+        workspaces: [
+          { id: "local-11111111-1111-1111-1111-111111111111", name: "misty-ui" },
+          { id: "local-22222222-2222-2222-2222-222222222222", name: "misty-server" },
+        ],
+      });
     if (path === "/me/devices") return json({ devices: makeDevices(onlineComputer) });
     if (path === "/me/sessions") return json({ sessions: makeSessions() });
     if (path === "/me/status") {
@@ -652,7 +757,21 @@ export async function installMockMobileHost(
 
       if (rest === "/conversations" && method === "GET") {
         return json({
-          conversations: spaceId === "spc_studio" ? MOCK_CONVERSATIONS : [],
+          conversations:
+            spaceId === "spc_studio"
+              ? options.chats
+                ? [
+                    ...MOCK_CONVERSATIONS.slice(1),
+                    {
+                      ...MOCK_CONVERSATIONS[0],
+                      kind: "voice",
+                      title: "Studio audio",
+                      id: "voice_1",
+                      position: 4,
+                    },
+                  ]
+                : MOCK_CONVERSATIONS
+              : [],
           categories: spaceId === "spc_studio" ? MOCK_CATEGORIES : [],
         });
       }
@@ -665,10 +784,62 @@ export async function installMockMobileHost(
       if (rest === "/agents" && method === "GET") {
         return json({ agents: spaceId === "spc_studio" ? MOCK_AGENTS : [] });
       }
+      if (options.tasks && method === "GET" && spaceId === "spc_studio") {
+        const project = {
+          id: "project_1",
+          space_id: spaceId,
+          key: "UI",
+          name: "Design",
+          role: "admin",
+          can_manage: true,
+        };
+        const task = {
+          id: "task_1",
+          space_id: spaceId,
+          project_id: project.id,
+          key: "UI-1",
+          title: "Check mobile spacing",
+          description: "Verify the safe area",
+          status: "todo",
+          priority: "high",
+          label_ids: [],
+          can_manage: true,
+          updated_at: "2026-12-12T12:00:00Z",
+          created_at: "2026-12-10T12:00:00Z",
+        };
+        if (rest === "/projects") return json({ projects: [project] });
+        if (rest === "/tasks/search")
+          return json({
+            hits:
+              url.searchParams.get("q") === "spacing"
+                ? [{ task, excerpt: "Verify spacing on mobile", where: "title" }]
+                : [],
+          });
+        if (rest === "/tasks") return json({ tasks: [task] });
+        if (rest === "/tasks/task_1")
+          return json({
+            task,
+            comments: [],
+            activity: [],
+            relations: [],
+            links: [],
+            attachments: [],
+            ancestors: [],
+            subtasks: [],
+          });
+      }
+      if (rest === "/tasks" && method === "GET") return json({ tasks: [] });
       if (rest === "/projects" && method === "GET") return json({ projects: [] });
       if (rest === "/pins" && method === "GET") return json({ pins: [] });
       if (rest === "/nodes" && method === "GET") return json({ nodes: [] });
       if (rest === "/voice/presence" && method === "GET") return json({ channels: [] });
+      if (rest === "/messages/search")
+        return json({
+          messages:
+            spaceId === "spc_studio" && url.searchParams.get("q") === "safe-area"
+              ? [{ ...MOCK_MESSAGES[0], conversation_id: "conv_design" }]
+              : [],
+        });
       if (rest === "/search" && method === "GET") {
         return json({
           messages: [

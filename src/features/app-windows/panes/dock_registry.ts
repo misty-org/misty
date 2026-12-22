@@ -11,7 +11,8 @@ const identityState = {
 
 const defaults: Record<WorkspaceSurfaceId, DockWidgetDescriptor> = {
   space: descriptor("space", "per-space", "suspend", 360, 240, 360),
-  home: descriptor("home", "singleton", "suspend", 360, 240, 720),
+  chats: descriptor("chats", "singleton", "suspend", 360, 240, 720),
+  work: descriptor("work", "singleton", "suspend", 360, 240, 720),
   agents: descriptor("agents", "singleton", "suspend", 360, 240, 720),
 };
 

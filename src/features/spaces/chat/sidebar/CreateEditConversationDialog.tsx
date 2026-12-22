@@ -18,16 +18,7 @@ import { spacesAPI } from "@/features/spaces/api/api";
 import { channelAudience } from "@/features/spaces/api/channel_audience";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import {
-  mistyEngine,
-  openAgentsHub,
-  removeAgent,
-  saveAgent,
-  spaceAgentsAPI,
-  useEnginesList,
-  type SpaceAgent,
-} from "@/features/agents";
-import { useSpaceRoles, useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+import { useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { useAuth } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
@@ -36,10 +27,8 @@ import { channelLayout, channelsIn } from "./channel_layout";
 import { useSpaceConversations } from "./use_space_conversations";
 import { useChannelCreation } from "./NewChannelButton";
 import { ChannelAccessRows } from "./ChannelAccessRows";
-import { ChannelAgentField } from "./ChannelAgentField";
-import { ChannelEngineField } from "./ChannelEngineField";
 import { DirectPersonField } from "./DirectPersonField";
-import { ChannelHostingSection } from "@/features/agents";
+import { channelHostingPort } from "../chat_agent_ports";
 import {
   accessChanged,
   applyRoleAccess,
@@ -47,37 +36,31 @@ import {
   type RoleAccess,
 } from "./channel_role_access";
 
-type Kind = "text" | "voice" | "agent";
-type Mode = "group" | "direct" | "multi" | "single" | "voice";
+type Kind = "text" | "voice";
+type Mode = "group" | "direct" | "space_group" | "voice";
 
 const kindOptions: ChoiceGroupOption<Kind>[] = [
   { value: "text", label: "Text", icon: spaceIcons.channel },
   { value: "voice", label: "Voice", icon: spaceIcons.voice },
-  { value: "agent", label: "Agent", icon: spaceIcons.agents },
 ];
 
 const modeOptions: Record<Kind, ChoiceGroupOption<Mode>[]> = {
   text: [
     { value: "group", label: "Group" },
     { value: "direct", label: "Direct" },
+    { value: "space_group", label: "Private group" },
   ],
   voice: [{ value: "voice", label: "Voice" }],
-  agent: [
-    { value: "multi", label: "Multi" },
-    { value: "single", label: "Single" },
-  ],
 };
 
-function allowedModes(can: { manage: boolean; single: boolean; direct: boolean }): Mode[] {
+function allowedModes(can: { manage: boolean; direct: boolean }): Mode[] {
   return [
-    ...(can.manage ? (["group", "voice", "multi"] as const) : []),
-    ...(can.direct ? (["direct"] as const) : []),
-    ...(can.single ? (["single"] as const) : []),
+    ...(can.manage ? (["group", "voice"] as const) : []),
+    ...(can.direct ? (["direct", "space_group"] as const) : []),
   ];
 }
 
-const kindOf = (mode: Mode): Kind =>
-  mode === "voice" ? "voice" : mode === "multi" || mode === "single" ? "agent" : "text";
+const kindOf = (mode: Mode): Kind => (mode === "voice" ? "voice" : "text");
 
 const errorText = (reason: unknown) =>
   reason instanceof Error ? reason.message : "The channel could not be saved.";
@@ -97,41 +80,22 @@ export function CreateEditConversationDialog({
   categoryId?: string | null;
   onSaved: (conversation: SpaceConversation) => void;
 }) {
-  const { manage: canManage, single: canSingle, direct: canDirect } = useChannelCreation(spaceId);
+  const { manage: canManage, direct: canDirect } = useChannelCreation(spaceId);
   const personal = useSpacesStore(
     (state) => state.spaces.find((space) => space.id === spaceId)?.is_personal,
   );
   const modes = useMemo(
-    () =>
-      allowedModes({ manage: canManage, single: canSingle, direct: canDirect }).filter(
-        (mode) => !personal || mode !== "multi",
-      ),
-    [canManage, canSingle, canDirect, personal],
+    () => allowedModes({ manage: canManage, direct: canDirect }),
+    [canManage, canDirect],
   );
-  const canMakeAgents = useSpaceCan(spaceId, "agents.make");
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<Mode>("group");
-  const [engine, setEngine] = useState("");
-  const [agentId, setAgentId] = useState("");
-  const [making, setMaking] = useState(false);
-  const [agents, setAgents] = useState<SpaceAgent[] | undefined>(undefined);
   const [peer, setPeer] = useState("");
+  const [groupPeers, setGroupPeers] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
   const [pickError, setPickError] = useState("");
-  const { data: engineList, loading: enginesLoading } = useEnginesList();
-  const engines = useMemo(
-    () =>
-      engineList
-        ? engineList
-            .filter((item) => item.id !== mistyEngine)
-            .sort((a, b) => Number(b.installed) - Number(a.installed))
-        : enginesLoading
-          ? null
-          : [],
-    [engineList, enginesLoading],
-  );
   const roles = useSpaceRoles(spaceId);
   const defaultRole = useMemo(() => roles?.find((role) => role.is_default), [roles]);
   const defaultRoleId = defaultRole?.id ?? "";
@@ -143,11 +107,11 @@ export function CreateEditConversationDialog({
   const blocked = useBlockedIds();
   const [category, setCategory] = useState("");
   const kind = kindOf(mode);
+  const ChannelHostingSection = channelHostingPort.maybe();
   const editing = Boolean(conversation);
   const shared = conversation
     ? channelAudience(conversation) === "space"
-    : mode === "group" || mode === "multi" || mode === "voice";
-  const agentChoice = !editing && (mode === "multi" || mode === "single");
+    : mode === "group" || mode === "voice";
 
   useEffect(() => {
     if (!open) return;
@@ -155,10 +119,8 @@ export function CreateEditConversationDialog({
     setNameError("");
     setPickError("");
     setTitle(conversation?.title ?? "");
-    setEngine("");
-    setAgentId("");
-    setMaking(false);
     setPeer("");
+    setGroupPeers([]);
     setCategory((conversation ? conversation.category_id : startCategory) ?? "");
   }, [open, conversation, startCategory]);
 
@@ -171,32 +133,9 @@ export function CreateEditConversationDialog({
   }, [modes, mode]);
 
   useEffect(() => {
-    if (!open || !agentChoice) return;
-    let live = true;
-    void spaceAgentsAPI
-      .list(spaceId)
-      .then((listed) => {
-        if (!live) return;
-        setAgents(listed.agents);
-        if (!listed.agents.length && canMakeAgents) setMaking(true);
-      })
-      .catch(() => live && setAgents([]));
-    return () => {
-      live = false;
-    };
-  }, [open, agentChoice, spaceId, canMakeAgents]);
-
-  useEffect(() => {
-    if (open && mode === "direct" && !members) void loadSpaceMembers(spaceId).catch(() => {});
+    if (open && (mode === "direct" || mode === "space_group") && !members)
+      void loadSpaceMembers(spaceId).catch(() => {});
   }, [open, mode, members, spaceId]);
-
-  useEffect(() => {
-    if (!open || !making || engine || !engines) return;
-    const first = engines.find((item) => item.installed);
-    if (first) setEngine(first.id);
-  }, [open, making, engine, engines]);
-
-  const pickedEngine = engines?.find((item) => item.id === engine);
 
   const close = () => {
     if (saving) return;
@@ -205,8 +144,8 @@ export function CreateEditConversationDialog({
 
   const createProblem = () => {
     if (mode === "direct") return peer ? "" : "Pick who to talk to.";
-    if (agentChoice && making && !pickedEngine?.installed) return "Pick an installed engine.";
-    if (agentChoice && !making && !agentId) return "Pick an agent.";
+    if (mode === "space_group")
+      return groupPeers.length > 0 ? "" : "Pick at least one person in this Space.";
     return "";
   };
 
@@ -217,34 +156,14 @@ export function CreateEditConversationDialog({
         userId: peer,
         categoryId,
       });
-    let agent = agentId;
-    if (agentChoice && making) {
-      const made = await saveAgent(
-        {
-          name,
-          role: "",
-          description: "",
-          instructions: "",
-          icon: "",
-          avatar: {},
-          reasoning_effort: "",
-          enabled: true,
-          engine: pickedEngine!.id,
-          project_id: "",
-        },
-        undefined,
-        { spaceId },
-      );
-      if (!made.revision) {
-        await removeAgent(made.id).catch(() => undefined);
-        throw new Error("The agent couldn't reach the Space. Try again once you're online.");
-      }
-      agent = made.id;
-    }
+    if (mode === "space_group")
+      return spacesAPI.createConversation(spaceId, name, {
+        audience: "group",
+        participantUserIds: groupPeers,
+        categoryId,
+      });
     return spacesAPI.createConversation(spaceId, name, {
       kind,
-      ...(mode === "single" ? { audience: "single" as const } : {}),
-      ...(agentChoice ? { agentId: agent } : {}),
       categoryId,
     });
   };
@@ -257,7 +176,7 @@ export function CreateEditConversationDialog({
       setPickError(problem);
       return;
     }
-    if (mode !== "direct" && !title.trim()) {
+    if (mode !== "direct" && mode !== "space_group" && !title.trim()) {
       setNameError("Give the channel a name.");
       return;
     }
@@ -306,7 +225,24 @@ export function CreateEditConversationDialog({
     setPickError("");
   };
   const namePlaceholder =
-    kind === "voice" ? "Lounge" : kind === "agent" ? "Research assistant" : "general";
+    kind === "voice"
+      ? "Lounge"
+      : mode === "space_group"
+        ? "Group name (optional)"
+        : "general";
+  const selectableGroupMembers = useMemo(
+    () =>
+      (members ?? []).filter(
+        (member) => member.user_id !== user?.id && !blocked.has(member.user_id),
+      ),
+    [members, user?.id, blocked],
+  );
+  const toggleGroupPeer = (userId: string) => {
+    setGroupPeers((current) =>
+      current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId],
+    );
+    setPickError("");
+  };
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
@@ -327,7 +263,7 @@ export function CreateEditConversationDialog({
             )}
             {editing || kindModes.length < 2 ? null : (
               <ChoiceGroup
-                label={kind === "agent" ? "Who uses it" : "Who talks in it"}
+                label="Who talks in it"
                 fill
                 value={mode}
                 onChange={(next) => {
@@ -350,45 +286,36 @@ export function CreateEditConversationDialog({
                 }}
               />
             ) : null}
-            {agentChoice ? (
-              <ChannelAgentField
-                agents={agents}
-                value={agentId}
-                making={making}
-                canMake={canMakeAgents}
-                shared={mode === "multi"}
-                me={user?.id}
-                error={making ? "" : pickError}
-                onPick={(agent) => {
-                  setAgentId(agent.agent_id);
-                  setMaking(false);
-                  setPickError("");
-                  if (!title.trim()) setTitle(agent.agent_name.slice(0, 80));
-                }}
-                onMake={() => {
-                  setMaking(true);
-                  setAgentId("");
-                  setPickError("");
-                }}
-              />
-            ) : null}
-            {agentChoice && making ? (
-              <ChannelEngineField
-                engines={engines}
-                value={engine}
-                error={pickError}
-                onChange={(next) => {
-                  setEngine(next);
-                  setPickError("");
-                }}
-                onInstall={() => {
-                  onOpenChange(false);
-                  openAgentsHub("clis");
-                }}
-              />
+            {!editing && mode === "space_group" ? (
+              <Field label="People in this Space" error={pickError}>
+                <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-md border border-edge p-2">
+                  {selectableGroupMembers.length ? (
+                    selectableGroupMembers.map((member) => {
+                      const checked = groupPeers.includes(member.user_id);
+                      return (
+                        <label
+                          key={member.user_id}
+                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-surface-hover"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleGroupPeer(member.user_id)}
+                          />
+                          <span>{member.name || member.email || member.user_id}</span>
+                        </label>
+                      );
+                    })
+                  ) : (
+                    <span className="px-2 py-1 text-xs text-muted">
+                      No other members in this Space.
+                    </span>
+                  )}
+                </div>
+              </Field>
             ) : null}
             {mode === "direct" && !editing ? null : (
-              <Field label="Name" error={nameError}>
+              <Field label={mode === "space_group" ? "Group name (optional)" : "Name"} error={nameError}>
                 <Input
                   autoFocus
                   maxLength={80}
@@ -413,14 +340,17 @@ export function CreateEditConversationDialog({
                 />
               </Field>
             ) : null}
-            {editing && conversation?.kind === "agent" ? (
+            {ChannelHostingSection && editing && conversation?.kind === "agent" ? (
               <ChannelHostingSection
                 spaceId={spaceId}
                 channelId={conversation.id}
                 canManage={canManage}
               />
             ) : null}
-            {!personal && defaultRole && shared && (editing || mode !== "direct") ? (
+            {!personal &&
+            defaultRole &&
+            shared &&
+            (editing || (mode !== "direct" && mode !== "space_group")) ? (
               <ChannelAccessRows
                 defaultRole={defaultRole}
                 customRoles={customRoles}
@@ -441,7 +371,11 @@ export function CreateEditConversationDialog({
               Cancel
             </Button>
             <Button variant="primary" type="submit" disabled={saving}>
-              {conversation ? "Save" : mode === "direct" ? "Start" : "Create"}
+              {conversation
+                ? "Save"
+                : mode === "direct" || mode === "space_group"
+                  ? "Start"
+                  : "Create"}
             </Button>
           </DialogFooter>
         </form>

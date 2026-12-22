@@ -14,7 +14,7 @@ export function readTerminalChord(
   if (
     event.nativeEvent.isComposing ||
     !(event.target instanceof Element) ||
-    event.target.closest("[data-terminal-copy], [data-terminal-find]") ||
+    event.target.closest("[data-terminal-copy], [data-terminal-find], [data-terminal-command]") ||
     !event.target.closest("[data-terminal-pane]")
   )
     return;

@@ -34,12 +34,10 @@ function fixture(root: string) {
   const workers = join(root, "workers");
   const binary = join(root, "misty-desktop");
   const host = join(workers, "misty-agents-aarch64-apple-darwin");
-  const tui = join(workers, "misty-tui-aarch64-apple-darwin");
   mkdirSync(workers);
   object(binary);
   object(host, 1);
-  object(tui, 2);
-  return { binary, workers, host, tui };
+  return { binary, workers, host };
 }
 
 test(
@@ -54,10 +52,7 @@ test(
         () => prepareDevelopmentBundle(binary, workers),
         /Invalid development directory/,
       );
-      assert.deepEqual(readdirSync(workers).sort(), [
-        "misty-agents-aarch64-apple-darwin",
-        "misty-tui-aarch64-apple-darwin",
-      ]);
+      assert.deepEqual(readdirSync(workers), ["misty-agents-aarch64-apple-darwin"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -65,7 +60,7 @@ test(
 );
 
 test(
-  "a universal Mac desktop uses the staged two-slice pair",
+  "a universal Mac desktop uses the staged two-slice worker",
   { skip: process.platform !== "darwin" },
   () => {
     const root = mkdtempSync(join(tmpdir(), "misty dev universal "));
@@ -74,13 +69,14 @@ test(
       const other = join(root, "intel");
       object(other, 7, "x86_64");
       execFileSync("/usr/bin/lipo", ["-create", "-output", binary, host, other]);
-      for (const name of ["misty-agents", "misty-tui"]) {
-        copyFileSync(binary, join(workers, name + "-universal-apple-darwin"));
-      }
+      copyFileSync(binary, join(workers, "misty-agents-universal-apple-darwin"));
       installDevelopmentPrograms(binary, workers);
-      for (const name of ["misty-agents", "misty-tui"]) {
-        execFileSync("/usr/bin/lipo", [join(root, name), "-verify_arch", "arm64", "x86_64"]);
-      }
+      execFileSync("/usr/bin/lipo", [
+        join(root, "misty-agents"),
+        "-verify_arch",
+        "arm64",
+        "x86_64",
+      ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -95,12 +91,11 @@ test(
   () => {
     const root = mkdtempSync(join(tmpdir(), "misty dev bundle "));
     try {
-      const { binary, workers, host, tui } = fixture(root);
+      const { binary, workers, host } = fixture(root);
+      object(join(root, "misty-cef-helper"), 3);
       const app = prepareDevelopmentBundle(binary, workers);
       const localHost = join(root, "misty-agents");
-      const localTui = join(root, "misty-tui");
       assert.deepEqual(readFileSync(localHost), readFileSync(host));
-      assert.deepEqual(readFileSync(localTui), readFileSync(tui));
       const initialHost = statSync(localHost).ino;
       assert.equal(app.bundle, join(root, "misty-dev-apps/Misty.app"));
       assert.notEqual(statSync(app.executable).ino, statSync(binary).ino);
@@ -118,20 +113,18 @@ test(
       assert.ok(info.NSMicrophoneUsageDescription);
       assert.ok(info.NSCameraUsageDescription);
       assert.ok(statSync(join(app.bundle, "Contents/Resources/icon.icns")).size > 0);
+      for (const helper of app.helperBundles)
+        assert.match(helper, /\/misty-desktop Helper(?: \(\w+\))?\.app$/);
       object(binary, 3);
-      object(tui, 4);
       assert.deepEqual(prepareDevelopmentBundle(binary, workers), app);
       assert.deepEqual(readFileSync(app.executable), readFileSync(binary));
-      assert.deepEqual(readFileSync(localTui), readFileSync(tui));
       assert.equal(statSync(localHost).ino, initialHost);
       const stale = `${app.executable}.99999.tmp`;
       writeFileSync(stale, "partial");
-      for (const file of ["misty-agents", "misty-tui"]) {
-        writeFileSync(join(app.bundle, "Contents/MacOS", file), "stale nested copy");
-      }
-      writeFileSync(localTui, "");
+      writeFileSync(join(app.bundle, "Contents/MacOS/misty-agents"), "stale nested copy");
+      writeFileSync(localHost, "");
       prepareDevelopmentBundle(binary, workers);
-      assert.deepEqual(readFileSync(localTui), readFileSync(tui));
+      assert.deepEqual(readFileSync(localHost), readFileSync(host));
       assert.deepEqual(readdirSync(join(app.bundle, "Contents/MacOS")), ["misty-desktop"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -140,37 +133,24 @@ test(
 );
 
 test(
-  "a missing, linked or wrong-CPU TUI never installs a mismatched Mac host",
+  "a missing, linked or wrong-CPU worker is never installed",
   { skip: process.platform !== "darwin" },
   () => {
     const root = mkdtempSync(join(tmpdir(), "misty dev workers "));
     try {
-      const { binary, workers, host, tui } = fixture(root);
+      const { binary, workers, host } = fixture(root);
       const install = () => installDevelopmentPrograms(binary, workers);
       install();
       const previous = readFileSync(host);
       const localHost = join(root, "misty-agents");
-      const localTui = join(root, "misty-tui");
-      object(host, 8);
-      object(tui, 9, "x86_64");
-      copyFileSync(tui, join(workers, "misty-tui-x86_64-apple-darwin"));
-      assert.throws(install, /misty-tui must include arm64/);
-      rmSync(tui);
-      assert.throws(install, /misty-tui-aarch64/);
-      symlinkSync(host, tui);
-      assert.throws(install, /misty-tui is missing or invalid/);
-      rmSync(tui);
-      object(tui, 10);
-      rmSync(localTui);
-      symlinkSync(host, localTui);
-      assert.throws(install, /Invalid worker/);
+      object(host, 9, "x86_64");
+      assert.throws(install, /misty-agents must include arm64/);
+      rmSync(host);
+      assert.throws(install, /misty-agents-aarch64/);
+      symlinkSync(binary, host);
+      assert.throws(install, /misty-agents is missing or invalid/);
       assert.deepEqual(readFileSync(localHost), previous);
-      assert.deepEqual(readdirSync(root).sort(), [
-        "misty-agents",
-        "misty-desktop",
-        "misty-tui",
-        "workers",
-      ]);
+      assert.deepEqual(readdirSync(root).sort(), ["misty-agents", "misty-desktop", "workers"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

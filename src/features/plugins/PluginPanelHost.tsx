@@ -23,6 +23,8 @@ import {
   clearPluginEventSubscriptions,
   createDefaultHostServices,
   dispatchPluginHostCall,
+  registerPluginEventSink,
+  type PluginHostServiceOptions,
 } from "./host_api";
 import type { PluginPanelEntry } from "./plugin_surfaces";
 
@@ -30,10 +32,16 @@ export interface PluginPanelHostProps {
   panel: PluginPanelEntry;
   /** Optional initial tree for tests or pre-rendered declarative panels. */
   initialTree?: PluginUiNode;
+  hostContext?: PluginHostServiceOptions;
   onGuestEvent?: (callbackId: string, args: unknown[]) => void;
 }
 
-export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPanelHostProps) {
+export function PluginPanelHost({
+  panel,
+  initialTree,
+  hostContext,
+  onGuestEvent,
+}: PluginPanelHostProps) {
   const [tuiStatus, setTuiStatus] = useState<string>();
   const [tuiBusy, setTuiBusy] = useState(false);
   const [sandboxUrl, setSandboxUrl] = useState<string>();
@@ -164,12 +172,27 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
     [panel, componentsHost, handleOpenExternal, sendToGuest],
   );
 
-  const hostServices = useMemo(() => createDefaultHostServices(), []);
+  const hostServices = useMemo(
+    () =>
+      createDefaultHostServices({
+        scope: hostContext?.scope,
+        libraryScope: hostContext?.libraryScope,
+        workspaceId: hostContext?.workspaceId,
+        spaceId: hostContext?.spaceId,
+      }),
+    [hostContext?.scope, hostContext?.libraryScope, hostContext?.workspaceId, hostContext?.spaceId],
+  );
 
   useEffect(() => {
     if ((panel.ui !== "html" && panel.ui !== "components") || !tauriDesktop || !isolatedReady)
       return;
     let alive = true;
+    const disposeSink = registerPluginEventSink(frameId, (event, payload) => {
+      void invoke("plugin_frame_post", {
+        frameId,
+        message: pluginEvent(event, payload),
+      }).catch(() => undefined);
+    });
     const dispatch = createPluginBridgeDispatcher({
       frameId,
       onRequest: async (req) =>
@@ -193,6 +216,7 @@ export function PluginPanelHost({ panel, initialTree, onGuestEvent }: PluginPane
     });
     return () => {
       alive = false;
+      disposeSink();
       clearPluginEventSubscriptions(frameId);
       void pending.then((unlisten) => unlisten()).catch(() => undefined);
     };

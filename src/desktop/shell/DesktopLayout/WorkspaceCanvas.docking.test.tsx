@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { tabSides } from "@/shell/docking_layout";
 import { dockingGeometry } from "./docking_geometry";
@@ -24,7 +24,17 @@ vi.mock("./WorkspaceDockTree", async () => {
 vi.mock("./dock_split_fit", () => ({
   minimumForWorkspaceViews: () => ({ width: 280, height: 180 }),
 }));
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 it("moves the tab sidebar without remounting open work or rewriting the pane layout", () => {
   useWorkspaceStore.getState().reset();
   lifecycle.mount.mockClear();
@@ -62,4 +72,16 @@ it("keeps tab panels direct children of the pane frame so its rounded corner app
   expect(
     container.querySelector('[data-workspace-panes] > [role="tabpanel"][data-slot="pane-frame"]'),
   ).not.toBeNull();
+});
+
+it.each(["/browser", "/agents"])("keeps the shared framed pane outline at %s", (route) => {
+  useWorkspaceStore.getState().reset();
+  useWorkspaceStore.getState().newTab(route);
+  const { container } = render(
+    <MemoryRouter>
+      <WorkspaceCanvas tabPosition="left" />
+    </MemoryRouter>,
+  );
+  const shell = container.querySelector("[data-workspace-panes]");
+  expect(shell?.classList.contains("[--pane-edge:transparent]")).toBe(false);
 });

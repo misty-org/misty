@@ -18,7 +18,6 @@ const extensions = new Set([".ts", ".tsx"]);
 const customPropertyDefinitionOwners = new Set([
   "src/desktop/shell/DesktopLayout/docking_geometry.ts",
   "src/features/settings/preferences/app_theme.ts",
-  "src/features/agents/panel/MistyPanelDock.tsx",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
   "src/features/agents/connected-apps/app_host_theme.ts",
 ]);

@@ -8,6 +8,7 @@ import {
   ChannelMessageText,
   ChannelReactions,
   IconButton,
+  isOutgoingConversationMessage,
   ReactionChip,
   Text,
   notify,
@@ -78,6 +79,10 @@ export function DirectMessageRow({
   const shownDate = new Date(post.created_at);
   const newDay =
     !previous || new Date(previous.created_at).toDateString() !== shownDate.toDateString();
+  const outgoing = isOutgoingConversationMessage(
+    { role: "human", userId: post.sender_user_id },
+    me,
+  );
   return (
     <>
       {newDay || unread ? (
@@ -89,6 +94,7 @@ export function DirectMessageRow({
         </div>
       ) : null}
       <ChannelMessage
+        outgoing={outgoing}
         avatar={
           <ChatAvatar id={post.sender_user_id} name={name} size="lg" src={url ?? undefined} />
         }

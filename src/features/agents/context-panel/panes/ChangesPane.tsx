@@ -6,7 +6,7 @@ import {
   MoreHorizontal,
   SquareArrowOutUpRight,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   Button,
   DiffFileHeader,
@@ -81,6 +81,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const changes = turn === undefined ? whole : scoped;
   const labels = useTurnLabels(conversationId);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [tree, setTree] = useState(false);
   const display = useDiffDisplay();
   const { layout, wrap, hideWhitespace } = display;
@@ -120,7 +121,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   });
   const several = (data?.places.length ?? 0) > 1;
   const files: Shown[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return (data?.places ?? [])
       .filter((place) => !repoRoot || place.root === repoRoot)
       .flatMap((place) =>
@@ -134,7 +135,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
           })
           .map((file) => ({ place, file, key: `${place.root}\n${file.relative}` })),
       );
-  }, [data, query, repoRoot]);
+  }, [data, deferredQuery, repoRoot]);
   const isOpen = (key: string) =>
     !(folded[key] ?? (display.filesCollapsed || Boolean(data?.large)));
   const setAll = (open: boolean) =>

@@ -18,6 +18,7 @@ import { WorkspaceFileDataset } from "./WorkspaceFileDataset";
 import type { useWorkspaceTabs } from "./use_workspace_tabs";
 import { lazy, useLayoutEffect, useMemo } from "react";
 import { EmptyState, ErrorState, PaneLoading, type DatasetViews, ToolSuspense } from "@misty/ui";
+import { EmbeddedUniversalPreview } from "@/features/files";
 import { PluginCustomEditorView, usePluginCustomEditor } from "@/features/plugins";
 import {
   isHtmlFile,
@@ -67,12 +68,19 @@ export function FilePreview({
         action={{ label: "Try again", onClick: retry }}
       />
     );
-  if (snapshot.url)
+  if (snapshot.url) {
+    const fileName = path.split("/").pop() ?? path;
     return (
-      <div className="flex min-h-0 flex-1 justify-center overflow-auto p-3">
-        <img src={snapshot.url} className="max-h-full max-w-full object-contain" alt={path} />
+      <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto p-3">
+        <EmbeddedUniversalPreview
+          key={`${path}:${snapshot.url}`}
+          name={fileName}
+          mimeType={snapshot.mime ?? ""}
+          url={snapshot.url}
+        />
       </div>
     );
+  }
   if (snapshot.file.kind !== "text" || snapshot.file.text === null)
     return (
       <EmptyState

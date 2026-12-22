@@ -1,7 +1,6 @@
-import { create } from "zustand";
 import { notify } from "@misty/ui";
 import { readAPISessionGeneration } from "@/api/client/session";
-import { spaceWindow, useProfileWindowStore } from "@/features/app-windows";
+import { useProfileWindowStore } from "@/features/app-windows";
 import {
   agentAccountId,
   aiSurfaceAPI,
@@ -10,30 +9,18 @@ import {
   missingKit,
   missingKitLine,
   runOnEngine,
-  spaceAgentsAPI,
   usePersonalAgentsStore,
   watchTurnItems,
 } from "@/features/agents";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { botWorkspaceId, useBotsStore } from "@/features/sessions/bots_store";
+import { createSpaceBotMention } from "@/features/sessions/bot_server_api";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { TeamRequest } from "./chat_agent_ports";
+import { usePrivateRequests, type PrivateRequest } from "./private_requests_store";
 
-// Kept in this window only. The route contains a random lookup key, never a
-// message, result or agent name. Loading or replaying a chat cannot create work.
-export interface PrivateRequest extends TeamRequest {
-  id: string;
-  session: number;
-  owner: string;
-  prompt: string;
-  result: string;
-  status: "draft" | "running" | "review";
-  runId?: string;
-  error?: string;
-}
-export const usePrivateRequests = create<{ entries: Record<string, PrivateRequest> }>(() => ({
-  entries: {},
-}));
+export { usePrivateRequests, type PrivateRequest };
 function ownerKey() {
   const { profile, windowId } = useProfileWindowStore.getState();
   return JSON.stringify([agentAccountId(), profile.id, windowId]);
@@ -42,8 +29,7 @@ export function currentOwner(entry: PrivateRequest) {
   return (
     entry.session === readAPISessionGeneration() &&
     entry.owner === ownerKey() &&
-    entry.sender === agentAccountId() &&
-    entry.spaceId === spaceWindow().spaceId
+    entry.sender === agentAccountId()
   );
 }
 function update(entry: PrivateRequest, patch: Partial<PrivateRequest>) {
@@ -72,6 +58,26 @@ export function beginTeamHandoff(input: TeamRequest) {
     return;
   }
   showPrivateRequest(entry);
+}
+
+export function openBotHandoff(entry: PrivateRequest): boolean {
+  if (!hasTauriInternals() || !currentOwner(entry) || entry.agent.kind !== "bot") return false;
+  const bot = useBotsStore.getState().botsById[entry.agent.agent_id];
+  if (!bot || bot.archived) {
+    update(entry, { error: "This Bot is no longer available in Work." });
+    return false;
+  }
+  const sourceMessageId = entry.threadId;
+  if (entry.spaceId && entry.spaceId !== "direct" && sourceMessageId) {
+    void createSpaceBotMention({
+      spaceId: entry.spaceId,
+      messageId: sourceMessageId,
+      botId: bot.botId,
+      conversationId: entry.conversationId || undefined,
+    }).catch(() => undefined);
+  }
+  requestOpenRoute(`/work?workspace=${encodeURIComponent(botWorkspaceId(bot.botId))}`, false);
+  return true;
 }
 
 // A tool can propose text for the private review screen. This path has no
@@ -112,29 +118,30 @@ function showPrivateRequest(entry: PrivateRequest) {
       entries: Object.fromEntries([...retained, entry].map((r) => [r.id, r])),
     });
   }
+  const targetId = existing?.id ?? entry.id;
   requestOpenRoute(
-    `/spaces/${encodeURIComponent(input.spaceId)}/workbench?handoff=${existing?.id ?? entry.id}`,
-    true,
+    `/work?handoff=${encodeURIComponent(targetId)}&space=${encodeURIComponent(input.spaceId)}`,
+    false,
   );
 }
 function active(entry: PrivateRequest) {
   const spaces = useSpacesStore.getState();
+  const isDirect = entry.spaceId === "direct";
   if (
     !currentOwner(entry) ||
     spaces.referenceOnly ||
-    !spaces.spaces.some((s) => s.id === entry.spaceId)
+    (!isDirect && !spaces.spaces.some((s) => s.id === entry.spaceId))
   )
-    throw new Error("Reopen the original Space to continue.");
+    throw new Error("Reopen the original chat to continue.");
   const { agents, accountId } = usePersonalAgentsStore.getState();
   const agent = agents.find(
     (a) =>
       a.id === entry.agent.agent_id &&
-      a.enabled &&
-      !a.system_managed &&
-      a.space_id === entry.spaceId,
+      (a.enabled || a.system_managed) &&
+      (!a.owner_user_id || a.owner_user_id === entry.sender),
   );
   if (accountId !== entry.sender || !agent)
-    throw new Error("This agent is no longer available in this Space.");
+    throw new Error("This agent is no longer available in Work.");
   return agent;
 }
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -151,20 +158,15 @@ export async function runPrivateRequest(id: string) {
   update(entry, { status: "running", error: undefined, runId: undefined });
   try {
     active(entry);
-    const [directory, here] = await Promise.all([
-      spaceAgentsAPI.list(entry.spaceId),
-      computerKit(),
-    ]);
+    const here = await computerKit();
     const agent = active(entry);
-    const linked = directory.agents.find((a) => a.agent_id === agent.id);
-    if (!linked?.project_member) throw new Error("Join this agent’s project to run it.");
     const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
     if (missing.length) throw new Error(missingKitLine(missing, here));
     watchTurnItems();
     // No channel, messages, reply, attachment, or thread context is sent to the engine.
     const result = await runOnEngine({
       agent: { id: agent.id, engine: agent.engine ?? "" },
-      spaceId: entry.spaceId,
+      spaceId: entry.spaceId === "direct" ? "" : entry.spaceId,
       key: `draft-${id}-${crypto.randomUUID()}`,
       prompt: entry.prompt.trim(),
       onStarted: (runId) => update(entry, { runId }),

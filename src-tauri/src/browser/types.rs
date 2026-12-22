@@ -7,6 +7,12 @@ pub struct BrowserWebviewCreateRequest {
     pub private_profile: Option<PrivateBinding>,
     #[serde(default)]
     pub store_id: Option<String>,
+    /// A private tab: the id its window's private tabs share. Nothing of it stays on disk.
+    #[serde(default)]
+    pub private_tabs: Option<String>,
+    /// For an agent's page: the person's own profile, whose sign-ins it may ask to use.
+    #[serde(default)]
+    pub person_store: Option<String>,
     #[serde(default)]
     pub origin_space_id: Option<String>,
     pub id: String,
@@ -67,6 +73,9 @@ pub struct BrowserWebviewHideRequest {
     pub id: String,
     #[serde(default)]
     pub keep_live: bool,
+    /// Another tab takes its place, and hides it once that one has drawn.
+    #[serde(default)]
+    pub replaced: bool,
 }
 
 #[derive(Debug, Deserialize)]

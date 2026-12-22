@@ -22,6 +22,8 @@ mod audio;
 #[cfg(desktop)]
 pub mod config;
 #[cfg(desktop)]
+pub mod context;
+#[cfg(desktop)]
 pub mod permissions;
 #[cfg(desktop)]
 pub mod plugins;
@@ -34,6 +36,8 @@ pub mod files;
 #[cfg(desktop)]
 mod host;
 #[cfg(desktop)]
+pub mod memory;
+#[cfg(desktop)]
 pub use config::known_names;
 #[cfg(desktop)]
 pub mod project;
@@ -41,6 +45,10 @@ pub mod project;
 pub mod project_repo;
 #[cfg(desktop)]
 mod repository;
+#[cfg(desktop)]
+pub(crate) mod sandbox;
+#[cfg(desktop)]
+pub mod sessions;
 #[cfg(desktop)]
 pub mod server_api;
 #[cfg(desktop)]
@@ -97,7 +105,7 @@ pub fn run() {
         let _ = storage::keychain::configure_root(data);
     }
     let _ = rustls::crypto::ring::default_provider().install_default();
-    app::plugins::register(tauri::Builder::default())
+    let app = app::plugins::register(tauri::Builder::default())
         .on_page_load(|webview, payload| {
             use tauri::Manager;
             let window = webview.window();
@@ -112,6 +120,7 @@ pub fn run() {
         .setup(app::setup::setup)
         .invoke_handler(app::handlers::invoke_handler())
         .build(context)
-        .expect("failed to build Misty Tauri app")
-        .run(app::lifecycle::run_event);
+        .expect("failed to build Misty Tauri app");
+    browser::cef_bridge::start(app.handle());
+    app.run(app::lifecycle::run_event);
 }

@@ -22,17 +22,31 @@ interface Snapshot {
 
 // Project only the actively focused leaf. Tab titles and sibling agents are never evidence.
 // Native checks its foreground session, linked folder and local saved chat on each refresh.
-export function useTerminalChat(scope: string, pane?: { focusedId: string; folder: string }) {
+export function useTerminalChat(
+  scope: string,
+  pane?: { focusedId: string; folder: string; embedded?: boolean },
+) {
   const id = pane?.focusedId;
   const linked = Boolean(pane?.folder);
   const live = useTerminalLive((s) => (id ? s.byId[id] : undefined));
   const saved = useTerminalPresentation((state) => (id ? state[id] : undefined));
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [snapshots, setSnapshots] = useState<Record<string, Snapshot>>({});
+  const snapshot = id ? snapshots[id] : undefined;
+  const keep = (key: string, next: Snapshot | undefined) =>
+    setSnapshots((all) => {
+      if (!next && !all[key]) return all;
+      const { [key]: _old, ...rest } = all;
+      return next ? { ...rest, [key]: next } : rest;
+    });
   const supported = Boolean(live?.agent && Object.hasOwn(names, live.agent));
   const blocked = live?.state === "blocked";
   const available = linked && supported && !blocked && live?.state !== "unknown";
   const match =
-    available && live && snapshot?.scope === scope && snapshot.owner === live
+    available &&
+    live &&
+    snapshot?.scope === scope &&
+    snapshot.owner.id === live.id &&
+    snapshot.chat.engine === live.agent
       ? snapshot.chat
       : undefined;
   const preferred =
@@ -43,7 +57,6 @@ export function useTerminalChat(scope: string, pane?: { focusedId: string; folde
   };
 
   useEffect(() => {
-    setSnapshot(undefined);
     if (!available || !live || live.id !== id) return;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -51,7 +64,7 @@ export function useTerminalChat(scope: string, pane?: { focusedId: string; folde
       const chat = await terminalAPI.chat(scope, live.id).catch(() => null);
       if (disposed) return;
       const verified = chat && chat.engine === live.agent && chat.messages.length;
-      setSnapshot(verified && chat ? { scope, owner: live, chat } : undefined);
+      keep(live.id, verified && chat ? { scope, owner: live, chat } : undefined);
       if (!verified) {
         const previous = useTerminalPresentation.getState()[live.id];
         if (previous?.scope === scope && previous.mode === "chat")
@@ -73,7 +86,10 @@ export function useTerminalChat(scope: string, pane?: { focusedId: string; folde
       : !match
         ? "Chat requires a matching local agent session saved in this Space."
         : undefined;
-  const show = match && (mode === "chat" || (mode === "auto" && live?.state === "idle"));
+  // Workspace layouts select the presentation in Settings. The floating
+  // terminal keeps its own per-pane presentation preferences.
+  const show =
+    match && (pane?.embedded || mode === "chat" || (mode === "auto" && live?.state === "idle"));
   const verified = useRef<TerminalChat | undefined>(undefined);
   useLayoutEffect(() => {
     verified.current = match;
@@ -99,6 +115,7 @@ export function useTerminalChat(scope: string, pane?: { focusedId: string; folde
     control: <TerminalViewSwitch value={mode} onChange={choose} unavailable={reason} />,
     view: show ? (
       <TerminalChatView
+        embedded={pane?.embedded}
         title={match.title}
         agent={names[match.engine]!}
         messages={match.messages}

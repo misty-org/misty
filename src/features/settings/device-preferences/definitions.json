@@ -261,6 +261,19 @@
     "keywords": ["snapshot", "window capture", "keyboard", "both shift keys"]
   },
   {
+    "id": "app.chat.work_layout",
+    "label": "Work layout",
+    "page": "chat",
+    "section": "chat",
+    "key": "work_layout",
+    "default": "chat",
+    "owner": "device",
+    "type": "string",
+    "platforms": ["desktop"],
+    "enum": ["chat"],
+    "keywords": ["work", "layout", "chat", "agents"]
+  },
+  {
     "id": "app.chat.send_shortcut",
     "label": "Send shortcut",
     "page": "chat",
@@ -706,18 +719,6 @@
     "section": "general",
     "key": "browser_session_history",
     "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "browser.suggestSites",
-    "label": "Suggested sites on new tabs",
-    "keywords": ["top sites", "history", "frequent", "new tab"],
-    "page": "browser",
-    "section": "general",
-    "key": "browser_suggest_sites",
-    "default": false,
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"]

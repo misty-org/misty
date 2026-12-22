@@ -24,16 +24,6 @@ export function hubSpeechToken(spaceId: string, signal?: AbortSignal) {
   return voiceToken(spaceId, "tts_websocket", signal);
 }
 
-export const voiceKeyAPI = {
-  save: (spaceId: string, key: string) =>
-    apiRequest<void>(voicePath(spaceId, "voice-key"), {
-      method: "PUT",
-      body: JSON.stringify({ key }),
-    }),
-  remove: (spaceId: string) =>
-    apiRequest<void>(voicePath(spaceId, "voice-key"), { method: "DELETE" }),
-};
-
 export function elevenLabsTtsWsUrl(
   voiceId: string,
   token: string,

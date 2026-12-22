@@ -1,11 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { WorkspaceView } from "@/features/app-windows";
 import { requestWorkspace } from "./workbench/workspaces/catalog";
 import { ShellPage } from "./ShellPage";
-import { showFloatingTerminal } from "./floating_terminal_open";
 
+vi.mock("./workbench/workspaces/BotThreadView", () => ({ BotThreadView: () => null }));
+vi.mock("./workbench/workspaces/WorkspaceHome", () => ({ WorkspaceHome: () => null }));
+vi.mock("./workbench/bot_registry", () => ({ remoteBotRouteId: () => undefined, useRemoteBots: () => [] }));
+vi.mock("@/features/sessions", () => ({ useBotsStore: () => undefined }));
 const owner = vi.hoisted(() => ({ space: "sample", create: true, shown: true, hints: true }));
 vi.mock("@/features/app-windows", () => ({
   useSpaceWindowStore: () => owner.space,
@@ -23,6 +26,8 @@ vi.mock("@/features/spaces", async () => ({
   ...(await import("@/features/spaces/routes/space_route")),
   ...(await import("@/features/spaces/tasks/tasks_route")),
   useWindowSpace: () => (owner.space ? { id: owner.space, is_personal: false } : undefined),
+  useSpacesStore: (select: (s: { spaces: { id: string; is_personal?: boolean }[] }) => unknown) =>
+    select({ spaces: owner.space ? [{ id: owner.space, is_personal: false }] : [] }),
   spaceCan: (_space: unknown, permission: string) =>
     permission === "projects.create" && owner.create,
 }));
@@ -40,7 +45,8 @@ vi.mock("@/features/shortcuts", () => ({
 }));
 vi.mock("@/shared/lib/workspace_title_port", () => ({ useWorkspaceViewTitleSafe: () => {} }));
 vi.mock("./shell_modes", () => ({
-  globalPagePath: (page: string) => `/home/${page}`,
+  globalPagePath: (page: string) =>
+    page === "workbench" ? "/work" : page === "agent-tasks" ? "/tasks" : `/${page}`,
   globalScopeKey: () => "global-scope",
   localPagePath: () => "/workbench",
   navigationKey: () => owner.space,
@@ -54,7 +60,7 @@ function CurrentRoute() {
 function landing() {
   return render(
     <MemoryRouter>
-      <ShellPage page="workbench" tab={{ id: "tab", route: "/home/workbench" } as WorkspaceView} />
+      <ShellPage page="workbench" tab={{ id: "tab", route: "/work" } as WorkspaceView} />
       <CurrentRoute />
     </MemoryRouter>,
   );
@@ -83,39 +89,11 @@ it("creates a local workspace even when project creation is unavailable", () => 
   }
 });
 
-it("starts a local Workbench terminal in place without requiring project permission or a picker", async () => {
-  owner.create = false;
+it("keeps terminal launchers out of the landing page", () => {
   terminal.desktop = true;
-  const shown = vi.fn();
-  const stop = showFloatingTerminal.listen(shown);
-  try {
-    landing();
-    fireEvent.click(screen.getByRole("button", { name: "New terminal" }));
-    await waitFor(() => expect(shown).toHaveBeenCalledExactlyOnceWith("global-scope"));
-    expect(terminal.scratch).toHaveBeenCalledExactlyOnceWith("global-scope", expect.any(Function));
-    fireEvent.click(screen.getByRole("button", { name: "Open folder" }));
-    await waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
-    expect(terminal.folder).toHaveBeenCalledExactlyOnceWith("global-scope", expect.any(Function));
-  } finally {
-    stop();
-  }
-});
-
-it("does not reveal a stale session after the landing pane closes", async () => {
-  terminal.desktop = true;
-  const shown = vi.fn();
-  const stop = showFloatingTerminal.listen(shown);
-  try {
-    const view = landing();
-    fireEvent.click(screen.getByRole("button", { name: "New terminal" }));
-    const current = terminal.scratch.mock.lastCall?.[1];
-    view.unmount();
-    await Promise.resolve();
-    expect(current()).toBe(false);
-    expect(shown).not.toHaveBeenCalled();
-  } finally {
-    stop();
-  }
+  landing();
+  expect(screen.queryByRole("button", { name: "New terminal" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
 });
 
 it("renders the Misty landing tile, per-key shortcuts, and board creation route", () => {
@@ -124,8 +102,6 @@ it("renders the Misty landing tile, per-key shortcuts, and board creation route"
   expect(container.querySelector("[data-slot=landing-brand] svg")).toBeTruthy();
   expect(screen.getByText("Select a workspace from the sidebar to begin.")).toBeTruthy();
   expect(Array.from(container.querySelectorAll("kbd")).map((key) => key.textContent)).toEqual([
-    "⌘",
-    "T",
     "Ctrl",
     "J",
     "⇧",
@@ -141,7 +117,7 @@ it("opens global Tasks when board creation is unavailable and omits retired Hub"
   landing();
   expect(screen.queryByRole("button", { name: "Add board" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open tasks" }));
-  expect(screen.getByText("/home/agent-tasks")).toBeTruthy();
+  expect(screen.getByText("/tasks")).toBeTruthy();
 });
 
 it("respects disabled shortcut hints and the no-Space fallback", () => {
@@ -151,5 +127,5 @@ it("respects disabled shortcut hints and the no-Space fallback", () => {
   expect(container.querySelector("kbd")).toBeNull();
   expect(screen.queryByRole("button", { name: "Create workspace" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open tasks" }));
-  expect(screen.getByText("/home/agent-tasks")).toBeTruthy();
+  expect(screen.getByText("/tasks")).toBeTruthy();
 });

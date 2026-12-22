@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::json;
 
 #[test]
 fn the_agent_cursor_follows_pointer_actions_only() {

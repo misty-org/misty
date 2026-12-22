@@ -38,7 +38,14 @@ const navItems = (): DesktopSettingsNavEntry<SettingsSection>[] =>
   settingsAreaOrder.flatMap((area) => {
     const first = settingsAreaEntry(area);
     return first
-      ? [{ id: first.id, label: settingsAreas[area].label, icon: settingsAreas[area].icon }]
+      ? [
+          {
+            id: first.id,
+            label: settingsAreas[area].label,
+            icon: settingsAreas[area].icon,
+            group: settingsAreas[area].group,
+          },
+        ]
       : [];
   });
 

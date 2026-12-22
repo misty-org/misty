@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Laptop, ListTree, MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { Laptop, ListTree, MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import {
   Badge,
   Button,
@@ -40,7 +40,7 @@ import {
 } from "@/features/spaces";
 import { useMobileSpaceAgents, useSpaceAgent } from "@/mobile/shell/space_agents";
 import { RemoteHostSheet, ThreadSwitcherSheet } from "./AgentChannelSheets";
-import { AgentSettingsSheet, ChannelMemorySheet } from "./AgentChannelSettingsSheets";
+import { AgentSettingsSheet } from "./AgentChannelSettingsSheets";
 import { AgentThreadView } from "./AgentThreadView";
 import {
   installMobileThreadRealtime,
@@ -76,7 +76,6 @@ export function AgentChannelScreen({
   const [selectedThreadId, setSelectedThreadId] = useState(initialThreadId ?? "");
   const [hostSheetOpen, setHostSheetOpen] = useState(false);
   const [threadsSheetOpen, setThreadsSheetOpen] = useState(false);
-  const [memorySheetOpen, setMemorySheetOpen] = useState(false);
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
 
   const unavailable =
@@ -220,13 +219,6 @@ export function AgentChannelScreen({
             label="Remote device"
             onSelect={() => setHostSheetOpen(true)}
           />
-          {!unavailable ? (
-            <MenuItem
-              icon={<BookOpen />}
-              label="Channel memory"
-              onSelect={() => setMemorySheetOpen(true)}
-            />
-          ) : null}
           {!unavailable && agent ? (
             <MenuItem
               icon={<SlidersHorizontal />}
@@ -353,17 +345,6 @@ export function AgentChannelScreen({
           canManage={canManage}
           canCreate={!unavailable && canSend}
           onSelectThread={setSelectedThreadId}
-        />
-      ) : null}
-
-      {!unavailable ? (
-        <ChannelMemorySheet
-          open={memorySheetOpen}
-          onOpenChange={setMemorySheetOpen}
-          spaceId={conversation.space_id}
-          channelId={conversation.id}
-          ownerHandle={myName}
-          canWrite={canSend}
         />
       ) : null}
 

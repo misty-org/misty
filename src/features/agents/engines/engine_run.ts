@@ -1,7 +1,7 @@
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { desktopDeviceGrants } from "@/features/agents/personal/device_grants";
 import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_types";
+import type { AiInvocationEvent, AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_types";
 import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
 import { defaultEngineAgent, resolveDefaultEngine } from "./default_engine";
 import { listEngines, mistyEngine } from "./engines_api";
@@ -16,8 +16,10 @@ export interface EngineRunInput {
   history?: { prompt: string; reply?: string; at: string }[];
   agent?: { id: string; engine: string };
   conversationId?: string;
+  workspaceFolder?: string;
   images?: { mimeType: string; dataUrl: string }[];
   onText?(text: string): void;
+  onEvent?(event: AiInvocationEvent): void;
   onStarted?(runId: string): void;
   signal?: AbortSignal;
 }
@@ -64,6 +66,7 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     conversationId:
       input.conversationId ??
       `misty_${(input.session ?? input.key).replace(/[^A-Za-z0-9_-]/g, "_")}`,
+    workspaceFolder: input.workspaceFolder,
     executionMode: "user",
     collaborationMode: "act",
     images: input.images,
@@ -79,7 +82,7 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
 
 export function followEngineRun(
   runId: string,
-  input: Pick<EngineRunInput, "onText" | "signal"> = {},
+  input: Pick<EngineRunInput, "onText" | "onEvent" | "signal"> = {},
 ): Promise<EngineRunResult> {
   return new Promise((done) => {
     let text = "";
@@ -92,6 +95,7 @@ export function followEngineRun(
     };
     const stop = subscribeToAiInvocation(followAddress(runId), {
       onEvent: (event) => {
+        input.onEvent?.(event);
         if (event.type === "response.delta") {
           text += event.delta;
           input.onText?.(text);

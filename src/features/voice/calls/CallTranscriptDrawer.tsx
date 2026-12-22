@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { notify } from "@misty/ui";
+import { notify, useTouch } from "@misty/ui";
 import { useUserStore } from "@/features/account";
 import { memberAgentsIn, useMemberAgents } from "@/features/spaces";
 import { CallTranscriptPanel } from "./CallTranscriptPanel";
@@ -21,6 +21,7 @@ export function callTranscriptKey(where: {
 }
 
 export function CallTranscriptDrawer() {
+  const touch = useTouch();
   const where = useCallSession((state) => state.where);
   const open = useCallTranscriptStore((state) => state.open);
   const appendLine = useCallTranscriptStore((state) => state.appendLine);
@@ -71,7 +72,7 @@ export function CallTranscriptDrawer() {
   return (
     <aside
       aria-label="Call transcript"
-      className="flex min-h-0 w-80 shrink-0 flex-col rounded-lg border border-edge bg-surface"
+      className={`flex min-h-0 shrink-0 flex-col rounded-lg border border-edge bg-surface ${touch ? "w-full" : "w-80"}`}
     >
       <CallTranscriptPanel
         callTitle={where.title}

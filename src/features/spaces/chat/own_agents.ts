@@ -1,38 +1,50 @@
 import { useEffect, useMemo } from "react";
-import { useAgentAccountId, usePersonalAgentsStore } from "@/features/agents";
+import { useAgentAccountId } from "@/features/agents";
+import { useBotsStore } from "@/features/sessions/bots_store";
 import type { MentionableAgent } from "./use_space_message_spans_store";
 
-function useLoadedAgents() {
-  const accountId = useAgentAccountId();
-  const agents = usePersonalAgentsStore((state) =>
-    state.accountId === accountId ? state.agents : undefined,
-  );
-  const needsAgents = !agents?.length;
-  useEffect(() => {
-    if (accountId && needsAgents) void usePersonalAgentsStore.getState().load(accountId);
-  }, [accountId, needsAgents]);
-  return agents;
-}
-
+/**
+ * In Space chats (DMs, Group DMs, Channels), users can @mention ONLY their own
+ * Bots (never workspace agents or workspaces). Bots stay private by default and
+ * prepare draft replies for explicit reviewed publish back into the Space.
+ */
 export function useMentionableAgents(
   userId: string | undefined,
-  spaceId: string,
+  _spaceId?: string,
 ): MentionableAgent[] {
-  const agents = useLoadedAgents();
+  const accountId = useAgentAccountId();
+  const botAccount = useBotsStore((state) => state.account);
+  const botsHydrated = useBotsStore((state) => state.hydrated);
+  const botsById = useBotsStore((state) => state.botsById);
+  const scope = userId ? accountId || userId : "";
+
+  useEffect(() => {
+    if (scope && (!botsHydrated || botAccount !== scope)) {
+      void useBotsStore.getState().hydrate(scope);
+    }
+  }, [scope, botsHydrated, botAccount]);
+
   return useMemo(() => {
-    if (!userId || !agents) return [];
-    return agents
-      .filter(
-        (agent) =>
-          agent.enabled &&
-          !agent.system_managed &&
-          agent.space_id === spaceId &&
-          agent.owner_user_id === userId,
-      )
-      .map((agent) => ({
-        agent_id: agent.id,
-        agent_name: agent.name,
-        owner_user_id: agent.owner_user_id,
-      }));
-  }, [agents, userId, spaceId]);
+    if (!userId) return [];
+    const out: MentionableAgent[] = [];
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const bots = Object.values(botsById)
+      .filter((bot) => !bot.archived)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    for (const bot of bots) {
+      const nameKey = bot.name.trim().toLocaleLowerCase();
+      if (!nameKey || seenIds.has(bot.botId) || seenNames.has(nameKey)) continue;
+      seenIds.add(bot.botId);
+      seenNames.add(nameKey);
+      out.push({
+        agent_id: bot.botId,
+        agent_name: bot.name,
+        owner_user_id: userId,
+        kind: "bot",
+        detail: bot.deviceName ? `Bot · ${bot.deviceName}` : "Bot",
+      });
+    }
+    return out;
+  }, [botsById, userId]);
 }

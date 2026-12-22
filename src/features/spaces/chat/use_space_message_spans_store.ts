@@ -179,6 +179,8 @@ export interface MentionableAgent {
   agent_id: string;
   agent_name: string;
   owner_user_id?: string;
+  kind?: "agent" | "bot";
+  detail?: string;
 }
 
 export function buildMessageSpans(

@@ -1,7 +1,4 @@
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { personInitials } from "@/shared/lib/person_initials";
-
-export { personInitials as initials };
 
 export function isAgentAuthoredMessage(message: SpaceMessage): boolean {
   return message.sender_kind === "agent" || message.origin?.kind === "misty_assistant";

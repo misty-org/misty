@@ -35,7 +35,7 @@ export interface SpaceMemberInfo {
 export interface SpaceChannelInfo {
   id: string;
   space_id?: string;
-  audience?: "space" | "single" | "direct";
+  audience?: "space" | "single" | "direct" | "group";
   created_by_user_id?: string;
   archived_at?: string | null;
   kind: string;

@@ -304,6 +304,93 @@ fn a_bridge_is_let_in_only_while_control_from_other_devices_is_on() {
     assert_eq!(server::admits(PeerClass::Bridge, true), cfg!(unix));
 }
 
+#[cfg(unix)]
+#[test]
+fn bridge_may_allows_terminal_read_for_subscribed_bridge_terminals_only() {
+    let running = start(app_policy());
+    let folder = tempfile::tempdir().unwrap();
+    let client = 42_u64;
+    let other_client = 99_u64;
+
+    // Before opening/subscribing, bridge cannot read even a bridge-prefixed terminal.
+    assert!(!running.host.bridge_may(
+        client,
+        &ClientMessage::TerminalRead {
+            id: "bridge-1".into(),
+            lines: 50,
+        }
+    ));
+
+    // Open a bridge-* terminal owned by `client`.
+    running
+        .host
+        .terminals()
+        .open(
+            client,
+            crate::terminals::OpenRequest {
+                id: "bridge-1".into(),
+                account: None,
+                window: "bridge".into(),
+                folder: folder.path().to_path_buf(),
+                lent: vec![(folder.path().to_path_buf(), true)],
+                engine_folders: vec![folder.path().to_path_buf()],
+                env: vec![],
+                cols: 80,
+                rows: 24,
+            },
+        )
+        .unwrap();
+
+    // Subscribed bridge client may read its bridge-* terminal.
+    assert!(running.host.bridge_may(
+        client,
+        &ClientMessage::TerminalRead {
+            id: "bridge-1".into(),
+            lines: 50,
+        }
+    ));
+    // Another unsubscribed bridge client may NOT read it.
+    assert!(!running.host.bridge_may(
+        other_client,
+        &ClientMessage::TerminalRead {
+            id: "bridge-1".into(),
+            lines: 50,
+        }
+    ));
+
+    // Non-bridge terminal is denied even if subscribed.
+    running
+        .host
+        .terminals()
+        .open(
+            client,
+            crate::terminals::OpenRequest {
+                id: "desktop-1".into(),
+                account: None,
+                window: "main".into(),
+                folder: folder.path().to_path_buf(),
+                lent: vec![(folder.path().to_path_buf(), true)],
+                engine_folders: vec![folder.path().to_path_buf()],
+                env: vec![],
+                cols: 80,
+                rows: 24,
+            },
+        )
+        .unwrap();
+    assert!(!running.host.bridge_may(
+        client,
+        &ClientMessage::TerminalRead {
+            id: "desktop-1".into(),
+            lines: 50,
+        }
+    ));
+
+    running
+        .host
+        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+    running.serving.join().unwrap();
+}
+
 #[test]
 fn programs_outside_mistys_folder_are_refused() {
     let running = start(PeerPolicy {

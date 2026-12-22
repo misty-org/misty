@@ -21,8 +21,6 @@ export function kitOf(agent: Pick<AgentProfileInput, KitKind>): AgentKit {
   };
 }
 
-export const kitIsEmpty = (kit: AgentKit) => kitKinds.every((kind) => !kit[kind].length);
-
 export interface KitItem {
   id: string;
   name: string;

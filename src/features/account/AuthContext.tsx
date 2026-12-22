@@ -27,7 +27,7 @@ import { useLogout } from "./provider/use_logout";
 import { useRefreshUser } from "./provider/use_refresh_user";
 import { listSavedAccountSessions } from "./sessions/use_auth_token_store";
 import { useUserStore } from "./sessions/use_user_store";
-export type { AuthContextValue, AuthUser } from "./sessions/auth_session";
+export type { AuthContextValue } from "./sessions/auth_session";
 import { AuthContext } from "./sessions/auth_state";
 export { useAuth } from "./sessions/auth_state";
 export function AuthProvider({ children }: { children: ReactNode }) {

@@ -90,7 +90,7 @@ it("carries an SDK request only as far as a private Workbench review", async () 
     spaceId: "team",
     agent: { agent_name: "Scout" },
   });
-  expect(host.open).toHaveBeenCalledWith("/spaces/team/workbench?handoff=" + request.id, true);
+  expect(host.open).toHaveBeenCalledWith(`/work?handoff=${request.id}&space=team`, false);
   expect(host.send).not.toHaveBeenCalled();
 });
 it.each([

@@ -86,11 +86,6 @@ export const permissionGroups: PermissionGroup[] = [
   },
 ];
 
-export const permissionLabel = (permission: SpacePermission) =>
-  permissionGroups
-    .flatMap((group) => group.permissions)
-    .find((info) => info.permission === permission)?.label ?? permission;
-
 export function channelPermissionGroups(kind: "text" | "voice" | "agent"): PermissionGroup[] {
   return permissionGroups.filter(
     (group) => group.channel === "text" || (group.channel !== undefined && group.channel === kind),

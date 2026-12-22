@@ -25,6 +25,9 @@ try {
   const entitlements = fileURLToPath(
     new URL("../src-tauri/packaging/Entitlements.plist", import.meta.url),
   );
+  for (const helper of app.helperBundles) {
+    signDevelopmentBinary(helper, identity);
+  }
   signDevelopmentBinary(app.bundle, identity, entitlements);
   const environment = Object.fromEntries(
     Object.entries(process.env).filter(

@@ -19,6 +19,10 @@ import {
 
 export const modeIdPrefix = "mode-terminal-";
 export const scratchTerminalLabel = "Misty terminal";
+export function isSharedHostTerminalId(id: string): boolean {
+  if (id.startsWith("tui-")) return false;
+  return id.startsWith(modeIdPrefix) || id.startsWith("workspace-");
+}
 /** Empty is a private host marker. It must never be interpreted as cwd. */
 export const newModePaneId = (folder: string) =>
   modeIdPrefix + (folder === "" ? "scratch-" : "") + crypto.randomUUID();
@@ -141,7 +145,7 @@ export function recoverModeTabs(chat: string, kept: KeptTerminal[]) {
   if (state.tabsByChat[chat]) return;
   const live = new Map<string, TerminalPane>();
   for (const { id, folder, running } of kept) {
-    if (running && id.startsWith(modeIdPrefix)) live.set(id, { id, folder });
+    if (running && isSharedHostTerminalId(id)) live.set(id, { id, folder });
   }
   const pending = new Map(live);
   const tabs: TerminalTab[] = [];
@@ -181,6 +185,66 @@ export function recoverModeTabs(chat: string, kept: KeptTerminal[]) {
   useTerminalStore.setState({
     tabsByChat: { ...state.tabsByChat, [chat]: tabs },
     activeByChat: { ...state.activeByChat, [chat]: active ?? tabs[0]!.id },
+  });
+}
+
+export function syncLiveModeTabs(chat: string, kept: KeptTerminal[]) {
+  const state = useTerminalStore.getState();
+  const existing = state.tabsByChat[chat];
+  if (!existing) {
+    recoverModeTabs(chat, kept);
+    return;
+  }
+  const live = new Map<string, { pane: TerminalPane; title?: string }>();
+  for (const { id, folder, title, running } of kept) {
+    if (running && isSharedHostTerminalId(id) && !live.has(id)) {
+      live.set(id, { pane: { id, folder }, title: title ?? undefined });
+    }
+  }
+  const seen = new Set<string>();
+  const next: TerminalTab[] = [];
+  let changed = false;
+
+  for (const tab of existing) {
+    const panes = terminalPanes(tab);
+    const deadIds = panes.filter((pane) => !live.has(pane.id)).map((pane) => pane.id);
+    if (deadIds.length === 0) {
+      for (const pane of panes) seen.add(pane.id);
+      next.push(tab);
+      continue;
+    }
+    changed = true;
+    let layout: TileLayout | null = layoutFor(tab);
+    for (const deadId of deadIds) {
+      layout = layout ? closePane(layout, deadId) : null;
+    }
+    if (!layout) continue;
+    const alivePanes = panes.filter((pane) => live.has(pane.id));
+    for (const pane of alivePanes) seen.add(pane.id);
+    const first = alivePanes[0];
+    if (!first) continue;
+    next.push(
+      alivePanes.length === 1
+        ? { ...tab, id: first.id, folder: first.folder, panes: undefined, layout: undefined }
+        : { ...tab, id: first.id, folder: first.folder, panes: alivePanes, layout },
+    );
+  }
+
+  for (const [id, entry] of live) {
+    if (seen.has(id)) continue;
+    changed = true;
+    next.push(entry.title ? { ...entry.pane, title: entry.title } : entry.pane);
+  }
+
+  if (!changed) return;
+  const currentActive = state.activeByChat[chat];
+  const active =
+    currentActive && next.some((tab) => tab.id === currentActive)
+      ? currentActive
+      : (next[0]?.id ?? "");
+  useTerminalStore.setState({
+    tabsByChat: { ...state.tabsByChat, [chat]: next },
+    activeByChat: { ...state.activeByChat, [chat]: active },
   });
 }
 

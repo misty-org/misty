@@ -1,3 +1,4 @@
+import { devicesRoute } from "../computers/ComputersScreen";
 import type { ReactNode } from "react";
 import {
   Ban,
@@ -23,7 +24,8 @@ import { useMobileNavigation } from "@/mobile/shell/mobile_navigation";
 
 export type SettingTarget =
   | { kind: "section"; key: string; title: string; content: () => ReactNode }
-  | { kind: "tab"; tab: "you" | "computers" };
+  | { kind: "tab"; tab: "you" }
+  | { kind: "computers" };
 
 export type SettingEntry = {
   id: string;
@@ -123,7 +125,7 @@ export const mobileSettingEntries: SettingEntry[] = [
     label: "Devices",
     keywords: ["remote", "host", "desktop", "computers"],
     leading: appIcons.computers,
-    target: { kind: "tab", tab: "computers" },
+    target: { kind: "computers" },
   },
 ];
 
@@ -136,6 +138,7 @@ export function openMobileSettingTarget(target: SettingTarget, stack: StackApi |
     useMobileNavigation.getState().setTab("you");
     return;
   }
+  if (target.kind === "computers") return stack.push(devicesRoute);
   stack.push({
     key: `search-setting:${target.key}`,
     title: target.title,

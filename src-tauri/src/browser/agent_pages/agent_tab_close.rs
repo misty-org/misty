@@ -6,11 +6,11 @@ pub async fn browser_webview_sleep(
     state: State<'_, BrowserSessionState>,
     request: BrowserWebviewIdRequest,
 ) -> Result<Value, String> {
-    let Some(webview) = app.get_webview(&webview_label(&request.id)?) else {
+    let Ok(page) = AgentPage::open(&app, &request.id) else {
         return Ok(json!({ "closed": false }));
     };
-    let url = webview.url().map(|url| url.to_string()).unwrap_or_default();
-    let title = page_title(&webview).await;
+    let url = page.url().map(|url| url.to_string()).unwrap_or_default();
+    let title = page.title();
     close_browser_webview(app.clone(), state, request)?;
     Ok(json!({ "closed": true, "url": url, "title": title }))
 }
@@ -44,102 +44,10 @@ pub async fn browser_webview_picture(
         .map_or(PICTURE_WIDTH, |width| {
             width.clamp(PICTURE_WIDTH, LARGEST_PICTURE_WIDTH)
         });
-    let webview = app
-        .get_webview(&webview_label(&request.id)?)
-        .ok_or_else(|| "Browser page is unavailable.".to_owned())?;
-    #[cfg(target_os = "macos")]
-    {
-        let scale = webview
-            .window()
-            .scale_factor()
-            .map_err(|error| error.to_string())?;
-        let size = webview
-            .size()
-            .map_err(|error| error.to_string())?
-            .to_logical::<f64>(scale);
-        crate::browser::pages::macos::capture_webview_region_sized(
-            webview,
-            0.0,
-            0.0,
-            size.width,
-            size.height,
-            width,
-        )
-        .await
-    }
-    #[cfg(windows)]
-    {
-        let _ = width;
-        crate::browser::pages::windows::capture::capture(webview).await
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        let _ = (webview, width);
-        Err("Pictures of pages are not available here yet.".into())
-    }
-}
-
-#[derive(serde::Deserialize)]
-pub struct BrowserWebviewEvalRequest {
-    pub id: String,
-    pub script: String,
-    #[serde(default)]
-    pub timeout_ms: Option<u64>,
-}
-
-#[allow(dead_code)]
-pub async fn browser_webview_eval(
-    app: AppHandle,
-    request: BrowserWebviewEvalRequest,
-) -> Result<Value, String> {
-    if request.script.len() > 128 * 1024 {
-        return Err("Script exceeds maximum length.".into());
-    }
-    let webview = app
-        .get_webview(&webview_label(&request.id)?)
-        .ok_or_else(|| "Browser page is unavailable.".to_owned())?;
-    let timeout = Duration::from_millis(request.timeout_ms.unwrap_or(5_000).clamp(250, 30_000));
-    let (sender, receiver) = tokio::sync::oneshot::channel();
-    let sender = Mutex::new(Some(sender));
-    let wrapped = format!(
-        "(() => {{ try {{ const __r = (function() {{ {} }})(); return JSON.stringify({{ ok: true, value: __r === undefined ? null : __r }}); }} catch (e) {{ return JSON.stringify({{ ok: false, error: String(e && e.message || e) }}); }} }})()",
-        request.script
-    );
-    webview
-        .eval_with_callback(wrapped, move |raw| {
-            if let Some(tx) = sender.lock().ok().and_then(|mut slot| slot.take()) {
-                let _ = tx.send(raw);
-            }
-        })
-        .map_err(|error| error.to_string())?;
-    let raw = tokio::time::timeout(timeout, receiver)
-        .await
-        .map_err(|_| "Page evaluation timed out.".to_owned())?
-        .map_err(|_| "Page evaluation was cancelled.".to_owned())?;
-    let parsed: Value = serde_json::from_str(&raw).unwrap_or_else(|_| Value::String(raw.clone()));
-    if let Some(inner_str) = parsed.as_str() {
-        if let Ok(inner) = serde_json::from_str::<Value>(inner_str) {
-            if inner["ok"] == json!(true) {
-                return Ok(inner.get("value").cloned().unwrap_or(Value::Null));
-            }
-            if inner["ok"] == json!(false) {
-                return Err(inner["error"]
-                    .as_str()
-                    .unwrap_or("Evaluation failed.")
-                    .to_owned());
-            }
-        }
-    }
-    if parsed["ok"] == json!(true) {
-        return Ok(parsed.get("value").cloned().unwrap_or(Value::Null));
-    }
-    if parsed["ok"] == json!(false) {
-        return Err(parsed["error"]
-            .as_str()
-            .unwrap_or("Evaluation failed.")
-            .to_owned());
-    }
-    Ok(parsed)
+    let picture = AgentPage::open(&app, &request.id)?
+        .picture(Some(width))
+        .await?;
+    Ok(json!({ "dataUrl": picture }))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

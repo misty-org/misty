@@ -12,7 +12,6 @@ const savedHistory = createDeviceSetting<string[]>({
     Array.isArray(stored)
       ? stored.filter((item): item is string => typeof item === "string").slice(-MAX_ITEMS)
       : [],
-  legacyKey: "misty.promptHistory",
 });
 
 let cachedItems: string[] | null = null;

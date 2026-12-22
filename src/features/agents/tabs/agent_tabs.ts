@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { browserHomeUrl } from "@/features/app-windows";
 import { setBrowserRuntimeKeepLive } from "@/features/app-windows";
-import { prewarmTurn, shownPageBox, whenPageHostShown } from "@/features/browser";
+import { personStore, prewarmTurn, shownPageBox, whenPageHostShown } from "@/features/browser";
 import {
   addBrowserTab,
   browserTabActed,
@@ -10,8 +9,6 @@ import {
   updateBrowserTab,
   viewOfTab,
   type AgentBrowserTab,
-  type NamedTabProfile,
-  type PrivateTabProfile,
 } from "@/features/agents/agent-browser/agent_browser_store";
 import { privatePageEligible } from "./private_profile";
 import { followAgentPages } from "@/features/agents/agent-browser/agent_page_events";
@@ -69,8 +66,34 @@ export function trackAgentTab(
   followAgentPages(noteAgentPage);
 }
 
-export function rememberAgentTab(tab: AgentTab) {
-  tabs.set(tab.scopeId, tab);
+/** Spawns a person-owned Chrome CEF tab inside a chat/toolkit browser without waiting for an agent. */
+export function openPersonAgentTab(conversationId: string, url?: string): string {
+  const scopeId = "person-" + crypto.randomUUID();
+  const target = url || "https://www.google.com/";
+  tabs.set(scopeId, {
+    scopeId,
+    viewId: "",
+    taskId: "",
+    runId: "",
+    url: target,
+    title: "",
+    lastUsed: Date.now(),
+    busy: 0,
+    byPerson: true,
+  });
+  addBrowserTab(
+    conversationId,
+    { id: "browser", label: "Browser", taskId: "" },
+    {
+      scopeId,
+      url: target,
+      title: "",
+      viewId: "",
+    },
+  );
+  timer ??= setInterval(() => void sleepIdleAgentTabs(), CHECK_MS);
+  followAgentPages(noteAgentPage);
+  return scopeId;
 }
 
 export function noteAgentPage(
@@ -158,8 +181,9 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
       request: {
         id,
         scopeId,
-        url: tab.url || browserHomeUrl(),
+        url: tab.url && tab.url !== "about:blank" ? tab.url : "https://www.google.com/",
         originSpaceId: "",
+        personStore: personStore() || undefined,
         ...(profile ? { privateProfile: { id: profile.id, scope: profile.scope } } : {}),
         ...(named ? { storeId: named.storeId } : {}),
         agentRunId: finished || named ? undefined : tab.runId,
@@ -181,97 +205,6 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
   updateBrowserTab(scopeId, { viewId: id });
   followAgentPages(noteAgentPage);
   return true;
-}
-
-// WebKit partitions are immutable after page creation. Close only the exact
-// page the person confirmed, then return to a blank tab. Never replay a URL,
-// query, page history, or unsaved form in a different profile.
-export function switchPrivateProfile(
-  scopeId: string,
-  profile: PrivateTabProfile | undefined,
-  current: () => boolean,
-) {
-  const tab = tabs.get(scopeId);
-  const page = tab?.viewId;
-  return serial(scopeId, async () => {
-    if (
-      !tab?.byPerson ||
-      tab.taskId ||
-      tab.runId ||
-      tab.busy ||
-      tab.viewId !== page ||
-      tabs.get(scopeId) !== tab ||
-      !current()
-    )
-      throw Error("Tab changed");
-    if (page) {
-      await invoke("browser_webview_close", { request: { id: page } });
-      setBrowserRuntimeKeepLive(page, false);
-    }
-    if (tabs.get(scopeId) !== tab || tab.viewId !== page) throw Error("Tab changed");
-    const allowed = current();
-    tab.url = "";
-    tab.title = "";
-    tab.viewId = "";
-    if (allowed) {
-      tab.privateProfile = profile;
-      if (profile) tab.namedProfile = undefined;
-    }
-    updateBrowserTab(scopeId, {
-      viewId: "",
-      url: "",
-      title: "",
-      loading: false,
-      faviconUrl: undefined,
-      privateProfile: tab.privateProfile,
-      namedProfile: tab.namedProfile,
-    });
-    if (!allowed) throw Error("Tab changed");
-  });
-}
-
-export function switchNamedProfile(
-  scopeId: string,
-  profile: NamedTabProfile | undefined,
-  current: () => boolean,
-) {
-  const tab = tabs.get(scopeId);
-  const page = tab?.viewId;
-  return serial(scopeId, async () => {
-    if (
-      !tab?.byPerson ||
-      tab.taskId ||
-      tab.runId ||
-      tab.busy ||
-      tab.viewId !== page ||
-      tabs.get(scopeId) !== tab ||
-      !current()
-    )
-      throw Error("Tab changed");
-    if (page) {
-      await invoke("browser_webview_close", { request: { id: page } });
-      setBrowserRuntimeKeepLive(page, false);
-    }
-    if (tabs.get(scopeId) !== tab || tab.viewId !== page) throw Error("Tab changed");
-    const allowed = current();
-    tab.url = "";
-    tab.title = "";
-    tab.viewId = "";
-    if (allowed) {
-      tab.privateProfile = undefined;
-      tab.namedProfile = profile;
-    }
-    updateBrowserTab(scopeId, {
-      viewId: "",
-      url: "",
-      title: "",
-      loading: false,
-      faviconUrl: undefined,
-      privateProfile: undefined,
-      namedProfile: tab.namedProfile,
-    });
-    if (!allowed) throw Error("Tab changed");
-  });
 }
 
 async function makeRoom(waking: string) {

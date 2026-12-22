@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { addDays, dayString, useConfirmDelete } from "@misty/ui";
 import { useAuth } from "@/features/account";
@@ -17,7 +17,7 @@ import { type SpaceTask, type TaskStatus } from "./task_types";
 
 export type View = "tasks" | "schedule";
 
-export function useTasksPageState(spaceId: string) {
+export function useTasksPageState(spaceId: string, initialSearch?: string) {
   const { user } = useAuth();
   const me = user?.id ?? "";
   const data = useTasksData(spaceId);
@@ -64,8 +64,15 @@ export function useTasksPageState(spaceId: string) {
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const toldAboutGh = useRef(false);
-  const location = useLocation();
+  const route = useLocation();
   const navigate = useNavigate();
+  // A stack entry owns its query. Consuming it must leave sibling tabs alone.
+  const [searchForEntry, setSearchForEntry] = useState(initialSearch);
+  const location = searchForEntry === undefined ? route : { ...route, search: searchForEntry };
+  const consumeDestination = useCallback(() => {
+    if (initialSearch !== undefined) setSearchForEntry("");
+    else void navigate(route.pathname, { replace: true });
+  }, [initialSearch, navigate, route.pathname]);
   const linkedTask = new URLSearchParams(location.search).get("task");
   const linkedPage = new URLSearchParams(location.search).get("page") === "1";
 
@@ -198,7 +205,7 @@ export function useTasksPageState(spaceId: string) {
     search,
     toldAboutGh,
     location,
-    navigate,
+    consumeDestination,
     linkedTask,
     linkedPage,
     projects,

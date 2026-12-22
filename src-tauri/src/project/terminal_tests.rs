@@ -692,6 +692,7 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
         state: protocol::AgentState::Idle,
         custom_label: None,
         cwd: None,
+        session_id: None,
     };
 
     record_adoptable(

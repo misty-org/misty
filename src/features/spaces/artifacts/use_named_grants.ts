@@ -118,7 +118,7 @@ export function useNamedGrants(source: "received" | { id: string } | undefined) 
       void load();
     };
     const control = onRealtimeMessage("control", ({ action }) => {
-      if (action === "library.changed" || action === "friends.changed") refresh();
+      if (action === "library.changed") refresh();
     });
     const connection = onRealtimeConnection(refresh);
     const timer = window.setInterval(() => {

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import {
   ChannelHeader,
+  useHideTabBar,
+  useTouch,
   ErrorState,
   FramedPage,
   lazyTool,
@@ -29,6 +31,8 @@ export function VoiceChannelPage({
   channelId: string;
   workspaceTabId?: string;
 }) {
+  const touch = useTouch();
+  useHideTabBar(touch);
   const { conversations } = useSpaceConversations(spaceId);
   const shown = useWorkspaceViewShown();
   const name = conversations.find((item) => item.id === channelId)?.title ?? "Voice channel";
@@ -68,7 +72,10 @@ export function VoiceChannelPage({
   };
 
   return (
-    <FramedPage toolbar={<ChannelHeader icon={Volume2} name={name} />}>
+    <FramedPage
+      className={touch ? "pb-(--inset-bottom)" : undefined}
+      toolbar={<ChannelHeader icon={Volume2} name={name} />}
+    >
       {here && ready ? (
         fullscreen ? null : (
           <ToolSuspense label="Opening the call" what="the call">

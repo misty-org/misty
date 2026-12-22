@@ -43,13 +43,6 @@ export const pageSearchCommands = (["settings", "page"] as const).map((scope) =>
 
 export const workbenchCommands: ShortcutCommandDefinition[] = [
   ...pageSearchCommands,
-  command("tab.newTerminal", "New terminal tab", {
-    description: "Open a fresh private shell in Workbench.",
-    aliases: ["new shell", "tab.newTerminal"],
-    category: "Workspaces",
-    scope: "workspace",
-    desktopOnly: true,
-  }),
   command("tab.closeAll", "Close all editor tabs", {
     description: "Close saved, unpinned files in the focused editor.",
     category: "Editor",

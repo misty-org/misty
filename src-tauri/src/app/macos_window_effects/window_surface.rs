@@ -20,6 +20,7 @@ pub fn set_window_surface<R: Runtime>(window: Webview<R>, color: String) -> Resu
     window
         .with_webview(move |webview| unsafe {
             paint_content_view(webview.ns_window().cast(), red, green, blue);
+            misty_cef::chrome::repainted(webview.ns_window());
         })
         .map_err(|error| error.to_string())?;
     Ok(())

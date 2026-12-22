@@ -6,7 +6,6 @@ import {
   Button,
   CustomizableBar,
   IconButton,
-  FramedPage,
   MenuTrigger,
   PaneFrame,
   Popover,
@@ -17,9 +16,6 @@ import {
 } from "@misty/ui";
 import { SidebarDrawer } from "../../src/desktop/shell/DesktopLayout/SidebarDrawer";
 import { dockingGeometry } from "../../src/desktop/shell/DesktopLayout/docking_geometry";
-import { MistyPanelDock } from "../../src/features/agents/panel/MistyPanelDock";
-import { ChatPanelFrame, ChatPanelBar } from "../../src/features/spaces/chat/ChatPanelFrame";
-import type { SpaceConversation } from "../../src/features/spaces/api/dto/entities";
 import { useSidebarCollapsedStore } from "../../src/shell/sidebar_collapsed";
 
 export function SidebarCheck() {
@@ -29,22 +25,6 @@ export function SidebarCheck() {
   const [railOnly, setRailOnly] = useState(false);
   const closed = useSidebarCollapsedStore((state) => state.collapsed);
   const collapsed = closed || railOnly;
-  const close = () => {
-    document.body.dataset.chatAction = "close";
-  };
-  const chatBar = (
-    <ChatPanelBar
-      conversations={[
-        { id: "general", kind: "text", title: "Long name ".repeat(16) } as SpaceConversation,
-      ]}
-      selected="general"
-      onSelect={() => {}}
-      onOpen={() => {
-        document.body.dataset.chatAction = "open";
-      }}
-      onClose={close}
-    />
-  );
   const left = side === "left";
   const opposite = left ? "right" : "left";
   const { frame } = dockingGeometry({ tabs: side, navigation: opposite, sideTabsWidth: 276 });
@@ -157,14 +137,6 @@ export function SidebarCheck() {
               </Surface>
             </div>
           </div>
-          <MistyPanelDock
-            views={["chat"]}
-            chat={
-              <ChatPanelFrame onClose={close}>
-                <FramedPage toolbar={chatBar}>Everyone</FramedPage>
-              </ChatPanelFrame>
-            }
-          />
         </PaneFrame>
       </AppWorkspaceShell>
     </div>

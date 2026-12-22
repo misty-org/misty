@@ -10,6 +10,7 @@ import {
   seedTurnItems,
 } from "@/features/agents/turns/turn_items_store";
 import { blankTurnMessage, reduceTurnMessage } from "./turn_reducer";
+import { isActiveStoredTurn } from "./thread_conversation";
 import type {
   AgentQueueEntryRow,
   AgentThreadMessageRow,
@@ -161,7 +162,16 @@ export async function loadChannel(given: ChannelPlace): Promise<void> {
   };
   let freshApplied = false;
   const applyChannel = async (threads: AgentThreadRow[], fromCache: boolean) => {
-    const titles = titlesOf(threads);
+    const rows = fromCache
+      ? threads.map((thread) => ({
+          ...thread,
+          lease_user_id: null,
+          run_message_id: null,
+          run_sender_user_id: null,
+          active_turn_id: null,
+        }))
+      : threads;
+    const titles = titlesOf(rows);
     if (fromCache && freshApplied) return;
     if (!fromCache) freshApplied = true;
     useThreadStore.setState((state) => ({
@@ -169,13 +179,14 @@ export async function loadChannel(given: ChannelPlace): Promise<void> {
         ...state.channels,
         [place.channelId]: {
           place,
-          threads,
+          threads: rows,
           titles,
           loaded: true,
           referenceSession: fromCache ? undefined : session,
         },
       },
     }));
+    if (!fromCache) reconcileChannelLive(rows);
   };
   try {
     const { threads } = await threadAPI.list(place.spaceId, place.channelId, (saved) => {
@@ -248,11 +259,37 @@ function mergeMessages(current: OpenedMessage[], incoming: OpenedMessage[]): Ope
   return [...byId.values()].sort((a, b) => a.row.seq - b.row.seq);
 }
 
+function reconcileChannelLive(threads: AgentThreadRow[]) {
+  const state = useThreadStore.getState();
+  for (const thread of threads) {
+    const entry = state.threads[thread.id];
+    if (!entry) continue;
+    if (!thread.lease_user_id) {
+      for (const live of Object.values(entry.live)) {
+        if (!live.mine) dropLive(thread.id, live.nonce);
+      }
+      continue;
+    }
+    for (const live of Object.values(entry.live)) {
+      if (
+        !live.mine &&
+        thread.run_message_id &&
+        live.replyTo &&
+        live.replyTo !== thread.run_message_id
+      ) {
+        dropLive(thread.id, live.nonce);
+      }
+    }
+    settleLiveFor(thread.id, entry.messages);
+  }
+}
+
 function settleLiveFor(threadId: string, incoming: OpenedMessage[]) {
   for (const message of incoming) {
     if (message.row.kind !== "agent" || !message.turn) continue;
-    const live = useThreadStore.getState().threads[threadId]?.live[message.nonce];
-    if (message.turn.done) {
+    const state = useThreadStore.getState();
+    const live = state.threads[threadId]?.live[message.nonce];
+    if (!isActiveStoredTurn(message.row, message.turn, rowIn(state, threadId))) {
       if (live && !live.mine) dropLive(threadId, message.nonce);
       continue;
     }

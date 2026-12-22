@@ -13,7 +13,6 @@ import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
 import type {
   AiCompanionAnchor,
   AiSurfaceAdapter,
-  AiSuggestedAction,
 } from "@/features/agents/runs/invocations/invocation_types";
 import "./ai_surface.css";
 
@@ -121,51 +120,6 @@ export function useAiSurfaceAdapter(adapter: AiSurfaceAdapter | null) {
   useEffect(() => {
     if (adapter && update) update(adapter);
   }, [adapter, update]);
-}
-
-export function useAiSurfaceActions(adapter?: AiSurfaceAdapter | null) {
-  const context = useContext(AiPaneContext);
-  const submit = useAiSurfaceStore((state) => state.submit);
-  const dismiss = useAiSurfaceStore((state) => state.dismiss);
-  const decideArtifact = useAiSurfaceStore((state) => state.decideArtifact);
-  const approval = useAiSurfaceStore((state) => {
-    if (!context?.accountId || !context.paneId) return undefined;
-    if (
-      state.companion.accountId !== context.accountId ||
-      state.companion.paneId !== context.paneId
-    ) {
-      return undefined;
-    }
-    return state.companion.approval;
-  });
-  const activeAdapter = adapter ?? context?.adapter;
-  return useMemo(
-    () => ({
-      available: Boolean(context && activeAdapter),
-      open: (anchor?: AiCompanionAnchor) => context?.summon(anchor),
-      summon: (anchor?: AiCompanionAnchor) => context?.summon(anchor),
-      dismiss,
-      proposal: approval?.artifact,
-      proposalStale: Boolean(
-        approval?.artifact && activeAdapter?.canApply && !activeAdapter.canApply(approval.artifact),
-      ),
-      decideProposal: (decision: "accept" | "reject" | "refine") => {
-        if (!context || !activeAdapter || !approval?.artifact) return Promise.resolve();
-        return decideArtifact(
-          context.accountId,
-          context.paneId,
-          activeAdapter,
-          approval.artifact,
-          decision,
-        );
-      },
-      runAction: (action: AiSuggestedAction, _anchor?: AiCompanionAnchor) => {
-        if (!context || !activeAdapter || !context.accountId) return Promise.resolve();
-        return submit(context.accountId, context.paneId, activeAdapter, action);
-      },
-    }),
-    [activeAdapter, approval?.artifact, context, decideArtifact, dismiss, submit],
-  );
 }
 
 function aiContextBoundary(adapter: AiSurfaceAdapter | null) {

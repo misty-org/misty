@@ -7,13 +7,12 @@ import {
   DropdownMenuTrigger,
   FaceEdit,
   IconButton,
-  RailAudioControls,
   Text,
   Tooltip,
   useNotice,
 } from "@misty/ui";
 import { BannerDialog, useAccountPictureEditor } from "@/features/account";
-import { CallAudioControls } from "@/features/voice";
+import { DevicesMenu } from "./DevicesMenu";
 import { preloadSettingsWorkspace } from "@/features/settings";
 import { pickFile } from "@/shared/lib/file_pick";
 import { PICTURE_TYPES } from "@/shared/lib/square_png";
@@ -108,13 +107,7 @@ export function AccountIsland(props: {
       </DropdownMenu>
     );
 
-  const audioControl = expired ? null : rail ? (
-    <RailAudioControls call={rail.call}>
-      <CallAudioControls quiet reverse={collapsed} />
-    </RailAudioControls>
-  ) : (
-    <CallAudioControls quiet reverse={collapsed} />
-  );
+  const devicesControl = expired ? null : <DevicesMenu />;
 
   const settingsControl = (
     <IconButton
@@ -136,17 +129,8 @@ export function AccountIsland(props: {
           : "ml-auto flex flex-none items-center gap-0.5"
       }
     >
-      {collapsed ? (
-        <>
-          {settingsControl}
-          {audioControl}
-        </>
-      ) : (
-        <>
-          {audioControl}
-          {settingsControl}
-        </>
-      )}
+      {devicesControl}
+      {settingsControl}
     </div>
   );
 

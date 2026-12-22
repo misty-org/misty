@@ -180,66 +180,6 @@ export function exportCanvasJson(editor: Editor, doc: Y.Doc, title: string): voi
   );
 }
 
-export interface DiagramReportItem {
-  level: "warn" | "gray" | "ok";
-  code: string;
-  title: string;
-  detail?: string;
-  count: number;
-  examples?: string[];
-}
-
-export interface DiagramReport {
-  format: string;
-  pages?: string[];
-  page?: number;
-  counts: {
-    shapes: number;
-    connectors: number;
-    containers?: number;
-    images?: number;
-    needLook: number;
-  };
-  items: DiagramReportItem[];
-}
-
-export async function exportDiagramOnDevice(
-  doc: Y.Doc,
-  boardId: string,
-  format: "drawio" | "mmd",
-  only?: string[],
-): Promise<{ text: string; report: DiagramReport }> {
-  const docJson = { boards: doc.getMap("boards").toJSON() };
-  return await invoke<{ text: string; report: DiagramReport }>("canvas_export_diagram", {
-    format,
-    docJson,
-    boardId,
-    only: only && only.length ? only : null,
-  });
-}
-
-export async function importDiagramOnDevice(
-  format: "drawio" | "excalidraw",
-  bytes: Uint8Array,
-  page = 0,
-): Promise<{
-  shapes: Record<string, unknown>[];
-  pages: string[];
-  page: number;
-  report: DiagramReport;
-}> {
-  return await invoke<{
-    shapes: Record<string, unknown>[];
-    pages: string[];
-    page: number;
-    report: DiagramReport;
-  }>("canvas_import_diagram", {
-    format,
-    bytes: Array.from(bytes),
-    page,
-  });
-}
-
 export type CanvasExportFormat = "md" | "html" | "ocanvas" | "json" | "docx" | "pdf";
 
 export async function exportCanvasAs(

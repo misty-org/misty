@@ -11,6 +11,7 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
   IconButton,
+  isOutgoingConversationMessage,
   MessageToolRows,
   MessageTools,
   ReactionChip,
@@ -236,10 +237,21 @@ function MessageRowView({
     <MessageTools tools={tools} lead={picker} open={menuOpen} onOpenChange={setMenuOpen} />
   ) : undefined;
   const shownReactions = (message.reactions ?? []).filter((reaction) => reaction.count > 0);
+  const outgoing = isOutgoingConversationMessage(
+    {
+      role:
+        agent || message.sender_kind === "agent" || Boolean(message.sender_agent_id)
+          ? "agent"
+          : "human",
+      userId: message.sender_user_id,
+    },
+    props.currentUserId,
+  );
   const row = (
     <ChannelMessage
       id={`message-${message.id}`}
       data-message-id={message.id}
+      outgoing={outgoing}
       name={agentGone ? `${message.sender_name} (no longer here)` : message.sender_name}
       badge={
         message.sender_kind === "agent" ? <Badge>{agentOwnerBadgeText(message)}</Badge> : undefined

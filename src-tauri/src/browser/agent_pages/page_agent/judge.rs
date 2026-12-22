@@ -1,12 +1,13 @@
-use super::{call, call_at, frame_of, BrowserAgentExecuteRequest, BrowserSessionState};
+use super::{
+    call, call_at, frame_of, AgentPage, BrowserAgentExecuteRequest, BrowserSessionState,
+};
 use crate::agents::run_control::tool_policy::kind_of;
 use crate::agents::run_control::tool_question::{Control, Controls};
 use crate::browser::agent_pages::action_confirm as confirm;
-use crate::browser::webview_label;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager};
 
-async fn judged(view: &Webview, input: &Value) -> Value {
+async fn judged(view: &AgentPage, input: &Value) -> Value {
     let answer = match input["kind"].as_str().unwrap_or("") {
         "click" => {
             call(
@@ -54,7 +55,7 @@ fn describe<'a>(page: &'a Value, description: &'a str) -> &'a str {
 
 pub(crate) async fn judge_point(
     app: &AppHandle,
-    view: &Webview,
+    view: &AgentPage,
     request: &BrowserAgentExecuteRequest,
     input: &Value,
 ) -> Result<Option<Value>, String> {
@@ -75,7 +76,7 @@ pub(crate) async fn judge_point(
     }
 }
 
-fn view_of_scope(app: &AppHandle, scope: &str) -> Option<Webview> {
+fn view_of_scope(app: &AppHandle, scope: &str) -> Option<AgentPage> {
     let state = app.state::<BrowserSessionState>();
     let id = state
         .sessions
@@ -84,7 +85,7 @@ fn view_of_scope(app: &AppHandle, scope: &str) -> Option<Webview> {
         .iter()
         .find(|(_, session)| session.scope_id == scope)
         .map(|(id, _)| id.clone())?;
-    app.get_webview(&webview_label(&id).ok()?)
+    AgentPage::open(app, &id).ok()
 }
 
 pub(crate) fn scope_site(app: &AppHandle, scope: &str) -> String {

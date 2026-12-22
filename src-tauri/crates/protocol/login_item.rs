@@ -65,8 +65,10 @@ pub fn agent_plist(paths: &SessionPaths, program: &Path) -> io::Result<String> {
     }
     plist.push_str(concat!(
         "<key>RunAtLoad</key>\n<true/>\n",
-        "<key>KeepAlive</key>\n<false/>\n",
+        "<key>KeepAlive</key>\n<dict>\n<key>SuccessfulExit</key>\n<false/>\n</dict>\n",
+        "<key>ThrottleInterval</key>\n<integer>5</integer>\n",
         "<key>AbandonProcessGroup</key>\n<true/>\n",
+        "<key>SoftResourceLimits</key>\n<dict>\n<key>NumberOfFiles</key>\n<integer>8192</integer>\n</dict>\n",
         "<key>AssociatedBundleIdentifiers</key>\n<array>\n<string>com.mistysys.desktop</string>\n</array>\n",
     ));
     push_key_string(&mut plist, "ProcessType", "Standard")?;
@@ -109,6 +111,22 @@ pub fn start(paths: &SessionPaths) -> io::Result<()> {
         return Ok(());
     }
     launchctl(&["kickstart", &target(paths)]).map(|_| ())
+}
+
+/// Re-installs the launch agent plist for `program`, boots out any stale job,
+/// and starts a fresh instance via `launchctl bootstrap` + `kickstart -k`.
+#[cfg(target_os = "macos")]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "restarts Misty's own launch agent plist in ~/Library/LaunchAgents"
+)]
+pub fn restart(paths: &SessionPaths, program: &Path) -> io::Result<()> {
+    install(paths, program)?;
+    let path = agent_plist_path(paths).ok_or_else(|| io::Error::other("no home folder"))?;
+    let domain = domain();
+    let _ = launchctl(&["bootout", &target(paths)]);
+    launchctl(&["bootstrap", &domain, &path.to_string_lossy()])?;
+    launchctl(&["kickstart", "-k", &target(paths)]).map(|_| ())
 }
 
 #[cfg(target_os = "macos")]
@@ -497,7 +515,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn the_launch_agent_starts_at_login_and_never_restarts_itself() {
+    fn the_launch_agent_starts_at_login_and_restarts_on_crash() {
         let plist = agent_plist(
             &paths(),
             Path::new("/Applications/Misty.app/Contents/MacOS/misty-agents"),
@@ -507,7 +525,8 @@ mod tests {
             .contains("<string>com.mistysys.desktop.agents-host.rel.a-0123456789abcdef</string>"));
         assert!(plist.contains("<string>/Applications/Misty.app/Contents/MacOS/misty-agents</string>\n<string>host</string>"));
         assert!(plist.contains("<key>RunAtLoad</key>\n<true/>"));
-        assert!(plist.contains("<key>KeepAlive</key>\n<false/>"));
+        assert!(plist.contains("<key>KeepAlive</key>\n<dict>\n<key>SuccessfulExit</key>\n<false/>\n</dict>"));
+        assert!(plist.contains("<key>ThrottleInterval</key>\n<integer>5</integer>"));
         assert!(plist.contains("<key>AbandonProcessGroup</key>\n<true/>"));
         assert!(plist.contains("<string>com.mistysys.desktop</string>"));
     }

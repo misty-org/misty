@@ -3,17 +3,14 @@ import type { WorkspaceView } from "@/features/app-windows";
 import {
   spaceAgentsPath,
   spaceArtifactsPath,
+  spaceChatPath,
   spaceTasksPath,
   useWindowSpace,
 } from "@/features/spaces";
 import { spaceIcons } from "@misty/ui";
-import { ListTree, Workflow, CalendarClock } from "lucide-react";
+import { CalendarClock, Globe, ListTree, Workflow } from "lucide-react";
 import { localPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
-import {
-  openNewTab,
-  openWorkspaceRoute,
-  openWorkspaceRouteIn,
-} from "@/desktop/shell/DesktopLayout/space_navigation";
+import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
 
 export interface SearchPlace {
   id: string;
@@ -24,27 +21,22 @@ export interface SearchPlace {
   open(): void;
 }
 
-export function useSearchPlaces(
-  onOpen: (view: WorkspaceView) => void,
-  newTab = false,
-): SearchPlace[] {
+export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPlace[] {
   const space = useWindowSpace();
   const spaceId = space?.id ?? "";
-  const personal = !space || space.is_personal;
   return useMemo(() => {
-    const go = (route: string) =>
-      newTab ? openWorkspaceRouteIn(route, "tab", onOpen) : openWorkspaceRoute(route, onOpen);
-    const places: SearchPlace[] = personal
-      ? []
-      : [
+    const go = (route: string) => openWorkspaceRoute(route, onOpen);
+    const places: SearchPlace[] = spaceId
+      ? [
           {
             id: "chat",
             label: "Chat",
             icon: spaceIcons.chat,
             shortcutId: "app.open_chat",
-            open: () => openNewTab(onOpen),
+            open: () => go(spaceChatPath(spaceId)),
           },
-        ];
+        ]
+      : [];
     if (spaceId)
       places.push({
         id: "projects",
@@ -61,10 +53,16 @@ export function useSearchPlaces(
         open: () => go(spaceArtifactsPath(spaceId)),
       });
     places.push({
+      id: "browser",
+      label: "Browser",
+      icon: Globe,
+      open: () => go("/browser"),
+    });
+    places.push({
       id: "agents",
-      label: "Agents",
+      label: "Work",
       icon: spaceIcons.agents,
-      open: () => go(personal ? "/home/agents" : spaceAgentsPath(spaceId)),
+      open: () => go(spaceId ? spaceAgentsPath(spaceId) : "/work"),
     });
     if (spaceId)
       places.push({
@@ -101,5 +99,5 @@ export function useSearchPlaces(
       );
     }
     return places;
-  }, [spaceId, personal, onOpen, newTab]);
+  }, [spaceId, onOpen]);
 }

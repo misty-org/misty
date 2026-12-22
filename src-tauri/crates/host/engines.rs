@@ -257,13 +257,14 @@ impl Gate for HostGate {
             return;
         };
         if let Ok(grant) = serde_json::to_string(&grant) {
-            engines.to_owner(
-                &session,
-                HostEvent::EngineGranted {
-                    session: session.key.clone(),
-                    grant,
-                },
-            );
+            let event = HostEvent::EngineGranted {
+                session: session.key.clone(),
+                grant,
+            };
+            engines.to_owner(&session, event.clone());
+            if !session.headless && session.thread.is_none() {
+                engines.clients.broadcast_sinks(event);
+            }
         }
     }
 }
@@ -308,6 +309,10 @@ impl Engines {
     // Desktop must not take it over or bypass server-authorized run controls.
     pub(crate) fn owned_by_runner(&self, key: &str) -> bool {
         self.get(key).is_ok_and(|session| session.headless)
+    }
+
+    pub(crate) fn session_info(&self, key: &str) -> Option<EngineInfo> {
+        lock(&self.map).get(key).map(|session| session.info())
     }
 
     pub(crate) fn count(&self) -> usize {
@@ -390,14 +395,15 @@ impl Engines {
             state.asks.insert(id, answer);
             owner
         };
-        let sent = self.clients.send(
-            owner,
-            HostEvent::EngineGate {
-                session: session.key.clone(),
-                ask: id,
-                gate,
-            },
-        );
+        let gate_event = HostEvent::EngineGate {
+            session: session.key.clone(),
+            ask: id,
+            gate,
+        };
+        if !session.headless && session.thread.is_none() {
+            self.clients.broadcast_sinks(gate_event.clone());
+        }
+        let sent = self.clients.send(owner, gate_event);
         if !sent {
             lock(&session.state).asks.remove(&id);
             return GateVerdict::Ask;
@@ -482,16 +488,15 @@ impl Engines {
                 }
             }
         }
-        let delivered = owner.is_some_and(|owner| {
-            self.clients.send(
-                owner,
-                HostEvent::EngineOutput {
-                    session: session.key.clone(),
-                    seq,
-                    output: raw,
-                },
-            )
-        });
+        let output_event = HostEvent::EngineOutput {
+            session: session.key.clone(),
+            seq,
+            output: raw,
+        };
+        if !session.headless && session.thread.is_none() {
+            self.clients.broadcast_sinks(output_event.clone());
+        }
+        let delivered = owner.is_some_and(|owner| self.clients.send(owner, output_event));
         if let EngineOutput::Terminal(terminal) = &output {
             if !delivered {
                 self.turn_ended_alone(session, &terminal.outcome);
@@ -752,13 +757,14 @@ impl Engines {
         if let Some(driver) = session.driver.get().cloned() {
             driver.close().await;
         }
+        let closed_event = HostEvent::EngineClosed {
+            session: session.key.clone(),
+        };
+        if !session.headless && session.thread.is_none() {
+            self.clients.broadcast_sinks(closed_event.clone());
+        }
         if let Some(owner) = owner {
-            self.clients.send(
-                owner,
-                HostEvent::EngineClosed {
-                    session: session.key.clone(),
-                },
-            );
+            self.clients.send(owner, closed_event);
         }
         tracing::info!(event = "host.engine.close", session = %session.key, "an engine session closed");
     }

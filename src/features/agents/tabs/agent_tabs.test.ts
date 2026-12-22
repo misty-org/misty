@@ -22,19 +22,11 @@ vi.mock("@/features/app-windows/addresses/browser_home", async (importOriginal) 
 
 import {
   resetAgentBrowser,
-  showViewTab,
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import {
-  addPersonTab,
-  openBlankBrowserTab,
-  DEFAULT_BROWSER_URL,
-  openChatBrowser,
-  navigateShownTab,
-} from "./agent_person_tabs";
+import { openChatBrowser } from "./agent_person_tabs";
 import {
   agentTab,
-  closeAgentTab,
   noteAgentPage,
   noteAgentTabJob,
   resetAgentTabs,
@@ -56,27 +48,6 @@ beforeEach(() => {
 });
 
 describe("agent tabs", () => {
-  it("opens a typed URL directly in the current view and refuses another conversation's tab", async () => {
-    openChatBrowser("chat-1");
-    openChatBrowser("chat-2");
-    const { chats } = useAgentBrowser.getState();
-    const first = chats["chat-1"]!.views[0]!;
-    const url = "http://localhost:5173/dashboard";
-    const id = addPersonTab("chat-1", first, url);
-    showViewTab("chat-1", first.id, id);
-    showViewTab("chat-1", first.id, chats["chat-2"]!.views[0]!.shownScope);
-    expect(useAgentBrowser.getState().chats["chat-1"]!.views[0]!.shownScope).toBe(id);
-    await wakeAgentTab(id);
-    expect(commands("browser_webview_create").map((call) => call.args.request.url)).toEqual([url]);
-    calls.fail.add("browser_webview_navigate");
-    expect(await navigateShownTab(id, "https://other.test/")).toBe(false);
-    expect(agentTab(id)?.url).toBe(url);
-    expect(useAgentBrowser.getState().tabs[id]!.url).toBe(url);
-    const rejected = navigateShownTab(id, "https://failed.test/");
-    noteAgentPage(agentTab(id)!.viewId, { url: "https://new.test/", loading: false });
-    expect(await rejected).toBe(false);
-    expect(agentTab(id)?.url).toBe("https://new.test/");
-  });
   it("keeps every idle tab awake until memory pressure, then sleeps all but those in use", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
@@ -199,64 +170,13 @@ describe("agent tabs", () => {
     expect(agentTab("s9")!.viewId).toBe("v9");
     expect(agentTab("other")!.viewId).toBe("vo");
   });
-
-  it("opens new human browser tabs directly to Google, including after closing the last tab", async () => {
-    openChatBrowser("chat-1");
-    const firstChat = useAgentBrowser.getState().chats["chat-1"]!;
-    const firstScope = firstChat.views[0]!.shownScope;
-    expect(firstChat.expanded).toBe(true);
-    expect(useAgentBrowser.getState().tabs[firstScope]!.url).toBe(DEFAULT_BROWSER_URL);
-
-    const secondScope = addPersonTab("chat-1", firstChat.views[0]!);
-    expect(secondScope).toBeTruthy();
-    expect(useAgentBrowser.getState().tabs[secondScope!]!.url).toBe(DEFAULT_BROWSER_URL);
-    expect(useAgentBrowser.getState().chats["chat-1"]!.views[0]!.status).toBe("done");
-
-    await closeAgentTab(firstScope);
-    await closeAgentTab(secondScope!);
-    expect(useAgentBrowser.getState().chats["chat-1"]!.views[0]!.tabs).toHaveLength(0);
-
-    openChatBrowser("chat-1");
-    const reopened = useAgentBrowser.getState().chats["chat-1"]!;
-    expect(reopened.expanded).toBe(true);
-    expect(reopened.views[0]!.tabs).toHaveLength(1);
-    expect(useAgentBrowser.getState().tabs[reopened.views[0]!.shownScope]!.url).toBe(
-      DEFAULT_BROWSER_URL,
-    );
-  });
 });
 
-it("creates a person-owned blank tab without a network visit, reusing the same view", () => {
-  expect(openBlankBrowserTab("one")).toBe(true);
-  expect(openBlankBrowserTab("one")).toBe(true);
-  const chat = useAgentBrowser.getState().chats.one!;
-  expect(chat.views).toHaveLength(1);
-  expect(chat.views[0]?.tabs).toHaveLength(2);
-  const scope = chat.views[0]!.shownScope;
-  expect(scope).toBe(chat.views[0]!.tabs[1]);
-  expect(agentTab(scope)).toMatchObject({
-    byPerson: true,
-    taskId: "",
-    runId: "",
-    viewId: "",
-    url: "",
-  });
-  expect(calls.list).toEqual([]);
-});
-
-it("refuses to evict occupied agent views to make room for a split", () => {
-  const views = ["a", "b", "c", "d"].map((id) => ({
-    id,
-    label: id,
-    taskId: id,
-    tabs: [id],
-    shownScope: id,
-    status: "working" as const,
-    lastActed: 0,
-  }));
-  const chat = { conversationId: "one", views, shownView: "a", expanded: true };
-  useAgentBrowser.setState({ chats: { one: chat } });
-  expect(openBlankBrowserTab("one")).toBe(false);
-  expect(useAgentBrowser.getState().chats.one).toBe(chat);
-  expect(calls.list).toEqual([]);
+it("shows the agents' pages again, and opens none of its own", () => {
+  openChatBrowser("c");
+  expect(useAgentBrowser.getState().chats.c).toBeUndefined();
+  trackAgentTab({ scopeId: "s", viewId: "v", taskId: "t", runId: "r", conversationId: "c" });
+  openChatBrowser("c");
+  expect(useAgentBrowser.getState().chats.c).toMatchObject({ expanded: true, hidden: false });
+  expect(commands("browser_webview_create")).toEqual([]);
 });

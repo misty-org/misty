@@ -5,17 +5,6 @@ export const MUTATION_REQUEST_STATES = ["completed", "pending", "absent"] as con
 
 export type OrchestrationMutationRequestState = (typeof MUTATION_REQUEST_STATES)[number];
 
-export type OrchestrationMutationRequestShowResult = {
-  requestId: string;
-  state: OrchestrationMutationRequestState;
-  method?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  receipt?: unknown;
-  // Ship absent’s ambiguous interpretation so callers cannot silently soften it.
-  interpretation: string;
-};
-
 export function describeMutationRequestState(params: {
   requestId: string;
   state: OrchestrationMutationRequestState;

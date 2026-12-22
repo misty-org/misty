@@ -102,7 +102,3 @@ export const useCallStore = create<CallState>((set, get) => ({
     set({ active: null, speaking: [], mic: null, audio: null });
   },
 }));
-
-export function useCallsAvailable(): boolean {
-  return useCallStore((state) => Boolean(state.config?.enabled));
-}

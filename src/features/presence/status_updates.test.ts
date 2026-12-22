@@ -26,7 +26,7 @@ vi.mock("./api", () => ({
 }));
 
 import { presenceAPI } from "./api";
-import { useCustomStatus, usePresence, useStatusStore, useStatusUpdates } from "./status_store";
+import { useStatusStore, useStatusUpdates } from "./status_store";
 
 const api = vi.mocked(presenceAPI);
 
@@ -83,15 +83,4 @@ it("reports its activity and reloads when the connection opens again", async () 
   realtime.openers.at(-1)?.();
   expect(realtime.sendRealtimeMessage).toHaveBeenCalledWith({ type: "activity", idle: false });
   expect(api.statuses).toHaveBeenCalledTimes(1);
-});
-
-it("reads someone's presence and custom status", () => {
-  useStatusStore.setState({
-    byUser: { ana: { user_id: "ana", status: "idle", custom_emoji: "🌴", custom_text: "Away" } },
-  });
-  expect(renderHook(() => usePresence("ana")).result.current).toBe("idle");
-  expect(renderHook(() => usePresence("ben")).result.current).toBe("offline");
-  expect(renderHook(() => usePresence(undefined)).result.current).toBe("offline");
-  expect(renderHook(() => useCustomStatus("ana")).result.current).toBe("🌴 Away");
-  expect(renderHook(() => useCustomStatus(undefined)).result.current).toBe("");
 });

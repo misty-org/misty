@@ -1,5 +1,4 @@
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
-import { useMistyPanelStore } from "@/features/agents";
 import { openSignInSheet, openSignOutSheet } from "@/features/account";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { requestRendererReload } from "./renderer_reload";
@@ -28,10 +27,6 @@ export function useDesktopShortcuts(options: {
       void requestRendererReload();
     },
     signedIn,
-  );
-  useShortcutHandler(
-    "misty.contextual_companion",
-    useCallback(() => useMistyPanelStore.getState().toggle(), []),
   );
   useShortcutHandler(
     "navigation.refresh",

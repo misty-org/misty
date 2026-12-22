@@ -25,6 +25,23 @@ fn window_pages(caller: &Webview, app: &AppHandle, keep: &[String]) -> Vec<Webvi
         .collect()
 }
 
+/// Chromium pages outlive a reload of Misty's own view, so each window closes
+/// the ones it no longer knows.
+fn cef_orphans(caller: &Webview, app: &AppHandle, keep: &[String]) -> Vec<String> {
+    let window = caller.window().label().to_owned();
+    app.state::<BrowserSessionState>()
+        .sessions
+        .lock()
+        .map(|sessions| {
+            sessions
+                .iter()
+                .filter(|(id, session)| session.window == window && !keep.contains(id))
+                .map(|(id, _)| id.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[derive(Debug, Deserialize)]
 pub struct BrowserWebviewsCloseExceptRequest {
     pub keep: Vec<String>,
@@ -44,6 +61,9 @@ pub async fn browser_webviews_close_except(
                 .strip_prefix("misty-browser-")
                 .map(str::to_owned)
         })
+        .chain(cef_orphans(&caller, &app, &request.keep))
+        .collect::<HashSet<_>>()
+        .into_iter()
         .collect();
     let errors: Vec<String> = orphans
         .into_iter()

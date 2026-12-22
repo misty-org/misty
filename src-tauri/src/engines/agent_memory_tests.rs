@@ -186,7 +186,7 @@ fn a_broken_known_list_reads_as_empty() {
 
 #[test]
 fn every_offered_tool_name_maps_to_an_internal_tool() {
-    assert_eq!(WIRE_NAMES.len(), 5);
+    assert_eq!(WIRE_NAMES.len(), 4);
     let schema = topic_schema("x");
     assert_eq!(schema["maxLength"], 200);
     assert_eq!(schema["description"], "x");

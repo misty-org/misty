@@ -110,7 +110,7 @@ export const OFFICIAL_REMOTE_MCP_DIRECTORY: readonly RemoteMcpDirectoryEntry[] =
   },
 ];
 
-export type ExternalOAuthProvider = {
+type ExternalOAuthProvider = {
   id: string;
   name: string;
   envPrefix: string;

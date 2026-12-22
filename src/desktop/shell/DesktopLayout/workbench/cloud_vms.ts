@@ -152,20 +152,6 @@ export async function createCloudVM(input: {
   }
 }
 
-export async function heartbeatCloudVM(vmId: string): Promise<CloudVM> {
-  const result = await cloudFetch<{ vm: CloudVM }>(
-    `/v1/vms/${encodeURIComponent(vmId)}/heartbeat`,
-    {
-      method: "POST",
-    },
-  );
-  const cached = sessionCache.get(vmId);
-  if (cached) {
-    sessionCache.set(vmId, { ...cached, vm: result.vm });
-  }
-  return result.vm;
-}
-
 export async function deleteCloudVM(vmId: string): Promise<void> {
   await cloudFetch<void>(`/v1/vms/${encodeURIComponent(vmId)}`, { method: "DELETE" });
   const cached = sessionCache.get(vmId);

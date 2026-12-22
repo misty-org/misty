@@ -33,6 +33,8 @@ if (import.meta.env.MISTY_MOBILE) {
   void import("./overlay/CopilotWindow");
 } else if (view === "annotations") {
   void import("./overlay/AnnotationsWindow");
+} else if (view === "rich-card") {
+  void import("./overlay/RichCardWindow");
 } else if (requireDesktopHost()) {
   startDesktop();
 }

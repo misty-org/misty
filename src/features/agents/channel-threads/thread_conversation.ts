@@ -4,7 +4,23 @@ import type {
   MessageAuthor,
 } from "@/features/agents/conversations/state/conversation_types";
 import type { ThreadEntry } from "./thread_store";
-import type { AgentThreadRow, OpenedMessage } from "./thread_types";
+import type {
+  AgentThreadMessageRow,
+  AgentThreadRow,
+  OpenedMessage,
+  TurnBody,
+} from "./thread_types";
+
+export function isActiveStoredTurn(
+  row: Pick<AgentThreadMessageRow, "id" | "reply_to">,
+  turn: Pick<TurnBody, "done">,
+  thread: Pick<AgentThreadRow, "lease_user_id" | "active_turn_id" | "run_message_id"> | undefined,
+): boolean {
+  if (turn.done || !thread?.lease_user_id) return false;
+  if (thread.active_turn_id) return row.id === thread.active_turn_id;
+  if (thread.run_message_id && row.reply_to) return row.reply_to === thread.run_message_id;
+  return true;
+}
 import { threadPositions } from "./thread_moves";
 import { blankTurnMessage } from "./turn_reducer";
 
@@ -58,7 +74,7 @@ function storedTurn(
   if (message.failed || !message.turn)
     return { ...base, content: unreadable, state: "failed", retryable: false };
   const turn = message.turn;
-  const orphaned = !turn.done && !thread?.lease_user_id;
+  const orphaned = !turn.done && !isActiveStoredTurn(row, turn, thread);
   const stopper = row.stopped_by ?? (turn.message.state === "canceled" ? runner : null);
   return {
     ...base,
@@ -115,7 +131,10 @@ export function threadConversation(
       continue;
     }
     const live = entry.live[message.nonce];
-    if (live && !(message.turn?.done && !live.mine)) {
+    if (
+      live &&
+      (live.mine || (message.turn && isActiveStoredTurn(message.row, message.turn, thread)))
+    ) {
       shownLive.add(live.nonce);
       messages.push({
         ...live.message,

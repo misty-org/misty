@@ -1,3 +1,4 @@
+import { SpaceSections } from "@/features/spaces/chat/sidebar/SpaceSections";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ type Conversation = {
   id: string;
   title: string;
   kind: "text" | "voice" | "agent";
+  space_id?: string;
   audience?: "space" | "single" | "direct";
   agent_id?: string;
   readable?: boolean;
@@ -104,6 +106,9 @@ vi.mock("@/features/voice", () => ({
 }));
 
 vi.mock("@/features/spaces", () => ({
+  get SpaceSections() {
+    return SpaceSections;
+  },
   channelAudience: (conversation: Conversation) => conversation.audience ?? "space",
   ChannelRowMenu: ({
     children,
@@ -194,28 +199,7 @@ vi.mock("@/features/spaces", () => ({
   watchVoicePresence: () => () => undefined,
 }));
 
-vi.mock("./SidebarAgentChannel", () => ({
-  SidebarAgentChannel: ({
-    conversation,
-    agent,
-    onOpen,
-    onOpenClosed,
-  }: {
-    conversation: Conversation;
-    agent?: { name: string };
-    onOpen(threadId?: string): void;
-    onOpenClosed(): void;
-  }) => (
-    <button
-      type="button"
-      data-face={agent?.name ?? ""}
-      onClick={() => (conversation.readable && conversation.agent_id ? onOpen() : onOpenClosed())}
-    >
-      {conversation.title}
-    </button>
-  ),
-}));
-vi.mock("./SidebarDirectChannel", () => ({
+vi.mock("@/features/spaces/chat/sidebar/SidebarDirectChannel", () => ({
   SidebarDirectChannel: ({
     conversation,
     onOpen,
@@ -233,9 +217,10 @@ vi.mock("./SpaceSwitcher", () => ({
   SpaceSwitcher: () => null,
 }));
 vi.mock("./ModeSidebar", () => ({
-  WorkbenchViews: ({ sessionsNotice }: { sessionsNotice?: ReactNode }) => (
-    <nav aria-label="Workbench">{sessionsNotice}</nav>
-  ),
+  WorkbenchViews: (props: { onOpen: unknown }) => {
+    expect(props).not.toHaveProperty("sessions");
+    return <nav aria-label="Workbench" />;
+  },
 }));
 vi.mock("./space_navigation", () => ({
   openSidebarRoute: vi.fn((route: string) => world.opened.push(route)),
@@ -352,7 +337,7 @@ describe("a Space in the sidebar", () => {
     show("workbench");
     const local = screen.getByRole("navigation", { name: "Workbench" });
     const retry = screen.getByRole("button", { name: "Try again" });
-    expect(local.contains(retry)).toBe(true);
+    expect(local).toBeTruthy();
     fireEvent.click(retry);
     expect(world.retry).toHaveBeenCalled();
   });
@@ -365,16 +350,18 @@ describe("a Space in the sidebar", () => {
     expect(screen.getByText("Team asks for two-factor authentication")).toBeTruthy();
   });
 
-  it("shows text, voice, and agent channels in Chat mode", () => {
+  it("shows only text and voice channels in Chat mode and hides agent channels", () => {
     world.conversations = [
       { id: "c1", title: "design", kind: "text" },
       { id: "v1", title: "Lounge", kind: "voice" },
       { id: "a1", title: "research", kind: "agent" },
+      { id: "a2", title: "main", kind: "agent", is_orchestrator: true },
     ];
     show("humans");
     expect(row(/design/)).toBeTruthy();
     expect(row(/Lounge/)).toBeTruthy();
-    expect(row(/research/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /research/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^main$/ })).toBeNull();
   });
 
   it("says a Space that asks for two-factor won't open until the person turns it on", () => {
@@ -387,46 +374,39 @@ describe("a Space in the sidebar", () => {
     expect(world.turnOnSecondFactor).toHaveBeenCalled();
   });
 
-  it("lists agent channels among the channels, with no Agents group, and opens the agent's chat", () => {
+  it("keeps legacy Space threads out of both Chats and Workbench", () => {
     world.agents = [
       { id: "scout", name: "Scout", enabled: true, space_id: "team", updated_at: "2026-11-30" },
     ];
     world.conversations = [
-      { id: "a1", title: "launch-scout", kind: "agent", agent_id: "scout", readable: true },
-    ];
-    show();
-    expect(screen.queryByRole("region", { name: "Agents" })).toBeNull();
-    expect(row(/launch-scout/).getAttribute("data-face")).toBe("Scout");
-    fireEvent.click(row(/launch-scout/));
-    expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=a1"]);
-  });
-
-  it("opens an agent channel the person can't read only to say who can", () => {
-    world.conversations = [
-      { id: "a2", title: "research", kind: "agent", agent_id: "quill", readable: false },
-    ];
-    show();
-    fireEvent.click(row(/research/));
-    expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=a2"]);
-  });
-
-  it("opens main through the regular agent channel row", () => {
-    world.conversations = [
       {
         id: "a1",
+        title: "launch-scout",
+        kind: "agent",
+        space_id: "team",
+        agent_id: "scout",
+        readable: true,
+      },
+      {
+        id: "a2",
         title: "main",
         kind: "agent",
+        space_id: "team",
         agent_id: "main-1",
         readable: true,
         is_orchestrator: true,
       },
     ];
-    show();
-    expect(screen.queryByText("AI chat")).toBeNull();
-    const main = row(/^main$/);
-    expect(main.closest("section")).toBe(row(/general/).closest("section"));
-    fireEvent.click(main);
-    expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=a1"]);
+    show("humans");
+    expect(screen.queryByRole("region", { name: "Agents" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /launch-scout/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^main$/ })).toBeNull();
+
+    cleanup();
+    show("workbench");
+    expect(screen.getByRole("navigation", { name: "Workbench" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /launch-scout/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^main$/ })).toBeNull();
   });
 
   it.each(["/new", ""])("keeps the Space navigable at %s", (route) => {

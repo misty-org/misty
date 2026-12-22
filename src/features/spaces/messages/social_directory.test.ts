@@ -1,14 +1,12 @@
 import { describe, it, beforeEach, expect, vi } from "vitest";
 import { refreshDirectory, resetDirectory, useDirectory } from "./social_directory";
 
-const api = vi.hoisted(() => ({ friends: vi.fn(), dms: vi.fn() }));
+const api = vi.hoisted(() => ({ dms: vi.fn() }));
 vi.mock("./social_api", () => ({ socialAPI: api }));
-const friends = { friends: [], incoming: [], outgoing: [] };
 const room = { id: "private", members: [{ user_id: "other" }], read_seq: 2, last_seq: 3 };
 describe("messages in the active account", () => {
   beforeEach(() => {
     resetDirectory("me");
-    api.friends.mockResolvedValue(friends);
     api.dms.mockResolvedValue({ conversations: [room] });
   });
   it("drops revoked conversations when membership changes", async () => {
@@ -20,11 +18,10 @@ describe("messages in the active account", () => {
   });
   it("never publishes a partial directory from an older server", async () => {
     await refreshDirectory();
-    api.friends.mockResolvedValueOnce({});
+    api.dms.mockResolvedValueOnce({});
     await refreshDirectory();
     expect(useDirectory.getState()).toMatchObject({
       error: true,
-      friends: undefined,
       conversations: undefined,
     });
   });

@@ -256,3 +256,19 @@ fn answers_and_targets_serialize() {
         "This engine can't fork a thread."
     );
 }
+
+#[test]
+fn turn_input_round_trips_for_turn_start_and_steer() {
+    for intent in [InputIntent::TurnStart, InputIntent::Steer] {
+        let input = TurnInput {
+            turn: TurnId::from("turn-1"),
+            text: "hello".into(),
+            attachments: vec![],
+            sender: "dev-phone".into(),
+            intent,
+        };
+        let encoded = serde_json::to_string(&input).unwrap();
+        let decoded: TurnInput = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, input);
+    }
+}

@@ -3,14 +3,37 @@ import { cssLengthPx } from "@misty/ui";
 import { opaqueColorHex } from "./opaque_color_hex";
 import type { BrowserBounds } from "@/features/app-windows";
 
+const clipsOverflow = (value: string) =>
+  value === "hidden" || value === "clip" || value === "scroll" || value === "auto";
+
 export function visibleBrowserBounds(host: HTMLElement): BrowserBounds | null {
   // Window occlusion does not change where the native page belongs.
   if (!host.isConnected) return null;
   const rect = host.getBoundingClientRect();
-  const x = Math.max(0, rect.left);
-  const y = Math.max(0, rect.top);
-  const right = Math.min(window.innerWidth, rect.right);
-  const bottom = Math.min(window.innerHeight, rect.bottom);
+  let x = Math.max(0, rect.left);
+  let y = Math.max(0, rect.top);
+  let right = Math.min(window.innerWidth, rect.right);
+  let bottom = Math.min(window.innerHeight, rect.bottom);
+  for (let ancestor = host.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    const style = getComputedStyle(ancestor);
+    const clipX = clipsOverflow(style.overflowX);
+    const clipY = clipsOverflow(style.overflowY);
+    if (!clipX && !clipY) continue;
+    const box = ancestor.getBoundingClientRect();
+    if (clipX) {
+      x = Math.max(x, box.left);
+      right = Math.min(right, box.right);
+    }
+    if (clipY) {
+      y = Math.max(y, box.top);
+      bottom = Math.min(bottom, box.bottom);
+    }
+  }
+  const edge = paneEdge(host, rect);
+  x += edge.left;
+  y += edge.top;
+  right -= edge.right;
+  bottom -= edge.bottom;
   const width = right - x;
   const height = bottom - y;
   if (width < 2 || height < 2) return null;
@@ -27,6 +50,35 @@ export function visibleBrowserBounds(host: HTMLElement): BrowserBounds | null {
     },
     getAppliedAppRenderScale(),
   );
+}
+
+/**
+ * A pane draws its hairline over the first pixel of what it holds. A native page lies above all of
+ * Misty's own view and would hide it, so it starts past the line on each side it meets.
+ */
+function paneEdge(host: HTMLElement, rect: DOMRect) {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 };
+  const pane = host.closest<HTMLElement>('[data-browser-corner-clip="seam"]');
+  if (!pane) return none;
+  const style = getComputedStyle(pane);
+  // The borderless Browser shell has no hairline to reserve space for.
+  if (style.getPropertyValue("--pane-edge").trim() === "transparent") return none;
+  const box = pane.getBoundingClientRect();
+  const line = (gap: number, seam: string) => {
+    const width = parseFloat(seam) || 0;
+    return Math.abs(gap - width) < 1 ? Math.min(width, 1) : 0;
+  };
+  // The frame around the sidebar and the page also closes along the bottom, where there is no seam.
+  const closed = pane.parentElement?.querySelector(":scope > [data-shell-edge]");
+  return {
+    top: line(rect.top - box.top, style.paddingTop),
+    right: line(box.right - rect.right, style.paddingRight),
+    bottom:
+      closed && Math.abs(box.bottom - rect.bottom) < 1
+        ? 1
+        : line(box.bottom - rect.bottom, style.paddingBottom),
+    left: line(rect.left - box.left, style.paddingLeft),
+  };
 }
 
 function paneChromeColor(host: HTMLElement): string | undefined {

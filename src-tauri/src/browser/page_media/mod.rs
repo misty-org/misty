@@ -1,4 +1,4 @@
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -142,6 +142,33 @@ fn receive(label: &str, raw: &str) {
     );
 }
 
+pub(crate) fn receive_cef(app: &AppHandle, tab_id: &str, raw: &str) {
+    let Some(media) = read(raw) else { return };
+    let _ = app.emit(
+        "misty://page-media",
+        PageMediaEvent {
+            kind: "browser",
+            id: tab_id.to_owned(),
+            app_id: None,
+            space_id: None,
+            media,
+        },
+    );
+}
+
+pub(crate) fn forget_cef(app: &AppHandle, tab_id: &str) {
+    let _ = app.emit(
+        "misty://page-media",
+        PageMediaEvent {
+            kind: "browser",
+            id: tab_id.to_owned(),
+            app_id: None,
+            space_id: None,
+            media: PageMedia::default(),
+        },
+    );
+}
+
 fn tell(app: &AppHandle, window: &str, event: PageMediaEvent) {
     let _ = app.emit_to(window, "misty://page-media", event);
 }
@@ -239,30 +266,38 @@ pub(crate) fn act_script(action: &str, position: Option<f64>) -> Result<String, 
     ))
 }
 
-#[tauri::command]
-pub fn page_media_act(app: AppHandle, request: PageMediaActRequest) -> Result<(), String> {
-    let script = act_script(&request.action, request.position)?;
-    playing_page(&app, &request.page)?
-        .eval(script)
-        .map_err(|error| error.to_string())
+fn cef_tab(page: &PageMediaPage) -> Result<String, String> {
+    if page.kind != "browser" {
+        return Err("That page isn't one of Misty's.".to_owned());
+    }
+    crate::browser::webview_label(&page.id)?;
+    Ok(page.id.clone())
 }
 
 #[tauri::command]
-pub fn page_media_set_muted(app: AppHandle, request: PageMediaMuteRequest) -> Result<(), String> {
-    let webview = playing_page(&app, &request.page)?;
-    #[cfg(target_os = "macos")]
-    {
-        let muted = request.muted;
-        webview
-            .with_webview(move |native| unsafe {
-                let view: &objc2_web_kit::WKWebView = &*native.inner().cast();
-                macos::set_muted(view, muted);
-            })
-            .map_err(|error| error.to_string())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (webview, request.muted);
-        Err("Muting a page isn't available here yet.".to_owned())
-    }
+pub async fn page_media_act(app: AppHandle, request: PageMediaActRequest) -> Result<(), String> {
+    let script = act_script(&request.action, request.position)?;
+    let tab = cef_tab(&request.page)?;
+    crate::browser::cef_bridge::on_page(&app, move || {
+        misty_cef::live::send_cdp_on_ui_thread(
+            &tab,
+            None,
+            "Runtime.evaluate",
+            &serde_json::json!({ "expression": script, "userGesture": true }),
+        )
+        .is_some()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn page_media_set_muted(
+    app: AppHandle,
+    request: PageMediaMuteRequest,
+) -> Result<(), String> {
+    let tab = cef_tab(&request.page)?;
+    crate::browser::cef_bridge::control(&app, tab, misty_cef::live::TabControl::Mute(request.muted))
+        .await?
+        .then_some(())
+        .ok_or_else(|| "That page has closed.".to_owned())
 }

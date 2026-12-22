@@ -65,7 +65,7 @@ export function useDesktopRouteEffects(options: {
       return;
     }
     if (isRetiredWebRoute(currentRoute)) {
-      navigate(routes.agents, { replace: true });
+      navigate("/work", { replace: true });
       return;
     }
     if (
@@ -73,7 +73,10 @@ export function useDesktopRouteEffects(options: {
       !spaceWindow().spaceId
     ) {
       const active = activeLayoutView(useWorkspaceStore.getState().layout);
-      navigate(active?.surfaceId === "home" ? active.route : routes.home, { replace: true });
+      navigate(
+        active?.surfaceId === "work" || active?.surfaceId === "chats" ? active.route : "/work",
+        { replace: true },
+      );
       return;
     }
     const surface = workspaceSurfaceFromRoute(currentRoute);

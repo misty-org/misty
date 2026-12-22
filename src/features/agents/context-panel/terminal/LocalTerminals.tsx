@@ -22,24 +22,31 @@ import {
   Search,
   Pencil,
   Plus,
+  RefreshCw,
   Rows2,
   Terminal,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { cycleTerminal } from "./terminal_groups";
 import { TerminalTabs } from "./TerminalTabs";
 import { useModeTerminalTabs } from "./mode_tabs";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import { openLinkedTerminal, openScratchTerminal, openTerminalFolder } from "./mode_launch";
-import { useOpenLinkedHerdr } from "./HerdrLaunchFrame";
 import { selectTerminalSurface, useTerminalSurface } from "./terminal_surface";
 import { TerminalPanePicker, type TerminalPickerView } from "./TerminalPanePicker";
 import { adjacentPane, cycle, readTerminalChord, type TerminalCommand } from "./mode_keys";
 import { TerminalTiles } from "./TerminalTiles";
 import { useTerminalChat } from "./TerminalChat";
 import { ShellIdentityItems } from "./ShellIdentityItems";
-import { terminalAPI } from "./terminal_api";
+import { terminalAPI, type KeptTerminal } from "./terminal_api";
 import { useTerminalLive } from "./terminal_live";
 import { modeTerminalKey, terminalPanes, useTerminalStore } from "./terminal_store";
 import {
@@ -48,8 +55,8 @@ import {
   endModePane,
   layoutFor,
   newModePaneId,
-  recoverModeTabs,
   rememberLayout,
+  syncLiveModeTabs,
 } from "./mode_sessions";
 import {
   equalizePaneSizes,
@@ -63,7 +70,13 @@ import {
   type TileLayout,
 } from "./tile_layout";
 
-export function LocalTerminals({ scope }: { scope: string }) {
+export function LocalTerminals({
+  scope,
+  active: isVisible = true,
+}: {
+  scope: string;
+  active?: boolean;
+}) {
   const chat = modeTerminalKey(scope);
   const { tabs, activeId, select } = useModeTerminalTabs(scope);
   const stored = useTerminalStore((s) => s.tabsByChat[chat]);
@@ -76,7 +89,6 @@ export function LocalTerminals({ scope }: { scope: string }) {
   const [picker, setPicker] = useState<TerminalPickerView>();
   const focusedTab = tabs.find((tab) => tab.id === activeId);
   const focusId = focusedTab?.focusedId;
-  const openHerdr = useOpenLinkedHerdr(scope, detached ? undefined : focusId);
   const presentation = useTerminalChat(scope, detached || copyPane ? undefined : focusedTab);
   useEffect(() => {
     setCopyPane(null);
@@ -94,21 +106,38 @@ export function LocalTerminals({ scope }: { scope: string }) {
     };
   }, []);
 
+  const wasVisible = useRef(isVisible);
+  const syncSessions = useCallback(
+    async (announce = false) => {
+      try {
+        const scopedRaw = await terminalAPI.modeTabs(scope);
+        const scoped = Array.isArray(scopedRaw) ? scopedRaw : [];
+        const allRaw =
+          typeof terminalAPI.list === "function"
+            ? await Promise.resolve(terminalAPI.list()).catch(() => [] as KeptTerminal[])
+            : [];
+        if (!mounted.current) return;
+        const seen = new Set(scoped.map((item) => item.id));
+        const merged = [
+          ...scoped,
+          ...(Array.isArray(allRaw) ? allRaw.filter((item) => !seen.has(item.id)) : []),
+        ];
+        syncLiveModeTabs(chat, merged);
+        if (announce) notify({ message: "Synced live terminal sessions." });
+      } catch (reason: unknown) {
+        if (mounted.current) notify({ tone: "error", message: errorText(reason) });
+      }
+    },
+    [chat, scope],
+  );
+
   useEffect(() => {
-    if (useTerminalStore.getState().tabsByChat[chat]) return;
-    let cancelled = false;
-    void terminalAPI
-      .modeTabs(scope)
-      .then((kept) => {
-        if (!cancelled) recoverModeTabs(chat, kept);
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) notify({ tone: "error", message: errorText(reason) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [chat, scope]);
+    const becameVisible = isVisible && !wasVisible.current;
+    wasVisible.current = isVisible;
+    if (!isVisible) return;
+    if (!becameVisible && useTerminalStore.getState().tabsByChat[chat]) return;
+    void syncSessions(false);
+  }, [chat, isVisible, syncSessions]);
 
   useEffect(() => {
     if (stored) rememberLayout(chat, stored, activeId);
@@ -238,7 +267,7 @@ export function LocalTerminals({ scope }: { scope: string }) {
   return (
     <div
       ref={root}
-      className="terminal-panel h-full min-w-0"
+      className="terminal-panel h-full min-w-0 bg-pane"
       onKeyDownCapture={keyDown}
       onBlurCapture={(event) => {
         if (
@@ -309,16 +338,15 @@ export function LocalTerminals({ scope }: { scope: string }) {
                   onSelect={() => void duplicate()}
                 />
                 <MenuItem
-                  icon={Terminal}
-                  label={focused.folder ? "Open project in Herdr" : "Open private folder in Herdr"}
-                  disabled={opening}
-                  onSelect={() => void launch(() => openHerdr(focused.folder))}
-                />
-                <MenuItem
                   icon={Search}
                   label="Switch terminal"
                   shortcut="Ctrl+B W"
                   onSelect={() => setPicker("switch")}
+                />
+                <MenuItem
+                  icon={RefreshCw}
+                  label="Sync live sessions"
+                  onSelect={() => void syncSessions(true)}
                 />
                 <MenuItem
                   icon={Keyboard}

@@ -11,9 +11,6 @@ describe("shortcut platform defaults", () => {
 
   it("uses native primary modifiers for shell navigation", () => {
     const nextTab = shortcutCommandsById.get("workspace.next_tab")!;
-    const companion = shortcutCommandsById.get("misty.contextual_companion")!;
-    expect(companion.defaults.macos.primary).toBe("Cmd+Shift+K");
-    expect(companion.defaults.windows.primary).toBe("Ctrl+Shift+K");
     expect(nextTab.defaults.macos).toEqual({
       primary: "Cmd+Shift+RightBracket",
       alternate: "Ctrl+Tab",

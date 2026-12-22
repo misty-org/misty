@@ -1,3 +1,5 @@
+import { useContext, type ReactNode } from "react";
+import { WorkspaceToolsContext } from "@/features/agents/context-panel/workspace_tools";
 import type { Space } from "@/features/spaces";
 import {
   act,
@@ -7,6 +9,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -21,17 +24,15 @@ import {
   workspaceSurfaceFromRoute,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { showFloatingTerminal } from "@/desktop/shell/DesktopLayout/floating_terminal_open";
+
 import { globalScopeKey } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { bindWorkspaceFolder, useWorkspaceFolder } from "./workspace_folder";
 import { WorkspaceCommands } from "./WorkspaceCommands";
 import { WorkspaceHome } from "./WorkspaceHome";
-import { workspaceSections } from "./WorkspaceSections";
 import {
   createLocalWorkspace,
   normalizeCatalog,
   requestWorkspace,
-  setWorkspaceGrouping,
   updateLocalWorkspace,
   useWorkspaceCatalog,
   useWorkspaceBoardButton,
@@ -46,9 +47,24 @@ const host = vi.hoisted(() => ({
   open: vi.fn(),
   pick: vi.fn(),
   linked: vi.fn(),
+  extras: vi.fn(),
   list: vi.fn(),
   control: vi.fn(),
+  write: vi.fn(),
+  openPane: vi.fn(),
   shortcuts: new Map<string, () => unknown>(),
+  engines: [] as Array<{ id: string; name: string; installed: boolean; version?: string | null }>,
+  conversations: [] as Array<{
+    id: string;
+    kind: string;
+    title: string;
+    agent_id?: string;
+    project_id?: string;
+    readable?: boolean;
+    archived_at?: string | null;
+  }>,
+  agentChannelPage: undefined as
+    ((props: { spaceId: string; channel: { id: string; title: string } }) => ReactNode) | undefined,
 }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ listen: async () => () => {} }),
@@ -63,18 +79,105 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: () => Promise.reject(new Error("Offline")),
 }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@/features/agents", async () => ({
+  WorkspaceToolsContext: (await import("@/features/agents/context-panel/workspace_tools"))
+    .WorkspaceToolsContext,
+  modeTerminalFolder: () => undefined,
   useAgentAccountId: () => host.account,
+  useEnginesList: () => ({ data: host.engines, loading: false, error: null }),
+  listTerminalAgents: host.extras,
+  openWorkspaceAgent: host.linked,
   openScratchTerminal: host.open,
   openTerminalFolder: host.pick,
   openLinkedTerminal: host.linked,
+  terminalAPI: { write: host.write },
+  useTerminalChat: () => ({ actions: { showingChat: false }, view: null }),
+  TerminalView: ({ id, cwd, projection }: { id: string; cwd: string; projection?: ReactNode }) => (
+    <div data-testid="terminal-view">
+      {id}:{cwd}
+      {projection}
+    </div>
+  ),
   useTerminalLive: () => ({}),
   TERMINAL_CLOSED_EVENT: "closed",
   controlResourceSession: host.control,
   readResourceSessions: host.list,
+  useSidePanel: Object.assign(
+    (selector: (s: { panes: string[]; activity: boolean }) => unknown) =>
+      selector({ panes: [], activity: false }),
+    {
+      getState: () => ({
+        open: host.openPane,
+        toggle: vi.fn(),
+        toggleActivity: vi.fn(),
+        togglePanel: vi.fn(),
+      }),
+    },
+  ),
+  sidePanelShown: () => false,
+  sidePanelWidened: () => false,
+  chatToolInfo: {
+    activity: { name: "Overview", icon: () => null, command: "" },
+    changes: { name: "Changes", icon: () => null, command: "" },
+    files: { name: "Files", icon: () => null, command: "" },
+    terminal: { name: "Terminal", icon: () => null, command: "" },
+    browser: { name: "Browser", icon: () => null, command: "" },
+    ports: { name: "Ports & Terminals", icon: () => null, command: "" },
+    tasks: { name: "Background tasks", icon: () => null, command: "" },
+    plugins: { name: "Plugin Panels", icon: () => null, command: "" },
+  },
+  AgentAvatar: () => null,
+  AgentWorkspaceFrame: ({
+    header,
+    children,
+    overview,
+  }: {
+    header?: ReactNode;
+    children: ReactNode;
+    overview?: ReactNode;
+  }) => (
+    <div>
+      {header}
+      {children}
+      <aside>{overview}</aside>
+      <ToolkitProbe />
+    </div>
+  ),
+  DraftDictation: () => null,
+  MistyComposer: ({
+    value,
+    onChange,
+    onSubmit,
+    placeholder,
+    validationMessage,
+    sendBlocked,
+  }: {
+    value: string;
+    onChange(v: string): void;
+    onSubmit(): void;
+    placeholder?: string;
+    validationMessage?: string;
+    sendBlocked?: boolean;
+  }) => (
+    <div>
+      <textarea
+        aria-label="Workspace prompt"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button type="button" disabled={sendBlocked} onClick={onSubmit}>
+        Send prompt
+      </button>
+      {validationMessage ? <div role="alert">{validationMessage}</div> : null}
+    </div>
+  ),
 }));
 vi.mock("@/features/spaces", () => ({
   ProjectDiffsView: ({ checkout }: { checkout: string }) => <div>Reviewing {checkout}</div>,
+  agentChannelPagePort: { maybe: () => host.agentChannelPage },
+  useSpaceConversationList: () => ({ data: host.conversations, error: null }),
+  useSpacesStore: (select: (state: { spaces: Space[] }) => unknown) => select({ spaces: [] }),
   useWindowSpace: () => {
     const id = spaceWindow().spaceId;
     return id ? { id } : undefined;
@@ -94,6 +197,18 @@ vi.mock("@/features/shortcuts", () => ({
     enabled ? host.shortcuts.set(id, handle) : host.shortcuts.delete(id),
   useShortcutLabel: () => undefined,
 }));
+// Exercise the workspace tools provided to the frame without mounting native views.
+function ToolkitProbe() {
+  const tools = useContext(WorkspaceToolsContext);
+  return (
+    <>
+      {tools.terminal?.again && <button onClick={tools.terminal.again}>Another terminal</button>}
+      {tools.simulator && <div data-testid="simulator-tool" />}
+      {tools.files && <div data-testid="files-tool" />}
+      {host.openPane.mock.calls.at(-1)?.[0] === "changes" && tools.changes?.render()}
+    </>
+  );
+}
 const store = useWorkspaceStore.getState;
 const active = () => activeLayoutView(store().layout);
 const open = (view: WorkspaceView) => store().focusView(view.id);
@@ -141,6 +256,11 @@ beforeEach(() => {
     throw new Error("Unexpected command " + command);
   });
   host.shortcuts.clear();
+  host.engines = [];
+  host.extras.mockResolvedValue([]);
+  host.conversations = [];
+  host.agentChannelPage = undefined;
+  host.write.mockReset().mockResolvedValue(undefined);
   host.account = "me-" + ++count;
   host.open.mockResolvedValue("mode-terminal-scratch-new");
   host.list.mockResolvedValue([]);
@@ -159,8 +279,8 @@ afterEach(() => {
   switchSpaceWindow(null);
   sessionStorage.clear();
 });
-it("offers the scoped composer without starting a shell or replacing an existing tab", () => {
-  const previous = store().addSurface(workspaceSurfaceFromRoute("/spaces/alpha/agents")!);
+it("offers the scoped composer without starting a shell or leaving another page", () => {
+  const previous = store().addSurface(workspaceSurfaceFromRoute("/spaces/alpha/tasks")!);
   render(<WorkspaceCommands onOpen={open} />);
   act(() => requestWorkspace.run(scope("other-account"), { kind: "new" }));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -198,7 +318,7 @@ it("drops the draft when switching sides and keeps Personal catalog independent 
   expect(screen.queryByRole("combobox", { name: "Project" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Personal" } });
   fireEvent.click(button("Create workspace"));
-  expect(active()?.route).toMatch(/^\/home\/workbench\?workspace=local-/);
+  expect(active()?.route).toMatch(/^\/work\?workspace=local-/);
   const { result } = renderHook(() => [
     useWorkspaceCatalog(scope()),
     useWorkspaceCatalog(scope("other")),
@@ -215,17 +335,14 @@ it("cycles visible grouped workspaces, restores archived entries, and reuses exi
     hidden = start("Closed");
   updateLocalWorkspace(scope(), second, { status: "in-review" });
   updateLocalWorkspace(scope(), hidden, { archived: true });
-  setWorkspaceGrouping(scope(), "workspace-status");
   render(<WorkspaceCommands onOpen={open} />);
   const { result } = renderHook(() => useWorkspaceCatalog(scope()));
-  const sections = workspaceSections(scope(), "alpha", result.current, [], undefined, open);
-  expect(sections.map((s) => s.title)).toEqual(["Todo", "In review"]);
   const next = () => act(() => host.shortcuts.get("workspace.next_local")?.());
   next();
-  expect(active()?.route).toBe(workspacePath("alpha", first));
+  expect(active()?.route).toBe(workspacePath("alpha", second));
   const tab = active()?.id;
   next();
-  expect(active()?.route).toBe(workspacePath("alpha", second));
+  expect(active()?.route).toBe(workspacePath("alpha", first));
   next();
   expect(active()?.id).toBe(tab);
   act(() => host.shortcuts.get("workspace.jump_local")?.());
@@ -252,8 +369,58 @@ it("normalizes opaque identifiers, removes duplicates and ignores stored paths, 
     items: [{ name: "Planning", status: "todo", id, lastActivityAt: 0, archived: false }],
     groupBy: "none",
   });
-  expect(workspaceRouteId("/home/agents?workspace=" + id)).toBeUndefined();
-  expect(workspaceRouteId("/home/workbench?workspace=../private")).toBeUndefined();
+  expect(workspaceRouteId("/agents?workspace=" + id)).toBeUndefined();
+  expect(workspaceRouteId("/work?workspace=../private")).toBeUndefined();
+});
+it("switches workspace chat tabs without dropping the draft or starting another PTY", async () => {
+  host.engines = [{ id: "codex", name: "Codex", installed: true }];
+  const id = start("Workspace tabs");
+  bindWorkspaceFolder(scope(), id, "/trees/preview");
+  const live = { id: "mode-terminal-agent-review", label: "Code review", agent: "codex" };
+  sessionStorage.setItem(
+    "misty.workspace.shells.v1." + JSON.stringify([scope(), id]),
+    JSON.stringify([live.id]),
+  );
+  host.list.mockResolvedValue([live]);
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  const tab = await screen.findByRole("tab", { name: "Code review" });
+  fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Keep this" } });
+  expect(screen.queryByRole("button", { name: "Workspace actions" })).toBeNull();
+  fireEvent.click(tab);
+  expect((await screen.findByTestId("terminal-view")).textContent).toContain(live.id);
+  fireEvent.keyDown(button("New chat"), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Codex" }));
+  expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("");
+  fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Second" } });
+  fireEvent.click(screen.getByRole("tab", { name: "Keep this" }));
+  expect(((await screen.findByLabelText("Workspace prompt")) as HTMLTextAreaElement).value).toBe(
+    "Keep this",
+  );
+  expect(host.linked).not.toHaveBeenCalled();
+  expect(host.control).not.toHaveBeenCalled();
+});
+it("keeps checkout and running sessions in Overview outside the agent chat", async () => {
+  const id = start("Review");
+  bindWorkspaceFolder(scope(), id, "/trees/preview");
+  const live = { id: "mode-terminal-present", label: "Build" };
+  sessionStorage.setItem(
+    "misty.workspace.shells.v1." + JSON.stringify([scope(), id]),
+    JSON.stringify([live.id]),
+  );
+  host.list.mockResolvedValue([live]);
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  const overview = screen.getByRole("complementary");
+  expect(overview.contains(await screen.findByText("2 changed files, ↑1"))).toBe(true);
+  expect(overview.contains(await screen.findByText("Running sessions"))).toBe(true);
+  expect(overview.contains(screen.getByText("Build"))).toBe(true);
 });
 it("restores only live scoped shells, without launching a process or granting access on mount", async () => {
   const id = start("Session", "secret-project");
@@ -262,38 +429,33 @@ it("restores only live scoped shells, without launching a process or granting ac
   const key = "misty.workspace.shells.v1." + JSON.stringify([scope(), id]);
   sessionStorage.setItem(key, JSON.stringify([live.id, "mode-terminal-stale", "tui-special"]));
   host.list.mockResolvedValue([live, extra, { id: "tui-special", label: "Herdr" }]);
-  const shown = vi.fn();
-  const off = showFloatingTerminal.listen(shown);
-  try {
-    render(
-      <MemoryRouter>
-        <WorkspaceHome id={id} scope={scope()} />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("Build")).toBeTruthy();
-    expect(host.list).toHaveBeenCalledWith(scope());
-    expect(screen.queryByText("Other terminal")).toBeNull();
-    expect(screen.queryByText("Herdr")).toBeNull();
-    expect(screen.queryByText("Open project terminal")).toBeNull();
-    expect(host.open).not.toHaveBeenCalled();
-    expect(host.pick).not.toHaveBeenCalled();
-    expect(host.control).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Resume"));
-    await waitFor(() => expect(shown).toHaveBeenCalledExactlyOnceWith(scope()));
-    expect(host.control).toHaveBeenCalledExactlyOnceWith(
-      scope(),
-      live,
-      "reveal",
-      expect.any(Function),
-    );
-    fireEvent.click(button("New terminal"));
-    await waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
-    expect(host.open).toHaveBeenCalledExactlyOnceWith(scope(), expect.any(Function));
-    expect(host.pick).not.toHaveBeenCalled();
-    expect(JSON.parse(sessionStorage.getItem(key)!)[0]).toBe("mode-terminal-scratch-new");
-  } finally {
-    off();
-  }
+
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText("Build")).toBeTruthy();
+  expect(host.list).toHaveBeenCalledWith(scope());
+  expect(screen.queryByText("Other terminal")).toBeNull();
+  expect(screen.queryByText("Herdr")).toBeNull();
+  expect(screen.queryByText("Open project terminal")).toBeNull();
+  expect(host.open).not.toHaveBeenCalled();
+  expect(host.pick).not.toHaveBeenCalled();
+  expect(host.control).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Resume"));
+  await waitFor(() => expect(host.openPane).toHaveBeenCalledExactlyOnceWith("terminal"));
+  expect(host.control).toHaveBeenCalledExactlyOnceWith(
+    scope(),
+    live,
+    "reveal",
+    expect.any(Function),
+  );
+  fireEvent.click(button("Another terminal"));
+  await waitFor(() => expect(host.openPane).toHaveBeenCalledTimes(2));
+  expect(host.open).toHaveBeenCalledExactlyOnceWith(scope(), expect.any(Function));
+  expect(host.pick).not.toHaveBeenCalled();
+  expect(JSON.parse(sessionStorage.getItem(key)!)[0]).toBe("mode-terminal-scratch-new");
 });
 
 it("creates the isolated branch only on explicit submit and opens the worktree in T3 review", async () => {
@@ -341,14 +503,12 @@ it("creates the isolated branch only on explicit submit and opens the worktree i
   expect(await screen.findByText("2 changed files, ↑1")).toBeTruthy();
   expect(host.status).toHaveBeenCalledWith("/trees/preview");
   expect(host.linked).not.toHaveBeenCalled();
-  fireEvent.click(button("Review changes"));
+  fireEvent.click(screen.getByText("2 changed files, ↑1"));
   expect(await screen.findByText("Reviewing /trees/preview")).toBeTruthy();
-  fireEvent.click(button("Back to workspace"));
-  await waitFor(() =>
-    expect(button("Open workspace terminal").hasAttribute("disabled")).toBe(false),
-  );
+  expect(host.openPane).toHaveBeenCalledWith("changes");
+  await waitFor(() => expect(button("Another terminal").hasAttribute("disabled")).toBe(false));
   host.linked.mockResolvedValue("mode-terminal-preview");
-  fireEvent.click(button("Open workspace terminal"));
+  fireEvent.click(button("Another terminal"));
   await waitFor(() =>
     expect(host.linked).toHaveBeenCalledWith(scope(), "/trees/preview", expect.any(Function)),
   );
@@ -360,7 +520,7 @@ it("creates the isolated branch only on explicit submit and opens the worktree i
   expect(result.current).toEqual(["/trees/preview", undefined]);
   expect(host.invoke.mock.calls.map((c) => c[0])).not.toContain("host_worktree_remove");
   fireEvent.click(button("Restore workspace"));
-  expect(await screen.findByRole("button", { name: "Review changes" })).toBeTruthy();
+  expect(await screen.findByText("2 changed files, ↑1")).toBeTruthy();
 });
 it("keeps revoked folders closed and offers a new private terminal without a new grant", async () => {
   const id = start("Revoked");
@@ -374,7 +534,7 @@ it("keeps revoked folders closed and offers a new private terminal without a new
   expect(await screen.findByText("Folder unavailable. Retry")).toBeTruthy();
   expect(screen.queryByText("/private")).toBeNull();
   expect(screen.queryByText("Review changes")).toBeNull();
-  expect(button("New terminal")).toBeTruthy();
+  expect(button("Another terminal")).toBeTruthy();
   expect(host.status).not.toHaveBeenCalled();
   expect(host.selectFolder).not.toHaveBeenCalled();
   expect(host.invoke).toHaveBeenCalledExactlyOnceWith("host_git_info", {
@@ -390,14 +550,15 @@ it("uses the already linked project until a workspace explicitly chooses another
       <WorkspaceHome id={id} scope={scope()} space={space} />
     </MemoryRouter>,
   );
-  await screen.findByRole("button", { name: "Browse files" });
+  await screen.findByText("2 changed files, ↑1");
+  expect(screen.getByTestId("files-tool")).toBeTruthy();
   expect(host.status).toHaveBeenCalledWith("/project");
   expect(host.selectFolder).not.toHaveBeenCalled();
   expect(host.linked).not.toHaveBeenCalled();
-  fireEvent.click(button("Review changes"));
+  fireEvent.click(screen.getByText("2 changed files, ↑1"));
   await screen.findByText("Reviewing /project");
   act(() => bindWorkspaceFolder(scope(), id, "/trees/preview"));
-  await screen.findByRole("button", { name: "Open workspace terminal" });
+  await screen.findByText("Reviewing /trees/preview");
   expect(screen.queryByText("Reviewing /project")).toBeNull();
   await waitFor(() => expect(host.status).toHaveBeenCalledWith("/trees/preview"));
   expect(host.selectFolder).not.toHaveBeenCalled();
@@ -445,23 +606,6 @@ it("opens the scoped board by command, persists moves and creates a workspace in
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("reorders only the visible workspace slots without overwriting newer or archived rows", () => {
-  const first = start("First"),
-    hidden = start("Archived"),
-    last = start("Last");
-  updateLocalWorkspace(scope(), hidden, { archived: true });
-  const { result } = renderHook(() => useWorkspaceCatalog(scope()));
-  const group = workspaceSections(scope(), "alpha", result.current, [], undefined, open)[0]!;
-  const order = group.rows.map((row) => row.id);
-  expect(order).toEqual(["local:" + last, "local:" + first]);
-  act(() => group.onReorder!(order, [...order].reverse()));
-  const ids = () => result.current.items.map((row) => row.id);
-  expect(ids()).toEqual([first, hidden, last]);
-  act(() => group.onReorder!(order, order));
-  expect(ids()).toEqual([first, hidden, last]);
-  expect(result.current.items[1]?.archived).toBe(true);
-});
-
 it("retains the task association only for the selected project and verifies it on resume", () => {
   const intent = { projectId: "valid", taskId: "t" };
   render(<WorkspaceCommands onOpen={open} />);
@@ -479,7 +623,7 @@ it("retains the task association only for the selected project and verifies it o
   act(() => updateLocalWorkspace(scope(), id, { projectId: undefined }));
   expect(result.current.items[0]?.taskId).toBeUndefined();
 });
-it("opens one separate Simulator tab in a workspace without a checkout", () => {
+it("provides Simulator in Toolkit without creating a page tab or requiring a checkout", () => {
   const id = start("Mobile");
   const original = store().addSurface(workspaceSurfaceFromRoute(workspacePath("alpha", id))!);
   render(
@@ -487,10 +631,184 @@ it("opens one separate Simulator tab in a workspace without a checkout", () => {
       <WorkspaceHome id={id} scope={scope()} space={{ id: "alpha" } as Space} />
     </MemoryRouter>,
   );
-  for (let attempt = 0; attempt < 2; attempt++) fireEvent.click(button("Simulator"));
-  const views = allLayoutViews(store().layout);
-  expect(active()?.route).toBe("/spaces/alpha/workbench?simulator=" + id);
-  expect(views.filter((v) => v.route === active()?.route)).toHaveLength(1);
-  expect(views.some((v) => v.id === original.id)).toBe(true);
+  expect(screen.getAllByTestId("simulator-tool")).toHaveLength(1);
+  expect(allLayoutViews(store().layout).map((view) => view.id)).toEqual([original.id]);
   expect(host.selectFolder).not.toHaveBeenCalled();
+});
+it("mounts the real AgentChannelPage when the space has a readable agent channel", () => {
+  const id = start("App", "valid");
+  host.conversations = [
+    { id: "ch-main", kind: "agent", title: "main", agent_id: "agent-main", readable: true },
+    {
+      id: "ch-proj",
+      kind: "agent",
+      title: "website",
+      agent_id: "agent-web",
+      project_id: "valid",
+      readable: true,
+    },
+  ];
+  host.agentChannelPage = ({ spaceId, channel }) => (
+    <div data-testid="real-agent-channel">
+      {spaceId}:{channel.id}:{channel.title}
+    </div>
+  );
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} space={{ id: "alpha" } as Space} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByTestId("real-agent-channel").textContent).toBe("alpha:ch-proj:website");
+});
+it("keeps unlinked local workspaces isolated instead of falling back to the main agent channel", () => {
+  host.engines = [{ id: "codex", name: "Codex", installed: true }];
+  const mistyUi = start("misty-ui");
+  const moray = start("moray");
+  host.conversations = [
+    { id: "ch-main", kind: "agent", title: "main", agent_id: "agent-main", readable: true },
+  ];
+  host.agentChannelPage = ({ spaceId, channel }) => (
+    <div data-testid="real-agent-channel">
+      {spaceId}:{channel.id}:{channel.title}
+    </div>
+  );
+  const first = render(
+    <MemoryRouter>
+      <WorkspaceHome id={mistyUi} scope={scope()} space={{ id: "alpha" } as Space} />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByTestId("real-agent-channel")).toBeNull();
+  expect(screen.getByRole("tablist", { name: "misty-ui chats" })).toBeTruthy();
+  first.unmount();
+
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={moray} scope={scope()} />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByTestId("real-agent-channel")).toBeNull();
+  expect(screen.getByRole("tablist", { name: "moray chats" })).toBeTruthy();
+});
+it("does not fall back to main when a workspace project has no matching agent channel", () => {
+  host.engines = [{ id: "codex", name: "Codex", installed: true }];
+  const id = start("Other", "missing-project");
+  host.conversations = [
+    { id: "ch-main", kind: "agent", title: "main", agent_id: "agent-main", readable: true },
+  ];
+  host.agentChannelPage = ({ spaceId, channel }) => (
+    <div data-testid="real-agent-channel">
+      {spaceId}:{channel.id}:{channel.title}
+    </div>
+  );
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} space={{ id: "alpha" } as Space} />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByTestId("real-agent-channel")).toBeNull();
+  expect(screen.getByRole("tablist", { name: "Other chats" })).toBeTruthy();
+});
+it("blocks launch with no installed engines and preserves submitted prompts when launching a workspace agent", async () => {
+  const id = start("misty-ui");
+  bindWorkspaceFolder(scope(), id, "/project");
+  const view = render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  await screen.findByText("2 changed files, ↑1");
+  expect(button("Send prompt").hasAttribute("disabled")).toBe(true);
+  expect(button("Manage engines")).toBeTruthy();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(host.linked).not.toHaveBeenCalled();
+
+  host.engines = [{ id: "claude", name: "Claude Code", installed: true, version: "1.0.0" }];
+  host.linked.mockResolvedValueOnce("mode-terminal-agent-1");
+  view.rerender(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  expect(button("Send prompt").hasAttribute("disabled")).toBe(false);
+  fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Keep draft" } });
+  fireEvent.keyDown(button("New chat"), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Claude Code" }));
+  expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("");
+  fireEvent.change(screen.getByRole("textbox", { name: "Workspace prompt" }), {
+    target: { value: "Explain the layout" },
+  });
+  fireEvent.click(button("Send prompt"));
+  await waitFor(() =>
+    expect(host.linked).toHaveBeenCalledWith(scope(), "/project", "claude", expect.any(Function)),
+  );
+  expect(await screen.findByTestId("terminal-view")).toBeTruthy();
+  const pendingBar = screen.getByLabelText("Pending prompt");
+  expect(within(pendingBar).getByText("Explain the layout")).toBeTruthy();
+  fireEvent.click(button("Send"));
+  await waitFor(() =>
+    expect(host.write).toHaveBeenCalledWith("mode-terminal-agent-1", "Explain the layout\r"),
+  );
+  expect(screen.queryByLabelText("Pending prompt")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Keep draft" }));
+  expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe(
+    "Keep draft",
+  );
+  expect(host.linked).toHaveBeenCalledTimes(1);
+});
+
+it("presets the composer for each engine without launching or overwriting another draft", async () => {
+  const id = start("Engines");
+  bindWorkspaceFolder(scope(), id, "/project");
+  host.engines = [{ id: "codex", name: "Codex", installed: true }];
+  host.extras.mockResolvedValue([{ id: "aider", name: "Aider" }]);
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  await screen.findByText("2 changed files, ↑1");
+  fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Unsent" } });
+  for (const name of ["Aider", "Codex"]) {
+    fireEvent.keyDown(button("New chat"), { key: "Enter" });
+    expect(screen.queryByText("Blank chat")).toBeNull();
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+    expect(screen.getByPlaceholderText("Message " + name + " in Engines…")).toBeTruthy();
+    expect(screen.queryByTestId("terminal-view")).toBeNull();
+  }
+  fireEvent.click(button("Close Codex"));
+  expect(screen.getByPlaceholderText("Message Aider in Engines…")).toBeTruthy();
+  fireEvent.click(button("Close Aider"));
+  expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("Unsent");
+  fireEvent.click(button("Close Unsent"));
+  expect(screen.queryByRole("tab")).toBeNull();
+  fireEvent.keyDown(button("New chat"), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Aider" }));
+  expect(screen.getByPlaceholderText("Message Aider in Engines…")).toBeTruthy();
+  expect(host.linked).not.toHaveBeenCalled();
+  expect(host.write).not.toHaveBeenCalled();
+});
+
+it("closes a running tab without ending the agent and reopens it from Overview", async () => {
+  const id = start("Close tabs");
+  bindWorkspaceFolder(scope(), id, "/project");
+  const live = { id: "mode-terminal-agent-review", label: "Review", agent: "codex" };
+  sessionStorage.setItem(
+    "misty.workspace.shells.v1." + JSON.stringify([scope(), id]),
+    JSON.stringify([live.id]),
+  );
+  host.list.mockResolvedValue([live]);
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: "Review" }));
+  expect(screen.queryByLabelText("Session view")).toBeNull();
+  expect(screen.getByText(/No chat transcript/)).toBeTruthy();
+  fireEvent.click(button("Close Review"));
+  expect(screen.queryByRole("tab", { name: "Review" })).toBeNull();
+  fireEvent.click(await screen.findByText("Resume"));
+  expect(await screen.findByRole("tab", { name: "Review" })).toBeTruthy();
+  expect(host.linked).not.toHaveBeenCalled();
+  expect(host.control).not.toHaveBeenCalled();
 });

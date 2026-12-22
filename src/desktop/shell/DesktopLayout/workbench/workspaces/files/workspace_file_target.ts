@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { useWorkspaceViewFocused, useWorkspaceViewId } from "@/features/app-windows";
 import type { FileTarget, WorkspaceRoot } from "./workspace_files";
 
-type WorkspaceAction = "agent" | "terminal" | "review";
+type WorkspaceAction = "agent" | "review";
 interface FileSource extends WorkspaceRoot {
   run?(action: WorkspaceAction): void;
   scope: string;

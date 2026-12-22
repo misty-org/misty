@@ -125,6 +125,7 @@ pub(crate) struct Host {
     settings: Arc<Settings>,
     realtime: Arc<Realtime>,
     remote: Arc<crate::remote_control::RemoteControl>,
+    providers: Arc<crate::provider_probe::ProviderProbeCache>,
     space_runner: Arc<crate::space_runner::SpaceRunner>,
     worktrees: Arc<crate::git::Worktrees>,
     plugins: Arc<crate::plugins::Plugins>,
@@ -330,7 +331,12 @@ pub(crate) fn start_with(
     )
     .bind(&paths.api_socket)?;
     #[cfg(not(test))]
-    let vault: Arc<dyn crate::realtime::Vault> = Arc::new(crate::realtime::Keychain);
+    let vault: Arc<dyn crate::realtime::Vault> = {
+        if let Err(error) = storage::keychain::configure_root(paths.dir.join("vault")) {
+            tracing::warn!(%error, "couldn't configure the host's credential vault directory");
+        }
+        Arc::new(crate::realtime::Keychain)
+    };
     #[cfg(test)]
     let vault: Arc<dyn crate::realtime::Vault> = Arc::new(crate::realtime::MemoryVault::new());
     let realtime = {
@@ -416,7 +422,8 @@ pub(crate) fn start_with(
         runs,
         settings,
         realtime,
-        remote,
+        remote: remote.clone(),
+        providers: remote.providers(),
         space_runner,
         worktrees,
         plugins,
@@ -702,17 +709,7 @@ impl Host {
                 false,
             );
         }
-        let bridge_may = match &body {
-            ClientMessage::Ping | ClientMessage::Info => true,
-            ClientMessage::TerminalOpen { id, .. } => {
-                id.starts_with("bridge-") && !self.terminals.has_terminal(id)
-            }
-            ClientMessage::TerminalWrite { id, .. }
-            | ClientMessage::TerminalResize { id, .. }
-            | ClientMessage::TerminalClose { id } => self.terminals.subscribed(client, id),
-            _ => false,
-        };
-        if peer.class == PeerClass::Bridge && !bridge_may {
+        if peer.class == PeerClass::Bridge && !self.bridge_may(client, &body) {
             return Handled::Now(
                 Err(HostError::Denied(format!(
                     "{} isn't open to other devices yet",
@@ -1178,7 +1175,205 @@ impl Host {
                 });
                 Handled::Later
             }
+            ClientMessage::ProvidersProbe { refresh } => {
+                let providers = self.providers.clone();
+                let label = self.paths.session.clone();
+                self.later(client, req, move || {
+                    Ok(Reply::Providers(providers.probe(&label, refresh)))
+                });
+                Handled::Later
+            }
+            ClientMessage::EnvironmentGet => {
+                let path = crate::environment::environment_toml_path()
+                    .unwrap_or_else(|| self.paths.dir.join("environment.toml"));
+                let summary = crate::environment::load_summary_at(
+                    &path,
+                    &self.paths.session,
+                    &self.paths.session,
+                );
+                now(Ok(Reply::Environment(summary)))
+            }
+            ClientMessage::EnvironmentApply { toml } => {
+                let result = (|| -> Result<Reply, HostError> {
+                    let parsed = crate::environment::parse_environment_toml(&toml)
+                        .map_err(HostError::Failed)?;
+                    let path = crate::environment::environment_toml_path()
+                        .unwrap_or_else(|| self.paths.dir.join("environment.toml"));
+                    let path_display = path.to_string_lossy().into_owned();
+                    let roots = self.remote.authorized_root_strings();
+                    let applied = crate::environment::intersect_with_host_policy(
+                        &parsed,
+                        path_display,
+                        &roots,
+                        self.remote.host_max_approval_policy(),
+                    );
+                    if applied.accepted {
+                        crate::environment::save_environment_toml(&path, &parsed)
+                            .map_err(HostError::Failed)?;
+                    }
+                    Ok(Reply::EnvironmentApplied(applied))
+                })();
+                now(result)
+            }
+            ClientMessage::RemoteTurnStart {
+                session,
+                run_id,
+                provider,
+                model,
+                location,
+                instructions,
+                prompt,
+                client_message_id,
+            } => {
+                let params = crate::remote_control::RemoteTurnStartParams {
+                    session: session.clone(),
+                    run_id: run_id.clone(),
+                    request_id: client_message_id.clone(),
+                    client_message_id: client_message_id.clone(),
+                    provider,
+                    model,
+                    location,
+                    instructions,
+                    approval_policy: None,
+                    prompt,
+                    sender: format!("bridge:{client}"),
+                    owner_client: client,
+                    host_label: self.paths.session.clone(),
+                };
+                match self.remote.start_remote_turn(params) {
+                    Ok(crate::remote_control::RemoteTurnStartResult::Replayed(entry)) => {
+                        let outcome = entry
+                            .outcome
+                            .as_ref()
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned)
+                            .or_else(|| Some("started".to_owned()));
+                        now(Ok(Reply::RemoteTurnAck {
+                            session: entry.session,
+                            run_id: entry.run_id,
+                            accepted: true,
+                            message: None,
+                            request_id: Some(entry.request_id),
+                            outcome,
+                        }))
+                    }
+                    Ok(crate::remote_control::RemoteTurnStartResult::Dispatched {
+                        session,
+                        run_id,
+                        request_id,
+                        fut,
+                    }) => {
+                        let clients = self.clients.clone();
+                        let remote = self.remote.clone();
+                        self.runtime().spawn(async move {
+                            let reply = match fut.await {
+                                Ok(Reply::Engine(raw)) => {
+                                    let (outcome_val, outcome_str) =
+                                        crate::remote_control::extract_outcome(&raw);
+                                    remote.complete_remote_turn_ledger(&request_id, outcome_val);
+                                    Ok(Reply::RemoteTurnAck {
+                                        session,
+                                        run_id,
+                                        accepted: true,
+                                        message: None,
+                                        request_id: Some(request_id),
+                                        outcome: Some(outcome_str),
+                                    })
+                                }
+                                Ok(_) => {
+                                    remote.complete_remote_turn_ledger(
+                                        &request_id,
+                                        serde_json::json!("started"),
+                                    );
+                                    Ok(Reply::RemoteTurnAck {
+                                        session,
+                                        run_id,
+                                        accepted: true,
+                                        message: None,
+                                        request_id: Some(request_id),
+                                        outcome: Some("started".to_owned()),
+                                    })
+                                }
+                                Err(err) => {
+                                    remote.rollback_remote_turn_ledger(&request_id);
+                                    Ok(Reply::RemoteTurnAck {
+                                        session,
+                                        run_id,
+                                        accepted: false,
+                                        message: Some(err.to_string()),
+                                        request_id: Some(request_id),
+                                        outcome: None,
+                                    })
+                                }
+                            };
+                            clients.reply(client, req, reply);
+                        });
+                        Handled::Later
+                    }
+                    Err(("request_conflict", msg)) => {
+                        now(Err(HostError::Denied(format!("request_conflict: {msg}"))))
+                    }
+                    Err(("forbidden" | "denied", msg)) => now(Err(HostError::Denied(msg))),
+                    Err((code, msg)) => now(Ok(Reply::RemoteTurnAck {
+                        session,
+                        run_id,
+                        accepted: false,
+                        message: Some(msg),
+                        request_id: (!client_message_id.is_empty()).then_some(client_message_id),
+                        outcome: Some(code.to_owned()),
+                    })),
+                }
+            }
+            ClientMessage::RemoteTurnAnswer {
+                session,
+                request_id,
+                answer,
+            } => {
+                let raw_answer = serde_json::Value::String(answer);
+                match self.remote.answer_remote_turn(
+                    &session,
+                    request_id.clone(),
+                    &raw_answer,
+                    format!("bridge:{client}"),
+                ) {
+                    Ok(fut) => {
+                        let clients = self.clients.clone();
+                        let remote = self.remote.clone();
+                        self.runtime().spawn(async move {
+                            let res = fut.await;
+                            if res.is_err() {
+                                remote.clear_answered_ask(&session, &request_id);
+                            }
+                            clients.reply(client, req, res);
+                        });
+                        Handled::Later
+                    }
+                    Err((code, msg)) => now(Err(HostError::Denied(format!("{code}: {msg}")))),
+                }
+            }
             other => now(Err(HostError::Unsupported(other.name().to_owned()))),
+        }
+    }
+
+    pub(crate) fn bridge_may(&self, client: u64, body: &ClientMessage) -> bool {
+        match body {
+            ClientMessage::Ping
+            | ClientMessage::Info
+            | ClientMessage::ProvidersProbe { .. }
+            | ClientMessage::EnvironmentGet
+            | ClientMessage::EnvironmentApply { .. }
+            | ClientMessage::RemoteTurnStart { .. }
+            | ClientMessage::RemoteTurnAnswer { .. } => true,
+            ClientMessage::TerminalOpen { id, .. } => {
+                id.starts_with("bridge-") && !self.terminals.has_terminal(id)
+            }
+            ClientMessage::TerminalRead { id, .. } => {
+                id.starts_with("bridge-") && self.terminals.subscribed(client, id)
+            }
+            ClientMessage::TerminalWrite { id, .. }
+            | ClientMessage::TerminalResize { id, .. }
+            | ClientMessage::TerminalClose { id } => self.terminals.subscribed(client, id),
+            _ => false,
         }
     }
 

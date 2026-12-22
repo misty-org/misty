@@ -1,67 +1,117 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   activeLayoutView,
+  allLayoutPanes,
   allLayoutViews,
-  dockLeaves,
+  pageOfRoute,
   spaceWindow,
   useSpaceWindowStore,
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
+  type MistyPage,
   type WorkspaceView,
 } from "@/features/app-windows";
 import {
-  getPanelConversation,
   spaceChatPath,
   useSpaceConversationList,
+  useSpacesStore,
   useWindowSpace,
 } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { useMistyPanelStore } from "@/features/agents";
 import {
   dedicatedMode,
   globalPagePath,
   globalScopeKey,
+  isLibraryRoute,
   lastSocialSection,
   socialSectionKey,
   useNavigationOwner,
   type ShellMode,
 } from "./shell_modes";
+import {
+  pageContextKey,
+  updatePageSpaceContext,
+  usePageSpaceContext,
+  type ChatsViewMode,
+} from "./page_space_context";
 
-import { createTerminalHandoff } from "./terminal_handoff";
+export type RailSection = MistyPage;
 
 type Open = (tab: WorkspaceView) => void;
 
-export function surfaceDestination(target: ShellMode, id: string | null, personal: boolean) {
-  if (target === "terminal") return globalPagePath("terminal");
-  if (target === "humans") return !id || personal ? "/home/friends" : spaceChatPath(id);
+function spaceIdFromRoute(route: string): string | null {
+  const match = /^\/spaces\/([^/]+)(?:\/|$)/.exec(route.split(/[?#]/)[0] ?? "");
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]!);
+  } catch {
+    return null;
+  }
+}
+
+export function surfaceDestination(
+  target: ShellMode,
+  id: string | null,
+  chatsView: ChatsViewMode = "channels",
+) {
+  if (target === "humans") {
+    if (chatsView === "dms") return "/chats";
+    return id ? spaceChatPath(id) : "/chats";
+  }
   return globalPagePath("workbench");
 }
 
-// Keep each surface's pane alive. Never repurpose an editor, a draft or a terminal as a shortcut.
 export function revealDestination(route: string, onOpen: Open, matchSection = false) {
   const store = useWorkspaceStore.getState();
   if (store.side !== spaceWindow().key) return;
-  const request = workspaceSurfaceFromRoute(route);
-  if (!request) return;
-  const existing = allLayoutViews(store.layout)
-    .filter((v) => {
-      if (v.placeholder) return false;
-      if (v.route === route) return true;
-      const path = v.route.split(/[?#]/)[0];
-      return matchSection && (path === route || path.startsWith(route + "/"));
-    })
+  const page = pageOfRoute(route);
+  const inSection = (view: WorkspaceView) => {
+    if (view.placeholder || pageOfRoute(view.route) !== page) return false;
+    const path = view.route.split(/[?#]/)[0]!;
+    return (
+      view.route === route || (matchSection && (path === route || path.startsWith(route + "/")))
+    );
+  };
+  const open = allLayoutViews(store.layout)
+    .filter(inSection)
     .sort((a, b) => b.lastFocusedAt - a.lastFocusedAt)[0];
-  onOpen(existing ?? store.addSurface(request));
+  if (open) {
+    onOpen(open);
+    return;
+  }
+  // Return to where this part of the page was left, such as the last direct message.
+  const left = allLayoutPanes(store.layout)
+    .flatMap((pane) => pane.history?.entries ?? [])
+    .filter(inSection)
+    .at(-1);
+  const target = left?.route ?? route;
+  const request = workspaceSurfaceFromRoute(target);
+  if (request) onOpen(store.openSurface({ ...request, route: target }));
+}
+
+/** Goes back to a page as it was left, or opens its first view. */
+export function revealPage(route: string, onOpen: Open) {
+  const store = useWorkspaceStore.getState();
+  if (store.side !== spaceWindow().key) return;
+  const page = pageOfRoute(route);
+  const inRoom = (view: WorkspaceView) =>
+    page === "library" &&
+    /^\/spaces\/[^/]+\/(?:docs|slides|sheets|canvas|whiteboard)\//.test(
+      view.route.split(/[?#]/)[0] ?? "",
+    );
+  const open = allLayoutViews(store.layout)
+    .filter((view) => !view.placeholder && pageOfRoute(view.route) === page && !inRoom(view))
+    .sort((a, b) => b.lastFocusedAt - a.lastFocusedAt)[0];
+  if (open) onOpen(open);
+  else revealDestination(route, onOpen);
 }
 
 export function useShellNavigation(onOpen: Open) {
   const { account, profile, windowId } = useNavigationOwner();
   const space = useWindowSpace();
   const id = useSpaceWindowStore((s) => s.identity.spaceId);
-  const personal = !id || Boolean(space?.is_personal);
   const scope = globalScopeKey(account, profile, windowId);
   const currentScope = useRef<string | null>(scope);
-  const terminalHandoff = useMemo(() => createTerminalHandoff(scope), [scope]);
   useLayoutEffect(() => {
     currentScope.current = scope;
     return () => {
@@ -70,28 +120,44 @@ export function useShellNavigation(onOpen: Open) {
   }, [scope]);
 
   const route = useWorkspaceStore((s) => activeLayoutView(s.layout)?.route ?? "");
-  const conversations = useSpaceConversationList(personal ? "" : (id ?? "")).data;
-  const mode: ShellMode = dedicatedMode(route) ?? "workbench";
+  const pageContext = usePageSpaceContext();
+  const contextKey = account ? pageContextKey(account, profile, windowId) : "";
+  const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
+  const routeSpaceId = spaceIdFromRoute(route);
+  const convId = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "").get("conversation");
+  const conversations = useSpaceConversationList(routeSpaceId ?? id ?? "").data;
+  const isAgentConversation = Boolean(
+    convId && conversations?.some((c) => c.id === convId && c.kind === "agent"),
+  );
+  const mode: ShellMode = isAgentConversation ? "workbench" : (dedicatedMode(route) ?? "workbench");
+  const path = route.split(/[?#]/)[0] ?? "";
+  const section: RailSection = isAgentConversation ? "work" : pageOfRoute(route);
   const fallback = globalPagePath("workbench");
+
+  const lastSyncedRoute = useRef("");
+  useEffect(() => {
+    if (!contextKey || !route || route === lastSyncedRoute.current) return;
+    lastSyncedRoute.current = route;
+    if (section === "chats") {
+      if (path === "/chats" || path.startsWith("/chats/")) {
+        updatePageSpaceContext(contextKey, { chatsView: "dms" });
+      } else if (routeSpaceId) {
+        updatePageSpaceContext(contextKey, { chatsSpaceId: routeSpaceId, chatsView: "channels" });
+      }
+    } else if (section === "library" && routeSpaceId) {
+      updatePageSpaceContext(contextKey, { librarySpaceId: routeSpaceId });
+    }
+  }, [contextKey, path, route, routeSpaceId, section]);
 
   useEffect(() => {
     if (!account) return;
-    const path = route.split(/[?#]/)[0] ?? "";
-    const socialKey = socialSectionKey(account, profile, personal ? null : id);
-    if (
-      path === "/home/library" ||
-      /^\/spaces\/[^/]+\/(?:artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(path)
-    ) {
+    const socialKey = socialSectionKey(account, profile, routeSpaceId ?? id);
+    if (isLibraryRoute(route)) {
       lastSocialSection.set(socialKey, "library");
-    } else if (
-      path === "/home" ||
-      path === "/home/friends" ||
-      path.startsWith("/home/messages/") ||
-      /^\/spaces\/[^/]+\/(?:social|chat|voice)(?:\/|$)/.test(path)
-    ) {
+    } else if (mode === "humans") {
       lastSocialSection.set(socialKey, "chats");
     }
-  }, [account, profile, personal, id, route]);
+  }, [account, profile, id, mode, route, routeSpaceId]);
 
   const openSurface = useCallback(
     (next: ShellMode) => {
@@ -104,35 +170,45 @@ export function useShellNavigation(onOpen: Open) {
         (id && space?.id !== id)
       )
         return;
-      const active = activeLayoutView(state.layout);
-      const destination = surfaceDestination(next, id, personal);
-      if (next !== mode) {
-        terminalHandoff.switchMode(mode, next, () => {
-          const latest = useWorkspaceStore.getState();
-          return (
-            currentScope.current === scope &&
-            latest.side === identity.key &&
-            Boolean(active) &&
-            !dockLeaves(latest.layout.root).some((pane) => pane.activeViewId === active?.id)
-          );
-        });
-      }
-      const readable = (channel: string) =>
-        conversations?.some((c) => c.id === channel && c.readable !== false && !c.archived_at);
-      if (next === "humans" && id && !personal && useMistyPanelStore.getState().chatOpen) {
-        const channel = getPanelConversation(id);
-        useMistyPanelStore.getState().close();
-        revealDestination(
-          channel && readable(channel)
-            ? spaceChatPath(id, new URLSearchParams({ conversation: channel }))
-            : destination,
-          onOpen,
+      const chatSpace = pageContext.chatsSpaceId ?? defaultSpaceId;
+      const destination =
+        next === "humans"
+          ? surfaceDestination("humans", chatSpace, pageContext.chatsView)
+          : surfaceDestination(next, id);
+      if (next === "humans") {
+        const spaceHome = destination.split("/").slice(0, 3).join("/");
+        const chats = allLayoutViews(state.layout).some(
+          (view) =>
+            !view.placeholder &&
+            pageOfRoute(view.route) === "chats" &&
+            (view.route === spaceHome || view.route.startsWith(spaceHome + "/")),
         );
-        return;
-      }
-      revealDestination(destination, onOpen, next === "workbench");
+        if (chats) revealPage(destination, onOpen);
+        else revealDestination(destination, onOpen);
+      } else revealPage(destination, onOpen);
     },
-    [conversations, id, mode, onOpen, personal, scope, space, terminalHandoff],
+    [
+      defaultSpaceId,
+      id,
+      onOpen,
+      pageContext.chatsSpaceId,
+      pageContext.chatsView,
+      scope,
+      space,
+    ],
+  );
+
+  const setChatsView = useCallback(
+    (next: ChatsViewMode) => {
+      if (contextKey) updatePageSpaceContext(contextKey, { chatsView: next });
+      const chatSpace = pageContext.chatsSpaceId ?? defaultSpaceId;
+      revealDestination(
+        next === "dms" ? "/chats" : chatSpace ? spaceChatPath(chatSpace) : "/chats",
+        onOpen,
+        true,
+      );
+    },
+    [contextKey, defaultSpaceId, onOpen, pageContext.chatsSpaceId],
   );
 
   useShortcutHandler("app.previous_mode", () => {
@@ -148,12 +224,17 @@ export function useShellNavigation(onOpen: Open) {
     openSurface(mode === "humans" ? "workbench" : "humans");
   });
 
+  const chatsView: ChatsViewMode =
+    path === "/chats" || path.startsWith("/chats/") ? "dms" : pageContext.chatsView;
+
   return {
     mode,
+    section,
+    chatsView,
+    setChatsView,
+    pageContext,
     openSurface,
     fallback,
     scope,
-    terminalFocused: mode === "terminal",
-    terminalHandoff,
   };
 }

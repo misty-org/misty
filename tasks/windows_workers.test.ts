@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { workerBuild, windowsX64, windowsArm } from "./windows_workers.ts";
-import { cargoArgs, tuiCargoArgs } from "./agents_program.ts";
+import { cargoArgs } from "./agents_program.ts";
 import { windowsResources } from "./windows_conpty.ts";
 
 test("worker CRT flags stay scoped to Windows and keep caller flags", () => {
@@ -44,7 +44,7 @@ test("both Windows workers use an explicitly prepared xwin SDK and a matching Zi
     mkdirSync(dirname(join(sdk, leaf)), { recursive: true });
     writeFileSync(join(sdk, leaf), "fixture");
   }
-  for (const command of [cargoArgs, tuiCargoArgs]) {
+  for (const command of [cargoArgs]) {
     const { args, env: compiled } = workerBuild(
       windowsX64,
       command(windowsX64, true, true),
@@ -147,7 +147,7 @@ test(
 );
 
 test(
-  "a clean Windows dev build puts the TUI beside the host even before Tauri bundles",
+  "a clean Windows dev build puts the worker beside the app before Tauri bundles",
   { skip: process.platform === "win32" },
   async (t) => {
     const { execFileSync } = await import("node:child_process");
@@ -197,7 +197,7 @@ test(
       cwd: tmpdir(),
       env,
     });
-    for (const program of ["misty-agents", "misty-tui"]) {
+    for (const program of ["misty-agents"]) {
       const built = readFileSync(join(target, windowsX64, "release", program + ".exe"));
       assert.equal(built.subarray(70).toString(), program);
       assert.deepEqual(
@@ -205,9 +205,9 @@ test(
         readFileSync(join(target, "workers", program + "-" + windowsX64 + ".exe")),
       );
     }
-    writeFileSync(join(target, windowsX64, "debug", "misty-tui.exe"), "stale");
+    writeFileSync(join(target, windowsX64, "debug", "misty-agents.exe"), "stale");
     run();
-    for (const program of ["misty-agents", "misty-tui"]) {
+    for (const program of ["misty-agents"]) {
       const sibling = readFileSync(join(target, windowsX64, "debug", program + ".exe"));
       assert.equal(sibling.subarray(70).toString(), program);
       assert.deepEqual(

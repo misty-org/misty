@@ -88,6 +88,7 @@ pub fn close_browser_webview(
     if let Ok(label) = webview_label(&request.id) {
         crate::browser::pages::emulated_size::forget(&label);
     }
+    crate::browser::cef_bridge::close_tab(&app, request.id.clone());
     let Some(webview) = app.get_webview(&webview_label(&request.id)?) else {
         return Ok(());
     };
@@ -104,6 +105,26 @@ pub fn close_window_pages(app: &AppHandle, window: &str) {
         .into_values()
         .filter(|page| page.label() != window && page.window().label() == window)
         .collect();
+    let chromium: Vec<String> = app
+        .state::<BrowserSessionState>()
+        .sessions
+        .lock()
+        .map(|sessions| {
+            sessions
+                .iter()
+                .filter(|(_, session)| session.window == window)
+                .map(|(id, _)| id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    for id in chromium {
+        let _ = close_browser_webview(
+            app.clone(),
+            app.state::<BrowserSessionState>(),
+            BrowserWebviewIdRequest { id },
+        );
+    }
+    crate::browser::cef_bridge::close_window(app, window);
     for page in pages {
         if let Some(id) = page.label().strip_prefix("misty-browser-") {
             let _ = close_browser_webview(
@@ -123,8 +144,10 @@ pub(crate) fn forget_closed_pages(app: &AppHandle) {
     crate::apps::mcp::forget_closed(|label| app.get_webview(label).is_some());
     if let Some(state) = app.try_state::<BrowserSessionState>() {
         if let Ok(mut sessions) = state.sessions.lock() {
+            let chromium = misty_cef::CefBrowserManager::global();
             sessions.retain(|id, _| {
-                crate::browser::webview_label(id)
+                chromium.as_ref().is_some_and(|cef| cef.tabs.get(id).is_some())
+                    || crate::browser::webview_label(id)
                     .is_ok_and(|label| app.get_webview(&label).is_some())
             });
         }

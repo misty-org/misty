@@ -23,9 +23,3 @@ export function compareDirEntries(
   }
   return compareFileNames(a.name, b.name);
 }
-
-export function sortDirEntries<T extends { name: string; isDirectory: boolean }>(
-  entries: T[],
-): T[] {
-  return entries.sort(compareDirEntries);
-}

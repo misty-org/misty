@@ -9,15 +9,10 @@ export { repositoryConflictAPI } from "./context-panel/repository_conflicts";
 export {
   repositoryForgeAPI,
   type ForgeIssue,
-  type ForgeIssueComment,
-  type ForgePrCheck,
-  type ForgePrReviewComment,
   type ForgePullRequest,
   type GitCommitItem,
-  type GitDiffFile,
   type GitPatchDiff,
   type GitRepoStatus,
-  type GitStatusEntry,
   type ViewedPage,
   type WorkingDiffScope,
 } from "./context-panel/repository_forge_api";

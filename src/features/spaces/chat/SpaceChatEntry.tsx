@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FramedPage, ToolSuspense } from "@misty/ui";
+import { EmptyState, FramedPage, ToolSuspense } from "@misty/ui";
 import { agentChannelPagePort } from "@/features/spaces/overview/section_ports";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatBar } from "./components/ChatBarButtons";
@@ -112,16 +112,34 @@ function Conversation({
       (!agentChannel && openConversation.readable === false))
   )
     return <ConversationUnavailable onBack={backToChat} />;
+  const inWork = params.get("work") === "1" || params.has("thread");
   if (
     AgentChannelPage &&
     agentChannel?.readable &&
     (agentChannel.agent_id || agentChannel.agent_unavailable)
-  )
+  ) {
+    if (!inWork) {
+      const workParams = new URLSearchParams({ conversation: agentChannel.id, work: "1" });
+      if (threadId) workParams.set("thread", threadId);
+      return (
+        <FramedPage>
+          <EmptyState
+            title="Agent channels open in Work"
+            line="Chats is for conversations. Open this agent session in Work to run tools and view threads."
+            action={{
+              label: "Open in Work",
+              onClick: () => navigate(spaceChatPath(spaceId, workParams), { replace: true }),
+            }}
+          />
+        </FramedPage>
+      );
+    }
     return (
       <ToolSuspense label="Loading the agent channel" what="the agent channel">
         <AgentChannelPage spaceId={spaceId} channel={agentChannel} threadId={threadId} />
       </ToolSuspense>
     );
+  }
   if (agentChannel)
     return (
       <FramedPage>

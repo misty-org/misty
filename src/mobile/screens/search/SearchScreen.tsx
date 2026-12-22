@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { Bot, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
 import {
-  EmptyState,
+  CommandPalette,
+  CommandPaletteList,
   ErrorState,
-  IconButton,
-  Input,
-  LargeTitleHeader,
-  ListRow,
-  PaneLoading,
-  SectionHeading,
-  Separator,
   StackPage,
-  Text,
+  Button,
   spaceIcons,
   useStack,
-  type IconSource,
+  renderIcon,
+  appIcons,
 } from "@misty/ui";
+import { SearchControls } from "@/features/search/SearchControls";
+import { SearchGroups } from "@/features/search/SearchGroups";
+import { grouped, rankHits } from "@/features/search/search_groups";
+import type { SearchHit as Hit } from "@/features/search/search_types";
+import { icon, spaceGroups, spaceIcons as resultIcons } from "@/features/search/SearchIcons";
 import { useAuth } from "@/features/account";
 import { AgentAvatar } from "@/features/agents";
+import { useBotsStore } from "@/features/sessions/bots_store";
 import {
   SpaceAvatar,
   conversationName,
@@ -31,30 +32,19 @@ import {
 import { excerpt, fieldScore, matchScore } from "@/features/search";
 import { openMobilePlace, useMobileNavigation } from "@/mobile/shell/mobile_navigation";
 import { useMobileSpaceAgents } from "@/mobile/shell/space_agents";
-import { parseMobileSearch, type MobileSearchScope } from "./mobile_search_query";
+import { mobileFilters, parseMobileSearch, type MobileSearchScope } from "./mobile_search_query";
 import { mobileSettingEntries, openMobileSettingTarget } from "./SearchSettings";
 
-type HitGroup = "Spaces" | "Agents" | "Channels" | "Settings" | "Tasks" | "Messages";
-
-type Hit = {
-  id: string;
-  group: HitGroup;
-  title: string;
-  description?: string;
-  detail?: string;
-  leading: IconSource;
-  match: number;
-  at?: string;
-  onOpen: () => void;
-};
-
-const groups: HitGroup[] = ["Spaces", "Agents", "Channels", "Settings", "Tasks", "Messages"];
-
-function snippetText(text: string, query: string): string {
-  return excerpt(text, query)
-    .map((part) => part.text)
-    .join("");
-}
+const destinations = [
+  { id: "work", label: "Work", icon: PanelsTopLeft },
+  { id: "tasks", label: "Tasks", icon: List },
+  { id: "spaces", label: "Chats", icon: MessagesSquare },
+  { id: "you", label: "You", icon: appIcons.you },
+] as const;
+const places = destinations.map((place) => ({
+  ...place,
+  open: () => useMobileNavigation.getState().setTab(place.id),
+}));
 
 function useChannels(spaces: Space[], wanted: boolean) {
   const [bySpace, setBySpace] = useState<Record<string, SpaceConversation[]>>({});
@@ -129,20 +119,27 @@ function useRemoteHits(spaces: Space[], words: string, scope: MobileSearchScope)
                 const conversationId =
                   new URL(hit.href, "https://misty.invalid").searchParams.get("conversation") ?? "";
                 const spaceName = spaceNavigationName(space);
-                const snippet = hit.text ? snippetText(hit.text, words) : undefined;
+                const snippet = hit.text ? excerpt(hit.text, words) : undefined;
                 return {
                   id: `${hit.kind}:${space.id}:${hit.id}`,
-                  group: isTask ? "Tasks" : "Messages",
+                  kind: isTask ? "space" : "messages",
+                  also: ["space"],
+                  group: spaceGroups[hit.kind],
                   title: hit.title,
-                  description: snippet || spaceName,
-                  detail: snippet ? spaceName : undefined,
-                  leading: isTask ? spaceIcons.projects : spaceIcons.chat,
+                  excerpt: snippet,
+                  detail: spaceName,
+                  icon: icon(resultIcons[hit.kind]),
                   match: Math.max(fieldScore(words, hit.title, hit.text), 5 - index * 0.2),
-                  at: hit.updatedAt,
-                  onOpen: () =>
+                  updatedAt: hit.updatedAt,
+                  open: () =>
                     openMobilePlace(
                       isTask
-                        ? { kind: "section", spaceId: space.id, section: "tasks" }
+                        ? {
+                            kind: "section",
+                            spaceId: space.id,
+                            section: "tasks",
+                            taskSearch: "?" + new URLSearchParams({ task: hit.id }),
+                          }
                         : {
                             kind: "channel",
                             spaceId: space.id,
@@ -190,7 +187,11 @@ export function SearchScreen() {
   const stack = useStack();
   const { user } = useAuth();
   const spaces = useSpacesStore((state) => state.spaces);
+  const botsById = useBotsStore((state) => state.botsById);
+  const botsHydrated = useBotsStore((state) => state.hydrated);
+  const botAccount = useBotsStore((state) => state.account);
   const activeSpaceId = useMobileNavigation((state) => state.activeSpaceId);
+  const active = useMobileNavigation((state) => state.searchOpen) && !stack?.canGoBack;
   const [raw, setRaw] = useState("");
   const parsed = useMemo(() => parseMobileSearch(raw), [raw]);
   const currentSpace = useMemo(
@@ -203,11 +204,21 @@ export function SearchScreen() {
   );
 
   const needsSpaceData =
+    active &&
     parsed.typed &&
     (parsed.scope === "all" || parsed.scope === "agents" || parsed.scope === "space");
   const channels = useChannels(targetSpaces, needsSpaceData);
   const agentsBySpace = useSpaceAgentsForSearch(targetSpaces, needsSpaceData);
-  const remote = useRemoteHits(targetSpaces, parsed.text, parsed.scope);
+  const remote = useRemoteHits(targetSpaces, active ? parsed.text : "", parsed.scope);
+
+  useEffect(() => {
+    const accountId = user?.id ?? "";
+    if (!active || !parsed.typed || !accountId) return;
+    if (parsed.scope !== "all" && parsed.scope !== "agents") return;
+    if (!botsHydrated || botAccount !== accountId) {
+      void useBotsStore.getState().hydrate(accountId).catch(() => undefined);
+    }
+  }, [active, parsed.typed, parsed.scope, user?.id, botsHydrated, botAccount]);
 
   const local = useMemo<Hit[]>(() => {
     if (!parsed.typed) return [];
@@ -221,9 +232,10 @@ export function SearchScreen() {
         if (!match) continue;
         hits.push({
           id: `space:${space.id}`,
+          kind: "space",
           group: "Spaces",
           title: name,
-          leading: (
+          icon: (
             <SpaceAvatar
               space={space}
               className="size-4 rounded-sm"
@@ -231,7 +243,29 @@ export function SearchScreen() {
             />
           ),
           match,
-          onOpen: () => openMobilePlace({ kind: "space", spaceId: space.id }),
+          open: () => openMobilePlace({ kind: "space", spaceId: space.id }),
+        });
+      }
+    }
+
+    if (scope === "all" || scope === "agents") {
+      const accountId = user?.id ?? "";
+      for (const bot of Object.values(botsById)) {
+        if (bot.archived) continue;
+        if (accountId && bot.account && bot.account !== "local" && bot.account !== accountId) {
+          continue;
+        }
+        const match = text ? fieldScore(text, bot.name, bot.deviceName, bot.provider) : 1;
+        if (!match) continue;
+        hits.push({
+          id: `bot:${bot.botId}`,
+          kind: "chats",
+          group: "Bots",
+          title: bot.name,
+          detail: bot.deviceName || bot.deviceId,
+          icon: <Bot className="size-4 text-cream-muted" aria-hidden />,
+          match,
+          open: () => openMobilePlace({ kind: "bot", botId: bot.botId }),
         });
       }
     }
@@ -249,6 +283,7 @@ export function SearchScreen() {
           if (!match) continue;
           const channel = spaceConversations.find(
             (conversation) =>
+              conversation.readable !== false &&
               !conversation.archived_at &&
               conversation.kind === "agent" &&
               conversation.agent_id === agent.id,
@@ -256,12 +291,14 @@ export function SearchScreen() {
           if (channel) representedChannels.add(channel.id);
           hits.push({
             id: `agent:${space.id}:${agent.id}`,
+            kind: "chats",
+            also: ["space"],
             group: "Agents",
             title: agent.name,
-            description: spaceName,
-            leading: <AgentAvatar agent={agent} face />,
+            detail: spaceName,
+            icon: <AgentAvatar agent={agent} face />,
             match,
-            onOpen: () =>
+            open: () =>
               openMobilePlace(
                 channel
                   ? { kind: "channel", spaceId: space.id, conversationId: channel.id }
@@ -271,7 +308,7 @@ export function SearchScreen() {
         }
 
         for (const conversation of spaceConversations) {
-          if (conversation.archived_at) continue;
+          if (conversation.archived_at || conversation.readable === false) continue;
           const title = conversationName(conversation, user?.id);
           if (conversation.kind === "agent") {
             if (representedChannels.has(conversation.id)) continue;
@@ -279,12 +316,14 @@ export function SearchScreen() {
             if (!match) continue;
             hits.push({
               id: `agent-channel:${conversation.id}`,
+              kind: "chats",
+              also: ["space"],
               group: "Agents",
               title,
-              description: spaceName,
-              leading: <AgentAvatar agent={undefined} face />,
+              detail: spaceName,
+              icon: <AgentAvatar agent={undefined} face />,
               match,
-              onOpen: () =>
+              open: () =>
                 openMobilePlace({
                   kind: "channel",
                   spaceId: space.id,
@@ -298,15 +337,21 @@ export function SearchScreen() {
           if (!match) continue;
           hits.push({
             id: `channel:${conversation.id}`,
+            kind: "space",
             group: "Channels",
             title,
-            description: spaceName,
-            leading: conversation.kind === "voice" ? spaceIcons.voice : spaceIcons.channel,
+            detail: spaceName,
+            icon: renderIcon(conversation.kind === "voice" ? spaceIcons.voice : spaceIcons.channel),
             match,
-            onOpen: () =>
+            open: () =>
               openMobilePlace(
                 conversation.kind === "voice"
-                  ? { kind: "space", spaceId: space.id }
+                  ? {
+                      kind: "section",
+                      section: "voice",
+                      itemId: conversation.id,
+                      spaceId: space.id,
+                    }
                   : { kind: "channel", spaceId: space.id, conversationId: conversation.id },
               ),
           });
@@ -320,91 +365,66 @@ export function SearchScreen() {
         if (!match) continue;
         hits.push({
           id: `setting:${setting.id}`,
+          kind: "settings",
           group: "Settings",
           title: setting.label,
-          leading: setting.leading,
+          icon: renderIcon(setting.leading),
           match,
-          onOpen: () => openMobileSettingTarget(setting.target, stack),
+          open: () => openMobileSettingTarget(setting.target, stack),
         });
       }
     }
 
     return hits;
-  }, [parsed, spaces, targetSpaces, channels, agentsBySpace, user?.id, stack]);
+  }, [parsed, spaces, targetSpaces, channels, agentsBySpace, botsById, user?.id, stack]);
 
+  const kind = parsed.scope === "agents" ? "chats" : parsed.scope;
   const shown = useMemo(() => {
-    const all = [...local, ...remote.hits];
-    return groups
-      .map((group) => ({
-        group,
-        hits: all
-          .filter((hit) => hit.group === group)
-          .sort((a, b) => b.match - a.match)
-          .slice(0, group === "Messages" ? 20 : 8),
-      }))
-      .filter((entry) => entry.hits.length > 0);
-  }, [local, remote.hits]);
-
+    const { ranked } = rankHits([...local, ...remote.hits], kind, parsed.text);
+    return grouped(ranked, kind, parsed.typed);
+  }, [local, remote.hits, kind, parsed.text, parsed.typed]);
   const awaitingMessageChars = parsed.scope === "messages" && parsed.text.length < 2;
   const showNoResults =
     parsed.typed && !awaitingMessageChars && !shown.length && !remote.waiting && !remote.error;
 
   return (
-    <StackPage>
-      <LargeTitleHeader title="Search" />
-      <div className="px-4 pt-1 pb-3">
-        <div className="flex items-center gap-2">
-          <Input
-            type="search"
-            aria-label="Search"
-            placeholder="Search Spaces, channels, agents and messages"
-            value={raw}
-            onChange={(event) => setRaw(event.target.value)}
+    <StackPage className="flex min-h-0 flex-col overflow-hidden pb-0">
+      <CommandPalette label="Search" shouldFilter={false} loop className="flex-1">
+        <SearchControls
+          kind={kind}
+          raw={raw}
+          filters={mobileFilters}
+          trailing={
+            <Button
+              variant="quiet"
+              className="min-h-10 px-1 text-cream"
+              onClick={() => useMobileNavigation.getState().dismissSearch()}
+            >
+              Cancel
+            </Button>
+          }
+          onChange={setRaw}
+        />
+        <CommandPaletteList className="min-h-0 flex-1 px-2 pt-2 pb-2">
+          <SearchGroups
+            text={parsed.text}
+            typed={parsed.typed}
+            empty={showNoResults}
+            groups={shown}
+            waiting={remote.waiting > 0}
+            places={parsed.typed ? undefined : places}
+            run={(hit) => hit.open()}
           />
-          {raw ? (
-            <IconButton label="Clear search" variant="quiet" size="sm" onClick={() => setRaw("")}>
-              <X aria-hidden="true" />
-            </IconButton>
+          {parsed.typed && !remote.waiting && remote.error ? (
+            <ErrorState
+              inline
+              title="Search couldn’t finish"
+              line={remote.error}
+              action={{ label: "Try again", variant: "secondary", onClick: remote.retry }}
+            />
           ) : null}
-        </div>
-      </div>
-      <Separator />
-      <div className="flex flex-col gap-3 px-2 pt-2 pb-8">
-        {showNoResults ? (
-          <EmptyState inline title={`Nothing matches “${parsed.text || raw.trim()}”`} />
-        ) : null}
-        {shown.map(({ group, hits }) => (
-          <section key={group} aria-label={group} className="flex flex-col">
-            <SectionHeading title={group} />
-            {hits.map((hit) => (
-              <ListRow
-                key={hit.id}
-                label={hit.title}
-                leading={hit.leading}
-                description={hit.description}
-                trailing={
-                  hit.detail ? (
-                    <Text size="caption" tone="muted">
-                      {hit.detail}
-                    </Text>
-                  ) : undefined
-                }
-                state={hit.at ? { kind: "time", at: hit.at } : undefined}
-                onOpen={hit.onOpen}
-              />
-            ))}
-          </section>
-        ))}
-        {parsed.typed && remote.waiting > 0 ? <PaneLoading label="Searching" inline /> : null}
-        {parsed.typed && !remote.waiting && remote.error ? (
-          <ErrorState
-            inline
-            title="Search couldn’t finish"
-            line={remote.error}
-            action={{ label: "Try again", variant: "secondary", onClick: remote.retry }}
-          />
-        ) : null}
-      </div>
+        </CommandPaletteList>
+      </CommandPalette>
     </StackPage>
   );
 }

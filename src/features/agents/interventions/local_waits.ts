@@ -47,13 +47,6 @@ export function listenForLocalWaits() {
 
 export const localWaits = () => [...known.values()];
 
-export function onLocalWaitsChanged(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
 export function decideLocalWait(id: string, ready: boolean) {
   const holder = held.get(id);
   if (holder) holder(ready ? "ready" : "declined");

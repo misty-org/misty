@@ -121,7 +121,7 @@ export function syncThreadById(threadId: string): Promise<void> | null {
   return syncThreadFolder(place);
 }
 
-export function isMultiplayerThread(threadId: string): boolean {
+export function hasThreadFolderSync(threadId: string): boolean {
   return Boolean(places.get(threadId) ?? findThreadPlace(threadId));
 }
 

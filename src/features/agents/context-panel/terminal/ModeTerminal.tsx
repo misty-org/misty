@@ -1,4 +1,4 @@
-import { EmptyState, TerminalWorkspaceBar } from "@misty/ui";
+import { EmptyState, TerminalWorkspaceBar, type TerminalWorkspace } from "@misty/ui";
 import { Terminal } from "lucide-react";
 import { lazy, Suspense, type ReactNode } from "react";
 import { usePairedSelection } from "./paired_selection";
@@ -11,7 +11,6 @@ import {
   openTerminalFolder,
 } from "./mode_launch";
 import { HerdrLaunchFrame } from "./HerdrLaunchFrame";
-import { HerdrTerminal } from "./HerdrTerminal";
 import { selectTerminalSurface, useTerminalSurface } from "./terminal_surface";
 import { QuickCommandsButton, ShellQuickCommands } from "./ShellQuickCommands";
 import { modeTerminalKey, useTerminalStore } from "./terminal_store";
@@ -23,38 +22,50 @@ interface ModeTerminalProps {
   scope: string;
   floating?: boolean;
   tuiOnly?: boolean;
+  defaultView?: TerminalWorkspace;
+  active?: boolean;
   titleSlot?: HTMLElement | null;
   workbenchAction?: ReactNode;
+  workspaceTools?: ReactNode;
+  workspaceHeader?: ReactNode;
 }
 export function ModeTerminal({
   scope,
   floating = false,
   tuiOnly = false,
+  defaultView,
+  active = true,
   workbenchAction,
   titleSlot,
+  workspaceTools,
+  workspaceHeader,
 }: ModeTerminalProps) {
   if (!hasTauriInternals())
     return <EmptyState icon={Terminal} title="Open Misty on desktop to use a local terminal" />;
   return (
-    <TerminalWorkspace
+    <TerminalWorkspaceView
       key={scope}
       scope={scope}
       titleSlot={floating ? undefined : titleSlot}
       floating={floating}
       tuiOnly={tuiOnly}
+      defaultView={defaultView}
+      active={active}
       workbenchAction={floating ? undefined : workbenchAction}
+      workspaceTools={floating ? undefined : workspaceTools}
+      workspaceHeader={floating ? undefined : workspaceHeader}
     />
   );
 }
-function TerminalWorkspace({
+function TerminalWorkspaceView({
   scope,
   floating,
-  tuiOnly,
+  active,
   workbenchAction,
   titleSlot,
+  workspaceTools,
+  workspaceHeader,
 }: ModeTerminalProps) {
-  const storedView = useTerminalSurface((s) => s[scope]?.view ?? (floating ? "shells" : "herdr"));
-  const view = tuiOnly ? "herdr" : storedView;
   const { picking, setPicking, shell, setShell } = usePairedSelection(scope);
   const shells = useTerminalStore((state) =>
     Boolean(state.tabsByChat[modeTerminalKey(scope)]?.length),
@@ -63,31 +74,24 @@ function TerminalWorkspace({
   const personal = !floating && canChooseComputer(scope);
   const choose = personal ? () => setPicking(true) : undefined;
   return (
-    <HerdrLaunchFrame picking={picking} shells={view === "shells" && !shell} portaled={!!titleSlot}>
-      {(!shell || !personal) &&
-        (view === "herdr" ? (
-          <HerdrTerminal
-            scope={scope}
-            titleSlot={titleSlot}
+    <HerdrLaunchFrame picking={picking} shells={!shell} portaled={!!titleSlot}>
+      {(!shell || !personal) && (
+        <ShellQuickCommands scope={scope} blocked={picking || !!detached}>
+          <TerminalWorkspaceBar
+            value="shells"
+            hideViewSwitch
+            choiceInTitle={floating}
+            onChange={(next) => selectTerminalSurface(scope, next)}
             onChooseComputer={choose}
-            floating={floating}
-            tuiOnly={tuiOnly}
-            workbenchAction={workbenchAction}
-          />
-        ) : (
-          <ShellQuickCommands scope={scope} blocked={picking || !!detached}>
-            <TerminalWorkspaceBar
-              value={view}
-              choiceInTitle={floating}
-              onChange={(next) => selectTerminalSurface(scope, next)}
-              onChooseComputer={choose}
-              workbenchAction={shells && !detached ? workbenchAction : undefined}
-            >
-              <QuickCommandsButton />
-            </TerminalWorkspaceBar>
-            <LocalTerminals scope={scope} />
-          </ShellQuickCommands>
-        ))}
+            workbenchAction={shells && !detached ? workbenchAction : undefined}
+          >
+            {workspaceHeader}
+            {workspaceTools}
+            <QuickCommandsButton />
+          </TerminalWorkspaceBar>
+          <LocalTerminals scope={scope} active={active} />
+        </ShellQuickCommands>
+      )}
       {personal && (picking || shell) ? (
         <Suspense fallback={null}>
           <PairedTerminal

@@ -29,8 +29,7 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     setAnchor,
     setFetched,
     setMakingProject,
-    location,
-    navigate,
+    consumeDestination,
     linkedTask,
     linkedPage,
     project,
@@ -145,7 +144,7 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     if (!linkedTask || !data.tasksReady) return;
     if (linkedPage) setPageId(linkedTask);
     openLinkedRef.current(linkedTask);
-    navigate(location.pathname, { replace: true });
+    consumeDestination();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedTask, linkedPage, data.tasksReady]);
   const createSubtask = (parent: SpaceTask, title: string) =>

@@ -17,6 +17,8 @@ import {
   fitTerminalGrid,
   herdrInput,
   herdrGridOptions,
+  shellWindowOptions,
+  inlineImageOptions,
   loadTerminalRenderer,
   observeTerminalSize,
   terminalFontMetrics,
@@ -207,7 +209,7 @@ export const TerminalView = memo(function TerminalView({
         cursorBlink: true,
         cursorStyle: "bar",
         cursorWidth: 1,
-        ...(herdr ? herdrGridOptions() : { scrollback: 5000 }),
+        ...(herdr ? herdrGridOptions() : { scrollback: 5000, windowOptions: shellWindowOptions }),
         // Herdr images require an alpha-capable glyph atlas before open.
         allowTransparency: herdr && !connectPeer,
         // xterm's Unicode width provider and search decorations use its proposed API.
@@ -239,7 +241,7 @@ export const TerminalView = memo(function TerminalView({
           if (!controls || disposed || !validGrid || (herdr && host.closest(hiddenPanel))) return;
           if (attachOnly && (!attached || !host.getClientRects().length)) return;
           if (!peer && (connectPeer || !hasTerminalSession(id))) return;
-          return terminalGrid(term, herdr && !connectPeer);
+          return terminalGrid(term, !connectPeer);
         },
         (grid) =>
           peer
@@ -267,8 +269,27 @@ export const TerminalView = memo(function TerminalView({
       disposables.push(metrics);
       loadTerminalRenderer(term, WebglAddon);
       try {
-        if (ImageAddon) term.loadAddon(new ImageAddon());
-      } catch {}
+        if (ImageAddon) {
+          const images = new ImageAddon(inlineImageOptions);
+          term.loadAddon(images);
+          if (typeof images.onImageAdded === "function") {
+            let queued = false;
+            disposables.push(
+              images.onImageAdded(() => {
+                if (queued) return;
+                queued = true;
+                queueMicrotask(() => {
+                  queued = false;
+                  if (!disposed) term.refresh(0, term.rows - 1);
+                });
+              }),
+            );
+          }
+        }
+        else console.warn("[terminal] inline-image addon unavailable");
+      } catch (error) {
+        console.warn("[terminal] inline-image addon failed to attach", error);
+      }
       // A fresh native replay follows the ownership check on an attach-only open.
       const backlog = attachOnly || connectPeer ? "" : terminalBacklog(id);
       if (backlog) term.write(backlog);

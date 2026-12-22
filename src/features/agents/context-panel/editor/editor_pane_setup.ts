@@ -4,8 +4,7 @@ import { EditorView, lineNumbers } from "@codemirror/view";
 export const editorFrameClass = [
   "context-editor relative flex min-h-0 min-w-0 flex-1 overflow-clip",
   "[&_.cm-editor]:h-full [&_.cm-theme-dark]:h-full [&_.cm-theme-light]:h-full",
-  "in-[.agent-studio-context]:[&_.cm-editor]:bg-transparent!",
-  "in-[.agent-studio-context]:[&_.cm-gutters]:bg-transparent!",
+  "[&_.cm-editor]:bg-transparent! [&_.cm-gutters]:bg-transparent!",
 ].join(" ");
 
 export const IS_MAC = typeof navigator !== "undefined" && navigator.platform.includes("Mac");
@@ -24,7 +23,49 @@ export const LINE_SELECTION = lineNumbers({
 });
 export const PANEL_THEME = Prec.highest(
   EditorView.theme({
-    "&": { fontSize: "var(--text-caption)" },
-    ".cm-gutters": { borderRight: "1px solid var(--color-charcoal-border)" },
+    "&": {
+      fontSize: "var(--text-caption)",
+      backgroundColor: "transparent",
+      color: "var(--misty-theme-text)",
+    },
+    "&.cm-focused": {
+      outline: "none",
+    },
+    ".cm-content": {
+      caretColor: "var(--misty-theme-text-bright)",
+      fontFamily: "var(--font-mono)",
+    },
+    ".cm-cursor, .cm-dropCursor": {
+      borderLeftColor: "var(--misty-theme-text-bright)",
+    },
+    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
+      {
+        backgroundColor: "var(--color-control-active)",
+      },
+    ".cm-activeLine": {
+      backgroundColor: "var(--color-row-hover)",
+    },
+    ".cm-gutters": {
+      backgroundColor: "transparent",
+      color: "var(--misty-theme-text-muted)",
+      borderRight: "var(--hairline, 1px) solid var(--color-charcoal-border)",
+    },
+    ".cm-activeLineGutter": {
+      backgroundColor: "var(--color-row-hover)",
+      color: "var(--misty-theme-text)",
+    },
+    ".cm-tooltip": {
+      backgroundColor: "var(--misty-theme-card)",
+      color: "var(--misty-theme-text)",
+      border: "var(--hairline, 1px) solid var(--color-charcoal-border)",
+    },
+    ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+      backgroundColor: "var(--color-row-active)",
+      color: "var(--misty-theme-text-bright)",
+    },
+    ".cm-panels": {
+      backgroundColor: "var(--misty-theme-sidebar)",
+      color: "var(--misty-theme-text)",
+    },
   }),
 );

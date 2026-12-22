@@ -50,7 +50,7 @@ interface Processor {
   name: string;
   processedTrack?: unknown;
   init(options: { track: unknown; audioContext: FakeContext }): Promise<void>;
-  restart(options: { track: unknown; audioContext: FakeContext }): Promise<void>;
+  restart(options: { track: unknown; audioContext?: FakeContext }): Promise<void>;
   destroy(): Promise<void>;
 }
 
@@ -136,7 +136,7 @@ it("runs the microphone through the noise suppressor on one shared 48 kHz contex
   expect(context.resume).toHaveBeenCalled();
   expect(processor.processedTrack).toBe(context.outputs[0]);
 
-  await processor.restart({ track: mic, audioContext: context });
+  await processor.restart({ track: mic });
   expect(context.sources[0].disconnect).toHaveBeenCalled();
   expect(suppressor.nodes[0].destroy).toHaveBeenCalled();
   expect(context.outputs[0].stop).toHaveBeenCalled();

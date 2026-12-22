@@ -34,7 +34,7 @@ it("starts a DM or group only once and opens its encoded route after refreshing"
   });
   expect(env.create).toHaveBeenCalledExactlyOnceWith(["a", "b"], "Project", true);
   expect(env.refresh).toHaveBeenCalledOnce();
-  expect(env.open).toHaveBeenCalledExactlyOnceWith("/home/messages/group%2Fone");
+  expect(env.open).toHaveBeenCalledExactlyOnceWith("/chats/group%2Fone");
   expect(result.current.busy).toBe(false);
 });
 

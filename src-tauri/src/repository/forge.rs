@@ -160,9 +160,31 @@ pub struct ForgeIssue {
 }
 
 pub(crate) fn validate_folder(folder: &str) -> Result<&Path, String> {
-    let path = Path::new(folder);
-    if folder.is_empty() || !path.is_dir() {
+    let trimmed = folder.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
         return Err("That folder does not exist.".into());
+    }
+    if trimmed.starts_with('-') {
+        return Err("Folder path must not start with '-'.".into());
+    }
+    let path = Path::new(trimmed);
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+    {
+        return Err("Folder path must be an absolute path without '..'.".into());
+    }
+    if !path.is_dir() {
+        return Err("That folder does not exist.".into());
+    }
+    let canonical = std::fs::canonicalize(path)
+        .map_err(|_| "That folder cannot be resolved.".to_owned())?;
+    if let Some(misty_home) = ::files::paths::misty_home_dir() {
+        let protected = std::fs::canonicalize(&misty_home).unwrap_or(misty_home);
+        if canonical == protected || canonical.starts_with(&protected) {
+            return Err("Misty's internal directory cannot be used as a repository folder.".into());
+        }
     }
     Ok(path)
 }

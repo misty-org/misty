@@ -37,23 +37,11 @@ describe("the bottom bar's layout", () => {
 
   it("starts with the default items", () => {
     expect(useBottomBar.getState().start).toEqual(["usage", "server"]);
-    expect(useBottomBar.getState().end).toEqual([
-      "zoom",
-      "awake",
-      "blame",
-      "resources",
-      "ports",
-      "machines",
-      "floating",
-      "shortcuts",
-      "terminal",
-      "activity",
-      "attention",
-    ]);
+    expect(useBottomBar.getState().end).toEqual(["zoom", "attention"]);
   });
 
   it("preserves custom actions mixed in with host indicators", async () => {
-    const end = ["resources", "shortcuts", "terminal", "ports", "machines"];
+    const end = ["resources", "shortcuts", "machines"];
     device.read.mockResolvedValue({ start: ["usage"], end, known: [...bottomBarItemIds] });
     await useBottomBar.getState().load();
     expect(useBottomBar.getState().end).toEqual(end);
@@ -80,45 +68,35 @@ describe("the bottom bar's layout", () => {
   it("places a default item the person has never seen where it belongs", async () => {
     device.read.mockResolvedValue({
       start: [],
-      end: ["shortcuts"],
+      end: ["attention"],
       known: bottomBarItemIds.filter((id) => id !== "server" && id !== "zoom"),
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
     expect(start).toEqual(["server"]);
-    expect(end).toEqual(["zoom", "shortcuts"]);
+    expect(end).toEqual(["zoom", "attention"]);
   });
 
-  it("adds the new status controls without restoring previously hidden items", async () => {
+  it("adds newly introduced default controls without restoring previously hidden items", async () => {
     device.read.mockResolvedValue({
       start: ["theme"],
-      end: ["shortcuts"],
-      known: bottomBarItemIds.filter((id) => id !== "terminal" && id !== "activity"),
+      end: ["zoom"],
+      known: bottomBarItemIds.filter((id) => id !== "attention"),
     });
     await useBottomBar.getState().load();
     expect(useBottomBar.getState().start).toEqual(["theme"]);
-    expect(useBottomBar.getState().end).toEqual(["shortcuts", "terminal", "activity"]);
+    expect(useBottomBar.getState().end).toEqual(["zoom", "attention"]);
   });
 
   it("upgrades the old shell without restoring hidden server and zoom controls", async () => {
     device.read.mockResolvedValue({
       start: [],
       end: ["shortcuts", "activity"],
-      known: ["server", "shortcuts", "activity", "zoom", "terminal"],
+      known: ["server", "shortcuts", "activity", "zoom", "floating", "terminal"],
     });
     await useBottomBar.getState().load();
     expect(useBottomBar.getState().start).toEqual(["usage"]);
-    expect(useBottomBar.getState().end).toEqual([
-      "awake",
-      "blame",
-      "resources",
-      "ports",
-      "machines",
-      "floating",
-      "shortcuts",
-      "activity",
-      "attention",
-    ]);
+    expect(useBottomBar.getState().end).toEqual(["shortcuts", "attention"]);
   });
 
   it("keeps the bar it has when reading fails", async () => {

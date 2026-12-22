@@ -26,17 +26,10 @@ The export includes both Cargo lockfiles, local dependencies, the build tasks, t
 
 Use Node with native TypeScript support, the Rust toolchain in `rust-toolchain.toml`, Zig 0.16 and the target SDK. With `--offline`, the Cargo registry, Git dependencies and matching Rust target must already be cached. No npm install, Tauri frontend, app launch, signing or desktop installer is involved. Use `build` for optimized workers or `dev` for debug workers. Add `--target TRIPLE` for the corresponding CPU or `--target universal-apple-darwin` for both Mac slices.
 
-The task stages both target-suffixed binaries under `src-tauri/target/workers` for Tauri and keeps the plain executable names together under `src-tauri/target/[TRIPLE/]debug` or `release`. The installed host resolves only its adjacent TUI. Move the two files together. A Windows login host that cannot replace a stale TUI suppresses that capability until the next successful copy.
-
-The following tests use disposable homes and require a Mac with PTY and loopback access. If the build used an explicit target, pass the same `--target TRIPLE` to Cargo before the test separator.
-
-```sh
-cargo test --offline --locked --manifest-path src-tauri/Cargo.toml -p agents --test terminal_recovery -- --ignored
-cargo test --offline --locked --manifest-path src-tauri/Cargo.toml -p host --lib -- --ignored --nocapture --exact remote_control::tests::loopback::paired_herdr_reconnects_over_websockets_and_refuses_a_revoked_device_key
-```
+The task stages the target-suffixed binary under `src-tauri/target/workers` for Tauri and keeps the plain executable under `src-tauri/target/[TRIPLE/]debug` or `release`.
 
 ## Linux packaging fixtures
 
-The worker task understands x86_64 and aarch64 Linux GNU and MUSL targets. It checks executable permissions, ELF class and byte order, architecture, image type and entry point for both files before replacing either. A development build also puts `misty-tui` beside its matching `misty-agents`. Desktop bundles inherit the two `externalBin` entries from the common Tauri configuration.
+The worker task understands x86_64 and aarch64 Linux GNU and MUSL targets. It checks executable permissions, ELF class and byte order, architecture, image type and entry point before replacing the staged worker. Desktop bundles inherit the `externalBin` entry from the common Tauri configuration.
 
-Linux packaging is experimental and requires explicit bundle selection. The desktop host launcher and the confined document worker currently decline Linux startup. The macOS and Windows shell sandboxes have no Linux equivalent in this checkout. A linked Linux TUI or successful staging check alone does not indicate a usable Linux desktop.
+Linux packaging is experimental and requires explicit bundle selection. The desktop host launcher and the confined document worker currently decline Linux startup. The macOS and Windows shell sandboxes have no Linux equivalent in this checkout. A successful staging check alone does not indicate a usable Linux desktop.

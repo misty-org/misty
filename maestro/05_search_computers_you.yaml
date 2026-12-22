@@ -10,8 +10,7 @@ name: "05 Search, Computers & You"
     visible: "Search"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn:
-    point: "39%,93%"
+- tapOn: "Search"
 - extendedWaitUntil:
     visible: "Search Spaces, channels, agents and messages"
     timeout: 10000
@@ -47,23 +46,25 @@ name: "05 Search, Computers & You"
 - inputText: "!Hello"
 - tapOn: "Clear search"
 
-# --- Computers tab ---
-- tapOn:
-    point: "60%,93%"
+# Devices is pushed from You.
+- tapOn: "You"
+- scrollUntilVisible:
+    element: "Devices( View)?"
+    direction: DOWN
+- tapOn: "Devices( View)?"
 - extendedWaitUntil:
-    visible: "Refresh computers"
+    visible: "Refresh devices"
     timeout: 10000
-- tapOn: "Refresh computers"
+- tapOn: "Refresh devices"
 - extendedWaitUntil:
-    visible: "(Your computers|No computers signed in)"
+    visible: "(Your devices|No devices signed in)"
     timeout: 10000
+- tapOn: "Back"
 
 # --- You tab ---
-- tapOn:
-    point: "81%,93%"
-- extendedWaitUntil:
-    visible: "Preferences"
-    timeout: 10000
+- scrollUntilVisible:
+    element: "Preferences"
+    direction: UP
 
 # Notifications & push (full-row tap — DEF-015)
 - scrollUntilVisible:

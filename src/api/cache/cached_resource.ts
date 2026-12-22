@@ -259,66 +259,6 @@ export function useCachedResource<T>(
   };
 }
 
-export interface CachedResourceRead<T> {
-  data: T | undefined;
-  error: unknown;
-}
-
-export function useCachedResources<T>(
-  keys: readonly string[],
-  loader: (key: string) => Promise<T>,
-  options: { persist?: CachePersistence; load?: boolean } = {},
-): Readonly<Record<string, CachedResourceRead<T>>> {
-  const persist = options.persist ?? false;
-  const loadNow = options.load ?? true;
-  const id = keys.join("\n");
-  const last = useRef<{
-    id: string;
-    seen: (Entry | undefined)[];
-    value: Record<string, CachedResourceRead<T>>;
-  }>({ id: "", seen: [], value: {} });
-  const snapshot = useSyncExternalStore(
-    useCallback(
-      (listener: () => void) => {
-        const watched = id ? id.split("\n") : [];
-        for (const key of watched) {
-          let set = listeners.get(key);
-          if (!set) listeners.set(key, (set = new Set()));
-          set.add(listener);
-        }
-        return () => {
-          for (const key of watched) listeners.get(key)?.delete(listener);
-        };
-      },
-      [id],
-    ),
-    () => {
-      const watched = id ? id.split("\n") : [];
-      const seen = watched.map((key) => entries.get(key));
-      const previous = last.current;
-      if (previous.id === id && seen.every((found, index) => found === previous.seen[index]))
-        return previous.value;
-      const value: Record<string, CachedResourceRead<T>> = {};
-      watched.forEach((key, index) => {
-        value[key] = { data: seen[index]?.value as T | undefined, error: seen[index]?.error };
-      });
-      last.current = { id, seen, value };
-      return value;
-    },
-  );
-
-  const latestLoader = useLatest(loader);
-  useEffect(() => {
-    const watched = id ? id.split("\n") : [];
-    for (const key of watched) {
-      void restore(key, persist);
-      if (loadNow) load(key, () => latestLoader.current(key), persist, true).catch(() => {});
-    }
-  }, [id, persist, loadNow, latestLoader]);
-
-  return snapshot;
-}
-
 function useLatest<T>(value: T) {
   const ref = useRef(value);
   useLayoutEffect(() => {

@@ -2,9 +2,7 @@ import type { PermissionChoiceValue } from "@misty/ui";
 import type {
   ChannelOverwrite,
   SpaceConversation,
-  SpaceMember,
   SpacePermission,
-  SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
 
 export type Who = { kind: "role"; id: string } | { kind: "person"; id: string };
@@ -62,11 +60,6 @@ export function withChoice(
   return next.allow.length || next.deny.length ? [...rest, next] : rest;
 }
 
-export function withEntry(overwrites: ChannelOverwrite[] | undefined, who: Who) {
-  const list = overwrites ?? [];
-  return overwriteFor(list, who) ? list : [...list, blank(who)];
-}
-
 export function withoutEntry(overwrites: ChannelOverwrite[] | undefined, who: Who) {
   return (overwrites ?? []).filter((overwrite) => !matches(overwrite, who));
 }
@@ -90,33 +83,4 @@ export function withPrivate(
   );
   if (on && keepIn) next = withChoice(next, { kind: "person", id: keepIn }, read, "allow");
   return next;
-}
-
-export function memberHas(
-  member: SpaceMember,
-  roles: SpaceRoleDef[],
-  conversation: SpaceConversation,
-  permission: SpacePermission,
-): boolean {
-  if (member.role === "owner") return true;
-  const held = roles.filter(
-    (role) => role.is_default || Boolean(member.role_ids?.includes(role.id)),
-  );
-  if (held.some((role) => role.permissions.includes("administrator"))) return true;
-  let has = held.some((role) => role.permissions.includes(permission));
-  const overwrites = conversation.overwrites ?? [];
-  const everyone = held.find((role) => role.is_default);
-  if (everyone) {
-    const value = choiceOf(overwrites, { kind: "role", id: everyone.id }, permission);
-    if (value !== "inherit") has = value === "allow";
-  }
-  const values = held
-    .filter((role) => !role.is_default)
-    .map((role) => choiceOf(overwrites, { kind: "role", id: role.id }, permission));
-  if (values.includes("deny")) has = false;
-  if (values.includes("allow")) has = true;
-  const own = choiceOf(overwrites, { kind: "person", id: member.user_id }, permission);
-  if (own !== "inherit") has = own === "allow";
-  if (permission !== read && !memberHas(member, roles, conversation, read)) return false;
-  return has;
 }

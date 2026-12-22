@@ -63,6 +63,7 @@ export function WorkspaceFiles({
   history,
   target,
   onRead,
+  stacked = false,
   onClose,
 }: {
   commandsRef?: WorkspaceFileTreeProps["commandsRef"];
@@ -78,7 +79,9 @@ export function WorkspaceFiles({
   history?: { recent(): readonly string[]; clearRecent(): void };
   target?: FileTarget;
   onRead(path: string): void;
-  onClose(): void;
+  /** The explorer under the editor, for a narrow panel. */
+  stacked?: boolean;
+  onClose?(): void;
 }) {
   const owner = useMemo(
     () => ({ scope, workspaceId, viewId, account, root }),
@@ -166,7 +169,7 @@ export function WorkspaceFiles({
     }
   };
   const back = () => {
-    if (!pending.length) return onClose();
+    if (!pending.length) return onClose?.();
     open({ relative: pending[0] });
     notify({ message: "Save or discard your edits before leaving these files." });
   };
@@ -216,9 +219,11 @@ export function WorkspaceFiles({
         <EditorTabCommands owner={owner} anchor={editor} closeGroup={closeGroup} />
       )}
       <div className="flex min-w-0 items-center gap-2 p-1.5">
-        <Button variant="quiet" icon={PanelsTopLeft} onClick={back}>
-          Back to workspace
-        </Button>
+        {onClose && (
+          <Button variant="quiet" icon={PanelsTopLeft} onClick={back}>
+            Back to workspace
+          </Button>
+        )}
         <WorkspaceCursorHistory
           canBack={canBack}
           canForward={canForward}
@@ -276,14 +281,15 @@ export function WorkspaceFiles({
       </div>
       <Separator />
       <SplitPanes
-        direction="horizontal"
+        direction={stacked ? "vertical" : "horizontal"}
         className="min-h-0 min-w-0 flex-1 overflow-hidden"
         onLayout={([, width]) => {
-          if (width >= 20 && width <= 55) memory?.remember(ownerKey, { explorerWidth: width });
+          if (!stacked && width >= 20 && width <= 55)
+            memory?.remember(ownerKey, { explorerWidth: width });
         }}
       >
         <SplitPane
-          defaultSize={100 - explorerWidth}
+          defaultSize={stacked ? 55 : 100 - explorerWidth}
           minSize={36}
           className="flex min-h-0 min-w-0 flex-col overflow-hidden"
         >
@@ -337,11 +343,15 @@ export function WorkspaceFiles({
             />
           )}
         </SplitPane>
-        <SplitHandle direction="horizontal" seam label="Resize file explorer" />
+        <SplitHandle
+          direction={stacked ? "vertical" : "horizontal"}
+          seam
+          label="Resize file explorer"
+        />
         <SplitPane
-          defaultSize={explorerWidth}
+          defaultSize={stacked ? 45 : explorerWidth}
           minSize={20}
-          maxSize={55}
+          maxSize={stacked ? 64 : 55}
           className="flex min-h-0 min-w-0 flex-col overflow-hidden"
         >
           <WorkspaceFileTree

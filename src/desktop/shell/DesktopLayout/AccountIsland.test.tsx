@@ -3,14 +3,13 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const agents = vi.hoisted(() => ({ openSignInSheet: vi.fn() }));
 
-vi.mock("@/features/agents", () => ({
-  useMistyPanelStore: (select: (state: { chatOpen: boolean }) => boolean) =>
-    select({ chatOpen: false }),
-}));
 vi.mock("@/features/account", () => ({
   openSignInSheet: agents.openSignInSheet,
   BannerDialog: () => null,
   useAccountPictureEditor: () => ({ open: vi.fn(), dialog: null }),
+  useHostsStore: (select: (state: { devices: []; load: () => Promise<void> }) => unknown) =>
+    select({ devices: [], load: () => Promise.resolve() }),
+  useSessionsStore: (select: (state: { sessions: [] }) => unknown) => select({ sessions: [] }),
 }));
 vi.mock("@/features/settings", () => ({
   openSettings: vi.fn(),

@@ -1,8 +1,9 @@
 import { useAuth } from "@/features/account";
 import { useDirectorySync } from "@/features/spaces/messages";
 import { FeatureRail, useRailAutoHide } from "./FeatureRail";
-import { SpaceSwitcher } from "./SpaceSwitcher";
-import { useStatusBarVisibility } from "./shell_modes";
+import { ChatsViewToggle } from "./ModeSidebar";
+import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
+import { useNavigationOwner, useStatusBarVisibility } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 import { PromptLinkHost } from "./PromptLinkHost";
 import { PaneSwapMode } from "./PaneSwapMode";
@@ -15,27 +16,26 @@ import {
   startWorkspaceSides,
   useContentBackdrop,
   useWorkspaceStore,
+  workspaceSurfaceFromRoute,
   type WorkspaceView,
 } from "@/features/app-windows";
 import { activeLayoutView, allLayoutViews } from "@/features/app-windows";
 import type { DockSplitDirection } from "@/features/app-windows";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceDockTree } from "./WorkspaceDockTree";
 import { SidebarDrawer } from "./SidebarDrawer";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
-import { useClearTabsShortcut } from "./UseClearTabsShortcut";
 import { AppBadgeSync } from "./attention";
 import { WorkspaceTabPanels } from "./WorkspaceTabPanels";
 import { TopEdge } from "./TopEdge";
 import { BottomBarModeContext, BottomBarOpenContext } from "./bottom_bar_open_context";
 import { AgentDashboardHost } from "./AgentDashboardHost";
 import { WorkspaceBottomBar } from "./WorkspaceBottomBar";
-import { HiddenFloatingTerminal } from "./FloatingTerminalStatus";
 import { WorkspaceCommands } from "./workbench/workspaces/WorkspaceCommands";
-import { WorkspaceTabBar } from "./WorkspaceTabBar";
+import { WindowBar } from "./WindowBar";
 import { WorkspaceSearch } from "./search/WorkspaceSearch";
-import { openWorkspaceRoute, openWorkspaceRouteIn } from "./space_navigation";
+import { openWorkspaceRoute } from "./space_navigation";
 import {
   AgentSettingsDialog,
   openAgentThread,
@@ -43,10 +43,13 @@ import {
   TrayAgentsSync,
 } from "@/features/agents";
 import { useThreadWindowRoutes } from "@/features/agents";
-import { openRouteEvent } from "@/shared/lib/open_route";
+import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
 import {
+  spaceArtifactsPath,
+  spaceChatPath,
   useCanvasTools,
   useMistyDomainTools,
+  useSpacesStore,
   useWhiteboardTools,
   useWindowSpace,
 } from "@/features/spaces";
@@ -56,17 +59,14 @@ import { useSpaceLanding } from "./use_space_landing";
 import { useProjectlessDraftShortcut } from "./use_projectless_draft_shortcut";
 import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
 import { disposeWorkspaceTab, workspaceTabsById } from "./workspace_view_lifecycle";
-import { AppWorkspaceShell, IconButton, PaneFrame, TerminalTitleSlot } from "@misty/ui";
-import { PanelRight } from "lucide-react";
+import { AppWorkspaceShell, PaneFrame } from "@misty/ui";
 import { ContentBackdropLayer } from "./ContentBackdropLayer";
-import {
-  toggleRightSidebar,
-  useRightSidebarState,
-  WorkspaceRightSidebar,
-} from "./WorkspaceRightSidebar";
+import { useDesktopToolkitHost } from "./WorkspaceRightSidebarPanels";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { RailAccount } from "./SidebarAccountBar";
-import { SidebarNowPlaying } from "./SidebarNowPlaying";
+import { CallAudioControls } from "@/features/voice";
+import { ComputerUseButton } from "./ComputerUseButton";
+import { NowPlayingButton, SidebarNowPlaying } from "./SidebarNowPlaying";
 
 export function WorkspaceCanvas(props: {
   tabPosition?: TabSide;
@@ -129,6 +129,22 @@ export function WorkspaceCanvas(props: {
 
   useEffect(() => startWorkspaceSides(), []);
 
+  useEffect(() => {
+    let queued = false;
+    const tidy = () => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        useWorkspaceStore.getState().keepOnePerPage();
+      });
+    };
+    tidy();
+    return useWorkspaceStore.subscribe((state, before) => {
+      if (state.layout.tabs !== before.layout.tabs) tidy();
+    });
+  }, []);
+
   const splitWorkspacePane = useCallback(
     (paneId: string, direction: DockSplitDirection, tabId?: string) => {
       const newPaneId = splitPane(paneId, direction, tabId);
@@ -148,20 +164,23 @@ export function WorkspaceCanvas(props: {
   );
 
   const { user } = useAuth();
+  const { account, profile, windowId } = useNavigationOwner();
   useDirectorySync(user?.id ?? "");
   const windowSpace = useWindowSpace();
+  const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const navigation = useShellNavigation(openTab);
-  // Shell always renders misty-tui directly; leave the feature rail
-  // available without changing the user's saved sidebar size or visibility.
-  const railOnly = navigation.terminalFocused;
-  const [terminalTitle, setTerminalTitle] = useState<HTMLDivElement | null>(null);
+  // Tasks, Hub, and Library use full-width center canvas; Work keeps its sidebar.
+  const hideSidebar =
+    navigation.section === "tasks" ||
+    navigation.section === "hub" ||
+    navigation.section === "library";
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const railAutoHide = useRailAutoHide(navigation.mode);
-  const compactSidebar = collapsed || railOnly;
+  const compactSidebar = collapsed || hideSidebar;
   const accountInRail = true;
   const sidebarFooter = !compactSidebar ? (
     <>
-      <SidebarNowPlaying onOpen={openTab} />
+      {navigation.section === "browser" ? <SidebarNowPlaying onOpen={openTab} /> : null}
       {props.stripCall}
     </>
   ) : null;
@@ -178,10 +197,12 @@ export function WorkspaceCanvas(props: {
   useMistyDomainTools(windowSpace?.id);
   useEffect(() => {
     const open = (event: Event) => {
-      const detail = (event as CustomEvent<{ route?: string; newTab?: boolean }>).detail;
+      const detail = (event as CustomEvent<OpenRouteDetail>).detail;
       const route = detail?.route;
       if (!route?.startsWith("/")) return;
-      if (detail?.newTab) openWorkspaceRouteIn(route, "tab", openTab);
+      const surface = detail?.background ? workspaceSurfaceFromRoute(route) : null;
+      if (surface)
+        useWorkspaceStore.getState().openSurface({ ...surface, route, background: true });
       else openWorkspaceRoute(route, openTab);
     };
     window.addEventListener(openRouteEvent, open);
@@ -199,7 +220,6 @@ export function WorkspaceCanvas(props: {
   );
 
   useWorkspaceTabShortcuts(navigateToActiveLayoutTab);
-  useClearTabsShortcut();
   useWorkspaceCanvasShortcuts({ openTab, splitWorkspacePane });
 
   const dockTree = (tab: WorkspaceTab, active: boolean) => (
@@ -224,9 +244,29 @@ export function WorkspaceCanvas(props: {
   const side = props.tabPosition ?? "left";
   const contentColumn = side === "right" ? 1 : 2;
   const sidebarColumn = side === "right" ? 2 : 1;
-  const railSpaceSwitcher = <SpaceSwitcher side={side} compact />;
-  const rightSidebarOpen = useRightSidebarState(navigation.scope).open;
+  useDesktopToolkitHost();
   const hasContentBackdrop = useContentBackdrop((state) => Boolean(state.url && state.opacity > 0));
+  const activeContextSpaceId =
+    navigation.section === "library"
+      ? (navigation.pageContext.librarySpaceId ?? defaultSpaceId)
+      : (navigation.pageContext.chatsSpaceId ?? defaultSpaceId);
+  const handleSelectContextSpace = useCallback(
+    (next: string | null) => {
+      const target = next ?? defaultSpaceId;
+      const key = account ? pageContextKey(account, profile, windowId) : "";
+      if (navigation.section === "library") {
+        if (key) updatePageSpaceContext(key, { librarySpaceId: target });
+        openWorkspaceRoute(target ? spaceArtifactsPath(target) : "/library", openTab);
+      } else {
+        if (key) updatePageSpaceContext(key, { chatsSpaceId: target, chatsView: "channels" });
+        openWorkspaceRoute(target ? spaceChatPath(target) : "/chats", openTab);
+      }
+    },
+    [account, defaultSpaceId, navigation.section, openTab, profile, windowId],
+  );
+  const chatsToggle = (
+    <ChatsViewToggle value={navigation.chatsView} onChange={navigation.setChatsView} />
+  );
 
   return (
     <AppWorkspaceShell
@@ -234,25 +274,23 @@ export function WorkspaceCanvas(props: {
       data-workspace-panes={leaves.length}
       data-shell-mode={navigation.mode}
       data-rail-auto-hide={railAutoHide.enabled || undefined}
-      data-rail-only={railOnly || undefined}
+      data-rail-only={hideSidebar || undefined}
       data-workspace-backdrop={hasContentBackdrop ? "true" : undefined}
       navigation={
         <SidebarDrawer
-          railOnly={railOnly}
+          railOnly={hideSidebar}
           side={side}
           gridColumn={sidebarColumn}
           rail={
             <FeatureRail
               autoHide={railAutoHide}
-              spaceSlot={railSpaceSwitcher}
               accountSlot={
                 accountInRail && props.stripAccount ? (
-                  <RailAccount side={side} call={compactSidebar ? props.stripCall : null}>
-                    {props.stripAccount}
-                  </RailAccount>
+                  <RailAccount side={side}>{props.stripAccount}</RailAccount>
                 ) : null
               }
               mode={navigation.mode}
+              section={navigation.section}
               openSurface={navigation.openSurface}
               side={side}
               onOpen={openTab}
@@ -260,10 +298,15 @@ export function WorkspaceCanvas(props: {
           }
           footer={null}
         >
-          {!railOnly && (
+          {!hideSidebar && (
             <WorkspaceSidebar
               position={side}
               mode={navigation.mode}
+              section={navigation.section}
+              contextSpaceId={activeContextSpaceId}
+              onSelectContextSpace={handleSelectContextSpace}
+              chatsView={navigation.chatsView}
+              chatsToggle={chatsToggle}
               footer={sidebarFooter}
               hasRail
               onOpen={openTab}
@@ -275,25 +318,21 @@ export function WorkspaceCanvas(props: {
         <>
           <PaneFrame data-shell-edge="" aria-hidden railSide={side} />
           <TopEdge gridColumn={contentColumn} side={side} />
-          <WorkspaceTabBar
-            railOnly={railOnly}
-            rightSidebarToggle={
-              !railOnly ? (
-                <IconButton
-                  label={rightSidebarOpen ? "Close right sidebar" : "Open right sidebar"}
-                  variant={rightSidebarOpen ? "soft" : "quiet"}
-                  onClick={() => toggleRightSidebar(navigation.scope)}
-                >
-                  <PanelRight />
-                </IconButton>
-              ) : null
-            }
-            terminalTools={railOnly && <TerminalTitleSlot ref={setTerminalTitle} />}
+          <WindowBar
+            railOnly={hideSidebar}
             gridColumn="1 / -1"
             side={side}
             captionSlot={props.windowsTitlebarControls}
+            tray={
+              <div className="flex items-center gap-1.5" data-misty-window-drag-block="true">
+                {compactSidebar ? props.stripCall : null}
+                <NowPlayingButton onOpen={openTab} />
+                <ComputerUseButton />
+                <CallAudioControls menuSide="bottom" joined />
+              </div>
+            }
+            section={navigation.section}
             onOpen={openTab}
-            onClosed={navigateToActiveLayoutTab}
           />
         </>
       }
@@ -304,15 +343,8 @@ export function WorkspaceCanvas(props: {
           </BottomBarModeContext.Provider>
         )
       }
-      rightSidebar={
-        !railOnly ? (
-          <WorkspaceRightSidebar scope={navigation.scope} className="col-start-3 row-start-3" />
-        ) : null
-      }
     >
-      <BottomBarModeContext.Provider
-        value={{ ...navigation, terminalTitle: railOnly ? terminalTitle : null }}
-      >
+      <BottomBarModeContext.Provider value={navigation}>
         {!status.visible && (
           <BottomBarOpenContext.Provider value={openTab}>
             <AgentDashboardHost>{null}</AgentDashboardHost>
@@ -321,18 +353,14 @@ export function WorkspaceCanvas(props: {
         <WorkspaceTabPanels
           gridColumn={contentColumn}
           sidebarSide={side}
-          railOnly={railOnly}
           layout={layout}
           away={away}
           renderTree={dockTree}
         />
       </BottomBarModeContext.Provider>
       <ContentBackdropLayer side={side} />
-      {!navigation.terminalFocused && (
-        <BottomBarModeContext.Provider value={navigation}>
-          <HiddenFloatingTerminal statusVisible={status.visible} />
-        </BottomBarModeContext.Provider>
-      )}
+      <BottomBarModeContext.Provider value={navigation}>
+      </BottomBarModeContext.Provider>
       <BottomBarModeContext.Provider value={navigation}>
         <WorkspaceCommands onOpen={openTab} />
       </BottomBarModeContext.Provider>

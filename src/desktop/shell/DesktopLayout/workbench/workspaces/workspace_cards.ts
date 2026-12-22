@@ -1,10 +1,10 @@
+import { openWorkspaceSession } from "./open_workspace_session";
 import { useCheckoutReports } from "./workspace_checkout_status";
 // Bind Orca's worktree cards to the current window's verified inventory.
 // The workspace catalog never stores a terminal title, agent name or path.
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { notify, type ResourceSession } from "@misty/ui";
 import { readResourceSessions, controlResourceSession, useTerminalLive } from "@/features/agents";
-import { showFloatingTerminal } from "@/desktop/shell/DesktopLayout/floating_terminal_open";
 import {
   failureText,
   type WorktreeInfo,
@@ -108,13 +108,14 @@ export function useWorkspaceCards(
       byId.set(report.workspaceId, report);
     }
     const projectPaths = new Map(repositories.map((repo) => [repo.id, repo.path]));
-    const reveal = async (key: string, session: ResourceSession) => {
+    const reveal = async (id: string, session: ResourceSession) => {
+      const key = sessionKey(scope, id);
       const current = () => active.current === owner && sessionIds(key).includes(session.id);
       if (!current()) return false;
       try {
         await controlResourceSession(scope, session, "reveal", current);
         if (!current()) return false;
-        showFloatingTerminal.run(scope);
+        openWorkspaceSession(scope, id, session);
         return true;
       } catch (error) {
         if (current()) notify({ tone: "error", message: failureText(error) });
@@ -152,7 +153,7 @@ export function useWorkspaceCards(
         path,
         branch,
         sessions: rows,
-        reveal: (session) => reveal(sessionKey(scope, id), session),
+        reveal: (session) => reveal(id, session),
         stop: (session) =>
           stopWorkspaceSession(
             scope,

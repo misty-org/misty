@@ -30,8 +30,6 @@ export const actionIds = new Map([
   ["worktree.history.forward", "navigation.forward"],
   ["workspace.openBoard", "workspace.open_board"],
   ["workspace.rename", "workspace.rename_local"],
-  ["floatingWorkspace.maximize", "workspace.maximize_floating_terminal"],
-  ["sidebar.right.toggle", "misty.contextual_companion"],
   ["view.tasks", "space.open_tasks"],
   ["sidebar.left.toggle", "workspace.toggle_sidebar"],
   ["sidebar.sleepingWorkspaces.toggle", "workspace.toggle_sleeping"],
@@ -40,7 +38,6 @@ export const actionIds = new Map([
   ["sidebar.search.toggle", "workspace.search_files"],
   ["sidebar.sourceControl.toggle", "workspace.show_changes"],
   ["sidebar.checks.toggle", "workspace.show_checks"],
-  ["sidebar.ports.toggle", "workspace.open_inspector"],
 ]);
 
 const SUPPORTED_POINTS = new Set([
@@ -447,9 +444,6 @@ export const bundled = [
       },
     ],
   ),
-  bundle("chat", "Chat panel", "Open or close the chat panel without leaving your current view.", [
-    { title: "Toggle chat panel", action: "sidebar.right.toggle", text: "Chat", icon: "bell" },
-  ]),
   bundle("projects", "Project shortcut", "Open the current Space’s projects from the status bar.", [
     { title: "Open projects", action: "view.tasks", text: "Projects", icon: "folder" },
   ]),

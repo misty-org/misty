@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { shortAgo } from "@/features/agents";
+import { Marked, SearchGroups } from "@/features/search/SearchGroups";
 import { ShortcutText } from "@/features/shortcuts";
 import {
   MessageContextPreview,
@@ -8,23 +8,19 @@ import {
   type Artifact,
 } from "@/features/spaces";
 import { markSlotClass } from "@/desktop/shell/DesktopLayout/styles";
-import { markParts, type Part } from "@/features/search";
-import { useNow } from "@/shared/hooks/use_now";
+import { markParts } from "@/features/search";
+
 import {
-  CommandPaletteDestinations,
   CommandPaletteFoot,
   CommandPaletteGroup,
   CommandPaletteItem,
   CommandPaletteList,
-  CommandPaletteMatch,
   CommandPalettePreviewHeader,
   CommandPalettePreviewMedia,
   CommandPalettePreviewQuote,
   CommandPaletteSplit,
-  cn,
   Kbd,
   OverflowFadeText,
-  PaneLoading,
   PropertyList,
   Text,
 } from "@misty/ui";
@@ -117,20 +113,6 @@ function PreviewDetails({ hit, text }: { hit: SearchHit; text: string }) {
   );
 }
 
-function Marked({ parts }: { parts: Part[] }) {
-  return (
-    <>
-      {parts.map((part, index) =>
-        part.marked ? (
-          <CommandPaletteMatch key={index}>{part.text}</CommandPaletteMatch>
-        ) : (
-          <span key={index}>{part.text}</span>
-        ),
-      )}
-    </>
-  );
-}
-
 export function SearchResults({
   previewed,
   text,
@@ -162,7 +144,6 @@ export function SearchResults({
   waiting: boolean;
   close(): void;
 }) {
-  const now = useNow();
   return (
     <CommandPaletteSplit
       preview={previewed ? <Preview hit={previewed} text={acting ? "" : text} /> : undefined}
@@ -193,109 +174,25 @@ export function SearchResults({
             ))}
           </CommandPaletteGroup>
         ) : null}
-        {acting ? null : empty ? (
-          <Text
-            wrap
-            as="div"
-            size="meta"
-            tone="muted"
-            className="px-3 py-7 text-center leading-(--text-body--line-height)"
-          >
-            {typed ? `Nothing matches “${text}”` : "Nothing here yet"}
-          </Text>
-        ) : null}
-        {launching && !acting ? (
-          <CommandPaletteGroup forceMount aria-label="Apps" className="mb-1.5">
-            <Text
-              as="div"
-              bare
-              size="caption"
-              tone="muted"
-              className="px-2.5 pt-1 pb-1 font-medium"
-            >
-              Jump to
-            </Text>
-            <CommandPaletteDestinations
-              items={places}
-              onSelect={(id) => {
-                const place = places.find((place) => place.id === id);
-                if (!place) return;
-                useSearchUses.getState().note("place:" + id);
-                close();
-                place.open();
-              }}
-            />
-          </CommandPaletteGroup>
-        ) : null}
-        {acting
-          ? null
-          : groups.map(([heading, list]) => (
-              <CommandPaletteGroup key={heading} className="mb-1">
-                <Text
-                  as="div"
-                  bare
-                  size="caption"
-                  tone="muted"
-                  className="px-2.5 pt-1.5 pb-1 font-medium"
-                >
-                  {heading}
-                </Text>
-                {list.map((hit) => (
-                  <CommandPaletteItem
-                    key={hit.id}
-                    value={hit.id}
-                    className={cn("misty-search-item", running === hit.id && "opacity-60")}
-                    twoLines={Boolean(hit.excerpt?.length)}
-                    data-running={running === hit.id ? "true" : undefined}
-                    onSelect={() => void run(hit)}
-                  >
-                    <Text
-                      bare
-                      tone="muted"
-                      className={cn(markSlotClass, "[&>span]:text-control [&>span]:leading-none")}
-                    >
-                      {hit.icon}
-                    </Text>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <OverflowFadeText className="misty-search-title">
-                        {typed ? <Marked parts={markParts(hit.title, text)} /> : hit.title}
-                      </OverflowFadeText>
-                      {hit.excerpt?.length ? (
-                        <Text
-                          size="caption"
-                          tone="muted"
-                          className="misty-search-excerpt leading-(--text-body--line-height)"
-                        >
-                          <Marked parts={hit.excerpt} />
-                        </Text>
-                      ) : null}
-                    </span>
-                    {hit.shortcutId ? (
-                      <Text bare tone="muted" className="contents">
-                        <ShortcutText
-                          commandId={hit.shortcutId}
-                          className="flex-none text-caption"
-                        />
-                      </Text>
-                    ) : hit.detail || hit.updatedAt ? (
-                      <span className="flex max-w-2/5 min-w-0 items-center gap-2">
-                        {hit.detail ? (
-                          <Text size="caption" tone="muted" className="min-w-0">
-                            {hit.detail}
-                          </Text>
-                        ) : null}
-                        {hit.updatedAt ? (
-                          <Text size="caption" tone="muted" className="flex-none">
-                            {shortAgo(hit.updatedAt, now)}
-                          </Text>
-                        ) : null}
-                      </span>
-                    ) : null}
-                  </CommandPaletteItem>
-                ))}
-              </CommandPaletteGroup>
-            ))}
-        {waiting && !acting ? <PaneLoading label="Searching" inline /> : null}
+        {!acting && (
+          <SearchGroups
+            text={text}
+            typed={typed}
+            empty={empty}
+            running={running}
+            waiting={waiting}
+            groups={groups}
+            run={run}
+            places={launching ? places : undefined}
+            onJump={(id) => {
+              useSearchUses.getState().note("place:" + id);
+              close();
+            }}
+            shortcut={(commandId) => (
+              <ShortcutText commandId={commandId} className="flex-none text-caption" />
+            )}
+          />
+        )}
       </CommandPaletteList>
     </CommandPaletteSplit>
   );

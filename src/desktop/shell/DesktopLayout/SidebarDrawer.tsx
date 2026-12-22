@@ -177,7 +177,7 @@ export function SidebarDrawer(props: {
           // The docked panel follows the moving grid seam exactly. Only a hover
           // reveal slides over a tab without taking the tab's width.
           left ? "right-0" : "left-0",
-          "transition-transform duration-[var(--shell-motion-duration,300ms)] ease-[var(--shell-motion-easing,ease-in-out)] motion-reduce:transition-none",
+          "transition-transform duration-[var(--shell-motion-duration,150ms)] ease-[var(--shell-motion-easing,cubic-bezier(0.16,1,0.3,1))] motion-reduce:transition-none",
           hidden && "pointer-events-none overflow-hidden",
           peeking && (left ? "[transform:translateX(100%)]" : "[transform:translateX(-100%)]"),
           resizing && "transition-none",
@@ -247,7 +247,10 @@ export function SidebarDrawer(props: {
               if (width < sidebarWidthMin - sidebarCloseDistance) {
                 end();
                 setBrowserWebviewsSuspended(true, "sidebar-toggle");
-                window.setTimeout(() => setBrowserWebviewsSuspended(false, "sidebar-toggle"), 340);
+                window.setTimeout(
+                  () => setBrowserWebviewsSuspended(false, "sidebar-toggle"),
+                  dockingMotion.duration + 40,
+                );
                 if (!useSidebarCollapsedStore.getState().collapsed)
                   useSidebarCollapsedStore.getState().toggle();
                 return;

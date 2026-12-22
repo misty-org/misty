@@ -26,6 +26,8 @@ import { workflowInboxRun } from "./workflow_inbox_run";
 import { verifyWorkflow } from "./workflow_files";
 import { ScheduleRuns } from "./ScheduleRuns";
 import { ScheduleRunHistory } from "./ScheduleRunHistory";
+import { StrayAutomations } from "./StrayAutomations";
+import { useAutomationOwners } from "./automation_owners";
 import { stopWorkflowTarget } from "./workflow_checkpoints";
 import { WorkflowCheckpointsStrip } from "./WorkflowCheckpointsStrip";
 
@@ -33,6 +35,9 @@ export function HubAutomationPanel({
   spaceId,
   channels,
   mode,
+  workspace,
+  createSignal,
+  searchQuery,
   onEditingChange,
   openThread,
   accountId,
@@ -43,7 +48,16 @@ export function HubAutomationPanel({
     target;
   const history = useAutomationHistory(spaceId, accountId, mode);
   const { tasks, runs, busy, act, error, save, update, loaded } = history;
+  const owners = useAutomationOwners(accountId, spaceId, workspace);
   const [form, setForm] = useState<AutomationSchedule | "new">();
+  const lastCreateSignal = useRef(createSignal ?? 0);
+  useEffect(() => {
+    if (createSignal && createSignal !== lastCreateSignal.current) {
+      lastCreateSignal.current = createSignal;
+      setDuplicate(false);
+      setForm("new");
+    }
+  }, [createSignal]);
   const [started, setStarted] = useState<string>();
   const [revision, setRevision] = useState(0);
   // Only an unresolved start can be retried. Each confirmed start gets a
@@ -68,12 +82,35 @@ export function HubAutomationPanel({
     channels.some((c) => c.space_id === spaceId && c.id === id && c.readable !== false);
   const privateChannel = (id: string) =>
     channels.some((c) => c.space_id === spaceId && c.id === id && c.audience === "single");
-  const shownRuns = runs.filter(
+  const visibleRuns = runs.filter(
     (run) =>
       readable(run.channel_id) &&
       (!run.steps.some((step) => step.branch || step.timeout_ms) || privateChannel(run.channel_id)),
   );
-  const shownTasks = tasks.filter((task) => readable(task.channel_id));
+  const shownRuns = visibleRuns.filter((run) => owners.here(run.id));
+  const query = (searchQuery ?? "").trim().toLowerCase();
+  const shownTasks = tasks.filter(
+    (task) =>
+      readable(task.channel_id) &&
+      owners.here(task.id) &&
+      (!query ||
+        task.name.toLowerCase().includes(query) ||
+        task.message.toLowerCase().includes(query) ||
+        task.schedule.toLowerCase().includes(query)),
+  );
+  // Only a workflow that waits for an answer still needs one. The rest is history.
+  const strays = owners.strays(
+    workflows
+      ? visibleRuns
+          .filter((run) => run.status === "waiting_approval")
+          .map((run) => ({ id: run.id, name: run.workflow_name }))
+      : tasks.filter((task) => readable(task.channel_id)),
+  );
+  const own = workspace?.projectId
+    ? available.filter((c) => c.project_id === workspace.projectId)
+    : [];
+  const usual = own.length === 1 ? own : available;
+  const usualChannel = usual.length === 1 ? usual[0]!.id : "";
   const canReviewDraft =
     !editing ||
     (readable(editing.channel_id) &&
@@ -85,8 +122,8 @@ export function HubAutomationPanel({
   const ready = canQueue(channel, host);
   const offline = selectedComputer && !selectedComputer.online;
   useEffect(() => {
-    if (!editing && !channel && available.length === 1) setChannel(available[0]!.id);
-  }, [channel, available, editing, setChannel]);
+    if (!editing && !channel && usualChannel) setChannel(usualChannel);
+  }, [channel, usualChannel, editing, setChannel]);
   useEffect(() => {
     // Freeze a default once displayed. Presence changes must never redirect a draft.
     if (host) setComputer(host);
@@ -119,6 +156,7 @@ export function HubAutomationPanel({
       onConfirm: () =>
         act(async () => {
           await api.remove(spaceId, item.id, item.config_version);
+          owners.forget(item.id);
           history.setTasks((before) => before.filter((task) => task.id !== item.id));
         }),
     });
@@ -129,7 +167,7 @@ export function HubAutomationPanel({
           <Button
             disabled={blocked}
             onClick={() => {
-              setChannel(available.length === 1 ? available[0]!.id : "");
+              setChannel(usualChannel);
               setComputer(undefined);
               setDuplicate(false);
               setForm("new");
@@ -266,6 +304,7 @@ export function HubAutomationPanel({
                         result.steps.some((step, i) => step.branch !== template.steps[i]?.branch)))
                   )
                     throw new Error("Workflow destination changed. Refresh before starting again.");
+                  owners.claim(result.id);
                   update(result);
                   setStarted(result.id);
                   attempt.current = null;
@@ -291,14 +330,14 @@ export function HubAutomationPanel({
                 close={() => setForm(undefined)}
                 submit={(values) =>
                   void act(async () => {
-                    save(
-                      await api.save(
-                        spaceId,
-                        { ...values, channel_id: channel, target_device_id: host || undefined },
-                        duplicate ? undefined : editing?.id,
-                        duplicate ? undefined : editing?.config_version,
-                      ),
+                    const saved = await api.save(
+                      spaceId,
+                      { ...values, channel_id: channel, target_device_id: host || undefined },
+                      duplicate ? undefined : editing?.id,
+                      duplicate ? undefined : editing?.config_version,
                     );
+                    if (duplicate || !editing) owners.claim(saved.id);
+                    save(saved);
                     setForm(undefined);
                   })
                 }
@@ -379,7 +418,7 @@ export function HubAutomationPanel({
         <WorkbenchItems
           label="schedules"
           dateHeading="Last run"
-          empty="No schedules yet."
+          empty="No automations yet"
           rows={shownTasks.map((task) => {
             const scheduleChannel = channels.find((c) => c.id === task.channel_id);
             const channelName = scheduleChannel?.title;
@@ -469,6 +508,9 @@ export function HubAutomationPanel({
             };
           })}
         />
+      ) : null}
+      {loaded && history.available && !form ? (
+        <StrayAutomations items={strays} disabled={busy} onAdd={owners.claim} />
       ) : null}
       {dialog}
     </div>

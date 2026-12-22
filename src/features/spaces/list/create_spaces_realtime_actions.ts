@@ -179,12 +179,9 @@ export function createSpacesRealtimeActions(
                 }
               } else if (envelope.type === "control") {
                 if (
-                  [
-                    "friends.changed",
-                    "direct.changed",
-                    "library.changed",
-                    "personal_agent.changed",
-                  ].includes(envelope.action)
+                  ["direct.changed", "library.changed", "personal_agent.changed"].includes(
+                    envelope.action,
+                  )
                 ) {
                   dispatchRealtimeExtra(envelope);
                 } else {

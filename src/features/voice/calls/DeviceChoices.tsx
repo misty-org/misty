@@ -1,4 +1,4 @@
-import { MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@misty/ui";
+import { MenuRadioGroup, MenuRadioItem } from "@misty/ui";
 import { useCallDevices, type CallDeviceKind } from "./call_devices";
 
 const systemDefault: Record<CallDeviceKind, string> = {
@@ -26,23 +26,6 @@ export function DeviceChoices({
           <MenuRadioItem key={device.deviceId} value={device.deviceId} label={device.label} />
         ))}
       </MenuRadioGroup>
-    </>
-  );
-}
-
-export function SpeakerChoices({
-  value,
-  onPick,
-}: {
-  value: string;
-  onPick: (deviceId: string) => void;
-}) {
-  const speakers = useCallDevices("audiooutput");
-  if (!speakers.length) return null;
-  return (
-    <>
-      <MenuSeparator />
-      <DeviceChoices kind="audiooutput" value={value} onPick={onPick} />
     </>
   );
 }

@@ -267,3 +267,38 @@ export function usePluginLibrary(owner: string) {
   const state = useSyncExternalStore(store.subscribe, store.get);
   return { ...state, refresh: store.refresh, write: store.write };
 }
+
+export function readPluginLibrarySettings(
+  owner: string,
+  key: string,
+): Record<string, PluginSettingValue> {
+  const scope = owner ? `plugins.v1:${owner}` : "";
+  const store = stores.get(scope);
+  if (!store) return {};
+  const row = store.get().installed.find((entry) => entry.release.key === key);
+  return row?.settings ? { ...row.settings } : {};
+}
+
+export async function writePluginLibrarySettings(
+  owner: string,
+  key: string,
+  next: Record<string, PluginSettingValue>,
+): Promise<void> {
+  const scope = owner ? `plugins.v1:${owner}` : "";
+  const store = stores.get(scope);
+  if (!store) return;
+  for (const [settingKey, value] of Object.entries(next)) {
+    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+      continue;
+    }
+    const current = store.get();
+    if (current.revision < 0) return;
+    const row = current.installed.find((entry) => entry.release.key === key);
+    if (!row || row.settings?.[settingKey] === value) continue;
+    try {
+      await store.write(current.revision, { setSetting: key, key: settingKey, value });
+    } catch {
+      // Ignore schema/revision errors; local storage fallback still preserves values.
+    }
+  }
+}

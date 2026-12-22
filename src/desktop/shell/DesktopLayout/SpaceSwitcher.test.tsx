@@ -1,48 +1,58 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { ComponentProps, ReactNode } from "react";
-import { SpaceRailNav } from "@/features/spaces/rail/SpaceRailNav";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import { useSpaceRailGroups } from "@/features/spaces/rail/space_rail_groups";
+import { MenuItem, ProfileCardGroup, TooltipProvider } from "@misty/ui";
 import { SpaceSwitcher, useSpaceSwitcher } from "./SpaceSwitcher";
 
 const world = vi.hoisted(() => ({
   spaces: [
-    { id: "local", name: "Private", is_personal: true },
-    { id: "team", name: "Design" },
-    { id: "work", name: "Engineering" },
-    { id: "club", name: "Club" },
+    { id: "local", name: "Private", is_personal: true, member_count: 1 },
+    { id: "team", name: "Design", member_count: 4 },
+    { id: "work", name: "Engineering", member_count: 12 },
+    { id: "club", name: "Club", member_count: 3 },
   ],
   current: "team",
-  route: "/files",
   shortcut: () => {},
-  counts: { total: 3, bySpace: new Map([["work", { count: 2, state: "waiting" }]]) },
+  counts: { total: 3, bySpace: new Map([["work", { count: 2, state: "waiting" as const }]]) },
   create: vi.fn(),
   switchTo: vi.fn(),
   openRoute: vi.fn(),
+  openPicture: vi.fn(),
+  openedDialog: vi.fn(),
 }));
 vi.mock("@/features/spaces", () => ({
-  SpaceRailNav: (props: ComponentProps<typeof SpaceRailNav>) => <SpaceRailNav {...props} />,
   GlobalCreateSpaceDialog: ({ children }: { children: (start: () => void) => ReactNode }) =>
     children(world.create),
   SpaceInvitations: () => <span>Invitations</span>,
   SpaceAvatar: () => null,
+  SpaceDialogs: ({ open }: { open: string | null }) =>
+    open ? <div data-testid="space-dialog">{open}</div> : null,
+  SpaceSettingsItems: ({ onDialog }: { onDialog: (d: string) => void }) => (
+    <ProfileCardGroup>
+      <MenuItem label="Invite people" onSelect={() => onDialog("invite")} />
+      <MenuItem label="Preferences" onSelect={() => onDialog("overview")} />
+    </ProfileCardGroup>
+  ),
+  canChangeSpacePicture: () => true,
+  useSpacePictureEditor: () => ({ open: world.openPicture, dialog: null }),
+  spaceNavigationName: (s: { name: string }) => s.name,
+  spaceTone: () => "blue",
   spaceChatPath: (id: string) => `/spaces/${id}/chat`,
+  spaceArtifactsPath: (id: string) => `/spaces/${id}/library`,
   useWindowSpace: () => world.spaces.find((s) => s.id === world.current),
   useSpacesStore: (select: (store: unknown) => unknown) =>
     select({ spaces: world.spaces, invitations: [{}] }),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "alice" } }) }));
+vi.mock("@/features/spaces/messages", () => ({
+  useAccountDirectory: () => ({ conversations: [] }),
+}));
 vi.mock("@/features/app-windows", () => ({
   switchSpaceWindow: world.switchTo,
-  useSpaceWindowStore: (select: (store: unknown) => unknown) =>
-    select({ identity: { spaceId: world.current } }),
-}));
-vi.mock("@/features/spaces/messages", () => ({
-  useAccountDirectory: () => ({
-    friends: { incoming: [{}] },
-    conversations: [{ last_seq: 7, read_seq: 4 }],
-  }),
+  useSpaceWindowStore: Object.assign(
+    (select: (store: unknown) => unknown) => select({ identity: { spaceId: world.current } }),
+    { subscribe: () => () => {} },
+  ),
 }));
 vi.mock("@/features/shortcuts", () => ({
   useShortcutHandler: (key: string, fn: () => void) => {
@@ -56,14 +66,14 @@ vi.mock("./shell_modes", () => ({
   useNavigationOwner: () => ({ account: "me", profile: "personal", windowId: "w" }),
 }));
 vi.mock("@/shell/shell_navigation_port", () => ({
-  useShellActiveSpace: () => world.spaces.find((s) => s.id === world.current),
-  useShellFocusedRoute: () => world.route,
-  useShellAttentionCounts: () => world.counts,
   shellSwitchSpace: world.switchTo,
   shellOpenRoute: world.openRoute,
 }));
 
 const button = (name: string) => screen.getByRole("button", { name });
+function openDropdown(trigger: HTMLElement) {
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+}
 function show() {
   return render(
     <TooltipProvider>
@@ -74,25 +84,12 @@ function show() {
 beforeEach(() => {
   vi.clearAllMocks();
   world.current = "team";
-  world.route = "/files";
   useSpaceSwitcher.setState({ open: false });
-  useSpaceRailGroups.setState({
-    loaded: true,
-    load: async () => {},
-    set: (next) =>
-      useSpaceRailGroups.setState(({ value }) => ({
-        value: typeof next === "function" ? next(value) : next,
-      })),
-    value: {
-      groups: [{ id: "g", name: "Studio", spaceIds: ["work"], expanded: false }],
-      order: ["space:club", "group:g", "space:team"],
-    },
-  });
 });
 afterEach(cleanup);
 
 describe("Space switcher", () => {
-  it("shows the current name in the sidebar and keeps the same picker on the collapsed rail", () => {
+  it("shows the current name in the sidebar and keeps the same picker on the collapsed rail", async () => {
     const { rerender } = show();
     const trigger = button("Switch Space, Design");
     expect(trigger.textContent).toContain("Design");
@@ -106,88 +103,63 @@ describe("Space switcher", () => {
     expect(screen.getAllByLabelText("Switch Space, Design")).toHaveLength(1);
     const rail = button("Switch Space, Design");
     expect(rail.hasAttribute("data-icon-button")).toBe(true);
-    fireEvent.click(rail);
-    fireEvent.click(button("Club"));
+    openDropdown(rail);
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Club" }));
     expect(world.switchTo).toHaveBeenCalledWith("club");
+    expect(world.openRoute).toHaveBeenCalledWith("/spaces/club/chat");
     expect(useSpaceSwitcher.getState().open).toBe(false);
   });
 
-  it("opens from the shortcut, searches collapsed groups and switches through the shell", () => {
+  it("opens as a profile-style card with Space options and a flat Spaces list (no Groups)", async () => {
     show();
     expect(button("Switch Space, Design").getAttribute("data-misty-window-drag-block")).toBe(
       "true",
     );
     act(() => world.shortcut());
-    expect(within(button("Personal")).getByLabelText("4 unread")).toBeTruthy();
-    expect(within(button("Studio")).getByLabelText("2 unread")).toBeTruthy();
-    expect(screen.getByText("Invitations")).toBeTruthy();
-    expect(screen.queryByText("Engineering")).toBeNull();
-    const input = screen.getByRole("textbox");
-    fireEvent.change(input, { target: { value: "  ENGIN " } });
-    expect(button("Engineering")).toBeTruthy();
-    expect(screen.queryByText("Personal")).toBeNull();
-    fireEvent.keyDown(input, { key: "Enter" });
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("4 members")).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: "Invite people" })).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: "Preferences" })).toBeTruthy();
+    expect(within(menu).getByText("Invitations")).toBeTruthy();
+    expect(within(menu).queryByPlaceholderText("Search Spaces")).toBeNull();
+    const active = within(menu).getByRole("menuitemcheckbox", { name: "Design" });
+    expect(active.getAttribute("aria-checked")).toBe("true");
+    const work = within(menu).getByRole("menuitemcheckbox", { name: /Engineering/ });
+    expect(within(work).getByLabelText("2 unread")).toBeTruthy();
+    fireEvent.click(work);
     expect(world.switchTo).toHaveBeenCalledWith("work");
     expect(world.openRoute).toHaveBeenCalledWith("/spaces/work/chat");
     expect(useSpaceSwitcher.getState().open).toBe(false);
-    expect(useSpaceRailGroups.getState().value.groups[0]?.expanded).toBe(false);
   });
-  it("opens Chats for picked Spaces and follows saved order with arrow keys", () => {
+
+  it("opens Space dialogs directly from the dropdown without a separate ellipsis menu", async () => {
     show();
-    fireEvent.click(button("Switch Space, Design"));
-    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
-    expect(document.activeElement).toBe(button("Personal"));
-    fireEvent.keyDown(button("Personal"), { key: "ArrowDown" });
-    expect(document.activeElement).toBe(button("Club"));
-    fireEvent.click(button("Design"));
+    act(() => world.shortcut());
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Invite people" }));
+    expect((await screen.findByTestId("space-dialog")).textContent).toBe("invite");
+  });
+
+  it("supports controlled onSelect without mutating the window Space", async () => {
+    const onSelect = vi.fn();
+    render(
+      <TooltipProvider>
+        <SpaceSwitcher isolated value="team" onSelect={onSelect} />
+      </TooltipProvider>,
+    );
+    openDropdown(button("Switch Space, Design"));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Club" }));
+    expect(onSelect).toHaveBeenCalledWith("club");
     expect(world.switchTo).not.toHaveBeenCalled();
-    expect(world.openRoute).toHaveBeenCalledWith("/spaces/team/chat");
-    fireEvent.click(button("Switch Space, Design"));
-    fireEvent.click(button("Personal"));
-    expect(world.switchTo).toHaveBeenCalledWith("local");
-    expect(world.openRoute).toHaveBeenCalledWith("/home/friends");
   });
-  it("opens Chats when picking the active Space on an empty tab", () => {
-    world.route = "/new?blank=1";
+
+  it("hands Space creation off outside the menu", async () => {
     show();
     act(() => world.shortcut());
-    fireEvent.click(button("Design"));
-    expect(world.openRoute).toHaveBeenCalledWith("/spaces/team/chat");
-  });
-  it("handles no results and hands creation off outside the popover", () => {
-    show();
-    act(() => world.shortcut());
-    const input = screen.getByRole("textbox");
-    fireEvent.change(input, { target: { value: "zzz" } });
-    expect(screen.getByText("No Spaces match")).toBeTruthy();
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(world.switchTo).not.toHaveBeenCalled();
-    act(() => world.shortcut());
-    act(() => world.shortcut());
-    fireEvent.click(button("New Space"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "New Space" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(world.create).toHaveBeenCalledOnce();
     expect(useSpaceSwitcher.getState().open).toBe(false);
-  });
-  it("renames a group from its row menu without switching Spaces", async () => {
-    show();
-    act(() => world.shortcut());
-    fireEvent.pointerDown(button("Studio actions"), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByText("Rename group"));
-    fireEvent.change(await screen.findByDisplayValue("Studio"), { target: { value: "Office" } });
-    await act(async () => {
-      fireEvent.click(button("Save"));
-    });
-    expect(useSpaceRailGroups.getState().value.groups[0]?.name).toBe("Office");
-    expect(world.switchTo).not.toHaveBeenCalled();
-  });
-  it("keeps the rail's group store when grouping by drag and drop", () => {
-    show();
-    act(() => world.shortcut());
-    const dataTransfer = { getData: () => "space:club", setData: vi.fn() };
-    fireEvent.drop(button("Studio"), { dataTransfer });
-    expect(useSpaceRailGroups.getState().value.groups[0]?.spaceIds).toEqual(["work"]);
-    fireEvent.dragStart(button("Club"), { dataTransfer });
-    fireEvent.drop(button("Studio"), { dataTransfer });
-    expect(useSpaceRailGroups.getState().value.groups[0]?.spaceIds).toEqual(["work", "club"]);
   });
 });

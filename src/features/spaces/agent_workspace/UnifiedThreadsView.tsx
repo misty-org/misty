@@ -65,28 +65,6 @@ export interface UnifiedThreadsViewProps {
 
 type FilterBucket = "all" | ThreadSection;
 
-export function computeSnoozeUntil(
-  preset: "1h" | "tomorrow" | "next_week",
-  now = new Date(),
-): string {
-  const target = new Date(now.getTime());
-  if (preset === "1h") {
-    target.setTime(target.getTime() + 60 * 60 * 1000);
-    return target.toISOString();
-  }
-  if (preset === "tomorrow") {
-    target.setDate(target.getDate() + 1);
-    target.setHours(9, 0, 0, 0);
-    return target.toISOString();
-  }
-  // Next Monday at 09:00 local time
-  const day = target.getDay();
-  const daysUntilMonday = (8 - day) % 7 || 7;
-  target.setDate(target.getDate() + daysUntilMonday);
-  target.setHours(9, 0, 0, 0);
-  return target.toISOString();
-}
-
 function formatSnoozeHint(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const parsed = new Date(iso);

@@ -33,7 +33,7 @@ function mirrorSize(connection: Connection, target: Viewer) {
   }
 }
 
-// Hub and the floating terminal can both display one approved native client.
+// Hub and the Toolkit can both display one approved native client.
 // Never let a newly mounted mirror steal control from a visible owner.
 function refresh(connection: Connection, preferred?: Viewer) {
   const previous = connection.owner;

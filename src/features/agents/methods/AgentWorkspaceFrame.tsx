@@ -59,7 +59,10 @@ export function AgentWorkspaceFrame({
   conversationId,
   channelId,
   channelName,
+  workingFolder,
   header,
+  overview,
+  activityContent,
   channelColumn,
   tools = true,
   reviewOwner,
@@ -70,7 +73,11 @@ export function AgentWorkspaceFrame({
   conversationId: string;
   channelId?: string;
   channelName?: string;
+  workingFolder?: string;
   header?: ReactNode;
+  overview?: ReactNode;
+  /** Optional custom Activity panel body (e.g. for Bots without Workspace/Git rows). */
+  activityContent?: ReactNode;
   channelColumn?: FramedPageColumn | null;
   tools?: boolean;
   reviewOwner?: { account: string; spaceId: string; personal: boolean };
@@ -131,10 +138,12 @@ export function AgentWorkspaceFrame({
                 maxWidth: ACTIVITY_MAX_WIDTH,
                 narrow: "cover",
                 onClose: () => useSidePanel.getState().closeActivity(),
-                content: (
+                content: activityContent ?? (
                   <ChatActivity
+                    overview={overview}
                     channelName={channelName}
                     channelId={channelId}
+                    workingFolder={workingFolder}
                     key={`${agent.id}:${conversationId}`}
                     conversationId={conversationId}
                     agent={agent}

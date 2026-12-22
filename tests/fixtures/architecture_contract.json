@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "description": "Shared D00-D03 architecture contract fixture: two servers, two owners, two same-named workspaces on distinct devices, one run with tool call, approval, duplicate event, and final structured response.",
+  "servers": [
+    {
+      "id": "srv_fixture_1",
+      "name": "Server S1",
+      "url": "https://s1.misty.test"
+    },
+    {
+      "id": "srv_fixture_2",
+      "name": "Server S2",
+      "url": "https://s2.misty.test"
+    }
+  ],
+  "owners": [
+    {
+      "id": "usr_alex",
+      "handle": "alex",
+      "name": "Alex"
+    },
+    {
+      "id": "usr_sam",
+      "handle": "sam",
+      "name": "Sam"
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev_a",
+      "server_id": "srv_fixture_1",
+      "owner_user_id": "usr_alex",
+      "name": "Alex MacBook",
+      "kind": "local",
+      "platform": "macos",
+      "online": true
+    },
+    {
+      "id": "dev_b",
+      "server_id": "srv_fixture_1",
+      "owner_user_id": "usr_alex",
+      "name": "Homelab Linux",
+      "kind": "remote",
+      "platform": "linux",
+      "online": true
+    },
+    {
+      "id": "dev_c",
+      "server_id": "srv_fixture_1",
+      "owner_user_id": "usr_alex",
+      "name": "Harbor Bot Host",
+      "kind": "remote",
+      "platform": "linux",
+      "dedicated_bot_host": true,
+      "online": true
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "ws_orbit_a",
+      "server_id": "srv_fixture_1",
+      "owner_user_id": "usr_alex",
+      "device_id": "dev_a",
+      "name": "Orbit",
+      "revision": 1,
+      "marker": "ORBIT-A"
+    },
+    {
+      "id": "ws_orbit_b",
+      "server_id": "srv_fixture_1",
+      "owner_user_id": "usr_alex",
+      "device_id": "dev_b",
+      "name": "Orbit",
+      "revision": 1,
+      "marker": "ORBIT-B"
+    }
+  ],
+  "session": {
+    "id": "sess_orbit_a",
+    "server_id": "srv_fixture_1",
+    "owner_user_id": "usr_alex",
+    "workspace_id": "ws_orbit_a",
+    "device_id": "dev_a",
+    "engine_id": "claude",
+    "title": "Inspect Orbit host marker",
+    "revision": 1
+  },
+  "run": {
+    "id": "run_fixture_1",
+    "request_id": "req_fixture_1",
+    "server_id": "srv_fixture_1",
+    "owner_user_id": "usr_alex",
+    "actor_kind": "human",
+    "session_id": "sess_orbit_a",
+    "workspace_id": "ws_orbit_a",
+    "device_id": "dev_a",
+    "prompt": "Read HOST.txt and give me the exact marker, then summarize README. Do not change files.",
+    "expected_final_state": "completed"
+  },
+  "events": [
+    {
+      "run_id": "run_fixture_1",
+      "seq": 1,
+      "kind": "accepted",
+      "timestamp": "2026-12-20T12:00:00Z",
+      "payload": {
+        "request_id": "req_fixture_1",
+        "session_id": "sess_orbit_a"
+      }
+    },
+    {
+      "run_id": "run_fixture_1",
+      "seq": 2,
+      "kind": "running",
+      "timestamp": "2026-12-20T12:00:01Z",
+      "payload": {
+        "provider": "claude",
+        "model": "claude-sonnet-4-5"
+      }
+    },
+    {
+      "run_id": "run_fixture_1",
+      "seq": 3,
+      "kind": "tool_call",
+      "timestamp": "2026-12-20T12:00:02Z",
+      "payload": {
+        "item_id": "tool_read_host",
+        "tool": "read_file",
+        "arguments": {
+          "path": "HOST.txt"
+        },
+        "result": "ORBIT-A\n"
+      }
+    },
+    {
+      "run_id": "run_fixture_1",
+      "seq": 4,
+      "kind": "approval_request",
+      "timestamp": "2026-12-20T12:00:03Z",
+      "payload": {
+        "approval_id": "apr_fixture_1",
+        "tool": "read_file",
+        "summary": "Read README.md in Orbit",
+        "owner_user_id": "usr_alex",
+        "revision": 1
+      }
+    },
+    {
+      "run_id": "run_fixture_1",
+      "seq": 5,
+      "kind": "approval_decision",
+      "timestamp": "2026-12-20T12:00:04Z",
+      "payload": {
+        "approval_id": "apr_fixture_1",
+        "actor_user_id": "usr_alex",
+        "decision": "allow_once",
+        "revision": 1
+      }
+    },
+    {
+      "run_id": "run_fixture_1",
+      "seq": 5,
+      "kind": "approval_decision",
+      "duplicate": true,
+      "timestamp": "2026-12-20T12:00:04Z",
+      "payload": {
+        "approval_id": "apr_fixture_1",
+        "actor_user_id": "usr_alex",
+        "decision": "allow_once",
+        "revision": 1
+      }
+    },
+    {
+      "run_id": "run_fixture_1",
+      "seq": 6,
+      "kind": "completed",
+      "timestamp": "2026-12-20T12:00:06Z",
+      "payload": {
+        "message_id": "msg_fixture_final",
+        "author": {
+          "role": "agent",
+          "id": "agent_claude_orbit_a",
+          "name": "Claude",
+          "owner_user_id": "usr_alex"
+        },
+        "text": "The marker in `HOST.txt` is **ORBIT-A**. `README.md` describes the Orbit test repository.",
+        "files_changed": 0
+      }
+    }
+  ]
+}

@@ -19,9 +19,13 @@ export function useYou() {
   return { id, name: name || "You", picture, outline };
 }
 
-export function YouFace({ you }: { you: ReturnType<typeof useYou> }) {
+export function YouFace({ you, compact }: { you: ReturnType<typeof useYou>; compact?: boolean }) {
   return (
-    <Avatar size="lg" tone={personTone(you.id || you.name)} outline={you.outline}>
+    <Avatar
+      size={compact ? "sm" : "default"}
+      tone={personTone(you.id || you.name)}
+      outline={you.outline}
+    >
       {you.picture ? <AvatarImage src={you.picture} alt="" /> : null}
       <AvatarFallback>{personInitials(you.name)}</AvatarFallback>
     </Avatar>
@@ -31,7 +35,7 @@ export function YouFace({ you }: { you: ReturnType<typeof useYou> }) {
 export function PersonFace({ person }: { person: MessageAuthor }) {
   const picture = useAccountAvatarUrl(person.id, person.avatarVersion ?? 0);
   return (
-    <Avatar size="lg" tone={personTone(person.id || person.name)}>
+    <Avatar size="default" tone={personTone(person.id || person.name)}>
       {picture ? <AvatarImage src={picture} alt="" /> : null}
       <AvatarFallback>{personInitials(person.name)}</AvatarFallback>
     </Avatar>
@@ -43,7 +47,7 @@ const sameDay = (a: Date, b: Date) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
-export function messageStamp(iso: string, now = new Date()) {
+export function messageStamp(iso: string, now = new Date(), compact = false) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return { time: "", full: "" };
   const yesterday = new Date(now);
@@ -51,7 +55,9 @@ export function messageStamp(iso: string, now = new Date()) {
   const time = clock.format(date);
   return {
     time: sameDay(date, now)
-      ? `Today at ${time}`
+      ? compact
+        ? time
+        : `Today at ${time}`
       : sameDay(date, yesterday)
         ? `Yesterday at ${time}`
         : `${day.format(date)} ${time}`,

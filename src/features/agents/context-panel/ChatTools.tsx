@@ -5,8 +5,7 @@ import {
   isBrowserOpen,
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import { notify } from "@misty/ui";
-import { openBlankBrowserTab, openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
+import { openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { closeBrowserLog, useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { useSideThread } from "@/features/agents/conversations/view/side_thread";
@@ -24,31 +23,18 @@ export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
     terminal: useShortcutLabel(chatToolInfo.terminal.command),
     sideChat: useShortcutLabel(chatToolInfo.sideChat.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
+    simulator: useShortcutLabel(chatToolInfo.simulator.command),
+    automations: "",
+    plugins: "",
   };
-}
-
-export function openRightBrowser(conversationId: string) {
-  const chat = chatKey(conversationId);
-  if (!openBlankBrowserTab(chat)) {
-    notify({ message: "Close one browser view before opening another.", tone: "error" });
-    return;
-  }
-  closeBrowserLog(chat);
-  const panel = useSidePanel.getState();
-  panel.open("browser");
-  if (useSidePanel.getState().widened) panel.toggleWidened();
 }
 
 export function useChatToolShortcuts(
   shown: RefObject<HTMLElement | null>,
   active: boolean,
-  conversationId?: string,
+  _conversationId?: string,
 ) {
-  usePanelShortcuts(
-    shown,
-    active,
-    conversationId === undefined ? undefined : () => openRightBrowser(conversationId),
-  );
+  usePanelShortcuts(shown, active);
   const visible = () =>
     active && Boolean(shown.current?.isConnected && shown.current.getClientRects().length);
   useShortcutHandler(

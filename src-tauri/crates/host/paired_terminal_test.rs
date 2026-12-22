@@ -1,7 +1,3 @@
-mod loopback {
-    include!("paired_terminal_loopback_test.rs");
-}
-
 mod server {
     include!("paired_terminal_server_test.rs");
 }
@@ -31,8 +27,6 @@ fn paired_fixture() -> Option<PathBuf> {
         let host = root.join("test-host");
         std::fs::create_dir(root.join(".misty")).unwrap();
         std::fs::copy(std::env::current_exe().unwrap(), &host).unwrap();
-        let binary = crate::worker_fixture::tui();
-        std::fs::copy(binary, root.join("misty-tui")).unwrap();
         let status = Command::new(host)
             .env_clear()
             .env("MISTY_TEST_PAIRED_HOME", &root)
@@ -131,7 +125,7 @@ fn paired_shell_signs_and_reconnects_in_an_isolated_host() {
     let list = json!({"scope":"personal"});
     let inventory = send(&machine, "first", "terminal.list", list.clone());
     assert_eq!(inventory["result"]["folders"], json!([folder]));
-    assert_eq!(inventory["result"]["herdr"], true);
+    assert!(inventory["result"].get("herdr").is_none());
     assert_eq!(
         send(
             &machine,
@@ -204,158 +198,4 @@ fn paired_shell_signs_and_reconnects_in_an_isolated_host() {
         true
     );
     assert_eq!(remote.terminals.count(), 0);
-
-    // The private paired namespace is different from the desktop's namespace.
-    // Opt into native onboarding and stop only the disposable server on drop.
-    let owner = protocol::TuiOwner {
-        account: "paired-account".into(),
-        profile: format!("{}-", id.rsplit_once('-').unwrap().0),
-        window_id: "paired".into(),
-        space: None,
-    };
-    let (program, env) = crate::terminals::isolated_tui(&owner, &folder);
-    let socket = PathBuf::from(
-        &env.iter()
-            .find(|(k, _)| k == "HERDR_SOCKET_PATH")
-            .unwrap()
-            .1,
-    );
-    assert!(socket.starts_with(home.join(".misty/tui")));
-    assert!(!socket.exists());
-    let config = socket.with_file_name("config.toml");
-    std::fs::write(&config, "onboarding = true\n").unwrap();
-    struct Stop(Command);
-    impl Drop for Stop {
-        fn drop(&mut self) {
-            let _ = self.0.output();
-        }
-    }
-    let mut stop = Command::new(program);
-    stop.current_dir(&folder)
-        .env_clear()
-        .envs(env)
-        .args(["server", "stop"]);
-    let guard = Stop(stop);
-    for path in [PathBuf::new(), root.join("space"), root.join("other")] {
-        let refused = send(
-            &machine,
-            "first",
-            "terminal.open",
-            json!({"scope":"personal", "folder":path, "kind":"herdr"}),
-        );
-        assert_eq!(refused["error"]["code"], "denied");
-    }
-    let open = send(
-        &machine,
-        "first",
-        "terminal.open",
-        json!({"scope":"personal", "folder":folder, "kind":"herdr"}),
-    );
-    let id = open["result"]["id"]
-        .as_str()
-        .expect("no paired Herdr client");
-    assert!(crate::terminals::paired_tui(id));
-    let attached = send(&machine, "first", "terminal.attach", json!({"id":id}));
-    let stream = attached["stream_id"].as_str().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(12);
-    while !socket.exists()
-        || !remote
-            .terminals
-            .read_text(id, 50)
-            .is_ok_and(|text| text.contains("Misty Terminal") && text.contains("continue"))
-    {
-        assert!(
-            Instant::now() < deadline,
-            "paired Herdr did not draw its TUI"
-        );
-        std::thread::sleep(Duration::from_millis(70));
-    }
-    // An explicit welcome preference still opens Herdr's settings. Close it
-    // without enabling any integration or updating external CLI configuration.
-    for (key, opening) in [("\r", true), ("\x1b", false)] {
-        let reply = send(
-            &machine,
-            "first",
-            "terminal.input",
-            json!({"id":id, "data":key}),
-        );
-        assert_eq!(reply["ok"], true);
-        while !remote.terminals.read_text(id, 50).is_ok_and(|text| {
-            !text.contains("continue") && text.contains("agent integrations") == opening
-        }) {
-            assert!(Instant::now() < deadline, "settings did not switch");
-            std::thread::sleep(Duration::from_millis(60));
-        }
-    }
-    assert!(std::fs::read_to_string(config)
-        .unwrap()
-        .contains("onboarding = false"));
-    let typed = send(
-        &machine,
-        "first",
-        "terminal.input",
-        json!({"id":id, "data":"printf 'HERDR_PAIRED_%s\\n' READY\r"}),
-    );
-    assert_eq!(typed["ok"], true);
-    while !remote
-        .terminals
-        .read_text(id, 50)
-        .unwrap()
-        .contains("HERDR_PAIRED_READY")
-    {
-        assert!(Instant::now() < deadline, "no paired Herdr keyboard input");
-        std::thread::sleep(Duration::from_millis(70));
-    }
-    remote.close_stream(stream);
-    let denied = send(&other, "second", "terminal.attach", json!({"id":id}));
-    assert_eq!(denied["error"]["code"], "denied");
-    let again = send(&machine, "first", "terminal.attach", json!({"id":id}));
-    let stream = again["stream_id"].as_str().unwrap();
-    let inventory = send(
-        &machine,
-        "first",
-        "terminal.list",
-        json!({"scope":"personal"}),
-    );
-    assert_eq!(inventory["result"]["terminals"][0]["id"], id);
-    let replay = snapshots
-        .borrow()
-        .iter()
-        .find(|frame| frame["stream_id"] == stream)
-        .map(|frame| {
-            base64::engine::general_purpose::STANDARD
-                .decode(frame["data"]["data"].as_str().unwrap())
-                .unwrap()
-        })
-        .expect("missing remote TUI snapshot");
-    assert!(String::from_utf8_lossy(&replay).contains("\x1b[?996n"));
-    assert!(remote.terminals.list().is_empty());
-    runtime
-        .block_on(remote.engines.close(folder.to_str().unwrap()))
-        .unwrap();
-    let blocked = send(
-        &machine,
-        "first",
-        "terminal.input",
-        json!({"id":id, "data":"ignored"}),
-    );
-    assert_eq!(blocked["error"]["code"], "denied");
-    // A local repaint after project revocation must close the subscription
-    // before any more bytes leave the host, even without another remote request.
-    remote.terminals.resize(id, 110, 38).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while lock(&remote.streams).contains_key(stream) {
-        assert!(Instant::now() < deadline, "inactive project kept streaming");
-        std::thread::sleep(Duration::from_millis(30));
-    }
-    assert_eq!(
-        send(&machine, "first", "terminal.close", json!({"id":id}))["ok"],
-        true
-    );
-    drop(guard);
-    assert!(!socket.exists());
-    println!(
-        "Paired Herdr replayed {} bytes over the signed test stream.",
-        replay.len()
-    );
 }
