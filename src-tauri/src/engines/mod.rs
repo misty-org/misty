@@ -10,6 +10,7 @@ pub mod agy;
 mod bridge;
 pub mod catalog;
 pub(crate) mod domain_router;
+pub mod extension_repos;
 pub use crate::config::engine_channels as channels;
 pub mod chat_folder;
 pub mod chat_media;

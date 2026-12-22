@@ -250,6 +250,7 @@ export default defineConfig(({ command, mode }) => {
         : {
             ignored: [
               resolve(import.meta.dirname, "../dist/**"),
+              resolve(import.meta.dirname, "../mobile/**"),
               "**/target/**",
               "**/src-tauri/**",
               "**/release/**",

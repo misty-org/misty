@@ -32,6 +32,12 @@ import { inferredArtifactKind } from "./artifact_specs";
 import { resolveContext, type ResolvedSource } from "./resolved_context";
 import { goNow } from "./run_identity";
 import { turnLimits, workerLimit } from "./turn_limits";
+import {
+  resolveEnabledConnectionIds,
+  resolveEnabledExtensionIds,
+  type DirectConnectionRef,
+} from "@/features/extensions/resolve";
+import type { ExtensionHubState } from "@/features/extensions/github_repos";
 
 async function deviceNames(contexts: AiInvocationDeviceContext[] | undefined) {
   const name = await computerName();
@@ -130,6 +136,7 @@ export async function buildRunBody(
   const collaborationMode: AiInvocationRequest["collaborationMode"] =
     mode?.kind === "plans" ? "plan" : "act";
   const nestedWorkerMaxDepth = engineId && onEngine ? workerLimit() : undefined;
+  const effectiveCapabilities = await resolveRunCapabilities(engineId);
   const body: Record<string, unknown> = {
     ...server,
     ...(!input.delegatedFrom && input.workspaceFolder
@@ -147,7 +154,9 @@ export async function buildRunBody(
     conversation_id: conversationId,
     now: goNow(server.timezone, new Date(now)),
     signed_in: signedIn,
-    apps_connected: await appsConnected(),
+    apps_connected: effectiveCapabilities.enabledConnectionIds.length > 0,
+    enabled_connection_ids: effectiveCapabilities.enabledConnectionIds,
+    enabled_extension_ids: effectiveCapabilities.enabledExtensionIds,
     device_names: names,
     collaboration: collaborationOf(state, now),
     browser: (!input.delegatedFrom && browserAvailable()) || undefined,
@@ -196,7 +205,27 @@ export async function buildRunBody(
   };
 }
 
-async function appsConnected(): Promise<boolean> {
-  const apps = await invoke<unknown[]>("direct_apps_list").catch(() => [] as unknown[]);
-  return apps.length > 0;
+async function resolveRunCapabilities(engineId?: string): Promise<{
+  enabledConnectionIds: string[];
+  enabledExtensionIds: string[];
+}> {
+  const [rawApps, hubState] = await Promise.all([
+    invoke<unknown[]>("direct_apps_list").catch(() => [] as unknown[]),
+    invoke<ExtensionHubState>("extensions_state_load").catch(() => null),
+  ]);
+  const connections: DirectConnectionRef[] = rawApps.flatMap((entry, index) => {
+    if (typeof entry === "object" && entry !== null) {
+      const record = entry as Record<string, unknown>;
+      const id = typeof record.id === "string" && record.id ? record.id : `conn-${index}`;
+      const url = typeof record.url === "string" ? record.url : undefined;
+      return [{ id, url }];
+    }
+    return [{ id: `conn-${index}` }];
+  });
+  const bindings = hubState?.bindings ?? {};
+  const installedIds = hubState?.installedIds ?? [];
+  return {
+    enabledConnectionIds: resolveEnabledConnectionIds({ connections, bindings, engineId }),
+    enabledExtensionIds: resolveEnabledExtensionIds({ installedIds, bindings, engineId }),
+  };
 }

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -256,9 +256,17 @@ pub async fn search_into(
     account: &str,
     queries: &[String],
     found: &mut SearchResult,
+    allowed: Option<&HashSet<String>>,
 ) -> Vec<ActiveAccount> {
-    let Ok(list) = connections(account).await else {
+    let Ok(raw_list) = connections(account).await else {
         return Vec::new();
+    };
+    let list: Vec<Connection> = match allowed {
+        Some(set) => raw_list
+            .into_iter()
+            .filter(|connection| set.contains(&connection.id))
+            .collect(),
+        None => raw_list,
     };
     let mut every = Vec::new();
     for connection in &list {
@@ -428,8 +436,24 @@ fn shaped(slug: &str, result: &Value) -> Result<Value, Failure> {
     })
 }
 
-pub async fn execute(account: &str, store: &Store, call: ExecuteCall) -> Result<Executed, Failure> {
+pub async fn execute(
+    account: &str,
+    store: &Store,
+    call: ExecuteCall,
+    allowed: Option<&HashSet<String>>,
+) -> Result<Executed, Failure> {
     let (connection, tool) = resolve(account, &call.tool_slug, &call.account).await?;
+    if let Some(set) = allowed {
+        if !set.contains(&connection.id) {
+            return Err(rejected(
+                "apps_disabled",
+                format!(
+                    "{} is disabled for this engine or bot in Hub.",
+                    connection.name
+                ),
+            ));
+        }
+    }
     let mut tags = Vec::new();
     if tool.read_only {
         tags.push("readOnlyHint".to_owned());

@@ -69,7 +69,7 @@ export function BrowserProfileManager({
   return (
     <div className="flex flex-col gap-3 border-t border-edge pt-4">
       <SectionHeading title="Named profiles" />
-      <Text size="meta" tone="muted">
+      <Text size="meta" tone="muted" wrap>
         Each profile keeps its own sign-ins, apart from your Browser.
       </Text>
 
@@ -94,6 +94,7 @@ export function BrowserProfileManager({
 
       {profiles.length === 0 ? (
         <EmptyState
+          inline
           title="No named browser profiles"
           line="Create isolated profiles for separate logins, then optionally clone or import cookies."
         />

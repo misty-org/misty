@@ -155,6 +155,16 @@ async fn revoke_on(store: &AccountStore, id: Option<String>) -> Result<(), Failu
     .map_err(|message| rejected("apps_storage", message))
 }
 
+fn allowed_connection_ids(run_id: &str) -> Option<std::collections::HashSet<String>> {
+    let body = crate::engines::runs::request_of(run_id)?;
+    let list = body.get("enabled_connection_ids")?.as_array()?;
+    Some(
+        list.iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect(),
+    )
+}
+
 #[tauri::command]
 pub async fn apps_tool_search(
     app: tauri::AppHandle,
@@ -163,11 +173,14 @@ pub async fn apps_tool_search(
     queries: Vec<String>,
 ) -> Result<tools::Search, Failure> {
     let account = account_for(&app, &webview, Some(&run_id)).await?;
+    let allowed = allowed_connection_ids(&run_id);
     let mut found = tools::Search {
         found: Default::default(),
         accounts: Vec::new(),
     };
-    let direct = super::direct::tools::search_into(&account, &queries, &mut found.found).await;
+    let direct =
+        super::direct::tools::search_into(&account, &queries, &mut found.found, allowed.as_ref())
+            .await;
     found.accounts.extend(direct);
     if found.found.results.is_empty() && found.accounts.is_empty() {
         return Err(rejected("apps_not_connected", tools::NOT_CONNECTED));
@@ -204,7 +217,15 @@ pub async fn apps_tool_connected(
     run_id: String,
 ) -> Result<Vec<tools::ActiveAccount>, Failure> {
     let account = account_for(&app, &webview, Some(&run_id)).await?;
-    let direct = super::direct::tools::connections(&account).await?;
+    let allowed = allowed_connection_ids(&run_id);
+    let raw = super::direct::tools::connections(&account).await?;
+    let direct: Vec<_> = match allowed {
+        Some(ref set) => raw
+            .into_iter()
+            .filter(|connection| set.contains(&connection.id))
+            .collect(),
+        None => raw,
+    };
     Ok(super::direct::tools::active(&direct))
 }
 
@@ -219,6 +240,7 @@ pub async fn apps_tool_execute(
 ) -> Result<execute::Executed, Failure> {
     person(&webview)?;
     let account_choice = account.clone();
+    let allowed = allowed_connection_ids(&run_id);
     let facts = crate::agents::run_control::tool_gate::facts_of_run(&app, &run_id).await;
     let settings = crate::agents::run_control::tool_gate::agent_settings(&device_store(&app));
     let mode = mode_of(
@@ -238,6 +260,7 @@ pub async fn apps_tool_execute(
             account: account_choice,
             mode: mode.to_owned(),
         },
+        allowed.as_ref(),
     )
     .await
 }

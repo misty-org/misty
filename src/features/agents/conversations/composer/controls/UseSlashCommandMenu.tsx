@@ -8,7 +8,6 @@ import {
   type RefObject,
 } from "react";
 import { SuggestionItem, SuggestionList } from "@misty/ui";
-import { BookOpen, Terminal, Zap } from "lucide-react";
 import { engineCatalog, type EngineCatalog } from "@/features/agents/engines/engines_api";
 import {
   applySlashSelection,
@@ -33,12 +32,6 @@ export interface UseSlashCommandMenuInput {
 export interface UseSlashCommandMenuResult {
   popup: ReactNode;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-}
-
-function iconFor(item: SlashMenuItem) {
-  if (item.type === "slash-command") return Zap;
-  if (item.type === "skill") return BookOpen;
-  return Terminal;
 }
 
 export function useSlashCommandMenu({
@@ -156,7 +149,6 @@ export function useSlashCommandMenu({
         {items.map((item, index) => (
           <SuggestionItem
             key={item.id}
-            icon={iconFor(item)}
             label={item.label}
             detail={item.description}
             selected={index === safeIndex}
