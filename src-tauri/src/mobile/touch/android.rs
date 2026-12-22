@@ -115,8 +115,6 @@ pub fn set_theme(env: &mut JNIEnv, activity: &JObject, _webview: &JObject, dark:
     }
 }
 
-pub fn set_back_enabled(_env: &mut JNIEnv, _activity: &JObject, _enabled: bool) {}
-
 pub fn open_url(env: &mut JNIEnv, activity: &JObject, url: &str) -> bool {
     let run = (|| -> Result<bool, String> {
         let jurl = crate::mobile::jni_util::cleared_after!(env, env.new_string(url), "URL string error")?;

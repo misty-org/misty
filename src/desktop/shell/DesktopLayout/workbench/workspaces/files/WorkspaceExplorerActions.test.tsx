@@ -269,7 +269,7 @@ it("refuses a replacement source and a checkout refresh even at the same path", 
 const renderActions = (open = vi.fn()) =>
   renderHook(() => useExplorerMutations(owner, { files: [], closed: [] }, open, 0));
 
-it("guards T3 editors, empty revisions and different Space owners on direct dispatch", async () => {
+it("guards editors, empty revisions and different Space owners on direct dispatch", async () => {
   const { result } = renderActions();
   const target = { action: "trash", relative: "src", expected: "rev", isDir: true } as const;
   await expect(result.current({ ...target, expected: "" })("")).rejects.toThrow(/Refresh/);

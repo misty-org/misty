@@ -11,13 +11,13 @@ describe("script_trust", () => {
 
     trustScriptConfig(scope, "/work/app/", "misty.json", HASH_A);
     expect(isScriptConfigTrusted(scope, "/work/app", "misty.json", HASH_A)).toBe(true);
-    expect(isScriptConfigTrusted(scope, "/work/app", "orca.yaml", HASH_A)).toBe(false);
+    expect(isScriptConfigTrusted(scope, "/work/app", "misty.json", HASH_A)).toBe(false);
   });
 
   it("invalidates trust whenever the file SHA-256 changes", () => {
     const scope = "acct:default:win:trust-2";
-    trustScriptConfig(scope, "/work/app", "orca.yaml", HASH_A);
-    expect(isScriptConfigTrusted(scope, "/work/app", "orca.yaml", HASH_A)).toBe(true);
-    expect(isScriptConfigTrusted(scope, "/work/app", "orca.yaml", HASH_B)).toBe(false);
+    trustScriptConfig(scope, "/work/app", "misty.json", HASH_A);
+    expect(isScriptConfigTrusted(scope, "/work/app", "misty.json", HASH_A)).toBe(true);
+    expect(isScriptConfigTrusted(scope, "/work/app", "misty.json", HASH_B)).toBe(false);
   });
 });

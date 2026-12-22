@@ -175,7 +175,7 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     label: "Project actions",
     page: "projects",
     focus: "Project actions",
-    keywords: ["t3.json", "project scripts", "checkout commands"],
+    keywords: ["project scripts", "checkout commands"],
   },
   {
     key: "maintenance.updates",

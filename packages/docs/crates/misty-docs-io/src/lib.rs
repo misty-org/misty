@@ -26,8 +26,6 @@ mod markdown_import;
 mod normalized_json;
 mod odt;
 mod pdf;
-#[cfg(feature = "pdf-import")]
-mod pdf_import;
 #[cfg(feature = "pdf-source")]
 mod pdf_preserve;
 #[cfg(feature = "pdf-source")]
@@ -66,34 +64,8 @@ pub use report::{
 // Own line, kept out of any sorted block (the repo's parallel-PR rule).
 pub use report::{RecoveryReport, RepairSeverity, SourceRepair};
 pub use rtf::RtfAdapter;
-// Own lines, kept out of any sorted block (the repo's parallel-PR rule).
-/// The OCR engine behind PDF import: provider traits, evidence, rasters and
-/// the model set, for a host that implements its own provider.
-#[cfg(feature = "pdf-import")]
-pub use misty_docs_pdf_import::misty_docs_ocr as pdf_ocr;
-/// The host's OCR for PDF import (`docs/182` §20a): the options, the model
-/// set they are built from, the provider seam and what an import reports.
-#[cfg(feature = "pdf-import")]
-pub use misty_docs_pdf_import::{
-    OcrModels as PdfOcrModels, OcrModelsError as PdfOcrModelsError, OcrOptions as PdfOcrOptions,
-    OcrProvider as PdfOcrProvider, OcrSummary as PdfOcrSummary,
-    OcrTextPlacement as PdfOcrTextPlacement, ProviderManifest as PdfOcrManifest,
-    RecognitionModel as PdfRecognitionModel, ScanBehindText as PdfScanBehindText,
-};
-#[cfg(feature = "pdf-import")]
-pub use misty_docs_pdf_import::{PdfReadLimits, Progress as PdfImportProgress};
 #[cfg(feature = "pdf-source")]
 pub use misty_docs_pdf_wire as pdf_wire;
-#[cfg(feature = "pdf-import")]
-pub use pdf_import::InProcessSavePlanner;
-#[cfg(feature = "pdf-import")]
-pub use pdf_import::{
-    PdfImportAdapter, PdfStagedImport, builtin_registry_with_pdf_import, enable_pdf_import,
-    enable_pdf_import_with_ocr, pdf_ocr_summary,
-};
-// Own lines: how a PDF opens, flowing by default (`docs/182` §4).
-#[cfg(feature = "pdf-import")]
-pub use pdf_import::enable_pdf_import_with_layout;
 #[cfg(feature = "pdf-source")]
 pub use pdf_source::import_pdf_reflow_package;
 #[cfg(feature = "pdf-source")]
@@ -105,7 +77,4 @@ pub use pdf_source::{
     PdfSavePlanner, export_pdf_session, import_pdf_package, pdf_retained_original,
     pdf_session_artifact,
 };
-// Own line: "Convert to flowing document" from a PDF import (`docs/182` §18).
-#[cfg(feature = "pdf-import")]
-pub use pdf_import::pdf_reflow;
 pub use text::{PlainTextAdapter, PlainTextLimits};

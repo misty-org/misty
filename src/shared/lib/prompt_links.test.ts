@@ -62,7 +62,7 @@ describe("private prompt links", () => {
   ])("rejects an unsafe or ambiguous link %s", (search) => {
     expect(incomingPrompt(search).ok).toBe(false);
   });
-  it("enforces the T3 character limit before stripping hidden characters", () => {
+  it("enforces the character limit before stripping hidden characters", () => {
     expect(incomingPrompt("?prompt=" + "a".repeat(8000)).ok).toBe(true);
     expect(incomingPrompt("?prompt=" + "a".repeat(8000) + "\u200e").ok).toBe(false);
   });

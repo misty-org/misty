@@ -12,8 +12,6 @@ use std::{
 use tauri::Manager;
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
-mod activity;
-mod callkit;
 mod device;
 mod device_key;
 #[cfg(target_os = "android")]
@@ -23,7 +21,6 @@ mod transport;
 mod secrets;
 mod session_store;
 mod touch;
-mod widget;
 
 use session_store::*;
 use transport::*;
@@ -403,28 +400,7 @@ async fn server_device() -> Result<Option<DeviceView>, String> {
 
 #[tauri::command]
 async fn server_configured_url() -> Result<Option<String>, String> {
-    Ok(sessions()
-        .lock()
-        .ok()
-        .and_then(|store| store.state.configured_url.clone()))
-}
-
-#[tauri::command]
-async fn server_set_url(url: Option<String>) -> Result<Option<String>, String> {
-    let cleaned = url
-        .map(|raw| raw.trim().to_owned())
-        .filter(|raw| !raw.is_empty());
-    if let Some(ref candidate) = cleaned {
-        let parsed = url::Url::parse(candidate).map_err(|_| "Invalid server URL")?;
-        if !matches!(parsed.scheme(), "http" | "https") {
-            return Err("Server URL must use http or https".into());
-        }
-    }
-    if let Ok(mut store) = sessions().lock() {
-        store.state.configured_url = cleaned.clone();
-        store.save_settings();
-    }
-    Ok(cleaned)
+    Ok(None)
 }
 
 #[tauri::command]
@@ -438,66 +414,8 @@ async fn push_request<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<pus
 }
 
 #[tauri::command]
-async fn push_take_opening() -> Option<String> {
-    push::take_opening()
-}
-
-#[tauri::command]
 async fn push_targets() -> Result<Vec<push::Target>, String> {
     Ok(push::targets())
-}
-
-#[tauri::command]
-async fn push_set_badge(count: u32) -> Result<(), String> {
-    push::set_badge(count);
-    Ok(())
-}
-
-#[tauri::command]
-async fn push_remove_delivered(thread: String) -> Result<(), String> {
-    push::remove_delivered(&thread);
-    Ok(())
-}
-
-#[tauri::command]
-async fn widget_publish(snapshot: widget::WidgetSnapshot) -> Result<(), String> {
-    widget::publish(&snapshot)
-}
-
-#[tauri::command]
-async fn activity_start(
-    attributes: activity::TurnAttributes,
-    content: activity::TurnContent,
-) -> Result<(), String> {
-    activity::start(&attributes, &content)
-}
-
-#[tauri::command]
-async fn activity_update(thread_id: String, content: activity::TurnContent) -> Result<(), String> {
-    activity::update(&thread_id, &content)
-}
-
-#[tauri::command]
-async fn activity_end(
-    thread_id: String,
-    content: activity::TurnContent,
-    dismiss_after_secs: Option<u64>,
-) -> Result<(), String> {
-    activity::end(
-        &thread_id,
-        &content,
-        Duration::from_secs(dismiss_after_secs.unwrap_or(5)),
-    )
-}
-
-#[tauri::command]
-async fn mobile_callkit_report(
-    action: callkit::CallKitAction,
-    call_id: String,
-    title: String,
-    has_video: Option<bool>,
-) -> Result<(), String> {
-    callkit::report(action, &call_id, &title, has_video.unwrap_or(false))
 }
 
 #[derive(Serialize)]
@@ -708,8 +626,6 @@ pub fn run() {
         .setup(|app| {
             device::learn_name();
             if let Ok(dir) = app.path().app_data_dir() {
-                widget::set_storage_dir(dir.clone());
-                activity::set_storage_dir(dir.clone());
                 if let Ok(mut store) = sessions().lock() {
                     store.disk_path = Some(dir.join("mobile-session.json"));
                     store.load();
@@ -743,19 +659,10 @@ pub fn run() {
             vault_store,
             vault_remove,
             server_configured_url,
-            server_set_url,
             server_device,
             push_capability,
             push_request,
-            push_take_opening,
             push_targets,
-            push_set_badge,
-            push_remove_delivered,
-            widget_publish,
-            activity_start,
-            activity_update,
-            activity_end,
-            mobile_callkit_report,
             settings_session_state,
             settings_session_commit,
             browser_recovery_open,
@@ -765,18 +672,7 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building Misty mobile")
-        .run(|_app, event| {
-            #[cfg(mobile)]
-            if let tauri::RunEvent::WindowEvent { event, .. } = &event {
-                match event {
-                    tauri::WindowEvent::Suspended => touch::report_app_state(false),
-                    tauri::WindowEvent::Resumed => touch::report_app_state(true),
-                    _ => {}
-                }
-            }
-            #[cfg(not(mobile))]
-            let _ = event;
-        });
+        .run(|_app, _event| {});
 }
 
 #[cfg(all(test, any(target_os = "ios", target_os = "macos")))]

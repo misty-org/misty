@@ -111,10 +111,10 @@ mod tests {
     #[test]
     fn shell_credentials_never_replace_explicit_child_env() {
         let mut command = Command::new("codex");
-        command.env("CCGUI_TEST_CHANNEL_KEY", "channel-key");
-        assert!(env_has_non_empty_value(&command, "CCGUI_TEST_CHANNEL_KEY"));
-        command.env_remove("CCGUI_TEST_CHANNEL_KEY");
-        assert!(env_has_non_empty_value(&command, "CCGUI_TEST_CHANNEL_KEY"));
+        command.env("MISTY_TEST_CHANNEL_KEY", "channel-key");
+        assert!(env_has_non_empty_value(&command, "MISTY_TEST_CHANNEL_KEY"));
+        command.env_remove("MISTY_TEST_CHANNEL_KEY");
+        assert!(env_has_non_empty_value(&command, "MISTY_TEST_CHANNEL_KEY"));
     }
 
     #[test]

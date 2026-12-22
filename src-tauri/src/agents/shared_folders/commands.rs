@@ -34,25 +34,6 @@ pub async fn agents_share_folder(
         .map(Some)
 }
 
-fn folder_changes_key(key: &str) -> APIResult<()> {
-    if key.is_empty() || key.len() > 200 {
-        return Err(APIError::Message("That chat can't be given this.".into()));
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn agents_stop_folder_changes(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    key: String,
-    scope_id: Option<String>,
-) -> APIResult<()> {
-    require_main(&webview)?;
-    folder_changes_key(&key)?;
-    state.agents.stop_folder_changes(key, scope_id).await
-}
-
 #[tauri::command]
 pub async fn agents_forget_folder(
     webview: tauri::Webview,

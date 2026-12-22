@@ -42,7 +42,6 @@ import {
   actionKey,
   duplicate,
   icons,
-  importableActions,
   maxActions,
   maxCommand,
   maxName,
@@ -214,8 +213,6 @@ export function ProjectActions(props: Props) {
   const [state, setState] = useState<State | null>();
   const [refresh, retry] = useState(0);
   const [edit, setEdit] = useState<Edit>();
-  const [imports, setImports] = useState<ProjectAction[] | null>();
-  const [checking, setChecking] = useState(false);
   const [repoCfg, setRepoCfg] = useState<RepoScriptSummary | null>(null);
   const [trustPrompt, setTrustPrompt] = useState<ScriptTrustPrompt | null>(null);
   const [runningScript, setRunningScript] = useState<string | null>(null);
@@ -234,8 +231,17 @@ export function ProjectActions(props: Props) {
     void actionKey({ account, profile, spaceId, projectId, root })
       .then(async (scope) => {
         if (!current) return;
-        const rows = await readActions(scope);
-        if (current) setState({ scope, rows });
+        const [rows, config] = await Promise.all([
+          readActions(scope),
+          hasTauriInternals()
+            ? invoke<RepoScriptSummary | null>("project_misty_json_read", { folder: root }).catch(
+                () => null,
+              )
+            : null,
+        ]);
+        if (!current) return;
+        setRepoCfg(config);
+        setState({ scope, rows });
       })
       .catch(() => {
         if (current) setState(null);
@@ -254,26 +260,6 @@ export function ProjectActions(props: Props) {
       return false;
     }
     return true;
-  }
-  async function inspect() {
-    if (checking) return;
-    setChecking(true);
-    setImports(undefined);
-    try {
-      if (!(await authorized())) return;
-      const candidates = await importableActions(props);
-      if (hasTauriInternals() && root) {
-        const cfg = await invoke<RepoScriptSummary | null>("project_misty_json_read", {
-          folder: root,
-        }).catch(() => null);
-        if (active.current) setRepoCfg(cfg ?? null);
-      }
-      if (active.current) setImports(candidates);
-    } catch {
-      if (active.current) setImports(null);
-    } finally {
-      if (active.current) setChecking(false);
-    }
   }
   async function persist(rows: ProjectAction[]) {
     if (!state || !(await authorized())) throw Error("Checkout unavailable.");
@@ -334,7 +320,6 @@ export function ProjectActions(props: Props) {
       </Row>
     );
   const { rows } = state;
-  const available = imports?.filter((item) => !duplicate(rows, item));
   const full = rows.length >= maxActions;
   return (
     <Section
@@ -373,7 +358,7 @@ export function ProjectActions(props: Props) {
                   onSelect={() =>
                     void confirm({
                       title: "Delete " + item.name + "?",
-                      what: "Removes this command from this checkout’s local actions. The project file stays unchanged.",
+                      what: "Removes this command from this checkout’s local actions.",
                       onConfirm: () => persist(rows.filter((_, i) => i !== index)),
                     })
                   }
@@ -392,43 +377,6 @@ export function ProjectActions(props: Props) {
           </Row>
         );
       })}
-      <Row
-        label="Import from t3.json"
-        description={
-          full
-            ? "The maximum is 50 saved actions."
-            : imports === null
-              ? "Check that t3.json contains single-line actions without embedded credentials."
-              : available?.length === 0
-                ? "No new actions in this checkout."
-                : "Review commands individually. Automatic hooks, shortcuts and previews are skipped."
-        }
-      >
-        <Button variant="secondary" disabled={checking || full} onClick={() => void inspect()}>
-          Check file
-        </Button>
-      </Row>
-      {!full &&
-        available?.map((item, i) => (
-          <Row
-            label={item.name}
-            key={i}
-            indent
-            description={
-              <Text size="meta" tone="muted" wrap>
-                {item.command}
-              </Text>
-            }
-          >
-            <Button
-              variant="secondary"
-              aria-label={"Review " + item.name}
-              onClick={() => setEdit({ initial: item })}
-            >
-              Review
-            </Button>
-          </Row>
-        ))}
       {repoScriptsList(repoCfg).map((script) => (
         <Row
           key={`repo-script:${script.name}`}

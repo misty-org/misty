@@ -1,7 +1,5 @@
-// Persist only the copyable fields. The checkout cannot enable an execution hook, a preview URL, or
-// a shortcut by putting it in t3.json.
+// Persist only the copyable fields.
 import { mutateState, readDeviceState } from "@/features/settings";
-import { readWorkspaceVersion } from "./workbench/workspaces/files/workspace_files";
 
 export type ProjectActionOwner = {
   account: string;
@@ -78,18 +76,6 @@ function decode(value: unknown): ProjectAction[] {
   )
     throw Error("Invalid action list.");
   return value.scripts.map(actionFrom);
-}
-
-export async function importableActions(owner: ProjectActionOwner) {
-  // The native Workbench reader checks window, account and the canonical
-  // checkout boundary. Never call a manifest loader with background hooks.
-  const file = await readWorkspaceVersion(owner, "t3.json");
-  if (file.truncated || file.kind !== "text" || !file.text || file.text.length > 512 * 1024)
-    throw Error("Invalid project file.");
-  const config: unknown = JSON.parse(file.text);
-  if (config && typeof config === "object" && !Array.isArray(config) && !("scripts" in config))
-    return [];
-  return decode(config);
 }
 
 export async function readActions(scope: string) {

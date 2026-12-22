@@ -114,25 +114,6 @@ impl AgentService {
         }
     }
 
-    pub async fn stop_folder_changes(
-        &self,
-        key: String,
-        scope_id: Option<String>,
-    ) -> APIResult<()> {
-        run_db(self.database_path.clone(), move |connection| {
-            shared_folders::folder_changes::stop(connection, &key, scope_id.as_deref())
-        })
-        .await
-    }
-
-    pub async fn folder_changes_allowed(&self, key: String, scope_id: String) -> bool {
-        run_db(self.database_path.clone(), move |connection| {
-            shared_folders::folder_changes::allowed(connection, &key, &scope_id)
-        })
-        .await
-        .unwrap_or(false)
-    }
-
     pub async fn folder_root(&self, scope_id: String) -> APIResult<PathBuf> {
         run_db(self.database_path.clone(), move |connection| {
             let root: String = connection.query_row(
@@ -154,7 +135,6 @@ impl AgentService {
                     |row| row.get(0),
                 )
                 .optional()?;
-            shared_folders::folder_changes::forget_folder(connection, &scope_id)?;
             connection.execute("DELETE FROM local_agent_scopes WHERE id=?1", [scope_id])?;
             Ok(folder)
         })

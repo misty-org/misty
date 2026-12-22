@@ -12,12 +12,12 @@ vi.mock("@/features/settings/desktop", () => ({
 
 const license = {
   kind: "custom",
-  name: "T3 Code",
+  name: "Inter",
   version: null,
   license: "MIT",
   bundles: ["Workbench"],
-  sourceUrl: "https://github.com/pingdotgg/t3code",
-  noticeText: "T3 Tools notice",
+  sourceUrl: "https://github.com/rsms/inter",
+  noticeText: "Inter notice",
 };
 const manifest = {
   schemaVersion: 1,
@@ -69,22 +69,22 @@ it("loads only on demand, retries and filters the bundled notices before opening
   fireEvent.click(screen.getByRole("button", { name: "View licenses" }));
   expect(world.suspend).toHaveBeenCalledWith(true, "open-source-licenses");
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-  await screen.findByRole("button", { name: "T3 Code" });
+  await screen.findByRole("button", { name: "Inter" });
   expect(fetcher).toHaveBeenCalledWith(
     "/third-party-licenses.json",
     expect.objectContaining({ credentials: "omit", redirect: "error" }),
   );
   fireEvent.change(screen.getByRole("searchbox", { name: "Search open-source licenses" }), {
-    target: { value: "t3 workBENCH MIT" },
+    target: { value: "inter workBENCH MIT" },
   });
   expect(screen.queryByRole("button", { name: "Terminal" })).toBeNull();
-  const entry = screen.getByRole("button", { name: "T3 Code" });
+  const entry = screen.getByRole("button", { name: "Inter" });
   fireEvent.click(entry);
-  expect(screen.getByText("T3 Tools notice")).toBeTruthy();
+  expect(screen.getByText("Inter notice")).toBeTruthy();
   fireEvent.click(entry);
-  expect(screen.queryByText("T3 Tools notice")).toBeNull();
+  expect(screen.queryByText("Inter notice")).toBeNull();
   expect(world.open).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "View project source for T3 Code" }));
+  fireEvent.click(screen.getByRole("button", { name: "View project source for Inter" }));
   expect(world.open).toHaveBeenCalledWith(license.sourceUrl);
   unmount();
   await waitFor(() =>

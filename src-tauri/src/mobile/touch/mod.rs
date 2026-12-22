@@ -257,24 +257,6 @@ impl Default for Frame {
     }
 }
 
-#[allow(dead_code)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum BackPhase {
-    Start,
-    Progress,
-    Cancel,
-    Commit,
-}
-
-#[allow(dead_code)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum BackEdge {
-    Left,
-    Right,
-}
-
 const PLATFORM: &str = if cfg!(target_os = "android") {
     "android"
 } else {
@@ -324,47 +306,6 @@ fn run_in_page(script: String) {
             eval(script);
         }
     }
-}
-
-#[cfg_attr(not(mobile), allow(dead_code))]
-pub(crate) fn report_app_state(active: bool) {
-    run_in_page(format!(
-        "window.__mistyApplyAppState&&window.__mistyApplyAppState({active})"
-    ));
-}
-
-#[allow(dead_code)]
-pub(crate) fn report_back(phase: BackPhase, progress: f64, edge: BackEdge, x: f64, y: f64) {
-    let progress = if progress.is_finite() {
-        progress.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let event = serde_json::json!({
-        "phase": phase,
-        "progress": progress,
-        "edge": edge,
-        "x": if x.is_finite() { x } else { 0.0 },
-        "y": if y.is_finite() { y } else { 0.0 },
-    });
-    run_in_page(format!(
-        "window.__mistyApplyBack&&window.__mistyApplyBack({event})"
-    ));
-}
-
-#[allow(dead_code)]
-pub(crate) fn report_scroll_top() {
-    run_in_page("window.__mistyApplyScrollTop&&window.__mistyApplyScrollTop()".into());
-}
-
-#[allow(dead_code)]
-pub(crate) fn report_escape() {
-    run_in_page("window.__mistyApplyEscape&&window.__mistyApplyEscape()".into());
-}
-
-#[allow(dead_code)]
-pub(crate) fn report_magic_tap() {
-    run_in_page("window.__mistyApplyMagicTap&&window.__mistyApplyMagicTap()".into());
 }
 
 #[tauri::command]
@@ -438,31 +379,6 @@ fn set_theme<R: Runtime>(
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let _ = (app, webview, dark);
-    Ok(())
-}
-
-#[tauri::command]
-fn set_back_enabled<R: Runtime>(webview: Webview<R>, enabled: bool) -> Result<(), String> {
-    #[cfg(target_os = "android")]
-    webview
-        .with_webview(move |platform| {
-            platform
-                .jni_handle()
-                .exec(move |env, activity, _view| android::set_back_enabled(env, activity, enabled))
-        })
-        .map_err(|error| error.to_string())?;
-    #[cfg(not(target_os = "android"))]
-    let _ = (webview, enabled);
-    Ok(())
-}
-
-#[tauri::command]
-fn scrollers<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    #[cfg(target_os = "ios")]
-    app.run_on_main_thread(ios::scrollers)
-        .map_err(|error| error.to_string())?;
-    #[cfg(not(target_os = "ios"))]
-    let _ = app;
     Ok(())
 }
 
@@ -594,42 +510,6 @@ const INIT_SCRIPT: &str = r#"(function () {
   window.__mistyPrepareHaptics = function (kind) {
     return invoke("plugin:touch|prepare_haptic", { kind: kind }).catch(function () {});
   };
-  window.__mistyAppActive = document.visibilityState !== "hidden";
-  window.__mistyApplyAppState = function (active) {
-    if (window.__mistyAppActive === active) return;
-    window.__mistyAppActive = active;
-    emit("misty:app-state", { active: active });
-  };
-  window.__mistyApplyBack = function (event) {
-    emit("misty:back", event);
-  };
-  var backEnabled = false;
-  window.__mistySetBackEnabled = function (enabled) {
-    enabled = !!enabled;
-    if (enabled === backEnabled) return;
-    backEnabled = enabled;
-    invoke("plugin:touch|set_back_enabled", { enabled: enabled }).catch(function () {
-      backEnabled = undefined;
-    });
-  };
-  window.__mistyApplyScrollTop = function () {
-    emit("misty:scroll-top");
-  };
-  window.__mistyApplyEscape = function () {
-    emit("misty:escape");
-  };
-  window.__mistyApplyMagicTap = function () {
-    emit("misty:magic-tap");
-  };
-  var walking = false;
-  window.addEventListener("misty:scrollers", function () {
-    if (walking) return;
-    walking = true;
-    requestAnimationFrame(function () {
-      walking = false;
-      invoke("plugin:touch|scrollers").catch(function () {});
-    });
-  });
   var theme;
   var syncTheme = function () {
     var next = document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -679,8 +559,6 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             haptic,
             prepare_haptic,
             set_theme,
-            set_back_enabled,
-            scrollers,
             frame,
             open_url
         ])
@@ -772,37 +650,5 @@ mod tests {
         assert!(script.contains("window.__mistyPlatform = \"ios\";"));
         assert!(script.contains("window.__mistyApplyFrame({\"seq\":0,"));
         assert!(!script.contains("__MISTY_"));
-        for name in [
-            "__mistyApplyBack",
-            "__mistySetBackEnabled",
-            "__mistyApplyScrollTop",
-            "__mistyApplyEscape",
-            "__mistyApplyMagicTap",
-            "plugin:touch|set_back_enabled",
-            "plugin:touch|scrollers",
-        ] {
-            assert!(script.contains(name), "{name}");
-        }
-    }
-
-    #[test]
-    fn back_events_reach_the_page_with_progress_in_range() {
-        let seen = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
-        let record = seen.clone();
-        *sink().lock().unwrap() = Some(Box::new(move |script| {
-            record.lock().unwrap().push(script);
-        }));
-        report_back(BackPhase::Progress, 3.0, BackEdge::Right, f64::NAN, 2.0);
-        report_escape();
-        *sink().lock().unwrap() = None;
-        let seen = seen.lock().unwrap();
-        assert_eq!(
-            seen[0],
-            "window.__mistyApplyBack&&window.__mistyApplyBack({\"edge\":\"right\",\"phase\":\"progress\",\"progress\":1.0,\"x\":0.0,\"y\":2.0})"
-        );
-        assert_eq!(
-            seen[1],
-            "window.__mistyApplyEscape&&window.__mistyApplyEscape()"
-        );
     }
 }

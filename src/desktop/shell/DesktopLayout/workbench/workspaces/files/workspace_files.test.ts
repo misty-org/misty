@@ -74,7 +74,7 @@ it("filters malformed index entries and never resolves sibling paths from a past
   expect(await indexWorkspaceFiles(owner)).toEqual(["src/foo.ts"]);
 });
 
-it("uses Orca path scoring and only recent files still in this worktree", () => {
+it("scores paths and only recent files still in this worktree", () => {
   const files = ["src/QuickOpen.tsx", "src/use-quick-open.ts", "src/FooTest.ts", "src/café.ts"];
   expect(
     workspaceMatches("quick open:15:4", files, [
@@ -100,7 +100,7 @@ it("rejects legacy absolute paths and traversal in combined search results", asy
     await expect(searchWorkspaceFiles(owner, "term", filters)).rejects.toThrow(/verify/);
   }
 });
-it("uses Orca name matching over Unicode file names and ranks name hits above directory hits", () => {
+it("matches Unicode file names and ranks name hits above directory hits", () => {
   const candidates = prepareFileNameFilterPaths(["demo/index.ts", "lib/demo.ts", "src/café.ts"]);
   expect(findNameMatches({ candidates, query: "demo ts", limit: 1 })).toMatchObject({
     total: 2,

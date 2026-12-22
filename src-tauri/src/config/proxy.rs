@@ -1,9 +1,9 @@
 // The network proxy from Settings › Network, for the engines Misty starts and its own requests for
 // engine config. Kept on this computer in `misty.db`.
 //
-// Desktop-cc-gui applies the proxy to its own process environment, so every child inherits it. Misty
-// never changes its process environment (other threads read it while it runs): the engines get the
-// variables through `engines::channels::env_for`, and Misty's clients through `apply_to_client`
+// Misty never changes its process environment (other threads read it while it runs): the engines
+// get the variables through `engines::channels::env_for`, and Misty's clients through
+// `apply_to_client`.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;

@@ -1,6 +1,0 @@
-OpenCalc
-Copyright CasualOffice contributors
-
-This package includes spreadsheet engine crates from OpenCalc
-(https://github.com/CasualOffice/opencalc) at commit c6e2c05, licensed
-under the Apache License, Version 2.0 (see LICENSE).

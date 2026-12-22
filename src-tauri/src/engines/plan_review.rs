@@ -446,7 +446,7 @@ mod tests {
 
     fn temp_db(name: &str) -> (Db, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!(
-            "ccgui-plan-review-{name}-{}-{}",
+            "misty-plan-review-{name}-{}-{}",
             std::process::id(),
             now_ms()
         ));

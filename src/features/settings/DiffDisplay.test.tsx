@@ -152,7 +152,7 @@ it("previews staged settings, discards safely, and resets individual values", as
   expect(disk.get(scope)?.values["app.diffs.wrap"]).toBeUndefined();
 });
 
-it("finds device settings by T3 labels and applies initial fold and palette without hiding the file controls", async () => {
+it("finds device settings by their labels and applies initial fold and palette without hiding the file controls", async () => {
   for (const keyword of ["stacked", "word wrap", "whitespace", "collapsed", "blue orange"])
     expect(searchSettings(keyword).some((row) => row.page === "diffs")).toBe(true);
   await store.getState().edit("app.diffs.files_collapsed", true);

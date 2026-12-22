@@ -115,7 +115,7 @@ fn effective_prompt(prompt: &str, contributions: Vec<PromptContribution>) -> Str
             if contribution.visibility != "internal" || contribution.content.trim().is_empty() {
                 continue;
             }
-            effective.push_str("\n\n[CCGUI internal ");
+            effective.push_str("\n\n[Misty internal ");
             effective.push_str(label);
             effective.push_str("]\n");
             effective.push_str(&contribution.content);
@@ -898,7 +898,6 @@ fn launch_dirs(state: &crate::engines::support::EngineState, run_id: Option<&str
     dirs
 }
 
-#[tauri::command]
 pub async fn answer_question(
     state: tauri::State<'_, crate::engines::support::EngineState>,
     session_id: String,
@@ -931,7 +930,6 @@ pub enum PlanRespondOutcome {
     Conflict { review: PlanReview },
 }
 
-#[tauri::command]
 pub async fn respond_plan_review(
     state: tauri::State<'_, crate::engines::support::EngineState>,
     plan_id: String,
@@ -1024,7 +1022,7 @@ mod prompt_contribution_tests {
 
         assert_eq!(
             prompt,
-            "visible\n\n[CCGUI internal system-tail]\nsystem context\n\n[CCGUI internal request-tail]\nrequest context"
+            "visible\n\n[Misty internal system-tail]\nsystem context\n\n[Misty internal request-tail]\nrequest context"
         );
     }
 }
@@ -1151,7 +1149,7 @@ mod codex_home_bin_tests {
     #[test]
     fn engine_bin_prefers_codex_home_bin() {
         let dir =
-            std::env::temp_dir().join(format!("ccgui-codex-home-bin-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("misty-codex-home-bin-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(dir.join("bin")).unwrap();
         let candidate = dir.join("bin").join("codex");
         std::fs::write(&candidate, "#!/bin/sh\n").unwrap();

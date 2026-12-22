@@ -553,41 +553,6 @@ async function mistyNotices(root: string): Promise<ThirdPartyLicenseEntry[]> {
     null,
     "UI",
   );
-  const docs = await read("NOTICE");
-  // Keep the complete original NOTICE above as well as individual, searchable donor credits.
-  const sections = docs.split(/\n(?=[^\s][^\n]+ \(https:\/\/)/);
-  for (const [name, id, license] of [
-    ["Herdr", "herdrdev/herdr", "Apache-2.0"],
-    ["Orca", "stablyai/orca", "MIT"],
-    ["T3 Code", "pingdotgg/t3code", "MIT"],
-  ] as const) {
-    const text = sections.find((part) => part.startsWith(name + " "));
-    if (!text) throw new Error("Missing Misty attribution for " + name);
-    const terminal = name === "Herdr";
-    entries.push({
-      name,
-      kind: "custom",
-      version: null,
-      bundles: [terminal ? "Terminal" : "Workbench"],
-      sourceUrl: "https://github.com/" + id,
-      license,
-      noticeText: text,
-    });
-  }
-  for (const [folder, project] of [
-    ["canvas", "OpenCanvas"],
-    ["docs", "OpenDoc"],
-    ["sheets", "OpenCalc"],
-    ["slides", "OpenPresent"],
-  ] as const) {
-    await add(
-      project,
-      "Apache-2.0",
-      ["packages/" + folder + "/NOTICE", "packages/" + folder + "/LICENSE"],
-      "https://github.com/CasualOffice/" + project.toLowerCase(),
-      "Documents",
-    );
-  }
   const prefix = "src-tauri/packaging/windows/licenses/Microsoft.Windows.Console.ConPTY-";
   await add(
     "Microsoft.Windows.Console.ConPTY",

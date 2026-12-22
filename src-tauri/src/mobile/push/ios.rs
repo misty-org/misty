@@ -2,8 +2,7 @@
 
 use super::{Capability, Target};
 use block2::RcBlock;
-use objc2::rc::Retained;
-use objc2_foundation::{NSArray, NSError, NSString};
+use objc2_foundation::NSError;
 use objc2_ui_kit::UIApplication;
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNAuthorizationStatus, UNNotificationSettings, UNUserNotificationCenter,
@@ -68,7 +67,6 @@ pub(super) async fn request<R: Runtime>(app: &AppHandle<R>) -> Capability {
     let _ = app.run_on_main_thread(move || {
         let center = UNUserNotificationCenter::currentNotificationCenter();
         let options = UNAuthorizationOptions::Alert
-            | UNAuthorizationOptions::Badge
             | UNAuthorizationOptions::Sound;
         let tx_done = tx.clone();
         let block = RcBlock::new(move |granted: objc2::runtime::Bool, _err: *mut NSError| {
@@ -94,18 +92,6 @@ pub(super) async fn request<R: Runtime>(app: &AppHandle<R>) -> Capability {
     rx.await.unwrap_or_else(|_| capability())
 }
 
-pub(super) fn set_badge(count: u32) {
-    let center = UNUserNotificationCenter::currentNotificationCenter();
-    center.setBadgeCount_withCompletionHandler(count as isize, None);
-}
-
-pub(super) fn remove_delivered(thread: &str) {
-    let center = UNUserNotificationCenter::currentNotificationCenter();
-    let id: Retained<NSString> = NSString::from_str(thread);
-    let ids = NSArray::from_retained_slice(&[id]);
-    center.removeDeliveredNotificationsWithIdentifiers(&ids);
-}
-
 #[no_mangle]
 pub extern "C" fn misty_ios_apns_token(hex: *const c_char) {
     if hex.is_null() {
@@ -124,39 +110,3 @@ pub extern "C" fn misty_ios_apns_token(hex: *const c_char) {
     });
 }
 
-#[no_mangle]
-pub extern "C" fn misty_ios_activity_token(thread: *const c_char, token: *const c_char) {
-    if thread.is_null() || token.is_null() {
-        return;
-    }
-    let (Ok(thread), Ok(token)) = (
-        unsafe { CStr::from_ptr(thread) }.to_str(),
-        unsafe { CStr::from_ptr(token) }.to_str(),
-    ) else {
-        return;
-    };
-    if thread.is_empty()
-        || token.is_empty()
-        || !super::super::activity::active()
-            .iter()
-            .any(|(a, _)| a.thread_id == thread)
-    {
-        return;
-    }
-    super::learned(Target::ApnsActivity {
-        environment: super::environment(),
-        thread: thread.to_owned(),
-        token: token.to_owned(),
-    });
-}
-
-#[no_mangle]
-pub extern "C" fn misty_ios_push_opened(route: *const c_char) {
-    if route.is_null() {
-        return;
-    }
-    let Ok(raw) = unsafe { CStr::from_ptr(route) }.to_str() else {
-        return;
-    };
-    super::opened(raw);
-}

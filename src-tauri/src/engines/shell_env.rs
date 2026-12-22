@@ -9,15 +9,15 @@ use std::time::Duration;
 use tokio::process::Command;
 use tokio::time::timeout;
 
-const FRAME_START_PREFIX: &str = "__CCGUI_ENV_START__";
-const FRAME_END_PREFIX: &str = "__CCGUI_ENV_END__";
+const FRAME_START_PREFIX: &str = "__MISTY_ENV_START__";
+const FRAME_END_PREFIX: &str = "__MISTY_ENV_END__";
 const RESOLUTION_TIMEOUT: Duration = Duration::from_secs(5);
 const SHELL_SCRIPT: &str = r#"
 for key in "$@"; do
-  printf '%s%s\n' "__CCGUI_ENV_START__" "$key"
+  printf '%s%s\n' "__MISTY_ENV_START__" "$key"
   value=$(/usr/bin/printenv -- "$key" 2>/dev/null || true)
   printf '%s\n' "$value"
-  printf '%s%s\n' "__CCGUI_ENV_END__" "$key"
+  printf '%s%s\n' "__MISTY_ENV_END__" "$key"
 done
 "#;
 
@@ -97,7 +97,7 @@ pub(super) async fn resolve_from_shell(
     command
         .arg("-c")
         .arg(SHELL_SCRIPT)
-        .arg("ccgui-env")
+        .arg("misty-env")
         .args(keys)
         .envs(probe.extra_env.iter().cloned())
         .stdin(std::process::Stdio::null())
@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn explicit_child_values_empty_values_and_removals_are_preserved() {
-        let key = "CCGUI_TEST_SHELL_ENV_EXPLICIT";
+        let key = "MISTY_TEST_SHELL_ENV_EXPLICIT";
         let mut command = Command::new("engine");
         command.env(key, "channel-key");
         assert!(env_has_non_empty_value(&command, key));

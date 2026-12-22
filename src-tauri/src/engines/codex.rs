@@ -205,7 +205,7 @@ pub(super) fn apply_channel(
         }
     }
     if !config.contains_key("model_provider") && (base_url.is_some() || api_key.is_some()) {
-        config.insert("model_provider".into(), Toml::String("ccgui".into()));
+        config.insert("model_provider".into(), Toml::String("misty".into()));
         let table = toml::Table::from_iter([
             ("name".into(), Toml::String("CC GUI".into())),
             (
@@ -221,7 +221,7 @@ pub(super) fn apply_channel(
         config.insert(
             "model_providers".into(),
             Toml::Table(toml::Table::from_iter([(
-                "ccgui".into(),
+                "misty".into(),
                 Toml::Table(table),
             )])),
         );
@@ -245,10 +245,10 @@ pub(super) fn apply_channel(
         table
             .entry("name")
             .or_insert_with(|| Toml::String(selected));
-        table.insert("env_key".into(), Toml::String("CCGUI_CODEX_API_KEY".into()));
+        table.insert("env_key".into(), Toml::String("MISTY_CODEX_API_KEY".into()));
         table.insert("requires_openai_auth".into(), Toml::Boolean(false));
         table.remove("experimental_bearer_token");
-        command.env("CCGUI_CODEX_API_KEY", key);
+        command.env("MISTY_CODEX_API_KEY", key);
     }
     if let Some(providers) = config
         .get_mut("model_providers")
@@ -262,7 +262,7 @@ pub(super) fn apply_channel(
                 let token = token
                     .as_str()
                     .ok_or("Codex channel bearer token must be a string")?;
-                let key = format!("CCGUI_CODEX_BEARER_{provider_index}");
+                let key = format!("MISTY_CODEX_BEARER_{provider_index}");
                 command.env(&key, token);
                 table.insert("env_key".into(), Toml::String(key));
                 table.insert("requires_openai_auth".into(), Toml::Boolean(false));
@@ -284,7 +284,7 @@ pub(super) fn apply_channel(
                         .entry(header.clone())
                         .or_insert_with(|| {
                             Toml::String(format!(
-                                "CCGUI_CODEX_HEADER_{provider_index}_{header_index}"
+                                "MISTY_CODEX_HEADER_{provider_index}_{header_index}"
                             ))
                         })
                         .as_str()

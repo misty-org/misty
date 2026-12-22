@@ -4,9 +4,5 @@
 <dict>
     <key>aps-environment</key>
     <string>$(MISTY_APS_ENVIRONMENT)</string>
-    <key>com.apple.security.application-groups</key>
-    <array>
-        <string>group.com.mistysys.mobile</string>
-    </array>
 </dict>
 </plist>

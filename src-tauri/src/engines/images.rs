@@ -26,7 +26,6 @@ fn store_image_bytes(bytes: &[u8], ext: &str) -> Result<String, String> {
     Ok(path.to_string_lossy().to_string())
 }
 
-#[tauri::command]
 pub fn save_pasted_image(data_base64: String, extension: String) -> Result<String, String> {
     let ext = extension.trim().to_ascii_lowercase();
     if !PASTED_IMAGE_EXTENSIONS.contains(&ext.as_str()) {

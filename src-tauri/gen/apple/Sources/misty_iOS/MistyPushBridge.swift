@@ -5,10 +5,7 @@ import UserNotifications
 @_silgen_name("misty_ios_apns_token")
 private func misty_ios_apns_token(_ hex: UnsafePointer<CChar>)
 
-@_silgen_name("misty_ios_push_opened")
-private func misty_ios_push_opened(_ route: UnsafePointer<CChar>)
-
-/// Bridges iOS APNs registration and notification tap callbacks into Rust FFI.
+/// Bridges iOS APNs registration into Rust FFI.
 @objc(MistyPushBridge)
 public final class MistyPushBridge: NSObject, UNUserNotificationCenterDelegate {
     @objc public static let shared = MistyPushBridge()
@@ -45,15 +42,6 @@ public final class MistyPushBridge: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    @objc(forwardOpenedRoute:)
-    public static func forwardOpenedRoute(_ route: String) {
-        let trimmed = route.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        trimmed.withCString { ptr in
-            misty_ios_push_opened(ptr)
-        }
-    }
-
     // MARK: - UNUserNotificationCenterDelegate
 
     public func userNotificationCenter(
@@ -66,7 +54,7 @@ public final class MistyPushBridge: NSObject, UNUserNotificationCenterDelegate {
             prev.userNotificationCenter?(center, willPresent: notification, withCompletionHandler: completionHandler)
             return
         }
-        completionHandler([.banner, .sound, .badge])
+        completionHandler([.banner, .sound])
     }
 
     public func userNotificationCenter(
@@ -74,33 +62,11 @@ public final class MistyPushBridge: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let userInfo = response.notification.request.content.userInfo
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-           let route = extractRoute(from: userInfo) {
-            MistyPushBridge.forwardOpenedRoute(route)
-        }
-
         if let prev = previousNotificationDelegate,
            prev.responds(to: #selector(UNUserNotificationCenterDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:))) {
             prev.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler)
             return
         }
         completionHandler()
-    }
-
-    private func extractRoute(from userInfo: [AnyHashable: Any]) -> String? {
-        for key in ["route", "url", "thread_route", "deep_link"] {
-            if let value = userInfo[key] as? String, !value.isEmpty {
-                return value
-            }
-        }
-        if let misty = userInfo["misty"] as? [AnyHashable: Any] {
-            for key in ["route", "url", "thread_route"] {
-                if let value = misty[key] as? String, !value.isEmpty {
-                    return value
-                }
-            }
-        }
-        return nil
     }
 }

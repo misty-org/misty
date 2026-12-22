@@ -253,7 +253,7 @@ it("renders safely when attachments are omitted", () => {
   expect(submit).toHaveBeenCalledOnce();
 });
 
-describe("T3 clipboard intake", () => {
+describe("clipboard intake", () => {
   const image = new File(["png"], "photo.png", { type: "image/png" });
   const clipboard = (plain: string, files: File[] = [], html = "") => ({
     clipboardData: {

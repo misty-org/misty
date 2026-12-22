@@ -267,7 +267,7 @@ describe("TerminalView wiring", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
-  it("preserves legacy project links, URL links and keyboard routing in T3 shells", async () => {
+  it("keeps project links, URL links and keyboard routing in shells", async () => {
     await mount();
     await started();
     expect(xtermMocks.instances[0]!.registerLinkProvider).toHaveBeenCalledTimes(2);

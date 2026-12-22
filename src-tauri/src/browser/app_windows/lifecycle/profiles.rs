@@ -13,7 +13,6 @@ pub fn set_scope(scope: &str) {
     if state.scope == scope {
         return;
     }
-    thread_window::reset();
     state.scope = scope.to_owned();
     let known: std::collections::BTreeSet<String> = state.current().keys().cloned().collect();
     if let Ok(mut current) = CURRENT.lock() {
@@ -41,9 +40,6 @@ pub fn take_orphans(label: &str) -> Vec<String> {
 pub fn set_window_space(label: &str, space: Option<String>) {
     if let Ok(mut current) = CURRENT.lock() {
         if let Some(window) = current.get_mut(label) {
-            if window.space != space {
-                thread_window::forget(&window.window_id);
-            }
             window.space = space;
         }
     }

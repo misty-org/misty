@@ -58,7 +58,6 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::agents::commands::agents_share_folder,
             #[cfg(desktop)]
             crate::agents::commands::agents_forget_folder,
-            crate::agents::commands::agents_stop_folder_changes,
             #[cfg(desktop)]
             crate::devices::commands::jobs::device_read_shared_file,
             #[cfg(desktop)]

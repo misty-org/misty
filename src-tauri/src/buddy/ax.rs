@@ -139,7 +139,7 @@ mod imp {
         let status = unsafe { AXUIElementCopyAttributeValue(element, attr, &mut value) };
         release(attr as CFTypeRef);
         if status != AX_SUCCESS {
-            if std::env::var_os("CCGUI_AX_DEBUG").is_some() {
+            if std::env::var_os("MISTY_AX_DEBUG").is_some() {
                 eprintln!("[ax] copy_attr {name} failed: AXError {status}");
             }
             return Err(status);

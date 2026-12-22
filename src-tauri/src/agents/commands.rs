@@ -144,10 +144,8 @@ pub(crate) use crate::agents::run_control::windows::{
     __cmd__agent_window_account, __tauri_command_name_agent_window_account, agent_window_account,
 };
 pub(crate) use crate::agents::shared_folders::commands::{
-    __cmd__agents_forget_folder, __cmd__agents_share_folder, __cmd__agents_stop_folder_changes,
-    __tauri_command_name_agents_forget_folder,
-    __tauri_command_name_agents_share_folder, __tauri_command_name_agents_stop_folder_changes,
-    agents_forget_folder, agents_share_folder, agents_stop_folder_changes,
+    __cmd__agents_forget_folder, __cmd__agents_share_folder, __tauri_command_name_agents_forget_folder,
+    __tauri_command_name_agents_share_folder, agents_forget_folder, agents_share_folder,
 };
 #[cfg(desktop)]
 pub(crate) use crate::agents::shell::commands::{

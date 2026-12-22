@@ -30,7 +30,6 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-      - path: Shared
       - path: Assets.xcassets
       # Exclude built static libs: regenerating with xcodegen after a build
       # otherwise turns the per-configuration libapp.a copies into colliding
@@ -58,7 +57,6 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
-        NSSupportsLiveActivities: true
         UIBackgroundModes:
           - audio
           - remote-notification
@@ -79,7 +77,6 @@ targets:
       path: misty_iOS/misty_iOS.entitlements
       properties:
         aps-environment: "$(MISTY_APS_ENVIRONMENT)"
-        com.apple.security.application-groups: [group.com.mistysys.mobile]
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -104,7 +101,6 @@ targets:
         embed: false
       - sdk: AuthenticationServices.framework
       - sdk: AVFoundation.framework
-      - sdk: CallKit.framework
       - sdk: CoreGraphics.framework
       - sdk: Metal.framework
       - sdk: MetalKit.framework

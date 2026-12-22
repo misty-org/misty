@@ -3,7 +3,7 @@ import test from "node:test";
 import { resolve } from "node:path";
 import { generateThirdPartyLicenseManifest } from "./desktop_licenses.ts";
 
-test("packages local project notices, donor credits and declared and bundled runtime dependencies offline", async () => {
+test("packages local project notices and declared and bundled runtime dependencies offline", async () => {
   const root = resolve(import.meta.dirname, "..");
   const { entries, schemaVersion } = await generateThirdPartyLicenseManifest({
     packageManifests: [{ bundle: "Desktop", path: resolve(root, "package.json") }],
@@ -18,18 +18,12 @@ test("packages local project notices, donor credits and declared and bundled run
   for (const name of [
     "Misty",
     "@misty/ui",
-    "Misty",
-    "Orca",
-    "T3 Code",
-    "OpenDoc",
     "@xterm/addon-search",
   ]) {
     assert.ok(find(name)?.noticeText, name);
   }
   assert.match(find("Misty")!.noticeText, /Misty, created by Matthew Chen/);
   assert.match(find("Misty")!.noticeText, /Apache License/);
-  assert.match(find("Orca")!.noticeText, /Lovecast/);
-  assert.match(find("T3 Code")!.noticeText, /T3 Tools/);
   assert.ok(find("react")?.bundles.includes("Renderer"));
   assert.ok(find("react")?.bundles.includes("Desktop"));
   for (const entry of entries) {

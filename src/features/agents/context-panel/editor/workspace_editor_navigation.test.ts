@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { installEditorHistoryNavigationShortcut } from "./workspace_editor_navigation";
 
-it("uses editor-local Orca history bindings for macOS, Windows and mouse buttons", () => {
+it("uses editor-local history bindings for macOS, Windows and mouse buttons", () => {
   const navigate = vi.fn((_direction: string) => true);
   const element = document.createElement("div");
   const press = (key: string, modifiers: KeyboardEventInit) =>

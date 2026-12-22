@@ -170,7 +170,7 @@ function symbolHost() {
 }
 const code = "function demo() {}\ndemo();";
 
-it("routes F12 and modifier clicks into scoped navigation without touching T3 files", async () => {
+it("routes F12 and modifier clicks into scoped navigation without touching chat files", async () => {
   const symbols = symbolHost();
   render(<Harness initial={code} symbols={symbols} />);
   await waitFor(() => expect(view().state.selection.main.head).toBe(code.lastIndexOf("demo") + 1));
@@ -293,7 +293,7 @@ it("finds the selection in this workspace, falling back to the current word", as
   expect(app.save).not.toHaveBeenCalled();
 });
 
-it("handles word wrap and Markdown preview only in the focused editor and leaves T3 file shortcuts alone", async () => {
+it("handles word wrap and Markdown preview only in the focused editor and leaves chat file shortcuts alone", async () => {
   const first = render(<Harness />);
   await waitFor(() => expect(view().state.selection.main.head).toBeGreaterThan(0));
   const target = view().contentDOM;

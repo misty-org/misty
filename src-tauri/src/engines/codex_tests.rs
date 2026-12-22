@@ -107,11 +107,11 @@ fn channel_toml_is_applied_for_new_and_resumed_sessions_without_auth_in_argv() {
             |(key, value)| key == header_key && value == Some(std::ffi::OsStr::new("channel"))
         ));
         assert_eq!(relay["requires_openai_auth"].as_bool(), Some(false));
-        assert_eq!(relay["env_key"].as_str(), Some("CCGUI_CODEX_API_KEY"));
+        assert_eq!(relay["env_key"].as_str(), Some("MISTY_CODEX_API_KEY"));
         assert!(command
             .as_std()
             .get_envs()
-            .any(|(k, v)| k == "CCGUI_CODEX_API_KEY"
+            .any(|(k, v)| k == "MISTY_CODEX_API_KEY"
                 && v == Some(std::ffi::OsStr::new("test-channel-secret"))));
         assert!(!command
             .as_std()
@@ -137,9 +137,9 @@ fn flat_channels_select_independent_providers_and_models() {
         (&b, "https://b.example", "model-b"),
     ] {
         let config = overrides(command);
-        assert_eq!(config["model_provider"].as_str(), Some("ccgui"));
+        assert_eq!(config["model_provider"].as_str(), Some("misty"));
         assert_eq!(
-            config["model_providers"]["ccgui"]["base_url"].as_str(),
+            config["model_providers"]["misty"]["base_url"].as_str(),
             Some(base)
         );
         assert_eq!(config["model"].as_str(), Some(model));

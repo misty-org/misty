@@ -15,7 +15,7 @@ afterEach(() => {
   settings.document = {};
 });
 
-it("uses only T3 presets and supported zoom steps without storing page locations", () => {
+it("uses only the presets and supported zoom steps without storing page locations", () => {
   const invalid = defaultDisplay({
     general: {
       browser_page_zoom: 97,

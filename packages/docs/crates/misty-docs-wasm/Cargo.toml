@@ -52,9 +52,6 @@ misty-docs-render.workspace = true
 # The one capability registry: lowerings the editor shares with every agent
 # front door (`docs/181`, ADR-075).
 misty-docs-command.workspace = true
-# The in-page assistant's reads and plan compiler (`editor.ai`, `docs/178` §9,
-# `docs/181` §4.4): the same code the MCP server runs, so a plan compiles one way.
-misty-docs-ai.workspace = true
 # The one lowering of review edits (suggestions, comments, decisions), shared
 # with the Native SDK and the MCP server (`docs/178` §8 A1).
 misty-docs-review.workspace = true

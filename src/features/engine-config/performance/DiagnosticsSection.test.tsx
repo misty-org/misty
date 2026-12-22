@@ -57,7 +57,7 @@ it("offers a dedicated Settings destination and searchable trace, resource and c
     expect(searchSettings(keyword).some((result) => result.page === "diagnostics")).toBe(true);
 });
 
-it("ports T3 failure grouping, latency ranking, counts and interruption exclusion", () => {
+it("shows failure grouping, latency ranking, counts and interruption exclusion", () => {
   const span = (
     id: string,
     endedAt: number,

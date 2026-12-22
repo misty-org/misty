@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn failed_private_json_write_removes_the_partial_file() {
         let dir = std::env::temp_dir().join(format!(
-            "ccgui-claude-write-failure-{}",
+            "misty-claude-write-failure-{}",
             uuid::Uuid::new_v4()
         ));
         let result = stage_private_json_with_writer(

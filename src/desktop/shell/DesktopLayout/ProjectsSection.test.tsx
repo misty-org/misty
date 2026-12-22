@@ -71,11 +71,6 @@ const find = (name: string) => screen.findByRole("button", { name });
 const command = { name: "Build", command: "npm run build", icon: "build" } as const;
 const owner = { account: "alice", profile: "desk", spaceId: "team", projectId: "p", root: "/repo" };
 const git = (path: string) => ({ repo_root: path, branch: "refs/heads/main", bare: false });
-const file = (scripts: unknown[]) => ({
-  kind: "text",
-  text: JSON.stringify({ scripts }),
-  truncated: false,
-});
 let binding: ReturnType<typeof followProjectCheckouts>;
 let clipboard: PropertyDescriptor | undefined;
 
@@ -111,16 +106,7 @@ beforeEach(() => {
       host.disk.set(args.scope, args.document);
       return;
     }
-    if (name === "project_read_file")
-      return file([
-        {
-          ...command,
-          runOnWorktreeCreate: true,
-          runOnSettle: true,
-          autoOpenPreview: true,
-          previewUrl: "http://localhost:4567",
-        },
-      ]);
+    if (name === "project_misty_json_read") return null;
     throw Error("Unexpected IPC");
   });
 });
@@ -134,10 +120,10 @@ afterEach(() => {
 
 it("keeps project controls searchable, uses exact Space routes, and pins the original Workbench row", async () => {
   expect(settingsAreaEntry("projects")?.id).toBe("projects");
-  for (const query of ["project name", "t3.json", "checkouts"])
+  for (const query of ["project name", "checkouts"])
     expect(searchSettings(query).some((row) => row.page === "projects")).toBe(true);
   render(view());
-  await find("Check file");
+  await find("Add project action");
   expect(screen.getByText("main")).toBeTruthy();
   fireEvent.click(button("Add project"));
   fireEvent.click(button("Project settings"));
@@ -167,7 +153,7 @@ it("opens only a matching active workspace and routes members to their accessibl
   host.folders = { a: "/archive", o: "/foreign", w: "/workspace" };
   useProjectRepositoryStore.getState().clearCheckout("p");
   render(view());
-  await find("Check file");
+  await find("Add project action");
   expect(screen.queryByRole("button", { name: "Add project" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Project settings" })).toBeNull();
   fireEvent.click(button("Open workspace"));
@@ -225,41 +211,6 @@ it("offers only an exact Git root and drops local actions when access is revoked
   ]);
 });
 
-it("imports t3.json only on request, reviews and saves one local command, and copies only after a click", async () => {
-  render(view());
-  fireEvent.click(await find("Check file"));
-  fireEvent.click(await find("Review Build"));
-  expect((screen.getByLabelText("Action command") as HTMLTextAreaElement).value).toBe(
-    command.command,
-  );
-  expect(host.disk.size).toBe(0);
-  expect(host.invoke).toHaveBeenCalledWith("project_read_file", {
-    account: "alice",
-    workspaceRoot: "/repo",
-    path: "/repo/t3.json",
-  });
-  fireEvent.click(button("Save action"));
-  await find("Copy Build");
-  const scope = await actionKey(owner);
-  expect(scope).not.toContain("/repo");
-  expect(host.disk.get(scope)).toEqual({ scripts: [command] });
-  expect(host.copy).not.toHaveBeenCalled();
-  expect(screen.queryByRole("button", { name: "Review Build" })).toBeNull();
-  fireEvent.click(button("Copy Build"));
-  await waitFor(() => expect(host.copy).toHaveBeenCalledExactlyOnceWith(command.command));
-  expect(host.invoke.mock.calls.map((c) => c[0])).toEqual([
-    "host_git_info",
-    "settings_session_state",
-    "host_git_info",
-    "project_read_file",
-    "project_misty_json_read",
-    "host_git_info",
-    "settings_session_state",
-    "settings_session_commit",
-    "host_git_info",
-  ]);
-});
-
 it("creates custom actions and rejects duplicate names and multi-line paste", async () => {
   const scope = await actionKey(owner);
   host.disk.set(scope, { scripts: [command] });
@@ -309,7 +260,7 @@ it("edits a saved command from its row menu and requires confirmation to delete 
 
 it("does not expose credentials or accept truncated configuration from a checkout", async () => {
   render(view());
-  await find("Check file");
+  await find("Add project action");
   for (const config of [
     file([{ name: "unsafe", command: "export API_KEY=literal" }]),
     { ...file([{ name: "unsafe", command: "pnpm test" }]), truncated: true },
@@ -327,7 +278,7 @@ it("does not expose credentials or accept truncated configuration from a checkou
 
 it("discards an old file response when a checkout is replaced", async () => {
   render(view());
-  await find("Check file");
+  await find("Add project action");
   let finish!: (value: unknown) => void;
   host.invoke.mockResolvedValueOnce(git("/repo")).mockReturnValueOnce(
     new Promise((resolve) => {

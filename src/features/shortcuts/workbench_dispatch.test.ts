@@ -38,7 +38,7 @@ const explorer = (target?: HTMLElement) => {
   return event;
 };
 
-it("uses the Orca Explorer binding only on the desktop, preserving guest, input and terminal ownership", () => {
+it("uses the Explorer binding only on the desktop, preserving guest, input and terminal ownership", () => {
   const handle = vi.fn();
   cleanup.push(registerShortcutHandler("workspace.show_explorer", handle));
   const panel = document.createElement("div");

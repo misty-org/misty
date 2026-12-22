@@ -84,7 +84,7 @@ it("subscribes to every matching Workbench checkout and drops obsolete listeners
   checkoutChanged("/client/src");
   expect(api.reload).toHaveBeenCalledTimes(2);
 });
-it("retains T3's immediate single-checkout controls", () => {
+it("keeps immediate single-checkout controls", () => {
   api.roots = ["/client/src"];
   render(<ChangesPane conversationId="thread" />);
   expect(screen.queryByLabelText("Review checkout")).toBeNull();

@@ -1,6 +1,5 @@
 [workspace]
 members = [
-    "crates/misty-docs-ai",
     "crates/misty-docs-command",
     "crates/misty-docs-diff",
     "crates/misty-docs-edit",
@@ -21,7 +20,6 @@ members = [
     "crates/misty-docs-transaction",
     "crates/misty-docs-wasm",
     "crates/misty-docs",
-    "crates/misty-docs-viewer",
 ]
 resolver = "3"
 
@@ -34,7 +32,6 @@ repository = "https://github.com/misty-org/misty"
 authors = ["Misty contributors"]
 
 [workspace.dependencies]
-misty-docs-ai = { path = "crates/misty-docs-ai", version = "=0.0.1" }
 misty-docs-command = { path = "crates/misty-docs-command", version = "=0.0.1" }
 misty-docs-diff = { path = "crates/misty-docs-diff", version = "=0.0.1" }
 misty-docs-edit = { path = "crates/misty-docs-edit", version = "=0.0.1" }
@@ -55,7 +52,6 @@ misty-docs-selection = { path = "crates/misty-docs-selection", version = "=0.0.1
 misty-docs-transaction = { path = "crates/misty-docs-transaction", version = "=0.0.1" }
 misty-docs-wasm = { path = "crates/misty-docs-wasm", version = "=0.0.1" }
 misty-docs = { path = "crates/misty-docs", version = "=0.0.1" }
-misty-docs-viewer = { path = "crates/misty-docs-viewer", version = "=0.0.1" }
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
 quick-xml = { version = "0.41.0", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }

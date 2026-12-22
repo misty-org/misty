@@ -14,7 +14,7 @@ beforeEach(() => {
   useTerminalStore.setState({ tabsByChat: {}, activeByChat: {}, launchTabs: {} });
 });
 
-it("cycles through T3 tabs and panes in order and preserves selection per group", () => {
+it("cycles through tabs and panes in order and preserves selection per group", () => {
   const a = state().newTab("chat", "/repo");
   const b = state().splitTab("chat", a, "vertical")!;
   const c = state().newTab("chat", "/repo");

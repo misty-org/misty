@@ -35,7 +35,6 @@
     "agents_list_scoped_files",
     "agents_prepare_scoped_document",
     "agents_share_folder",
-    "agents_stop_folder_changes",
     "api_cache_clear",
     "api_cache_delete_prefix",
     "api_cache_get",

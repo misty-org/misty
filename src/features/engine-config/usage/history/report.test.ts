@@ -19,7 +19,7 @@ const sample: UsageSample = {
   costUsd: null,
 };
 
-it("uses T3's hourly boundaries, omits out-of-window runs and does not add reasoning twice", () => {
+it("uses hourly boundaries, omits out-of-window runs and does not add reasoning twice", () => {
   const result = summarizeRunUsage(
     [
       sample,
@@ -56,7 +56,7 @@ it("keeps zero-priced runs distinct from unknowns and filters providers before a
   expect(show.totals.models).toHaveLength(2);
 });
 
-it("applies T3 overrides by model, gives blank cache writes the input rate, and restores reported costs", () => {
+it("applies overrides by model, gives blank cache writes the input rate, and restores reported costs", () => {
   const runs = [{ ...sample, costUsd: 9 }];
   const overrides = {
     example: {

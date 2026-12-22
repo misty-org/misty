@@ -6,11 +6,11 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 
 export type PushCapability = "not-asked" | "ready" | "needs-distributor" | "denied";
 
-export type PushTarget =
-  | { kind: "apns"; environment: "sandbox" | "production"; token: string }
-  | { kind: "apns_start"; environment: "sandbox" | "production"; token: string }
-  | { kind: "apns_activity"; environment: "sandbox" | "production"; thread: string; token: string }
-  | { kind: "webpush"; endpoint: string; p256dh: string; auth: string };
+export type PushTarget = {
+  kind: "apns";
+  environment: "sandbox" | "production";
+  token: string;
+};
 
 function canInvokeMobilePush(): boolean {
   return isMobileApp() && hasTauriInternals();
@@ -34,20 +34,10 @@ export async function syncMobilePushTargets(): Promise<void> {
   if (!canInvokeMobilePush()) return;
   const targets = await invoke<PushTarget[]>("push_targets");
   for (const target of targets) {
-    if (target.kind === "apns_activity") {
-      await apiRequest(
-        `/v1/me/sessions/current/push/activities/${encodeURIComponent(target.thread)}`,
-        {
-          method: "PUT",
-          body: JSON.stringify({ environment: target.environment, token: target.token }),
-        },
-      );
-    } else {
-      await apiRequest("/v1/me/sessions/current/push", {
-        method: "PUT",
-        body: JSON.stringify(target),
-      });
-    }
+    await apiRequest("/v1/me/sessions/current/push", {
+      method: "PUT",
+      body: JSON.stringify(target),
+    });
   }
 }
 

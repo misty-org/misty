@@ -60,7 +60,6 @@ pub struct ListeningPortInfo {
     pub url: String,
 }
 
-#[tauri::command]
 pub async fn browser_listening_ports() -> Result<Vec<ListeningPortInfo>, String> {
     tokio::task::spawn_blocking(scan_listening_ports)
         .await

@@ -3,7 +3,7 @@ use super::*;
 #[cfg(unix)]
 fn fake_npm(script: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let root = std::env::temp_dir().join(format!("ccgui npm probe {}", uuid::Uuid::new_v4()));
+    let root = std::env::temp_dir().join(format!("misty npm probe {}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).unwrap();
     let binary = root.join("npm");
     let script = format!("#!/bin/sh\n[ \"$1\" = warm ] && exit 0\n{script}\n");
@@ -97,7 +97,7 @@ fn cli_search_path_lets_env_shebang_find_interpreter() {
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 
-    let root = std::env::temp_dir().join(format!("ccgui-shebang-{}", uuid::Uuid::new_v4()));
+    let root = std::env::temp_dir().join(format!("misty-shebang-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).unwrap();
     let node = root.join("node");
     std::fs::write(&node, "#!/bin/sh\nprintf ok\n").unwrap();
@@ -174,7 +174,7 @@ fn npm_probe_reap_is_bounded_for_running_child() {
 #[cfg(windows)]
 #[test]
 fn npm_probe_windows_cmd_supports_spaces_and_timeout() {
-    let root = std::env::temp_dir().join(format!("ccgui npm probe {}", uuid::Uuid::new_v4()));
+    let root = std::env::temp_dir().join(format!("misty npm probe {}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).unwrap();
     let binary = root.join("npm.cmd");
     let mut paths = vec![root.clone()];
@@ -213,7 +213,7 @@ fn npm_probe_windows_cmd_supports_spaces_and_timeout() {
 #[cfg(windows)]
 #[test]
 fn npm_probe_windows_sweeps_descendant_after_parent_exit() {
-    let root = std::env::temp_dir().join(format!("ccgui npm orphan {}", uuid::Uuid::new_v4()));
+    let root = std::env::temp_dir().join(format!("misty npm orphan {}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
         root.join("child.cmd"),
@@ -255,7 +255,7 @@ fn npm_prefix_resolution_ignores_empty_values() {
 
 #[test]
 fn prefer_windows_executable_variant_prefers_cmd_over_posix_shim() {
-    let root = std::env::temp_dir().join(format!("ccgui-posix-shim-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("misty-posix-shim-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("create temp dir");
     let posix_shim = root.join("agy");
     let cmd_path = root.join("agy.cmd");
@@ -345,7 +345,7 @@ fn strip_verbatim_drops_local_prefix_and_keeps_unc() {
 
 #[test]
 fn windows_extra_search_paths_cover_openai_codex_installer() {
-    let temp = std::env::temp_dir().join(format!("ccgui-openai-codex-{}", std::process::id()));
+    let temp = std::env::temp_dir().join(format!("misty-openai-codex-{}", std::process::id()));
     let programs = temp.join("Programs");
     std::fs::create_dir_all(&programs).expect("create Programs dir");
 
@@ -362,22 +362,22 @@ fn windows_extra_search_paths_cover_openai_codex_installer() {
 
 #[test]
 fn expand_windows_env_vars_resolves_known_and_keeps_unknown() {
-    std::env::set_var("CCGUI_TEST_EXPAND_ROOT", r"C:\Users\demo");
+    std::env::set_var("MISTY_TEST_EXPAND_ROOT", r"C:\Users\demo");
     let expanded = expand_windows_env_vars(
-        r"%CCGUI_TEST_EXPAND_ROOT%\bin;C:\tools;%CCGUI_NO_SUCH_VAR%\x;100%",
+        r"%MISTY_TEST_EXPAND_ROOT%\bin;C:\tools;%MISTY_NO_SUCH_VAR%\x;100%",
     );
     assert_eq!(
         expanded,
-        r"C:\Users\demo\bin;C:\tools;%CCGUI_NO_SUCH_VAR%\x;100%"
+        r"C:\Users\demo\bin;C:\tools;%MISTY_NO_SUCH_VAR%\x;100%"
     );
-    std::env::remove_var("CCGUI_TEST_EXPAND_ROOT");
+    std::env::remove_var("MISTY_TEST_EXPAND_ROOT");
 }
 
 #[test]
 fn parse_registry_path_value_splits_and_expands() {
-    std::env::set_var("CCGUI_TEST_PATH_ROOT", r"C:\Users\demo");
+    std::env::set_var("MISTY_TEST_PATH_ROOT", r"C:\Users\demo");
     let paths = parse_registry_path_value(
-        r"C:\Windows;;%CCGUI_TEST_PATH_ROOT%\AppData\Local\Programs\OpenAI\Codex\bin; ",
+        r"C:\Windows;;%MISTY_TEST_PATH_ROOT%\AppData\Local\Programs\OpenAI\Codex\bin; ",
     );
     assert_eq!(
         paths,
@@ -386,7 +386,7 @@ fn parse_registry_path_value_splits_and_expands() {
             PathBuf::from(r"C:\Users\demo\AppData\Local\Programs\OpenAI\Codex\bin"),
         ]
     );
-    std::env::remove_var("CCGUI_TEST_PATH_ROOT");
+    std::env::remove_var("MISTY_TEST_PATH_ROOT");
 }
 
 #[test]

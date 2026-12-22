@@ -9,7 +9,6 @@ mod lifecycle;
 mod registry;
 mod routing;
 mod saved;
-mod thread_window;
 pub(crate) mod window_geometry;
 pub use commands::*;
 pub use lifecycle::*;
@@ -80,7 +79,6 @@ pub(crate) fn set_current(label: &str, state: WindowState) {
 
 pub(crate) fn forget_current(label: &str) -> Option<WindowState> {
     let removed = CURRENT.lock().ok()?.remove(label)?;
-    thread_window::forget(&removed.window_id);
     Some(removed)
 }
 

@@ -18,7 +18,6 @@ use crate::devices::records::SignedRecord;
 
 const SHELL_CAPABILITY: &str = "shell.run";
 const FOLDER_READ_CAPABILITY: &str = "folder.read";
-const FOLDER_WRITE_CAPABILITY: &str = "folder.write";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,19 +73,15 @@ pub async fn device_shell_job(
         None => None,
         Some(folder_scope) => {
             agent_grants::verify(&device, &grant, &folder_scope, FOLDER_READ_CAPABILITY)?;
-            let writable =
-                agent_grants::verify(&device, &grant, &folder_scope, FOLDER_WRITE_CAPABILITY)
-                    .is_ok()
-                    && state
-                        .agents
-                        .folder_changes_allowed(verified.chat_key.clone(), folder_scope.clone())
-                        .await;
             let root = state
                 .agents
                 .folder_root(folder_scope)
                 .await
                 .map_err(|_| "shell_folder_unavailable".to_owned())?;
-            Some(SharedFolder { root, writable })
+            Some(SharedFolder {
+                root,
+                writable: false,
+            })
         }
     };
     let stop = Arc::new(watch::Sender::new(false));

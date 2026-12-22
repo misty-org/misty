@@ -98,17 +98,6 @@ pub(crate) struct PdfSourceState {
     /// What OCR did, reduced to what the editor's summary shows (no
     /// recognised text). Present for every PDF-origin session.
     pub(crate) ocr: OcrSummary,
-    /// The importer's full OCR record (provider manifest with every model's
-    /// SHA-256, PDFR-I8), when the import ran in process; a session opened
-    /// from the PDF module's package carries only [`PdfSourceState::ocr`].
-    #[cfg(feature = "pdf-import")]
-    pub(crate) ocr_detail: Option<misty_docs_pdf_import::OcrSummary>,
-    /// What reflow reads, and the import's id namespace, when the import ran
-    /// in process (`crate::pdf_reflow`); `None` in a reflowed document's own
-    /// envelope and in a session opened from the PDF module's package (that
-    /// module reflows itself). O(glyphs + path commands) for the session.
-    #[cfg(feature = "pdf-import")]
-    pub(crate) reflow: Option<(misty_docs_pdf_import::PdfSourceState, u64)>,
 }
 
 /// Everything a PDF-origin session's artifact is built from.
@@ -119,10 +108,6 @@ pub(crate) struct SessionParts<'a> {
     pub(crate) baseline: Option<Vec<u8>>,
     pub(crate) original: Option<Arc<Vec<u8>>>,
     pub(crate) ocr: OcrSummary,
-    #[cfg(feature = "pdf-import")]
-    pub(crate) ocr_detail: Option<misty_docs_pdf_import::OcrSummary>,
-    #[cfg(feature = "pdf-import")]
-    pub(crate) reflow: Option<(misty_docs_pdf_import::PdfSourceState, u64)>,
     pub(crate) layout: PdfLayout,
 }
 
@@ -150,10 +135,6 @@ pub fn pdf_session_artifact(
         baseline,
         original,
         ocr: OcrSummary::default(),
-        #[cfg(feature = "pdf-import")]
-        ocr_detail: None,
-        #[cfg(feature = "pdf-import")]
-        reflow: None,
         layout: PdfLayout::Fixed,
     })
 }
@@ -167,10 +148,6 @@ pub(crate) fn session_artifact(parts: SessionParts<'_>) -> ImportArtifact {
         baseline,
         original,
         ocr,
-        #[cfg(feature = "pdf-import")]
-        ocr_detail,
-        #[cfg(feature = "pdf-import")]
-        reflow,
         layout,
     } = parts;
     let mut report = CompatibilityReport {
@@ -225,10 +202,6 @@ pub(crate) fn session_artifact(parts: SessionParts<'_>) -> ImportArtifact {
                 original,
                 layout,
                 ocr,
-                #[cfg(feature = "pdf-import")]
-                ocr_detail,
-                #[cfg(feature = "pdf-import")]
-                reflow,
             },
         ),
         report,
@@ -274,10 +247,6 @@ pub fn import_pdf_package(
         baseline: (!package.baseline.is_empty()).then_some(package.baseline),
         original: Some(Arc::new(original)),
         ocr: package.ocr,
-        #[cfg(feature = "pdf-import")]
-        ocr_detail: None,
-        #[cfg(feature = "pdf-import")]
-        reflow: None,
         layout: PdfLayout::Fixed,
     }))
 }
@@ -322,10 +291,6 @@ pub fn import_pdf_reflow_package(
         baseline: None,
         original: original.map(Arc::new),
         ocr: package.ocr,
-        #[cfg(feature = "pdf-import")]
-        ocr_detail: None,
-        #[cfg(feature = "pdf-import")]
-        reflow: None,
         layout: PdfLayout::Flowing,
     }))
 }

@@ -10,7 +10,6 @@ members = [
     "crates/misty-sheets-ods",
     "crates/misty-sheets-io",
     "crates/misty-sheets-transaction",
-    "crates/misty-sheets-selection",
     "crates/misty-sheets-eval",
     "crates/misty-sheets-text",
     "crates/misty-sheets-layout",

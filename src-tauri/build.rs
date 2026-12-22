@@ -64,8 +64,6 @@ fn phone_build() {
                         "haptic",
                         "prepare_haptic",
                         "set_theme",
-                        "set_back_enabled",
-                        "scrollers",
                         "frame",
                         "open_url",
                     ])

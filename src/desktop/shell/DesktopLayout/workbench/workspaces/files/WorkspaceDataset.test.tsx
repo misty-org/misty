@@ -91,7 +91,7 @@ afterEach(() => {
   if (draft()) discardFile(owner, path);
 });
 
-it("protects in-progress edits, switches to T3 source with Review intact, and saves the exact serialized checkout bytes", async () => {
+it("protects in-progress edits, switches to source with Review intact, and saves the exact serialized checkout bytes", async () => {
   render(<WorkspaceFiles {...props} />);
   const input = await edit();
   expect(local.dirty).toHaveBeenCalledWith(expect.any(String), "view", true);

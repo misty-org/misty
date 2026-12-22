@@ -442,7 +442,7 @@ it("restores only live scoped shells, without launching a process or granting ac
   expect(JSON.parse(sessionStorage.getItem(key)!)[0]).toBe("mode-terminal-scratch-new");
 });
 
-it("creates the isolated branch only on explicit submit and opens the worktree in T3 review", async () => {
+it("creates the isolated branch only on explicit submit and opens the worktree in review", async () => {
   const commands = render(<WorkspaceCommands onOpen={open} />);
   act(() =>
     requestWorkspace.run(scope(), {

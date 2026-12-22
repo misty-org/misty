@@ -225,7 +225,7 @@ it("invalidates an open comparison and checks the exact reviewed bytes before ov
   ]);
 });
 
-it("rejects a stale overwrite if disk changed without a watch event, and respects T3 drafts", async () => {
+it("rejects a stale overwrite if disk changed without a watch event, and respects drafts", async () => {
   await conflict();
   const modal = await compare();
   raw = "different";

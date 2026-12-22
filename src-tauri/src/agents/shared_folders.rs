@@ -1,6 +1,5 @@
 #[cfg(desktop)]
 pub mod commands;
-pub mod folder_changes;
 
 use std::path::{Path, PathBuf};
 

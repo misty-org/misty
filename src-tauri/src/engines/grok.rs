@@ -183,9 +183,9 @@ fn link_sessions(source: &std::path::Path, target: &std::path::Path) -> std::io:
         use std::os::windows::process::CommandExt;
         let output = std::process::Command::new("powershell.exe")
             .args(["-NoProfile", "-NonInteractive", "-Command",
-                "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:CCGUI_GROK_LINK -Target $env:CCGUI_GROK_SESSIONS | Out-Null"])
-            .env("CCGUI_GROK_LINK", target)
-            .env("CCGUI_GROK_SESSIONS", dunce::canonicalize(source)?)
+                "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:MISTY_GROK_LINK -Target $env:MISTY_GROK_SESSIONS | Out-Null"])
+            .env("MISTY_GROK_LINK", target)
+            .env("MISTY_GROK_SESSIONS", dunce::canonicalize(source)?)
             .creation_flags(0x0800_0000)
             .output()?;
         if output.status.success() {
@@ -227,7 +227,7 @@ mod channel_tests {
     #[test]
     fn concurrent_channels_isolate_cli_config_saves_and_keep_native_files() {
         let directory =
-            std::env::temp_dir().join(format!("ccgui-grok-channel-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("misty-grok-channel-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
         let config = directory.join("config.toml");
         let auth = directory.join("auth.json");
@@ -318,7 +318,7 @@ mod channel_tests {
     #[test]
     fn staging_never_follows_symlinks_outside_the_native_home() {
         let directory =
-            std::env::temp_dir().join(format!("ccgui-grok-symlink-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("misty-grok-symlink-test-{}", uuid::Uuid::new_v4()));
         let outside = directory.join("outside");
         std::fs::create_dir_all(&outside).unwrap();
         std::fs::write(outside.join("secret.txt"), "secret").unwrap();
@@ -352,7 +352,7 @@ mod channel_tests {
     #[test]
     fn invalid_native_config_fails_before_staging() {
         let directory =
-            std::env::temp_dir().join(format!("ccgui-grok-invalid-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("misty-grok-invalid-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
         let config = directory.join("config.toml");
         std::fs::write(&config, "endpoints = 1").unwrap();

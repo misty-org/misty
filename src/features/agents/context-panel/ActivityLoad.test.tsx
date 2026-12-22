@@ -22,7 +22,7 @@ afterEach(() => {
   host.mockReset();
 });
 
-it("keeps T3's order across new sections, strips unknown ids and only stores explicit changes", () => {
+it("keeps the order across new sections, strips unknown ids and only stores explicit changes", () => {
   const updated = activityItems({
     order: ["session", "session", "bad", "environment"],
     visibility: { session: false, machineLoad: "true" },

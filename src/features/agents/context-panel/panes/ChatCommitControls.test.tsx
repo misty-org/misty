@@ -8,7 +8,7 @@ vi.mock("@/features/agents/context-panel/repository_forge_api", () => ({
 }));
 afterEach(cleanup);
 
-it("keeps the T3 commit policy and refreshes only matching Workbench views", async () => {
+it("keeps the commit policy and refreshes only matching Workbench views", async () => {
   const changed = vi.fn();
   const another = vi.fn();
   function Listener() {

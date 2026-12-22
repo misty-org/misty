@@ -75,7 +75,6 @@ const paths = [
   "harness/crates",
   ...["canvas", "docs", "sheets", "slides"].flatMap((name) => [
     "packages/" + name + "/LICENSE",
-    "packages/" + name + "/NOTICE",
   ]),
   "packages/canvas/crates",
   ...["docs", "sheets", "slides"].flatMap((name) => [
@@ -355,7 +354,6 @@ export function checkWorkerSources(root: string) {
     files: workerFiles.length,
     includes,
     modules,
-    misty: [...pins][0],
     sha256: digest.digest("hex"),
   };
 }

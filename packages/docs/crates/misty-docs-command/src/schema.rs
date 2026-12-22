@@ -12,9 +12,6 @@
 //! `tests/generated.rs` (run by CI's `test` job) fail when a committed copy is
 //! not what the registry produces.
 
-pub mod artifacts;
-pub mod typescript;
-
 use schemars::generate::SchemaSettings;
 use serde_json::{Value, json};
 

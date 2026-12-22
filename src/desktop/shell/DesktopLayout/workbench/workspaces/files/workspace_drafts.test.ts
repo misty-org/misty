@@ -81,7 +81,7 @@ it("keeps the other view dirty while one saves or is discarded", async () => {
   expect(workspaceViewHasUnsavedChanges(peer.viewId)).toBe(false);
 });
 
-it("keeps a draft when disk contents changed and does not clear a dirty T3 chat editor", async () => {
+it("keeps a draft when disk contents changed and does not clear a dirty chat editor", async () => {
   local.chatDirty.mockReturnValue(true);
   editFile(owner, path, "old", "draft");
   await saveFile(owner, path);

@@ -26,8 +26,6 @@ pub(super) struct PersistedState {
     pub(super) current_user: Option<CurrentUser>,
     #[serde(default)]
     pub(super) settings: HashMap<String, (u64, Value)>,
-    #[serde(default)]
-    pub(super) configured_url: Option<String>,
 }
 
 #[derive(Default, Deserialize)]

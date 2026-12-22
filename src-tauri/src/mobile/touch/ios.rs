@@ -1,4 +1,4 @@
-use super::{report_app_state, update_frame, Frame, Haptic};
+use super::{update_frame, Frame, Haptic};
 use block2::RcBlock;
 use objc2::{
     define_class, ffi, msg_send,
@@ -12,8 +12,7 @@ use objc2_foundation::{
     NSObjectProtocol, NSOperationQueue, NSString, NSValue, NSURL,
 };
 use objc2_ui_kit::{
-    UIApplication, UIApplicationDidBecomeActiveNotification,
-    UIApplicationWillResignActiveNotification, UIImpactFeedbackGenerator, UIImpactFeedbackStyle,
+    UIApplication, UIImpactFeedbackGenerator, UIImpactFeedbackStyle,
     UIKeyboardDidChangeFrameNotification, UIKeyboardDidShowNotification,
     UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification,
     UIKeyboardWillHideNotification, UINotificationFeedbackGenerator, UINotificationFeedbackType,
@@ -119,12 +118,6 @@ fn observe_window() {
     observe(unsafe { UIKeyboardDidShowNotification }, |_| pin_page());
     observe(unsafe { UIKeyboardDidChangeFrameNotification }, |_| {
         pin_page()
-    });
-    observe(unsafe { UIApplicationDidBecomeActiveNotification }, |_| {
-        report_app_state(true)
-    });
-    observe(unsafe { UIApplicationWillResignActiveNotification }, |_| {
-        report_app_state(false)
     });
 }
 
@@ -313,8 +306,6 @@ pub fn prepare_haptic(kind: Haptic) {
 }
 
 pub fn initial_frame(_frame: &mut Frame) {}
-
-pub fn scrollers() {}
 
 pub fn open_url(url: &str, opened: tokio::sync::oneshot::Sender<bool>) {
     let Some(mtm) = MainThreadMarker::new() else {

@@ -1,6 +1,6 @@
 [package]
 name = "misty-docs"
-description = "Misty Docs Native SDK: create, read, modify, template, convert and render documents (DOCX, ODT, RTF, TXT, HTML, Markdown, PDF) with a loss report and its own page layout"
+description = "Creates blank Misty documents for the desktop app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,52 +9,9 @@ repository.workspace = true
 authors.workspace = true
 publish = false
 
-# `docs/176` §3.3 and §12 (the Native SDK). The one public facade crate
-# (`docs/176` §5.2: the crates.io name `misty-docs` is reserved for it); every
-# `misty-docs-*` crate stays internal and none of their types is re-exported.
-#
-# - Reads are a projection (`view`), serialisable, with stable node ids.
-# - Writes are `edit` batches lowered to `misty_docs_edit::Operation` and
-#   applied through `misty_docs_edit::apply`, the single mutation choke point
-#   (ADR-030 I1). There is no writable DOM.
-# - Render and PDF go through `misty-docs-viewer`, so a page here is the page the
-#   Viewer SDK shows, with bundled faces only by default (deterministic pixels).
-#
-# `cdylib` for the headless JavaScript package (`packages/misty-docs`, built with
-# wasm-pack and the `wasm` feature); `rlib` for the CLI, the C ABI and Python.
-[lib]
-crate-type = ["cdylib", "rlib"]
-
-[features]
-default = []
-wasm = ["dep:wasm-bindgen"]
-
-# Same wasm-opt pass as the other engine artefacts.
-[package.metadata.wasm-pack.profile.release]
-wasm-opt = ['-Oz', '--enable-bulk-memory', '--enable-sign-ext', '--enable-nontrapping-float-to-int']
-
 [dependencies]
-# The lowerings the editor and the agent front doors share (`docs/181`): pictures,
-# notes, headers and footers, fields and section breaks go through them.
-misty-docs-command.workspace = true
-misty-docs-diff.workspace = true
-misty-docs-edit.workspace = true
 misty-docs-io.workspace = true
-misty-docs-model.workspace = true
 misty-docs-ooxml.workspace = true
-misty-docs-review.workspace = true
-misty-docs-viewer = { workspace = true, features = ["pdf", "formats"] }
-serde.workspace = true
-serde_json.workspace = true
-zip.workspace = true
-wasm-bindgen = { version = "0.2", optional = true }
-
-[dev-dependencies]
-# The SVG test parses every page it renders (`tests/svg.rs`).
-quick-xml.workspace = true
-# Rasterizes the SVG pages to compare them with the PNG pages (`tests/svg.rs`);
-# the same version and features `misty-docs-render` already links.
-resvg = { version = "0.45", default-features = false }
 zip.workspace = true
 
 [lints]
