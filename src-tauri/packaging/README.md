@@ -2,7 +2,7 @@
 
 From the app root, run `node tasks/worker_sources.ts` to inspect the worker files in a fresh archive of HEAD. Supply a commit or tag as the first argument to inspect a release candidate. Use `node tasks/worker_sources.ts --worktree` to check the current source files, including nonignored untracked work. A passing worktree check alone cannot establish that a release contains the changes.
 
-Each check uses a temporary directory and read-only Git commands. It verifies both Cargo binary targets with offline metadata, compares the pinned Herdr revisions, checks Rust module paths and embedded resources, validates ConPTY notice digests and verifies both Tauri sidecar entries. It reports a digest of the selected worker sources. It does not build, sign or run the workers.
+Each check uses a temporary directory and read-only Git commands. It verifies both Cargo binary targets with offline metadata, compares the pinned terminal dependency revisions, checks Rust module paths and embedded resources, validates ConPTY notice digests and verifies both Tauri sidecar entries. It reports a digest of the selected worker sources. It does not build, sign or run the workers.
 
 Run `node --test tasks/worker_sources.test.ts tasks/worker_bundle.test.ts tasks/agents_program.test.ts tasks/windows_workers.test.ts` for the source, staging and pre-bundle fixtures. See the [Windows worker guide](windows/README.md) for the Microsoft SDK and optional ConPTY package.
 

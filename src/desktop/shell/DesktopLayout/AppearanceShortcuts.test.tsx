@@ -75,7 +75,7 @@ it("keeps staged changes, terminal, dialogs and text fields intact and refuses a
     <>
       <AppearanceShortcuts />
       <textarea aria-label="Draft" />
-      <div data-herdr-stage="">
+      <div data-terminal-stage="">
         <button>Terminal</button>
       </div>
     </>,

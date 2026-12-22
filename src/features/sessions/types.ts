@@ -1,6 +1,6 @@
 export type UnifiedSessionStatus = "needs_you" | "working" | "idle";
 
-export type RuntimeBindingKind = "t3_engine" | "herdr_pty";
+export type RuntimeBindingKind = "agent_engine" | "terminal_pty";
 
 export interface RuntimeBinding {
   bindingId: string;
@@ -105,7 +105,7 @@ export function inferBindingKind(id: string): RuntimeBindingKind {
     id.startsWith("cloud:") ||
     id.startsWith("mode-terminal-")
   ) {
-    return "herdr_pty";
+    return "terminal_pty";
   }
-  return "t3_engine";
+  return "agent_engine";
 }

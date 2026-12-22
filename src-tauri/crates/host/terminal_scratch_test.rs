@@ -1,5 +1,5 @@
 // Two real user shells with no project. The subprocess owns a disposable
-// home and needs neither a desktop session nor the Herdr executable.
+// home and needs neither a desktop session nor the terminal executable.
 #[test]
 #[ignore = "needs a local PTY"]
 fn scratch_shells_keep_their_space_across_a_viewer_handoff() {

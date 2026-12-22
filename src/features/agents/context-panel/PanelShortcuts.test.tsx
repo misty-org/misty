@@ -43,8 +43,8 @@ function Frame({ tools = true }: { tools?: boolean }) {
         <div className="xterm">
           <textarea aria-label="Terminal" />
         </div>
-        <div data-herdr-stage="">
-          <textarea aria-label="Herdr" />
+        <div data-terminal-stage="">
+          <textarea aria-label="Terminal stage" />
         </div>
         <div className="cm-editor">
           <textarea aria-label="Editor" />
@@ -155,7 +155,7 @@ it("leaves terminal sessions and pinned pages open, then closes only the unpinne
 });
 it("defers while focus is outside the active chat, IME, dictation, terminal, editor, browser or an open layer owns input", () => {
   const { rerender } = render(<Frame />);
-  for (const name of ["Terminal", "Herdr", "Editor", "Browser", "Other workspace"]) {
+  for (const name of ["Terminal", "Terminal stage", "Editor", "Browser", "Other workspace"]) {
     expect(shortcut(focus(name), "B")).toBe(true);
   }
   const field = focus("Composer");

@@ -1,4 +1,3 @@
-// Adapted from Herdr fc0f99a5 src/pane/cursor.rs (Apache-2.0).
 // Only observe the DECSCUSR sequences written by src/protocol/render_ansi.rs.
 // Keep the exact shape, including its blink bit. Ghostty and xterm have
 // different defaults, so copying Ghostty's inferred style would change a
@@ -26,7 +25,7 @@ impl TuiCursor {
         (protocol::valid_tui_id(id) || super::paired_tui(id)).then(Self::default)
     }
 
-    // One fixed-size state per Herdr client. The PTY can split an escape
+    // One fixed-size state per terminal client. The PTY can split an escape
     // sequence between arbitrary reads. Never retain or replay input bytes.
     pub(super) fn observe(&mut self, mut bytes: &[u8]) {
         use State::*;
@@ -70,7 +69,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn herdr_cursor_keeps_all_six_blink_variants_split_across_reads() {
+    fn terminal_cursor_keeps_all_six_blink_variants_split_across_reads() {
         let mut cursor = TuiCursor::default();
         for n in 1..=6 {
             let set = format!("\x1b[{n} q");
@@ -85,7 +84,7 @@ mod tests {
     }
 
     #[test]
-    fn herdr_cursor_reset_and_defaults_leave_the_viewer_style_alone() {
+    fn terminal_cursor_reset_and_defaults_leave_the_viewer_style_alone() {
         let mut frame = Vec::new();
         let mut cursor = TuiCursor::default();
         cursor.append(&mut frame);
@@ -96,6 +95,6 @@ mod tests {
         }
         assert!(frame.is_empty());
         assert!(TuiCursor::new("mode-terminal-abc").is_none());
-        assert!(TuiCursor::new("tui-paired-owner-herdr-client").is_none());
+        assert!(TuiCursor::new("tui-paired-owner-terminal-client").is_none());
     }
 }

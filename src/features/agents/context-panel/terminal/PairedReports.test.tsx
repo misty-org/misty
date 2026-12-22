@@ -53,10 +53,10 @@ async function viewer() {
   const connect = vi.fn((_write: (bytes: Uint8Array, reset: boolean) => void) => peer);
   const { container } = render(
     <TerminalView
-      id={"tui-paired-" + "a".repeat(32) + "-herdr-" + "b".repeat(32)}
+      id={"tui-paired-" + "a".repeat(32) + "-term-" + "b".repeat(32)}
       cwd=""
       attachOnly
-      pairedHerdr
+      pairedTui
       connectPeer={connect}
       onCloseTab={() => {}}
     />,

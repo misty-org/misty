@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use interprocess::local_socket::traits::StreamCommon as _;
 
-use crate::herdr::ipc::LocalStream;
+use crate::terminal::ipc::LocalStream;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PeerClass {
@@ -151,7 +151,7 @@ fn identify(
     use std::os::fd::{AsFd as _, AsRawFd as _};
     let LocalStream::UdSocket(socket) = stream;
     let guest = signed::Guest::of_socket(socket.as_fd().as_raw_fd())?;
-    let argv = crate::herdr::platform::process_argv(guest.pid);
+    let argv = crate::terminal::platform::process_argv(guest.pid);
     guest.still_running()?;
     Ok((guest.pid, guest.path, argv))
 }

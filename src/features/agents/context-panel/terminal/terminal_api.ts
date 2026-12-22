@@ -1,7 +1,7 @@
 import type { TerminalAgentId } from "./terminal_catalog";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
-import { herdrClientId } from "./terminal_surface";
+import { terminalClientId } from "./terminal_surface";
 
 import type { TerminalPixels } from "./terminal_rendering";
 
@@ -65,8 +65,8 @@ export const terminalAPI = {
       attachOnly,
       // The local Herdr viewport handles Kitty flags 7 and 31, even if
       // its first authenticated snapshot arrives after the probe deadline.
-      ...(modeScope && !replay && !attachOnly && herdrClientId.test(id)
-        ? { herdrKeyboard: "kitty-v1" }
+      ...(modeScope && !replay && !attachOnly && terminalClientId.test(id)
+        ? { tuiKeyboard: "kitty-v1" }
         : {}),
       ...(pixels ? { pixels } : {}),
       modeScope,

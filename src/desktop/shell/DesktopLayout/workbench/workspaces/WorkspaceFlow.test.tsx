@@ -413,7 +413,7 @@ it("restores only live scoped shells, without launching a process or granting ac
   const extra = { id: "mode-terminal-unlinked", label: "Other terminal" };
   const key = "misty.workspace.shells.v1." + JSON.stringify([scope(), id]);
   sessionStorage.setItem(key, JSON.stringify([live.id, "mode-terminal-stale", "tui-special"]));
-  host.list.mockResolvedValue([live, extra, { id: "tui-special", label: "Herdr" }]);
+  host.list.mockResolvedValue([live, extra, { id: "tui-special", label: "Terminal" }]);
 
   render(
     <MemoryRouter>
@@ -423,7 +423,7 @@ it("restores only live scoped shells, without launching a process or granting ac
   expect(await screen.findByText("Build")).toBeTruthy();
   expect(host.list).toHaveBeenCalledWith(scope());
   expect(screen.queryByText("Other terminal")).toBeNull();
-  expect(screen.queryByText("Herdr")).toBeNull();
+  expect(screen.queryByText("Terminal")).toBeNull();
   expect(screen.queryByText("Open project terminal")).toBeNull();
   expect(host.open).not.toHaveBeenCalled();
   expect(host.pick).not.toHaveBeenCalled();

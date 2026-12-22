@@ -152,7 +152,7 @@ fn the_app_says_hello_pings_and_reads_the_host() {
     });
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -177,7 +177,7 @@ fn the_host_writes_its_file_and_a_second_host_steps_aside() {
     ));
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
     assert!(!running.paths.info.exists());
     assert!(!running.paths.client_socket.exists());
@@ -221,13 +221,13 @@ fn stop_answers_tells_every_client_and_ends_the_host() {
 #[test]
 fn the_session_tool_may_not_stop_a_running_host() {
     let running = start(tool_policy());
-    assert!(crate::herdr::session::session_info(&running.paths).running);
-    assert!(crate::herdr::session::stop_session(&running.paths, StopRuns::End).is_err());
-    assert!(crate::herdr::session::session_info(&running.paths).running);
+    assert!(crate::terminal::session::session_info(&running.paths).running);
+    assert!(crate::terminal::session::stop_session(&running.paths, StopRuns::End).is_err());
+    assert!(crate::terminal::session::session_info(&running.paths).running);
     assert_eq!(running.host.stop_runs(), None);
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -258,14 +258,14 @@ fn misty_agents_itself_may_only_ask_about_the_host() {
     assert_eq!(running.host.stop_runs(), None);
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
 #[test]
 fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
     let running = start(tool_policy());
-    let mut stream = crate::herdr::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
+    let mut stream = crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
     std::thread::sleep(Duration::from_millis(200));
     running.host.broadcast(HostEvent::RunsChanged {
         running: 1,
@@ -284,7 +284,7 @@ fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
     assert!(began.elapsed() < server::HELLO_DEADLINE + Duration::from_secs(2));
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -380,7 +380,7 @@ fn bridge_may_allows_terminal_read_for_subscribed_bridge_terminals_only() {
 
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -398,14 +398,14 @@ fn programs_outside_mistys_folder_are_refused() {
     });
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
 #[test]
 fn a_request_before_hello_closes_the_connection() {
     let running = start(app_policy());
-    let mut stream = crate::herdr::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
+    let mut stream = crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
     protocol::wire::write_message(
         &mut stream,
         &Request {
@@ -429,14 +429,14 @@ fn a_request_before_hello_closes_the_connection() {
     );
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
 #[test]
 fn an_older_protocol_is_refused() {
     let running = start(app_policy());
-    let mut stream = crate::herdr::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
+    let mut stream = crate::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();
     protocol::wire::write_message(
         &mut stream,
         &Request {
@@ -460,7 +460,7 @@ fn an_older_protocol_is_refused() {
     ));
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -530,7 +530,7 @@ fn an_engine_process_runs_in_the_host_through_its_pipes() {
     });
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -602,7 +602,7 @@ fn a_killed_process_ends_with_its_group_and_lost_output_comes_back() {
     });
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -732,7 +732,7 @@ fn a_terminal_lives_in_the_host_and_reattaches_with_its_screen() {
     assert!(written, "the shell writes in its own folder");
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -796,7 +796,7 @@ fn a_runs_process_is_journaled_given_the_api_and_listed_with_its_notes() {
     });
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -843,10 +843,10 @@ fn runs_keep_going_without_misty_until_they_are_ended() {
         );
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(crate::herdr::session::session_info(&running.paths).running);
+    assert!(crate::terminal::session::session_info(&running.paths).running);
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }
 
@@ -1035,6 +1035,6 @@ fn go_background_host_contract() {
     assert_eq!(running.host.test_app_count(), 0);
     running
         .host
-        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+        .request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     running.serving.join().unwrap();
 }

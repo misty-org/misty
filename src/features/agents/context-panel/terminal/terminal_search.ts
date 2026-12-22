@@ -2,7 +2,7 @@
 // and lib/text-search/find-query-bounds (MIT, Copyright (c) 2026 Lovecast Inc.).
 import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import type { ITheme } from "@xterm/xterm";
-import { terminalRgb } from "./herdr_appearance";
+import { terminalRgb } from "./terminal_appearance";
 
 export function validTerminalQuery(query: string) {
   return query.length <= 2048 && new TextEncoder().encode(query).length <= 2048;

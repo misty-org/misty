@@ -13,10 +13,10 @@ pub(super) fn check_open(
     attach_only: Option<bool>,
     replay: Option<bool>,
     mode_scope: Option<&str>,
-    herdr_keyboard: Option<&str>,
+    tui_keyboard: Option<&str>,
 ) -> Result<(), String> {
     let private = protocol::private_terminal_id(id);
-    if let Some(keyboard) = herdr_keyboard {
+    if let Some(keyboard) = tui_keyboard {
         if keyboard != protocol::TUI_KEYBOARD_V1
             || !protocol::valid_tui_id(id)
             || mode_scope.is_none()
@@ -62,7 +62,7 @@ pub(super) fn owned<R: tauri::Runtime>(
     }
 }
 
-// Herdr runs many shells under the client's original sandbox. A scratch folder, an
+// Private terminals run many shells under the client's original sandbox. A scratch folder, an
 // unrelated file grant and a descendant of another project cannot become its root.
 pub(super) async fn require_tui_project<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
@@ -131,7 +131,7 @@ pub(super) async fn check_tui_input<R: tauri::Runtime>(
     // The client may have detached while we were checking its project grant.
     // A hidden PTY stays in the inventory but must not accept stale input.
     if tracked().get(id).ok_or(GONE)?.tui_detached {
-        return Err("Reattach Herdr before sending input.".into());
+        return Err("Reattach the terminal before sending input.".into());
     }
     Ok(())
 }

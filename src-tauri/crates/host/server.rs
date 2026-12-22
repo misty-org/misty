@@ -15,8 +15,8 @@ use serde::Serialize;
 use crate::api::Api;
 use crate::clients::{Client, Clients};
 use crate::engines::{self, Engines};
-use crate::herdr::ipc::{self, LocalStream};
-use crate::herdr::shutdown::{ServerStop, ShutdownReason};
+use crate::terminal::ipc::{self, LocalStream};
+use crate::terminal::shutdown::{ServerStop, ShutdownReason};
 use crate::journal::Journal;
 use crate::notify::Notices;
 use crate::outbox::{Outbox, OUTBOX_LIMIT};
@@ -45,7 +45,7 @@ fn shut(stream: &LocalStream) {
 
 #[cfg(windows)]
 fn shut(stream: &LocalStream) {
-    let _ = crate::herdr::platform::shutdown_client_stream(stream);
+    let _ = crate::terminal::platform::shutdown_client_stream(stream);
 }
 
 pub(crate) fn admits(class: PeerClass, remote_control: bool) -> bool {
@@ -211,11 +211,11 @@ pub(crate) fn start_with(
             Err(std::fs::TryLockError::Error(error)) => return Err(error),
         }
     }
-    crate::herdr::socket_paths::prepare_socket_path(&paths.client_socket)?;
+    crate::terminal::socket_paths::prepare_socket_path(&paths.client_socket)?;
     let listener = ipc::bind_private_local_listener(&paths.client_socket)?;
-    crate::herdr::socket_paths::restrict_socket_permissions(&paths.client_socket)?;
+    crate::terminal::socket_paths::restrict_socket_permissions(&paths.client_socket)?;
     let started_at_ms = now_ms();
-    crate::herdr::persist::io::save_json_to_path(
+    crate::terminal::persist::io::save_json_to_path(
         &paths.info,
         &HostFile {
             pid: std::process::id(),
@@ -360,7 +360,7 @@ impl Host {
                 Ok(stream) => {
                     let host = self.clone();
                     if let Err(err) =
-                        crate::herdr::thread_spawn::spawn_named("misty-host-client", move || {
+                        crate::terminal::thread_spawn::spawn_named("misty-host-client", move || {
                             host.serve_client(stream)
                         })
                     {
@@ -408,7 +408,7 @@ impl Host {
                 let _ = ipc::remove_socket_file_if_owned(socket, &identity);
             }
         }
-        let _ = crate::herdr::persist::io::clear_path(&self.paths.info);
+        let _ = crate::terminal::persist::io::clear_path(&self.paths.info);
     }
 
     fn serve_client(self: Arc<Self>, stream: LocalStream) {
@@ -613,7 +613,7 @@ impl Host {
         }
         let done = |result: Result<(), HostError>| result.map(|()| Reply::Done);
         let now = |result| Handled::Now(result, false);
-        // Admit pixel metadata only from the desktop and only for a Herdr ID.
+        // Admit pixel metadata only from the desktop and only for a terminal ID.
         // Reuse the existing private open/resize dispatch and ownership checks.
         if let ClientMessage::TerminalTuiGrid {
             id,
@@ -628,7 +628,7 @@ impl Host {
                 || !protocol::valid_tui_id(id)
                 || !pixels.valid_for(*cols, *rows)
             {
-                return now(Err(HostError::Denied("Invalid local Herdr grid.".into())));
+                return now(Err(HostError::Denied("Invalid local terminal grid.".into())));
             }
         }
         let (body, tui_pixels) = body.into_cell_grid();

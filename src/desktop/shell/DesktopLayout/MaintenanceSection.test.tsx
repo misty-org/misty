@@ -98,7 +98,7 @@ it("reuses app update and startup preferences, and keeps provider review and dia
   window.addEventListener(openSettingsEvent, requested);
   try {
     render(view());
-    await screen.findByText("1 shell, 2 Herdr clients, 1 detached");
+    await screen.findByText("1 shell, 2 terminal clients, 1 detached");
     expect(host.set).not.toHaveBeenCalled();
     expect(requested).not.toHaveBeenCalled();
     expect(screen.getByText("Keep devices awake")).toBeTruthy();
@@ -124,7 +124,7 @@ it("uses only the calling scope, never displays paths or private activity, and s
   const scope = JSON.stringify(["alice", "desk", "win", "team"]);
   host.invoke.mockResolvedValue({ bytes: 2048, files: 5, partial: false });
   render(view());
-  await screen.findByText("1 shell, 2 Herdr clients, 1 detached");
+  await screen.findByText("1 shell, 2 terminal clients, 1 detached");
   expect(host.inspect).toHaveBeenCalledExactlyOnceWith(scope);
   expect(host.invoke).not.toHaveBeenCalled();
   expect(document.body.textContent).not.toContain("private");
@@ -169,7 +169,7 @@ it("cancels storage and drops late counts at a Space change, including after fai
   expect(document.body.textContent).not.toContain("private");
   fireEvent.click(button("Refresh local activity"));
   await waitFor(() => expect(host.inspect).toHaveBeenCalledTimes(3));
-  await screen.findByText("1 shell, 2 Herdr clients, 1 detached");
+  await screen.findByText("1 shell, 2 terminal clients, 1 detached");
 });
 
 it.each([

@@ -30,7 +30,7 @@ impl Outbox {
         let queued = Arc::new(AtomicUsize::new(0));
         let drained = queued.clone();
         let writer =
-            crate::herdr::thread_spawn::spawn_named("misty-host-client-writer", move || {
+            crate::terminal::thread_spawn::spawn_named("misty-host-client-writer", move || {
                 let mut writer = writer;
                 for item in pending {
                     let frame = match item {

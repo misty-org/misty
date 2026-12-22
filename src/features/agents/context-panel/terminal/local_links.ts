@@ -27,10 +27,10 @@ async function followHyperlink(text: string, active: () => boolean) {
 export function localTerminalLinks(
   term: Terminal,
   cwd: string,
-  mode: "legacy" | "herdr" | "shells",
+  mode: "legacy" | "terminal" | "shells",
   active: () => boolean,
 ): IDisposable[] {
-  const herdr = mode === "herdr";
+  const herdr = mode === "terminal";
   const mac = isMacPlatform();
   if (herdr && !mac) return [];
   if (mac && mode !== "legacy") {

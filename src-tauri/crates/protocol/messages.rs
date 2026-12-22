@@ -22,7 +22,7 @@ pub fn without_tui_capability(version: &str) -> Option<&str> {
         .or_else(|| prefix.strip_suffix('.').filter(|base| base.contains('+')))
 }
 
-// Keep the TUI marker last so a host with Herdr but no direct CLI support
+// Keep the TUI marker last so a host with terminals but no direct CLI support
 // still accepts its existing frame. Unknown v2 frames terminate the connection.
 const AGENT_CAPABILITY: &str = "misty.agent.1";
 
@@ -131,7 +131,7 @@ pub struct TerminalAgentLaunch {
 pub const TUI_PREFIX: &str = "tui-";
 // Fixed viewer capability, never an input payload or a permission. Older
 // hosts drop unknown environment names without changing the wire schema.
-pub const TUI_KEYBOARD_ENV: &str = "MISTY_HERDR_KEYBOARD";
+pub const TUI_KEYBOARD_ENV: &str = "MISTY_TUI_KEYBOARD";
 pub const TUI_KEYBOARD_V1: &str = "kitty-v1";
 pub const SCRATCH_SHELL_PREFIX: &str = "mode-terminal-scratch-";
 

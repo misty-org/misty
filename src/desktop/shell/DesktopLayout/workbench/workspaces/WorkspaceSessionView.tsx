@@ -85,7 +85,7 @@ function supportsStructuredSession(
     session.mode === "terminal" &&
     registrySession &&
     registrySession.bindings.length > 0 &&
-    registrySession.bindings.every((b) => b.kind === "herdr_pty") &&
+    registrySession.bindings.every((b) => b.kind === "terminal_pty") &&
     !registrySession.provider
   ) {
     return false;

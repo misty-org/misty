@@ -312,7 +312,7 @@ fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it()
         assert!(sessions.is_empty());
     });
     assert_eq!(host.runs().live_count().1, 0);
-    host.request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+    host.request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     serving.join().unwrap();
 }
 
@@ -357,6 +357,6 @@ fn a_session_no_misty_watches_closes_once_it_has_been_idle() {
         );
         std::thread::sleep(Duration::from_millis(50));
     }
-    host.request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+    host.request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     serving.join().unwrap();
 }

@@ -336,7 +336,7 @@ export function discoverBotCatalog(input: {
     .filter((s) => !s.archived)
     .map((s) => {
       const isShellOnly =
-        s.bindings.length > 0 && s.bindings.every((b) => b.kind === "herdr_pty") && !s.provider;
+        s.bindings.length > 0 && s.bindings.every((b) => b.kind === "terminal_pty") && !s.provider;
       return {
         sessionId: s.sessionId,
         workspaceId: s.workspaceId,

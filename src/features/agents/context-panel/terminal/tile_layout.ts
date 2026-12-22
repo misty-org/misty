@@ -1,4 +1,3 @@
-// Adapted from Herdr src/layout.rs (Apache-2.0, fc0f99a5c54e40e60270c4f91c20ebaef03bb924).
 // The immutable tree uses Misty's PTY ids. The renderer supplies pane rectangles in pixels.
 export type Direction = "horizontal" | "vertical";
 export type Navigation = "left" | "right" | "up" | "down";

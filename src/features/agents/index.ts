@@ -53,7 +53,7 @@ export { TerminalView } from "./context-panel/terminal/TerminalView";
 export {
   closePairedShell,
   connectPairedShell,
-  isPairedHerdr,
+  isPairedTui,
   openPairedShell,
   type PairedShell,
 } from "./context-panel/terminal/paired_terminal";
@@ -62,8 +62,11 @@ export {
   type TerminalAgentId,
   type InstalledTerminalAgent,
 } from "./context-panel/terminal/terminal_catalog";
-export { openWorkspaceAgent } from "./context-panel/terminal/mode_launch";
-export { openLinkedTerminal, openScratchTerminal } from "./context-panel/terminal/ModeTerminal";
+export {
+  openLinkedTerminal,
+  openScratchTerminal,
+  openWorkspaceAgent,
+} from "./context-panel/terminal/mode_launch";
 export {
   TERMINAL_CLOSED_EVENT,
   TERMINAL_GONE,

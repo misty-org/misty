@@ -27,7 +27,7 @@ export type MaintenanceSession = {
   id: string;
   folder: string;
   agent: boolean;
-  herdr: boolean;
+  tui: boolean;
 };
 export type MaintenanceEvidence = MaintenanceGit | "unknown" | "folder";
 
@@ -104,7 +104,7 @@ export async function readMaintenanceSessions(scope: string): Promise<Maintenanc
     .map(({ id, folder }) => ({
       id,
       folder,
-      herdr: id.startsWith("tui-"),
+      tui: id.startsWith("tui-"),
       agent: !!live[id]?.agent,
     }));
 }
@@ -125,7 +125,7 @@ export async function readWorkspacePorts(
   sessions: readonly MaintenanceSession[],
 ): Promise<Map<string, number> | null> {
   const terminalIds = sessions
-    .filter((s) => !s.herdr && s.id.startsWith("mode-terminal-"))
+    .filter((s) => !s.tui && s.id.startsWith("mode-terminal-"))
     .map((s) => s.id);
   const counts = new Map<string, number>();
   if (terminalIds.length === 0) return counts;
@@ -363,7 +363,7 @@ export async function executeMaintenanceCleanup(options: {
     }
     const ids = sessionIds(sessionKey(scope, item.id));
     const attached = sessions.filter(
-      (s) => (!!root && rootsOverlap(s.folder, root)) || (!s.herdr && ids.includes(s.id)),
+      (s) => (!!root && rootsOverlap(s.folder, root)) || (!s.tui && ids.includes(s.id)),
     );
     if (attached.length > 0) {
       row.status = "kept";

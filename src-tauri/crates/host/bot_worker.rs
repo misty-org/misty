@@ -227,7 +227,7 @@ impl BotWorker {
         let state_path = dir.join(STATE_FILE);
         let existed = state_path.exists();
         let mut loaded: PersistedBotWorkerState =
-            crate::herdr::persist::io::load_json(&state_path).unwrap_or_default();
+            crate::terminal::persist::io::load_json(&state_path).unwrap_or_default();
         let mut reconciled = false;
 
         if existed {
@@ -257,7 +257,7 @@ impl BotWorker {
                 reconciled = true;
             }
             if reconciled {
-                let _ = crate::herdr::persist::io::save_json_to_path(&state_path, &loaded);
+                let _ = crate::terminal::persist::io::save_json_to_path(&state_path, &loaded);
             }
         }
 
@@ -269,7 +269,7 @@ impl BotWorker {
     }
 
     fn persist_locked(&self, state: &PersistedBotWorkerState) -> Result<(), String> {
-        crate::herdr::persist::io::save_json_to_path(&self.state_path, state)
+        crate::terminal::persist::io::save_json_to_path(&self.state_path, state)
             .map_err(|err| format!("Failed to persist bot controller state: {err}"))
     }
 

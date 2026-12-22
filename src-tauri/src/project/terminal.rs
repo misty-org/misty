@@ -507,7 +507,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
     attach_only: Option<bool>,
     mode_scope: Option<String>,
     pixels: Option<protocol::TerminalPixels>,
-    herdr_keyboard: Option<String>,
+    tui_keyboard: Option<String>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if id.is_empty() || id.len() > 128 {
@@ -522,7 +522,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
         attach_only,
         replay,
         mode_scope.as_deref(),
-        herdr_keyboard.as_deref(),
+        tui_keyboard.as_deref(),
     )?;
     let folder = if scratch {
         PathBuf::new()
@@ -599,7 +599,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
     let request = if private {
         let owner = mode.as_ref().ok_or(ELSEWHERE)?;
         let mut env = terminal_env();
-        if herdr_keyboard.is_some() {
+        if tui_keyboard.is_some() {
             env.push((
                 protocol::TUI_KEYBOARD_ENV.into(),
                 protocol::TUI_KEYBOARD_V1.into(),
@@ -746,7 +746,7 @@ pub async fn project_terminal_resize<R: tauri::Runtime>(
     }
 }
 
-// Hiding a Herdr view releases its subscription only. Its PTY and the
+// Hiding a terminal view releases its subscription only. Its PTY and the
 // multiplexer remain alive. A late cleanup after a Space switch may detach
 // only its original window, scope and UUID, and never reads any data.
 #[tauri::command]
@@ -972,7 +972,7 @@ pub fn close_window(window: &str) {
             return;
         };
         for id in left {
-            // Window-bound Herdr clients have no other viewers or shared list.
+            // Window-bound terminal clients have no other viewers or shared list.
             // Retire the client on window close. Its local server keeps the panes.
             let request = if protocol::private_terminal_id(&id) {
                 ClientMessage::TerminalClose { id }

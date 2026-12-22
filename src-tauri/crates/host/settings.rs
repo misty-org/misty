@@ -47,7 +47,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl Settings {
     pub(crate) fn load(path: PathBuf) -> Self {
-        let kept = crate::herdr::persist::io::load_json(&path).unwrap_or_default();
+        let kept = crate::terminal::persist::io::load_json(&path).unwrap_or_default();
         Self {
             path,
             kept: Mutex::new(kept),
@@ -79,7 +79,7 @@ impl Settings {
         if let Some(remote) = patch.remote_control {
             kept.remote_control = remote;
         }
-        crate::herdr::persist::io::save_json_to_path(&self.path, &kept)?;
+        crate::terminal::persist::io::save_json_to_path(&self.path, &kept)?;
         *current = kept;
         Ok(())
     }

@@ -15,7 +15,7 @@ interface Selection {
   folder?: string;
 }
 
-export const herdrClientId =
+export const terminalClientId =
   /^tui-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const storageKey = "misty.terminalSurfaces.v1";
 
@@ -29,7 +29,7 @@ function savedSurfaces(): Record<string, Selection> {
     for (const [scope, entry] of Object.entries(raw)) {
       if (!entry || !scope.startsWith("[")) continue;
       const view = entry.view === "shells" ? "shells" : "herdr";
-      if (typeof entry.client === "string" && herdrClientId.test(entry.client)) {
+      if (typeof entry.client === "string" && terminalClientId.test(entry.client)) {
         saved[scope] = { view, client: entry.client, detached: entry.detached === true };
         if (entry.scratch === true) saved[scope].folder = "";
       } else {

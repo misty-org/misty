@@ -319,7 +319,7 @@ fn a_terminal_gets_the_engines_folders_and_a_utf8_locale() {
 }
 
 #[test]
-fn desktop_keyboard_requires_a_fresh_scoped_herdr_open() {
+fn desktop_keyboard_requires_a_fresh_scoped_terminal_open() {
     let id = "tui-d347b9da-651a-40d8-9adf-58ff119413dd";
     let fresh = Some(false);
     let scope = Some("scope");

@@ -1,4 +1,3 @@
-// Herdr src/client/shell/copy_mode.rs (Apache-2.0, fc0f99a5), adapted to Misty's PTY snapshot.
 import { IconButton, PaneLoading, SearchField, Text, Textarea, notify } from "@misty/ui";
 import { ArrowDown, ArrowUp, Copy, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";

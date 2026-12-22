@@ -97,7 +97,7 @@ fn measured_grid(open: bool) -> ClientMessage {
 }
 
 #[test]
-fn measured_grids_are_limited_to_local_herdr_and_bounded_dimensions() {
+fn measured_grids_are_limited_to_local_terminals_and_bounded_dimensions() {
     let pixels = TerminalPixels {
         width: 640,
         height: 384,

@@ -1,12 +1,12 @@
 # Windows terminal workers
 
-Use the desktop checkout with its locked npm dependencies, the pinned Rust toolchain, Zig 0.16.0 and Visual Studio's MSVC build tools with a Windows SDK. The first Cargo build needs the pinned Herdr source and its subdependencies. The desktop build task uses both Cargo lockfiles, requests the static MSVC runtime, and checks the architecture of both worker images before replacing the pair.
+Use the desktop checkout with its locked npm dependencies, the pinned Rust toolchain, Zig 0.16.0 and Visual Studio's MSVC build tools with a Windows SDK. The first Cargo build needs the pinned terminal dependency source and its subdependencies. The desktop build task uses both Cargo lockfiles, requests the static MSVC runtime, and checks the architecture of both worker images before replacing the pair.
 
 ## Native Windows
 
 Run `npm run tauri -- build --target x86_64-pc-windows-msvc` from the app root. For development use `npm run tauri -- dev`. The host and TUI are siblings in the development build and installed desktop. The login host also keeps a private versioned copy.
 
-The default runtime is Windows system ConPTY. Herdr's app-local runtime also enables the console host used for notification activation. To include it in an x64 build, set `MISTY_WINDOWS_CONPTY_PACKAGE` to a local copy of the exact Microsoft NuGet package pinned in [conpty.json](conpty.json). The build checks the archive, payload and license digests, verifies the PE machines, and maps only three runtime files, the marker and two third-party notices into the Tauri bundle. On Windows this step also needs `dotnet nuget verify` and PowerShell's Authenticode verification. Keep the Microsoft binaries byte-for-byte intact through packaging and signing. The host checks the pinned digests again when staging its private copy. The ARM64 target uses system ConPTY.
+The default runtime is Windows system ConPTY. The app-local runtime also enables the console host used for notification activation. To include it in an x64 build, set `MISTY_WINDOWS_CONPTY_PACKAGE` to a local copy of the exact Microsoft NuGet package pinned in [conpty.json](conpty.json). The build checks the archive, payload and license digests, verifies the PE machines, and maps only three runtime files, the marker and two third-party notices into the Tauri bundle. On Windows this step also needs `dotnet nuget verify` and PowerShell's Authenticode verification. Keep the Microsoft binaries byte-for-byte intact through packaging and signing. The host checks the pinned digests again when staging its private copy. The ARM64 target uses system ConPTY.
 
 ## Cross-building workers
 

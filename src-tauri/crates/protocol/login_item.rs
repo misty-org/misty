@@ -370,7 +370,7 @@ pub fn versioned_copy_in(root: &Path, program: &Path, version: &str) -> io::Resu
     let copy = stage_program(&folder, program)?;
     // The Windows login host only launches a TUI beside its own executable.
     // A missing or inaccessible optional sidecar must not prevent T3 sessions
-    // from starting. Herdr reports an absent executable on explicit launch.
+    // from starting. The host reports an absent executable on explicit launch.
     if program.file_name() == Some(std::ffi::OsStr::new("misty-agents.exe")) {
         // The app-local PTY runtime is optional. A missing or incomplete
         // bundle leaves the system ConPTY fallback and T3 available.
@@ -385,7 +385,7 @@ pub fn versioned_copy_in(root: &Path, program: &Path, version: &str) -> io::Resu
         {
             let _ = std::fs::remove_file(unavailable);
         } else {
-            // A missing sidecar or a locked stale image disables Herdr only.
+            // A missing sidecar or a locked stale image disables the TUI sidecar only.
             // create_new refuses to follow an unexpected symlink.
             let _ = std::fs::File::create_new(unavailable);
             let _ = std::fs::remove_file(folder.join("misty-tui.exe"));

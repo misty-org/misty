@@ -196,7 +196,7 @@ impl RunJournal {
     }
 
     fn save(&self, meta: &Meta) {
-        if let Err(error) = crate::herdr::persist::io::save_json_to_path(&self.dir.join(META), meta)
+        if let Err(error) = crate::terminal::persist::io::save_json_to_path(&self.dir.join(META), meta)
         {
             tracing::warn!(%error, run = %meta.run_id, "couldn't save a run's journal");
         }
@@ -231,7 +231,7 @@ impl RunJournal {
             index,
             pid,
             pgid: process_group.then_some(pid),
-            start_token: crate::herdr::platform::process_start_token(pid),
+            start_token: crate::terminal::platform::process_start_token(pid),
             program: program.to_owned(),
             exit: None,
             lost: false,
@@ -570,7 +570,7 @@ impl Journal {
             if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 continue;
             }
-            let Some(mut meta) = crate::herdr::persist::io::load_json::<Meta>(&dir.join(META))
+            let Some(mut meta) = crate::terminal::persist::io::load_json::<Meta>(&dir.join(META))
             else {
                 let _ = std::fs::remove_dir_all(&dir);
                 loaded.swept += 1;
@@ -589,7 +589,7 @@ impl Journal {
                     .filter(|p| p.exit.is_none() && !kept.contains(&p.key))
                 {
                     let same = process.start_token.is_some()
-                        && crate::herdr::platform::process_start_token(process.pid)
+                        && crate::terminal::platform::process_start_token(process.pid)
                             == process.start_token;
                     if same {
                         end_orphan(process);

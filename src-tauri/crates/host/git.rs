@@ -4,8 +4,8 @@ use std::sync::{Mutex, PoisonError};
 
 use protocol::{GitInfo, HostError, Reply, WorktreeInfo, WorktreeRequest};
 
-use crate::herdr::workspace_git::{self as git, GitStatusRefreshDemand};
-use crate::herdr::worktree::{self, ExistingWorktree, WorktreeCommand};
+use crate::terminal::workspace_git::{self as git, GitStatusRefreshDemand};
+use crate::terminal::worktree::{self, ExistingWorktree, WorktreeCommand};
 
 #[path = "git_confined.rs"]
 mod confined;
@@ -136,7 +136,7 @@ pub(crate) fn trusted(found: &git::GitWorktreeInfo) -> Result<(), HostError> {
             ));
         }
     }
-    let output = crate::herdr::noninteractive_process::command("git")
+    let output = crate::terminal::noninteractive_process::command("git")
         .arg("-C")
         .arg(root)
         .args([

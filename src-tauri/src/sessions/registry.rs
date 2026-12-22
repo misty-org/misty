@@ -469,7 +469,7 @@ mod tests {
                 binding_id: "mode-terminal-agent-1".into(),
                 session_id: "sess_1".into(),
                 device_id: "local".into(),
-                kind: "herdr_pty".into(),
+                kind: "terminal_pty".into(),
                 native_session_id: None,
                 pty_id: Some("mode-terminal-agent-1".into()),
                 alive: true,

@@ -436,9 +436,9 @@ impl RemoteControl {
         let audit_path = dir.join(AUDIT_FILE);
         let ledger_path = dir.join(LEDGER_FILE);
         let stored: TrustedDevices =
-            crate::herdr::persist::io::load_json(&trusted_path).unwrap_or_default();
+            crate::terminal::persist::io::load_json(&trusted_path).unwrap_or_default();
         let stored_ledger: StoredLedger =
-            crate::herdr::persist::io::load_json(&ledger_path).unwrap_or_default();
+            crate::terminal::persist::io::load_json(&ledger_path).unwrap_or_default();
         let bot_worker = crate::bot_worker::BotWorker::new(dir);
         let control = Arc::new(Self {
             device_id: Mutex::new(None),
@@ -625,7 +625,7 @@ impl RemoteControl {
         let stored = TrustedDevices {
             keys: trusted.clone(),
         };
-        crate::herdr::persist::io::save_json_to_path(&self.trusted_path, &stored)
+        crate::terminal::persist::io::save_json_to_path(&self.trusted_path, &stored)
     }
 
     pub(crate) fn audit(&self, limit: usize) -> Vec<RemoteAuditEntry> {
@@ -839,7 +839,7 @@ impl RemoteControl {
                 let stored = TrustedDevices {
                     keys: trusted.clone(),
                 };
-                let _ = crate::herdr::persist::io::save_json_to_path(&self.trusted_path, &stored);
+                let _ = crate::terminal::persist::io::save_json_to_path(&self.trusted_path, &stored);
                 true
             }
         }
@@ -882,7 +882,7 @@ impl RemoteControl {
         let stored = StoredLedger {
             entries: entries.clone(),
         };
-        let _ = crate::herdr::persist::io::save_json_to_path(&self.ledger_path, &stored);
+        let _ = crate::terminal::persist::io::save_json_to_path(&self.ledger_path, &stored);
     }
 
     pub(crate) fn complete_remote_turn_ledger(&self, request_id: &str, outcome: Value) {
@@ -1312,8 +1312,8 @@ impl RemoteControl {
             if args["scope"] == "personal" && matches!(op, "terminal.list" | "terminal.open") {
                 return self.paired_terminal(request);
             }
-            if op == "terminal.open" && args["kind"] == "herdr" {
-                return Err(("denied", "Herdr requires a paired personal project.".into()));
+            if op == "terminal.open" && args["kind"] == "terminal" {
+                return Err(("denied", "Terminal requires a paired personal project.".into()));
             }
             if let Some(id) = args["id"]
                 .as_str()

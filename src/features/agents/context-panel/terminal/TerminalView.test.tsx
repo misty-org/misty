@@ -304,7 +304,7 @@ describe("TerminalView wiring", () => {
       resize: vi.fn(async () => {}),
       input: vi.fn(async () => {}),
     };
-    const id = "tui-paired-" + "a".repeat(32) + "-herdr-" + "b".repeat(32);
+    const id = "tui-paired-" + "a".repeat(32) + "-term-" + "b".repeat(32);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -314,7 +314,7 @@ describe("TerminalView wiring", () => {
           id={id}
           cwd={CWD}
           connectPeer={() => peer}
-          pairedHerdr
+          pairedTui
           focused
           attachOnly
           onCloseTab={() => {}}

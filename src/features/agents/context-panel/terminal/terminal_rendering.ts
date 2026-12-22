@@ -1,4 +1,3 @@
-// Herdr fc0f99a5, client/terminal_geometry.rs and client/terminal_setup.rs.
 // Keep a terminal cell grid, not a scaled canvas. xterm owns the CSS-to-
 // device-pixel conversion, including fractional scales on a second display.
 import type { FitAddon } from "@xterm/addon-fit";
@@ -7,13 +6,13 @@ import { terminalCellMetrics, uiPx } from "@misty/ui";
 import { TERMINAL_FONT_SIZE, terminalFontFamily } from "@/shared/lib/terminal/appearance";
 import type { XtermModules } from "@/shared/lib/terminal/xterm_loader";
 import { hiddenPanel, waitForFontLoad } from "./terminal_dom";
-import { herdrKeyboard } from "./herdr_keyboard";
+import { tuiKeyboard } from "./terminal_keyboard";
 
-export function terminalTypography(herdr: boolean) {
+export function terminalTypography(tui: boolean) {
   const family = terminalFontFamily();
   // Preserve the selected mono stack. These fallbacks cover status and
   // branch marks on machines with a symbols font but no patched code font.
-  const fontFamily = herdr
+  const fontFamily = tui
     ? family.replace(/,\s*monospace$/i, "") +
       ', "Symbols Nerd Font Mono", "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", monospace'
     : family;
@@ -38,7 +37,7 @@ export const inlineImageOptions = {
 
 export const shellWindowOptions = { getCellSizePixels: true, getWinSizePixels: true };
 
-export function herdrGridOptions(): ITerminalOptions {
+export function tuiGridOptions(): ITerminalOptions {
   return {
     // The TUI owns scrollback and mouse wheel handling. FitAddon otherwise
     // reserves a shell scrollbar even on the alternate screen.
@@ -62,7 +61,7 @@ export function loadTerminalRenderer(term: Terminal, WebglAddon: XtermModules["W
   } catch {}
 }
 
-export function herdrGrid(fit: FitAddon) {
+export function tuiGrid(fit: FitAddon) {
   // A hidden container can still yield xterm's minimum 2 x 1 proposal.
   const size = fit.proposeDimensions();
   if (
@@ -79,16 +78,16 @@ export function herdrGrid(fit: FitAddon) {
 export function fitTerminalGrid(
   host: HTMLElement,
   fit: FitAddon,
-  herdr: boolean,
+  tui: boolean,
   awaitingPeer = false,
 ) {
-  if (herdr) {
+  if (tui) {
     // The paired viewer keeps its own host inert until a verified snapshot
     // arrives. Fit before decoding it to avoid wrapping a large replay into
     // xterm's default 80x24 buffer. An inert ancestor still blocks attachment.
     if (!host.isConnected || host.parentElement?.closest(hiddenPanel)) return false;
     if (host.matches(awaitingPeer ? '[hidden], [aria-hidden="true"]' : hiddenPanel)) return false;
-    if (!herdrGrid(fit)) return false;
+    if (!tuiGrid(fit)) return false;
   }
   fit.fit();
   return true;
@@ -137,7 +136,7 @@ export function measureTerminalFont(term: Terminal) {
   term.options.fontFamily = family;
 }
 
-export function terminalFontMetrics(term: Terminal, herdr: boolean, onChange: () => void) {
+export function terminalFontMetrics(term: Terminal, tui: boolean, onChange: () => void) {
   let version = 0;
   let disposed = false;
   const measure = () => measureTerminalFont(term);
@@ -153,7 +152,7 @@ export function terminalFontMetrics(term: Terminal, herdr: boolean, onChange: ()
     loaded,
     measure,
     update() {
-      if (!herdr || disposed) return;
+      if (!tui || disposed) return;
       const { fontFamily, fontSize } = terminalTypography(true);
       if (fontFamily === term.options.fontFamily && fontSize === term.options.fontSize) return;
       term.options.fontFamily = fontFamily;
@@ -173,9 +172,9 @@ export type TerminalGrid = { cols: number; rows: number; pixels?: TerminalPixels
 // Herdr reads TIOCGWINSZ and integer-divides by the grid. Match xterm's
 // CSI 16 t reply (rounded CSS cell dimensions), including fractional DPR.
 // The containing pane may have padding, unused space or a hidden sibling.
-export function terminalGrid(term: Terminal, localHerdr: boolean): TerminalGrid {
+export function terminalGrid(term: Terminal, localTui: boolean): TerminalGrid {
   const { cols, rows } = term;
-  const screen = localHerdr && term.element?.querySelector<HTMLElement>(".xterm-screen");
+  const screen = localTui && term.element?.querySelector<HTMLElement>(".xterm-screen");
   if (screen && cols > 2 && cols <= 500 && rows >= 2 && rows <= 250) {
     const x = Math.round(screen.clientWidth / cols);
     const y = Math.round(screen.clientHeight / rows);
@@ -194,7 +193,7 @@ export function pixelArgs(grid: TerminalGrid): [] | [TerminalPixels] {
 // Herdr checks the host grid every 100ms. Send the newest size at most
 // once per poll while a split moves. Shells retain their trailing debounce.
 export function terminalResizeReporter(
-  herdr: boolean,
+  tui: boolean,
   paired: boolean,
   measure: () => TerminalGrid | undefined,
   send: (size: TerminalGrid) => Promise<void>,
@@ -211,7 +210,7 @@ export function terminalResizeReporter(
     const size = measure();
     if (!size) return;
     firstGrid = false;
-    if (!herdr) {
+    if (!tui) {
       void send(size).catch(failed);
       return;
     }
@@ -243,7 +242,7 @@ export function terminalResizeReporter(
       });
   };
   const schedule = () => {
-    if (herdr && sending) {
+    if (tui && sending) {
       changed = true;
       return;
     }
@@ -251,9 +250,9 @@ export function terminalResizeReporter(
       clearTimeout(timer);
       return report();
     }
-    if (herdr && timer !== undefined) return;
+    if (tui && timer !== undefined) return;
     clearTimeout(timer);
-    timer = window.setTimeout(report, herdr && !paired ? 100 : 150);
+    timer = window.setTimeout(report, tui && !paired ? 100 : 150);
   };
   return {
     schedule,
@@ -261,7 +260,7 @@ export function terminalResizeReporter(
       // The paired host is inert until its verified snapshot is complete.
       // If React hasn't lifted that guard yet, the visibility observer
       // reports the first usable grid immediately, before normal debouncing.
-      firstGrid = herdr;
+      firstGrid = tui;
       schedule();
     },
     cancel() {
@@ -275,7 +274,6 @@ export function terminalResizeReporter(
   };
 }
 
-// Herdr fc0f99a5, input/parse.rs::parse_kitty_key_sequence and pane/input.rs.
 // xterm drops Ctrl+Shift+letter. Preserve the modifier for Herdr to encode
 // for the focused pane, leaving browser clipboard shortcuts alone.
 function herdrControlLetter(event: KeyboardEvent) {
@@ -294,7 +292,7 @@ function herdrControlLetter(event: KeyboardEvent) {
   return code + "::" + event.code.toLowerCase().charCodeAt(3);
 }
 
-// Herdr fc0f99a5, input/mouse.rs::HostGeometry::cell rejects zero on either
+// HostGeometry::cell rejects zero on either
 // axis. xterm 6 emits zero-based CSS pixels for SGR 1016. Use the same grid
 // as the PTY and normalize only xterm's synchronous mouse reports. Keyboard,
 // paste and programmatic input can legally contain identical text.
@@ -347,7 +345,6 @@ function pixelPointer(term: Terminal, enabled: () => boolean) {
   };
 }
 
-// Herdr fc0f99a5, raw_input.rs::parse_mouse_cb and input/mouse.rs.
 // xterm handles vertical wheel reports but drops horizontal motion. Observe
 // DECSET/DECRST without consuming them, since xterm only exposes capture mode.
 function herdrMouse(term: Terminal, active: () => boolean) {
@@ -412,10 +409,9 @@ function herdrMouse(term: Terminal, active: () => boolean) {
   };
 }
 
-// Herdr fc0f99a5, client/config_reload.rs, input/parse.rs and pane/terminal.rs.
 // The TUI owns capture, copy mode and scrollback on the alternate screen.
 export function herdrInput(term: Terminal, active: () => boolean, local: boolean) {
-  const keyboard = term.parser ? herdrKeyboard(term, active, local) : undefined;
+  const keyboard = term.parser ? tuiKeyboard(term, active, local) : undefined;
   term.attachCustomKeyEventHandler((event) => {
     if (keyboard?.handle(event)) return false;
     if (

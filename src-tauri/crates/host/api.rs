@@ -7,7 +7,7 @@ use protocol::{AgentState, HostError, Reply, WorktreeRequest};
 use interprocess::TryClone as _;
 use serde_json::{json, Value};
 
-use crate::herdr::ipc::{self, LocalStream};
+use crate::terminal::ipc::{self, LocalStream};
 use crate::runs::{Runs, Scope};
 
 const MOST_LINE: usize = 64 * 1024;
@@ -135,16 +135,16 @@ impl Api {
     }
 
     pub(crate) fn bind(self: &Arc<Self>, socket: &Path) -> std::io::Result<()> {
-        crate::herdr::socket_paths::prepare_socket_path(socket)?;
+        crate::terminal::socket_paths::prepare_socket_path(socket)?;
         let listener = ipc::bind_private_local_listener(socket)?;
-        crate::herdr::socket_paths::restrict_socket_permissions(socket)?;
+        crate::terminal::socket_paths::restrict_socket_permissions(socket)?;
         let api = self.clone();
-        crate::herdr::thread_spawn::spawn_named("misty-host-api", move || {
-            for stream in crate::herdr::ipc::incoming(&listener) {
+        crate::terminal::thread_spawn::spawn_named("misty-host-api", move || {
+            for stream in crate::terminal::ipc::incoming(&listener) {
                 let Ok(stream) = stream else { continue };
                 let api = api.clone();
                 let _ =
-                    crate::herdr::thread_spawn::spawn_named("misty-host-api-client", move || {
+                    crate::terminal::thread_spawn::spawn_named("misty-host-api-client", move || {
                         api.serve(stream)
                     });
             }

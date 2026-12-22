@@ -18,7 +18,7 @@ import { useRemoteDevicesStore } from "@/features/account";
 import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
 import { pairedInventory, requireMachine, type Machine } from "./paired_terminal";
 
-type Report = { herdr: boolean; projects: number; sessions: number };
+type Report = { tui: boolean; projects: number; sessions: number };
 type Props = { scope: string; machine: Machine };
 
 export function TerminalConnectionCheck({ scope, machine }: Props) {
@@ -61,9 +61,9 @@ export function TerminalConnectionCheck({ scope, machine }: Props) {
         useRemoteDevicesStore.getState().error
       )
         throw Error();
-      const { herdr, folders, shells } = await pairedInventory(scope, machine);
+      const { tui, folders, shells } = await pairedInventory(scope, machine);
       if (request.current === attempt)
-        setReport({ herdr, projects: folders.length, sessions: shells.length });
+        setReport({ tui, projects: folders.length, sessions: shells.length });
     } catch {
       if (request.current === attempt) setReport(null);
     } finally {
@@ -98,7 +98,7 @@ export function TerminalConnectionCheck({ scope, machine }: Props) {
                   layout="grouped"
                   items={[
                     { label: "Authenticated connection", value: "Connected" },
-                    { label: "Herdr support", value: report.herdr ? "Available" : "Update needed" },
+                    { label: "Terminal support", value: report.tui ? "Available" : "Update needed" },
                     { label: "Approved projects", value: String(report.projects) },
                     { label: "Available sessions", value: String(report.sessions) },
                   ]}

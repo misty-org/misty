@@ -21,8 +21,8 @@ type Inventory = {
   herdr?: boolean;
 };
 
-const validId = /^tui-paired-[a-f0-9]{32}-(?:herdr-)?[a-f0-9]{32}$/;
-export const isPairedHerdr = (id: string) => validId.test(id) && id.includes("-herdr-");
+const validId = /^tui-paired-[a-f0-9]{32}-(?:term-)?[a-f0-9]{32}$/;
+export const isPairedTui = (id: string) => validId.test(id) && id.includes("-term-");
 const disconnected =
   "The paired computer disconnected. Reconnect to the same shell when it is online.";
 const snapshotChunk = 4096;
@@ -121,7 +121,7 @@ export async function pairedInventory(scope: string, machine: Machine) {
       ? [{ machine, scope, id: entry.id, folder: entry.folder }]
       : [],
   );
-  return { folders, shells, herdr: result.herdr === true };
+  return { folders, shells, tui: result.herdr === true };
 }
 
 export async function openPairedShell(
@@ -138,7 +138,7 @@ export async function openPairedShell(
   const shell = await hostTransport().request<HostTerminalInfo>(machine.id, "terminal.open", {
     ...(herdr && grid ? { cols: grid.cols } : {}),
     folder,
-    ...(herdr ? { kind: "herdr" } : {}),
+    ...(herdr ? { kind: "terminal" } : {}),
     ...(herdr && grid ? { rows: grid.rows } : {}),
     scope: "personal",
   });
@@ -148,7 +148,7 @@ export async function openPairedShell(
     !shell.running ||
     shell.folder !== folder ||
     !validId.test(shell.id) ||
-    isPairedHerdr(shell.id) !== herdr
+    isPairedTui(shell.id) !== herdr
   )
     throw new Error("That computer did not open the requested terminal in the selected project.");
   return { scope, machine, folder, id: shell.id };

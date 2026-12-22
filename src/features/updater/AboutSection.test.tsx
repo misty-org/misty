@@ -25,7 +25,7 @@ const manifest = {
     license,
     {
       ...license,
-      name: "Herdr",
+      name: "Terminal",
       license: "Apache-2.0",
       bundles: ["Terminal"],
       noticeText: "Apache License",
@@ -77,7 +77,7 @@ it("loads only on demand, retries and filters the bundled notices before opening
   fireEvent.change(screen.getByRole("searchbox", { name: "Search open-source licenses" }), {
     target: { value: "t3 workBENCH MIT" },
   });
-  expect(screen.queryByRole("button", { name: "Herdr" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Terminal" })).toBeNull();
   const entry = screen.getByRole("button", { name: "T3 Code" });
   fireEvent.click(entry);
   expect(screen.getByText("T3 Tools notice")).toBeTruthy();

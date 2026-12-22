@@ -23,7 +23,7 @@ mod git;
     reason = "a handoff moves the host's own files and sockets in its session folder"
 )]
 mod handoff_flow;
-pub(crate) mod herdr;
+pub(crate) mod terminal;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
@@ -80,7 +80,7 @@ use std::ffi::OsString;
 
 use protocol::{SessionPaths, StopRuns};
 
-use crate::herdr::shutdown::ShutdownReason;
+use crate::terminal::shutdown::ShutdownReason;
 
 pub const USAGE: &str = "misty-agents host --session <name> --channel <channel>, or host stop|status|bridge --session <name> --channel <channel>";
 
@@ -189,7 +189,7 @@ pub fn run(args: &[OsString]) -> i32 {
     };
     match command.mode {
         Mode::Serve => serve(paths),
-        Mode::Stop(runs) => match crate::herdr::session::stop_session(&paths, runs) {
+        Mode::Stop(runs) => match crate::terminal::session::stop_session(&paths, runs) {
             Ok(_) => OK,
             Err(error) => {
                 eprintln!("misty-agents host: {error}");
@@ -197,7 +197,7 @@ pub fn run(args: &[OsString]) -> i32 {
             }
         },
         Mode::Status => {
-            let info = crate::herdr::session::session_info(&paths);
+            let info = crate::terminal::session::session_info(&paths);
             println!(
                 "{}",
                 serde_json::to_string_pretty(&info).unwrap_or_default()
@@ -215,7 +215,7 @@ pub fn run(args: &[OsString]) -> i32 {
 
 #[cfg(unix)]
 fn import(socket: &std::path::Path, token: &str) -> i32 {
-    crate::herdr::platform::raise_server_nofile_limit();
+    crate::terminal::platform::raise_server_nofile_limit();
     let (imported, _stream) = match handoff_flow::receive(socket, token) {
         Ok(received) => received,
         Err(error) => {
@@ -241,14 +241,14 @@ fn import(_socket: &std::path::Path, _token: &str) -> i32 {
 
 #[cfg(unix)]
 fn bridge(paths: &SessionPaths) -> i32 {
-    let stream = match crate::herdr::ipc::connect_local_stream(&paths.client_socket) {
+    let stream = match crate::terminal::ipc::connect_local_stream(&paths.client_socket) {
         Ok(stream) => stream,
         Err(error) => {
             eprintln!("misty-agents host: the host isn't running: {error}");
             return FAILED;
         }
     };
-    match crate::herdr::platform::forward_remote_bridge_stdio(stream, false) {
+    match crate::terminal::platform::forward_remote_bridge_stdio(stream, false) {
         Ok(()) => OK,
         Err(error) => {
             eprintln!("misty-agents host: the bridge stopped: {error}");
@@ -273,11 +273,11 @@ fn serve(paths: SessionPaths) -> i32 {
 }
 
 fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
-    crate::herdr::platform::raise_server_nofile_limit();
-    let launcher_warning = crate::herdr::platform::leave_launcher_job();
+    crate::terminal::platform::raise_server_nofile_limit();
+    let launcher_warning = crate::terminal::platform::leave_launcher_job();
     #[cfg(target_os = "macos")]
-    let _ = crate::herdr::platform::prepare_server_process(carried.is_some());
-    crate::herdr::session::set_active(paths.clone());
+    let _ = crate::terminal::platform::prepare_server_process(carried.is_some());
+    crate::terminal::session::set_active(paths.clone());
     let policy = match peer::PeerPolicy::for_this_program() {
         Ok(policy) => policy,
         Err(error) => {
@@ -301,8 +301,8 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
             return FAILED;
         }
     };
-    crate::herdr::logging::init_file_logging(protocol::paths::LOG_FILE);
-    crate::herdr::logging::startup("host");
+    crate::terminal::logging::init_file_logging(protocol::paths::LOG_FILE);
+    crate::terminal::logging::startup("host");
     #[cfg(unix)]
     if let Some(imported) = carried {
         handoff_flow::adopt(&host, imported);
@@ -314,7 +314,7 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
         let signalled = host.clone();
         host.runtime().block_on(async move {
             let host = signalled;
-            crate::herdr::platform::spawn_server_signal_monitor(move |signal| {
+            crate::terminal::platform::spawn_server_signal_monitor(move |signal| {
                 host.request_stop(ShutdownReason::Signal(signal));
             });
         });
@@ -332,7 +332,7 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
             return FAILED;
         }
     }
-    crate::herdr::logging::shutdown("host");
+    crate::terminal::logging::shutdown("host");
     OK
 }
 

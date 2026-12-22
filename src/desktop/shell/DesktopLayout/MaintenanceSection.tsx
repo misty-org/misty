@@ -83,7 +83,7 @@ function LocalActivity({
               ? undefined
               : snapshot === null
                 ? "Session counts are unavailable."
-                : `${snapshot.shells} ${snapshot.shells === 1 ? "shell" : "shells"}, ${snapshot.tuis} Herdr ${snapshot.tuis === 1 ? "client" : "clients"}, ${snapshot.detached} detached`
+                : `${snapshot.shells} ${snapshot.shells === 1 ? "shell" : "shells"}, ${snapshot.tuis} terminal ${snapshot.tuis === 1 ? "client" : "clients"}, ${snapshot.detached} detached`
           }
         >
           {snapshot === undefined ? <PaneLoading row label="Reading local sessions" /> : null}

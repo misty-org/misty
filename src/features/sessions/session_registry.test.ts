@@ -46,7 +46,7 @@ describe("SessionRegistry", () => {
     const codex = useSessionRegistry.getState().findByRuntimeId("bridge-agent-2");
     expect(codex?.status).toBe("needs_you");
     expect(codex?.activeDeviceId).toBe("ssh:studio");
-    expect(codex?.bindings[0]?.kind).toBe("herdr_pty");
+    expect(codex?.bindings[0]?.kind).toBe("terminal_pty");
   });
 
   it("preserves logical sessionId and bumps ownerLeaseEpoch when switching devices", () => {

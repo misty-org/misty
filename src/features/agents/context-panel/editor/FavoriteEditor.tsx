@@ -212,7 +212,7 @@ export function useFavoriteEditor({
       focused() &&
       current() &&
       !document.activeElement?.closest(
-        ".xterm,.cm-editor,[data-terminal-pane],[data-herdr-stage],[data-private-editor],[data-browser-shortcuts],[hidden],[inert],[aria-hidden=true]",
+        ".xterm,.cm-editor,[data-terminal-pane],[data-terminal-stage],[data-private-editor],[data-browser-shortcuts],[hidden],[inert],[aria-hidden=true]",
       ) &&
       !document.querySelector(
         "[role=dialog]:not([data-state=closed]),[role=alertdialog],[role=menu],[data-misty-layer-portal]:not([data-state=closed]),[data-misty-dictating]",

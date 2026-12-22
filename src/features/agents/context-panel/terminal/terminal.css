@@ -71,7 +71,7 @@
   inset: calc(var(--spacing) * 2) var(--spacing) 0 calc(var(--spacing) * 3);
 }
 
-.terminal-view[data-terminal-renderer="herdr"] > .terminal-host {
+.terminal-view[data-terminal-renderer="terminal"] > .terminal-host {
   background: var(--misty-terminal-background, var(--misty-theme-bg));
   color: var(--misty-terminal-foreground, var(--misty-theme-text));
   inset: 0;
@@ -80,7 +80,7 @@
   font-variant-ligatures: none;
   font-kerning: none;
 }
-.terminal-view[data-terminal-renderer="herdr"] > .terminal-host .xterm {
+.terminal-view[data-terminal-renderer="terminal"] > .terminal-host .xterm {
   padding: 0;
 }
 .terminal-host .xterm,

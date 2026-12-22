@@ -9,14 +9,14 @@ use portable_pty::{native_pty_system, MasterPty, PtySize};
 use protocol::{AgentState, HostError, HostEvent, TerminalInfo};
 
 use crate::clients::Clients;
-use crate::herdr::agent_resume;
-use crate::herdr::background_agent::{AgentJobStatus, AgentJobTracker};
-use crate::herdr::detect;
-use crate::herdr::osc::{AgentOscStateTracker, ProgramStatusQuery};
-use crate::herdr::persist::writer::PersistenceWriter;
-use crate::herdr::terminal::state::TerminalState as HerdrTerminalState;
-use crate::herdr::terminal::title::stripped_terminal_title;
-use crate::herdr::terminal::TerminalId;
+use crate::terminal::agent_resume;
+use crate::terminal::background_agent::{AgentJobStatus, AgentJobTracker};
+use crate::terminal::detect;
+use crate::terminal::osc::{AgentOscStateTracker, ProgramStatusQuery};
+use crate::terminal::persist::writer::PersistenceWriter;
+use crate::terminal::terminal::state::TerminalState as RuntimeTerminalState;
+use crate::terminal::terminal::title::stripped_terminal_title;
+use crate::terminal::terminal::TerminalId;
 use crate::notify::Notices;
 
 #[path = "terminal_agent.rs"]
@@ -108,7 +108,7 @@ struct Screen {
     subscribers: HashSet<u64>,
     cwd: Option<PathBuf>,
     osc: AgentOscStateTracker,
-    herdr_state: HerdrTerminalState,
+    terminal_state: RuntimeTerminalState,
     job_tracker: AgentJobTracker,
     title: Option<String>,
     seen: Option<Seen>,
@@ -138,13 +138,13 @@ impl Screen {
             for change in vt.take_pwd_changes() {
                 if let Some(cwd) = cwd_from_osc7(&change) {
                     self.cwd = Some(cwd.clone());
-                    self.herdr_state.cwd = cwd;
+                    self.terminal_state.cwd = cwd;
                 }
             }
         }
         if self.osc.observe(bytes) {
             self.title = self.osc.terminal_title().and_then(stripped_terminal_title);
-            self.herdr_state
+            self.terminal_state
                 .set_terminal_title(self.osc.terminal_title().map(str::to_owned));
         }
         let queries = self.osc.take_status_queries();
@@ -160,16 +160,16 @@ impl Screen {
     }
 
     fn effective_agent(&self) -> Option<String> {
-        self.herdr_state
+        self.terminal_state
             .effective_agent_label()
             .map(str::to_owned)
             .or_else(|| self.seen.as_ref().and_then(|s| s.0.clone()))
     }
 
     fn effective_state(&self) -> AgentState {
-        let herdr = state_of(self.herdr_state.state);
-        if herdr != AgentState::Unknown {
-            herdr
+        let current = state_of(self.terminal_state.state);
+        if current != AgentState::Unknown {
+            current
         } else {
             self.seen
                 .as_ref()
@@ -179,7 +179,7 @@ impl Screen {
     }
 
     fn custom_label(&self) -> Option<String> {
-        self.herdr_state.manual_label.clone()
+        self.terminal_state.manual_label.clone()
     }
 
     fn snapshot(&self) -> Vec<u8> {
@@ -192,10 +192,10 @@ impl Screen {
         draw(vt, self.tui_cursor.as_ref()).unwrap_or_else(|_| self.newest_ring())
     }
 
-    // Like Herdr's src/pane/kitty_keyboard.rs, restore negotiated keyboard
-    // state during a host handoff. The outer Herdr client replaces a single
+    // Restore negotiated keyboard
+    // state during a host handoff. The outer terminal client replaces a single
     // entry (src/terminal_modes.rs). Its server owns the child pane stacks.
-    fn herdr_frame(&self, id: &str) -> Option<Vec<u8>> {
+    fn terminal_frame(&self, id: &str) -> Option<Vec<u8>> {
         let local = protocol::valid_tui_id(id);
         if !local && !paired_tui(id) {
             return None;
@@ -206,7 +206,7 @@ impl Screen {
         }
         let mut frame = draw(vt, self.tui_cursor.as_ref()).ok()?;
         if let Ok(flags @ 1..=31) = vt.kitty_keyboard_flags() {
-            // Paired viewers accept only Herdr's normal and report-all modes.
+            // Paired viewers accept only normal and report-all modes.
             if local || matches!(flags, 7 | 31) {
                 frame.extend_from_slice(format!("\x1b[>{flags}u").as_bytes());
             }
@@ -218,7 +218,7 @@ impl Screen {
     fn handoff_snapshot(&self, id: &str) -> Vec<u8> {
         // An intact ring already contains the original mode changes.
         if self.ring_start != 0 {
-            if let Some(frame) = self.herdr_frame(id) {
+            if let Some(frame) = self.terminal_frame(id) {
                 return frame;
             }
         }
@@ -243,11 +243,11 @@ impl Screen {
         (vt, tui_cursor)
     }
 
-    // Replaying a whole Herdr session into xterm would also replay startup device
+    // Replaying a whole terminal session into xterm would also replay startup device
     // queries. Once its full-screen client has drawn, send only the current frame
     // and active input modes. The initial probe must still reach the first viewer.
     fn attach_snapshot(&self, id: &str) -> Vec<u8> {
-        if let Some(frame) = self.herdr_frame(id) {
+        if let Some(frame) = self.terminal_frame(id) {
             // Appearance queries belong only to a viewer, never to a host handoff.
             #[cfg(unix)]
             let frame = [frame, b"\x1b[?2031h\x1b[?996n".to_vec()].concat();
@@ -333,7 +333,7 @@ fn snapshot_filename(id: &str) -> String {
 
 fn save_snapshot(dir: &Path, snapshot: &PersistedTerminalSnapshot) {
     let path = dir.join(snapshot_filename(&snapshot.id));
-    if let Err(error) = crate::herdr::persist::io::save_json_to_path(&path, snapshot) {
+    if let Err(error) = crate::terminal::persist::io::save_json_to_path(&path, snapshot) {
         tracing::warn!(id = %snapshot.id, %error, "couldn't persist terminal snapshot");
     }
 }
@@ -374,24 +374,24 @@ fn restore_banner(snapshot: &PersistedTerminalSnapshot) -> Vec<u8> {
 
 fn official_source_and_name(agent: detect::Agent) -> Option<(&'static str, &'static str)> {
     match agent {
-        detect::Agent::Claude => Some(("herdr:claude", "claude")),
-        detect::Agent::Codex => Some(("herdr:codex", "codex")),
-        detect::Agent::GithubCopilot => Some(("herdr:copilot", "copilot")),
-        detect::Agent::Devin => Some(("herdr:devin", "devin")),
-        detect::Agent::Droid => Some(("herdr:droid", "droid")),
-        detect::Agent::Kimi => Some(("herdr:kimi", "kimi")),
-        detect::Agent::Mastracode => Some(("herdr:mastracode", "mastracode")),
-        detect::Agent::Pi => Some(("herdr:pi", "pi")),
-        detect::Agent::Omp => Some(("herdr:omp", "omp")),
-        detect::Agent::Hermes => Some(("herdr:hermes", "hermes")),
-        detect::Agent::OpenCode => Some(("herdr:opencode", "opencode")),
-        detect::Agent::Qodercli => Some(("herdr:qodercli", "qodercli")),
-        detect::Agent::Qwen => Some(("herdr:qwen", "qwen")),
-        detect::Agent::Kilo => Some(("herdr:kilo", "kilo")),
-        detect::Agent::Cursor => Some(("herdr:cursor", "cursor")),
-        detect::Agent::Antigravity => Some(("herdr:antigravity_cli", "agy")),
-        detect::Agent::Grok => Some(("herdr:grok", "grok")),
-        detect::Agent::Letta => Some(("herdr:letta", "letta")),
+        detect::Agent::Claude => Some(("misty:claude", "claude")),
+        detect::Agent::Codex => Some(("misty:codex", "codex")),
+        detect::Agent::GithubCopilot => Some(("misty:copilot", "copilot")),
+        detect::Agent::Devin => Some(("misty:devin", "devin")),
+        detect::Agent::Droid => Some(("misty:droid", "droid")),
+        detect::Agent::Kimi => Some(("misty:kimi", "kimi")),
+        detect::Agent::Mastracode => Some(("misty:mastracode", "mastracode")),
+        detect::Agent::Pi => Some(("misty:pi", "pi")),
+        detect::Agent::Omp => Some(("misty:omp", "omp")),
+        detect::Agent::Hermes => Some(("misty:hermes", "hermes")),
+        detect::Agent::OpenCode => Some(("misty:opencode", "opencode")),
+        detect::Agent::Qodercli => Some(("misty:qodercli", "qodercli")),
+        detect::Agent::Qwen => Some(("misty:qwen", "qwen")),
+        detect::Agent::Kilo => Some(("misty:kilo", "kilo")),
+        detect::Agent::Cursor => Some(("misty:cursor", "cursor")),
+        detect::Agent::Antigravity => Some(("misty:antigravity_cli", "agy")),
+        detect::Agent::Grok => Some(("misty:grok", "grok")),
+        detect::Agent::Letta => Some(("misty:letta", "letta")),
         _ => None,
     }
 }
@@ -442,7 +442,7 @@ pub(crate) fn detect_resume_command(agent: detect::Agent, args: &[String]) -> Op
 
 fn foreground_resume(agent: detect::Agent, args: &[String]) -> Option<Vec<String>> {
     let plan = detect_resume_command(agent, args)?;
-    // Only exact, unambiguous Herdr launch forms qualify. Forks and --last aren't identities.
+    // Only exact, unambiguous terminal launch forms qualify. Forks and --last aren't identities.
     (plan.get(1..) == Some(args)).then_some(plan)
 }
 
@@ -983,8 +983,8 @@ impl Terminals {
         let (subscribers, seen) = {
             let mut screen = lock(&terminal.screen);
             match label.map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()) {
-                Some(l) => screen.herdr_state.set_manual_label(l),
-                None => screen.herdr_state.clear_manual_label(),
+                Some(l) => screen.terminal_state.set_manual_label(l),
+                None => screen.terminal_state.clear_manual_label(),
             }
             let seen: Seen = (
                 screen.effective_agent(),
@@ -1012,7 +1012,7 @@ impl Terminals {
         let program_status = match state {
             AgentState::Unknown => None,
             other => Some(detect::ProgramStatus {
-                state: herdr_state_of(other),
+                state: terminal_state_of(other),
                 agent: agent.as_deref().and_then(detect::parse_agent_label),
             }),
         };
@@ -1072,7 +1072,7 @@ impl Terminals {
             let mut screen = lock(&terminal.screen);
             let previous_state = screen.effective_state();
             if screen
-                .herdr_state
+                .terminal_state
                 .set_program_status_at(status, now)
                 .is_none()
             {
@@ -1356,7 +1356,7 @@ impl Terminals {
             })
         });
         if paired_tui(&request.id) {
-            env.push(("HERDR_MANAGED_PAIRED".into(), "1".into()));
+            env.push(("MISTY_MANAGED_PAIRED".into(), "1".into()));
         }
         let running = start(
             &pair,
@@ -1388,12 +1388,12 @@ impl Terminals {
             ghostty_vt::Terminal::new(request.cols.max(2), request.rows.max(2), SCROLLBACK_LINES)
                 .map_err(|error| tracing::warn!(?error, "the terminal emulator didn't start"))
                 .ok();
-        let mut herdr_state = HerdrTerminalState::new(TerminalId::alloc(), start_cwd.clone());
+        let mut terminal_state = RuntimeTerminalState::new(TerminalId::alloc(), start_cwd.clone());
         if let Some(label) = restored.as_ref().and_then(|snap| snap.custom_label.clone()) {
-            herdr_state.set_manual_label(label);
+            terminal_state.set_manual_label(label);
         }
         if let Some(title) = restored.as_ref().and_then(|snap| snap.title.clone()) {
-            herdr_state.set_terminal_title(Some(title));
+            terminal_state.set_terminal_title(Some(title));
         }
         let mut initial_screen = Screen {
             vt,
@@ -1402,7 +1402,7 @@ impl Terminals {
             ring_start: 0,
             seq: 0,
             subscribers: if private {
-                // Herdr starts producing frames before its xterm is mounted. Subscribe
+                // The terminal starts producing frames before its xterm is mounted. Subscribe
                 // only after that viewer requests its first owner-checked snapshot.
                 HashSet::new()
             } else {
@@ -1410,7 +1410,7 @@ impl Terminals {
             },
             cwd: Some(start_cwd),
             osc: AgentOscStateTracker::default(),
-            herdr_state,
+            terminal_state,
             job_tracker: AgentJobTracker::default(),
             title: restored.as_ref().and_then(|snap| snap.title.clone()),
             seen: None,
@@ -1647,7 +1647,7 @@ impl Terminals {
         #[cfg(unix)]
         let master_fd = lock(&terminal.master).as_raw_fd();
         lock(&gate.pause).reading += 1;
-        let spawned = crate::herdr::thread_spawn::spawn_named(name, move || {
+        let spawned = crate::terminal::thread_spawn::spawn_named(name, move || {
             let mut chunk = vec![0_u8; READ_CHUNK];
             loop {
                 gate.hold_while_paused();
@@ -1768,7 +1768,7 @@ impl Terminals {
         let id = terminal.id.clone();
         let terminals = Arc::downgrade(self);
         let spawned =
-            crate::herdr::thread_spawn::spawn_named("misty-host-terminal-closed", move || {
+            crate::terminal::thread_spawn::spawn_named("misty-host-terminal-closed", move || {
                 std::thread::sleep(after);
                 let Some(terminals) = terminals.upgrade() else {
                     return;
@@ -1886,18 +1886,18 @@ impl Terminals {
         let (input, inputs) = mpsc::channel();
         let (detect, detects) = mpsc::channel();
         let initial_cwd = record.cwd.clone().unwrap_or_else(|| record.folder.clone());
-        let mut herdr_state = HerdrTerminalState::new(TerminalId::alloc(), initial_cwd);
+        let mut terminal_state = RuntimeTerminalState::new(TerminalId::alloc(), initial_cwd);
         if let Some(label) = record.custom_label.clone() {
-            herdr_state.set_manual_label(label);
+            terminal_state.set_manual_label(label);
         }
         if let Some(title) = record.title.clone() {
-            herdr_state.set_terminal_title(Some(title));
+            terminal_state.set_terminal_title(Some(title));
         }
         if record.agent.is_some() || record.state != AgentState::Unknown {
             let parsed_agent = record.agent.as_deref().and_then(detect::parse_agent_label);
-            herdr_state.set_detected_state_with_screen_signals_at(
+            terminal_state.set_detected_state_with_screen_signals_at(
                 parsed_agent,
-                herdr_state_of(record.state),
+                terminal_state_of(record.state),
                 record.state == AgentState::Blocked,
                 record.state == AgentState::Idle,
                 record.state == AgentState::Working,
@@ -1935,7 +1935,7 @@ impl Terminals {
                 subscribers: HashSet::new(),
                 cwd: record.cwd,
                 osc: AgentOscStateTracker::default(),
-                herdr_state,
+                terminal_state,
                 job_tracker: AgentJobTracker::default(),
                 title: record.title,
                 seen: restored_seen,
@@ -1962,7 +1962,7 @@ impl Terminals {
     fn spawn_detector(self: &Arc<Self>, terminal: Arc<Terminal>, changes: mpsc::Receiver<()>) {
         let terminals = Arc::downgrade(self);
         let spawned =
-            crate::herdr::thread_spawn::spawn_named("misty-host-terminal-detect", move || {
+            crate::terminal::thread_spawn::spawn_named("misty-host-terminal-detect", move || {
                 while changes.recv().is_ok() {
                     let began = Instant::now();
                     loop {
@@ -2012,7 +2012,7 @@ impl Terminals {
             if let Some(cmd) = resumable {
                 screen.resume_command = Some(cmd);
             }
-            let current_agent = screen.herdr_state.detected_agent;
+            let current_agent = screen.terminal_state.detected_agent;
             let mut job_status = AgentJobStatus::Unknown;
             let mut effective_agent = identified_agent;
             let mut process_exited = false;
@@ -2022,7 +2022,7 @@ impl Terminals {
                         true,
                         shell_pid,
                         foreground_group,
-                        crate::herdr::platform::live_pane_process_group,
+                        crate::terminal::platform::live_pane_process_group,
                     );
                     match job_status {
                         AgentJobStatus::Background => {
@@ -2039,12 +2039,12 @@ impl Terminals {
                     && screen.job_tracker.in_background()
                     && screen.job_tracker.replaced_in_front(
                         identified_pid,
-                        crate::herdr::platform::process_start_token,
+                        crate::terminal::platform::process_start_token,
                     )
                 {
                     job_status = AgentJobStatus::ReplacedInFront;
                     screen
-                        .herdr_state
+                        .terminal_state
                         .set_detected_state_with_screen_signals_at(
                             current_agent,
                             detect::AgentState::Unknown,
@@ -2070,7 +2070,7 @@ impl Terminals {
                 screen.osc.latest_progress(),
             );
             let mutation = screen
-                .herdr_state
+                .terminal_state
                 .set_detected_state_with_screen_signals_at(
                     effective_agent,
                     found.state,
@@ -2083,13 +2083,13 @@ impl Terminals {
             if mutation.agent_released {
                 screen.osc.clear_retained();
             }
-            let updated_current_agent = screen.herdr_state.detected_agent;
+            let updated_current_agent = screen.terminal_state.detected_agent;
             screen.job_tracker.observe(
                 job_status,
                 updated_current_agent,
                 identified_agent,
                 identified_pid,
-                crate::herdr::platform::process_start_token,
+                crate::terminal::platform::process_start_token,
             );
             let seen: Seen = (
                 screen.effective_agent(),
@@ -2136,7 +2136,7 @@ fn state_of(state: detect::AgentState) -> AgentState {
     }
 }
 
-fn herdr_state_of(state: AgentState) -> detect::AgentState {
+fn terminal_state_of(state: AgentState) -> detect::AgentState {
     match state {
         AgentState::Idle => detect::AgentState::Idle,
         AgentState::Working => detect::AgentState::Working,
@@ -2180,7 +2180,7 @@ fn paste_payload(text: &str, bracketed: bool) -> Vec<u8> {
 
 fn spawn_writer(id: &str, mut writer: Box<dyn Write + Send>, inputs: mpsc::Receiver<Input>) {
     let id = id.to_owned();
-    let spawned = crate::herdr::thread_spawn::spawn_named("misty-host-terminal-write", move || {
+    let spawned = crate::terminal::thread_spawn::spawn_named("misty-host-terminal-write", move || {
         for Input::Bytes(bytes) in inputs {
             if writer
                 .write_all(&bytes)
@@ -2410,7 +2410,7 @@ fn start(
     }
     #[cfg(windows)]
     if scope == LaunchScope::Scratch {
-        // Apply private paths last, after Herdr's normal Windows environment.
+        // Apply private paths last, after the normal Windows environment.
         for name in [
             "HOME",
             "USERPROFILE",
@@ -2455,7 +2455,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn herdr_pixels_reach_the_kernel_on_open_and_resize() {
+    fn terminal_pixels_reach_the_kernel_on_open_and_resize() {
         let measured =
             |width, height| pty_size(80, 24, Some(protocol::TerminalPixels { width, height }));
         // Allocate only a disposable PTY. No command, host session or shell.
@@ -2515,7 +2515,7 @@ mod tests {
             subscribers: HashSet::new(),
             cwd: None,
             osc: AgentOscStateTracker::default(),
-            herdr_state: HerdrTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
+            terminal_state: RuntimeTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
             job_tracker: AgentJobTracker::default(),
             title: None,
             seen: None,
@@ -2543,7 +2543,7 @@ mod tests {
             subscribers: HashSet::new(),
             cwd: None,
             osc: AgentOscStateTracker::default(),
-            herdr_state: HerdrTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
+            terminal_state: RuntimeTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
             job_tracker: AgentJobTracker::default(),
             title: None,
             seen: None,
@@ -2556,10 +2556,10 @@ mod tests {
 
     #[test]
     #[cfg(unix)]
-    fn herdr_handoff_preserves_keyboard_and_cursor_after_ring_rollover() {
+    fn terminal_handoff_preserves_keyboard_and_cursor_after_ring_rollover() {
         for id in [
             "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-herdr-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-term-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         ] {
             let vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
             let mut screen = screen_with(vt);
@@ -2589,10 +2589,10 @@ mod tests {
     }
 
     #[test]
-    fn herdr_cursor_snapshot_restores_explicit_shape_before_visibility() {
+    fn terminal_cursor_snapshot_restores_explicit_shape_before_visibility() {
         for id in [
             "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-herdr-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "tui-paired-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-term-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         ] {
             let vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
             let mut screen = screen_with(vt);
@@ -2609,7 +2609,7 @@ mod tests {
     }
 
     #[test]
-    fn local_herdr_snapshot_restores_only_active_keyboard_flags_without_querying() {
+    fn local_terminal_snapshot_restores_only_active_keyboard_flags_without_querying() {
         let local = "tui-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
         let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
         vt.write(b"\x1b[?1049h\x1b[>7u\x1b[?u\x1b[<1u\x1b[>31u");
@@ -2624,10 +2624,10 @@ mod tests {
     }
 
     #[test]
-    fn paired_herdr_snapshot_restores_negotiated_keys_without_shell_or_query_replay() {
+    fn paired_terminal_snapshot_restores_negotiated_keys_without_shell_or_query_replay() {
         let owner = "a".repeat(32);
         let client = "b".repeat(32);
-        let paired = format!("{PAIRED_PREFIX}{owner}-herdr-{client}");
+        let paired = format!("{PAIRED_PREFIX}{owner}-term-{client}");
         let shell = format!("{PAIRED_PREFIX}{owner}-{client}");
         let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
         vt.write(b"\x1b[?1049h\x1b[>7u\x1b[?u");
@@ -2638,7 +2638,7 @@ mod tests {
         assert!(!frame.contains("\x1b[?u"));
         for id in [
             &shell[..],
-            "tui-paired-owner-herdr-client",
+            "tui-paired-owner-term-client",
             &format!("{paired}0"),
         ] {
             assert!(!replay(&screen, id).contains("\x1b[>7u"));
@@ -2858,7 +2858,7 @@ mod tests {
     }
 
     #[test]
-    fn osc_7501_queries_and_status_reports_arbitrate_herdr_state() {
+    fn osc_7501_queries_and_status_reports_arbitrate_terminal_state() {
         let mut screen = screen_with(ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap());
         let (_, queries, reports) =
             screen.push(b"\x1b]7501;?\x07\x1b]7501;state=working:app=claude\x1b\\");
@@ -2870,7 +2870,7 @@ mod tests {
         assert_eq!(status.agent, Some(detect::Agent::Claude));
 
         screen
-            .herdr_state
+            .terminal_state
             .set_program_status_at(Some(status), Instant::now());
         assert_eq!(screen.effective_agent().as_deref(), Some("claude"));
         assert_eq!(screen.effective_state(), AgentState::Working);
@@ -2879,7 +2879,7 @@ mod tests {
         let (_, _, clear_reports) = screen.push(b"\x1b]7501;state=clear\x07");
         assert_eq!(clear_reports, vec![None]);
         screen
-            .herdr_state
+            .terminal_state
             .set_program_status_at(None, Instant::now());
         assert_eq!(screen.effective_state(), AgentState::Unknown);
     }

@@ -235,13 +235,13 @@ impl HostClient {
     }
 
     /// Desktop capabilities negotiated on this connection. Protocol v2
-    /// predates both the private Herdr launch and the approved agent PTY.
+    /// predates both the private terminal launch and the approved agent PTY.
     pub fn supports_desktop_terminals(&self) -> bool {
         self.supports_tui && self.supports_agent
     }
 
     /// Catalog variants require their own opt-in. They do not change whether
-    /// this host can launch the original agents, Gemini, or a Herdr terminal.
+    /// this host can launch the original agents, Gemini, or a private terminal.
     pub fn supports_terminal_catalog(&self) -> bool {
         self.supports_desktop_terminals() && self.supports_catalog
     }
@@ -310,7 +310,7 @@ impl HostClient {
         }
         if !self.supports_tui && matches!(body, ClientMessage::TerminalTuiOpen { .. }) {
             return Err(HostError::Incompatible(
-                "The running Misty host needs an update to start Herdr or a private shell. You can still open a folder in Shells.".into(),
+                "The running Misty host needs an update to start a private terminal or shell. You can still open a folder in Shells.".into(),
             ));
         }
         let req = self.next.fetch_add(1, Ordering::Relaxed);

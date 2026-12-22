@@ -588,7 +588,7 @@ impl Processes {
         self.run_pipes(&proc, stdout, stderr, stdin, stdin_queue);
         let processes = self.clone();
         let watched = proc.clone();
-        let _ = crate::herdr::thread_spawn::spawn_named("misty-host-process-watch", move || {
+        let _ = crate::terminal::thread_spawn::spawn_named("misty-host-process-watch", move || {
             wait_for_exit(watched.pid);
             lock(&watched.state).exit = Some(ProcessExit {
                 code: None,
@@ -826,7 +826,7 @@ fn wait_for_exit(pid: u32) {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn wait_for_exit(pid: u32) {
-    while crate::herdr::platform::process_exists(pid) {
+    while crate::terminal::platform::process_exists(pid) {
         std::thread::sleep(std::time::Duration::from_millis(500));
     }
 }

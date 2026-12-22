@@ -16,7 +16,7 @@ import { useTerminalFind } from "./TerminalFind";
 import {
   fitTerminalGrid,
   herdrInput,
-  herdrGridOptions,
+  tuiGridOptions,
   shellWindowOptions,
   inlineImageOptions,
   loadTerminalRenderer,
@@ -28,16 +28,16 @@ import {
   terminalTypography,
 } from "./terminal_rendering";
 import { terminalTheme } from "@/shared/lib/terminal/appearance";
-import { herdrAppearance } from "./herdr_appearance";
-import { herdrFeedback } from "./herdr_feedback";
-import { attachHerdrViewer } from "./herdr_viewer";
+import { terminalAppearance } from "./terminal_appearance";
+import { terminalFeedback } from "./terminal_feedback";
+import { attachTerminalViewer } from "./terminal_viewer";
 import {
   canFocusPane,
   hiddenPanel,
   observeTerminalVisibility,
   waitForLayout,
 } from "./terminal_dom";
-import { HerdrMirrorBar } from "./HerdrMirrorBar";
+import { TerminalMirrorBar } from "./TerminalMirrorBar";
 import type { connectPairedShell } from "./paired_terminal";
 import { attachInputBridge } from "./input_bridge";
 import { createInputQueue } from "./input_queue";
@@ -71,7 +71,7 @@ export const TerminalView = memo(function TerminalView({
   attachOnly = false,
   modeScope,
   connectPeer,
-  pairedHerdr = false,
+  pairedTui = false,
   focused,
   copyMode = false,
   projection,
@@ -91,7 +91,7 @@ export const TerminalView = memo(function TerminalView({
     write: (bytes: Uint8Array, reset: boolean) => void,
     interrupt: (error: unknown) => void,
   ) => ReturnType<typeof connectPairedShell>;
-  pairedHerdr?: boolean;
+  pairedTui?: boolean;
   focused?: boolean;
   copyMode?: boolean;
   projection?: ReactNode;
@@ -104,7 +104,7 @@ export const TerminalView = memo(function TerminalView({
     gone.current = onGone;
   }, [onGone]);
   const herdr = Boolean(
-    attachOnly && (connectPeer ? pairedHerdr : modeScope && id.startsWith("tui-")),
+    attachOnly && (connectPeer ? pairedTui : modeScope && id.startsWith("tui-")),
   );
   const shell = attachOnly && !!modeScope && !connectPeer && !herdr;
   const [error, setError] = useState<string | null>(null);
@@ -171,11 +171,11 @@ export const TerminalView = memo(function TerminalView({
     let disposed = false;
     let attached = false;
     let ended = false;
-    let viewer: ReturnType<typeof attachHerdrViewer> | undefined;
+    let viewer: ReturnType<typeof attachTerminalViewer> | undefined;
     let controls = true;
     let peer: ReturnType<typeof connectPairedShell> | undefined;
     let unsubscribe: (() => void) | undefined;
-    let feedback: ReturnType<typeof herdrFeedback> | undefined;
+    let feedback: ReturnType<typeof terminalFeedback> | undefined;
     const release = () => {
       feedback?.dispose();
       feedback = undefined;
@@ -202,14 +202,14 @@ export const TerminalView = memo(function TerminalView({
     try {
       const { Terminal, FitAddon, WebglAddon, ImageAddon } = xterm;
       const { fontFamily, fontSize } = terminalTypography(herdr);
-      const palette = () => terminalTheme(herdr ? "herdr" : "panel");
+      const palette = () => terminalTheme(herdr ? "terminal" : "panel");
       const term = new Terminal({
         fontFamily,
         fontSize,
         cursorBlink: true,
         cursorStyle: "bar",
         cursorWidth: 1,
-        ...(herdr ? herdrGridOptions() : { scrollback: 5000, windowOptions: shellWindowOptions }),
+        ...(herdr ? tuiGridOptions() : { scrollback: 5000, windowOptions: shellWindowOptions }),
         // Herdr images require an alpha-capable glyph atlas before open.
         allowTransparency: herdr && !connectPeer,
         // xterm's Unicode width provider and search decorations use its proposed API.
@@ -325,7 +325,7 @@ export const TerminalView = memo(function TerminalView({
           return peer.ready;
         }
         if (!herdr || !modeScope) return request();
-        viewer = attachHerdrViewer(modeScope, id, request, {
+        viewer = attachTerminalViewer(modeScope, id, request, {
           screen: term,
           visible: () => host.isConnected && !host.closest(hiddenPanel),
           control: (take) => {
@@ -376,7 +376,7 @@ export const TerminalView = memo(function TerminalView({
           ...localTerminalLinks(
             term,
             cwd,
-            herdr ? "herdr" : shell ? "shells" : "legacy",
+            herdr ? "terminal" : shell ? "shells" : "legacy",
             ownsScreen,
           ),
         );
@@ -417,11 +417,11 @@ export const TerminalView = memo(function TerminalView({
       disposables.push(observeTerminalSize(host, screen ?? undefined, layout));
       const appearance =
         herdr && term.parser
-          ? herdrAppearance(term, (bytes) => void inputQueue.send(bytes), ownsScreen)
+          ? terminalAppearance(term, (bytes) => void inputQueue.send(bytes), ownsScreen)
           : undefined;
       if (appearance) disposables.push(appearance);
       if (herdr && term.parser) {
-        feedback = herdrFeedback(term, ownsScreen, connectPeer ? "paired" : "local");
+        feedback = terminalFeedback(term, ownsScreen, connectPeer ? "paired" : "local");
       }
       themeObserver = new MutationObserver(() => {
         term.options.theme = palette();
@@ -452,7 +452,7 @@ export const TerminalView = memo(function TerminalView({
   const view = (
     <div
       className="terminal-view"
-      data-terminal-renderer={herdr ? "herdr" : undefined}
+      data-terminal-renderer={herdr ? "terminal" : undefined}
       onFocusCapture={onActivate}
       onPointerDownCapture={onActivate}
       onContextMenu={herdr ? (event) => event.preventDefault() : undefined}
@@ -500,7 +500,7 @@ export const TerminalView = memo(function TerminalView({
   // Herdr handles right-click, selection and pane menus through xterm mouse reporting.
   return herdr ? (
     <>
-      {takeControl && ready && !error && <HerdrMirrorBar onTakeControl={takeControl} />}
+      {takeControl && ready && !error && <TerminalMirrorBar onTakeControl={takeControl} />}
       {view}
     </>
   ) : (

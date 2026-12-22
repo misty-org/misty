@@ -1,4 +1,3 @@
-// Adapted from Herdr src/client/shell/copy_mode.rs and src/copy_mode.rs
 // (Apache-2.0, fc0f99a5). Textarea selection offsets are UTF-16, not terminal cells.
 import type { IBuffer } from "@xterm/xterm";
 

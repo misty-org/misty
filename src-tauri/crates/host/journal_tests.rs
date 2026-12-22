@@ -116,7 +116,7 @@ fn a_run_whose_process_is_gone_after_a_restart_is_interrupted() {
         again.get("run-done").unwrap().meta().state,
         RunState::Exited
     );
-    assert!(crate::herdr::platform::process_exists(std::process::id()));
+    assert!(crate::terminal::platform::process_exists(std::process::id()));
     assert_eq!(again.counts(), (0, 0));
 }
 

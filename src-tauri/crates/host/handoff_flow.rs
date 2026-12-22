@@ -8,7 +8,7 @@ use std::time::Duration;
 use protocol::{HostError, SessionPaths, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
 
-use crate::herdr::handoff::{
+use crate::terminal::handoff::{
     accept_with_timeout, bind_listener, close_raw_fds, expect_line, read_line_unbuffered, recv_fds,
     send_fds, write_line, OWNED_ACK_TIMEOUT, READY_TIMEOUT,
 };
@@ -100,7 +100,7 @@ pub(crate) fn export(host: &Host, import_exe: Option<PathBuf>) -> Result<(), Hos
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    crate::herdr::platform::detach_server_daemon_command(&mut command);
+    crate::terminal::platform::detach_server_daemon_command(&mut command);
     let mut child = command.spawn().map_err(failed)?;
     let handed = hand_over(host, &listener, &token);
     let _ = std::fs::remove_file(&socket);

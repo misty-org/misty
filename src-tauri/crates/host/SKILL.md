@@ -1,6 +1,6 @@
 ---
 name: misty-terminal-host
-description: Control Misty terminal panes, report agent status via OSC 7501 (add-herdr-support compatible), subscribe to live terminal events, and manage plugins/agents via Misty's host socket API and CLI.
+description: Control Misty terminal panes, report agent status via OSC 7501, subscribe to live terminal events, and manage agents via Misty's host socket API and CLI.
 ---
 
 # Misty Terminal Host API & OSC 7501 Guide
@@ -16,7 +16,7 @@ Inside any run or shell started by Misty, two environment variables are set auto
 
 When running `misty terminal` outside a managed run, the CLI automatically searches `${MISTY_DATA_ROOT:-$HOME}/.misty/shared/host/<channel>/<session>/host.json` for the newest active host session (or you can pass `--socket` and `--token` explicitly).
 
-## OSC 7501 Status Reporting (`add-herdr-support` Compatible)
+## OSC 7501 Status Reporting
 
 Any CLI program or agent running inside a Misty terminal can report its live state directly over stdout using OSC 7501:
 
@@ -74,9 +74,6 @@ Each request is one newline-terminated JSON object:
 | `terminal.resume` | `{"id"}` | Execute the validated `resume_command` recorded for a terminal |
 | `status.report` | `{"id", "state", "agent?"}` | Report agent status over RPC (equivalent to OSC 7501) |
 | `events.subscribe` | `{"terminal_id?", "include_output?"}` | Stream newline-delimited events: `terminal.opened`, `terminal.state`, `terminal.output`, `terminal.closed` |
-
-### Plugin Methods
-
 
 ## CLI Commands (`misty`)
 

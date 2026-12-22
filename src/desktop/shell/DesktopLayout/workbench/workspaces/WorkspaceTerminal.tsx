@@ -64,7 +64,7 @@ function Shell({
         modeScope={scope}
         attachOnly
         connectPeer={peer?.connectPeer}
-        pairedHerdr={peer?.pairedHerdr}
+        pairedTui={peer?.pairedTui}
         onCloseTab={leave}
         onGone={leave}
       />

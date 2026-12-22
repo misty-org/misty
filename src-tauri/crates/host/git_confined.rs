@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use protocol::HostError;
 
-use crate::herdr::worktree::WorktreeCommand;
+use crate::terminal::worktree::WorktreeCommand;
 
 pub(crate) struct Confined {
     roots: Vec<PathBuf>,
@@ -78,14 +78,14 @@ impl Confined {
                 &defines,
             ))
             .arg(&command.program);
-        crate::herdr::platform::configure_background_command(&mut child);
-        crate::herdr::noninteractive_process::harden_git(&mut child);
+        crate::terminal::platform::configure_background_command(&mut child);
+        crate::terminal::noninteractive_process::harden_git(&mut child);
         child
     }
 
     #[cfg(not(target_os = "macos"))]
     fn command(&self, command: &WorktreeCommand) -> std::process::Command {
-        crate::herdr::noninteractive_process::command(&command.program)
+        crate::terminal::noninteractive_process::command(&command.program)
     }
 
     pub(crate) fn run(&self, command: &WorktreeCommand) -> Result<(), String> {

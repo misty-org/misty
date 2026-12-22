@@ -102,7 +102,7 @@ export function useWorkspaceAgentLauncher(
               bindingId: id,
               sessionId,
               deviceId: "local",
-              kind: "t3_engine",
+              kind: "agent_engine",
               ptyId: id,
               alive: true,
               updatedAt: now,

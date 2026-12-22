@@ -159,7 +159,7 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
       "environments",
       "paired computers",
       "terminal readiness",
-      "Herdr",
+      "Terminal",
       "relay",
     ],
   },

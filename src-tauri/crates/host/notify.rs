@@ -223,7 +223,7 @@ impl Notices {
         }
         let enabled = kept.sound_enabled(sound);
         if app_attached || !kept.notices {
-            crate::herdr::sound::play(sound.into(), enabled);
+            crate::terminal::sound::play(sound.into(), enabled);
             return;
         }
         let who = agent
@@ -244,12 +244,12 @@ impl Notices {
 
 fn show_natively(notice: Notice, sounds: bool) {
     if let Some(sound) = notice.sound {
-        crate::herdr::sound::play(sound.into(), sounds);
+        crate::terminal::sound::play(sound.into(), sounds);
     }
     if std::env::var_os("MISTY_HOST_DISABLE_NOTICES").is_some() {
         return;
     }
-    let _ = crate::herdr::thread_spawn::spawn_named("misty-host-notice", move || {
+    let _ = crate::terminal::thread_spawn::spawn_named("misty-host-notice", move || {
         show(&notice);
     });
 }
@@ -277,7 +277,7 @@ fn show(notice: &Notice) {
 #[cfg(windows)]
 fn show(notice: &Notice) {
     let body = (!notice.body.is_empty()).then_some(notice.body.as_str());
-    let _ = crate::herdr::platform::show_desktop_notification(&notice.title, body);
+    let _ = crate::terminal::platform::show_desktop_notification(&notice.title, body);
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
