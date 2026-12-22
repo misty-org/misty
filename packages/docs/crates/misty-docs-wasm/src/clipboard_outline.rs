@@ -1,5 +1,5 @@
 //! The block structure of a copied range, for the clipboard's `text/html`
-//! flavour (`docs/174` TA-12).
+//! flavour.
 //!
 //! [`copy_rich_runs`](crate::WasmDocument::copy_rich_runs) is the run stream a
 //! copy carries: formatted text with one `paragraphBreak` marker between
@@ -147,12 +147,12 @@ impl WasmDocument {
 const PASTED_HEADING_HALF_POINTS: [u32; 6] = [32, 26, 24, 22, 22, 22];
 
 impl WasmDocument {
-    /// The paragraph style a pasted `<hN>` takes (`docs/174` TA-11): the
+    /// The paragraph style a pasted `<hN>` takes: the
     /// document's own heading style of that level when it has one (by name,
     /// `Heading N`, case- and space-insensitive — the engine's heading naming
     /// rule), else a new `Heading N` whose creation is pushed onto `install`, so
     /// the caller puts it in the SAME transaction as the paste and one undo
-    /// removes both (`147`, ADR-005). A style created earlier in the same paste
+    /// removes both. A style created earlier in the same paste
     /// is found in `install` and reused, never created twice.
     ///
     /// The created style is Word's shape: outline level `N - 1` (which is what

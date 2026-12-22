@@ -60,7 +60,7 @@
 //!
 //! `misty-docs-export` re-emits a retained chart part verbatim — for an imported
 //! chart the source bytes are the authority and the projection is only a read
-//! index over them (`docs/155` §6.1). Editing the projection alone would repaint
+//! index over them. Editing the projection alone would repaint
 //! correctly, satisfy every test of the editing path, and be **thrown away on
 //! save**: silent data loss in the one shape no test of the editing path would
 //! catch. It also meant a chart authored here, saved and reopened, came back
@@ -92,7 +92,7 @@
 //!
 //! Every function here is O(series × rows) in the ONE chart named, with a bounded
 //! `O(charts)` registry scan to find it. Nothing walks the document, so a
-//! keystroke in a grid cell stays O(1) in document size (`docs/107` §4).
+//! keystroke in a grid cell stays O(1) in document size.
 
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
@@ -106,7 +106,7 @@ use misty_docs_model::v1::{
     MAX_CHART_SERIES_PER_GROUP, MAX_CHART_TEXT_BYTES, Series,
 };
 // Own line (the parallel-import rule): the verbatim carry an edit has to keep
-// consistent with what it changes (`docs/155` §17).
+// consistent with what it changes.
 use misty_docs_model::v1::{ChartContainer, ChartXml, chart_child_rank};
 use misty_docs_transaction::{Coalesce, Origin};
 // Own line (the parallel-import rule): the node type the authoring view names.
@@ -120,7 +120,7 @@ use crate::{
 mod format;
 #[cfg(test)]
 mod format_tests;
-// Own line (the parallel-import rule): the formatting half (`docs/155` §19).
+// Own line (the parallel-import rule): the formatting half.
 use format::{
     COMBINABLE, DASHES, FontsPatch, FontsView, NUMBER_FORMATS, SeriesFormatPatch, SeriesFormatView,
     apply_axis_title, apply_fonts, apply_series, fonts_view, number_format_value, plot_order,
@@ -311,7 +311,7 @@ pub(crate) struct ChartDataView {
     /// a limit and only then be told.
     pub(crate) title_limit: usize,
     /// The chart's elements and axes — what ONLYOFFICE's Chart Elements menu
-    /// and Advanced Settings show (`docs/155` §18).
+    /// and Advanced Settings show.
     pub(crate) format: ChartFormatView,
 }
 
@@ -1532,7 +1532,7 @@ impl WasmDocument {
     ///
     /// O(charts) to find the projection, O(series × rows) to build the new one,
     /// plus the one `validate` the operation pays. Independent of document size,
-    /// so typing in a cell does not walk the document (`docs/107` §4).
+    /// so typing in a cell does not walk the document.
     #[wasm_bindgen(js_name = setChartData)]
     pub fn set_chart_data(&mut self, node: &str, patch: &str) -> Result<EditResult, JsValue> {
         let object = node_id(node)?;
@@ -2345,7 +2345,7 @@ mod tests {
             );
         }
         // Seven families; with their stacked, 100% stacked, marker and smooth
-        // variants, seventeen choices (ONLYOFFICE's picker, `docs/155` §18).
+        // variants, seventeen choices (ONLYOFFICE's picker).
         assert_eq!(
             CHART_GALLERY.len(),
             17,
@@ -2512,7 +2512,7 @@ mod tests {
 
     /// **An edit keeps what Word wrote and the model does not hold, drops what
     /// the edit contradicts, and never carries something the new family cannot
-    /// place** (`docs/155` §17).
+    /// place**.
     #[test]
     fn an_edit_keeps_carried_formatting_and_filters_it_by_family() {
         use misty_docs_model::v1::{ChartText, ChartTitle, ChartXml};

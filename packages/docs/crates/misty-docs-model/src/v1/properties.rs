@@ -705,7 +705,7 @@ impl FontProgramStyle {
 pub const MAX_FONT_PROGRAMS: usize = 4096;
 
 /// A font program a document carries that did NOT come from a DOCX `.odttf`
-/// (`docs/182` §5.4, gap G-1): a PDF's embedded `FontFile2`/`FontFile3`, or any
+/// (gap G-1): a PDF's embedded `FontFile2`/`FontFile3`, or any
 /// other source that hands over plain (unobfuscated) TrueType, OpenType or CFF
 /// bytes and the family and style they serve.
 ///
@@ -983,8 +983,8 @@ pub const MAX_OBJECT_NAME_BYTES: usize = 1024;
 /// (`wp:docPr`, or a group child's `pic:cNvPr`/`wps:cNvPr`) — its NAME, the
 /// handle Word's Selection Pane lists it by and an author renames it by, and its
 /// TITLE, the short accessible label a screen reader announces beside the
-/// `@descr` alt text (`docs/109` HF-267) — and its locks
-/// ([`ObjectName::locks`], `109` FID-AT-09).
+/// `@descr` alt text — and its locks
+/// ([`ObjectName::locks`]).
 ///
 /// A side table keyed by the object's node id, for the reason [`ShapeStyleRef`]
 /// gives: the drawing types are constructed by literal across six crates, and a
@@ -1004,8 +1004,7 @@ pub const MAX_OBJECT_NAME_BYTES: usize = 1024;
 /// picture after the image FILE (`diagram.png`). The inner name is what a
 /// reader of the picture's own properties sees, so it is kept as
 /// [`ObjectName::inner_name`] / [`ObjectName::inner_title`] whenever it
-/// DIFFERS from the frame's, and written back to the inner element (`109`
-/// FID-AT-08). Equal to the frame's — Word's case — it is the empty state: the
+/// DIFFERS from the frame's, and written back to the inner element. Equal to the frame's — Word's case — it is the empty state: the
 /// writer puts the frame's name on both elements, so storing it would change
 /// nothing and would stop write-then-reopen being a fixed point.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -1028,8 +1027,7 @@ pub struct ObjectName {
     /// The object's DrawingML locks (`a:graphicFrameLocks` on the frame,
     /// `a:picLocks`/`a:spLocks`/`a:grpSpLocks` on the object) — the other half
     /// of the same non-visual properties the name belongs to, kept in this
-    /// side table so they ride the plumbing the name already has (`109`
-    /// FID-AT-09). Read [`Definitions::locks_aspect_ratio`] for the one a
+    /// side table so they ride the plumbing the name already has. Read [`Definitions::locks_aspect_ratio`] for the one a
     /// resize handle needs.
     ///
     /// [`Definitions::locks_aspect_ratio`]: super::Definitions::locks_aspect_ratio
@@ -1161,7 +1159,7 @@ impl LockFlags {
 
 /// The four DrawingML lock elements, each a schema type with its own set of
 /// attributes — the one table the importer reads a lock element by and the
-/// writer writes one by (`109` FID-AT-09).
+/// writer writes one by.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LockElement {
     /// `a:graphicFrameLocks` (`CT_GraphicalObjectFrameLocking`), on a frame.
@@ -1225,8 +1223,7 @@ impl LockElement {
     }
 }
 
-/// A drawing object's locks: the frame's and the object's own (`109`
-/// FID-AT-09).
+/// A drawing object's locks: the frame's and the object's own.
 ///
 /// Two sets because DrawingML states them on two elements and Word writes
 /// both: `wp:cNvGraphicFramePr/a:graphicFrameLocks` on the frame around every
@@ -1757,7 +1754,7 @@ pub struct ParagraphProperties {
     ///
     /// Boxed (like `mark_run`) because only a tracked format change carries one:
     /// absent it costs a pointer instead of 112 bytes on every paragraph in the
-    /// document (`docs/111`). `Option<Box<T>>` serializes as `Option<T>` does.
+    /// document. `Option<Box<T>>` serializes as `Option<T>` does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prop_change: Option<Box<PropChange<ParagraphProperties>>>,
     /// Tracked insertion/deletion of the paragraph mark itself
@@ -2000,7 +1997,7 @@ pub struct RunProperties {
     /// search, read aloud and edit, and the page shows what is under it.
     /// Distinct from `hidden` (`w:vanish`), which takes the text out of the
     /// layout. An image-text line box over a scan carries it until the line
-    /// is edited (`docs/182` §20b), so the scan's own pixels show through.
+    /// is edited, so the scan's own pixels show through.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_text_fill: Option<bool>,
     /// Run border (`w:bdr`), a single border edge.
@@ -2014,7 +2011,7 @@ pub struct RunProperties {
     /// as the last child of `w:rPr`.
     ///
     /// Boxed because only a tracked format change carries one, and every run in
-    /// the document paid 112 bytes for the empty case (`docs/111`).
+    /// the document paid 112 bytes for the empty case.
     /// `Option<Box<T>>` serializes as `Option<T>` does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prop_change: Option<Box<PropChange<RunProperties>>>,

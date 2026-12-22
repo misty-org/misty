@@ -5,14 +5,12 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
-mod body;
 mod error;
 mod ids;
 mod snapshot;
 
 pub mod v1;
 
-pub use body::Mark;
 pub use error::ModelError;
 pub use ids::{IdGenerator, IdSpace, NodeId};
 pub use snapshot::{SnapshotError, SnapshotLimits};

@@ -12,7 +12,7 @@
 //! report does not enumerate. What they are **not** is "unrecognised": treating
 //! unrecognised as lost is the defect this module exists to remove. A sweep over
 //! the owner's fifteen-document corpus found **621 findings describing losses that
-//! did not happen** (HF-174), and the compatibility report is the answer to "what
+//! did not happen**, and the compatibility report is the answer to "what
 //! did this import lose" — so entries that lost nothing bury the entries that did.
 //!
 //! Two rules keep this from becoming a rubber stamp:
@@ -113,7 +113,7 @@ pub(crate) fn carries_no_meaning(local: &[u8]) -> bool {
         // inside it are judged on their own terms below, which is the only reason
         // the wrapper can be silent. It moved here from `body`'s drawing
         // scaffolding list so the policy has one home and the coverage guard can
-        // consult it (FID-P-03).
+        // consult it.
         | b"cNvGraphicFramePr"
     )
 }
@@ -203,7 +203,7 @@ pub(crate) fn carries_no_meaning_when(
         // corpus's findings and described no loss. A STATED language is modeled
         // (`DocumentSettings::theme_font_languages`) and round-trips, so it is
         // neither silent nor lost; this arm only decides the empty form, which
-        // the writer correctly omits (`109` FID-AT-01).
+        // the writer correctly omits.
         // `<a:extraClrSchemeLst/>` and `<a:objectDefaults/>` — an EMPTY list of
         // extra colour schemes and an EMPTY set of new-object defaults, which
         // Word's stock theme writes into every document. Neither states anything

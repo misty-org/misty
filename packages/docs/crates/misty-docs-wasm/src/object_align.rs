@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Align and distribute floating objects (`docs/109` RM-28, `docs/153`
+//! Align and distribute floating objects (`docs/153`
 //! `object.align-objects`, `object.align-to-page-margin`, `object.distribute`).
 //!
 //! Competitive standard first. ONLYOFFICE's Arrange ▸ Align

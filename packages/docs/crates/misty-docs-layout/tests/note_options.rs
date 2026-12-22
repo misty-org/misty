@@ -1,5 +1,5 @@
 //! Footnote and endnote options end to end through the real driver: `w:numFmt`,
-//! `w:numStart`, `w:numRestart` and `w:pos` (`docs/105` FID-L-05).
+//! `w:numStart`, `w:numRestart` and `w:pos`.
 //!
 //! FID-L-05 was a "modeled but never consumed" row: `NoteProperties` carried all
 //! four fields and `crates/misty-docs-layout/src/notes.rs` read none of them, so
@@ -608,7 +608,7 @@ fn endnote_num_fmt_applies_to_the_reference_marker() {
     );
 }
 
-/// FID-L-31: an endnote body is flowed as blocks appended to the body, not as a
+/// An endnote body is flowed as blocks appended to the body, not as a
 /// note galley, so it used to lose its own number (the in-body `w:endnoteRef`
 /// had no label) and had no separator above it. With no `w:numFmt` anywhere the
 /// endnote is numbered in Word's default lower-case Roman.

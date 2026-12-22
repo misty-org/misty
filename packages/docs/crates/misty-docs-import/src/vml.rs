@@ -13,7 +13,7 @@
 //! vanished, no horizon line, no header text boxes" failure reported for the
 //! staged Chinese SDS (`SDS_ANTI-T..._ZH.docx`: ~32 `w:pict` carrying `v:rect`
 //! rules, `v:group`ed callout boxes, and `v:shape`/`type="#_x0000_t202"` header
-//! and footer text boxes). See `docs/46-RENDERING-FIDELITY-GAP-ANALYSIS.md` §F5.
+//! and footer text boxes).
 //!
 //! # What this module does (and does not) do
 //!

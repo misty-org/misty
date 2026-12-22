@@ -1,5 +1,5 @@
-//! A transition as a description of its element, for the patcher in `crate::drawing`
-//! (ADR-013, Tier 1I, `T1I-02`): see `crate::timing`, which places it in the part.
+//! A transition as a description of its element, for the patcher in `crate::drawing`:
+//! see `crate::timing`, which places it in the part.
 
 use misty_slides_model::transition::*;
 

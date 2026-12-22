@@ -13,7 +13,7 @@ use misty_slides_ooxml::{ElementId, OoxmlLimits, XmlTree};
 
 const PART: &str = "ppt/slides/slide1.xml";
 
-// --- A silent drop fails here (`docs/06`, per-tier gate 6) ---------------------------
+// --- A silent drop fails here (per-tier gate 6) ---------------------------
 
 type Report = (SlidePart, Vec<String>, Vec<String>);
 

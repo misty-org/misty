@@ -1,7 +1,7 @@
 //! What the viewer holds instead of a whole `PaginatedLayout`.
 //!
 //! `docs/113` §8 item 1. The engine can lay out a 1,303,306-paragraph document
-//! in 1.23 GiB instead of 4.14 GiB (`docs/113` §6.4), but only if the host stops
+//! in 1.23 GiB instead of 4.14 GiB, but only if the host stops
 //! asking for every page at once. This module is the host side of that: one type
 //! that is *either* the whole document's pages or one window of them, and that
 //! answers an absolute page index the same way in both cases.
@@ -262,9 +262,9 @@ const OPEN_BLOCK_BUDGET: usize = 20_000;
 pub(crate) struct WindowedBody {
     /// Every page's boundaries, and the checkpoints any page is re-derivable
     /// from. This is the resident half — 1,021 B/paragraph measured at 1.3M
-    /// paragraphs (`docs/113` §6.4).
+    /// paragraphs.
     measures: DocumentMeasures,
-    /// Byte budget and lead pages (`docs/113` §4 Q3).
+    /// Byte budget and lead pages.
     policy: WindowPolicy,
     /// The materialized window. Its `pages[i].number` is ABSOLUTE; its position
     /// in the vector is `i - range.start`.

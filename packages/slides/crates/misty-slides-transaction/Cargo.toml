@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 misty-slides-model = { path = "../misty-slides-model" }
-# Collaboration (`VS-09`, ADR-020): the wire operations and protocol messages both the
+# Collaboration: the wire operations and protocol messages both the
 # server and the browser client speak, derived as Misty Sheets' are (MIT or Apache-2.0).
 serde = { version = "1", features = ["derive"] }
 

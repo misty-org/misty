@@ -1,4 +1,4 @@
-//! Japanese, Chinese and Korean faces for the editor (`T2D1-04`).
+//! Japanese, Chinese and Korean faces for the editor.
 //!
 //! The faces are **not in this binary**: they are WOFF2 slices under
 //! `fonts/cjk/`, served as static files. Misty Sheets' canvas draws cell text with the

@@ -6,7 +6,7 @@
 //!
 //! A part that cannot be read, is wrongly rooted, or crosses a bound in [`ReviewLimits`], is
 //! set aside: named in the report and in [`DeckComments::set_aside`], retained byte for byte,
-//! and the deck opens (owner instruction 24). So a deck-level read here cannot fail.
+//! and the deck opens. So a deck-level read here cannot fail.
 //!
 //! An extension is matched by what it holds and not by its `uri`, as real decks spell one
 //! `uri` in several ways (`fixtures/real`).

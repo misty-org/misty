@@ -1,4 +1,4 @@
-//! The transform for a concurrent **line** move — `COL-44`.
+//! The transform for a concurrent **line** move.
 //!
 //! Until this existed, [`Operation::MoveColumns`] and [`Operation::MoveRows`]
 //! met every concurrent operation with [`TransformError::Unsupported`]: safe,
@@ -136,7 +136,7 @@ impl Mv {
     /// after the arriving band; the **earlier** one keeps the gap it asked for.
     /// Both replicas are told the same order, so both compute the same answer —
     /// which is the whole reason a server-mediated transform is allowed a
-    /// tiebreak at all (ADR-011).
+    /// tiebreak at all.
     fn map_gap(self, p: u32, side: Side) -> u32 {
         // Strictly inside the band: the gap is between two lines that are
         // travelling together, so it travels with them.
@@ -348,7 +348,7 @@ fn rebase_onto_move(
     let moved = move_op(sheet, axis, mv);
     // A move on another sheet permutes nothing here — with the one exception
     // every structural operation has, a formula naming that other sheet, which
-    // `apply` rewrites wherever it lives (`COL-46`).
+    // `apply` rewrites wherever it lives.
     let same_sheet = sheet_of(subject) == Some(sheet);
     if !same_sheet {
         let Operation::SetCell {
@@ -438,7 +438,7 @@ fn rebase_onto_move(
         // travels in. It is shifted by `move_metadata`, the very pass `apply`
         // runs on the sheet itself, so the two cannot disagree; the chart
         // series and pivot sources it also carries follow through the same
-        // `shift_bundle_references` the band path uses (`FID-28`).
+        // `shift_bundle_references` the band path uses.
         //
         // Refusing this arm was the one thing the out-of-tree prototype could
         // not avoid — `move_metadata` is `pub(crate)` and it was not in the

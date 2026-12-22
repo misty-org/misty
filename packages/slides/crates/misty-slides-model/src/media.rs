@@ -1,7 +1,7 @@
 //! Audio, video and the parts that hold pictures and media (`docs/spec/MEDIA.md`).
 //!
-//! Every reference is a relationship id: the engine never parses media (`SEC-C06`) and
-//! never fetches a target (`SEC-N01`). A media part is known by its [`ContentHash`], and
+//! Every reference is a relationship id: the engine never parses media and
+//! never fetches a target. A media part is known by its [`ContentHash`], and
 //! several relationships can share it, so nothing here can name "the" owner of a part.
 //!
 //! The poster frame of a video is the blip of the `p:pic` it sits on (`MS-PPTX` "Media").

@@ -1,5 +1,5 @@
 //! Authoring the three breaks a word processor offers from Insert and Layout —
-//! **page**, **column**, and **section** (`docs/130` §4.3, OO-022).
+//! **page**, **column**, and **section**.
 //!
 //! Before this module the model could *read* every one of them and could author
 //! none: `BreakKind::{Page, Column}` imported, paginated and exported, and
@@ -902,8 +902,8 @@ mod tests {
         );
     }
 
-    /// A tracked paragraph-mark insertion stays on the trailing half only
-    /// (docs/108 Decision 1): the leading half's mark is brand new — it is the one
+    /// A tracked paragraph-mark insertion stays on the trailing half only:
+    /// the leading half's mark is brand new — it is the one
     /// that now carries the `w:sectPr`.
     #[test]
     fn a_tracked_paragraph_mark_is_not_charged_to_both_halves() {

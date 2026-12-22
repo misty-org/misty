@@ -38,8 +38,7 @@
 //! `misty_docs_model::v1::NumberingResolver`, the single authority the model's
 //! validator and the DOCX importer also resolve through — three separate
 //! implementations of one rule is exactly how a document the renderer could paint
-//! came to be dropped on import and rejected by validation (`docs/142`
-//! LST-10/LST-34).
+//! came to be dropped on import and rejected by validation.
 //!
 //! What this module still owns is the *counter* half: a `w:startOverride` wins
 //! over the resolved level's start, and override resolution applies to
@@ -126,7 +125,7 @@ impl NumberingState {
         // indirections — the `w:numStyleLink` List-Style follow and the
         // per-instance `w:lvlOverride/w:lvl` redefinition. This module used to
         // implement them itself, which is how the importer and the model came to
-        // answer the same question two other ways (`docs/142` LST-10/LST-34).
+        // answer the same question two other ways.
         let resolver = definitions.numbering_resolver();
         let instance = resolver.instance(reference.instance)?;
         let declared = definitions.abstract_numbering.get(&instance.abstract_ref)?;
@@ -289,7 +288,7 @@ fn has_placeholder(template: &str) -> bool {
 /// formats fall back to decimal so a number always appears (see the module
 /// deferrals).
 ///
-/// Shared with note numbering (`crate::note_numbering`, `docs/105` FID-L-05):
+/// Shared with note numbering (`crate::note_numbering`):
 /// `w:footnotePr`/`w:endnotePr` `w:numFmt` draws on the same `ST_NumberFormat`
 /// vocabulary as a list level, so both go through this one formatter rather than
 /// each growing its own.

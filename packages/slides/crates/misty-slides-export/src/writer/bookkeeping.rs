@@ -1,10 +1,10 @@
-//! What an edited save owes the package beyond the edit (`T1N-05`, `docs/36`): `app.xml`
+//! What an edited save owes the package beyond the edit: `app.xml`
 //! counts and titles (`INV-AP-*`), `core.xml` from the host's inputs, the thumbnail, which
 //! is fresh or gone (`INV-TH-*`), and the signature set, which goes whole (`INV-SG-*`).
 //!
 //! None of it runs when nothing is dirty, so an edit undone returns the input bytes (F1,
 //! `INV-SG-06`). A part that will not parse is left alone and named in the report: a save
-//! is not the place a retained part's fault becomes a refusal (`docs/29`).
+//! is not the place a retained part's fault becomes a refusal.
 
 use misty_slides_ooxml::{ElementId, Relationship, XmlTree};
 
@@ -26,7 +26,7 @@ const SLIDE_TITLES: &str = "Slide Titles";
 /// Unverified: what PowerPoint writes for a slide with no title.
 pub(crate) const UNTITLED: &str = "PowerPoint Presentation";
 
-/// What only the host knows, since time and randomness are never sampled here (`docs/36`).
+/// What only the host knows, since time and randomness are never sampled here.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostInputs {
     /// `dcterms:modified`, as `YYYY-MM-DDThh:mm:ssZ` (`INV-AP-08`).
@@ -764,7 +764,7 @@ pub(crate) fn change_rules(draft: &Draft<'_>, before: &View, after: &View, found
             .unwrap_or_default()
     };
     let (old, new) = (thumbs(before), thumbs(after));
-    // The rule is for an edited save (docs/36). A repair with nothing edited, as
+    // The rule is for an edited save. A repair with nothing edited, as
     // `repair_deck` makes, writes no part, and a thumbnail it keeps is as it arrived.
     let edited = draft.overlay_names().next().is_some();
     if edited && !draft.log.books.fresh_thumbnail {

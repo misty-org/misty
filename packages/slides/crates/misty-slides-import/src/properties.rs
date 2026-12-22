@@ -348,8 +348,8 @@ pub const UNKNOWN_NAME: &str = "(unknown)";
 
 /// A name as a report may repeat it. A part chooses its element, attribute and prefix
 /// names, so any of them can hold text, and an unknown name is an unknown name: the
-/// schemas' own, with a prefix from the conventional few, is all that is repeated
-/// (`SEC-018`). What the name says is in the part, which keeps it.
+/// schemas' own, with a prefix from the conventional few, is all that is repeated.
+/// What the name says is in the part, which keeps it.
 pub(crate) fn reportable_name(name: &str) -> &str {
     const PREFIXES: [&str; 12] = [
         "a", "c", "cp", "dc", "dcterms", "dgm", "mc", "p", "pic", "r", "vt", "xsi",

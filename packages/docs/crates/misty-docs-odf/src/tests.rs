@@ -647,7 +647,7 @@ fn unsupported_header_content_is_reported_not_dropped_silently() {
     imported.document.validate().unwrap();
 
     // The span text survives, and the first-page region is an explicit finding.
-    // The region now goes through the body's pipeline (HF-210), so a span whose
+    // The region now goes through the body's pipeline, so a span whose
     // style the package defines is formatted (see
     // `a_header_imports_formatting_tables_links_and_pictures_through_the_body_pipeline`);
     // this one names a style nobody defined, so it stays plain.
@@ -736,7 +736,7 @@ fn master_page_round_trips_as_a_byte_and_semantic_fixed_point() {
     assert_eq!(reexported.bytes, first.bytes);
 }
 
-/// HF-210: a footer's page number survives export -> import -> export. Before
+/// A footer's page number survives export -> import -> export. Before
 /// the fix the writer emitted `<text:page-number/>` and the importer dropped it,
 /// so the byte fixed point above held only for plain text.
 ///
@@ -782,7 +782,7 @@ fn a_footer_page_number_round_trips_through_styles_xml() {
     assert_eq!(again.bytes, first.bytes, "byte fixed point");
 }
 
-/// HF-210: a header region is imported through the BODY's pipeline, so what a
+/// A header region is imported through the BODY's pipeline, so what a
 /// LibreOffice header holds — formatted text, a table, a hyperlink with its
 /// target, a picture — arrives as the body's would. The bounded plain-text
 /// reader kept the words of the first only and dropped the rest.
@@ -1370,8 +1370,7 @@ fn header_text_that_looks_like_a_namespace_prefix_stays_deterministic() {
     assert_every_master_prefix_is_declared(&styles_xml);
     // And it reopens through the bounded admission layer AS THE SAME TEXT. This
     // used to assert only a prefix, because the master-page importer dropped the
-    // escaped characters (`a&lt;b&gt;c&amp;d` imported as `abcd`, `docs/109`
-    // HF-209); that is fixed, so the guard now asserts the whole round trip.
+    // escaped characters (`a&lt;b&gt;c&amp;d` imported as `abcd`); that is fixed, so the guard now asserts the whole round trip.
     // Mutation: restore the wildcard in place of `master_page.rs`'s `GeneralRef`
     // arm — the reopened text loses `<`, `>` and `&` and the equality fails.
     let reopened = package.import_document(OdfImportLimits::default()).unwrap();
@@ -3194,7 +3193,7 @@ fn standalone_shape_dashed_stroke_round_trips() {
 /// case: a diagram with same-colored lines, some solid and some dashed.
 #[test]
 fn shapes_differing_only_in_dash_get_distinct_style_names() {
-    // One dashed rect and one SOLID-stroke rect, same color (#112233) and width (0.05cm).
+    // One dashed rect and one SOLID-stroke rect, same color and width (0.05cm).
     let content = br##"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4"><office:automatic-styles><style:style style:name="gd" style:family="graphic"><style:graphic-properties draw:stroke="dash" draw:stroke-dash="D1" svg:stroke-width="0.05cm" svg:stroke-color="#112233"/></style:style><style:style style:name="gs" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.05cm" svg:stroke-color="#112233"/></style:style><draw:stroke-dash draw:name="D1" draw:style="rect" draw:dots1="1" draw:dots1-length="0.4cm" draw:distance="0.3cm"/></office:automatic-styles><office:body><office:text><text:p><draw:rect draw:style-name="gd" text:anchor-type="paragraph" svg:x="2cm" svg:y="1cm" svg:width="5cm" svg:height="3cm"/><draw:rect draw:style-name="gs" text:anchor-type="paragraph" svg:x="9cm" svg:y="1cm" svg:width="5cm" svg:height="3cm"/></text:p></office:text></office:body></office:document-content>"##.to_vec();
     let manifest = format!(
         r#"<m:manifest xmlns:m="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" m:version="1.4"><m:file-entry m:full-path="/" m:media-type="{ODT_MIME}" m:version="1.4"/><m:file-entry m:full-path="content.xml" m:media-type="text/xml"/></m:manifest>"#

@@ -1,5 +1,5 @@
 //! The formula AST. Serializable so the model can store it in a per-workbook
-//! arena (`docs/22-NORMALIZED-SCHEMA.md`). Evaluation lives in the calc engine
+//! arena. Evaluation lives in the calc engine
 //! (`misty-sheets-eval`, Phase 2).
 
 use serde::{Deserialize, Serialize};
@@ -105,7 +105,7 @@ pub enum Expr {
     /// An error literal (`#REF!`, …).
     Error(String),
     /// A cell reference **as stored**: relative to the cell holding this
-    /// formula, unless `$`-anchored (`PERF-11`).
+    /// formula, unless `$`-anchored.
     ///
     /// Relative is what lets one tree serve a whole filled-down column: `A1*2`
     /// in `B1` and `A2*2` in `B2` are one shape — one column left — so the

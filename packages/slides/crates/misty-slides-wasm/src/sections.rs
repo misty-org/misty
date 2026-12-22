@@ -1,4 +1,4 @@
-//! Home > Section (`UX-006`): Add Section, Rename Section, Remove Section, each one
+//! Home > Section: Add Section, Rename Section, Remove Section, each one
 //! undo step (`Operation::SetSections`), shown as headers in the thumbnail pane, which
 //! collapse. The list is read from `p14:sectionLst` when a deck opens, a section
 //! starting at its first slide; on save, sections added, renamed or removed become the

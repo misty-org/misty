@@ -1,4 +1,4 @@
-//! Text editing in the viewer (`VS-05`): where a click lands in a text box, where the
+//! Text editing in the viewer: where a click lands in a text box, where the
 //! caret and the selection are drawn, and the edits themselves, applied to the deck's
 //! model through `misty-slides-transaction` so each can be undone.
 //!
@@ -34,7 +34,7 @@ pub enum Toggle {
     Italic,
     /// Underline, Ctrl+U.
     Underline,
-    /// Strikethrough (`PAR-20`).
+    /// Strikethrough.
     Strike,
     /// Superscript, Ctrl+Shift+=: `@baseline` 30%.
     Superscript,

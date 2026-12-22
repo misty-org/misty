@@ -1,5 +1,5 @@
 //! Patch document properties into an [`XmlTree`], and the helpers every Tier 1A and
-//! 1B writer here shares (ADR-013).
+//! 1B writer here shares.
 //!
 //! A part is never rebuilt from the model. What the tree holds now is read as the
 //! model would see it; only what differs from the wanted value is touched, so an

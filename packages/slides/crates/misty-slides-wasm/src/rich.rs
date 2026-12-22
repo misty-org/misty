@@ -1,9 +1,9 @@
-//! Rich objects (`VS-11`): Insert > Table and Insert > Chart, a table's cells, rows,
+//! Rich objects: Insert > Table and Insert > Chart, a table's cells, rows,
 //! columns and style, and a chart's data. Each edit is one operation of
 //! `misty-slides-transaction` with its inverse, on the one undo history.
 //!
 //! A new table or chart frame is a small XML template read back by the reader, as a new
-//! shape is (`VS-08`), so the model holds only what the reader would give. A new chart's
+//! shape is, so the model holds only what the reader would give. A new chart's
 //! part is drawn from the model this session holds; at save the writer adds the chart
 //! part and a minimal workbook built from its data (`misty_slides_export::new_chart`).
 //! An edited chart of the file has its caches patched, and its workbook kept.
@@ -276,7 +276,7 @@ impl Viewer {
 
     /// A table's shape for the editor: rows, columns, then each column's width and each
     /// row's height, EMU (0 where the file states none), then each row's height as
-    /// drawn, grown to fit its text, which a click on the table is placed by (`UX-015`).
+    /// drawn, grown to fit its text, which a click on the table is placed by.
     pub fn table_shape(&self, index: usize, node: u32) -> Result<Vec<i64>, BridgeError> {
         let (id, t) = self.table(index, node)?;
         let drawn = self

@@ -4,7 +4,7 @@
 //!
 //! It lived in `misty-docs-layout` (`flow.rs`), which still re-exports it. It moved
 //! here so a crate with no layout dependency (the capability registry,
-//! `misty-docs-command`, `docs/181`) reads exactly the text the shaper indexes,
+//! `misty-docs-command`) reads exactly the text the shaper indexes,
 //! rather than a second implementation that could drift from it.
 //! `misty_docs_edit::inline_text_len` measures the same text and is held equal to
 //! it by a test there.
@@ -44,7 +44,7 @@ pub fn node_plain_text_with_projection(
 /// Public so a caller that asks the same question about every paragraph of a
 /// document can reuse one `String` instead of allocating one per paragraph and
 /// dropping it immediately — on a 1.3M-paragraph document that allocation was
-/// the bulk of the cost of ordering two endpoints (`docs/116` §4.3). It appends;
+/// the bulk of the cost of ordering two endpoints. It appends;
 /// clear the buffer between paragraphs.
 pub fn append_node_plain_text(
     inlines: &[InlineNode],
@@ -56,8 +56,8 @@ pub fn append_node_plain_text(
         match inline {
             InlineNode::Run(run) => out.push_str(&run.text),
             InlineNode::Tab(_) => out.push('\t'),
-            // One position, as `misty-docs-edit`'s `inline_text_len` counts it
-            // (`docs/109` HF-296): a line break is a character a reader sees.
+            // One position, as `misty-docs-edit`'s `inline_text_len` counts it:
+            // a line break is a character a reader sees.
             InlineNode::Break(_) => out.push('\n'),
             InlineNode::Symbol(symbol) => {
                 if let Some(ch) = char::from_u32(symbol.char) {

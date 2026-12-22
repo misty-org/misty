@@ -584,7 +584,7 @@ impl Host {
                         id,
                         account: (!owner.account.is_empty()).then(|| owner.account.clone()),
                         window,
-                        folder: PathBuf::new(),
+                        folder: Default::default(),
                         engine_folders: Vec::new(),
                         lent: Vec::new(),
                         env,

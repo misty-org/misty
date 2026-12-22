@@ -129,7 +129,7 @@ fn read_directory(bytes: &[u8]) -> Option<Vec<Record>> {
 }
 
 /// What the input's ZIP already breaks, which a save reports and leaves alone: a deck must
-/// still open and save (`docs/29`), and F2 forbids correcting a part nobody edited. An
+/// still open and save, and F2 forbids correcting a part nobody edited. An
 /// archive this reader will not vouch for reports nothing here; the package has opened it.
 pub(crate) fn arrivals(input: &[u8]) -> Vec<Violation> {
     let Some(records) = read_directory(input) else {

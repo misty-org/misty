@@ -1,5 +1,4 @@
-//! Positioned (floating) tables — `w:tblPr/w:tblpPr` — end to end
-//! (`docs/109` row 64 / `docs/105` FID-L-07).
+//! Positioned (floating) tables — `w:tblPr/w:tblpPr` — end to end.
 //!
 //! These drive the real pipeline (`paginate_document`), not a resolver in
 //! isolation, and assert the four behaviours a positioned table has to have and

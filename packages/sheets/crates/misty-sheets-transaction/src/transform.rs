@@ -48,8 +48,8 @@
 //! a user reaches by ordinary dragging**, and it is what latches the session
 //! behind `COL-55` and `COL-56`.
 //!
-//! This case went undocumented for the three weeks the move operations existed
-//! (`COL-61`). Every test here asked whether one pair behaves; none asked what
+//! This case went undocumented for the three weeks the move operations existed.
+//! Every test here asked whether one pair behaves; none asked what
 //! the whole refusal surface *is*, so nothing noticed the list was short.
 //! `transform_move_tests::the_refusal_surface_is_exactly_these_cases` now pins
 //! it, and fails when a refusal is added without being written here. (Named in
@@ -67,7 +67,7 @@
 //! **An operation carrying a reference that may name a concurrently removed
 //! sheet** — a formula, a names list, a metadata bundle's rules and chart
 //! series, or an inserted sheet's cells, rules and charts (a duplicated
-//! sheet), against a [`Operation::RemoveSheet`] (`PIPE-01`). The removal
+//! sheet), against a [`Operation::RemoveSheet`]. The removal
 //! writes `#REF!` into every such reference, the inserted sheet's included once
 //! it is there, and the operation carries only an index, so which name it
 //! removed cannot be told from here.
@@ -208,7 +208,7 @@ struct Band {
     inserting: bool,
     /// The sheet the structural operation runs on. Not on the wire — derived
     /// from the operation here, so the metadata arm can ask what that index
-    /// actually names (`FID-28`).
+    /// actually names.
     sheet: Option<usize>,
 }
 
@@ -278,7 +278,7 @@ fn shift_cell(at: CellRef, band: Band) -> Option<CellRef> {
 /// concurrent insert is shifting. Rather than make every structural operation
 /// repeat that identity on the wire, the callers — which hold the workbook —
 /// pass it in. A pure function is allowed to take more arguments; it is not
-/// allowed to go and look something up (`FID-28`).
+/// allowed to go and look something up.
 ///
 /// An empty slice means "identity unknown", and the two shifts that need it are
 /// skipped rather than guessed.
@@ -288,7 +288,7 @@ pub type SheetNames = [(String, misty_sheets_model::SheetId)];
 /// a formula.
 ///
 /// `SheetNames` is the same idea for sheet identity: the transform is a pure
-/// function and is handed what it cannot look up (`FID-28`). A formula needs
+/// function and is handed what it cannot look up. A formula needs
 /// more than a lookup, though — rewriting one produces a *new* tree, and a
 /// [`Cell`] refers to its formula by an arena handle,
 /// so the new tree has to be interned somewhere before a handle for it exists.
@@ -564,8 +564,7 @@ fn map_sheet_index(index: usize, against: &Operation) -> Option<usize> {
 /// So the tie is broken by the order the server imposed: the operation ordered
 /// **later** yields and shifts right, the **earlier** one keeps the position it
 /// asked for. Both replicas compute the same answer because both are told the
-/// same order, which is exactly what a server-mediated transform is for
-/// (ADR-011).
+/// same order, which is exactly what a server-mediated transform is for.
 fn map_sheet_position(position: usize, against: &Operation, side: Side) -> Option<usize> {
     match *against {
         Operation::InsertSheet { index: at, .. } => {
@@ -598,7 +597,7 @@ fn rebase_across_sheets(
     sheets: &SheetNames,
     formulas: &dyn FormulaTable,
 ) -> Result<Operation, TransformError> {
-    // **A removal rewrites formulas on every other sheet** (`PIPE-01`): each
+    // **A removal rewrites formulas on every other sheet**: each
     // reference to the removed sheet becomes `#REF!`, and a name scoped to it
     // goes. An operation carrying such a reference — a typed formula, a names
     // list, a rule or a chart series in a metadata bundle — that is applied
@@ -667,7 +666,7 @@ fn rebase_across_sheets(
                     //
                     // There is no operation in the closed set that performs
                     // only that rewrite, so there is no answer to give and the
-                    // pair is refused (`COL-49`). Found by TP1 the first time
+                    // pair is refused. Found by TP1 the first time
                     // the seed carried a cross-sheet reference; every other
                     // operation really is confined to its own sheet, which is
                     // why the no-op is right for them and only for them.
@@ -740,7 +739,7 @@ fn survives_removal(
         // **A sheet that arrives carrying formulas** — a duplicated sheet is
         // the everyday one. Once inserted it is one of the sheets a removal
         // walks, so the order that inserts first breaks its `T!` references
-        // and the order that removes first keeps them (`PIPE-01`). Everything
+        // and the order that removes first keeps them. Everything
         // on it the removal would rewrite is checked: cell formulas, rules,
         // chart series.
         //
@@ -773,7 +772,7 @@ fn survives_removal(
 
 /// Whether every conditional-format expression, validation formula and chart
 /// series text in a sheet's worth of metadata passes `text_ok` — the parts of
-/// a sheet a removal rewrites besides its cells (`PIPE-01`).
+/// a sheet a removal rewrites besides its cells.
 fn rules_survive(
     conditional_formats: &[misty_sheets_model::ConditionalFormat],
     validations: &[misty_sheets_model::DataValidation],
@@ -1062,7 +1061,7 @@ fn carried_shift<'a>(
 ///
 /// **It is not only the `$`-anchored references that move**, which is the part
 /// that reads wrong until it is worked through. A relative reference is stored
-/// as an offset from its own cell (`PERF-11`), so it survives a band that lies
+/// as an offset from its own cell, so it survives a band that lies
 /// outside the span between the reference and the cell — and diverges just as
 /// loudly for one that lies inside it. `=A1` in `B2` across an
 /// `InsertColumns{at:1}` is the smallest example.
@@ -1118,7 +1117,7 @@ fn rebase_onto_band(
         match subject.clone() {
             // Cell-addressed operations follow their cell, or vanish with it — and
             // a cell carrying a **formula** carries coordinates of its own, which
-            // the band moved just as surely as it moved the address (`COL-46`).
+            // the band moved just as surely as it moved the address.
             Operation::SetCell { sheet, at, cell } => {
                 // The **address** moves only when the band is on this cell's own
                 // sheet. The **formula** moves either way: a reference qualified
@@ -1240,7 +1239,7 @@ fn rebase_onto_band(
                 // alone — which is why `shift_metadata_*` above leaves them. The
                 // caller holds the workbook and passed what the indices name, so
                 // they can be shifted here rather than reinstating a pre-insert
-                // reference when this bundle lands (`FID-28`).
+                // reference when this bundle lands.
                 if let (Some(target), Some(home)) =
                     (band.sheet.and_then(|i| sheets.get(i)), sheets.get(sheet))
                 {
@@ -1271,8 +1270,7 @@ fn rebase_onto_band(
 
             // **A defined name is a formula with no cell**, and it was being
             // carried across a band verbatim — found by this crate's TP1 property
-            // the first time that property could see a formula at all (`COL-50`,
-            // the second head of `COL-46`). `apply` rewrites every name targeting
+            // the first time that property could see a formula at all (the second head of `COL-46`). `apply` rewrites every name targeting
             // the sheet a band runs on, so `Anchor = S!$C$3` written concurrently
             // with `InsertRows{at:0}` settled as `$C$4` on the replica that
             // ordered the name first and `$C$3` on the other.

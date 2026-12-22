@@ -596,7 +596,7 @@ pub struct Worksheet {
     pub collapsed_cols: BTreeSet<u32>,
     /// How many `<col>` spans named columns past the end of the grid, wholly or
     /// in part. Counted rather than reported here because this reader has no
-    /// compatibility report; `import_package` names them (FID-18).
+    /// compatibility report; `import_package` names them.
     pub out_of_grid_cols: u32,
     /// How many `<row>` elements named a row past the end of the grid.
     pub out_of_grid_rows: u32,
@@ -856,14 +856,14 @@ fn read_col(e: &BytesStart<'_>, result: &mut Worksheet) -> Result<(), ImportErro
     if min == 0 || max < min {
         return Ok(());
     }
-    // The grid ends at column 16,384 (`docs/21-PARSER-LIMITS.md`). A span that
+    // The grid ends at column 16,384. A span that
     // starts past it describes nothing, and one that merely *ends* past it is
     // clipped to the part that exists — clipping the tail off a span is not the
     // clamping this fix refuses, because no value moves: `<col>` states a width
     // for a range of columns, and the columns beyond the grid are not columns.
     // Left unbounded, `<col min="20000" max="20005" width="30"/>` became six
     // per-column widths the writer re-emitted as a `<col min="20000">` Excel
-    // will not open (FID-18).
+    // will not open.
     let last = misty_sheets_model::GRID_MAX_COL + 1; // one-based
     if min > last {
         result.out_of_grid_cols = result.out_of_grid_cols.saturating_add(1);
@@ -962,7 +962,7 @@ fn read_row(e: &BytesStart<'_>, result: &mut Worksheet) -> Result<(), ImportErro
     // The grid ends at row 1,048,576. A `<row r="4294967295">` is not a tall row
     // or a hidden row, it is an address that does not exist, and every one of
     // the maps below is keyed by row index and re-emitted by the writer as
-    // `<row r="…">` (FID-18).
+    // `<row r="…">`.
     if r > misty_sheets_model::GRID_MAX_ROW + 1 {
         result.out_of_grid_rows = result.out_of_grid_rows.saturating_add(1);
         return Ok(());

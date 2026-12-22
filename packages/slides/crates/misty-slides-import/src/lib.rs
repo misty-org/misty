@@ -1,4 +1,4 @@
-//! `misty-slides-import`. See docs/19 and docs/28 (ADR-013).
+//! `misty-slides-import`.
 
 // rustdoc proves auto traits through the generated equation types, which nest deeper than the
 // default limit of 128 allows (E0275 on `math::schema`). Compilation itself never needs it.

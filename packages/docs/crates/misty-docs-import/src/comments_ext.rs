@@ -2,7 +2,7 @@
 //! state), `commentsIds.xml` (durable ids), and `people.xml` (collaborator
 //! identity). All three join to the base `word/comments.xml` on `paraId` — the
 //! `w14:paraId` of a comment's last paragraph — so a threaded review survives a
-//! semantic edit->save instead of collapsing to flat comments (P1F-10).
+//! semantic edit->save instead of collapsing to flat comments.
 //!
 //! Elements and attributes are matched by local name (namespace-agnostic), so a
 //! producer's exact `w14`/`w15`/`w16cid` prefixes do not matter. Every parser is
@@ -10,7 +10,7 @@
 //!
 //! These parts are *regenerated* by the semantic writer, never retained, so
 //! anything a parser skips is gone for good. Every element that reaches neither
-//! the model nor the writer is therefore reported (FID-R-04): the part roots and
+//! the model nor the writer is therefore reported: the part roots and
 //! the fully mapped entries raise no finding, an entry dropped for a missing
 //! join key or an unmodeled element does.
 

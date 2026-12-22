@@ -4,7 +4,7 @@
 //! default tab stop, revision tracking, proof state, document/write protection,
 //! default table style, view, zoom, the theme font languages, and the
 //! `w:compatSetting` triples), and so are the ones Word writes into every
-//! document it saves (`109` FID-AT-10): the decimal symbol and list separator,
+//! document it saves: the decimal symbol and list separator,
 //! the preview-picture and picture-compression flags, `w:compat/w:useFELayout`,
 //! the `w14`/`w15` document ids and default image resolution, and — retained
 //! VERBATIM, because nothing here consumes them — `m:mathPr` and
@@ -71,7 +71,7 @@ pub(crate) fn parse(
     // name) and a verbatim fragment can be checked to mean what it says when it
     // is written back under the writer's own declarations.
     let mut bindings = Bindings::default();
-    // A `m:mathPr` or `w:shapeDefaults` being captured verbatim (`109` FID-AT-10).
+    // A `m:mathPr` or `w:shapeDefaults` being captured verbatim.
     let mut capture: Option<Capture> = None;
 
     loop {
@@ -484,7 +484,7 @@ fn on_setting(
     }
 }
 
-/// A protection element's password verifier, verbatim (ADR-052, updated
+/// A protection element's password verifier, verbatim (updated
 /// 2026-10-09): every one of the sixteen `AG_Password` and
 /// `AG_TransitionalPassword` attributes the element states, or `None` when it
 /// states none.
@@ -517,7 +517,7 @@ fn password_verifier(element: &BytesStart<'_>) -> Option<PasswordVerifier> {
 /// `false` branch, so an attribute the model could not hold would otherwise be
 /// dropped in silence: `word/settings.xml` is regenerated from the model on a
 /// semantic save, and there is no byte floor behind it. The shape mirrors
-/// `numbering.rs`'s `report_unmodeled_attributes` (`docs/142` LST-31).
+/// `numbering.rs`'s `report_unmodeled_attributes`.
 ///
 /// Complexity: O(A) in the attributes of the one element being opened. No
 /// document walk.
@@ -582,7 +582,7 @@ fn apply_note_child(
         // for itself, so `body::close_note` skips them — and a pointer to
         // something that carries no meaning carries none either. Reporting it
         // described a loss that did not happen, twice per container across seven
-        // documents of the owner's corpus (HF-174).
+        // documents of the owner's corpus.
         b"footnote" | b"endnote" => {}
         _ => return false,
     }
@@ -728,7 +728,7 @@ fn apply_setting(
                 _ => return false,
             }
         }
-        // Word's drawing grid (Layout ▸ Align ▸ Grid Settings), `109` FID-AT-15.
+        // Word's drawing grid (Layout ▸ Align ▸ Grid Settings).
         b"drawingGridHorizontalSpacing"
         | b"drawingGridVerticalSpacing"
         | b"drawingGridHorizontalOrigin"

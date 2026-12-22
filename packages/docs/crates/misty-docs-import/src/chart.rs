@@ -1,5 +1,5 @@
 //! DrawingML chart-part reading: `word/charts/chartN.xml` -> the typed
-//! `v1::Chart` **read projection** (`docs/155` §5, §8; ADR-050).
+//! `v1::Chart` **read projection**.
 //!
 //! # The three rules this module exists to hold
 //!
@@ -7,7 +7,7 @@
 //!    formula into an embedded workbook, and a `c:numCache`/`c:strCache` holding
 //!    what that formula evaluated to when the producer last saved. The cache is
 //!    what Word paints and what ONLYOFFICE's *document* editor paints
-//!    (`docs/155` §3.2: their `recalculateReferences` returns immediately when
+//!    (their `recalculateReferences` returns immediately when
 //!    there is no worksheet, and a worksheet is only ever set from their
 //!    spreadsheet code). So the cache is what this reader reads.
 //! 2. **`c:f` is carried verbatim and never parsed.** It is stored so a
@@ -61,9 +61,9 @@ use misty_docs_model::{IdGenerator, NodeId};
 // Own `use` line, kept out of the sorted block above: the repo's parallel-PR
 // rule, so two lanes adding model imports do not collide in one list.
 use misty_docs_model::v1::{BlockNode, ChartId, DefinitionMap, EmbeddedKind, InlineNode};
-// Own line: the verbatim-carry vocabulary (`docs/155` §17).
+// Own line: the verbatim-carry vocabulary.
 use misty_docs_model::v1::{ChartContainer, ChartXml, MAX_CHART_RETAINED_BYTES, chart_child_rank};
-// Own line: chart text fonts, trendlines and error bars (`docs/155` §19).
+// Own line: chart text fonts, trendlines and error bars.
 use misty_docs_model::v1::{
     CHART_FONT_SIZE_RANGE, ChartFont, ErrorBarDirection, ErrorBarType, ErrorBars, ErrorValueType,
     MAX_CHART_ERROR_BARS, MAX_CHART_TRENDLINES, MAX_CHART_TYPEFACE_BYTES, Trendline, TrendlineKind,
@@ -98,11 +98,11 @@ pub(crate) enum ChartDecline {
     /// The part is not well-formed XML, is not a `c:chartSpace`, or exceeded a
     /// configured XML ceiling.
     Malformed,
-    /// The part's plot area is of a family outside tier 1 (`docs/155` §4.3):
+    /// The part's plot area is of a family outside tier 1:
     /// any `*3DChart`, `c:surfaceChart`, `c:stockChart`, `c:radarChart`,
     /// `c:bubbleChart` or `c:ofPieChart`. Carries the group's local name.
     OutOfScopeFamily(String),
-    /// A list or string in the part exceeded a model bound (`docs/155` §8.4).
+    /// A list or string in the part exceeded a model bound.
     /// Carries the stable bound name.
     OverBound(&'static str),
     /// The part parsed but carries no plot area with a tier-1 group, so there is
@@ -217,7 +217,7 @@ pub(crate) struct ChartPartOutcome {
 /// This walked the body alone while only the body parser could produce an
 /// `EmbeddedObject`: the note/header/footer/comment parsers were handed an empty
 /// embedded-relationship index, so a chart in a header never became a node and
-/// there was nothing to project (`109` HF-266). Those parsers resolve their own
+/// there was nothing to project. Those parsers resolve their own
 /// part's relationships now, so a chart node appears on all five running
 /// surfaces, and the caller passes every container — body first, so a document
 /// whose charts are all in its body allocates exactly the ids it always did.
@@ -423,7 +423,7 @@ enum FillTarget {
     Font,
 }
 
-/// The chart groups outside tier 1 (`docs/155` §4.3). A plot area holding one of
+/// The chart groups outside tier 1. A plot area holding one of
 /// these declines projection as a whole: a partial projection of a 3-D or stock
 /// chart would be drawn wrongly rather than not drawn, which is worse than
 /// today's placeholder.
@@ -439,7 +439,7 @@ fn out_of_scope_family(local: &[u8]) -> bool {
 }
 
 /// Whether a chart-vocabulary element carries no document meaning, so recording
-/// it as unconsumed would describe a loss that did not happen (HF-174, and
+/// it as unconsumed would describe a loss that did not happen (and
 /// `crate::noop`'s header for the general rule).
 ///
 /// Conditional members have conditional arms, exactly as `crate::noop` requires:
@@ -499,7 +499,7 @@ struct Parser {
     legend: Option<Legend>,
     /// The data labels being built, when inside a `c:dLbls`.
     data_labels: Option<DataLabels>,
-    /// Verbatim captures in progress, innermost last (`docs/155` §17).
+    /// Verbatim captures in progress, innermost last.
     captures: Vec<Capture>,
     /// Bytes carried verbatim so far, against [`MAX_CHART_RETAINED_BYTES`].
     retained_bytes: usize,
@@ -573,7 +573,7 @@ struct Capture {
 }
 
 /// Elements the projection models AND whose verbatim form is kept, because the
-/// model holds their meaning but not their formatting (`docs/155` §17).
+/// model holds their meaning but not their formatting.
 ///
 /// A `c:txPr` is one since `docs/155` §19: its run defaults are the
 /// container's [`ChartFont`], and the bytes stay only when they say more.
@@ -941,7 +941,7 @@ impl Parser {
             (Scope::ChartSpace, b"externalData") => {
                 // The workbook pointer, resolved against the CHART part's own
                 // relationships. A part name and a relationship id — never bytes,
-                // and nothing here opens it (`docs/155` §5.2).
+                // and nothing here opens it.
                 if let Some(rid) = attribute_value(element, b"id")
                     && let Some(rel) = chart_rels.get(&rid)
                 {
@@ -953,7 +953,7 @@ impl Parser {
                 }
                 Ok(Step::Push(Scope::ExternalData))
             }
-            // ---- text properties (`docs/155` §19) ----
+            // ---- text properties ----
             //
             // A container's `c:txPr` is read into its `ChartFont`; the element is
             // a shadow, so its bytes are kept only when it holds formatting the
@@ -1400,7 +1400,7 @@ impl Parser {
             }
             (Scope::Scaling, b"min" | b"max") => {
                 // Verbatim lexical form, never an `f64` — the no-float rule
-                // (`docs/155` §8.2) applies to an axis bound exactly as it does to
+                // applies to an axis bound exactly as it does to
                 // a cached value.
                 if let Some(axis) = self.axis.as_mut()
                     && let Some(raw) = attribute_value(element, b"val")
@@ -1730,7 +1730,7 @@ impl Parser {
                         }
                         // Verbatim: `4.30` stays `4.30`. Parsing here and
                         // re-rendering later is the bug this spelling exists to
-                        // make impossible (`docs/155` §8.2).
+                        // make impossible.
                         ChartValue::Number(text)
                     };
                     range.points.push((index, value));

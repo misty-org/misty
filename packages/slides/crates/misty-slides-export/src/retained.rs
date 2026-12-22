@@ -1,4 +1,4 @@
-//! A retained object's identity is read-only (`SEC-C07`, Tier 1L). Its markup and its bytes
+//! A retained object's identity is read-only. Its markup and its bytes
 //! are never written from the model, so a changed identity could only be lost: it is refused.
 
 use misty_slides_model::retained::RetainedObject;

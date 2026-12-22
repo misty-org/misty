@@ -106,7 +106,7 @@ pub(crate) fn parse_relationships(
 /// a tolerant normalizer would silently turn into a different part.
 ///
 /// This is the one rule for resolving a target: the part graph and every reader
-/// above it use it (`PKG-05`). The result is a name to look up through
+/// above it use it. The result is a name to look up through
 /// [`part_name_key`](crate::part_name_key), not yet a part.
 ///
 /// ```
@@ -264,7 +264,7 @@ mod tests {
         parse_relationships(xml.as_bytes(), "_rels/.rels", &OoxmlLimits::default())
     }
 
-    /// `XML-04`: on either side of the real one, a foreign attribute is not the real one.
+    /// On either side of the real one, a foreign attribute is not the real one.
     #[test]
     fn a_foreign_attribute_does_not_shadow_the_plain_one() {
         for body in [

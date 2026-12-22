@@ -201,7 +201,7 @@ fn parse(src: &str) -> Vec<Node> {
         }
         if RAW.contains(&tag.as_str()) {
             // Case-insensitive search for `</tag` without copying the rest of the input
-            // (a copy per raw tag was quadratic, SEC-30).
+            // (a copy per raw tag was quadratic).
             let close = format!("</{tag}");
             let end = src.as_bytes()[i..]
                 .windows(close.len())
@@ -222,7 +222,7 @@ fn parse(src: &str) -> Vec<Node> {
         }
         // Deeper than MAX_DEPTH, the start tag is dropped and its content joins the current
         // element: the tree walks below recurse, and 100 000 nested tags overflowed the
-        // stack and aborted the server (SEC-29).
+        // stack and aborted the server.
     }
     while stack.len() > 1 {
         close_top(&mut stack);
@@ -731,7 +731,7 @@ mod tests {
         assert!(!md.contains("alert"));
     }
 
-    /// Release audit (docs/18 SEC-29): the tree walks after `parse` recurse, so an import of
+    /// Release audit: the tree walks after `parse` recurse, so an import of
     /// 100 000 nested tags overflowed a 2 MB worker stack and aborted the whole server.
     #[test]
     fn deeply_nested_markup_does_not_overflow_the_stack() {
@@ -747,7 +747,7 @@ mod tests {
         }
     }
 
-    /// Release audit (docs/18 SEC-30): each raw-text tag lowercased a copy of the rest of the
+    /// Release audit: each raw-text tag lowercased a copy of the rest of the
     /// input, so many `<style>` tags were quadratic.
     #[test]
     ///

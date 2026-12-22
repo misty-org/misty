@@ -125,7 +125,7 @@ fn comment_body(ids: &mut ReviewIds<'_>, text: &str) -> Result<Vec<BlockNode>, S
     comment_body_mentioning(ids, text, &[])
 }
 
-/// One `@` mention inside a comment's text (`docs/175` §7.3): the span of the text that names
+/// One `@` mention inside a comment's text: the span of the text that names
 /// the person, and the link the host's directory gave for them (a `mailto:` or an `https:`
 /// profile page), if any.
 ///
@@ -303,7 +303,7 @@ pub fn add_comment(
 }
 
 /// [`add_comment`], with `@` mentions in the text linked to their directory entries
-/// (`docs/175` §7.3; see [`Mention`]).
+/// (see [`Mention`]).
 #[allow(clippy::too_many_arguments)]
 pub fn add_comment_mentioning(
     document: &Document,
@@ -645,7 +645,7 @@ pub enum InsertStyle<'a> {
 /// `continuing_group` is the typing group of the previous keystroke when this
 /// one continues it (the caller tracks typing sessions); the result's `group`
 /// is the group this insertion joined or opened. Typing strictly inside the
-/// author's own pending insertion extends that suggestion (docs/86 decision 1).
+/// author's own pending insertion extends that suggestion.
 #[allow(clippy::too_many_arguments)]
 pub fn suggest_insert(
     document: &Document,
@@ -1378,7 +1378,7 @@ pub fn decide_revision(
     ))
 }
 
-/// Accepts or rejects one paragraph-level revision (docs/108 Decision 2).
+/// Accepts or rejects one paragraph-level revision.
 fn decide_paragraph_revision(
     document: &Document,
     paragraph: &str,
@@ -1425,7 +1425,7 @@ fn decide_paragraph_revision(
                 }
                 // A mark with nothing after it cannot merge. Word never writes
                 // that shape; clearing the revision honours what can be honoured
-                // and deletes nothing the user can see (docs/108 Decision 2).
+                // and deletes nothing the user can see.
                 _ => {
                     let mut cleared = properties.clone();
                     cleared.mark_revision = None;

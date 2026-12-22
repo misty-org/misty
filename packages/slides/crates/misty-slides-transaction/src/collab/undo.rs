@@ -1,4 +1,4 @@
-//! Undo in a shared session (`COL-04`, `docs/24` §Undo): my own last step, rebased
+//! Undo in a shared session: my own last step, rebased
 //! over what others did since.
 //!
 //! As Misty Sheets' collaborative undo (its docs/69): an undo is an ordinary operation,

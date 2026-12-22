@@ -1,5 +1,4 @@
-//! Saving a document whose styles part a Google Docs export wrote
-//! (`docs/109` HF-401, HF-402, HF-406).
+//! Saving a document whose styles part a Google Docs export wrote.
 //!
 //! The import now folds repeated `w:style` definitions into one and reads
 //! twips written with a decimal tail (`w:w="144.0"`). Two save guarantees

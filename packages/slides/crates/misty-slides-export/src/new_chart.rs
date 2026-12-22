@@ -1,4 +1,4 @@
-//! A new chart and its workbook (`VS-11`): Insert > Chart's column, bar, line and pie,
+//! A new chart and its workbook: Insert > Chart's column, bar, line and pie,
 //! written from a small grid of data, and the grid read back from any chart's caches so
 //! the editor's data sheet can show and change it.
 //!
@@ -6,7 +6,7 @@
 //! each series' name, categories and values cached and referenced into `Sheet1` of the
 //! embedded workbook, and a category and value axis except on a pie. The workbook is a
 //! minimal valid `.xlsx` holding the same grid, so PowerPoint's Edit Data opens what the
-//! chart shows (docs/36: written for a new chart; an existing chart's is kept).
+//! chart shows (written for a new chart; an existing chart's is kept).
 
 use misty_slides_model::chart::{ChartPart, c};
 use misty_slides_package::build_package;

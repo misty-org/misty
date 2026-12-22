@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Computing a Spreadsheet block with the Misty Sheets engine (ADR-080 §2, SHEET-01).
+//! Computing a Spreadsheet block with the Misty Sheets engine.
 //!
 //! The input is the block as the Yjs document holds it: sheets in tab order, each with its row
 //! and column ids and the cells' stored inputs (`rowId:colId` → what was typed, formulas with
@@ -86,7 +86,7 @@ impl Book {
         let grid = grid_of(&sheets);
         let mut session = WorkbookSession::blank();
         // Entered cells are computed once, by the recalculation below, not also as each is
-        // entered (twice the work for a costly formula, SEC-64).
+        // entered (twice the work for a costly formula).
         session.set_calculation_mode(misty_sheets_sdk::CalculationMode::Manual);
         for (k, s) in sheets.iter().enumerate() {
             let sheet = Sheet::new(SheetId(Id::from_parts(1, k as u64 + 1)), s.name.clone());
@@ -376,13 +376,13 @@ pub fn compute(sheets: &[BookSheet]) -> Result<Vec<Shown>, BookError> {
     Ok(Book::open(sheets.to_vec())?.values())
 }
 
-/// How long the server waits for one block's computation (SEC-64).
+/// How long the server waits for one block's computation.
 pub const COMPUTE_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
 /// Computations past their budget that may still be running in this process; while this many
 /// are, new ones are refused (their blocks show the inputs as typed) instead of started.
 pub const OVERRUN_THREADS: usize = 2;
 
-/// [`Book::open`] then `f`, on its own thread, for the server (SEC-64). One cell can cost a
+/// [`Book::open`] then `f`, on its own thread, for the server. One cell can cost a
 /// billion operations (`MMULT` of two 1000 x 1000 arrays) and the engine only checks for
 /// cancellation between cells, so a computation that passes [`COMPUTE_BUDGET`] is left to
 /// finish on its thread and this answers an error at once; its block (by its inputs) is then
@@ -407,7 +407,7 @@ pub fn guarded<T: Send + 'static>(
     })
 }
 
-/// Runs `f` on its own thread and waits at most `budget` for it (SEC-64): past that, `f` is
+/// Runs `f` on its own thread and waits at most `budget` for it: past that, `f` is
 /// left to finish, `key` is remembered as too costly (and refused at once from then on), and
 /// while [`OVERRUN_THREADS`] such jobs still run every new one is refused instead of started.
 #[cfg(not(target_arch = "wasm32"))]

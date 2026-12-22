@@ -125,7 +125,7 @@ impl ContentTypes {
 mod tests {
     use super::*;
 
-    /// `XML-04`: a foreign attribute neither shadows the real one nor stands in for it.
+    /// A foreign attribute neither shadows the real one nor stands in for it.
     #[test]
     fn a_foreign_attribute_is_not_the_plain_one() {
         let parse = |body: &str| {

@@ -128,7 +128,7 @@ impl WasmDocument {
             ops,
             Pos::new(nid, caret_offset - marker_bytes),
             // Word's "AutoFormat" step: its Undo keeps the caret after the
-            // restored marker instead of selecting it (`docs/109` UX-074).
+            // restored marker instead of selecting it.
             HistoryKind::AutoFormat,
         )
     }

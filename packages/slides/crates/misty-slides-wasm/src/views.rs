@@ -1,4 +1,4 @@
-//! The View tab's Outline View (`UX-006`): each slide's title and body placeholders,
+//! The View tab's Outline View: each slide's title and body placeholders,
 //! as PowerPoint's outline lists them, and their text replaced from the outline as
 //! one undo step.
 
@@ -57,7 +57,7 @@ impl Viewer {
         Ok(out)
     }
 
-    /// Home > Reset (`UX-006`): every placeholder on slide `index` goes back to its
+    /// Home > Reset: every placeholder on slide `index` goes back to its
     /// layout's position, size and look: its own transform and shape properties are
     /// taken away, so it inherits them again. Text and other shapes stay. One undo
     /// step; `false` when nothing was moved or restyled.

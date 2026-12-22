@@ -1,4 +1,4 @@
-//! Watermarks (`109` OO-006) — the paint half of Word's Design ▸ Watermark.
+//! Watermarks — the paint half of Word's Design ▸ Watermark.
 //!
 //! A section's [`Watermark`] is resolved to a per-page stamp by a
 //! **post-pagination pass**, the same seam as [`crate::line_number`] and
@@ -159,7 +159,7 @@ fn page_centre(page_size: Size) -> Point {
 ///
 /// A box `L` long and `k·L` tall at angle θ projects `L·(cosθ + k·sinθ)` across
 /// and `L·(sinθ + k·cosθ)` down. Fitting only the length (`k = 0`) is what let
-/// a 130pt-tall DRAFT run off both side edges of the page (`109` FID-L-10).
+/// a 130pt-tall DRAFT run off both side edges of the page.
 fn fitted_length(layout: WatermarkLayout, page_size: Size, aspect: f32) -> f32 {
     let w = page_size.width.raw() as f32;
     let h = page_size.height.raw() as f32;

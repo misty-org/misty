@@ -4,8 +4,8 @@
 /// Most diagnostics kept per compile or evaluation.
 const MAX_KEPT: usize = 32;
 
-/// One repair or omission. Says what happened, and never holds text from the file
-/// (`SEC-019`): a formula and a guide name are the part's to choose. The part keeps them.
+/// One repair or omission. Says what happened, and never holds text from the file:
+/// a formula and a guide name are the part's to choose. The part keeps them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Diagnostic {
     /// The formula's first token is no known operator. The guide evaluates to 0.

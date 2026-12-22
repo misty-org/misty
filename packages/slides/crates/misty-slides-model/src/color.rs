@@ -22,7 +22,7 @@
 //! - `hueOff`: limited to 0 to 360 degrees, not wrapped; the clause says so.
 //!
 //! The standard is silent on the following, each a decision pinned by a test
-//! named `open_*`, to be settled by the render-fidelity work (BEH-03):
+//! named `open_*`, to be settled by the render-fidelity work:
 //!
 //! - `inv`: encoded sRGB, like the other channel transforms. LibreOffice inverts
 //!   in linear light. The only example is red to cyan, which fits both.

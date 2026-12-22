@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An embedded object on a running surface reaches the model and survives a save
-//! (`109` HF-266).
+//! An embedded object on a running surface reaches the model and survives a save.
 //!
 //! # What was broken, measured before the fix
 //!

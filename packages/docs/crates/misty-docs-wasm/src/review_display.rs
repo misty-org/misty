@@ -1,6 +1,5 @@
 //! Review ▸ Display for review ▸ **Original**: the document as if every tracked
-//! change were rejected (`docs/153` `review.display-mode-original`, `docs/109`
-//! RM-31).
+//! change were rejected (`docs/153` `review.display-mode-original`).
 //!
 //! # Why a copy, and why rejection
 //!
@@ -15,7 +14,7 @@
 //! one of them changed (ADR-061's reason for rejecting a second painter).
 //!
 //! So the host opens a **throwaway copy** of the document (the same bytes a save
-//! would write, as the redline view does, ADR-065), calls [`show_as_original`]
+//! would write, as the redline view does), calls [`show_as_original`]
 //! on it, and puts that copy on the canvas read-only. The reader's document is
 //! never touched: Original is a view, and leaving it puts the live document back.
 //!
@@ -26,9 +25,8 @@
 //! A copy restricted to `trackedChanges` or `readOnly` refuses Reject All, which
 //! is the restriction doing its job on a document someone is editing — and wrong
 //! here, where nothing will ever be saved. The copy's restriction is lifted first,
-//! as its own step, because a batch is judged on its worst operation (ADR-052)
-//! and the lift is the one operation exempt from the restriction it lifts
-//! (ADR-059).
+//! as its own step, because a batch is judged on its worst operation
+//! and the lift is the one operation exempt from the restriction it lifts.
 //!
 //! # Complexity
 //!

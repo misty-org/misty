@@ -9,10 +9,8 @@ repository.workspace = true
 authors.workspace = true
 publish = false
 
-# `docs/181` and ADR-075. A feature's lowering lives here, not inside a wasm
-# method, so the editor, `misty-docs-ai`, `misty-docs-mcp` and the bindings reach
-# it through one function, and a feature that is not classified for agents
-# does not compile.
+# A feature's lowering lives here, not inside a wasm method, so every caller
+# reaches it through one function.
 
 [dependencies]
 misty-docs-edit.workspace = true

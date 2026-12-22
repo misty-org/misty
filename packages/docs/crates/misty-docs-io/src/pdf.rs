@@ -3,17 +3,14 @@
 //! PDF joins DOCX, ODT, plain text and normalized JSON as a registered
 //! [`FormatExporter`], so a host reaches it through the same
 //! `available_export_formats()` / `export_as(format_id, mode)` seam and needs
-//! no PDF-specific code path (`docs/104` HF-030 "Decision": a PDF writer in the
-//! export registry, not a browser Save-as-PDF).
+//! no PDF-specific code path: a PDF writer in the
+//! export registry, not a browser Save-as-PDF.
 //!
 //! # Import is an explicit, separate capability
 //!
 //! This adapter registers no importer, so in the built-in registry `.pdf` never
 //! appears in a detection result and the editor cannot offer to open a format it
-//! does not yet drive (`docs/182` P2). PDF import (`docs/182` P1) lives in
-//! `pdf_import.rs` behind the `pdf-import` feature, and a host turns it on with
-//! `enable_pdf_import`, which replaces this registration with one whose
-//! descriptor says `can_import: true`.
+//! does not yet drive. The browser opens a PDF through its own PDF module.
 //!
 //! # Fonts and the parity question
 //!

@@ -1,8 +1,8 @@
-//! A silent drop fails here (`docs/06`, per-tier gate 6). For every element and attribute
+//! A silent drop fails here (per-tier gate 6). For every element and attribute
 //! of every shape in the decks that hold the most of Tiers 1E and 1F: take it out, read the
 //! part again, and something must differ, in the model or in the report. If neither
 //! differs, the importer read past it and said nothing, which is the one thing it may not
-//! do. Slide parts inside the shape tree, and theme parts (`T1C-03`); other tiers keep their own.
+//! do. Slide parts inside the shape tree, and theme parts; other tiers keep their own.
 
 use std::collections::HashSet;
 
@@ -276,7 +276,7 @@ fn read_theme(xml: &[u8]) -> Option<(String, Vec<String>)> {
     Some((format!("{:?}", imported.value), report))
 }
 
-/// `T1C-03`: what the importer has never heard of, on anything a format scheme or an object
+/// What the importer has never heard of, on anything a format scheme or an object
 /// default is made of, is reported under that element's name.
 #[test]
 fn a_stranger_on_a_format_scheme_or_object_default_is_reported_where_it_is() {

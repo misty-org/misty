@@ -1,5 +1,5 @@
 //! Interned cell styles. Cells reference a [`StyleId`]; a million cells sharing a
-//! format cost one style. See `docs/22-NORMALIZED-SCHEMA.md`.
+//! format cost one style.
 //!
 //! This is a compact starting shape: a style currently carries its number-format
 //! code. Font, fill, and border are added in a later increment; they extend
@@ -520,8 +520,7 @@ impl StyleTable {
         // *here*" and an id from another workbook's table answers no. The
         // namespace tag that used to be checked here could not answer that
         // either — it distinguished a style from a string, which the type
-        // system already does — and cost twelve bytes in every cell to do it
-        // (docs/58).
+        // system already does — and cost twelve bytes in every cell to do it.
         let index = id.index();
         ((index as usize) < self.entries.len()).then_some(index)
     }

@@ -2,7 +2,7 @@
 //!
 //! A reference here is a relationship id and nothing else. Nothing is decoded,
 //! fetched, parsed or placed: an SVG is the opaque target of [`SvgBlip`], and a URL in
-//! [`OEmbed`] is text that nothing follows (`SEC-C03`, `SEC-N01`).
+//! [`OEmbed`] is text that nothing follows.
 //!
 //! `MS-OI29500` v20260818, for what is drawn in Phase 2 and changes no stored value:
 //! 21.3.2.2 Office does not support `blipFill/@dpi`; 20.1.2.2.31 Office ignores

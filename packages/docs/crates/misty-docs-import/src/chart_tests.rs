@@ -43,7 +43,7 @@ fn a_default_word_chart_is_complete_and_carries_what_it_does_not_model() {
         read.unconsumed
     );
     // Still NAMED — none of it is drawn — just no longer a loss. The
-    // text properties are modelled now (`docs/155` §19), so what is named
+    // text properties are modelled now, so what is named
     // from them is what the font cannot say: the East Asian face, the
     // luminance transform on the colour.
     assert!(read.unconsumed.contains("lang") && read.unconsumed.contains("ea"));
@@ -167,8 +167,7 @@ fn projection(xml: &[u8]) -> Chart {
     read(xml).projection.expect("a projection")
 }
 
-/// The cached data table, not the formula, is what the projection carries —
-/// `docs/155` §5.2. A reader that read `c:f` and left the cache behind would
+/// The cached data table, not the formula, is what the projection carries. A reader that read `c:f` and left the cache behind would
 /// have no numbers to plot at all, and the only way to get them would be to
 /// open the workbook, which is the line this programme does not cross.
 #[test]
@@ -207,8 +206,7 @@ fn chart_projection_reads_cached_series() {
 /// A cached number keeps the producer's spelling, and `as_f64` is the only
 /// place it becomes a float.
 ///
-/// `4.30` and `4.3` are the same number and different documents (`docs/155`
-/// §8.2). This is the guard that would catch a projection that parsed a value
+/// `4.30` and `4.3` are the same number and different documents. This is the guard that would catch a projection that parsed a value
 /// into an `f64` and re-rendered it, which no numeric assertion can see.
 #[test]
 fn a_cached_number_keeps_its_source_spelling() {
@@ -251,7 +249,7 @@ fn chart_formula_is_carried_but_never_parsed() {
 }
 
 /// The embedded workbook is a pointer: a relationship id, a relationship type
-/// and a part name. Never bytes, and nothing opens it (`docs/155` §5.2).
+/// and a part name. Never bytes, and nothing opens it.
 #[test]
 fn the_embedded_workbook_is_a_typed_pointer_only() {
     let mut rels = BTreeMap::new();
@@ -283,8 +281,7 @@ fn the_embedded_workbook_is_a_typed_pointer_only() {
 }
 
 /// A combo chart and a secondary axis are the absence of a restriction, not
-/// features: two groups in one plot area, and a group naming its own axis ids
-/// (`docs/155` §4.2).
+/// features: two groups in one plot area, and a group naming its own axis ids.
 #[test]
 fn a_combo_chart_with_a_secondary_axis_projects_as_two_groups() {
     let inner = format!(
@@ -318,7 +315,7 @@ fn a_combo_chart_with_a_secondary_axis_projects_as_two_groups() {
 }
 
 /// An out-of-scope family yields NO projection. It is preserved and reported
-/// exactly as it is today (`docs/155` §4.3, §6.2), because a partial
+/// exactly as it is today, because a partial
 /// projection of a 3-D or stock chart would be *drawn wrongly* rather than not
 /// drawn, which is worse than the placeholder it replaces.
 #[test]
@@ -466,7 +463,7 @@ fn a_fully_modeled_chart_is_complete_coverage() {
 /// [`ChartCoverage::Partial`], and `Partial` is the flag that FORBIDS
 /// regenerating the part. So one unread element in a chart whose every other
 /// construct was understood disabled the chart part writer for that chart
-/// (`109` HF-256) and the compatibility report claimed a loss that was the
+/// and the compatibility report claimed a loss that was the
 /// reader's, not the document's.
 ///
 /// Both halves are asserted, because a fix that read the name while still
@@ -559,7 +556,7 @@ fn a_malformed_chart_part_does_not_fail_the_import() {
             // a `c:plotArea` — the right outcome by a slightly indirect route.
             // Recorded rather than smoothed over: a chartex part never reaches
             // this reader anyway, because a `cx:chart` payload is not routed as
-            // an `EmbeddedKind::Chart` in the first place (`docs/155` §1).
+            // an `EmbeddedKind::Chart` in the first place.
             "a chartex part",
             br#"<cx:chartSpace xmlns:cx="urn:chartex"><cx:chart/></cx:chartSpace>"#.as_slice(),
             ChartDecline::NothingToProject,

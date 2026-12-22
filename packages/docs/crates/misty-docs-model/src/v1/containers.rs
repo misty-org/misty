@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! What an [`InlineNode`] CONTAINS — the one place in the workspace that knows the
-//! inline container set (`docs/109` HF-212).
+//! inline container set.
 //!
 //! # The class this closes
 //!
@@ -25,7 +25,7 @@
 //! # Why the declaration lives HERE and not in a consumer
 //!
 //! It was written twice before it was written once: `misty-docs-wasm` closed the
-//! class in its own crate (#651) and `misty-docs-edit` closed it in its own (#731),
+//! class in its own crate and `misty-docs-edit` closed it in its own,
 //! each with its own copy of the same six-arm match. The module header on the second
 //! copy said so and reported the move as a row, because the container set is a fact
 //! about [`InlineNode`] and belongs in the crate that defines it — `SKILL` §8:
@@ -72,7 +72,7 @@
 //! [`find_in_group_block_stories_mut`], which are O(children in the group
 //! subtree). Nothing here resolves a `NodeId`, so nothing here is a document
 //! scan: these are the primitives that let a per-interaction walk stay O(1) in
-//! document size (`docs/107` §4).
+//! document size.
 
 use super::{BlockNode, GroupChild, InlineNode};
 // Own line (anti-conflict): the paragraph visitors moved down from `misty-docs-review`.
@@ -313,7 +313,7 @@ pub fn group_block_stories<'a>(
 /// blocks and 5,565 ms at 40,000 (3.86× for 2× the document: quadratic), and it
 /// would not have finished at all on the owner's file. One walk that carries the
 /// node is the fix, and it is the only fix: a faster by-id lookup would still be
-/// the wrong shape. `docs/116`.
+/// the wrong shape.
 pub fn visit_paragraphs(blocks: &[BlockNode], visit: &mut impl FnMut(&Paragraph)) {
     for block in blocks {
         match block {

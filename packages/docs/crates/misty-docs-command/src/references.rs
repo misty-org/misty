@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Table of contents, captions and cross-references: the lowerings the editor
-//! and agents share (`docs/181` §4.2 step 4, §12 lane references).
+//! and agents share (§12 lane references).
 //!
 //! These are the gestures that read the document's **layout**: a contents
 //! entry prints the page its heading is on, a chapter number counts headings,
 //! and a page cross-reference prints a page. The lowering itself stays pure and
 //! layout-free: what it needs from layout arrives as [`LayoutFacts`], which the
 //! editor fills from its own pagination and style cascade
-//! (`misty-docs-wasm`'s `toc.rs` and `references.rs`) and a headless session
-//! fills from a layout pass of its own state (`misty-docs-ai`). The same input
+//! (`misty-docs-wasm`'s `toc.rs` and `references.rs`). The same input
 //! gives the same operations, which `misty-docs-wasm`'s parity tests
-//! (`docs/181` G7) hold.
+//! hold.
 //!
 //! # The performance rule this module obeys
 //!
 //! The feature that most wants to enumerate a whole document is the one that
 //! lists every caption in it. The defect this repository already paid for
-//! (`docs/116`) was a by-id lookup inside a walk over nodes. Every enumerating
+//! was a by-id lookup inside a walk over nodes. Every enumerating
 //! function here states its complexity, and the shape is always the same:
 //! **one walk, carrying what it needs**. A table of contents and its updates are
 //! O(document) — a statement about the whole document — and none of this is on

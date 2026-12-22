@@ -1,4 +1,4 @@
-// Slice 12's tests (`VS-12`): design operations and their inverses.
+// Slice 12's tests: design operations and their inverses.
 
 use std::collections::BTreeMap;
 

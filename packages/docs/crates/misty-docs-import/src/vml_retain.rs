@@ -1,5 +1,5 @@
 //! Preparing a `w:pict`'s source to be carried verbatim beside its DrawingML
-//! projection (`docs/08` ADR-072, `docs/109` HF-395).
+//! projection.
 //!
 //! The source must survive being written into a DIFFERENT document: the one
 //! the semantic writer regenerates, whose root declares its own prefixes and

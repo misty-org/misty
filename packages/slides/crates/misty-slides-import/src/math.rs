@@ -2,7 +2,7 @@
 //! `mc:AlternateContent`, and OMML standing alone.
 //!
 //! `mc:AlternateContent` here keeps both branches in the model: the equation and its
-//! fallback runs. Tier 1F held one as a name and nothing else (`T1F-04`), so a body holding
+//! fallback runs. Tier 1F held one as a name and nothing else, so a body holding
 //! one could not be written from the model.
 //!
 //! An equation over a bound in `GraphicLimits` does not stop the slide: it stays in the

@@ -1,4 +1,4 @@
-// The review operations' tests (`UX-011`): comments, authors, a slide's notes link and a
+// The review operations' tests: comments, authors, a slide's notes link and a
 // shape's name and visibility. Each applied then inverted gives the model back.
 
 use super::*;

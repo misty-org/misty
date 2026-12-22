@@ -1,4 +1,4 @@
-// The Motion family's tests (`VS-10`): each op and its inverse, the main sequence's
+// The Motion family's tests: each op and its inverse, the main sequence's
 // shape, and what is refused.
 
 use super::animate::{EffectEntry, build_transition, effects};

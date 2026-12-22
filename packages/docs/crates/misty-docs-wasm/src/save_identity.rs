@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The save-time projection that adds the active author's `people.xml` entry (`docs/175` §6.2).
+//! The save-time projection that adds the active author's `people.xml` entry.
 //!
 //! # Why this is not a document edit, and lives outside `lib.rs`
 //!

@@ -773,8 +773,7 @@ mod protect_sheet_tests {
 mod field_code_agreement {
     use super::*;
 
-    /// The HTML print path and the PDF must read a header the same way
-    /// (`IO-11`).
+    /// The HTML print path and the PDF must read a header the same way.
     ///
     /// There were two parsers for one language. `hf_sections` here, and
     /// `misty_sheets_layout::print::parse_header_footer`, which `IO-10` wrote

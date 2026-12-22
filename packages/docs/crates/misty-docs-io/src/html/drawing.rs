@@ -291,7 +291,7 @@ fn alpha(value: u8) -> f64 {
 
 /// A chart, drawn as the page composes it, as a complete `<svg>` of
 /// `width`×`height` twips. Labels are set as text in the document's font, each
-/// at its own size, weight, slant and face (`docs/155` §19); a vertical axis
+/// at its own size, weight, slant and face; a vertical axis
 /// title is turned a quarter about its centre, as the page turns it. `name` is
 /// what a screen reader announces: a drawing with `role="img"` hides its own
 /// text from it.

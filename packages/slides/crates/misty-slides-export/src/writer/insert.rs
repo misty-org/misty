@@ -1,7 +1,7 @@
-//! Inserting a new shape (`VS-08`): an empty `p:sp`, `p:cxnSp` or `p:pic` with its id
+//! Inserting a new shape: an empty `p:sp`, `p:cxnSp` or `p:pic` with its id
 //! and name, put into the shape tree in z-order. Nothing here writes the shape's look or
 //! text: the slide part's patch does that afterwards from the model, so a new shape goes
-//! through the same patch, read-back and round-trip check as an edited one (ADR-013).
+//! through the same patch, read-back and round-trip check as an edited one.
 
 use misty_slides_ooxml::ElementId;
 
@@ -221,8 +221,8 @@ impl Draft<'_> {
         tree.insert_child(nv, None, c_nv);
         tree.insert_child(nv, None, kind);
         if let NewShape::Placeholder { kind, idx } = shape {
-            // Header & Footer's (`UX-006`), and a layout's text and content
-            // placeholders that Home > Layout adds (`PAR-07`); empty is `obj`, the
+            // Header & Footer's, and a layout's text and content
+            // placeholders that Home > Layout adds; empty is `obj`, the
             // schema default, written with no `@type`.
             const KINDS: [&str; 16] = [
                 "", "title", "body", "ctrTitle", "subTitle", "dt", "sldNum", "ftr", "hdr", "obj",

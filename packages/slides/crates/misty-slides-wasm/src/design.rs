@@ -1,4 +1,4 @@
-//! The Design tab (`VS-12`): themes, their colour variants, Slide Size and Format
+//! The Design tab: themes, their colour variants, Slide Size and Format
 //! Background, each one operation through `misty-slides-transaction`, so each is one
 //! undo step and saves through the one writer.
 //!
@@ -178,7 +178,7 @@ pub enum BackgroundChoice {
 pub(crate) struct DeckDoc<'a>(
     pub(crate) &'a mut Deck,
     pub(crate) &'a mut misty_slides_transaction::Review,
-    /// The deck's sections (`UX-006`), where the edit may touch them.
+    /// The deck's sections, where the edit may touch them.
     pub(crate) Option<&'a mut Vec<misty_slides_transaction::SectionMark>>,
 );
 
@@ -443,8 +443,8 @@ impl Viewer {
 
     /// Change the slide size to `cx` by `cy` EMU, scaling what every slide, layout and
     /// master places to fit, centred, as PowerPoint's Ensure Fit or Maximize. Font sizes
-    /// are scaled by the same factor everywhere they are stated, as PowerPoint's are
-    /// (`UX-015`): runs, line breaks, fields, paragraph ends, paragraph defaults, bullet
+    /// are scaled by the same factor everywhere they are stated, as PowerPoint's are:
+    /// runs, line breaks, fields, paragraph ends, paragraph defaults, bullet
     /// sizes in points, each shape's and table cell's list style, and each master's
     /// `txStyles`. One undo step.
     pub fn set_slide_size(&mut self, cx: i64, cy: i64, fit: Fit) -> Result<bool, BridgeError> {

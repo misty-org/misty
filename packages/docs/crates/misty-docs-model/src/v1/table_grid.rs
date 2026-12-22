@@ -1,5 +1,5 @@
 //! The normalized grid map of a table: grid coordinates to the cell that owns
-//! them (`docs/171` §3).
+//! them.
 //!
 //! A table's model is OOXML-shaped: rows of *physical* cells, where a cell covers
 //! `w:gridSpan` grid columns, a row may skip `w:gridBefore` columns before its

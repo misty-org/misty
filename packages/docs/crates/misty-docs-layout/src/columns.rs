@@ -20,7 +20,7 @@
 //! - a `nextPage` (and the unspecified default) section starts a fresh page;
 //! - an `evenPage`/`oddPage` section starts a fresh page **of that parity**,
 //!   padding with one blank page when the next page would have the wrong one
-//!   (`docs/105` FID-L-03) — see `ColPaginator::pad_to_parity`;
+//! — see `ColPaginator::pad_to_parity`;
 //! - a `continuous` (or `nextColumn`) section continues on the *same* page, its
 //!   column band beginning just below the previous section's deepest content — the
 //!   common, hard "column-set change mid-page" case the SDS exercises.
@@ -32,7 +32,7 @@
 //! the column x positions. `w:mirrorMargins` is the per-page half of that: on a
 //! verso (even) page Word swaps the inside and outside margins, which moves the
 //! whole body band horizontally without changing its width. This paginator
-//! applies that shift as it emits each page (`docs/105` FID-L-16).
+//! applies that shift as it emits each page.
 //!
 //! ## Documented approximations (deferred fidelity)
 //!
@@ -515,7 +515,7 @@ impl ColPaginator {
         // this section would open on has the wrong parity. Emitted *before* the
         // new geometry is adopted below, because Word charges the blank to the
         // preceding section — it keeps that section's page setup and running
-        // content (`docs/105` FID-L-03).
+        // content.
         if let Some(parity) = run.start_parity {
             self.pad_to_parity(parity);
         }
@@ -565,8 +565,8 @@ impl ColPaginator {
                 j = i + k;
             }
             let group = &frags[i..j];
-            // Keep-with-next carries only the chain's last member's head lines
-            // (`109` FID-L-29), as in the single-column paginator.
+            // Keep-with-next carries only the chain's last member's head lines,
+            // as in the single-column paginator.
             let group_h = crate::paginate::keep_group_height(group);
             let col_full = self.content.size.height.raw();
             let group_fits_col = group_h <= col_full;
@@ -608,7 +608,7 @@ impl ColPaginator {
     }
 
     /// Emits the blank page an `evenPage`/`oddPage` section needs when the page
-    /// it would otherwise open on has the wrong parity (`docs/105` FID-L-03).
+    /// it would otherwise open on has the wrong parity.
     ///
     /// At most one page is ever inserted, since parity alternates. Nothing is
     /// inserted at the very start of the document: there is no preceding page to

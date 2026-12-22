@@ -1,4 +1,4 @@
-//! Building a deck like PowerPoint (`VS-08`): New Slide, Duplicate, Delete, Hide,
+//! Building a deck like PowerPoint: New Slide, Duplicate, Delete, Hide,
 //! reorder, Insert Text Box, Shape and Picture, and File > New. Each op undoes and
 //! redoes, a save writes a deck that opens again as the model said, undoing every edit
 //! saves the opened bytes, and a deck built from blank passes the SDK validator (F4).
@@ -160,7 +160,7 @@ fn a_file_that_is_not_a_picture_is_refused_and_changes_nothing() {
     assert!(!v.can_undo_redo().0);
 }
 
-/// `VS-18`: PowerPoint's blank Title Slide centres its title and subtitle; the blank
+/// PowerPoint's blank Title Slide centres its title and subtitle; the blank
 /// deck's layout must say so, since its master's `titleStyle` says left.
 #[test]
 fn the_blank_decks_title_and_subtitle_draw_centred() {

@@ -1,4 +1,4 @@
-//! The byte-preserving save's writer half (`docs/182` §7, P4): an
+//! The byte-preserving save's writer half: an
 //! **incremental update** (ISO 32000-1 §7.5.6) appended to an original file.
 //!
 //! The original bytes are the update's prefix, unchanged, so every object of

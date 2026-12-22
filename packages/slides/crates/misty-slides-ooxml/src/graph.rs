@@ -226,7 +226,7 @@ pub struct OpenOptions {
     /// The bounds, which hold in either mode.
     pub limits: OoxmlLimits,
     /// Refuse a fault rather than recover from it, for a deployment that prefers
-    /// rejection, such as a mail gateway. The default is recovery (`docs/29`).
+    /// rejection, such as a mail gateway. The default is recovery.
     pub strict: bool,
 }
 
@@ -234,7 +234,7 @@ pub struct OpenOptions {
 ///
 /// **What is read is one clean package.** A damaged deck is repaired into an image in
 /// memory, which everything above reads and an edit writes from, while the bytes as they
-/// arrived are kept for an unedited save (`docs/29-RECOVERY.md`).
+/// arrived are kept for an unedited save.
 #[derive(Debug)]
 pub struct PresentationPackage {
     package: Package,
@@ -625,8 +625,7 @@ impl PresentationPackage {
 
     /// Read a part that is to be parsed as XML. A part declaring more than the
     /// walker accepts (`max_xml_part_bytes`) is refused as `SLIDES-PKG-0009` with
-    /// nothing decompressed, rather than read in full for the walker to refuse
-    /// (`PKG-04`).
+    /// nothing decompressed, rather than read in full for the walker to refuse.
     ///
     /// **Strict first, recovery on failure for that part.** A part the walker refuses, or
     /// one over the bound, starts the repair, and what comes back is the best reading that
@@ -691,7 +690,7 @@ impl PresentationPackage {
             })
     }
 
-    /// Set the host's time budget (`SEC-P10`) on every part read from here on, through any
+    /// Set the host's time budget on every part read from here on, through any
     /// repair. A read it stops is refused as `SLIDES-PKG-0010`, never taken for damage.
     pub fn set_cancel(&mut self, cancel: Option<misty_slides_package::Cancel>) {
         self.package.set_cancel(cancel);

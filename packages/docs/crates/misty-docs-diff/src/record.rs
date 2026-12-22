@@ -1,5 +1,5 @@
 //! The `VersionDiff` sidecar: the typed change records, findings and counts a
-//! host renders (`docs/140` §11.1, §11.3).
+//! host renders.
 //!
 //! # The vocabulary is the review vocabulary
 //!
@@ -16,7 +16,7 @@
 //!
 //! Every record carries a family, a kind, and typed field names. It carries no
 //! sentence. That is the same split `version_history.mjs` and `version_policy.mjs`
-//! already make (ADR-040 §6: the store returns status codes, the policy module
+//! already make (the store returns status codes, the policy module
 //! owns the words, and nineteen locale catalogues own the translations). A label
 //! minted here would be an untranslatable string on a user-facing surface.
 //!
@@ -141,7 +141,7 @@ pub struct DiffAnchor {
     pub end: u32,
 }
 
-/// The construct family a change belongs to (`docs/139` §9.2).
+/// The construct family a change belongs to.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Ord, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiffFamily {
@@ -197,7 +197,7 @@ pub enum Confidence {
     /// property changes are all exact.
     Exact,
     /// Derived from a heuristic: a move, which is only reported when the
-    /// content is unique on both sides (`docs/140` §11.2 step 6).
+    /// content is unique on both sides.
     Heuristic,
 }
 
@@ -242,8 +242,7 @@ pub struct DiffChange {
     /// **insertion point**, not a block — it may name no block at all — and a
     /// resolver must treat it as one. A redline view uses it to show a removed
     /// paragraph struck through where it was, which is the difference between
-    /// a comparison a reader can follow and a list of things that are gone
-    /// (ADR-065).
+    /// a comparison a reader can follow and a list of things that are gone.
     ///
     /// Not part of [`DiffChange::id`]: where the content stood does not change
     /// what the change is, so ids stay stable across this field's addition.
@@ -340,7 +339,7 @@ pub struct VersionDiff {
     /// Whether every construct that differs is characterised in `changes`.
     /// **False whenever `findings` is non-empty** — the two cannot disagree,
     /// which is what stops a diff from being labelled complete while a family
-    /// was skipped (`docs/139` VH-009).
+    /// was skipped.
     pub complete: bool,
     /// What the run cost.
     pub diagnostics: DiffDiagnostics,

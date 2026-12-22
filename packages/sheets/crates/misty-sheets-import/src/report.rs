@@ -1,5 +1,5 @@
 //! The compatibility report and its dual-axis disposition taxonomy.
-//! See `docs/34-SPREADSHEETML-FIDELITY-ARCHITECTURE.md`, `docs/35`-style taxonomy.
+//! md`, `docs/35`-style taxonomy.
 
 use std::collections::BTreeMap;
 
@@ -141,7 +141,7 @@ impl CompatibilityReport {
 
     /// A report holding exactly `entries`, as [`entries`](Self::entries)
     /// listed them — for handing a report from one engine to another
-    /// (`PERF-16`: the editor opens a file in a worker and installs the result
+    /// (the editor opens a file in a worker and installs the result
     /// on its own thread).
     ///
     /// **Not** a replay through [`record_n`](Self::record_n): a report that

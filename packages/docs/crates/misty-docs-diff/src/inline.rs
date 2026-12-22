@@ -28,7 +28,7 @@
 //! the block aligner. A pair of texts whose shorter side exceeds
 //! [`MAX_INLINE_TOKENS`] tokens is reported as one whole-text replacement with a
 //! `Truncated` finding, because a 20,000-token paragraph is a pathological
-//! document (`docs/138`) and an exact intra-paragraph diff of one is not worth a
+//! document and an exact intra-paragraph diff of one is not worth a
 //! stalled tab.
 
 use unicode_segmentation::UnicodeSegmentation;

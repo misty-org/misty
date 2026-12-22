@@ -6,7 +6,7 @@
 //! footnotes was told about footnote placement and a document with no `PAGE`
 //! field about page numbers, and the one approximation that actually loses
 //! something a reader can see — content wider than the measure — was not in it
-//! at all (`docs/166` R-7, and R-1 for the omission).
+//! at all (and R-1 for the omission).
 //!
 //! So the report is derived. One walk answers four yes/no questions and stops as
 //! soon as all four are answered, which is the shape a report of this kind
@@ -15,8 +15,7 @@
 //!
 //! **This is not a renderer and must never become one.** It reads declared
 //! widths, not resolved ones: a top-level table whose `w:tblW` is wider than the
-//! measure *will* keep that width and scroll sideways (`MeasureFit::Scroll`,
-//! `docs/151` §6.3d), an image or a nested table that is wider *will* have been
+//! measure *will* keep that width and scroll sideways (`MeasureFit::Scroll`), an image or a nested table that is wider *will* have been
 //! fitted, and content that fits says nothing. Asking the layout instead would
 //! mean laying the document out twice.
 
@@ -38,10 +37,10 @@ use crate::units::{Twip, emu_to_twip_extent};
 pub(crate) struct Survey {
     /// A TOP-LEVEL table that declares itself wider than the measure, and so
     /// keeps its declared width and scrolls sideways inside the column
-    /// (`docs/151` §6.3d) rather than being narrowed.
+    /// rather than being narrowed.
     pub(crate) scrolled_table: bool,
     /// An inline drawing, or a table nested in a cell, that declares itself wider
-    /// than the measure, and has therefore been fitted to it (`docs/166` R-1).
+    /// than the measure, and has therefore been fitted to it.
     pub(crate) over_wide_content: bool,
     /// A drawing anchored to the page or to a margin, whose paper-relative
     /// position a tile cannot honour (`docs/151` §8 item 1).
@@ -49,7 +48,7 @@ pub(crate) struct Survey {
     /// A footnote or endnote reference, whose note body lands at a tile boundary
     /// rather than a page bottom.
     pub(crate) note: bool,
-    /// A `PAGE` or `NUMPAGES` field, which has no tile answer (`docs/151` §6.5).
+    /// A `PAGE` or `NUMPAGES` field, which has no tile answer.
     pub(crate) page_field: bool,
 }
 

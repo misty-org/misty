@@ -4,7 +4,7 @@
 //! Properties are the model's ([`DocumentProperties`], Tier 1B), edited as one
 //! [`Operation::SetDocumentProperties`] per change, so Ctrl+Z takes a property back as
 //! it takes back a shape. A save patches `docProps/core.xml`, `app.xml` and `custom.xml`
-//! through the one writer ([`SavePlan::deck`]), node by node (ADR-013): a property
+//! through the one writer ([`SavePlan::deck`]), node by node: a property
 //! nobody touched is never rewritten, and one that was never stated stays absent.
 
 use misty_slides_export::writer::{FileFormat, SavePlan, save_as};
@@ -586,7 +586,7 @@ pub fn save_deck_as(extension: &str, drop_macros: bool) -> Result<Vec<u8>, JsErr
     with_viewer(|v| v.save_as(extension, drop_macros))
 }
 
-/// Edits applied since the deck opened; counts up, never down (autosave, `SAVE-01`).
+/// Edits applied since the deck opened; counts up, never down (autosave).
 #[wasm_bindgen]
 #[must_use]
 pub fn edits_applied() -> f64 {

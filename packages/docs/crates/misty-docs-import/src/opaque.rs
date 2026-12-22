@@ -1,4 +1,4 @@
-//! The opaque part side-table (P1F-2): admitted package parts the semantic
+//! The opaque part side-table: admitted package parts the semantic
 //! model does not consume, carried verbatim so a semantic edit→save preserves
 //! them instead of regenerating them away.
 //!
@@ -17,12 +17,11 @@
 //! The same reasoning applies, one step later, to the two retained parts that are
 //! *derived* from the content — the thumbnail and Word 2010's
 //! `stylesWithEffects.xml`. They are carried while the document is unedited and
-//! left behind, by name, once it is not: `RetainedParts::invalidated_by_edit`
-//! (`105` FID-R-05).
+//! left behind, by name, once it is not: `RetainedParts::invalidated_by_edit`.
 //!
 //! Scope: a part referenced only from the document *body* survives as bytes and,
 //! when a first-class node re-references it (a chart/diagram/OLE embedded-object
-//! node, P1F-26/27), the writer emits its relationship from that node — so the
+//! node), the writer emits its relationship from that node — so the
 //! importer excludes such a part from the orphan-rel set here (its bytes stay
 //! preserved, but its relationship is NOT re-added, avoiding a double-emit). A
 //! body-referenced part that no node re-references still has its relationship
@@ -92,16 +91,16 @@ pub struct RetainedParts {
     /// deterministically.
     pub relationships: Vec<RetainedRelationship>,
     /// The source theme part, carried verbatim while the model's theme is
-    /// unchanged (`109` FID-AT-03). `None` when the package had no theme, when
+    /// unchanged. `None` when the package had no theme, when
     /// it could not be read whole, or when it owns relationships of its own.
     pub theme: Option<RetainedTheme>,
 }
 
 /// The source theme part, held so a save can write it back byte for byte
 /// instead of regenerating it — copy-on-write, the pattern a chart part
-/// already follows until `Chart::dirty` says the model changed it (#811).
+/// already follows until `Chart::dirty` says the model changed it.
 ///
-/// # Why (`109` FID-AT-03)
+/// # Why
 ///
 /// The model carries the theme's font scheme, colour scheme and format scheme,
 /// which is what resolves `w:themeColor` and `+mn-lt`. It does not carry the
@@ -161,7 +160,7 @@ impl RetainedParts {
     /// The side-table a save of an **edited** document may carry, and the parts
     /// it must leave behind because they describe the document as it was.
     ///
-    /// # Why (`105` FID-R-05)
+    /// # Why
     ///
     /// The side-table carries a part verbatim because the model does not consume
     /// it — and most such parts are independent of the text (a glossary, a
@@ -333,7 +332,7 @@ pub(crate) fn is_signature_relationship(relationship_type: &str) -> bool {
 }
 
 /// The class a `customXml` part is reported under, when its content says what
-/// kind of store it is (`109` FID-AT-18), or `None` to report it by name.
+/// kind of store it is, or `None` to report it by name.
 ///
 /// The panel listed every store as "Custom XML data stored with the document",
 /// and every identity record beside it as "Identity and schemas of the custom

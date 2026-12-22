@@ -135,7 +135,7 @@ fn formula_cells_are_parsed_to_ast_with_cached_value() {
     let handle = cell.formula.expect("cell has a formula handle");
     let expr = wb.formula(handle).expect("handle resolves in the arena");
     // Printed **at the cell**: the tree is stored relative to A2, so `Display`
-    // would show the absolute form and not what the file said (`PERF-11`).
+    // would show the absolute form and not what the file said.
     assert_eq!(
         misty_sheets_formula::print_at(expr, misty_sheets_formula::stored::Origin::at(1, 0)),
         "A1*2"
@@ -894,7 +894,7 @@ fn parts_attached_at_the_package_root_are_retained() {
 fn a_root_relationship_to_a_missing_part_is_counted_rather_than_dropped_silently() {
     // Nothing can be retained for a part the package does not carry, and
     // `Omitted` + `NotRetained` is the one way data leaves the system — so it is
-    // counted and reported. See docs/34.
+    // counted and reported.
     const ROOT_RELS: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
       <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
       <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
@@ -989,7 +989,7 @@ fn a_retained_part_typed_by_a_default_extension_keeps_its_content_type() {
     );
 }
 
-// --- Admission budget (SEC-002, SEC-011, docs/21) ----------------------------
+// --- Admission budget ----------------------------
 
 mod admission_budget {
     use super::*;
@@ -1166,7 +1166,7 @@ mod admission_budget {
     }
 }
 
-// --- Cancellation (SEC-012, docs/07 §Policy, docs/21 §Policy) ----------------
+// --- Cancellation ----------------
 
 mod cancellation {
     use super::*;
@@ -1271,7 +1271,7 @@ mod cancellation {
 /// That reasoning holds for a chart, which redraws itself into whatever box it
 /// lands in. It fails for a **picture**, which is scaled to fill its frame: a
 /// guessed frame is a fabricated aspect ratio, so every one-cell-anchored
-/// photograph rendered visibly squashed (`RND-13`).
+/// photograph rendered visibly squashed.
 ///
 /// The numbers here are a deliberately un-square 3:1 — a nominal 8x15 frame is
 /// tall, so a guess and the truth cannot be confused.
@@ -1534,7 +1534,7 @@ fn a_cell_is_inclusive_and_negated_operators_are_imported() {
     );
 }
 
-/// **What the model cannot keep is counted and named** (docs/34, and the
+/// **What the model cannot keep is counted and named** (and the
 /// no-silent-data-loss rule in CLAUDE.md). An `iconSet` — and every other rule
 /// type outside the modelled set, plus a `cellIs` whose operand is a formula
 /// rather than a bare number — fell to `_ => None` and vanished with no report

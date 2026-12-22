@@ -6,7 +6,7 @@
 //! holds a name and never a pointer: nothing follows one here, and a resolver that
 //! does must carry its own visited set.
 //!
-//! Compositing order (BEH-17) belongs to the renderer. The list holds what the file
+//! Compositing order belongs to the renderer. The list holds what the file
 //! holds, in the file's order.
 
 use crate::color::{Angle, Color, Percentage};

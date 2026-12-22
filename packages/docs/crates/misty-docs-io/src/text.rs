@@ -306,7 +306,7 @@ fn document_from_text(text: &str) -> Result<Document, AdapterError> {
     // and `Vec`'s growth reserves between 1x and 2x the elements it holds while
     // a paragraph's first `push` reserves four `InlineNode` slots for the one
     // inline nearly every line has — measured at 1,248 wasted bytes per
-    // paragraph, 1.6 GB on that file (`docs/111` §4a). `Document::new` releases
+    // paragraph, 1.6 GB on that file. `Document::new` releases
     // spare capacity anyway; counting first means the allocation is never made,
     // so peak memory never reaches for it either. Both passes over the text are
     // linear and the second is the one that was already there.

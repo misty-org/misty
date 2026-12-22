@@ -3,8 +3,7 @@
 //!
 //! No model mapping lives here. Every part is hostile input, so all XML goes
 //! through one bounded walker, and external targets are classified and never
-//! followed. See `docs/28-PACKAGE-AND-PART-GRAPH.md` and
-//! `docs/07-SECURITY-THREAT-MODEL.md`.
+//! followed.
 
 mod content_types;
 mod error;

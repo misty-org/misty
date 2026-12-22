@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! SDK blocks (docs/27 §3, ADR-040, docs/15 §4.2): the one generic `extBlock` node, the `ext`
+//! SDK blocks: the one generic `extBlock` node, the `ext`
 //! root, the installed-package registry, and how validation, exports and server writes treat
 //! them.
 //!

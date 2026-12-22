@@ -1,4 +1,4 @@
-//! SEC-C08: custom geometry from a hostile file. Nothing here may panic, loop or
+//! Custom geometry from a hostile file. Nothing here may panic, loop or
 //! produce a non-finite number, and each cap must reject at its limit.
 
 use misty_slides_geometry::math::COORD_LIMIT;
@@ -464,7 +464,7 @@ fn presets_survive_hostile_adjusts() {
     }
 }
 
-/// `SEC-019`: a formula, a guide name and an adjust name are the part's to choose, and no
+/// A formula, a guide name and an adjust name are the part's to choose, and no
 /// diagnostic may repeat them. Nor any of this in a refusal.
 #[test]
 fn a_diagnostic_holds_no_text_from_the_file() {

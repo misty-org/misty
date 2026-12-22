@@ -1976,7 +1976,7 @@ fn field_inside_a_hyperlink_is_accepted() {
     // `PAGEREF` field INSIDE the row's `w:hyperlink` (`CT_Hyperlink`'s content
     // model is `EG_PContent`, which admits `w:fldSimple` and `w:r`). Refusing it
     // cost the field on import — the cached page number survived as flattened
-    // text and the TOC could never be updated again (OO-001).
+    // text and the TOC could never be updated again.
     let field = InlineNode::Field(Box::new(Field {
         id: tid(12),
         instruction: " PAGEREF _Toc100 \\h ".to_owned(),
@@ -2655,7 +2655,7 @@ fn retained_shape_preset_and_adjustment_bounds_are_validated() {
 
 /// A custom geometry path is package-supplied, so every axis of it is bounded
 /// and the bound is enforced in the model rather than only at the one importer
-/// that happens to build it today (docs/119 §6).
+/// that happens to build it today.
 #[test]
 fn custom_shape_path_bounds_are_validated() {
     let document = shape_path_document(ShapePath {
@@ -2849,7 +2849,7 @@ fn a_single_path_snapshot_still_reads_as_a_custom_geometry() {
     );
 }
 
-/// `docs/182` G-2: a geometry snapshot written before the fill rule existed
+/// A geometry snapshot written before the fill rule existed
 /// reads as non-zero, a non-zero geometry still serializes without the key
 /// (so existing snapshots are byte-identical), and an even-odd one round-trips.
 #[test]
@@ -5355,8 +5355,8 @@ fn a_shared_property_set_behaves_exactly_like_the_value_it_replaced() {
 /// `Vec::push` onto an empty vector reserves `RawVec::MIN_NON_ZERO_CAP` — four
 /// elements — so a paragraph holding one inline arrives with three empty
 /// slots, and the body vector arrives holding between 1x and 2x the paragraphs
-/// it needs. That was 1,248 bytes per paragraph on the owner's own file
-/// (`docs/111` §4a), invisible to `size_of` and to every test that inspects
+/// it needs. That was 1,248 bytes per paragraph on the owner's own file,
+/// invisible to `size_of` and to every test that inspects
 /// values, which is why it outlived three rounds of shrinking the structs.
 ///
 /// The first assertion is not decoration: it proves the over-allocation this
@@ -5429,7 +5429,7 @@ fn a_document_is_built_holding_no_spare_vector_capacity() {
     }
 }
 
-// --- Paragraph-spanning field ranges (docs/128 §3) -------------------------
+// --- Paragraph-spanning field ranges -------------------------
 
 fn field_range_id(counter: u64) -> FieldRangeId {
     FieldRangeId::new(tid(counter))
@@ -5501,8 +5501,8 @@ fn an_empty_field_range_table_is_omitted_from_a_snapshot() {
 
 #[test]
 fn a_field_range_definition_with_no_markers_is_allowed() {
-    // An unreferenced definition is like an unused style, not a corruption
-    // (`docs/128` §3). The inverse — a marker with no definition — is R1 below.
+    // An unreferenced definition is like an unused style, not a corruption.
+    // The inverse — a marker with no definition — is R1 below.
     Document::new(tid(99), vec![paragraph_block(tid(1))], toc_definitions())
         .expect("an unreferenced field-range definition is not a corruption");
 }
@@ -5552,7 +5552,7 @@ fn r2_a_field_range_end_before_its_start_is_reported_at_the_end_marker() {
     // An `end` encountered with no range open is an unmatched end, whether its start
     // comes later in the container or not at all. One error rather than a separate
     // "inverted" one: distinguishing them needs a whole-container pre-pass and the
-    // caller's fix is the same either way (`docs/128` §3).
+    // caller's fix is the same either way.
     let field = field_range_id(10);
     let document = Document::new(
         tid(99),
@@ -5673,7 +5673,7 @@ fn r4_a_field_range_opened_inside_another_is_rejected() {
     // Nesting is refused where the format permits it (`{ IF { PAGE } … }`), for the
     // same reason `ModelError::NestedField` refuses it for the inline field: one
     // policy for one construct. Recorded as a deliberate difference from Word, not an
-    // oversight (`docs/128` §10).
+    // oversight.
     let outer = field_range_id(10);
     let inner = field_range_id(11);
     let mut definitions = toc_definitions();
@@ -5934,7 +5934,7 @@ fn r2_an_unbalanced_field_range_inside_a_text_box_is_rejected() {
     );
 }
 
-// --- the typed chart projection (`docs/155` §8) ------------------------------
+// --- the typed chart projection ------------------------------
 
 /// A chart part pointer, as an `EmbeddedObject` carries one.
 fn chart_part_pointer() -> EmbeddedPart {
@@ -6037,7 +6037,7 @@ fn document_with_chart(kind: EmbeddedKind, anchor: NodeId) -> Result<Document, M
 }
 
 /// A projection may not name an embedded object that is NOT a chart — and an
-/// orphan projection, whose anchor is gone, is tolerated (`109` HF-257).
+/// orphan projection, whose anchor is gone, is tolerated.
 ///
 /// Three states, deliberately not treated alike. `validate_charts`'s header
 /// carries the argument; this pins all three, because the asymmetry is the whole
@@ -6072,7 +6072,7 @@ fn a_chart_projection_may_not_anchor_to_a_non_chart_and_may_outlive_its_node() {
 }
 
 /// Removing the paragraph that holds a chart leaves a VALID document, and the
-/// next unrelated edit is accepted (`109` HF-257, the measured case).
+/// next unrelated edit is accepted (the measured case).
 ///
 /// This is the shape the defect actually took. A positional removal does not name
 /// the object it takes with it, so nothing could carry the projection out
@@ -6136,7 +6136,7 @@ fn the_charts_table_is_omitted_from_a_snapshot_when_empty() {
 ///
 /// The model holds no `f64`, so this is the property that makes a byte-faithful
 /// rewrite possible: `4.30` is not normalised to `4.3` by storing it, by
-/// serializing it, or by reading it back (`docs/155` §8.2).
+/// serializing it, or by reading it back.
 #[test]
 fn a_cached_chart_number_survives_a_snapshot_round_trip_verbatim() {
     let document = document_with_chart(EmbeddedKind::Chart, tid(2)).expect("a valid document");
@@ -6180,7 +6180,7 @@ fn a_cached_value_becomes_a_float_only_through_as_f64() {
 }
 
 /// Every list in a projection is bounded, and exceeding a bound is refused by the
-/// model however the projection was built (`docs/155` §8.4).
+/// model however the projection was built.
 #[test]
 fn a_chart_projection_beyond_its_bounds_is_refused() {
     let mut chart = chart_projection(tid(2));
@@ -6265,7 +6265,7 @@ fn a_chart_projection_resolves_inside_a_nested_container() {
         .expect("a chart inside a table cell projects");
 }
 
-/// `wps:bodyPr@rot`/`@vert` (`docs/182` G-3): a snapshot written before the
+/// `wps:bodyPr@rot`/`@vert`: a snapshot written before the
 /// fields existed reads as upright horizontal text, the defaults are not
 /// written back, and every `ST_TextVerticalType` token maps both ways.
 #[test]

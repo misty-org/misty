@@ -1,5 +1,4 @@
-//! Writing a legacy VML drawing back as the VML it arrived as (`docs/08`
-//! ADR-072, `docs/109` HF-395).
+//! Writing a legacy VML drawing back as the VML it arrived as.
 //!
 //! The importer normalises a `w:pict` into DrawingML model nodes and keeps the
 //! source beside them in `Definitions::legacy_vml`, with a fingerprint of the
@@ -33,8 +32,7 @@ use crate::report::{Disposition, Reporter};
 /// The feature id the export report names a regenerated VML drawing by.
 pub(crate) const REGENERATED_FEATURE: &str = "docx.export.vml.regenerated";
 
-/// The feature id for an even-odd geometry written without its fill rule
-/// (`docs/182` G-2).
+/// The feature id for an even-odd geometry written without its fill rule.
 pub(crate) const FILL_RULE_FEATURE: &str = "docx.export.custom_geometry.even_odd_fill";
 
 /// One package's legacy VML bookkeeping, shared by every part's writer.
@@ -51,8 +49,8 @@ pub(crate) struct LegacyVmlWrites {
     written: RefCell<BTreeSet<NodeId>>,
     /// Leads one of whose members was written as its projection, with the part.
     regenerated: RefCell<BTreeMap<NodeId, String>>,
-    /// Even-odd custom geometries written without their fill rule, per part
-    /// (`docs/182` G-2). Not a VML concern: it rides on this struct because this
+    /// Even-odd custom geometries written without their fill rule, per part.
+    /// Not a VML concern: it rides on this struct because this
     /// is the one per-package bookkeeping every part's writer already holds,
     /// with the part name it is writing — threading a second handle through
     /// every `Ctx` for one counter would be the larger change.

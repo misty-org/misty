@@ -1,10 +1,10 @@
-//! The Motion family (`docs/24`, `VS-10`): a slide's transition, and the effects of its
+//! The Motion family: a slide's transition, and the effects of its
 //! main animation sequence, as PowerPoint's Transitions and Animations tabs edit them.
 //!
 //! Each operation returns its exact inverse, as every operation here does. For the
 //! effects that inverse is [`Operation::SetTiming`] with the timing as it was, so an
 //! undo gives back the very tree that was read, ids and all, and the writer, which
-//! patches only what differs (ADR-013), then changes nothing.
+//! patches only what differs, then changes nothing.
 //!
 //! # The main sequence
 //!
@@ -51,7 +51,7 @@ use super::{Applied, Operation, TxnError};
 /// minute, PowerPoint's own limit for a transition.
 pub const MAX_DURATION_MS: u32 = 60_000;
 
-/// The transitions the Transitions tab offers (`VS-10`, `UX-004`).
+/// The transitions the Transitions tab offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransitionKind {
     /// None: the slide changes at once, with no `p:transition` effect.
@@ -76,7 +76,7 @@ pub enum TransitionKind {
     Reveal,
 }
 
-/// An Effect Options choice for a transition (`UX-004`): a direction, or how a fade
+/// An Effect Options choice for a transition: a direction, or how a fade
 /// passes. Which apply depends on the kind ([`TransitionKind::options`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransitionOption {
@@ -421,7 +421,7 @@ pub fn build_transition(
     build_transition_with(kind, None, duration_ms, existing)
 }
 
-/// [`build_transition`] with an Effect Options choice (`UX-004`); one the kind does
+/// [`build_transition`] with an Effect Options choice; one the kind does
 /// not offer gives its first. Reveal, a `p14` effect, is the choice branch's alone,
 /// with a fade of the same duration as the fallback, as PowerPoint writes it.
 pub fn build_transition_with(
@@ -499,7 +499,7 @@ pub fn tab_view(slot: &Slot<SlideTransition>) -> Option<&SlideTransition> {
 /// The longest Advance Slide After, in milliseconds: held to a day.
 pub const MAX_ADVANCE_MS: u32 = 86_400_000;
 
-/// The Timing group's Advance Slide (`UX-004`): `on_click` (`@advClick`, written only
+/// The Timing group's Advance Slide: `on_click` (`@advClick`, written only
 /// when off, as PowerPoint writes it) and `after_ms` (`@advTm`, `None` for no timer),
 /// set on every branch of `existing` so the choice and the fallback agree. A
 /// transition left with nothing to say is removed.
@@ -546,7 +546,7 @@ pub fn with_advance(
     }
 }
 
-/// The effects the Animations tab offers (`VS-10`, `UX-006`), with PowerPoint's
+/// The effects the Animations tab offers, with PowerPoint's
 /// preset ids.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectKind {
@@ -576,7 +576,7 @@ pub enum EffectKind {
     Spin,
 }
 
-/// An Effect Options choice for an effect (`UX-006`).
+/// An Effect Options choice for an effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectOption {
     /// From Bottom; Float Up for Float In.
@@ -1649,7 +1649,7 @@ pub(crate) fn move_effect(
 }
 
 /// Replace effect `index` with `effect`, built again, as Effect Options, Duration
-/// and Delay change it (`UX-006`); its place and what the build list says stay.
+/// and Delay change it; its place and what the build list says stay.
 pub(crate) fn set_effect(
     parts: &mut SlideParts,
     ordinal: u32,

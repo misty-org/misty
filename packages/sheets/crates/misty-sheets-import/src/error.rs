@@ -1,4 +1,4 @@
-//! Import errors. See `docs/20-ERROR-CODE-REGISTRY.md`.
+//! Import errors.
 
 use core::fmt;
 
@@ -55,7 +55,7 @@ pub enum Overrun {
 }
 
 impl Overrun {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(self) -> &'static str {
         match self {
             Overrun::PopulatedCells => "SHEETS-IMP-0003",
@@ -77,7 +77,7 @@ impl Overrun {
 }
 
 impl ImportError {
-    /// The stable diagnostic code for this error (`docs/20`).
+    /// The stable diagnostic code for this error.
     pub fn code(&self) -> &'static str {
         match self {
             ImportError::Ooxml(err) => err.code(),

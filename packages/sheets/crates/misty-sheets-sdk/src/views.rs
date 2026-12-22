@@ -1,4 +1,4 @@
-//! Personal views: rows a participant hides for themselves alone (`COL-32`).
+//! Personal views: rows a participant hides for themselves alone.
 //!
 //! Filtering a shared document hides rows for *everyone*, which is Excel's
 //! model and is what the file format can express — but it is also the complaint

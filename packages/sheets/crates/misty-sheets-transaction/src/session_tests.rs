@@ -39,11 +39,11 @@ fn write(row: u32, col: u32, n: f64) -> Operation {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Idempotency (COL-09): surviving a leader that commits and then dies before
+// Idempotency: surviving a leader that commits and then dies before
 // acknowledging.
 // ---------------------------------------------------------------------------
 
-// --- Resuming after a disconnect (ADR-015) ----------------------------------
+// --- Resuming after a disconnect ----------------------------------
 
 /// The reason [`ClientSession::resume`] exists rather than reusing
 /// [`ClientSession::new`].
@@ -126,7 +126,7 @@ fn resuming_continues_the_numbering_so_new_work_is_not_mistaken_for_old() {
     );
 }
 
-// --- Pipelining and cumulative acknowledgement (ADR-016) ---------------------
+// --- Pipelining and cumulative acknowledgement ---------------------
 
 #[test]
 fn an_acknowledgement_covers_every_chunk_up_to_it() {
@@ -204,11 +204,11 @@ fn a_client_that_is_never_acknowledged_stops_making_new_chunks() {
     );
 }
 
-// --- Adopting an already-ordered batch (ADR-017) -----------------------------
+// --- Adopting an already-ordered batch -----------------------------
 
 /// A paste too large for one frame is split, not sent as one that closes it.
 ///
-/// `COL-63`. `flush` took every pending operation into a single chunk with no
+/// `flush` took every pending operation into a single chunk with no
 /// byte bound. The transport's frame cap is 4 MiB and a frame over it is not
 /// refused — the connection *closes*. At the 84 B per changed cell `SAVE-08`
 /// measured, a restore or a paste of more than roughly 50,000 changed cells

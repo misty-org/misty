@@ -1,5 +1,5 @@
 //! Package and model repair: from a sound container holding damaged parts, to a clean
-//! image the strict reader admits (`REC-02`, `REC-04`, `docs/29-RECOVERY.md`).
+//! image the strict reader admits.
 //!
 //! The image is the whole design. Every reader and the writer see one clean package, so
 //! none of them grows a second way to read damage; the bytes as they arrived are kept
@@ -1274,7 +1274,7 @@ impl Work<'_> {
         let mut list = self.rels.remove("").unwrap_or_default();
         // A relationship of another type to the main part, such as a spoofed
         // `.../evil/officeDocument`, is what this one replaces, under its id: kept beside it,
-        // the main part would be reached by two types, which a consumer may refuse (`REC-07`).
+        // the main part would be reached by two types, which a consumer may refuse.
         let main_key = entry_key(main);
         let to_main = |r: &Relationship| {
             r.mode == TargetMode::Internal
@@ -1691,7 +1691,7 @@ impl Work<'_> {
             };
             let free = parts.iter().find(|p| !owned.contains(*p)).cloned();
             // With none free, the deck's theme is its first master's, as PowerPoint links it,
-            // so a main part built anew keeps the relationship the old one had (`REC-08`).
+            // so a main part built anew keeps the relationship the old one had.
             let free = free.or_else(|| {
                 (role.0 == Role::Theme)
                     .then(|| {

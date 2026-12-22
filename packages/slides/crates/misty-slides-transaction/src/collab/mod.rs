@@ -1,8 +1,8 @@
 //! Collaboration: the seam a co-editing server and its clients meet the engine through
-//! (`VS-09`, `docs/24` §The server).
+//! (`docs/24` §The server).
 //!
 //! The sessions name only the two traits below, so the server compiles against no model
-//! at all (`docs/24`).
+//! at all.
 //!
 //! - [`Engine`] is what the **server** needs: an operation type that crosses the wire,
 //!   and how one operation is rebased over another (transform). The server never
@@ -10,7 +10,7 @@
 //! - [`Replica`] is what a **client** needs besides: apply an operation to its copy of
 //!   the document, and write and read the snapshot a joiner starts from.
 //!
-//! The rules (ADR-011): one server orders every edit; a client
+//! The rules: one server orders every edit; a client
 //! applies its own edits at once and sends them in chunks; the server rebases each
 //! chunk over what was committed since the chunk's base and relays it as it landed; a
 //! client rebases what arrives over its own unacknowledged edits. Every replica then
@@ -34,7 +34,7 @@ mod tests;
 pub enum Side {
     /// The operation being rebased was ordered before the one it is rebased over.
     Earlier,
-    /// It was ordered after: it wins a tie (the server's order wins, `docs/24`).
+    /// It was ordered after: it wins a tie (the server's order wins).
     Later,
 }
 
@@ -82,7 +82,7 @@ pub trait Replica<E: Engine> {
     fn read_snapshot(&mut self, bytes: &[u8]) -> Result<(), Self::Error>;
 }
 
-/// An error in a collaborative session. Each has a stable code (`docs/20`).
+/// An error in a collaborative session. Each has a stable code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SessionError {
@@ -102,7 +102,7 @@ pub enum SessionError {
 }
 
 impl SessionError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
@@ -168,8 +168,8 @@ pub struct Submission<E: Engine> {
 /// One: stop and wait. Misty Sheets pipelines up to 32 with a `Chained` base (its
 /// ADR-016), but a chained chunk is rebased only over what was committed after the
 /// chunk before it landed, while it was written before the client had seen what was
-/// committed ahead of that chunk; the two-client test here diverged under it
-/// (`COL-02`). With one chunk in flight, each chunk names the revision it was written
+/// committed ahead of that chunk; the two-client test here diverged under it.
+/// With one chunk in flight, each chunk names the revision it was written
 /// against, which includes everything the client has received.
 const MAX_OUTSTANDING: usize = 1;
 
@@ -296,7 +296,7 @@ impl<E: Engine> ClientSession<E> {
 }
 
 /// Where a participant is and what they have selected: presence, never an operation,
-/// never logged and never undone (`docs/24` §Presence).
+/// never logged and never undone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Presence {

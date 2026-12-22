@@ -1,6 +1,6 @@
 [package]
 name = "misty-docs-diff"
-description = "Structural version diff over two v1::Document states (docs/140 H3): semantic projection, anchored sequence alignment, typed change families"
+description = "Structural version diff over two v1::Document states: semantic projection, anchored sequence alignment, typed change families"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,8 +14,8 @@ misty-docs-model.workspace = true
 # `flow::append_node_plain_text` is the ONE answer in this workspace to "what text
 # does this paragraph contain", in the same byte layout the shaper indexes and the
 # review anchors (`{node, start, end}`) count in. A private copy here would be a
-# fourth answer to that question, and the three that already existed disagreed
-# (HF-213). So the diff takes the real one, at the cost of linking the layout
+# fourth answer to that question, and the three that already existed disagreed.
+# So the diff takes the real one, at the cost of linking the layout
 # crate; every host that can run a diff already links it.
 misty-docs-layout.workspace = true
 serde.workspace = true

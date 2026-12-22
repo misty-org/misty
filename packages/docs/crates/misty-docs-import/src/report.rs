@@ -5,7 +5,7 @@
 //! vocabulary. `misty-docs-export` re-exports [`ModelOutcome`],
 //! [`RetentionOutcome`], [`Disposition`] and [`FeatureLocation`] from here
 //! rather than redeclaring them, so the import and export halves of the same
-//! format cannot drift into two spellings of one fact (FID-R-02).
+//! format cannot drift into two spellings of one fact.
 //!
 //! Three properties are deliberate.
 //!
@@ -442,7 +442,7 @@ impl std::fmt::Display for DispositionViolation {
 
 /// A whole-part disposition: an admitted package part the semantic model does
 /// not consume. Such a part is `omitted` (never in the model). Its retention
-/// outcome depends on preservation (P1F-2): a part carried verbatim through the
+/// outcome depends on preservation: a part carried verbatim through the
 /// semantic writer via the opaque side-table is `preserved`; a digital signature
 /// is `blocked` on the semantic path, because retention is refused for a security
 /// reason rather than merely declined. In Retention mode the source byte floor
@@ -455,8 +455,7 @@ pub struct PartDisposition {
     /// Declared content type, if the package declared one.
     pub content_type: Option<String>,
     /// The class id the part is reported under when it is a store the importer
-    /// recognises by its content (`docx.customXml.bibliography.empty`, …, `109`
-    /// FID-AT-18), so a host can say what it is; `None` reports it under its
+    /// recognises by its content (`docx.customXml.bibliography.empty`, …), so a host can say what it is; `None` reports it under its
     /// own part name, as every part was before.
     pub kind: Option<&'static str>,
 }
@@ -561,7 +560,7 @@ impl CompatibilityReport {
     /// The entries whose `preserved` claim only the verbatim source snapshot
     /// licenses — `Retention` mode's byte floor, and nothing else.
     ///
-    /// # Why a caller needs this (`109` FID-AT-07)
+    /// # Why a caller needs this
     ///
     /// The snapshot reproduces the source **only when the file is saved
     /// unchanged**, byte for byte. Every other save regenerates the parts the
@@ -630,7 +629,7 @@ impl CompatibilityReport {
 ///
 /// This is the per-call-site half of a disposition: the parser knows what *it*
 /// did, and only the driver knows what retains the source it was reading. Keeping
-/// them apart is what stopped retention being a per-mode constant (FID-R-02):
+/// them apart is what stopped retention being a per-mode constant:
 /// a `Semantic` import now yields four different retention outcomes from these
 /// five findings.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -650,7 +649,7 @@ pub(crate) enum Finding {
     /// Drawn by translation into the model — partially represented, like
     /// `Degraded` — AND carried verbatim inside the model, so the source is
     /// written back by a save that does not change the translation. A legacy
-    /// VML shape (`docs/08` ADR-072). Carries the retained byte count.
+    /// VML shape. Carries the retained byte count.
     DegradedRetainedInModel(usize),
 }
 
@@ -773,7 +772,7 @@ pub(crate) struct Reporter {
     /// of them is unchanged, each with the opaque-part ledger record that
     /// licenses it (`Reporter::retain_part`). A finding charged to one is
     /// `preserved` in either mode — the part's own bytes hold the detail — and
-    /// a save that has to regenerate the part names it then (`109` FID-AT-03).
+    /// a save that has to regenerate the part names it then.
     retained_parts: Vec<(String, LedgerId)>,
     /// Repairs applied while reading, in application order. Drained by
     /// [`Reporter::take_repairs`] and aggregated into a
@@ -885,7 +884,7 @@ impl Reporter {
     ///   (`noop::carries_no_meaning`, and `35-DISPOSITION-TAXONOMY.md`). An
     ///   *unrecognised* construct is not the same thing as a *lost* one, and
     ///   conflating them put 621 findings that describe no loss in front of the
-    ///   owner's fifteen-document corpus (HF-174).
+    ///   owner's fifteen-document corpus.
     pub(crate) fn report(&mut self, local: &[u8]) {
         if is_revision_save_id_element(local) {
             self.report_rsid();
@@ -926,7 +925,7 @@ impl Reporter {
 
     /// Reports an attribute of an otherwise-modeled element whose meaning the
     /// model does not carry: the element is `degraded`, and the location names
-    /// which part of its meaning was lost (FID-R-03).
+    /// which part of its meaning was lost.
     pub(crate) fn report_attribute(&mut self, element: &[u8], attribute: &[u8]) {
         let feature = format!(
             "{}/@{}",
@@ -953,8 +952,7 @@ impl Reporter {
     }
 
     /// Reports a legacy VML element that was DRAWN by translation into the
-    /// model — "shown approximately" — rather than left unshown (`docs/109`
-    /// HF-394).
+    /// model — "shown approximately" — rather than left unshown.
     ///
     /// `retained_bytes` is `Some` when the pict's source is carried verbatim in
     /// the model (`Definitions::legacy_vml`), which makes the finding preserved
@@ -1027,7 +1025,7 @@ impl Reporter {
     /// Reports a loss under a class id the importer mints (`docx.…`) rather than
     /// under the element's bare name, because the name alone cannot say what
     /// was lost: a `w:style` finding could be an unknown type or a duplicate
-    /// definition, and a reader needs to be told which (HF-406). The element is
+    /// definition, and a reader needs to be told which. The element is
     /// kept as the location. `Omitted`, so it resolves to `preserved` while the
     /// part is carried verbatim and is named by a save that regenerates it.
     pub(crate) fn report_class(&mut self, feature: &str, element: &[u8]) {
@@ -1193,7 +1191,7 @@ impl CompatibilityReport {
 
 impl CompatibilityReport {
     /// Appends one finding per construct a chart projection did not represent,
-    /// charged to the chart part it was found in (`docs/155` §6.2).
+    /// charged to the chart part it was found in.
     ///
     /// The feature name is `chart.<local name>` — a class name in the same shape
     /// as [`RSID_CLASS_FEATURE`] and [`WATERMARK_CLASS_FEATURE`], not a namespace

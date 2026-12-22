@@ -1,4 +1,4 @@
-//! A paragraph containing a field flows like a paragraph (`docs/105` OO-005).
+//! A paragraph containing a field flows like a paragraph.
 //!
 //! # The defect these guard
 //!

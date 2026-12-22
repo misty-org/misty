@@ -1,9 +1,9 @@
-//! Captions and cross-references, host side (`docs/105` OO-005).
+//! Captions and cross-references, host side.
 //!
 //! `misty-docs-edit`'s `references` module writes the OOXML field markup and reads
 //! no document. `misty_docs_command::references` reads the document — **once per
 //! command** — and lowers a request to operations; agents call the same lowering
-//! (`docs/181` §12, lane references). This module is the editor's glue: it parses
+//! (lane references). This module is the editor's glue: it parses
 //! the host's arguments, lends the command what the editor's layout knows
 //! ([`EditorFacts`]: the heading cascade, and for a page reference the page the
 //! target is painted on), and applies the result as one undoable action.
@@ -12,7 +12,7 @@
 //!
 //! The feature that most wants to enumerate a whole document is the one that
 //! lists every caption in it. The defect this repository already paid for
-//! (`docs/116`) was `documentOutline` calling `paragraph_properties` per node —
+//! was `documentOutline` calling `paragraph_properties` per node —
 //! a by-id lookup that is itself a whole-document walk, so 1.3M paragraphs cost
 //! 1.3M walks. The shape is always one walk carrying what it needs.
 //! `misty_docs_edit::document_scans` counts the walks, and
@@ -350,7 +350,7 @@ impl WasmDocument {
     /// The page is the one the target's first position is painted on; its label
     /// comes from `misty_docs_layout::paginate::page_number_labels`, the table the
     /// table of contents reads too, so an editor's page reference and an agent's
-    /// print the same thing (`docs/181` §12, lane references, where the editor
+    /// print the same thing (lane references, where the editor
     /// printed the PHYSICAL page number instead). A body laid out a window at a
     /// time has no whole-document label table, and keeps the physical number.
     ///

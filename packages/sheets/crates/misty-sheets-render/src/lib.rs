@@ -14,8 +14,6 @@
 //! list's paint items, in painter's order. Text is drawn by resolving each
 //! cell's font (via the shared substitution table) to a bundled face and
 //! outlining its glyphs with `skrifa` into a `tiny-skia` path.
-//!
-//! See `docs/42-GRID-LAYOUT-AND-RENDERING-ARCHITECTURE.md`.
 
 use misty_sheets_text::faces as fonts;
 mod images;
@@ -67,7 +65,7 @@ pub enum RenderError {
 }
 
 impl RenderError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         "SHEETS-RND-0001"
     }
@@ -638,7 +636,7 @@ pub struct DataBarStyle {
 fn default_data_bar() -> Color {
     // Parsed from the exported constant rather than written out again, so this
     // renderer and the browser canvas cannot end up with different blues — the
-    // whole point of `data_bar_style` (`RND-08`).
+    // whole point of `data_bar_style`.
     parse_hex_color(DEFAULT_DATA_BAR).unwrap_or(Color::BLACK)
 }
 

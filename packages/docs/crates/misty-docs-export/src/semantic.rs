@@ -13,8 +13,8 @@
 //! Output is byte-deterministic for a given model: parts in fixed order, a fixed
 //! ZIP timestamp, ids/relationships re-minted in document order.
 //!
-//! What the package cannot carry is reported rather than skipped silently
-//! (FID-R-01): the entry points return a [`DocxExport`] whose
+//! What the package cannot carry is reported rather than skipped silently:
+//! the entry points return a [`DocxExport`] whose
 //! [`CompatibilityReport`](crate::CompatibilityReport) names every such
 //! construct with both disposition axes from `35-DISPOSITION-TAXONOMY.md`. A
 //! document the writer emits in full reports nothing.
@@ -22,7 +22,7 @@
 //! One package-level invariant is load-bearing for those findings: **no
 //! relationship is written for content the package does not contain**. A missing
 //! image or embedded face used to produce a zero-byte part with a live
-//! relationship, which Word reads as a picture it cannot supply (FID-R-06); the
+//! relationship, which Word reads as a picture it cannot supply; the
 //! reference, the relationship, the content-type entry and the ZIP entry are now
 //! all derived from one table of available media, so they cannot disagree.
 
@@ -53,7 +53,7 @@ use misty_docs_model::v1::LEGACY_COMPAT_OPTIONS;
 use misty_docs_model::v1::WrapSide;
 // Own line (anti-conflict): the outer shadow (`object.shape-shadow`).
 use misty_docs_model::v1::ShapeShadow;
-// Own line (anti-conflict): `w:view`, FID-AT-01.
+// Own line (anti-conflict): `w:view`.
 use misty_docs_model::v1::DocumentView;
 use misty_docs_model::v1::{
     AbstractNumbering, AbstractNumberingId, Alignment, AltChunk, AnchorHorizontal, AnchorVertical,
@@ -148,7 +148,7 @@ const COMMENTS_REL_TYPE: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
 const COMMENTS_CT: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml";
-// Comment companion parts (P1F-10): threading, durable ids, and identity.
+// Comment companion parts: threading, durable ids, and identity.
 const W14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 const W15_NS: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
 /// ECMA-376 Part 3 Markup Compatibility, for the `mc:Ignorable` directive that
@@ -261,7 +261,7 @@ fn media_extension(part_name: &str) -> String {
 /// `word/`: a picture stored at `media/x.png` was written to the ZIP at
 /// `media/x.png` while its relationship said `media/x.png`, which resolves to
 /// `word/media/x.png` — a dangling reference the export reported as a clean
-/// save, and that only a round-trip census caught (`docs/182` §16.3). The name
+/// save, and that only a round-trip census caught. The name
 /// must already be a writable part name (`is_writable_part_name`).
 ///
 /// Complexity: O(name).
@@ -324,7 +324,7 @@ struct ExtraPart {
     /// part declares. Same reason as [`own_media`](Self::own_media) one kind
     /// along: a chart in a header resolves its `c:chart r:id` through
     /// `word/_rels/header1.xml.rels`, so emitting only the body's left the header
-    /// pointing at nothing (`109` HF-256).
+    /// pointing at nothing.
     own_embedded: Vec<EmbeddedRelEntry>,
 }
 
@@ -381,7 +381,7 @@ type PartWithRels = (Vec<u8>, Vec<RelEntry>, Vec<MediaRel>);
 
 /// What a non-body part needs in order to reference an embedded object safely:
 /// the set of embedded parts the package will carry, and the relationships this
-/// part declares for itself (`109` HF-256).
+/// part declares for itself.
 ///
 /// The two travel together because they have to agree — the body reference is
 /// gated on `available` and the relationship is written from `own`, and a surface
@@ -494,8 +494,7 @@ struct IdTokens {
     /// part written into the package are derived from the same computation and
     /// cannot name different relationships. See `watermark_plan`.
     watermark_headers: BTreeMap<SectionId, Vec<(HeaderFooterKind, String)>>,
-    /// Each section's `w:formProt` (`Definitions::form_protection`, `109`
-    /// FID-AT-06), here for the reason `watermark_headers` is: this is the one
+    /// Each section's `w:formProt` (`Definitions::form_protection`), here for the reason `watermark_headers` is: this is the one
     /// per-section table already threaded to every depth a `w:sectPr` is written
     /// from.
     form_protection: BTreeMap<SectionId, bool>,
@@ -597,7 +596,7 @@ struct Ctx<'a> {
     /// table minus every entry whose bytes the caller did not supply. Drawing
     /// writers resolve through this rather than `defs.media`, so a picture whose
     /// bytes are missing is left out of the body instead of pointing at a
-    /// relationship for an empty part (FID-R-06).
+    /// relationship for an empty part.
     media: &'a DefinitionMap<MediaId, MediaReference>,
     /// The embedded-object (chart / SmartArt / OLE) part names the written
     /// package will actually contain.
@@ -622,14 +621,13 @@ struct Ctx<'a> {
     embedded_parts: Option<&'a BTreeSet<String>>,
     rels: RelBuilder,
     tokens: IdTokens,
-    /// The one counter every part's frames take their `wp:docPr/@id` from
-    /// (`109` FID-SH-05).
+    /// The one counter every part's frames take their `wp:docPr/@id` from.
     doc_pr_ids: &'a DocPrIds,
-    /// The legacy VML sources this package writes back (`docs/08` ADR-072).
+    /// The legacy VML sources this package writes back.
     legacy: &'a LegacyVmlWrites,
 }
 
-/// The `wp:docPr/@id` counter for one written package (`109` FID-SH-05).
+/// The `wp:docPr/@id` counter for one written package.
 ///
 /// ECMA-376 §20.4.2.5 makes `@id` a unique identifier for the drawing object
 /// in the document, and Word writes 1, 2, 3, … across the body, the headers,
@@ -682,7 +680,7 @@ pub fn export_document(
 }
 
 /// Serializes a v1 `Document` to a DOCX package, additionally carrying an
-/// import's opaque part side-table (P1F-2) verbatim: every admitted part the
+/// import's opaque part side-table verbatim: every admitted part the
 /// semantic model did not consume (glossary, embeddings, charts, customXml,
 /// webSettings, thumbnail, stylesWithEffects, comment companions, ...) is
 /// re-emitted byte-for-byte, its content-type merged into the generated
@@ -767,8 +765,8 @@ pub fn export_package(
 #[non_exhaustive]
 pub struct ExportOptions {
     /// The `docProps/app.xml` statistics the SOURCE carried, given when the
-    /// content has been edited since, so that they no longer describe it
-    /// (`109` FID-AT-04). `None` when the content is unchanged or unknown.
+    /// content has been edited since, so that they no longer describe it.
+    /// `None` when the content is unchanged or unknown.
     pub stale_statistics: Option<DocumentStatistics>,
 }
 
@@ -783,7 +781,7 @@ impl ExportOptions {
 }
 
 /// The six statistics Word derives from a document's content and writes into
-/// `docProps/app.xml` (`109` FID-AT-04).
+/// `docProps/app.xml`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DocumentStatistics {
     /// `Pages`.
@@ -816,7 +814,7 @@ impl DocumentStatistics {
 }
 
 /// Report feature for `docProps/app.xml` statistics an edit made stale and the
-/// save therefore left out (`109` FID-AT-04).
+/// save therefore left out.
 pub const STALE_STATISTICS: &str = "docx.export.stale.statistics";
 
 /// [`export_package`] with what the caller knows beyond the model.
@@ -826,7 +824,7 @@ pub const STALE_STATISTICS: &str = "docx.export.stale.statistics";
 /// holds the value the source carried, and the save names them
 /// ([`STALE_STATISTICS`]): those values describe the document as it was, and a
 /// file browser or document library shows them AS the document. It is the
-/// thumbnail's rule (`105` FID-R-05) one part over. A statistic the model holds
+/// thumbnail's rule one part over. A statistic the model holds
 /// a DIFFERENT value for was set since — a host that knows the current counts
 /// (the webapp computes them, pages included, for its status bar) can put them
 /// in the model before saving — and is written.
@@ -848,8 +846,8 @@ pub fn export_package_with_options(
     // reference, the relationship, the content-type default and the ZIP entry —
     // derives from this table, so those four cannot disagree with each other.
     // They used to: the part was written EMPTY beside a live `/image`
-    // relationship, which is a package advertising a picture it cannot supply
-    // (FID-R-06). Word drew a broken-image box and nothing was reported.
+    // relationship, which is a package advertising a picture it cannot supply.
+    // Word drew a broken-image box and nothing was reported.
     let available_media = available_media(definitions, media, &mut reporter);
     // Built after `available_media`: the watermark header references it carries
     // must not name a part the package will not contain (see `watermark_plan`).
@@ -857,7 +855,7 @@ pub fn export_package_with_options(
     // Embedded-object (chart/diagram/OLE) part relationships, emitted with their
     // verbatim ids so the body reference and the relationship agree. Collected
     // before the body is written so their ids are reserved against hyperlink
-    // minting; the referenced part BYTES come from the side-table (P1F-2).
+    // minting; the referenced part BYTES come from the side-table.
     // The chart parts this export must GENERATE: a chart the editor minted has
     // no retained bytes, so before HF-256 its relationship was emitted beside no
     // part at all. Computed before the availability set below, because a
@@ -867,7 +865,7 @@ pub fn export_package_with_options(
     // downstream — the body reference, the `document.xml.rels` entry, the loss
     // report — derives from this one set, so the three cannot disagree. They
     // used to: the relationship and the `c:chart r:id` were emitted
-    // unconditionally and the part was simply absent (`109` HF-256).
+    // unconditionally and the part was simply absent.
     let available_embedded = available_embedded_parts(retained_parts, &generated_charts);
     let embedded_rels =
         collect_embedded_rels([document.body()], &available_embedded, &mut reporter);
@@ -881,7 +879,7 @@ pub fn export_package_with_options(
     for (id, _, _, _) in &embedded_rels {
         reserved_rel_ids.insert(id.clone());
     }
-    // One `wp:docPr/@id` sequence for the whole package (`109` FID-SH-05).
+    // One `wp:docPr/@id` sequence for the whole package.
     let doc_pr_ids = DocPrIds::default();
     // The legacy VML sources, and which of them this save writes back.
     let legacy_vml = LegacyVmlWrites::new(definitions);
@@ -900,7 +898,7 @@ pub fn export_package_with_options(
     // content (byte-identical to the earlier slices otherwise).
     let mut extras: Vec<ExtraPart> = Vec::new();
     let mut font_rels: Vec<RelEntry> = Vec::new();
-    // Font programs from a non-DOCX source (`docs/182` G-1): the ones this
+    // Font programs from a non-DOCX source: the ones this
     // package can carry, already obfuscated; the rest are reported here.
     let font_programs = crate::font_programs::plan(definitions, media, &mut reporter);
     if !definitions.font_table.is_empty() || !font_programs.is_empty() {
@@ -920,7 +918,7 @@ pub fn export_package_with_options(
         ));
     }
     let has_embedded_fonts = !font_rels.is_empty();
-    // The theme is copy-on-write (`109` FID-AT-03): the source part's own bytes
+    // The theme is copy-on-write: the source part's own bytes
     // while the model's theme still equals what they parsed to — which keeps the
     // theme's name, its font scheme's name, object defaults, custom colours and
     // extensions the model does not carry — and a part regenerated from the
@@ -1119,7 +1117,7 @@ pub fn export_package_with_options(
             .with_own_media(own_media)
             .with_own_embedded(own_embedded),
         );
-        // Comment companion parts (P1F-10), each emitted only when it carries
+        // Comment companion parts, each emitted only when it carries
         // data so a package without threading/identity stays byte-identical.
         if let Some(bytes) = comments_extended_xml(&definitions.comments)? {
             extras.push(ExtraPart::new(
@@ -1178,7 +1176,7 @@ pub fn export_package_with_options(
     for _ in 0..plan.unwritable {
         // A picture watermark whose image bytes the caller did not supply. The
         // shape, its relationship, its part and its `w:headerReference` are all
-        // absent together (FID-R-06); the loss is named here.
+        // absent together; the loss is named here.
         reporter.record_construct(
             "docx.export.watermark.missing_picture_bytes",
             "word/document.xml",
@@ -1431,7 +1429,7 @@ pub fn export_package_with_options(
         parts.push(extra.part_name, extra.bytes);
     }
     // `w:attachedTemplate` resolves through the settings part's OWN
-    // relationships, to an external target (`109` FID-AT-15). `settings.xml` is
+    // relationships, to an external target. `settings.xml` is
     // emitted whenever the template is set, because a set template makes the
     // settings non-default.
     if let Some(target) = &document.definitions().settings.attached_template {
@@ -1440,7 +1438,7 @@ pub fn export_package_with_options(
             attached_template_rels_xml(target)?,
         );
     }
-    // Generated chart parts (HF-256). Their `document.xml.rels` entry is already
+    // Generated chart parts. Their `document.xml.rels` entry is already
     // emitted from the node's verbatim relationship id by `embedded_rels`, so
     // only the part itself and its own `_rels` companion are added here; the
     // content-type `Override` went in with the manifest above.
@@ -1459,7 +1457,7 @@ pub fn export_package_with_options(
         }
         parts.push(generated.part_name, generated.bytes);
     }
-    // Opaque preserved parts (P1F-2): each part verbatim, plus its owned `_rels`
+    // Opaque preserved parts: each part verbatim, plus its owned `_rels`
     // companion verbatim (so parts it references stay reachable). Content types
     // and root/document referencing relationships are merged into the generated
     // manifests above.
@@ -1506,7 +1504,7 @@ pub fn export_package_with_options(
         }
     }
     // The page background is no longer a finding: `document_xml` emits
-    // `w:background` as the first child of `w:document` (FID-R-04). #541 only
+    // `w:background` as the first child of `w:document`. #541 only
     // NAMED this loss as `docx.export.background`, which is a report entry where a
     // writer was wanted; the stable id is retired rather than kept describing
     // something that no longer happens, because a report that names losses the
@@ -1537,8 +1535,8 @@ pub fn export_package_with_options(
 /// A reference whose bytes are absent is reported and left out. Leaving it in
 /// wrote a zero-byte part beside a live `/image` relationship — a package that
 /// advertises a picture it cannot supply, which Word renders as a broken-image
-/// box with no explanation, and which the export reported as a clean save
-/// (FID-R-06). Dropping the entry instead removes the body reference, the
+/// box with no explanation, and which the export reported as a clean save.
+/// Dropping the entry instead removes the body reference, the
 /// relationship, the content-type default and the ZIP entry together, because all
 /// four are derived from this one table, so the written package stays internally
 /// consistent and the loss is named.
@@ -1579,8 +1577,7 @@ fn available_media(
 
 /// The embedded-object (chart / SmartArt / OLE) part names the written package
 /// will actually contain: every part carried through from the opaque side table,
-/// plus every chart part this export generated from a projection (`109`
-/// HF-256).
+/// plus every chart part this export generated from a projection.
 ///
 /// This is the embedded-object twin of [`available_media`], and it exists for
 /// the same reason. The body reference, the `document.xml.rels` entry and the
@@ -1664,7 +1661,7 @@ pub(crate) fn start<'a>(name: &'a str) -> BytesStart<'a> {
 /// Declares `w15` and the markup-compatibility prefix on a part root that can
 /// contain a `w:pPr`, and marks `w15` ignorable — exactly as Word writes it.
 ///
-/// `w15:collapsed` (the saved folded-heading state, ADR-049) is the only `w15`
+/// `w15:collapsed` (the saved folded-heading state) is the only `w15`
 /// element the body writer emits, and it can appear in any part that carries
 /// paragraph properties: the main document, a header or footer, a footnote or
 /// endnote body, a comment body, a style's `w:pPr`, or a numbering level's `w:pPr`.
@@ -1775,7 +1772,7 @@ fn content_types_xml(
         }
         superseded.extend(generated.supersedes.iter().map(String::as_str));
     }
-    // Opaque preserved parts (P1F-2): merge each part's declared content type as
+    // Opaque preserved parts: merge each part's declared content type as
     // an `Override` so it re-imports to the same type. A part whose source type
     // came from a `Default` extension is still valid as an explicit `Override`.
     // A part with no declared type falls back to the extension `Default`s above
@@ -1802,7 +1799,7 @@ fn content_types_xml(
 
 /// Emits `_rels/.rels`: the main-document relationship (`rId1`) plus one root
 /// relationship per emitted `docProps/*` part (`rId2`..), in core/app/custom
-/// order, plus any root-owned opaque-part relationship (P1F-2) that keeps a
+/// order, plus any root-owned opaque-part relationship that keeps a
 /// preserved part (customXml, thumbnail, ...) reachable. With no metadata and no
 /// preserved parts this is byte-identical to the earlier slices.
 fn root_rels_xml(
@@ -1832,7 +1829,7 @@ fn root_rels_xml(
     Ok(finish(w))
 }
 
-/// Emits the opaque-part (P1F-2) relationships owned by `owner`, each with a
+/// Emits the opaque-part relationships owned by `owner`, each with a
 /// fresh `rIdOp{n}` id (the `rIdOp` prefix cannot collide with the writer's
 /// numeric `rId{n}` ids). The id is not referenced from any regenerated part —
 /// it exists only to keep the preserved target reachable in the package graph —
@@ -1983,7 +1980,7 @@ fn app_properties_xml(
     reporter: &mut Reporter,
 ) -> Result<Vec<u8>, ExportError> {
     // A statistic still holding the source's value after an edit is stale, so it
-    // is left out and named (`109` FID-AT-04, `export_package_with_options`).
+    // is left out and named (`export_package_with_options`).
     let stale = stale_statistics.unwrap_or_default();
     let current = |value: Option<i64>, source: Option<i64>| {
         if stale_statistics.is_some() && value.is_some() && value == source {
@@ -2217,7 +2214,7 @@ fn document_rels_xml(
     }
     // Embedded-object (chart/diagram/OLE) part relationships with their verbatim
     // ids, so the body's `r:id` and this relationship agree; the target part's
-    // bytes are re-emitted from the side-table (P1F-2), which — coordinated on
+    // bytes are re-emitted from the side-table, which — coordinated on
     // import — does NOT also re-add this relationship as an orphan.
     for (id, relationship_type, target, _) in embedded_rels {
         reserved.insert(id.clone());
@@ -2301,7 +2298,7 @@ fn part_rels_xml(
         w.write_event(Event::Empty(rel)).map_err(pkg)?;
     }
     // The embedded objects this part references, declared by the part that
-    // references them (`109` HF-256). The part name is carried alongside the
+    // references them. The part name is carried alongside the
     // target for the loss report and is not written here.
     for (id, rel_type, target, _part_name) in embedded {
         let mut rel = start("Relationship");
@@ -2675,7 +2672,7 @@ fn hf_kind_token(kind: HeaderFooterKind) -> &'static str {
 }
 
 // ---------------------------------------------------------------------------
-// Watermarks (`109` OO-006) — the DOCX half of Word's Design ▸ Watermark.
+// Watermarks — the DOCX half of Word's Design ▸ Watermark.
 //
 // WordprocessingML has **no watermark element**. Word stores one as a floating
 // VML shape inside each of a section's HEADER parts and recognises it again by
@@ -2787,7 +2784,7 @@ const TWIPS_PER_POINT: f64 = 20.0;
 /// snapshot. So the reachable set is the union of each section's `headers` and
 /// `footers` refs plus those of every prior snapshot in its `section_change`
 /// chain. A prior snapshot counts: its refs are written into the revision record,
-/// and a relationship with no part behind it is a broken package (FID-R-06).
+/// and a relationship with no part behind it is a broken package.
 ///
 /// Linkage by *absence* needs nothing here: a section that inherits a running body
 /// adds no reference of its own, it resolves to an earlier section's, which is
@@ -2841,7 +2838,7 @@ struct WatermarkPlan {
     synthesized: Vec<SynthesizedWatermarkHeader>,
     /// How many sections' watermarks were dropped because a header part they
     /// reference already carries another section's. Reported, never dropped
-    /// silently (FID-R-01).
+    /// silently.
     conflicts: usize,
     /// How many sections' watermarks the package cannot express because their
     /// picture's bytes were not supplied. Also reported.
@@ -2895,8 +2892,8 @@ fn watermark_header_rel_id(section: SectionId, kind: HeaderFooterKind) -> String
 /// plan*, not by the writer downstream: dropping it here means the shape, the
 /// image relationship, the synthesized part, the content-type entry and the
 /// `w:headerReference` all disappear together, holding the package invariant that
-/// **no relationship is written for content the package does not contain**
-/// (FID-R-06). Skipping it later would have left a `w:headerReference` pointing at
+/// **no relationship is written for content the package does not contain**.
+/// Skipping it later would have left a `w:headerReference` pointing at
 /// a part that was never written.
 fn watermark_plan(
     defs: &Definitions,
@@ -3351,7 +3348,7 @@ fn write_watermark_picture_shape(
 /// An embedded face (`w:embedRegular` and friends) is emitted only when `media`
 /// supplies its obfuscated `.odttf` bytes. A face whose bytes are missing used to
 /// be announced anyway, with a `/font` relationship and a zero-byte part behind
-/// it, so Word was told the document embedded a face it could not load (FID-R-06);
+/// it, so Word was told the document embedded a face it could not load;
 /// the face is now left out of all three places at once and reported.
 ///
 /// `programs` are the non-DOCX font programs the package carries
@@ -3988,7 +3985,7 @@ fn table_style_region_token(region: TableStyleRegion) -> &'static str {
 }
 
 /// Writes a protection element's password verifier back, attribute by
-/// attribute, as the file stated it (ADR-052, updated 2026-10-09). The model
+/// attribute, as the file stated it (updated 2026-10-09). The model
 /// keeps them in `PasswordAttribute::ALL` order, so the output is deterministic.
 fn push_password(el: &mut BytesStart<'_>, password: Option<&PasswordVerifier>) {
     for (attribute, value) in password
@@ -4112,7 +4109,7 @@ fn settings_xml(
     }
     // `w:attachedTemplate` follows `w:proofState` (and the `w:formsDesign` this
     // writer does not emit) in CT_Settings; its id is the one relationship
-    // `settings.xml.rels` declares (`109` FID-AT-15).
+    // `settings.xml.rels` declares.
     if settings.attached_template.is_some() {
         let mut el = start("w:attachedTemplate");
         el.push_attribute(("r:id", ATTACHED_TEMPLATE_REL_ID));
@@ -4187,7 +4184,7 @@ fn settings_xml(
             .map_err(pkg)?;
     }
     // The drawing grid sits between the book-fold group and
-    // `w:doNotShadeFormData` in CT_Settings, in this order (`109` FID-AT-15).
+    // `w:doNotShadeFormData` in CT_Settings, in this order.
     let grid = &settings.drawing_grid;
     for (name, value) in [
         ("w:drawingGridHorizontalSpacing", grid.horizontal_spacing),
@@ -4230,7 +4227,7 @@ fn settings_xml(
             .map_err(pkg)?;
     }
     // `w:hdrShapeDefaults` follows `w:updateFields` and precedes
-    // `w:footnotePr`. Verbatim, already checked (`109` FID-AT-15).
+    // `w:footnotePr`. Verbatim, already checked.
     if let Some(xml) = header_shape_defaults {
         w.get_mut().write_all(xml.as_bytes()).map_err(pkg)?;
     }
@@ -4245,7 +4242,7 @@ fn settings_xml(
             .map_err(pkg)?;
         // `CT_Compat` order (`LEGACY_COMPAT_OPTIONS`): every switch that is on,
         // the two typed ones from their fields and the rest from
-        // `compat_options` (`109` FID-AT-15), then the `w:compatSetting`
+        // `compat_options`, then the `w:compatSetting`
         // triples last. O(65).
         for name in LEGACY_COMPAT_OPTIONS {
             let on = match name {
@@ -4292,7 +4289,7 @@ fn settings_xml(
     // The tail of CT_Settings, in its order: `w:doNotAutoCompressPictures`,
     // `w:shapeDefaults`, `w:decimalSymbol`, `w:listSeparator`, then the Office
     // extensions in the order Word writes them (`w14:docId`,
-    // `w14:defaultImageDpi`, `w15:docId`). `109` FID-AT-10.
+    // `w14:defaultImageDpi`, `w15:docId`).
     if settings.do_not_auto_compress_pictures {
         w.write_event(Event::Empty(start("w:doNotAutoCompressPictures")))
             .map_err(pkg)?;
@@ -4655,7 +4652,7 @@ fn write_level(
 ) -> Result<(), ExportError> {
     let mut lvl = start("w:lvl");
     lvl.push_attribute(("w:ilvl", level.level.to_string().as_str()));
-    // `w:tplc` and `w:tentative` (`109` FID-AT-16): the List Library key, and
+    // `w:tplc` and `w:tentative`: the List Library key, and
     // whether Word made the level as a placeholder it may discard.
     if let Some(code) = &level.template_code {
         lvl.push_attribute(("w:tplc", code.as_str()));
@@ -5053,8 +5050,7 @@ fn write_section_properties(
         w.write_event(Event::End(BytesEnd::new("w:cols")))
             .map_err(pkg)?;
     }
-    // `w:formProt` sits between `w:cols` and `w:vAlign` in `CT_SectPr` (`109`
-    // FID-AT-06). Written with its value whichever it is: `false` is the
+    // `w:formProt` sits between `w:cols` and `w:vAlign` in `CT_SectPr`. Written with its value whichever it is: `false` is the
     // statement LibreOffice makes in every document, and it is not what an
     // absent element says.
     if let Some(protected) = form_protection {
@@ -6353,7 +6349,7 @@ fn write_paragraph_properties(
     }
     // `w15:collapsed` — the saved folded-heading state, written next to the
     // outline level it is about rather than at the end of `w:pPr`, because the two
-    // are one fact (ADR-049: folding is keyed on the outline).
+    // are one fact (folding is keyed on the outline).
     //
     // Tri-state like every toggle above: bare is on, `w:val="0"` is the explicit
     // off that cancels an inherited fold. Emitting only the on case would drop
@@ -6758,7 +6754,7 @@ fn part_media(
 /// Walked before the body is written so the ids can be reserved against
 /// hyperlink minting.
 ///
-/// # The filter is the fix, not a tidy-up (`109` HF-256)
+/// # The filter is the fix, not a tidy-up
 ///
 /// An embedded part's bytes come from the opaque side table or — for a chart —
 /// from this export's own generator. When neither supplies them, emitting the
@@ -6781,7 +6777,7 @@ fn part_media(
 /// body drops the object as a whole. Unreferenced relationships to parts that
 /// exist are valid OPC; a relationship to a part that does not exist is not.
 ///
-/// # One walk per PART, not one walk per document (`109` HF-256, HF-196)
+/// # One walk per PART, not one walk per document
 ///
 /// `block_lists` is the content of a single package part: the body for
 /// `word/document.xml`, one note's blocks per note for `word/footnotes.xml`, and
@@ -6942,11 +6938,11 @@ fn push_embedded_part(
 
 /// Emits an inline sequence. A run of nodes that is the unchanged projection
 /// of a legacy VML drawing is written as that drawing's source, its text-box
-/// holes filled with the boxes' current blocks (`docs/08` ADR-072); every other
+/// holes filled with the boxes' current blocks; every other
 /// node is written by [`write_inline`].
 ///
 /// O(nodes), plus one fingerprint per retained drawing's first member.
-#[inline(never)] // five call sites; one copy (wasm size, docs/109 HF-396)
+#[inline(never)] // five call sites; one copy (wasm size)
 fn write_inlines(
     w: &mut Writer<Cursor<Vec<u8>>>,
     inlines: &[InlineNode],
@@ -7005,8 +7001,7 @@ fn write_inline(
             // from before the editor mapped it to `InlineNode::Tab`) is written
             // as Word writes a tab: `<w:tab/>` between the text pieces, in the
             // same run so it keeps the run's formatting. Inside `<w:t>` Word
-            // reads it as whitespace, not as a tab to the next stop (`docs/174`
-            // TA-17). O(text).
+            // reads it as whitespace, not as a tab to the next stop. O(text).
             for (index, piece) in text.split('\t').enumerate() {
                 if index > 0 {
                     w.write_event(Event::Empty(start("w:tab"))).map_err(pkg)?;
@@ -7064,7 +7059,7 @@ fn write_inline(
                     }
                 }
             }
-            // `w:history` (`109` FID-AT-17): what Word writes on every link it
+            // `w:history`: what Word writes on every link it
             // inserts, so a followed link paints as followed.
             if link.history {
                 el.push_attribute(("w:history", "1"));
@@ -7148,7 +7143,7 @@ fn write_inline(
         // run-level elements, which is the whole reason they can sit in different
         // paragraphs. A producer may legally pack all four children into a single
         // `w:r` (`sample.docx` does), and that is the one respect in which this is
-        // structurally rather than byte-for-byte faithful — `docs/128` §5.
+        // structurally rather than byte-for-byte faithful.
         //
         // A marker whose definition does not resolve writes nothing, the same
         // defence `BookmarkStart` has; `ModelError::DanglingFieldRangeRef` refuses
@@ -7448,8 +7443,7 @@ fn write_inline(
 /// Emits an inline `w:drawing` (embedded picture) referencing `embed` — the
 /// media relationship id the importer resolves through the media table. Only
 /// `wp:extent` and `a:blip@r:embed` are read back; the rest is fixed scaffold.
-/// The `@name`/`@title` a drawing object is written back with (`docs/109`
-/// HF-267): its modelled name (`Definitions::object_names`) when it has one,
+/// The `@name`/`@title` a drawing object is written back with: its modelled name (`Definitions::object_names`) when it has one,
 /// otherwise the generic name Word itself gives a new object of that kind —
 /// which is what EVERY object was written with before the name was modelled, so
 /// an object that never had one saves exactly as it did.
@@ -7458,13 +7452,13 @@ struct ObjectLabel<'a> {
     name: &'a str,
     title: Option<&'a str>,
     /// The inner element's own name where it differs from the frame's
-    /// (`ObjectName::inner_name`, `109` FID-AT-08).
+    /// (`ObjectName::inner_name`).
     inner_name: Option<&'a str>,
     /// The inner element's own title where it differs from the frame's.
     inner_title: Option<&'a str>,
-    /// The object's DrawingML locks (`ObjectName::locks`, `109` FID-AT-09).
+    /// The object's DrawingML locks (`ObjectName::locks`).
     locks: ObjectLocks,
-    /// The frame's `wp:docPr/@id` (`109` FID-SH-05); `0` for a label that
+    /// The frame's `wp:docPr/@id`; `0` for a label that
     /// names no frame (a group child), which never writes a `wp:docPr`.
     doc_pr_id: u32,
 }
@@ -7568,7 +7562,7 @@ impl<'a> ObjectLabel<'a> {
 }
 
 /// The lock element `kind` holding `flags`, or `None` when it would lock
-/// nothing (`109` FID-AT-09).
+/// nothing.
 ///
 /// Only the attributes `kind`'s schema type lists are written
 /// (`LockElement::carries`). The importer stores only those, so a flag outside
@@ -7604,7 +7598,7 @@ fn write_drawing(
         inline.push_attribute((name, "0"));
     }
     w.write_event(Event::Start(inline)).map_err(pkg)?;
-    // `CT_Inline` REQUIRES `wp:extent` (`docs/109` OL-02). A model with no
+    // `CT_Inline` REQUIRES `wp:extent`. A model with no
     // declared size writes 0 x 0, which is the same document: layout places no
     // picture for a missing OR a zero extent (`image_item`).
     let mut el = start("wp:extent");
@@ -8070,7 +8064,7 @@ fn write_wgp(
         // The top-level group's `wpg:cNvPr` is the inner statement of the name
         // its frame (`wp:docPr`) carries, so an unnamed group writes the frame's
         // `Group 1` in both — writing the nested-group default `Group` here made
-        // every reopen see two names that disagree (`109` FID-AT-08).
+        // every reopen see two names that disagree.
         let label = ObjectLabel::of(ctx.defs, group.id, ObjectName::GENERIC_GROUP);
         label.push_inner_name(&mut c_nv_pr);
         label.push_inner_title(&mut c_nv_pr);
@@ -8181,8 +8175,8 @@ fn write_ext(w: &mut Writer<Cursor<Vec<u8>>>, tag: &str, ext: Extent) -> Result<
 
 /// Emits a group child `pic:pic` positioned at `offset`, sized `extent`.
 ///
-/// Eight arguments since the object's name/title (`label`, HF-267) and its alt
-/// text (`descr`, HF-214) both reach `pic:cNvPr` here — the same pair
+/// Eight arguments since the object's name/title (`label`) and its alt
+/// text (`descr`) both reach `pic:cNvPr` here — the same pair
 /// `write_drawing` takes separately for `wp:docPr`.
 #[allow(clippy::too_many_arguments)]
 fn write_group_picture(
@@ -8203,8 +8197,7 @@ fn write_group_picture(
     label.push_name(&mut c_nv_pr);
     // A grouped picture's alt text lives HERE — a group member has no
     // `wp:docPr` of its own — and the importer reads it from here. Not writing
-    // it dropped every grouped logo's description on save (`docs/109` HF-214:
-    // found when grouped-picture alt text became editable and did not survive).
+    // it dropped every grouped logo's description on save (found when grouped-picture alt text became editable and did not survive).
     if let Some(descr) = descr {
         c_nv_pr.push_attribute(("descr", descr));
     }
@@ -8298,10 +8291,10 @@ fn write_group_shape(
     // A recovered custom geometry is re-emitted as the `a:custGeom` it was.
     // Without this the shape is rewritten to `prst="rect"` on every save, which
     // is the one place this row actually DESTROYS data rather than mis-drawing
-    // it (docs/119 §2).
+    // it.
     //
     // DrawingML cannot state a fill rule (`CT_Path2D`, ECMA-376 §20.1.9.15), so
-    // an even-odd geometry (`docs/182` G-2) is written re-wound to paint the same
+    // an even-odd geometry is written re-wound to paint the same
     // under either rule; when no winding does that, it is written as authored
     // and the rule is reported as not carried.
     if let Some(path) = &shape.path {
@@ -8483,7 +8476,7 @@ fn write_prst_geom_with_adjustments(
     Ok(())
 }
 
-/// Emits an `a:custGeom` for a recovered custom geometry (`docs/119`): its adjust
+/// Emits an `a:custGeom` for a recovered custom geometry: its adjust
 /// values, guides, adjust handles, connection sites, text rectangle and every
 /// path, in the schema's element order.
 ///
@@ -8994,8 +8987,7 @@ fn write_text_child(
     Ok(())
 }
 
-/// Pushes `wp:anchor@relativeHeight`, which `CT_Anchor` REQUIRES (`docs/109`
-/// OL-02).
+/// Pushes `wp:anchor@relativeHeight`, which `CT_Anchor` REQUIRES.
 ///
 /// This was written only when the model carried a value, so an object floated
 /// in the editor — which carries none — saved as a package Word rejects. The
@@ -9021,7 +9013,7 @@ fn push_relative_height(el: &mut BytesStart<'_>, relative_height: Option<u32>) {
 ///
 /// `CT_WrapTight` and `CT_WrapThrough` both REQUIRE a `wp:wrapPolygon`, so a
 /// float switched to Tight in the editor — which has no authored contour —
-/// cannot be written without one (`docs/109` OL-02). The bounds are what layout
+/// cannot be written without one. The bounds are what layout
 /// already wraps to when the model has no polygon, so the written contour says
 /// what the editor showed.
 const BOUNDS_WRAP_POLYGON: [PointEmu; 5] = [
@@ -9045,7 +9037,7 @@ const BOUNDS_WRAP_POLYGON: [PointEmu; 5] = [
 ///
 /// `wrapNone` and `wrapTopAndBottom` are empty elements with no attributes. The
 /// three side wraps ALWAYS carry `@wrapText`, because `CT_WrapSquare`,
-/// `CT_WrapTight` and `CT_WrapThrough` all require it (`docs/109` OL-02). An
+/// `CT_WrapTight` and `CT_WrapThrough` all require it. An
 /// authored side is written back exactly as read; a model with no side —
 /// a source that omitted the required attribute, or an object floated in the
 /// editor — is written with `bothSides`, which is the side layout already reads
@@ -9258,7 +9250,7 @@ fn diagram_rel_attr(relationship_type: &str) -> Option<&'static str> {
 
 /// Emits the `w:drawing` frame around a caller-written graphic reference
 /// (`body` writes the `c:chart`/`dgm:relIds`): a `wp:inline` for an in-line
-/// object, or — for a FLOATING chart or diagram (`docs/109` HF-260) — a
+/// object, or — for a FLOATING chart or diagram — a
 /// `wp:anchor` carrying its position, wrap, distances and z-order exactly as
 /// [`write_anchored_drawing`] writes a floating picture's, so it round-trips
 /// through the importer's `wp:anchor` path.
@@ -9453,7 +9445,7 @@ fn write_text_box(
             frame.push_attribute((name, "0"));
         }
         w.write_event(Event::Start(frame)).map_err(pkg)?;
-        // `CT_Inline` REQUIRES `wp:extent` (`docs/109` OL-02). A box with no
+        // `CT_Inline` REQUIRES `wp:extent`. A box with no
         // authored size writes 0 x 0, which layout reads exactly as it reads
         // the absence: a zero dimension is "resolve from the flow and the
         // content" (`textbox_item` filters `> 0`), the same answer as `None`.
@@ -9553,7 +9545,7 @@ fn write_text_box_body_properties(
     properties: &TextBoxBodyProperties,
 ) -> Result<(), ExportError> {
     let mut body = start("wps:bodyPr");
-    // `rot` and `vert` lead, in the schema's attribute order (`docs/182` G-3).
+    // `rot` and `vert` lead, in the schema's attribute order.
     let rotation = properties.text_rotation.to_string();
     if properties.text_rotation != 0 {
         body.push_attribute(("rot", rotation.as_str()));
@@ -9636,7 +9628,7 @@ fn write_sdt_properties(
         return Ok(());
     }
     w.write_event(Event::Start(start("w:sdtPr"))).map_err(pkg)?;
-    // `CT_SdtPr` opens with the control's own run formatting (`109` FID-AT-19).
+    // `CT_SdtPr` opens with the control's own run formatting.
     if let Some(run) = &properties.run_properties {
         if *run == RunProperties::default() {
             w.write_event(Event::Empty(start("w:rPr"))).map_err(pkg)?;
@@ -10144,7 +10136,7 @@ fn write_run_property_children(
         w.write_event(Event::Empty(el)).map_err(pkg)?;
     }
     // `w14:textFill/w14:noFill`: laid-out text painted with no fill (an
-    // image-text line box over a scan, `docs/182` §20b). After the `w:` base
+    // image-text line box over a scan). After the `w:` base
     // properties, before `w:rPrChange`, where Word writes it; declared
     // ignorable so a pre-2010 reader keeps the text and drops only the fill.
     if properties.no_text_fill == Some(true) {

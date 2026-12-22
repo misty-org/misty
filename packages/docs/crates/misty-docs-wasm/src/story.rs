@@ -3,7 +3,7 @@
 //! The story contract: every caret position belongs to exactly one STORY — the
 //! body, one header, one footer, one note body or one text box — and nothing
 //! the keyboard does moves the caret, a selection or an edit out of it
-//! (`docs/109` UX-057, audit CRITIC-01).
+//! (audit CRITIC-01).
 //!
 //! The flat paragraph order (`ordered_paragraphs`) appends every header,
 //! footer and note body after the body, and the order of two stories in it is
@@ -34,7 +34,7 @@ pub(crate) const BODY_STORY: usize = 0;
 
 impl WasmDocument {
     /// Where the caret lands after a whole-block paste at body block
-    /// `block_index` (`docs/109` UX-063, audit CRITIC-03): at the END of what
+    /// `block_index` (audit CRITIC-03): at the END of what
     /// was pasted, as in Word, Docs and ONLYOFFICE. It used to land at the
     /// START of the first pasted block, so the next keystrokes went in front of
     /// everything just pasted.

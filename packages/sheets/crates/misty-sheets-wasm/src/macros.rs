@@ -1,4 +1,4 @@
-//! The workbook's macros (`MACRO-02`, docs/99): list, read, create, edit,
+//! The workbook's macros: list, read, create, edit,
 //! rename, delete, and the autostart flag.
 //!
 //! Every change is one `SetMacros` edit — a whole-library replace — so it is
@@ -121,7 +121,7 @@ pub fn session_rename_macro(guid: &str, name: &str) -> Result<(), JsError> {
     })
 }
 
-/// Create the custom-function source `guid` (`MACRO-04`), or replace its name
+/// Create the custom-function source `guid`, or replace its name
 /// and source if it exists. One edit, like every library change: undoable,
 /// sent to collaborators, refused read-only.
 #[wasm_bindgen]

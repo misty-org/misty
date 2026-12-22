@@ -131,7 +131,7 @@ pub enum ModelError {
     /// Refused where the bookmark validator tolerates the same shape, and
     /// deliberately so: Word reads everything after an unmatched `w:fldChar begin`
     /// as field instruction text, so one missing `end` can blank the rest of the
-    /// document on open (`docs/128` §3).
+    /// document on open.
     UnbalancedFieldRange(NodeId),
     /// A second start — or a second end — for one field range in the same block
     /// container (v1). Carries the duplicate marker's own id.

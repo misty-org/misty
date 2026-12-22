@@ -6,7 +6,7 @@
 //! holds, so a 500-slide deck is indexed for the cost of its `.rels`. The chain is
 //! walked in a fixed order and to a fixed length (slide, layout, master), and each
 //! step must reach a part of the kind it names, so a relationship cycle costs
-//! nothing and loops nowhere (`SEC-X07`). [`LazySlides`] then reads a part on first
+//! nothing and loops nowhere. [`LazySlides`] then reads a part on first
 //! use; [`import_slide_parts`] reads them all.
 //!
 //! Absent stays absent, and a part that cannot be read is reported and left out.
@@ -221,7 +221,7 @@ pub struct ImportedPart {
     /// What the colour map readers noticed.
     pub color_findings: ColorFindings,
     /// The part arrived damaged: what is here is what could be read, and an empty part if
-    /// nothing could (`REC-04`). Its original bytes are retained.
+    /// nothing could. Its original bytes are retained.
     pub damaged: bool,
 }
 
@@ -722,7 +722,7 @@ impl Indexer<'_> {
             return Ok(None);
         }
         // Each kind has its own content type, so a part already indexed was indexed
-        // as this kind: the check above is the whole cycle guard (`SEC-X07`).
+        // as this kind: the check above is the whole cycle guard.
         if let Some(&ordinal) = self.by_name.get(part) {
             return Ok(Some(ordinal));
         }
@@ -1028,7 +1028,7 @@ fn load_every_part(
 
 /// Index the deck and read every slide-like part. A part that cannot be used, by being
 /// malformed, the wrong kind, or over a bound, is reported as `SLIDES-IMF-0012`, set aside and
-/// read as an empty part, so slide order survives (`REC-04`). Under `strict`, a part with
+/// read as an empty part, so slide order survives. Under `strict`, a part with
 /// a fault is left out, and a bound refuses the deck.
 pub fn import_slide_parts(
     package: &mut PresentationPackage,
@@ -1041,7 +1041,7 @@ pub fn import_slide_parts(
     let mut loaded = load_every_part(package, &structure, limits, import_limits);
     // A part found damaged only when read, such as one whose local header is broken, starts
     // a repair of the whole package, which can drop that part and supply or relink another
-    // in its place (docs/29). The index is then of a package that is gone: index again, from
+    // in its place. The index is then of a package that is gone: index again, from
     // what the repair left, and read again.
     if !package.is_strict() && loaded.iter().any(Result::is_err) {
         let mut again = Findings::new(import_limits.max_findings);

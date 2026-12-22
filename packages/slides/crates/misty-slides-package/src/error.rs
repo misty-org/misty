@@ -1,5 +1,4 @@
 //! Package admission errors, each carrying a stable diagnostic code.
-//! See `docs/20-ERROR-CODE-REGISTRY.md`.
 
 use core::fmt;
 
@@ -32,12 +31,12 @@ pub enum PackageError {
     NotAPackage,
     /// A requested part does not exist in the package.
     PartNotFound { name: String },
-    /// The host's time budget stopped a part's decompression (`SEC-P10`).
+    /// The host's time budget stopped a part's decompression.
     Cancelled { name: String },
 }
 
 impl PackageError {
-    /// The stable diagnostic code for this error (`docs/20`).
+    /// The stable diagnostic code for this error.
     pub fn code(&self) -> &'static str {
         match self {
             PackageError::InputTooLarge { .. } => "SLIDES-PKG-0001",

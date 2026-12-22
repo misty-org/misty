@@ -1,5 +1,5 @@
 //! `misty-slides-text`: fonts, shaping, line breaking and the layout of a text
-//! body into positioned glyph runs (Phase 2, tier 2D; ADR-016).
+//! body into positioned glyph runs.
 //!
 //! # What is here
 //!

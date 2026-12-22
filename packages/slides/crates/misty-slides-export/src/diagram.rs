@@ -1,11 +1,11 @@
-//! Patch SmartArt in place (ADR-013, Tier 1K), and what the generated writers of diagrams,
+//! Patch SmartArt in place, and what the generated writers of diagrams,
 //! equations and ink share.
 //!
 //! The generated writers change only the nodes whose values differ. Lists and repeating
 //! choices match by position, so what a child holds beyond the model stays with it.
 //!
 //! **Staleness (`INV-FB-01`).** `dsp:drawing` is the last layout, and nothing here can make
-//! another (`DGM-01`). So a data edit that would leave the drawing behind is refused as
+//! another. So a data edit that would leave the drawing behind is refused as
 //! `SLIDES-SAV-0009`, with nothing saved: an edit the drawing already shows is fine, which is
 //! what [`Diagram::set_point_text`] makes. An edit of a layout, style or colour definition
 //! leaves the drawing as it was, and is reported stale as `SLIDES-SAV-0007`, not refused.

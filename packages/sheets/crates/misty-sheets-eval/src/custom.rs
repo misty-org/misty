@@ -1,4 +1,4 @@
-//! Calling a custom worksheet function (`MACRO-04`).
+//! Calling a custom worksheet function.
 //!
 //! The function itself is JavaScript and never runs here: this builds the
 //! call's key, looks for an answer the host already supplied, and otherwise

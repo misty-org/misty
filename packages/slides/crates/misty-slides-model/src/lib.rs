@@ -1,4 +1,4 @@
-//! `misty-slides-model`. See docs/19 and docs/28 (ADR-013).
+//! `misty-slides-model`.
 
 pub mod chart;
 pub mod color;

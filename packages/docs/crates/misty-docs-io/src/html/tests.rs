@@ -305,7 +305,7 @@ fn the_exact_mode_is_refused_with_a_sentence() {
     assert!(format!("{error}").contains("not byte for byte"), "{error}");
 }
 
-// ---- fidelity: the export is resolved the way the page is (ADR-066) --------
+// ---- fidelity: the export is resolved the way the page is --------
 
 /// Imports a real producer's file and exports it, the way the browser does.
 fn export_fixture(bytes: &[u8]) -> (String, Vec<String>) {

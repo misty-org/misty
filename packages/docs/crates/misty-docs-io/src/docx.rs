@@ -36,7 +36,7 @@ struct DocxSourceState {
     retained_parts: RetainedParts,
     /// The import findings whose `preserved` claim only the verbatim source
     /// snapshot licensed, restated as what a regenerating save does to them:
-    /// `not-retained` (`109` FID-AT-07).
+    /// `not-retained`.
     ///
     /// The import report says `preserved` for these because an unchanged file
     /// saved exactly keeps them. A save that regenerates the parts from the
@@ -45,8 +45,7 @@ struct DocxSourceState {
     /// report already says `not-retained` for the same detail.
     lost_on_regeneration: Vec<CompatibilityEntry>,
     /// The `docProps/app.xml` statistics as they were read, so a save of an
-    /// EDITED document can leave out the ones that still hold them (`109`
-    /// FID-AT-04). `None` when the source had no application properties.
+    /// EDITED document can leave out the ones that still hold them. `None` when the source had no application properties.
     source_statistics: Option<DocumentStatistics>,
 }
 
@@ -290,7 +289,7 @@ impl FormatExporter for DocxAdapter {
             .and_then(SourceEnvelope::state::<DocxSourceState>);
 
         // An edited document's source statistics describe the text it no longer
-        // has (`109` FID-AT-04); every regenerating save is told which they were.
+        // has; every regenerating save is told which they were.
         let options = match matching_source.and_then(|source| source.source_statistics) {
             Some(statistics) if !request.source_unchanged => {
                 ExportOptions::default().statistics_stale_since(statistics)
@@ -300,8 +299,8 @@ impl FormatExporter for DocxAdapter {
         let (bytes, mut report) = match request.mode {
             // Semantic: regenerate everything from the model and carry no opaque
             // part. The writer's own findings now travel with the bytes instead of
-            // being thrown away behind a `CompatibilityReport::default()`
-            // (FID-R-01), and the side-table this mode deliberately does not carry
+            // being thrown away behind a `CompatibilityReport::default()`,
+            // and the side-table this mode deliberately does not carry
             // is named too, because "the user asked for a semantic save" does not
             // make the dropped parts less dropped.
             ExportMode::Semantic => {
@@ -334,8 +333,7 @@ impl FormatExporter for DocxAdapter {
                     // regenerated however unchanged it is, and the detail only
                     // its source bytes held — which the import called
                     // `preserved` against the theme part's own record, so it is
-                    // not in `lost_on_regeneration` — is not in it either
-                    // (`109` FID-AT-03).
+                    // not in `lost_on_regeneration` — is not in it either.
                     if let Some(theme) = &source.retained_parts.theme {
                         report.entries.extend(theme.unmodeled.iter().map(|entry| {
                             CompatibilityEntry {
@@ -358,7 +356,7 @@ impl FormatExporter for DocxAdapter {
                 // Word 2010's `stylesWithEffects.xml`) contradicts an edited
                 // document, so after an edit it is left behind — with its
                 // relationship — and named, never carried stale and never dropped
-                // in silence (`105` FID-R-05). An unedited document keeps it: the
+                // in silence. An unedited document keeps it: the
                 // picture is still of this document.
                 let (edited_retained, invalidated) = if request.source_unchanged {
                     (None, Vec::new())
@@ -394,7 +392,7 @@ impl FormatExporter for DocxAdapter {
                 // or not, because `source_unchanged` decides which DERIVED parts
                 // travel, not whether the body is regenerated. The import report
                 // called that detail `preserved`; this is where the reader learns
-                // it was not (`109` FID-AT-07).
+                // it was not.
                 if let Some(source) = matching_source {
                     report
                         .entries
@@ -455,7 +453,7 @@ pub fn builtin_registry_with_package_limits(package_limits: PackageLimits) -> Fo
 /// The text policy was previously always [`PlainTextLimits::default`], which is
 /// sized for a 64-bit native host. The browser build therefore admitted a text
 /// file with up to two million paragraphs, and a 2 MB one was enough to exhaust
-/// wasm32 linear memory and abort the module (`docs/104` HF-158).
+/// wasm32 linear memory and abort the module.
 pub fn builtin_registry_with_limits(
     package_limits: PackageLimits,
     text_limits: PlainTextLimits,
@@ -561,7 +559,7 @@ pub fn builtin_registry_with_format_limits(
 /// `fallback_local_name` supplies a local name for a finding the DOCX layer
 /// located only by part or not at all — the stable `docx.export.*` id's last
 /// dotted segment, which is what the adapter surfaced before the DOCX layer had
-/// an element/attribute vocabulary at all (FID-R-03). Where the DOCX layer now
+/// an element/attribute vocabulary at all. Where the DOCX layer now
 /// names the element, that name wins, because it is the real one.
 fn convert_location(
     location: &DocxFeatureLocation,
@@ -624,7 +622,7 @@ pub(crate) fn convert_export_report(
 }
 
 /// The import findings a save that regenerates the package from the model does
-/// not deliver, as that save reports them (`109` FID-AT-07).
+/// not deliver, as that save reports them.
 ///
 /// Exactly the entries [`misty_docs_import::CompatibilityReport::held_only_by_source_snapshot`]
 /// returns, with the model outcome the import stated and the retention outcome
@@ -719,8 +717,8 @@ mod tests {
     use super::*;
     use crate::{DetectionRequest, ExportRequest, FormatSelection};
 
-    /// The attribute axis must survive the lift into the format-neutral report
-    /// (FID-R-03). A capability that stops at a crate boundary is not reachable,
+    /// The attribute axis must survive the lift into the format-neutral report.
+    /// A capability that stops at a crate boundary is not reachable,
     /// and this is the boundary every host reads the report through.
     #[test]
     fn an_attribute_level_finding_keeps_its_attribute_at_the_adapter_boundary() {
@@ -903,7 +901,7 @@ mod tests {
     /// An embedded font's obfuscated bytes must be carried out of the package
     /// alongside the reference metadata. The model holds only the part name, so
     /// without this the document's own faces are unreachable: layout cannot
-    /// de-obfuscate them (FID-L-01) and the semantic writer re-emits an EMPTY
+    /// de-obfuscate them and the semantic writer re-emits an EMPTY
     /// `.odttf` part.
     #[test]
     fn an_embedded_font_part_is_carried_into_the_resources() {
@@ -1049,7 +1047,7 @@ mod tests {
 
     /// The part a finding came from survives the lift into the format-neutral
     /// report, which is what every host — and the webapp's findings dialog, via
-    /// `importReportJson` — reads (`109` HF-047). The importer splitting a count
+    /// `importReportJson` — reads. The importer splitting a count
     /// by part is worth nothing if this boundary collapses or blanks it.
     #[test]
     fn a_findings_part_survives_the_adapter_boundary() {
@@ -1099,8 +1097,7 @@ mod tests {
     }
 
     /// A retained part DERIVED from the content is left behind once the content
-    /// changes, and the loss is named; an independent one is still carried
-    /// (`105` FID-R-05).
+    /// changes, and the loss is named; an independent one is still carried.
     ///
     /// Before this, the side-table carried every retained part through every
     /// save: an edited document went out with a thumbnail of the text it no
@@ -1281,7 +1278,7 @@ mod tests {
 
     /// `docProps/app.xml`'s statistics are derived from the content, so an
     /// edited save leaves out the ones still holding the source's values and
-    /// names them, while one a host refreshed is written (`109` FID-AT-04).
+    /// names them, while one a host refreshed is written.
     ///
     /// Before, an edited save wrote the page and word counts the file had when
     /// it was opened — what a file browser or document library shows AS the

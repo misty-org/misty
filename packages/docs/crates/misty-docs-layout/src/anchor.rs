@@ -21,7 +21,7 @@
 //! ordinary flow; page/margin-relative square-family body wrapping is resolved
 //! by the document driver's bounded fixed point. Tight/through wrap follows the
 //! authored `wp:wrapPolygon` on every one of those paths, band by band
-//! (`crate::wrap_contour`, `docs/109` FID-L-12).
+//! (`crate::wrap_contour`).
 
 use misty_docs_model::NodeId;
 use misty_docs_model::v1::{
@@ -33,7 +33,7 @@ use misty_docs_model::v1::{
 // Kept on a separate `use` line (anti-conflict): the outline dash style the anchor
 // stroke now carries through to paint.
 use misty_docs_model::v1::DashStyle;
-// Own line (anti-conflict): a geometry's fill rule (`docs/182` G-2).
+// Own line (anti-conflict): a geometry's fill rule.
 use misty_docs_model::v1::FillRule;
 // Its own `use` line on purpose: a new v1 import added into the sorted block
 // above conflicts with every other branch doing the same.
@@ -49,7 +49,7 @@ use crate::block::BlockFragment;
 use crate::display::PathCommand;
 use crate::display::ShapeTransform;
 use crate::flow::flow_anchored_text_box;
-// Own lines (anti-conflict): turned text-box text (`docs/182` G-3).
+// Own lines (anti-conflict): turned text-box text.
 use crate::flow::FlowedTextBox;
 use crate::page::{
     AnchorContent, AnchorPath, AnchorStroke, AnchorZ, PaginatedLayout, PlacedAnchor, PlacedFragment,
@@ -131,7 +131,7 @@ pub(crate) struct BodyWrapRect {
     pub(crate) sides: WrapSides,
     /// The tight/through contour the text wraps to, mapped onto `rect` (page
     /// coordinates) and cut into bands; `None` wraps to `rect` itself
-    /// (`crate::wrap_contour`, `docs/109` FID-L-12).
+    /// (`crate::wrap_contour`).
     pub(crate) contour: Option<Vec<crate::wrap_contour::ContourBand>>,
 }
 
@@ -171,7 +171,7 @@ pub(crate) fn body_wrap_rects(
     }
     // A positioned table (`w:tblpPr`) wraps text exactly as a square-wrapped
     // drawing does, so it contributes to the same exclusion set rather than to a
-    // parallel one (`docs/109` row 64 / `105` FID-L-07).
+    // parallel one.
     out.extend(crate::table_float::wrap_rects(
         layout, document, shaper, config, fit,
     ));
@@ -240,7 +240,7 @@ fn collect_body_wrap_inlines(
                     );
                 }
             }
-            // A floating chart or diagram wraps text as a picture does (HF-260).
+            // A floating chart or diagram wraps text as a picture does.
             InlineNode::EmbeddedObject(object) => {
                 if let Some(anchor) = object.anchor.clone() {
                     push_body_wrap_rect(
@@ -287,7 +287,7 @@ fn collect_body_wrap_inlines(
 /// here proves both [`body_wrap_rects`] and [`place_floats`] are inert, while
 /// `true` proves nothing.
 ///
-/// That direction is the one the windowed driver needs (`docs/113` §7). Two
+/// That direction is the one the windowed driver needs. Two
 /// separate passes make floats non-page-local: `finish_pagination` re-flows
 /// the whole body against computed wrap exclusions (which can move page
 /// boundaries), and [`place_floats`] resolves an anchor against the page its
@@ -798,7 +798,7 @@ fn collect_inlines(
             }
             // A FLOATING chart (or diagram) is placed exactly as a floating
             // picture is — same anchor resolution, same z-key — and paints the
-            // primitives an in-line chart would (`docs/109` HF-260). A diagram,
+            // primitives an in-line chart would. A diagram,
             // or a chart with no drawable projection, places an empty frame:
             // still hit-tested and selectable, never invented content.
             InlineNode::EmbeddedObject(object) if object.anchor.is_some() => {
@@ -1019,7 +1019,7 @@ fn place_group_children(
                 );
             }
             GroupChild::TextBox(text_box) => {
-                // Repositioned AND reoriented (`docs/182` G-3): the frame takes
+                // Repositioned AND reoriented: the frame takes
                 // its composed rotation and flips, and the text takes the
                 // rotation (with the body's own) through `orientation`, which
                 // `compose_anchor` and the hit-test both apply. A flip is the
@@ -1031,7 +1031,7 @@ fn place_group_children(
                     pose.compose_child(text_box.rotation, text_box.flip_h, text_box.flip_v);
                 // The text runs in the geometry's own text rectangle (`a:rect`),
                 // inset further by `bodyPr`'s insets, as Word lays it out: an
-                // ellipse keeps its text off the curve (`109` FID-SH-01).
+                // ellipse keeps its text off the curve.
                 let body_properties = TextBoxBodyProperties {
                     insets: text_rect_insets(
                         GeometryRef::of_text_box(text_box, text_box.extent),
@@ -1098,8 +1098,7 @@ fn place_group_children(
                 };
                 // A custom geometry outranks the preset enum: the importer only
                 // attaches a path when the authored `a:custGeom` is inside the
-                // drawable subset, and `geometry` stays `Other` beside it
-                // (docs/119 §6).
+                // drawable subset, and `geometry` stays `Other` beside it.
                 let (fill, stroke) = themed_appearance(shape, ctx.document.definitions());
                 let content =
                     geometry_content(GeometryRef::of_shape(shape), rect, fill.as_ref(), stroke);
@@ -1204,8 +1203,7 @@ impl<'a> GeometryRef<'a> {
 /// This is the ONE place a geometry becomes something paintable, and there is one
 /// mechanism behind it: an authored `a:custGeom` and every one of the standard's
 /// 187 presets are the same data evaluated by the same
-/// [`GeometryProgram`](misty_docs_model::v1::GeometryProgram) (`docs/119` §6,
-/// `docs/109` FID-L-04). Three presets keep a closed-form primitive because the
+/// [`GeometryProgram`](misty_docs_model::v1::GeometryProgram). Three presets keep a closed-form primitive because the
 /// backends draw them exactly and the result is the same shape: the rectangle,
 /// the ellipse (an exact oval rather than four cubics), and the line, which
 /// carries its arrowheads.
@@ -1460,7 +1458,7 @@ fn text_box_backdrop(
 }
 
 /// Flows a floating or grouped text box's content UPRIGHT, in the box its lines
-/// run along, and says how that box turns onto the frame (`docs/182` G-3).
+/// run along, and says how that box turns onto the frame.
 ///
 /// `frame` is the frame's placed size and `shape_rotation` the shape's own
 /// composed `a:xfrm@rot`. When the lines run vertically (`vert`/`vert270`) the
@@ -1895,7 +1893,7 @@ impl GroupMapper {
 }
 
 /// Resolves a custom shape geometry (`a:custGeom`) into a page-local polyline
-/// inside the shape's already-placed `rect` (docs/119 §6).
+/// inside the shape's already-placed `rect`.
 ///
 /// `O(commands)`, bounded by `MAX_SHAPE_PATH_COMMANDS`, and run once per placed
 /// shape rather than per repaint.
@@ -1908,10 +1906,10 @@ impl GroupMapper {
 ///   rescales with the shape;
 /// - **zero** (absent, per ECMA-376 §20.1.9.15) means the coordinate is an
 ///   absolute EMU offset from the box's top-left and does NOT rescale. This is
-///   the same rule ONLYOFFICE applies in `Path.recalculate` (docs/119 §3).
+///   the same rule ONLYOFFICE applies in `Path.recalculate`.
 ///
 /// The path is closed only if it authored an `a:close`; an open path stays open,
-/// which is what Word's own VML fallback writes for these shapes (docs/119 §4).
+/// which is what Word's own VML fallback writes for these shapes.
 /// A shape's effective fill and outline: its own where it declares them, otherwise
 /// the theme style its `wps:style` names (`156` §6 row 0.2).
 ///

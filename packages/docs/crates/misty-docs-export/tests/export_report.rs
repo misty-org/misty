@@ -1,5 +1,4 @@
-//! Export-side loss reporting (FID-R-01) and the package invariant it rests on
-//! (FID-R-06).
+//! Export-side loss reporting and the package invariant it rests on.
 //!
 //! Two properties are asserted here, and they pull against each other on
 //! purpose:

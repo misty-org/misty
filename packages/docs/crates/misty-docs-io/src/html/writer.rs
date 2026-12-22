@@ -1122,7 +1122,7 @@ impl<'d> Writer<'d> {
             }
             InlineNode::Math(math) => {
                 // Not MathML: the model carries OMML, and translating it is its
-                // own piece of work (`docs/134`). The fallback text is what a
+                // own piece of work. The fallback text is what a
                 // reader sees, and the loss says the markup went.
                 self.losses
                     .record("html.math_markup", ModelOutcome::Degraded);

@@ -352,7 +352,7 @@ fn key_text(key: &PKey) -> String {
 ///
 /// A pivot groups by a cell's *value*, and a date is a serial number, so a
 /// column of dates grouped by day produced row labels reading `45306` — the
-/// value the cell holds, not the date it shows (`docs/85` §1.3). The number
+/// value the cell holds, not the date it shows. The number
 /// format is a property of the field rather than of the record, which is also
 /// how OOXML carries it (`<cacheField @numFmtId>`), so it is resolved once per
 /// field and applied to every item of it.
@@ -996,7 +996,7 @@ pub fn compute(workbook: &Workbook, pivot: &PivotTable) -> Result<PivotReport, P
                         continue;
                     }
                     // An item label is the item itself, so a date reads as a
-                    // date rather than as its serial (docs/85 §10).
+                    // date rather than as its serial.
                     (
                         axis.display(workbook.date1904)
                             .cell(&axis.items[prefix[depth] as usize]),

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Footnote and endnote lowerings the editor and agents share (`docs/181`
-//! §4.2, step 6).
+//! Footnote and endnote lowerings the editor and agents share.
 
 use misty_docs_edit::table_structure::MintId;
 use misty_docs_edit::{Operation, Pos};

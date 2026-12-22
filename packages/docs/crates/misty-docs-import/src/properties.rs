@@ -400,8 +400,7 @@ pub(crate) fn apply_paragraph_property(
             // measure, but they are NOT the same thing: Word stretches the gaps
             // *between characters* and justifies the last line too. The model has
             // no `Distribute` alignment, so the difference is a real loss — report
-            // it instead of letting `Justify` pass as a faithful mapping
-            // (`docs/105` FID-L-18).
+            // it instead of letting `Justify` pass as a faithful mapping.
             if is_distributed_alignment(raw.as_deref()) {
                 return false;
             }
@@ -642,7 +641,7 @@ pub(crate) fn alignment_from(value: &str) -> Option<Alignment> {
 /// *kind* of justification is lost: Word distributes the slack across every
 /// character (and justifies the final line), and the export writes `both` back.
 /// Callers use this to report the degradation rather than let `Justify` stand as
-/// a faithful mapping (`docs/105` FID-L-18).
+/// a faithful mapping.
 fn is_distributed_alignment(value: Option<&str>) -> bool {
     matches!(value, Some("distribute" | "thaiDistribute"))
 }
@@ -765,9 +764,9 @@ pub(crate) fn is_true(value: Option<&str>) -> bool {
 /// writes the integer with a decimal tail (`w:w="108.0"`, and
 /// `w:right="49.26666666666695"` for an indent), and Word opens those files
 /// with the values applied. A strict `parse::<i32>()` refused every one of
-/// them: a table style's cell margins and indent were reported as lost
-/// (HF-402), and a fractional paragraph indent vanished without a finding at
-/// all (HF-404).
+/// them: a table style's cell margins and indent were reported as lost,
+/// and a fractional paragraph indent vanished without a finding at
+/// all.
 ///
 /// So: an optional sign, digits with an optional fractional part, and an
 /// optional unit. A fractional twip rounds half away from zero, which is the
@@ -1037,7 +1036,7 @@ pub(crate) fn parse_border_edge(element: &BytesStart<'_>) -> Option<BorderEdge> 
 mod tests {
     use super::*;
 
-    /// HF-402: the twips spellings real producers write, and the ones that must
+    /// The twips spellings real producers write, and the ones that must
     /// still be refused so the caller reports them.
     #[test]
     fn twips_measures_read_decimal_tails_and_units_and_refuse_the_rest() {

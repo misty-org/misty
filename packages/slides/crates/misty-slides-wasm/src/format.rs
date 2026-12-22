@@ -1,4 +1,4 @@
-//! The Home tab's Font and Paragraph groups (`UX-003`): what the Font and Size boxes
+//! The Home tab's Font and Paragraph groups: what the Font and Size boxes
 //! show for the character at the caret, and the edits they and their neighbours make
 //! (font, size, Increase and Decrease Font Size, Font Color, Highlight, alignment and
 //! bullets), each one operation through the history so it undoes, and saved by the
@@ -102,7 +102,7 @@ pub const MAX_PASTE_CHARS: usize = 262_144;
 /// The most runs one paste carries.
 pub const MAX_PASTE_PIECES: usize = 8_192;
 
-/// One run of text pasted from another application (`PAR-11`): its text, with line
+/// One run of text pasted from another application: its text, with line
 /// feeds between paragraphs and vertical tabs for line breaks, and the look the
 /// clipboard's HTML gave it. `None` leaves an attribute to the text it lands in.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -146,7 +146,7 @@ pub enum RunSetting {
     /// Text Highlight Color: a colour, or empty for none.
     Highlight,
     /// Character Spacing: points, as text, from -1584 to 1584 (`ST_TextPoint`), or
-    /// empty for normal (`PAR-20`).
+    /// empty for normal.
     Spacing,
     /// Clear All Formatting; the value is ignored.
     Clear,
@@ -197,7 +197,7 @@ fn spacing_from_text(value: &str) -> Option<i32> {
 }
 
 /// `@baseline`'s thousandths of a percent from the Font dialog's Offset, a percentage
-/// from -100 to 100 in whole percents, as PowerPoint's box takes it (`PAR-20`).
+/// from -100 to 100 in whole percents, as PowerPoint's box takes it.
 fn baseline_from_text(value: &str) -> Option<i32> {
     let percent: f64 = value.trim().trim_end_matches('%').trim().parse().ok()?;
     if !percent.is_finite() || percent.abs() > 100.0 {
@@ -346,7 +346,7 @@ impl Viewer {
                 TextSpacing::Percent(p) => lines_text(p.value().0),
                 TextSpacing::Points(_) => String::new(),
             });
-        // What the Font dialog opens with (`PAR-20`): each as drawn, own or inherited.
+        // What the Font dialog opens with: each as drawn, own or inherited.
         let c = chain.as_ref();
         let flag = |on: bool| if on { "1" } else { "0" }.to_owned();
         let bold = c
@@ -448,7 +448,7 @@ impl Viewer {
         )
     }
 
-    /// The Font dialog's OK (`PAR-20`): every field it states, over `[start, end)`, as
+    /// The Font dialog's OK: every field it states, over `[start, end)`, as
     /// one undo step. `fields` are name and value pairs, a field left out unchanged:
     /// `font` a family; `size` points; `bold`, `italic` `1` or `0`; `underline` an
     /// `ST_TextUnderlineType` token; `color` a colour in [`parse_color`]'s form, or empty
@@ -537,7 +537,7 @@ impl Viewer {
         self.edit(Operation::Batch(ops), false)
     }
 
-    /// Change Case over `[start, end)` (`PAR-20`): `sentence`, `lower`, `upper`,
+    /// Change Case over `[start, end)`: `sentence`, `lower`, `upper`,
     /// `title` (each word capitalized) or `toggle`. Each run keeps its properties; one
     /// undo step.
     pub fn change_case(
@@ -826,7 +826,7 @@ impl Viewer {
         Ok(ops)
     }
 
-    /// Paste formatted text from another application (`PAR-11`) over `[start, end)`:
+    /// Paste formatted text from another application over `[start, end)`:
     /// each piece inserted with its look, then each pasted paragraph given its list,
     /// all one undo step. Where the caret lands, after the pasted text.
     pub fn paste_rich(

@@ -1,4 +1,4 @@
-//! `SEC-018`: no document text in any import error or finding, as `SEC-015` for the
+//! No document text in any import error or finding, as `SEC-015` for the
 //! layers below.
 //!
 //! A marker is planted wherever a part can hold text of its own: element, attribute

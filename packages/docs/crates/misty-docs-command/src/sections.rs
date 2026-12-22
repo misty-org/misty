@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Section, page-setup and running-content lowerings the editor and agents
-//! share (`docs/181` §4.2, step 6).
+//! share.
 //!
 //! The editor's dialogs read a section's values, let a person change some, and
 //! write the whole record back; an agent names a section by its 0-based
@@ -245,19 +245,19 @@ pub fn create_running_content(
     })
 }
 
-// ---- Link to Previous, Remove, and page-number positions (RM-23, HF-192) ----
+// ---- Link to Previous, Remove, and page-number positions ----
 //
 // OOXML expresses "Link to Previous" as ABSENCE: a section that omits a
-// `w:headerReference` of some type shows the nearest earlier section's
-// (`docs/85` §8.4). So re-linking is one `SetSectionRunningRef { None }`, and
+// `w:headerReference` of some type shows the nearest earlier section's.
+// So re-linking is one `SetSectionRunningRef { None }`, and
 // unlinking has to give the section a body of its own — a faithful deep copy of
 // the one it was showing, with fresh ids, which is what `docs/129` §2 found
-// missing and #645 (HF-191) built as `misty_docs_edit::clone`. Every lowering
+// missing and #645 built as `misty_docs_edit::clone`. Every lowering
 // here names a section by ordinal and a variant by kind; the editor resolves both
 // from the page in view, an agent from `get_outline`.
 
 /// The body a section's `kind` variant shows after inheritance: the nearest
-/// declaration at or before `ordinal` (`docs/85` §8.4). The same rule the layout
+/// declaration at or before `ordinal`. The same rule the layout
 /// (`merge_running_refs`) and the editor's `effective_running_ref` apply.
 /// O(sections).
 #[must_use]
@@ -406,13 +406,13 @@ pub struct RunningLink {
 /// previous", per band and per variant — `docs/85` §8d Q7).
 ///
 /// * **Unlink** (`linked: false`): the section gets its own body, a deep copy
-///   of the one it was showing with every id re-minted (`docs/129` §4), so the
+///   of the one it was showing with every id re-minted, so the
 ///   band looks exactly as it did and editing it no longer edits the previous
 ///   section's. With nothing to inherit the copy is one empty paragraph.
 /// * **Re-link** (`linked: true`): the section's own reference is removed and it
 ///   shows the previous section's again. The body it owned stays in the
 ///   definitions for undo; the exporter's reachability pass drops it from the
-///   package (`docs/129` §3a), so an unlink/re-link cycle never grows the file.
+///   package, so an unlink/re-link cycle never grows the file.
 ///
 /// Where this differs from Word: Word asks "Do you want to delete this header
 /// and link to the previous section?" before a re-link. Here the change is one

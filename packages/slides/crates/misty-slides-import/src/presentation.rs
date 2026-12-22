@@ -241,7 +241,7 @@ pub(crate) fn read_text_font(
 }
 
 /// `p:embeddedFont`. `None` unless its `font` is usable. Only ids are read: no font
-/// data is reached by this (`SEC-C05`).
+/// data is reached by this.
 // spec-audit: owner=embeddedFont
 pub fn read_embedded_font(
     r: &mut Reader<'_>,
@@ -1252,7 +1252,7 @@ pub fn import_deck(
         Ok(presentation) => presentation,
         Err(err) if package.is_strict() => return Err(err),
         // A limit stops work on the part, not on the deck: it is rebuilt from what exists,
-        // and its bytes are retained (`docs/29`).
+        // and its bytes are retained.
         Err(_) => {
             package.set_parts_aside(std::slice::from_ref(&main), limits.max_slides)?;
             findings.note(ImportFindingKind::UnreadablePart, &main, "", None);

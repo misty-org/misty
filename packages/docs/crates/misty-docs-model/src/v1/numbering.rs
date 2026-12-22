@@ -14,10 +14,10 @@
 //! The consequence was a class of real Word documents — anything authored with a
 //! **List Style**, whose abstract carries `<w:numStyleLink/>` and no `w:lvl` at
 //! all — importing with **no marker on any paragraph of the list**, while the
-//! layout engine could already render exactly that shape and was tested on it
-//! (`docs/142` LST-10). Fixing the importer alone would have traded a missing
+//! layout engine could already render exactly that shape and was tested on it.
+//! Fixing the importer alone would have traded a missing
 //! marker for a *rejected document*, because the model's validator was the
-//! stricter of the two (`docs/142` LST-34).
+//! stricter of the two.
 //!
 //! So the rule lives **here**, in the lowest crate the other two both depend on,
 //! and this crate is the authority:

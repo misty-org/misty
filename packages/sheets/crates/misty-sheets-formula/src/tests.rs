@@ -464,7 +464,7 @@ mod depth_bounds {
 ///
 /// Asserted as a round trip rather than against a literal string, because what
 /// matters is that what we write, we can read — the exact quoting is an
-/// implementation detail and the fixed point is the contract (docs/36).
+/// implementation detail and the fixed point is the contract.
 #[test]
 fn a_sheet_name_survives_being_printed_and_read_back() {
     for name in [

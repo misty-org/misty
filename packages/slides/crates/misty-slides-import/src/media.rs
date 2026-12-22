@@ -1,14 +1,14 @@
 //! Read audio and video references (`docs/spec/MEDIA.md`), and list a deck's media.
 //!
 //! A reference is a relationship id, checked against the part's relationships and no
-//! further. An external target is reported as `SLIDES-MED-0001` and never followed
-//! (`SEC-N01`); nothing here can follow one, since the engine has no network.
+//! further. An external target is reported as `SLIDES-MED-0001` and never followed;
+//! nothing here can follow one, since the engine has no network.
 //!
 //! [`catalog_media`] is the only thing that reads a media part, and only when asked:
-//! opening a deck never does (`docs/28`). It hashes the bytes, and for a raster image
-//! reads the header for its size, in bounds and without decoding (`SEC-C01`). An SVG is
+//! opening a deck never does. It hashes the bytes, and for a raster image
+//! reads the header for its size, in bounds and without decoding. An SVG is
 //! hashed like any other part and otherwise not looked at: the XML walker never sees it,
-//! so nothing in it can act (`SEC-C03`). Audio and video likewise (`SEC-C06`).
+//! so nothing in it can act. Audio and video likewise.
 //!
 //! Evidence: `MS-PPTX` "Media Part", "Track Part", "Media", "TracksInfo Extensions"; `MS-OI29500`
 //! v20260818 20.1.3.2 and 20.1.3.6. The relationship types `a:audioFile`, `a:videoFile`
@@ -49,11 +49,11 @@ pub struct MediaLimits {
     /// Parts listed by one catalog. `SLIDES-MED-0008`.
     pub max_catalog_parts: usize,
     /// Bytes read by one catalog. It stops well short of the package's budget, which is
-    /// cumulative (`PKG-01`), so listing media cannot use up what editing needs.
+    /// cumulative, so listing media cannot use up what editing needs.
     /// `SLIDES-MED-0003`.
     pub max_catalog_bytes: u64,
     /// Pixels an image may declare before it is reported as too large to decode. Nothing
-    /// decodes here; a renderer is to check this answer first (`SEC-C01`). `SLIDES-MED-0004`.
+    /// decodes here; a renderer is to check this answer first. `SLIDES-MED-0004`.
     pub max_image_pixels: u64,
 }
 

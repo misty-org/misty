@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Portable live blocks (LIVE-02, docs/27 §2, ADR-039; docs/15 §4.4).
+//! Portable live blocks (LIVE-02).
 //!
 //! Two nodes reference content that lives in another host file and is never copied into this
 //! document's CRDT:
@@ -24,14 +24,14 @@ use serde_json::{Map, Value, json};
 pub const LIVE_BLOCK: &str = "liveBlock";
 /// The read-only block reference node.
 pub const BLOCK_REF: &str = "blockRef";
-/// Most `liveBlock` + `blockRef` nodes in one canvas (docs/27 §2.5).
+/// Most `liveBlock` + `blockRef` nodes in one canvas.
 pub const MAX_REFS: usize = 50;
-/// Largest `snapshot` (its JSON) a node may carry (docs/27 §2.3).
+/// Largest `snapshot` (its JSON) a node may carry.
 pub const SNAPSHOT_MAX: usize = 64 * 1024;
 /// `liveBlock.kind` values.
 pub const KINDS: &[&str] = &["blocks", "database", "board"];
 
-/// `[host.live] snapshot` (docs/27 §2.5): what of a live file may be kept in the files that
+/// `[host.live] snapshot`: what of a live file may be kept in the files that
 /// embed it (and so be read by anyone who can read those files outside Misty Canvas).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Snapshot {

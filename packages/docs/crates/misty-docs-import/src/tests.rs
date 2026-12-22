@@ -2159,7 +2159,7 @@ fn a_num_style_link_cycle_terminates_and_is_reported() {
 
 #[test]
 fn a_level_supplied_only_by_an_instance_override_resolves() {
-    // The second half of the same asymmetry (`docs/142` §1.13): a level the
+    // The second half of the same asymmetry: a level the
     // abstract never declares but a per-instance `w:lvlOverride/w:lvl`
     // redefinition supplies. The layout painted it; import refused it and the
     // model rejected it. All three now resolve it through one predicate.
@@ -2525,7 +2525,7 @@ fn an_absent_w_enforcement_means_enforced_and_an_explicit_zero_still_means_off()
 }
 
 /// The password groups on the two protection elements are KEPT, verbatim, and
-/// not reported (ADR-052, updated 2026-10-09).
+/// not reported (updated 2026-10-09).
 ///
 /// They were first dropped with no finding at all, then reported and dropped: a
 /// password-protected document saved password-less while the restriction
@@ -2544,7 +2544,7 @@ fn the_protection_password_groups_are_kept_verbatim_and_not_reported() {
     let document = br#"<w:document xmlns:w="urn:w"><w:body>
         <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
     // Synthetic values. `w:hash=""` is present-but-empty on purpose: an attribute
-    // whose value says nothing is neither kept nor a loss (`docs/160` §3).
+    // whose value says nothing is neither kept nor a loss.
     let long = "A".repeat(PasswordVerifier::MAX_VALUE_LEN + 1);
     let settings = format!(
         r#"<w:settings xmlns:w="urn:w">
@@ -3018,7 +3018,7 @@ fn invalid_anchor_wrap_distances_are_bounded_and_reported() {
     assert_eq!(drawing.anchor.wrap_distances.start_emu, 0);
     assert_eq!(drawing.anchor.wrap_distances.end_emu, 50_800);
     // The clamped distances are ATTRIBUTE findings on the modeled `wp:anchor`,
-    // located by element and attribute (FID-R-03), not bare names that read like
+    // located by element and attribute, not bare names that read like
     // elements `w:distT`/`w:distB` which do not exist.
     let reported = features(&import);
     assert!(reported.contains(&"anchor/@distT"), "{reported:?}");
@@ -3973,7 +3973,7 @@ fn chart_drawing_maps_to_an_embedded_object_and_is_not_reported_dropped() {
 
 /// A payload element locally named `chart` under a `a:graphicData` whose `@uri`
 /// is **not** the chart namespace is not a DrawingML chart, and must not be
-/// routed as one (`docs/155` §6.3, ADR-050).
+/// routed as one.
 ///
 /// The guarantee this asserts is about *identification*, not about this fixture:
 /// `a:graphicData` is the extension point where a foreign vocabulary is spliced
@@ -4032,7 +4032,7 @@ fn a_graphic_data_payload_of_another_vocabulary_is_not_routed_as_a_chart() {
 /// resolvable `c:chart` beside a missing uri is unambiguous, and refusing it would
 /// convert a preserved reference into a reported drop for no fidelity gain. This
 /// pins the leniency as a decision rather than leaving it as whatever the
-/// `is_none_or` happened to do (`docs/155` §6.3).
+/// `is_none_or` happened to do.
 #[test]
 fn a_graphic_data_without_a_uri_still_admits_its_chart_payload() {
     use misty_docs_model::v1::EmbeddedKind;
@@ -4284,7 +4284,7 @@ fn complex_field_maps_instrtext_and_result_runs() {
     assert_eq!(text, "Section 2");
 }
 
-/// `docs/109` RM-46: a one-entry linked table of contents whose field begins and
+/// A one-entry linked table of contents whose field begins and
 /// ends in ONE paragraph, around the entry's hyperlink. Word writes a field
 /// range instead; other producers write this, and it failed the whole open
 /// because a field's result may not hold a hyperlink. It now opens with the
@@ -4375,7 +4375,7 @@ fn complex_field_missing_end_is_promoted_and_repaired_without_loss() {
     // later `end` on the floor for every real table of contents.
     //
     // The field is now promoted to a range, and because no `end` ever arrives, the
-    // container-end repair closes it (`docs/128` §4a). For this input the start and
+    // container-end repair closes it. For this input the start and
     // the synthesized end land in the same paragraph, so the outcome is a range
     // where an inline field would also have served — a slightly weaker shape for
     // malformed input, deliberately traded for never truncating a valid one.
@@ -4497,7 +4497,7 @@ fn every_table_of_contents_row_keeps_its_pageref_field_inside_its_hyperlink() {
     // to open one while a hyperlink was open and flattened it away: the cached
     // page number survived as plain text and the FIELD was gone, so a table of
     // contents that reached us could never be updated again, by us or by Word
-    // after a round trip (OO-001). Measured before the fix on this very body:
+    // after a round trip. Measured before the fix on this very body:
     // three PAGEREF fields in, zero out.
     let import = import(POPULATED_TOC);
     let mut found = Vec::new();
@@ -4888,7 +4888,7 @@ fn alternate_content_selects_one_branch_and_does_not_duplicate() {
     // it was pinning a false loss: the branch beside it was read in full, and
     // ECMA-376 Part 3 requires the two branches to describe the same content —
     // "Boxed" in a text box, both times, as the assertions above just checked.
-    // 23 of the owner's corpus's 621 no-loss findings were this (HF-174).
+    // 23 of the owner's corpus's 621 no-loss findings were this.
     assert!(
         !features(&import).contains(&"Fallback"),
         "the branch we did not need to read is not a loss: {:?}",
@@ -6119,7 +6119,7 @@ fn vml_pict_with_unresolved_image_is_reported() {
     assert!(features(&import).contains(&"pict"));
 }
 
-// ---- watermarks (109 OO-006 / 105 FID-L-10) ------------------------------
+// ---- watermarks ------------------------------
 //
 // Word has no watermark element: Design ▸ Watermark writes a floating VML shape
 // into every header of the section and recognises it again by the shape's `id`.
@@ -6242,7 +6242,7 @@ fn word_text_watermark_is_lifted_onto_the_section_with_its_values() {
     assert!(!text.bold);
     assert!(!text.italic);
     // `width:527.85pt;height:131.95pt` is the box Word measured from the text
-    // and stretches it into (`fitshape`); Auto size is that box (FID-L-10).
+    // and stretches it into (`fitshape`); Auto size is that box.
     assert_eq!(
         text.shape_box,
         Some(misty_docs_model::v1::WatermarkBox {
@@ -7118,8 +7118,7 @@ fn reused_bookmark_id_after_close_models_both_ranges_without_a_phantom_end() {
 
 /// A bookmark that ends BETWEEN paragraphs — a `w:bookmarkEnd` child of
 /// `w:body`, or of a table between two rows — keeps its end: it becomes the
-/// first marker of the next paragraph, which is the same position (`109`
-/// FID-AT-19). Both were reported and dropped, so the bookmark lost its end on
+/// first marker of the next paragraph, which is the same position. Both were reported and dropped, so the bookmark lost its end on
 /// every edited save (seven in the owner's loan agreement, six between rows).
 ///
 /// MUTATION: the block-level arm reporting instead of holding fails with
@@ -7809,7 +7808,7 @@ fn semantic_import_reports_each_unconsumed_admitted_part_once() {
     );
 
     // In Semantic mode the part is not modeled (`omitted`) but is now carried
-    // verbatim through the semantic writer via the opaque side-table (P1F-2), so
+    // verbatim through the semantic writer via the opaque side-table, so
     // it is `preserved`, not dropped.
     let entry = import
         .report
@@ -7832,7 +7831,7 @@ fn semantic_import_reports_each_unconsumed_admitted_part_once() {
 }
 
 /// A `customXml` store is reported as what it is, by its content, and its part
-/// name stays the finding's location (`109` FID-AT-18). Every one of these is
+/// name stays the finding's location. Every one of these is
 /// still kept verbatim; what changes is the name a host shows and whether a
 /// reader would miss it. The owner's three documents each carried an EMPTY
 /// bibliography store and its identity record, and the loan agreement carried a
@@ -8266,7 +8265,7 @@ fn theme_children_the_writer_regenerates_away_are_each_reported_once() {
         "custClrLst",
         "extLst",
         // The two dropped display names, now real attribute findings on the
-        // elements that carry them (FID-R-03) rather than element-qualified
+        // elements that carry them rather than element-qualified
         // pseudo-features.
         "theme/@name",
         "fontScheme/@name",
@@ -8690,7 +8689,7 @@ fn a_comment_paragraph_identity_is_not_reported_as_lost() {
 
 /// Under the `Retention` byte floor, an equation the MODEL carries still cites
 /// its own model record, and so is not among the findings a regenerating save
-/// loses (`109` FID-AT-07).
+/// loses.
 ///
 /// The byte floor keeps everything for an unchanged save; the model keeps the
 /// raw OMML through every save. Citing the snapshot for it — which is what the
@@ -8753,7 +8752,7 @@ fn a_retention_mode_equation_the_model_carries_is_not_lost_by_a_regenerating_sav
 /// re-emitted on save — so it is `omitted` + `preserved`, with a ledger record of
 /// its own, on the SEMANTIC path. A per-mode retention constant could only ever
 /// have said `not-retained` here; this is the clearest demonstration that
-/// retention is now a per-construct fact (FID-R-02).
+/// retention is now a per-construct fact.
 #[test]
 fn an_unprojected_equation_is_omitted_but_preserved_against_a_ledger_record() {
     let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>
@@ -8984,7 +8983,7 @@ fn a_semantically_preserved_part_cites_its_own_ledger_record() {
 }
 
 // ---------------------------------------------------------------------------
-// Custom shape geometry (`a:custGeom`) — docs/119, `109` FID-G-01.
+// Custom shape geometry (`a:custGeom`).
 // ---------------------------------------------------------------------------
 
 /// What Word writes when an author uses Edit Points on a rounded rectangle: the
@@ -9216,8 +9215,7 @@ fn a_drawing_objects_name_and_title_land_on_its_own_node() {
 
 /// One node, two statements of its name — a lone text box's `wp:docPr` and its
 /// own `wps:cNvPr` — that DISAGREE. The docPr's is the object's name, and the
-/// other is kept as the inner element's own (`ObjectName::inner_name`, `109`
-/// FID-AT-08) instead of being reported and dropped, which is what this test
+/// other is kept as the inner element's own (`ObjectName::inner_name`) instead of being reported and dropped, which is what this test
 /// asserted before the model could hold it. The report half matters as much as
 /// the model half: a kept value that is still reported is a false loss.
 #[test]
@@ -9641,7 +9639,7 @@ const NO_OP_STYLES: &[u8] = br#"<?xml version="1.0"?><w:styles xmlns:w="urn:w">
 /// caller learns to filter out. Before this change this document raised
 /// twenty-nine findings, every one of them describing a loss that had not
 /// happened; over the owner's fifteen-document corpus the same markup raised
-/// **701** of them (HF-174).
+/// **701** of them.
 #[test]
 fn a_document_that_loses_nothing_reports_nothing() {
     let import = import_every_part(
@@ -9836,7 +9834,7 @@ fn a_customised_note_separator_is_still_reported() {
     );
 }
 
-// --- `w:tab w:val="num"`, the numbering tab (docs/109 row 95a, FID-L-24) ---
+// --- `w:tab w:val="num"`, the numbering tab ---
 
 /// Every `ST_TabJc` token, mapped through the one shared mapper. `num` is the
 /// list tab and is left-aligned; `clear` is a suppression, not an alignment.
@@ -9997,7 +9995,7 @@ fn a_styles_tab_list_accepts_the_numbering_and_clear_tabs() {
     );
 }
 
-// --- Paragraph-spanning complex fields (docs/128) --------------------------
+// --- Paragraph-spanning complex fields --------------------------
 
 /// A `TOC` field as Word actually writes one: the `fldChar begin` and the
 /// instruction in one paragraph, three entry paragraphs, and the `end` in the
@@ -10126,7 +10124,7 @@ fn a_toc_field_that_outlives_its_paragraph_becomes_a_range_not_a_truncated_field
     // MANY paragraphs, and the inline `Field` holds leaf inlines, so before this the
     // field committed at `</w:p>` with an empty result and the later `fldChar end`
     // was dropped. Now the field is promoted to a range and its result stays the
-    // ordinary paragraphs it is. `docs/128` §4.
+    // ordinary paragraphs it is.
     let import = import(SPANNING_TOC);
     assert!(import.document.validate().is_ok(), "the range validates");
 
@@ -10165,7 +10163,7 @@ fn a_toc_field_that_outlives_its_paragraph_becomes_a_range_not_a_truncated_field
 
     // Each entry's `PAGEREF` is still the existing INLINE field — a field that fits
     // in a paragraph stays inline, which is the invariant that keeps this one
-    // construct rather than two (`docs/128` §2c).
+    // construct rather than two.
     let mut pagerefs = Vec::new();
     for index in 1..=3 {
         for inline in &paragraph(&import, index).inlines {
@@ -10501,8 +10499,8 @@ fn a_paragraph_spanning_field_nested_in_another_is_reported_and_not_nested() {
 /// A LONE (ungrouped) text-bearing shape with a non-rectangular preset — the
 /// usual form of a Word callout with text — keeps its geometry when it floats:
 /// it becomes a group of one whose `GroupTextBox` child carries the preset, the
-/// same normalization a lone text-free shape gets, so it draws as itself
-/// (`docs/109` FID-L-04). An INLINE one has no group to become (a group needs an
+/// same normalization a lone text-free shape gets, so it draws as itself.
+/// An INLINE one has no group to become (a group needs an
 /// anchor), so its preset is still dropped — and still REPORTED rather than lost
 /// in silence (SKILL §1).
 #[test]
@@ -10669,7 +10667,7 @@ const TIER_ONE_CHART: &[u8] = br#"<?xml version="1.0"?><c:chartSpace xmlns:c="ht
 
 /// The same chart plus an out-of-scope `c:dPt` (a per-point override), which
 /// the projection names and carries but does not model. It held a
-/// `c:trendline` until trendlines were modelled (`docs/155` §19).
+/// `c:trendline` until trendlines were modelled.
 const MIXED_CHART: &[u8] = br#"<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Sheet1!$B$2:$B$3</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>4.30</c:v></c:pt><c:pt idx="1"><c:v>2.5</c:v></c:pt></c:numCache></c:numRef></c:val><c:dPt><c:idx val="0"/><c:invertIfNegative val="1"/></c:dPt></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
 
 fn import_with_chart(chart: &[u8]) -> Import {
@@ -10719,7 +10717,7 @@ fn a_chart_projection_anchors_to_its_embedded_object_node() {
         "the cache is the data, carried verbatim"
     );
     // Adding a projection does not stop the part being preserved: the bytes are
-    // still the authority (`docs/155` §6.1).
+    // still the authority.
     assert!(
         import
             .retained_parts
@@ -10770,7 +10768,7 @@ fn a_fully_projected_chart_part_raises_no_finding() {
     );
 }
 
-/// **A chart's parsed formatting is a valid model** (`docs/155` §19): what the
+/// **A chart's parsed formatting is a valid model**: what the
 /// reader types — and what it declines to type — passes `Document::validate`.
 #[test]
 fn a_formatted_chart_snapshot_is_a_valid_document() {
@@ -10817,7 +10815,7 @@ fn a_formatted_chart_snapshot_is_a_valid_document() {
 }
 
 /// A chart mixing tier 1 with an out-of-scope construct is enumerated **by
-/// construct**, not by part (`docs/155` §6.2).
+/// construct**, not by part.
 ///
 /// This is the row that makes the work a fidelity improvement rather than only a
 /// rendering one: before it, a chart with a trendline reported one line about a
@@ -11111,9 +11109,9 @@ fn package_with_losses_in_two_parts() -> Vec<u8> {
 }
 
 /// The compatibility report used to say "`drawing` ×3" and stop: the chip and
-/// the findings dialog (`webapp/src/compat_findings.mjs`, #810) could list the
+/// the findings dialog (`webapp/src/compat_findings.mjs`) could list the
 /// entries, but an entry could not say WHERE, so a reader could not tell a lost
-/// header logo from a lost body chart (`109` HF-047, the engine half). Element
+/// header logo from a lost body chart (the engine half). Element
 /// and attribute findings carried `part_name: None` because the parsers are
 /// handed bytes; the driver now tells the reporter which resolved part those
 /// bytes are, and a count is split by part so the location is true of it.

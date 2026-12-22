@@ -123,7 +123,7 @@ impl<'a> SavePlan<'a> {
                 limit: self.limits.max_plan_ops as u64,
             });
         }
-        // What an edit writes from is sound, so what it writes is (`docs/29`).
+        // What an edit writes from is sound, so what it writes is.
         package.prepare_for_edit()?;
         // Model patches read the input as it stands, before the draft holds it.
         let deck_edits = match self.deck {

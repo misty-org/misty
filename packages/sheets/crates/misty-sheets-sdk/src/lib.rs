@@ -5,7 +5,7 @@
 //! (with undo/redo), recalculate, lay out and render a viewport, and save back.
 //! This is the crate a host (a Tauri desktop app, a headless service, the WASM
 //! bridge) embeds. The public surface is deliberately narrower than the internal
-//! crates. See `docs/02-ARCHITECTURE.md`.
+//! crates.
 
 use misty_sheets_eval::{Recalculated, Recalculator, recalculate, recalculate_cancellable};
 use misty_sheets_export::{ExportError, PackageKind, write_workbook_as};
@@ -33,7 +33,7 @@ use misty_sheets_transaction::{
 // ([`WorkbookSession::compatibility_report`] and
 // [`WorkbookSession::format_loss`]), and a return type a caller cannot name
 // without adding a second dependency is a leak rather than a facade.
-/// The read-only VBA viewer's types (`MACRO-05`), returned by
+/// The read-only VBA viewer's types, returned by
 /// [`WorkbookSession::vba_project`].
 pub use misty_sheets_import::vba::{VbaError, VbaModule, VbaModuleKind, VbaProject};
 pub use misty_sheets_import::{
@@ -49,7 +49,7 @@ pub use misty_sheets_render::{ImageReport, UndrawnImage, UndrawnReason};
 pub use misty_sheets_transaction::{Operation as EditOperation, SheetMetadata};
 // Version history's vocabulary, for the same reason as the reports above: a
 // host lists versions, persists them and puts them back, and every one of those
-// signatures names a type from here (`SAVE-08`).
+// signatures names a type from here.
 pub use misty_sheets_transaction::restore::{RestoreReport, Unexpressed};
 pub use misty_sheets_transaction::version::{
     Captured, RetentionPolicy, Version, VersionError, VersionId, VersionKind, VersionSnapshot,
@@ -140,8 +140,7 @@ impl SessionFormat {
     /// For the caller that has a file and no reliable name for it: an upload,
     /// a clipboard drop, a blob from an API. A filename extension is the file's
     /// own claim about itself, and this engine believed that claim for whole
-    /// documents while already refusing to for the pictures inside them
-    /// (`ODS-01`).
+    /// documents while already refusing to for the pictures inside them.
     ///
     /// `None` when the bytes do not clearly say. A caller that knows the format
     /// should still use [`for_extension`](Self::for_extension) and say so —
@@ -344,8 +343,7 @@ pub enum SdkError {
     /// than written, because a corrupt workbook in memory is a bug and one that
     /// became a file is data loss.
     Model(misty_sheets_model::ModelError),
-    /// Undo would have deleted a band somebody else has since filled (docs/69,
-    /// `COL-28`). Refused, and refused loudly: the alternative is a structural
+    /// Undo would have deleted a band somebody else has since filled. Refused, and refused loudly: the alternative is a structural
     /// undo that destroys work no undo stack anywhere can bring back.
     UndoWouldDiscard(WouldDiscard),
     /// A version could not be captured or kept — see [`VersionError`].
@@ -466,7 +464,7 @@ pub struct Restored {
 pub struct WorkbookSession {
     workbook: Workbook,
     history: History,
-    /// Who this session's edits are by (`HIST-02`), interned into the
+    /// Who this session's edits are by, interned into the
     /// workbook's author table. `None` in a local session, where there is one
     /// author and naming them would be noise.
     author: Option<AuthorId>,
@@ -499,7 +497,7 @@ pub struct WorkbookSession {
     /// state exists.
     applied: Option<Vec<Operation>>,
     /// The package this session was opened from, kept while nothing has been
-    /// edited so that saving an untouched file returns it unchanged (P1B-002).
+    /// edited so that saving an untouched file returns it unchanged.
     ///
     /// Dropped the moment anything is edited, which both frees the memory and
     /// makes the invariant impossible to get wrong: there is no way to hand
@@ -509,7 +507,7 @@ pub struct WorkbookSession {
     /// host that opens from a `Vec<u8>` and drops it — which is the normal
     /// shape — this is the only copy rather than a second one.
     source: Option<Vec<u8>>,
-    /// Rows this participant hides for themselves alone (`COL-32`, docs/71).
+    /// Rows this participant hides for themselves alone.
     ///
     /// On the session and **not** on `Sheet`, because `SUBTOTAL`'s 101–111
     /// codes and `AGGREGATE` reach the sheet: anything stored there is shared
@@ -517,8 +515,7 @@ pub struct WorkbookSession {
     /// people hold different numbers for the same cell. Never relayed, never
     /// undoable, never saved.
     views: PersonalViews,
-    /// This document's past: named versions and the ring that bounds them
-    /// (`SAVE-08`, docs/83 §6).
+    /// This document's past: named versions and the ring that bounds them.
     ///
     /// Held here and **not persisted here**. The engine computes; where the
     /// bytes live is the host's (AGENTS.md), so a session starts with an empty
@@ -791,7 +788,7 @@ impl WorkbookSession {
             SessionFormat::Xlsx => Self::open_cancellable(bytes, config, cancel),
             // The **same reader**, and that is the whole point: an `.xlsm` is
             // an OOXML package whose sheets this engine has always been able
-            // to read, and a name check was all that refused it (`IO-04`).
+            // to read, and a name check was all that refused it.
             // What differs is only what the session remembers, so that saving
             // writes a macro-enabled package back rather than an `.xlsx` with
             // the macros quietly gone.
@@ -862,8 +859,8 @@ impl WorkbookSession {
         })
     }
 
-    /// A session over a workbook **another engine of this build opened**
-    /// (`PERF-16`): the editor opens a file in a Web Worker and installs what
+    /// A session over a workbook **another engine of this build opened**:
+    /// the editor opens a file in a Web Worker and installs what
     /// the worker read, so the page's thread never runs the import.
     ///
     /// The result is the session [`open_as_with`](Self::open_as_with) would
@@ -872,7 +869,7 @@ impl WorkbookSession {
     /// nothing is recalculated here (the worker already did, under the same
     /// configuration) and why the calculation mode is resolved from the file
     /// exactly as that open resolves it. `source` is kept so an unedited save
-    /// still hands the opened bytes back unchanged (P1B-002). `None` for a
+    /// still hands the opened bytes back unchanged. `None` for a
     /// session that is a **copy** made only to be written (the editor's save in a
     /// worker): it has no opened file to hand back, so every save runs the
     /// writer for the format asked.
@@ -1012,7 +1009,7 @@ impl WorkbookSession {
 
     /// [`set_environment`](Self::set_environment) for a workbook whose values
     /// **another engine of this build already computed** under `environment`
-    /// (`PERF-16`: the editor's worker opens the file and sets the clock there,
+    /// (the editor's worker opens the file and sets the clock there,
     /// so the full recalculation that settles the volatile functions runs off
     /// the page's thread). Leaves the session exactly as `set_environment`
     /// would have, without repeating the pass.
@@ -1026,7 +1023,7 @@ impl WorkbookSession {
     ///
     /// Not an edit, and not a change to the document: the untouched original
     /// survives it, so an opened file that nobody edited still saves back byte
-    /// for byte (`SAVE-14`). Writing these two fields through
+    /// for byte. Writing these two fields through
     /// [`workbook_mut`](Self::workbook_mut) cost the file that guarantee on the
     /// first recalculation after every open.
     pub fn stage_environment(&mut self, environment: Environment) {
@@ -1044,7 +1041,7 @@ impl WorkbookSession {
     }
 
     /// The normalized workbook model.
-    /// Rows this participant hides for themselves alone (`COL-32`).
+    /// Rows this participant hides for themselves alone.
     ///
     /// See [`views`] for why this is session state and not document state.
     #[must_use]
@@ -1104,7 +1101,7 @@ impl WorkbookSession {
     /// of those four is more or less a sheet move than the others. Only `edit`
     /// called it for a long time, which made the renumbering **one-way**: an
     /// insert moved the view and undoing the insert did not move it back, so
-    /// the key was left on a sheet that no longer existed (`FID-38`).
+    /// the key was left on a sheet that no longer existed.
     ///
     /// A `Batch` is walked in order. Its members are applied in order and each
     /// one's indices are written against the index space the previous member
@@ -1155,7 +1152,7 @@ impl WorkbookSession {
     }
 
     /// The VBA project this workbook carries, **decoded for reading** — or
-    /// `None` when it carries none (`MACRO-05`, docs/99 §4).
+    /// `None` when it carries none.
     ///
     /// Decoded on each call from the retained `vbaProject.bin`; nothing is
     /// cached and nothing is written back. The project's bytes stay exactly as
@@ -1196,7 +1193,7 @@ impl WorkbookSession {
             && let Some(expr) = wb.formula(handle)
         {
             // `print_at`, not `Display`. A formula is stored *relative* to the
-            // cell holding it (`PERF-11`), so printing it absolutely resolves
+            // cell holding it, so printing it absolutely resolves
             // every reference against A1 — `=A1*2` in B1 reads back as
             // `=#REF!*2`, which is what the first version of this did.
             return format!(
@@ -1584,8 +1581,8 @@ impl WorkbookSession {
         self.history.group_since(mark)
     }
 
-    /// Bound how far back undo reaches on a session that already exists
-    /// (`PIPE-02`). The same bound as
+    /// Bound how far back undo reaches on a session that already exists.
+    /// The same bound as
     /// [`SessionConfig::with_undo_depth`], for a host that is handed sessions
     /// from many constructors and wants one rule for all of them; entries past
     /// the new bound are dropped at once, oldest first.
@@ -1595,8 +1592,8 @@ impl WorkbookSession {
     }
 
     /// Make `index` the sheet the workbook is saved open on — OOXML's
-    /// `tabSelected`, and the `activeTab` the writer derives from it
-    /// (`PIPE-05`). Returns whether anything changed.
+    /// `tabSelected`, and the `activeTab` the writer derives from it.
+    /// Returns whether anything changed.
     ///
     /// **Not an edit**, deliberately, in every sense the session tracks:
     ///
@@ -1607,7 +1604,7 @@ impl WorkbookSession {
     /// - not sent to collaborators — which sheet each participant has open is
     ///   their own;
     /// - and not the end of the untouched original. An opened file that was
-    ///   only looked through still saves back byte for byte (`SAVE-14`), its
+    ///   only looked through still saves back byte for byte, its
     ///   digital signature included, and so opens where it was opened. Losing
     ///   the signature, or re-serializing a file this engine does not fully
     ///   model, to record a tab would be a poor trade.
@@ -1660,7 +1657,7 @@ impl WorkbookSession {
     /// inverse needs and already exists.
     pub fn undo(&mut self) -> Result<(), SdkError> {
         // Before anything is applied, because the state this would destroy is
-        // the evidence that it must not be (docs/69). Cell edits are allowed to
+        // the evidence that it must not be. Cell edits are allowed to
         // clobber — that is last-writer-wins, and the value is one cell somebody
         // else's stack still holds. A structural undo is different in kind: it
         // takes work that was never in the band when the undo was recorded, and
@@ -1756,7 +1753,7 @@ impl WorkbookSession {
     }
 
     // ---------------------------------------------------------------
-    // Version history (`SAVE-08`, docs/83 §6)
+    // Version history
     // ---------------------------------------------------------------
 
     /// This document's versions, for a list.
@@ -1778,7 +1775,7 @@ impl WorkbookSession {
     /// The other half of [`VersionStore::into_parts`]. Ids continue past the
     /// highest that comes back, so a version restored from IndexedDB and a
     /// version captured afterwards cannot collide.
-    /// Who this session's edits are by (`HIST-02`).
+    /// Who this session's edits are by.
     ///
     /// `None` — the default — means a local session, where there is one author
     /// and it is you: a name would be noise and the attribution map stays
@@ -1939,7 +1936,7 @@ impl WorkbookSession {
         self.history.clear();
     }
 
-    /// Register the workbook's custom functions (`MACRO-04`), as the host's
+    /// Register the workbook's custom functions, as the host's
     /// sandboxed registration run reported them, replacing any registered
     /// before. Every answer is dropped with the functions that gave it, and
     /// every formula is recalculated: a cell that was `#NAME?` for want of the
@@ -1969,7 +1966,7 @@ impl WorkbookSession {
     }
 
     /// Forget every custom-function answer and ask for each again — what Excel's
-    /// Enable Content does for the content it unblocks (`MACRO-19`): a call
+    /// Enable Content does for the content it unblocks: a call
     /// the person disabled answered `#VALUE!`, and that answer is cached under
     /// the same key a fresh call would use, so without this the cell keeps
     /// `#VALUE!` until something else changes it.
@@ -2109,8 +2106,8 @@ impl WorkbookSession {
         // The op is applied without classification, so it may have been a
         // structural one. Same reasoning as `workbook_mut` below.
         self.recalc.invalidate();
-        // Bypassing history is the point; bypassing the dirty signal was not
-        // (`FID-39`). `edits_applied` promises a host that it answers "is there
+        // Bypassing history is the point; bypassing the dirty signal was not.
+        // `edits_applied` promises a host that it answers "is there
         // unsaved work?", and this changes the document.
         self.history.note_foreign_change();
         Ok(apply(&mut self.workbook, op)?)
@@ -2128,7 +2125,7 @@ impl WorkbookSession {
         // caller may rewrite every formula in the book through this reference
         // and nothing would observe it.
         self.recalc.invalidate();
-        // **The dirty counter is deliberately not moved here** (`FID-44`).
+        // **The dirty counter is deliberately not moved here**.
         //
         // `FID-39` did move it, on the reasoning that this cannot see whether a
         // write happens so it should assume one — the same conservatism that
@@ -2191,7 +2188,7 @@ impl WorkbookSession {
 
     /// [`export_pdf`](Self::export_pdf), and what the printout could not carry.
     ///
-    /// The PDF backend draws no pictures (`IO-03`), so a sheet with images
+    /// The PDF backend draws no pictures, so a sheet with images
     /// gives a report naming them rather than a page with holes in it. The
     /// report is the same [`CompatibilityReport`] the rest of this facade
     /// speaks, so a host has one place to show loss and not two.
@@ -2292,7 +2289,7 @@ impl WorkbookSession {
     ///
     /// Empty for [`SessionFormat::Xlsx`], which is the format the model is
     /// shaped for — except that a cell calling one of the workbook's custom
-    /// functions (`MACRO-04`) is named in every format, because Excel shows
+    /// functions is named in every format, because Excel shows
     /// `#NAME?` there on its next recalculation. What a *file* lost coming in is a different question, and
     /// [`compatibility_report`](Self::compatibility_report) answers it.
     ///
@@ -2401,8 +2398,8 @@ impl WorkbookSession {
     /// for which, and [`format_loss`](Self::format_loss) for what that format
     /// cannot carry. Everything below describes the `.xlsx` path.
     ///
-    /// A file that was **opened and not edited saves as itself, byte for byte**
-    /// (P1B-002). That is not an optimisation: the semantic writer reconstructs
+    /// A file that was **opened and not edited saves as itself, byte for byte**.
+    /// That is not an optimisation: the semantic writer reconstructs
     /// canonical OOXML, so anything this engine does not model is rebuilt from
     /// what it *does* model, and a part it merely retained comes back in a
     /// package that is no longer the one the author had. Opening a workbook to
@@ -2587,7 +2584,7 @@ pub fn render_sheet_png_with_report(
     // Formula conditional-format rules resolved here too, not only on the
     // canvas: the PNG and the browser show one sheet, and the whole reason
     // conditional formatting lives in `misty-sheets-layout` is that the two
-    // cannot be allowed to disagree (`RND-05`).
+    // cannot be allowed to disagree.
     let cf_exprs = misty_sheets_eval::conditional::CfExpressionRules::new(workbook, sheet_index);
     let lists: Vec<DisplayList> = regions
         .iter()
@@ -2705,7 +2702,7 @@ fn sheet_pdf_with_glyphs(
     }
 
     // Formula conditional-format rules resolved here too: the PNG, the canvas
-    // and the printout show one sheet (`RND-05`).
+    // and the printout show one sheet.
     let cf_exprs = misty_sheets_eval::conditional::CfExpressionRules::new(workbook, sheet_index);
     /// The rows and columns a band covers — what makes two bands the same
     /// picture, and therefore the same display list.
@@ -2826,7 +2823,7 @@ fn sheet_pdf_with_glyphs(
             *count,
         );
     }
-    // **Text that no installed face can draw** (`FID-45`).
+    // **Text that no installed face can draw**.
     //
     // `missing_scripts` has existed and been documented for some time, and
     // nothing on a render path asked it — so a caller who exported a PDF and
@@ -2974,7 +2971,7 @@ fn recalc_plan(op: &Operation) -> RecalcPlan {
         | Operation::SetRowHeight { .. }
         | Operation::SetTabColor { .. } => RecalcPlan::Skip,
         // A macro is not evaluated by the calc engine — it runs only when the
-        // person chooses Run. When custom functions start to run (`MACRO-04`)
+        // person chooses Run. When custom functions start to run
         // a change to their sources changes what formulas compute, and this
         // becomes `Full` for that list.
         Operation::SetMacros(_) => RecalcPlan::Skip,
@@ -3213,7 +3210,7 @@ fn apply_environment(workbook: &mut Workbook, config: &SessionConfig) {
     workbook.volatile_seed = config.environment.seed;
 }
 
-/// Each custom function (`MACRO-04`) the workbook's formulas call, counted by
+/// Each custom function the workbook's formulas call, counted by
 /// the cells that call it — in every format, the native one included.
 ///
 /// The formula and its last answer are both written, so ONLYOFFICE (which
@@ -3289,7 +3286,7 @@ fn function_names(expr: &misty_sheets_formula::Expr, out: &mut Vec<String>) {
 /// the parser could not read is already counted at import as `f/unparsed`.
 fn report_uncomputable(workbook: &Workbook, report: &mut CompatibilityReport) {
     // A function the workbook's own custom-function sources declare
-    // (`MACRO-04`) is not a gap in this engine: it computes once the sources
+    // is not a gap in this engine: it computes once the sources
     // run. Named as what it is, so the report does not send anybody looking
     // for a missing built-in.
     let declared = workbook.macros.declared_custom_function_names();

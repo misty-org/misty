@@ -964,7 +964,7 @@ fn getpivotdata_honours_the_pivots_own_page_filter() {
     );
 }
 
-// --- An item reads as itself, not as its serial (docs/85 §10) ---------------
+// --- An item reads as itself, not as its serial ---------------
 //
 // A pivot groups by a cell's *value*, and a date is a serial number, so a date
 // column on an axis produced row labels reading `45306`. The source shows

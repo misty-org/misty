@@ -56,8 +56,8 @@ pub struct SceneReport {
     /// Everything else not drawn, or drawn approximately, by feature.
     pub features: BTreeMap<&'static str, u32>,
     /// East Asian characters drawn without the CJK slice meant for them, with that
-    /// slice's variant: what a host loads before drawing the slide again
-    /// (`T2D1-04`). Characters, not counts, since that is what a host looks up.
+    /// slice's variant: what a host loads before drawing the slide again.
+    /// Characters, not counts, since that is what a host looks up.
     pub cjk_wanted: std::collections::BTreeSet<(misty_slides_text::cjk::Variant, char)>,
 }
 
@@ -136,7 +136,7 @@ pub struct TextBox {
     pub rect: (f64, f64, f64, f64),
 }
 
-/// What an editor needs of a slide's text (`VS-05`): its text boxes, top last, and the
+/// What an editor needs of a slide's text: its text boxes, top last, and the
 /// caret lines of the one asked for.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SceneText {
@@ -145,7 +145,7 @@ pub struct SceneText {
     /// The asked-for shape's transform and caret lines, in points in its space.
     pub captured: Option<(Affine, Vec<CaretLine>)>,
     /// Each table's row heights as drawn, EMU: the stated height grown to fit its
-    /// text, so a click finds the cell under it (`UX-015`).
+    /// text, so a click finds the cell under it.
     pub table_rows: BTreeMap<ObjectId, Vec<f64>>,
 }
 
@@ -539,7 +539,7 @@ impl<'a> Builder<'a> {
         let blip = b.blip.as_ref()?;
         let Some(rel) = blip.embed.as_deref() else {
             if blip.link.is_some() {
-                // Never fetched (SEC-N01).
+                // Never fetched.
                 self.report.note("linked picture (not fetched)");
             }
             return None;
@@ -649,7 +649,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// An OLE object, control or 3D model: never opened (`SEC-C07`), drawn from the
+    /// An OLE object, control or 3D model: never opened, drawn from the
     /// picture stored in its place.
     fn retained(&mut self, node: &'a ShapeNode, layer: Layer, parent: &Affine) {
         let fallback = node
@@ -971,7 +971,7 @@ impl<'a> Builder<'a> {
         for _ in &layout.missing_scripts {
             self.report.note("script with no face");
         }
-        // Highlights first, so no run's glyphs fall under the next run's (`UX-005`).
+        // Highlights first, so no run's glyphs fall under the next run's.
         for mark in layout.runs.iter().filter_map(|r| r.highlight) {
             let pt = |v: f32| f64::from(v) * EMU_PER_POINT;
             let (x0, x1, t, b) = (pt(mark.x0), pt(mark.x1), pt(mark.top), pt(mark.bottom));
@@ -1023,7 +1023,7 @@ impl<'a> Builder<'a> {
                 }),
                 text: run.text,
             });
-            // Strikethrough, over the glyphs, in the run's colour (`PAR-67`).
+            // Strikethrough, over the glyphs, in the run's colour.
             if let Some(line) = run.strike {
                 let paint = Paint::Solid(Rgba {
                     r: run.color.r,
@@ -1458,7 +1458,7 @@ fn has_effect(e: &EffectProperties) -> bool {
 
 /// A group's child coordinate space onto its parent's: its `chOff` and `chExt` onto
 /// its own box, rotated and flipped as it is drawn. The editor maps a grouped
-/// shape's box with it (`UX-015`).
+/// shape's box with it.
 #[must_use]
 pub fn group_mapping(t: &Transform) -> Affine {
     let off = t
@@ -1612,7 +1612,7 @@ fn underline_strokes(
 }
 
 /// The centre of each line a strikethrough draws: one at the face's strikeout
-/// position, or two a thickness either side of it for `dblStrike` (`PAR-67`).
+/// position, or two a thickness either side of it for `dblStrike`.
 fn strike_centres(s: &misty_slides_text::Strikethrough) -> Vec<f32> {
     match s.kind {
         misty_slides_text::StrikeKind::Single => vec![s.y],

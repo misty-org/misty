@@ -1,4 +1,4 @@
-//! SpreadsheetML inspection errors. See `docs/20-ERROR-CODE-REGISTRY.md`.
+//! SpreadsheetML inspection errors.
 
 use core::fmt;
 
@@ -23,7 +23,7 @@ pub enum OoxmlError {
 }
 
 impl OoxmlError {
-    /// The stable diagnostic code for this error (`docs/20`).
+    /// The stable diagnostic code for this error.
     pub fn code(&self) -> &'static str {
         match self {
             OoxmlError::Package(err) => err.code(),

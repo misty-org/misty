@@ -134,7 +134,7 @@ pub fn session_open_as(ext: &str, bytes: &[u8]) -> Result<(), JsError> {
     // used to be here named `Xlsx` as the stoppable arm and sent every other
     // format down an unstoppable path, which is a decision that goes stale the
     // day the SDK learns a second package format: `.xlsm` would have arrived
-    // uninterruptible on a browser's single thread (`IO-04`).
+    // uninterruptible on a browser's single thread.
     // The open derives which hidden rows the autofilter hid, before it
     // recalculates; doing it here, after, left SUBTOTAL(9, …) counting them.
     let session = WorkbookSession::open_as_cancellable(
@@ -311,7 +311,7 @@ pub fn session_save_loss_for(ext: &str) -> String {
 /// of the first exactly once, in the draft of this change.
 /// One sheet as a PDF, laid out the way it would print.
 ///
-/// `IO-14`. The paginator and the PDF writer have been finished and tested
+/// The paginator and the PDF writer have been finished and tested
 /// since `IO-03`/`IO-10` — print area, print titles, headers and footers, the
 /// field-code language, repeated rows — and **none of it reached anybody**.
 /// `misty-sheets-sdk` is `publish = false`, the server has no PDF route, and
@@ -341,7 +341,7 @@ pub fn session_export_pdf(sheet_index: usize) -> Result<Vec<u8>, JsError> {
 /// What the printout could not carry, as one sentence, or empty when it carried
 /// everything.
 ///
-/// Deliberately a second call rather than a tuple (`IO-14`). Every other loss in
+/// Deliberately a second call rather than a tuple. Every other loss in
 /// this module is asked for the same way — `session_save_loss`,
 /// `session_loss_for` — and a host that shows loss has one place to read it
 /// from. The PDF backend draws no pictures, so a sheet with images is the
@@ -402,7 +402,7 @@ pub fn session_save_delimited(sheet: usize, delimiter: u8) -> String {
         .unwrap_or_default()
 }
 
-/// Hide `rows` on `sheet` **for this participant only** (`COL-32`, docs/71).
+/// Hide `rows` on `sheet` **for this participant only**.
 ///
 /// Not an edit: no operation is relayed, nothing enters the undo history,
 /// nothing is saved, and no cell value moves — the `SUBTOTAL` under a personal
@@ -526,8 +526,7 @@ pub fn session_save_native() -> Result<Vec<u8>, JsError> {
 /// [`session_save_native`] followed the session's *opened* format and
 /// [`session_save_delimited`] wrote text, so a build that could
 /// [`export_ods`](misty_sheets_sdk::WorkbookSession::save_as) had no route to
-/// ODS bytes at all — the engine was capable and no binding could reach it
-/// (`IO-07`).
+/// ODS bytes at all — the engine was capable and no binding could reach it.
 ///
 /// The order a host calls these in:
 ///
@@ -563,7 +562,7 @@ pub fn session_save_as(ext: &str) -> Result<Vec<u8>, JsError> {
 // Internals.
 // ---------------------------------------------------------------------------
 
-/// **The engine could write it and no binding could ask** (`IO-07`).
+/// **The engine could write it and no binding could ask**.
 ///
 /// `SessionFormat::Ods` and `export_ods` have been implemented for as long as
 /// the `.ods` reader has, and the editor still could not produce a single byte
@@ -747,8 +746,8 @@ mod untouched_save_tests {
         crate::with_session(misty_sheets_sdk::WorkbookSession::is_unmodified).unwrap_or(false)
     }
 
-    /// `SAVE-14`: an opened workbook that nobody edited saves back as the file
-    /// it came from (P1B-002) — in the editor, which sets the host clock on
+    /// An opened workbook that nobody edited saves back as the file
+    /// it came from — in the editor, which sets the host clock on
     /// every session it installs and again before every recalculation.
     ///
     /// Both did it through `workbook_mut()`, which hands out the right to change

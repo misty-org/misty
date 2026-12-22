@@ -82,7 +82,7 @@ pub const MARKDOWN_MIME: &str = "text/markdown";
 ///
 /// Same shape and the same reason as [`PlainTextLimits`](crate::PlainTextLimits):
 /// the browser build runs on wasm32 and a limit sized for a 64-bit host let a
-/// small input exhaust linear memory (`docs/104` HF-158). An exporter cannot
+/// small input exhaust linear memory. An exporter cannot
 /// refuse its input, but it CAN refuse to grow its output without bound, which
 /// is the failure that actually reaches a browser here.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -135,7 +135,7 @@ impl Default for MarkdownLimits {
     fn default() -> Self {
         Self {
             // A Markdown file of 16 MB is a book; the model it opens to is many
-            // times that on a 32-bit browser host (`docs/104` HF-158).
+            // times that on a 32-bit browser host.
             max_input_bytes: 16 * 1024 * 1024,
             max_output_bytes: 64 * 1024 * 1024,
             max_nesting_depth: 32,

@@ -17,9 +17,9 @@ misty-slides-ooxml = { path = "../misty-slides-ooxml" }
 misty-slides-style = { path = "../misty-slides-style" }
 # Text bodies to glyph runs, and glyph outlines (lane B, Tier 2D).
 misty-slides-text = { path = "../misty-slides-text" }
-# The PNG backend, as Misty Sheets (ADR-019).
+# The PNG backend, as Misty Sheets.
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "png-format"] }
-# JPEG only, named: every codec is a decoder reached by a deck's own bytes (ADR-019).
+# JPEG only, named: every codec is a decoder reached by a deck's own bytes.
 # PNG is tiny-skia's own. Other formats are reported by name, never drawn wrongly.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 # The PDF backend (`pdf.rs`, `VS-04`), as Misty Sheets': face metrics and widths for

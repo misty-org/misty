@@ -6,8 +6,6 @@
 //! reconstruction (canonical OOXML), not a byte-identical copy of an original
 //! (that is the retention-mode repackager, a later increment). The guarantee is
 //! the **semantic fixed point**: `import → write → import` yields an equal model.
-//!
-//! See `docs/36-EXPORT-AND-ROUNDTRIP-DESIGN.md`.
 
 mod chart;
 mod error;
@@ -106,7 +104,7 @@ impl PackageKind {
     }
 }
 
-/// Which shared strings reach the package, and at what index (`FID-36`).
+/// Which shared strings reach the package, and at what index.
 ///
 /// The model's table is append-only and a [`StringId`](misty_sheets_model::StringId)
 /// *is* an index into it, so it cannot be compacted in place — the undo stack,
@@ -257,7 +255,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
     // dxfs even if no cell carries a style.
     let dxfs = collect_dxfs(workbook);
     // A pivot measure's format is a third reason, and the one that bites
-    // hardest (`PIV-12`): the measure names a `numFmtId` and the package would
+    // hardest: the measure names a `numFmtId` and the package would
     // not define it. A pivot table pointing at a format that does not exist is
     // worse than one with no format — Excel repairs that file, silently, and a
     // repaired file is `IO-12`'s whole subject.
@@ -286,7 +284,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
     // Authored pivots, numbered across the workbook. An *imported* pivot keeps
     // its retained part and is written back byte for byte, exactly as a chart
     // is — this is only the ones created here, which until now reached the file
-    // as the cells their last refresh wrote and nothing else (`PIV-02`).
+    // as the cells their last refresh wrote and nothing else.
     let mut pivot_builds: Vec<pivot::SheetPivots> = Vec::new();
     let mut next_pivot = 1usize;
     for sheet in &workbook.sheets {
@@ -341,7 +339,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
             shared_strings_xml(workbook, &strings),
         ));
     }
-    // The macros, where ONLYOFFICE keeps them (`MACRO-02`): regenerated from
+    // The macros, where ONLYOFFICE keeps them: regenerated from
     // the model, so an edit reaches the file and a deleted last macro takes the
     // part away.
     if writes_macros(workbook) {
@@ -479,7 +477,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
         // leaves behind once its dangling anchor is stripped. Saving such a
         // workbook failed outright with `Duplicate filename`. Having a chart
         // part was never what made the rels get written — a non-empty
-        // `drawing_part` is (`FID-30`).
+        // `drawing_part` is.
         if chart_builds.iter().any(|b| b.drawing_part == source) {
             continue;
         }
@@ -1433,7 +1431,7 @@ fn write_pivot_caches(s: &mut String, workbook: &Workbook, pivots: &[pivot::Shee
 }
 
 /// The `<workbookView>`s to write: the file's own, with `activeTab` taken from
-/// the sheet whose tab is selected (`PIPE-05`).
+/// the sheet whose tab is selected.
 ///
 /// The views travel verbatim, but `activeTab` is not the file's to keep — it is
 /// the sheet the workbook was left open on, and Excel opens on it. Carried
@@ -1927,7 +1925,7 @@ fn write_xf(s: &mut String, ids: &StyleIds, xf_id: Option<usize>) {
 }
 
 fn styles_xml(workbook: &Workbook, dxfs: &[Dxf]) -> String {
-    // **Seeded with what the pivots need, before anything else** (`PIV-12`).
+    // **Seeded with what the pivots need, before anything else**.
     // A measure's `numFmtId` is a position in this table, and `pivot.rs`
     // computes it from `pivot::number_formats` — the same call, so the id it
     // writes is the id defined here. Seeding rather than appending is what
@@ -3203,7 +3201,7 @@ fn write_cell(
         }
         CellValue::SharedString(id) => {
             // The index in the *written* table, which is not the model's once
-            // strings this session abandoned have been left out (`FID-36`).
+            // strings this session abandoned have been left out.
             // Every cell reference is emitted by construction, so `None` here
             // means an id that does not resolve in this workbook at all — the
             // same case the previous code answered with 0.

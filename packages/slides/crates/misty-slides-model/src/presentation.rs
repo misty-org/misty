@@ -332,7 +332,7 @@ pub struct TextFont {
     pub charset: Option<i8>,
 }
 
-/// `p:CT_EmbeddedFontListEntry`. The ids only: a font file is never read here (`SEC-C05`).
+/// `p:CT_EmbeddedFontListEntry`. The ids only: a font file is never read here.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EmbeddedFont {
     /// `font`.

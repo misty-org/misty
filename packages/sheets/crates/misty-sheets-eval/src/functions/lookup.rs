@@ -726,7 +726,7 @@ pub(crate) fn eval_offset(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -
         return Value::Error(ErrorValue::Value);
     }
     // **Resolved before it is counted from.** `base.row` is an *offset* from
-    // the holding cell, not an address (`PERF-11`), and adding `rows` to it
+    // the holding cell, not an address, and adding `rows` to it
     // computes an offset-plus-a-count that is neither. It compiles, because
     // both are integers — which is exactly why the design says relativity has
     // to be in the type *and* why this one still had to be caught by a test.

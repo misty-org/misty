@@ -3,7 +3,7 @@
 //! # Why this is a crate, beneath layout
 //!
 //! Layout owns geometry, and some geometry is decided by how wide a string is.
-//! A chart legend is the case that forced this (`RND-11`): the box takes its
+//! A chart legend is the case that forced this: the box takes its
 //! width from the widest series name, and the plot rectangle is what is left
 //! over — so a layout that cannot measure text cannot place the plot. It had
 //! been leaving the legend out altogether rather than guess, which made every
@@ -11,8 +11,8 @@
 //!
 //! Measurement used to live in `misty-sheets-render`, which sits *above* layout
 //! and therefore cannot be called from it. The alternative — passing layout a
-//! measurement interface to call back through — was considered and **rejected**
-//! (ADR-019). So the measuring moved down here instead, below both, and the two
+//! measurement interface to call back through — was considered and **rejected**.
+//! So the measuring moved down here instead, below both, and the two
 //! now share one answer rather than each having their own.
 //!
 //! Nothing was added to the build by doing it: `misty-sheets-wasm` already

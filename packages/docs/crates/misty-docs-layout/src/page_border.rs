@@ -1,5 +1,5 @@
 //! Page borders (`w:pgBorders`) resolution — the paint half of the P1F-36
-//! model/round-trip work (docs/46 §F6c, docs/55 §12).
+//! model/round-trip work.
 //!
 //! A section's page border is resolved to a per-page frame by a post-pagination
 //! pass (mirroring the running-content and column-separator seams): it reads the

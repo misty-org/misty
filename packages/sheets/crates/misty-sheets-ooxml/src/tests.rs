@@ -145,7 +145,7 @@ fn malformed_xml_is_reported() {
 /// content types of the package. It reads as complete right up until the file
 /// declares something by extension, which every real one does: printer
 /// settings, images, embedded objects. Everything downstream then saw `None`
-/// for a part whose type the file states plainly (FID-17).
+/// for a part whose type the file states plainly.
 #[test]
 fn a_content_type_declared_by_extension_resolves_like_one_declared_by_part() {
     const TYPES: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?>

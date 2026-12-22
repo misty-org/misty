@@ -1,4 +1,4 @@
-//! Chart formatting read into the model (`docs/155` §19): text fonts from
+//! Chart formatting read into the model: text fonts from
 //! `c:txPr` and a title's rich text, axis titles, line dashes, trendlines and
 //! error bars — each parsed instead of carried, with the verbatim bytes kept
 //! only when they hold something the model cannot say. Synthetic fixtures

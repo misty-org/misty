@@ -1,6 +1,6 @@
 //! One axis (rows or columns) of the grid: a default size with sparse explicit
 //! overrides, and the cumulative offset index that maps between line indices and
-//! positions. See `docs/42-GRID-LAYOUT-AND-RENDERING-ARCHITECTURE.md`.
+//! positions.
 //!
 //! Positions are in twips (1/1440 inch). Queries are O(overrides) — effectively
 //! O(1) for a uniform grid; a prefix-sum can make it O(log n) if a sheet ever

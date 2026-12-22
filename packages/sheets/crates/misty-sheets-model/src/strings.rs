@@ -1,5 +1,5 @@
 //! The interned string table. Cells reference strings by [`StringId`] so a
-//! million cells sharing text cost one string. See `docs/22-NORMALIZED-SCHEMA.md`.
+//! million cells sharing text cost one string.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -27,7 +27,7 @@ pub struct StringTable {
     /// alone would give the second one the first one's formatting.
     index: HashMap<(String, Vec<TextRun>), u32>,
     /// How many leading entries **arrived with the document** rather than being
-    /// interned by this session (`FID-36`).
+    /// interned by this session.
     ///
     /// The table is append-only, so provenance is a watermark rather than a
     /// flag per entry: everything below it came out of a file or a snapshot,
@@ -149,8 +149,7 @@ impl StringTable {
         // *here*" and an id from another workbook's table answers no. The
         // namespace tag that used to be checked here could not answer that
         // either — it distinguished a style from a string, which the type
-        // system already does — and cost twelve bytes in every cell to do it
-        // (docs/58).
+        // system already does — and cost twelve bytes in every cell to do it.
         let index = id.index();
         ((index as usize) < self.entries.len()).then_some(index)
     }

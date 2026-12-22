@@ -1,4 +1,4 @@
-//! File-level operations: what Phase 4's ops stand on (`T1N-04`).
+//! File-level operations: what Phase 4's ops stand on.
 
 use std::collections::BTreeSet;
 
@@ -91,7 +91,7 @@ pub enum Op {
     /// Remove any shape (`sp`, `pic`, `grpSp`, `graphicFrame`, `cxnSp`, `contentPart`)
     /// by its `cNvPr/@id`, with every relationship only it used; a shape inside
     /// `mc:AlternateContent` takes the whole choice with it. Refused for a shape an
-    /// animation targets, or an id two shapes share (`VS-06`).
+    /// animation targets, or an id two shapes share.
     RemoveShape {
         /// Which slide.
         slide: SlideRef,
@@ -99,7 +99,7 @@ pub enum Op {
         shape_id: u32,
     },
     /// Add an external `hyperlink` relationship to a slide under the id given, for a
-    /// link the edit added (`UX-006`, Insert > Link). The target is stored, never
+    /// link the edit added (Insert > Link). The target is stored, never
     /// fetched. Refused for an id the slide already uses.
     AddLink {
         /// Which slide.
@@ -179,7 +179,7 @@ pub enum Op {
         /// The first slide of the new section.
         at: Option<SlideRef>,
     },
-    /// Rename a section (`UX-006`): its `@name`, nothing else.
+    /// Rename a section: its `@name`, nothing else.
     RenameSection {
         /// The section id.
         id: String,
@@ -226,7 +226,7 @@ pub enum Op {
     },
     /// Insert a new, empty shape into a slide's shape tree at `index` among its shapes,
     /// with this `cNvPr/@id` and name: a later patch of the slide part brings it to its
-    /// model, so the one patch path writes everything in it (`VS-08`). A picture names
+    /// model, so the one patch path writes everything in it. A picture names
     /// its image's bytes, which reuse a media part holding the same bytes. Refused for an
     /// id the slide already uses.
     InsertShape {
@@ -249,7 +249,7 @@ pub enum Op {
     },
     /// Drop the VBA project: the host has the user's confirmation.
     DropVba,
-    /// Put a slide on another layout (`PAR-07`): its layout relationship points at
+    /// Put a slide on another layout: its layout relationship points at
     /// `layout`, keeping its id. The slide's own placeholders are the patch's.
     SetLayout {
         /// The slide.
@@ -283,8 +283,7 @@ pub enum Op {
 pub enum NewShape {
     /// `p:sp`: a text box or a preset shape.
     Shape,
-    /// `p:sp` that is a placeholder: `p:ph` with this `@type` and `@idx` (`UX-006`,
-    /// Header & Footer's date, footer and slide number; `PAR-07`, a layout's text and
+    /// `p:sp` that is a placeholder: `p:ph` with this `@type` and `@idx` (Header & Footer's date, footer and slide number; `PAR-07`, a layout's text and
     /// content placeholders, empty `@type` for `obj`). Its text is the patch's.
     Placeholder {
         /// `@type`, as the schema spells it (`dt`, `ftr`, `sldNum`).
@@ -297,14 +296,14 @@ pub enum NewShape {
     /// `p:pic`, stretched over its box.
     Picture(MediaBytes),
     /// `p:graphicFrame` holding a table of these column widths and row heights, EMU,
-    /// each cell an empty paragraph (`VS-11`). Its look and text are the patch's.
+    /// each cell an empty paragraph. Its look and text are the patch's.
     Table {
         /// `gridCol/@w`, one a column.
         columns: Vec<i64>,
         /// `tr/@h`, one a row.
         rows: Vec<i64>,
     },
-    /// `p:graphicFrame` holding a chart (`VS-11`): a new chart part with these bytes,
+    /// `p:graphicFrame` holding a chart: a new chart part with these bytes,
     /// in which [`NewShape::WORKBOOK_REL`] is replaced by the relationship to a new
     /// embedded workbook with these bytes.
     Chart {

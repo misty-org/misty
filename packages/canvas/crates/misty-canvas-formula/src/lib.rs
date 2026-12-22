@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! `misty-canvas-formula` (ADR-078): the one typed formula engine for Misty Canvas databases, native in the
+//! `misty-canvas-formula`: the one typed formula engine for Misty Canvas databases, native in the
 //! server (exports, API, `search.json`) and WASM in the editor (lazy-loaded). Only expressions
 //! are stored; values are computed through a dependency graph. Errors are values: `#TYPE`,
 //! `#REF`, `#DIV/0`, `#CYCLE`, `#LIMIT`. Limits: 4 KB per formula, depth 64, a step budget per

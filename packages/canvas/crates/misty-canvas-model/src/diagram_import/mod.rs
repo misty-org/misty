@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Diagram import (DGM-15, docs/29 §7): draw.io (`.drawio`, diagrams.net `.xml`) and Excalidraw
+//! Diagram import: draw.io (`.drawio`, diagrams.net `.xml`) and Excalidraw
 //! (`.excalidraw`) files → board shapes in the web model (`web/packages/board/src/model.ts`), plus
 //! a report of what does not convert exactly (AGENTS.md rule 7: nothing is dropped silently).
 //!
-//! Untrusted input: the caller caps the file at `MAX_IMPORT_BYTES` (5 MB, SEC-39). Here: inflated
+//! Untrusted input: the caller caps the file at `MAX_IMPORT_BYTES` (5 MB). Here: inflated
 //! draw.io pages are capped ([`MAX_INFLATED`]), XML is parsed by `roxmltree` with DTDs refused
 //! (no entities, so no billion laughs and no external entities), a node limit and a depth limit
 //! checked without recursion; JSON keeps `serde_json`'s nesting limit. Nothing is fetched: linked
@@ -541,7 +541,7 @@ pub(crate) fn html_to_text(html: &str) -> (String, bool) {
         let after = &rest[i + 1..];
         let Some(end) = after.find('>') else {
             // A lone '<' is text, and so is everything after it: no later '<' can close (one
-            // scan, not one per '<', SEC-49).
+            // scan, not one per '<').
             out.push('<');
             out.push_str(after);
             rest = "";
@@ -561,7 +561,7 @@ pub(crate) fn html_to_text(html: &str) -> (String, bool) {
                 && !body.ends_with("--")
             {
                 // An unclosed comment runs to the end (as in HTML), so the label is not
-                // scanned again for every `<!--` (SEC-49).
+                // scanned again for every `<!--`.
                 rest = rest.find("-->").map_or("", |k| &rest[k + 3..]);
             }
             continue;
@@ -574,7 +574,7 @@ pub(crate) fn html_to_text(html: &str) -> (String, bool) {
             )
         {
             // Skip to the matching close tag (case-insensitive, searched in place: lowercasing a
-            // copy of the rest for every tag was quadratic, SEC-49), or the end.
+            // copy of the rest for every tag was quadratic), or the end.
             let close = format!("</{name}");
             let found = rest
                 .as_bytes()
@@ -804,7 +804,7 @@ mod tests {
         assert_eq!(html_to_text("<svg><text>x</text></SVG >y").0, "y");
     }
 
-    /// SEC-49: raw-text tags, lone `<` and unclosed comments in a label each scanned (and the
+    /// Raw-text tags, lone `<` and unclosed comments in a label each scanned (and the
     /// raw-text case lowercased a copy of) the rest of the label: quadratic in the label size.
     #[test]
     fn label_cleaning_is_linear() {

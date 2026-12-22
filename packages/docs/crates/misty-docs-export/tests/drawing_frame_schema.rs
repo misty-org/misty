@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Every drawing frame the writer can emit carries what the schema REQUIRES of
-//! it (`docs/109` OL-02).
+//! it.
 //!
 //! # Why this file exists
 //!

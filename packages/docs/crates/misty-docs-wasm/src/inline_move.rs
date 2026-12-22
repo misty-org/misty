@@ -1,6 +1,5 @@
 //! Moving an in-line object to a new place in the text — the drag Word and
-//! Google Docs give a picture that sits in the line of text (`docs/109`
-//! UX-OB-02).
+//! Google Docs give a picture that sits in the line of text.
 //!
 //! # The competitive standard
 //!
@@ -11,13 +10,13 @@
 //! a copy. Esc cancels, and dropping it back where it came from does nothing.
 //! Word's keyboard twin is F2 — "Move to where?" in the status bar, move the
 //! insertion point, Enter — and Shift+F2 copies the same way. Before this, the
-//! same drag here only said why it would not move (`docs/109` HF-259).
+//! same drag here only said why it would not move.
 //!
 //! # Prior art, named before the code
 //!
 //! This is cut-and-paste of one node, expressed as a MOVE inside one
 //! transaction: the `RemoveInlineObject` / `InsertInlineObject` pair that already
-//! exists as each other's inverse. No new operation (the closed set, ADR-030 I2),
+//! exists as each other's inverse. No new operation (the closed set),
 //! no second copy routine (`clone_inline_with_fresh_ids` is the clipboard's own
 //! total copy), and no second hit-test: the host drops at whatever its click
 //! hit-test resolved for the pointer.

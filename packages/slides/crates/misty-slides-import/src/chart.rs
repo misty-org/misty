@@ -5,9 +5,9 @@
 //! By the same rule as the rest of this crate: a usable value goes in the model, an unusable
 //! one is reported and left out, and everything stays in the tree. Unlike a slide part, a
 //! chart that cannot be read refuses nothing: it is set aside and reported, and the deck
-//! opens and saves with its bytes (owner instruction 24).
+//! opens and saves with its bytes.
 //!
-//! **An embedded workbook is never opened (`SEC-P09`).** A chart's cached values are what the
+//! **An embedded workbook is never opened.** A chart's cached values are what the
 //! model holds. The `package` relationship is recorded by name, and no byte of its target is
 //! read, so a hostile workbook cannot reach this code.
 //!
@@ -134,7 +134,7 @@ pub const CHART_USER_SHAPES_RELATIONSHIP: &[&str] = &[
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes",
     "http://purl.oclc.org/ooxml/officeDocument/relationships/chartUserShapes",
 ];
-/// The relationships to an embedded workbook, which is never opened (`SEC-P09`).
+/// The relationships to an embedded workbook, which is never opened.
 pub const CHART_WORKBOOK_RELATIONSHIP: &[&str] = &[
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/package",
     "http://purl.oclc.org/ooxml/officeDocument/relationships/package",
@@ -255,7 +255,7 @@ impl ChartBound {
 /// the import, and the tree keeps all of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChartFinding {
-    /// `axId` or `crossAx` negative, as Mac PowerPoint writes it (`T1J-04`). Kept.
+    /// `axId` or `crossAx` negative, as Mac PowerPoint writes it. Kept.
     SignedAxisId,
     /// A chart or an axis naming an axis the plot area does not hold. Kept.
     UnknownAxis,
@@ -469,7 +469,7 @@ impl ChartReader<'_, '_> {
     }
 
     /// An element holding only text: its attributes, which the schema gives it none of, are
-    /// reported, so one a file adds is not read past (`docs/06`, gate item 6).
+    /// reported, so one a file adds is not read past (gate item 6).
     fn leaf_text(&mut self, el: &Elem) -> Res<Option<String>> {
         self.r.finish(el);
         Ok(self.r.text(el)?)
@@ -521,7 +521,7 @@ impl ChartReader<'_, '_> {
     }
 
     /// `c:axId`, `c:crossAx`: `c:CT_UnsignedInt` by the schema, signed as Mac PowerPoint
-    /// writes it (`T1J-04`). Beyond 32 bits either way is not an id anyone wrote.
+    /// writes it. Beyond 32 bits either way is not an id anyone wrote.
     // spec-audit: owner=axId,crossAx
     fn axis_id(&mut self, el: &Elem) -> Res<AxisId> {
         let mut e = el.clone();
@@ -789,8 +789,7 @@ pub struct DeckChart {
     pub status: ChartStatus,
 }
 
-/// An embedded workbook: a chart's relationship to it, recorded, its target unread
-/// (`SEC-P09`).
+/// An embedded workbook: a chart's relationship to it, recorded, its target unread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChartWorkbook {
     /// The chart part holding the relationship.

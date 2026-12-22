@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Picture and object lowerings the editor and agents share (`docs/181` §4.2,
-//! step 5): inserting a picture, alt text, size, wrap, crop, deletion, and a
+//! Picture and object lowerings the editor and agents share: inserting a picture, alt text, size, wrap, crop, deletion, and a
 //! shape's fill and outline.
 //!
 //! The editor's methods resolve the selected object and call these; an agent
@@ -14,8 +13,8 @@
 //! type names (its magic number), so a mislabelled or hostile payload is
 //! refused before anything is written. No resource reference scheme exists
 //! yet for MCP clients to point at, and base64 is what every client can send;
-//! the ceiling keeps one edit bounded. The engine owns no image codec
-//! (`docs/85` Q8), so the natural size is read from the header of the formats
+//! the ceiling keeps one edit bounded. The engine owns no image codec,
+//! so the natural size is read from the header of the formats
 //! whose header states it (PNG, GIF, JPEG, BMP) at 96 DPI, or given in points.
 
 use misty_docs_edit::table_structure::MintId;
@@ -101,7 +100,7 @@ pub fn insert_picture(
         part_name: part_name.clone(),
     };
     let drawing = Drawing {
-        // An inserted picture is not linked (`docs/109` HF-179).
+        // An inserted picture is not linked.
         hyperlink: None,
         opacity: None,
         id: drawing_id,
@@ -257,12 +256,12 @@ fn visit_anchors_in_inlines(
                     || visit_anchors_in_blocks(&text_box.blocks, visit)
             }
             InlineNode::Group(group) => visit(group.id, group.anchor.as_ref()),
-            // A floating chart or diagram (`docs/109` HF-260); an in-line one
+            // A floating chart or diagram; an in-line one
             // answers `None`, as an in-line text box does.
             InlineNode::EmbeddedObject(embedded) => visit(embedded.id, embedded.anchor.as_ref()),
             // Every inline wrapper in the declared container set (`Hyperlink`,
             // `Field`, `Revision`, `Sdt`): a float inside a field result or an
-            // inline content control is still a float (`109` HF-166, HF-214).
+            // inline content control is still a float.
             other => contained_inlines(other)
                 .is_some_and(|nested| visit_anchors_in_inlines(nested, visit)),
         };
@@ -399,7 +398,7 @@ pub fn set_shape_fill(shape: NodeId, color: Option<Rgba>) -> Vec<Operation> {
 /// `angle_degrees` clockwise from the positive x-axis (`a:lin@ang`), or radial
 /// from the centre when `angle_degrees` is `None` (`a:path`). It replaces the
 /// fill through the existing `SetShapeFill`, so undo restores the old fill
-/// exactly (`docs/109` RM-30). O(1).
+/// exactly. O(1).
 #[must_use]
 pub fn set_shape_gradient(
     shape: NodeId,
@@ -492,7 +491,7 @@ pub fn set_shape_outline(
 /// colour and the weight. Each argument is `None` to keep what the outline has,
 /// or `Some(value)` to set it, where `Some(None)` clears it (a solid line, no
 /// arrowhead). An unoutlined shape is given Word's black 0.75 pt line first, so
-/// choosing a dash is never a no-op (`docs/109` RM-30).
+/// choosing a dash is never a no-op.
 ///
 /// O(document) to read the current outline.
 #[must_use]

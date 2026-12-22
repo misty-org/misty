@@ -30,7 +30,7 @@ impl Writer<'_> {
             ));
         }
         let layers = table_cell_layers(table, &self.cascade);
-        // The table's `w:tblPr` over its style's, as the page resolves it (HF-402).
+        // The table's `w:tblPr` over its style's, as the page resolves it.
         let resolved = resolved_table_properties(table, &self.cascade);
         let borders = table_cell_borders(table, &layers);
         let columns = grid_columns(table);

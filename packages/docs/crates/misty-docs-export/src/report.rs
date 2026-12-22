@@ -1,4 +1,4 @@
-//! The bounded, deterministic DOCX **export** compatibility report (FID-R-01).
+//! The bounded, deterministic DOCX **export** compatibility report.
 //!
 //! The writer used to hand back bytes and nothing else, so the format adapter
 //! above it had nothing to report and filled in
@@ -15,7 +15,7 @@
 //! `misty-docs-import` rather than redeclared, so the import and export halves of
 //! the same format cannot drift into two spellings of one fact. `Disposition`
 //! was first written here and then moved to that shared home when the import side
-//! needed it too (FID-R-02): one definition, two users, no conversion.
+//! needed it too: one definition, two users, no conversion.
 //!
 //! Two properties are deliberate:
 //!
@@ -46,7 +46,7 @@ pub struct CompatibilityEntry {
     pub occurrences: u32,
     /// Where the finding is: the package part it is charged to, and — when the
     /// loss is of one element or one attribute rather than of a whole part — the
-    /// element and attribute local names (FID-R-03). Before the report had an
+    /// element and attribute local names. Before the report had an
     /// attribute vocabulary, an attribute-level loss could only be spelled as a
     /// feature-level pseudo-name.
     pub location: FeatureLocation,
@@ -126,7 +126,7 @@ impl Reporter {
     /// Records a finding about one element, or one attribute of it, that the
     /// written package does not carry. The element and attribute local names make
     /// the loss addressable in the source vocabulary instead of only by a stable
-    /// finding id (FID-R-03).
+    /// finding id.
     pub(crate) fn record_construct(
         &mut self,
         feature: &'static str,
@@ -148,7 +148,7 @@ impl Reporter {
 
     /// Records a finding under an import's own feature identifier and location
     /// — for detail the import report called `preserved` that this save could
-    /// not deliver (a regenerated theme, `109` FID-AT-03), so a host describes
+    /// not deliver (a regenerated theme), so a host describes
     /// the save's statement of it in the words it used for the import's.
     pub(crate) fn record_import_finding(
         &mut self,

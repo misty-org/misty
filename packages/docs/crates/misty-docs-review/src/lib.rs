@@ -2,7 +2,7 @@
 
 //! The one lowering of review edits: tracked suggestions, comments and their
 //! decisions, shared by the editor (`misty-docs-wasm`) and the Native SDK and
-//! MCP server (`docs/178` §8 prerequisite A1, ADR-072).
+//! MCP server (`docs/178` §8 prerequisite A1).
 
 #![forbid(unsafe_code)]
 

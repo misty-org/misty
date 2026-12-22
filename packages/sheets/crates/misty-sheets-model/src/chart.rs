@@ -61,7 +61,7 @@ pub enum ChartKind {
 /// `{Bar, Column, Line, Area} × {clustered, stacked, percentStacked}` is twelve
 /// variants for one attribute — and `ChartKind` crosses the collaboration wire
 /// as an externally-tagged enum, where a tag an old peer has never heard of
-/// makes the whole message unreadable (`COL-54`). The existing `Bar`/`Column`
+/// makes the whole message unreadable. The existing `Bar`/`Column`
 /// split is not a counter-example: those are two pictures with different axis
 /// orientation, and a stacked column is the same picture stacked.
 ///
@@ -206,7 +206,7 @@ impl Emu {
 /// Whether a [`ChartView::id`] has never been allocated.
 ///
 /// Skipping it on write is what keeps a snapshot taken before this field
-/// existed byte-identical when it is read and written again (ADR-010).
+/// existed byte-identical when it is read and written again.
 fn is_unassigned(id: &u32) -> bool {
     *id == 0
 }
@@ -256,7 +256,7 @@ pub struct ChartView {
     /// `None` is the group element's own schema default — `clustered` for a
     /// bar or column chart, `standard` for a line or an area — and is what
     /// every chart written before this field existed carries, so a snapshot
-    /// round-trips unchanged (ADR-010).
+    /// round-trips unchanged.
     ///
     /// Meaningless for a pie, a doughnut or a scatter, which have no groups.
     /// The plotter ignores it for those and the importer does not set it, so a
@@ -374,7 +374,7 @@ pub struct ImageView {
     /// That is fine for a chart, whose contents are redrawn to whatever box
     /// they land in. It is wrong for a **picture**, which gets scaled to fill
     /// its frame: a guessed frame means a fabricated aspect ratio, so every
-    /// one-cell-anchored photograph rendered visibly squashed (`RND-13`).
+    /// one-cell-anchored photograph rendered visibly squashed.
     ///
     /// Additive by ADR-010 — defaulted in, skipped out when absent — so
     /// `SCHEMA_VERSION` does not move and a workbook without one serializes to

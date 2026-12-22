@@ -1,4 +1,4 @@
-//! Transitions and animations (`VS-10`): each Transitions and Animations tab edit
+//! Transitions and animations: each Transitions and Animations tab edit
 //! saves through the writer, opens again as the model said, is a fixed point, undoes
 //! back to the opened bytes, and writes a deck F4 and the SDK validator pass.
 

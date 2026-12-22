@@ -19,7 +19,7 @@ pub(super) enum LineOwner {
     ErrorBars,
 }
 
-/// A text body being read into a [`ChartFont`] (`docs/155` §19).
+/// A text body being read into a [`ChartFont`].
 ///
 /// A `c:txPr` declares its font on the first paragraph's `a:defRPr`; a title's
 /// `c:rich` does the same and its first run's `a:rPr` overrides it, which is

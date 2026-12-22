@@ -1,5 +1,4 @@
-//! Cell values and error values. See `docs/22-NORMALIZED-SCHEMA.md`,
-//! `docs/17-GLOSSARY.md`.
+//! Cell values and error values.
 
 use core::fmt;
 
@@ -34,7 +33,7 @@ pub enum ErrorValue {
     /// shows the text, which is what it would do for any error it does not
     /// know.
     Calc,
-    /// `#BUSY!` — a custom function (`MACRO-04`) whose answer has not arrived
+    /// `#BUSY!` — a custom function whose answer has not arrived
     /// yet. Excel's and ONLYOFFICE's value for a call still computing
     /// (ONLYOFFICE `sdkjs` `cErrorType.busy`). A file saved while a call is in
     /// flight carries it; a reader that predates it shows the text.

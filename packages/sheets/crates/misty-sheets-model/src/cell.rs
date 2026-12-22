@@ -1,6 +1,5 @@
 //! The per-cell record and its flags. Kept compact and fixed-shape — this is
-//! the structure multiplied by ~1M in the capacity target
-//! (`docs/23-CELL-STORE-REPRESENTATION.md`, `docs/30-PERFORMANCE-AND-CAPACITY-TARGETS.md`).
+//! the structure multiplied by ~1M in the capacity target.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,5 +1,5 @@
 //! Handing a workbook from one engine to another **of the same build**, in
-//! bounded parts (`PERF-16`).
+//! bounded parts.
 //!
 //! The browser editor opens and saves in a Web Worker so the page stays
 //! responsive. A worker has its own WebAssembly instance and its own memory —
@@ -12,7 +12,7 @@
 //!
 //! # Why not the snapshot
 //!
-//! [`Workbook::to_snapshot`] is the collaboration wire format (ADR-010): it
+//! [`Workbook::to_snapshot`] is the collaboration wire format: it
 //! carries formulas in their *absolute* form, so writing one re-resolves every
 //! formula cell, and reading one re-relativises and re-interns them. Neither is
 //! needed between two engines of one build, which share the in-memory form,

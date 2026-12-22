@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Host identity in the editor facade — `docs/175` §5.2, §6, ADR-070.
+//! Host identity in the editor facade.
 //!
 //! The DOCX guards read the saved package's own XML and then open it again, so what is asserted
 //! is what Word would read, not what the model holds. The mutations that drove each guard red
@@ -55,7 +55,7 @@ fn authored() -> WasmDocument {
 
 /// **The DOCX authorship round-trips**, written as Word writes it: `w:author` and `w:initials`
 /// on the comment, `w:author` on the tracked insertion, and — with no opt-in — no
-/// `people.xml` and no id of any kind (`docs/175` §6).
+/// `people.xml` and no id of any kind.
 #[test]
 fn docx_authorship_round_trips_as_word_writes_it() {
     let d = authored();

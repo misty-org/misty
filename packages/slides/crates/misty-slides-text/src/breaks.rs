@@ -2,7 +2,7 @@
 //!
 //! East Asian rules beyond UAX #14 (kinsoku,
 //! hanging punctuation) and Thai, which needs a dictionary, are `T2D5-01` and
-//! `TXT-07`.
+//!
 
 /// A place a line may end, as a byte offset: the line holds the text before it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! This crate's arming of the inline container set (`docs/109` HF-212).
+//! This crate's arming of the inline container set.
 //!
 //! # The declaration is not here any more, and that is the fix
 //!
@@ -8,7 +8,7 @@
 //! implemented three or four of the six and stopped behind a `_ =>` arm — and the
 //! matrix over this crate's `lib.rs` said so. Every walk decided the set for
 //! itself, silently, which is why one defect kept arriving in a new place: HF-191,
-//! HF-194/195, HF-196, HF-209. Four in one day, all the same shape.
+//! Four in one day, all the same shape.
 //!
 //! This module held the declaration when it was first closed, and its own header
 //! reported the remaining defect as a row: `misty-docs-wasm` had closed the same

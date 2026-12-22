@@ -152,7 +152,7 @@ impl Interner {
     }
 
     // **A restore does not touch attribution, and that is deliberate**
-    // (`HIST-02`, and `HIST-04` for the part left open).
+    // (and `HIST-04` for the part left open).
     //
     // `docs/89` §7 item 6 said a restore must carry the snapshot's authorship
     // across rather than re-stamping every cell with whoever pressed the
@@ -189,7 +189,7 @@ impl Interner {
             return Some(mine);
         }
         // Stored form on both sides. A workbook's arena holds each formula
-        // relative to the cell that carries it (`PERF-11`), and a restore never
+        // relative to the cell that carries it, and a restore never
         // moves a cell — the address is the same in both documents — so the
         // relative tree means the same thing here as there and needs no
         // re-origining.
@@ -284,7 +284,7 @@ fn unexpressed_sheet_fields(
             field,
         });
     };
-    // **Attribution is reported, not carried** (`HIST-02`; `HIST-04` for the
+    // **Attribution is reported, not carried** (`HIST-04` for the
     // rest). Re-stamping is the dangerous half and cannot happen — a restore
     // emits *cell* operations and attribution lives on the sheet, so nothing
     // here writes it. Carrying the snapshot's authorship across is the other
@@ -590,7 +590,7 @@ pub fn plan(live: &mut Workbook, snapshot: &Workbook) -> RestoreReport {
     if live.defined_names != snapshot.defined_names {
         ops.push(Operation::SetDefinedNames(snapshot.defined_names.clone()));
     }
-    // The macros are document content like the names (`MACRO-02`): restoring a
+    // The macros are document content like the names: restoring a
     // version brings back the macros it had.
     if live.macros != snapshot.macros {
         ops.push(Operation::SetMacros(snapshot.macros.clone()));

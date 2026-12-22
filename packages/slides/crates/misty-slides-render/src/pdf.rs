@@ -1,5 +1,5 @@
 //! The PDF backend: a second executor of the slide display list, one page per
-//! slide, with real text (`VS-04`, `T2G-01`).
+//! slide, with real text.
 //!
 //! It holds the object store with reserved numbers
 //! and a cross-reference table, the number writer that never emits an exponent or

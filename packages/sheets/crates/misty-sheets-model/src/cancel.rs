@@ -2,7 +2,7 @@
 //!
 //! docs/07 and docs/21 both promise that admission and full recalculation are
 //! "bounded *and* cancellable". They were bounded. Nothing in any crate could
-//! stop one (`SEC-012`), so a workbook that was inside every limit and simply
+//! stop one, so a workbook that was inside every limit and simply
 //! enormous held the only thread the browser has until it finished.
 //!
 //! # Cooperative, because nothing else is possible here

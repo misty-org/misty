@@ -170,7 +170,7 @@ pub(crate) fn parse(
 
     let mut by_name: BTreeMap<String, (StyleId, StyleKind)> = BTreeMap::new();
     // Where each style id's FIRST definition sits in `assigned`, so a later
-    // definition of the same id can be folded into it (HF-401).
+    // definition of the same id can be folded into it.
     let mut first_index: BTreeMap<String, usize> = BTreeMap::new();
     let mut assigned: Vec<(StyleId, StyleKind, RawStyle)> = Vec::new();
     for style in raw {
@@ -730,7 +730,7 @@ fn empty_style(element: &BytesStart<'_>) -> RawStyle {
     RawStyle {
         style_id: attribute_value(element, b"styleId").unwrap_or_default(),
         // ECMA-376 §17.7.4.17: an omitted `@w:type` is a PARAGRAPH style. It was
-        // read as "no kind" and the whole definition reported lost (HF-403); only
+        // read as "no kind" and the whole definition reported lost; only
         // a type this model has no kind for is still refused.
         kind: match attribute_value(element, b"type") {
             None => Some(StyleKind::Paragraph),
@@ -1472,8 +1472,7 @@ fn read_borders(
             // the model and are the only other legal children here. A `nil`/
             // `none` diagonal is Word saying there is no diagonal, which it
             // writes as part of a complete border set; it loses nothing. A
-            // diagonal with a real style does, and still reports its container
-            // (HF-174).
+            // diagonal with a real style does, and still reports its container.
             None if crate::noop::carries_no_meaning_when(
                 child.local_name().as_ref(),
                 &child,
@@ -1679,7 +1678,7 @@ fn dxa_twips(element: &BytesStart<'_>) -> Option<i32> {
         .unwrap_or(true);
     // `twips_attr`, not `parse::<i32>`: Google Docs writes `w:w="108.0"`, and
     // the strict parse reported a whole table style's cell margins and indent as
-    // lost (HF-402).
+    // lost.
     let width = twips_attr(element, b"w");
     match width {
         Some(width) if is_dxa => Some(width),

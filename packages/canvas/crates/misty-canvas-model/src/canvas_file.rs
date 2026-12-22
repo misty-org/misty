@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! `.ocanvas` zip: `manifest.json`, `document.json`, `ydoc.bin` (docs/04 §2.3).
+//! `.ocanvas` zip: `manifest.json`, `document.json`, `ydoc.bin`.
 
 use std::io::{Cursor, Read, Write};
 
@@ -45,7 +45,7 @@ pub struct CommitInfo {
     pub authors: Vec<String>,
     /// RFC 3339 timestamp.
     pub at: String,
-    /// What this save is (docs/30 §2 c2, ADR-051): `auto`, `named` or `restore`.
+    /// What this save is (docs/30 §2 c2): `auto`, `named` or `restore`.
     pub kind: CommitKind,
     /// The version's name (named and restore saves), at most 120 characters.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -55,7 +55,7 @@ pub struct CommitInfo {
     pub restored_from: Option<String>,
 }
 
-/// The kind of a save (manifest `commit.kind`, docs/30 §4).
+/// The kind of a save (manifest `commit.kind`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CommitKind {
@@ -92,7 +92,7 @@ pub fn write_canvas_file(doc: &Doc, commit: &CommitInfo) -> Result<Vec<u8>, Erro
     write_canvas_file_with(doc, commit, None)
 }
 
-/// Like [`write_canvas_file`], with in-file history (ADR-055) as `history/` entries.
+/// Like [`write_canvas_file`], with in-file history as `history/` entries.
 pub fn write_canvas_file_with(
     doc: &Doc,
     commit: &CommitInfo,
@@ -101,7 +101,7 @@ pub fn write_canvas_file_with(
     write_canvas_file_opts(doc, commit, history, crate::search::Options::default())
 }
 
-/// Like [`write_canvas_file_with`], with the `search.json` options (SRCH-02, ADR-065).
+/// Like [`write_canvas_file_with`], with the `search.json` options (SRCH-02).
 pub fn write_canvas_file_opts(
     doc: &Doc,
     commit: &CommitInfo,
@@ -132,13 +132,13 @@ pub fn write_canvas_file_doc(
         "title": title,
         "commit": commit,
     });
-    // BSDK-02 (ADR-042): the SDK block types and data versions the document uses; additive,
+    // BSDK-02: the SDK block types and data versions the document uses; additive,
     // format version 1 unchanged.
     let blocks = crate::ext::requires(&document);
     if !blocks.is_empty() {
         manifest["requires"] = json!({ "blocks": blocks });
     }
-    // FTY-02 (docs/05 §2f): a typed file says so, so it reopens the same way in any host.
+    // FTY-02: a typed file says so, so it reopens the same way in any host.
     let ftype = document["meta"]["app"]
         .as_str()
         .filter(|t| matches!(*t, "spreadsheet" | "whiteboard" | "database"));
@@ -156,7 +156,7 @@ pub fn write_canvas_file_doc(
         SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
     )?;
     zip.write_all(&encode_state(doc))?;
-    // SRCH-02 (ADR-065): the plain-text projection the host indexes; additive to format 1
+    // SRCH-02: the plain-text projection the host indexes; additive to format 1
     // (older readers skip the entry). Never read back: every save writes it afresh.
     zip.start_file(crate::search::ENTRY, deflate)?;
     let mut sj = crate::search::search_json(&document, search);

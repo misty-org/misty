@@ -1,5 +1,5 @@
 //! A **total** structural deep copy of block content, with every `NodeId`
-//! re-minted (`docs/129` §2).
+//! re-minted.
 //!
 //! # Why this exists as its own module
 //!
@@ -59,7 +59,7 @@
 //!
 //! `O(size of the copied fragment)` — one pass, no lookups against the
 //! destination document, and therefore independent of document size. That is what
-//! lets a paste stay an `O(1)`-in-document-size interaction (`docs/107` §4).
+//! lets a paste stay an `O(1)`-in-document-size interaction.
 
 use crate::RunIds;
 use misty_docs_model::NodeId;
@@ -545,8 +545,8 @@ mod tests {
     ///
     /// The exhaustive `match` in `clone_inlines` is already a compile error when a
     /// 30th `InlineNode` variant appears — but the cheapest way to "fix" that
-    /// compile error is to add a `_ => {}`, which is precisely the defect
-    /// (`docs/129` §2). So the rebuild functions are read from source and a
+    /// compile error is to add a `_ => {}`, which is precisely the defect.
+    /// So the rebuild functions are read from source and a
     /// catch-all in one of them fails the build.
     ///
     /// `node_ids_of_blocks`'s read-only traversal is allowed one, and is named

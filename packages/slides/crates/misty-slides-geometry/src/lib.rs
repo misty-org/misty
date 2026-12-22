@@ -1,5 +1,4 @@
-//! Preset and custom geometry to resolved paths. See docs/19, GEO-01, SEC-C08,
-//! BEH-07.
+//! Preset and custom geometry to resolved paths.
 //!
 //! Input is a [`GeometryDef`], from the generated [`preset_shape`] and [`text_warp`]
 //! tables or from [`RawGeometry::compile`], plus shape extents in EMU and adjust
@@ -16,7 +15,7 @@
 //! * Results repeat bit for bit across targets; [`math`] says how.
 //!
 //! Positions come out in `f64` EMU, unrounded: rounding to device or file units
-//! belongs to the caller (BEH-22). The crate depends on nothing, parses no XML and
+//! belongs to the caller. The crate depends on nothing, parses no XML and
 //! compiles to `wasm32-unknown-unknown`.
 
 mod compile;

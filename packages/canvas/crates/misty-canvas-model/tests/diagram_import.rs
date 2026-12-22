@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! DGM-15: draw.io and Excalidraw import (`misty_canvas_model::diagram_import`). Golden checks on the
+//! Draw.io and Excalidraw import (`misty_canvas_model::diagram_import`). Golden checks on the
 //! supported subset (ids, edges, labels, grouping, styles), the dry-run report, and hostile files.
 
 use base64::Engine;

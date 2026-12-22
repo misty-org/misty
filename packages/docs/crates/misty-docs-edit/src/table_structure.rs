@@ -1,4 +1,4 @@
-//! Structural table edits through the ONE grid map (`docs/171` §3).
+//! Structural table edits through the ONE grid map.
 //!
 //! Every function here is a pure `Table -> Table` transform that resolves "which
 //! cells, which spans" through [`TableGridMap`], never through a cell index:
@@ -205,8 +205,8 @@ pub fn insert_row(
 ///
 /// A merged cell whose TOP row is deleted while it continues below the range
 /// keeps its content and its properties: both move to its first surviving row,
-/// which becomes the merge's new top. ONLYOFFICE discards the content there
-/// (`docs/171` §2); losing the one cell of a merged band a reader can see is
+/// which becomes the merge's new top. ONLYOFFICE discards the content there;
+/// losing the one cell of a merged band a reader can see is
 /// not a structural side effect anyone asks for.
 ///
 /// # Errors

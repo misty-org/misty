@@ -1,4 +1,4 @@
-//! The one writer (`T1N-01` to `T1N-04`): a save plan applied atomically, with what
+//! The one writer: a save plan applied atomically, with what
 //! every part other than those named keeps.
 
 use misty_slides_ooxml::{OoxmlLimits, XmlTree};

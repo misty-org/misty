@@ -6,7 +6,7 @@
 //! schemas, which is what keeps 1,764 checklist rows of one repeated shape from drifting. This
 //! file holds what the schema does not say. Each field is what the file said, or empty. No
 //! schema default is filled in and nothing is computed: a chart's series are its cached
-//! values as stored, and the embedded workbook they came from is never opened (`SEC-P09`).
+//! values as stored, and the embedded workbook they came from is never opened.
 //!
 //! DrawingML inside a chart is Tier 1E's, 1F's and 1C's where it matters for a chart:
 //! `ShapeProperties`, `TextBody` and `Color`. Other DrawingML, such as a user shape's
@@ -103,7 +103,7 @@ impl<T: Lexical> Lexical for OpenList<T> {
 }
 
 /// `c:axId` or `c:crossAx`, a `c:CT_UnsignedInt` by the schema. Mac PowerPoint writes these
-/// negative, so the value is signed here (`T1J-04`). Negative is reported, and kept.
+/// negative, so the value is signed here. Negative is reported, and kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AxisId {
     /// `val`.

@@ -1,4 +1,4 @@
-//! Non-bypassable admission limits. See `docs/21-PARSER-LIMITS.md`.
+//! Non-bypassable admission limits.
 
 /// Hard ceilings applied when admitting a package. Every field bounds an axis a
 /// hostile archive could abuse (total size, entry count, expansion, path

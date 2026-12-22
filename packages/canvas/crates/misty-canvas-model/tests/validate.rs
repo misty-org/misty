@@ -419,7 +419,7 @@ fn deeply_nested_content_is_an_error_not_a_crash() {
     std::mem::forget(doc);
 }
 
-/// SHEET-08: a Spreadsheet block is a known node: `sheetId` must be an id, it has no content,
+/// A Spreadsheet block is a known node: `sheetId` must be an id, it has no content,
 /// and a block whose sheets are missing from the `sheets` root is a warning.
 #[test]
 fn spreadsheet_blocks_follow_the_schema() {

@@ -197,7 +197,7 @@ fn with_mark(marks: &[Value], mark: Value) -> Vec<Value> {
 }
 
 /// Deepest nesting of marks and link labels; past it, delimiters stay literal. Unbounded,
-/// `***…` or `[[[…` recursed once per character and overflowed the stack (SEC-29).
+/// `***…` or `[[[…` recursed once per character and overflowed the stack.
 const MAX_INLINE_DEPTH: usize = 16;
 
 fn inline_into(src: &str, marks: &[Value], out: &mut Vec<Value>, depth: usize) {
@@ -280,7 +280,7 @@ fn inline_into(src: &str, marks: &[Value], out: &mut Vec<Value>, depth: usize) {
                 let link = json!({"type": "link", "attrs": {"href": href}});
                 inline_into(label, &with_mark(marks, link), out, depth + 1);
             } else {
-                // `javascript:` and friends never become links (SEC-16).
+                // `javascript:` and friends never become links.
                 inline_into(label, marks, out, depth + 1);
             }
             i += mid + 3 + close;
@@ -506,7 +506,7 @@ pub fn apply_markdown(doc: &Doc, src: &str) {
 #[cfg(test)]
 mod tests {
 
-    /// SEC-16: imported Markdown keeps only web, mail and relative link targets.
+    /// Imported Markdown keeps only web, mail and relative link targets.
     #[test]
     fn markdown_import_drops_script_links_and_images() {
         let d = crate::new_doc();

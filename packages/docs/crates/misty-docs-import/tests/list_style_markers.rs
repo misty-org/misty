@@ -1,4 +1,4 @@
-//! `docs/142` LST-10 / LST-34 — a Word **List Style** list must arrive with its
+//! A Word **List Style** list must arrive with its
 //! markers.
 //!
 //! # The shape under test

@@ -1,6 +1,6 @@
 //! Windowed layout — laying out only the pages someone is looking at.
 //!
-//! `docs/113` §6 steps 4 and 5. Steps 2 and 3 built the two halves this module
+//! Steps 2 and 3 built the two halves this module
 //! joins: a **measure tier** that knows every page boundary without carrying a
 //! glyph, and a **resumable paginator** that can start at a checkpoint instead
 //! of at page one. What was missing was a driver that (a) builds the measure
@@ -36,7 +36,7 @@
 //!
 //! [`measure_document`] returns [`NotWindowable`] rather than guessing whenever
 //! the driver's *post-pagination* passes can move a page boundary, because the
-//! measure tier runs below them (`docs/113` §7):
+//! measure tier runs below them:
 //!
 //! | refused | because |
 //! | --- | --- |
@@ -65,7 +65,7 @@ use crate::document_layout::build_section_plans;
 // guarantee is that the document stays editable, and a windowed body is already
 // read-only, so `misty-docs-wasm`'s `setLayoutView` refuses above the
 // whole-layout ceiling rather than producing a reflow nobody can type into
-// (`docs/151` §4.5 row 7, answered as a refusal).
+// (answered as a refusal).
 use crate::document_layout::LayoutView;
 use crate::document_layout::mirrored_page_config;
 use crate::document_layout::referenced_endnotes;
@@ -73,7 +73,7 @@ use crate::flow::MeasureResume;
 use crate::flow::NoteFlow;
 use crate::flow::ReviewView;
 use crate::flow::build_measures_for_blocks_resumed;
-// Own line (anti-conflict): the per-viewer fold filter (ADR-049).
+// Own line (anti-conflict): the per-viewer fold filter.
 use crate::flow::flow_body_range;
 use crate::flow::single_section_line_grid;
 use crate::fold::FoldSet;
@@ -170,7 +170,7 @@ pub enum FlowResume {
 /// becoming resident.
 ///
 /// This is what an open produces in the windowed path: the exact page count
-/// from the first frame (`docs/113` §4 Q1), every page's geometry and model
+/// from the first frame, every page's geometry and model
 /// span, and the checkpoints any page can be re-derived from.
 #[derive(Clone, Debug)]
 pub struct DocumentMeasures {
@@ -208,7 +208,7 @@ pub struct DocumentMeasures {
     total_blocks: usize,
     /// How many of them have **final** measures. Equal to `total_blocks` once
     /// the document is measured whole; below it while a prefix is still being
-    /// extended (`docs/116` §7).
+    /// extended.
     committed_blocks: usize,
     /// The block the next chunk re-flows for context. One before
     /// `committed_blocks`, because the paragraph before a chunk's first is what
@@ -307,7 +307,7 @@ pub fn measure_document(
 /// [`measure_document`] over the first `block_budget` top-level blocks only,
 /// leaving the rest for [`extend_measures`].
 ///
-/// `docs/116` §7. The measure pass is 88% of what opening a large document
+/// The measure pass is 88% of what opening a large document
 /// costs and all of it runs before the first frame; a prefix is what makes the
 /// first frame arrive in a bounded time regardless of how long the document is.
 /// The pages it produces are not approximations of the real ones — pagination
@@ -634,7 +634,7 @@ fn classify_resume(blocks: &[BlockNode]) -> FlowResume {
 /// How much paint-tier memory a window may hold, and how far either side of
 /// the visible pages it reaches.
 ///
-/// `docs/113` §4 Q3: the budget is in **bytes, not pages**, because a page of
+/// The budget is in **bytes, not pages**, because a page of
 /// prose and a page of dense table differ by orders of magnitude and a
 /// page-counted budget is therefore a budget for the wrong thing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -778,7 +778,7 @@ pub fn window_of(
     };
     let pages = finish_window_pages(document, shaper, measures, wanted.start, pages);
 
-    // Budget trim (`docs/113` §4 Q3). The visible pages are charged first and
+    // Budget trim. The visible pages are charged first and
     // are never dropped — a page the user is looking at that cannot be painted
     // is not a memory saving, it is a blank screen. The lead pages are then
     // added outward from the visible range, ahead first (scrolling down is the

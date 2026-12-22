@@ -786,7 +786,7 @@ fn top_level_anchor(inlines: &[InlineNode], object: NodeId) -> Option<Option<Dra
             }
             InlineNode::Group(group) if group.id == object => return Some(group.anchor.clone()),
             // A FLOATING chart or diagram positions, wraps and restacks like a
-            // floating picture (`docs/109` HF-260). An in-line one is left out,
+            // floating picture. An in-line one is left out,
             // as it was: converting a chart between in line and floating is not
             // offered, so reporting it as an in-line object would offer a wrap
             // control that could only refuse.
@@ -796,8 +796,7 @@ fn top_level_anchor(inlines: &[InlineNode], object: NodeId) -> Option<Option<Dra
                 return Some(embedded.anchor.clone());
             }
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => {
                 if let Some(nested) = crate::contained_inlines(other)
                     && let Some(found) = top_level_anchor(nested, object)
@@ -825,8 +824,7 @@ fn top_level_z(inlines: &[InlineNode], object: NodeId) -> Option<u32> {
                 return embedded.relative_height;
             }
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => {
                 if let Some(nested) = crate::contained_inlines(other)
                     && let Some(found) = top_level_z(nested, object)
@@ -860,7 +858,7 @@ fn with_top_level<R>(
         }
         // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`, `Sdt`
         // — so an object inside a field result can be moved, wrapped and
-        // restacked once it can be selected (`109` HF-166, HF-214).
+        // restacked once it can be selected.
         if let Some(nested) = crate::contained_inlines_mut(inline)
             && let Some(result) = with_top_level(nested, object, edit)
         {
@@ -1395,7 +1393,7 @@ impl WasmDocument {
     /// "Tight" on an in-line picture is one gesture, so it is one undo step and
     /// one damage set; as two calls (float, then wrap) the host repainted only
     /// the second call's pages, and the text did not reflow until the picture
-    /// was dragged (`docs/109` OL-04). It applies to a conversion only: an
+    /// was dragged. It applies to a conversion only: an
     /// object that already floats takes `setObjectWrap`.
     ///
     /// # Errors
@@ -1911,7 +1909,7 @@ impl WasmDocument {
     /// `btnChangeShape`): swaps the shape `node`'s outline for the preset
     /// `geometry` — the same `a:prstGeom@prst` tokens `insertShape` takes — as
     /// one undoable action, keeping everything else the shape has: its size and
-    /// position, fill and outline, text, rotation and flips (`docs/109` RM-30).
+    /// position, fill and outline, text, rotation and flips.
     ///
     /// The old preset's adjust values and any custom path are dropped: they are
     /// parameters OF the old outline (a rounded rectangle's corner radius means
@@ -2068,7 +2066,7 @@ impl WasmDocument {
     /// undoable action.
     ///
     /// The host used to send every Delete to the selection's ROOT, so deleting
-    /// one of two grouped logos deleted both (`docs/109` HF-214: "cannot be
+    /// one of two grouped logos deleted both ("cannot be
     /// removed" was the mild reading — the picture was removed along with
     /// everything grouped with it). The remaining members keep their child-space
     /// offsets, so nothing else moves. Deleting the LAST member deletes the group
@@ -2132,7 +2130,7 @@ impl WasmDocument {
     /// rotation and flips, the border, the hyperlink and the alt text — every
     /// field but the three below, because the picture node itself is kept and
     /// only those three are rewritten. The workaround this replaces (delete, then
-    /// insert) lost all of them (`docs/109` HF-252).
+    /// insert) lost all of them.
     ///
     /// Rewritten, each deliberately:
     ///
@@ -2178,7 +2176,7 @@ impl WasmDocument {
     /// The read face of Reset size (ONLYOFFICE's Actual Size, `ImageSettings.js`
     /// `setOriginalSize` over `asc_getCropOriginalImageSize`) and of Crop to Fit
     /// and Crop to Fill (`asc_cropFit` / `asc_cropFill`), which need the source's
-    /// proportions (`docs/109` RM-29). The size is read from the image header on
+    /// proportions. The size is read from the image header on
     /// each call rather than stored at insert, so it is right for an imported
     /// picture as well as for one inserted here.
     ///
@@ -2195,8 +2193,7 @@ impl WasmDocument {
     /// `textSaveAsPicture`), for a picture: the picture's image file exactly as
     /// the package holds it — the original bytes, uncropped, at full
     /// resolution, which is what Word saves — or `undefined` when `node` is not
-    /// a standalone picture or its bytes are not in the package (`docs/109`
-    /// RM-29). Its type is [`picture_media_type`](Self::picture_media_type).
+    /// a standalone picture or its bytes are not in the package. Its type is [`picture_media_type`](Self::picture_media_type).
     ///
     /// **O(document)** for the walk, plus one copy of the image.
     #[wasm_bindgen(js_name = pictureBytes)]
@@ -2565,7 +2562,7 @@ impl WasmDocument {
     /// For an object made floating or inserted floating. Without it the new
     /// float carried no key at all, so it was written without the attribute
     /// `CT_Anchor` requires and painted at the BOTTOM of the stack — under an
-    /// existing picture it was just dragged onto (`docs/109` OL-02).
+    /// existing picture it was just dragged onto.
     ///
     /// **O(document), ONE walk.**
     pub(crate) fn next_float_z(&self) -> u32 {
@@ -2683,7 +2680,7 @@ impl WasmDocument {
             .ok_or_else(|| NOT_AN_OBJECT.to_owned())?;
         let mut inlines = source.inlines.clone();
         // The undo entry names what the reader did: "Undo Rotate object", not
-        // "Undo Object move" (`docs/109` OL-06).
+        // "Undo Object move".
         let kind = match edit {
             TransformEdit::Rotation(_) => HistoryKind::ObjectRotate,
             TransformEdit::Flip { .. } => HistoryKind::ObjectFlip,
@@ -2815,8 +2812,7 @@ fn collect_floats(inlines: &[InlineNode], paragraph: NodeId, out: &mut Vec<Float
                 }
             }
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => {
                 if let Some(nested) = crate::contained_inlines(other) {
                     collect_floats(nested, paragraph, out);
@@ -2856,8 +2852,7 @@ fn restack_child_in_inlines(inlines: &mut [InlineNode], object: NodeId, step: ZS
                 }
             }
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => {
                 if let Some(nested) = crate::contained_inlines_mut(other)
                     && restack_child_in_inlines(nested, object, step)
@@ -2970,8 +2965,7 @@ fn add_text_in_inlines(
         let found = match inline {
             InlineNode::Group(group) => add_text_in_group(group, object, body)?,
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => match crate::contained_inlines_mut(other) {
                 Some(nested) => add_text_in_inlines(nested, object, body)?,
                 None => AddText::NotAShape,
@@ -3086,7 +3080,7 @@ fn anchor_at_page(mut anchor: DrawingAnchor, left_emu: i64, top_emu: i64) -> Dra
 /// it changed. A newly floated object takes the stacking key `z`, which the
 /// caller computes as one above every existing float, so it lands on top the way
 /// Word puts a just-floated picture on top — and so its `wp:anchor` carries the
-/// `@relativeHeight` the schema requires (`docs/109` OL-02).
+/// `@relativeHeight` the schema requires.
 fn convert_anchor_kind(
     inline: &mut InlineNode,
     floating: bool,
@@ -3186,8 +3180,7 @@ fn read_transform_in_inlines(
                 }
             }
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => {
                 if let Some(nested) = crate::contained_inlines(other)
                     && let Some(found) = read_transform_in_inlines(nested, object)
@@ -3320,8 +3313,7 @@ fn edit_transform_in_inlines(
                 }
             }
             // The declared inline wrappers — `Hyperlink`, `Field`, `Revision`,
-            // `Sdt` — so an object inside a field result is reached too (`109`
-            // HF-166, HF-214).
+            // `Sdt` — so an object inside a field result is reached too.
             other => {
                 if let Some(nested) = crate::contained_inlines_mut(other)
                     && edit_transform_in_inlines(nested, object, edit)

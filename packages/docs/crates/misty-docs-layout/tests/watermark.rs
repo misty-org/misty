@@ -1,4 +1,4 @@
-//! Watermarks end to end through the real driver (`109` OO-006).
+//! Watermarks end to end through the real driver.
 //!
 //! The row this closes said no watermark exists, and it was right in the way that
 //! matters: of sixteen mentions of the word across the crates, none was code. So
@@ -476,7 +476,7 @@ fn rotated_box_fits(advance: i32, height: i32, w: i32, h: i32) -> bool {
     across <= w as f32 && across <= h as f32
 }
 
-/// FID-L-10: Word's Auto is the VML box it measured from the text
+/// Word's Auto is the VML box it measured from the text
 /// (`width:527.85pt;height:131.95pt` in `fixtures/generated/watermark.docx`),
 /// not a fraction of the page. Fitting the page instead made the stamp about 40%
 /// too large, and its glyphs ran off both side edges.

@@ -1,7 +1,6 @@
-//! Margin line numbering (`w:lnNumType`) end to end through the real driver
-//! (`docs/105` FID-L-09).
+//! Margin line numbering (`w:lnNumType`) end to end through the real driver.
 //!
-//! FID-L-09 is a "modeled but never consumed" row (FID-P-04): `LineNumbering` has
+//! FID-L-09 is a "modeled but never consumed" row: `LineNumbering` has
 //! been on `SectionBoundary` since P1F-36 and every layout reference to it was
 //! `Default::default()` in test scaffolding. So these assertions are made on what
 //! a reader of the page sees — which numbers appear, where they sit, and that

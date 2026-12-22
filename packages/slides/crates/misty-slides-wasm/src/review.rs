@@ -1,4 +1,4 @@
-//! Review in the browser (`UX-011`): modern comments, editable notes, and the Selection
+//! Review in the browser: modern comments, editable notes, and the Selection
 //! Pane's list of a slide's shapes.
 //!
 //! **Comments.** Read at open through Tier 1M's `read_deck_comments`, edited as whole lists
@@ -105,7 +105,7 @@ fn slide_ids(package: &mut PresentationPackage) -> BTreeMap<String, u32> {
 }
 
 /// The deck's modern comments and authors as opened. What cannot be read opens as nothing,
-/// as Tier 1M's reader sets it aside (owner instruction 24).
+/// as Tier 1M's reader sets it aside.
 pub(crate) fn read(deck: &Deck) -> (Review, ReviewParts) {
     let mut review = Review::default();
     let mut parts = ReviewParts::default();
@@ -620,7 +620,7 @@ impl Viewer {
     }
 
     /// Save step: every comment list and the author list that changed, patched into the
-    /// part they came from, or attached as a new part (`UX-011`).
+    /// part they came from, or attached as a new part.
     pub(crate) fn review_pass(&self, bytes: Vec<u8>) -> Result<Vec<u8>, BridgeError> {
         if self.review == self.original_review {
             return Ok(bytes);
@@ -1159,7 +1159,7 @@ fn reorder_tree(tree: &mut XmlTree, order: &[u32]) -> Option<()> {
 
 /* ── The bridge ─────────────────────────────────────────────────────────── */
 
-/// Slide `index`'s comment threads, JSON (`UX-011`).
+/// Slide `index`'s comment threads, JSON.
 ///
 /// # Errors
 ///

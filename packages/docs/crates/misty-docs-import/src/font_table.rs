@@ -6,7 +6,7 @@
 //! kept verbatim (opaque). Oversized values are dropped (bounded) so a hostile
 //! part cannot fail model validation.
 //!
-//! **Everything this parser cannot carry is reported** (`105` FID-R-04). It had
+//! **Everything this parser cannot carry is reported**. It had
 //! zero report sites and was not even handed a reporter, which made it the worst
 //! case of that class: `word/fontTable.xml` is **regenerated from the model on
 //! every semantic save**, so an unreported skip here is permanent, invisible
@@ -20,7 +20,7 @@
 //! is nothing left to key it by); an embedded face whose `r:id` or `w:fontKey`
 //! does not resolve to a part; and a value dropped for being unrecognised or over
 //! the model's bound. The last of those is an **attribute** finding on a modeled
-//! element, so it is `degraded` rather than omitted (FID-R-03).
+//! element, so it is `degraded` rather than omitted.
 
 use std::collections::BTreeMap;
 
@@ -205,7 +205,7 @@ fn on_start(
 /// source stated a value the model cannot hold.
 ///
 /// The element is modeled, so a lost value is `degraded` and the finding names the
-/// attribute (FID-R-03). An absent `w:val` states nothing and loses nothing.
+/// attribute. An absent `w:val` states nothing and loses nothing.
 fn set_bounded(
     current: &mut Option<FontDescriptor>,
     element: &BytesStart<'_>,

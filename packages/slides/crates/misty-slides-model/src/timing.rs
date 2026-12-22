@@ -4,7 +4,7 @@
 //! `Option` means the file did not state a value, or stated one that could not be used
 //! (the import report says which). A schema default is never filled in, nor one
 //! `MS-OI29500` gives for PowerPoint: those are recorded in `docs/22` for Phase 8. What
-//! the tree means when it runs (`BEH-23`) is Phase 8's. Nothing here plays anything.
+//! the tree means when it runs is Phase 8's. Nothing here plays anything.
 //!
 //! A target names a shape by `spid`, the file's `cNvPr/@id`, never by [`ObjectId`],
 //! which lasts a session and is not written. [`SlidePart::animated_node`] answers which

@@ -17,11 +17,11 @@
 //! | Trailing spaces do not count towards fitting or alignment | UAX #14 practice; **Inferred** for PowerPoint |
 //! | A word wider than the line breaks between characters | **Inferred** |
 //! | `just` and `dist` anchoring are laid out as top | Not yet modelled: `T2D4-01` |
-//! | An underline runs under each glyph run, trailing spaces of the line excluded, at the face's `post` underline position and thickness, in the run's colour | ECMA-376 21.1.2.3.9 names the kinds; the metrics are **Inferred** from how PowerPoint draws (`VS-18`) |
-//! | A strikethrough runs through each glyph run at the face's `OS/2` strikeout position and thickness, in the run's colour; a double one draws two lines a thickness either side of it | ECMA-376 21.1.2.3.12 names the kinds; the metrics and the double's gap are **Inferred** from how PowerPoint draws (`PAR-67`) |
-//! | A run with a `baseline` is raised (positive) or lowered by that share of its size, and drawn and advanced at two thirds of its size | ECMA-376 21.1.2.3.9 gives the offset as a percentage of the font size; the two-thirds size is **Inferred** from how PowerPoint draws superscript, not measured (`PAR-67`) |
-//! | `spc` is added to the advance after every character of the run, the last included | ECMA-376 21.1.2.3.9; after the last is **Inferred** (`PAR-67`) |
-//! | A highlight fills each glyph run's advance, from the face's ascent above the baseline to its descent below, behind every glyph of the body | ECMA-376 21.1.2.3.4 names `highlight`; the extent is **Inferred** from how PowerPoint draws, not measured (`UX-005`) |
+//! | An underline runs under each glyph run, trailing spaces of the line excluded, at the face's `post` underline position and thickness, in the run's colour | ECMA-376 21.1.2.3.9 names the kinds; the metrics are **Inferred** from how PowerPoint draws |
+//! | A strikethrough runs through each glyph run at the face's `OS/2` strikeout position and thickness, in the run's colour; a double one draws two lines a thickness either side of it | ECMA-376 21.1.2.3.12 names the kinds; the metrics and the double's gap are **Inferred** from how PowerPoint draws |
+//! | A run with a `baseline` is raised (positive) or lowered by that share of its size, and drawn and advanced at two thirds of its size | ECMA-376 21.1.2.3.9 gives the offset as a percentage of the font size; the two-thirds size is **Inferred** from how PowerPoint draws superscript, not measured |
+//! | `spc` is added to the advance after every character of the run, the last included | ECMA-376 21.1.2.3.9; after the last is **Inferred** |
+//! | A highlight fills each glyph run's advance, from the face's ascent above the baseline to its descent below, behind every glyph of the body | ECMA-376 21.1.2.3.4 names `highlight`; the extent is **Inferred** from how PowerPoint draws, not measured |
 //!
 //! Not yet here: tabs, columns, vertical and rotated text, autofit's scale,
 //! kinsoku, bidi reordering across runs. Each is a row in `docs/14`.
@@ -103,7 +103,7 @@ pub struct RunStyle {
 }
 
 /// The share of its size a raised or lowered run is drawn at: **Inferred** from how
-/// PowerPoint draws superscript and subscript (`PAR-67`).
+/// PowerPoint draws superscript and subscript.
 pub const SCRIPT_SCALE: f32 = 2.0 / 3.0;
 
 impl RunStyle {
@@ -196,7 +196,7 @@ pub struct ParagraphLayout {
     pub end: RunStyle,
     /// `pPr/@rtl`: the paragraph reads right to left. Its margins and indent are
     /// measured from the right edge, its bullet sits at the right, and its runs are
-    /// ordered by [`crate::bidi`] with a right-to-left base (`T2D1-04`). The
+    /// ordered by [`crate::bidi`] with a right-to-left base. The
     /// alignment stays as written: `r` is the right edge either way, as PowerPoint
     /// and LibreOffice draw it.
     pub rtl: bool,
@@ -280,7 +280,7 @@ pub struct GlyphRun {
 }
 
 /// Where a strikethrough is drawn through one [`GlyphRun`], points, in the layout's
-/// space (`PAR-67`).
+/// space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Strikethrough {
     /// One line or two.
@@ -298,7 +298,7 @@ pub struct Strikethrough {
 
 /// The box a run's highlight fills, behind its glyphs, points, in the layout's space:
 /// from the first glyph's pen position to the last one's advance, and from the face's
-/// ascent above the baseline to its descent below (`UX-005`). PowerPoint's own extent
+/// ascent above the baseline to its descent below. PowerPoint's own extent
 /// is **Inferred** from how it draws, not measured.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Highlight {
@@ -344,11 +344,11 @@ pub struct TextLayout {
     /// Scripts in the text that no available face can draw.
     pub missing_scripts: Vec<crate::faces::MissingScript>,
     /// Where a caret can stand on each line, in reading order: what an editor
-    /// places a caret and hit-tests with (`VS-05`).
+    /// places a caret and hit-tests with.
     pub carets: Vec<CaretLine>,
     /// Each East Asian character and the CJK slice variant meant to draw it that
     /// is not loaded: what a host fetches and registers before drawing again, as
-    /// Misty Sheets' PDF export asks (`T2D1-04`). Empty when every slice is in.
+    /// Misty Sheets' PDF export asks. Empty when every slice is in.
     pub cjk_wanted: std::collections::BTreeSet<(crate::cjk::Variant, char)>,
 }
 
@@ -494,7 +494,7 @@ struct Item {
     face: Option<&'static [u8]>,
     style: usize,
     synthetic_bold: bool,
-    /// Bidi embedding level: odd is right to left (`T2D1-04`).
+    /// Bidi embedding level: odd is right to left.
     level: u8,
     glyphs: Vec<Shaped>,
 }
@@ -532,8 +532,8 @@ fn prepare(paragraph: &ParagraphLayout) -> Prepared<'_> {
         .clone()
         .filter(|_| has_text)
         .chain(paragraph.runs.iter());
-    // Bidi levels over the paragraph's whole text, bullet included, by byte offset
-    // (`T2D1-04`). All zero, and no work, for a left-to-right paragraph with no
+    // Bidi levels over the paragraph's whole text, bullet included, by byte offset.
+    // All zero, and no work, for a left-to-right paragraph with no
     // right-to-left character, so Latin text lays out exactly as before.
     let whole: String = runs.clone().map(|r| r.text.as_str()).collect();
     let byte_levels: Vec<u8> = if paragraph.rtl || crate::bidi::has_rtl(&whole) {
@@ -871,7 +871,7 @@ pub fn layout_body(body: &BodyLayout, frame: Frame) -> TextLayout {
             let slack = avail - line_w;
             // Positions are worked out from the paragraph's start edge, and a
             // right-to-left paragraph's start is the right: there `r` is flush with
-            // the start and `l` with the end (`T2D1-04`).
+            // the start and `l` with the end.
             let align = match (paragraph.rtl, paragraph.align) {
                 (true, Align::Left) => Align::Right,
                 (true, Align::Right) => Align::Left,
@@ -1036,8 +1036,7 @@ fn emit(
     out: &mut Vec<GlyphRun>,
 ) {
     let (from, to) = span;
-    // The line's pieces in the order they are drawn, left to right (UAX #9 L2,
-    // `T2D1-04`); logical order when every level is zero.
+    // The line's pieces in the order they are drawn, left to right (UAX #9 L2); logical order when every level is zero.
     let pieces: Vec<&Item> = prepared
         .items
         .iter()

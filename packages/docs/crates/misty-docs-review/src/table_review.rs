@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! A whole table as ONE tracked change: inserted or deleted under review (`docs/183` §23,
-//! `docs/109` RM-52).
+//! A whole table as ONE tracked change: inserted or deleted under review.
 //!
 //! # What Word writes, and what this models
 //!
@@ -344,7 +343,7 @@ fn fresh_copy(
     Ok(())
 }
 
-/// "Convert text to table" as ONE tracked change (`docs/183` §24, RM-52), Word's shape: the
+/// "Convert text to table" as ONE tracked change, Word's shape: the
 /// table is a tracked insertion (`w:trPr/w:ins` on every row, its cell text `w:ins`) placed
 /// BEFORE the source paragraphs, and the source paragraphs stay on the page struck through
 /// (their text `w:del`, their paragraph marks deleted up to the paragraph after them), so

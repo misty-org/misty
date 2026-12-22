@@ -27,7 +27,7 @@ mod chart;
 mod chart_workbook;
 // Own line (anti-conflict): legacy VML written back as its source.
 mod legacy_vml;
-// Own line (anti-conflict): non-DOCX font programs embedded as `.odttf` (`docs/182` G-1).
+// Own line (anti-conflict): non-DOCX font programs embedded as `.odttf`.
 mod font_programs;
 mod report;
 mod semantic;
@@ -119,7 +119,7 @@ mod semantic_tests {
     /// empty map and emit a zero-byte part beside a live relationship, so the
     /// model round-tripped while the written package told Word about a picture it
     /// could not supply; it now omits a reference whose bytes are missing and
-    /// reports the loss (FID-R-06). Supplying the bytes is what a real save does,
+    /// reports the loss. Supplying the bytes is what a real save does,
     /// and it keeps these tests about the metadata they are actually checking.
     fn binary_parts(source: &[u8]) -> BTreeMap<String, Vec<u8>> {
         let mut archive = zip::ZipArchive::new(Cursor::new(source.to_vec())).unwrap();
@@ -141,7 +141,7 @@ mod semantic_tests {
 
     /// Placeholder bytes for media parts a hand-built source declares by
     /// relationship without carrying the part itself. The writer now omits a
-    /// media reference whose bytes it was not given (FID-R-06), so a test about
+    /// media reference whose bytes it was not given, so a test about
     /// drawing *metadata* has to supply them or it stops testing the drawing.
     fn media_bytes(part_names: &[&str]) -> BTreeMap<String, Vec<u8>> {
         part_names
@@ -180,7 +180,7 @@ mod semantic_tests {
         (m1, m2)
     }
 
-    // --- Paragraph-spanning complex fields (docs/128) ----------------------
+    // --- Paragraph-spanning complex fields ----------------------
 
     /// The main-document XML of a written package.
     fn written_document_xml(document: &misty_docs_model::v1::Document) -> String {
@@ -471,7 +471,7 @@ mod semantic_tests {
         assert_eq!(m1, m2, "the model survives write -> reopen unchanged");
     }
 
-    /// `docs/174` TA-17: a U+0009 that reached a run's text (a legacy model, a
+    /// A U+0009 that reached a run's text (a legacy model, a
     /// snapshot, a paste from before the editor mapped it) is written as Word's
     /// `<w:tab/>`, never as a literal inside `<w:t>`, which Word reads as plain
     /// whitespace. Mutation proof: writing `run.text` verbatim again leaves
@@ -519,7 +519,7 @@ mod semantic_tests {
         assert_eq!(tabs, 2);
     }
 
-    /// The complex-script run properties (P1F-37): `w:bCs`/`w:iCs`/`w:szCs`. A run
+    /// The complex-script run properties: `w:bCs`/`w:iCs`/`w:szCs`. A run
     /// carrying all three must import them to the dedicated CS fields (independent
     /// of the Latin `w:b`/`w:i`/`w:sz`) and survive write -> reopen unchanged; the
     /// `w:iCs w:val="0"` explicit-off must be preserved (tri-state).
@@ -659,8 +659,7 @@ mod semantic_tests {
         assert_eq!(m1, m2, "the anchored drawing survives write -> reopen");
     }
 
-    /// A drawing object's NAME and TITLE survive the round trip (`docs/109`
-    /// HF-267): the inline picture's, the group's, and a group child's own. Before
+    /// A drawing object's NAME and TITLE survive the round trip: the inline picture's, the group's, and a group child's own. Before
     /// the side table every object was written back as "Picture 1"/"Group 1"/
     /// "Shape", so an author's Selection Pane names were rewritten on every save
     /// and the accessible title was dropped — the assertion on the written BYTES
@@ -737,7 +736,7 @@ mod semantic_tests {
     }
 
     /// A lone picture or text box whose inner element names it differently from
-    /// its frame keeps BOTH names through a save (`109` FID-AT-08).
+    /// its frame keeps BOTH names through a save.
     ///
     /// The picture is python-docx's shape, which `sample.docx` carries twice: the
     /// frame is `Picture 1` — the writer's generic name, so the model's empty
@@ -817,8 +816,7 @@ mod semantic_tests {
 
     /// A drawing object's DrawingML locks survive a save on every kind of object
     /// that carries them — the frame's `a:graphicFrameLocks` and the object's
-    /// own `a:picLocks`/`a:spLocks`/`a:grpSpLocks` — and raise no finding
-    /// (`109` FID-AT-09).
+    /// own `a:picLocks`/`a:spLocks`/`a:grpSpLocks` — and raise no finding.
     ///
     /// They were reported and dropped. `noChangeAspect` is on every picture Word
     /// inserts and is what makes a corner drag proportional, so an edited save
@@ -951,7 +949,7 @@ mod semantic_tests {
 
     /// A lock attribute the element's schema type does not list is reported
     /// rather than stored, so the writer is never handed a flag the element it
-    /// writes cannot carry (`109` FID-AT-09).
+    /// writes cannot carry.
     #[test]
     fn a_lock_the_element_cannot_carry_is_reported_not_stored() {
         let document_xml = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Logo"/><a:graphic><a:graphicData><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="Logo"/><pic:cNvPicPr><a:picLocks noTextEdit="1" noCrop="1"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
@@ -980,7 +978,7 @@ mod semantic_tests {
     }
 
     /// Each section's `w:formProt` survives a save with its value, and a section
-    /// that states none still states none (`109` FID-AT-06).
+    /// that states none still states none.
     ///
     /// It was reported and dropped — the one remaining finding in every
     /// LibreOffice-produced document of the corpus, as `w:val="false"`. That is
@@ -1042,8 +1040,7 @@ mod semantic_tests {
     }
 
     /// A NESTED group's own `wpg:cNvPr` name lands on the nested group, not on
-    /// the top-level frame, and an unnamed group saves to a fixed point
-    /// (`109` FID-AT-08).
+    /// the top-level frame, and an unnamed group saves to a fixed point.
     ///
     /// Before, every `cNvPr` inside a drawing with no group child open was
     /// merged into the frame's name: a nested group's name became the frame's
@@ -1359,7 +1356,7 @@ mod semantic_tests {
     }
 
     /// A curve survives the round trip with its control points in the authored
-    /// ORDER, not merely in the authored count (`109` FID-G-02).
+    /// ORDER, not merely in the authored count.
     ///
     /// DrawingML reads `a:cubicBezTo`'s three `a:pt` positionally, so swapping a
     /// control for the endpoint produces a different curve that is still
@@ -1434,7 +1431,7 @@ mod semantic_tests {
         );
     }
 
-    /// The WHOLE custom-geometry grammar survives the round trip (`109` FID-G-02):
+    /// The WHOLE custom-geometry grammar survives the round trip:
     /// adjust values and guide formulas by name, an adjust handle, a connection
     /// site, a guide-named text rectangle, and two paths carrying their own
     /// `@fill`/`@stroke`/`@extrusionOk`, one of them drawn with an `a:arcTo` whose
@@ -1480,7 +1477,7 @@ mod semantic_tests {
     }
 
     /// A recovered `a:custGeom` is re-emitted as `a:custGeom`, not rewritten to
-    /// `prst="rect"` (docs/119 §2, `109` FID-G-01).
+    /// `prst="rect"`.
     ///
     /// This is the half of the row that DESTROYS data rather than mis-drawing
     /// it: before this, a document opened and saved came back with every
@@ -1934,7 +1931,7 @@ mod semantic_tests {
     }
 
     /// A `wps:wsp` that carries BOTH an `a:prstGeom` and a `wps:txbx` keeps its
-    /// geometry across a DOCX round trip (`109` FID-G, docs/119).
+    /// geometry across a DOCX round trip (`109` FID-G).
     ///
     /// Before this, the importer took the text-box branch, which modeled no
     /// geometry, and the writer emitted an unconditional `prst="rect"`: an
@@ -2741,7 +2738,7 @@ mod semantic_tests {
         // dot-leader tab, and the `PAGEREF` field that yields the page number. The
         // model used to refuse a field inside any wrapper, so import flattened the
         // field away: the cached page number survived as text, the field did not,
-        // and the table of contents could never be updated again (OO-001). Three
+        // and the table of contents could never be updated again. Three
         // rows here; three PAGEREF fields must come back, still inside their
         // hyperlinks, and re-importing what we wrote must reproduce the same model.
         let xml = br#"<w:document xmlns:w="urn:w"><w:body>
@@ -4897,8 +4894,8 @@ mod semantic_tests {
         ])
     }
 
-    /// `w:view` and `w:themeFontLang` were reported and DROPPED on every save
-    /// (`109` FID-AT-01): a document left in Web Layout reopened in Word's
+    /// `w:view` and `w:themeFontLang` were reported and DROPPED on every save:
+    /// a document left in Web Layout reopened in Word's
     /// default view, and the language that decides which East Asian face a
     /// `+mn-ea` theme font means was handed to whatever machine opened the file.
     /// Measured over the committed corpus: `view` in 5 of 37 importable
@@ -4971,7 +4968,7 @@ mod semantic_tests {
 
     /// A content control's own run formatting (`w:sdtPr/w:rPr`), its Word
     /// 2013 colour (`w15:color`) and a building block's `w:docPartUnique`
-    /// survive an edited save (`109` FID-AT-19). The shapes are the owner's: an
+    /// survive an edited save. The shapes are the owner's: an
     /// incident form's checkbox controls (blue 16 pt, a teal boundary) and a
     /// loan agreement's "Page Numbers (Bottom of Page)" footer gallery. Each was
     /// reported and dropped — the `rPr` and each of its children separately.
@@ -5029,7 +5026,7 @@ mod semantic_tests {
     }
 
     /// A paragraph mark's character style (`w:pPr/w:rPr/w:rStyle`) survives an
-    /// edited save (`109` FID-AT-19). It fell through to the generic run
+    /// edited save. It fell through to the generic run
     /// property reader, which cannot resolve a style, and was reported and
     /// dropped — five in each of two of the owner's documents.
     ///
@@ -5084,7 +5081,7 @@ mod semantic_tests {
     }
 
     /// A list level keeps its List Library key (`w:tplc`) and Word's placeholder
-    /// flag (`w:tentative`) through a save (`109` FID-AT-16). The owner's loan
+    /// flag (`w:tentative`) through a save. The owner's loan
     /// agreement carried 54 and 48 of them; every edited save dropped them, so
     /// the list lost its gallery association and a placeholder level became
     /// permanent.
@@ -5136,7 +5133,7 @@ mod semantic_tests {
     }
 
     /// The rest of what Word writes into `settings.xml` that the owner's documents
-    /// carried (`109` FID-AT-15): the drawing grid, a legacy `w:compat` switch
+    /// carried: the drawing grid, a legacy `w:compat` switch
     /// (`w:ulTrailSpace`), `w:hdrShapeDefaults`, `w:attachedTemplate` (through
     /// `settings.xml.rels`, external) and `w14:defaultImageDpi="32767"` — Word's
     /// "High fidelity", which a bound of 10,000 refused. Every one was reported
@@ -5245,9 +5242,9 @@ mod semantic_tests {
     }
 
     /// The settings Word writes into every document it saves were reported and
-    /// dropped by every edited save (`109` FID-AT-10, found on `sample.docx`);
+    /// dropped by every edited save (found on `sample.docx`);
     /// Track Changes was read from an element that is in no schema and written
-    /// back as one (FID-AT-11). All of them now survive a save, are written in
+    /// back as one. All of them now survive a save, are written in
     /// `CT_Settings` order, and raise no finding.
     ///
     /// The order is asserted because it is part of the format: a
@@ -5373,7 +5370,7 @@ mod semantic_tests {
     }
 
     /// A verbatim settings fragment is retained only when it would mean the
-    /// same thing written under the writer's own declarations (`109` FID-AT-10).
+    /// same thing written under the writer's own declarations.
     /// One that names an element in a namespace the writer does not declare is
     /// reported, as it always was, rather than written back unbound — and a
     /// `mathPr` whose prefix is not the math namespace is not a `m:mathPr` at
@@ -5425,7 +5422,7 @@ mod semantic_tests {
     /// The writer splices a verbatim fragment into the part as raw bytes, so it
     /// re-checks one it did not capture: a snapshot is untrusted input, and a
     /// string that closes the element it sits in would rewrite the part. Refused,
-    /// left out, and named (`109` FID-AT-10).
+    /// left out, and named.
     #[test]
     fn a_settings_fragment_that_would_escape_its_element_is_refused_and_named() {
         let source = package_with_settings(
@@ -5505,7 +5502,7 @@ mod semantic_tests {
         zip_named(&parts)
     }
 
-    /// The theme part is copy-on-write (`109` FID-AT-03): a save writes the
+    /// The theme part is copy-on-write: a save writes the
     /// source part back byte for byte while the model's theme is unchanged, so
     /// its name, its font scheme's name, its object defaults and its custom
     /// colours survive — and the import says `preserved` for them against the
@@ -5621,7 +5618,7 @@ mod semantic_tests {
     /// A theme that owns relationships (a picture fill in its format scheme) is
     /// regenerated as before, and its findings stay `not-retained` on the
     /// semantic path: a verbatim copy would point at targets the writer does not
-    /// carry (`109` FID-AT-03).
+    /// carry.
     #[test]
     fn a_theme_with_relationships_of_its_own_is_not_carried_verbatim() {
         use misty_docs_import::RetentionOutcome as ImportRetention;
@@ -5677,7 +5674,7 @@ mod semantic_tests {
 
     /// A password-protected restriction comes back from a semantic save WITH its
     /// password, every attribute of both groups on both elements, and nothing is
-    /// reported because nothing is lost (ADR-052, updated 2026-10-09).
+    /// reported because nothing is lost (updated 2026-10-09).
     ///
     /// This was the reproduction of the defect as a user met it, and it said so:
     /// the webapp imports with `retain_source`, so an *untouched* save returns
@@ -5818,7 +5815,7 @@ mod semantic_tests {
     }
 
     /// A Restrict Editing or read-only password survives an edited save,
-    /// verbatim (ADR-052, updated 2026-10-09).
+    /// verbatim (updated 2026-10-09).
     ///
     /// `word/settings.xml` is regenerated from the model on a semantic save, and
     /// the model used to carry the restriction without its verifier, so a
@@ -6609,8 +6606,8 @@ mod semantic_tests {
         assert_eq!(m1.definitions().media.iter().count(), 1);
         // The model carries the reference, not the bytes, so the bytes are handed
         // back from the source: a reference the writer cannot supply bytes for is
-        // now dropped and reported rather than written as an empty part
-        // (FID-R-06), and this test is about the reference surviving.
+        // now dropped and reported rather than written as an empty part,
+        // and this test is about the reference surviving.
         let bytes = write_document(&m1, &binary_parts(&source)).unwrap();
         let m2 = reopen(&bytes);
         assert_eq!(m1, m2, "an inline drawing survives write -> reopen");
@@ -6754,7 +6751,7 @@ mod semantic_tests {
     }
 
     /// Every frame in the package gets its own `wp:docPr/@id`, across the body
-    /// and the running parts (`109` FID-SH-05).
+    /// and the running parts.
     ///
     /// ECMA-376 §20.4.2.5 makes the id unique within the document; Word numbers
     /// 1, 2, 3, … across every part. The writer stamped `1` on every frame, so a
@@ -7103,7 +7100,7 @@ mod semantic_tests {
 
     #[test]
     fn section_long_tail_survives_the_semantic_round_trip() {
-        // The section long tail (P1F-36): page borders, line numbering, a
+        // The section long tail: page borders, line numbering, a
         // per-section footnotePr, text direction, bidi, paper source, and a
         // landscape page orientation. The writer must emit each in CT_SectPr order
         // so the reopened model is a fixed point.
@@ -7262,7 +7259,7 @@ mod semantic_tests {
         );
     }
 
-    /// Word's own watermark XML, in, out, and in again (`109` OO-006).
+    /// Word's own watermark XML, in, out, and in again.
     ///
     /// This is the test NEITHER half could write. The import agent could not:
     /// export did not write `SectionBoundary.watermark` yet, so a round trip
@@ -7709,7 +7706,7 @@ mod semantic_tests {
         assert_eq!(m1, m2, "an external URL with `&` survives write -> reopen");
     }
 
-    // --- Opaque part side-table (P1F-2) --------------------------------------
+    // --- Opaque part side-table --------------------------------------
 
     /// Imports a whole package in Semantic mode, returning the full import result
     /// (model + opaque part side-table).
@@ -8190,7 +8187,7 @@ mod semantic_tests {
         // resource policy; nothing is trusted or stored", which is exactly why a
         // signature is dropped here — a signature over regenerated content would
         // assert an integrity nobody verified. `not-retained` would say it was
-        // merely declined, which understates the reason (FID-R-02).
+        // merely declined, which understates the reason.
         for part_name in ["_xmlsignatures/origin.sigs", "_xmlsignatures/sig1.xml"] {
             let entry = import
                 .report
@@ -8255,7 +8252,7 @@ mod semantic_tests {
         );
     }
 
-    // ---- comment threading / identity (P1F-10) ---------------------------
+    // ---- comment threading / identity ---------------------------
 
     /// A package with a two-comment thread (a resolved root plus a reply), the
     /// durable-id map, and a collaborator identity — enough to exercise every
@@ -8704,7 +8701,7 @@ mod semantic_tests {
     }
 }
 
-/// Watermark export (`109` OO-006): WordprocessingML has no watermark element, so
+/// Watermark export: WordprocessingML has no watermark element, so
 /// a section's watermark is written as a floating VML shape inside each of the
 /// section's header parts — and a header part is *synthesized* when the section has
 /// none, because without one Word cannot show the watermark at all.
@@ -9191,7 +9188,7 @@ mod watermark_tests {
     /// A picture watermark whose bytes the caller did not supply must produce NO
     /// shape, NO relationship, NO synthesized part and NO `w:headerReference` —
     /// the package invariant that nothing is announced that the package lacks
-    /// (FID-R-06) — and the loss must be reported.
+    /// — and the loss must be reported.
     #[test]
     fn a_picture_watermark_without_bytes_is_omitted_whole_and_reported() {
         let mut document = document_without_headers();

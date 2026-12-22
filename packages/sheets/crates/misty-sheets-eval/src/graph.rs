@@ -390,7 +390,7 @@ pub(crate) fn dirty_from(
         // Only the ranges whose rows could contain this cell, plus the few
         // too tall to bucket. This was a scan of *every* range in the workbook
         // per popped cell, which is what made a sheet of `SUM()` columns cost
-        // `O(dirty x ranges)` on an edit that touched one of them (`PERF-06`).
+        // `O(dirty x ranges)` on an edit that touched one of them.
         let bucket = bands
             .get(&(x.0, band_of(x.1)))
             .map_or(&[][..], Vec::as_slice);
@@ -585,7 +585,7 @@ fn collect_precedents(
             // anyway, so a dependency-driven recalculation would never reach
             // it — `=TODAY()` would keep yesterday's date until something
             // unrelated happened to touch it. Same flag, opposite reason.
-            // A custom function marked `@volatile` (`MACRO-04`) is the same
+            // A custom function marked `@volatile` is the same
             // case; so is one whose registry entry is missing, which is
             // `#NAME?` and has nothing to recompute — hence the `is_some_and`.
             if matches!(

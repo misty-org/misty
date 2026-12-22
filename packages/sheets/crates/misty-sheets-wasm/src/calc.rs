@@ -119,7 +119,7 @@ pub fn session_recalculate() -> String {
 /// rectangle. Nothing here is read from a cell, so the payload is a fixed size
 /// per chart however much data the chart names.
 ///
-/// # Why this is not `session_charts` (`CHT-13`)
+/// # Why this is not `session_charts`
 ///
 /// It used to be, and it also carried `cats` and `series` with **every point
 /// resolved**: `Sheet1!$B$2:$B$4` came back as numbers so the canvas would
@@ -336,7 +336,7 @@ pub fn session_set_volatile(now: f64, seed: f64) {
         // Through the SDK, not `workbook_mut()`: the clock is configuration,
         // and handing out the whole workbook to set it gave up the untouched
         // original, so an opened file nobody edited no longer saved back byte
-        // for byte after its first recalculation (`SAVE-14`).
+        // for byte after its first recalculation.
         let current = s.config().environment;
         // A non-finite serial would poison every date formula in the sheet with
         // a value no format can render, so it is refused rather than stored.

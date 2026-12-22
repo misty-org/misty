@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! A1 references ⇄ stored references (ADR-080 §3, SHEET-02).
+//! A1 references ⇄ stored references.
 //!
 //! What people type and see is Excel's A1 notation: `B2`, `$B$2`, `B2:C9`, `A:A`, `1:3`,
 //! `Rates!B3`, `'Q1 plan'!A1`. What the Yjs document stores is the same formula with every

@@ -115,7 +115,7 @@ fn build_footnote_galleys(
         .enumerate()
         .map(|(index, (id, note))| {
             // The note's resolved display label matches the body reference marker
-            // (`w:numFmt`/`w:numStart`/`w:numRestart`, `docs/105` FID-L-05), so the
+            // (`w:numFmt`/`w:numStart`/`w:numRestart`), so the
             // in-body auto-number prints the same string Word shows at the
             // reference. A note no body reference reaches has no resolved label;
             // its decimal definition ordinal stands in so a band that is somehow
@@ -284,7 +284,7 @@ fn place_footnotes(
     }
 }
 
-/// Where this page's footnote band starts (`w:pos`, `docs/105` FID-L-05).
+/// Where this page's footnote band starts (`w:pos`).
 ///
 /// `pageBottom` (Word's default) puts the band immediately under the reserved body
 /// area, so the band's *bottom* sits on the bottom margin however short the page's

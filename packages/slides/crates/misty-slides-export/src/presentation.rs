@@ -1,5 +1,5 @@
 //! Patch the presentation part, `presProps` and `viewProps`, and save a deck through
-//! `PresentationPackage::save_with` (ADR-013).
+//! `PresentationPackage::save_with`.
 //!
 //! An unedited model produces no edit and returns the input bytes. Every patched
 //! part is read back and compared with what was asked before anything is saved.
@@ -1528,7 +1528,7 @@ impl Save<'_> {
         Ok(())
     }
 
-    /// Take a whole part out (`T1B-02`): the model holds none, so its relationships from
+    /// Take a whole part out: the model holds none, so its relationships from
     /// `role.source` go, and the writer's sweep removes the part, its own relationships and
     /// its content type once nothing else reaches it. A part something else still names
     /// stays, unread by this role.

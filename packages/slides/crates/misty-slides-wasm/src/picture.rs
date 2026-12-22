@@ -1,11 +1,11 @@
-//! The Picture Format tab (`UX-003`): Crop, Reset Picture, and the basic Picture
+//! The Picture Format tab: Crop, Reset Picture, and the basic Picture
 //! Styles, each one undo step through [`Operation::SetLook`], and Crop with the
 //! picture's new box in the same batch, as PowerPoint moves the frame with the crop
 //! handle so what stays visible does not move.
 //!
 //! A crop is `p:blipFill/a:srcRect`, in thousandths of a percent of the image cut
 //! from each side; a negative value pads instead. The writer patches it as any
-//! other `blipFill` change (ADR-013), and the renderer already draws it.
+//! other `blipFill` change, and the renderer already draws it.
 
 use misty_slides_model::color::{Angle, Color, Percentage};
 use misty_slides_model::effect::{Effect, EffectProperties, OuterShadow};

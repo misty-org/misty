@@ -12,7 +12,7 @@ use std::borrow::Cow;
 use serde::{Deserialize, Serialize};
 
 use misty_docs_model::v1::{NoteId, NoteKind};
-// Own line (anti-conflict): a chart stroke's preset dash (`docs/155` §19).
+// Own line (anti-conflict): a chart stroke's preset dash.
 use misty_docs_model::v1::DashStyle;
 // Own line (anti-conflict): the paragraph anchor `GlyphRun::node` carries.
 use misty_docs_model::NodeId;
@@ -80,14 +80,13 @@ pub struct Decoration {
     /// universal in Japanese typesetting (bōten), where it carries the same
     /// weight italics carry in Latin text. `None` (and the explicit
     /// [`EmphasisMark::None`](misty_docs_model::v1::EmphasisMark::None) clear)
-    /// draws nothing. Additive: serialized only when set (`docs/105` FID-L-14).
+    /// draws nothing. Additive: serialized only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emphasis: Option<misty_docs_model::v1::EmphasisMark>,
     /// The run border (`w:bdr`) drawn as a box around this run's glyph box,
     /// resolved through the same border pipeline as paragraph, cell, and page
     /// edges (so its width, color, and pattern match). Common in forms and
-    /// key-term callouts. `None` = no box. Additive: serialized only when set
-    /// (`docs/105` FID-L-14).
+    /// key-term callouts. `None` = no box. Additive: serialized only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub border: Option<crate::block::ResolvedEdge>,
 }
@@ -163,7 +162,7 @@ pub struct GlyphRun {
     /// `None` for a run that is not model text and therefore has no source
     /// characters to recover: a list marker, a tab-leader fill, and the pre-shaped
     /// runs of an inline math box (whose glyphs all carry the box's own offset).
-    /// The PDF text layer is the first consumer (`docs/98`): it needs the real
+    /// The PDF text layer is the first consumer: it needs the real
     /// characters behind a ligature or a substituted glyph, which the face's
     /// character map cannot name.
     ///
@@ -247,7 +246,7 @@ impl InlineTransform {
 /// a glyph run: `origin` is the box's top-left relative to the paragraph content
 /// box, in twips. The renderer resolves `media` to bytes (a [`MediaSource`]) and
 /// blits them scaled into the box. Only the inline case is modeled; anchored /
-/// floating drawings are a later slice (`P1F-28`).
+/// floating drawings are a later slice.
 ///
 /// [`MediaSource`]: https://docs.rs/misty-docs-render
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -333,7 +332,7 @@ pub struct InlineFloatSpec {
     pub width: Twip,
     /// Where the exclusion STARTS, measured down from the same origin as
     /// `height`. Zero for a square wrap, which excludes from the top; one band
-    /// of a tight/through contour starts part-way down (`docs/109` FID-L-12).
+    /// of a tight/through contour starts part-way down.
     pub top: Twip,
     /// Where the exclusion ends, measured down from the anchor paragraph's top
     /// (the line the marker sits on, for a marker past the paragraph start).
@@ -411,8 +410,7 @@ fn is_solid_dash(dash: &DashStyle) -> bool {
 /// is still **one** display vocabulary — [`crate::compose`] translates each
 /// primitive into a `PaintItem` and nothing else paints a chart.
 ///
-/// Every variant maps to a primitive the display list already has (`docs/155`
-/// §7.2), which is why tier 1A needed no new one. A pie sector would need an arc
+/// Every variant maps to a primitive the display list already has, which is why tier 1A needed no new one. A pie sector would need an arc
 /// and there is deliberately no variant for one.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub enum ChartPrimitive {
@@ -472,7 +470,7 @@ pub enum ChartPrimitive {
         run: GlyphRun,
     },
     /// Shaped text turned a whole number of quarter turns about its own centre:
-    /// a vertical axis title (`docs/155` §19).
+    /// a vertical axis title.
     ///
     /// The runs are placed UPRIGHT, box-local, with the label's box centred on
     /// `center`; composition brackets them in a
@@ -568,7 +566,7 @@ pub struct TextBoxContentLayout {
 /// relative to the box's content origin (the box's top-left inset by the internal
 /// margin). Composition paints the fill and border, then composes the fragments
 /// offset into the box. Only the inline case is modeled here; anchored / floating
-/// text-box placement reuses the anchored-drawing path (`P1F-28`) in a later slice.
+/// text-box placement reuses the anchored-drawing path in a later slice.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub struct InlineTextBox {
     /// Top-left of the box, relative to the paragraph content box (twips).
@@ -1174,7 +1172,7 @@ pub struct GlyphEffects {
     pub imprint: bool,
     /// Synthetic (faux) bold. The run asked for bold, but the face that shaped
     /// it is lighter and has no weight axis — SimSun, SimHei, KaiTi and FangSong
-    /// ship a regular face only (issues #947/#950). Word, FreeType
+    /// ship a regular face only. Word, FreeType
     /// (`FT_GlyphSlot_Embolden`) and browsers embolden the regular outlines in
     /// that case, so every backend strokes the filled outline at
     /// [`SYNTHETIC_BOLD_STROKE_EM`] of the em. Set by the shaper from the font

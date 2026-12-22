@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! A drawing that loses nothing reports nothing — and a drawing that loses
-//! something reports exactly that (`109` HF-174, HF-243).
+//! something reports exactly that.
 //!
 //! # Why a package, and why here
 //!
@@ -60,7 +60,7 @@ const NS: &str = concat!(
 );
 
 /// A 1x1 PNG, so `a:blip@r:embed` resolves to real bytes. A reference whose bytes
-/// are missing is dropped and reported (FID-R-06), which would make every
+/// are missing is dropped and reported, which would make every
 /// assertion here a measurement of the wrong thing.
 const PNG: &[u8] = &[
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,

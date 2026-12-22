@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Paragraph properties, lowered once (`docs/181` §4.2 step 2).
+//! Paragraph properties, lowered once.
 //!
 //! A paragraph-formatting command is a [`ParagraphChange`] applied to each
 //! target paragraph's properties, then offered to the caller's tracker (which

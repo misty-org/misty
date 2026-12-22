@@ -34,7 +34,7 @@ pub struct DrawingAnchor {
     /// A `twoCellAnchor` describes its size with the second cell and has none.
     /// The other two carry this instead, and it used to be read past: `range`
     /// was filled with a nominal span, and a guessed frame is a fabricated
-    /// aspect ratio for anything scaled into it (`RND-13`).
+    /// aspect ratio for anything scaled into it.
     pub extent: Option<Emu>,
 }
 

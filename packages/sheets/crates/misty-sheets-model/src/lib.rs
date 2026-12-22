@@ -9,8 +9,6 @@
 //!
 //! Snapshots serialize deterministically (fixed field order, ordered cell
 //! store) so golden files are byte-stable.
-//!
-//! See `docs/22-NORMALIZED-SCHEMA.md` and `docs/23-CELL-STORE-REPRESENTATION.md`.
 
 mod author;
 mod cancel;

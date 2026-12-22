@@ -12,8 +12,6 @@
 //! calc engine. Glyph shaping is deferred to the render backend (Phase 1D); this
 //! layer emits text as a string plus its cell rectangle. Number-format-aware
 //! display text is a later increment (currently the raw value is shown).
-//!
-//! See `docs/42-GRID-LAYOUT-AND-RENDERING-ARCHITECTURE.md`.
 
 mod axis;
 pub mod chart;
@@ -27,7 +25,7 @@ pub mod table_style;
 
 pub use axis::Axis;
 pub use display::{Align, BorderLine, DisplayList, PaintItem, Point, Rect};
-// Moved to `misty-sheets-text` (`RND-11`) and re-exported unchanged, so it is
+// Moved to `misty-sheets-text` and re-exported unchanged, so it is
 // still reached as `misty_sheets_layout::substitute` by everything that already
 // did — and is still the one substitution table, now somewhere the faces
 // themselves can see it.
@@ -259,7 +257,7 @@ pub fn layout_range(
     let merged = visible_merges(sheet, range);
 
     // Conditional formatting, resolved here so the headless renderer sees what
-    // the canvas does (`RND-05`). Skipped entirely when the sheet has no rules,
+    // the canvas does. Skipped entirely when the sheet has no rules,
     // which is almost every sheet: `range_stats` scans a rule's whole range,
     // and paying for that on a sheet with nothing to show would be a cost every
     // frame for nothing.
@@ -443,8 +441,8 @@ fn push_images(
         //
         // Scaling a picture to fill a *guessed* rectangle applies a fabricated
         // aspect ratio: tolerable for a chart, which redraws itself into
-        // whatever box it lands in, and visibly wrong for a photograph
-        // (`RND-13`). So where the file stated a size, that is the size.
+        // whatever box it lands in, and visibly wrong for a photograph.
+        // So where the file stated a size, that is the size.
         let rect = match image.extent {
             Some(ext) => Rect {
                 x: geometry

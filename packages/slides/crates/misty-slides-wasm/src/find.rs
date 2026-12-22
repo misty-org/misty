@@ -1,4 +1,4 @@
-//! Home > Editing: Find and Replace (`UX-006`). Every text body of every slide, in
+//! Home > Editing: Find and Replace. Every text body of every slide, in
 //! slide order and then shape order, searched for plain text; Replace All is one undo
 //! step. Offsets are the text engine's: a paragraph break counts one, as a line feed.
 

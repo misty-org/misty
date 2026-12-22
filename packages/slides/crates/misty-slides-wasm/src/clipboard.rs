@@ -1,5 +1,5 @@
 //! Cut, Copy, Paste and Duplicate of shapes, and the edits a multiple selection makes
-//! at once (`UX-003`): move, align, distribute and delete, each one undo step.
+//! at once: move, align, distribute and delete, each one undo step.
 //!
 //! The engine keeps the copied content itself, outside the open
 //! document, so a paste reproduces what was copied rather than what the system
@@ -10,7 +10,7 @@
 //!
 //! What a copy holds is the shape's model, with a picture's bytes beside it. A paste
 //! inserts each shape anew, with fresh ids, through the same path Insert uses, so the
-//! writer adds it to the file and then patches it to the model (ADR-013).
+//! writer adds it to the file and then patches it to the model.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -76,7 +76,7 @@ type PlaceholderKey = (u8, Option<u32>);
 /// A copied text placeholder's key and its text.
 type PlaceholderText = (PlaceholderKey, Option<TextBody>);
 
-/// One copied slide (`PAR-10`): the slide itself, for a paste into the deck it came
+/// One copied slide: the slide itself, for a paste into the deck it came
 /// from, and its shapes made ready for another deck.
 #[derive(Debug, Clone)]
 pub struct ClipSlide {
@@ -227,8 +227,8 @@ impl Viewer {
             if nodes.contains(&child.id.node) {
                 // A placeholder is copied as an ordinary shape at the box it is drawn
                 // in, with what it inherited from its layout and master written into
-                // it, as PowerPoint pastes one where no layout placeholder follows it
-                // (`UX-004`): the writer cannot yet add a placeholder, and another
+                // it, as PowerPoint pastes one where no layout placeholder follows it:
+                // the writer cannot yet add a placeholder, and another
                 // slide's layout may have no match.
                 chosen.push(self.folded_copy(child, &chain));
             }
@@ -251,7 +251,7 @@ impl Viewer {
         })
     }
 
-    /// Copy slides `indices` (`PAR-10`). Nothing is refused: what another deck cannot
+    /// Copy slides `indices`. Nothing is refused: what another deck cannot
     /// take is counted, and a paste into this deck takes everything.
     pub fn copy_slides(&mut self, indices: &[usize]) -> Result<SlideClip, BridgeError> {
         if indices.is_empty() || indices.len() > MAX_CLIP_SLIDES {

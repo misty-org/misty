@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! VH-02a: structural diff of two versions (ADR-052, docs/30 §6.1).
+//! VH-02a: structural diff of two versions.
 //!
 //! The fixtures in `tests/fixtures/diff/*.json` (`{old, new, expected}`) are shared with the web
 //! renderer, which places its decorations from `expected` (web/packages/editor history tests).

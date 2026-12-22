@@ -1,12 +1,11 @@
-//! The writing half of the byte-preserving PDF save (`docs/182` §7, P4): what
+//! The writing half of the byte-preserving PDF save: what
 //! an edited PDF-origin session writes when the original can be kept.
 //!
-//! # Two halves, two modules (`docs/182` §17a)
+//! # Two halves, two modules
 //!
 //! The **plan** (which pages changed, which show operators to remove, which
 //! paragraphs the overlay draws, or why nothing can be preserved) is
-//! `misty-docs-pdf-save`'s, behind [`PdfSavePlanner`]: in process when the
-//! `pdf-import` feature is on, and in the browser by the lazily loaded PDF
+//! behind [`PdfSavePlanner`]: in the browser, the lazily loaded PDF
 //! module, which also does the hayro half (opening the original's last
 //! revision, reading the edited pages' parts, removing the shows). Its answer
 //! is a `misty-docs-pdf-wire` [`SaveAnswer`].
@@ -63,13 +62,12 @@ pub(crate) const CERTIFICATION_INVALIDATED: &str = "pdf.export.certification_inv
 /// written back exactly.
 pub(crate) const ORIGINAL_WRITTEN_BACK: &str = "pdf.export.original_written_back";
 
-/// The planning half of the save (`misty-docs-pdf-save`, `docs/182` §17a):
+/// The planning half of the save:
 /// compares `document` with the import's `baseline` (the encoded
 /// `misty-docs-pdf-wire` `Baseline` the session kept) and, for an edit it can
 /// preserve, reads the edited pages of `original` with their shows removed.
 ///
-/// In process this is `InProcessSavePlanner` (feature `pdf-import`); in the
-/// browser it is the PDF module, called through the host.
+/// In the browser it is the PDF module, called through the host.
 pub trait PdfSavePlanner {
     /// The plan: write the original back, refuse with a reason, or the pages
     /// to rewrite with their parts. A planner that fails answers

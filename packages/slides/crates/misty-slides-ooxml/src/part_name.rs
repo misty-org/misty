@@ -1,6 +1,6 @@
 //! OPC part-name equivalence, per ECMA-376 Part 2, and the index of a package's
 //! entries by it. The rule itself is `misty-slides-package`'s, so the package and
-//! the part graph cannot disagree about which names are one part (`PKG-02`).
+//! the part graph cannot disagree about which names are one part.
 
 use std::collections::BTreeMap;
 
@@ -26,7 +26,7 @@ pub(crate) struct PartIndex {
 
 impl PartIndex {
     /// Index every part. Two entries naming one part are refused as a duplicate:
-    /// a scanner approves one, an editor opens the other (`SEC-P14`).
+    /// a scanner approves one, an editor opens the other.
     pub(crate) fn build(names: Vec<String>) -> Result<Self, OoxmlError> {
         let mut by_key = BTreeMap::new();
         for name in names {

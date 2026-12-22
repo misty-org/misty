@@ -156,7 +156,7 @@ fn omml_local_name(name: &[u8]) -> Option<&[u8]> {
 /// (`<m:r><w:rPr><w:rFonts w:ascii="Cambria Math" …/></w:rPr><m:t>x</m:t></m:r>`)
 /// and into every control-properties container (`<m:ctrlPr><w:rPr>…`). Failing
 /// the whole projection on them turned every Word-authored equation into its
-/// bracketed linear fallback text (issues #945/#948). They carry fonts and
+/// bracketed linear fallback text. They carry fonts and
 /// emphasis only — never math structure or text — so the subtree is skipped.
 /// The retained OMML still carries them verbatim for export.
 ///
@@ -513,7 +513,7 @@ mod tests {
         ));
     }
 
-    /// Issues #945/#948: the equation exactly as Word writes it — a
+    /// The equation exactly as Word writes it — a
     /// `w:rPr` (Cambria Math) inside every `m:r` and a `w:rPr` inside each
     /// `m:ctrlPr` — projects to its 2-D structure instead of failing into the
     /// bracketed linear fallback `[i=0nxi=a+b2]`.

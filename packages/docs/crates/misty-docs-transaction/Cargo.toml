@@ -15,11 +15,6 @@ publish = false
 # transaction engine reachable from the live editing path at all.
 misty-docs-edit.workspace = true
 misty-docs-model.workspace = true
-# The wire and the durable log are the same bytes (`codec`), and the op set now derives serde
-# so the schema has one definition rather than two. ADR-057.
-serde.workspace = true
-# Used only by the Phase-0 `v0` module, whose positions are extended graphemes.
-unicode-segmentation.workspace = true
 
 [lints]
 workspace = true

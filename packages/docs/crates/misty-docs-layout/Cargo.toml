@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-# The Viewer SDK's core font set (`docs/176` §10, Q2), and also only for
+# The web build's core font set, only for
 # `wasm32`: Liberation Sans alone is embedded, and every other bundled family
 # (Roboto, Caladea, Carlito, Liberation Serif/Mono, Noto Emoji) is supplied by
 # the host through the font-registry seam. Native builds, `--all-features`

@@ -2,7 +2,7 @@
 //! relationships, and the media its slides draw, read only when a slide needs it.
 //!
 //! Opening goes through the same readers as everything else (`-ooxml`, `-import`),
-//! so a damaged deck is recovered, not refused (`docs/29`). Nothing is fetched:
+//! so a damaged deck is recovered, not refused. Nothing is fetched:
 //! an external relationship resolves to nothing, and its picture is reported.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -122,7 +122,7 @@ impl Deck {
             }
         }
 
-        // Each SmartArt frame's stored drawing (`SEC-C12`: no layout is run).
+        // Each SmartArt frame's stored drawing (no layout is run).
         let mut diagrams = BTreeMap::new();
         let graphic_limits = misty_slides_import::diagram::GraphicLimits::default();
         let mut findings = misty_slides_import::properties::Findings::new(limits.max_findings);
@@ -263,7 +263,7 @@ impl Deck {
     }
 
     /// The text boxes of slide `index`, and the caret lines of `capture` if it is one
-    /// of them (`VS-05`).
+    /// of them.
     pub fn slide_text(
         &self,
         index: usize,
@@ -278,7 +278,7 @@ impl Deck {
     }
 
     /// The levels shape `object`'s text inherits from, as the slide draws it: what an
-    /// editor reads to know a run's state, its own or inherited (`VS-19`). `None`
+    /// editor reads to know a run's state, its own or inherited. `None`
     /// when no such shape is in the deck.
     pub fn text_chain(&self, object: ObjectId) -> Option<misty_slides_style::text::TextChain<'_>> {
         let node = self.parts.get(object.part)?.node(object)?;
@@ -323,30 +323,30 @@ impl Deck {
         &self.parts
     }
 
-    /// The deck's slide-like parts, to edit (`VS-06`). The next drawing draws them as
+    /// The deck's slide-like parts, to edit. The next drawing draws them as
     /// they then stand; the file is not touched until a save.
     pub fn parts_mut(&mut self) -> &mut SlideParts {
         &mut self.parts
     }
 
-    /// Each master's theme by the master's part ordinal, as read or as edited since
-    /// (`VS-12`). A master whose theme could not be read has none.
+    /// Each master's theme by the master's part ordinal, as read or as edited since.
+    /// A master whose theme could not be read has none.
     pub fn themes(&self) -> &BTreeMap<u32, Theme> {
         &self.themes
     }
 
-    /// The theme of the master with this ordinal, to edit (`VS-12`). The next drawing
+    /// The theme of the master with this ordinal, to edit. The next drawing
     /// uses it; the file is not touched until a save.
     pub fn theme_mut(&mut self, master: u32) -> Option<&mut Theme> {
         self.themes.get_mut(&master)
     }
 
-    /// The deck's table styles (`tableStyles`), as read (`VS-11`).
+    /// The deck's table styles (`tableStyles`), as read.
     pub fn table_styles(&self) -> Option<&TableStyleList> {
         self.table_styles.as_ref()
     }
 
-    /// A chart part as read, or as edited since (`VS-11`). `None` for one set aside.
+    /// A chart part as read, or as edited since. `None` for one set aside.
     pub fn chart(&self, part: &str) -> Option<&misty_slides_model::chart::ChartPart> {
         match &self.charts.get(part)?.status {
             misty_slides_import::chart::ChartStatus::Read(p) => Some(p),
@@ -354,7 +354,7 @@ impl Deck {
         }
     }
 
-    /// A chart part, to edit (`VS-11`). The next drawing draws it; the file is not
+    /// A chart part, to edit. The next drawing draws it; the file is not
     /// touched until a save.
     pub fn chart_mut(&mut self, part: &str) -> Option<&mut misty_slides_model::chart::ChartPart> {
         let chart = self.charts.parts.iter_mut().find(|p| p.part == part)?;
@@ -365,7 +365,7 @@ impl Deck {
     }
 
     /// Draw relationship `rel_id` of part `ordinal` as this chart: one inserted since the
-    /// deck was opened, which no part of the file holds yet (`VS-11`). `key` names it
+    /// deck was opened, which no part of the file holds yet. `key` names it
     /// within this session and never reaches the file.
     pub fn add_chart(
         &mut self,
@@ -394,13 +394,13 @@ impl Deck {
         self.rels.media_part(ordinal, rel_id)
     }
 
-    /// The slide size, EMU, to edit (`VS-12`). The caller keeps both sides positive.
+    /// The slide size, EMU, to edit. The caller keeps both sides positive.
     pub fn size_mut(&mut self) -> &mut (i64, i64) {
         &mut self.size
     }
 
-    /// A part's bytes, as the file holds them, for a host building a new part from one
-    /// (`VS-08`). `None` for a part the file does not have or that cannot be read.
+    /// A part's bytes, as the file holds them, for a host building a new part from one.
+    /// `None` for a part the file does not have or that cannot be read.
     pub fn read_part(&mut self, name: &str) -> Option<Vec<u8>> {
         self.package.read_xml_part(name).ok()
     }
@@ -411,14 +411,14 @@ impl Deck {
     }
 
     /// Give part `ordinal` the relationships part `from` has, so a copy of a slide
-    /// draws the pictures its original does before it is saved (`VS-08`).
+    /// draws the pictures its original does before it is saved.
     pub fn share_relationships(&mut self, from: u32, ordinal: u32) {
         let map = self.rels.0.get(&from).cloned().unwrap_or_default();
         self.rels.0.insert(ordinal, map);
     }
 
     /// Draw relationship `rel_id` of part `ordinal` as these image bytes: a picture
-    /// inserted since the deck was opened, which no part of the file holds yet (`VS-08`).
+    /// inserted since the deck was opened, which no part of the file holds yet.
     /// `key` names the media within this session and never reaches the file.
     pub fn add_media(&mut self, ordinal: u32, rel_id: &str, key: &str, bytes: Vec<u8>) {
         self.rels

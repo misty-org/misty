@@ -4,12 +4,12 @@
 //! and redo are inverse replay through [`History`], never a second implementation that
 //! can drift. The operations are slides' text operations from
 //! `docs/24-OPERATIONS-AND-COLLABORATION.md`: from the Text family, insert text, delete
-//! a range and format a range over one shape's text body (`VS-05`); from the Properties
-//! and Tree families, set a node's transform and delete or insert a node (`VS-06`, moved
+//! a range and format a range over one shape's text body; from the Properties
+//! and Tree families, set a node's transform and delete or insert a node (moved
 //! here from `misty-slides-wasm`'s `txn.rs`), and set a shape's look, its geometry,
 //! adjust values, fill, line and style (`SHAPE-01`); from the Deck family, add, list,
-//! remove, move and hide slides (`VS-08`); from the Motion family, a slide's transition
-//! and the effects of its main animation sequence (`VS-10`, [`animate`]). One op set, one
+//! remove, move and hide slides; from the Motion family, a slide's transition
+//! and the effects of its main animation sequence ([`animate`]). One op set, one
 //! undo stack.
 //!
 //! # Positions
@@ -24,7 +24,7 @@
 //!
 //! The inverse of each operation is [`Operation::Restore`]: the paragraphs it touched, as
 //! they were. So an undo gives back the very model that was read, run for run, and the
-//! writer, which patches only what differs from the file (ADR-013), then changes nothing.
+//! writer, which patches only what differs from the file, then changes nothing.
 //!
 //! Nothing here reads a file; offsets come from the host and are checked, never trusted.
 
@@ -52,7 +52,7 @@ pub use review::Review;
 mod shared;
 pub use shared::sent_form;
 
-/// An error applying an operation. Each has a stable code (`docs/20`).
+/// An error applying an operation. Each has a stable code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TxnError {
@@ -73,7 +73,7 @@ pub enum TxnError {
     /// A restore would leave a body with no paragraph, which the schema forbids.
     EmptyBody(ObjectId),
     /// A design operation reached a document that holds no themes or slide size, or a
-    /// master whose theme was not read (`VS-12`).
+    /// master whose theme was not read.
     NoDesign,
     /// A slide size outside `ST_SlideSizeCoordinate`, 914400 to 51206400 EMU.
     BadSlideSize {
@@ -82,32 +82,32 @@ pub enum TxnError {
         /// The height asked for.
         cy: i64,
     },
-    /// No slide is at this place in the deck, or a slide cannot go there (`VS-08`).
+    /// No slide is at this place in the deck, or a slide cannot go there.
     NoSuchSlide(usize),
     /// A part cannot be added or dropped here: an added part must take the next
-    /// ordinal, and only the last part, listed nowhere, can be dropped (`VS-08`).
+    /// ordinal, and only the last part, listed nowhere, can be dropped.
     BadPart(u32),
     /// The slide's timing is not in the shape the Animations tab edits: inside
     /// `mc:AlternateContent`, left unread, or a root holding something else. Nothing
-    /// changes, so nothing the edit cannot read is lost (`VS-10`).
+    /// changes, so nothing the edit cannot read is lost.
     Timing(u32),
-    /// No shape on the slide has this `cNvPr/@id`, so no effect can name it (`VS-10`).
+    /// No shape on the slide has this `cNvPr/@id`, so no effect can name it.
     NoTarget(u32),
-    /// The node holds no table (`VS-11`).
+    /// The node holds no table.
     NoTable(ObjectId),
     /// A row or column edit the table cannot take: a place past its end, its last row
-    /// or column, more than [`rich::MAX_TABLE_SIDE`], or merged cells (`VS-11`).
+    /// or column, more than [`rich::MAX_TABLE_SIDE`], or merged cells.
     TableShape,
-    /// No chart part of this name is in the document (`VS-11`).
+    /// No chart part of this name is in the document.
     NoChart(String),
-    /// A shared session cannot send this edit yet, so it was not applied (`VS-09`).
+    /// A shared session cannot send this edit yet, so it was not applied.
     NotShared,
-    /// A review operation on a document that holds no comments (`UX-011`).
+    /// A review operation on a document that holds no comments.
     NoReview,
 }
 
 impl TxnError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
             Self::NoSuchObject(_) => "SLIDES-TXN-0001",
@@ -234,7 +234,7 @@ pub enum Attribute {
     Fill(Option<Fill>),
     /// `rPr/highlight`: Text Highlight Color. `None` removes it.
     Highlight(Option<Color>),
-    /// `rPr/@strike`: Strikethrough (`PAR-20`).
+    /// `rPr/@strike`: Strikethrough.
     Strike(Option<StrikeType>),
     /// `rPr/@baseline`, thousandths of a percent: Superscript above 0, Subscript below.
     Baseline(Option<i32>),
@@ -323,7 +323,7 @@ impl ParagraphChange {
     }
 }
 
-/// One edit of the model (`docs/24`).
+/// One edit of the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Operation {
@@ -336,7 +336,7 @@ pub enum Operation {
     },
     /// Properties: give a node this `spPr`, all but its transform, and this `style`:
     /// its geometry and adjust values, fill, line and effects, and its theme style
-    /// references (`docs/24`). The inverse is the same operation with what it had.
+    /// references. The inverse is the same operation with what it had.
     SetLook {
         /// The node.
         node: ObjectId,
@@ -345,7 +345,7 @@ pub enum Operation {
         /// Its `p:style`. `None` removes it.
         style: Option<Box<ShapeStyle>>,
     },
-    /// Slides: the deck's sections, whole (`UX-006`, Home > Section). Its inverse is
+    /// Slides: the deck's sections, whole (Home > Section). Its inverse is
     /// the list it replaced.
     SetSections {
         /// What the list becomes.
@@ -388,7 +388,7 @@ pub enum Operation {
     },
     /// Insert `text` at `at` as typed text whose every run and line break has exactly
     /// `properties`, rather than taking them from a neighbour: typed text as it crosses
-    /// to another editor, which must format it as its sender did (`COL-01`), and the
+    /// to another editor, which must format it as its sender did, and the
     /// undo of a delete in a shared session. A line feed splits the paragraph as in
     /// [`Operation::InsertText`].
     InsertRun {
@@ -446,8 +446,8 @@ pub enum Operation {
         /// What goes in their place.
         paragraphs: Vec<Paragraph>,
     },
-    /// Design: make a master's theme colour scheme this one; `None` makes it absent
-    /// (`VS-12`). Its own inverse, with the scheme it replaced.
+    /// Design: make a master's theme colour scheme this one; `None` makes it absent.
+    /// Its own inverse, with the scheme it replaced.
     SetColorScheme {
         /// The master's part ordinal.
         master: u32,
@@ -476,7 +476,7 @@ pub enum Operation {
         /// What `bg` becomes.
         background: Option<Box<Background>>,
     },
-    /// Design: a master's `txStyles`, whole; `None` removes it (`UX-015`). Slide Size
+    /// Design: a master's `txStyles`, whole; `None` removes it. Slide Size
     /// scales the font sizes it states. Its own inverse, with the styles it replaced.
     SetTextStyles {
         /// The master's part ordinal.
@@ -484,7 +484,7 @@ pub enum Operation {
         /// What `txStyles` becomes.
         styles: Option<Box<MasterTextStyles>>,
     },
-    /// Properties: a shape's `txBody/lstStyle`, whole; `None` removes it (`UX-015`).
+    /// Properties: a shape's `txBody/lstStyle`, whole; `None` removes it.
     /// Slide Size scales the font sizes it states. Its own inverse. Refused on a node
     /// with no text body.
     SetListStyle {
@@ -494,7 +494,7 @@ pub enum Operation {
         list_style: Option<Box<TextListStyle>>,
     },
     /// Deck: add a slide-like part with the next ordinal, listed nowhere yet. A new or
-    /// duplicated slide is this, then [`Operation::InsertSlide`] (`VS-08`).
+    /// duplicated slide is this, then [`Operation::InsertSlide`].
     AddPart {
         /// Where it is; `entry.id.part` must be the next ordinal.
         entry: Box<PartEntry>,
@@ -535,7 +535,7 @@ pub enum Operation {
         /// What `@show` becomes.
         show: Option<bool>,
     },
-    /// Deck: the layout a slide is on (`PAR-07`, Home > Layout). Its inverse is the
+    /// Deck: the layout a slide is on (Home > Layout). Its inverse is the
     /// layout it was on. Refused for a part that is not a slide, or a layout that is
     /// not one.
     SetSlideLayout {
@@ -544,7 +544,7 @@ pub enum Operation {
         /// The layout part.
         layout: u32,
     },
-    /// Motion: a slide's `p:transition`; `None` removes it (`VS-10`).
+    /// Motion: a slide's `p:transition`; `None` removes it.
     SetTransition {
         /// The slide part.
         ordinal: u32,
@@ -552,14 +552,14 @@ pub enum Operation {
         transition: Option<Slot<SlideTransition>>,
     },
     /// Motion: a slide's whole `p:timing`; `None` removes it. The inverse of every
-    /// effect operation: the timing exactly as it was (`VS-10`).
+    /// effect operation: the timing exactly as it was.
     SetTiming {
         /// The slide part.
         ordinal: u32,
         /// What it becomes.
         timing: Option<Slot<SlideTiming>>,
     },
-    /// Motion: add an effect to the slide's main sequence at `index` (`VS-10`).
+    /// Motion: add an effect to the slide's main sequence at `index`.
     AddEffect {
         /// The slide part.
         ordinal: u32,
@@ -585,7 +585,7 @@ pub enum Operation {
         to: usize,
     },
     /// Motion: the effect at `index` built again as `effect`: its Effect Options,
-    /// duration and delay (`UX-006`). Its inverse is a [`Operation::SetTiming`].
+    /// duration and delay. Its inverse is a [`Operation::SetTiming`].
     SetEffect {
         /// The slide part.
         ordinal: u32,
@@ -603,7 +603,7 @@ pub enum Operation {
         /// On click, with or after the previous.
         start: EffectStart,
     },
-    /// Properties: a graphic frame's table, whole (`VS-11`). Its inverse is the table
+    /// Properties: a graphic frame's table, whole. Its inverse is the table
     /// it replaced. Refused on a node that holds no table.
     SetTable {
         /// The frame.
@@ -611,7 +611,7 @@ pub enum Operation {
         /// What its table becomes.
         table: Option<Box<misty_slides_model::table::Table>>,
     },
-    /// Chart: a chart part's model, whole (`VS-11`): edited data, or a new chart's.
+    /// Chart: a chart part's model, whole: edited data, or a new chart's.
     /// Its inverse is the part it replaced.
     SetChart {
         /// The chart part's name.
@@ -619,7 +619,7 @@ pub enum Operation {
         /// What it becomes.
         chart: Box<misty_slides_model::chart::ChartPart>,
     },
-    /// Review: a slide's modern comments, whole (`UX-011`); `None` means the slide has no
+    /// Review: a slide's modern comments, whole; `None` means the slide has no
     /// comment part. Its inverse is the list it replaced.
     SetComments {
         /// The slide part.
@@ -627,12 +627,12 @@ pub enum Operation {
         /// What its `p188:cmLst` becomes.
         comments: Option<Box<misty_slides_model::comment::ThreadedCommentList>>,
     },
-    /// Review: the modern author list, whole (`UX-011`).
+    /// Review: the modern author list, whole.
     SetAuthors {
         /// What `p188:authorLst` becomes; `None`, no authors part.
         authors: Option<Box<misty_slides_model::comment::AuthorList>>,
     },
-    /// Deck: which notes slide a slide has (`UX-011`). A new notes slide is
+    /// Deck: which notes slide a slide has. A new notes slide is
     /// [`Operation::AddPart`], then this.
     SetNotes {
         /// The slide part.
@@ -641,7 +641,7 @@ pub enum Operation {
         notes: Option<u32>,
     },
     /// Properties: a node's `cNvPr` values, its name and `@hidden` among them, as the
-    /// Selection Pane sets them (`UX-011`). Its `@id` cannot change here.
+    /// Selection Pane sets them. Its `@id` cannot change here.
     SetNonVisual {
         /// The node.
         node: ObjectId,
@@ -1560,7 +1560,7 @@ pub struct History {
     applied: u64,
     pushes: u64,
     sealed: u64,
-    /// In a shared session: what may be applied (`VS-09`).
+    /// In a shared session: what may be applied.
     gate: Option<fn(&Operation) -> bool>,
     /// In a shared session: every operation applied, with its inverse, in order, for
     /// the host to send.
@@ -1581,7 +1581,7 @@ impl History {
         }
     }
 
-    /// Start or stop a shared session (`VS-09`): while `gate` is set, an operation it
+    /// Start or stop a shared session: while `gate` is set, an operation it
     /// refuses is not applied, by edit, undo or redo, and fails with
     /// [`TxnError::NotShared`]; and every operation applied is journaled with its
     /// inverse for [`History::take_journal`].
@@ -1716,7 +1716,7 @@ impl History {
     }
 
     /// Give `f` the undo stack, then the redo stack, each oldest first, to rebase
-    /// over an edit another participant made (`docs/24` §Undo). The top of each is
+    /// over an edit another participant made. The top of each is
     /// the last entry.
     pub fn rebase_stacks(&mut self, f: &mut dyn FnMut(&mut [Operation])) {
         f(&mut self.undo);

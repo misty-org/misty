@@ -2,7 +2,7 @@
 
 //! Header and footer band commands the editing chrome runs against the page in
 //! view: Link to Previous, Remove, and the page-number position presets
-//! (`docs/109` HF-192 and RM-23; `docs/168` batch 8; `docs/129`).
+//! (`docs/168` batch 8).
 //!
 //! The lowerings are `misty_docs_command::sections`, shared with agents
 //! (`link_to_previous`, `remove_header_footer`, `insert_page_number`); this
@@ -64,7 +64,7 @@ impl WasmDocument {
     /// (`controller/HeaderFooterTab.js:247`) — and otherwise whether this
     /// section declares the page's variant itself. `kind` is the variant the
     /// page applies (first page, even page, or default), because linkage is per
-    /// variant (`docs/85` §8d Q7). `shown` says whether the band holds anything
+    /// variant. `shown` says whether the band holds anything
     /// visible, which is what Remove needs to be offered.
     ///
     /// O(sections).
@@ -94,7 +94,7 @@ impl WasmDocument {
     ///
     /// Unlinking copies the band the page was showing into the section — every
     /// inline kind, the page number and the logo included, with fresh ids
-    /// (`docs/129` §2) — so nothing on the page changes until the user edits it,
+    /// — so nothing on the page changes until the user edits it,
     /// and then only this section changes. `(node, offset)` is the caret; when it
     /// was in the band, the result's caret is the same place in the band the page
     /// shows afterwards. Asking for the state the band is already in is reported

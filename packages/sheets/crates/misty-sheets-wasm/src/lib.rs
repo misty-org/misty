@@ -8,7 +8,7 @@
 //! - **A live editor session** kept in a thread-local [`WorkbookSession`]:
 //!   open/edit/undo/redo/save, and query the visible cells as JSON so the browser
 //!   can draw the grid on a canvas (text is rendered by the browser; the engine
-//!   supplies positions + display strings). See `docs/02-ARCHITECTURE.md`.
+//!   supplies positions + display strings).
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -33,7 +33,7 @@ use misty_sheets_transaction::protocol::ClientMessage;
 use misty_sheets_transaction::session::ClientSession;
 use wasm_bindgen::prelude::*;
 
-// The bridge's surfaces. Unlike the formula library (`MNT-002`) this file
+// The bridge's surfaces. Unlike the formula library this file
 // carried almost no section headings, so the seams were read off how the
 // exports actually cluster — and several topics turned out to appear in two
 // or three places, which is what made the file unreviewable.
@@ -85,7 +85,7 @@ pub use view::*;
 
 /// The live session, and a count of every chance anything had to change it.
 ///
-/// **Why a generation and not the edit counter** (`PERF-22`, `PERF-24`). A
+/// **Why a generation and not the edit counter**. A
 /// cache of something derived from the workbook — the used range, a
 /// conditional format's range statistics — is correct only while nothing it
 /// read has changed, and `edits_applied` does not say that: an F9 in manual
@@ -148,7 +148,7 @@ thread_local! {
 }
 
 // ---------------------------------------------------------------------------
-// Stopping a long job (`SEC-017`).
+// Stopping a long job.
 //
 // `SEC-012` made admission and full recalculation cancellable and no host took
 // the seam, so the scenario `misty_sheets_model::cancel`'s own header describes
@@ -256,9 +256,9 @@ pub(crate) fn set_session(session: WorkbookSession) {
         // Through the SDK, never `workbook_mut()`: the clock is configuration,
         // and handing out the whole workbook to set it gave up the untouched
         // original, so a file opened in the editor and saved with no edits was
-        // rewritten instead of returned byte for byte (`SAVE-14`). Only when it
+        // rewritten instead of returned byte for byte. Only when it
         // differs: a session the file worker opened already runs under this
-        // clock (`PERF-16`), and resetting it would repeat that recalculation
+        // clock, and resetting it would repeat that recalculation
         // here on the page's thread.
         let environment = misty_sheets_sdk::Environment { now, seed };
         if session.config().environment != environment {
@@ -298,7 +298,7 @@ pub(crate) fn with_session_mut<R>(
 /// "Formulas" look-in) so a match is always something Replace can rewrite.
 ///
 /// Printed **at `at`**: a stored formula's references are offsets from the cell
-/// that holds it (`PERF-11`), so printing without the origin turned every
+/// that holds it, so printing without the origin turned every
 /// relative reference into `#REF!` — Show Formulas read `=SUM(#REF!:#REF!)` and
 /// Find could not match a reference inside a formula (fit-gap XL-UX-001).
 pub(crate) fn cell_input_text(wb: &Workbook, cell: &Cell, at: CellRef) -> String {
@@ -647,7 +647,7 @@ mod tests {
     /// `A1` after A1 was cut to E5, so it stopped reading the value it was
     /// written to read and silently began reading whatever moved in underneath
     /// -- usually nothing, so a live number became zero with no error and no
-    /// visible cause (`UX-CUT-03`).
+    /// visible cause.
     #[test]
     fn a_cut_repoints_the_formulas_that_referred_to_it() {
         use super::{
@@ -744,7 +744,7 @@ mod tests {
     /// `G6`, so every formula written as `=Rate` silently read a different
     /// cell. A name is the indirection people reach for *so that* they need
     /// not track addresses, which makes it the worst place for one to go
-    /// stale (`UX-CUT-04`).
+    /// stale.
     #[test]
     fn a_cut_repoints_the_defined_names_that_pointed_at_it() {
         use super::{
@@ -1503,7 +1503,7 @@ mod print_fidelity_tests {
     /// The printout is the deliverable for a lot of users, and it was not the
     /// sheet: `<table style="table-layout:fixed">` with no `<col>` anywhere, so
     /// every column printed at the same width whatever the screen showed
-    /// (`docs/12` §3.17, switching-blocker #5).
+    /// (switching-blocker #5).
     #[test]
     fn column_widths_and_row_heights_reach_the_printed_table() {
         session_new();

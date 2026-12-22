@@ -17,7 +17,7 @@
 //! Heading 1, a table style with a banded header — and in the theme those
 //! styles name. An exporter that reads only direct formatting writes a heading
 //! as browser-default black serif and a table as the browser's grid, which is
-//! what this one did until ADR-066 (`docs/167`). Now every paragraph, run and
+//! what this one did until ADR-066. Now every paragraph, run and
 //! table cell is resolved through the same `misty_docs_layout` cascade the
 //! canvas paints with — document defaults, table style and its conditional
 //! regions, paragraph style chain, character style, direct formatting — and

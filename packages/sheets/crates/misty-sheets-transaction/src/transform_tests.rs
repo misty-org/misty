@@ -43,7 +43,7 @@ fn seed() -> Workbook {
     // over again.
     //
     // Four shapes, because they fail differently. Anchored and relative, since
-    // a relative reference is stored against its own cell (`PERF-11`) and so
+    // a relative reference is stored against its own cell and so
     // survives a band *outside* the span between it and that cell and diverges
     // for one inside it. A range, whose two ends can be shifted inconsistently.
     // And a cross-sheet pair, which is the only way to catch a rewrite that
@@ -170,7 +170,7 @@ fn candidates(base: &mut Workbook) -> Vec<Operation> {
             },
         ]));
     }
-    // The macro library (`MACRO-02`): one workbook-wide value, positionally
+    // The macro library: one workbook-wide value, positionally
     // inert, so two of them contend and everything else passes it by.
     for name in ["Fill", "Tidy"] {
         ops.push(Operation::SetMacros(misty_sheets_model::MacroLibrary {
@@ -315,7 +315,7 @@ fn sheet_names(workbook: &Workbook) -> Vec<(String, SheetId)> {
 /// Printed rather than compared as a handle: two workbooks intern
 /// independently, so equal handles prove nothing and unequal ones mean nothing.
 /// And printed **at the holding cell's origin**, because a stored tree is
-/// relative to that cell (`PERF-11`) — the same tree in two different cells is
+/// relative to that cell — the same tree in two different cells is
 /// two different formulas, which is the whole of what `COL-46` got wrong.
 fn formulas_of(workbook: &Workbook) -> String {
     let mut out: Vec<String> = Vec::new();
@@ -562,7 +562,7 @@ fn tp1_holds_for_every_supported_pair() {
 /// A sheet called `copied`, arriving at the end of the seed's `[S, T]`, that
 /// names `target` from one of the places a sheet removal rewrites — a cell
 /// formula, a conditional-format expression, a validation formula or a chart
-/// series (`PIPE-01`).
+/// series.
 fn arriving_sheet_naming(base: &mut Workbook, place: &str, target: &str) -> Operation {
     let mut copied = Sheet::new(SheetId(Id::from_parts(2, 11)), "copied");
     let reference = format!("{target}!$A$1");
@@ -1145,7 +1145,7 @@ fn metadata_edits_to_the_same_field_are_ordered_not_merged() {
     );
 }
 
-/// **A pending chart edit must not reinstate a pre-insert series (FID-28).**
+/// **A pending chart edit must not reinstate a pre-insert series.**
 ///
 /// One client edits a chart while another inserts a row above the data it
 /// plots. `shift_metadata_*` moves the chart's *frame*, because a frame is a
@@ -1209,7 +1209,7 @@ fn a_pending_chart_series_follows_a_concurrent_insert() {
     );
 }
 
-/// **`COL-46`.** A `SetCell` carrying a formula, rebased across a concurrent
+/// A `SetCell` carrying a formula, rebased across a concurrent
 /// insert or delete, must carry a formula that has been rewritten by the same
 /// band — not the one it was written with.
 ///

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Declarative export templates for SDK blocks (BSDK-02, docs/15 §4.2).
+//! Declarative export templates for SDK blocks.
 //!
 //! A logic-less Mustache subset with a fixed set of filters. Templates are data: there are no
 //! partials, no lambdas, no delimiter changes and no unescaped output (`{{{x}}}`, `{{&x}}`),

@@ -62,7 +62,7 @@
 //! **O(blocks)** memory — one projection pass plus one pass over the definition
 //! tables, which do not scale with body length. It is **O(document), so it is
 //! computed at SAVE and never per edit**: the editing path's per-interaction work
-//! stays O(1) in document size (`docs/107` §4), and nothing here is reachable
+//! stays O(1) in document size, and nothing here is reachable
 //! from a keystroke. The caller that needs it — a version capture — is already
 //! paying for a whole export and a SHA-256 of the result at that moment.
 
@@ -85,11 +85,11 @@ use crate::projection::{Projector, StoryKey, ValueHashes};
 /// `Definitions` gained with `docs/109` HF-267; a scheme-1 digest of the same
 /// document is therefore a different string, never a false "unchanged".
 ///
-/// Scheme 3 (2026-10-09) folds in `formProtection`, each section's `w:formProt`
-/// (`109` FID-AT-06), for the same reason.
+/// Scheme 3 (2026-10-09) folds in `formProtection`, each section's `w:formProt`,
+/// for the same reason.
 ///
 /// Scheme 4 (2026-10-24) folds in `legacyVml`, the legacy VML sources carried
-/// beside their projection (`docs/08` ADR-072), for the same reason.
+/// beside their projection, for the same reason.
 pub const CONTENT_IDENTITY_SCHEMA: u32 = 4;
 
 /// The document's content identity, as the 128-bit fold described above.

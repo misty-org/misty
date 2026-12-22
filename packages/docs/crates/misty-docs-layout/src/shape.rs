@@ -102,7 +102,7 @@ pub struct ParleyShaper {
 }
 
 /// Whether bundled families may be absent and supplied by the host under their
-/// own names: the Viewer SDK's `viewer-core-fonts` build only. Everywhere else
+/// own names: the `viewer-core-fonts` web build only. Everywhere else
 /// every bundled family is embedded and this rule never changes a pick.
 const HOST_SUPPLIES_BUNDLED_FAMILIES: bool =
     cfg!(all(feature = "viewer-core-fonts", target_arch = "wasm32"));
@@ -393,9 +393,9 @@ impl ParleyShaper {
                 if let Some(registered) = self.registered_name(sub.family.base) {
                     return registered;
                 }
-                // The Viewer SDK's core-font build embeds only the default
+                // The core-font web build embeds only the default
                 // family; a substitute it does not embed is used as soon as the
-                // host registers it under its own name (`docs/176` §10, Q2).
+                // host registers it under its own name.
                 if HOST_SUPPLIES_BUNDLED_FAMILIES
                     && fonts.collection.family_id(sub.family.name).is_some()
                 {
@@ -463,7 +463,7 @@ impl Default for ParleyShaper {
 /// for a skew when an italic was requested from an upright face with no italic
 /// or slant axis. A bundled family ships all four slots, so this is a no-op on
 /// the bundled path; it fires for host faces such as SimSun or SimHei, which have
-/// no bold face (issues #947/#950).
+/// no bold face.
 ///
 /// Deliberately not handled here: a face WITH a weight or italic axis reports a
 /// variation setting instead, and the paint backends draw the default instance,
@@ -733,7 +733,7 @@ pub(crate) struct LineBox {
 /// `dense_auto_spacing_preserves_the_authored_sub_single_pitch` and
 /// `character_scale_changes_horizontal_advance_without_scaling_line_height` caught.
 ///
-/// The oracle gate found the original defect (`docs/105` FID-L-21): on
+/// The oracle gate found the original defect: on
 /// `fixtures/corpus/real-producer-rich.docx` our block advance for the 240-twip
 /// inline-image line was 26 twips short of LibreOffice 26.2.4.2's, the whole of
 /// that line's residual. `exact` is deliberately **not** floored: it pins the box
@@ -1180,7 +1180,7 @@ impl ParleyShaper {
                 // `w:kern` at any cascade layer the run is set unkerned, so the
                 // shaper's on-by-default `kern` feature is switched off
                 // explicitly; leaving it on narrowed every line of unkerned
-                // documents (FID-L-15, FID-L-26, FID-L-27(b)).
+                // documents (FID-L-27(b)).
                 //
                 // `w:kern w:val="0"` is kerning OFF, not "kern from 0pt": it is
                 // how a style or run switches off kerning inherited from
@@ -1345,7 +1345,7 @@ impl ParleyShaper {
             // The tallest atomic inline box on this line (image, math, text box).
             // `parley` grows the line's ascent for one of these but not its
             // `line_height`, so this is what opts the line into the
-            // `ascent + descent` floor in `apply_line_rule` (`docs/105` FID-L-21).
+            // `ascent + descent` floor in `apply_line_rule`.
             let mut inline_box_height = Twip::ZERO;
             // A single `parley` shaping run is split into one `GlyphRun` per
             // contiguous style span — a brush (color/highlight) or decoration
@@ -1625,7 +1625,7 @@ impl ParleyShaper {
                     // text>`, and `base`/`node` come from the shaped range. A
                     // consumer that needs the source characters behind a ligature
                     // or a substituted glyph resolves the cluster against this
-                    // paragraph's own text (`docs/98`, the PDF text layer).
+                    // paragraph's own text (the PDF text layer).
                     node: Some(node),
                     font,
                     size,
@@ -2824,7 +2824,7 @@ mod tests {
         );
     }
 
-    /// Issues #947/#950: a family that ships a regular face only (SimSun,
+    /// A family that ships a regular face only (SimSun,
     /// SimHei) asked for bold or italic is synthesized, as Word and browsers do —
     /// the run carries the verdict so every paint backend can embolden or shear
     /// it. A family with real bold and italic faces is never synthesized.

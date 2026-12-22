@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! SHEET-03: a Spreadsheet block exports as tables of computed values (Markdown, HTML, Word,
-//! `search.json`), from the `sheets` root of the document (ADR-080 §4).
+//! A Spreadsheet block exports as tables of computed values (Markdown, HTML, Word,
+//! `search.json`), from the `sheets` root of the document.
 
 use std::collections::HashMap;
 use std::io::Read;

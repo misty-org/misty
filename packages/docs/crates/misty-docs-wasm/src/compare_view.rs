@@ -1,5 +1,5 @@
 //! The redline view: a finished comparison painted into a **read-only copy of
-//! its newer side**, so a reader sees what changed where it changed (ADR-065).
+//! its newer side**, so a reader sees what changed where it changed.
 //!
 //! # What a host calls
 //!

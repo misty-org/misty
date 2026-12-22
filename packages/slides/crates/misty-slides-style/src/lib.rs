@@ -1,5 +1,5 @@
 //! `misty-slides-style`: effective values, resolved at read time through the
-//! inheritance chain (ADR-006, `docs/22` §Inheritance). Nothing here changes the
+//! inheritance chain. Nothing here changes the
 //! model; every answer says which level it came from.
 //!
 //! The chain for a slide is slide, layout, master, then the presentation's
@@ -10,7 +10,7 @@
 //! every text property, in [`text`], and Tier 1G what a table's style says of a cell, in
 //! [`table`]. Fills and lines join as their tiers model them.
 //!
-//! # Placeholder matching (BEH-01)
+//! # Placeholder matching
 //!
 //! - A slide placeholder inherits from the layout placeholder with the same `idx`.
 //!   Documented: [`MS-OI29500`, Part 1 Section 19.3.1.36, `ph`, note b][ph], "PowerPoint
@@ -36,7 +36,7 @@
 //! [nvpr]: https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/df435a6d-5e4b-4d95-b0e2-73276d70cc5b
 //! [pptx]: https://python-pptx.readthedocs.io/en/latest/dev/analysis/placeholders/layout-placeholders.html
 //!
-//! # Inheritance by property family (BEH-02)
+//! # Inheritance by property family
 //!
 //! | Family | Rule | Evidence |
 //! | --- | --- | --- |

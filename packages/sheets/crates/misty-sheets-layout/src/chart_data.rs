@@ -17,7 +17,7 @@
 //! Like the rest of layout, this reads the model's **cached** cell values and
 //! never invokes the calc engine.
 //!
-//! # The bound, and why it is here rather than in the plot (`CHT-11`)
+//! # The bound, and why it is here rather than in the plot
 //!
 //! This module is the one place every chart range is read: `push_bars`,
 //! `push_line`, `push_pie` and the host's own `session_chart_items` all arrive
@@ -30,7 +30,7 @@
 //! process was killed**. Measured, not reasoned about. AGENTS.md ranks a
 //! resource bound third, above fidelity and performance both, and this is one.
 //!
-//! # How a strip is read (`CHT-10`)
+//! # How a strip is read
 //!
 //! One [`CellStore::row_band`](misty_sheets_model::CellStore::row_band)
 //! traversal per reference, not one `get` per cell. The store is a `BTreeMap`

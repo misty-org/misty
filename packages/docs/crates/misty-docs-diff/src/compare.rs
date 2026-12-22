@@ -71,18 +71,18 @@ pub const OPAQUE_CONSTRUCTS: &[&str] = &[
     // are keyed by the drawing's parse-minted `NodeId`, for the same reason and
     // with the same consequence as `shapeStyles`.
     "objectNames",
-    // A section's `w:formProt` (`109` FID-AT-06) is keyed by the section's
+    // A section's `w:formProt` is keyed by the section's
     // parse-minted `SectionId`, for the same reason and with the same
     // consequence as `objectNames`.
     "formProtection",
-    // A legacy VML drawing's source (`docs/08` ADR-072) is keyed by its
+    // A legacy VML drawing's source is keyed by its
     // projection's parse-minted `NodeId` and is verbatim markup, for both
     // reasons at once.
     "legacyVml",
     // A chart projection, for both of the reasons this list exists at once. It is
     // keyed by a `ChartId` the parse minted, so two files' projections cannot be
     // paired — the same reason `numbering` and `fieldRanges` are here. And it is a
-    // *read projection of a retained part* (`docs/155` §6.1): the authority for a
+    // *read projection of a retained part*: the authority for a
     // chart's content is `word/charts/chartN.xml`, whose bytes this engine does not
     // hold, so even a paired projection could not characterise the whole change.
     "charts",
@@ -502,7 +502,7 @@ pub fn compare_definitions(
         &mut changes,
         findings,
     );
-    // Embedded font programs (`docs/182` G-1): the declarations are compared;
+    // Embedded font programs: the declarations are compared;
     // their bytes live in the resource map under `part_name`, as media bytes do,
     // so two programs with the same declaration and different bytes are not told
     // apart here. That is stated rather than hidden.

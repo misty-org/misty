@@ -576,7 +576,7 @@ fn a_batch_is_judged_on_its_worst_operation() {
 fn a_capability_a_peer_does_not_understand_is_not_granted() {
     // The serde direction rule: a missing field and an unknown one must both fail towards LESS
     // access. A permission that drifts open across a version boundary is the one direction that
-    // cannot be allowed, and the wire is JSON (ADR-057) so both cases are expressible.
+    // cannot be allowed, and the wire is JSON so both cases are expressible.
     let unknown: Capabilities =
         serde_json::from_str(r#"{"comment":true,"restructureEverything":true,"review":true}"#)
             .expect(

@@ -142,7 +142,7 @@ fn powerpoint_palette_lum_transforms() {
     }
     // Four lumMod 50% values differ from the recollection by one step, all at or
     // near an exact half. Open: PowerPoint's rounding may not be half up, or the
-    // recollection may be wrong. A PowerPoint fixture settles it (BEH-03).
+    // recollection may be wrong. A PowerPoint fixture settles it.
     let expected = [
         ("ED7D31", "843C0B".to_owned(), "843C0C"),
         ("A5A5A5", "535353".to_owned(), "525252"),

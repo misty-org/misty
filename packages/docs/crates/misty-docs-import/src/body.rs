@@ -53,7 +53,7 @@ use misty_docs_model::v1::{
 };
 // Own line (anti-conflict): the shape theme-style side table's value.
 use misty_docs_model::v1::ShapeStyleRef;
-// Own line (anti-conflict): drawing object names (`docs/109` HF-267).
+// Own line (anti-conflict): drawing object names.
 use misty_docs_model::v1::{MAX_OBJECT_NAME_BYTES, ObjectName};
 // Own line, kept out of any sorted block (the repo's parallel-PR rule).
 use misty_docs_model::v1::{LockElement, LockFlags, ObjectLocks};
@@ -75,7 +75,7 @@ use crate::properties::{
 // Separate `use` lines to minimize import-block merge conflicts.
 use crate::properties::parse_border_edge;
 use crate::properties::{MAX_TAB_STOPS, tab_stop_from};
-// Every twips-typed attribute reads through the one tolerant parser (HF-402).
+// Every twips-typed attribute reads through the one tolerant parser.
 use crate::properties::twips_attr;
 use crate::report::Reporter;
 use crate::styles::Styles;
@@ -113,7 +113,7 @@ enum Segment {
         flip_h: bool,
         flip_v: bool,
         rotation: Option<i32>,
-        /// The `wp:docPr` name/title (`docs/109` HF-267); `None` for a VML picture.
+        /// The `wp:docPr` name/title; `None` for a VML picture.
         name: Option<ObjectName>,
     },
     /// A first-class embedded object (chart / SmartArt diagram / OLE object).
@@ -124,10 +124,10 @@ enum Segment {
         preview: Option<MediaId>,
         extent: Extent,
         prog_id: Option<String>,
-        /// The `wp:docPr` name/title (`docs/109` HF-267); `None` for an OLE
+        /// The `wp:docPr` name/title; `None` for an OLE
         /// `w:object`, which carries no `wp:docPr`.
         name: Option<ObjectName>,
-        /// The `wp:anchor` of a FLOATING chart or diagram (`docs/109` HF-260);
+        /// The `wp:anchor` of a FLOATING chart or diagram;
         /// `None` in line.
         anchor: Option<DrawingAnchor>,
         /// The floating object's `wp:anchor@relativeHeight`.
@@ -136,7 +136,7 @@ enum Segment {
     Hyperlink {
         target: HyperlinkTarget,
         tooltip: Option<String>,
-        /// `w:history` (`109` FID-AT-17).
+        /// `w:history`.
         history: bool,
         children: Vec<Segment>,
     },
@@ -153,7 +153,7 @@ enum Segment {
     /// A fully-built DrawingML group (its inner ids are already allocated).
     Group(WordprocessingGroup),
     /// The projection of one `w:pict`: the segments it became, and — when it
-    /// can be written back verbatim — its source (`docs/08` ADR-072). Expanded
+    /// can be written back verbatim — its source. Expanded
     /// into its members at conversion, which also records the side-table entry.
     Vml {
         retained: Option<Box<RetainedVml>>,
@@ -269,7 +269,7 @@ enum Segment {
         flip_h: bool,
         flip_v: bool,
         rotation: Option<i32>,
-        /// The `wp:docPr` name/title (`docs/109` HF-267).
+        /// The `wp:docPr` name/title.
         name: Option<ObjectName>,
     },
 }
@@ -392,7 +392,7 @@ struct ShapeBuilder {
     geometry: ShapeGeometry,
     preset: Option<String>,
     adjustments: Vec<ShapeAdjustment>,
-    /// The recovered `a:custGeom`, when it compiled (docs/119).
+    /// The recovered `a:custGeom`, when it compiled.
     path: Option<CustomGeometry>,
     in_adjustment_list: bool,
     fill: Option<Fill>,
@@ -403,7 +403,7 @@ struct ShapeBuilder {
     embed: Option<String>,
     /// The alt text (`pic:cNvPr@descr` / `wps:cNvPr@descr`), if declared.
     descr: Option<String>,
-    /// The child's own `cNvPr@name`/`@title` (`docs/109` HF-267).
+    /// The child's own `cNvPr@name`/`@title`.
     object_name: ObjectName,
     /// The `a:hlinkClick` on this child's `cNvPr`, resolved.
     hyperlink: Option<DrawingHyperlink>,
@@ -456,7 +456,7 @@ enum GeometryList {
     Path,
 }
 
-/// Accumulator for an open `a:custGeom` on the current shape (`docs/119`).
+/// Accumulator for an open `a:custGeom` on the current shape.
 ///
 /// Collects the WHOLE geometry grammar into the model's [`CustomGeometry`]:
 /// adjust values, guide formulas, adjust handles, connection sites, the text
@@ -617,7 +617,7 @@ impl PendingGraphic {
     /// carrying an `id`, in any namespace, inside any `w:drawing`, was routed as
     /// a DrawingML chart — and `EmbeddedKind::Other` was consequently unreachable
     /// from import, which is what `misty-docs-export`'s
-    /// `write_embedded_object` comment observes. `docs/155` §6.3.
+    /// `write_embedded_object` comment observes.
     ///
     /// **An absent `@uri` still admits the payload.** ECMA-376 requires the
     /// attribute, so a file without it is malformed — but a resolvable `c:chart`
@@ -989,7 +989,7 @@ struct ContentFrame {
 struct HyperlinkAccumulator {
     target: HyperlinkTarget,
     tooltip: Option<String>,
-    /// `w:history` (`109` FID-AT-17).
+    /// `w:history`.
     history: bool,
     segments: Vec<Segment>,
 }
@@ -1004,7 +1004,7 @@ struct FieldAccumulator {
     /// Only a complex field can outlive its paragraph and so be promoted to a
     /// range: `w:fldSimple` is a single element whose result is its children, so
     /// one still open at `</w:p>` is malformed markup with no `end` to come, and
-    /// keeps the existing commit-what-we-have behaviour. `docs/128` §4.
+    /// keeps the existing commit-what-we-have behaviour.
     simple: bool,
     /// Whether we are past the `separate` boundary (collecting the cached
     /// result). A simple field starts in the result state; a complex field
@@ -1087,8 +1087,7 @@ struct SectionAccumulator {
     /// built [`SectionBoundary`].
     section_change: Option<PropChange<SectionBoundary>>,
     /// `w:formProt`: whether the section is protected under forms protection.
-    /// `None` is an absent element, which is not the same statement as `false`
-    /// (`109` FID-AT-06).
+    /// `None` is an absent element, which is not the same statement as `false`.
     form_protection: Option<bool>,
 }
 
@@ -1157,7 +1156,7 @@ struct BodyParser<'a> {
     /// consumed by `commit_drawing` for the inline `Drawing` (the anchored path
     /// captures its own `descr` on the `PendingAnchor`).
     pending_inline_descr: Option<String>,
-    /// The `wp:docPr@name`/`@title` of the open drawing (`docs/109` HF-267),
+    /// The `wp:docPr@name`/`@title` of the open drawing,
     /// consumed by whichever node the drawing becomes.
     pending_object_name: Option<ObjectName>,
     /// The resolved `a:hlinkClick` of the open lone/inline drawing (no anchor).
@@ -1205,7 +1204,7 @@ struct BodyParser<'a> {
     /// The VML-vocabulary element names read inside the open `w:pict`, held
     /// rather than reported until [`Self::commit_pict`] knows whether the pict
     /// was drawn: a drawn shape is "shown approximately", an undrawn one "kept,
-    /// not shown" (`docs/109` HF-394).
+    /// not shown".
     pending_vml_names: Vec<Vec<u8>>,
     /// Elements open inside a `v:shapetype` (itself included), whose names are
     /// not findings: the definition is consumed whole.
@@ -1320,8 +1319,7 @@ struct BodyParser<'a> {
     /// closes it, so every following paragraph is imported with no knowledge of
     /// the range at all. The flag picks the sink the repair writes into
     /// (`balance_open_field_range`): a range promoted inside a cell belongs to
-    /// that cell's container, one promoted outside it to the part's. `docs/128`
-    /// §4a.
+    /// that cell's container, one promoted outside it to the part's.
     open_field_range: Option<(FieldRangeId, bool)>,
     /// Whether we are inside a legacy form field's `w:ffData` block, so its
     /// children route onto the open field's `FormFieldBuilder`.
@@ -1402,7 +1400,7 @@ struct BodyParser<'a> {
     /// formatting, still reported) rather than `w:sdtPr`.
     in_sdt_end_pr: bool,
     /// Depth inside `w:sdtPr/w:rPr`, the control's own run formatting, which
-    /// is accumulated into `sdt_run_properties` (`109` FID-AT-19).
+    /// is accumulated into `sdt_run_properties`.
     sdt_rpr_depth: u32,
     /// The `w:sdtPr/w:rPr` being read.
     sdt_run_properties: RunProperties,
@@ -1481,7 +1479,7 @@ struct BodyParser<'a> {
     bookmark_ids: BTreeMap<String, BookmarkId>,
     /// Bookmark ends met BETWEEN paragraphs (`w:body/w:bookmarkEnd`, or between
     /// two `w:tr` of a table), waiting for the next paragraph to open, where
-    /// they become its first markers (`109` FID-AT-19). A range that ends after
+    /// they become its first markers. A range that ends after
     /// one paragraph's mark ends before the next paragraph's first character, so
     /// the position is the same; Word writes the block-level form when a
     /// bookmark ends at a block boundary. Part-scoped like `bookmark_ids`.
@@ -1690,7 +1688,7 @@ impl<'a> BodyParser<'a> {
 /// One bundle rather than one `&mut` parameter per table: every parse entry point
 /// already carries `#[allow(clippy::too_many_arguments)]`, and a second parallel
 /// parameter would have to be added to five signatures and six call sites for each
-/// new table. `docs/128` §4.
+/// new table.
 pub(crate) struct ParsedDefinitions {
     /// Bookmark names by id, shared by each `BookmarkStart`/`BookmarkEnd` pair.
     pub bookmarks: DefinitionMap<BookmarkId, Bookmark>,
@@ -1701,13 +1699,13 @@ pub(crate) struct ParsedDefinitions {
     /// the reason `Definitions::shape_styles` records: `GroupShape` has 23 literal
     /// sites across six crates and a new field on it breaks every one.
     pub shape_styles: DefinitionMap<NodeId, ShapeStyleRef>,
-    /// Drawing object names and titles by node id (`docs/109` HF-267), a side
+    /// Drawing object names and titles by node id, a side
     /// table for the same reason.
     pub object_names: DefinitionMap<NodeId, ObjectName>,
-    /// Each section's `w:formProt` by section id (`109` FID-AT-06), a side table
+    /// Each section's `w:formProt` by section id, a side table
     /// because `SectionBoundary` has 78 literal sites across eight crates.
     pub form_protection: DefinitionMap<SectionId, bool>,
-    /// Legacy VML sources carried beside their projection (`docs/08` ADR-072).
+    /// Legacy VML sources carried beside their projection.
     pub legacy_vml: DefinitionMap<NodeId, LegacyVml>,
 }
 
@@ -1784,7 +1782,7 @@ pub(crate) fn parse<'a>(
 /// chart, SmartArt diagram or OLE object resolved to nothing and was dropped from
 /// the document, and a DrawingML `a:schemeClr` resolved against the all-zero
 /// default palette: a header shape filled with `accent1` imported, and saved, as
-/// transparent black with no finding at all (`109` HF-266). Three hand-built
+/// transparent black with no finding at all. Three hand-built
 /// copies of one input set is how one copy came to differ from the body's; one
 /// struct, filled by the caller from the part's own sources, is how it stops.
 ///
@@ -2361,7 +2359,7 @@ impl BodyParser<'_> {
         // retained verbatim inside the model and re-emitted byte-for-byte on save.
         // So it is `omitted` + `preserved` with a ledger record of its own, on the
         // SEMANTIC path, where a per-mode retention constant could only ever say
-        // `not-retained` (FID-R-02). Reporting it is what lets a caller explain
+        // `not-retained`. Reporting it is what lets a caller explain
         // why an equation looks like text; the retention outcome is what stops
         // that being mistaken for the equation having been thrown away.
         if expression.is_none() {
@@ -2480,7 +2478,7 @@ impl BodyParser<'_> {
     }
 
     /// Dispositions the identity and bookkeeping **attributes** that Word writes
-    /// on revision-tracked elements and that the model does not carry (FID-R-03).
+    /// on revision-tracked elements and that the model does not carry.
     /// Before the report had an attribute vocabulary these could not be described
     /// even in principle, and a save dropped them in silence.
     ///
@@ -2581,7 +2579,7 @@ impl BodyParser<'_> {
             // geometry accumulator. This arm is FIRST because `a:moveTo` and the
             // tracked-move revision `w:moveTo` share a local name — the importer
             // matches on the local name only, so a path vertex reaching the
-            // revision arm below would open a spurious tracked move (docs/119).
+            // revision arm below would open a spurious tracked move.
             _ if self.cust_geom.is_some() => {
                 self.custom_geometry_start(local, element);
             }
@@ -2801,7 +2799,7 @@ impl BodyParser<'_> {
                 self.pending_ilvl = 0;
                 self.segments.clear();
                 // A bookmark that ended at the block boundary before this
-                // paragraph ends at its start (`109` FID-AT-19).
+                // paragraph ends at its start.
                 for bookmark in std::mem::take(&mut self.pending_bookmark_ends) {
                     self.push_segment(Segment::BookmarkEnd { bookmark });
                 }
@@ -2835,8 +2833,7 @@ impl BodyParser<'_> {
             }
             b"rPr" if self.run_open => self.rpr_depth += 1,
             // `w14:textFill` (Word 2010): only its `w14:noFill` is modelled
-            // (`no_text_fill`, the transparent text of an image-text line box,
-            // `docs/182` §20b); a solid or gradient glyph fill inside it falls
+            // (`no_text_fill`, the transparent text of an image-text line box); a solid or gradient glyph fill inside it falls
             // through to the run-property arm and is reported.
             b"textFill" if self.rpr_depth > 0 => self.text_fill_open = !self_closing,
             b"noFill" if self.text_fill_open && self.rpr_depth > 0 => {
@@ -2852,7 +2849,7 @@ impl BodyParser<'_> {
             // pilcrow's own formatting, which Word gives the next paragraph's
             // text when Enter is pressed at the end of this one. It fell through
             // to `apply_run_property`, which cannot resolve a style, and was
-            // reported and dropped (`109` FID-AT-19; five in each of the owner's
+            // reported and dropped (five in each of the owner's
             // loan agreement and incident form).
             b"rStyle" if self.mark_rpr_depth > 0 && self.sdt_prop_depth == 0 => {
                 match self.resolve_style(element, StyleKind::Character) {
@@ -3001,8 +2998,8 @@ impl BodyParser<'_> {
             // writes it there when a bookmark ends at a block boundary; it was
             // reported and dropped, so the bookmark lost its end on every edited
             // save (seven in the owner's loan agreement). It is held and becomes
-            // the first marker of the next paragraph, which is the same position
-            // (`109` FID-AT-19); one left over when the part ends is reported.
+            // the first marker of the next paragraph, which is the same position;
+            // one left over when the part ends is reported.
             b"bookmarkEnd" if !self.paragraph_open && self.in_body => {
                 match attribute_value(element, b"id")
                     .and_then(|source| self.bookmark_ids.remove(&source))
@@ -3405,7 +3402,7 @@ impl BodyParser<'_> {
                 // finding on a modeled element: the anchor is imported, and only
                 // this distance's value is not carried across as written, so the
                 // anchor is `degraded`. It used to be reported as though `distT`
-                // were an element name (FID-R-03), which put a bare attribute name
+                // were an element name, which put a bare attribute name
                 // in a report whose other rows are elements — indistinguishable
                 // from an unknown `w:distT` element that does not exist.
                 let mut bounded_distance = |name: &[u8]| {
@@ -3844,8 +3841,7 @@ impl BodyParser<'_> {
             // `Other` with no retained preset token and no preset adjustments.
             // Opening the accumulator routes the whole subtree to
             // `custom_geometry_start`; `finish_custom_geometry` decides on the
-            // close whether a path was recovered or the loss is reported
-            // (docs/119 §6).
+            // close whether a path was recovered or the loss is reported.
             b"custGeom" if self.pending_shape.is_some() => {
                 if let Some(shape) = self.pending_shape.as_mut() {
                     shape.geometry = ShapeGeometry::Other;
@@ -4133,7 +4129,7 @@ impl BodyParser<'_> {
             // It used to fall to the arm below and be merged into the TOP-LEVEL
             // frame's name — taken as the frame's name when the frame had none,
             // and reported as a disagreement when it had one — so a nested
-            // group's name was never on its own node (`109` FID-AT-08).
+            // group's name was never on its own node.
             b"cNvPr" if self.drawing_depth > 0 && self.group_stack.len() > 1 => {
                 self.nvpr_depth = self.nvpr_depth.saturating_add(1);
                 let name = self.read_object_name(element, b"cNvPr");
@@ -4173,14 +4169,13 @@ impl BodyParser<'_> {
                 // a top-level group's `wpg:cNvPr` names the SAME object
                 // `wp:docPr` did, and Word writes the same name in both; it is a
                 // fallback where the docPr has none, and the inner element's own
-                // name where it DIFFERS (`ObjectName::inner_name`, `109`
-                // FID-AT-08).
+                // name where it DIFFERS (`ObjectName::inner_name`).
                 let name = self.read_object_name(element, b"cNvPr");
                 let first = self.pending_object_name.take();
                 let merged = Self::merge_object_name(first, name);
                 self.pending_object_name = Some(merged);
             }
-            // The DrawingML locks (`109` FID-AT-09): reported and dropped until
+            // The DrawingML locks: reported and dropped until
             // they were modelled, and `noChangeAspect` — on every picture Word
             // inserts — is what keeps a corner drag proportional. Each lands on
             // the non-visual properties of the object it belongs to, by the same
@@ -4347,7 +4342,7 @@ impl BodyParser<'_> {
                     section.title_page = Some(on);
                 }
             }
-            // `w:formProt` (`109` FID-AT-06): reported and dropped until it was
+            // `w:formProt`: reported and dropped until it was
             // modelled — in every LibreOffice-produced document of the corpus,
             // as `w:val="false"`, which IS information: under enforced forms
             // protection, a section without the element is protected.
@@ -5306,7 +5301,7 @@ impl BodyParser<'_> {
             // The mirror of the `on_start` arm: an open `a:custGeom` owns every
             // close in its subtree. FIRST for the same reason — `</a:moveTo>`
             // would otherwise reach the tracked-revision close arms below and
-            // commit a revision the document never opened (docs/119).
+            // commit a revision the document never opened.
             b"custGeom" if self.cust_geom.is_some() => {
                 self.finish_custom_geometry();
             }
@@ -5458,8 +5453,7 @@ impl BodyParser<'_> {
                                 // `numStyleLink`/`styleLink` cycle) is NOT the same
                                 // loss as a dangling `numId`, and it must not be
                                 // silently defaulted to an unnumbered paragraph: name
-                                // the link so the report says which indirection broke
-                                // (`docs/142` LST-10).
+                                // the link so the report says which indirection broke.
                                 None if self
                                     .numbering
                                     .has_unfollowable_style_link(self.styles, &num_id) =>
@@ -5731,7 +5725,7 @@ impl BodyParser<'_> {
                 // A table cell is a block container of its own (its blocks are a
                 // separate inline stream on export), so a field range the cell's
                 // markup leaves open is closed inside the cell rather than allowed
-                // to pair with an `end` in a later cell. `docs/128` §3.
+                // to pair with an `end` in a later cell.
                 self.balance_open_field_range()?;
                 self.tables.close_cell(&mut *self.ids)?;
             }
@@ -5817,7 +5811,7 @@ impl BodyParser<'_> {
     /// must decide whether that silence is a loss. Returning the fact rather than
     /// letting the `match` fall through is what stops this being silent again:
     /// `XfrmTarget::Shape` with no open shape used to look exactly like a
-    /// successful route from the call site (HF-243).
+    /// successful route from the call site.
     fn set_xfrm_offset(&mut self, point: PointEmu) -> bool {
         match self.xfrm_target {
             XfrmTarget::Group => {
@@ -5943,7 +5937,7 @@ impl BodyParser<'_> {
             };
         }
         // The text's own rotation (`rot`, 60000ths of a degree) and the
-        // direction its lines run (`vert`), `docs/182` G-3. Word writes
+        // direction its lines run (`vert`). Word writes
         // `rot="0"` on every text box, so the default is the common case.
         if let Some(value) = attribute_value(element, b"rot") {
             match value.parse::<i32>() {
@@ -6127,7 +6121,7 @@ impl BodyParser<'_> {
     /// existing group-of-one float model; a bare inline shape remains reported
     /// until the in-flow composite-box slice is implemented.
     /// Routes one element inside an open `a:custGeom` into the geometry
-    /// accumulator (`docs/119` §6).
+    /// accumulator.
     ///
     /// `O(1)` per element. The modeled grammar is all of ECMA-376 §20.1.9's
     /// geometry: `a:avLst`/`a:gdLst` guides, `a:ahXY`/`a:ahPolar` handles,
@@ -6294,7 +6288,7 @@ impl BodyParser<'_> {
                     return;
                 }
                 // An absent or negative `@w`/`@h` means "no path coordinate
-                // space": the coordinates are in shape space (docs/119 §3).
+                // space": the coordinates are in shape space.
                 let extent = |name: &[u8]| attr_i64(element, name).filter(|v| *v > 0).unwrap_or(0);
                 let flag = |name: &[u8]| match attribute_value(element, name).as_deref() {
                     None | Some("1" | "true") => Some(true),
@@ -6406,7 +6400,7 @@ impl BodyParser<'_> {
 
     /// Closes an open `a:custGeom`: attaches the recovered geometry to the shape,
     /// or reports it as an omission and leaves the shape painting its bounding
-    /// rectangle (`docs/119` §6).
+    /// rectangle.
     ///
     /// A geometry is accepted only when it stayed inside the grammar, every
     /// command and handle received all of its points, at least one path draws a
@@ -6505,7 +6499,7 @@ impl BodyParser<'_> {
         // floats, it is normalized to a group of one instead — exactly what a
         // lone text-free shape already becomes — whose `GroupTextBox` child keeps
         // the preset and its adjust values and draws them from the standard's
-        // table (`docs/109` FID-L-04). This is the usual form of a Word callout
+        // table. This is the usual form of a Word callout
         // with text in it, which would otherwise paint as a box.
         let shaped = shape.geometry != ShapeGeometry::Rectangle
             || shape.preset.is_some()
@@ -6513,7 +6507,7 @@ impl BodyParser<'_> {
         // A rotated or flipped lone text box takes the same route: `TextBox`
         // has no field for its `a:xfrm@rot`/`@flipH`/`@flipV`, which were
         // dropped in silence; a `GroupTextBox` carries all three, and layout
-        // turns the box and its text by them (`docs/182` G-3).
+        // turns the box and its text by them.
         let turned =
             shape.rotation.is_some_and(|rotation| rotation != 0) || shape.flip_h || shape.flip_v;
         if (shaped || turned) && shape.path.is_none() && self.pending_anchor.is_some() {
@@ -6783,7 +6777,7 @@ impl BodyParser<'_> {
             self.embedded_part_names.insert(part.part_name.clone());
             // A chart in a `wp:anchor` FLOATS, as a picture does: its position,
             // wrap and z-order are taken here rather than left behind, which
-            // opened every floating Word chart in line (`docs/109` HF-260).
+            // opened every floating Word chart in line.
             let (anchor, relative_height) = self.take_embedded_anchor();
             self.push_segment(Segment::EmbeddedObject {
                 kind: EmbeddedKind::Chart,
@@ -6893,7 +6887,7 @@ impl BodyParser<'_> {
             // No picture, but the drawing's text box is already in the model
             // (`commit_shape`): nothing was omitted. Reporting it here made the
             // DOCX loss gate refuse to save any document holding a plain
-            // DrawingML text box (`docs/181` §12, lane families-b).
+            // DrawingML text box (lane families-b).
             None if self.drawing_emitted_text_box => {}
             None => self.reporter.report(b"drawing"),
         }
@@ -6980,8 +6974,7 @@ impl BodyParser<'_> {
     }
 
     /// Commits a legacy VML picture (`w:pict`) that just closed: NORMALISES it
-    /// into the typed DrawingML model the renderer already draws (`docs/08`
-    /// ADR-072), and carries its source beside that projection.
+    /// into the typed DrawingML model the renderer already draws, and carries its source beside that projection.
     ///
     /// The pict's raw XML (captured by [`Self::capture_pict_event`]) is parsed by
     /// [`parse_vml`] against this part's shapetype registry. A top-level
@@ -6995,9 +6988,8 @@ impl BodyParser<'_> {
     ///
     /// What the pict contained is reported here and not while it was read:
     /// drawn VML is "shown approximately" and, when its source is carried,
-    /// preserved on every save; VML that drew nothing stays "kept, not shown"
-    /// (`docs/109` HF-394).
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    /// preserved on every save; VML that drew nothing stays "kept, not shown".
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn commit_pict(&mut self) -> Result<(), ImportError> {
         let raw = self.pending_pict_xml.take();
         let names = std::mem::take(&mut self.pending_vml_names);
@@ -7108,7 +7100,7 @@ impl BodyParser<'_> {
     /// names outside those holes is an image the projection itself references —
     /// the writer declares exactly those, so nothing the source names can
     /// dangle. Otherwise `None`, and the projection is all a save writes.
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn prepare_vml_retention(&self, xml: &str, segments: &[Segment]) -> Option<RetainedVml> {
         let prepared = crate::vml_retain::prepare_source(xml, |prefix| {
             self.prefix_uri(prefix).map(<[u8]>::to_vec)
@@ -7144,7 +7136,7 @@ impl BodyParser<'_> {
     /// * A lifted watermark: unchanged from before this row; the watermark
     ///   itself is the modelled object.
     /// * Nothing drawn: each name is reported as it always was.
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn report_vml_names(
         &mut self,
         names: &[Vec<u8>],
@@ -7198,7 +7190,7 @@ impl BodyParser<'_> {
     /// group's child space is its own box with an identity transform: a
     /// child's offset is its absolute position less the group's. Nested groups
     /// are flattened into the outer one, which paints identically.
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn vml_group_segment(
         &mut self,
         pict: &VmlPict,
@@ -7342,7 +7334,7 @@ impl BodyParser<'_> {
     /// drawing/text-box [`Segment`]. Returns `None` when an image relationship is
     /// unresolved or when no deferred text-box blocks can be paired with a
     /// parsed `v:textbox`.
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn vml_segment(&mut self, drawing: &VmlDrawing) -> Result<Option<Segment>, ImportError> {
         // A horizontal rule (`v:rect@o:hr="t"`, Word's "Insert → Horizontal Line"):
         // a full-content-width filled line on its paragraph's own line, regardless
@@ -7486,7 +7478,7 @@ impl BodyParser<'_> {
     /// (`crate::vml_path`) as a custom geometry, else the preset its shapetype's
     /// `o:spt` names, else the bounding-box OUTLINE (filling an unknown path's
     /// box would blacken a frame that is only a border).
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn vml_shape_children(
         &mut self,
         drawing: &VmlDrawing,
@@ -8008,7 +8000,7 @@ impl BodyParser<'_> {
         // A text box is a block container: a field range its markup leaves open is
         // closed INSIDE it, before its content is committed, so the range cannot
         // leak out into the body. A block content control is transparent and so
-        // does not close one. `docs/128` §4a.
+        // does not close one.
         if matches!(
             self.frames.last().map(|frame| frame.kind),
             Some(FrameKind::TextBox)
@@ -8216,7 +8208,7 @@ impl BodyParser<'_> {
         // engine's layout draws for itself. Reporting them — and every `w:p`,
         // `w:r`, `w:pPr` and `w:separator` inside them, which is what happened
         // while the subtree was walked with no container open — described a loss
-        // that did not happen, 140 times over the owner's corpus (HF-174).
+        // that did not happen, 140 times over the owner's corpus.
         //
         // The loss that WOULD be real is a customised separator: Word lets a
         // user replace the rule with their own content, and that content is
@@ -8449,7 +8441,7 @@ impl BodyParser<'_> {
     ///
     /// - the open inline field, which is the ordinary case;
     /// - the open field RANGE's definition, when the marker is the `end` of a
-    ///   field that outlived its paragraph and was promoted (`docs/128` §4) — the
+    ///   field that outlived its paragraph and was promoted — the
     ///   accumulator is gone by then, so the flags go to the registered
     ///   `FieldRange` instead of being dropped;
     /// - nothing, for a marker with no field at all, which is unmatched markup;
@@ -8520,7 +8512,7 @@ impl BodyParser<'_> {
             // writes a linked table of contents as a field RANGE, which is legal,
             // but other producers write a one-entry TOC whose begin and end sit in
             // ONE paragraph, around the entry's `w:hyperlink`; that failed the whole
-            // document open (`docs/109` RM-46, `docs/176` §12.3). The field
+            // document open. The field
             // degrades to its result instead: the entry, its link and its text are
             // kept, and the dropped instruction is reported.
             let result_fits = segments_are_field_leaves(&field.segments);
@@ -8776,7 +8768,7 @@ impl BodyParser<'_> {
     /// inside the SAME paragraph, so the field still commits as an inline
     /// `InlineNode::Field`. At `</w:p>` the field has outlived its paragraph, so it
     /// is promoted to a range instead of being committed with the truncated result
-    /// it happens to have accumulated. `docs/128` §4.
+    /// it happens to have accumulated.
     fn commit_top_wrapper(&mut self, at_paragraph_end: bool) -> Result<(), ImportError> {
         match self.wrapper_order.last() {
             Some(WrapperKind::Field) if at_paragraph_end => self.promote_field_to_range()?,
@@ -8793,7 +8785,7 @@ impl BodyParser<'_> {
     /// instruction in `Definitions::field_ranges`, emits a `FieldRangeStart` where
     /// the field's content began, splices the already-accumulated result after it as
     /// ordinary paragraph content, and records the open range so the later
-    /// `fldChar end` can close it. `docs/128` §4.
+    /// `fldChar end` can close it.
     ///
     /// O(result segments accumulated in this first paragraph) — they are moved
     /// once, not copied, and nothing rescans the document.
@@ -8851,7 +8843,7 @@ impl BodyParser<'_> {
     /// Closes a field range this block container's markup left open (truncated
     /// input, or a producer that wrote a `begin` with no `end`), so the model never
     /// sees an unbalanced range — which `Document::validate` refuses, and which
-    /// Word reads as instruction text for the rest of the document. `docs/128` §4a.
+    /// Word reads as instruction text for the rest of the document.
     ///
     /// The `end` goes into the open paragraph when there is one; otherwise it is
     /// appended to the last paragraph already committed in the range's own sink (the
@@ -8905,7 +8897,7 @@ impl BodyParser<'_> {
     ///
     /// One function rather than the epilogue that was copy-pasted at each of these
     /// entry points: adding the balance step to four copies is how the fourth gets
-    /// forgotten. `docs/128` §4a.
+    /// forgotten.
     fn finish_container(&mut self) -> Result<(), ImportError> {
         // Unwind a text box left open by malformed input so the true container root
         // is restored before anything else looks at it.
@@ -9025,7 +9017,7 @@ impl BodyParser<'_> {
     }
 
     /// Reads a drawing object's NAME and TITLE (`@name`/`@title` on `wp:docPr` or
-    /// a `*:cNvPr`) into the model's `ObjectName` (`docs/109` HF-267).
+    /// a `*:cNvPr`) into the model's `ObjectName`.
     ///
     /// The name is the handle Word's Selection Pane lists the object by and an
     /// author renames it by, and the title is what a screen reader announces
@@ -9056,7 +9048,7 @@ impl BodyParser<'_> {
         }
     }
 
-    /// Routes one DrawingML lock element (`109` FID-AT-09) to the non-visual
+    /// Routes one DrawingML lock element to the non-visual
     /// properties of the object it belongs to, returning whether it was taken.
     ///
     /// - `a:graphicFrameLocks` is the FRAME's (`wp:cNvGraphicFramePr`), so it
@@ -9143,7 +9135,7 @@ impl BodyParser<'_> {
     /// Merges a second statement of an object's name (a lone shape's or
     /// picture's `cNvPr`) into the first (`wp:docPr`): a part the first lacks is
     /// taken, and a part that DISAGREES with it is kept as the inner element's
-    /// own (`ObjectName::inner_name` / `inner_title`, `109` FID-AT-08), which the
+    /// own (`ObjectName::inner_name` / `inner_title`), which the
     /// writer puts back on that element. It used to be reported and dropped,
     /// because the model held one name per object; python-docx writes the image
     /// FILE name there on every picture it generates.
@@ -9271,7 +9263,7 @@ impl BodyParser<'_> {
         // outlive its paragraph. `true` tells the drain to PROMOTE such a field to a
         // paragraph-spanning range instead of committing it with the truncated
         // result it has accumulated so far, which is what used to happen (and
-        // dropped the later `fldChar end` on the floor). `docs/128` §4.
+        // dropped the later `fldChar end` on the floor).
         while !self.wrapper_order.is_empty() {
             let before = self.wrapper_order.len();
             self.commit_top_wrapper(true)?;
@@ -9318,7 +9310,7 @@ impl BodyParser<'_> {
         // `w:rPr` exists only to carry the revision (OOXML has nowhere else for it), so it is
         // not formatting, and reading it as an empty `mark_run` left one behind once the
         // revision was decided — a rejected suggested paragraph deletion came back with a
-        // mark formatting it never had (`docs/183` §24, the text_to_table round trip).
+        // mark formatting it never had (the text_to_table round trip).
         if std::mem::take(&mut self.mark_rpr_seen) {
             let only_the_revision = self.paragraph_properties.mark_revision.is_some()
                 && self.mark_run_properties == RunProperties::default();
@@ -9353,7 +9345,7 @@ impl BodyParser<'_> {
 
     /// Assigns ids in document order (an opening tag before its children) and
     /// builds the inline node. A hyperlink's own id precedes its children's.
-    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size, docs/109 HF-396)
+    #[inline(never)] // cold: once per w:pict, kept out of its callers (wasm size)
     fn extend_inline(
         &mut self,
         segment: Segment,
@@ -10251,8 +10243,7 @@ fn is_drawing_scaffolding(local: &[u8]) -> bool {
             // (`wpg:cNvGrpSpPr`). They hold an id, a name and lock hints — the
             // locks report on their own terms through `a:spLocks`, and the
             // identity is not document meaning. Reporting the wrapper while
-            // consuming what is inside it described a loss that did not happen
-            // (HF-174).
+            // consuming what is inside it described a loss that did not happen.
             | b"cNvSpPr"
             | b"cNvCnPr"
             | b"cNvGrpSpPr"

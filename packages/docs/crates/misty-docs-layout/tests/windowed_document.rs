@@ -1,4 +1,4 @@
-//! The windowed driver (`docs/113` §6 steps 4 and 5), against the one property
+//! The windowed driver, against the one property
 //! that makes it safe to ship:
 //!
 //! > **A windowed page equals the same page of a full `paginate_document`,

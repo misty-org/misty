@@ -1,6 +1,6 @@
 //! Effective text properties: run, paragraph, shape list style, the shape's `fontRef`,
 //! layout placeholder, the theme's object defaults, master placeholder, master text
-//! styles, presentation default (ADR-006, `docs/22`).
+//! styles, presentation default.
 //! Nothing here changes the model or fills anything in it. Every answer says which
 //! level it came from, so what the ribbon says and what is drawn cannot differ.
 //!
@@ -362,7 +362,7 @@ impl<'a> TextChain<'a> {
     /// attribute, as [`Self::paragraph`] and [`Self::run`] read them: what a shape's
     /// own `lstStyle` must say to draw its text as this chain does without the levels
     /// behind it. PowerPoint does this when a placeholder is pasted where its layout and
-    /// master do not follow it (`UX-004`). Where the shape's `fontRef` sits above a
+    /// master do not follow it. Where the shape's `fontRef` sits above a
     /// level, that level's run fill and fonts are left out, so the `fontRef` still wins.
     /// `defPPr` and `lvl` take no part, as in resolution.
     pub fn folded_list_style(&self) -> TextListStyle {
@@ -391,7 +391,7 @@ impl<'a> TextChain<'a> {
     }
 
     /// `own` with every attribute it lacks taken from the levels behind it, as
-    /// [`Self::body`] reads them (`UX-004`).
+    /// [`Self::body`] reads them.
     pub fn folded_body(&self, own: Option<&BodyProperties>) -> BodyProperties {
         let mut out = own.cloned().unwrap_or_default();
         for (_, props) in &self.bodies {

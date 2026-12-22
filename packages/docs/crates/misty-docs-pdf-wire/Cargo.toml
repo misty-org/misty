@@ -11,7 +11,7 @@ publish = false
 
 # No dependencies, on purpose: both the editor's main WebAssembly module and the
 # PDF module link this crate, and the main module must not link hayro, the PDF
-# reader or the importer (`docs/182` §17a). Everything here is plain data and a
+# reader or the importer. Everything here is plain data and a
 # bounded binary codec.
 [dependencies]
 

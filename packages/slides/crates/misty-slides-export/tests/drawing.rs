@@ -98,8 +98,8 @@ fn unknown_attributes_children_and_extensions_survive_an_edit() {
         xml.replace(r#"val="112233""#, r#"val="AABBCC""#)
             .replace(r#"<a:ln w="1""#, r#"<a:ln w="2""#)
     );
-    // What the reader could not model was reported, and under no name the part made up
-    // (`SEC-018`). The part keeps them, as the comparison above shows.
+    // What the reader could not model was reported, and under no name the part made up.
+    // The part keeps them, as the comparison above shows.
     assert!(
         r.findings.has(
             misty_slides_import::properties::ImportFindingKind::RetainedElement,

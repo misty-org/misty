@@ -130,7 +130,7 @@ fn well_formed(xml: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// UX-02: text colour becomes a run colour; a date chip becomes its date.
+/// Text colour becomes a run colour; a date chip becomes its date.
 #[test]
 fn text_colour_and_dates_in_word() {
     let doc = json!({"type": "doc", "content": [p(vec![

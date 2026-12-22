@@ -14,7 +14,7 @@
 //! allowed to edit it are two separate facts, and `152` §10 Q5 is the record that collapsing
 //! them is wrong. The distinction has a concrete consequence: a room's read-only guest must
 //! **not** be able to lift a restriction, while a standalone reader must still be able to,
-//! and `protection::exempt_from_protection` is the one place that tells them apart (ADR-059).
+//! and `protection::exempt_from_protection` is the one place that tells them apart.
 //!
 //! **The grant is the outer gate and the document's policy is the inner one.** A participant
 //! with no write capability is refused on an unprotected document too, so the access check
@@ -91,7 +91,7 @@ use crate::protection::{is_comment_only, is_review_only, is_tracked_only};
 ///
 /// # Why named `bool` fields and not a bitmask
 ///
-/// The wire is JSON (ADR-057), so named fields are self-describing in a frame dump and each
+/// The wire is JSON, so named fields are self-describing in a frame dump and each
 /// one carries `#[serde(default)]`: a peer reading a field it does not know about **ignores**
 /// it, and a peer missing a field a newer sender omitted reads `false`. Both directions
 /// therefore fail towards *less* access, which is the only safe direction for a permission to
@@ -424,7 +424,7 @@ impl AccessRefusal {
 
 /// Any **one** of these capabilities admits `op`, judged without looking at a document.
 ///
-/// This is the relay's whole vocabulary (ADR-047: it holds no document), and it is a
+/// This is the relay's whole vocabulary (it holds no document), and it is a
 /// *necessary* condition rather than a sufficient one. [`refuse_if_not_permitted`] sharpens it
 /// where a document is available.
 ///
@@ -441,10 +441,10 @@ impl AccessRefusal {
 #[must_use]
 pub const fn admitted_by(op: &Operation) -> Capabilities {
     match op {
-        // The one operation whose authority question is about the policy itself (ADR-059).
+        // The one operation whose authority question is about the policy itself.
         Operation::SetDocumentProtection { .. } => Capabilities::viewer().with_manage_protection(),
         // Commenting, suggesting, accepting and untracked typing all travel as this one
-        // operation (ADR-052), and without a document they cannot be told apart. So the
+        // operation, and without a document they cannot be told apart. So the
         // weakest capability that could legitimately have sent it admits it here, and the
         // document-aware pass decides which it actually was.
         //
@@ -464,14 +464,14 @@ pub const fn admitted_by(op: &Operation) -> Capabilities {
         // numbering definition a suggested list needs travel as these operations, as do
         // their untracked forms; the document-aware pass tells them apart
         // (`protection::is_tracked_only`). Without `suggest` here a suggester could never
-        // propose paragraph formatting at all (`docs/181` §12, found by the G5 guard).
+        // propose paragraph formatting at all (found by the G5 guard).
         Operation::SetParagraphProperties { .. }
         | Operation::SplitParagraph { .. }
         | Operation::SetAbstractNumbering { .. }
         | Operation::SetNumberingInstance { .. } => {
             Capabilities::viewer().with_suggest().with_edit()
         }
-        // A whole table as one tracked change (`docs/183` §23): inserting a table whose rows
+        // A whole table as one tracked change: inserting a table whose rows
         // are all `w:trPr/w:ins`, or a new paragraph whose mark is a tracked insertion, is a
         // suggestion; replacing a table with every row marked deleted is a suggested deletion;
         // clearing those marks, or removing a tracked-inserted table, is a review decision.

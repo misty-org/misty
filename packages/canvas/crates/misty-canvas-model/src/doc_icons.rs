@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Icons people added to a document (DGM-17, ADR-057): the server-written root `icons`,
+//! Icons people added to a document: the server-written root `icons`,
 //! `{id → {name, keywords, format, data, width, height, bytes, by, byName, at}}`, `data` being the
 //! cleaned file in base64. Only the server writes it ([`apply`], on a scratch copy; the room
 //! refuses client updates that touch it, like `comments` for the comment role), so a document is

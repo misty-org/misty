@@ -31,7 +31,7 @@
 //! # Why the code travels inside the message and not beside it
 //!
 //! The one boundary that turns an engine refusal into a thrown JS value is
-//! `misty-docs-wasm`'s `to_js` (ADR-030 I1: one choke point), and it splits the
+//! `misty-docs-wasm`'s `to_js` (one choke point), and it splits the
 //! string back into a JS `Error` whose `message` is `refused: <sentence>` and
 //! whose `code` is the key. Every internal error channel between here and there
 //! is a plain `String` — 114 `Result<_, String>` signatures — so a second field

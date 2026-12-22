@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Character formatting, lowered once (`docs/181` §4.2 step 2).
+//! Character formatting, lowered once.
 //!
 //! Before this module the editor and the AI layer each turned "bold this" or
 //! "highlight that yellow" into a `FormatDelta` their own way: the AI layer's

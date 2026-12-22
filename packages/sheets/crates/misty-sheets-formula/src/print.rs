@@ -135,8 +135,8 @@ fn write_string_literal(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
 
 /// A formula as it reads in the cell that holds it.
 ///
-/// Printing a reference is **origin-dependent** once trees are stored relative
-/// (`PERF-11`): one shared tree reads `A1*2` in `B1` and `A2*2` in `B2`. So the
+/// Printing a reference is **origin-dependent** once trees are stored relative:
+/// one shared tree reads `A1*2` in `B1` and `A2*2` in `B2`. So the
 /// printer takes an origin, and `Display for Expr` is the special case of the
 /// absolute form — what the parser produces and what a snapshot carries.
 ///

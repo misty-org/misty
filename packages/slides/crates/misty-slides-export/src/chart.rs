@@ -1,4 +1,4 @@
-//! Patch a chart-family part in place (ADR-013, Tier 1J).
+//! Patch a chart-family part in place.
 //!
 //! The model is turned into a description of the elements it stands for, before and after,
 //! and only what differs touches the tree. So an unedited chart changes nothing, an edit

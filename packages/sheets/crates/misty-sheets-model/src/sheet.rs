@@ -1,6 +1,5 @@
 //! Worksheets. Definition tables (styles, numbering, defined names, notes,
 //! theme) live on the workbook; the sheet holds its grid, merges, and view.
-//! See `docs/22-NORMALIZED-SCHEMA.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -140,7 +139,7 @@ impl OutlinePr {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Sheet {
-    /// Who last changed each attributed cell (`HIST-02`).
+    /// Who last changed each attributed cell.
     ///
     /// **A side map, not a field on [`Cell`](crate::Cell).** The first attempt put an
     /// `Option<AuthorId>` on the cell — four bytes, which struct alignment

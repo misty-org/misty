@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Editing the text in a picture (`docs/182` §20b): the line boxes a scan or
+//! Editing the text in a picture: the line boxes a scan or
 //! a picture of text opens with, and what an edit of one does to the pixels
 //! under it.
 //!
@@ -698,8 +698,8 @@ impl WasmDocument {
     /// Makes the line box holding `paragraph` editable, or gives an edited
     /// one another fill: erases the picture's ink under the box by `mode`
     /// (`fill`, `blur` or `pixelate`) in a patch picture placed under the
-    /// box, and paints the box's text in the ink's colour, height and weight
-    /// (`docs/182` §20b). The picture itself is never changed. One undoable
+    /// box, and paints the box's text in the ink's colour, height and weight.
+    /// The picture itself is never changed. One undoable
     /// action; the caret is left at `paragraph`/`offset`. O(document) to find
     /// the box, plus O(box pixels).
     ///

@@ -272,7 +272,7 @@ pub struct Import {
     pub recovery: RecoveryReport,
     /// Source retained for round-trip; `Some` only in `Retention` mode.
     pub retained_source: Option<RetainedSource>,
-    /// Opaque part side-table (P1F-2): admitted parts the semantic model does
+    /// Opaque part side-table: admitted parts the semantic model does
     /// not consume, carried verbatim so the semantic writer preserves them.
     /// Populated by [`import_package`] (both modes); empty for the XML-only
     /// [`import_main_document_xml`] entry point (no package available).
@@ -515,7 +515,7 @@ pub fn import_package(
         Some(part) => {
             let sources =
                 recover_sources(package, &part, PartRole::Comments, recover, &mut repairs)?;
-            // Comment companion parts (P1F-10): reply threading
+            // Comment companion parts: reply threading
             // (`commentsExtended.xml`), durable ids (`commentsIds.xml`), and
             // collaborator identity (`people.xml`). They hang off the main-
             // document relationships, with a well-known part-name fallback for
@@ -643,12 +643,11 @@ pub fn import_package(
     let embedded_index = embedded_relationships(package.main_document_relationships());
 
     // The chart parts any surface can reference — the body through the document's
-    // relationships, a header, footer, note or comment through its own (HF-266) —
+    // relationships, a header, footer, note or comment through its own —
     // each with its OWN relationships (a chart's workbook, colour style and chart
     // style hang off `word/charts/_rels/chartN.xml.rels`, not the document's).
     // Read here because only this entry point has a package; the parts stay in the
-    // opaque side-table and the embedded workbook is never opened (`docs/155`
-    // §5.2).
+    // opaque side-table and the embedded workbook is never opened.
     let mut chart_part_sources: std::collections::BTreeMap<String, crate::chart::ChartPartSource> =
         std::collections::BTreeMap::new();
     let running_parts = footnotes
@@ -747,7 +746,7 @@ pub fn import_package(
     // saying the text could not be read, is the floor; below it there is nothing
     // to show, and this engine never gets there with a package in hand.
     // The resolved names of the parts read above, so each part's findings say
-    // which part they came from (`109` HF-047).
+    // which part they came from.
     // A theme with relationships of its own (a picture fill in its format
     // scheme) is regenerated as it always was: a verbatim copy would carry
     // `r:embed`s into a package the writer does not put their targets in.
@@ -955,7 +954,7 @@ pub fn import_package(
     }
 
     // Package-manifest disposition pass (F2, `44-COVERAGE-GAP-AUDIT`) + opaque
-    // part side-table (P1F-2). Every admitted part the semantic model did not
+    // part side-table. Every admitted part the semantic model did not
     // consume is enumerated. Pure OPC plumbing (the content-type manifest and
     // `_rels` parts) is regenerated deterministically from the model, so it is
     // not a data-loss disposition and is skipped here (an owned `_rels` is
@@ -991,7 +990,7 @@ pub fn import_package(
     import.retained_parts = retained_parts;
     // The theme's verbatim copy, when the import minted a record for it (a whole
     // theme with no relationships of its own), with what it parsed to and the
-    // findings a regenerated theme would lose (`109` FID-AT-03).
+    // findings a regenerated theme would lose.
     if let (Some(part), Some(bytes)) = (theme_part.as_deref(), theme_bytes)
         && import.ledger.opaque_part_record(part).is_some()
     {
@@ -1133,7 +1132,7 @@ fn build_retained_parts(
             .saturating_add(rels.as_ref().map_or(0, |rels| rels.bytes.len()));
         let ledger_id = ledger.record_opaque_part(name, retained_bytes);
         // A chart part the projection READ is no longer an `omitted` part: it is
-        // `mapped` or `degraded` (`docs/155` §6.2), and `35` says a `mapped`
+        // `mapped` or `degraded`, and `35` says a `mapped`
         // construct is never enumerated while a `degraded` one is enumerated by
         // the construct that was lost, not by the part. Both are emitted by
         // `chart_construct_dispositions`, so the whole-part row is suppressed here
@@ -1213,7 +1212,7 @@ fn build_retained_parts(
 }
 
 /// Builds one `degraded` + `preserved` finding per construct a successful chart
-/// projection did not represent (`docs/155` §6.2).
+/// projection did not represent.
 ///
 /// A chart part whose projection captured everything produces **nothing**: `35`
 /// makes `mapped` unreachable in a report, and twenty rows that describe no
@@ -1725,8 +1724,8 @@ fn build_header_footers(
 /// along so `build_comments` can join threading and identity.
 #[derive(Default)]
 pub(crate) struct PartSources {
-    /// The part's resolved package name, so its findings can be charged to it
-    /// (`109` HF-047). `None` only where there is no package.
+    /// The part's resolved package name, so its findings can be charged to it.
+    /// `None` only where there is no package.
     pub part_name: Option<String>,
     pub xml: Vec<u8>,
     pub images: Vec<MediaSource>,
@@ -1745,7 +1744,7 @@ pub(crate) struct PartSources {
 
 /// The document-global tables every running part resolves against, so the three
 /// running-part builders take one value rather than three parameters each — and
-/// so the colour scheme cannot be left out of one of them again (HF-266).
+/// so the colour scheme cannot be left out of one of them again.
 struct SharedTables<'a> {
     styles: &'a Styles,
     numbering: &'a Numbering,
@@ -1781,7 +1780,7 @@ static NO_TEMPLATES: std::collections::BTreeMap<String, String> = std::collectio
 
 /// The resolved package part names of the main document and the definition
 /// parts, so a finding raised while one is read can say which part it came from
-/// (`Reporter::set_part`, `109` HF-047). Every field is `None` where no package
+/// (`Reporter::set_part`). Every field is `None` where no package
 /// exists. A running part carries its own name in [`PartSources::part_name`].
 #[derive(Clone, Copy, Default)]
 pub(crate) struct DefinitionPartNames<'a> {
@@ -1794,9 +1793,9 @@ pub(crate) struct DefinitionPartNames<'a> {
     pub theme: Option<&'a str>,
     pub settings: Option<&'a str>,
     /// The settings part's EXTERNAL `attachedTemplate` relationships, id to
-    /// target, which `w:attachedTemplate` resolves through (`109` FID-AT-15).
+    /// target, which `w:attachedTemplate` resolves through.
     pub settings_templates: Option<&'a std::collections::BTreeMap<String, String>>,
-    /// Whether the theme part may be carried verbatim (`109` FID-AT-03): a
+    /// Whether the theme part may be carried verbatim: a
     /// package exists and the part owns no relationships of its own, whose
     /// targets a verbatim copy would point at without the writer carrying them.
     pub retain_theme: bool,
@@ -1893,7 +1892,7 @@ pub(crate) fn import_with_named_sources(
     // (`Reporter::report_retained_in_model`). This is *not* the old per-mode
     // disposition constant: the per-construct half of the pair comes from the
     // call site, so one Semantic import now yields `not-retained`, `rejected`
-    // and `preserved` on different constructs (FID-R-02).
+    // and `preserved` on different constructs.
     let (source_retention, mut ledger) = match retained_source.as_ref() {
         Some(retained) => (
             SourceRetention::Snapshot,
@@ -1992,7 +1991,7 @@ pub(crate) fn import_with_named_sources(
             // A theme read whole is carried verbatim by a save while the model's
             // theme still equals what it parsed to, so the detail the model does
             // not carry is `preserved` against the part's own record rather than
-            // lost with the regenerated part (`109` FID-AT-03). A damaged one is
+            // lost with the regenerated part. A damaged one is
             // dropped whole by `recover_part`, and there is nothing to carry.
             if parsed.is_ok()
                 && names.retain_theme
@@ -2143,13 +2142,13 @@ pub(crate) fn import_with_named_sources(
     watermark::lift_header_watermarks(&mut sections, &header_watermarks);
     embedded_part_names.extend(body_embedded_part_names);
 
-    // The typed chart projections (`docs/155` §8): a READ projection of parts that
+    // The typed chart projections: a READ projection of parts that
     // stay byte-preserved, built after the body parse because each one is anchored
     // to the `EmbeddedObject` node a part parse minted. Ids come from the same
     // generator, immediately after the body's, so the sequence stays deterministic.
     // The body is walked first, so a document with charts only in its body
     // projects with exactly the ids it always did; the running surfaces follow in
-    // the order `Document::visit_chart_object_ids` walks them (HF-266).
+    // the order `Document::visit_chart_object_ids` walks them.
     let chart_containers = std::iter::once(body.as_slice())
         .chain(
             footnotes_map

@@ -6,8 +6,7 @@
 //! scheme. Each of those is already decided once, here, for the renderer. This
 //! module is the read-only door to those decisions — **not** a second
 //! implementation of them — so the two outputs cannot drift apart: a fix to how
-//! the page resolves a cell's fill is a fix to the export's fill as well
-//! (`docs/08` ADR-066).
+//! the page resolves a cell's fill is a fix to the export's fill as well.
 //!
 //! Everything here is a thin delegation to the function the flow engine itself
 //! calls. Nothing paginates or shapes text; the one measurement is a chart

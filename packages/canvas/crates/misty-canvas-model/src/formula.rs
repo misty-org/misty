@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Computed database values for exports, the API, MCP and `search.json` (ADR-078, DB-A6).
+//! Computed database values for exports, the API, MCP and `search.json` (DB-A6).
 //! Only formula expressions and relation row ids are stored; this runs `misty_canvas_formula::compute`
 //! over a database of the logical JSON ([`crate::doc_to_json`]) with its same-canvas related
 //! databases, and overlays the results on the stored rows.

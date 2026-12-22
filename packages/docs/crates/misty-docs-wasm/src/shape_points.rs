@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Word's Edit Points (`docs/153` `object.edit-points`, `docs/109` FID-SH-02).
+//! Word's Edit Points (`docs/153` `object.edit-points`).
 //!
 //! Right-click a shape ▸ Edit Points turns it into a freeform whose vertices can
 //! be dragged. Word does this by converting the preset into its own custom
@@ -9,7 +9,7 @@
 //!
 //! * [`WasmDocument::shape_edit_points`] reads the shape's geometry — an authored
 //!   `a:custGeom` or one of the standard's 187 presets, evaluated by the one
-//!   [`GeometryProgram`] that paints it (`docs/119` §6) — as LITERAL path
+//!   [`GeometryProgram`] that paints it — as LITERAL path
 //!   commands in the shape's own EMU box. Arcs are already cubic Béziers there
 //!   (the program resolves each arc to at most four), so every vertex and control
 //!   point is a plain coordinate the host can drag.

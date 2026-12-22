@@ -1,6 +1,6 @@
-//! Rich objects (`VS-11`): a frame's table and a chart's part. Each operation sets a whole
+//! Rich objects: a frame's table and a chart's part. Each operation sets a whole
 //! value and returns the one it replaced, so undo gives back the very model that was read
-//! and the writer, which patches what differs (ADR-013), then patches nothing.
+//! and the writer, which patches what differs, then patches nothing.
 //!
 //! Table edits (a cell's text, a row or column added or deleted, a style) are built as a
 //! new [`Table`] by the pure functions here and applied as one [`Operation::SetTable`].

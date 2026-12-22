@@ -1,4 +1,4 @@
-//! The Deck family (`docs/24`, `VS-08`): parts added and dropped, slides listed,
+//! The Deck family: parts added and dropped, slides listed,
 //! taken out, moved and hidden. Each returns its exact inverse, as every operation here
 //! does. Nothing reads a file: places and ordinals come from the host and are checked.
 
@@ -41,7 +41,7 @@ pub(crate) fn drop_part(parts: &mut SlideParts, ordinal: u32) -> Result<Applied,
             .parts
             .iter()
             .any(|e| e.notes == Some(ordinal));
-    // A notes slide no slide links to is dropped as a slide is (`UX-011`).
+    // A notes slide no slide links to is dropped as a slide is.
     let is_slide = parts
         .structure
         .entry(ordinal)

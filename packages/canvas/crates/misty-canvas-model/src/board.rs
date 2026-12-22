@@ -103,7 +103,7 @@ impl Anchor {
 struct Binding {
     shape_id: String,
     anchor: Anchor,
-    /// Named port (ADR-045); drawn at the port when the bound shape stores it (DGM-12).
+    /// Named port; drawn at the port when the bound shape stores it.
     port: Option<String>,
 }
 
@@ -137,7 +137,7 @@ struct Shape {
     start: Option<Binding>,
     end: Option<Binding>,
     route: String,
-    /// `routing` (ADR-047): `avoid` marks an obstacle-avoiding elbow whose route is stored in `pts`.
+    /// `routing`: `avoid` marks an obstacle-avoiding elbow whose route is stored in `pts`.
     routing: String,
     /// `via` set at all (an empty list still counts, as in the web model).
     has_via: bool,
@@ -146,7 +146,7 @@ struct Shape {
     src: String,
     /// Custom ports (`ports`), read defensively like the web `readPorts`.
     ports: Vec<Port>,
-    /// Built-in icon of an `icon:node` shape (DGM-17): `props.icon`, empty otherwise.
+    /// Built-in icon of an `icon:node` shape: `props.icon`, empty otherwise.
     icon: String,
     /// `props.labelPos` of an icon shape: `below` (default), `right` or `hidden`.
     label_pos: String,
@@ -441,7 +441,7 @@ fn embedded_paths(v: &Value) -> Vec<String> {
     if out.len() == a.len() { out } else { vec![] }
 }
 
-/// The registry kind of an icon shape (DGM-17, `web/packages/board/src/icons.ts`).
+/// The registry kind of an icon shape (`web/packages/board/src/icons.ts`).
 const ICON_KIND: &str = "icon:node";
 /// Icon labels: 13 px semibold, 17 px lines, below the box or 10 px to its right.
 const ICON_LABEL_SIZE: f64 = 13.0;
@@ -939,7 +939,7 @@ fn resolve_arrow(s: &Shape, by_id: &HashMap<&str, &Shape>) -> Vec<Pt> {
     let mut b: Pt = pts.last().copied().unwrap_or(a);
     let mut aa = bs.and(s.start.as_ref().map(|x| x.anchor));
     let mut ab = be.and(s.end.as_ref().map(|x| x.anchor));
-    // A stored custom port (DGM-12): its point, leaving from its side, like a side anchor.
+    // A stored custom port: its point, leaving from its side, like a side anchor.
     let pa = bs.zip(s.start.as_ref()).and_then(|(sh, x)| port_end(sh, x));
     let pb = be.zip(s.end.as_ref()).and_then(|(sh, x)| port_end(sh, x));
     if let Some((p, side)) = pa {
@@ -1558,7 +1558,7 @@ fn shape_svg(
                 dash(3.0)
             )
         }
-        // A type this build doesn't know (a newer client, a missing plugin; ADR-045): a shape
+        // A type this build doesn't know (a newer client, a missing plugin): a shape
         // with a box and no points draws as a rect with its text and label, as the web exporter
         // does, so its content is not silently left out. Anything else draws nothing.
         _ if s.pts.is_empty() && s.w > 0.0 && s.h > 0.0 => {
@@ -1741,7 +1741,7 @@ pub fn to_png(svg: &str, scale: f32) -> Result<Vec<u8>, crate::Error> {
     };
     opt.image_href_resolver = usvg::ImageHrefResolver {
         resolve_data: Box::new(|mime: &str, data: Arc<Vec<u8>>, opts: &usvg::Options| {
-            // An icon added to the document (DGM-17): a cleaned SVG, checked again.
+            // An icon added to the document: a cleaned SVG, checked again.
             if mime == "image/svg+xml" {
                 let s = std::str::from_utf8(&data).ok()?;
                 if !crate::icon_clean::allowed(s) {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Folding: the per-viewer block visibility filter keyed on the outline
-//! (ADR-049).
+//! Folding: the per-viewer block visibility filter keyed on the outline.
 //!
 //! A [`FoldSet`] is the set of **collapsed heading** [`NodeId`]s a viewer is
 //! looking at. It is a layout *input*, never derived inside layout: deriving it
@@ -30,7 +29,7 @@
 //!
 //! ONLYOFFICE has no folding at all — zero `collaps` hits across their 232-file
 //! Word engine, and `CDocumentOutline` exposes no Collapse or Expand — and they
-//! discard `w15:collapsed` structurally (`docs/157`). So Word is the standard
+//! discard `w15:collapsed` structurally. So Word is the standard
 //! here, not a competitor's code.
 
 use std::collections::BTreeSet;
@@ -280,7 +279,7 @@ pub fn is_visible(
 /// Takes the properties rather than a [`NodeId`] on purpose: every caller
 /// already holds the paragraph, and resolving a `NodeId` back to its paragraph
 /// is a walk of every block surface — the shape that made the outline panel and
-/// the accessibility mirror quadratic in document size (`docs/116`).
+/// the accessibility mirror quadratic in document size.
 ///
 /// Complexity: `O(style chain)`, bounded at 24 links.
 #[must_use]

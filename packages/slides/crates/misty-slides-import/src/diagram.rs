@@ -5,7 +5,7 @@
 //! own: a part that cannot be read is set aside and reported, stays in the package as it
 //! was, and the others still read. Nothing here refuses a deck.
 //!
-//! **A layout definition is data (`SEC-C12`).** It reads like any part, bounded by its
+//! **A layout definition is data.** It reads like any part, bounded by its
 //! size and by [`GraphicLimits`], and nothing evaluates its `forEach`, `choose`, rules or
 //! constraints. What is drawn is the stored `dsp:drawing`.
 //!
@@ -510,7 +510,7 @@ pub(crate) fn read_character(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<Cha
 
 pub(crate) fn read_style(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<ShapeStyle> {
     // Tier 1E's reader takes the four references and reports nothing; what else the
-    // element holds is reported here, so it is not read past (`docs/06`, gate item 6).
+    // element holds is reported here, so it is not read past (gate item 6).
     c.finish(el);
     for child in c.children(el)? {
         let known = child.in_namespace(ns::DML)

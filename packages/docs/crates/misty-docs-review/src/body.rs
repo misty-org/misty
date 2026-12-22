@@ -3,7 +3,7 @@
 //! The review-body primitives: splicing tracked insertions, deletions,
 //! formatting changes and comment markers into a paragraph's inlines, deciding
 //! them, and projecting them for a review pane. Moved verbatim out of
-//! `misty-docs-wasm` (`docs/178` §8 A1); the editor and the Native SDK call the
+//! `misty-docs-wasm`; the editor and the Native SDK call the
 //! same functions.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -57,7 +57,7 @@ impl RevisionIdAllocator {
 }
 
 /// A resolved `[start, end)` UTF-8 byte range anchoring a comment or revision
-/// inside one paragraph's final-with-markup projection (docs/133) — the same
+/// inside one paragraph's final-with-markup projection — the same
 /// projection `selectionRects`/`caretRect` already address. `node` is an
 /// opaque 32-hex `NodeId` string, passed back unchanged.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -74,7 +74,7 @@ pub struct ReviewAnchorJson {
 /// `WasmDocument::review_summary` (docs/81 REVIEW-GAP-022): this exact
 /// field set is the public SDK contract and only grows additively within a
 /// major version. `anchor` is absent when the comment's range markers could
-/// not be resolved in the live document tree (docs/68: "no anchor cache").
+/// not be resolved in the live document tree ("no anchor cache").
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewCommentSummaryJson {
@@ -119,14 +119,14 @@ pub struct ReviewRevisionSummaryJson {
     pub author: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
-    /// Opaque Misty Docs editor decision-group id (docs/82); absent when the
+    /// Opaque Misty Docs editor decision-group id; absent when the
     /// revision is not part of an editor-authored group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_id: Option<String>,
     /// `"typing" | "replacement" | "formatting"`, present iff `group_id` is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_kind: Option<String>,
-    /// The producer's opaque `w:id`, if declared (docs/82).
+    /// The producer's opaque `w:id`, if declared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision_id: Option<String>,
     pub text: String,
@@ -436,8 +436,7 @@ pub fn collect_review_revisions(
                 // lists before the paragraph's inline changes; a paragraph-mark
                 // revision sits where the mark is — at the end — so it lists after
                 // them. Neither has a node id of its own and one paragraph can
-                // carry both, so their ids are the paragraph id qualified by kind
-                // (docs/108 Decision 3).
+                // carry both, so their ids are the paragraph id qualified by kind.
                 let format_at = out.len();
                 let mut offset = 0;
                 collect_review_inline(
@@ -658,8 +657,7 @@ pub fn update_review_operation(
     // `ParagraphIndex::build` walks every surface AND allocates a hash entry per paragraph —
     // 1.3 million of them per keystroke on the owner's file, to answer one lookup. The index
     // is the right tool for the batch shape below (`update_review_operation_across`, where
-    // resolving each id separately would be quadratic) and the wrong one for this
-    // (`104` HF-111, `107` §4 B1).
+    // resolving each id separately would be quadratic) and the wrong one for this.
     if let [BlockNode::Paragraph(edited)] = body {
         let previous = misty_docs_edit::find_paragraph_any(document, edited.id)
             .ok_or_else(|| "review command introduced an unknown paragraph".to_owned())?;
@@ -958,7 +956,7 @@ pub fn insert_review_revision(
     false
 }
 
-/// docs/86 decision 1: typing *inside* the current author's own pending
+/// Typing *inside* the current author's own pending
 /// insertion extends that same suggestion instead of failing or starting a new
 /// one. If `offset` is strictly interior to an `Insertion` revision authored by
 /// `author` (and editor-grouped, i.e. a suggestion this session can continue),
@@ -1289,7 +1287,7 @@ pub fn wrap_review_deletion(
                         // stay in projected coordinates even when a contributing
                         // revision precedes the range — e.g. an insertion the
                         // author kept while suggesting-deletion of adjacent
-                        // accepted text (docs/86 decision 2). Previously the
+                        // accepted text. Previously the
                         // cursor only counted top-level runs, so any such wrapper
                         // shifted the range and the wrap silently failed.
                         cursor = cursor.saturating_add(inline_anchor_len(notes, inline));
@@ -1993,7 +1991,7 @@ pub fn collect_review_revision_serial_ids(blocks: &[BlockNode], out: &mut Vec<St
             BlockNode::Paragraph(paragraph) => {
                 // Paragraph-level revisions carry a `w:id` too. Seeding from inline
                 // revisions alone let a new suggestion reuse an id an imported
-                // `w:pPrChange` or paragraph-mark revision already held (docs/108).
+                // `w:pPrChange` or paragraph-mark revision already held.
                 let properties = &paragraph.properties;
                 if let Some(id) = properties
                     .mark_revision
@@ -3316,7 +3314,7 @@ pub fn paragraph_decision_ops(
     ops
 }
 
-/// Which paragraph-level revision a review item refers to (docs/108 Decision 3)./// Which paragraph-level revision a review item refers to (docs/108 Decision 3).
+/// Which paragraph-level revision a review item refers to./// Which paragraph-level revision a review item refers to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ParagraphRevisionPart {
     /// `w:pPr/w:rPr/w:ins|w:del` — the paragraph mark itself.
@@ -3776,12 +3774,12 @@ pub fn inline_anchor_len(notes: &NoteAnchorLengths, inline: &InlineNode) -> u32 
         // A `w:tab` is one position, as `misty_docs_edit::inline_text_len`,
         // `node_plain_text` and `FlowItem::model_bytes` all count it. It was zero
         // here, so every Suggesting-mode splice and comment marker after a tab
-        // landed one position early per tab (`docs/109` HF-297). A positional
+        // landed one position early per tab. A positional
         // tab and a rule are geometry, not positions, in every space.
         InlineNode::Tab(_) => 1,
         InlineNode::PositionalTab(_) | InlineNode::HorizontalRule(_) => 0,
         // A hard break is one position, as `misty_docs_edit::inline_text_len`
-        // counts it (`docs/109` HF-296).
+        // counts it.
         InlineNode::Break(_) => 1,
         InlineNode::Symbol(symbol) => {
             char::from_u32(symbol.char).map_or(0, |ch| ch.len_utf8() as u32)
@@ -4099,7 +4097,7 @@ pub fn contained_inlines_mut(inline: &mut InlineNode) -> Option<&mut Vec<InlineN
 // `visit_paragraphs_all_surfaces` in `misty_docs_edit`, beside the
 // `surface_block_lists` it walks: moved down so the capability registry
 // (`misty-docs-command`, no layout dependency) walks paragraphs the same way
-// (`docs/181` §12, lane references). Re-exported so every caller keeps its path.
+// (lane references). Re-exported so every caller keeps its path.
 pub use misty_docs_edit::visit_paragraphs_all_surfaces;
 pub use misty_docs_model::v1::{
     group_block_stories, inline_block_stories, visit_paragraphs, visit_text_box_paragraphs,

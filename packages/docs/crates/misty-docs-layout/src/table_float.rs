@@ -5,10 +5,10 @@
 //! positions it against a page/margin/text reference frame exactly as it
 //! positions a `wp:anchor` drawing, and wraps the surrounding body text around
 //! it at the four `*FromText` distances. Until this module existed the property
-//! round-tripped through the model and import/export (`P1F-29`) with **zero**
+//! round-tripped through the model and import/export with **zero**
 //! layout consumers, so every positioned table rendered as an ordinary inline
 //! block: in the wrong place, and with the text that should sit beside it pushed
-//! below (`docs/105` FID-L-07, `docs/109` row 64).
+//! below.
 //!
 //! # One mechanism, not two
 //!
@@ -160,7 +160,7 @@ pub(crate) fn has_floating_table(document: &Document) -> bool {
 /// COMPLEXITY. `O(body)` for the check, then `O(galley)` for the retain — and
 /// **nothing is allocated** unless the document actually positions a table.
 /// This also runs on the incremental (per-keystroke) galley path, where the
-/// budget is `O(1)` in document size (`docs/107` §4). It does not change that
+/// budget is `O(1)` in document size. It does not change that
 /// path's complexity class: `build_galley_cached_labeled` already opens with an
 /// `O(body)` `contains_drop_cap_pair` scan, so this adds a constant factor to a
 /// walk that was already there rather than a new order of growth.

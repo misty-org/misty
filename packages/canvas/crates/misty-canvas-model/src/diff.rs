@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Structural diff of two canvas versions (VH-02a, ADR-052, docs/30 §6.1).
+//! Structural diff of two canvas versions.
 //!
 //! Works on the `document.json` projection of each version (`content`, `meta`, `databases`,
 //! `boards`; comments and people are not diffed):
@@ -30,7 +30,7 @@ use crate::doc::doc_to_json;
 
 /// Entries in one diff before it is cut off with `truncated: true`.
 pub const MAX_ENTRIES: usize = 2000;
-/// Time one diff may take (docs/30 §6.1: 5 s of CPU; measured as elapsed time on the thread
+/// Time one diff may take (5 s of CPU; measured as elapsed time on the thread
 /// running it, which callers keep on a blocking worker).
 pub const MAX_TIME: Duration = Duration::from_secs(5);
 /// Boards: a move smaller than this (px, either axis) is not reported.
@@ -150,7 +150,7 @@ pub(crate) enum Op {
     Ins(usize),
 }
 
-/// Myers without the per-diff time limit (in-file history, ADR-055).
+/// Myers without the per-diff time limit (in-file history).
 pub(crate) fn myers_unbounded<T: PartialEq>(a: &[T], b: &[T]) -> Vec<Op> {
     let cx = Cx {
         deadline: Instant::now() + Duration::from_secs(3600),

@@ -1,9 +1,9 @@
-//! The typed DrawingML chart projection (`docs/155` §8, ADR-050).
+//! The typed DrawingML chart projection.
 //!
 //! # What this is, and what it deliberately is not
 //!
 //! A [`Chart`] is a **read projection of a retained package part, not a
-//! replacement for it** (`docs/155` §6.1). `word/charts/chart1.xml` and
+//! replacement for it**. `word/charts/chart1.xml` and
 //! everything reachable from it are byte-preserved by the import side-table and
 //! re-emitted verbatim on save; this model is a derived read index over those
 //! bytes so a layout consumer can draw the chart without parsing XML, and so a
@@ -19,7 +19,7 @@
 //! - The embedded workbook named by `c:externalData` is a **typed pointer**
 //!   ([`Chart::external_data`]), never bytes and never opened. The cached data
 //!   tables in the part are the rendering truth, which is what Word itself and
-//!   ONLYOFFICE's document editor both draw from (`docs/155` §3.2, §5.2).
+//!   ONLYOFFICE's document editor both draw from.
 //!   Reading the workbook is how a document editor grows a spreadsheet engine by
 //!   accident; `misty-sheets` is a separate product.
 //!
@@ -39,7 +39,7 @@ use super::{Color, DashStyle, EmbeddedPart};
 use crate::NodeId;
 
 /// Chart groups a plot area may hold. A combo chart beyond this is not a
-/// document chart (`docs/155` §8.4).
+/// document chart.
 pub const MAX_CHART_GROUPS: usize = 16;
 /// Series a single chart group may hold.
 pub const MAX_CHART_SERIES_PER_GROUP: usize = 256;
@@ -84,7 +84,7 @@ pub enum ChartCoverage {
     #[default]
     Complete,
     /// At least one construct in the source part is not represented. The part's
-    /// retained bytes remain the authority (`docs/155` §6.1).
+    /// retained bytes remain the authority.
     Partial,
 }
 
@@ -144,7 +144,7 @@ impl ChartValue {
     }
 }
 
-/// A cached data range — **the cache is the data** (`docs/155` §5.2).
+/// A cached data range — **the cache is the data**.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DataRange {
@@ -153,7 +153,7 @@ pub struct DataRange {
     /// Stored so a regenerated part re-emits it unchanged, and for no other
     /// purpose: it is never parsed, never evaluated, and never resolved against a
     /// workbook. Reading it as a formula is how this product would grow a
-    /// spreadsheet engine by accident (`docs/155` §5.2).
+    /// spreadsheet engine by accident.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formula: Option<String>,
     /// `c:ptCount` — the producer's declared length, which may exceed
@@ -196,7 +196,7 @@ pub struct ChartText {
 /// a default Word chart carries axis and legend formatting (`c:spPr`,
 /// `c:txPr`), `c:lang`, `c:crosses`, `c:lblAlgn` and a style choice none of
 /// which the chart's DATA depends on, and refusing to rewrite the chart for
-/// their sake is what made every Word chart read-only (`docs/155` §17).
+/// their sake is what made every Word chart read-only.
 ///
 /// `name` is the element's local name, which is what a writer uses to put it
 /// back in its schema position. A fragment whose name is also one the
@@ -218,7 +218,7 @@ pub struct ChartXml {
 
 /// Chart text formatting: the run defaults a `c:txPr` (or a title's rich
 /// text) declares in `a:defRPr` — what ONLYOFFICE's and Word's chart Font
-/// controls set (`docs/155` §19).
+/// controls set.
 ///
 /// Every field is optional and absent means "inherit": from the chart-space
 /// font ([`Chart::font`]) for a title, legend or axis, and from Word's chart
@@ -728,8 +728,7 @@ pub enum ScatterStyle {
 /// The family is on the **group**, never on the [`Chart`]: a `c:plotArea` holds a
 /// list of groups, so a bar+line combo is the absence of a restriction rather
 /// than a feature, and a chart-type enum on the chart is the modeling mistake
-/// that makes combo and secondary-axis support two separate projects later
-/// (`docs/155` §4.2).
+/// that makes combo and secondary-axis support two separate projects later.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ChartGroupKind {
@@ -775,7 +774,7 @@ pub enum ChartGroupKind {
     },
 }
 
-/// A series line (`c:spPr/a:ln`), solid-colour only (`docs/155` §4.3).
+/// A series line (`c:spPr/a:ln`), solid-colour only.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ChartLine {
@@ -998,14 +997,14 @@ pub struct Series {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub x_values: Option<DataRange>,
     /// The solid `c:spPr` fill colour. Gradient, picture and pattern fills are
-    /// out of scope and reported `degraded` (`docs/155` §4.3).
+    /// out of scope and reported `degraded`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Color>,
     /// The series line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<ChartLine>,
     /// `c:smooth` — a smoothed line. Drawn as a sampled polyline, which is what
-    /// the market leader ships (`docs/155` §3.3, §7.3).
+    /// the market leader ships.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub smooth: bool,
     /// `c:dLbls`.
@@ -1022,8 +1021,7 @@ pub struct Series {
     pub retained: Vec<ChartXml>,
 }
 
-/// A chart group: one plotting family and the series drawn with it (`docs/155`
-/// §4.2).
+/// A chart group: one plotting family and the series drawn with it.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ChartGroup {
@@ -1240,7 +1238,7 @@ pub struct Chart {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub vary_colors: bool,
     /// The embedded workbook named by `c:externalData`, when present: a part name
-    /// and a relationship id, **never bytes** (`docs/45` I4, `docs/155` §5.2).
+    /// and a relationship id, **never bytes**.
     /// Nothing in this crate or its consumers opens it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_data: Option<EmbeddedPart>,

@@ -1,4 +1,4 @@
-//! `misty-slides-export`. See docs/19 and docs/28 (ADR-013).
+//! `misty-slides-export`.
 
 pub mod blank;
 pub mod chart;

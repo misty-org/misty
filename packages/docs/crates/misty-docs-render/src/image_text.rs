@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Erasing a line of text from a picture, for "edit the text in a picture"
-//! (`docs/182` §20b): when an image-text line box over a scan is edited, the
+//! Erasing a line of text from a picture, for "edit the text in a picture":
+//! when an image-text line box over a scan is edited, the
 //! scan's own glyphs under it must go, or the new text is drawn over the old.
 //!
 //! The picture is never changed. [`make_patch`] reads the box's pixels out of

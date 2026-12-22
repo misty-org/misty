@@ -1,5 +1,5 @@
 //! The one writer of Tier 1N: a [`SavePlan`] holds every change to a deck, and is
-//! applied atomically or not at all (`docs/36-EXPORT-AND-SAVE.md`).
+//! applied atomically or not at all.
 //!
 //! The pipeline is staged, so a refused plan leaves nothing behind:
 //!

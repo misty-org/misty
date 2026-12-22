@@ -46,7 +46,7 @@ use misty_docs_model::v1::PaginatedField;
 use misty_docs_model::v1::TextBoxBodyProperties;
 use misty_docs_model::v1::Watermark;
 // The three definition tables an editing command used to write BEHIND the transaction
-// envelope (`147`, ADR-005). Separate `use` lines so a parallel lane adding one does not
+// envelope. Separate `use` lines so a parallel lane adding one does not
 // conflict in the shared sorted block.
 use misty_docs_model::v1::{AbstractNumbering, AbstractNumberingId};
 use misty_docs_model::v1::{Bookmark, BookmarkEnd, BookmarkId, BookmarkStart};
@@ -54,27 +54,27 @@ use misty_docs_model::v1::{CropRect, MAX_DESCR_BYTES};
 use misty_docs_model::v1::{Field, FieldKind};
 use misty_docs_model::v1::{MediaId, MediaReference};
 use misty_docs_model::v1::{NumberingInstance, NumberingInstanceId};
-// The paragraph-spanning field range (`docs/128`): its definition payload, its id,
+// The paragraph-spanning field range: its definition payload, its id,
 // and the two body markers that delimit it.
 use misty_docs_model::v1::{FieldRange, FieldRangeId};
 use misty_docs_model::v1::{Fill, GroupChild, GroupPicture, GroupShape, ShapeStroke};
 use misty_docs_model::v1::{HeaderFooter, HeaderFooterId, HeaderFooterKind, HeaderFooterRef};
 use misty_docs_model::v1::{Note, NoteId, NoteKind, NoteReference};
-// Section-break authoring (`docs/130` §4.3): the boundary `SpliceSectionBoundary`
+// Section-break authoring: the boundary `SpliceSectionBoundary`
 // carries, and the start type a new section takes.
 use misty_docs_model::v1::SectionBoundary;
-// The editing restriction `SetDocumentProtection` installs or lifts (ADR-059). Its own
+// The editing restriction `SetDocumentProtection` installs or lifts. Its own
 // `use` line, per the parallel-lane rule above.
 use misty_docs_model::v1::DocumentProtection;
-// The typed chart projection `SetChartDefinition` installs or removes (`docs/155`).
+// The typed chart projection `SetChartDefinition` installs or removes.
 // Its own `use` line, per the parallel-lane rule above.
 use misty_docs_model::v1::{Chart, ChartId};
-// A drawing object's DrawingML locks, which `SetObjectLocks` replaces (`109` FID-AT-09).
+// A drawing object's DrawingML locks, which `SetObjectLocks` replaces.
 // Its own `use` line, per the parallel-lane rule above.
 use misty_docs_model::v1::{ObjectLocks, ObjectName};
 
 // Captions and cross-references: the OOXML field markup (`SEQ`, `REF`, `PAGEREF`,
-// `STYLEREF`) and the model nodes that carry it (`docs/105` OO-005). Its own module
+// `STYLEREF`) and the model nodes that carry it. Its own module
 // rather than more of this file, because it is pure construction with no document
 // access — which is also what makes it unit-testable without a document.
 //
@@ -86,7 +86,7 @@ pub mod character;
 pub mod references;
 pub use character::CharacterFormatDelta;
 
-// The one total structural deep copy in the tree (`docs/129` §2): clone a block
+// The one total structural deep copy in the tree: clone a block
 // subtree, re-minting every node id, preserving every inline variant, and
 // reporting the reference markers a same-document copy cannot duplicate. Its own
 // module so the exhaustive match that makes a new `InlineNode` variant a COMPILE
@@ -99,7 +99,7 @@ pub use character::CharacterFormatDelta;
 // `RUSTDOCFLAGS="-D warnings" cargo doc`.
 pub mod clone;
 
-// Page, column and section break authoring (`docs/130` §4.3, OO-022). Its own
+// Page, column and section break authoring. Its own
 // module because the interesting part is not the mutation — a page break reuses
 // `InsertInlineObject` — but the section-split rules: which half is new, what the
 // new boundary inherits, and where a break refuses. Those are worth one screen of
@@ -117,7 +117,7 @@ pub mod breaks;
 pub mod refusal;
 
 // Structural table edits (rows, columns, merge, unmerge, move) resolved through the
-// ONE grid map, `misty_docs_model::v1::TableGridMap` (`docs/171`). Its own module
+// ONE grid map, `misty_docs_model::v1::TableGridMap`. Its own module
 // because every one of them used to do its own cell-index arithmetic, and each
 // broke on merged cells in a different way.
 pub mod table_structure;
@@ -135,7 +135,7 @@ pub mod mint;
 pub mod protection;
 
 // A PARTICIPANT's access level, which is a different authority from the document's own
-// protection (`152` §10 Q4/Q5, ADR-060). Its own module because the grant is the outer gate and
+// protection (`152` §10 Q4/Q5). Its own module because the grant is the outer gate and
 // `protection` is the inner one, because the relay needs the same judgement with no document in
 // hand, and because a capability a client could state is a capability a client can forge — so
 // the type that carries one has no constructor that takes anything off a wire.
@@ -145,14 +145,14 @@ pub mod protection;
 // `RUSTDOCFLAGS="-D warnings" cargo doc`.
 pub mod access;
 
-// Who wrote a comment or a tracked change, decided by the order rather than by the sender
-// (`docs/175` §5, ADR-070): the deterministic function every replica runs on an arrival, and
+// Who wrote a comment or a tracked change, decided by the order rather than by the sender:
+// the deterministic function every replica runs on an arrival, and
 // the author's own replica runs at commit. A plain comment for the reason `access` carries one.
 pub mod authorship;
 
 pub use mint::{Mint, MintedIds};
 
-// The inline container set, declared once (`docs/109` HF-212). An `InlineNode` can
+// The inline container set, declared once. An `InlineNode` can
 // contain other inlines (`Hyperlink`, `Field`, `Revision`, `Sdt`) or block content
 // of its own (`TextBox`, `Group`), and until this module existed every walk in this
 // file decided that set for itself inside a `_ =>` arm — one walk entered all six,
@@ -198,7 +198,7 @@ fn note_document_scan() {
 /// Counted by [`surface_block_lists`] and [`surface_of`], the two entry points
 /// every by-id read goes through. One relaxed per-call increment, no allocation;
 /// it is a diagnostic, not a feature flag, so the guard measures the same code
-/// the product ships. `docs/116`.
+/// the product ships.
 #[must_use]
 pub fn document_scans() -> usize {
     DOCUMENT_SCANS.with(core::cell::Cell::get)
@@ -482,7 +482,7 @@ pub enum Operation {
         /// Both halves' properties, set exactly. `None` is Enter: the trailing
         /// half holds the original paragraph mark and inherits every property,
         /// including `mark_revision`; the leading half's mark is new, so it gets
-        /// the same properties without one (docs/108 Decision 1). The inverse of a
+        /// the same properties without one. The inverse of a
         /// join always carries `Some`, which is what makes undo exact.
         properties: Option<Box<SplitProperties>>,
     },
@@ -496,8 +496,8 @@ pub enum Operation {
         second: NodeId,
         /// The merged paragraph's properties, set exactly. `None` keeps `first`'s
         /// own, which is Word's Backspace. Accepting a deleted paragraph mark uses
-        /// `Some(second's)`, because the surviving mark is the following one
-        /// (docs/108 Decision 2). The inverse of a split always carries `Some`.
+        /// `Some(second's)`, because the surviving mark is the following one.
+        /// The inverse of a split always carries `Some`.
         properties: Option<Box<ParagraphProperties>>,
     },
     /// Apply a run-property change over a range within one paragraph (bold,
@@ -635,8 +635,7 @@ pub enum Operation {
         count: u32,
     },
     /// Resize an inline drawing or text box: replace its authored extent
-    /// (`wp:extent`, EMU) — the geometry op behind a handle drag-resize (docs/85
-    /// §5.3). Self-inverse carrying the previous extent (the retained-value
+    /// (`wp:extent`, EMU) — the geometry op behind a handle drag-resize. Self-inverse carrying the previous extent (the retained-value
     /// pattern, like [`Operation::SetParagraphProperties`]). `None` restores the
     /// "size resolved from content" state a missing extent means.
     SetExtent {
@@ -659,8 +658,7 @@ pub enum Operation {
         transform: GroupTransform,
     },
     /// Move / re-wrap / re-order a **floating** object: replace the whole
-    /// [`DrawingAnchor`] of an `AnchoredDrawing` or floating `TextBox` (docs/85
-    /// §5.3). One op covers position, wrap mode, wrap distances, and z-order.
+    /// [`DrawingAnchor`] of an `AnchoredDrawing` or floating `TextBox`. One op covers position, wrap mode, wrap distances, and z-order.
     /// Self-inverse carrying the previous anchor (retained-value pattern).
     SetAnchor {
         /// The floating object node to reposition/re-wrap.
@@ -914,7 +912,7 @@ pub enum Operation {
     /// # Why it exists
     ///
     /// Charts paint from this table and nothing could write it. Tier 1A/1B
-    /// (#744/#753) made seven families paint from a projection, the importer is
+    /// made seven families paint from a projection, the importer is
     /// the only thing that ever produced one, and a chart with no projection
     /// paints a labelled placeholder by design — so "insert a chart" was not one
     /// operation short of reachable, it was missing its data entirely. This is
@@ -923,7 +921,7 @@ pub enum Operation {
     ///
     /// # The ordering rule, which is the model's and not this operation's
     ///
-    /// The table is a **sidecar keyed by the object it projects** (ADR-030 I4),
+    /// The table is a **sidecar keyed by the object it projects**,
     /// and `Document::validate` refuses a projection whose anchor is not an
     /// embedded chart object in some block container. So within one transaction:
     ///
@@ -948,7 +946,7 @@ pub enum Operation {
         chart: Option<Box<Chart>>,
     },
     /// Install or remove the document's editing restriction
-    /// (`w:documentProtection`) — ADR-059.
+    /// (`w:documentProtection`).
     ///
     /// Document-global, not node-scoped, and its own inverse carrying the previous
     /// value (`None` when there was none): the same `Some`/`None` shape as
@@ -1178,7 +1176,7 @@ pub enum Operation {
     ///
     /// `None` is how "Link to Previous" is expressed: OOXML models inheritance by
     /// a section OMITTING a reference, so removing it makes the section inherit
-    /// the previous one's again (docs/85 §8.4, Q7). Self-inverse — the inverse is
+    /// the previous one's again. Self-inverse — the inverse is
     /// the same op carrying the previous reference.
     SetSectionRunningRef {
         /// The section whose variant is being pointed.
@@ -1241,8 +1239,7 @@ pub enum Operation {
         line_numbering: LineNumbering,
     },
     /// Replace one section's page borders (`w:pgBorders`) — Word's Borders and
-    /// Shading ▸ Page Border — leaving every other section property alone
-    /// (HF-193).
+    /// Shading ▸ Page Border — leaving every other section property alone.
     ///
     /// Self-inverse, carrying the previous borders. The EMPTY value removes
     /// them, which is what import produces for a section without `w:pgBorders`
@@ -1350,8 +1347,8 @@ pub enum Operation {
         properties: TextBoxBodyProperties,
     },
     /// Replace a drawing object's DrawingML locks — Word's "Lock aspect ratio" and
-    /// its siblings, held beside the object's name in `Definitions::object_names`
-    /// (`109` FID-AT-09). Self-inverse, carrying the previous locks (the
+    /// its siblings, held beside the object's name in `Definitions::object_names`.
+    /// Self-inverse, carrying the previous locks (the
     /// retained-value pattern).
     ///
     /// The side-table entry is created when the object had none and removed when it
@@ -1400,8 +1397,7 @@ pub enum Operation {
         /// Whether revisions are tracked.
         enabled: bool,
     },
-    /// Set or clear one section's `w:formProt` (`Definitions::form_protection`,
-    /// `109` FID-AT-06): whether the section is protected when the document's
+    /// Set or clear one section's `w:formProt` (`Definitions::form_protection`): whether the section is protected when the document's
     /// forms protection is in force. `Some(false)` leaves the section editable
     /// under that protection, `Some(true)` and `None` (no element) protect it —
     /// `None` is kept apart from `Some(false)` because the file keeps them apart.
@@ -1466,7 +1462,7 @@ pub enum EditError {
     FieldResult(FieldRefusal),
     /// The edit would remove one end of a paragraph-spanning field — a table of
     /// contents is the common one — and leave the other behind, or would add an
-    /// end without its partner (`109` HF-270).
+    /// end without its partner.
     ///
     /// Refused rather than repaired, because there is no repair that is not a
     /// guess. Dropping the orphaned end turns the rest of the field into plain
@@ -1834,7 +1830,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             ensure_run_boundary(&mut para.inlines, range.end.offset, ids)?;
             ensure_run_boundary(&mut para.inlines, range.start.offset, ids)?;
             // Descend into wrappers so a run inside a pending suggestion (or a
-            // hyperlink/SDT) is formatted, not silently skipped (docs/86).
+            // hyperlink/SDT) is formatted, not silently skipped.
             let covered = covered_run_paths(&para.inlines, range.start.offset, range.end.offset);
             for path in covered {
                 if let Some(run) = run_at_path_mut(&mut para.inlines, &path) {
@@ -1863,7 +1859,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             reject_partial_atomic(&para.inlines, range.start.offset, range.end.offset)?;
             ensure_run_boundary(&mut para.inlines, range.end.offset, ids)?;
             ensure_run_boundary(&mut para.inlines, range.start.offset, ids)?;
-            // Descend into wrappers (docs/86); an all-markup range with no covered
+            // Descend into wrappers; an all-markup range with no covered
             // run is still an unsupported clear, as before.
             let covered = covered_run_paths(&para.inlines, range.start.offset, range.end.offset);
             if covered.is_empty() {
@@ -2130,7 +2126,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
                 blocks.insert(idx + offset, block.clone());
             }
             // The insert knows where each new block is, so the first edit to it
-            // need not walk the document to find it (`docs/176` §12.10): a hint per
+            // need not walk the document to find it: a hint per
             // body block, O(1) each and validated on use.
             if container.is_none() {
                 for offset in 0..to_insert.len() {
@@ -2343,7 +2339,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             // passes exactly one paragraph, where the duplicate check is vacuous and the
             // existence check is what the mutation loop's own `find_paragraph_mut` already
             // does — so building a whole-document index for it is one document walk bought
-            // for nothing (`104` HF-111, `107` §4 B1). The first duplicate or unknown node
+            // for nothing. The first duplicate or unknown node
             // still decides, in list order, on both paths.
             if paragraphs.len() > 1 {
                 let by_id = ParagraphIndex::build(doc);
@@ -3014,8 +3010,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             // A picture's border is the SAME `a:ln` in its `pic:spPr` as a
             // shape's outline, and the same `ShapeStroke` in the model, so Word's
             // Picture Border is this operation aimed at a picture rather than a
-            // second operation that would have to agree with it (`docs/109`
-            // HF-254). A shape is tried first because that is what the name has
+            // second operation that would have to agree with it. A shape is tried first because that is what the name has
             // always meant; a picture is the only other carrier of a stroke.
             let previous = if let Some(target) = find_shape_mut(doc, *shape) {
                 core::mem::replace(&mut target.stroke, *stroke)
@@ -3348,7 +3343,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
                     reference: *id,
                 }),
                 // Remove it, so the section inherits the previous section's again
-                // — OOXML expresses "Link to Previous" as absence (docs/85 §8.4).
+                // — OOXML expresses "Link to Previous" as absence.
                 (Some(index), None) => {
                     refs.remove(index);
                 }
@@ -3693,7 +3688,7 @@ fn set_object_extent(
 /// Returning the previous record makes the operation exactly self-inverse.
 ///
 /// The inline descent is the one declared container set, so a box inside a field
-/// result or an inline content control is reached (HF-214; it missed `Field` and
+/// result or an inline content control is reached (it missed `Field` and
 /// `Sdt`). **O(the surface's block subtree)**; the document-wide scan is the
 /// caller's.
 fn set_text_box_body(
@@ -3807,7 +3802,7 @@ fn set_text_box_body(
 ///
 /// It descended `Hyperlink`, `Revision` and a text box's blocks and stopped, so an
 /// image inside a field result, inside an inline content control, or inside a text
-/// box nested in a shape group could not be resized (HF-214) — while
+/// box nested in a shape group could not be resized — while
 /// `misty-docs-wasm`'s `collect_para_objects` *does* find all of those and hands
 /// the host selection handles for them. Handles that refuse every operation are
 /// worse than no handles.
@@ -3924,7 +3919,7 @@ fn set_group_geometry(
 
 /// The inline half of [`set_group_geometry`]. Descent is the one declared container
 /// set, so a group inside a field result or an inline content control is reached
-/// (HF-214; it missed `Field` and `Sdt`). **O(inlines in this subtree)**.
+/// (it missed `Field` and `Sdt`). **O(inlines in this subtree)**.
 fn set_group_geometry_in_inlines(
     inlines: &mut [InlineNode],
     object: NodeId,
@@ -4045,7 +4040,7 @@ fn set_object_anchor(
 
 /// The inline half of [`set_object_anchor`]. Descent is the one declared container
 /// set, so a float inside a field result or an inline content control is reached
-/// (HF-214; it missed `Field` and `Sdt`). **O(inlines in this subtree)**.
+/// (it missed `Field` and `Sdt`). **O(inlines in this subtree)**.
 fn set_object_anchor_in_inlines(
     inlines: &mut [InlineNode],
     object: NodeId,
@@ -4064,7 +4059,7 @@ fn set_object_anchor_in_inlines(
             InlineNode::Group(group) if group.id == object => {
                 return group.anchor.replace(anchor.clone());
             }
-            // An already-floating chart or diagram (`docs/109` HF-260), on the
+            // An already-floating chart or diagram, on the
             // same terms as a text box: re-anchoring does not float an in-line
             // one, which is the anchor-kind conversion's job.
             InlineNode::EmbeddedObject(embedded) if embedded.id == object => {
@@ -4142,7 +4137,7 @@ fn set_object_crop(
 /// inline `Drawing`, a floating `AnchoredDrawing` or a picture inside a group —
 /// searched the same way as [`set_object_crop`]. Returns the **previous** border;
 /// `None` if `object` is not a picture. The picture half of
-/// [`Operation::SetShapeStroke`] (`docs/109` HF-254).
+/// [`Operation::SetShapeStroke`].
 ///
 /// **O(blocks in this surface)**, one walk.
 fn set_picture_border(
@@ -4225,7 +4220,7 @@ fn set_picture_border_in_inlines(
 
 /// The inline half of [`set_object_crop`]. Descent is the one declared container
 /// set, so a picture inside a field result, an inline content control, or a text
-/// box nested in a shape group can be cropped (HF-214; it missed `Field`, `Sdt` and
+/// box nested in a shape group can be cropped (it missed `Field`, `Sdt` and
 /// `Group`). **O(inlines in this subtree)**.
 fn set_object_crop_in_inlines(
     inlines: &mut [InlineNode],
@@ -4257,7 +4252,7 @@ fn set_object_crop_in_inlines(
             InlineDescentMut::Group(children) => {
                 // A picture that is itself a member of the group (`GroupChild::
                 // Picture`) carries its own `a:srcRect`, so it is croppable like
-                // any other picture (`109` HF-214). Then the stories inside it.
+                // any other picture. Then the stories inside it.
                 if let Some(picture) = group_picture_mut(children, object) {
                     return Some(core::mem::replace(&mut picture.crop, crop));
                 }
@@ -4313,7 +4308,7 @@ fn set_object_descr(
 
 /// The inline half of [`set_object_descr`]. Descent is the one declared container
 /// set, so an image inside a field result, an inline content control, or a text box
-/// nested in a shape group can be given alt text (HF-214; it missed `Field`, `Sdt`
+/// nested in a shape group can be given alt text (it missed `Field`, `Sdt`
 /// and `Group`, which is an accessibility hole as well as an editing one).
 /// **O(inlines in this subtree)**.
 fn set_object_descr_in_inlines(
@@ -4344,7 +4339,7 @@ fn set_object_descr_in_inlines(
                 }
             }
             InlineDescentMut::Group(children) => {
-                // A grouped picture's own `pic:cNvPr@descr` (`109` HF-214): an
+                // A grouped picture's own `pic:cNvPr@descr`: an
                 // accessibility hole as well as an editing one, since a logo in a
                 // group was otherwise a picture no screen reader could be told
                 // about.
@@ -4433,7 +4428,7 @@ pub fn object_descr(document: &Document, object: NodeId) -> Option<String> {
 
 /// The border (`pic:spPr/a:ln`) of the picture `object` — `Some(None)` for a
 /// picture with no border, `None` when `object` is not a picture. The read face
-/// of the picture half of [`Operation::SetShapeStroke`] (`docs/109` HF-254), so a
+/// of the picture half of [`Operation::SetShapeStroke`], so a
 /// host reflects the border the picture HAS and a weight change inherits its
 /// colour and dash rather than rebuilding the stroke.
 ///
@@ -4498,7 +4493,7 @@ pub fn picture_border(document: &Document, object: NodeId) -> Option<Option<Shap
 /// A group member is excluded on purpose: its size is in the group's child
 /// coordinate space, so "its natural size" is not a size the extent setters
 /// accept for it. This is the read face Reset size and Crop to fit / fill stand
-/// on (`docs/109` RM-29).
+/// on.
 ///
 /// **O(document)**, one walk over every surface.
 #[must_use]
@@ -4631,8 +4626,8 @@ fn object_descr_in_blocks(blocks: &[BlockNode], object: NodeId) -> Option<String
 }
 
 /// The inline half of [`object_descr`]. Descent is the one declared container set,
-/// so the alt-text inspector reads a description the write side can also change
-/// (HF-214). **O(inlines in this subtree)**.
+/// so the alt-text inspector reads a description the write side can also change.
+/// **O(inlines in this subtree)**.
 fn object_descr_in_inlines(inlines: &[InlineNode], object: NodeId) -> Option<String> {
     for inline in inlines {
         match inline {
@@ -4666,7 +4661,7 @@ fn object_descr_in_inlines(inlines: &[InlineNode], object: NodeId) -> Option<Str
 /// A group's text boxes carry block stories, which
 /// `find_in_group_block_stories` reaches; its pictures are LEAVES of the group
 /// and carry no story, so nothing reached them, and a grouped picture could not
-/// be cropped, described or given a border (`docs/109` HF-214, HF-254).
+/// be cropped, described or given a border.
 ///
 /// **O(children in the group subtree)**; resolves no `NodeId`.
 fn group_picture(children: &[GroupChild], object: NodeId) -> Option<&GroupPicture> {
@@ -4714,7 +4709,7 @@ fn group_picture_mut(children: &mut [GroupChild], object: NodeId) -> Option<&mut
 /// and column breaks travel the same operation, so the same hole would have
 /// swallowed their undo too.
 ///
-/// The typed or pasted **tab** (`InlineNode::Tab`, `docs/109` UX-073) is the
+/// The typed or pasted **tab** (`InlineNode::Tab`) is the
 /// third member, for the same reason: the Tab key and `plain_text_ops` insert
 /// one through this operation, and without it here a typed tab could not be
 /// undone (`undo failed: NodeNotFound`, measured before this line existed).
@@ -4832,7 +4827,7 @@ fn remove_object_from_inlines(
     // Otherwise descend into wrappers (which own their own inline lists) and
     // block stories, exactly as the resize/anchor resolvers do — and by the same
     // declared container set, so an image inside a field result, an inline content
-    // control or a grouped text box can be deleted (HF-214; the wrapper set here
+    // control or a grouped text box can be deleted (the wrapper set here
     // was `Hyperlink`/`Revision` only). The owner recorded for the inverse is the
     // container whose list the node came out of, which is why the id is taken
     // before descending rather than after.
@@ -4908,7 +4903,7 @@ fn try_insert_object(
 /// The inline half of [`try_insert_object`], and the exact inverse of
 /// [`remove_object_from_inlines`]: the owner it can insert into must be every
 /// container that walk can remove from, or a delete inside a field result or an
-/// inline content control succeeds and its undo answers `NodeNotFound` (HF-214).
+/// inline content control succeeds and its undo answers `NodeNotFound`.
 /// **O(inlines in this subtree)**.
 fn try_insert_object_in_inlines(
     inlines: &mut [InlineNode],
@@ -5140,7 +5135,7 @@ pub fn cell_properties(document: &Document, cell: NodeId) -> Option<TableCellPro
 /// **O(1) in document size** for a table this thread has resolved or inserted
 /// before, O(document) the first time (`Document::table`'s route cache,
 /// `misty_docs_model::v1::locate`). It was a body walk on every call, which made
-/// a binding's `cell(r, c).text = …` loop linear per cell (`docs/176` §12.10).
+/// a binding's `cell(r, c).text = …` loop linear per cell.
 #[must_use]
 pub fn find_table(document: &Document, table: NodeId) -> Option<&Table> {
     document.table(table)
@@ -5252,7 +5247,7 @@ fn ensure_run_boundary(
     ids: &mut dyn RunIds,
 ) -> Result<(), EditError> {
     // Find the run *strictly* containing the offset — top-level or nested inside a
-    // transparent wrapper (docs/86). A boundary offset needs no split.
+    // transparent wrapper. A boundary offset needs no split.
     let target = collect_run_paths(inlines)
         .into_iter()
         .find(|s| offset > s.start && offset < s.end)
@@ -5616,7 +5611,7 @@ fn surface_blocks_mut<'a>(
 ///
 /// **O(1) in document size** when this document has already resolved `id` through
 /// [`Document::paragraph_mut`] — which is what the op arm two lines above the
-/// snapshot did — and O(document) otherwise (`docs/109` HF-184). The read face
+/// snapshot did — and O(document) otherwise. The read face
 /// deliberately does not RECORD a route: that needs `&mut`, and buying one here
 /// would cost `Document` its `Sync`. See `misty_docs_model::v1::locate`.
 #[must_use]
@@ -5669,7 +5664,7 @@ fn all_surfaces(doc: &Document) -> Vec<Surface> {
 /// one shape wherever it appears: a control that looks enabled, then fails,
 /// silently does nothing, or reports an error about the wrong thing.
 /// **O(1) in document size** for a paragraph this document has resolved before, and
-/// O(document) for the first lookup of one (`docs/109` HF-184). It used to be two
+/// O(document) for the first lookup of one. It used to be two
 /// whole-document walks every time — `surface_of` to find the owning surface, then
 /// `find_paragraph_mut` to find the paragraph inside it — on a path a keystroke
 /// takes. `Document::paragraph_mut` keeps a bounded, self-validating route cache
@@ -6405,7 +6400,7 @@ pub fn inline_text_len(inline: &InlineNode) -> u32 {
         // A hard break (`w:br`, line, page or column) is ONE position, as it is
         // one character in Word. At zero, the caret before a break and the caret
         // after it were the same offset, so text typed after Shift+Enter was
-        // inserted before the break (`docs/109` HF-296).
+        // inserted before the break.
         InlineNode::Break(_) => 1,
         // Placed objects. A drawing occupies a box, not bytes; an embedded object
         // is a deliberate known understatement — layout paints a preview-less
@@ -6887,7 +6882,7 @@ fn covered_top_level_indices(
 
 /// The index paths of every run — top-level or nested in a transparent wrapper —
 /// that lies fully within `[start, end)`. The deep counterpart of the old
-/// top-level-only cover query (docs/86); the caller aligns run boundaries first,
+/// top-level-only cover query; the caller aligns run boundaries first,
 /// so a run is either fully inside or fully outside.
 fn covered_run_paths(inlines: &[InlineNode], start: u32, end: u32) -> Vec<Vec<usize>> {
     collect_run_paths(inlines)
@@ -6973,7 +6968,7 @@ fn insert_text(
     // The same rule for a text-taking content control (`w:sdt` rich text, plain
     // text, combo box or date), at its END: the caret sits there after every
     // character typed into it, and without this the second character of a name
-    // typed into a control landed after the control (`109` RM-34). Its START
+    // typed into a control landed after the control. Its START
     // still resolves outside, so text typed just before a control stays before
     // it.
     if let Some((idx, local)) = text_control_ending_at(inlines, offset) {
@@ -7824,7 +7819,7 @@ fn push_block_field_range_markers(
 /// Whether `markers`, in order, are whole ranges: each start is followed by its
 /// own end before anything else opens or closes. Removing — or adding — such a
 /// run from a balanced container leaves it balanced, because ranges in one
-/// container neither nest nor cross (`docs/128` §3). O(markers).
+/// container neither nest nor cross. O(markers).
 fn whole_field_ranges(markers: impl IntoIterator<Item = (FieldRangeId, bool)>) -> bool {
     let mut open = None;
     for (field, is_start) in markers {
@@ -7838,7 +7833,7 @@ fn whole_field_ranges(markers: impl IntoIterator<Item = (FieldRangeId, bool)>) -
 }
 
 /// Whether removing or inserting `blocks` as one span keeps every field range
-/// in their container whole (`109` HF-270). O(the span's inlines).
+/// in their container whole. O(the span's inlines).
 fn blocks_hold_whole_field_ranges(blocks: &[BlockNode]) -> bool {
     let mut markers = Vec::new();
     push_block_field_range_markers(blocks, &mut markers);
@@ -8767,7 +8762,7 @@ mod tests {
         ));
     }
 
-    /// `SetObjectLocks` (`109` FID-AT-09): the lock lands in the object-name side
+    /// `SetObjectLocks`: the lock lands in the object-name side
     /// table, its inverse puts back exactly what was there — including NO entry,
     /// which the model requires of an unnamed, unlocked object — a named object
     /// keeps its name when its lock is cleared, and a node that is not a drawing
@@ -9915,14 +9910,14 @@ mod tests {
     /// [`apply`]'s contract — "On `Err`, `doc` is unchanged" — is load-bearing
     /// outside this crate: `misty-docs-wasm`'s `apply_group` deliberately skips
     /// its rollback snapshot for a **single**-op group because of it, which is
-    /// what keeps a keystroke `O(edit)` instead of `O(document)` (docs/107 §4).
+    /// what keeps a keystroke `O(edit)` instead of `O(document)`.
     /// An unasserted contract is a comment, so this drives a refusal through one
     /// operation per family and asserts the WHOLE model is identical afterwards
     /// — not just the paragraph the op named, because a walk that mutates as it
     /// scans can disturb a sibling on its way to the error.
     ///
     /// Representative, not exhaustive: fifteen of the op set's families, chosen
-    /// for those that walk and mutate an inline or block list. HF-045.
+    /// for those that walk and mutate an inline or block list.
     #[test]
     fn a_refused_operation_leaves_the_document_unchanged() {
         use misty_docs_model::v1::BookmarkId;
@@ -10606,7 +10601,7 @@ mod tests {
     /// reach it. Resolution used to start at `doc.body_mut()` unconditionally, so
     /// every one of these positions answered `NodeNotFound` — the reason nothing
     /// outside the body could be typed into.
-    /// Word's "Different First Page" (docs/85 Q6): a section flag, self-inverse.
+    /// Word's "Different First Page": a section flag, self-inverse.
     #[test]
     fn the_first_page_flag_toggles_and_restores() {
         let mut definitions = Definitions::default();
@@ -10652,7 +10647,7 @@ mod tests {
         (d, IdGenerator::new(9), section_id)
     }
 
-    /// Word's "Line Numbers" (`109` OO-022): a section rule, self-inverse. The
+    /// Word's "Line Numbers": a section rule, self-inverse. The
     /// engine has painted `w:lnNumType` since P1F-36; this is the op that lets a
     /// user ask for it.
     #[test]
@@ -10806,7 +10801,7 @@ mod tests {
         }
     }
 
-    /// Word's Design ▸ Watermark (`109` OO-006): a section property, self-inverse.
+    /// Word's Design ▸ Watermark: a section property, self-inverse.
     #[test]
     fn a_watermark_installs_and_undo_removes_it() {
         let (mut d, mut ids, section_id) = line_numbered_document();
@@ -11293,7 +11288,7 @@ mod tests {
         assert!(!d.definitions().settings.even_and_odd_headers);
     }
 
-    /// docs/85 §8.3: creating a header body and linking a section to it are
+    /// Creating a header body and linking a section to it are
     /// separate ops, and both retain exact inverses.
     #[test]
     fn creating_a_header_body_round_trips_through_its_inverse() {
@@ -11349,7 +11344,7 @@ mod tests {
         assert_eq!(apply(&mut d, &mut ids, &op), Err(EditError::Unsupported));
     }
 
-    /// "Link to Previous" is reference ABSENCE (docs/85 §8.4, Q7): removing a
+    /// "Link to Previous" is reference ABSENCE: removing a
     /// section's ref makes it inherit again, and the op is self-inverse.
     #[test]
     fn pointing_and_unpointing_a_section_running_ref_is_self_inverse() {
@@ -12031,7 +12026,7 @@ mod tests {
     }
 
     /// Deleting a paragraph that holds a chart leaves the document VALID, and the
-    /// next unrelated edit still applies (`docs/109` HF-257).
+    /// next unrelated edit still applies.
     ///
     /// **The measured sequence, reproduced rather than paraphrased.** A document
     /// with one chart and a second paragraph; `DeleteBlocks { container: None,
@@ -12125,7 +12120,7 @@ mod tests {
     }
 
     /// A projection anchored to an embedded object that is not a chart is still
-    /// refused (`docs/109` HF-257, `validate_charts` state 2).
+    /// refused (`validate_charts` state 2).
     ///
     /// The other half of the tolerance above. Nothing turns a chart into an OLE
     /// object in place, so this state cannot come from editing — only from a wrong
@@ -12488,7 +12483,7 @@ mod tests {
         assert!(!d.definitions().styles.contains_key(&sid));
     }
 
-    // --- REVIEW-GAP-007: revision-aware range splitting (docs/86) -------------
+    // --- REVIEW-GAP-007: revision-aware range splitting -------------
 
     /// A hyperlink wrapping one run, for the wrapper-descent tests.
     fn hyperlink(id: u64, run_id: u64, text: &str) -> InlineNode {
@@ -14211,8 +14206,7 @@ mod tests {
         );
     }
 
-    /// Typing resolves its paragraph without walking the document (`docs/109`
-    /// HF-184).
+    /// Typing resolves its paragraph without walking the document.
     ///
     /// The defect: every keystroke resolved its paragraph by TWO whole-document
     /// walks — `surface_of` for the owning surface and `find_paragraph_mut` for the
@@ -14278,7 +14272,7 @@ mod tests {
     }
 
     // ----------------------------------------------------------------------------
-    // The inline container set (`docs/109` HF-212/213/214).
+    // The inline container set.
     //
     // `containers.rs` holds the guard that a walk over `InlineNode` consults the
     // declared set or says why not. These are the behavioural half: the objects the
@@ -14419,7 +14413,7 @@ mod tests {
         }))
     }
 
-    /// HF-214: an image inside a **field result** is resizable, croppable and
+    /// An image inside a **field result** is resizable, croppable and
     /// describable.
     ///
     /// The six object walks descended `Hyperlink`, `Revision` and a text box's
@@ -14504,7 +14498,7 @@ mod tests {
         );
     }
 
-    /// HF-214: an image inside an **inline content control** can be deleted, and the
+    /// An image inside an **inline content control** can be deleted, and the
     /// inverse puts it back where it was.
     ///
     /// `remove_object_from_inlines` and `try_insert_object_in_inlines` are exact
@@ -14553,7 +14547,7 @@ mod tests {
         );
     }
 
-    /// HF-214: an image inside a text box nested in a **shape group** is reachable.
+    /// An image inside a text box nested in a **shape group** is reachable.
     ///
     /// This is the `Group` axis: a group's children are not inlines, so the walk has
     /// to cross into their block stories. `set_group_geometry_in_children` had the
@@ -14600,7 +14594,7 @@ mod tests {
         assert_eq!(drawing_extent(&d, object), resized);
     }
 
-    /// HF-195: a paragraph in a text box that sits inside an inline content
+    /// A paragraph in a text box that sits inside an inline content
     /// control, or inside a pending tracked insertion, takes the three keystroke
     /// operations — typing, Enter and Backspace at the start — and each one's
     /// inverse restores it.
@@ -14903,7 +14897,7 @@ mod tests {
         panic!("the fixture must hold the embedded object");
     }
 
-    /// HF-213: a paragraph holding an inline text box is as long as **its own**
+    /// A paragraph holding an inline text box is as long as **its own**
     /// text, and the box's text is not added to it.
     ///
     /// `inline_text_len` charges a `TextBox` and a `Group` zero, which the row asked

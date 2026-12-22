@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The DrawingML chart-part **writer**: `v1::Chart` -> `word/charts/chartN.xml`
-//! (`docs/155` §6.1, `109` HF-256).
+//! The DrawingML chart-part **writer**: `v1::Chart` -> `word/charts/chartN.xml`.
 //!
 //! # Why this exists, and the one case it serves
 //!
@@ -66,11 +65,11 @@ use quick_xml::events::{BytesEnd, BytesText, Event};
 
 use crate::ExportError;
 use crate::chart_workbook::{self, GeneratedWorkbook};
-// Own line: the verbatim-carry vocabulary (`docs/155` §17).
+// Own line: the verbatim-carry vocabulary.
 use crate::report::{Disposition, Reporter};
 use crate::semantic::{finish, new_writer, pkg, start};
 use misty_docs_model::v1::{ChartContainer, ChartXml, chart_child_rank};
-// Own lines: the chart-formatting writers (`docs/155` §19), in `chart/format.rs`.
+// Own lines: the chart-formatting writers, in `chart/format.rs`.
 use misty_docs_model::v1::ChartFont;
 mod format;
 use format::{
@@ -127,7 +126,7 @@ pub(crate) struct GeneratedChartPart {
 /// so the model admits a projection there. This walked the body alone while the
 /// relationship walk was body-only too; both are now per-part, so a chart the
 /// editor mints on a running surface gets its part written and its own part's
-/// `_rels` declares it (`109` HF-256). Walking the body alone here would have
+/// `_rels` declares it. Walking the body alone here would have
 /// left the surface's relationship pointing at nothing — the same defect one
 /// container along.
 ///
@@ -205,7 +204,7 @@ pub(crate) fn generate_chart_parts(
         };
         if retained && !chart.dirty {
             // Retention wins: the source bytes are the authority and the
-            // projection is only a read index over them (`docs/155` §6.1) —
+            // projection is only a read index over them —
             // until an edit makes the projection the authority (`Chart::dirty`).
             continue;
         }
@@ -353,7 +352,7 @@ fn collect_chart_objects_in_inlines<'a>(
             }
             // A grouped shape's text box holds blocks like any other container,
             // and `write_group_text_box` writes a chart inside one — so a part
-            // has to be generated for it too (`109` HF-196).
+            // has to be generated for it too.
             InlineNode::Group(group) => collect_chart_objects_in_group(group, out),
             _ => {}
         }
@@ -381,7 +380,7 @@ fn collect_chart_objects_in_group<'a>(
 }
 
 /// The [`ChartXml`] fragments of one container, put back at their schema rank
-/// as the writer walks the container's sequence (`docs/155` §17).
+/// as the writer walks the container's sequence.
 ///
 /// The writer calls [`Carry::before`] with the name of each element it is about
 /// to generate; every fragment ranked earlier is written first, so generated and
@@ -605,8 +604,7 @@ pub(crate) fn write_chart_part(chart: &Chart) -> Result<(Vec<u8>, Drops), Export
 /// The chart part's own relationships, when it has any.
 ///
 /// Today that is exactly one: the embedded workbook `c:externalData` names,
-/// which hangs off the CHART part's rels and not the document's (`docs/155`
-/// §5.2). It is emitted **only when the package will actually contain that
+/// which hangs off the CHART part's rels and not the document's. It is emitted **only when the package will actually contain that
 /// part** — a relationship to a workbook whose bytes nobody supplied is the same
 /// dangling reference HF-256 is about, one level down, so the `r:id` is dropped
 /// with it rather than written beside a part that is not there.
@@ -1483,7 +1481,7 @@ const fn tick_mark_str(mark: TickMark) -> &'static str {
 /// The choice is the formula's presence and nothing else. A `numRef` without a
 /// `c:f` is invalid, and a `numLit` is exactly how a chart with no workbook
 /// behind it spells its data — which is the case for every chart this editor
-/// mints, because the cache IS the data (`docs/155` §5.2).
+/// mints, because the cache IS the data.
 fn write_num_source(
     w: &mut Writer<Cursor<Vec<u8>>>,
     element: &str,
@@ -1646,7 +1644,7 @@ fn write_str_ref(
 }
 
 /// `c:externalData` — a relationship id and nothing else. The workbook's BYTES
-/// are never opened and never written from here (`docs/45` I4): they live in the
+/// are never opened and never written from here: they live in the
 /// retained-parts side table, and [`chart_part_rels`] only names them when the
 /// package will contain them.
 fn write_external_data(

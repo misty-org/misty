@@ -6,7 +6,7 @@
 //! with a field per attribute and child; a field a kind does not have stays `None`.
 //! Transitions and timing are Tier 1I's, in [`crate::transition`] and [`crate::timing`].
 //! Inheritance between these parts is resolved
-//! by `misty-slides-style` at read time, never stored here (ADR-006).
+//! by `misty-slides-style` at read time, never stored here.
 
 use crate::properties::token_enum;
 use crate::shape::{BlackWhiteMode, ObjectId, ShapeNode};
@@ -399,7 +399,7 @@ impl SlideParts {
 mod tests {
     use super::SlideKind;
 
-    /// The import's cycle guard (`SEC-X07`) rests on this: a part's content type
+    /// The import's cycle guard rests on this: a part's content type
     /// names exactly one kind.
     #[test]
     fn every_slide_kind_has_its_own_content_type() {

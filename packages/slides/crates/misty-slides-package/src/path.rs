@@ -1,5 +1,5 @@
 //! Entry-path safety. Rejects traversal, absolute, and drive-qualified paths
-//! before any part is read. See `docs/21-PARSER-LIMITS.md`.
+//! before any part is read.
 
 /// Returns `true` if `name` is a safe relative package part path.
 ///

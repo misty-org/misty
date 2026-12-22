@@ -1,6 +1,6 @@
 //! 3D properties as plain typed values (`docs/spec/D3.md`): `scene3d` and `sp3d`.
 //!
-//! BEH-27: these are held and written back, never flattened. The defaults `MS-OI29500`
+//! These are held and written back, never flattened. The defaults `MS-OI29500`
 //! gives for a renderer (2.1.1272 extrusion colour is the front face's, 2.1.1276 contour
 //! colour is black, 2.1.1274 `rot` overrides a light rig's `dir`, 2.1.1270 `fov` applies
 //! only to perspective cameras) are the resolver's to apply, not values to store.

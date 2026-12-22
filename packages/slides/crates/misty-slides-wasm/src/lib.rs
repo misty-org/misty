@@ -4,7 +4,7 @@
 //! thread-local session, so the browser keeps no model of its own. Here the session
 //! is a [`Deck`] opened by `misty-slides-render`, and the surface is the first
 //! vertical slice: open a deck, count its slides, draw one at
-//! a given width, and say what that drawing left out. Slice 4 (`VS-04`) adds Save,
+//! a given width, and say what that drawing left out. Slice 4 adds Save,
 //! through the one writer, and PDF export, through `-render`'s PDF backend.
 //!
 //! Everything runs inside the page. Nothing here fetches, and the deck's bytes
@@ -94,7 +94,7 @@ const EMU_PER_INCH: f64 = 914_400.0;
 /// How many steps undo reaches back, as PowerPoint's default of 20 and then some.
 pub const UNDO_DEPTH: usize = 100;
 
-/// An error from the bridge. Each has a stable code (`docs/20`).
+/// An error from the bridge. Each has a stable code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BridgeError {
@@ -111,30 +111,30 @@ pub enum BridgeError {
     /// An edit the model refused; its own code (`SLIDES-TXN-*`).
     Edit(TxnError),
     /// A shape this build cannot remove from the file yet: animated, without an
-    /// id of its own, or sharing one (`VS-06`).
+    /// id of its own, or sharing one.
     CannotDelete,
-    /// The shape has no text body, or no caret could be placed in it (`VS-05`).
+    /// The shape has no text body, or no caret could be placed in it.
     NoText,
     /// A bridge number named no caret move or attribute.
     BadArgument,
     /// A new slide or shape could not be built: its layout could not be read, or the
-    /// reader refused the part built (`VS-08`); the reader's code, or `SLIDES-WSM-0007`.
+    /// reader refused the part built; the reader's code, or `SLIDES-WSM-0007`.
     Build(&'static str),
     /// Insert > Picture was given bytes that are not a PNG or JPEG picture, or more of
-    /// them than [`MAX_PICTURE_BYTES`] (`VS-08`).
+    /// them than [`MAX_PICTURE_BYTES`].
     NotAPicture,
     /// Co-editing refused a message or an arrival; the collaboration code
-    /// (`SLIDES-COL-*`, `COL-04`).
+    /// (`SLIDES-COL-*`).
     Collab(&'static str),
     /// A shape Copy cannot carry yet, or Paste cannot put on this slide: a group, a
     /// table, a chart or another frame; a picture that is not PNG or JPEG; or, onto
     /// another slide, a shape naming a link or another relationship of its own
-    /// slide (`UX-003`).
+    /// slide.
     CannotCopy,
 }
 
 impl BridgeError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
             Self::NoDeck => "SLIDES-WSM-0001",
@@ -246,11 +246,11 @@ impl ShapeBox {
     /// A placeholder (`p:ph`): the only shape an empty text body prompts on, as
     /// PowerPoint shows "Click to add text" on placeholders only (`SHAPE-02`).
     pub const PLACEHOLDER: u32 = 128;
-    /// A graphic frame holding a table (`VS-11`).
+    /// A graphic frame holding a table.
     pub const TABLE: u32 = 256;
-    /// A graphic frame holding a chart (`VS-11`).
+    /// A graphic frame holding a chart.
     pub const CHART: u32 = 512;
-    /// A picture: Picture Format shows while one is selected (`UX-003`).
+    /// A picture: Picture Format shows while one is selected.
     pub const PICTURE: u32 = 1024;
 }
 
@@ -269,47 +269,47 @@ pub struct Viewer {
     reports: BTreeMap<usize, Vec<String>>,
     /// The parts as opened: what a save patches from.
     original: SlideParts,
-    /// Each master's theme as opened, and the slide size (`VS-12`).
+    /// Each master's theme as opened, and the slide size.
     original_themes: BTreeMap<u32, misty_slides_model::theme::Theme>,
     original_size: (i64, i64),
     /// The document properties as opened: what a save patches `docProps` from.
     original_properties: misty_slides_model::properties::DocumentProperties,
     history: History,
-    /// Chart parts of the file whose data was edited (`VS-11`), patched at save.
+    /// Chart parts of the file whose data was edited, patched at save.
     edited_charts: std::collections::BTreeSet<String>,
     /// The undo mark of the typing burst in progress, if any.
     typing: Option<u64>,
     /// The last undo or redo changed more than one slide: a theme, the slide size, or
-    /// several backgrounds (`VS-12`).
+    /// several backgrounds.
     wide: bool,
-    /// Where each part added in this session came from (`VS-08`).
+    /// Where each part added in this session came from.
     origins: BTreeMap<u32, build::Origin>,
     /// Pictures inserted in this session, by the relationship id the model gives them.
     new_media: BTreeMap<String, misty_slides_export::writer::MediaBytes>,
-    /// Links added in this session (`UX-006`): the address each relationship id the
+    /// Links added in this session: the address each relationship id the
     /// model gives them stands for. Stored in the file, never fetched.
     new_links: BTreeMap<String, String>,
-    /// The deck's sections now, and as opened (`UX-006`).
+    /// The deck's sections now, and as opened.
     sections: Vec<misty_slides_transaction::SectionMark>,
     original_sections: Vec<misty_slides_transaction::SectionMark>,
     /// Pictures inserted so far, which names the next one.
     minted: u32,
-    /// A shared session, while one is on (`COL-04`).
+    /// A shared session, while one is on.
     shared: Option<collab::Shared>,
     /// This deck's number in the session, so a paste knows whether it came from it.
     serial: u64,
-    /// The deck's modern comments and authors, edited (`UX-011`), and as opened.
+    /// The deck's modern comments and authors, edited, and as opened.
     review: misty_slides_transaction::Review,
     original_review: misty_slides_transaction::Review,
     /// Where each slide's comment part and the author list were found, as opened.
     review_parts: review::ReviewParts,
-    /// The CJK characters the last drawn slide had no slice for (`T2D1-04`).
+    /// The CJK characters the last drawn slide had no slice for.
     cjk_wanted: std::collections::BTreeSet<(misty_slides_text::cjk::Variant, char)>,
 }
 
 impl Viewer {
     /// Open a deck's bytes. A deck that cannot be read at all is refused with its
-    /// reader's code; a damaged one opens with a best reading where the reader recovers one (`docs/29`).
+    /// reader's code; a damaged one opens with a best reading where the reader recovers one.
     pub fn open(bytes: Vec<u8>) -> Result<Self, BridgeError> {
         let deck = Deck::open(bytes)?;
         let (original_review, review_parts) = review::read(&deck);
@@ -385,15 +385,15 @@ impl Viewer {
 
     /// The deck as a file, through the one writer (`SavePlan`). With nothing
     /// edited, the bytes that were opened. Edits reach the file as patches of the
-    /// named nodes only (ADR-013): new, duplicated, deleted and moved slides go through
+    /// named nodes only: new, duplicated, deleted and moved slides go through
     /// the writer's slide operations, a removed shape is [`misty_slides_export::writer::Op::RemoveShape`], a new one
     /// is inserted empty, and then every slide part is patched to its model, run by run
-    /// for text (`VS-05`, `VS-08`); every other byte stays.
+    /// for text; every other byte stays.
     pub fn save(&self) -> Result<Vec<u8>, BridgeError> {
         self.save_built()
     }
 
-    /// What Design changed (`VS-12`), as the writer takes it: each master's theme part
+    /// What Design changed, as the writer takes it: each master's theme part
     /// patched node by node from the part as opened, and `sldSz`.
     fn design_edits(
         &self,
@@ -469,7 +469,7 @@ impl Viewer {
     }
 
     /// Place shape `node` of slide `index` at this box: one property op, one undo
-    /// step, as a whole drag commits once (`docs/24`). A transform the shape only
+    /// step, as a whole drag commits once. A transform the shape only
     /// inherited becomes its own; a rotation or flip it inherited is kept.
     pub fn set_transform(
         &mut self,
@@ -506,7 +506,7 @@ impl Viewer {
             .transform(shape)
             .map(|t| t.value);
         // A shape inside a group: the box is the slide's, its transform the group's
-        // child space (`UX-015`).
+        // child space.
         let ((x, y, cx, cy), rotation) = match parts
             .get(ordinal)
             .and_then(SlidePart::shape_tree)
@@ -636,7 +636,7 @@ impl Viewer {
     }
 
     /// Whether the last undo or redo changed more than one slide, so a host redraws them
-    /// all (`VS-12`).
+    /// all.
     pub fn undid_wide(&self) -> bool {
         self.wide
     }
@@ -690,7 +690,7 @@ fn changed_code(v: &Viewer, slide: Option<usize>) -> i32 {
     slide.map_or(-1, |i| i32::try_from(i).unwrap_or(-1))
 }
 
-/// Start a shared session as participant `client` at `revision` (`COL-04`): the deck
+/// Start a shared session as participant `client` at `revision`: the deck
 /// open must be the room's, its seed with its log replayed.
 ///
 /// # Errors
@@ -891,8 +891,8 @@ pub fn slide_shapes(index: u32) -> Result<Vec<f64>, JsError> {
 }
 
 /// The shapes directly inside group `group` of slide `index`, as [`slide_shapes`]
-/// gives a slide's, each box on the slide: a second click in a group picks one
-/// (`UX-015`). Empty for a node that is not a group.
+/// gives a slide's, each box on the slide: a second click in a group picks one.
+/// Empty for a node that is not a group.
 ///
 /// # Errors
 ///
@@ -1010,7 +1010,7 @@ pub fn slide_report(index: u32) -> Result<Vec<String>, JsError> {
     with_viewer(|v| v.report(index as usize))
 }
 
-/* ── Presenting (`VS-07`) ─────────────────────────────────────────────── */
+/* ── Presenting ─────────────────────────────────────────────── */
 
 /// How each slide takes part in a slide show, two numbers a slide in order:
 /// flags (1: hidden, 2: has a transition, 4: the transition is played as it is,
@@ -1276,7 +1276,7 @@ mod tests {
     }
 }
 
-/* ── Building a deck (`VS-08`) ─────────────────────────────────────────── */
+/* ── Building a deck ─────────────────────────────────────────── */
 
 /// File > New: open the built-in blank presentation, one Title Slide, replacing any
 /// deck open before.
@@ -1291,7 +1291,7 @@ pub fn open_blank() -> Result<(), JsError> {
     Ok(())
 }
 
-/// File > New from a template (`PAR-18`): the blank presentation in built-in theme
+/// File > New from a template: the blank presentation in built-in theme
 /// `theme` (an index of `design_themes`), replacing any deck open before.
 ///
 /// # Errors
@@ -1557,7 +1557,7 @@ pub fn picture_crop(index: u32, node: u32) -> Result<Vec<i32>, JsError> {
 }
 
 /// Crop: picture `node` cropped to `l, t, r, b` and placed at `x, y, cx, cy`, as one
-/// undo step (`UX-003`).
+/// undo step.
 ///
 /// # Errors
 ///
@@ -1671,7 +1671,7 @@ pub fn set_slide_transition(index: u32, kind: u32, option: u32, ms: u32) -> Resu
     })
 }
 
-/// Advance Slide on slide `index` (`UX-004`): `on_click`, and after `after_ms`
+/// Advance Slide on slide `index`: `on_click`, and after `after_ms`
 /// milliseconds, `u32::MAX` for no timer.
 ///
 /// # Errors
@@ -1688,7 +1688,7 @@ pub fn set_transition_advance(index: u32, on_click: bool, after_ms: u32) -> Resu
     })
 }
 
-/// How each slide advances in a slide show (`UX-004`), two numbers a slide in order:
+/// How each slide advances in a slide show, two numbers a slide in order:
 /// 1 when a click advances it (else 0), then Advance Slide After in milliseconds plus
 /// one, 0 for none.
 ///
@@ -1832,7 +1832,7 @@ pub fn set_animation_start(index: u32, at: u32, start: u32) -> Result<bool, JsEr
     })
 }
 
-/// Effect Options, Duration and Delay of effect `at` on slide `index` (`UX-006`):
+/// Effect Options, Duration and Delay of effect `at` on slide `index`:
 /// `option` as [`misty_slides_transaction::EffectOption::from_code`] numbers it (99
 /// keeps the effect's own), `ms` and `delay` in milliseconds.
 ///
@@ -1853,7 +1853,7 @@ pub fn set_animation(
     })
 }
 
-/// Animation Painter (`UX-006`): shape `to` on slide `index` gets shape `from`'s
+/// Animation Painter: shape `to` on slide `index` gets shape `from`'s
 /// effects in place of its own.
 ///
 /// # Errors
@@ -1893,7 +1893,7 @@ pub fn transition_direction(index: u32) -> Result<String, JsError> {
     })
 }
 
-/* ── Rich objects (`VS-11`) ─────────────────────────────────────────────── */
+/* ── Rich objects ─────────────────────────────────────────────── */
 
 /// Insert > Table: `rows` by `columns` on slide `index` in a box, EMU; returns its node.
 ///
@@ -2110,7 +2110,7 @@ pub fn set_chart_data(index: u32, node: u32, data: Vec<String>) -> Result<bool, 
     })
 }
 
-/* ── The Home tab's Font and Paragraph groups, and the clipboard (`UX-003`) ── */
+/* ── The Home tab's Font and Paragraph groups, and the clipboard ── */
 
 /// What the Font, Size, alignment and Bullets controls, and the Font dialog, show for
 /// the character before `offset`, as [`Viewer::run_state`] lists them.
@@ -2123,7 +2123,7 @@ pub fn text_run_state(part: u32, node: u32, offset: u32) -> Result<Vec<String>, 
     with_viewer(|v| v.run_state(object(part, node), offset as usize))
 }
 
-/// The Font dialog's OK over `[start, end)` (`PAR-20`): `fields` alternate a name and
+/// The Font dialog's OK over `[start, end)`: `fields` alternate a name and
 /// its value, as [`Viewer::set_font`] reads them. One undo step.
 ///
 /// # Errors
@@ -2150,7 +2150,7 @@ pub fn text_set_font(
     })
 }
 
-/// Change Case over `[start, end)` (`PAR-20`): `mode` `sentence`, `lower`, `upper`,
+/// Change Case over `[start, end)`: `mode` `sentence`, `lower`, `upper`,
 /// `title` or `toggle`. One undo step; each run keeps its look.
 ///
 /// # Errors
@@ -2207,7 +2207,7 @@ pub fn text_grow(part: u32, node: u32, start: u32, end: u32, up: bool) -> Result
 /// Paragraph alignment (`what` 0: `l`, `ctr`, `r`, `just`), Bullets (`what` 1: `on`,
 /// `off`, `toggle` or a gallery style), Numbering (`what` 2: `toggle`, `off` or a
 /// scheme), List Level (`what` 3: `up`, `down`) or Line Spacing (`what` 4: lines) for
-/// the paragraphs `[start, end)` touches (`PAR-06`).
+/// the paragraphs `[start, end)` touches.
 ///
 /// # Errors
 ///
@@ -2231,7 +2231,7 @@ pub fn text_set_paragraphs(
     })
 }
 
-/// Arrange (`UX-006`): move shape `node` of slide `index` in z-order, `order` 0 Bring
+/// Arrange: move shape `node` of slide `index` in z-order, `order` 0 Bring
 /// to Front, 1 Bring Forward, 2 Send Backward, 3 Send to Back. One undo step.
 ///
 /// # Errors
@@ -2245,7 +2245,7 @@ pub fn arrange_order(index: u32, node: u32, order: u32) -> Result<bool, JsError>
     })
 }
 
-/// Arrange > Rotate > Flip Horizontal or Flip Vertical (`UX-006`): one undo step.
+/// Arrange > Rotate > Flip Horizontal or Flip Vertical: one undo step.
 ///
 /// # Errors
 ///
@@ -2255,7 +2255,7 @@ pub fn arrange_flip(index: u32, node: u32, horizontal: bool) -> Result<bool, JsE
     with_viewer(|v| v.flip(index as usize, node, horizontal))
 }
 
-/// Find (`UX-006`): every place `query` occurs, five numbers a match: `[slide, part,
+/// Find: every place `query` occurs, five numbers a match: `[slide, part,
 /// node, start, end]`.
 ///
 /// # Errors
@@ -2278,7 +2278,7 @@ pub fn find_text(query: String, match_case: bool) -> Result<Vec<u32>, JsError> {
     })
 }
 
-/// Replace All (`UX-006`): every match of `query` becomes `with`, one undo step;
+/// Replace All: every match of `query` becomes `with`, one undo step;
 /// returns the count.
 ///
 /// # Errors
@@ -2289,7 +2289,7 @@ pub fn replace_text_all(query: String, with: String, match_case: bool) -> Result
     with_viewer(|v| v.replace_text_all(&query, &with, match_case).map(to_u32))
 }
 
-/// Replace (`UX-006`): the match at `[start, end)` of a shape becomes `with`.
+/// Replace: the match at `[start, end)` of a shape becomes `with`.
 ///
 /// # Errors
 ///
@@ -2305,7 +2305,7 @@ pub fn replace_text_one(
     with_viewer(|v| v.replace_one(object(part, node), start as usize, end as usize, &with))
 }
 
-/// Home > Reset (`UX-006`): slide `index`'s placeholders back to their layout's
+/// Home > Reset: slide `index`'s placeholders back to their layout's
 /// position, size and look. One undo step.
 ///
 /// # Errors
@@ -2316,7 +2316,7 @@ pub fn reset_slide(index: u32) -> Result<bool, JsError> {
     with_viewer(|v| v.reset_slide(index as usize))
 }
 
-/// Insert > WordArt (`UX-006`): style `style` of [`WORDART_STYLES`] at this box
+/// Insert > WordArt: style `style` of [`WORDART_STYLES`] at this box
 /// (EMU) on slide `index`, on top: one undo step. Returns its node.
 ///
 /// # Errors
@@ -2344,7 +2344,7 @@ pub fn insert_wordart(
     })
 }
 
-/// The WordArt gallery's names, in order, for the page (`UX-006`).
+/// The WordArt gallery's names, in order, for the page.
 #[wasm_bindgen]
 pub fn wordart_styles() -> Vec<String> {
     build::WORDART_STYLES
@@ -2353,7 +2353,7 @@ pub fn wordart_styles() -> Vec<String> {
         .collect()
 }
 
-/// Insert > Link (`UX-006`): shape `node` of slide `index` links to `url` on a click,
+/// Insert > Link: shape `node` of slide `index` links to `url` on a click,
 /// or, with an empty `url`, its link is taken away. One undo step. Stored, never
 /// fetched.
 ///
@@ -2379,7 +2379,7 @@ pub fn shape_link(index: u32, node: u32) -> Result<Option<String>, JsError> {
     with_viewer(|v| Ok(v.shape_link(index as usize, node)))
 }
 
-/// Insert > Header & Footer (`UX-006`) on slide `index`, or on every slide with `all`:
+/// Insert > Header & Footer on slide `index`, or on every slide with `all`:
 /// `date` and `footer` as fixed text (empty to take them away), the slide number, and
 /// "Don't show on title slide". One undo step.
 ///
@@ -2410,7 +2410,7 @@ pub fn header_footer(
     })
 }
 
-/// The deck's sections for the thumbnail pane (`UX-006`): two strings a section, its
+/// The deck's sections for the thumbnail pane: two strings a section, its
 /// name (document text) and the place of its first slide.
 ///
 /// # Errors
@@ -2426,7 +2426,7 @@ pub fn slide_sections() -> Result<Vec<String>, JsError> {
     })
 }
 
-/// Add Section at slide `index` (`UX-006`), with ids the page makes: `id` for it, and
+/// Add Section at slide `index`, with ids the page makes: `id` for it, and
 /// `default_id` for the "Default Section" a deck with none gets before it.
 ///
 /// # Errors
@@ -2442,7 +2442,7 @@ pub fn section_add(
     with_viewer(|v| v.add_section(index as usize, &name, &id, &default_id))
 }
 
-/// Rename section `at` (`UX-006`).
+/// Rename section `at`.
 ///
 /// # Errors
 ///
@@ -2452,7 +2452,7 @@ pub fn section_rename(at: u32, name: String) -> Result<bool, JsError> {
     with_viewer(|v| v.rename_section(at as usize, &name))
 }
 
-/// Remove section `at` (`UX-006`); its slides join the section before it.
+/// Remove section `at`; its slides join the section before it.
 ///
 /// # Errors
 ///
@@ -2462,7 +2462,7 @@ pub fn section_remove(at: u32) -> Result<bool, JsError> {
     with_viewer(|v| v.remove_section(at as usize))
 }
 
-/// Slide `index` in Outline View (`UX-006`): `[part, title, body]`, a node being -1
+/// Slide `index` in Outline View: `[part, title, body]`, a node being -1
 /// where the slide has no such placeholder.
 ///
 /// # Errors
@@ -2481,7 +2481,7 @@ pub fn slide_outline(index: u32) -> Result<Vec<i64>, JsError> {
 }
 
 /// Replace a shape's whole text, a line feed starting a paragraph, as one undo step
-/// (`UX-006`, Outline View).
+/// (Outline View).
 ///
 /// # Errors
 ///
@@ -2491,7 +2491,7 @@ pub fn text_replace_all(part: u32, node: u32, text: String) -> Result<bool, JsEr
     with_viewer(|v| v.replace_text(object(part, node), &text))
 }
 
-/// Paste formatted text from another application over `[start, end)` (`PAR-11`), one
+/// Paste formatted text from another application over `[start, end)`, one
 /// undo step: `texts` the runs, `looks` five numbers a run (bold, italic, underline as
 /// -1 unsaid, 0 or 1; size in hundredths of a point and colour as `0xRRGGBB`, -1
 /// unsaid), `lists` two a pasted paragraph (0 plain, 1 bulleted, 2 numbered; level).
@@ -2588,7 +2588,7 @@ pub fn copy_shapes(index: u32, nodes: Vec<u32>) -> Result<u32, JsError> {
     Ok(n)
 }
 
-/// Copy slides `indices` to the engine's clipboard for the thumbnail pane (`PAR-10`),
+/// Copy slides `indices` to the engine's clipboard for the thumbnail pane,
 /// which outlives the deck; how many it holds.
 ///
 /// # Errors
@@ -2698,7 +2698,7 @@ pub fn delete_shapes(index: u32, nodes: Vec<u32>) -> Result<(), JsError> {
     with_viewer(|v| v.delete_shapes(index as usize, &nodes))
 }
 
-/// Group the top-level shapes `nodes` of slide `index` (`PAR-03`, Ctrl+G): one undo
+/// Group the top-level shapes `nodes` of slide `index` (Ctrl+G): one undo
 /// step. Returns the new group's node.
 ///
 /// # Errors
@@ -2710,7 +2710,7 @@ pub fn group_selection(index: u32, nodes: Vec<u32>) -> Result<u32, JsError> {
     with_viewer(|v| v.group(index as usize, &nodes))
 }
 
-/// Ungroup group `node` of slide `index` (`PAR-03`, Ctrl+Shift+G): one undo step.
+/// Ungroup group `node` of slide `index` (Ctrl+Shift+G): one undo step.
 /// Returns the children's nodes, back to front.
 ///
 /// # Errors
@@ -2721,7 +2721,7 @@ pub fn ungroup_shape(index: u32, node: u32) -> Result<Vec<u32>, JsError> {
     with_viewer(|v| v.ungroup(index as usize, node))
 }
 
-/// Shape `node` of slide `index`'s alt text (`PAR-44`); empty when it has none.
+/// Shape `node` of slide `index`'s alt text; empty when it has none.
 ///
 /// # Errors
 ///
@@ -2731,7 +2731,7 @@ pub fn shape_alt_text(index: u32, node: u32) -> Result<String, JsError> {
     with_viewer(|v| v.alt_text(index as usize, node))
 }
 
-/// Give shape `node` of slide `index` this alt text (`PAR-44`); empty removes it. One
+/// Give shape `node` of slide `index` this alt text; empty removes it. One
 /// undo step.
 ///
 /// # Errors
@@ -2743,7 +2743,7 @@ pub fn set_shape_alt_text(index: u32, node: u32, text: &str) -> Result<bool, JsE
 }
 
 /// Put slide `index` on layout `layout`, an ordinal from `slide_layouts`, remapping its
-/// placeholders (`PAR-07`, Home > Layout): one undo step. `false` when it is already on
+/// placeholders (Home > Layout): one undo step. `false` when it is already on
 /// it.
 ///
 /// # Errors

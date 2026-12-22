@@ -6,8 +6,6 @@
 //! `<sheets>`, and the workbook relationships that map each `r:id` to a
 //! worksheet part — under per-part XML element/depth limits. It exposes the
 //! *shape* of the package; mapping into the model is `misty-sheets-import`.
-//!
-//! See `docs/28-XLSX-PACKAGE-READER.md` and `docs/21-PARSER-LIMITS.md`.
 
 mod discovery;
 mod error;

@@ -1,8 +1,8 @@
 //! SmartArt as plain typed values (`docs/spec/DGM.md`): the five linked parts of one
 //! diagram, each typed in [`schema`].
 //!
-//! A diagram's `dsp:drawing` is the last layout PowerPoint made, and it is what is drawn
-//! (`SEC-C12`). A layout definition is read as data and nothing here runs it: no
+//! A diagram's `dsp:drawing` is the last layout PowerPoint made, and it is what is drawn.
+//! A layout definition is read as data and nothing here runs it: no
 //! `forEach`, `choose` or constraint is evaluated, so a hostile definition costs its size
 //! and no more. Point counts are bounded by `GraphicLimits` in the importer.
 //!

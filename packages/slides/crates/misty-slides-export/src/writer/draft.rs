@@ -36,7 +36,7 @@ pub(crate) fn rel_kind(rel_type: &str) -> &str {
         .unwrap_or(rel_type)
 }
 
-/// What became of a part, in Misty Sheets' vocabulary (`docs/36`).
+/// What became of a part, in Misty Sheets' vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Disposition {
     /// Copied with its compressed bytes.

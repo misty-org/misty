@@ -26,11 +26,11 @@ pub struct Package {
     source: Arc<[u8]>,
     /// Each part's equivalence key ([`part_entry_key`]) to the name the archive
     /// actually uses. OPC compares part names after percent-decoding, and ASCII
-    /// case-insensitively, so a relationship may spell one differently (`PKG-02`).
+    /// case-insensitively, so a relationship may spell one differently.
     names: HashMap<String, String>,
     limits: PackageLimits,
     /// Bytes charged to the whole-package budget by [`Package::read_part`]: each
-    /// part's, once, however often it is read (`PKG-01`).
+    /// part's, once, however often it is read.
     ///
     /// The whole-package ceiling is checked at admission against the sizes the
     /// central directory *declares*, which is the only information available
@@ -43,7 +43,7 @@ pub struct Package {
     consumed: u64,
     /// The entries already charged, by index.
     charged: HashSet<usize>,
-    /// The host's time budget (`SEC-P10`): asked between reads while a part decompresses,
+    /// The host's time budget: asked between reads while a part decompresses,
     /// and a part read stops when it answers `true`. The package never samples a clock.
     cancel: Option<Cancel>,
 }
@@ -176,7 +176,7 @@ impl Package {
             }
             // And the sizes it declares, unless they are deferred to a data descriptor or to
             // a ZIP64 field: a reader trusting the local header would otherwise stop at a
-            // different byte from one trusting the directory (`SEC-P11`).
+            // different byte from one trusting the directory.
             if !local_sizes_agree(
                 &source,
                 entry.header_start(),
@@ -235,7 +235,7 @@ impl Package {
         })
     }
 
-    /// Set the host's time budget (`SEC-P10`). Decompression is bounded in bytes, not in
+    /// Set the host's time budget. Decompression is bounded in bytes, not in
     /// time, so a deck inside every size cap can still be slow to inflate; `cancel` is asked
     /// between reads, and a part read it stops fails with [`PackageError::Cancelled`]. Time is
     /// supplied, never sampled: the predicate is the host's, whatever clock it keeps.
@@ -318,7 +318,7 @@ impl Package {
         }
         // A fixed timestamp and method: determinism is a contract. The time is set
         // here, not left to `zip`'s default, which is the clock when its `time`
-        // feature is on, as any crate in the build could make it (`PKG-03`). The host
+        // feature is on, as any crate in the build could make it. The host
         // system is set too: `zip` records DOS when built for Windows and Unix
         // elsewhere, so left to its default the same save differs by build target.
         let options = SimpleFileOptions::default()
@@ -427,7 +427,7 @@ impl Package {
     /// five of them together, and unmodelled parts are *retained* in the model,
     /// so the bytes stay resident.
     ///
-    /// **A part is charged once** (`PKG-01`). Reading it again produces the same
+    /// **A part is charged once**. Reading it again produces the same
     /// bytes, held to the same declaration, so it adds nothing the ledger does not
     /// already count; charging it again would refuse an editor's long session on a
     /// legitimate deck. Since every part is held to its declaration, and admission
@@ -514,7 +514,7 @@ impl Package {
 
 /// A new package holding `parts` in the order given, written as [`Package::rewrite`]
 /// writes: deflated, at a fixed time, so the same parts always give the same bytes. For a
-/// deck the host builds from nothing, such as File > New (`VS-08`).
+/// deck the host builds from nothing, such as File > New.
 ///
 /// # Errors
 ///

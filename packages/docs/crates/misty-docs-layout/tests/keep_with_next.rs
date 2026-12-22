@@ -1,4 +1,4 @@
-//! Keep with next through the real driver (`109` FID-L-29).
+//! Keep with next through the real driver.
 //!
 //! Word binds a `w:keepNext` paragraph to the START of the next paragraph
 //! (ECMA-376 §17.3.1.15), not to all of it: a heading over a long paragraph stays

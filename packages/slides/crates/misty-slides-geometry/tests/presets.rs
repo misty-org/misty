@@ -203,7 +203,7 @@ fn arc_endpoints_meet_the_guides() {
 
 /// Geometry is homogeneous: scale a shape and each position scales with it, because
 /// guides combine lengths with dimensionless ratios. A guide that divides where it
-/// should subtract (GEO-02e) breaks this and little else notices, since a wrong
+/// should subtract breaks this and little else notices, since a wrong
 /// coordinate near zero is well within the shape. Paths with their own w/h keep raw
 /// coordinates in path units, so those stay put.
 #[test]
@@ -417,7 +417,7 @@ fn curved_left_arrow_site_faces_left() {
     assert_eq!(site.pos.x, 0.0, "on the left edge");
 }
 
-/// GEO-02c: the surplus operand is dropped, leaving `xH - dxB`.
+/// The surplus operand is dropped, leaving `xH - dxB`.
 #[test]
 fn circular_arrow_surplus_operands_are_dropped() {
     let g = preset_shape("circularArrow")
@@ -457,7 +457,7 @@ fn circular_arrow_keeps_large_intermediates() {
     assert!((ordinary - largest).abs() < 1e-3, "{ordinary} vs {largest}");
 }
 
-/// GEO-02d: pie's rectangle, by hand. idx = 1000000 cos 45 = 707106.78;
+/// Pie's rectangle, by hand. idx = 1000000 cos 45 = 707106.78;
 /// idy = 500000 sin 45 = 353553.39.
 #[test]
 fn pie_text_rectangle_is_corrected() {
@@ -473,7 +473,7 @@ fn pie_text_rectangle_is_corrected() {
     );
 }
 
-/// GEO-02e: the gear sites are left-right pairs, reflected in the vertical midline.
+/// The gear sites are left-right pairs, reflected in the vertical midline.
 #[test]
 fn gear_connection_sites_are_mirrored() {
     for (name, pairs) in [

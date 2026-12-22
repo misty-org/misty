@@ -1,4 +1,4 @@
-//! Group and Ungroup (`PAR-03`, Shape Format > Group, Ctrl+G and Ctrl+Shift+G).
+//! Group and Ungroup (Shape Format > Group, Ctrl+G and Ctrl+Shift+G).
 //!
 //! Built on the tree operations Arrange already uses. Group puts the selected top-level shapes, in their z-order,
 //! into a new `p:grpSp` at the place of the frontmost one, its child space the same as
@@ -14,7 +14,7 @@
 //!
 //! As PowerPoint, placeholders, tables and `noGrp` shapes cannot be grouped, nor a
 //! `noUngrp` group ungrouped. Shared sessions refuse both
-//! verbs for now: the wire has no form for moving a node with its subtree (`PAR-03`).
+//! verbs for now: the wire has no form for moving a node with its subtree.
 
 use std::collections::{BTreeMap, BTreeSet};
 

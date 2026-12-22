@@ -604,7 +604,7 @@ mod tests {
         Some(t.local_name(*t.child_elements(element).first()?).to_owned())
     }
 
-    /// `SEC-X05`: one fixed rule, whatever the order suggests.
+    /// One fixed rule, whatever the order suggests.
     /// Named by Part 3 for a consumer that resaves. Accepted without complaint: bytes are kept.
     #[test]
     fn preserve_elements_and_preserve_attributes_are_accepted() {
@@ -657,7 +657,7 @@ mod tests {
         assert_eq!(c.alternates[0].not_taken.len(), 1);
     }
 
-    /// `SEC-X05`: names are compared by URI, so a prefix proves nothing.
+    /// Names are compared by URI, so a prefix proves nothing.
     #[test]
     fn prefixes_are_not_believed() {
         // `p14` here is bound to the understood PresentationML namespace.
@@ -699,7 +699,7 @@ mod tests {
         assert_eq!(branch_marker(&t, &c, 0).unwrap(), "a");
     }
 
-    /// `SEC-X05`: a branch not taken is not interpreted, so it can neither refuse
+    /// A branch not taken is not interpreted, so it can neither refuse
     /// the part nor reach the report; and resolving leaves both branches in place.
     #[test]
     fn a_branch_not_taken_is_retained_and_never_interpreted() {
@@ -816,7 +816,7 @@ mod tests {
         assert_eq!(branch_marker(&t, &c, 0).unwrap(), "f1");
     }
 
-    /// `SEC-X05`: a construct readers might disagree over is never selected, and
+    /// A construct readers might disagree over is never selected, and
     /// always reported.
     #[test]
     fn broken_constructs_are_reported_and_not_guessed_at() {
@@ -900,7 +900,7 @@ mod tests {
             assert!(c.nonconformances.contains(&want), "{body}: {c:?}");
         }
         // An undeclared element prefix no longer reaches here: the walker refuses
-        // the part (`XML-03`).
+        // the part.
         let err = XmlTree::parse(doc("<nope:a/>").as_bytes(), "t", &OoxmlLimits::default());
         assert_eq!(err.unwrap_err().code(), "SLIDES-XML-0004");
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Cleaning an uploaded icon (DGM-17 Add your own icon, ADR-057). Server only: the editor never
+//! Cleaning an uploaded icon (DGM-17 Add your own icon). Server only: the editor never
 //! trusts a file a person dropped in.
 //!
 //! - PNG: checked by its magic bytes, at most 256 KB and 1024 px a side, then decoded and encoded
@@ -268,7 +268,7 @@ fn scan(doc: &roxmltree::Document) -> Result<Scan, Refusal> {
 }
 
 /// The element count once every `<use>` is replaced by a copy of its target, as usvg draws it
-/// (SEC-50: a chain of uses multiplies at every level). Counting stops past
+/// (a chain of uses multiplies at every level). Counting stops past
 /// [`MAX_ELEMENTS`]; a use cycle, or a chain deeper than 32, counts as too many.
 fn expanded_size(doc: &roxmltree::Document) -> usize {
     use std::collections::HashMap;

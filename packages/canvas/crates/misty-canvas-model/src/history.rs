@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! In-file bounded history (ADR-055, docs/30 §13).
+//! In-file bounded history.
 //!
 //! Earlier versions travel inside the `.ocanvas` as **reverse diffs**: each entry turns the next
 //! newer state (the file's own content for the newest entry) back into that version. Nothing is

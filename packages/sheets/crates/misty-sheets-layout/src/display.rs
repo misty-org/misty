@@ -1,5 +1,5 @@
 //! The backend-neutral display list — the single contract between layout and any
-//! renderer (ADR-008). Serializable so it can be golden-tested.
+//! renderer. Serializable so it can be golden-tested.
 
 use serde::{Deserialize, Serialize};
 
@@ -46,7 +46,7 @@ pub enum Align {
     /// point rather than by a cell: a title over the middle of a frame, an axis
     /// title under the middle of a plot. Those are centred in the canvas, and a
     /// display list that could only left- or right-align them would put them
-    /// somewhere else in the PNG (`RND-11`).
+    /// somewhere else in the PNG.
     Center,
 }
 
@@ -128,7 +128,7 @@ pub enum PaintItem {
     /// reached the browser canvas and nothing else — the display list had no
     /// primitive for a partial-width rectangle inside a cell, so every headless
     /// PNG (thumbnail, preview, server-side export) showed the range as plain
-    /// numbers (`RND-07`).
+    /// numbers.
     DataBar {
         /// The **cell** rectangle the bar is drawn inside — not the bar's own,
         /// which the backend derives from this and `fraction`.
@@ -152,8 +152,7 @@ pub enum PaintItem {
     ///
     /// This is **general geometry**, unlike [`DataBar`](Self::DataBar) or
     /// [`Image`](Self::Image), which name a thing layout had already resolved
-    /// and left the shape to the backend. See ADR-021
-    /// (`docs/80-CHART-DISPLAY-LIST.md`).
+    /// and left the shape to the backend.
     Polyline {
         /// The vertices, in order.
         points: Vec<Point>,

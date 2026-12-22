@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! `misty-docs-diff` — the structural difference between two document states
-//! (`docs/140` §11, H3; `docs/139` §9, VH-008/VH-009).
+//! `misty-docs-diff` — the structural difference between two document states.
 //!
 //! # What this is for
 //!
@@ -64,7 +63,7 @@
 //! `w16cid:durableId`/`w14:paraId`, a style's `w:name`, a bookmark's name, a media
 //! part's package path, and a header's semantic position (section ordinal plus
 //! page type). A body paragraph's `w14:paraId` is **not** among them — this engine
-//! reports that attribute as a located loss on save (FID-R-03), so it is not
+//! reports that attribute as a located loss on save, so it is not
 //! available to match on, and that is recorded in `docs/140` rather than assumed
 //! away.
 //!
@@ -92,11 +91,11 @@
 //! | An exact text diff of a paragraph longer than [`inline::MAX_INLINE_TOKENS`] tokens | the whole text replaced, plus `truncated` |
 //! | Changes past [`job::MAX_CHANGES`] | the first `MAX_CHANGES`, plus `truncated` |
 //! | Layout differences — page count, where a line breaks | nothing: layout is not a document difference |
-//! | Per-change authorship | nothing; a snapshot pair carries no authorship (`docs/140` §11.5) |
+//! | Per-change authorship | nothing; a snapshot pair carries no authorship |
 //!
 //! [`record::VersionDiff::complete`] is false whenever any finding is present, so
 //! "this is the complete document diff" cannot be claimed while a family was
-//! skipped (`docs/139` §9.2, VH-009).
+//! skipped.
 //!
 //! # Where it runs
 //!
@@ -109,7 +108,7 @@
 //!
 //! # No new engine operation
 //!
-//! A diff is a read (ADR-030 I2). Nothing here mutates a document, and the closed
+//! A diff is a read. Nothing here mutates a document, and the closed
 //! operation set is untouched.
 
 pub mod align;

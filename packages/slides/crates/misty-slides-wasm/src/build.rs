@@ -1,4 +1,4 @@
-//! Building a deck (`VS-08`): New Slide from one of the deck's layouts, Duplicate,
+//! Building a deck: New Slide from one of the deck's layouts, Duplicate,
 //! Delete, Hide and reorder, and inserting a text box, a preset shape, a line or a
 //! picture. Each is an operation of `misty-slides-transaction` with its inverse, so
 //! undo and redo are the one history's.
@@ -21,7 +21,7 @@
 //!    and new ones inserted empty, with their ids, in z-order.
 //! 3. **Patch.** Each slide part is patched to its model: shapes are paired by
 //!    `cNvPr/@id`, so a new shape gets its look and text through the same patch an
-//!    edited one does (ADR-013).
+//!    edited one does.
 //!
 //! With nothing changed, no plan runs and the file comes back byte for byte.
 
@@ -69,12 +69,12 @@ pub enum Insert {
     /// `ST_ShapeType` token (`SHAPE-01`). A line preset is a connector; its ends are
     /// [`Ends`].
     Preset(&'static str, Ends),
-    /// Insert > WordArt (`UX-006`): a text box holding "Your text here" in style
+    /// Insert > WordArt: a text box holding "Your text here" in style
     /// [`WORDART_STYLES`]`[n]`, its fill, outline and text warp.
     WordArt(usize),
 }
 
-/// The WordArt gallery (`UX-006`), our own simple styles by name: the text's fill and
+/// The WordArt gallery, our own simple styles by name: the text's fill and
 /// outline as `RRGGBB` (empty for none), and its `prstTxWarp` (`textNoShape` for none).
 /// Bold, 54 point, centred, as PowerPoint inserts WordArt.
 pub const WORDART_STYLES: [(&str, &str, &str, &str); 8] = [
@@ -207,8 +207,7 @@ pub(crate) fn read_slide(xml: &[u8], part: &str, ordinal: u32) -> Result<SlidePa
     read_slide_kind(xml, part, ordinal, SlideKind::Slide)
 }
 
-/// Read a slide-like part's XML of this kind as the reader does: a new notes slide
-/// (`UX-011`).
+/// Read a slide-like part's XML of this kind as the reader does: a new notes slide.
 pub(crate) fn read_slide_kind(
     xml: &[u8],
     part: &str,
@@ -414,7 +413,7 @@ impl Viewer {
         Self::open(bytes)
     }
 
-    /// File > New from a template (`PAR-18`): the blank presentation in built-in theme
+    /// File > New from a template: the blank presentation in built-in theme
     /// `theme`'s colours and fonts, written and opened again, so it starts as a deck
     /// just opened does, with nothing to undo.
     pub fn template(theme: usize) -> Result<Self, BridgeError> {
@@ -692,7 +691,7 @@ impl Viewer {
             return Err(BridgeError::NotAPicture);
         }
         let ordinal = self.slide_ordinal(index)?;
-        // Shared, its bytes cross with it, within the wire's bound (`COL-04`).
+        // Shared, its bytes cross with it, within the wire's bound.
         self.shared_media_fits(bytes.len())?;
         let (rel, key) = self.mint_media();
         self.deck.add_media(ordinal, &rel, &key, bytes.clone());
@@ -736,9 +735,9 @@ impl Viewer {
     pub(crate) fn save_built(&self) -> Result<Vec<u8>, BridgeError> {
         let bytes = self.slides_pass(self.deck.source_bytes())?;
         // Group and Ungroup move the file's own elements before shapes are added or
-        // removed at the top of the tree (`PAR-03`).
+        // removed at the top of the tree.
         let bytes = self.group_pass(bytes)?;
-        // A slide put on another layout (`PAR-07`).
+        // A slide put on another layout.
         let bytes = self.layout_pass(bytes)?;
         let bytes = self.shapes_pass(bytes)?;
         let bytes = self.order_pass(bytes)?;
@@ -752,7 +751,7 @@ impl Viewer {
         self.properties_pass(bytes)
     }
 
-    /// What Design changed in themes and the slide size (`VS-12`), last, on the file the
+    /// What Design changed in themes and the slide size, last, on the file the
     /// other passes left.
     fn design_pass(&self, bytes: Vec<u8>) -> Result<Vec<u8>, BridgeError> {
         let mut package = PresentationPackage::open(bytes.clone(), OoxmlLimits::default())
@@ -891,7 +890,7 @@ impl Viewer {
                 };
                 let placeholder = node.placeholder();
                 let shape = match node.kind {
-                    // A footer placeholder Header & Footer added (`UX-006`).
+                    // A footer placeholder Header & Footer added.
                     NodeKind::Shape if placeholder.is_some() => NewShape::Placeholder {
                         kind: placeholder
                             .and_then(|p| p.placeholder_type)
@@ -944,9 +943,9 @@ impl Viewer {
         let file = Deck::open(bytes.clone())?;
         let mut changed: Vec<SlidePart> = Vec::new();
         let mut pairs = self.pairs(file.parts())?;
-        // Notes slides, edited under the slide (`UX-011`).
+        // Notes slides, edited under the slide.
         pairs.extend(self.notes_pairs(file.parts()));
-        // Layouts and masters, by name: Slide Size scales their shapes too (`VS-12`).
+        // Layouts and masters, by name: Slide Size scales their shapes too.
         let model = self.deck.parts();
         for entry in &file.parts().structure.parts {
             if !matches!(entry.kind, SlideKind::Layout | SlideKind::Master) {
@@ -968,12 +967,12 @@ impl Viewer {
         for (_, f, m) in pairs {
             let mut after = f.clone();
             after.show = m.show;
-            // Transitions and animations (`VS-10`): the writer patches only what differs.
+            // Transitions and animations: the writer patches only what differs.
             after.transition.clone_from(&m.transition);
             after.timing.clone_from(&m.timing);
-            // A master's text styles, which Slide Size scales (`UX-015`).
+            // A master's text styles, which Slide Size scales.
             after.text_styles.clone_from(&m.text_styles);
-            // A background set by Format Background (`VS-12`).
+            // A background set by Format Background.
             if let (Some(c), Some(k)) = (after.common.as_mut(), m.common.as_ref()) {
                 c.background.clone_from(&k.background);
             }
@@ -1012,14 +1011,13 @@ fn overlay(
     if embed(model).is_some_and(|e| e.starts_with(NEW_REL)) {
         copy.properties.picture = picture;
     }
-    // A new chart's relationship is the writer's too (`VS-11`).
+    // A new chart's relationship is the writer's too.
     let model_chart_rel = model.chart.as_ref().and_then(|c| c.rel_id.as_deref());
     if model_chart_rel.is_some_and(|r| r.starts_with(NEW_REL)) {
         copy.chart.clone_from(&file.chart);
     }
     *file = copy;
-    // A link added this session names the relationship the links pass gave it
-    // (`UX-006`).
+    // A link added this session names the relationship the links pass gave it.
     if let Some(link) = file
         .non_visual
         .as_mut()

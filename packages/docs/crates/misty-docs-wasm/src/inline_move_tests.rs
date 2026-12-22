@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Dragging an in-line object to a new place in the text (`docs/109`
-//! UX-OB-02), asserted as what a reader would see: where the picture is in the
+//! Dragging an in-line object to a new place in the text, asserted as what a reader would see: where the picture is in the
 //! words afterwards, that it is still the same picture, that one Undo puts it
 //! back, and that a refusal says why.
 
@@ -189,8 +188,8 @@ fn fixture() -> (WasmDocument, Ids) {
     );
     // A side-table entry keyed by the picture's id: a move that changed the id
     // would orphan it and the picture would be renamed "Picture 1" on save. Every
-    // field is populated — the picture-level name and the locks share the entry
-    // (FID-AT-08, FID-AT-09), so a move that kept only the frame's name would
+    // field is populated — the picture-level name and the locks share the entry,
+    // so a move that kept only the frame's name would
     // still fail the whole-entry comparison below.
     definitions.object_names.insert(
         ids.picture,
@@ -581,7 +580,7 @@ fn a_picture_can_be_dropped_into_a_text_boxs_text() {
 }
 
 /// A picture in a table cell is picked up, and edited, exactly as one in the
-/// body is (`docs/109` UX-OB-03).
+/// body is.
 ///
 /// The object-box correlation walked the page's top-level paragraph fragments
 /// only, so a picture in a cell painted and had no object box: a click on it

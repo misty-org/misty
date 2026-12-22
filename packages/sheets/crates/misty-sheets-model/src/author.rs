@@ -1,4 +1,4 @@
-//! Who last changed a cell (`HIST-02`, `docs/89`).
+//! Who last changed a cell.
 //!
 //! Attribution is stored the way strings and styles are: an interned id on the
 //! cell and one table on the workbook. A `String` per cell would be a million

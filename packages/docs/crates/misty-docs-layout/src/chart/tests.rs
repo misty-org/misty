@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Chart formatting guards (`docs/155` §19): fonts, axis titles, dashes,
+//! Chart formatting guards: fonts, axis titles, dashes,
 //! number formats, trendlines and error bars, on synthetic charts built here.
 
 use misty_docs_model::NodeId;

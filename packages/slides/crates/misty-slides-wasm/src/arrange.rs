@@ -1,4 +1,4 @@
-//! Home > Arrange and Shape Format > Arrange (`UX-006`): Bring to Front, Bring
+//! Home > Arrange and Shape Format > Arrange: Bring to Front, Bring
 //! Forward, Send Backward, Send to Back, and Flip Horizontal or Vertical, each one undo
 //! step. Order is the shape tree's: a move is a `DeleteNode` and an `InsertNode` of
 //! the same node at its new place, which the save's `order_pass` (`review.rs`) puts

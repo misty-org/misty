@@ -1,4 +1,4 @@
-//! `w:altChunk` placeholder layout footprint (`P1F-28`, bounded slice).
+//! `w:altChunk` placeholder layout footprint (bounded slice).
 //!
 //! The semantic model carries only an opaque part reference for `w:altChunk`
 //! (the referenced HTML/RTF/nested-WordprocessingML content is never parsed

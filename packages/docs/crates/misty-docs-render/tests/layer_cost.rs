@@ -1,4 +1,4 @@
-//! A layer costs its content, not the page (HF-423).
+//! A layer costs its content, not the page.
 //!
 //! `draw_layer` used to give every `PushLayer` a page-sized offscreen pixmap:
 //! an allocation, a clear and a bilinear composite of every page pixel, per

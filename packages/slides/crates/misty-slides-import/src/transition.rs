@@ -1,4 +1,4 @@
-//! Read `p:transition` (Tier 1I, `T1I-02`): the 21 base effects, the 19 from the 2010
+//! Read `p:transition`: the 21 base effects, the 19 from the 2010
 //! namespace, `p15:prstTrans` and Morph, and what a transition holds around them. Timing
 //! and transitions share one reader, so a bound, a fault and a branch of
 //! `mc:AlternateContent` go the same way: see [`crate::timing`].

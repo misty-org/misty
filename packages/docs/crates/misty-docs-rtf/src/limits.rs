@@ -8,8 +8,7 @@ use crate::RtfError;
 /// axes are group nesting, stream length, declared binary length, and the
 /// expansion counts a small file can produce. Each is bounded independently
 /// here, checked *during* the single parsing pass rather than after it, and
-/// clamped by a compiled ceiling a host cannot raise. See
-/// `docs/110-RTF-IMPORT-PROFILE.md` §7 for the rationale behind each default.
+/// clamped by a compiled ceiling a host cannot raise.md` §7 for the rationale behind each default.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RtfLimits {
     /// Maximum admitted input bytes.

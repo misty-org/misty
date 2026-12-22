@@ -6,12 +6,12 @@
 //! - **Which levels a `w:numPr` may name.** That is
 //!   `misty_docs_model::v1::NumberingResolver`, the one authority the model's
 //!   validator and the layout engine also resolve through
-//!   ([`Numbering::resolve`], `docs/142` LST-10/LST-34).
+//!   ([`Numbering::resolve`]).
 //! - **Whether an unmapped element is a loss.** That is
 //!   `crate::noop::carries_no_meaning`, routed inside `Reporter::report`.
 //!
 //! What it does own, besides the mapping, is naming the *attribute*-level losses
-//! the element catch-all cannot see ([`report_unmodeled_attributes`], LST-31).
+//! the element catch-all cannot see ([`report_unmodeled_attributes`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,7 +59,7 @@ impl Numbering {
     /// an abstract carrying `<w:numStyleLink/>` and no `w:lvl` at all, deferring
     /// its levels to a numbering paragraph style — lost the marker on *every*
     /// paragraph of the list, silently, while the renderer had followed that link
-    /// correctly for months (`docs/142` LST-10; the import-side half of LST-34 is
+    /// correctly for months (the import-side half of LST-34 is
     /// that admitting the reference without moving the model's validator would
     /// have turned the dropped marker into a rejected document).
     ///
@@ -686,7 +686,7 @@ fn on_start(
 }
 
 /// Reports the **attributes** of an otherwise-modeled numbering element whose
-/// meaning the model does not carry (`docs/142` LST-31).
+/// meaning the model does not carry.
 ///
 /// Until this existed, `numbering.rs` never called
 /// [`Reporter::report_attribute`](crate::report::Reporter::report_attribute) at

@@ -1,6 +1,6 @@
 //! A SmartArt diagram's stored drawing (`dsp:drawing`, the last layout PowerPoint
-//! made) as shape nodes the scene draws like any other. No layout definition is run
-//! (`SEC-C12`): what is drawn is what PowerPoint stored.
+//! made) as shape nodes the scene draws like any other. No layout definition is run:
+//! what is drawn is what PowerPoint stored.
 //!
 //! A drawing shape's `txXfrm`, the box its text sits in when that differs from the
 //! shape, becomes a second, unfilled and unstroked node holding the text, so the

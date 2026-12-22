@@ -7,7 +7,7 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
-# Forwarded rather than fixed (ADR-018). A native host embedding the SDK should
+# Forwarded rather than fixed. A native host embedding the SDK should
 # shape text; the WebAssembly build turns this off, because the browser already
 # shapes what a user looks at and a shaper in that bundle is pure weight.
 [features]

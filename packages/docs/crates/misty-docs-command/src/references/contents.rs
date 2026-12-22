@@ -2,7 +2,7 @@
 
 //! Tables of contents and tables of figures: generating one with the settings
 //! Word's and ONLYOFFICE's dialogs offer, the two updates, removing one as a
-//! unit, and marking a paragraph at a contents level (`docs/153` RM-25).
+//! unit, and marking a paragraph at a contents level.
 //!
 //! # The settings, and where each one lives
 //!
@@ -34,7 +34,7 @@
 //! `CreateBookmark`, and each of those re-validates the document, so the first
 //! hyperlinked insert costs **O(new bookmarks × document)**. That is the honest
 //! price of the one encoding Word reads: no operation plants several bookmarks
-//! at once, and adding one would widen the closed op set (ADR-030 I2) for a
+//! at once, and adding one would widen the closed op set for a
 //! one-off gesture. It is paid once, on a deliberate gesture, never on a
 //! keystroke; the default stays unlinked, as before.
 
@@ -452,7 +452,7 @@ fn caption_text_alone(paragraph: &Paragraph) -> String {
 /// Every entry `options` lists, in document order.
 ///
 /// **O(document)**: one walk of the body carrying each paragraph (never a by-id
-/// lookup per entry, `docs/116`), O(1) page lookups and O(1) style-name
+/// lookup per entry), O(1) page lookups and O(1) style-name
 /// lookups through a map built once.
 ///
 /// # Errors
@@ -912,7 +912,7 @@ enum Replace {
 /// figures`) holding the source's text and, when page numbers are on, a tab and
 /// the page label that page prints — on a right-aligned leader tab at
 /// `tab_position_twips` (the content width) when right alignment is on. The
-/// whole run of entries is one paragraph-spanning complex field (`docs/128`),
+/// whole run of entries is one paragraph-spanning complex field,
 /// so an update finds it again. The caret goes to the start of the first entry.
 ///
 /// **O(document)** for the walk, plus O(new bookmarks × document) the first
@@ -1213,7 +1213,7 @@ fn inline_toc(document: &Document) -> Option<(usize, String)> {
 
 /// Updates a contents held as an inline field: its one paragraph is replaced by
 /// freshly built entries, inserted as a field RANGE with the same instruction,
-/// because the updated result no longer fits in a paragraph (`docs/128` §2c: a
+/// because the updated result no longer fits in a paragraph (a
 /// field that does not fit in a paragraph is a range). Word does the same when it
 /// updates a `TOC` field. "Page numbers only" checks the entry count as the range
 /// path does, then rebuilds the one paragraph, which is the whole of it.

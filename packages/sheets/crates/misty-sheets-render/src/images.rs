@@ -75,7 +75,7 @@ pub enum UndrawnReason {
         /// The declared height in pixels.
         height: u32,
     },
-    /// This backend draws no pictures at all. The PDF writer (`IO-03`): a
+    /// This backend draws no pictures at all. The PDF writer: a
     /// picture would have to be re-encoded into a PDF image XObject, which
     /// needs a compressor this deliberately does not depend on.
     ///
@@ -215,7 +215,7 @@ fn foreign_format(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(PNG) {
         return None;
     }
-    // Raster formats are decoded now (`RND-12`), so they are not "foreign" any
+    // Raster formats are decoded now, so they are not "foreign" any
     // more — a workbook's JPEG logo draws here as it does in the browser. With
     // the decoders compiled out they are named as they always were, so the
     // no-silent-loss rule holds in both builds.

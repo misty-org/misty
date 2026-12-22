@@ -5,7 +5,7 @@
 //! this module is for is the other regime: a pivot **created here**, which until
 //! now reached the file only as the values its last refresh happened to write.
 //! Excel opened those as an ordinary block of cells, so the field list was gone,
-//! the layout could not be changed and a refresh was impossible (`PIV-02`).
+//! the layout could not be changed and a refresh was impossible.
 //!
 //! **The cache carries no records.** `saveData="0"` with `refreshOnLoad="1"`
 //! says "the data is not in here; read it from the source when you open me".
@@ -21,7 +21,7 @@
 //! # The derived half, and why it is a separate parameter
 //!
 //! `refreshOnLoad="1"` is exactly what makes this module a hard prerequisite for
-//! Show Values As, date grouping and calculated fields (`docs/85` §1.4, §9 row
+//! Show Values As, date grouping and calculated fields (§9 row
 //! **B**). Excel rebuilds the whole report from the definition on open, so a
 //! feature the definition does not state is a feature the reopened file does not
 //! have — and it comes back as raw sums under our caption, which is `PIV-05`'s
@@ -205,7 +205,7 @@ pub fn build(workbook: &Workbook, sheet: &Sheet, first: usize, first_rel: usize)
 /// reader — before slices C, D and E give [`PivotTable`] somewhere to hold this.
 /// Every number-format code a pivot measure asks for, in a fixed order.
 ///
-/// `PIV-12`. `styles_xml` seeds its `<numFmts>` table with exactly this list
+/// `styles_xml` seeds its `<numFmts>` table with exactly this list
 /// before it adds the codes cell styles need, and `table_xml` resolves a
 /// measure's `numFmtId` as a position in it. **One function, called twice**, so
 /// the id a pivot writes and the id the styles part defines cannot drift — the
@@ -240,7 +240,7 @@ pub fn build_with(
     let mut out = SheetPivots::default();
     // Computed once for the workbook rather than per pivot: the ids are
     // positions in a single table and must not depend on which sheet is being
-    // written (`PIV-12`).
+    // written.
     let num_fmts = number_formats(workbook);
     for (i, pivot) in authored(sheet).iter().enumerate() {
         let n = first + i;
@@ -707,8 +707,8 @@ rowGrandTotals=\"{}\" colGrandTotals=\"{}\">\
             // aggregate, so the model's `aggregate` is not what the file means
             // and `sum` — the schema's default — is what it writes.
             let subtotal = if calculated { "sum" } else { subtotal_token(f) };
-            // **The measure's format, as an id the styles part will define**
-            // (`PIV-12`). This was absent, so every measure came out with
+            // **The measure's format, as an id the styles part will define**.
+            // This was absent, so every measure came out with
             // Excel's General: a `0.00%` measure showed as a percentage in our
             // own report and as a raw ratio in Excel's rebuild — one file, two
             // answers, which is the failure the whole slice-B row exists to

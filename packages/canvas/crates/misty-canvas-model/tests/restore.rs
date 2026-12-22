@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Restore as a minimal edit (VH-01b, docs/30 §5).
+//! Restore as a minimal edit.
 
 use misty_canvas_model::import::apply_document_json;
 use misty_canvas_model::restore::restore_update;

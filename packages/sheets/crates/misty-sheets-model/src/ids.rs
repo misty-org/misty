@@ -1,5 +1,5 @@
 //! Identifiers. `Id` is a non-zero 128-bit value serialized as 32 hex chars;
-//! typed newtypes wrap it. See `docs/22-NORMALIZED-SCHEMA.md`.
+//! typed newtypes wrap it.
 
 use core::fmt;
 

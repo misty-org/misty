@@ -21,7 +21,7 @@ use super::FieldUpdateState;
 use super::NumberingResolver;
 // Same rule: the typed chart projection's own imports go on their own line.
 use super::{Chart, ChartId};
-// Own line (anti-conflict): the drawing-name side table (`docs/109` HF-267).
+// Own line (anti-conflict): the drawing-name side table.
 use super::ObjectName;
 // Own line (anti-conflict): the legacy VML side table's entry.
 use super::LegacyVml;
@@ -318,13 +318,12 @@ pub struct NumberingLevel {
     pub pstyle: Option<StyleId>,
     /// The level's list-template code (`w:lvl/@w:tplc`, `ST_LongHexNumber`):
     /// the key Word uses to tie the level back to an entry in the reader's List
-    /// Library. One to eight hexadecimal digits, kept as written. Additive
-    /// (`109` FID-AT-16).
+    /// Library. One to eight hexadecimal digits, kept as written. Additive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template_code: Option<String>,
     /// `w:lvl/@w:tentative`: Word created this level as a placeholder and may
     /// discard it if it is never used. Dropping it made a tentative level
-    /// permanent on reopen. Additive (`109` FID-AT-16).
+    /// permanent on reopen. Additive.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub tentative: bool,
 }
@@ -1095,7 +1094,7 @@ pub struct Bookmark {
 ///
 /// A field whose markers fall in the **same** paragraph is an inline `Field`
 /// instead, unchanged — the contained encoding carries the stronger invariant and
-/// is available whenever the field fits in a paragraph. See `docs/128` §2c.
+/// is available whenever the field fits in a paragraph.
 ///
 /// There is no `separate` boundary here for the same reason the inline `Field`
 /// has none: the instruction is a string rather than retained instruction runs,
@@ -1181,7 +1180,7 @@ pub enum DocumentProtectionEdit {
 /// Editing/formatting protection (`w:documentProtection`): the three policy
 /// attributes, and the password verifier Word stored with them.
 ///
-/// **The verifier is kept, not checked** (ADR-052, updated 2026-10-09). The
+/// **The verifier is kept, not checked** (updated 2026-10-09). The
 /// sixteen password attributes (`AG_Password`'s `w:hash`, `w:salt`,
 /// `w:cryptProviderType`, … and `AG_TransitionalPassword`'s `w:algorithmName`,
 /// `w:hashValue`, `w:saltValue`, `w:spinCount`) are carried verbatim in
@@ -1308,7 +1307,7 @@ impl PasswordAttribute {
 }
 
 /// A protection's password verifier, kept verbatim so a save writes back what
-/// the file said (ADR-052). Never verified: see [`DocumentProtection`].
+/// the file said. Never verified: see [`DocumentProtection`].
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PasswordVerifier {
@@ -1583,7 +1582,7 @@ pub struct DocumentSettings {
     #[serde(default, skip_serializing_if = "ThemeFontLanguages::is_empty")]
     pub theme_font_languages: ThemeFontLanguages,
     /// `w:savePreviewPicture` — store a picture of the first page with the
-    /// document, for file browsers. Additive (`109` FID-AT-10).
+    /// document, for file browsers. Additive.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub save_preview_picture: bool,
     /// `w:compat/w:useFELayout` — lay out East Asian text with Word's
@@ -1629,7 +1628,7 @@ pub struct DocumentSettings {
     /// `w:compat` and `w:themeFontLang`, where `CT_Settings` puts it. Bounded to
     /// [`MAX_SETTINGS_FRAGMENT_BYTES`] and checked again by the writer, which
     /// refuses a fragment that is not one well-formed `m:mathPr` element in
-    /// the four namespaces it declares. Additive (`109` FID-AT-10).
+    /// the four namespaces it declares. Additive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub math_properties_xml: Option<String>,
     /// `w:shapeDefaults` — the VML defaults for new shapes (`o:shapedefaults`,
@@ -1947,7 +1946,7 @@ pub struct Definitions {
     #[serde(default, skip_serializing_if = "DefinitionMap::is_empty")]
     pub field_ranges: DefinitionMap<FieldRangeId, FieldRange>,
     /// Typed chart projections by id — a **read projection of a retained part**,
-    /// never a replacement for it (`docs/155` §6.1). A `Chart` names the
+    /// never a replacement for it. A `Chart` names the
     /// `EmbeddedObject` node it describes through `Chart::object`; the chart
     /// part's bytes stay in the import side-table and are re-emitted verbatim.
     ///
@@ -2020,7 +2019,7 @@ pub struct Definitions {
     pub object_names: DefinitionMap<NodeId, ObjectName>,
     /// Each section's `w:formProt` — whether the section is protected when the
     /// document's forms protection is in force — keyed by the section's id, for
-    /// the sections whose `w:sectPr` states it (`109` FID-AT-06).
+    /// the sections whose `w:sectPr` states it.
     ///
     /// A side table rather than a field on `SectionBoundary`, for the reason
     /// [`ObjectName`] gives: that struct has 78 literal construction sites
@@ -2041,7 +2040,7 @@ pub struct Definitions {
     pub form_protection: DefinitionMap<SectionId, bool>,
     /// Legacy VML drawings (`w:pict`) carried verbatim beside the DrawingML
     /// projection the importer made of them, keyed by the first projected
-    /// node's id (`docs/08` ADR-072, `docs/109` HF-395). A side table for the
+    /// node's id. A side table for the
     /// reason [`ObjectName`] gives. The writer emits an entry's source while its
     /// projection is unchanged and the projection otherwise; an orphaned entry
     /// (its nodes deleted) is never written. Additive: omitted when empty so
@@ -2072,7 +2071,7 @@ impl Definitions {
 
     /// Whether a resize of drawing object `id` must keep its aspect ratio —
     /// DrawingML's `noChangeAspect`, on the object's frame or on the object
-    /// itself (`ObjectLocks::locks_aspect_ratio`, `109` FID-AT-09).
+    /// itself (`ObjectLocks::locks_aspect_ratio`).
     ///
     /// This is the flag Word uses to make a corner drag of a picture
     /// proportional; Word writes it on every picture it inserts. `id` is the
@@ -2088,12 +2087,12 @@ impl Definitions {
             .is_some_and(|entry| entry.locks.locks_aspect_ratio())
     }
 
-    /// `section`'s `w:formProt` (`109` FID-AT-06): `Some(true)` or
+    /// `section`'s `w:formProt`: `Some(true)` or
     /// `Some(false)` where the section states it, `None` where it does not.
     ///
     /// `None` is not `Some(false)`. With `w:documentProtection w:edit="forms"`
     /// enforced, Word protects a section that states nothing and leaves one
-    /// stating `false` editable, so a forms-protection check (`docs/165` M6)
+    /// stating `false` editable, so a forms-protection check
     /// reads this per section rather than treating `forms` as document-wide.
     ///
     /// Complexity: one side-table lookup, O(log n) in sections.
@@ -2135,7 +2134,7 @@ impl Definitions {
     /// # Complexity
     ///
     /// O(log n) in the style table — one `BTreeMap` lookup, no document walk.
-    /// It runs on the edit path, so it may not scan (`docs/107` §4 B1); the
+    /// It runs on the edit path, so it may not scan; the
     /// exception list is never traversed, which is also why.
     #[must_use]
     pub fn style_locked(&self, style: StyleId) -> bool {

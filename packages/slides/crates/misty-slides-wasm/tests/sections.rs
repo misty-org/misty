@@ -1,4 +1,4 @@
-//! Home > Section (`UX-006`): Add, Rename and Remove Section, each one undo step,
+//! Home > Section: Add, Rename and Remove Section, each one undo step,
 //! saved into `p14:sectionLst`, read back as the model said, a fixed point.
 
 use misty_slides_wasm::Viewer;

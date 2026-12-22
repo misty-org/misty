@@ -1,5 +1,5 @@
-//! Design edits (`VS-12`): a theme's colour and font schemes brought to a model, and the
-//! presentation's slide size. Each patches the named nodes only (ADR-013) and returns
+//! Design edits: a theme's colour and font schemes brought to a model, and the
+//! presentation's slide size. Each patches the named nodes only and returns
 //! whether anything changed, so a no-op leaves the part out of the save.
 
 use misty_slides_import::properties::ns;

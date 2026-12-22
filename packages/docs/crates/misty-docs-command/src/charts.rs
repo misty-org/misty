@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Chart insertion, the editor's and agents' one lowering (`docs/181` §4.2,
-//! step 7).
+//! Chart insertion, the editor's and agents' one lowering.
 //!
 //! The editor's `insertChart` and an agent's `insert_chart` both call
 //! [`insert_chart`]: an inline chart object with Word's own sample data, in

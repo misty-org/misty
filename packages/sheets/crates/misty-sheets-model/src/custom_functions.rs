@@ -1,4 +1,4 @@
-//! Custom worksheet functions at run time (`MACRO-04`, docs/99).
+//! Custom worksheet functions at run time.
 //!
 //! A workbook's custom-function *sources* are document content and live in
 //! [`MacroLibrary::custom_functions`](crate::MacroLibrary). What lives here is
@@ -11,7 +11,7 @@
 //!
 //! # Why the engine holds a cache rather than calling out
 //!
-//! The JavaScript runs in a sandboxed worker (docs/99 §5) and answers
+//! The JavaScript runs in a sandboxed worker and answers
 //! asynchronously; the evaluator is synchronous and must stay deterministic.
 //! So the evaluator never calls a function. It looks the call up here by its
 //! [`CustomCallKey`] — the function, the version of the source that defined

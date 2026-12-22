@@ -259,7 +259,7 @@ fn names_resolve_through_namespaces_not_prefixes() {
     ] {
         assert_eq!(err.code(), "SLIDES-IMP-0003");
     }
-    // An undeclared prefix is no namespace: the walker refuses the part (`XML-03`).
+    // An undeclared prefix is no namespace: the walker refuses the part.
     let err = XmlTree::parse(b"<p:presentation/>", "p", &xml_limits).unwrap_err();
     assert_eq!(err.code(), "SLIDES-XML-0004");
 }

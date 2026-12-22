@@ -4,7 +4,7 @@
 //! **update page numbers only**, which keeps the entries and re-reads the
 //! pagination, and **update the entire table**, which rebuilds the entries from
 //! the heading outline. The lowering of all three gestures is
-//! `misty_docs_command::references` (`docs/181` §12, lane references), shared
+//! `misty_docs_command::references` (lane references), shared
 //! with agents; this module is the editor's glue over it: it resolves the caret,
 //! lends the command what the editor's layout knows ([`EditorFacts`]: the heading
 //! cascade and the page each heading is laid out on), and applies the result as
@@ -12,8 +12,8 @@
 //!
 //! # What makes it a field rather than frozen text
 //!
-//! A generated table of contents is a real paragraph-spanning complex field
-//! (`docs/128`): a `FieldRangeStart`/`FieldRangeEnd` marker pair delimiting the
+//! A generated table of contents is a real paragraph-spanning complex field:
+//! a `FieldRangeStart`/`FieldRangeEnd` marker pair delimiting the
 //! entry paragraphs, with the instruction in `Definitions::field_ranges`. That is
 //! what lets [`WasmDocument::field_range_spans`](crate::WasmDocument::field_range_spans)
 //! answer "is this paragraph inside the contents field", what survives a DOCX
@@ -200,7 +200,7 @@ impl WasmDocument {
     }
 }
 
-// ---- Settings, removal, Add text, table of figures (`docs/153` RM-25) -------
+// ---- Settings, removal, Add text, table of figures -------
 
 /// The settings dialog's answers, as the host sends them. Every field is
 /// optional and defaults to what the editor generated before settings existed,
@@ -531,7 +531,7 @@ mod tests {
             .collect()
     }
 
-    // ---- Settings, removal, Add text, table of figures (RM-25) -------------
+    // ---- Settings, removal, Add text, table of figures -------------
 
     /// Fixture ids in a namespace the editor's own minting never reaches.
     fn fixture_id(n: u64) -> NodeId {

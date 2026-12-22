@@ -5,7 +5,7 @@
 //! formula rather than a property of the cell's own value, and formulas are
 //! this crate. Conditional formatting itself lives one layer down, in
 //! `misty-sheets-layout`, so that the browser canvas and the headless renderer
-//! cannot disagree about it (`RND-05`). The two are joined by
+//! cannot disagree about it. The two are joined by
 //! [`misty_sheets_layout::conditional::CfExpressions`]: layout asks, this
 //! answers.
 //!

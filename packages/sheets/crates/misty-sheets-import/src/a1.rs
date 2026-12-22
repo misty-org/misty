@@ -1,7 +1,7 @@
 //! A1 cell-reference parsing (e.g. `B7`, `$B$7`), bounded by the addressable
 //! grid.
 //!
-//! # What an out-of-range reference becomes, and why (FID-18)
+//! # What an out-of-range reference becomes, and why
 //!
 //! This module used to accept any reference that fitted in a `u32`, which is
 //! four thousand times more rows than a sheet has. A worksheet carrying
@@ -25,7 +25,7 @@
 //! - **Refuse the package.** Correct about the input and useless about the file:
 //!   one bad `r` attribute in a hundred-sheet workbook would leave the user with
 //!   nothing, which is precisely the outcome the preservation architecture
-//!   (`docs/34-SPREADSHEETML-FIDELITY-ARCHITECTURE.md`) exists to avoid. Import
+//! exists to avoid. Import
 //!   is loss-*aware*, not all-or-nothing. `docs/21-PARSER-LIMITS.md`'s "fail
 //!   closed" governs *resource* bounds — a file that would exhaust memory —
 //!   and a single unrepresentable address threatens no resource.

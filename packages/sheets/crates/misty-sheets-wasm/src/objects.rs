@@ -165,7 +165,7 @@ pub(crate) fn chart_kind_from(token: &str) -> ChartKind {
 /// `session_set_chart` replaces the whole vector and is what a retitle, a drag
 /// and a resize all route through, so a client that has never heard of stacking
 /// or of a combination chart would otherwise flatten one on an edit that had
-/// nothing to do with it (`CHT-05`).
+/// nothing to do with it.
 ///
 /// Matched by position, which is the same correspondence `retune_series` uses
 /// for a retained part's nth `<c:ser>`. A panel that reorders or adds series
@@ -676,7 +676,7 @@ pub fn session_create_chart(
 
 /// Can this edit be written into the chart's retained part, or must it detach?
 ///
-/// `CHT-16`. Split out from [`session_set_chart`] so it can be tested at all:
+/// Split out from [`session_set_chart`] so it can be tested at all:
 /// the caller is a `wasm_bindgen` entry point that needs a live session, and
 /// this decision is the whole of the behaviour worth checking.
 ///
@@ -710,8 +710,8 @@ fn retunable_in_place(
 /// chart as it was, and keeping it would leave the file disagreeing with
 /// itself. Returns the part path dropped, or `""`.
 ///
-/// **A field the host did not send keeps the value the chart already had**
-/// (`CHT-05`). This call replaces the whole chart, and it is what a retitle, a
+/// **A field the host did not send keeps the value the chart already had**.
+/// This call replaces the whole chart, and it is what a retitle, a
 /// drag and a resize all route through — so reading an absent `grouping` as
 /// "no grouping" would convert a stacked chart into a clustered one because
 /// somebody moved it two cells to the left. The panel that cannot yet say
@@ -725,8 +725,8 @@ pub fn session_set_chart(sheet: usize, index: usize, json: &str) -> Result<Strin
         let Some(chart) = data.charts.get_mut(index) else {
             return;
         };
-        // **What can be written into the retained part, and what cannot**
-        // (`CHT-16`). Detaching unconditionally meant a drag, a resize or a
+        // **What can be written into the retained part, and what cannot**.
+        // Detaching unconditionally meant a drag, a resize or a
         // grouping change threw away the hundreds of formatting elements the
         // model has no field for — a chart came back from Excel plainer than it
         // went, for an edit that had nothing to do with its appearance.
@@ -1959,7 +1959,7 @@ pub fn session_set_clock(now_serial: f64, seed: f64) {
 }
 
 /// [`session_set_clock`] for a session whose values were **already computed
-/// under this clock by the editor's file worker** (`PERF-16`): the same
+/// under this clock by the editor's file worker**: the same
 /// state, without repeating the full recalculation on the page's thread.
 /// The worker calls `session_set_clock(now, seed)` on what it opened, sends
 /// the result, and the page adopts the same two numbers.
@@ -2153,8 +2153,8 @@ enum Cover {
 ///    `grep -rn paginat crates/` finds one comment. The claim in
 ///    `docs/12` §6 that "`misty-sheets-layout` + `render` paginate" is not true
 ///    of the code, and this function could not have wired up something that
-///    does not exist. There is also no print preview and no page-layout view
-///    (`docs/12` §3.17), so the only thing a user compares the paper against is
+///    does not exist. There is also no print preview and no page-layout view,
+/// so the only thing a user compares the paper against is
 ///    **the screen grid** — and screen fidelity is what column widths, merges
 ///    and borders buy.
 /// 2. **A paginator here would be a second layout engine for the same grid.**
@@ -2175,7 +2175,7 @@ enum Cover {
 /// no fit-to-page primitive: "fit this on one page wide" is arithmetic over the
 /// grid's own widths against the printable area, and only the engine has both.
 /// [`misty_sheets_layout::print::effective_scale`] computes it, and the same
-/// function will answer for the PDF writer (`IO-03`).
+/// function will answer for the PDF writer.
 ///
 /// `zoom` and not `transform: scale()`: a transform does not affect layout, so
 /// the browser would paginate the *unscaled* box and the shrunken content would
@@ -2321,7 +2321,7 @@ pub fn session_print_html(sheet: usize) -> String {
         //
         // The cost is stated rather than hidden: a print engine that ignores
         // margin boxes prints no header at all. That is the trade for `&P`
-        // working, and it is the mechanism the PDF writer (`IO-03`) will use.
+        // working, and it is the mechanism the PDF writer will use.
         let clock = host_clock();
         let ctx = crate::view::HfContext {
             sheet: &sh.name,
@@ -2375,11 +2375,11 @@ pub fn session_print_html(sheet: usize) -> String {
         // The scale the dialog collects, finally applied — to the table only.
         //
         // **This used to claim Excel does not scale the header and footer with
-        // the sheet. It does** (`IO-11`): `scaleWithDoc` defaults to true, and
+        // the sheet. It does**: `scaleWithDoc` defaults to true, and
         // the PDF path honours it since `IO-10`. What is true is that *this*
         // path cannot — the header lives in a CSS page-margin box, outside the
-        // element `zoom` applies to, because the browser paginates here
-        // (`IO-06`). So a fit-to-page workbook's header prints at a different
+        // element `zoom` applies to, because the browser paginates here.
+        // So a fit-to-page workbook's header prints at a different
         // size in the browser than in the PDF, from one file.
         //
         // Stated rather than corrected, because correcting the sentence and

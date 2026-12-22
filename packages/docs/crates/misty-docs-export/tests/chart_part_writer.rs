@@ -1,4 +1,4 @@
-//! A chart the EDITOR minted survives a save (`109` HF-256).
+//! A chart the EDITOR minted survives a save.
 //!
 //! # What was broken, measured
 //!
@@ -39,7 +39,7 @@ use misty_docs_model::v1::{
 };
 // Own `use` line: `Document` is the v1 one, not the crate-root re-export.
 use misty_docs_model::v1::Document;
-// Own lines: the chart-formatting vocabulary (`docs/155` §19).
+// Own lines: the chart-formatting vocabulary.
 use misty_docs_model::v1::{ChartFont, DashStyle, Trendline, TrendlineKind};
 use misty_docs_model::v1::{ErrorBarDirection, ErrorBarType, ErrorBars, ErrorValueType};
 use misty_docs_ooxml::{DocxPackage, PackageLimits};
@@ -408,7 +408,7 @@ fn every_modeled_chart_family_writes_a_part_that_reads_back_as_the_same_chart() 
     }
 }
 
-/// HF-260: a FLOATING chart keeps its anchor through the package — position,
+/// A FLOATING chart keeps its anchor through the package — position,
 /// wrap, distances, z-order — and reopens floating rather than in line.
 ///
 /// Mutation: writing every embedded object as `wp:inline` (the writer before
@@ -619,8 +619,7 @@ fn a_fully_dressed_chart_round_trips_its_formatting_labels_and_axis_bounds() {
 
 /// A cached number keeps the spelling it was written with.
 ///
-/// `3.50` and `3.5` are the same number and different documents (`docs/155`
-/// §8.2), which is why the model holds a cached value as text. A writer that
+/// `3.50` and `3.5` are the same number and different documents, which is why the model holds a cached value as text. A writer that
 /// formatted through an `f64` would pass every structural assertion above and
 /// fail this one.
 #[test]
@@ -1668,7 +1667,7 @@ fn chart_reference_ids(body: &[u8]) -> Vec<String> {
 }
 
 /// A chart whose part the package will NOT contain leaves no reference to it —
-/// neither a relationship nor a `c:chart r:id` (`109` HF-256, the second half).
+/// neither a relationship nor a `c:chart r:id` (the second half).
 ///
 /// # The half that was still broken, measured
 ///
@@ -1681,7 +1680,7 @@ fn chart_reference_ids(body: &[u8]) -> Vec<String> {
 /// export reported a clean save of a file Word reports as unreadable.
 ///
 /// What a correct save does instead was already settled for pictures by
-/// `available_media` (FID-R-06): drop the body reference with the part and name
+/// `available_media`: drop the body reference with the part and name
 /// the loss. The chart is gone either way; the choice is between a corrupt
 /// package that hides that and a valid one that reports it.
 ///
@@ -1787,7 +1786,7 @@ fn a_chart_part_the_package_will_not_contain_leaves_no_reference_behind() {
 }
 
 /// An ORPHAN projection — one whose anchor was removed — writes no part and
-/// leaves a package that reopens (`109` HF-257, the export consequence).
+/// leaves a package that reopens (the export consequence).
 ///
 /// HF-257 made `Document::validate` tolerate a projection whose anchor is gone,
 /// on the argument that a projection is a derived read index and a stale index
@@ -2491,7 +2490,7 @@ fn a_malformed_carried_fragment_is_dropped_and_reported() {
     );
 }
 
-// ---- Chart formatting (`docs/155` §19): fonts, axis titles, dashes,
+// ---- Chart formatting: fonts, axis titles, dashes,
 // trendlines, error bars. Synthetic fixtures only.
 
 /// A font with every field set, its colour a THEME colour so the guard can see

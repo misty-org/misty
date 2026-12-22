@@ -1,4 +1,4 @@
-//! A turned text box round-trips through DOCX (`docs/182` G-3).
+//! A turned text box round-trips through DOCX.
 //!
 //! Word writes a text box's text direction as `wps:bodyPr@vert` ("Rotate all
 //! text 90°/270°"), writes `wps:bodyPr@rot` on every text box (`rot="0"`), and

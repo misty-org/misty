@@ -1,5 +1,4 @@
 //! Defined names: named references or formulas, workbook- or sheet-scoped.
-//! See `docs/22-NORMALIZED-SCHEMA.md`.
 
 use misty_sheets_formula::Expr;
 use serde::{Deserialize, Serialize};
@@ -14,7 +13,7 @@ use crate::ids::SheetId;
 /// peer that *skipped* a field it did not know would send the list back without
 /// it on its next edit and erase it for everyone, silently. Refusing the field
 /// makes the mismatch loud, and `PROTOCOL_VERSION` moving with every new field
-/// makes it loud at the handshake rather than mid-session (`COL-65`).
+/// makes it loud at the handshake rather than mid-session.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DefinedName {

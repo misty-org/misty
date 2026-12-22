@@ -1,4 +1,4 @@
-//! The watermark, in pixels (`109` OO-006).
+//! The watermark, in pixels.
 //!
 //! `misty-docs-layout/tests/watermark.rs` proves the display list: the stamp is
 //! resolved, bracketed by its transform, and emitted behind the body. None of that

@@ -116,7 +116,7 @@ impl Axis {
 /// Whether a rewrite is shifting for an insert, a delete, or a move.
 ///
 /// Visible to the crate because [`crate::transform`] rebases the formulas an
-/// operation *carries* by exactly this rewrite (`COL-46`): the transform and
+/// operation *carries* by exactly this rewrite: the transform and
 /// `apply` must reach the same tree or the two replicas hold different
 /// formulas, which is divergence nothing raises.
 #[derive(Debug, Clone, Copy)]
@@ -669,7 +669,7 @@ pub(crate) fn delete(
     // inverse could not restore the source rectangle it had just shrunk, let
     // alone the fields it now renumbers. Snapshotted before mutation, like
     // everything else here.
-    // A chart plotting this sheet usually lives on another one too (`CHT-12`),
+    // A chart plotting this sheet usually lives on another one too,
     // and `rewrite_chart_series` below rewrites series across the *whole*
     // workbook. Until this, a delete on `Data` broke a chart on `Report` and the
     // inverse could not put it back: undo re-opened the band and left the series
@@ -984,7 +984,7 @@ fn snapshot_formula_cells(workbook: &Workbook) -> Vec<Operation> {
 ///
 /// Every cell whose along-axis coordinate changes is a cell that **moves**, so
 /// its formula is re-stored from its old origin at its new one, exactly as the
-/// insert and delete paths do (`PERF-11`): a stored tree's references are
+/// insert and delete paths do: a stored tree's references are
 /// offsets from the cell holding it, so carrying that cell elsewhere changes
 /// what they name unless the offsets are re-measured. The address-based rewrite
 /// then runs afterwards and applies the change the *move* implies. The two
@@ -1132,7 +1132,7 @@ fn delete_op(sheet: usize, axis: Axis, at: u32, count: u32) -> Operation {
 /// Re-store the formulas of cells that are about to move, so each goes on
 /// naming the cells it named.
 ///
-/// **A cell that moves is doing what a cut does** (`PERF-11`, and the reason
+/// **A cell that moves is doing what a cut does** (and the reason
 /// this exists at all): a stored tree's references are offsets from the cell
 /// holding it, so carrying that cell somewhere else changes what they point at
 /// unless the offsets are re-measured. `restore_at` is the same primitive the
@@ -2065,8 +2065,7 @@ fn shift_drawings_and_pivot_sources(workbook: &mut Workbook, sheet: usize, shift
     clipped
 }
 
-/// Follow every `source_column` through a column shift of the pivot's source
-/// (`PIV-06`).
+/// Follow every `source_column` through a column shift of the pivot's source.
 ///
 /// # Why this is not the chart convention
 ///
@@ -2216,8 +2215,7 @@ pub(crate) struct BundleShift<'a> {
     pub home_name: &'a str,
     pub axis: Axis,
     /// Insert, delete **or move** — the same three the cell rewrite takes, so a
-    /// pending chart series follows a concurrent reorder as well as a band
-    /// (`COL-44`).
+    /// pending chart series follows a concurrent reorder as well as a band.
     pub kind: ShiftKind,
     pub at: u32,
     pub count: u32,
@@ -2277,8 +2275,7 @@ pub(crate) fn shift_bundle_references(data: &mut crate::SheetMetadata, shift: &B
             // arm used to be empty, on the reasoning that "the collaboration
             // transform's `inserting` flag has no third state" — a statement
             // about a field rather than about the grid, and one that stopped
-            // being true the moment a concurrent move had a transform at all
-            // (`COL-44`).
+            // being true the moment a concurrent move had a transform at all.
             ShiftKind::Move { landing } => {
                 let mv = LineMove { at, count, landing };
                 let (lo, hi) = map_span_move(
@@ -2294,7 +2291,7 @@ pub(crate) fn shift_bundle_references(data: &mut crate::SheetMetadata, shift: &B
 }
 
 /// What a formula an **in-flight operation carries** must be rewritten by when
-/// that operation is rebased across a concurrent structural change (`COL-46`).
+/// that operation is rebased across a concurrent structural change.
 ///
 /// [`shift_bundle_references`] above does this for a pending metadata bundle's
 /// chart series. The same hole existed one layer down and was worse: an
@@ -2412,7 +2409,7 @@ fn rewrite_chart_series(workbook: &mut Workbook, target: &str, shift: Shift) -> 
 }
 
 // ---------------------------------------------------------------------------
-// Removing a whole sheet: the chart series that named it (`CHT-08`).
+// Removing a whole sheet: the chart series that named it.
 // ---------------------------------------------------------------------------
 
 /// Every sheet index whose charts name `gone`, in ascending order.
@@ -2447,11 +2444,11 @@ pub(crate) fn sheets_charting(workbook: &Workbook, gone: &str) -> Vec<usize> {
 /// through `rewrite_range` — removing the whole sheet deletes the same data at
 /// a coarser grain, and was the only delete that left the reference spelled by
 /// name. Leaving it spelled by name is what let a chart re-resolve against an
-/// unrelated sheet created later under the same name (`CHT-08`): the picture
+/// unrelated sheet created later under the same name: the picture
 /// changed from one workbook's numbers to another's with nothing raised.
 ///
 /// Cell formulas and defined names are broken the same way, in
-/// `unlink_sheet_from_formulas` (`PIPE-01`). They used to be left spelled by
+/// `unlink_sheet_from_formulas`. They used to be left spelled by
 /// name on the argument that a cell's `#REF!` is on screen — but the *next*
 /// sheet of that name is not, and it silently revived every one of them.
 pub(crate) fn break_series_naming(workbook: &mut Workbook, gone: &str) {
@@ -2473,7 +2470,7 @@ pub(crate) fn break_series_naming(workbook: &mut Workbook, gone: &str) {
 
 /// Every sheet index holding a conditional-format or validation formula that
 /// names `gone`, read before the removal so exactly those sheets are
-/// snapshotted for the inverse (`PIPE-01`).
+/// snapshotted for the inverse.
 pub(crate) fn sheets_with_rules_naming(workbook: &Workbook, gone: &str) -> Vec<usize> {
     workbook
         .sheets
@@ -2859,7 +2856,7 @@ fn map_range_delete(lo: u32, hi: u32, at: u32, count: u32) -> Option<(u32, u32)>
 /// were handled here (correctly: a cut travels verbatim, because the cell did
 /// not change what it means, only where it lives). Everything pointing *at*
 /// them kept its old address and silently began reading whatever moved in
-/// underneath (`UX-CUT-03`).
+/// underneath.
 ///
 /// Returned rather than applied, so the caller can fold these into the same
 /// operation batch as the paste — one undo step, as a move should be.
@@ -3104,7 +3101,7 @@ pub(crate) fn move_range(
     };
     // The block, lifted. Each cell travels **verbatim** — it did not change
     // what it means, only where it lives — so its formula is re-stored from its
-    // old origin at its new one, the same primitive a cut uses (`PERF-11`).
+    // old origin at its new one, the same primitive a cut uses.
     let lifted: Vec<(CellRef, CellRef, misty_sheets_model::Cell, Option<Expr>)> = workbook.sheets
         [sheet]
         .cells

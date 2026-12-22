@@ -2,7 +2,7 @@
 //! (Tier 1M): change tracking, revision info, and the bodies of custom XML items.
 //!
 //! [`import_review`] reads everything of this tier from a deck, and cannot fail: a part it
-//! cannot read is set aside, retained byte for byte, and named (owner instruction 24).
+//! cannot read is set aside, retained byte for byte, and named.
 //!
 //! **Retained whole means the bytes are never parsed by the model.** Only a part's name and
 //! kind are reported. An item's body is read only to learn whether its root is a schema

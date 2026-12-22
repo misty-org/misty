@@ -15,18 +15,18 @@ crate-type = ["cdylib", "rlib"]
 wasm-opt = false
 
 [dependencies]
-# An interim edge until `-sdk` exists (docs/19): the bridge opens and draws a deck
+# An interim edge until `-sdk` exists: the bridge opens and draws a deck
 # through `-render`'s `Deck`, which is where `-sdk` will take it from.
 misty-slides-render = { path = "../misty-slides-render", default-features = false }
-# Save (`VS-04`): the one writer, `SavePlan`, over a package opened from the deck's
+# Save: the one writer, `SavePlan`, over a package opened from the deck's
 # own bytes; with nothing edited it gives those bytes back. An interim edge until
-# `-sdk` exists, as `-render` is (docs/19).
+# `-sdk` exists, as `-render` is.
 misty-slides-export = { path = "../misty-slides-export" }
 misty-slides-ooxml = { path = "../misty-slides-ooxml" }
-# Editing (`VS-05`, `VS-06`): the one op set and undo history, applied to the deck's
+# Editing: the one op set and undo history, applied to the deck's
 # model; the model the ops change; the slide limits a save patches parts under; the
 # inheritance chain that places a shape; and the caret lines `-text` lays out.
-# Interim edges until `-sdk` exists, as `-render` is (docs/19).
+# Interim edges until `-sdk` exists, as `-render` is.
 misty-slides-transaction = { path = "../misty-slides-transaction" }
 misty-slides-import = { path = "../misty-slides-import" }
 misty-slides-model = { path = "../misty-slides-model" }
@@ -37,8 +37,8 @@ misty-slides-text = { path = "../misty-slides-text" }
 misty-slides-geometry = { path = "../misty-slides-geometry" }
 # The browser transport, as Misty Sheets (MIT or Apache-2.0).
 wasm-bindgen = "0.2"
-# Co-editing (`COL-04`): the protocol's JSON, already in the tree through
-# `-transaction` (ADR-020).
+# Co-editing: the protocol's JSON, already in the tree through
+# `-transaction`.
 serde_json = "1"
 
 [lints]

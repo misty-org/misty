@@ -405,7 +405,7 @@ fn bad_values_are_refused_and_reported() {
         assert_eq!(got, None, "{inner}");
         assert_eq!(codes(&f), [code], "{inner}");
     }
-    // Malformed attributes: the walker refuses the part (`XML-02`), and an element
+    // Malformed attributes: the walker refuses the part, and an element
     // an edit made malformed is still reported, not read.
     for start in [
         r#"a:srgbClr val="1" val="2""#,

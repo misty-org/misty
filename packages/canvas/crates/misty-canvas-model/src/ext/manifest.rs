@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! `block.json`: a block package's manifest (BSDK-01, docs/27 §3.2, docs/15 §4.2).
+//! `block.json`: a block package's manifest.
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -167,7 +167,7 @@ pub struct Manifest {
     pub title: String,
     pub icon: Option<String>,
     pub description: Option<String>,
-    /// Who made the block (shown on the badge and in About, BSDK-03).
+    /// Who made the block (shown on the badge and in About).
     pub publisher: Option<String>,
     /// Extra search words for the / menu and the gallery (at most 10).
     pub keywords: Vec<String>,
@@ -218,7 +218,7 @@ pub fn check_type_name(t: &str) -> Result<(), String> {
     }
 }
 
-/// `misty.` types are Misty's own (first-party blocks on the contract, BSDK-04). `oc.` is their
+/// `misty.` types are Misty's own (first-party blocks on the contract). `oc.` is their
 /// former prefix, still in saved documents.
 pub fn is_reserved(t: &str) -> bool {
     ["misty", "oc"].iter().any(|own| {

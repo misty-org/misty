@@ -1,4 +1,4 @@
-//! Custom worksheet functions (`MACRO-04`): the engine's half of the async
+//! Custom worksheet functions: the engine's half of the async
 //! model. The JavaScript runs in the host's sandbox; here the session asks for
 //! calls, shows `#BUSY!` until answered, and recalculates what the answer
 //! reaches.

@@ -1,5 +1,5 @@
 //! **Text from an edit that was undone must not reach the saved file, and text
-//! that came out of the opened file must still be in it** (`FID-36`).
+//! that came out of the opened file must still be in it**.
 //!
 //! The two halves are one test suite on purpose: either half is easy to satisfy
 //! on its own, and the failure modes are opposite. Pruning nothing leaves the

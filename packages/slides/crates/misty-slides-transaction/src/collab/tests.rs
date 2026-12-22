@@ -1,4 +1,4 @@
-//! TP1 and convergence over the real model (`docs/24` §Text OT; `VS-09`).
+//! TP1 and convergence over the real model (`docs/24` §Text OT).
 
 use misty_slides_model::presentation::{Coordinate, Point, PositiveSize};
 use misty_slides_model::shape::{NodeKind, ObjectId, ShapeNode, Transform};

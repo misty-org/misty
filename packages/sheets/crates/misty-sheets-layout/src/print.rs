@@ -8,7 +8,7 @@
 //! be two answers, and the divergence would only be visible by holding one
 //! printout against another.
 //!
-//! # Pagination (`IO-03`)
+//! # Pagination
 //!
 //! The first half of this module — paper, printable box, fit-to-page scale — is
 //! `IO-05`, and it said *"nothing here paginates"*. That sentence was true of

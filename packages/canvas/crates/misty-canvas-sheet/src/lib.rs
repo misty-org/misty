@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! `misty-canvas-sheet` (ADR-080): the Spreadsheet block's model rules and its bridge to the Misty Sheets engine,
+//! `misty-canvas-sheet`: the Spreadsheet block's model rules and its bridge to the Misty Sheets engine,
 //! shared by the server (native) and the editor (WASM, loaded lazily). Yjs is the source of
 //! truth; each sheet's rows and columns are lists of stable ids, and a formula is stored with its
 //! references as those ids ([`refs`]), shown and computed as A1 ([`engine`]). Inserting or

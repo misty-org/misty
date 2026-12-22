@@ -88,7 +88,7 @@ impl DirtySet {
     /// An ordinary damage set is only a *hint*: the galley cache re-derives every
     /// paragraph's content hash and compares, so a caller that forgets a node is
     /// still served a correct layout — at `O(document)` per edit, which is the
-    /// cost `docs/107` B1 forbids (`109` HF-182). A complete set is the
+    /// cost `docs/107` B1 forbids. A complete set is the
     /// **validity stamp** that lets the cache skip re-deriving a clean
     /// paragraph altogether, which is what makes the work proportional to the
     /// edit rather than to the document.
@@ -224,7 +224,7 @@ struct RetainedBlock {
 /// a deep clone of the shaped lines — per clean paragraph, per keystroke. That
 /// left the editor's per-keystroke layout `O(document)` with a smaller constant:
 /// measured at 1.47 ms for 960 paragraphs and 3.2 ms for 1,920, i.e. exactly
-/// linear (`109` HF-182). Reusing the *galley* instead of the *shaping* removes
+/// linear. Reusing the *galley* instead of the *shaping* removes
 /// the per-clean-paragraph work rather than shrinking it.
 #[derive(Clone, Debug)]
 struct RetainedGalley {
@@ -286,7 +286,7 @@ pub struct GalleyCache {
     /// Paragraphs (re-)shaped during the most recent build — telemetry that lets
     /// tests and benchmarks confirm work stayed proportional to the edit.
     shaped_last_build: usize,
-    /// Paint-tier byte budget (`docs/113` §4 Q3). `None` keeps every live
+    /// Paint-tier byte budget. `None` keeps every live
     /// entry, which is the historical behavior and is right for a document
     /// small enough to hold whole.
     budget_bytes: Option<usize>,
@@ -395,7 +395,7 @@ impl GalleyCache {
     /// only the paragraphs handed to the shaper, which has been `1` per keystroke
     /// since the paragraph cache landed; it says nothing about the cascade
     /// resolution, item collection, hashing and fragment copy a cache *hit* still
-    /// paid, which is what made a keystroke `O(document)` (`109` HF-182). This
+    /// paid, which is what made a keystroke `O(document)`. This
     /// counts blocks that went through that derivation at all.
     ///
     /// In a debug build the derivation also runs for a reused block, to prove the

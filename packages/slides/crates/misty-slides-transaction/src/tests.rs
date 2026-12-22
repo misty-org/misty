@@ -293,7 +293,7 @@ fn an_edit_that_changes_nothing_leaves_no_undo_and_keeps_redo() {
     assert!(!history.can_undo());
 }
 
-// `UX-003`: the Home tab's Font and Paragraph groups.
+// The Home tab's Font and Paragraph groups.
 
 fn props_of(parts: &SlideParts, p: usize, i: usize) -> Option<CharacterProperties> {
     match body(parts).paragraphs[p].items.get(i)? {

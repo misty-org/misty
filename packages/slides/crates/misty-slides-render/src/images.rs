@@ -1,7 +1,7 @@
 //! Pictures: where a backend gets their bytes, and what it says about the ones it
 //! could not draw.
 //!
-//! JPEG is the one codec beyond PNG (ADR-019), and header reads use checked slicing,
+//! JPEG is the one codec beyond PNG, and header reads use checked slicing,
 //! since the bytes are a deck's.
 //!
 //! **The report is the point, not a nicety.** A picture that decodes to nothing and a

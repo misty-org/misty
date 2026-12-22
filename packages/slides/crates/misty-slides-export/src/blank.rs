@@ -1,4 +1,4 @@
-//! The built-in blank presentation, for File > New (`VS-08`): one 16:9 master with
+//! The built-in blank presentation, for File > New: one 16:9 master with
 //! title, body, date, footer and slide-number placeholders, four layouts (Title Slide,
 //! Title and Content, Title Only, Blank), an Office-coloured theme, and one Title Slide.
 //! Its parts are plain XML in `src/blank/`, readable and diffable; they are zipped

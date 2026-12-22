@@ -16,8 +16,6 @@
 //! `misty-sheets-sdk`, which is the entry point hosts actually call; detection
 //! belongs down here, where it costs no dependencies. Giving this crate the
 //! whole OOXML stack so the sentence came true was considered and rejected.
-//!
-//! See `docs/19-WORKSPACE-SCAFFOLD-DESIGN.md`.
 
 use misty_sheets_model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Style, StyleId, Workbook};
 
@@ -97,7 +95,7 @@ pub fn read_delimited(bytes: &[u8], delimiter: u8) -> Result<Workbook, IoError> 
     workbook.sheets.push(sheet);
     // Every field parsed out of the text is the document's own, not this
     // session's — the distinction a writer uses to decide which strings it may
-    // reclaim (`FID-36`, `StringTable::preserve_all`).
+    // reclaim (`StringTable::preserve_all`).
     workbook.strings.preserve_all();
     Ok(workbook)
 }
@@ -493,7 +491,7 @@ pub mod entry;
 #[cfg(test)]
 mod tests;
 
-/// What a run of bytes looks like, by its own content (`ODS-01`).
+/// What a run of bytes looks like, by its own content.
 ///
 /// Deliberately **not** the same type as the SDK's `SessionFormat`: this crate
 /// knows what a file *is*, and the SDK knows what this engine will do about it.

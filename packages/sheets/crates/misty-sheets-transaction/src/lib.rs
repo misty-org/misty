@@ -4,7 +4,7 @@
 //! [`apply`] returns the **inverse** operation, so undo/redo is inverse replay
 //! and never a separate implementation that can drift. All mutation of the model
 //! flows through here — the transaction contract in
-//! `docs/24-TRANSACTION-AND-EDIT-SEMANTICS.md`.
+//!
 //!
 //! Covered now: set a cell's value / style, set or clear a whole cell, and an
 //! atomic [`Operation::Batch`]. Structural ops (insert/delete rows & columns with
@@ -52,7 +52,7 @@ pub enum TxnError {
         index: usize,
     },
     /// The operation would leave the workbook violating an invariant — today,
-    /// a macro library over its bounds (`MACRO-02`).
+    /// a macro library over its bounds.
     Invariant {
         /// What was refused.
         reason: String,
@@ -82,7 +82,7 @@ pub enum TxnError {
 }
 
 impl TxnError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
             TxnError::SheetNotFound { .. } => "SHEETS-TXN-0001",
@@ -198,8 +198,8 @@ pub struct SheetMetadata {
     /// only that undo was the reason they joined the bundle. Read as a claim
     /// about the grid it is false and was costly: a validation, a conditional
     /// format, a comment and a hyperlink each name cells, and for as long as
-    /// the sentence stood nothing shifted them on an insert or a delete
-    /// (FID-25). Positional is what the grid says, not what the field list is
+    /// the sentence stood nothing shifted them on an insert or a delete.
+    /// Positional is what the grid says, not what the field list is
     /// sorted by.
     pub validations: Vec<DataValidation>,
     /// Conditional-formatting rules.
@@ -448,7 +448,7 @@ pub struct WouldDiscard {
     pub cells: usize,
 }
 
-/// Whether undoing `op` would delete somebody else's work (docs/69).
+/// Whether undoing `op` would delete somebody else's work.
 ///
 /// **Only an inverse that deletes a band can do this.** Undoing a *delete*
 /// re-inserts one and is additive; undoing an *insert* removes rows that were
@@ -614,7 +614,7 @@ pub enum SplitKind {
 }
 
 /// The atomic edit operations, **closed at a given `PROTOCOL_VERSION`** rather
-/// than closed for all time (`ADR-024`).
+/// than closed for all time.
 ///
 /// This said "a closed set" until `DOC-039` went looking, and the history says
 /// otherwise: `MoveColumns`, `MoveRows` and `MoveRange` joined on 2026-08-29,
@@ -915,7 +915,7 @@ pub enum Operation {
     /// each swaps in the new list and carries the prior list back as its own
     /// inverse, mirroring [`Operation::SetSheetMetadata`].
     SetDefinedNames(Vec<DefinedName>),
-    /// Replace the workbook's macro library wholesale (`MACRO-02`): adding,
+    /// Replace the workbook's macro library wholesale: adding,
     /// editing, renaming or deleting a macro, or flipping its autostart flag,
     /// each swaps in the new library and carries the old one back as its
     /// inverse — the shape of [`Operation::SetDefinedNames`]. Positionally
@@ -1241,7 +1241,7 @@ pub fn apply(workbook: &mut Workbook, op: Operation) -> Result<Operation, TxnErr
             // does not break the reference — it leaves it pointing at a name
             // nothing answers to, and at whatever answers to it next. Collapse
             // those to `#REF!`, the same spelling a `DeleteRows` already writes
-            // into a series whose rows it took (`CHT-08`).
+            // into a series whose rows it took.
             //
             // The snapshots are taken *before* the removal, at pre-removal sheet
             // indices, which is what the inverse restores them at: the batch
@@ -1258,7 +1258,7 @@ pub fn apply(workbook: &mut Workbook, op: Operation) -> Result<Operation, TxnErr
                 .iter()
                 .map(|&at| structural::snapshot_metadata(workbook, at))
                 .collect();
-            // Then every formula that names it (`PIPE-01`): a 3-D reference
+            // Then every formula that names it: a 3-D reference
             // ending on this sheet moves its end one sheet inward, as Excel
             // does (`XL-FEAT-017`), and every other reference to it becomes
             // `#REF!`. Rewritten before the removal, at pre-removal indices,
@@ -1340,8 +1340,8 @@ pub fn apply(workbook: &mut Workbook, op: Operation) -> Result<Operation, TxnErr
             })?;
             let previous = std::mem::replace(&mut workbook.macros, library);
             // The custom-function sources may have changed — by this client, a
-            // peer or an undo alike — and the host has to register them again
-            // (`MACRO-04`). Run-time bookkeeping only; not document content.
+            // peer or an undo alike — and the host has to register them again.
+            // Run-time bookkeeping only; not document content.
             if previous.custom_functions != workbook.macros.custom_functions {
                 workbook.custom.note_library_changed();
             }
@@ -1386,7 +1386,7 @@ fn set_axis_override(axis: &mut AxisSizing, index: u32, size: Option<i64>) -> Op
 /// Two rewrites, in this order, on each cell formula and defined name:
 /// a 3-D reference that *ends* on the sheet moves that end one sheet inward
 /// (`shrink_3d_span`, `XL-FEAT-017`), and whatever still names the sheet
-/// becomes `#REF!` (`break_sheet_references`, `PIPE-01`). Both on one copy and
+/// becomes `#REF!` (`break_sheet_references`). Both on one copy and
 /// restored by one operation per cell: two restores for one cell would put
 /// back the intermediate state if applied in the wrong order. A defined name
 /// *scoped* to the sheet goes with it, as Excel removes a sheet's local names.
@@ -1728,7 +1728,7 @@ impl History {
         self.applied
     }
 
-    /// Count a change this history did not make (`FID-39`).
+    /// Count a change this history did not make.
     ///
     /// For a caller that changes the workbook behind the history's back — the
     /// SDK's `apply_raw` and `workbook_mut`, and the collaborative receive path
@@ -1797,7 +1797,7 @@ impl History {
         let applied = op.clone();
         let inverse = apply(workbook, op)?;
         self.seal();
-        // An undo is an edit (`FID-39`). `edits_applied`'s doc comment always
+        // An undo is an edit. `edits_applied`'s doc comment always
         // said so and reasoned from it — that this counter "can only err the
         // other way" — while this line was missing, so the mistake it rules out
         // was the one being made: undo an edit that was already *saved* and the
@@ -1828,7 +1828,7 @@ impl History {
 #[cfg(test)]
 mod tests;
 
-/// Which cells an operation **writes**, for attribution (`HIST-02`).
+/// Which cells an operation **writes**, for attribution.
 ///
 /// Deliberately narrower than the SDK's `recalc_plan`, which answers a different
 /// question. A formula whose result changed because a precedent moved was not

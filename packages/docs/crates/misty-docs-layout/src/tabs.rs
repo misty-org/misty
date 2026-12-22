@@ -226,7 +226,7 @@ impl FlowItem<'_> {
             // Word: the caret before it and the caret after it are different
             // places. While it was zero bytes the end of the line before a break
             // and the start of the line after it were the same offset, so typing
-            // after Shift+Enter landed BEFORE the break (`docs/109` HF-296).
+            // after Shift+Enter landed BEFORE the break.
             FlowItem::Break(_) => 1,
             FlowItem::Run(run) => run.text.len() as u32,
             // A field contributes the cached result it SHOWS, which is what
@@ -661,7 +661,7 @@ fn layout_tabbed_line(
         // Word honours the stop, and the text aligned on it may run into the
         // right-indent area. This is the generated-TOC shape — `w:ind w:right`
         // with a right dot-leader stop beyond it — and wrapping the page number
-        // instead doubles a TOC's length (issues #946/#949). The extension is
+        // instead doubles a TOC's length. The extension is
         // bounded by the text-margin box; deliberate difference from Word: a stop
         // past the text margin itself is not honoured into the page margin, so
         // its text still wraps rather than painting off the measure. A default-
@@ -869,7 +869,7 @@ fn append_wrapped_tab_segment(out: &mut Vec<TabLine>, mut shaped: Vec<Line>, mer
 /// so a line ending in a tab ("Name:" then Tab, nothing typed yet) ended before
 /// that tab, the position after it belonged to no line, and the caret there had
 /// no rectangle — the editor recovered it to the start of the document, and the
-/// next keystroke landed there (`docs/109` UX-073). O(1).
+/// next keystroke landed there. O(1).
 fn segment_end(block: &Block<'_>, segment_index: usize) -> u32 {
     block.segments[segment_index].last().map_or_else(
         || {
@@ -1338,7 +1338,7 @@ mod tests {
         );
     }
 
-    /// Issues #946/#949: a generated-TOC row — `w:ind w:right="720"` on an A4
+    /// A generated-TOC row — `w:ind w:right="720"` on an A4
     /// 1-inch-margin page (text margin 9026, so the line ends at 8306) with a
     /// right dot-leader stop at 8800 — keeps its page number on the line,
     /// right-aligned at the stop inside the right-indent area, as Word does.

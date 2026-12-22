@@ -1,4 +1,4 @@
-// Slice 6's tests (`VS-06`), moved from `misty-slides-wasm/src/txn.rs` with its ops.
+// Slice 6's tests, moved from `misty-slides-wasm/src/txn.rs` with its ops.
 
 use super::*;
 use misty_slides_model::presentation::{Coordinate, Point, PositiveSize};

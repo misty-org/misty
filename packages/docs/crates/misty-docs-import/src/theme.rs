@@ -9,13 +9,13 @@
 //! `majorFont`/`minorFont` within the `fontScheme`, and colour slots only inside
 //! the `clrScheme`, so same-named elements elsewhere cannot leak in.
 //!
-//! Everything the part carries that is neither modeled nor retained is reported
-//! (FID-R-04): `a:objectDefaults`, `a:extraClrSchemeLst`, `a:custClrLst`,
+//! Everything the part carries that is neither modeled nor retained is reported:
+//! `a:objectDefaults`, `a:extraClrSchemeLst`, `a:custClrLst`,
 //! `a:extLst`, and the `a:theme`/`a:fontScheme` `@name` attributes. A
 //! whole-subtree loss is reported once on its outermost element and its
 //! descendants are skipped, so one dropped construct is one finding.
 //!
-//! The part itself is copy-on-write (`109` FID-AT-03): `import_package` keeps
+//! The part itself is copy-on-write: `import_package` keeps
 //! the source bytes beside what they parse to here (`RetainedTheme`), and the
 //! writer emits them unchanged for as long as the model's theme still equals
 //! that. So these findings are `preserved` against the part's own ledger record
@@ -195,7 +195,7 @@ impl Parser {
             // writer emits a fixed one, so a named theme loses its name. The
             // theme itself IS modeled, so the element is `degraded` and the
             // finding names the attribute whose meaning was not carried
-            // (FID-R-03) rather than an element-qualified pseudo-feature.
+            // rather than an element-qualified pseudo-feature.
             b"theme" => {
                 report_dropped_name(element, b"theme", reporter);
                 Descend::Yes

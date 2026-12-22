@@ -1,8 +1,7 @@
 // Copyright The opendoc Authors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Pie and doughnut reach actual pixels — tier 1B (`docs/155` §7.3, `docs/105`
-//! FID-R-08).
+//! Pie and doughnut reach actual pixels — tier 1B.
 //!
 //! # Why these guards count pixels rather than path commands
 //!

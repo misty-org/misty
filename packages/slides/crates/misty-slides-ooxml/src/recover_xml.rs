@@ -1,4 +1,4 @@
-//! The recovering reader, beside [`walk`](crate::walk) (`REC-03`, `docs/29-RECOVERY.md`).
+//! The recovering reader, beside [`walk`](crate::walk).
 //!
 //! Strict first: a part `walk` admits never comes here. For one it refuses, this makes
 //! the best reading it can and writes it out as XML that `walk` admits, so nothing above
@@ -17,7 +17,7 @@
 //! others are byte for byte what arrived. The bytes as they arrived are not lost: the
 //! caller keeps them.
 //!
-//! **No document text in a repair** (`SEC-015`): a repair is a value of a fixed enum.
+//! **No document text in a repair**: a repair is a value of a fixed enum.
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};

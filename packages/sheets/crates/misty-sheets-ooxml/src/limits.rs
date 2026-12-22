@@ -1,5 +1,4 @@
 //! Inspection limits: the package ceiling plus per-part XML bounds.
-//! See `docs/21-PARSER-LIMITS.md`.
 
 use misty_sheets_package::PackageLimits;
 
@@ -23,7 +22,7 @@ pub struct OoxmlLimits {
 /// its own per-part ceiling, so the *total* was bounded only by the 4 GiB
 /// uncompressed cap — and 4 GiB of `<c r="A1"><v>1</v></c>` is on the order of
 /// a hundred million cells, from an upload of a few megabytes. Every individual
-/// check passed; the sum was the attack (`SEC-002`).
+/// check passed; the sum was the attack.
 ///
 /// So these count once, for the document, across every part that contributes.
 ///

@@ -62,8 +62,7 @@ pub enum SessionError {
         to: u64,
     },
     /// This client is no longer a participant: an arrival could not be merged,
-    /// so the session latched and refuses everything that crosses the network
-    /// (`COL-47`).
+    /// so the session latched and refuses everything that crosses the network.
     ///
     /// The first refusal is reported as itself — [`Self::Transform`] or
     /// [`Self::Apply`] — and every later
@@ -221,7 +220,7 @@ struct Outstanding {
 /// to degrade to, being what this replaced.
 const MAX_OUTSTANDING: usize = 32;
 
-/// The largest frame the transport will carry, in bytes (`COL-63`).
+/// The largest frame the transport will carry, in bytes.
 ///
 /// **Stated once, here, because both sides have to agree and only one of them
 /// can be wrong quietly.** The collaboration server sets this as its WebSocket
@@ -242,7 +241,7 @@ pub const MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
 const CHUNK_BUDGET_BYTES: usize = MAX_FRAME_BYTES - (256 * 1024);
 
 /// The name and id of every sheet, by index — what an operation's sheet number
-/// means, which the transform needs and cannot look up itself (`FID-28`).
+/// means, which the transform needs and cannot look up itself.
 fn sheet_names(workbook: &Workbook) -> Vec<(String, misty_sheets_model::SheetId)> {
     workbook
         .sheets
@@ -266,7 +265,7 @@ pub struct ClientSession {
     pending: Vec<Operation>,
     /// Chunks taken from `pending` so far, which is what numbers them.
     chunks: u64,
-    /// Latched the first time an arrival could not be merged (`COL-47`).
+    /// Latched the first time an arrival could not be merged.
     ///
     /// **One way, and never cleared here.** Recovery is a new session built on
     /// a server snapshot; [`ClientSession::resume`] keeps this set on purpose,
@@ -307,7 +306,7 @@ impl ClientSession {
     /// is taken as an argument rather than assumed so the server stays the only
     /// authority on identity.
     ///
-    /// **A desync is not resumable and this does not clear it** (`COL-47`).
+    /// **A desync is not resumable and this does not clear it**.
     /// Resuming asserts that this client's document is continuous with the
     /// server's; a desynced one is exactly the case where that is false, and
     /// the outstanding edits it would carry over are the half-rebased ones. The
@@ -385,7 +384,7 @@ impl ClientSession {
     /// The base is [`Base::Chained`] whenever anything is already outstanding,
     /// because this chunk was written on top of it and only the server knows
     /// where that landed.
-    /// A desynced session sends nothing (`COL-47`). The pending edits are kept
+    /// A desynced session sends nothing. The pending edits are kept
     /// rather than discarded, so
     /// [`has_unacknowledged`](Self::has_unacknowledged) can still tell a host
     /// there is work about to be lost — which is the whole difference between
@@ -399,7 +398,7 @@ impl ClientSession {
         } else {
             Base::Chained
         };
-        // **Bounded by bytes, not only by count** (`COL-63`).
+        // **Bounded by bytes, not only by count**.
         //
         // This took every pending operation into one chunk with no size limit.
         // At the 84 B per changed cell `SAVE-08` measured, a restore or a paste
@@ -440,7 +439,7 @@ impl ClientSession {
     /// it originally sent, because remote operations that arrived meanwhile
     /// have already rebased these chunks.
     ///
-    /// **Empty when the session is desynced** (`COL-47`). These chunks were
+    /// **Empty when the session is desynced**. These chunks were
     /// half-rebased against an arrival this client never applied, so submitting
     /// them would push a divergence into the shared document — the one place it
     /// would stop being this client's problem.
@@ -479,7 +478,7 @@ impl ClientSession {
     /// **At least one operation is always taken**, even when that one operation
     /// is over the budget by itself. Returning an empty chunk would leave
     /// `flush` looping on a submission it can never make, and a single
-    /// operation that large is a different problem (`COL-64`) — it cannot be
+    /// operation that large is a different problem — it cannot be
     /// split by chunking, because chunking splits *between* operations. It goes
     /// out, and the transport reports what the server says about it, which is
     /// at least an answer.
@@ -528,7 +527,7 @@ impl ClientSession {
 
     /// Someone else's operation arrived, already committed at `revision`.
     ///
-    /// # What a client does with a chunk it cannot transform (`COL-47`)
+    /// # What a client does with a chunk it cannot transform
     ///
     /// It **stops being a client**, loudly, and every route to the network is
     /// closed behind it. Three answers were available and two of them are
@@ -623,11 +622,11 @@ impl ClientSession {
         // the one before it, so rebasing them in any other order rebases an
         // operation against coordinates it was never expressed in.
         // What the sheet indices in these operations actually name. The
-        // transform cannot look it up, so it is handed over (`FID-28`).
+        // transform cannot look it up, so it is handed over.
         // The workbook is passed as the formula table too: an outstanding
         // `SetCell` carrying a formula has to have that formula rewritten by
         // the arrival's band, and rewriting produces a tree that needs
-        // interning before a handle for it exists (`COL-46`).
+        // interning before a handle for it exists.
         let sheets = sheet_names(workbook);
         let outstanding = self.sent.iter().flat_map(|chunk| chunk.ops.iter());
         // Buffered rather than written in place: see "Atomic" above.
@@ -665,7 +664,7 @@ impl ClientSession {
 
 /// A document's state at one revision.
 ///
-/// The bytes are the model's own deterministic snapshot (ADR-010), so this is
+/// The bytes are the model's own deterministic snapshot, so this is
 /// that plus a revision number — which is the whole reason the snapshot model
 /// in ADR-011 was nearly free to adopt rather than a format to design.
 #[derive(Debug, Clone, PartialEq, Eq)]

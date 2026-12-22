@@ -2,11 +2,10 @@
 
 //! The editor's table tools: style options, converting between text and tables,
 //! splitting a table, inserting and deleting cells with a shift, nesting a table
-//! in a cell, and cell text direction (`docs/153` table rows; `109` RM-26,
-//! RM-27, RM-37).
+//! in a cell, and cell text direction (`docs/153` table rows).
 //!
-//! The lowerings are `misty_docs_command::table_tools`, shared with agents
-//! (`docs/181` §4.2 step 1); this module resolves what the editor names — the
+//! The lowerings are `misty_docs_command::table_tools`, shared with agents;
+//! this module resolves what the editor names — the
 //! caret's paragraph, the two corners of a cell range, the paragraphs of a
 //! selection — and applies the result as one undoable action. Every binding has
 //! an `_inner` twin returning `Result<_, String>`, because a native test cannot
@@ -194,8 +193,8 @@ impl WasmDocument {
             .map_err(to_js)
     }
 
-    /// [`convertTextToTable`](Self::convert_text_to_table) in Suggesting mode
-    /// (`docs/183` §24): the table is a tracked insertion before the paragraphs,
+    /// [`convertTextToTable`](Self::convert_text_to_table) in Suggesting mode:
+    /// the table is a tracked insertion before the paragraphs,
     /// which stay struck through until a reviewer decides, so Reject restores
     /// them exactly. `author` and `date` as for the other `suggest*` calls. One
     /// undoable step.

@@ -1,6 +1,5 @@
 //! A table style's cell margins and indent reach the page, and the styles part a
-//! Google Docs export writes stops reporting losses it does not have
-//! (`docs/109` HF-401..HF-404).
+//! Google Docs export writes stops reporting losses it does not have.
 //!
 //! # What was wrong
 //!

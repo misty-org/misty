@@ -32,7 +32,7 @@ use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
 use crate::content::{ModelOutcome, OdfImportLimits};
-// Fields in page regions (HF-210), on their own line per the parallel-lane rule.
+// Fields in page regions, on their own line per the parallel-lane rule.
 use crate::{OdfError, RetentionOutcome};
 use misty_docs_model::v1::FieldKind;
 
@@ -67,7 +67,7 @@ pub(crate) struct HeaderFooterRegion {
     pub paragraphs: Vec<HeaderFooterParagraph>,
     /// The byte range of the region's CHILDREN in `styles.xml` — everything
     /// between `<style:header …>` and `</style:header>` — so `package.rs` can
-    /// hand the region to the body's own pipeline (`docs/109` HF-210). `None`
+    /// hand the region to the body's own pipeline. `None`
     /// for a self-closing region, which has no children.
     pub source: Option<(usize, usize)>,
 }
@@ -225,8 +225,7 @@ pub(crate) fn parse_master_page(
             // quick-xml 0.41 delivers every entity and character reference as an
             // event of its own, NOT inside `Event::Text`, so the `unescape` above
             // never sees one. This arm used to be the wildcard's, which made
-            // `a&lt;b&gt;c&amp;d` import as `abcd` with no finding (`docs/109`
-            // HF-209). Resolved exactly as `content.rs` resolves them in the body.
+            // `a&lt;b&gt;c&amp;d` import as `abcd` with no finding. Resolved exactly as `content.rs` resolves them in the body.
             Event::GeneralRef(reference) => {
                 if state.skip_depth.is_none() && state.para_open {
                     let value = crate::content::decode_reference(&reference)?;
@@ -255,8 +254,7 @@ pub(crate) fn parse_master_page(
             }
             // Markup that carries no header/footer content. Listed rather than
             // left to a wildcard, so the next event kind quick-xml adds is a
-            // compile error here instead of a fifth silent `_ => {}` (HF-191,
-            // HF-194, HF-196 and HF-209 were all that shape).
+            // compile error here instead of a fifth silent `_ => {}` (HF-196 and HF-209 were all that shape).
             Event::Comment(_) | Event::Decl(_) | Event::PI(_) => {}
         }
         buffer.clear();
@@ -487,7 +485,7 @@ fn open_paragraph_child(
             flush_text(state, limits)?;
             push_inline(state, HeaderFooterInline::LineBreak, limits)
         }
-        // The fields a page region holds (HF-210). The element's own content is
+        // The fields a page region holds. The element's own content is
         // the producer's cached display ("1" in LibreOffice's footer), which the
         // layout recomputes per page, so the subtree is skipped once the field
         // is taken.

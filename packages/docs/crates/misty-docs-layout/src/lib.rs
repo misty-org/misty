@@ -14,9 +14,9 @@
 //! - [`quantity`] — the user-facing unit boundary (cm/mm/in/pt/pica to twips).
 //! - [`text`] — line-level types + the [`text::LineShaper`] seam.
 //! - [`block`] — block/flow fragments (the galley).
-//! - [`chart`] — DrawingML chart composition from the typed projection (`docs/155`).
-//! - [`chart_number_format`] — Excel format codes for chart labels (`docs/155` §19).
-//! - [`arc`] — circular arcs and sectors as cubic path commands (`docs/155` §7.4).
+//! - [`chart`] — DrawingML chart composition from the typed projection.
+//! - [`chart_number_format`] — Excel format codes for chart labels.
+//! - [`arc`] — circular arcs and sectors as cubic path commands.
 //! - [`page`] — immutable paginated output.
 //! - [`display`] — the backend-neutral paint list.
 //! - [`formatting_marks`] — the paint-only non-printing-character overlay.
@@ -30,7 +30,7 @@
 
 pub mod anchor;
 // Own line (anti-conflict): circular arcs as cubic paths, shared by charts and
-// the preset-shape table (`docs/155` §7.4).
+// the preset-shape table.
 pub mod arc;
 pub mod block;
 pub mod cascade;
@@ -43,7 +43,7 @@ pub mod compose;
 pub mod display;
 pub mod document_layout;
 pub mod flow;
-// Own line (anti-conflict): the per-viewer fold filter (ADR-049).
+// Own line (anti-conflict): the per-viewer fold filter.
 pub mod fold;
 pub mod font_registry;
 // Own line (anti-conflict): the paint-only non-printing-character overlay.

@@ -184,7 +184,7 @@ pub fn build(
     }
 
     // An *imported* chart is written back from its retained part, so a shift
-    // that moved its series in the model never reached the file (`FID-27`). Emit
+    // that moved its series in the model never reached the file. Emit
     // a corrected copy at the same path: the writer prefers a generated part
     // over a retained one, so this wins without the stored part being touched.
     // Unchanged bytes produce no part at all, which keeps an untouched chart
@@ -371,7 +371,7 @@ fn anchor_rel_ids(block: &str) -> Vec<String> {
 ///
 /// A chart read from a file keeps its part, and that part — not the model — is
 /// what gets written back. So when a row insert shifts `values` and
-/// `categories` (`FID-26`), the picture on screen moves and the saved file does
+/// `categories`, the picture on screen moves and the saved file does
 /// not. This closes that gap without touching the stored part: the corrected
 /// bytes are emitted as a *generated* part at the same path, and the writer
 /// already prefers a generated part over a retained one. `RetainedPart` stays
@@ -388,7 +388,7 @@ fn anchor_rel_ids(block: &str) -> Vec<String> {
 /// rather than guessing.
 /// Rewrite a retained chart part's `<c:grouping val="…"/>` in place.
 ///
-/// `CHT-16`. `CHT-05` fixed what detaching *loses* — the model carries grouping
+/// `CHT-05` fixed what detaching *loses* — the model carries grouping
 /// now, so rebuilding no longer discards it. It did not stop the detach, and a
 /// rebuilt part still drops every formatting element the model has no field
 /// for, which in a real chart is most of them. Editing the value where it sits
@@ -542,7 +542,7 @@ fn close_of(hay: &str, local: &str, from: usize) -> Option<usize> {
 
 /// Rewrite a retained drawing's anchors to the frames the model holds.
 ///
-/// The counterpart of [`retune_series`] for position (`FID-29`). A chart's
+/// The counterpart of [`retune_series`] for position. A chart's
 /// series live in its own part, which `ChartView::part` names outright; its
 /// *frame* lives in the retained drawing, where nothing names the chart at all.
 /// The link is the anchor's `r:id`, so matching one to a modelled chart means
@@ -787,7 +787,7 @@ fn series_kind(chart: &ChartView, series: &ChartSeries) -> ChartKind {
 /// `clustered` for every bar and column chart and `standard` for every line
 /// and area one, so a stacked chart that had been retitled or dragged was
 /// written back as a clustered chart: an edit that has nothing to do with what
-/// the chart *is* converted it, in the file, with nothing said (`CHT-05`).
+/// the chart *is* converted it, in the file, with nothing said.
 fn group_head(kind: ChartKind, grouping: Option<ChartGrouping>) -> (&'static str, String) {
     // `from_val` is the schema's own answer to whether this group's element
     // permits this value: `ST_Grouping`, which is what a line or area group

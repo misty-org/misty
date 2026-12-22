@@ -331,7 +331,7 @@ fn a_read_only_session_still_reads_recalculates_and_saves() {
     assert!(session.save().is_ok());
 }
 
-/// Byte-identical repackaging: an unedited file saves as itself (P1B-002).
+/// Byte-identical repackaging: an unedited file saves as itself.
 mod untouched_saves {
     use super::*;
 
@@ -1037,7 +1037,7 @@ fn applying_a_filter_reaches_the_other_participant() {
     assert_eq!(total(&peer), Some(CellValue::Number(4.0)));
 }
 
-// --- Collaborative undo (COL-28, docs/69) ------------------------------------
+// --- Collaborative undo ------------------------------------
 //
 // The policy: cell edits clobber, structural edits refuse. These cover the
 // structural half — the one where the loss is unbounded and no undo stack
@@ -1578,7 +1578,7 @@ mod delimited_sessions {
 
     /// Which sheet is active is not a loss, and other view settings are not
     /// "frozen panes" (`CI-040`). Since the open sheet is saved as the active
-    /// tab (`PIPE-05`), `tab_selected` sits in the sheet's view — and the check
+    /// tab, `tab_selected` sits in the sheet's view — and the check
     /// compared the whole view, so every CSV the editor had open warned that
     /// it could not carry "frozen panes", and Ctrl+S stopped on that question.
     #[test]
@@ -1730,7 +1730,7 @@ mod delimited_sessions {
 use std::collections::BTreeSet;
 
 // ---------------------------------------------------------------------------
-// COL-32 — personal views. docs/71.
+// COL-32 — personal views.
 //
 // The whole feature is a set of things that must *not* happen, so these are
 // mostly assertions of absence. That makes them easy to write and easy to write
@@ -2057,7 +2057,7 @@ fn a_view_follows_its_sheet_through_an_insert() {
     );
 }
 
-/// **And back again through undo** (`FID-38`).
+/// **And back again through undo**.
 ///
 /// `edit` resequences and `undo` did not, so the renumbering was one-way: the
 /// insert moved the view from 0 to 1 and undoing the insert left it at 1, on a
@@ -2112,7 +2112,7 @@ fn a_view_follows_its_sheet_forward_through_a_redo() {
     );
 }
 
-/// **A sheet operation inside a `Batch` renumbers too** (`FID-38`).
+/// **A sheet operation inside a `Batch` renumbers too**.
 ///
 /// The fall-through arm did not look inside a batch, and a batch is not an
 /// exotic shape here: `RemoveSheet`'s own inverse is one whenever a chart named
@@ -2144,7 +2144,7 @@ fn a_view_follows_its_sheet_through_a_batched_insert() {
     assert!(session.is_row_visible(0, 1) && session.is_row_visible(1, 1));
 }
 
-/// **`apply_raw` renumbers too** (`FID-38`).
+/// **`apply_raw` renumbers too**.
 ///
 /// It bypasses the *history*, which is what it is for, and used to bypass the
 /// renumbering with it — a different question with the same answer as
@@ -2636,7 +2636,7 @@ mod macro_enabled_sessions {
     }
 }
 
-/// The read-only VBA viewer (`MACRO-05`): a session decodes the project its
+/// The read-only VBA viewer: a session decodes the project its
 /// workbook carries, and decoding changes nothing about what is saved.
 mod vba_viewer {
     use crate::{SessionFormat, WorkbookSession};
@@ -2647,7 +2647,7 @@ mod vba_viewer {
     }
 }
 
-/// **The pictures a workbook holds reach the renderer** (`RND-14`).
+/// **The pictures a workbook holds reach the renderer**.
 ///
 /// `misty-sheets-render` grew a picture backend, an `ImageSource` to feed it and
 /// an [`ImageReport`](crate::ImageReport) to say what it could not draw — and
@@ -2767,7 +2767,7 @@ mod images {
     }
 }
 
-// --- Format detection (ODS-01) -----------------------------------------
+// --- Format detection -----------------------------------------
 
 /// **What this engine writes, this engine recognises.**
 ///
@@ -2889,7 +2889,7 @@ fn the_opening_sheet_is_a_sheet_you_can_type_into() {
     );
 }
 
-/// The documented-bypass paths still move `edits_applied` (`FID-39`).
+/// The documented-bypass paths still move `edits_applied`.
 ///
 /// `apply_raw` and `workbook_mut` bypass *history* on purpose — that is what
 /// they are for. Bypassing the **dirty signal** was never part of it. This
@@ -2924,7 +2924,7 @@ fn the_history_bypasses_still_move_the_dirty_counter() {
          comparing it against its save point reports no unsaved work"
     );
 
-    // **And `workbook_mut` deliberately does not** (`FID-44`). It reads as the
+    // **And `workbook_mut` deliberately does not**. It reads as the
     // same case and is not: the wasm layer calls it as an ordinary accessor
     // *inside* an edit — to intern a style, to store a formula — so counting
     // here made every such edit count twice and the editor's draft bar told the
@@ -2941,7 +2941,7 @@ fn the_history_bypasses_still_move_the_dirty_counter() {
     );
 }
 
-/// PDF export end to end (`IO-03`): a session in, a file real viewers open out.
+/// PDF export end to end: a session in, a file real viewers open out.
 ///
 /// The unit tests either side of this one check the paginator and the writer in
 /// isolation. What only shows up here is the **composition** — that the pages
@@ -3254,7 +3254,7 @@ mod pdf_export {
     }
 }
 
-/// Version history through the facade a host actually calls (`SAVE-08`).
+/// Version history through the facade a host actually calls.
 ///
 /// The unit-level properties — what the ring evicts, how a diff crosses two
 /// identifier spaces, that a restore converges two replicas without moving a
@@ -3535,7 +3535,7 @@ mod versions {
     }
 }
 
-/// Attribution: who last changed a cell (`HIST-02`).
+/// Attribution: who last changed a cell.
 mod attribution {
     use super::*;
     use misty_sheets_model::Author;
@@ -4123,7 +4123,7 @@ fn typed_text_keeps_its_spaces_as_excel_does() {
     assert_eq!(put(&mut s, 5, ""), "", "an empty entry still clears");
 }
 
-/// `PERF-16`: what the editor's worker produces, installed on the page, is the
+/// What the editor's worker produces, installed on the page, is the
 /// session the page's own open and clock would have left — values, report,
 /// format, calculation mode and the untouched-save guarantee.
 #[test]
@@ -4185,7 +4185,7 @@ fn a_session_opened_elsewhere_is_the_session_opened_here() {
 }
 
 /// **Deleting a sheet breaks the formulas that read it, and a new sheet of the
-/// same name does not bring them back to life** (`PIPE-01`).
+/// same name does not bring them back to life**.
 ///
 /// The formula used to keep `Gone!A1` and read `#REF!` only while nothing
 /// answered to the name. Adding a sheet called `Gone` — by hand, by import, by
@@ -4232,7 +4232,7 @@ fn a_new_sheet_with_a_deleted_sheets_name_does_not_revive_its_formulas() {
     );
 }
 
-/// Switching sheets is what a saved file opens on, and nothing more (`PIPE-05`):
+/// Switching sheets is what a saved file opens on, and nothing more:
 /// not an undo step, not unsaved work, and not the end of the untouched
 /// original — an opened file looked through and saved unedited is still the
 /// file it was, signature and all.
@@ -4295,7 +4295,7 @@ fn a_hidden_sheet_is_not_made_active() {
 
 /// The bound can be set on a session that already exists, and takes effect on
 /// what it already holds — which is how the editor bounds every session it is
-/// handed, whichever constructor made it (`PIPE-02`).
+/// handed, whichever constructor made it.
 #[test]
 fn undo_depth_can_be_bounded_after_construction() {
     let mut session = WorkbookSession::blank();

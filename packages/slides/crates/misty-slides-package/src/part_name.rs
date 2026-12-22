@@ -13,7 +13,7 @@
 //! every layer of encoding, for whichever reader decodes once more than we do.
 //!
 //! This is the one rule: the package's own index, its rewrites, and the part graph
-//! in `misty-slides-ooxml` all compare names through it (`PKG-02`).
+//! in `misty-slides-ooxml` all compare names through it.
 
 /// More layers of percent-encoding than this is not a name anyone wrote.
 pub(crate) const MAX_ENCODING_LAYERS: usize = 8;

@@ -283,7 +283,7 @@ fn set_num(wb: &mut Workbook, sheet: usize, row: u32, col: u32, n: f64) {
 
 /// Put a formula cell (parsed from `text`) at `(row, col)` on sheet `sheet`.
 fn set_formula(wb: &mut Workbook, sheet: usize, row: u32, col: u32, text: &str) {
-    // Relative to the cell that holds it (`PERF-11`).
+    // Relative to the cell that holds it.
     let handle = wb.store_formula_at(parse(text).unwrap(), Origin::at(row, col));
     let mut cell = Cell::value(CellValue::Empty);
     cell.formula = Some(handle);
@@ -1399,7 +1399,7 @@ fn remove_sheet_restores_full_contents_on_undo() {
 }
 
 // ---------------------------------------------------------------------------
-// A chart series naming a sheet that is removed (`CHT-08`).
+// A chart series naming a sheet that is removed.
 // ---------------------------------------------------------------------------
 
 /// A workbook of two sheets, `S` and `Other`, with a chart on `S` plotting one
@@ -1526,7 +1526,7 @@ fn undoing_the_removal_restores_the_broken_series() {
     );
 }
 
-/// **A column delete on another sheet is undoable for the chart too** (`CHT-12`).
+/// **A column delete on another sheet is undoable for the chart too**.
 ///
 /// `delete` snapshots its own sheet's metadata, and `rewrite_chart_series`
 /// rewrites series across the *whole workbook* — so a chart living on `S` and
@@ -1565,8 +1565,7 @@ fn undoing_a_column_delete_restores_a_chart_on_another_sheet() {
     );
 }
 
-/// The neighbouring path, probed rather than assumed — and it is **sound**
-/// (`CHT-12`).
+/// The neighbouring path, probed rather than assumed — and it is **sound**.
 ///
 /// `move_lines` snapshots its own sheet only and then calls the same
 /// workbook-wide `rewrite_chart_series`, with neither `sheets_sourcing` nor
@@ -1992,7 +1991,7 @@ fn sheet_metadata_install_returns_the_exact_prior_bundle() {
 }
 
 // ---------------------------------------------------------------------------
-// The change mask (COL-02). A metadata op declares the whole bundle; `apply`
+// The change mask. A metadata op declares the whole bundle; `apply`
 // narrows it to what actually differs, which is what stops undo over-reaching
 // and what lets two concurrent edits to different fields merge instead of one
 // silently discarding the other.
@@ -2531,7 +2530,7 @@ fn a_new_conditional_format_variant_is_a_protocol_change() {
     );
 }
 
-/// **A defined name carrying anything new is a protocol change** (`COL-65`).
+/// **A defined name carrying anything new is a protocol change**.
 ///
 /// `DefinedName` is `deny_unknown_fields`, and it should stay that way: an old
 /// peer that *skipped* a key it did not know would hold the name without it and
@@ -2650,7 +2649,7 @@ fn a_new_defined_name_field_is_a_protocol_change() {
     );
 }
 
-/// A commented defined name crosses the collaboration wire intact (`COL-65`):
+/// A commented defined name crosses the collaboration wire intact:
 /// `SetDefinedNames` → `WireOperation` → JSON → `WireOperation` → applied on a
 /// second replica, comment and all.
 #[test]
@@ -2683,7 +2682,7 @@ fn a_commented_defined_name_crosses_the_wire_and_lands_whole() {
     assert_eq!(receiver.defined_names, names);
 }
 
-// --- Macros travel as an operation (MACRO-02) --------------------------------
+// --- Macros travel as an operation --------------------------------
 
 fn a_library(names: &[&str]) -> misty_sheets_model::MacroLibrary {
     misty_sheets_model::MacroLibrary {
@@ -2704,7 +2703,7 @@ fn a_library(names: &[&str]) -> misty_sheets_model::MacroLibrary {
     }
 }
 
-/// **A macro library on the wire is a protocol change** (`MACRO-02`).
+/// **A macro library on the wire is a protocol change**.
 ///
 /// `SetMacros` is a new `Operation` variant — the loud break: a protocol-9
 /// peer cannot read the tag and refuses the whole batch, mid-session, on the
@@ -2768,8 +2767,8 @@ fn a_macro_library_on_the_wire_is_a_protocol_change() {
     );
 }
 
-/// **An error value is on the wire, so a new one is a protocol change**
-/// (`MACRO-04`). A cell's value crosses in `SetValue` — a paste of values
+/// **An error value is on the wire, so a new one is a protocol change**.
+/// A cell's value crosses in `SetValue` — a paste of values
 /// copies whatever a cell shows, `#BUSY!` included — and `ErrorValue` is a
 /// plain enum: a peer that has never heard of a variant refuses the whole
 /// batch. The tag set is pinned against the version that introduced it.
@@ -2960,7 +2959,7 @@ fn an_oversized_macro_library_is_refused_by_apply() {
     assert!(wb.macros.is_empty());
 }
 
-// --- Defined names move with what they point at (FID-24) ---------------------
+// --- Defined names move with what they point at ---------------------
 
 mod defined_names_shift {
     use super::*;
@@ -3388,7 +3387,7 @@ fn rows(top: u32, bottom: u32, col: u32) -> CellRange {
 }
 
 /// Charts, images and pivots are position-indexed too, and were the last three
-/// collections `structural.rs` never touched (FID-26).
+/// collections `structural.rs` never touched.
 ///
 /// A chart's frame is a range and moves like a merge; its series are reference
 /// **strings**, so they have to be parsed, shifted and re-emitted. An image's
@@ -3896,7 +3895,7 @@ fn a_moved_formulas_relative_reference_does_not_drift() {
     )
     .unwrap();
 
-    // The tree is stored as an offset from its own cell (`PERF-11`), so the
+    // The tree is stored as an offset from its own cell, so the
     // move has to re-store it at the new origin. Left un-restored, the same
     // "one column left" read as C1 from its new home in D1.
     assert_eq!(formula_text(&wb, 0, 0, 3).as_deref(), Some("A1*2"));
@@ -4699,7 +4698,7 @@ fn three_d_references_follow_sheet_edits_as_excel_does() {
 
     // Down to one sheet it is a plain reference, and deleting that sheet is
     // what deleting any referenced sheet is: the reference breaks, in the
-    // formula, so a later sheet called `Jan` cannot revive it (`PIPE-01`).
+    // formula, so a later sheet called `Jan` cannot revive it.
     apply(&mut wb, Operation::RemoveSheet { index: 2 }).unwrap(); // March
     assert_eq!(text(&wb).as_deref(), Some("SUM(Jan!B5)"));
     apply(&mut wb, Operation::RemoveSheet { index: 1 }).unwrap(); // Jan
@@ -4841,7 +4840,7 @@ fn pivot_fields(wb: &Workbook) -> (u32, Vec<u32>, Vec<u32>, Vec<u32>) {
     )
 }
 
-/// **`PIV-06`.** Deleting a source column renumbers what survives and drops the
+/// Deleting a source column renumbers what survives and drops the
 /// field that named the column now gone.
 ///
 /// Both halves were wrong and each is wrong in its own way. Deleting column A
@@ -5052,7 +5051,7 @@ fn undoing_a_column_delete_restores_a_pivot_that_lives_on_another_sheet() {
     );
 }
 
-/// Undoing a **saved** edit must move `edits_applied` (`FID-39`).
+/// Undoing a **saved** edit must move `edits_applied`.
 ///
 /// The counter's own doc comment says undo counts as an edit, and reasons from
 /// it: *"undoing back to the save point still reports a difference. A needless
@@ -5152,7 +5151,7 @@ fn group_since_folds_a_gesture_into_one_undo_step() {
 }
 
 /// A gesture longer than the undo bound is still one step (`CI-039`). The
-/// editor keeps 100 entries (`PIPE-02`); a macro writing 101 cells pushed 101,
+/// editor keeps 100 entries; a macro writing 101 cells pushed 101,
 /// the bound trimmed the oldest before the run could be grouped, and the run
 /// failed with "could not be made one undo step". Entries since a mark are held
 /// until the mark is grouped; the bound applies to what is left.
@@ -5196,7 +5195,7 @@ fn a_gesture_longer_than_the_undo_bound_is_still_one_step() {
 }
 
 // ---------------------------------------------------------------------------
-// Every formula naming a removed sheet (`PIPE-01`).
+// Every formula naming a removed sheet.
 // ---------------------------------------------------------------------------
 
 /// `S` and `Gone`, with `S` naming `Gone` from everywhere a formula lives: two

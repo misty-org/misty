@@ -38,8 +38,7 @@ pub fn session_load_snapshot(bytes: &[u8]) -> Result<(), JsError> {
     // wasm, and a test that cannot run is worse than one that is missing.)
     let workbook = Workbook::from_snapshot(bytes).map_err(js)?;
     // Installed directly, not through `set_session`, so the undo bound that
-    // function applies to every other session is applied here by hand
-    // (`PIPE-02`).
+    // function applies to every other session is applied here by hand.
     let mut session = WorkbookSession::from_workbook(workbook);
     session.set_undo_depth(Some(crate::EDITOR_UNDO_DEPTH));
     SESSION.with(|cell| {
@@ -156,7 +155,7 @@ pub fn collab_unacknowledged() -> bool {
 ///
 /// **This does not touch the document.** No operation is recorded, nothing
 /// enters the undo history, and nothing becomes outstanding work — a draft is
-/// presence (ADR-011), and the whole point is that losing it costs nothing.
+/// presence, and the whole point is that losing it costs nothing.
 #[wasm_bindgen]
 pub fn collab_presence(
     sheet: usize,
@@ -285,7 +284,7 @@ pub fn collab_acknowledge(through: f64, revision: f64) {
 ///
 /// `wire` is one `WireOperation` as JSON. It is localised into this workbook's
 /// own tables before anything is compared — an interned id is replica-local, so
-/// another participant's style 7 is not this one's (COL-12) — and then rebased
+/// another participant's style 7 is not this one's — and then rebased
 /// against every local edit still outstanding, in both directions.
 ///
 /// # Errors
@@ -310,7 +309,7 @@ pub fn collab_receive(wire: &str, revision: f64) -> Result<String, JsError> {
         })
     })?;
     // A remote edit changes values, so the same recalculation a local one gets
-    // — **including the way out of it** (`COL-43`). This called plain
+    // — **including the way out of it**. This called plain
     // `recalculate()`, so a peer whose edit triggered an expensive pass held
     // this tab exactly as an oversized open used to, and nothing the person in
     // front of it did could stop that.

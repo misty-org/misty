@@ -8,7 +8,7 @@
 //!
 //! What `MS-OI29500` says Office requires, and the schema does not, is reported and
 //! never repaired. A table may hold a row of the wrong length, merges that overlap, or a
-//! style nobody defines (BEH-29), and it opens, saves and loses nothing. A span is the
+//! style nobody defines, and it opens, saves and loses nothing. A span is the
 //! exception to keeping what the schema allows: under 1 or leaving the table, it would
 //! be a bound on every consumer's indexing, so it is left out as an unusable value.
 //!
@@ -147,7 +147,7 @@ pub enum TableFinding {
     /// A row height or a column width Office would not take: negative, or a row over
     /// `0x3FFFFFFF` (2.1.1427 a). Kept.
     Measure,
-    /// A `tableStyleId` or `@def` naming no style in the `tableStyles` part (BEH-29). It
+    /// A `tableStyleId` or `@def` naming no style in the `tableStyles` part. It
     /// may be one of Office's built-in styles, which have no definition in the file:
     /// `MS-OI29500` 2.1.1423 says Office applies no style only if it is neither. Kept.
     UnknownStyle,
@@ -996,8 +996,8 @@ pub fn read_deck_table_styles(
             Ok(None)
         }
         // A list over its bound is the list's fault, not the slides': it is left out of the
-        // model, kept in the package as it arrived, and reported, and the deck reads on
-        // (docs/29). Under `strict`, the bound refuses.
+        // model, kept in the package as it arrived, and reported, and the deck reads on.
+        // Under `strict`, the bound refuses.
         Err(SlideError::Table { .. }) if !package.is_strict() => {
             findings.note(K::UnreadablePart, &part, "", None);
             Ok(None)
@@ -1006,7 +1006,7 @@ pub fn read_deck_table_styles(
     }
 }
 
-/// Report each `tableStyleId` that names nothing in the list, part by part. Never an error: an unknown GUID is a finding (BEH-29), and is what a
+/// Report each `tableStyleId` that names nothing in the list, part by part. Never an error: an unknown GUID is a finding, and is what a
 /// built-in style looks like too, as those have no definition in the file.
 pub fn check_style_references(
     parts: &misty_slides_model::slide::SlideParts,

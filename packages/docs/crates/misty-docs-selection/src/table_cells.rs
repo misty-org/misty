@@ -1,5 +1,5 @@
 //! Rectangular table-cell selection: the grid geometry and the merged-cell
-//! expansion rule (`docs/141` §4.3, row TBL-16).
+//! expansion rule (row TBL-16).
 //!
 //! A [`TableCellSelection`] is an anchor cell plus a focus cell — the cell a drag
 //! started in and the cell it is currently over. The rectangle they describe is
@@ -7,7 +7,7 @@
 //! so a grid edit cannot leave it stale.
 //!
 //! Two rules live here rather than in a facade, because the merge operation and
-//! the selection have to agree by construction (`docs/141` §4.3.1):
+//! the selection have to agree by construction:
 //!
 //! 1. **Cell index is not grid column.** A row's `cells[i]` starts at grid column
 //!    `i` only until some cell carries `w:gridSpan`. [`cell_grid_start`] is the
@@ -20,7 +20,7 @@
 //!
 //! Everything in this module is O(1) in DOCUMENT size: it is given the table.
 //! Per-call cost is stated on each item, because extending a selection happens on
-//! pointer-move (`docs/107` §4).
+//! pointer-move.
 
 use std::error::Error;
 use std::fmt;
@@ -32,7 +32,7 @@ use misty_docs_model::v1::{Table, TableGridMap, TableRow};
 /// `w:gridSpan` of every cell before it. A cell index past the end of the row
 /// clamps to the row's total width, so this never panics on a ragged grid.
 ///
-/// This moved down from the wasm facade (`docs/141` §4.3.1): the merge operation
+/// This moved down from the wasm facade: the merge operation
 /// and [`TableCellSelection::normalised`] must convert cell indices to grid
 /// columns the same way, and two implementations of one rule diverge.
 ///
@@ -114,7 +114,7 @@ struct TableGrid {
 
 impl TableGrid {
     /// Reads `table` into slots and merged regions, through the ONE grid map
-    /// (`misty_docs_model::v1::TableGridMap`, `docs/171`).
+    /// (`misty_docs_model::v1::TableGridMap`).
     ///
     /// This used to carry its own copy of the vertical-merge rule — a
     /// continuation joined whatever started at the same grid column above, while
@@ -180,8 +180,7 @@ impl TableGrid {
     }
 }
 
-/// Where one cell sits in the shared grid, and the merged region it belongs to
-/// (`docs/141` TBL-20).
+/// Where one cell sits in the shared grid, and the merged region it belongs to.
 ///
 /// A UI asking "is THIS cell merged" has until now had only the whole-table
 /// answer — `table_is_regular` — which is true of a table with one merge in it
@@ -219,7 +218,7 @@ pub struct CellMerge {
 ///
 /// Complexity: O(cells of `table`) — one pass over this table's rows, and no
 /// document access at all. It is O(1) in DOCUMENT size, which is the budget that
-/// matters: this is asked on the caret path (`docs/107` §4).
+/// matters: this is asked on the caret path.
 #[must_use]
 pub fn cell_merge(table: &Table, row_index: usize, cell_index: usize) -> Option<CellMerge> {
     let grid = TableGrid::build(table).ok()?;
@@ -426,7 +425,7 @@ impl CellRange {
     /// cells' own footprints, because it clipped a merged cell. Dragging *into* a
     /// merged cell is therefore not an expansion — the focus cell's footprint
     /// already covers it. The UI says so rather than appearing to select more than the
-    /// gesture covered (`docs/141` §4.3.5).
+    /// gesture covered.
     #[must_use]
     pub const fn expanded(&self) -> bool {
         self.expanded

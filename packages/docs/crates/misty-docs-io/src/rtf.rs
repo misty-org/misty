@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn source_bytes_are_retained_only_when_asked_for() {
         // The envelope holds the original bytes so a future writer can offer
-        // `ExactIfUnchanged` without any import-side change (`docs/110` §11).
+        // `ExactIfUnchanged` without any import-side change.
         // Nothing reads them yet, so without this guard the retention could be
         // quietly wrong — or quietly absent — until the writer landed.
         let adapter = RtfAdapter::default();

@@ -1,4 +1,4 @@
-//! Headers / footers + page-number fields (P1F-17), end to end.
+//! Headers / footers + page-number fields, end to end.
 //!
 //! These drive the real pipeline — flow the body and the header/footer variants,
 //! reserve the bands in the [`PageConfig`], paginate, run the running-content pass

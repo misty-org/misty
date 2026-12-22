@@ -536,7 +536,7 @@ mod tests {
     }
 
     /// `HyperlinksChanged` is in every `app.xml` Word writes, and it was
-    /// reported and dropped by every edited save (`109` FID-AT-10, found on
+    /// reported and dropped by every edited save (found on
     /// `sample.docx`). Both values are carried, because `false` is what Word
     /// writes and an absent element is not the same statement.
     #[test]

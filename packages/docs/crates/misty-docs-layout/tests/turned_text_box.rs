@@ -1,4 +1,4 @@
-//! Turned text-box text (`docs/182` G-3): `wps:bodyPr@vert`, `@rot` and a group
+//! Turned text-box text: `wps:bodyPr@vert`, `@rot` and a group
 //! child's `a:xfrm@rot`, through layout, composition and hit-testing.
 //!
 //! The guarantees, each asserted on the real pipeline (paginate → place floats

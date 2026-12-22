@@ -1,4 +1,4 @@
-//! Font resolution and fallback (`P1C-002b`, `40-FONT-MANAGEMENT-DESIGN.md` §4).
+//! Font resolution and fallback (`40-FONT-MANAGEMENT-DESIGN.md` §4).
 //!
 //! A run declares a font family (directly, or through the theme font scheme); the
 //! engine must turn that name into a concrete bundled face. This module owns that

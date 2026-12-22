@@ -1,4 +1,4 @@
-//! Review operations (`UX-011`): modern comments and their authors, a slide's notes slide,
+//! Review operations: modern comments and their authors, a slide's notes slide,
 //! and a shape's non-visual properties, its name and whether it is hidden, as the Selection
 //! Pane edits them.
 //!

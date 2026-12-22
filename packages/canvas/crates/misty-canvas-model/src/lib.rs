@@ -89,7 +89,7 @@ pub enum Error {
     Other(String),
 }
 
-/// Root names of the shared Y.Doc (docs/15 §4).
+/// Root names of the shared Y.Doc.
 pub mod roots {
     pub const CONTENT: &str = "content";
     pub const META: &str = "meta";
@@ -99,13 +99,13 @@ pub mod roots {
     pub const ASSETS: &str = "assets";
     /// docs/21 tier 0: who opened the file, `{id → {id, name, detail?, avatar?, lastSeen}}`.
     pub const PEOPLE: &str = "people";
-    /// DGM-17 (ADR-057): icons people added, written by the server only (`doc_icons`).
+    /// DGM-17: icons people added, written by the server only (`doc_icons`).
     pub const ICONS: &str = "icons";
-    /// BSDK-02 (ADR-040): SDK block data, `{dataId → Y.Map}` with one key per field.
+    /// BSDK-02: SDK block data, `{dataId → Y.Map}` with one key per field.
     pub const EXT: &str = "ext";
-    /// AUTO-01 (ADR-067): automation rules, `{ruleId → Y.Map}` with one key per rule field.
+    /// AUTO-01: automation rules, `{ruleId → Y.Map}` with one key per rule field.
     pub const AUTOMATIONS: &str = "automations";
-    /// SHEET-02 (ADR-080): Spreadsheet blocks, `{blockId → Y.Map {order, sheets, styles}}`.
+    /// SHEET-02: Spreadsheet blocks, `{blockId → Y.Map {order, sheets, styles}}`.
     pub const SHEETS: &str = "sheets";
     pub const MAPS: [&str; 9] = [
         META,

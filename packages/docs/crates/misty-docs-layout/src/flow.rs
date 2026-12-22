@@ -10,8 +10,8 @@
 //! Scope: body paragraphs (runs with size/color/weight/decoration, recursing
 //! through hyperlink/revision/content-control wrappers) and **tables** (rows and
 //! nested tables, cells flowed at their grid-column width). Inline drawings,
-//! fields, block content controls, indents/tabs (`P1C-003b`), and cross-page
-//! table splitting (`P1D-003`) are the following slices; unmapped inline nodes
+//! fields, block content controls, indents/tabs, and cross-page
+//! table splitting are the following slices; unmapped inline nodes
 //! contribute no text yet (never panic).
 
 use std::borrow::Cow;
@@ -35,7 +35,7 @@ use misty_docs_model::v1::{
 };
 // Separate `use` line to minimize import-block merge conflicts.
 use misty_docs_model::v1::{BarPosition, GroupPosition, LimitPosition};
-// The one grid map every table rule reads (`docs/171`).
+// The one grid map every table rule reads.
 use misty_docs_model::v1::TableGridMap;
 // Separate `use` line (anti-conflict): a move's double underline in the markup view.
 use misty_docs_model::v1::UnderlineStyle;
@@ -52,7 +52,7 @@ use misty_docs_model::v1::Chart;
 
 use crate::block::BlockBorderSpace;
 use crate::chart;
-// Own line (anti-conflict): the per-viewer fold filter (ADR-049).
+// Own line (anti-conflict): the per-viewer fold filter.
 use crate::fold::{BlockVisibility, FoldSet};
 // Own line (anti-conflict): rotated table-cell text (`table.cell-text-direction`).
 use crate::block::{CellRotation, CellTurn};
@@ -72,7 +72,7 @@ use crate::incremental::{DirtySet, GalleyCache};
 use crate::text::{ChartPrimitive, InlineChart};
 use misty_docs_model::v1::CnfStyle;
 use misty_docs_model::v1::TableProperties;
-// Separate `use` lines (anti-conflict): the galley sink seam, `docs/113` step 4.
+// Separate `use` lines (anti-conflict): the galley sink seam.
 use crate::font_substitution::DeclaredFamilies;
 use crate::font_substitution::GenericFamily;
 use crate::measure::FragmentMeasure;
@@ -125,7 +125,7 @@ pub(crate) type ParagraphFloatExclusions = BTreeMap<NodeId, Vec<ParagraphFloatEx
 /// Context threaded through the flow: the font resolver, the document's theme
 /// font scheme (needed to turn `w:rFonts@*Theme` slots into concrete families),
 /// and the running font-resolution report.
-/// How a galley presents tracked changes and comments (docs/93). The editor uses
+/// How a galley presents tracked changes and comments. The editor uses
 /// [`ReviewView::Editing`] (final-with-markup byte space, no baked review styling
 /// — the webapp draws markup in its DOM overlay); a read-only viewer requests
 /// [`ReviewView::Markup`] to bake struck deletions, author-colored/underlined
@@ -166,7 +166,7 @@ const REVIEW_AUTHOR_HUES: [[u8; 4]; 10] = [
 ];
 
 /// Maps a revision's author to a stable hue via the same case-folded FNV-1a hash
-/// the webapp overlay uses (docs/93 decision 4); an absent/empty author gets the
+/// the webapp overlay uses; an absent/empty author gets the
 /// neutral fallback rather than masquerading as a specific reviewer.
 fn review_author_color(author: Option<&str>) -> [u8; 4] {
     let key = author.unwrap_or("").trim().to_lowercase();
@@ -182,11 +182,11 @@ fn review_author_color(author: Option<&str>) -> [u8; 4] {
 }
 
 /// Stamps the author color and the kind's decoration onto the runs just emitted
-/// for a revision in the read-only markup view (docs/93): underline for an
+/// for a revision in the read-only markup view: underline for an
 /// insertion, strikethrough for a deletion, and the DOUBLE form of each for a
 /// move — double underline where text moved to, double strikethrough where it
 /// moved from. That is Word's own default for moves, and it is the only cue a
-/// reader has that struck text is not gone but elsewhere (ADR-065); colour
+/// reader has that struck text is not gone but elsewhere; colour
 /// cannot carry it, because colour is the author's.
 fn apply_revision_markup(items: &mut [FlowItem<'_>], kind: RevisionKind, author: Option<&str>) {
     let color = review_author_color(author);
@@ -231,7 +231,7 @@ fn apply_revision_markup(items: &mut [FlowItem<'_>], kind: RevisionKind, author:
 /// and larger type). It loses nothing and needs no new paint primitive.
 ///
 /// **[`Scroll`](Self::Scroll) is Google's answer, and it is what the body of a
-/// reflowed column now gets** (`docs/151` §6.3d). Fitting a table narrows the
+/// reflowed column now gets**. Fitting a table narrows the
 /// columns the author chose, which is the wrong trade for a wide data table; a
 /// scroller keeps every column at its declared width and contains the overflow in
 /// the one element that genuinely cannot fit. The engine half is only the layout
@@ -287,7 +287,7 @@ impl MeasureFit {
 }
 
 struct FlowCtx<'a> {
-    /// The review presentation policy for this galley (docs/93).
+    /// The review presentation policy for this galley.
     review_view: ReviewView,
     /// Whether content wider than the measure may be laid out outside it. The
     /// fourth per-viewer view parameter, and the one that is derived from
@@ -295,7 +295,7 @@ struct FlowCtx<'a> {
     /// reflowed surface has nothing past the measure, so it is
     /// [`MeasureFit::Fit`], and paper is [`MeasureFit::Bleed`].
     fit: MeasureFit,
-    /// The headings this viewer has collapsed (ADR-049). The third per-viewer
+    /// The headings this viewer has collapsed. The third per-viewer
     /// view parameter, beside [`ReviewView`] and
     /// [`LayoutView`](crate::document_layout::LayoutView), and empty for every
     /// entry point that does not name one.
@@ -357,8 +357,8 @@ struct FlowCtx<'a> {
     /// of the body being flowed, captured only on an outermost
     /// ([`BlockMarks::Record`]) pass.
     ///
-    /// This one point is what makes a chunked measure pass equal a whole one
-    /// (`docs/116` §7). A chunk is flowed with one block of overlap at each
+    /// This one point is what makes a chunked measure pass equal a whole one.
+    /// A chunk is flowed with one block of overlap at each
     /// end — the first for the previous paragraph's style, which
     /// `w:contextualSpacing` compares against, and the last for the two things
     /// that reach one block forward (the space-after collapse and the drop-cap
@@ -386,7 +386,7 @@ struct FlowCtx<'a> {
     /// stays inert, exactly as before.
     note_label: Option<&'a str>,
     /// Every referenced note's resolved display label (`w:numFmt`/`w:numStart`/
-    /// `w:numRestart`, `docs/105` FID-L-05). `None` for the standalone galley
+    /// `w:numRestart`). `None` for the standalone galley
     /// builders, which then fall back to the note's decimal definition ordinal.
     note_labels: Option<&'a NoteLabels>,
     /// The reverse index from an `EmbeddedObject`'s [`NodeId`] to its typed chart
@@ -446,7 +446,7 @@ pub(crate) struct LineGrid {
 /// `default`, `snapToChars`, and an **omitted** `w:type` are inert.
 ///
 /// The omitted-type case is the one that matters in practice, and it used to be
-/// read the other way (`docs/100` §2, rule 1: "the producer form used by Word …
+/// read the other way (rule 1: "the producer form used by Word …
 /// treated as a line grid"). That reading is wrong and it over-paginated real
 /// documents. Word writes `<w:docGrid w:linePitch="360"/>` with **no** `w:type`
 /// into the `sectPr` of essentially every Latin document it saves, and it does
@@ -503,7 +503,7 @@ pub fn build_galley(
 
 /// Builds a galley and returns the [`FontResolutionReport`] alongside it: the
 /// whole-face substitutions and per-glyph coverage fallbacks performed while
-/// resolving each run's declared family (`P1C-002b`), mirroring the importer's
+/// resolving each run's declared family, mirroring the importer's
 /// compatibility-report pattern so substitution is surfaced, never silent.
 #[must_use]
 pub fn build_galley_with_report(
@@ -515,7 +515,7 @@ pub fn build_galley_with_report(
 }
 
 /// The shared galley builder, parameterized by the [`ReviewView`] presentation
-/// policy (docs/93). `Editing` is the live-editor default; `Markup` bakes review
+/// policy. `Editing` is the live-editor default; `Markup` bakes review
 /// markup for a read-only viewer.
 #[must_use]
 pub fn build_galley_with_report_view(
@@ -597,7 +597,7 @@ pub fn build_galley_for_blocks(
 }
 
 /// The note-numbering inputs of one galley build, bundled so every builder threads
-/// the same pair (`docs/105` FID-L-05).
+/// the same pair.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct NoteFlow<'a> {
     /// The display label of the note whose *body* is being flowed, so its in-body
@@ -691,7 +691,7 @@ pub(crate) fn build_galley_for_blocks_inner(
 /// Flows `blocks[from_block..]` and keeps only the galley fragments in the
 /// absolute range `keep`, returning them with the absolute index of the first.
 ///
-/// The window's paint tier (`docs/113` §6 step 4). `block_starts` is the
+/// The window's paint tier. `block_starts` is the
 /// block-index → galley-index map [`build_measures_for_blocks_inner`]
 /// produced, so the caller can start the walk at the block that owns the first
 /// fragment it wants rather than at the document top.
@@ -780,7 +780,7 @@ pub struct MeasureResume {
 /// [`build_measures_for_blocks_inner`] resumed from a previous chunk's
 /// [`MeasureResume`], returning the state the next chunk must resume from.
 ///
-/// `docs/116` §7: the open path measures a prefix and extends it in the
+/// The open path measures a prefix and extends it in the
 /// background, and an extension that restarted the counters would produce a
 /// different document from the one a whole measure produces.
 #[allow(clippy::too_many_arguments)]
@@ -915,7 +915,7 @@ pub fn flow_header_footer(
 
 /// [`flow_header_footer`] with the document's resolved note labels threaded, so a
 /// note reference inside running content prints the same formatted number the body
-/// would (`docs/105` FID-L-05). The public entry point above keeps the
+/// would. The public entry point above keeps the
 /// label-free fallback for standalone callers.
 #[must_use]
 pub(crate) fn flow_header_footer_labeled(
@@ -1032,8 +1032,8 @@ pub fn build_galley_cached(
 }
 
 /// [`build_galley_cached`] with the document's resolved note labels threaded, so
-/// the incremental path prints the same `w:numFmt` note numbers as the fresh one
-/// (`docs/105` FID-L-05). Without this the editor's own layout path would quietly
+/// the incremental path prints the same `w:numFmt` note numbers as the fresh one.
+/// Without this the editor's own layout path would quietly
 /// keep the old decimal-ordinal behavior.
 #[must_use]
 // Eight inputs because the incremental path must be handed every input the fresh
@@ -1129,7 +1129,7 @@ pub(crate) fn build_galley_cached_labeled(
     // width and the note labels are (ADR-049 / `109` FOLD-001). This is the
     // deliberate answer to a real cost: bypassing the cache while anything is
     // folded would make a KEYSTROKE re-shape the body — `O(document)` work on a
-    // per-interaction budget that is `O(1)` in document size (`docs/107` §4) —
+    // per-interaction budget that is `O(1)` in document size —
     // and reusing the galley across a fold change would hand back fragments for
     // invisible blocks. Making it a generation input gives both: a fold toggle
     // pays one full re-shape, which is a gesture and is allowed to, and typing
@@ -1176,7 +1176,7 @@ pub(crate) fn build_galley_cached_labeled(
                 // a face per run), the content hash and a deep copy of the shaped
                 // lines — is what takes a keystroke from `O(document)` to
                 // `O(edit)`; the paragraph cache alone only made the derivation
-                // cheaper, not absent (`109` HF-182).
+                // cheaper, not absent.
                 let mut reused = cache.reuse_block(block_index, paragraph.id, dirty);
                 if !cfg!(debug_assertions)
                     && let Some(block) = reused.take()
@@ -1228,13 +1228,12 @@ pub(crate) fn build_galley_cached_labeled(
                 // same reason: a chart's primitives come from `Definitions::charts`,
                 // which is not part of the paragraph and so is not in the item hash,
                 // so a reuse could serve a stale projection. Charts are rare, and the
-                // composition is per-chart work (`docs/155` §8.5).
+                // composition is per-chart work.
                 let has_chart = items.iter().any(|i| matches!(i, FlowItem::Chart { .. }));
                 // A paragraph carrying a note reference is never cached either, for
                 // the same reason as a numbered one: the marker's resolved label is
                 // not in the item hash, so an edit that inserts a note earlier in the
-                // document would leave this paragraph showing the old number
-                // (`docs/105` FID-L-05).
+                // document would leave this paragraph showing the old number.
                 let has_note_reference = items
                     .iter()
                     .any(|i| matches!(i, FlowItem::NoteReference(_)));
@@ -1356,7 +1355,7 @@ pub(crate) fn build_galley_cached_labeled(
             }
             // TODO(altchunk): the embedded part's actual content (HTML/RTF/nested
             // WordprocessingML) is not parsed or modeled — only an opaque part
-            // reference (`P1F-28`) — so there is nothing to recurse and lay out
+            // reference — so there is nothing to recurse and lay out
             // for real. A zero-space block would still let the reader lose track
             // of the chunk's presence, so a deterministic placeholder box claims
             // real layout space instead; see [`alt_chunk_fragment`]. This is a
@@ -1696,7 +1695,7 @@ fn collapse_contextual_spacing<S: GalleySink + ?Sized>(
 /// never stacks in-flow height, but its anchoring container (a table cell) must
 /// still grow to contain it. The body/textbox callers ignore the floor (page-level
 /// float geometry owns body floats); [`flow_table`] uses it as a cell minimum
-/// height so the row grows to hold the anchored object (issue #359).
+/// height so the row grows to hold the anchored object.
 fn flow_blocks(
     blocks: &[BlockNode],
     shaper: &dyn LineShaper,
@@ -1722,8 +1721,7 @@ enum BlockMarks {
 }
 
 /// [`flow_blocks`] writing into any [`GalleySink`] — the seam that lets the
-/// measure tier be produced without the shaped galley ever becoming resident
-/// (`docs/113` §6 step 4).
+/// measure tier be produced without the shaped galley ever becoming resident.
 ///
 /// The returned float floor is measured from **this sequence's** top, not the
 /// sink's, so a nested call composes exactly as it did when every sequence
@@ -2254,7 +2252,7 @@ fn collapse_drop_cap_fragment(
 }
 
 /// Flows a table into one [`BlockFragment::TableRow`] per row at Word-grade
-/// fidelity (`P1D-003`):
+/// fidelity:
 ///
 /// - **Column widths** come from the width solver ([`solve_column_widths`]):
 ///   preferred `w:tblW`/`w:tcW` widths, the fixed-vs-autofit algorithm,
@@ -2279,8 +2277,8 @@ fn flow_table<S: GalleySink + ?Sized>(
     let style_layers = resolve_table_style_layers(table, &ctx.cascade);
     let border_candidates = resolve_table_border_candidates(table, &style_layers);
     // The table's own `w:tblPr` over its style's (and the default table
-    // style's): indent, default cell margins, spacing, alignment, layout
-    // (HF-402). Resolved once per table, not per cell.
+    // style's): indent, default cell margins, spacing, alignment, layout.
+    // Resolved once per table, not per cell.
     let props = ctx.cascade.resolve_table_properties(&table.properties);
     let indent = props.indent_twips.unwrap_or(0);
     let available = (width.raw() - indent).max(1);
@@ -2327,9 +2325,9 @@ fn flow_table<S: GalleySink + ?Sized>(
         // extent of any out-of-flow wrapSquare object anchored in the cell). A
         // wrapSquare float stacks no in-flow height, so the cell must be grown to
         // contain it here — otherwise the row collapses to its (tiny) text height
-        // and the anchored object overflows into the next row (issue #359).
+        // and the anchored object overflows into the next row.
         let mut cell_floors: Vec<Twip> = Vec::new();
-        // A row starts after its `w:gridBefore` columns (`docs/171`).
+        // A row starts after its `w:gridBefore` columns.
         let mut col = row.properties.grid_before.unwrap_or(0) as usize;
         for (index, cell) in row.cells.iter().enumerate() {
             let span = cell.properties.grid_span.unwrap_or(1).max(1) as usize;
@@ -2896,7 +2894,7 @@ pub(crate) struct TablePosition {
     pub(crate) columns: usize,
 }
 
-/// The conditional-format regions a cell occupies by POSITION (HF-405).
+/// The conditional-format regions a cell occupies by POSITION.
 ///
 /// `w:cnfStyle` on a row or cell is a cache a producer may write of what the
 /// table style resolves to there; Word recomputes it from the cell's position,
@@ -3088,7 +3086,7 @@ enum VerticalMergeRole {
 }
 
 /// Resolves `w:vMerge` runs through the ONE grid map,
-/// `misty_docs_model::v1::TableGridMap` (`docs/171`), whose rule this function
+/// `misty_docs_model::v1::TableGridMap`, whose rule this function
 /// used to state on its own: a continuation joins only a restart (or a joined
 /// continuation) directly above it over exactly the same grid columns. A
 /// continuation with no matching restart is deliberately left ordinary, so its
@@ -3247,7 +3245,7 @@ pub(crate) fn resolve_cell_margins(
     }
 }
 
-/// A cell's content insets with the table style in the cascade (HF-402).
+/// A cell's content insets with the table style in the cascade.
 ///
 /// Per edge, lowest precedence last: the cell's own `w:tcMar`; the table
 /// style's `w:tcPr/w:tcMar` for this cell (base, then its active conditional
@@ -3381,7 +3379,7 @@ fn hash_decoration<H: std::hash::Hasher>(decoration: &crate::text::Decoration, h
 /// ask for.
 fn table_column_count(table: &Table) -> usize {
     // The grid map's count: the declared grid, or the widest row including its
-    // `w:gridBefore`/`w:gridAfter` columns (`docs/171`).
+    // `w:gridBefore`/`w:gridAfter` columns.
     TableGridMap::build(table)
         .column_count()
         .clamp(1, MAX_TABLE_COLUMNS)
@@ -3587,7 +3585,7 @@ fn solve_column_widths(
     // which is Word's AutoFit-to-window and keeps the type at full size (rather
     // than ONLYOFFICE's `GetScaleBySection`, which shrinks the glyphs too).
     // `Scroll` keeps the author's width here: the overflow is the host's
-    // scroller's to reach (`MeasureFit::Scroll`, `docs/151` §6.3d).
+    // scroller's to reach (`MeasureFit::Scroll`).
     let target = match fit {
         MeasureFit::Bleed | MeasureFit::Scroll => target,
         MeasureFit::Fit => target.min(available),
@@ -4086,7 +4084,7 @@ fn resolve_horizontal_segments<'a>(
 
 /// Returns the half-open grid-column range occupied by `row[index]`, in a row
 /// whose first cell starts after `before` skipped columns (`w:gridBefore`) —
-/// the same rule `misty_docs_model::v1::TableGridMap` states (`docs/171`).
+/// the same rule `misty_docs_model::v1::TableGridMap` states.
 fn cell_column_range(row: &[TableCell], index: usize, before: usize) -> (usize, usize) {
     let start = before
         + row
@@ -4285,7 +4283,7 @@ fn collect_items_with_measure<'a>(
     intrinsic: Option<IntrinsicPass>,
 ) {
     // Under the read-only markup view, the `out` index at each open comment range
-    // start, so its runs get a highlight when the range closes (docs/93).
+    // start, so its runs get a highlight when the range closes.
     let mut comment_starts: Vec<usize> = Vec::new();
     for inline in inlines {
         match inline {
@@ -4316,8 +4314,7 @@ fn collect_items_with_measure<'a>(
             }
             // A FLOATING chart or diagram is placed by the float pass
             // (`anchor::place_floats`); in the run it contributes only the text
-            // exclusion its wrap asks for, exactly as a floating picture does
-            // (`docs/109` HF-260).
+            // exclusion its wrap asks for, exactly as a floating picture does.
             InlineNode::EmbeddedObject(object) if object.anchor.is_some() => {
                 if intrinsic.is_none()
                     && let Some(anchor) = &object.anchor
@@ -4427,7 +4424,7 @@ fn collect_items_with_measure<'a>(
             // "[comment]" glyph into the document canvas.
             InlineNode::CommentReference(_) => {}
             // Comment ranges: under the markup view, remember where the range's
-            // runs begin and highlight them when it closes (docs/93). Under the
+            // runs begin and highlight them when it closes. Under the
             // editing view they are invisible markers, as today.
             InlineNode::CommentRangeStart(_) if ctx.review_view == ReviewView::Markup => {
                 comment_starts.push(out.len());
@@ -4444,7 +4441,7 @@ fn collect_items_with_measure<'a>(
             InlineNode::Revision(revision) => {
                 // A revision's content is kept when it contributes to the projected
                 // text (Insertion/MoveTo) or, under the read-only markup view, always
-                // — so deleted/moved-from text is shown and struck (docs/93). Under
+                // — so deleted/moved-from text is shown and struck. Under
                 // the editing view a non-contributing revision stays zero-width.
                 let contributes = revision
                     .kind
@@ -4537,11 +4534,10 @@ fn collect_items_with_measure<'a>(
 /// Case 3 is deliberately still reachable and is not a fallback nobody takes: a
 /// chart whose part declined to project (a 3-D, surface, stock, radar, bubble
 /// or of-pie chart), or that carries no series at all lands here, and
-/// a labelled placeholder is more honest than an empty frame (`docs/155` §6.2).
+/// a labelled placeholder is more honest than an empty frame.
 ///
 /// Complexity: O(1) plus, for a chart, O(points in that chart) once. The chart
-/// index is built at most once per galley and never looked up per point
-/// (`docs/155` §8.5).
+/// index is built at most once per galley and never looked up per point.
 fn embedded_object_items<'a>(
     object: &EmbeddedObject,
     out: &mut Vec<FlowItem<'a>>,
@@ -4630,7 +4626,7 @@ fn chart_item<'a>(
     })
 }
 
-/// The paint primitives of a FLOATING chart (`docs/109` HF-260), box-local,
+/// The paint primitives of a FLOATING chart, box-local,
 /// composed exactly as an in-line chart's are by [`chart_item`] — the same
 /// projection, theme palette and label shaping — so a chart looks the same
 /// whether it floats or sits on a line. `None` when the chart has no drawable
@@ -4816,7 +4812,7 @@ fn embedded_object_label(object: &EmbeddedObject) -> &'static str {
 }
 
 /// Builds the in-body reference marker run: the referenced note's **resolved
-/// display label** (`w:numFmt`/`w:numStart`/`w:numRestart`, `docs/105` FID-L-05)
+/// display label** (`w:numFmt`/`w:numStart`/`w:numRestart`)
 /// when the driver threaded one, else the note's decimal definition ordinal — the
 /// fallback the standalone galley builders use, which is what this produced before
 /// note numbering was resolved.
@@ -5069,7 +5065,7 @@ fn paragraph_wrap_carries(
                 (Some(anchor), Some(extent)) => wrap_carries(anchor, *extent, content_width),
                 _ => Vec::new(),
             },
-            // A floating chart or diagram carries as a picture does (HF-260).
+            // A floating chart or diagram carries as a picture does.
             InlineNode::EmbeddedObject(object) => match &object.anchor {
                 Some(anchor) => wrap_carries(anchor, object.extent, content_width),
                 None => Vec::new(),
@@ -5493,7 +5489,7 @@ fn field_item(field: &misty_docs_model::v1::Field, ctx: &mut FlowCtx) -> FlowIte
 /// cached-result run so it sits inline at the field's font size/color. The state
 /// is `w:checked`, else `w:default`, else off. Word paints such a box before its
 /// label; without this the field showed only its empty text result, so the boxes
-/// vanished (docs/60). Uses the same reliably-covered BMP box glyphs the symbol
+/// vanished. Uses the same reliably-covered BMP box glyphs the symbol
 /// map resolves legacy checkboxes to, not a producer's symbol font. Returns
 /// `None` for a text-input / drop-down / non-form field.
 fn form_checkbox_glyph_run(
@@ -5575,13 +5571,13 @@ fn field_style(inlines: &[InlineNode], value: &str, ctx: &mut FlowCtx) -> FieldS
 /// package part name (the display list's stable media key) and its EMU extent to a
 /// twip box. Returns `None` — contributing nothing, never panicking — when the
 /// drawing declares no extent (so it cannot be sized here) or its media id is
-/// absent from the table. Anchored/floating placement is a later slice
-/// (`P1F-28`); this is the inline case.
+/// absent from the table. Anchored/floating placement is a later slice;
+/// this is the inline case.
 ///
 /// `measure` is the width the drawing is being flowed at — the body column, or a
 /// cell's or a text box's inner width — and is consulted only under
 /// [`MeasureFit::Fit`], where a declared extent wider than it would be laid out
-/// past the raster and lost (`docs/166` R-1). This is what `hr_item` next door
+/// past the raster and lost. This is what `hr_item` next door
 /// already does with its `width`, and what Google document for pageless:
 /// *"images will adjust to your screen size"*. `None` for the intrinsic-width
 /// passes, which must see the drawing's natural extent — that IS the preferred
@@ -7157,7 +7153,7 @@ fn shape_fielded_paragraph(
     let last = blocks.len().saturating_sub(1);
     // The running caret byte offset across hard-break blocks (each a line). A hard
     // break is ONE position (`FlowItem::model_bytes`), so a block after a break
-    // starts one past where the previous one ended (`docs/109` HF-296).
+    // starts one past where the previous one ended.
     let mut base = range.start.offset;
     for (bi, (block_items, trailing)) in blocks.iter().enumerate() {
         let first_line_indent = if bi == 0 {
@@ -7501,7 +7497,7 @@ fn measure_fielded_segment(
 
 /// Maps a run's text + properties to a styled run, resolving its declared font
 /// family (`w:rFonts`, direct or theme) to a concrete bundled face via the
-/// [`FontResolver`] and recording any substitution/coverage fallback (`P1C-002b`).
+/// [`FontResolver`] and recording any substitution/coverage fallback.
 ///
 /// Run appearance beyond the face is applied here too: `w:vertAlign` super/subscript
 /// (a baseline shift plus a reduced shaped size) and `w:position` (a half-point
@@ -7606,8 +7602,8 @@ fn build_styled_run<'a>(
 /// If `sdt` is a checkbox content control whose content is a single glyph run,
 /// synthesize the state-driven glyph (`w14:checkedState` / `w14:uncheckedState`)
 /// instead of trusting the cached `sdtContent` run — so a `w14:checked=1` box
-/// paints its checked glyph even when the producer left the cached run unchecked
-/// (docs/60 §8). Returns `None` for a non-checkbox SDT, a checkbox that declares
+/// paints its checked glyph even when the producer left the cached run unchecked.
+/// Returns `None` for a non-checkbox SDT, a checkbox that declares
 /// no glyph for the current state, or content that is not exactly one run (the
 /// caller keeps the transparent recurse, so nothing is dropped). The cached
 /// run's properties are reused so the glyph keeps its authored size/color, with
@@ -7975,8 +7971,7 @@ fn small_caps_spans(text: &str) -> Vec<(&str, bool)> {
 /// at once. `w:em` and `w:bdr` were modeled and cascaded for a long time with no
 /// paint arm anywhere — exactly the "modeled counts as done" class — and the
 /// reason was that each producer built the struct inline, so wiring one site
-/// looked complete while four others stayed blind (`docs/105` FID-L-14,
-/// FID-P-04).
+/// looked complete while four others stayed blind.
 ///
 /// `w:em="none"` is an explicit *clear*, so it resolves to `None` (draw nothing)
 /// rather than to a mark. The border goes through the shared
@@ -8016,7 +8011,7 @@ fn run_decoration(properties: &RunProperties, palette: Option<&ResolvedPalette>)
 /// The fill a run's glyphs are painted with: [`run_color`], transparent when
 /// the run says its text has no fill (`w14:textFill/w14:noFill`). The run is
 /// still shaped, measured, hit-tested and selectable; only its ink is absent,
-/// so what is under it shows (`docs/182` §20b). O(1).
+/// so what is under it shows. O(1).
 pub(crate) fn text_color(properties: &RunProperties, palette: Option<&ResolvedPalette>) -> [u8; 4] {
     let mut color = run_color(properties.color, palette);
     if properties.no_text_fill == Some(true) {
@@ -8314,7 +8309,7 @@ fn paragraph_break_control(
 /// paragraph or line — a `wp:wrapNone` graphic (it floats over/under the text
 /// without reflowing it) positioned `relativeFrom="paragraph"|"line"`, so its
 /// position follows the paragraph's flow. This is the author-styled
-/// heading/logo decoration pattern (issue #359).
+/// heading/logo decoration pattern.
 ///
 /// Deliberately narrow: a **wrapping** float (`wrapSquare`/`wrapTight`/…) is a
 /// layout element that text flows around, not an overlay pinned to a single
@@ -8940,7 +8935,7 @@ const ALT_CHUNK_PLACEHOLDER_TEXT: &str = "\u{2b1a} altChunk (embedded content no
 /// Builds a placeholder fragment for an unrendered `w:altChunk` (aggregated
 /// external content chunk).
 ///
-/// `P1F-28`: the semantic model carries only an opaque part reference for
+/// The semantic model carries only an opaque part reference for
 /// `w:altChunk` — the referenced HTML/RTF/nested-WordprocessingML part's bytes
 /// are byte-preserved by the opaque side-table, but never parsed into blocks —
 /// so there is nothing to recurse into and lay out for real. Contributing zero
@@ -10359,7 +10354,7 @@ mod tests {
         // carries a left-margin `wrapSquare` logo, followed by a tagline paragraph
         // that positions its text with a leading TAB. The wrapSquare float is
         // out-of-flow: it must NOT reserve in-flow vertical height, so the tagline
-        // stays on its own first line BESIDE the logo (issue #359, which had turned
+        // stays on its own first line BESIDE the logo (which had turned
         // the carried exclusion into a full-height barrier that dropped the text
         // below the float). The cell must still grow to CONTAIN the logo.
         let logo_height = Twip(1400);
@@ -11108,7 +11103,7 @@ mod tests {
         );
     }
 
-    /// `w14:textFill/w14:noFill` (`docs/182` §20b): the run is shaped and
+    /// `w14:textFill/w14:noFill`: the run is shaped and
     /// placed (it has glyphs, so it is selectable and the caret walks it) but
     /// painted with no ink, on every styled-run path: plain, per-script and
     /// small caps.
@@ -11621,7 +11616,7 @@ mod tests {
         assert_eq!(del.color, ins.color, "the same author gets the same color");
     }
 
-    /// A move is drawn with the DOUBLE form of insert/delete (ADR-065): a
+    /// A move is drawn with the DOUBLE form of insert/delete: a
     /// reader must be able to tell "struck because it is gone" from "struck
     /// because it is somewhere else", and colour is already the author's.
     #[test]
@@ -12269,7 +12264,7 @@ mod tests {
         );
     }
 
-    /// HF-260: a FLOATING chart leaves the run flow (it contributes only its
+    /// A FLOATING chart leaves the run flow (it contributes only its
     /// wrap's exclusion) and the float pass composes the same primitives an
     /// in-line one paints. Mutation: dropping the `anchor.is_some()` arm in
     /// `collect_items` flows it as an in-line chart box, and the first
@@ -13005,7 +13000,7 @@ mod tests {
         }
     }
 
-    // --- Table layout fidelity (P1D-003) --------------------------------------
+    // --- Table layout fidelity --------------------------------------
 
     use misty_docs_model::v1::{
         BorderEdge, CellMargins, GridColumn, HeightRule, RgbColor, RowHeight, Shading, Table,
@@ -13658,7 +13653,7 @@ mod tests {
         );
     }
 
-    // --- `w:tcPr/w:noWrap` (docs/109 row 94, FID-L-13) ---
+    // --- `w:tcPr/w:noWrap` ---
 
     /// Builds the two-column table the `noWrap` guards share: a long phrase in
     /// cell 0 that does not fit its share of the table width, and a second cell
@@ -16273,8 +16268,7 @@ mod tests {
     }
 
     /// A line holding an inline box must never be shorter than its own
-    /// ascent + descent, and the oracle gate is how we found out it could be
-    /// (`docs/105` FID-L-21).
+    /// ascent + descent, and the oracle gate is how we found out it could be.
     ///
     /// `parley` grows a line's **ascent** to fit an inline box but does not grow its
     /// `line_height`, so a tall inline image produced a line whose stored height was
@@ -16956,7 +16950,7 @@ mod tests {
         );
     }
 
-    /// HF-405: a cell's conditional regions come from where it is, with bands
+    /// A cell's conditional regions come from where it is, with bands
     /// counted after an enabled header row in periods of the band size.
     #[test]
     fn conditional_regions_follow_position_and_band_after_the_header_row() {
@@ -17616,7 +17610,7 @@ mod tests {
         // The range covers the FIELD's result too. This test used to assert it
         // stopped at the label, which was consistent with the rest of the
         // engine only because `node_plain_text` also dropped the field - all of
-        // it wrong together (`docs/109` HF-175). The blank is text a person can
+        // it wrong together. The blank is text a person can
         // see, click into and type into, so it is addressable, and its glyph
         // clusters are its real model offsets rather than zero.
         use crate::text::{FieldKind, FieldStyle};

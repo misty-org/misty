@@ -10,7 +10,7 @@
 //! The importer used to keep the first definition and report every later one as
 //! a lost `style`, which put "style ×32" in front of the owner for a document
 //! that lost nothing visible, and dropped the only copy of `TableNormal` that
-//! carried cell margins (HF-401).
+//! carried cell margins.
 //!
 //! **Rule.** A later definition of the same kind *continues* the first one, as
 //! a repeated element inside one definition would. Scalars (name, `basedOn`,

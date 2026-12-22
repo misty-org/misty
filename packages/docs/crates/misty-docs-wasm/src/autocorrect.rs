@@ -2,7 +2,7 @@
 
 //! The one engine question AutoCorrect asks that the editing API did not
 //! answer: is this text already inside a hyperlink (`docs/153`
-//! `text.autoformat-hyperlink`, `docs/168` batch 4, `docs/109` RM-19).
+//! `text.autoformat-hyperlink`, `docs/168` batch 4).
 //!
 //! A typed URL becomes a link when the word ends — but not a URL typed inside
 //! a link that already exists, which would re-target it. ONLYOFFICE asks the

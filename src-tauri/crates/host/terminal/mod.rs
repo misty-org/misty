@@ -1,6 +1,4 @@
 #![allow(
-    dead_code,
-    unused_imports,
     clippy::too_many_arguments,
     clippy::disallowed_methods,
     clippy::disallowed_types,

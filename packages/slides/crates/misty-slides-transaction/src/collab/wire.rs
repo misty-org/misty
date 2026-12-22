@@ -10,8 +10,8 @@
 //! - **Properties**: per property, the server's order wins: of two concurrent
 //!   transforms of one shape, the later stands and the earlier becomes nothing.
 //! - **Text**: character OT inside one body. Positions count a paragraph break as one
-//!   character. Typed text carries the run properties it took where it was typed
-//!   (`COL-01`), so no copy formats it from a neighbour. A format over a concurrently
+//!   character. Typed text carries the run properties it took where it was typed,
+//! so no copy formats it from a neighbour. A format over a concurrently
 //!   deleted range formats what remains; text typed strictly inside a formatted range
 //!   is formatted with it; text typed inside a deleted range stays, at the cut.
 //! - **Tree**: a node's place among its parent's children is an index, transformed as
@@ -363,7 +363,7 @@ pub enum WireOp {
         index: usize,
     },
     /// Insert typed text into a shape's body, with the run properties it had where
-    /// it was typed (`COL-01`): it never takes them from a neighbour here.
+    /// it was typed: it never takes them from a neighbour here.
     InsertText {
         /// The shape.
         object: Id,
@@ -405,7 +405,7 @@ pub enum WireOp {
     },
 }
 
-/// Why a wire operation was refused. Each has a stable code (`docs/20`).
+/// Why a wire operation was refused. Each has a stable code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WireError {
@@ -418,7 +418,7 @@ pub enum WireError {
 }
 
 impl WireError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     #[must_use]
     pub fn code(self) -> &'static str {
         match self {

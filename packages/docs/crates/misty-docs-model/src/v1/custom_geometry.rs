@@ -38,8 +38,7 @@ use super::{MAX_EMU, MAX_SHAPE_GUIDE_NAME_BYTES, PointEmu, ShapeAdjustment};
 /// Maximum path commands retained for one custom shape geometry, summed over all
 /// of its paths (`a:custGeom/a:pathLst/a:path/*`). A bound, not a fidelity target:
 /// the largest preset has 70, a hand-drawn freeform is tens of points, and the cap
-/// stops a hostile package from turning one shape into an unbounded vertex list
-/// (`docs/119` §6).
+/// stops a hostile package from turning one shape into an unbounded vertex list.
 pub const MAX_SHAPE_PATH_COMMANDS: usize = 1024;
 
 /// Maximum `a:path` elements in one geometry. The largest preset has 6.
@@ -415,7 +414,7 @@ pub struct GeometryRect {
 
 /// One adjust handle (`a:ahLst/a:ahXY` or `a:ahPolar`): the drag affordance that
 /// edits a shape's adjust values. `ahLst` is the ADJUST-HANDLE list — not
-/// arrowheads (`docs/119` §1).
+/// arrowheads.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum AdjustHandle {

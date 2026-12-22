@@ -1,5 +1,5 @@
 //! Admission tests, including hostile inputs that must be rejected within
-//! limits (`docs/21-PARSER-LIMITS.md`, `docs/15-CI-AND-RELEASE-GATES.md`).
+//! limits.
 
 use std::io::{Cursor, Write};
 
@@ -170,7 +170,7 @@ fn a_part_that_produces_more_than_it_declared_is_refused() {
     assert_eq!(err.code(), "SLIDES-PKG-0003");
 }
 
-// ---- Threat model probes (docs/07-SECURITY-THREAT-MODEL.md) -------------------
+// ---- Threat model probes -------------------
 
 /// Rewrite one part name everywhere it occurs (local header and central
 /// directory), which is the only way to make a ZIP a well-behaved writer refuses
@@ -193,14 +193,14 @@ fn is_refused(bytes: Vec<u8>) -> bool {
 }
 
 /// Two entries with one name: one reader sees the first and another the last, so
-/// what a scanner approved need not be what the editor opens. SEC-P05.
+/// what a scanner approved need not be what the editor opens.
 #[test]
 fn a_duplicate_part_name_is_refused() {
     let zip = make_zip(&[("ppt/one.xml", b"<safe/>"), ("ppt/two.xml", b"<evil/>")]);
     assert!(is_refused(rename(&zip, b"ppt/two.xml", b"ppt/one.xml")));
 }
 
-/// OPC treats part names as case-insensitively equivalent. SEC-P06.
+/// OPC treats part names as case-insensitively equivalent.
 #[test]
 fn parts_differing_only_in_case_are_refused() {
     let zip = make_zip(&[("ppt/slide.xml", b"<a/>"), ("PPT/Slide.xml", b"<b/>")]);
@@ -208,7 +208,7 @@ fn parts_differing_only_in_case_are_refused() {
 }
 
 /// OPC part-name grammar, enforced so a retained part cannot smuggle a name that
-/// means something else to the next reader. SEC-P07.
+/// means something else to the next reader.
 #[test]
 fn malformed_part_names_are_refused() {
     for name in [
@@ -234,7 +234,7 @@ fn an_ordinary_percent_encoded_name_is_admitted() {
 }
 
 /// Allocation up front follows the declared size, which the attacker wrote. In
-/// WebAssembly a failed allocation aborts the whole instance. SEC-P04.
+/// WebAssembly a failed allocation aborts the whole instance.
 #[test]
 fn up_front_allocation_does_not_trust_the_declared_size() {
     assert_eq!(crate::package::initial_capacity(100), 100);
@@ -242,7 +242,7 @@ fn up_front_allocation_does_not_trust_the_declared_size() {
 }
 
 /// A forged directory: records the count does not admit to, hidden from a reader
-/// that trusts the count but visible to one that walks the bytes. SEC-P05.
+/// that trusts the count but visible to one that walks the bytes.
 #[test]
 fn a_directory_count_that_disagrees_with_its_records_is_refused() {
     let mut zip = make_zip(&[("ppt/one.xml", b"<a/>"), ("ppt/two.xml", b"<b/>")]);
@@ -278,7 +278,7 @@ fn record_count_follows_a_zip64_end_record() {
     assert_eq!(crate::directory::record_count(&out), Some(2));
 }
 
-// ---- Rewriting (docs/28-PACKAGE-AND-PART-GRAPH.md) ------------------------------
+// ---- Rewriting ------------------------------
 
 fn raw_stream(zip: &[u8], name: &str) -> Vec<u8> {
     use std::io::Read;
@@ -351,7 +351,7 @@ fn find_part_ignores_case() {
     assert_eq!(pkg.find_part("ppt/missing.xml"), None);
 }
 
-/// The overall ratio alone is diluted by ordinary parts. SEC-P12.
+/// The overall ratio alone is diluted by ordinary parts.
 #[test]
 fn a_bomb_diluted_by_ordinary_parts_is_refused() {
     // Incompressible filler, so the package as a whole stays under the ratio.
@@ -366,7 +366,7 @@ fn a_bomb_diluted_by_ordinary_parts_is_refused() {
     );
 }
 
-/// Refused from the declaration, with nothing decompressed. SEC-P13.
+/// Refused from the declaration, with nothing decompressed.
 #[test]
 fn a_capped_read_refuses_before_decompressing() {
     let zip = make_zip(&[("big.xml", &[b'x'; 5000]), ("small.xml", b"<a/>")]);
@@ -393,7 +393,7 @@ fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     writer.finish().unwrap().into_inner()
 }
 
-/// `SEC-017`, `SEC-P04`: the allocation `read_part` makes before any byte arrives
+/// The allocation `read_part` makes before any byte arrives
 /// is the bounded one, whatever the part declares. Observed on the real path.
 #[test]
 fn read_part_allocates_up_front_no_more_than_the_bound() {
@@ -412,7 +412,7 @@ fn read_part_allocates_up_front_no_more_than_the_bound() {
     );
 }
 
-/// `PKG-01`: a long session reads parts again and again. Each part's bytes are
+/// A long session reads parts again and again. Each part's bytes are
 /// charged once, so a legitimate deck is never refused for being reread, while
 /// what is charged still adds up across parts.
 #[test]
@@ -443,7 +443,7 @@ fn rereading_a_part_does_not_spend_the_budget_again() {
     assert_eq!(pkg.consumed(), 12_288 + 8);
 }
 
-/// `PKG-02`: package names compare as `part_name_key` does: percent-decoded once,
+/// Package names compare as `part_name_key` does: percent-decoded once,
 /// then ASCII case-insensitively. `É` and `é` are different parts.
 #[test]
 fn letters_outside_ascii_are_not_folded() {
@@ -491,7 +491,7 @@ fn percent_encoded_spellings_are_one_part() {
     assert_eq!(re.read_part("ppt/my slide.xml").unwrap(), b"<new/>");
 }
 
-/// `PKG-03`: what a rewrite writes carries the fixed time, set explicitly, so a
+/// What a rewrite writes carries the fixed time, set explicitly, so a
 /// `zip` feature turned on by some other crate cannot put the clock in the bytes.
 #[test]
 fn a_rewrite_writes_a_fixed_timestamp() {
@@ -520,7 +520,7 @@ fn a_rewrite_writes_a_fixed_timestamp() {
     }
 }
 
-/// `PKG-03`: a rewritten entry records one host system on every build target. `zip`
+/// A rewritten entry records one host system on every build target. `zip`
 /// otherwise records DOS on Windows and Unix elsewhere, and the bytes differ.
 #[test]
 fn a_rewrite_records_the_same_host_system_on_every_target() {
@@ -554,7 +554,7 @@ fn lie_in_local_header(
 }
 
 /// A local header whose sizes disagree with the central directory: a reader trusting one
-/// stops at a different byte from a reader trusting the other. SEC-P11.
+/// stops at a different byte from a reader trusting the other.
 #[test]
 fn a_local_header_whose_sizes_disagree_with_the_directory_is_refused() {
     let zip = make_zip(&[("[Content_Types].xml", b"<Types/>"), ("a.xml", b"<a/>")]);
@@ -569,7 +569,7 @@ fn a_local_header_whose_sizes_disagree_with_the_directory_is_refused() {
 }
 
 /// The host's time budget stops a slow decompression inside every size cap, and a budget
-/// that never runs out changes nothing. The predicate stands in for a clock. SEC-P10.
+/// that never runs out changes nothing. The predicate stands in for a clock.
 #[test]
 fn the_hosts_time_budget_stops_a_part_read() {
     use std::sync::Arc;

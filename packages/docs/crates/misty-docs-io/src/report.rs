@@ -36,7 +36,7 @@ pub struct FeatureLocation {
     /// XML local name or another adapter-defined logical feature name.
     pub local_name: Option<String>,
     /// XML local name of the attribute, when the finding is about an attribute of
-    /// `local_name` rather than the element itself (FID-R-03).
+    /// `local_name` rather than the element itself.
     ///
     /// Without this axis an adapter could describe a lost element but not a lost
     /// attribute, and attribute-level facts had to be smuggled through as

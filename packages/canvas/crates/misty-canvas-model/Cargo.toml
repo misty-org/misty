@@ -13,7 +13,7 @@ yrs = ["dep:yrs"]
 
 [dependencies]
 misty-canvas-formula.workspace = true
-# SHEET-03 (ADR-080): Spreadsheet blocks computed for exports and search.
+# Spreadsheet blocks computed for exports and search.
 misty-canvas-sheet.workspace = true
 yrs = { workspace = true, optional = true }
 serde.workspace = true

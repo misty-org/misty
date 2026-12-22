@@ -3549,8 +3549,7 @@ pub(crate) fn import_content_xml_with_styles_and_cancellation(
     )
 }
 
-/// Imports a header or footer region through the BODY's pipeline (`docs/109`
-/// HF-210): `bytes` is a synthetic `content.xml` whose `office:text` holds the
+/// Imports a header or footer region through the BODY's pipeline: `bytes` is a synthetic `content.xml` whose `office:text` holds the
 /// region's own children, and `styles_bytes` is the package's `styles.xml`, so
 /// the region's automatic and named styles resolve exactly as the body's do.
 /// Paragraph and run formatting, tables, pictures, hyperlinks, fields and

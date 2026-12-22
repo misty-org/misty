@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The two facts the accessibility checker needs that the screen-reader
-//! projection does not carry (`docs/109` HF-064): text whose colour is too close
+//! projection does not carry: text whose colour is too close
 //! to what is behind it, and the first caret position inside a table, so a table
 //! finding has a Go to as every other finding does.
 //!
@@ -289,7 +289,7 @@ impl WasmDocument {
 impl WasmDocument {
     /// The body's text that is hard to read against what is behind it, as a
     /// JSON array of `{node, offset, text, foreground, background, ratio,
-    /// large}` — the accessibility checker's contrast rule (`docs/109` HF-064).
+    /// large}` — the accessibility checker's contrast rule.
     /// What is and is not graded is this module's comment. O(body inlines).
     #[wasm_bindgen(js_name = accessibilityContrastFindings)]
     #[must_use]

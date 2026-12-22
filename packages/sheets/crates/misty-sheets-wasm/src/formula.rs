@@ -143,7 +143,7 @@ pub fn session_cell_input(sheet: usize, row: u32, col: u32) -> String {
             && !formula_is_hidden(wb, sheet, CellRef::new(row, col))
         {
             // Printed **at this cell**: a stored tree's references are
-            // offsets from the cell holding it (`PERF-11`), so `Display` would
+            // offsets from the cell holding it, so `Display` would
             // show the absolute form rather than what the person typed.
             return format!(
                 "={}",

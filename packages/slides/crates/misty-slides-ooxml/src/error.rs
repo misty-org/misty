@@ -1,7 +1,7 @@
-//! Package inspection errors, each with a stable code (`docs/20-ERROR-CODE-REGISTRY.md`).
+//! Package inspection errors, each with a stable code.
 //!
 //! Part names and counts may appear in a message. Document text must not, so that
-//! a diagnostic can be shipped to a log (`SEC-015`): no variant carries a value read
+//! a diagnostic can be shipped to a log: no variant carries a value read
 //! from a part, and a malformed part's reason is fixed text.
 
 use core::fmt;

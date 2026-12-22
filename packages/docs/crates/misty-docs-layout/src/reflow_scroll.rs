@@ -1,5 +1,5 @@
 //! Per-table horizontal scrolling in a reflowed column — the engine half of
-//! Google Docs' pageless wide-table behaviour (`docs/151` §6.3d).
+//! Google Docs' pageless wide-table behaviour.
 //!
 //! # The problem
 //!
@@ -40,13 +40,13 @@
 //!
 //! # Cost
 //!
-//! A scroll gesture is an interaction, so it must be `O(1)` in document size
-//! (`docs/107` §4). [`scroll_table`] walks only the contiguous run of tiles the
+//! A scroll gesture is an interaction, so it must be `O(1)` in document size.
+//! [`scroll_table`] walks only the contiguous run of tiles the
 //! table occupies, outward from a tile the host names — `O(rows of that table)`,
 //! never the document. Re-applying every remembered offset after a relayout
 //! ([`apply_table_scroll`]) is one pass over the placed fragments and is only run
 //! when some table has been scrolled; a relayout in reflow is already a walk over
-//! every tile (`docs/151` §4.4a), so it changes no complexity class.
+//! every tile, so it changes no complexity class.
 
 use std::collections::BTreeMap;
 
@@ -219,7 +219,7 @@ pub fn table_overflows(layout: &PaginatedLayout, index: usize) -> Vec<TableOverf
 /// is on; the host always has one, because it is scrolling a strip that sits on
 /// a tile. `None` when the table is not on `hint` or does not overflow.
 ///
-/// Complexity: `O(rows of the table)` — never the document (`docs/107` §4).
+/// Complexity: `O(rows of the table)` — never the document.
 pub fn scroll_table(
     layout: &mut PaginatedLayout,
     hint: usize,

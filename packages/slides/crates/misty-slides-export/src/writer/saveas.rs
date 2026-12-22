@@ -1,4 +1,4 @@
-//! The save-as matrix of `docs/36` (`WR-05`, `T1N-06`): what each pair of formats does.
+//! The save-as matrix of `docs/36` (`WR-05`): what each pair of formats does.
 //! A retype is one `Override`, plus the VBA project's drop where that was confirmed.
 //! What needs a tier not built yet says which, under `SLIDES-SAV-0013`.
 

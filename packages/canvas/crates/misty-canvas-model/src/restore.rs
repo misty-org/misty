@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Restore as an edit (docs/30 §5, ADR-051): the Yjs update that turns a live doc into an
+//! Restore as an edit: the Yjs update that turns a live doc into an
 //! older version by touching only what differs. Comments and people are kept as they are now.
 //!
 //! - `content`: the top-level blocks are matched by a sequence diff; only blocks that differ

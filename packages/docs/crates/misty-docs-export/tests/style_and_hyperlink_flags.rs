@@ -370,7 +370,7 @@ fn a_second_save_keeps_the_custom_style_flag() {
 }
 
 /// `@w:history` survives the save, on the link that had it and only on that
-/// one, and raises no finding (`109` FID-AT-17). It was reported and dropped
+/// one, and raises no finding. It was reported and dropped
 /// until the model carried it; this test used to assert exactly that drop.
 ///
 /// MUTATION: the writer leaving `w:history` out fails with "the flagged link

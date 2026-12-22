@@ -222,7 +222,7 @@ impl SpreadsheetPackage {
     /// settings, `.emf` and `.jpeg` images, embedded objects: their type is in
     /// the file, in a `<Default>`, and a caller that cannot see the `<Default>`
     /// map cannot tell "this file declares no type for that part" from "this
-    /// reader does not look where the type is" (FID-17).
+    /// reader does not look where the type is".
     pub fn content_types(&mut self) -> Result<ContentTypes, OoxmlError> {
         let mut out = ContentTypes::default();
         if !self.package.contains("[Content_Types].xml") {

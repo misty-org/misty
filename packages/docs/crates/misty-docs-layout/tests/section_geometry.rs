@@ -1,5 +1,4 @@
-//! Two-sided and parity section geometry, end to end through the real driver
-//! (`docs/105` FID-L-03 and FID-L-16).
+//! Two-sided and parity section geometry, end to end through the real driver.
 //!
 //! Both rows are "the model is complete and layout never reads it" gaps, so the
 //! assertions are deliberately made against user-visible page geometry — how

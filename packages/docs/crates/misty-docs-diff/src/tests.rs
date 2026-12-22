@@ -248,7 +248,7 @@ fn a_moved_paragraph_is_a_move_pair_whose_halves_reference_each_other() {
     );
 }
 
-// ── where removed content stood (`DiffChange::place`, ADR-065) ─────────────
+// ── where removed content stood (`DiffChange::place`) ─────────────
 
 /// The `place` of the one change of a family and kind, as block indices.
 fn place_of(diff: &VersionDiff, family: DiffFamily, kind: DiffKind) -> Vec<u32> {

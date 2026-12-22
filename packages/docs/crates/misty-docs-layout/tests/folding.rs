@@ -1,4 +1,4 @@
-//! Folding — ADR-049, `docs/157`.
+//! Folding.
 //!
 //! A collapsed heading hides the blocks of its own subtree from the **flow**, so
 //! they contribute no fragments and no height and pagination closes up. The

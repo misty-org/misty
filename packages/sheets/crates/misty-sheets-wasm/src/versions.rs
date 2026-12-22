@@ -1,4 +1,4 @@
-//! Version history: capture, list, name, hide and restore (`HIST-01`).
+//! Version history: capture, list, name, hide and restore.
 //!
 //! The engine and SDK half was built by `SAVE-08`; this is the half that lets a
 //! browser reach it. Nothing here decides policy — the store owns retention and
@@ -181,7 +181,7 @@ pub fn session_restore_version(id: f64, at_ms: f64) -> Result<String, JsError> {
     })
 }
 
-// --- Persistence (`HIST-03`) ------------------------------------------------
+// --- Persistence ------------------------------------------------
 //
 // `SAVE-08` made the store host-agnostic with `into_parts`/`from_parts` for
 // exactly this, and `HIST-01` reached it from the editor — but nothing carried

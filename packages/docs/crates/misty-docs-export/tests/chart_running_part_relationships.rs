@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A chart is savable on every surface that can hold one, not only in the body
-//! (`109` HF-256, and HF-196's export half).
+//! (and HF-196's export half).
 //!
 //! # What was broken, measured on this branch
 //!
@@ -728,7 +728,7 @@ fn a_running_part_does_not_hand_a_charts_id_to_a_hyperlink() {
     }
 }
 
-/// A chart inside a GROUPED text box declares its relationship (`109` HF-196).
+/// A chart inside a GROUPED text box declares its relationship.
 ///
 /// `write_group_text_box` writes the blocks of a grouped shape's text box, so a
 /// chart in one is written with its `c:chart r:id`. The relationship walk did not

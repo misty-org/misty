@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Resolving a paragraph by id without walking the document (`docs/109` HF-184).
+//! Resolving a paragraph by id without walking the document.
 //!
 //! # The defect
 //!
@@ -257,8 +257,7 @@ impl Document {
     ///
     /// **O(route depth) — O(1) in document size — on a hint hit; O(document) on a
     /// miss, which then records the route so the next keystroke in the same
-    /// paragraph is a hit.** This is the lookup a keystroke takes (`docs/109`
-    /// HF-184): it replaces one whole-surface search for the owning block list plus
+    /// paragraph is a hit.** This is the lookup a keystroke takes: it replaces one whole-surface search for the owning block list plus
     /// a second one for the paragraph inside it.
     pub fn paragraph_mut(&mut self, id: NodeId) -> Option<&mut Paragraph> {
         // Validated immutably first, then re-walked mutably: a route is a handful of
@@ -474,7 +473,7 @@ fn resolve_in_group_mut<'a>(
 // ── Tables, and blocks a caller just placed ─────────────────────────────────
 //
 // The same pattern, applied to the two lookups the SDK benchmark found linear in
-// the document (`docs/176` §12.10, `docs/109` RM-46):
+// the document:
 //
 // * **A table by id** (`misty_docs_edit::find_table` and every row/column op's
 //   `find_table_mut(blocks_owning_mut(..))`, two walks). It gets its own direct-

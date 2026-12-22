@@ -1,5 +1,4 @@
-//! Watermark recognition and the header→section lift (`109` OO-006, `105`
-//! FID-L-10).
+//! Watermark recognition and the header→section lift.
 //!
 //! # The problem this solves
 //!

@@ -73,7 +73,7 @@ id_newtype!(
     ///
     /// A projection is derived data *about* a retained package part, so it gets a
     /// definition id of its own rather than living on the `EmbeddedObject` node it
-    /// describes (`docs/45` invariant I4, `docs/155` §8.1). The node is named by
+    /// describes (`docs/45` invariant I4). The node is named by
     /// `Chart::object`, which is the anchor (invariant I3).
     ChartId
 );
@@ -84,7 +84,7 @@ id_newtype!(
     /// Deliberately a definition id rather than a payload on the markers: the two
     /// markers must agree about the field's instruction, and a shared definition
     /// makes disagreement unrepresentable. Same reason `Bookmark::name` is not on
-    /// `BookmarkStart`. See `docs/128`.
+    /// `BookmarkStart`.
     FieldRangeId
 );
 

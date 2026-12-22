@@ -45,7 +45,7 @@ impl Builder {
     fn formula(&mut self, at: (u32, u32), text: &str) -> &mut Self {
         let expr = parse(text).unwrap_or_else(|e| panic!("parse {text:?}: {e}"));
         // `store_formula_at`, not `store_formula`: a formula is stored relative
-        // to the cell that holds it (`PERF-11`), and a fixture that interned it
+        // to the cell that holds it, and a fixture that interned it
         // absolutely would be evaluated at an origin it was never measured
         // from — every reference off by the cell's own address.
         let handle = self.wb.store_formula_at(expr, Origin::at(at.0, at.1));
@@ -4449,8 +4449,7 @@ fn aggregates_ignore_logicals_held_in_a_range_but_not_ones_written_as_arguments(
 ///
 /// Asserted as the whole matrix in one place because the rules are a system:
 /// fixing the coercion without fixing the ordering, or either without the
-/// contextual empty, produces a comparator that is differently wrong. See
-/// docs/70-COMPARISON-SEMANTICS.md.
+/// contextual empty, produces a comparator that is differently wrong.
 #[test]
 fn comparison_follows_excel_type_ordering() {
     let mut b = Builder::new();
@@ -4585,7 +4584,7 @@ fn the_1900_leap_year_bug_is_reproduced_as_excel_has_it() {
     }
 }
 
-// --- Cancellation (SEC-012) --------------------------------------------------
+// --- Cancellation --------------------------------------------------
 
 mod cancellation {
     use super::*;

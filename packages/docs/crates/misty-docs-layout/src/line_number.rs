@@ -1,5 +1,5 @@
 //! Margin line numbering (`w:lnNumType`) — the paint half of the P1F-36 model
-//! work (`docs/105` FID-L-09, FID-P-04).
+//! work.
 //!
 //! A section's line numbering is resolved to per-page margin stamps by a
 //! **post-pagination pass**, mirroring [`crate::page_border`]: it runs off the

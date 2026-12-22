@@ -1,4 +1,4 @@
-//! The read-only VBA viewer (`MACRO-05`, docs/99 §4): the VBA project a
+//! The read-only VBA viewer: the VBA project a
 //! macro-enabled workbook carries, decoded for **reading only**. Nothing here
 //! runs VBA, edits it, or touches the bytes the next save writes.
 

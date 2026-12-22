@@ -1,4 +1,4 @@
-//! `GEO-04`: hostile decks holding custom geometry past each cap, or built to hurt.
+//! Hostile decks holding custom geometry past each cap, or built to hurt.
 //!
 //! This test has its own small reader of `a:custGeom`, so it holds the geometry crate's
 //! caps directly, under import's own bounds. It lives here because the geometry crate

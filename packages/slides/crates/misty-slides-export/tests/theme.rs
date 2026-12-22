@@ -287,7 +287,7 @@ fn a_utf16_part_edits_and_stays_utf16() {
 
 #[test]
 fn a_malformed_colour_element_is_not_patched() {
-    // The walker refuses such a part (`XML-02`), so no parsed tree holds one.
+    // The walker refuses such a part, so no parsed tree holds one.
     let source = format!(r#"<a:h {A}><a:srgbClr val="1" val="2"/></a:h>"#);
     let refused = XmlTree::parse(source.as_bytes(), "t", &OoxmlLimits::default());
     assert_eq!(refused.unwrap_err().code(), "SLIDES-XML-0004");

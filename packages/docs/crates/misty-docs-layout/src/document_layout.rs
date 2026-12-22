@@ -73,9 +73,9 @@ use crate::flow::{
     line_grid_for_section,
 };
 // Own line (anti-conflict): whether content wider than the measure may be laid
-// out past it (`docs/166` R-1).
+// out past it.
 use crate::flow::MeasureFit;
-// Own line (anti-conflict): the per-viewer fold filter (ADR-049).
+// Own line (anti-conflict): the per-viewer fold filter.
 use crate::fold::FoldSet;
 use crate::incremental::{DirtySet, GalleyCache};
 use crate::note_numbering::{
@@ -133,7 +133,7 @@ const MAX_REFLOW_COLUMN: Twip = Twip(31_680);
 const MIN_TILE_HEIGHT: Twip = Twip(2_880);
 /// The tallest tile — 33in. At 33in a tile is 3,168px at 96dpi and 12,672px at a
 /// 4x device ratio, both comfortably inside the ~32,767px canvas limit that
-/// rejected "one tall page" in the first place (`docs/151` §4.4).
+/// rejected "one tall page" in the first place.
 const MAX_TILE_HEIGHT: Twip = Twip(47_520);
 
 /// What a `PAGE` or `NUMPAGES` field prints in a [`LayoutView::Reflow`] layout.
@@ -151,7 +151,7 @@ const MAX_TILE_HEIGHT: Twip = Twip(47_520);
 const REFLOW_FIELD_REFUSAL: &str = "—";
 
 /// Which geometry a layout pass lays a document out in: the document's own paper,
-/// or a reflowed column of the caller's width (ADR-046, `docs/151`).
+/// or a reflowed column of the caller's width.
 ///
 /// This is a **view parameter and never a document edit.** Nothing here is
 /// written back to a [`SectionBoundary`], no operation is issued, and the export
@@ -310,7 +310,7 @@ impl LayoutView {
     /// exactly the measure plus its two gutters, so nothing laid out past it is
     /// painted. An image is therefore fitted to it, and a top-level table keeps
     /// its declared width and is reached through the per-table horizontal offset
-    /// in `reflow_scroll` — Google Docs' pageless answer (`docs/151` §6.3d).
+    /// in `reflow_scroll` — Google Docs' pageless answer.
     /// Contexts with no scroller of their own take
     /// [`MeasureFit::without_scroll`]. See [`MeasureFit`] for the whole argument.
     ///
@@ -332,7 +332,7 @@ impl LayoutView {
     /// replaces told every reader about footnote placement and `PAGE` fields
     /// whether or not the document had any — four sentences of which three were
     /// usually false is not a report, and a host that showed it would have been
-    /// publishing a guess (`docs/166` R-7).
+    /// publishing a guess.
     ///
     /// The widths matter too, which is why this reads `self`: whether a table or
     /// a drawing is *over-wide* is a question about this measure, and a document
@@ -341,7 +341,7 @@ impl LayoutView {
     /// Complexity: `O(document)` — one walk, descending into tables, SDTs and
     /// text boxes, stopping as soon as all four answers are known. It runs once
     /// per view change, which already costs a full re-shape; it must never be put
-    /// on a per-keystroke path (`docs/107` §4).
+    /// on a per-keystroke path.
     #[must_use]
     pub fn approximations(self, document: &Document) -> Vec<String> {
         let LayoutView::Reflow { content_width, .. } = self else {
@@ -435,7 +435,7 @@ fn reflow_page_config(section: SectionId, view: LayoutView) -> Option<PageConfig
         // There is no band to nest, so there is no distance to nest it at.
         // `PageConfig::content_area` only consults a distance when the matching
         // height is non-zero, so these are zero for the same reason the heights
-        // are: a tile has no header and no footer (`docs/151` §3.3).
+        // are: a tile has no header and no footer.
         header_distance: Twip::ZERO,
         footer_distance: Twip::ZERO,
         header_height: Twip::ZERO,
@@ -444,7 +444,7 @@ fn reflow_page_config(section: SectionId, view: LayoutView) -> Option<PageConfig
 }
 
 /// Clears the page-shaped break **constraints** from a flowed galley, which is
-/// how [`LayoutView::Reflow`] suspends them (`docs/151` §3.3).
+/// how [`LayoutView::Reflow`] suspends them.
 ///
 /// Doing it here — once, on the galley, before any paginator sees it — rather
 /// than by teaching each paginator about the view is what keeps this **one
@@ -608,7 +608,7 @@ pub fn document_page_config(document: &Document) -> PageConfig {
 /// margin here — the start edge on a recto page — which is where Word adds it.
 /// Folding it once, at the single place page geometry is derived, is what puts
 /// it into the content area, the header/footer bands, and the column geometry
-/// together (`docs/105` FID-L-16). The per-page half of two-sided geometry
+/// together. The per-page half of two-sided geometry
 /// (`w:mirrorMargins`, which swaps the inside and outside margins on verso
 /// pages) is applied by [`crate::columns`] and [`mirrored_page_config`].
 ///
@@ -624,7 +624,7 @@ pub fn document_page_config(document: &Document) -> PageConfig {
 /// one, which release behaviour forbids. Once the flag exists, the only change
 /// here is adding the gutter to `margin_top` instead of `margin_start`, and
 /// `mirrored_page_config` must then stop swapping it (a top gutter does not
-/// mirror). `docs/105` FID-L-16.
+/// mirror).
 fn section_page_config(section: &SectionBoundary) -> PageConfig {
     let gutter = Twip(section.page_margins.gutter_twips.unwrap_or(0).max(0));
     PageConfig {
@@ -749,8 +749,8 @@ pub(crate) struct SectionPlan {
 /// Suppressing the page-shaped furniture by emptying the plan — rather than by
 /// teaching each post-pagination pass about the view — is what keeps it one
 /// mechanism: `place_running_content_on_page` and the page-border resolver find
-/// nothing to place and are already correct for a section that declares none
-/// (`docs/151` §3.3, §4.5 row 4). It also skips flowing the bands at all, which
+/// nothing to place and are already correct for a section that declares none.
+/// It also skips flowing the bands at all, which
 /// is work a reflow pass would throw away.
 pub(crate) fn build_section_plans(
     document: &Document,
@@ -939,7 +939,7 @@ fn build_section_runs_inner(
         let slice = &body[start..end_excl];
         // `w:endnotePr/w:pos="sectEnd"`: this section's endnote bodies are laid out
         // at the end of *this* section rather than travelling to the document end
-        // (`docEnd`, Word's default). `docs/105` FID-L-05.
+        // (`docEnd`, Word's default).
         let section_endnotes = if section_ends_endnotes(document, boundary) {
             take_unemitted(&referenced_endnotes(slice), &mut emitted)
         } else {
@@ -1253,7 +1253,7 @@ pub fn paginate_document(
     paginate_document_view(document, shaper, ReviewView::Editing)
 }
 
-/// [`paginate_document`] under an explicit [`ReviewView`] (docs/93). `Editing`
+/// [`paginate_document`] under an explicit [`ReviewView`]. `Editing`
 /// (the default entry) is the live-editor byte space; `Markup` produces a
 /// **read-only** layout that shows struck deletions and author-colored/underlined
 /// insertions + highlighted comment ranges — for a "show changes" viewer. The
@@ -1269,7 +1269,7 @@ pub fn paginate_document_view(
 }
 
 /// [`paginate_document_view`] under an explicit [`LayoutView`] — the one entry
-/// point that can produce a **reflow** layout (ADR-046, `docs/151`).
+/// point that can produce a **reflow** layout.
 ///
 /// This is the seam the whole reflow design turns on, and it is deliberately the
 /// only one: the flow engine is already width-parametric end to end
@@ -1291,8 +1291,7 @@ pub fn paginate_document_view(
 /// Complexity: the same `O(document)` as [`paginate_document`] — entering or
 /// leaving reflow is a full re-shape (the galley cache is width-scoped), so it is
 /// a **mode change**, not an interaction, and a host must run it the way it runs
-/// an open: off the main thread, cancellable, never straight off a resize event
-/// (`docs/151` §5).
+/// an open: off the main thread, cancellable, never straight off a resize event.
 #[must_use]
 pub fn paginate_document_in(
     document: &Document,
@@ -1304,7 +1303,7 @@ pub fn paginate_document_in(
 }
 
 /// [`paginate_document_in`] with a [`FoldSet`] — the one entry point that can
-/// produce a **folded** layout (ADR-049, `docs/157`).
+/// produce a **folded** layout.
 ///
 /// `folds` is the set of collapsed heading [`NodeId`]s
 /// this viewer is looking at. The blocks of each collapsed subtree contribute no
@@ -1343,7 +1342,7 @@ pub fn paginate_document_folded(
     folds: &FoldSet,
 ) -> crate::page::PaginatedLayout {
     // Note numbering first: the reference marker's *text* (`w:numFmt`/`w:numStart`/
-    // `w:numRestart`, `docs/105` FID-L-05) is an input to line breaking, so it has
+    // `w:numRestart`) is an input to line breaking, so it has
     // to be resolved before anything is flowed.
     let mut labels = resolve_note_labels(document, None);
     let mut layout = paginate_with_note_labels(document, shaper, review_view, &labels, view, folds);
@@ -1434,7 +1433,7 @@ pub fn paginate_document_cached(
 /// frame. Tracked changes are on by default for any document that carries
 /// them, which is precisely the document the review features exist for, so the
 /// slowest path was the one the feature's own users were on
-/// (`109` HF-182, `benchmarks` `layout.repaginate.keystroke_240_paragraphs*`).
+/// (`benchmarks` `layout.repaginate.keystroke_240_paragraphs*`).
 ///
 /// ONE cache serves both views. The entry hash is taken over the flow items,
 /// which are produced *after* the review view has been applied — a struck
@@ -1567,7 +1566,7 @@ pub fn paginate_document_after_edit_in(
 }
 
 /// [`paginate_document_after_edit_in`] under a [`FoldSet`] — the incremental
-/// path while something is folded (ADR-049).
+/// path while something is folded.
 ///
 /// A fold set is a **generation input** to the galley cache, beside the width and
 /// the note-label generation, so the three cases separate the way they should:
@@ -1659,8 +1658,8 @@ pub fn paginate_document_after_edit_folded(
         }
     };
     // Hand the body galley back to the cache so the NEXT edit can move the
-    // fragments of its unchanged blocks across instead of deriving them
-    // (`109` HF-182). The galley is moved, not copied: pagination is done with
+    // fragments of its unchanged blocks across instead of deriving them.
+    // The galley is moved, not copied: pagination is done with
     // it, and a copy per keystroke would reintroduce the cost this removes.
     if let [run] = runs.as_mut_slice() {
         cache.retain_galley(std::mem::take(&mut run.galley), labels.fingerprint());
@@ -1922,7 +1921,7 @@ fn finish_pagination_pass(
 ///
 /// Under [`LayoutView::Reflow`] four of these passes do not run, and the reason is
 /// the same in each case: they answer a question about a **page** that a tile
-/// cannot be asked (`docs/151` §3.3, §4.5 rows 3 and 4).
+/// cannot be asked.
 ///
 /// - `w:vAlign` centres or bottom-aligns content *within a page*. On a tile whose
 ///   height is about to be trimmed to its own content there is no slack to
@@ -1974,7 +1973,7 @@ fn post_pagination_passes(
         let config = mirrored_page_config(&plan.config, mirror_margins, page.number);
         place_running_content_on_page(page, &plan.running, &config, *section_page_number);
         // Resolve this section's `w:pgBorders` into a per-page frame, off the hot
-        // path like the running content above (docs/46 §F6c).
+        // path like the running content above.
         page.page_borders = crate::page_border::resolve_page_borders(
             &plan.page_borders,
             *section_page_number,
@@ -2005,7 +2004,7 @@ fn post_pagination_passes(
     // for the float layer to paint in order.
     place_floats(layout, document, shaper, &fallback_config);
     // Positioned tables (`w:tblPr/w:tblpPr`) join the same float layer, straight
-    // after the drawings, so one z-space covers both (`docs/109` row 64).
+    // after the drawings, so one z-space covers both.
     crate::table_float::place_floating_tables(
         layout,
         document,
@@ -2021,8 +2020,7 @@ fn post_pagination_passes(
     resolve_anchored_fields_labeled(layout, &page_labels, &total_label, shaper);
     // Margin line numbers (`w:lnNumType`) last: they stamp each numbered line's
     // FINAL baseline, so they must follow the vertical-alignment shift above and
-    // cannot precede it. Inert unless a section declares line numbering
-    // (`docs/105` FID-L-09).
+    // cannot precede it. Inert unless a section declares line numbering.
     if !view.is_reflow() {
         crate::line_number::place_line_numbers(layout, document, shaper);
         crate::watermark::place_watermarks(layout, document, shaper);
@@ -2041,8 +2039,7 @@ fn post_pagination_passes(
 /// verso (even) page Word swaps the inside and outside margins, so everything
 /// aligned to the text width — the body band and the header/footer bands —
 /// moves with them. The binding gutter is already folded into the inside margin
-/// by [`section_page_config`], so it travels with the swap (`docs/105`
-/// FID-L-16).
+/// by [`section_page_config`], so it travels with the swap.
 ///
 /// A document that does not mirror (the overwhelming majority) gets the section
 /// geometry back unchanged, so this is inert on the common path.

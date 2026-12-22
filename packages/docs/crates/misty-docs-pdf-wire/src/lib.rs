@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! What crosses between the editor's main WebAssembly module and the PDF
-//! module it loads the first time a PDF is opened (`docs/182` §17a).
+//! module it loads the first time a PDF is opened.
 //!
-//! The main module must not link hayro, `misty-docs-pdf-read` or
-//! `misty-docs-pdf-import`; the PDF module must not link the layout engine and
+//! The main module must not link hayro or the PDF importer; the PDF module must not link the layout engine and
 //! its 9 MB of faces. What one hands the other is therefore **bytes**, and this
 //! crate is their one definition, linked by both:
 //!
@@ -15,8 +14,8 @@
 //!   and FNV-1a hash of the original, so the main module can check that the
 //!   original bytes it keeps for the exact save are the ones imported. The
 //!   original itself does not travel in the package: the host already has it.
-//! - [`RevisionRequest`] / [`RevisionParts`]: the hayro half of the P4 save
-//!   (`docs/182` §19). The main module decides which pages changed and which
+//! - [`RevisionRequest`] / [`RevisionParts`]: the hayro half of the P4 save.
+//! The main module decides which pages changed and which
 //!   show operators to remove; the PDF module opens the original's last
 //!   revision, reads those pages' parts and removes the shows; the main module
 //!   lays out the overlay and writes the update.
@@ -53,7 +52,7 @@ impl fmt::Display for WireError {
 
 impl std::error::Error for WireError {}
 
-/// FNV-1a over `bytes`: the same hash `misty-docs-pdf-import` namespaces ids
+/// FNV-1a over `bytes`: the same hash the PDF importer namespaces ids
 /// with. O(bytes).
 #[must_use]
 pub fn fnv1a64(bytes: &[u8]) -> u64 {
@@ -111,7 +110,7 @@ pub struct FrameSource {
     pub complete: bool,
 }
 
-/// Where each page and frame came from (`misty-docs-pdf-import`'s `SourceMap`).
+/// Where each page and frame came from (the PDF importer's `SourceMap`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SourceMap {
     /// One per page.
@@ -159,7 +158,7 @@ pub struct ImportPackage {
     pub baseline: Vec<u8>,
 }
 
-/// The original's last revision (`misty-docs-pdf-read`'s `RevisionTail`).
+/// The original's last revision (the PDF reader's `RevisionTail`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RevisionTail {
     /// The offset the last `startxref` names.
@@ -532,8 +531,8 @@ pub struct PlannedPage {
     pub removed_frames: u32,
 }
 
-/// The PDF module's answer to "save this edited PDF-origin document"
-/// (`docs/182` §17a): the main module lays out the overlay and writes the
+/// The PDF module's answer to "save this edited PDF-origin document":
+/// the main module lays out the overlay and writes the
 /// update for [`SaveAnswer::Update`]; writes the original back for
 /// [`SaveAnswer::WriteBack`]; falls back to the semantic writer, reporting the
 /// reason, for [`SaveAnswer::Refused`].

@@ -1,5 +1,5 @@
 //! Admission tests, including hostile inputs that must be rejected within
-//! limits (`docs/21-PARSER-LIMITS.md`, `docs/15-CI-AND-RELEASE-GATES.md`).
+//! limits.
 
 use std::io::{Cursor, Write};
 

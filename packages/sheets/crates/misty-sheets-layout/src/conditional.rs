@@ -2,8 +2,8 @@
 //!
 //! This lived inside `misty-sheets-wasm`, which is a host crate: the browser
 //! canvas got colour scales, data bars and highlight rules, and the headless
-//! PNG — thumbnails, previews, server-side export — got a sheet of plain cells
-//! (`RND-05`). Not because the logic was missing, but because it was in a crate
+//! PNG — thumbnails, previews, server-side export — got a sheet of plain cells.
+//! Not because the logic was missing, but because it was in a crate
 //! the render path cannot depend on.
 //!
 //! So it is here, where layout can reach it and the wasm bindings still can.
@@ -205,7 +205,7 @@ impl CellEffect {
 /// depends on *this* one, so the arrow cannot be turned round. So the caller
 /// that has an evaluator supplies the answers through this trait, and the one
 /// implementation of conditional formatting stays the only one, which is the
-/// whole point of the module (`RND-05`).
+/// whole point of the module.
 ///
 /// `&self` rather than `&mut self` deliberately: an implementation wants to
 /// memoize, and the callers here hold `effect_for` inside a closure that is
@@ -334,7 +334,7 @@ pub fn effect_for(
 ///
 /// A raw `(n - lo) / (hi - lo)` gives the range **minimum** a fraction of zero,
 /// so the smallest value rendered nothing at all — indistinguishable from a
-/// cell the rule does not cover, or from an empty one (`RND-09`). That is the
+/// cell the rule does not cover, or from an empty one. That is the
 /// one value in the range a reader most wants to identify, and it was the one
 /// with no mark.
 ///

@@ -1,4 +1,4 @@
-//! A PDF-origin session without the PDF reader (`docs/182` §17a).
+//! A PDF-origin session without the PDF reader.
 //!
 //! The editor's main WebAssembly module does not link hayro, the reader or the
 //! importer: those live in a second module, loaded the first time a PDF is
@@ -38,7 +38,7 @@ use crate::{
     ModelOutcome, RecoveryReport, RetentionOutcome, SourceEnvelope, formats,
 };
 
-/// How a PDF opens (`docs/182` §4): the host's choice, made at open.
+/// How a PDF opens: the host's choice, made at open.
 ///
 /// **Flowing** is the default, the way Word's PDF Reflow and Google Docs
 /// open a PDF: the page layout is evidence, and the document is an ordinary
@@ -83,7 +83,7 @@ impl PdfLayout {
 }
 
 /// The original bytes an import retained, and what a byte-preserving save
-/// compares the document against (the `I4` sidecar, `docs/182` §7 P4). No PDF
+/// compares the document against (the `I4` sidecar). No PDF
 /// object reaches the model (MF-I1).
 #[derive(Debug)]
 pub(crate) struct PdfSourceState {
@@ -228,7 +228,7 @@ pub fn import_pdf_package(
 }
 
 /// Opens the PDF module's flowing package (the default open, and "Convert to
-/// flowing document", `docs/182` §4.2, §18) as a flowing document: its
+/// flowing document") as a flowing document: its
 /// document, media and report. `original`, when the host passes the file the
 /// package was made from, must be that file (same length and hash); it is
 /// kept only so the host can open the PDF again (in its exact page layout,
@@ -299,13 +299,13 @@ pub fn pdf_retained_original(source: &SourceEnvelope) -> Option<&[u8]> {
         .map(Vec::as_slice)
 }
 
-/// Saves a PDF-origin session as PDF (`docs/182` §7, P4):
+/// Saves a PDF-origin session as PDF:
 ///
 /// - `Semantic`: `semantic(request)`, the real-text writer;
 /// - `ExactIfUnchanged` on an unchanged session: the original, byte for byte;
 /// - otherwise, a session whose content equals the import's: the original,
 ///   reported `pdf.export.original_written_back`;
-/// - otherwise `planner`'s answer (`misty-docs-pdf-save`): the original back,
+/// - otherwise `planner`'s answer: the original back,
 ///   reported `pdf.export.original_written_back`, for an edit undone; an
 ///   incremental update when it is safe; with no planner, or when it is not
 ///   safe, `semantic(request)` plus `pdf.export.preserve_fallback.<reason>`.
@@ -336,7 +336,7 @@ pub fn export_pdf_session(
         return semantic(request);
     }
     // A flowing document is a new document: its PDF is the semantic writer's,
-    // and the report says why the original was not kept (`docs/182` §7).
+    // and the report says why the original was not kept.
     if state.is_some_and(|state| state.layout == PdfLayout::Flowing) {
         let mut exported = semantic(request)?;
         exported

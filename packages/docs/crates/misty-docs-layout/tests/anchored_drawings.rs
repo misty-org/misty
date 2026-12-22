@@ -1,4 +1,4 @@
-//! Anchored (floating) drawing positioning (P1F-28, first cut), end to end.
+//! Anchored (floating) drawing positioning (first cut), end to end.
 //!
 //! These drive the real pipeline — flow the body, paginate, run the
 //! anchored-placement pass, then compose — and assert the Word-grade behaviors:
@@ -2326,8 +2326,7 @@ fn an_adjustment_guide_that_computes_its_value_is_evaluated_not_defaulted() {
     );
 }
 
-/// A curve's CONTROL points are resolved into page space, not just its endpoints
-/// (`109` FID-G-02).
+/// A curve's CONTROL points are resolved into page space, not just its endpoints.
 ///
 /// This is the specific way a curve goes wrong while still looking like a curve: if
 /// only endpoints were mapped, the controls would stay in the path's own coordinate
@@ -2397,7 +2396,7 @@ fn a_curves_control_points_are_resolved_into_page_space() {
 
 /// `a:path` coordinate-space rules are applied per axis: a POSITIVE `@w`/`@h`
 /// scales the coordinate to the box, and a ZERO one (an absent attribute) is an
-/// absolute EMU offset that does not scale (docs/119 §3).
+/// absolute EMU offset that does not scale.
 ///
 /// Both shapes sit in a 1" × 1" child box at a known page position, so the
 /// expected twips are arithmetic, not a snapshot.
@@ -2921,7 +2920,7 @@ fn every_shape_geometry_reaches_its_own_layout_primitive() {
 }
 
 /// A preset outside the typed set — kept only as its `ST_ShapeType` token — draws
-/// from the standard's table instead of its bounding box (`109` FID-L-04).
+/// from the standard's table instead of its bounding box.
 ///
 /// `wedgeRectCallout` at its default adjust values puts its tail's tip at
 /// `(hc - 0.20833w, vc + 0.625h)`: below the box, which is the whole point of a
@@ -3949,8 +3948,7 @@ fn stacked_lines(blocks: &[BlockFragment], origin: i32) -> Vec<(i32, i32, i32)> 
     out
 }
 
-/// **Tight wrap follows the authored contour, band by band** (`docs/109`
-/// FID-L-12). Through the paragraph-local exclusion (the anchoring paragraph)
+/// **Tight wrap follows the authored contour, band by band**. Through the paragraph-local exclusion (the anchoring paragraph)
 /// and the carried one (the next paragraph of the same cell): a line beside the
 /// contour's wide top is pushed past the whole float, a line beside its narrow
 /// arm only past the arm, and the first line — which the contour's first band
@@ -4117,7 +4115,7 @@ fn text_origin_x(document: &Document) -> i32 {
     content_layout.origin.x.raw()
 }
 
-/// `109` FID-SH-01: the text of a shape runs in its geometry's text rectangle
+/// The text of a shape runs in its geometry's text rectangle
 /// (`a:rect`), not the whole box. An ellipse's rectangle is the inscribed one,
 /// `(1 - 1/sqrt 2)/2` of the box in from each side, so its text starts that far
 /// further in than a rectangle's, which keeps the whole box.

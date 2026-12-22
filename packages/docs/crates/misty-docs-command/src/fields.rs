@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Field lowerings the editor and agents share (`docs/181` §4.2, step 4).
+//! Field lowerings the editor and agents share.
 //!
 //! The editor's `insertField` and every `insert.field.<kind>` menu item call
 //! [`insert_field`]; an agent's `insert_field` edit calls it with the caret its

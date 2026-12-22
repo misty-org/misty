@@ -16,8 +16,8 @@
 //! renumbered by PowerPoint. An id is the part's ordinal in the deck and the node's
 //! place in a depth-first walk of the part's shape tree, so the same file always
 //! gives the same ids, whatever order its slides are loaded in. Ids are stable for
-//! a session: an op that adds a node gives it an unused one, and nothing renumbers
-//! (`docs/22` §Identity). They are not written to the file.
+//! a session: an op that adds a node gives it an unused one, and nothing renumbers.
+//! They are not written to the file.
 
 use std::fmt;
 

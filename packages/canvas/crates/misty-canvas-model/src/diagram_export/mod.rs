@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Diagram export (DGM-14.6, docs/29 §8.7): one board → a draw.io file (`.drawio`, uncompressed
+//! Diagram export (DGM-14.6): one board → a draw.io file (`.drawio`, uncompressed
 //! `mxfile`) or Mermaid flowchart text (`.mmd`), plus a report of what changes on the way out
 //! (AGENTS.md rule 7). The draw.io mapping mirrors [`crate::diagram_import`], so exporting and
 //! importing again keeps ids (`props.sourceId`), connectors, labels, containers and groups on the

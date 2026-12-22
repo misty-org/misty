@@ -1,4 +1,4 @@
-//! Insert > Link on a shape (`UX-006`): a click hyperlink to a web or mail address,
+//! Insert > Link on a shape: a click hyperlink to a web or mail address,
 //! stored in the file as an external relationship and never fetched. The address is
 //! user text: only `http:`, `https:` and `mailto:` are taken, without spaces or
 //! control characters, and at most [`MAX_LINK_BYTES`] long, so nothing a file or a

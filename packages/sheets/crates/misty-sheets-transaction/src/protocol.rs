@@ -45,7 +45,7 @@ use crate::wire::WireOperation;
 /// both directions, by `a_peer_that_has_never_heard_of_drafts_still_reads_a_message_carrying_one`.
 ///
 /// **8 is a chart change, and that is not a contradiction of the paragraph
-/// above** (`CHT-07`). `Draft` did not move it because an old peer skipping an
+/// above**. `Draft` did not move it because an old peer skipping an
 /// optional field still reads the message the sender meant. Charts are the
 /// other case: `SheetMetadata` field 19 `CHARTS` is a **whole-vector replace**,
 /// so an old client that cannot see `grouping` does not merely ignore it — it
@@ -56,7 +56,7 @@ use crate::wire::WireOperation;
 /// and loud is better. So the version moves for a change that does not look
 /// like a wire change at all, which is exactly when this rule earns its keep.
 ///
-/// **9 is a defined-name change** (`COL-65`, with `XL-FEAT-124`'s attributes
+/// **9 is a defined-name change** (with `XL-FEAT-124`'s attributes
 /// under the same bump). `DefinedName` gained `comment` and then the rest of
 /// `<definedName>`'s attributes, and it is `deny_unknown_fields` — deliberately,
 /// because `SetDefinedNames` is a whole-list replace, so a peer that skipped
@@ -67,14 +67,14 @@ use crate::wire::WireOperation;
 /// that refusal to the handshake. Pinned by
 /// `a_new_defined_name_field_is_a_protocol_change`.
 ///
-/// **10 is the macro library** (`MACRO-02`). `Operation` gained `SetMacros`,
+/// **10 is the macro library**. `Operation` gained `SetMacros`,
 /// a tag a protocol-9 peer cannot read, so its whole batch would fail to parse
 /// on the first macro edit — the loud break, moved to the handshake. The
 /// library is `deny_unknown_fields` and a whole-list replace, so its key set is
 /// pinned by `a_macro_library_on_the_wire_is_a_protocol_change` exactly as the
 /// defined name's is.
 ///
-/// **11 is `#BUSY!`** (`MACRO-04`). `ErrorValue` gained `Busy`, the value of a
+/// **11 is `#BUSY!`**. `ErrorValue` gained `Busy`, the value of a
 /// custom function whose answer has not arrived. A cell's value crosses the
 /// wire in `SetValue` (a paste of values copies what a cell shows), so a
 /// protocol-10 peer would refuse the whole batch on the first one. Pinned by
@@ -208,7 +208,7 @@ pub enum ClientMessage {
     /// token grants: the server takes the minimum of the two, so a compromised
     /// or buggy client cannot promote itself and the token stays the ceiling.
     /// Granting more access means minting a token, which is the existing path
-    /// and involves the system of record (docs/72).
+    /// and involves the system of record.
     ///
     /// Ephemeral by design. It lives as long as the document is resident; a
     /// document evicted for idleness comes back with the token's own

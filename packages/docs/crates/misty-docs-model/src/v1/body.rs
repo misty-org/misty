@@ -542,7 +542,7 @@ pub struct DrawingAnchor {
     /// The schema types the coordinates as EMU, but Word writes them in a
     /// 21,600 × 21,600 space spanning the object's extent, and that is how
     /// layout reads them when it wraps text to the contour
-    /// (`misty-docs-layout`'s `wrap_contour`, `docs/109` FID-L-12). The model
+    /// (`misty-docs-layout`'s `wrap_contour`). The model
     /// keeps the authored numbers, so a round trip writes back what was read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrap_polygon: Option<Vec<PointEmu>>,
@@ -1618,7 +1618,7 @@ pub struct GroupShape {
     /// [`adjustments`](Self::adjustments), the same list a preset's live in.
     /// `None` for a preset shape, and for a custom geometry that does not
     /// compile — which keeps painting its bounding rectangle and keeps reporting
-    /// the loss (`docs/119` §6).
+    /// the loss.
     ///
     /// Named `path` because the field predates multiple paths and guides; a
     /// snapshot written then holds the single-path object here, which still
@@ -1751,14 +1751,13 @@ pub enum EmbeddedKind {
 /// Unlike an inline picture (whose bytes flow through the media table), an
 /// embedded object's parts (`word/charts/chart1.xml`, `word/diagrams/*`,
 /// `word/embeddings/*`) are opaque XML/binary the semantic model does not parse;
-/// they are byte-preserved by the side-table (P1F-2). This node re-links the
+/// they are byte-preserved by the side-table. This node re-links the
 /// regenerated body to those parts so they round-trip as an *editable reference*
 /// rather than surviving as orphaned bytes.
 ///
 /// A chart or diagram may FLOAT (`wp:anchor`) exactly as a picture does: then
 /// [`anchor`](Self::anchor) carries its position, wrap and z-order and layout
-/// places it on the float layer instead of in the run flow (`docs/109`
-/// HF-260). An OLE object (`w:object`) has no DrawingML anchor and is always
+/// places it on the float layer instead of in the run flow. An OLE object (`w:object`) has no DrawingML anchor and is always
 /// in line.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -1813,7 +1812,7 @@ pub struct AltChunkProperties {
 /// package.
 ///
 /// Like an [`EmbeddedObject`], the chunk part's bytes are not modeled; they are
-/// byte-preserved by the opaque side-table (P1F-2) and this node re-links the
+/// byte-preserved by the opaque side-table and this node re-links the
 /// regenerated body to the part by its verbatim relationship id (so the part
 /// round-trips as an *editable reference* rather than surviving as orphaned
 /// bytes). The chunk is treated as an opaque block: its inner structure is not
@@ -1932,8 +1931,7 @@ pub const MAX_FIELD_INSTRUCTION_BYTES: usize = 4096;
 /// ECMA-376 Part 1 §17.16.19 / §17.16.18), and so do the two model shapes a
 /// field can take — the inline [`Field`] and the paragraph-spanning
 /// `FieldRange`. Sharing the type is what makes it impossible for the two to
-/// drift into different semantics, and lets one writer emit both (`docs/128`
-/// §5).
+/// drift into different semantics, and lets one writer emit both.
 ///
 /// Absent from the JSON snapshot when neither flag is set, which is the
 /// overwhelming majority of fields.
@@ -1985,7 +1983,7 @@ impl FieldUpdateState {
 /// *encoding* the field arrived in (`w:fldSimple` or the four-run `w:fldChar`
 /// sequence) is deliberately **not** recorded: the two spellings are the same
 /// field to any reader, and everything is written back in the complex spelling
-/// Word itself writes (`docs/128` §5a).
+/// Word itself writes.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Field {
@@ -2674,7 +2672,7 @@ pub struct BookmarkEnd {
 /// disagree about the instruction.
 ///
 /// A complex field whose markers fall in the **same** paragraph stays an inline
-/// [`Field`] and is unaffected. See `docs/128`.
+/// [`Field`] and is unaffected.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FieldRangeStart {
@@ -2845,17 +2843,16 @@ pub struct SdtProperties {
     pub category: Option<String>,
     /// `w:docPartObj/w:docPartUnique`: the building block may appear only once
     /// in the document (Word's page-number and cover-page galleries set it).
-    /// Additive (`109` FID-AT-19).
+    /// Additive.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub doc_part_unique: bool,
     /// The control's own run formatting (`w:sdtPr/w:rPr`): what its
     /// placeholder, and text typed into an emptied control, is formatted with.
-    /// Additive (`109` FID-AT-19).
+    /// Additive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_properties: Option<RunProperties>,
     /// The colour Word 2013 and later draw the control's boundary and title in
-    /// (`w15:color/@w:val`): six hexadecimal digits or `auto`. Additive (`109`
-    /// FID-AT-19).
+    /// (`w15:color/@w:val`): six hexadecimal digits or `auto`. Additive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
 }
@@ -3421,7 +3418,7 @@ pub struct Paragraph {
 // — for one pointer's indirection on the table/content-control paths, where a
 // heap allocation is already dwarfed by the rows or blocks being allocated.
 // `Paragraph` itself stays inline: it is the common case, and boxing it would
-// add an allocation per paragraph without shrinking anything (`docs/111` §4) —
+// add an allocation per paragraph without shrinking anything —
 // which is exactly what the lint below now suggests, so it stays allowed. The
 // guard that matters is in `v1::tests`: `BlockNode` must not exceed `Paragraph`
 // plus a discriminant, which the lint cannot express.
@@ -3453,7 +3450,7 @@ impl BlockNode {
     /// `inlines` by pushing, and the overwhelming majority of paragraphs hold
     /// one inline, so the overwhelming majority of paragraphs carried three
     /// empty `InlineNode` slots. Measured on the owner's own file shape
-    /// (`docs/111` §4a) that was **1,248 bytes per paragraph of capacity
+    /// that was **1,248 bytes per paragraph of capacity
     /// holding nothing** — 56% of what a paragraph cost, and more than any
     /// struct field in the model. The body vector's own doubling adds a further
     /// 0-100% on top.

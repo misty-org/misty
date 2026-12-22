@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Table tools beyond row and column structure, as lowerings the editor and
-//! agents share (`docs/181` §4.2 step 1): the six table style options
+//! agents share: the six table style options
 //! (`w:tblLook`), converting text to a table and a table to text, splitting a
 //! table, inserting and deleting cells with a shift, and cell text direction
 //! (`docs/153` `table.banded-rows-columns`, `table.text-to-table`,
 //! `table.table-to-text`, `table.split-table`, `table.insert-cells`,
-//! `table.delete-cells`, `table.cell-text-direction`; `109` RM-26, RM-27,
-//! RM-37).
+//! `table.delete-cells`, `table.cell-text-direction`).
 //!
 //! Every function is pure: it reads a table (or a run of paragraphs) and
 //! returns operations. None of them introduces an operation: each is an

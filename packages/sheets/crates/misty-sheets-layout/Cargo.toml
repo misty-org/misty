@@ -10,11 +10,11 @@ publish = false
 [dependencies]
 # The formula *language* only: a chart series names its values with a
 # reference string, and `chart_data` has to parse one. `misty-sheets-formula`
-# has no dependencies of its own and sits in the bedrock beside the model
-# (docs/19), so this is a downward edge and not a new layer.
+# has no dependencies of its own and sits in the bedrock beside the model,
+# so this is a downward edge and not a new layer.
 misty-sheets-formula = { path = "../misty-sheets-formula" }
 # Advance widths, for geometry decided by how wide a string is — a chart
-# legend box, and the plot rectangle left over from it (`RND-11`). Also the
+# legend box, and the plot rectangle left over from it. Also the
 # home of the font substitution table, which moved down with it because the
 # faces need it and it needs nothing.
 misty-sheets-text = { path = "../misty-sheets-text", default-features = false }

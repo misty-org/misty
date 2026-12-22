@@ -18,7 +18,7 @@
 //!
 //! Scope: this classifies each code point's *slot*. It is not a full Unicode
 //! script-itemization pass, and it does not implement per-run bidi reordering —
-//! that stays with the shaper's Unicode-bidi analysis (see `docs/55` §7).
+//! that stays with the shaper's Unicode-bidi analysis.
 
 use misty_docs_model::v1::RunFontHint;
 

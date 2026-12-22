@@ -118,7 +118,7 @@ mod undo_depth_tests {
     use super::*;
 
     /// Every session the editor installs keeps Excel's hundred undo levels and
-    /// no more (`PIPE-02`). Unbounded, each formatting tweak kept an inverse
+    /// no more. Unbounded, each formatting tweak kept an inverse
     /// snapshot of the sheet's metadata for the life of the tab.
     #[test]
     fn an_installed_session_keeps_a_hundred_undo_steps() {

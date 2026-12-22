@@ -8,8 +8,7 @@
 //! covers DOCX, bounded ODT, normalized JSON and UTF-8 plain text both ways,
 //! RTF import, and export-only DOTX, CommonMark, single-file HTML and PDF
 //! ([`register_pdf_exporter`]), each with an explicit capability descriptor.
-//! PDF import is a separate, explicit capability (feature `pdf-import`, then
-//! `enable_pdf_import`): the built-in registry never imports PDF.
+//! The built-in registry never imports PDF.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]

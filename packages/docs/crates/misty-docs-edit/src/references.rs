@@ -1,5 +1,5 @@
 //! Captions and cross-references: the OOXML field markup, and the model nodes
-//! that carry it (`docs/105` OO-005).
+//! that carry it.
 //!
 //! # The prior art, before any of our own invention
 //!

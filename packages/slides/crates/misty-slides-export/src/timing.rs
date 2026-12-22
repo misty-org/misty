@@ -1,4 +1,4 @@
-//! Patch `p:timing` and `p:transition` into a part's tree (ADR-013, Tier 1I).
+//! Patch `p:timing` and `p:transition` into a part's tree.
 //!
 //! The model, before and after, becomes a description of the elements it stands for, and
 //! `crate::drawing::patch` touches only what differs. So an unedited tree changes nothing,

@@ -17,7 +17,7 @@
 //! | Run colour | black | **Inferred**: what is left when no level and no `fontRef` says |
 //! | A symbol font's bullet character | its Unicode look-alike, else `•` | **Inferred**: Wingdings and Symbol are not shipped (`DEC-16`) |
 //!
-//! Autofit is not applied yet: a body is laid out at its stated sizes (`T2D6-01`).
+//! Autofit is not applied yet: a body is laid out at its stated sizes.
 
 use misty_slides_model::color::{ResolveContext, resolve};
 use misty_slides_model::fill::Fill;
@@ -128,7 +128,7 @@ pub fn resolve_body<'a>(
                 TextItem::Run(r) => (r.text.as_deref().unwrap_or(""), r.properties.as_deref()),
                 TextItem::Break(b) => ("\n", b.properties.as_deref()),
                 TextItem::Field(f) => (f.text.as_deref().unwrap_or(""), f.properties.as_deref()),
-                // Equations draw from their fallback (`T2K-01`); anything retained is
+                // Equations draw from their fallback; anything retained is
                 // reported by import and has no text here.
                 TextItem::Math(_) | TextItem::Retained(_) => continue,
             };
@@ -213,7 +213,7 @@ fn script_tag(lang: Option<&str>) -> Option<&'static str> {
     match primary {
         "ja" => Some("Jpan"),
         "ko" => Some("Hang"),
-        // Right-to-left scripts, for a theme's `cs` font by script (`T2D1-04`).
+        // Right-to-left scripts, for a theme's `cs` font by script.
         "ar" | "fa" | "ur" | "ps" | "sd" | "ug" => Some("Arab"),
         "he" | "yi" => Some("Hebr"),
         "zh" => {
@@ -310,7 +310,7 @@ fn run_family<'a>(
 fn color_of(fill: &Fill, env: &TextEnv<'_>) -> Rgba {
     let color = match fill {
         Fill::Solid(Some(c)) => Some(c),
-        // A gradient's first stop stands in until gradient text is drawn (`T2B-01`).
+        // A gradient's first stop stands in until gradient text is drawn.
         Fill::Gradient(g) => g
             .stops
             .as_ref()
@@ -350,7 +350,7 @@ fn run_style<'a>(
     );
     let ea = run_family(chain, props, paragraph, FontScript::EastAsian, fonts);
     // Arabic and Hebrew text is drawn in the run's `cs` font, as PowerPoint draws
-    // complex scripts (`T2D1-04`); its Latin font when it names none.
+    // complex scripts; its Latin font when it names none.
     let complex = !east_asian && crate::bidi::has_rtl(text);
     let family = east_asian
         .then(|| ea.clone())

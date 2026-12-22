@@ -1,4 +1,4 @@
-//! Opening and saving off the page's thread (`PERF-16`).
+//! Opening and saving off the page's thread.
 //!
 //! The editor opens and saves in a Web Worker that loads this same module. The
 //! worker and the page are two engines with two memories, so a workbook
@@ -18,7 +18,7 @@
 //!   which installs them with [`session_receive_finish_copy`] and calls the
 //!   ordinary `session_save_*` writer.
 //!
-//! The receiving side is held to the snapshot limits (`SEC-013`) as parts
+//! The receiving side is held to the snapshot limits as parts
 //! arrive.
 
 use super::*;

@@ -1,5 +1,5 @@
 //! Embedding levels for right-to-left text: the part of the Unicode
-//! Bidirectional Algorithm (UAX #9) a slide paragraph needs (`T2D1-04`).
+//! Bidirectional Algorithm (UAX #9) a slide paragraph needs.
 //!
 //! The shaper (`harfrust`) joins and orders the glyphs of one run
 //! in one direction; deciding which runs are right to left, and the order runs sit

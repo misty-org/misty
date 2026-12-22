@@ -22,7 +22,7 @@ misty-sheets-import = { path = "../misty-sheets-import" }
 misty-sheets-io = { path = "../misty-sheets-io" }
 misty-sheets-layout = { path = "../misty-sheets-layout" }
 misty-sheets-model = { path = "../misty-sheets-model" }
-# Shaping off (ADR-018): the browser already shapes the text a user looks at
+# Shaping off: the browser already shapes the text a user looks at
 # — the editor draws with `ctx.fillText` — and this crate ships to every tab.
 misty-sheets-render = { path = "../misty-sheets-render", default-features = false }
 misty-sheets-sdk = { path = "../misty-sheets-sdk", default-features = false }

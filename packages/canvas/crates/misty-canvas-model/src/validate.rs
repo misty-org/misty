@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Block schema validation (MOD-01, docs/15 §4.1).
+//! Block schema validation (MOD-01).
 //!
 //! Checks a canvas (as `document.json`) against the schema the web editor declares: every
 //! known node type, its attributes and their value types, the child content rules, marks,
@@ -160,7 +160,7 @@ pub fn validate_json_with(v: &Value, reg: &crate::ext::Registry) -> Report {
         }
     }
     // LIVE-02: the depth rule (a live file holds no references) and the reference limit.
-    // The snapshot policy is the host's; the room checks it (docs/27 §2.5).
+    // The snapshot policy is the host's; the room checks it.
     for e in crate::live::rule_errors(v, crate::live::Snapshot::Content) {
         cx.r.err("/content", e);
     }
@@ -380,8 +380,8 @@ fn spec(ty: &str) -> Option<Spec> {
             false,
         ),
         "dateMention" => s(Inline, &[("date", A::Date)], C::None, false),
-        // LINK-01 (ADR-081): a link to another canvas, or a block or row in it. The target
-        // block is `targetBlockId` (`blockId` is a node's own id, ADR-023).
+        // LINK-01: a link to another canvas, or a block or row in it. The target
+        // block is `targetBlockId` (`blockId` is a node's own id).
         "canvasLink" => s(
             Inline,
             &[
@@ -393,7 +393,7 @@ fn spec(ty: &str) -> Option<Spec> {
             C::None,
             false,
         ),
-        // BSDK-02: every SDK block (docs/15 §4.2); `crate::ext::check` checks its attributes.
+        // BSDK-02: every SDK block; `crate::ext::check` checks its attributes.
         "extBlock" => s(
             Block,
             &[
@@ -406,7 +406,7 @@ fn spec(ty: &str) -> Option<Spec> {
             C::Blocks(0),
             true,
         ),
-        // LIVE-02 (docs/15 §4.4, ADR-039): references to content in another host file.
+        // LIVE-02: references to content in another host file.
         "liveBlock" => s(
             Block,
             &[
@@ -1085,7 +1085,7 @@ fn shape(r: &mut Report, p: &str, sh: &Value) {
             }),
             Some(_) => false,
         };
-        // `via` reads bad entries as missing (docs/15 §4), so only `pts` is an error.
+        // `via` reads bad entries as missing, so only `pts` is an error.
         if !ok {
             if k == "pts" {
                 r.err(

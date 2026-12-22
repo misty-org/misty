@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! List levels and indents on the paragraph the reader SEES, not on its direct
-//! formatting alone (`docs/109` UX-058, audit CANVAS-01/CANVAS-02).
+//! formatting alone (audit CANVAS-01/CANVAS-02).
 //!
 //! A list item very often carries no `w:numPr` of its own: Word's *List
 //! Bullet* style puts the numbering reference — and an indent — on the STYLE,

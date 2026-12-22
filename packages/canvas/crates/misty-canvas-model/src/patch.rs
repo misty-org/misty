@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Block patches from the host API (`POST /v1/files/:id/patch`, docs/04 §6).
+//! Block patches from the host API (`POST /v1/files/:id/patch`).
 //!
-//! Blocks are addressed by the optional `blockId` attribute (docs/15 §4). Ops run against a
+//! Blocks are addressed by the optional `blockId` attribute. Ops run against a
 //! scratch copy of the doc so a failing op leaves the real doc untouched; the result is one
 //! Yjs update that the room applies, logs and broadcasts like any client update.
 
@@ -300,7 +300,7 @@ fn prepare_ext(
             }
             _ => {
                 // Not installed here, or older data whose package migrates it in its sandbox
-                // (BSDK-03: the editor migrates it on the first edit): kept as written; its
+                // (the editor migrates it on the first edit): kept as written; its
                 // data is stored as is and its Markdown fallback sanitised.
                 if let (Some(id), Some(Value::Object(fields))) = (&data_id, data) {
                     writes.push((id.clone(), fields));

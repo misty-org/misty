@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Hyperlink and bookmark lowerings the editor and agents share (`docs/181`
-//! §4.2, step 4).
+//! Hyperlink and bookmark lowerings the editor and agents share.
 //!
 //! The editor's `setHyperlink`, `removeHyperlink`, `createBookmark`,
 //! `renameBookmark` and `deleteBookmark` resolve the caret or selection and

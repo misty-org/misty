@@ -1,5 +1,5 @@
 //! The editor's per-keystroke layout must cost what the EDIT costs, not what the
-//! document costs (`docs/107` §4 B1, `109` HF-182) — and it must produce exactly
+//! document costs — and it must produce exactly
 //! the layout a fresh pagination would.
 //!
 //! Two things are asserted here, and they are the two halves of the same claim:

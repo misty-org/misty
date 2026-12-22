@@ -1,4 +1,4 @@
-//! Shapes inside a group (`UX-015`): as PowerPoint, a first click selects the group
+//! Shapes inside a group: as PowerPoint, a first click selects the group
 //! and a second the shape inside it, whose text a click or typing then edits.
 //!
 //! A grouped shape's transform is in its group's child space (`chOff`, `chExt`), so

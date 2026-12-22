@@ -125,7 +125,7 @@ fn the_output_passes_the_allow_list() {
     ));
 }
 
-/// SEC-50: usvg expands each `<use>` into a copy of its target. Six levels of ten uses each is
+/// Usvg expands each `<use>` into a copy of its target. Six levels of ten uses each is
 /// about 70 elements in the file but millions of nodes once expanded. Such a file is refused
 /// before usvg sees it, and quickly.
 #[test]

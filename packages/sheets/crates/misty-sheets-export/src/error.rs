@@ -1,4 +1,4 @@
-//! Export errors. See `docs/20-ERROR-CODE-REGISTRY.md`.
+//! Export errors.
 
 use core::fmt;
 
@@ -11,7 +11,7 @@ pub enum ExportError {
 }
 
 impl ExportError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         "SHEETS-EXP-0001"
     }

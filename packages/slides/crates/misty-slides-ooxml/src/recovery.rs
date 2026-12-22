@@ -1,8 +1,7 @@
-//! What a repair did, in codes and in words a user can read (`REC-05`,
-//! `docs/29-RECOVERY.md`).
+//! What a repair did, in codes and in words a user can read.
 //!
 //! **No document text.** A repair is a value of a fixed enum and a part's name, so a
-//! report can go to a log (`SEC-015`). Part names come from the file; each is scrubbed of
+//! report can go to a log. Part names come from the file; each is scrubbed of
 //! control characters and bounded before it is kept, and only named parts appear.
 
 use misty_slides_package::ContainerFaultKind;
@@ -47,7 +46,7 @@ pub enum Repair {
 }
 
 impl Repair {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(self) -> &'static str {
         match self {
             Self::Container(kind) => kind.code(),

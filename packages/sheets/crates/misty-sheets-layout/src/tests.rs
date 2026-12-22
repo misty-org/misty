@@ -520,7 +520,7 @@ mod panes {
 
 /// Merged ranges: one cell that happens to be large.
 ///
-/// RND-03. `misty-sheets-layout` had no notion of a merge at all, so the
+/// `misty-sheets-layout` had no notion of a merge at all, so the
 /// headless backend drew a merged range as separate cells — each with its own
 /// gridlines and the anchor's text in the wrong box. It survived because every
 /// surface a person looks at was right: the editor canvas handles merges and
@@ -573,7 +573,7 @@ mod merges {
                 | PaintItem::CellBorder { rect, .. } => Some(*rect),
                 // The geometry variants are not addressed by a rectangle at
                 // all — that is what makes them a different kind of item
-                // (ADR-021) — so there is nothing for this helper to collect.
+                // — so there is nothing for this helper to collect.
                 PaintItem::Polyline { .. }
                 | PaintItem::Polygon { .. }
                 | PaintItem::Wedge { .. } => None,
@@ -760,7 +760,7 @@ mod merges {
     }
 }
 
-// --- Conditional formatting reaches the display list (RND-05) ----------------
+// --- Conditional formatting reaches the display list ----------------
 
 mod conditional_formatting {
     use super::*;
@@ -902,7 +902,7 @@ mod conditional_formatting {
         );
     }
 
-    // --- Data bars (RND-07) --------------------------------------------------
+    // --- Data bars --------------------------------------------------
 
     /// Every data bar in the list, in painter's order.
     fn bars(list: &DisplayList) -> Vec<(crate::Rect, f64, String)> {
@@ -939,7 +939,7 @@ mod conditional_formatting {
         // The position in the range is interpolated between `minLength` and
         // `maxLength` -- ECMA-376's `dataBar` defaults, 10% and 90% of the cell
         // -- rather than emitted raw, so the range minimum draws a short bar
-        // instead of nothing at all (`RND-09`).
+        // instead of nothing at all.
         let fractions: Vec<f64> = bars.iter().map(|b| b.1).collect();
         let (lo, hi) = (0.10, 0.90);
         let expected = [lo, lo + (49.0 / 99.0) * (hi - lo), hi];
@@ -992,7 +992,7 @@ mod conditional_formatting {
     /// zero, so it rendered nothing — indistinguishable from a cell the rule
     /// does not cover, or from an empty one. That is the one value a reader
     /// most wants to pick out of the range, and it was the only one with no
-    /// mark on it (`RND-09`).
+    /// mark on it.
     ///
     /// The bound is not a guess at what Excel appears to do: ECMA-376 gives
     /// `dataBar` a `minLength` defaulting to 10% of the cell width, and the
@@ -1074,7 +1074,7 @@ mod conditional_formatting {
 }
 
 /// Images: an anchored picture reaching the display list at the rectangle its
-/// anchor and EMU offsets put it at (`RND-06`).
+/// anchor and EMU offsets put it at.
 mod images {
     use super::*;
     use crate::{DisplayList, PaintItem, Rect};
@@ -1170,7 +1170,7 @@ mod images {
         );
     }
 
-    /// The display list is serialisable so it can be golden-tested (ADR-008),
+    /// The display list is serialisable so it can be golden-tested,
     /// which a variant carrying a `String` can break on its own: the picture's
     /// part path has to survive the round trip or a golden compares two lists
     /// that only look alike.
@@ -1244,7 +1244,7 @@ mod images {
     }
 }
 
-/// Charts reaching the display list as geometry (`RND-11`).
+/// Charts reaching the display list as geometry.
 ///
 /// The series resolution these lean on used to live in `misty-sheets-wasm`, so
 /// none of it could be tested from here at all — the render path could not
@@ -1332,7 +1332,7 @@ mod charts {
 
     /// Series colours come from the workbook's own theme accents.
     ///
-    /// **This test used to assert the defect** (`CHT-09`): it pinned
+    /// **This test used to assert the defect**: it pinned
     /// `series_colors(&wb, 7)[6] == "4472C4"` with the comment *"the palette
     /// cycles"*. Two things were tangled in that one line. The part worth
     /// keeping is that the palette is *the file's theme* and not a list
@@ -1425,7 +1425,7 @@ mod charts {
             .collect()
     }
 
-    // --- The legend (RND-11) -------------------------------------------
+    // --- The legend -------------------------------------------
     //
     // Layout had no text advances, so it could not size a legend box; and the
     // plot is *what is left over* from that box, so it could not place the plot
@@ -1796,7 +1796,7 @@ mod charts {
     }
 
     /// The geometry variants survive the display list's serialization, which is
-    /// what keeps it golden-testable (ADR-008).
+    /// what keeps it golden-testable.
     #[test]
     fn the_geometry_variants_round_trip_through_json() {
         let mut wb = wb();
@@ -1815,7 +1815,7 @@ mod charts {
         assert_eq!(back, list);
     }
 
-    // --- A series whose sheet went away (CHT-08) -------------------------
+    // --- A series whose sheet went away -------------------------
 
     /// A series whose reference names no cells at all is **kept and marked**,
     /// where it used to be filtered out of the resolved list and vanish from
@@ -1890,7 +1890,7 @@ mod charts {
         assert!(!found.contains(&"no data".to_owned()), "{found:?}");
     }
 
-    // --- The bar plot's bound (CHT-06) ----------------------------------
+    // --- The bar plot's bound ----------------------------------
 
     /// A frame 400x300 CSS pixels, in twips, which is the size the measurement
     /// in `docs/84` §3.5 was taken at.
@@ -2061,7 +2061,7 @@ mod charts {
         assert_eq!(polygons(&list).len(), 1 + 3 * 2);
     }
 
-    // --- Reading a range: the bound, and the band (CHT-10, CHT-11) ------
+    // --- Reading a range: the bound, and the band ------
 
     /// **A chart series reference was unbounded, and it is a file's string.**
     ///
@@ -2120,7 +2120,7 @@ mod charts {
         assert_eq!(ref_numbers(&wb, 0, "$B$1:$B$4").len(), 4);
     }
 
-    /// **Truncation is said, not swallowed** (`CHT-11`).
+    /// **Truncation is said, not swallowed**.
     ///
     /// A capped series is a series drawing a prefix of itself. Layout has no
     /// compatibility report to write that into, so the legend carries it — the
@@ -2150,8 +2150,7 @@ mod charts {
         );
     }
 
-    /// **The band read answers exactly what the point read answered**
-    /// (`CHT-10`).
+    /// **The band read answers exactly what the point read answered**.
     ///
     /// The residual after `CHT-06` was cell *reading*: `ref_numbers` did one
     /// `BTreeMap` descent per cell, sixty thousand of them a frame for a
@@ -2239,7 +2238,7 @@ mod charts {
         );
     }
 
-    // --- Scatter, pie and the line's bytes (CHT-11) ---------------------
+    // --- Scatter, pie and the line's bytes ---------------------
 
     /// A chart of `series` columns over `rows` rows, of a given kind.
     fn wide_chart_of(rows: u32, series: u32, kind: ChartKind) -> ChartView {
@@ -2284,7 +2283,7 @@ mod charts {
         line_runs(list).iter().map(Vec::len).sum()
     }
 
-    /// **A line plot was bounded in items and not in bytes** (`CHT-11`).
+    /// **A line plot was bounded in items and not in bytes**.
     ///
     /// One polyline per series is 12 display-list items for six series over
     /// 10,000 rows — and **1,181,094 bytes of JSON across the wasm boundary,
@@ -2410,7 +2409,7 @@ mod charts {
         );
     }
 
-    /// **Scatter emitted one polygon per point, uncapped** (`CHT-11`).
+    /// **Scatter emitted one polygon per point, uncapped**.
     ///
     /// 10,000 rows x 6 series was 60,006 display-list items and **7,181,064
     /// bytes of JSON per frame**, ten times the uncapped bar plot `CHT-06` was
@@ -2527,7 +2526,7 @@ mod charts {
         );
     }
 
-    /// **A pie emitted one wedge per value, uncapped** (`CHT-11`).
+    /// **A pie emitted one wedge per value, uncapped**.
     ///
     /// 10,000 values was 10,002 items and 1.4 MB of JSON for a picture with no
     /// visible divisions in it: at a 300-pixel frame each slice had a tenth of
@@ -2944,7 +2943,7 @@ mod charts {
     }
 }
 
-/// Pagination: which rows and columns land on which sheet of paper (`IO-03`).
+/// Pagination: which rows and columns land on which sheet of paper.
 ///
 /// The HTML print path hands this question to the browser; a PDF has nobody to
 /// hand it to, so these are the answers the writer prints. Every one of them is
@@ -3382,7 +3381,7 @@ mod print_geometry {
     }
 }
 
-/// Headers and footers (`IO-10`): the field-code language, the variants, and
+/// Headers and footers: the field-code language, the variants, and
 /// the room they take out of the paper.
 mod header_footer {
     use std::collections::BTreeMap;

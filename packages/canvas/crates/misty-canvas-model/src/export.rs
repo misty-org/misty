@@ -65,7 +65,7 @@ pub(crate) fn database_table(doc: &Value, id: &str) -> (String, Vec<String>, Vec
             .map(|r| r.keys().cloned().collect())
             .unwrap_or_default(),
     };
-    // Formula, rollup and relation cells show computed values (ADR-078, DB-A6).
+    // Formula, rollup and relation cells show computed values (DB-A6).
     let computed = crate::formula::rows_with_values(doc, id);
     let rows = order
         .iter()
@@ -90,7 +90,7 @@ pub(crate) fn database_table(doc: &Value, id: &str) -> (String, Vec<String>, Vec
     )
 }
 
-/// The Spreadsheet block's node type (SHEET-03, ADR-080). `attrs.sheetId` keys the `sheets`
+/// The Spreadsheet block's node type. `attrs.sheetId` keys the `sheets`
 /// root (the node's `blockId` when absent).
 pub const SHEET_NODE: &str = "spreadsheet";
 
@@ -207,7 +207,7 @@ struct Cx<'a> {
     opts: &'a Options<'a>,
 }
 
-/// OFF-05 (docs/34 §3.3, ADR-064): what an export shows for an image added offline whose
+/// OFF-05: what an export shows for an image added offline whose
 /// device has not uploaded it yet (`src = "misty-pending:<uuid>"`).
 pub const PENDING_TEXT: &str = "Image uploading from another device";
 /// The same for a file attachment (`url = "misty-pending:<uuid>"`).
@@ -243,7 +243,7 @@ pub fn to_markdown_with(doc: &Value, opts: &Options) -> String {
 
 /// Whether `u` may be a link or image target in Markdown: web and mail URLs, fragments, and
 /// relative references (no scheme before the first `/`, `?` or `#`). Everything else
-/// (`javascript:`, `data:`, `vbscript:`, …) is refused (SEC-15/16).
+/// (`javascript:`, `data:`, `vbscript:`, …) is refused.
 pub(crate) fn safe_target(u: &str) -> bool {
     let t = u.trim();
     if t.is_empty() {
@@ -558,7 +558,7 @@ fn md_block(cx: &Cx, n: &Value) -> String {
     }
 }
 
-/// `textColor` palette (docs/15 §4) as light-theme hex, for exports. Anything else is dropped.
+/// `textColor` palette as light-theme hex, for exports. Anything else is dropped.
 pub fn text_color_hex(name: &str) -> Option<&'static str> {
     Some(match name {
         "gray" => "#55555c",
@@ -654,7 +654,7 @@ fn fallback<'a>(a: &'a str, b: &'a str) -> &'a str {
 #[cfg(test)]
 mod tests {
 
-    /// SEC-15: Markdown output is rendered by hosts. Script URLs must not become links and raw
+    /// Markdown output is rendered by hosts. Script URLs must not become links and raw
     /// HTML in text must not become markup.
     #[test]
     fn markdown_drops_script_urls_and_escapes_html() {

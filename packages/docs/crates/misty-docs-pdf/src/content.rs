@@ -13,7 +13,7 @@
 //! the origin at the bottom-left and `y` growing upward, so each point is
 //! `(x / 20, page_height_pt - y / 20)`. No device scale is applied anywhere:
 //! a PDF is resolution-free, which is the one deliberate divergence from the
-//! raster backend's paint path (`docs/98` step 2).
+//! raster backend's paint path.
 
 use std::collections::BTreeMap;
 
@@ -598,7 +598,7 @@ impl<'a> Transcriber<'a> {
             .as_bytes(),
         );
 
-        // Synthetic bold (issues #947/#950): fill-then-stroke text (`2 Tr`)
+        // Synthetic bold: fill-then-stroke text (`2 Tr`)
         // grows each stem by half the line width on each side, as the raster
         // backends' extra stroke does. The text stays real, selectable text.
         let embolden = if effects.synthetic_bold {
@@ -1042,7 +1042,7 @@ struct ImageLook<'a> {
     opacity: Option<u32>,
 }
 
-/// Whether a shape's fill uses the even-odd rule (`docs/182` G-2): PDF's `f*`
+/// Whether a shape's fill uses the even-odd rule: PDF's `f*`
 /// and `W*`. Every other primitive is one contour, where the rules agree.
 fn even_odd(geometry: &ShapeGeometry) -> bool {
     matches!(
@@ -1131,7 +1131,7 @@ impl Content {
 
     /// Emits a polyline subpath. `closed` appends `h`, which is what makes a
     /// stroked path join back to its origin; an open custom geometry
-    /// (docs/119) must NOT, or a two-point rule strokes back over itself.
+    /// must NOT, or a two-point rule strokes back over itself.
     /// A closed vertex list, for the FLAT [`PaintItem::Polygon`].
     ///
     /// Kept beside [`Content::path_commands`] for the same reason the raster backend

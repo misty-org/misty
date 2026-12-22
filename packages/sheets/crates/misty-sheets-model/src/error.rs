@@ -1,4 +1,4 @@
-//! Model and snapshot errors. See `docs/20-ERROR-CODE-REGISTRY.md`.
+//! Model and snapshot errors.
 
 use core::fmt;
 
@@ -26,7 +26,7 @@ pub enum ModelError {
 }
 
 impl ModelError {
-    /// The stable diagnostic code for this error (`docs/20`).
+    /// The stable diagnostic code for this error.
     pub fn code(&self) -> &'static str {
         match self {
             ModelError::Invariant(_) => "SHEETS-MDL-0001",

@@ -1,4 +1,4 @@
-//! Outline View (`UX-006`): each slide's title and body found, their text replaced
+//! Outline View: each slide's title and body found, their text replaced
 //! from the outline as one undo step, saved and read back.
 
 use misty_slides_model::shape::ObjectId;

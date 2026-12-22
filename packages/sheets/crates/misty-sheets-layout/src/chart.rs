@@ -6,11 +6,10 @@
 //! zero line, the same twelve-o'clock start and the same theme-accent series
 //! palette. It is here rather than there because a chart drawn only by the
 //! canvas is a chart the headless renderer cannot draw *or report*: thumbnails,
-//! previews and server-side export showed the cells and nothing over them
-//! (`RND-11`, `docs/76`).
+//! previews and server-side export showed the cells and nothing over them.
 //!
 //! Porting rather than acquiring a charting crate is the decision recorded in
-//! ADR-021 (`docs/80-CHART-DISPLAY-LIST.md`). The reason is short: the row's
+//! The reason is short: the row's
 //! own acceptance criterion is "a PNG of a chart sheet matches the canvas", and
 //! a third-party plotter draws a third-party picture. One plotter, two
 //! backends, and they agree by construction.
@@ -29,7 +28,7 @@
 //! Layout could not do that for a while — it had no text advances at all, so it
 //! left the legend out and gave the plot the whole frame, which rendered every
 //! chart with a legend with a plot the width of the legend too wide.
-//! [`misty_sheets_text::advance_width`] measures it now (`RND-11`).
+//! [`misty_sheets_text::advance_width`] measures it now.
 //!
 //! The measurement is of the **bundled** face; the canvas measures the
 //! browser's `system-ui` with `measureText`, so the two do not agree exactly.
@@ -112,7 +111,7 @@ const ACCENT_VARIANTS: [f64; 5] = [-0.25, 0.40, -0.50, 0.60, 0.80];
 /// Office accent for a slot this file does not define, which is what the canvas
 /// does by filtering the slice and substituting its own list.
 ///
-/// **Past the sixth series the accent is varied, not repeated** (`CHT-09`).
+/// **Past the sixth series the accent is varied, not repeated**.
 /// A theme has six accents and this used to cycle them, so a seven-series
 /// chart gave series 1 and series 7 the same `4472C4` and a legend that could
 /// not tell them apart — correct at eight series and wrong at seven, since
@@ -185,7 +184,7 @@ pub struct ResolvedSeries {
     /// over a range of blank cells is not broken, it is unfilled.
     pub broken: bool,
     /// Points the read bound refused, and therefore points this series does not
-    /// carry (`CHT-11`).
+    /// carry.
     ///
     /// Zero for every chart anybody drew on purpose: the bound is
     /// [`MAX_SERIES_POINTS`](crate::chart_data::MAX_SERIES_POINTS), 65,536
@@ -222,7 +221,7 @@ pub struct ResolvedSeries {
 /// ([`ResolvedSeries::broken`]). Dropping it is the same silence a cell would
 /// have if `#REF!` printed as blank: the picture loses a series and says
 /// nothing, so a chart that was plotting three things plots two and looks
-/// finished (`CHT-08`). The legend names it instead.
+/// finished. The legend names it instead.
 #[must_use]
 pub fn resolve(
     workbook: &Workbook,
@@ -465,7 +464,7 @@ const TRUNCATED_SUFFIX: &str = " (truncated)";
 ///
 /// A broken series is named **and** marked. Naming it is what stops the picture
 /// losing a series in silence; marking it is what stops the reader taking an
-/// empty slot for an empty range (`CHT-08`).
+/// empty slot for an empty range.
 fn legend_label(series: &ResolvedSeries, index: usize) -> String {
     let mut label = if series.name.is_empty() {
         format!("Series {}", index + 1)
@@ -685,7 +684,7 @@ pub fn push_chart(
         // Honest rather than blank: the chart exists, its data did not resolve.
         // The two cases are told apart, because they are different faults — an
         // empty range is a chart waiting for numbers, and a broken reference is
-        // a chart that used to have them (`CHT-08`).
+        // a chart that used to have them.
         let note = if series.is_empty() {
             "no data"
         } else {
@@ -982,8 +981,8 @@ pub const MAX_BAR_POLYGONS: usize = 2048;
 /// Below the group width where `bar_w` hits its `.max(PX)` clamp, `bw` — the
 /// polygon's body, `bar_w - PX` — is **zero**, and the plot emits one
 /// zero-width polygon per point per series: six series over a thousand rows in
-/// a 400 px frame was 6,000 polygons of which every single one drew nothing
-/// (`CHT-06`). So the bound is the group count at which a bar still has a body
+/// a 400 px frame was 6,000 polygons of which every single one drew nothing.
+/// So the bound is the group count at which a bar still has a body
 /// of at least one pixel: `bar_w >= 2 · PX`, hence
 /// `groups <= plot_w · 0.7 / (2 · series · PX)`.
 ///
@@ -1040,7 +1039,7 @@ fn push_bars(
     // and the deepest is exactly its bottom, so the ink covers the same values
     // the individual bars covered. What is given up is *horizontal* resolution
     // — which point inside the bucket held which value — below the width of one
-    // bar, which is under a pixel and could not be read either way (`CHT-06`).
+    // bar, which is under a pixel and could not be read either way.
     // The **plot's** ceiling, shared across every series on it — the rule
     // `MAX_LINE_POINTS` and `MAX_SCATTER_MARKERS` already state. A combination
     // chart's bars must not get the whole allowance and leave nothing for its
@@ -1310,7 +1309,7 @@ struct Column {
     bottom: (usize, f64),
 }
 
-/// One series as polylines, at most two points per pixel column (`CHT-11`).
+/// One series as polylines, at most two points per pixel column.
 ///
 /// **What the bound preserves.** Within one pixel column a polyline's ink is
 /// the vertical span between its lowest and its highest point there; every
@@ -1392,7 +1391,7 @@ fn flush_column(run: &mut Vec<Point>, column: Option<Column>, frame: Frame) {
     run.push(at(second));
 }
 
-/// One scatter series as markers, one per distinguishable position (`CHT-11`).
+/// One scatter series as markers, one per distinguishable position.
 ///
 /// **Why not `CHT-06`'s bucket.** A bar's ink is a rectangle from zero to its
 /// value, so merging two bars into their min-max span covers exactly what the

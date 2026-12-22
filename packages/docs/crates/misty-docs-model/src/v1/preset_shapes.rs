@@ -11,7 +11,7 @@
 //!
 //! Each preset is read into the SAME [`CustomGeometry`] an authored `a:custGeom`
 //! is, and compiled by the same [`GeometryProgram`], so there is one engine for
-//! both and a preset cannot be drawn by rules a freeform is not (`docs/119` §6).
+//! both and a preset cannot be drawn by rules a freeform is not.
 //!
 //! # Cost
 //!

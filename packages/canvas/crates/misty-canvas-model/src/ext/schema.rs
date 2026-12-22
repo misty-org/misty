@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! JSON Schema 2020-12 for block `attrs` and `data` (BSDK-01, ADR-058).
+//! JSON Schema 2020-12 for block `attrs` and `data`.
 //!
 //! A compiled subset of the 2020-12 core, applicator and validation vocabularies: what a block
 //! manifest needs to describe small JSON values. A schema that uses anything else is refused

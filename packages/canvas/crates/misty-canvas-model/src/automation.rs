@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Automation rules (AUTO-01, ADR-067, docs/34 §5.3): the `automations` document root,
+//! Automation rules (AUTO-01): the `automations` document root,
 //! `Y.Map<ruleId, Y.Map>` with one key per rule field (plain JSON values), so the host stores
 //! rules with the file and they travel with copies (switched off and ownerless there).
 //!
@@ -149,7 +149,7 @@ pub enum Action {
     /// Notifies people through the host's `POST /mentions`: user ids or `field:<fieldId>`.
     #[serde(rename = "notify")]
     Notify { people: Vec<String>, text: String },
-    /// Calls a URL (ADR-068) with the named fields of the triggering row.
+    /// Calls a URL with the named fields of the triggering row.
     #[serde(rename = "http.post")]
     HttpPost {
         url: String,

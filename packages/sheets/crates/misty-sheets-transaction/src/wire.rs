@@ -42,7 +42,7 @@ use crate::Operation;
 pub struct WireOperation {
     /// The operation, with the sender's handles still in it.
     pub op: Operation,
-    /// Who made this edit (`HIST-02`), as a value rather than an id.
+    /// Who made this edit, as a value rather than an id.
     ///
     /// An `AuthorId` is replica-local exactly as a `StringId` is — the tables
     /// number independently — so sending the id would mean *the sender's* third
@@ -82,7 +82,7 @@ pub struct WireOperation {
         with = "interned_keys"
     )]
     pub strings: BTreeMap<StringId, String>,
-    /// The runs of any string above that is **rich text** (`COL-62`).
+    /// The runs of any string above that is **rich text**.
     ///
     /// Separate from `strings` rather than replacing it, and optional, because
     /// that is what keeps this off `PROTOCOL_VERSION`. This is the `Draft`
@@ -801,8 +801,7 @@ mod rich_text_on_the_wire {
         wb
     }
 
-    /// Rich text keeps its runs when it crosses to another participant
-    /// (`COL-62`).
+    /// Rich text keeps its runs when it crosses to another participant.
     ///
     /// `WireOperation` stored each string as a plain `String` and `localise`
     /// re-interned it with `intern_string`, so `StringTable::runs` was dropped
@@ -817,8 +816,7 @@ mod rich_text_on_the_wire {
     /// `restore.rs` already had the right shape — it re-interns through
     /// `intern_rich_text` precisely so a restore does not flatten — which is
     /// why the bug surfaced there rather than being fixed there.
-    /// A peer that has never heard of runs still reads the message
-    /// (`COL-62`).
+    /// A peer that has never heard of runs still reads the message.
     ///
     /// This is the claim that keeps the change off `PROTOCOL_VERSION`, so it is
     /// asserted rather than argued. An old peer's `WireOperation` has no `runs`
@@ -922,7 +920,7 @@ mod rich_text_on_the_wire {
     }
 }
 
-/// Attribution on the wire (`HIST-02`).
+/// Attribution on the wire.
 #[cfg(test)]
 mod attribution_on_the_wire {
     use super::*;

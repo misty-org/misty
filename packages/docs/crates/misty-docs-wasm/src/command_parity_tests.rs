@@ -22,7 +22,7 @@ use misty_docs_model::v1::BlockNode;
 use misty_docs_model::{IdGenerator, NodeId};
 
 use crate::WasmDocument;
-// Lane references (docs/181 §12), on their own lines per the parallel-lane
+// Lane references, on their own lines per the parallel-lane
 // import rule.
 use crate::toc::EditorFacts;
 use misty_docs_command::references;

@@ -10,9 +10,9 @@
 //! Three textbook pieces, and nothing invented:
 //!
 //! 1. **An interpreter over a data table.** The 187 preset geometries are data in
-//!    the standard (`docs/156` §4.6); this engine evaluates them the way it
+//!    the standard; this engine evaluates them the way it
 //!    evaluates an authored `a:custGeom`, so a preset is a recipe and not a code
-//!    path (`docs/119` §6).
+//!    path.
 //! 2. **Compile once, evaluate many** — symbol resolution at load time. Formulas
 //!    are parsed and every name is bound to a slot index when a geometry is
 //!    COMPILED; evaluating against a box then does arithmetic over an array, with
@@ -773,7 +773,7 @@ fn resolve_path(
     value: &impl Fn(Operand) -> f64,
 ) -> Option<ResolvedPath> {
     // A positive `@w`/`@h` is the path's own coordinate space, scaled onto the
-    // box; zero means the coordinates are already in shape space (`docs/119` §3).
+    // box; zero means the coordinates are already in shape space.
     let scale_x = if path.width > 0.0 {
         width / path.width
     } else {

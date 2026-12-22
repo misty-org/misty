@@ -361,7 +361,7 @@ fn ambiguous_and_malformed_dates_stay_text() {
     }
 }
 
-// --- Detection (ODS-01) ------------------------------------------------
+// --- Detection ------------------------------------------------
 //
 // docs/19 said this crate was "the adapter registry… the single entry point
 // hosts call to open/save a spreadsheet without naming a format". It was the

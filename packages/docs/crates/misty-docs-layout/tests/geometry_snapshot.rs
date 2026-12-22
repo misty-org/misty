@@ -1,4 +1,4 @@
-//! Phase H1 of the oracle visual-fidelity harness (docs/94): a self-referential
+//! Phase H1 of the oracle visual-fidelity harness: a self-referential
 //! geometry-snapshot regression gate.
 //!
 //! It paginates a set of small, single-concern fixtures through the real driver
@@ -9,7 +9,7 @@
 //! audit found — fails the build with a readable diff showing exactly what moved.
 //!
 //! This is the oracle-free tier: it locks *our own* current geometry. The
-//! LibreOffice oracle (docs/94 H2) diffs the same geometry against an
+//! LibreOffice oracle diffs the same geometry against an
 //! independent reference and is added later.
 //!
 //! Re-bless after an intended change: `REBLESS_GEOMETRY=1 cargo test -p
@@ -649,7 +649,7 @@ fn formatting_marks_do_not_move_the_geometry_golden() {
     );
 }
 
-/// The measure tier, over the same corpus (`docs/113` §6 step 2).
+/// The measure tier, over the same corpus.
 ///
 /// `windowed_layout.rs` proves "the measure tier reproduces every page
 /// boundary" against synthetic galleys, where every line height is a round

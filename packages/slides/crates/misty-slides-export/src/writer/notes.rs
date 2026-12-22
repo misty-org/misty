@@ -86,7 +86,7 @@ fn placeholder_copy(next_id: u64, layout: &XmlTree, ph: ElementId) -> Option<Str
 }
 
 /// The part a new slide on this layout starts as, exactly as [`super::Op::AddSlide`]
-/// writes it, for a host that shows the slide before it is saved (`VS-08`).
+/// writes it, for a host that shows the slide before it is saved.
 pub fn new_slide_part(conformance: Conformance, layout: &XmlTree) -> Vec<u8> {
     new_slide_xml(conformance, layout).into_bytes()
 }
@@ -120,7 +120,7 @@ pub(crate) fn new_slide_xml(conformance: Conformance, layout: &XmlTree) -> Strin
 }
 
 /// The part a new notes slide starts as, exactly as [`super::Op::AddNotes`] writes it
-/// with no text, for a host that edits the notes before they are saved (`UX-011`).
+/// with no text, for a host that edits the notes before they are saved.
 pub fn new_notes_part(conformance: Conformance) -> Vec<u8> {
     notes_slide_xml(conformance).into_bytes()
 }

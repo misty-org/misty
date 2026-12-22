@@ -1,5 +1,5 @@
 //! Patch audio and video references into `nvPr`, and replace a picture or a clip in the
-//! model (ADR-013, Tier 1H).
+//! model.
 //!
 //! Replacing media changes relationship ids in a part and says what must follow in its
 //! `.rels`: [`MediaReplacement`] is the plan, and [`MediaReplacement::parts_released`]

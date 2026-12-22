@@ -2,7 +2,7 @@
 
 //! The language text is written in: setting it on a selection and reading it
 //! back per run (`docs/153` `review.proofing-language-selection` and
-//! `text.language-of-selection`, `docs/168` batch 27, `docs/109` RM-42).
+//! `text.language-of-selection`, `docs/168` batch 27).
 //!
 //! The model has carried `w:lang` since the importer started reading it, and
 //! `languageAt` exposes the language a RANGE agrees on. Two things were

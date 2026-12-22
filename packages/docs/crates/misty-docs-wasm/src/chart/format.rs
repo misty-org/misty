@@ -1,7 +1,6 @@
 //! Chart **formatting**: text fonts, axis titles and number formats, each
 //! series' colour, line, number format, trendline and error bars, and the
-//! combination charts and secondary axes a per-series chart type makes
-//! (`docs/155` §19).
+//! combination charts and secondary axes a per-series chart type makes.
 //!
 //! # The interaction, from the competitive standard
 //!
@@ -18,7 +17,7 @@
 //!
 //! # Shadows: the model wins once a reader edits
 //!
-//! An imported chart carries Word's formatting verbatim (`docs/155` §17). An
+//! An imported chart carries Word's formatting verbatim. An
 //! edit to a modelled value drops the verbatim copy it would contradict: a font
 //! edit drops the container's carried `c:txPr` (and a title's carried `c:tx`,
 //! whose runs hold their own sizes — the text itself is modelled and kept); a

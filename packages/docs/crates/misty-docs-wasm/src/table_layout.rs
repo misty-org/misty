@@ -653,7 +653,7 @@ impl WasmDocument {
             });
         }
         // The cells whose properties actually change, lowered by the command
-        // crate the agent's cell-format command uses too (docs/181 G7).
+        // crate the agent's cell-format command uses too.
         let changed: Vec<_> = edits
             .into_iter()
             .filter_map(|((r, c), props)| {
@@ -1132,8 +1132,7 @@ fn split_row(
     ids: &mut dyn FnMut() -> Option<NodeId>,
 ) -> Result<(Table, Option<NodeId>), String> {
     let grid = TableGridMap::build(table);
-    // The command crate's row insert, the one an agent's command runs (docs/181
-    // G7): its table after the edit and the new row's index.
+    // The command crate's row insert, the one an agent's command runs: its table after the edit and the new row's index.
     let edit = misty_docs_command::table::insert_row(table, row, true, &mut *ids)?;
     let (mut out, at) = (edit.table, edit.row);
     let template = &table.rows[row];

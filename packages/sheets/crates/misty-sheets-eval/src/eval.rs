@@ -51,7 +51,7 @@ pub struct Evaluator<'a> {
     /// a counter that resets per pass is what makes a recalculation
     /// reproducible from its seed.
     rand_counter: u64,
-    /// Custom-function calls (`MACRO-04`) this evaluation found no answer
+    /// Custom-function calls this evaluation found no answer
     /// for. The evaluator only reads the workbook, so it collects them here
     /// and the recalculation hands them to the workbook's runtime afterwards.
     custom_requests: Vec<misty_sheets_model::CustomCallKey>,
@@ -461,7 +461,7 @@ impl<'a> Evaluator<'a> {
                     if let Some(body) = self.lambda_named(sheet_index, name) {
                         return self.apply_lambda(sheet_index, &body, args);
                     }
-                    // A registered custom function (`MACRO-04`). After the
+                    // A registered custom function. After the
                     // LAMBDA names, before the `#NAME?` fallback: a built-in
                     // always wins, so a source cannot redefine `SUM`.
                     if let Some(spec) = self.workbook.custom.spec(name) {

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Excel number-format codes for chart labels (`c:numFmt@formatCode`,
-//! `c:numCache/c:formatCode`) — the subset a chart's axis and data labels use
-//! (`docs/155` §19).
+//! `c:numCache/c:formatCode`) — the subset a chart's axis and data labels use.
 //!
 //! # What is honoured
 //!

@@ -270,7 +270,7 @@ impl Document {
         Ok(())
     }
 
-    /// Bounds every drawing object name and title (`docs/109` HF-267): present
+    /// Bounds every drawing object name and title: present
     /// means non-empty and within [`MAX_OBJECT_NAME_BYTES`], because an empty one
     /// says nothing and is not kept, and an unbounded one is a hostile snapshot.
     ///
@@ -829,8 +829,7 @@ impl Document {
                 // (whose abstract defers its levels through `w:numStyleLink` and
                 // declares none of its own) is accepted here exactly as the
                 // layout accepts it. Reading `abstract_num.levels` directly was
-                // the second half of the import/model/layout disagreement
-                // (`docs/142` LST-34).
+                // the second half of the import/model/layout disagreement.
                 if resolver
                     .level_of(instance, abstract_num, numbering_override.level)
                     .is_none()
@@ -899,8 +898,8 @@ impl Document {
     /// `w:numPr` by. Validation used to apply a *stricter* rule of its own — the
     /// level had to be a `w:lvl` of the abstract the instance names — so a
     /// document the renderer could paint was rejected, and the importer's own
-    /// third rule silently dropped the list before either was reached
-    /// (`docs/142` LST-10, LST-34). All three now derive from the resolver, so
+    /// third rule silently dropped the list before either was reached.
+    /// All three now derive from the resolver, so
     /// they cannot disagree.
     ///
     /// Complexity: O(1) link walk + O(levels) scan per reference; see
@@ -1867,7 +1866,7 @@ impl Document {
                         // A custom geometry only ever accompanies `Other`: a preset
                         // carries its own geometry and a file that supplies both is
                         // contradictory, so it is refused rather than silently
-                        // resolved one way (docs/119 §6).
+                        // resolved one way.
                         check_domain(
                             shape.geometry == ShapeGeometry::Other,
                             "group.shape.path.geometry",
@@ -2018,7 +2017,7 @@ impl Document {
         // paragraphs and whole tables inside its container, but never out of one,
         // because each container is a separate inline stream (or a separate
         // package part) on export and a marker written outside it would have
-        // nowhere to go. `docs/128` §3.
+        // nowhere to go.
         check_field_range_container(&self.body)?;
         for (_, note) in self
             .definitions
@@ -2043,9 +2042,9 @@ impl Document {
     }
 
     /// Validates every typed chart projection: its bounds, and that its anchor
-    /// does not name something that is not a chart (`docs/155` §8.4).
+    /// does not name something that is not a chart.
     ///
-    /// # The deliberate asymmetry, and why it is this way round (`109` HF-257)
+    /// # The deliberate asymmetry, and why it is this way round
     ///
     /// `Definitions::charts` is a sidecar keyed by the object it projects, so a
     /// projection's anchor can be in three states, and only two of them are
@@ -2728,7 +2727,7 @@ fn check_field_range_inlines(
                 // whether its start comes later in the container or never. One
                 // error rather than a separate "inverted" one: distinguishing them
                 // would need a whole-container pre-pass and the caller's fix is the
-                // same either way (`docs/128` §3).
+                // same either way.
                 if tally.open.map(|(field, _)| field) != Some(marker.field) {
                     return Err(ModelError::UnbalancedFieldRange(marker.id));
                 }
@@ -3065,7 +3064,7 @@ fn record_chart_object_ids_in_group(children: &[GroupChild], found: &mut Embedde
     }
 }
 
-/// Validates one typed chart projection's bounds (`docs/155` §8.4).
+/// Validates one typed chart projection's bounds.
 ///
 /// A chart part is attacker-controlled input, so every list and every string has
 /// a finite ceiling. The importer declines to project a chart that exceeds one

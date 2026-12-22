@@ -11,7 +11,7 @@ use misty_docs_model::v1::SectionId;
 // Kept on a separate `use` line (anti-conflict): the shape fill/outline/line-end
 // model types the anchor paint content carries.
 use misty_docs_model::v1::{DashStyle, Fill, LineEnd, PathFill};
-// Own line (anti-conflict): a path's fill rule (`docs/182` G-2).
+// Own line (anti-conflict): a path's fill rule.
 use misty_docs_model::v1::FillRule;
 use serde::{Deserialize, Serialize};
 
@@ -161,7 +161,7 @@ pub enum AnchorContent {
     /// rectangle, ellipse and line, and every authored `a:custGeom`.
     ///
     /// One variant for both because they ARE one thing — a preset is a geometry
-    /// the standard wrote in advance (`docs/119` §6) — and both arrive here
+    /// the standard wrote in advance — and both arrive here
     /// through `misty_docs_model::v1::GeometryProgram`.
     Path {
         /// The geometry's paths, in paint order: one for a freeform, up to six
@@ -224,7 +224,7 @@ pub enum AnchorContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         backdrop: Option<Box<AnchorContent>>,
         /// How the TEXT is turned inside the frame: the shape's own rotation,
-        /// `wps:bodyPr@rot` and `@vert` together (`docs/182` G-3). Upright for
+        /// `wps:bodyPr@rot` and `@vert` together. Upright for
         /// every text box that states none of them.
         #[serde(default, skip_serializing_if = "TextOrientation::is_upright")]
         orientation: TextOrientation,
@@ -241,7 +241,7 @@ pub enum AnchorContent {
         /// The flowed rows, stacked from the anchor rectangle's origin.
         rows: Vec<BlockFragment>,
     },
-    /// A FLOATING chart (`wp:anchor` around `c:chart`, `docs/109` HF-260): the
+    /// A FLOATING chart (`wp:anchor` around `c:chart`): the
     /// same box-local primitives an in-line chart paints
     /// ([`crate::text::InlineChart`]), placed at the anchor rectangle and
     /// clipped to it. Empty when the chart has no drawable projection, so the
@@ -258,7 +258,7 @@ pub const FULL_TURN: i32 = 21_600_000;
 pub const QUARTER_TURN: i32 = 5_400_000;
 
 /// How a floating text box's text is turned inside its frame
-/// ([`AnchorContent::TextBox`], `docs/182` G-3).
+/// ([`AnchorContent::TextBox`]).
 ///
 /// The text is flowed UPRIGHT in a content box and then painted, and hit, through
 /// one rotation about the frame's centre. The content box is the frame itself,
@@ -448,7 +448,7 @@ pub struct PlacedAnchor {
     /// The model anchor node this float came from — a top-level
     /// [`AnchoredDrawing`](misty_docs_model::v1::AnchoredDrawing) or a floating
     /// [`TextBox`](misty_docs_model::v1::TextBox) — so a click can be resolved
-    /// back to a selectable object (docs/85 §3). `None` for a group child (not
+    /// back to a selectable object. `None` for a group child (not
     /// individually selectable yet) and any float with no model identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,

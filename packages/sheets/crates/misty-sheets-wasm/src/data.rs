@@ -1532,8 +1532,7 @@ pub fn session_clear_filter_rules(sheet: usize) -> Result<(), JsError> {
     commit_filter(sheet, FilterSite::Sheet, Some(f))
 }
 
-/// Which rows a value-set would hide on `col` — **without applying anything**
-/// (`COL-32`).
+/// Which rows a value-set would hide on `col` — **without applying anything**.
 ///
 /// The personal half of filtering needs the same answer the shared path gets,
 /// and must not reach it the same way: `session_set_filter_values` writes

@@ -9,7 +9,7 @@ repository.workspace = true
 authors.workspace = true
 publish = false
 
-# `docs/178` §8 prerequisite A1 (ADR-072): the suggestion and comment lowering
+# `docs/178` §8 prerequisite A1: the suggestion and comment lowering
 # used to live inside `misty-docs-wasm`, so the Native SDK and the MCP server
 # could not make a suggestion without a second lowering that would drift from the
 # editor's. Both callers now go through this crate.

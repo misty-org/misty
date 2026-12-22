@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Lists, lowered once (`docs/181` §4.2 step 3; `docs/76`, `docs/142`).
+//! Lists, lowered once.
 //!
 //! The list definitions the editor creates, and the restart / continue
 //! numbering rules, used to live inside the editor's wasm methods. They live
@@ -21,7 +21,7 @@ use misty_docs_model::v1::{
 };
 
 /// One level of the bullet (`numbered == false`) or numbered list the editor
-/// creates (`docs/109` HF-227). O(1).
+/// creates. O(1).
 ///
 /// Numbered levels cycle `1.` / `a.` / `i.` (decimal, lower letter, lower
 /// roman, then decimal again at level 3), each marker carrying ONE placeholder
@@ -367,7 +367,7 @@ mod tests {
         )
     }
 
-    /// HF-227: the default numbered list is Word's and Docs' `1.` / `a.` / `i.`,
+    /// The default numbered list is Word's and Docs' `1.` / `a.` / `i.`,
     /// one placeholder per marker, stepping 720 twips. Mutation proof: restoring
     /// the joined `%1.%2.` decimal makes level 1 `(Decimal, "%1.%2.", 1080, 360)`.
     #[test]

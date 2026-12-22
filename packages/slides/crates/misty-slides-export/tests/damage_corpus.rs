@@ -1,4 +1,4 @@
-//! The damage corpus (`REC-05`, `docs/29-RECOVERY.md`). Real decks from `fixtures/real`, each
+//! The damage corpus. Real decks from `fixtures/real`, each
 //! damaged deterministically in every way docs/29 names, at test time, so the repository
 //! stays small. Every damaged deck must:
 //!
@@ -67,7 +67,7 @@ fn failures_in(stdout: &str) -> Vec<F4Failure> {
     out
 }
 
-/// Whether an F4 failure is one owner instruction 34 accepts: in a part that this output's
+/// Whether an F4 failure is accepted: in a part that this output's
 /// own report names as kept as it arrived. A failure anywhere else, or in no part, is not.
 fn is_kept_as_arrived(failure: &F4Failure, kept: &BTreeMap<String, BTreeSet<String>>) -> bool {
     !failure.part.is_empty()

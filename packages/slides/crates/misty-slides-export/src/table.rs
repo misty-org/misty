@@ -1,11 +1,11 @@
-//! Patch a frame's table and the `tableStyles` part in place (ADR-013, Tier 1G).
+//! Patch a frame's table and the `tableStyles` part in place.
 //!
 //! Rows, cells and grid columns match by position, and only what differs is touched: a
 //! cell's own attributes, its `tcPr` through Tier 1E's writer, its `txBody` through Tier
 //! 1F's. So `a16:rowId`, `a16:colId`, every `extLst` and whatever else the model does not
 //! see stay where they are, and an unedited cell is not looked at.
 //!
-//! Rows, a row's cells and grid columns may also be added and removed (`VS-11`): what
+//! Rows, a row's cells and grid columns may also be added and removed: what
 //! the two lists share at their ends is matched in place, and only the middle that
 //! differs is patched, removed or inserted, so a row inserted in the middle leaves every
 //! other row, with its `a16:rowId`, where it was. A new row or cell is written from the

@@ -1,4 +1,4 @@
-//! The browser's side of co-editing (`COL-04`, `VS-09`): the deck as a [`Replica`], and
+//! The browser's side of co-editing: the deck as a [`Replica`], and
 //! the shared session over it.
 //!
 //! The page drives `collab_begin`, `collab_flush`, `collab_receive`,
@@ -139,7 +139,7 @@ fn read_node(xml: &str, id: ObjectId) -> Option<ShapeNode> {
 }
 
 /// The element a node is written as: an empty one of its kind, patched to the model
-/// by the writer and read back, as a save writes a new shape (ADR-013).
+/// by the writer and read back, as a save writes a new shape.
 fn write_node(node: &ShapeNode) -> Option<String> {
     let spid = node.non_visual.as_ref().and_then(|n| n.spid).unwrap_or(2);
     let nv = |container: &str, own: &str| {

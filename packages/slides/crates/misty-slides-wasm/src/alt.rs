@@ -1,4 +1,4 @@
-//! Alt Text (`PAR-44`, Shape Format > Alt Text and the right-click menu): a shape's
+//! Alt Text (Shape Format > Alt Text and the right-click menu): a shape's
 //! description for screen readers, `cNvPr/@descr`, as PowerPoint's Alt Text pane
 //! writes it.
 //! One `SetNonVisual`, one undo step, on any shape, a group's child too. An empty

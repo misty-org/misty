@@ -8,7 +8,7 @@
 //! pixels (the device scale has already been applied when the list was built).
 
 use misty_docs_model::v1::{CropRect, DashStyle, LineEnd};
-// Own line (anti-conflict): a path's fill rule (`docs/182` G-2).
+// Own line (anti-conflict): a path's fill rule.
 use misty_docs_model::v1::FillRule;
 use serde::{Deserialize, Serialize};
 
@@ -117,7 +117,7 @@ pub struct ShapeOutline {
 /// This is the display-list form of `misty_docs_model::v1::ShapePathCommand`, with
 /// coordinates already resolved to page-local twips so a backend only scales them.
 /// Curves live here because both `a:custGeom` and DrawingML's preset table need
-/// them (`119` §6, `109` FID-G-02); a straight polyline is just a command list that
+/// them; a straight polyline is just a command list that
 /// happens to contain none.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub enum PathCommand {
@@ -304,8 +304,8 @@ pub enum ShapeGeometry {
         /// path may close a subpath and go on to draw another.
         closed: bool,
         /// Which points the fill covers where subpaths nest or overlap. Non-zero
-        /// for every DrawingML geometry; even-odd only where the source stated it
-        /// (`docs/182` G-2). Omitted from the serialized list when non-zero.
+        /// for every DrawingML geometry; even-odd only where the source stated it.
+        /// Omitted from the serialized list when non-zero.
         #[serde(default, skip_serializing_if = "FillRule::is_non_zero")]
         fill_rule: FillRule,
     },
@@ -540,9 +540,9 @@ pub enum PaintItem {
     /// opaque table fill erases it, or in front, where it dims the text. Multiplied,
     /// it does not have to choose — see [`LayerBlend::Multiply`].
     ///
-    /// Introduced for the watermark (`109` OO-006). Turned text-box text
-    /// (`docs/182` G-3) and turned table-cell text (`w:textDirection`,
-    /// `CellFragment::turned_content`, `docs/105` FID-L-08) paint through it
+    /// Introduced for the watermark. Turned text-box text
+    /// and turned table-cell text (`w:textDirection`,
+    /// `CellFragment::turned_content`) paint through it
     /// too: each turned cell is one clipped layer.
     PushLayer {
         /// Rotation/flip about a centre point, or `None` for an upright layer.

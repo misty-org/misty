@@ -630,7 +630,7 @@ fn adjacent_merged_ranges_keep_a_boundary_between_them() {
     );
 }
 
-// --- Data bars reach the pixels (RND-07) -------------------------------------
+// --- Data bars reach the pixels -------------------------------------
 
 /// A one-column sheet holding 1, 50 and 100, optionally under a data-bar rule.
 ///
@@ -671,7 +671,7 @@ fn rendered(wb: &Workbook) -> tiny_skia::Pixmap {
 
 /// **A data bar is actually painted, at the width the value earns.**
 ///
-/// `RND-07`: the fraction and the colour were resolved for every renderer and
+/// The fraction and the colour were resolved for every renderer and
 /// consumed by exactly one of them — the browser canvas — because the display
 /// list had no primitive for a partial-width rectangle inside a cell. Asserted
 /// in pixels rather than in paint items, since a display-list assertion is
@@ -695,7 +695,7 @@ fn a_data_bar_is_painted_at_the_fraction_of_the_cell_the_value_earns() {
     // none. It used to draw nothing -- a raw fraction of zero -- which made
     // the one value a reader most wants to pick out of the range the only one
     // with no mark on it, and indistinguishable from a cell the rule does not
-    // cover (`RND-09`). ECMA-376's `minLength` default is 10% of the cell, so
+    // cover. ECMA-376's `minLength` default is 10% of the cell, so
     // across a 62px inner width the bar runs to about x=7.
     let short = with.pixel(3, 8).unwrap();
     assert!(
@@ -792,7 +792,7 @@ fn the_exported_geometry_matches_the_constants_used_to_draw() {
     assert_eq!(style.alpha, crate::DATA_BAR_ALPHA);
 }
 
-/// Pictures reaching the raster, and the ones that cannot saying so (`RND-06`).
+/// Pictures reaching the raster, and the ones that cannot saying so.
 mod images {
     use std::collections::BTreeMap;
 
@@ -999,7 +999,7 @@ mod images {
         );
     }
 
-    // --- The raster formats (RND-12) ------------------------------------
+    // --- The raster formats ------------------------------------
     //
     // Only PNG was decoded, because tiny-skia already could. Every other format
     // was sniffed and named — which honoured the no-silent-loss rule and still
@@ -1260,7 +1260,7 @@ fn a_build_reports_whether_it_can_shape() {
     );
 }
 
-/// Charts reaching the raster (`RND-11`).
+/// Charts reaching the raster.
 ///
 /// Every assertion here is a **colour at a named coordinate**, for the reason
 /// `RND-06` had to learn twice: "the PNG is not blank" passes against a
@@ -1521,7 +1521,7 @@ mod charts {
     ///
     /// `draw_glyphs` places a run **twice** — once on the shaped path and once
     /// on the per-`char` fallback — and which one runs is decided by a Cargo
-    /// feature (ADR-018), so one test can only ever exercise the build it was
+    /// feature, so one test can only ever exercise the build it was
     /// compiled for. Breaking the unshaped arm alone was invisible on a default
     /// build; this passes under both `--features shaping` and
     /// `--no-default-features --features all-fonts`, and goes red under either
@@ -1583,7 +1583,7 @@ mod charts {
     }
 }
 
-/// The PDF backend (`IO-03`).
+/// The PDF backend.
 ///
 /// The rule this module exists to keep is that **a PDF nobody opened is not a
 /// PDF**. "It compiles" says nothing about a file format, and neither does
@@ -2016,7 +2016,7 @@ mod pdf_backend {
     }
 
     // -----------------------------------------------------------------------
-    // Headers and footers (`IO-10`)
+    // Headers and footers
     // -----------------------------------------------------------------------
 
     /// Every text run the page draws, as `(baseline y in twips, the text)`.
@@ -2229,7 +2229,7 @@ mod pdf_backend {
     }
 
     // -----------------------------------------------------------------------
-    // Complex scripts (`IO-10`)
+    // Complex scripts
     // -----------------------------------------------------------------------
 
     /// **The PDF shapes what the PNG shapes.**

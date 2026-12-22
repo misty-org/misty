@@ -325,7 +325,7 @@ mod tests {
         let mut wb = book(&["Sheet1"]);
         let mut set = |at: CellRef, text: &str| {
             let expr = misty_sheets_formula::parse(text).unwrap();
-            // Stored relative to its cell, as every formula is (`PERF-11`).
+            // Stored relative to its cell, as every formula is.
             let handle = wb.store_formula_at(expr, Origin::at(at.row, at.col));
             let mut cell = Cell::value(CellValue::Empty);
             cell.formula = Some(handle);

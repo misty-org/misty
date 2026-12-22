@@ -232,7 +232,7 @@ pub fn shrink_3d_span(expr: &mut Expr, gone: &str, order: &[&str]) -> bool {
 /// into the formula, not left for evaluation to discover. Leaving the name in
 /// place is not a broken reference — it is one waiting for the next sheet to
 /// be called `Gone`, which then silently becomes what the formula computes
-/// from (`PIPE-01`).
+/// from.
 ///
 /// A range is broken whole if either end names the sheet, and a 3-D span if
 /// either endpoint still does — run [`shrink_3d_span`] first, which moves an

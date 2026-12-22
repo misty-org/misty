@@ -1,4 +1,4 @@
-//! Guards for chart formatting (`docs/155` §19): every view field the panel
+//! Guards for chart formatting: every view field the panel
 //! reads, every patch field it writes, the shadows each edit drops, the
 //! combination-chart regrouping and its secondary axes, and one Word chart
 //! formatted, saved and reopened.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! SDK blocks in the model (BSDK-01, BSDK-02, BSDK-05; docs/15 §4.2): validation against
+//! SDK blocks in the model: validation against
 //! installed manifests, the `ext` root, `.ocanvas` round trips, exports and server writes.
 //!
 //! The installed registry is process-wide, so every test installs its own type names.

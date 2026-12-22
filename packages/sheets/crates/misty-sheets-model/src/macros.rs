@@ -1,4 +1,4 @@
-//! Macros kept in the workbook (`MACRO-02`, docs/99 §4).
+//! Macros kept in the workbook.
 //!
 //! A macro here is JavaScript written against ONLYOFFICE's Office API — the
 //! model docs/99 adopted — and it lives **in the document**, as ONLYOFFICE
@@ -72,12 +72,12 @@ pub struct Macro {
     /// The JavaScript, ONLYOFFICE's `value`.
     pub source: String,
     /// Asks to run on open. Only ever a request: the editor asks the person
-    /// first (docs/99 §3, "Trust").
+    /// first ("Trust").
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub autostart: bool,
 }
 
-/// A custom-function library (`MACRO-04`): a script that registers worksheet
+/// A custom-function library: a script that registers worksheet
 /// functions through `Api.AddCustomFunction`. Kept in its own list, as
 /// ONLYOFFICE keeps it, so the storage need not change when they run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,7 +98,7 @@ pub struct MacroLibrary {
     /// Macros, in the order the Macros window lists them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub macros: Vec<Macro>,
-    /// Custom-function sources (`MACRO-04`).
+    /// Custom-function sources.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_functions: Vec<CustomFunctionSource>,
 }
@@ -198,7 +198,7 @@ impl MacroLibrary {
     /// For naming things only (an import or save report that says
     /// "custom function DOUBLE" rather than "unsupported function DOUBLE"):
     /// what is actually registered is decided by running the sources in the
-    /// sandbox (`MACRO-04`). Recognised: `Api.AddCustomFunction(function NAME`
+    /// sandbox. Recognised: `Api.AddCustomFunction(function NAME`
     /// (optionally `async`), and `Api.AddCustomFunction(NAME)` naming a
     /// function declared in the same source.
     #[must_use]

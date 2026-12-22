@@ -1,5 +1,5 @@
 //! Number-format interpretation: a cached numeric value plus a format code →
-//! the displayed string. See `docs/42-GRID-LAYOUT-AND-RENDERING-ARCHITECTURE.md`.
+//! the displayed string.
 //!
 //! Supported: `General`; fixed decimals (`0`, `0.00`); thousands grouping
 //! (`#,##0`); percent (`0%`, `0.00%`); scientific (`0.00E+00`); **literal runs**

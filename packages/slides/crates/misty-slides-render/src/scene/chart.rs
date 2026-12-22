@@ -1,6 +1,5 @@
 //! A classic chart's graphic frame (`c:chartSpace`) to display items, from the
-//! values cached in the chart part. The embedded workbook is never opened
-//! (`SEC-P09`).
+//! values cached in the chart part. The embedded workbook is never opened.
 //!
 //! The frame, then the title, then the legend taken
 //! off the plot's side before anything is drawn, the value extent that always holds

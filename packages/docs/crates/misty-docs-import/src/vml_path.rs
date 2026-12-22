@@ -4,8 +4,8 @@
 //!
 //! # Why this exists
 //!
-//! Until this module, a `v:shape` was drawn as the outline of its bounding box
-//! (`docs/109` HF-392). That is the right fallback and the wrong default: the
+//! Until this module, a `v:shape` was drawn as the outline of its bounding box.
+//! That is the right fallback and the wrong default: the
 //! shapes Word and the PDF-to-Word converters write are frames, callout borders,
 //! arrows and connectors whose geometry IS the path. The path is translated
 //! into the same `CustomGeometry` an authored DrawingML `a:custGeom` produces,

@@ -1,9 +1,9 @@
 //! A PDF-origin session in the main module, which links no PDF reader, no
-//! importer, no OCR and no save planner (`docs/182` §17a).
+//! importer, no OCR and no save planner.
 //!
 //! The import runs in the lazily loaded PDF module (`misty-docs-wasm-pdf`):
 //! the webapp fetches it the first time a PDF is opened, drives its staged job
-//! (`docs/182` §6) and hands this module two things — the job's package and
+//! and hands this module two things — the job's package and
 //! the original bytes it already holds. [`open_pdf_import`] turns them into a
 //! session through the same `session_from_import` every other open uses. The
 //! package names the original's length and hash, so a session is never built
@@ -24,7 +24,7 @@
 //! rejected a second). Keeping it, and the digests, in one lazily loaded
 //! module is the point of the split.
 //!
-//! **A PDF opens as a flowing document** (`docs/182` §4), as Word's PDF Reflow
+//! **A PDF opens as a flowing document**, as Word's PDF Reflow
 //! and Google Docs open one: the PDF module finishes the staged import with
 //! `finishReflowed`, and [`open_pdf_reflow`] opens that flowing document,
 //! keeping the original only so the editor can open the PDF again ("Keep
@@ -223,7 +223,7 @@ pub(crate) fn with_planner<R>(f: impl FnOnce(Option<&dyn PdfSavePlanner>) -> R) 
 }
 
 /// The bytes of a face this module ships, for the PDF module's standard-14
-/// resolver (`misty-docs-pdf-read` `provision`): `Liberation Sans`, `Serif` or
+/// resolver (in the PDF reader): `Liberation Sans`, `Serif` or
 /// `Mono` in any style. `None` for anything else. O(face bytes): a copy.
 ///
 /// Read through the layout crate's own functions (`fonts::family_name`,
@@ -231,7 +231,7 @@ pub(crate) fn with_planner<R>(f: impl FnOnce(Option<&dyn PdfSavePlanner>) -> R) 
 /// holding `include_bytes!` (or a table of them, `FAMILIES`) is emitted again
 /// in every crate that names it. Naming the twelve `LIBERATION_*` constants
 /// linked a second 4.35 MB copy; naming `FAMILIES` a second copy of every face
-/// (measured, `docs/182` §17a).
+/// (measured).
 #[wasm_bindgen(js_name = bundledFace)]
 #[must_use]
 pub fn bundled_face(family: &str, bold: bool, italic: bool) -> Option<Vec<u8>> {

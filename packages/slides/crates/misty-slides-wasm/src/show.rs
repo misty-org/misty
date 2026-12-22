@@ -1,10 +1,10 @@
-//! Presenting (`VS-07`): what a slide show needs from the open deck beyond its
+//! Presenting: what a slide show needs from the open deck beyond its
 //! pictures. Which slides are hidden (`p:sld/@show`), whether each has a
 //! transition and how long it runs, and the speaker notes' text for Presenter View.
 //!
 //! The show itself, its keys and its windows, is the webapp's
 //! (`webapp/editor.show.js`). This build plays fade, push, wipe, split and cut as
-//! themselves (`VS-10`), and any other effect as a fade, reporting it.
+//! themselves, and any other effect as a fade, reporting it.
 
 use misty_slides_model::shape::PlaceholderType;
 use misty_slides_model::text::{TextBody, TextItem};
@@ -30,7 +30,7 @@ pub struct ShowSlide {
     pub hidden: bool,
     /// The transition into this slide, if it has one.
     pub transition: Option<ShowTransition>,
-    /// Advance Slide After (`@advTm`), in milliseconds, where set (`UX-004`).
+    /// Advance Slide After (`@advTm`), in milliseconds, where set.
     pub advance_after_ms: Option<u32>,
     /// Advance Slide On Mouse Click (`@advClick`): on unless stated off.
     pub advance_on_click: bool,
@@ -47,7 +47,7 @@ pub struct ShowTransition {
     /// or a transition with no effect, which change the slide at once.
     pub duration_ms: u32,
     /// Whether this build plays the effect as it is: `fade`, `push`, `wipe`,
-    /// `split` (`VS-10`), or nothing to see (`cut`, or no effect stated). Anything
+    /// `split`, or nothing to see (`cut`, or no effect stated). Anything
     /// else is played as a fade and reported.
     pub played_as_is: bool,
     /// The effect's direction as the file spells it (`l`, `u`, `horz out`), or the
@@ -82,7 +82,7 @@ impl Viewer {
                 };
             }
             // A 2010 effect this build plays (Reveal) is the `p14` branch's; play it
-            // as PowerPoint does rather than its fallback (`UX-004`).
+            // as PowerPoint does rather than its fallback.
             if let Some(view) = tab_view(slot)
                 && view.effect.as_ref().is_some_and(plays_as_is)
             {
@@ -91,7 +91,7 @@ impl Viewer {
             let mut shown = transition_of(slot.resolved());
             // PowerPoint 2010 and later read `p14:dur` from the branch requiring
             // `p14`; the fallback has only `@spd`. Play the duration they play, where
-            // that branch has the same effect (`VS-10`).
+            // that branch has the same effect.
             if let (misty_slides_model::timing::Slot::Alternate(a), Some(r)) =
                 (slot, slot.resolved())
                 && shown.duration_ms > 0
@@ -218,7 +218,7 @@ fn transition_of(t: Option<&SlideTransition>) -> ShowTransition {
     }
 }
 
-/// The effects the show plays as themselves (`VS-10`, `UX-004`).
+/// The effects the show plays as themselves.
 fn plays_as_is(e: &TransitionEffect) -> bool {
     matches!(
         e,

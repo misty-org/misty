@@ -187,7 +187,7 @@ fn drawio_export_is_deterministic_and_escapes_text() {
 
 #[test]
 fn a_stale_avoid_route_exports_as_a_plain_elbow() {
-    // ADR-047 point 3 (DGM-12b): bends are written only while the stored route still starts and
+    // ADR-047 point 3: bends are written only while the stored route still starts and
     // ends at the bound shapes' anchors; after `pay` moved (an older client, no re-sync), draw.io
     // gets no fixed bends and routes the orthogonal edge itself.
     let mut doc = board();

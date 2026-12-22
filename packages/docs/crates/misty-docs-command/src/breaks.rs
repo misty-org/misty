@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Break lowerings the editor and agents share (`docs/181` §4.2, step 6):
+//! Break lowerings the editor and agents share:
 //! line, page and column breaks, and section breaks.
 //!
 //! The site rules (where a forced break is honoured, which section a caret is
@@ -108,8 +108,7 @@ pub fn section_break(
     let new_paragraph = next(ids)?;
     let mut operations =
         section_break_ops(at, &split, &inherited, new_section, new_paragraph, start);
-    // The model keeps `w:formProt` in a side table keyed by section (`109`
-    // FID-AT-06), so it travels as its own operation, after the boundary it
+    // The model keeps `w:formProt` in a side table keyed by section, so it travels as its own operation, after the boundary it
     // names exists.
     if let Some(protected) = document
         .definitions()

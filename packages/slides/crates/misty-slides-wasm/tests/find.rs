@@ -1,4 +1,4 @@
-//! Find, Replace and Reset Slide (`UX-006`): matches across slides, Replace All as
+//! Find, Replace and Reset Slide: matches across slides, Replace All as
 //! one undo step, a reset slide's placeholders back on their layout, each saved and
 //! read back.
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! A Spreadsheet block as the server sees it (ADR-080 §4, SHEET-03): the logical JSON of one
+//! A Spreadsheet block as the server sees it: the logical JSON of one
 //! entry of the `sheets` root (`{order, sheets: {id: {name, rows, cols, cells: {"r:c": {in, s}}}},
 //! styles}`), computed into tables of display values for exports, `search.json`, the API and MCP,
 //! written to `.xlsx`, and built from an `.xlsx` or `.ods` file.
@@ -32,7 +32,7 @@ pub const MAX_IMPORT_GRID: usize = 250_000;
 /// 4 GiB; uploads are at most 5 MB).
 pub const MAX_IMPORT_INFLATED: u64 = 64 * 1024 * 1024;
 
-/// How long an `.ods` import may take: its reader always recalculates (SEC-64).
+/// How long an `.ods` import may take: its reader always recalculates.
 pub const ODS_IMPORT_BUDGET: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// An `.ods` opened under [`engine::bounded`] on the server (the reader recalculates every
@@ -162,7 +162,7 @@ pub fn tables(block: &Value) -> Vec<Table> {
         .collect()
 }
 
-/* ---------------------------------------------------------------- cell styles (SHEET-07) */
+/* ---------------------------------------------------------------- cell styles */
 
 /// Twips per rem (1 rem = 16 px; 15 twips per px).
 const TWIPS_PER_REM: f64 = 240.0;

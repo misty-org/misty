@@ -1,4 +1,4 @@
-//! Design operations (`VS-12`): a master's theme colours and fonts, the slide size, and a
+//! Design operations: a master's theme colours and fonts, the slide size, and a
 //! part's background. They edit more than the slide parts, so they reach the deck through
 //! [`Document`], which a host implements over whatever holds its themes and size.
 //!
@@ -11,7 +11,7 @@ use misty_slides_model::theme::{BaseStyles, Theme};
 use crate::{Applied, Operation, TxnError};
 
 /// The smallest slide side, `ST_SlideSizeCoordinate`'s minimum: one inch.
-/// One section of the deck as Home > Section edits it (`UX-006`): its id (a
+/// One section of the deck as Home > Section edits it: its id (a
 /// brace-wrapped GUID the host supplies), its name (document text), and the part of
 /// the slide it starts at. A section holds the slides from that one to the next
 /// section's.
@@ -47,18 +47,18 @@ pub trait Document {
         None
     }
 
-    /// The deck's sections (`UX-006`), as the thumbnail pane shows them.
+    /// The deck's sections, as the thumbnail pane shows them.
     fn sections_mut(&mut self) -> Option<&mut Vec<SectionMark>> {
         None
     }
 
-    /// The chart part of this name, read or added this session (`VS-11`).
+    /// The chart part of this name, read or added this session.
     fn chart_mut(&mut self, part: &str) -> Option<&mut misty_slides_model::chart::ChartPart> {
         let _ = part;
         None
     }
 
-    /// The deck's modern comments and authors (`UX-011`), if the host keeps them.
+    /// The deck's modern comments and authors, if the host keeps them.
     fn review_mut(&mut self) -> Option<&mut crate::Review> {
         None
     }

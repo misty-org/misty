@@ -1,7 +1,7 @@
 //! A reference as *stored* against a cell, and as *resolved* to an address.
 //!
-//! Stage one of [docs/75](../../../docs/75-RELATIVE-FORMULA-SHARING-DESIGN.md)
-//! (`PERF-11`). Nothing uses these yet: this is the pure addition the design
+//! Stage one of [docs/75](../../../docs/75-RELATIVE-FORMULA-SHARING-DESIGN.md).
+//! Nothing uses these yet: this is the pure addition the design
 //! stages first, so the conversion can be argued about and tested before any
 //! storage changes shape.
 //!
@@ -14,8 +14,8 @@
 //! used to get an address.
 //!
 //! There are such readers in the parser, the evaluator, the shifter, import's
-//! shared-formula path, export, the structural rewrite (`FID-24`) and the cut
-//! repointing (`UX-CUT-03`). A single missed one does not crash: it computes a
+//! shared-formula path, export, the structural rewrite and the cut
+//! repointing. A single missed one does not crash: it computes a
 //! plausible wrong answer, in a spreadsheet, silently. That is the worst failure
 //! this project can produce.
 //!

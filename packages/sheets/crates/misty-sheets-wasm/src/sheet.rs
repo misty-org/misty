@@ -351,8 +351,8 @@ pub fn session_active_sheet() -> usize {
     .unwrap_or(0)
 }
 
-/// Record that `index` is the sheet on screen, so a saved file opens on it
-/// (`PIPE-05`). Returns whether anything changed.
+/// Record that `index` is the sheet on screen, so a saved file opens on it.
+/// Returns whether anything changed.
 ///
 /// Not an edit: no undo step, no unsaved-work signal, nothing sent to
 /// collaborators, and an opened file nobody edited still saves back as itself
@@ -481,7 +481,7 @@ mod active_sheet_tests {
     }
 
     /// The editor tells the engine which sheet is open, and that is what the
-    /// next session over the saved bytes opens on (`PIPE-05`) — without the
+    /// next session over the saved bytes opens on — without the
     /// switch counting as unsaved work.
     #[test]
     fn the_sheet_left_open_is_the_one_the_file_opens_on() {

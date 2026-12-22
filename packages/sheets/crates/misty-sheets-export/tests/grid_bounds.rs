@@ -1,4 +1,4 @@
-//! FID-18: what this engine writes must be inside the addressable grid.
+//! What this engine writes must be inside the addressable grid.
 //!
 //! These live in `misty-sheets-export`'s tests rather than in the importer's,
 //! for one reason: the assertion is about the **written package**, so it needs

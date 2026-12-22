@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Chart **formatting** writers (`docs/155` §19): text fonts as `c:txPr` and
+//! Chart **formatting** writers: text fonts as `c:txPr` and
 //! rich-text run properties, line dashes, trendlines and error bars.
 //!
 //! A child of `chart` so it shares the part writer's private vocabulary

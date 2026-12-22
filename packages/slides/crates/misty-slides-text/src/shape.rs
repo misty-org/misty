@@ -1,7 +1,7 @@
 //! Turning text into positioned glyphs.
 //!
 //! Always compiled: a slide's lines are broken by the engine on every host, so the
-//! shaper must be on every host too (`docs/42`). Each glyph carries its cluster, the byte offset of the text it came
+//! shaper must be on every host too. Each glyph carries its cluster, the byte offset of the text it came
 //! from, which line breaking needs to measure a span of text.
 //!
 //! # Why the glyph ids are safe to hand to `skrifa`
@@ -58,7 +58,7 @@ pub fn run(bytes: &[u8], text: &str, size_px: f32) -> Option<Vec<Placed>> {
 /// [`run`], in the direction the bidi levels gave the text (`Some(true)` right to
 /// left), or guessed from it with `None`.
 ///
-/// New here (`T2D1-04`): a slide paragraph's runs are split by bidi level first,
+/// New here: a slide paragraph's runs are split by bidi level first,
 /// so digits or spaces inside Arabic text are shaped in the direction their level
 /// says, not the one their own characters would suggest.
 #[must_use]

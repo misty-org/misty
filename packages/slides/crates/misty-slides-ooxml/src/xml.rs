@@ -7,9 +7,9 @@
 //! [`walk`] is also where it is decided what XML is. A part is admitted only if it
 //! is namespace-well-formed XML 1.0, so a reader built on the walker, a reader of
 //! the tree, and a conforming third-party parser all see the same document or
-//! none (`XML-02`, `XML-03`). What quick-xml lets through is checked here.
+//! none. What quick-xml lets through is checked here.
 //!
-//! **No document text in a refusal** (`SEC-015`): a reason is a fixed string, so
+//! **No document text in a refusal**: a reason is a fixed string, so
 //! nothing a part contains can reach a log through one.
 
 use std::borrow::Cow;
@@ -537,7 +537,7 @@ pub fn walk(
 ///
 /// Exact, since `.rels` and content types declare their attributes with no namespace:
 /// a foreign `x:Target` is not `Target`, and `xmlns:Target` is a declaration
-/// (`XML-04`, the same flaw as `XML-01`). Attributes have no default namespace, so an
+/// (the same flaw as `XML-01`). Attributes have no default namespace, so an
 /// unprefixed name is the only spelling of these.
 pub(crate) fn attr(
     e: &BytesStart<'_>,
@@ -584,7 +584,7 @@ enum Node {
 
 /// A part as a tree that writes back the bytes it read.
 ///
-/// This is how the fidelity contract holds inside an edited part (ADR-013): an
+/// This is how the fidelity contract holds inside an edited part: an
 /// edit changes the nodes it names, so attribute order, prefixes, namespace
 /// declarations, whitespace and everything unmodelled stay as they were.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -985,7 +985,7 @@ impl XmlTree {
     /// assert_eq!(t.plain_attribute(t.root(), "val").as_deref(), Some("yes"));
     /// ```
     ///
-    /// There is no lookup by local name in any namespace (`XML-01`): it let a
+    /// There is no lookup by local name in any namespace: it let a
     /// foreign attribute shadow the schema's, and readers disagreed.
     ///
     /// ```compile_fail
@@ -1516,7 +1516,7 @@ mod tree_tests {
         assert_eq!(t.to_bytes(), b"<r a=\"it's b='9'\" b='n'/>");
     }
 
-    /// `XML-01`: a foreign `x:val` written first is not `val`.
+    /// A foreign `x:val` written first is not `val`.
     #[test]
     fn a_foreign_attribute_does_not_shadow_the_plain_one() {
         let t = parse("<r xmlns:x=\"u\" x:val=\"bad\" val=\"good\"/>");
@@ -1764,7 +1764,7 @@ mod tree_tests {
     }
 }
 
-/// `XML-02`, `XML-03`: one decision about what is XML, made in [`walk`], so every
+/// One decision about what is XML, made in [`walk`], so every
 /// reader built on it agrees about the same bytes.
 #[cfg(test)]
 mod walk_tests {
@@ -1910,7 +1910,7 @@ mod walk_tests {
     }
 
     /// The bound on a part's size holds in the walker itself, not only in the reads
-    /// that feed it (`SEC-016`).
+    /// that feed it.
     #[test]
     fn the_walker_refuses_a_part_over_its_size_bound() {
         let limits = OoxmlLimits {

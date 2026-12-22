@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 //! Which formula cells read which cells, so that an edit reads back only the cells it can have
-//! changed (SHEET-08) instead of every cell of the block.
+//! changed instead of every cell of the block.
 //!
 //! The edges are Misty Sheets' own (`precedents_of`, the walk its recalculation follows). A formula
 //! whose precedents cannot be read off the expression (a volatile function, `INDIRECT`,

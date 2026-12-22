@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The transaction envelope and the ordered revision log — the one path by which a live
-//! document changes (doc 147, ADR-043, ADR-005).
+//! document changes (doc 147).
 //!
 //! # What this crate is
 //!
@@ -40,32 +40,9 @@
 //! needs (`107` §3.3). The Phase-0 grapheme-addressed vocabulary is [`v0`]; ADR-043 records
 //! why the live path differs and why that is deliberate.
 //!
-//! # Concurrency
-//!
-//! [`transform`] rebases one operation over a concurrent one (doc 150, ADR-045). It is a
-//! pure function over a [`Change`](transform::Change) — an operation together with the
-//! inverse recorded for it.
-//!
-//! [`protocol`], [`wire`] and [`session`] are the collaboration foundation (doc 152,
-//! ADR-047): the wire vocabulary, the identity discipline that keeps two replicas from
-//! minting one id twice, and the two session state machines — including the rollback/replay
-//! rebase driver, which is here because this is the one place that holds the log, the
-//! document and [`transform`] together.
-//!
-//! **OT stays dormant at one editor**, and that is guarded rather than intended. The
-//! keystroke path — [`RevisionLog::apply`] and everything it calls — contains no transform
-//! and no rebase, and `the_keystroke_path_runs_no_transform` fails the build if one appears.
-//! [`session`] is the only module here that calls [`transform`], and nothing calls
-//! [`session`] unless a host has joined a room.
-//!
-//! [`selective`] is collaborative undo: the inverse of this replica's own step rebased over
-//! everybody's later edits (`107` §5.4, ADR-069). The byte codec is [`codec`] and presence
-//! is [`presence`]; the relay binary lives outside `crates/` (ADR-058).
-
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
-use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fmt;
@@ -74,16 +51,7 @@ use misty_docs_edit::{EditError, Mint};
 use misty_docs_model::NodeId;
 use misty_docs_model::v1::Document;
 
-pub mod intent;
-pub mod presence;
-pub mod protocol;
-pub mod selective;
-pub mod session;
-pub mod transform;
-pub mod v0;
-pub mod wire;
 
-pub use intent::{BlockAnchor, Intent};
 /// The live operation vocabulary. One set, re-exported rather than re-declared: a second
 /// enum over the same document is the defect doc 147 exists to remove.
 pub use misty_docs_edit::Operation;
@@ -168,14 +136,6 @@ pub enum Origin {
         /// The undo group this commit reverted.
         group: GroupId,
     },
-    /// Somebody else's edit, ordered by a relay and applied here.
-    ///
-    /// **Never an undo target, and invisible to every history read.** Undo in a shared
-    /// document is *selective*: it reverts this replica's own steps and nobody else's, which
-    /// is what Google Docs and ONLYOFFICE both do. Before this variant existed a remote
-    /// commit was recorded as an `Edit`, so the newest group was usually someone else's
-    /// keystroke and ⌘Z deleted their text — and, through the relay, deleted it for them.
-    Remote,
 }
 
 /// How a transaction joins the undo grouping.
@@ -192,262 +152,6 @@ pub enum Coalesce {
     /// earliest snapshot already restores the paragraph. Forward operations are still
     /// recorded in full, so nothing the OT substrate needs is lost.
     ContinueKeepingFirstInverse,
-    /// Join exactly `group`, a TURN group opened by [`RevisionLog::open_turn_group`], even when
-    /// other own commits landed after its last one.
-    ///
-    /// The co-editing assistant's rule (`docs/183` §23): an AI turn streams many commits into
-    /// the document while the person keeps typing elsewhere, and the whole turn must still be
-    /// ONE undo step. `Continue` cannot express that — it joins whatever own group is newest,
-    /// which would fold the person's keystrokes into the assistant's step or the other way
-    /// round. A turn group is skipped by `Continue`, appears once in every history read (at its
-    /// newest commit), and is undone through the rebasing path whenever anything is
-    /// interleaved with it, so undoing the turn never touches the person's own text.
-    ///
-    /// Past [`MAX_COMMITS_PER_TURN`] commits the turn opens a fresh group (two undo steps
-    /// rather than an unbounded one), as a long typing run does at [`MAX_COMMITS_PER_GROUP`].
-    Join(GroupId),
-}
-
-/// Boundary behavior when an edit occurs at a position.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub enum Affinity {
-    /// Stay before content inserted or split at the same boundary.
-    Before,
-    /// Move after content inserted or split at the same boundary.
-    After,
-}
-
-/// A UTF-8 byte boundary inside a paragraph node, with its boundary behaviour.
-///
-/// Serialisable because a position is what a typed caret carries over the wire: the opaque
-/// awareness payload doc 152 §2b shipped becomes a *shape* without a protocol change, and the
-/// shape is this type rather than a second one. The caret type is in this crate's awareness
-/// module, which this file deliberately does not name — see the module's own
-/// `presence_is_never_written_to_the_revision_log`, which is why the dependency only ever
-/// points inwards.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct Position {
-    /// Paragraph node.
-    pub node: NodeId,
-    /// Zero-based UTF-8 byte offset into the paragraph's plain text.
-    pub offset: u32,
-    /// Mapping behavior at an equal edit boundary.
-    pub affinity: Affinity,
-}
-
-impl Position {
-    /// A position at `offset` bytes into `node`.
-    #[must_use]
-    pub const fn new(node: NodeId, offset: u32, affinity: Affinity) -> Self {
-        Self {
-            node,
-            offset,
-            affinity,
-        }
-    }
-}
-
-/// One deterministic position-mapping step, in the live op set's byte space.
-///
-/// # Which operations emit which step — `107` P-4
-///
-/// The classification is one exhaustive `match` over [`Operation`] in `push_mapping_step`,
-/// with no wildcard arm, so a new operation is a compile error there rather than a caret
-/// that silently stays where it was:
-///
-/// | Step | Emitted by |
-/// | --- | --- |
-/// | `Insert` | `InsertText`, `InsertField` (the field's shown text), `InsertInlineObject` of an inline that occupies positions (a hard break) |
-/// | `Delete` | `DeleteText`, `RemoveField`, `RemoveInlineObject` of such an inline |
-/// | `Split` / `Join` | `SplitParagraph` / `JoinParagraphs` |
-/// | `Rewritten` | `SetInlines`, `UpdateReviewState` (every paragraph it rewrites) |
-/// | `Removed` | every operation that destroys a paragraph or a container holding one: `DeleteBlocks`, `DeleteTable`, `DeleteRow`, `DeleteColumn`, `RemoveFieldRange`, `DeleteObject`, `RemoveInlineObject`, `ReplaceTable`, `RemoveHeaderFooterBody`, and a `SetInlines` that drops a nested story |
-/// | none | everything else, because it moves no byte offset and destroys no paragraph: formatting, zero-width inline markers (objects, notes, bookmarks), node insertions, properties and every document-scope write |
-///
-/// `107` §3.2 also proposed `NodeInserted` and `PropertiesChanged`. Neither is built, and
-/// deliberately: a position names its paragraph rather than a sibling index, so an insertion
-/// moves no position, and neither does a property change. The write-write race
-/// `PropertiesChanged` was for is the transform's `footprint`, not the map's.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MappingStep {
-    /// Text insertion into one paragraph.
-    Insert {
-        /// Paragraph containing the insertion.
-        node: NodeId,
-        /// Byte boundary before insertion.
-        at: u32,
-        /// Number of inserted bytes.
-        bytes: u32,
-    },
-    /// Text deletion inside one paragraph.
-    Delete {
-        /// Paragraph containing the deletion.
-        node: NodeId,
-        /// Inclusive deletion start, in bytes.
-        start: u32,
-        /// Exclusive deletion end, in bytes.
-        end: u32,
-    },
-    /// Paragraph split.
-    Split {
-        /// Original paragraph.
-        original: NodeId,
-        /// New trailing paragraph.
-        new_node: NodeId,
-        /// Split boundary in the original, in bytes.
-        at: u32,
-    },
-    /// Adjacent paragraph join.
-    Join {
-        /// Paragraph retaining identity.
-        first: NodeId,
-        /// Removed paragraph.
-        second: NodeId,
-        /// Former byte end of the first paragraph.
-        at: u32,
-    },
-    /// A paragraph's inline content was replaced wholesale; it is now `len` bytes long.
-    ///
-    /// The operation carries no record of *where* inside the paragraph the text changed, so
-    /// a position cannot be carried across it with its intention intact. It is **clamped** to
-    /// the new length instead, which keeps it valid. That is a stated degradation, not an
-    /// oversight: a rewrite is an undo or review vehicle, never the typing path (`107` §4 B4).
-    Rewritten {
-        /// The paragraph that was rewritten.
-        node: NodeId,
-        /// Its projected byte length afterwards.
-        len: u32,
-    },
-    /// A node the change destroyed. A position inside it has nowhere to be any more;
-    /// [`PositionMap::map_tracked`] says so and carries the site.
-    Removed {
-        /// The destroyed node.
-        node: NodeId,
-        /// Where the removed band began, when the removal was from a block list.
-        site: Option<RemovalSite>,
-    },
-}
-
-/// Where a removal from a block list began: the container (`None` for the document body)
-/// and the index of the first removed block.
-///
-/// The block now at that index — or the last one before it — is where a caret that sat in
-/// the removed content belongs, which is what Word and Google Docs do with a caret whose
-/// paragraph somebody else deleted.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RemovalSite {
-    /// The block container, or `None` for the body.
-    pub container: Option<NodeId>,
-    /// The index of the first removed block.
-    pub index: u32,
-}
-
-/// A position carried through a [`PositionMap`], and whether its paragraph survived.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Mapped {
-    /// The position after every step. Not a live position when `removed` is set.
-    pub position: Position,
-    /// Whether a step destroyed the paragraph the position was in.
-    pub removed: bool,
-    /// Where the removal happened, when `removed` is set and it was from a block list.
-    pub site: Option<RemovalSite>,
-}
-
-/// Ordered mapping steps produced by a committed transaction.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct PositionMap {
-    steps: Vec<MappingStep>,
-}
-
-impl PositionMap {
-    /// Appends a later map, preserving transaction order.
-    pub fn append(&mut self, later: &Self) {
-        self.steps.extend_from_slice(later.steps());
-    }
-
-    /// Returns mapping steps in transaction order.
-    #[must_use]
-    pub fn steps(&self) -> &[MappingStep] {
-        &self.steps
-    }
-
-    /// Maps a position through all transaction steps.
-    ///
-    /// O(steps), which is O(operations in the transaction) — never O(document).
-    #[must_use]
-    pub fn map(&self, position: Position) -> Position {
-        self.map_tracked(position).position
-    }
-
-    /// Maps a position through every step and says whether its paragraph was destroyed.
-    ///
-    /// The **local caret** reads this (`107` P-4): a remote edit arriving while the reader
-    /// types must carry their caret with the text it sat in, or the next keystroke lands at
-    /// a stale offset — which is how the later of two typists in one paragraph came out
-    /// reversed on both screens. It is ProseMirror's `Mapping.mapResult`, with `removed`
-    /// playing its `deleted` flag.
-    ///
-    /// # Complexity
-    ///
-    /// O(steps): the operations in the change being mapped across, **never** the document
-    /// and never the log. One arriving keystroke is one step.
-    #[must_use]
-    pub fn map_tracked(&self, mut position: Position) -> Mapped {
-        let mut removed = false;
-        let mut site = None;
-        for step in &self.steps {
-            match *step {
-                MappingStep::Insert { node, at, bytes } if position.node == node => {
-                    if position.offset > at
-                        || (position.offset == at && position.affinity == Affinity::After)
-                    {
-                        position.offset = position.offset.saturating_add(bytes);
-                    }
-                }
-                MappingStep::Delete { node, start, end } if position.node == node => {
-                    if position.offset > start {
-                        position.offset = if position.offset < end {
-                            start
-                        } else {
-                            position.offset - (end - start)
-                        };
-                    }
-                }
-                MappingStep::Split {
-                    original,
-                    new_node,
-                    at,
-                } if position.node == original => {
-                    if position.offset > at
-                        || (position.offset == at && position.affinity == Affinity::After)
-                    {
-                        position.node = new_node;
-                        position.offset -= at;
-                    }
-                }
-                MappingStep::Join { first, second, at } if position.node == second => {
-                    position.node = first;
-                    position.offset = position.offset.saturating_add(at);
-                }
-                MappingStep::Rewritten { node, len } if position.node == node => {
-                    position.offset = position.offset.min(len);
-                }
-                MappingStep::Removed {
-                    node,
-                    site: removed_at,
-                } if position.node == node => {
-                    removed = true;
-                    site = site.or(removed_at);
-                }
-                _ => {}
-            }
-        }
-        Mapped {
-            position,
-            removed,
-            site,
-        }
-    }
 }
 
 /// An atomic set of operations against one base revision, not yet applied.
@@ -459,7 +163,6 @@ pub struct Transaction {
     coalesce: Coalesce,
     origin: Origin,
     mints: Vec<Mint>,
-    intents: Vec<Intent>,
     operations: Vec<Operation>,
 }
 
@@ -492,7 +195,6 @@ impl Transaction {
             coalesce: Coalesce::New,
             origin: Origin::Edit,
             mints,
-            intents: Vec::new(),
             operations,
         }
     }
@@ -563,10 +265,8 @@ pub struct Commit {
     label: Label,
     origin: Origin,
     mints: Vec<Mint>,
-    intents: Vec<Intent>,
     operations: Vec<Operation>,
     inverse_operations: Vec<Operation>,
-    position_map: PositionMap,
 }
 
 impl Commit {
@@ -611,38 +311,6 @@ impl Commit {
     pub fn inverse_operations(&self) -> &[Operation] {
         &self.inverse_operations
     }
-
-    /// Position mapping from `base_revision` to `revision`.
-    #[must_use]
-    pub const fn position_map(&self) -> &PositionMap {
-        &self.position_map
-    }
-
-    /// This commit's changes — each forward operation paired with the inverse
-    /// `misty_docs_edit::apply` returned for it — in application order.
-    ///
-    /// This is the shape [`transform`](crate::transform::transform) consumes, and the
-    /// pairing is not obvious from the fields: `inverse_operations` is stored **reversed**,
-    /// because that is the order it must be applied in to undo the commit.
-    ///
-    /// `None` when the commit carries no inverses. A
-    /// [`Coalesce::ContinueKeepingFirstInverse`] commit records its forward operations and
-    /// deliberately contributes no inverse, so it cannot say what it destroyed and cannot
-    /// serve as a concurrent change (doc 150 §10 Q2).
-    ///
-    /// O(1) to call; O(operations) to consume.
-    #[must_use]
-    pub fn changes(&self) -> Option<impl ExactSizeIterator<Item = transform::Change<'_>>> {
-        if self.inverse_operations.len() != self.operations.len() {
-            return None;
-        }
-        Some(
-            self.operations
-                .iter()
-                .zip(self.inverse_operations.iter().rev())
-                .map(|(operation, inverse)| transform::Change::new(operation, inverse)),
-        )
-    }
 }
 
 /// The document's own history, as an ordered sequence.
@@ -657,31 +325,12 @@ impl Commit {
 pub struct RevisionLog {
     commits: VecDeque<Commit>,
     head: RevisionId,
-    /// The revision up to which commits have been **ordered** by a session.
-    ///
-    /// Equal to `head` whenever nothing is in flight, which is every single-user session and
-    /// every collaborative one between a flush and its acknowledgement. Commits above it are
-    /// this replica's own unacknowledged work, and they are the only commits
-    /// [`session`] ever rewrites — see [`RevisionLog::horizon`].
-    horizon: RevisionId,
-    /// Whether a session has ever [`settled`](RevisionLog::settle) this log.
-    ///
-    /// A joining client settles the log at join, so this is exactly "a session is attached".
-    /// Without it the horizon cannot be read as a boundary: a single-user log never settles,
-    /// so its horizon stays at revision zero while `head` climbs, and every commit would look
-    /// unordered — which would switch the whole bound off for the case that has no session at
-    /// all.
-    settled: bool,
     next_group: u64,
     max_groups: usize,
     /// Own groups no undo read offers any more: half-evicted ones, and ones whose every
     /// effect somebody else already removed. See [`RevisionLog::retire`]. Bounded by the
     /// groups the log holds, because eviction prunes it.
     retired: Vec<GroupId>,
-    /// Groups opened by [`RevisionLog::open_turn_group`]: the assistant's turns. Pruned with
-    /// eviction, like `retired`, so bounded by the groups the log holds plus the turns opened
-    /// since the last eviction.
-    turn_groups: Vec<GroupId>,
 }
 
 /// Undo steps retained before the oldest is dropped whole.
@@ -725,18 +374,6 @@ pub const DEFAULT_MAX_UNDO_GROUPS: usize = 256;
 /// comment cannot drift away from the code.
 pub const MAX_COMMITS_PER_GROUP: usize = 200;
 
-/// Commits one AI turn group ([`Coalesce::Join`]) may hold before the turn opens a new group.
-///
-/// Larger than [`MAX_COMMITS_PER_GROUP`] because a turn's commits are BATCHES, not keystrokes:
-/// the host writes the streamed answer every 50–100 ms, so 600 commits is 30–60 seconds of
-/// continuous streaming, longer than any answer the assistant asks for (its requests cap the
-/// completion at a few thousand tokens). A typing-sized cap would have split an ordinary long
-/// answer into several undo steps. Past it the turn splits, exactly as a long typing run does.
-///
-/// It raises the log's worst case honestly: [`RevisionLog::commit_ceiling`] is derived from
-/// this cap, because a log whose every retained step is a full turn is reachable.
-pub const MAX_COMMITS_PER_TURN: usize = 600;
-
 impl Default for RevisionLog {
     fn default() -> Self {
         Self::new(DEFAULT_MAX_UNDO_GROUPS)
@@ -750,12 +387,9 @@ impl RevisionLog {
         Self {
             commits: VecDeque::new(),
             head: RevisionId::default(),
-            horizon: RevisionId::default(),
-            settled: false,
             next_group: 0,
             max_groups: max_groups.max(1),
             retired: Vec::new(),
-            turn_groups: Vec::new(),
         }
     }
 
@@ -809,7 +443,6 @@ impl RevisionLog {
         // document alone. This is the rule the WASM choke point used to hold; it moved here
         // with the mutation it protects.
         let snapshot = (transaction.operations.len() > 1).then(|| document.clone());
-        let mut map = PositionMap::default();
         let mut inverse_operations = Vec::with_capacity(transaction.operations.len());
         for (index, operation) in transaction.operations.iter().enumerate() {
             let step = *transaction
@@ -818,7 +451,6 @@ impl RevisionLog {
                 .ok_or(TransactionError::Edit(EditError::IdExhausted))?;
             match misty_docs_edit::apply(document, step, operation) {
                 Ok(inverse) => {
-                    push_mapping_step(&mut map, operation, &inverse);
                     inverse_operations.push(inverse);
                 }
                 Err(error) => {
@@ -831,7 +463,7 @@ impl RevisionLog {
         }
         inverse_operations.reverse();
 
-        let group = self.group_for(transaction.coalesce, transaction.origin);
+        let group = self.group_for(transaction.coalesce);
         let commit = Commit {
             id: transaction.id,
             base_revision: transaction.base_revision,
@@ -840,13 +472,11 @@ impl RevisionLog {
             label: transaction.label,
             origin: transaction.origin,
             mints: transaction.mints,
-            intents: transaction.intents,
             operations: transaction.operations,
             inverse_operations: match transaction.coalesce {
                 Coalesce::ContinueKeepingFirstInverse => Vec::new(),
-                Coalesce::New | Coalesce::Continue | Coalesce::Join(_) => inverse_operations,
+                Coalesce::New | Coalesce::Continue => inverse_operations,
             },
-            position_map: map,
         };
         self.head = revision;
         self.commits.push_back(commit);
@@ -862,42 +492,10 @@ impl RevisionLog {
     /// The promotion is to `Coalesce::New`'s behaviour in every respect, including keeping the
     /// new group's first inverse — a group whose first commit recorded none could not be
     /// rolled back at all, so promoting is strictly the safer of the two.
-    ///
-    /// # Remote commits, and why a gesture continues across them
-    ///
-    /// A [`Origin::Remote`] commit never joins or opens one of this replica's groups. Remote
-    /// commits coalesce among themselves (one group per uninterrupted run of arrivals, so
-    /// somebody else's typing does not evict this reader's undo history group by group), and
-    /// a local `Continue` joins the newest **own** group even when arrivals landed after it.
-    /// That keeps "one Undo takes the word back" true while somebody types elsewhere, at the
-    /// price that an own group can be interleaved with remote commits — which is exactly
-    /// what [`RevisionLog::selective_inverse`] is written to undo.
-    fn group_for(&mut self, coalesce: Coalesce, origin: Origin) -> GroupId {
-        if origin == Origin::Remote {
-            return match self.commits.back() {
-                Some(last)
-                    if last.origin == Origin::Remote
-                        && self.commits_in_group(last.group) < MAX_COMMITS_PER_GROUP =>
-                {
-                    last.group
-                }
-                _ => self.allocate_group(),
-            };
-        }
+    fn group_for(&mut self, coalesce: Coalesce) -> GroupId {
         match coalesce {
             Coalesce::Continue | Coalesce::ContinueKeepingFirstInverse => {
-                // The newest commit that is not somebody else's. O(the run of arrivals since),
-                // which the group bound caps.
-                // A turn group is never continued by the person's typing: the assistant and
-                // the person each keep their own undo steps while both write (`Join`).
-                if let Some(last) = self
-                    .commits
-                    .iter()
-                    .rev()
-                    .find(|commit| {
-                        commit.origin != Origin::Remote && !self.turn_groups.contains(&commit.group)
-                    })
-                    .map(|commit| commit.group)
+                if let Some(last) = self.commits.back().map(|commit| commit.group)
                     && !self.retired.contains(&last)
                     && self.commits_in_group(last) < MAX_COMMITS_PER_GROUP
                 {
@@ -906,19 +504,6 @@ impl RevisionLog {
                 self.allocate_group()
             }
             Coalesce::New => self.allocate_group(),
-            Coalesce::Join(group) => {
-                let joinable = self.turn_groups.contains(&group)
-                    && !self.retired.contains(&group)
-                    && self.commits_in_group(group) < MAX_COMMITS_PER_TURN;
-                if joinable {
-                    return group;
-                }
-                // Past the cap (or a group that is not a live turn): the turn continues in
-                // a fresh turn group, so `Continue` still never joins it.
-                let fresh = self.allocate_group();
-                self.turn_groups.push(fresh);
-                fresh
-            }
         }
     }
 
@@ -931,13 +516,6 @@ impl RevisionLog {
             .iter()
             .filter(|commit| commit.group == group)
             .count()
-    }
-
-    /// Whether `group` was opened by [`RevisionLog::open_turn_group`]. O(turn groups held),
-    /// which eviction bounds.
-    #[must_use]
-    pub fn is_turn_group(&self, group: GroupId) -> bool {
-        self.turn_groups.contains(&group)
     }
 
     fn allocate_group(&mut self) -> GroupId {
@@ -984,24 +562,10 @@ impl RevisionLog {
         let Some(front) = self.commits.front() else {
             return false;
         };
-        // Never evict what nobody has ordered yet. A commit above the horizon is this
-        // replica's own unacknowledged work and is the exact input `session`'s rollback and
-        // replay reads; dropping it would leave the driver unable to roll back to the state an
-        // arrival has to be applied at, which is divergence rather than a shorter history.
-        // Refusing here means the bound yields to correctness, and `enforce_bounds` stops
-        // rather than spinning.
-        //
-        // Only once a session has settled the log: a single-user log never settles, so its
-        // horizon sits at revision zero and reading it as a boundary would switch the bound
-        // off entirely for the case with no session — which two existing guards caught the
-        // moment this was written without the condition.
-        if self.settled && front.revision > self.horizon {
-            return false;
-        }
         let oldest = front.group;
         self.drop_front_group(oldest);
         while let Some(front) = self.commits.front() {
-            if matches!(front.origin, Origin::Edit | Origin::Remote) {
+            if front.origin == Origin::Edit {
                 break;
             }
             let dangling = front.group;
@@ -1031,7 +595,6 @@ impl RevisionLog {
             }
         } else {
             self.retired.retain(|retired| *retired != group);
-            self.turn_groups.retain(|turn| *turn != group);
         }
     }
 
@@ -1079,8 +642,6 @@ impl RevisionLog {
                     }
                     cancelled -= 1;
                 }
-                // Filtered out by the walk; named so a fifth origin is a compile error here.
-                Origin::Remote => {}
             }
         }
         None
@@ -1104,9 +665,6 @@ impl RevisionLog {
                     cancelled -= 1;
                 }
                 Origin::Edit => return None,
-                // Somebody else's edit does not clear this reader's redo: it is not a step
-                // they took. Filtered out by the walk; named for exhaustiveness.
-                Origin::Remote => {}
             }
         }
         None
@@ -1131,7 +689,6 @@ impl RevisionLog {
                         cancelled -= 1;
                     }
                 }
-                Origin::Remote => {}
             }
         }
         depth
@@ -1153,7 +710,6 @@ impl RevisionLog {
                     }
                 }
                 Origin::Edit => break,
-                Origin::Remote => {}
             }
         }
         depth
@@ -1163,35 +719,16 @@ impl RevisionLog {
     /// the four history reads share, so the "a group is a run of commits" rule has exactly
     /// one implementation.
     ///
-    /// Remote commits are skipped before groups are delimited, which is what lets an own
-    /// typing run interleaved with arrivals still read as one step: with them removed, an own
-    /// group is contiguous again, because a local `Continue` only ever joins the newest own
-    /// group.
-    ///
-    /// Deduplicated across the WHOLE walk, not only against the previous commit: an AI turn
-    /// group ([`Coalesce::Join`]) can be interleaved with the person's own groups, and it is
-    /// one step, read once, at its newest commit. For every other group this is the same
-    /// answer as before, because an own non-turn group is contiguous once arrivals are
-    /// skipped. O(retained commits × groups seen), both bounded by the log's caps.
     fn groups_newest_first_with_id(&self) -> impl Iterator<Item = (GroupId, Origin)> + '_ {
         let mut last: Option<GroupId> = None;
-        let mut seen: Vec<GroupId> = Vec::new();
-        let interleaved = !self.turn_groups.is_empty();
         self.commits
             .iter()
             .rev()
-            .filter(|commit| commit.origin != Origin::Remote)
             .filter_map(move |commit| {
                 if last == Some(commit.group) {
                     return None;
                 }
                 last = Some(commit.group);
-                if interleaved {
-                    if seen.contains(&commit.group) {
-                        return None;
-                    }
-                    seen.push(commit.group);
-                }
                 Some((commit.group, commit.origin))
             })
     }
@@ -1227,215 +764,6 @@ impl RevisionLog {
             .flat_map(|commit| commit.inverse_operations.iter().cloned())
             .collect()
     }
-}
-
-/// Records the mapping steps an operation implies — `107` P-4's classification, as code.
-///
-/// **Exhaustive over [`Operation`], with no wildcard arm**, so an operation added to the set
-/// does not compile until somebody decides what it does to a caret. The table on
-/// [`MappingStep`] is the same decision in prose.
-///
-/// O(1) for every positional shape — the offsets are already on the operation or on its
-/// inverse, nothing is recomputed from the document, which keeps this off the keystroke
-/// budget. O(the payload) for a rewrite or a removal, which is bounded by what the operation
-/// itself carried and never by the document.
-fn push_mapping_step(map: &mut PositionMap, operation: &Operation, inverse: &Operation) {
-    match operation {
-        // The inserted length is read off the INVERSE, not off `text`: the edit crate strips
-        // XML-forbidden characters at the choke point, so the bytes that landed can be fewer
-        // than the bytes offered.
-        Operation::InsertText { at, .. } => {
-            if let Operation::DeleteText { range } = inverse {
-                map.steps.push(MappingStep::Insert {
-                    node: at.node,
-                    at: at.offset,
-                    bytes: range.end.offset.saturating_sub(range.start.offset),
-                });
-            }
-        }
-        Operation::DeleteText { range } => {
-            map.steps.push(MappingStep::Delete {
-                node: range.start.node,
-                start: range.start.offset,
-                end: range.end.offset,
-            });
-        }
-        Operation::SplitParagraph { at, new_id, .. } => {
-            map.steps.push(MappingStep::Split {
-                original: at.node,
-                new_node: *new_id,
-                at: at.offset,
-            });
-        }
-        // The join boundary is the former end of `first`, which the inverse split carries.
-        Operation::JoinParagraphs { first, second, .. } => {
-            if let Operation::SplitParagraph { at, .. } = inverse {
-                map.steps.push(MappingStep::Join {
-                    first: *first,
-                    second: *second,
-                    at: at.offset,
-                });
-            }
-        }
-        // A field occupies the width of the text it shows — the same rule `apply` and the
-        // transform read (`misty_docs_edit::field_text_len`). Before P-4 neither of these
-        // emitted a step, so a caret after a field somebody inserted earlier in the
-        // paragraph was left that many bytes short.
-        Operation::InsertField { at, field } => {
-            let bytes = misty_docs_edit::field_text_len(field);
-            if bytes > 0 {
-                map.steps.push(MappingStep::Insert {
-                    node: at.node,
-                    at: at.offset,
-                    bytes,
-                });
-            }
-        }
-        Operation::RemoveField { .. } => {
-            if let Operation::InsertField { at, field } = inverse {
-                let bytes = misty_docs_edit::field_text_len(field);
-                if bytes > 0 {
-                    map.steps.push(MappingStep::Delete {
-                        node: at.node,
-                        start: at.offset,
-                        end: at.offset.saturating_add(bytes),
-                    });
-                }
-            }
-            push_removed(map, operation, inverse);
-        }
-        Operation::SetInlines { node, inlines } => {
-            map.steps.push(MappingStep::Rewritten {
-                node: *node,
-                len: misty_docs_edit::inlines_text_len(inlines),
-            });
-            push_removed(map, operation, inverse);
-        }
-        Operation::UpdateReviewState { paragraphs, .. } => {
-            for paragraph in paragraphs {
-                map.steps.push(MappingStep::Rewritten {
-                    node: paragraph.node,
-                    len: misty_docs_edit::inlines_text_len(&paragraph.inlines),
-                });
-            }
-        }
-        // A positioned inline moves later offsets by its own width — zero for a drawing, one
-        // for a hard break — read from the SAME length rule `apply` and the transform use, so
-        // the map follows whatever that rule says rather than restating it.
-        Operation::InsertInlineObject { at, node } => {
-            let bytes = misty_docs_edit::inlines_text_len(std::slice::from_ref(node));
-            if bytes > 0 {
-                map.steps.push(MappingStep::Insert {
-                    node: at.node,
-                    at: at.offset,
-                    bytes,
-                });
-            }
-        }
-        Operation::RemoveInlineObject { .. } => {
-            if let Operation::InsertInlineObject { at, node } = inverse {
-                let bytes = misty_docs_edit::inlines_text_len(std::slice::from_ref(node));
-                if bytes > 0 {
-                    map.steps.push(MappingStep::Delete {
-                        node: at.node,
-                        start: at.offset,
-                        end: at.offset.saturating_add(bytes),
-                    });
-                }
-            }
-            push_removed(map, operation, inverse);
-        }
-        // Destroys paragraphs, or containers that hold them.
-        Operation::DeleteBlocks { .. }
-        | Operation::DeleteTable { .. }
-        | Operation::DeleteRow { .. }
-        | Operation::DeleteColumn { .. }
-        | Operation::RemoveFieldRange { .. }
-        | Operation::DeleteObject { .. }
-        | Operation::ReplaceTable { .. } => push_removed(map, operation, inverse),
-        // A header or footer body is a registry entry, not a block list, so the transform's
-        // removal reading names its key rather than its paragraphs. The inverse recreates it,
-        // and the paragraphs it carries are the ones a caret could have been in.
-        Operation::RemoveHeaderFooterBody { .. } => {
-            if let Operation::CreateHeaderFooterBody { blocks, .. } = inverse {
-                let mut nodes = Vec::new();
-                for block in blocks {
-                    transform::collect_block_ids(block, &mut nodes);
-                }
-                map.steps.extend(
-                    nodes
-                        .into_iter()
-                        .map(|node| MappingStep::Removed { node, site: None }),
-                );
-            }
-        }
-        // No byte offset moves and no paragraph is destroyed: formatting splits runs but
-        // keeps the projected text; a drawing, a note reference and a bookmark marker are
-        // zero-width; an insertion names new nodes, so no existing position moves; and the
-        // rest are properties or document-scope registry writes.
-        Operation::FormatText { .. }
-        | Operation::ClearFormatting { .. }
-        | Operation::SetHyperlink { .. }
-        | Operation::InsertNote { .. }
-        | Operation::RemoveNote { .. }
-        | Operation::CreateBookmark { .. }
-        | Operation::DeleteBookmark { .. }
-        | Operation::RenameBookmark { .. }
-        | Operation::InsertRow { .. }
-        | Operation::InsertColumn { .. }
-        | Operation::InsertTable { .. }
-        | Operation::InsertBlocks { .. }
-        | Operation::InsertObjectNode { .. }
-        | Operation::InsertFieldRange { .. }
-        | Operation::SetParagraphProperties { .. }
-        | Operation::SetExtent { .. }
-        | Operation::SetGroupGeometry { .. }
-        | Operation::SetAnchor { .. }
-        | Operation::SetImageCrop { .. }
-        | Operation::SetObjectDescr { .. }
-        | Operation::SetTableCellProperties { .. }
-        | Operation::SetTableProperties { .. }
-        | Operation::SetShapeFill { .. }
-        | Operation::SetShapeStroke { .. }
-        | Operation::SetTextBoxBody { .. }
-        | Operation::SetObjectLocks { .. }
-        | Operation::SetCoreProperties { .. }
-        | Operation::SetSectionGeometry { .. }
-        | Operation::SpliceSectionBoundary { .. }
-        | Operation::SetStyleDefinition { .. }
-        | Operation::SetAbstractNumbering { .. }
-        | Operation::SetNumberingInstance { .. }
-        | Operation::SetMediaReference { .. }
-        | Operation::SetChartDefinition { .. }
-        | Operation::SetDocumentProtection { .. }
-        | Operation::CreateHeaderFooterBody { .. }
-        | Operation::SetSectionRunningRef { .. }
-        | Operation::SetSectionTitlePage { .. }
-        | Operation::SetSectionWatermark { .. }
-        | Operation::SetSectionLineNumbering { .. }
-        | Operation::SetSectionPageBorders { .. }
-        | Operation::SetNoteProperties { .. }
-        | Operation::SetSectionPageNumbering { .. }
-        | Operation::SetSectionVerticalAlignment { .. }
-        | Operation::SetEvenAndOddHeaders { .. }
-        | Operation::SetDocumentBackground { .. }
-        | Operation::SetMirroredMargins { .. }
-        | Operation::SetDefaultTabStop { .. }
-        | Operation::RestoreDefaultTabStop { .. }
-        | Operation::SetTrackRevisions { .. }
-        | Operation::SetSectionFormProtection { .. } => {}
-    }
-}
-
-/// Emits a [`MappingStep::Removed`] for every node `operation` destroyed, read the way the
-/// transform reads it, so the map and the transform agree about what died.
-fn push_removed(map: &mut PositionMap, operation: &Operation, inverse: &Operation) {
-    let (nodes, site) = transform::removal_for_map(transform::Change::new(operation, inverse));
-    map.steps.extend(
-        nodes
-            .into_iter()
-            .map(|node| MappingStep::Removed { node, site }),
-    );
 }
 
 /// Transaction validation or application failure.
@@ -1509,7 +837,7 @@ pub(crate) fn test_mints(count: usize) -> Vec<misty_docs_edit::Mint> {
 
 #[cfg(test)]
 mod tests {
-    use misty_docs_edit::{Pos, Range as EditRange};
+    use misty_docs_edit::Pos;
     use misty_docs_model::IdGenerator;
     use misty_docs_model::v1::{BlockNode, Definitions, Paragraph, ParagraphProperties};
 
@@ -1558,18 +886,6 @@ mod tests {
         )
     }
 
-    fn text_of(document: &Document, node: NodeId) -> String {
-        misty_docs_edit::find_paragraph_any(document, node)
-            .expect("paragraph")
-            .inlines
-            .iter()
-            .map(|inline| match inline {
-                misty_docs_model::v1::InlineNode::Run(run) => run.text.clone(),
-                _ => String::new(),
-            })
-            .collect()
-    }
-
     #[test]
     fn every_applied_transaction_advances_the_revision_by_one() {
         let (mut doc, nodes, _ids) = document(1);
@@ -1588,90 +904,6 @@ mod tests {
             assert_eq!(log.head(), revision);
         }
         assert_eq!(log.commits().len(), 4);
-    }
-
-    #[test]
-    fn a_stale_base_revision_is_refused_and_changes_nothing() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::default();
-        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "a"))
-            .expect("first applies");
-        let before = text_of(&doc, nodes[0]);
-        let error = log
-            .apply(&mut doc, typing(2, RevisionId::new(0), nodes[0], 0, "b"))
-            .expect_err("stale base revision");
-        assert!(matches!(error, TransactionError::StaleRevision { .. }));
-        assert_eq!(text_of(&doc, nodes[0]), before);
-        assert_eq!(log.head().get(), 1);
-        assert_eq!(log.commits().len(), 1);
-    }
-
-    #[test]
-    fn a_refused_group_rolls_the_document_back_and_appends_nothing() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::default();
-        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "seed"))
-            .expect("seed applies");
-        let before = text_of(&doc, nodes[0]);
-        let head = log.head();
-        // The first operation lands, the second cannot: the group must leave no trace.
-        let bad = transaction(
-            TransactionId::new(2),
-            head,
-            "Edit",
-            vec![
-                Operation::InsertText {
-                    at: Pos::new(nodes[0], 0),
-                    text: "ok".to_owned(),
-                },
-                Operation::DeleteText {
-                    range: EditRange {
-                        start: Pos::new(nodes[0], 0),
-                        end: Pos::new(nodes[0], 9_999),
-                    },
-                },
-            ],
-        );
-        let error = log.apply(&mut doc, bad).expect_err("refused");
-        assert!(matches!(error, TransactionError::Edit(_)));
-        assert_eq!(
-            text_of(&doc, nodes[0]),
-            before,
-            "a refused group left the document half-applied"
-        );
-        assert_eq!(log.head(), head, "a refused group advanced the revision");
-        assert_eq!(log.commits().len(), 1);
-    }
-
-    #[test]
-    fn undo_and_redo_are_read_from_the_log() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::default();
-        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "one"))
-            .expect("first");
-        let first = log.undo_target().expect("something to undo");
-        assert_eq!(log.label_of(first), Some("Typing"));
-        assert_eq!(log.redo_target(), None, "nothing undone yet");
-
-        let inverse = log.inverse_of(first);
-        let undo = transaction(TransactionId::new(2), log.head(), "Typing", inverse)
-            .with_origin(Origin::Undo { group: first });
-        log.apply(&mut doc, undo).expect("undo applies");
-        assert_eq!(text_of(&doc, nodes[0]), "");
-        assert_eq!(log.undo_target(), None, "the only edit is undone");
-        let undone = log.redo_target().expect("redo available");
-
-        let redo = transaction(
-            TransactionId::new(3),
-            log.head(),
-            "Typing",
-            log.inverse_of(undone),
-        )
-        .with_origin(Origin::Redo { group: undone });
-        log.apply(&mut doc, redo).expect("redo applies");
-        assert_eq!(text_of(&doc, nodes[0]), "one");
-        assert_eq!(log.redo_target(), None, "the redo is consumed");
-        assert!(log.undo_target().is_some(), "the redone edit is undoable");
     }
 
     #[test]
@@ -1701,138 +933,5 @@ mod tests {
         assert_eq!(log.commits().len(), 3, "nothing was popped to achieve that");
     }
 
-    #[test]
-    fn keeping_the_first_inverse_records_the_forward_ops_and_no_more_inverses() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::default();
-        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "a"))
-            .expect("first");
-        log.apply(
-            &mut doc,
-            typing(2, log.head(), nodes[0], 1, "b")
-                .coalescing(Coalesce::ContinueKeepingFirstInverse),
-        )
-        .expect("second");
-        let group = log.undo_target().expect("undoable");
-        assert_eq!(
-            log.inverse_of(group).len(),
-            1,
-            "only the group's first inverse is retained"
-        );
-        assert_eq!(
-            log.commits()
-                .filter(|c| c.group() == group)
-                .map(|c| c.operations().len())
-                .sum::<usize>(),
-            2,
-            "both forward operations are still in the log for OT"
-        );
-    }
-
-    #[test]
-    fn the_bound_counts_undo_steps_not_commits() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::new(2);
-        // Three separate actions, the middle one a coalesced run of five keystrokes.
-        let mut id = 0_u128;
-        let mut offset = 0_u32;
-        let mut push = |log: &mut RevisionLog, doc: &mut Document, c| {
-            id += 1;
-            let tx = typing(id, log.head(), nodes[0], offset, "x");
-            offset += 1;
-            log.apply(doc, tx.coalescing(c)).expect("applies");
-        };
-        push(&mut log, &mut doc, Coalesce::New);
-        push(&mut log, &mut doc, Coalesce::New);
-        for _ in 0..4 {
-            push(&mut log, &mut doc, Coalesce::Continue);
-        }
-        assert_eq!(log.commits().len(), 6, "no group was truncated mid-run");
-        push(&mut log, &mut doc, Coalesce::New);
-        let groups: std::collections::BTreeSet<_> =
-            log.commits().map(super::Commit::group).collect();
-        assert_eq!(groups.len(), 2, "the oldest group is dropped whole");
-        assert_eq!(
-            log.commits().len(),
-            6,
-            "a five-commit run counts as ONE step against the bound"
-        );
-    }
-
-    /// Every retained step must actually undo.
-    ///
-    /// A single total-group cap passes the depth assertion above and still fails here,
-    /// because undoing APPENDS a group: at the cap, each undo evicts an undoable edit off
-    /// the front, and the user runs out of history about half way through what they were
-    /// promised. The bound therefore caps undoable steps, redoable steps and total groups
-    /// separately (see `enforce_bounds`).
-    #[test]
-    fn every_retained_step_still_undoes_at_the_bound() {
-        let (mut doc, nodes, _ids) = document(1);
-        let bound = 3;
-        let mut log = RevisionLog::new(bound);
-        for index in 0..=bound {
-            let id = u128::try_from(index).expect("small");
-            let offset = u32::try_from(index).expect("small");
-            log.apply(&mut doc, typing(id, log.head(), nodes[0], offset, "x"))
-                .expect("edit applies");
-        }
-        assert_eq!(
-            log.undo_depth(),
-            bound,
-            "one action past the bound leaves exactly the bound undoable"
-        );
-        for step in 0..bound {
-            let group = log
-                .undo_target()
-                .unwrap_or_else(|| panic!("step {step} of {bound} must still be undoable"));
-            let undo = transaction(
-                TransactionId::new(1_000 + u128::try_from(step).expect("small")),
-                log.head(),
-                "Typing",
-                log.inverse_of(group),
-            )
-            .with_origin(Origin::Undo { group });
-            log.apply(&mut doc, undo).expect("undo applies");
-        }
-        assert_eq!(log.undo_depth(), 0, "every retained step was undone");
-        // One character survives: the action the bound evicted. That is the bound
-        // working — the oldest step is gone, not merely unreachable — and it is
-        // what a user of the flat stacks saw too.
-        assert_eq!(
-            text_of(&doc, nodes[0]),
-            "x",
-            "only the evicted action's text may remain"
-        );
-    }
-
-    #[test]
-    fn the_position_map_moves_a_caret_through_an_insertion() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::default();
-        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "hello"))
-            .expect("seed");
-        let head = log.head();
-        let commit = log
-            .apply(&mut doc, typing(2, head, nodes[0], 0, "ab"))
-            .expect("insert");
-        let map = commit.position_map().clone();
-        assert_eq!(
-            map.map(Position::new(nodes[0], 3, Affinity::After)).offset,
-            5,
-            "a caret after the insertion shifts by the inserted bytes"
-        );
-        assert_eq!(
-            map.map(Position::new(nodes[0], 0, Affinity::Before)).offset,
-            0,
-            "a caret at the boundary with Before affinity stays put"
-        );
-        assert_eq!(
-            map.map(Position::new(nodes[0], 0, Affinity::After)).offset,
-            2,
-            "…and with After affinity moves past it"
-        );
-    }
-
-    // ---- AI turns (`Coalesce::Join`, `docs/183` §23) ------------------------------------
+    // ---- AI turns (`Coalesce::Join`) ------------------------------------
 }

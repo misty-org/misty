@@ -1,6 +1,6 @@
 //! The model half of the VML normalisation: pure functions from the neutral
 //! VML intermediate (`crate::vml`) to the typed DrawingML model the renderer
-//! already draws (`docs/08` ADR-072).
+//! already draws.
 //!
 //! `body.rs` owns the glue that needs the parser's state (ids, the media
 //! table, the deferred text-box blocks); everything here is a total function

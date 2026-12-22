@@ -1,4 +1,4 @@
-// The Deck family's tests (`VS-08`): each op and its inverse, and what is refused.
+// The Deck family's tests: each op and its inverse, and what is refused.
 
 use super::*;
 use misty_slides_model::slide::{DeckStructure, PartEntry, SlideKind, SlidePart};

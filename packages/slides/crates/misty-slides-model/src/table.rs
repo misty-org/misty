@@ -169,7 +169,7 @@ pub enum TableStyleChoice {
     /// `tableStyle`: the style, in the table.
     Inline(Box<TableStyle>),
     /// `tableStyleId`: a GUID, as written. Only a reference: nothing says it names
-    /// a style this deck holds (BEH-29).
+    /// a style this deck holds.
     Id(String),
 }
 

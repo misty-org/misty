@@ -1,5 +1,5 @@
 //! Turned table-cell text (`w:textDirection` `tbRl` / `btLr`,
-//! `table.cell-text-direction`, `docs/168` RM-37) through layout, composition
+//! `table.cell-text-direction`) through layout, composition
 //! and hit-testing.
 //!
 //! The guarantees, each asserted on the real pipeline (paginate → compose →

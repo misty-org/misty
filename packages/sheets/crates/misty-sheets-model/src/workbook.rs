@@ -1,5 +1,5 @@
 //! The workbook envelope and deterministic snapshot I/O.
-//! See `docs/22-NORMALIZED-SCHEMA.md`, `docs/25`-style snapshot discipline.
+//! md`, `docs/25`-style snapshot discipline.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -319,7 +319,7 @@ pub struct Workbook {
     #[serde(default, skip_serializing_if = "StyleTable::is_empty")]
     pub styles: StyleTable,
     /// The interned authors [`Sheet::attribution`](crate::Sheet::attribution)
-    /// references (`HIST-02`).
+    /// references.
     ///
     /// Skipped when empty, which is every workbook without collaboration — a
     /// local session has one author and it is you, so a name would be noise and
@@ -416,8 +416,7 @@ pub struct Workbook {
     /// file permanently.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub date1904: bool,
-    /// The workbook's macros and custom-function sources (`MACRO-02`,
-    /// docs/99 §4), stored in the file the way ONLYOFFICE stores them — see
+    /// The workbook's macros and custom-function sources, stored in the file the way ONLYOFFICE stores them — see
     /// [`MacroLibrary`].
     ///
     /// Additive by ADR-010: defaulted on the way in and skipped when empty, so
@@ -426,7 +425,7 @@ pub struct Workbook {
     #[serde(default, skip_serializing_if = "MacroLibrary::is_empty")]
     pub macros: MacroLibrary,
     /// The custom functions those sources registered and the answers they
-    /// gave (`MACRO-04`). Environment, like [`Self::volatile_now`]: supplied by
+    /// gave. Environment, like [`Self::volatile_now`]: supplied by
     /// the host, **never serialised**, and ignored by equality — see
     /// [`CustomFunctionRuntime`].
     #[serde(skip)]
@@ -593,7 +592,6 @@ impl Workbook {
     /// decisions which *do* turn on its presence can be made — which content
     /// type the workbook part is written under, and whether a save to a
     /// macro-free format is losing something the author has to be told about.
-    /// See `docs/36`.
     ///
     /// # Why the relationship and not the path
     ///
@@ -759,7 +757,7 @@ impl Workbook {
     /// Intern a formula for the cell at `origin`, storing its references
     /// **relative to that cell**.
     ///
-    /// This is what collapses a filled-down column to one tree (`PERF-11`):
+    /// This is what collapses a filled-down column to one tree:
     /// `A1*2` in `B1` and `A2*2` in `B2` both come out as "one column left,
     /// same row", so the fingerprint matches and the arena keeps one of them.
     ///
@@ -771,7 +769,7 @@ impl Workbook {
     }
 
     pub fn store_formula(&mut self, expr: Expr) -> FormulaHandle {
-        // **Interned, not appended** (`PERF-09`). Two things were wrong with
+        // **Interned, not appended**. Two things were wrong with
         // appending, and only the first was written down:
         //
         // - N cells carrying the identical expression cost N ASTs, against the
@@ -821,7 +819,7 @@ impl Workbook {
     /// The inverse of [`Self::absolute_view`], run once when a snapshot is
     /// read. This is where a filled-down column collapses: N absolute trees
     /// arrive, each becomes "one column left, same row", and interning keeps
-    /// **one** of them (`PERF-11`).
+    /// **one** of them.
     fn relativise_formulas(&mut self) {
         let (mut arena, mut index) = (Vec::new(), BTreeMap::new());
         let absolute = std::mem::take(&mut self.formulas);
@@ -926,7 +924,7 @@ impl Workbook {
 
     /// This workbook with every formula in the **absolute form**.
     ///
-    /// The snapshot format does not change (`PERF-11`, and `ADR-010` forbids
+    /// The snapshot format does not change (and `ADR-010` forbids
     /// moving `SCHEMA_VERSION` anyway): relativity is an in-memory
     /// representation, and what goes on the wire is what always went on it.
     ///
@@ -984,7 +982,7 @@ impl Workbook {
     ///
     /// A snapshot is untrusted in exactly the way an uploaded package is — it
     /// arrives from a host, a resumed session, or a cluster peer — and it was
-    /// the one admission path with no ceiling at all (`SEC-013`). The byte
+    /// the one admission path with no ceiling at all. The byte
     /// check happens **before** `serde_json` sees the input, because a limit
     /// applied after parsing has already paid for the allocation it exists to
     /// prevent.
@@ -1013,7 +1011,7 @@ impl Workbook {
         // behaviour PERF-09 removed, restored by a round trip.
         workbook.reindex_formulas();
         // The snapshot's formulas are absolute; the model's are relative to the
-        // cell holding them (`PERF-11`). Re-storing here is also where the
+        // cell holding them. Re-storing here is also where the
         // sharing appears: a filled-down column arrives as N absolute trees and
         // becomes one.
         workbook.relativise_formulas();

@@ -1,5 +1,5 @@
 //! Model + snapshot tests. The empty-workbook byte-stable round-trip is the
-//! Phase 0 exit-gate condition (`docs/06-ROADMAP-AND-DELIVERY.md`).
+//! Phase 0 exit-gate condition.
 
 use crate::{
     Cell, CellRange, CellRef, CellValue, ChartKind, ChartView, CustomFilter, DataValidation,
@@ -115,8 +115,7 @@ fn strings_intern_dedupe_and_resolve() {
     assert_eq!(table.get(b), Some("world"));
     // An id past the end of this table does not resolve here. The check that
     // used to live here — a namespace tag distinguishing a string from a style
-    // — is now the type system's job, and cost twelve bytes in every cell
-    // (docs/58).
+    // — is now the type system's job, and cost twelve bytes in every cell.
     assert_eq!(table.get(StringId::at(99)), None);
 }
 
@@ -400,7 +399,7 @@ fn between_tolerates_reversed_bounds() {
 }
 
 // ---------------------------------------------------------------------------
-// Chart identity (COL-02, stage 2). Every other sheet collection is identified
+// Chart identity. Every other sheet collection is identified
 // by where it points — a comment by its cell, a hyperlink and a validation by
 // their range, a conditional format by its OOXML priority. Charts are the
 // exception: two may cover the same cells, so they carry an id.
@@ -704,7 +703,7 @@ fn an_address_past_the_grid_is_not_in_it() {
     );
 }
 
-// --- Snapshot admission (SEC-013, docs/21) -----------------------------------
+// --- Snapshot admission -----------------------------------
 
 mod snapshot_limits {
     use crate::{Id, ModelError, Sheet, SheetId, SnapshotLimits, Workbook};
@@ -766,7 +765,7 @@ mod snapshot_limits {
     }
 }
 
-// --- Formula arena interning (PERF-09) ---------------------------------------
+// --- Formula arena interning ---------------------------------------
 
 mod formula_arena {
     use crate::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Workbook};
@@ -830,7 +829,7 @@ mod formula_arena {
         let mut wb = Workbook::new(Id::from_parts(1, 1));
         // **Held by cells**, which is new and is the point. A snapshot carries
         // formulas in the absolute form and the model holds them relative to
-        // the cell that has them (`PERF-11`), so the conversion is driven by
+        // the cell that has them, so the conversion is driven by
         // the cells — and a tree no cell references has no origin to be
         // converted against.
         let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
@@ -1120,7 +1119,7 @@ mod snapshot_format_frozen {
     use misty_sheets_formula::parse;
     use misty_sheets_formula::stored::Origin;
 
-    /// **The snapshot format did not change** (`PERF-11`).
+    /// **The snapshot format did not change**.
     ///
     /// The decision the whole migration rests on: relativity is an in-memory
     /// representation, and what goes on disk and on the wire is what always
@@ -1212,7 +1211,7 @@ fn inclusive_and_negated_cf_rules_decide_their_boundaries() {
     }
 }
 
-/// The provenance watermark on the string table (`FID-36`): which entries
+/// The provenance watermark on the string table: which entries
 /// arrived with the document, and which this session interned and may therefore
 /// abandon.
 mod string_provenance {
@@ -1349,7 +1348,7 @@ fn a_defined_name_field_an_older_reader_does_not_know_is_refused_not_dropped() {
     assert_eq!(reread, older);
 }
 
-/// `MACRO-02`: the macro library is additive by ADR-010. A workbook without
+/// The macro library is additive by ADR-010. A workbook without
 /// macros serializes to exactly the bytes it did before the field existed (the
 /// literal is the pre-`MACRO-02` snapshot), and one with macros round-trips
 /// through a snapshot whole.

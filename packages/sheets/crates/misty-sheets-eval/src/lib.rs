@@ -20,8 +20,6 @@
 //! and render layers build without it (they read cached values). A full
 //! incremental dependency graph and the <50 ms recalc budget are later
 //! increments; this is a correct full recalc.
-//!
-//! See `docs/40-FORMULA-AND-CALC-ENGINE-ARCHITECTURE.md`.
 
 mod approx;
 pub mod conditional;
@@ -314,7 +312,7 @@ fn recalculate_once_cancellable(
 
 /// One pass, stoppable and budgeted. `spent` is shared across every pass of one
 /// recalculation, which is what makes the budget the *recalculation's* and not
-/// each pass's — the same distinction admission needed (`SEC-002`).
+/// each pass's — the same distinction admission needed.
 fn recalculate_once_within(
     workbook: &mut Workbook,
     cancel: &dyn misty_sheets_model::Cancel,
@@ -362,7 +360,7 @@ fn recalculate_once_within(
 }
 
 /// Hand the custom-function calls a pass found no answer for to the
-/// workbook's runtime (`MACRO-04`). A call the queue has no room for is not
+/// workbook's runtime. A call the queue has no room for is not
 /// lost: its cell is remembered and asked again once answers arrive.
 fn want_custom_calls(workbook: &mut Workbook, requests: Vec<misty_sheets_model::CustomCallKey>) {
     for key in requests {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Measurement units across the JS boundary — ONLYOFFICE's `cmbUnit`, Word's
-//! *Measurement units* (`docs/153`, "Choose measurement units").
+//! *Measurement units* ("Choose measurement units").
 //!
 //! The engine already holds the hard half: `misty_docs_layout::quantity` parses
 //! and formats `cm`, `mm`, `in`, `pt` and `pica` against the twip **by exact

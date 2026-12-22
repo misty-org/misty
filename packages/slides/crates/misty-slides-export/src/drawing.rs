@@ -1,4 +1,4 @@
-//! Patch a shape's geometry, fill, line, effects and 3D into its tree (ADR-013, Tier 1E).
+//! Patch a shape's geometry, fill, line, effects and 3D into its tree.
 //!
 //! The model is turned into a small description of the elements it stands for, before
 //! and after, and only what differs between the two descriptions touches the tree. So
@@ -958,7 +958,7 @@ pub(crate) fn check_svg_fallback(
     Ok(())
 }
 
-/// `p:CT_Background`, `cSld/bg` (`VS-12`). `bgPr` carries its fill and, where the part
+/// `p:CT_Background`, `cSld/bg`. `bgPr` carries its fill and, where the part
 /// had effects, an `effectLst` that stands for them: patched against the same, they are
 /// left as read. A new background gets an empty one, which the schema requires.
 // spec-audit: owner=bg,bgPr,bgRef

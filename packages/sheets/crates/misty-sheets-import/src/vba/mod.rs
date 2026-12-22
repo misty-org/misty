@@ -1,6 +1,6 @@
 //! A **read-only** decoder for the VBA project a macro-enabled workbook
 //! carries (`xl/vbaProject.bin`), so a person can *see* the macros their file
-//! holds (`MACRO-05`, docs/99 §4).
+//! holds.
 //!
 //! # What this is not
 //!

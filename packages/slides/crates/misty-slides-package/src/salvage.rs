@@ -1,5 +1,4 @@
-//! The recovering reader: read what can be read from a damaged archive (`REC-01`,
-//! `docs/29-RECOVERY.md`).
+//! The recovering reader: read what can be read from a damaged archive.
 //!
 //! [`Package::open`](crate::Package::open) stays strict. When it refuses, [`salvage`]
 //! rebuilds the entry list from the central directory where one survives and from local
@@ -82,7 +81,7 @@ pub enum ContainerFaultKind {
 }
 
 impl ContainerFaultKind {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(self) -> &'static str {
         match self {
             Self::DirectoryRebuilt => "SLIDES-REC-0101",
@@ -795,7 +794,7 @@ pub fn salvage(
             }
             for candidate in directory.entries {
                 // A local header declaring other sizes than the directory is what strict
-                // admission refuses (`SEC-P11`). The directory's are read; the user is told.
+                // admission refuses. The directory's are read; the user is told.
                 if let Some(local) = local_header(bytes, candidate.header)
                     && local.compressed.is_some()
                     && (local.compressed != candidate.compressed

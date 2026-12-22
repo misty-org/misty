@@ -90,9 +90,6 @@ impl Mint {
     /// a host can show — not a silent wrap into the next lane.
     pub const LANE: u64 = 128;
 
-    /// Lanes in a block: four transform pieces, each with a forward and an inverse lane.
-    pub const LANES: u64 = Self::BLOCK / Self::LANE;
-
     /// Reserves `blocks` consecutive operation blocks from `ids`, returning the first.
     ///
     /// The generator is advanced past every reserved counter, so ids it hands out
@@ -136,29 +133,6 @@ impl Mint {
         NodeId::from_parts(self.namespace(), counter).ok().map(Self)
     }
 
-    /// The lane an operation's **inverse** mints in.
-    ///
-    /// An involution — `mint.inverse().inverse() == mint` — so undo followed by redo
-    /// re-mints exactly the identities the original edit minted. A comment anchored to a
-    /// run that an undo destroyed therefore finds the same run when the redo brings it
-    /// back, instead of a stranger wearing its place.
-    #[must_use]
-    pub fn inverse(self) -> Self {
-        self.lane(self.lane_index() ^ 1)
-    }
-
-    /// The lane the `piece`-th product of a `Rebase::KeepMany` mints in.
-    ///
-    /// One intention does not always survive a transform as one operation: doc 150 §5.8
-    /// leaves a formatting write holding up to three pieces. Each needs a space of its own
-    /// or two of them would mint the same id. `None` past [`Mint::LANES`] / 2, which is a
-    /// refusal rather than a wrap.
-    #[must_use]
-    pub fn piece(self, piece: u8) -> Option<Self> {
-        let piece = u64::from(piece);
-        (piece < Self::LANES / 2).then(|| self.lane((piece << 1) | (self.lane_index() & 1)))
-    }
-
     /// The identities this lane hands out, in order.
     #[must_use]
     pub const fn ids(self) -> MintedIds {
@@ -173,24 +147,6 @@ impl Mint {
     #[must_use]
     const fn namespace(self) -> u64 {
         (self.0.as_u128() >> 64) as u64
-    }
-
-    /// Which of the block's lanes this is.
-    #[must_use]
-    const fn lane_index(self) -> u64 {
-        ((self.0.as_u128() as u64) % Self::BLOCK) / Self::LANE
-    }
-
-    /// The same block's `lane`-th lane. `lane` is always below [`Mint::LANES`] at every
-    /// call, so the arithmetic cannot leave the block.
-    #[must_use]
-    fn lane(self, lane: u64) -> Self {
-        let counter = self.0.as_u128() as u64;
-        let block = counter - (counter % Self::BLOCK);
-        Self(
-            NodeId::from_parts(self.namespace(), block + lane * Self::LANE)
-                .expect("a lane of a representable block is representable"),
-        )
     }
 }
 
@@ -249,36 +205,6 @@ mod tests {
         let again: Vec<_> = (0..8).map(|_| b.next()).collect();
         assert_eq!(taken, again);
         assert!(taken.iter().all(Option::is_some));
-    }
-
-    #[test]
-    fn inverse_is_an_involution_so_redo_restores_the_original_identities() {
-        let lane = mint();
-        assert_ne!(lane, lane.inverse());
-        assert_eq!(lane, lane.inverse().inverse());
-        assert_eq!(lane.ids().next(), lane.inverse().inverse().ids().next());
-    }
-
-    #[test]
-    fn every_derivation_of_one_block_is_disjoint() {
-        let lane = mint();
-        let mut seen = BTreeSet::new();
-        for piece in 0..4u8 {
-            for forward in [lane, lane.inverse()] {
-                let derived = forward.piece(piece).expect("a piece");
-                let mut ids = derived.ids();
-                while let Some(id) = ids.next() {
-                    assert!(seen.insert(id), "{id} was minted by two lanes of one block");
-                }
-            }
-        }
-        assert_eq!(seen.len() as u64, Mint::BLOCK);
-    }
-
-    #[test]
-    fn a_piece_past_the_block_is_refused_rather_than_wrapped() {
-        assert!(mint().piece(3).is_some());
-        assert!(mint().piece(4).is_none());
     }
 
     #[test]

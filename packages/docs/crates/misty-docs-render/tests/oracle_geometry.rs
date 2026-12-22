@@ -1,4 +1,4 @@
-//! Phase H2 of the oracle visual-fidelity harness (docs/94): diff our page
+//! Phase H2 of the oracle visual-fidelity harness: diff our page
 //! geometry against a pinned **LibreOffice** reference.
 //!
 //! Unlike the self-referential H1 snapshot (which locks *our own* geometry), H2

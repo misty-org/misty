@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Built-in diagram icons (DGM-17): the generic set in `icons/generic.json` at the repo root,
+//! Built-in diagram icons: the generic set in `icons/generic.json` at the repo root,
 //! shared with the web editor (`web/packages/board/src/icons.ts`). Generic only: Lucide (ISC) or
 //! drawn for Misty. Each icon is SVG path data in a 24 × 24 box, drawn stroked; exports
 //! inline those paths, so an icon never makes a renderer fetch anything.

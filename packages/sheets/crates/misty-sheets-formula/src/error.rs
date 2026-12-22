@@ -1,4 +1,4 @@
-//! Formula parse errors. See `docs/20-ERROR-CODE-REGISTRY.md`.
+//! Formula parse errors.
 
 use core::fmt;
 
@@ -39,7 +39,7 @@ pub enum FormulaError {
 }
 
 impl FormulaError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         "SHEETS-FML-0001"
     }

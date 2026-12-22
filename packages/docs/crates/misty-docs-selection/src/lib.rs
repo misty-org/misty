@@ -4,7 +4,7 @@
 //! sessions.
 //!
 //! Two selection kinds live here, because both have to be transformed the same
-//! way when OT lands (ADR-033, `docs/107`): [`TextSelection`], a directed pair of
+//! way when OT lands: [`TextSelection`], a directed pair of
 //! logical text positions, and [`TableCellSelection`], a rectangular block of
 //! table cells derived from an anchor cell and a focus cell.
 

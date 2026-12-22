@@ -1,5 +1,5 @@
 //! Read `prstGeom`, `custGeom` and `prstTxWarp` (`docs/spec/GEOM.md`) into the model,
-//! and hand them to `misty-slides-geometry` (`GEO-04`).
+//! and hand them to `misty-slides-geometry`.
 //!
 //! A preset's token and adjust names are checked against the engine's tables, and a
 //! custom shape's guides, handles and paths compile or are reported. Nothing is

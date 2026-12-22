@@ -1,4 +1,4 @@
-//! The PDF backend: a second renderer over the same display list (`IO-03`).
+//! The PDF backend: a second renderer over the same display list.
 //!
 //! # Why the bytes are written here, by hand
 //!

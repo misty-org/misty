@@ -33,7 +33,7 @@ pub struct PartManifestEntry {
 }
 
 /// A deterministic, bounded snapshot of admitted source-package facts. This is
-/// the Tier-1 provenance artifact (ADR-027 D5) and a component of the future
+/// the Tier-1 provenance artifact and a component of the future
 /// import bundle; it carries no decompressed document text.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SourcePackageSnapshot {

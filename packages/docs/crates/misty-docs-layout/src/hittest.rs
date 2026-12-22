@@ -314,7 +314,7 @@ pub struct TableChrome {
     /// count.
     ///
     /// The host's column strip and its insert discs live in this space and must
-    /// never cover a line of text (`docs/171` §7 item 6, HF-344): Word and
+    /// never cover a line of text (`docs/171` §7 item 6): Word and
     /// Docs never put a table affordance over the paragraph above, and a press
     /// there must place the caret in that paragraph.
     pub clear_above: Twip,
@@ -492,7 +492,7 @@ impl<'a> LayoutSnapshot<'a> {
     /// paragraph that holds nothing else, or the empty line after a trailing
     /// Shift+Enter, is zero tall, so the probe fell through to the nearest line
     /// WITH text, in the paragraph above or below. Home or End there moved the
-    /// caret into another paragraph (`docs/109` HF-371).
+    /// caret into another paragraph.
     ///
     /// The edge is the stop a press at the line's far left or far right picks, by
     /// the same rule as [`Self::hit_test`], including the end of a soft-wrapped
@@ -651,7 +651,7 @@ impl<'a> LayoutSnapshot<'a> {
     /// layout scans — quadratic in the table's size, inside a repaint that runs
     /// on every caret move. A hover fires far more often than a caret move, so
     /// the quadratic had to go before any hover-driven chrome could be built on
-    /// it (`docs/141` §4.1.1, `109` HF-222).
+    /// it.
     ///
     /// This reads the LAYOUT only and never the model, so nothing here is
     /// O(document). Whether a table is *regular* — which decides whether a
@@ -835,7 +835,7 @@ impl<'a> LayoutSnapshot<'a> {
     /// of the next. Returns `None` at the document's top/bottom edge, or if `pos`
     /// itself does not resolve to a line.
     ///
-    /// **Why the goal column is a parameter and not derived here (HF-164).** A
+    /// **Why the goal column is a parameter and not derived here.** A
     /// line shorter than the goal clamps the caret to its own end, and that
     /// clamped x is all `pos` carries — so deriving the affinity from `pos`
     /// alone loses the column the moment a run of Down presses crosses one short
@@ -886,8 +886,7 @@ impl<'a> LayoutSnapshot<'a> {
         // the next page with no height, and the next paragraph's first line
         // starts at that same top; so does the text after a leading line break.
         // "Strictly below" skipped that first line, so Down from the slot after
-        // a page break landed on the SECOND line of the page (`docs/109`
-        // HF-372). From a zero-tall line, a line at the same top that comes
+        // a page break landed on the SECOND line of the page. From a zero-tall line, a line at the same top that comes
         // later in flow order (earlier, going up) is beyond it. The exception is
         // only for a line with no height: two lines of one table row share a
         // top too, and Down must not step sideways between their cells.
@@ -903,15 +902,15 @@ impl<'a> LayoutSnapshot<'a> {
             }
         };
         // The column preference is decided PER TABLE ROW, not over the whole
-        // document (`docs/109` HF-165). A row band — the cells on one page that
+        // document. A row band — the cells on one page that
         // share a top edge — in which some cell contains the affinity keeps the
         // strict rule, so a taller neighbouring cell still cannot capture the
-        // caret (#504). A row in which NO cell contains it (an indented or narrow
+        // caret. A row in which NO cell contains it (an indented or narrow
         // table beside the caret's column) is in column as a whole, and the
         // horizontal tie-break below picks its nearest cell. Deciding it
         // globally put every in-column line in the document ahead of such a
         // row, so Down from the body jumped clean over the table (14382 to 9643
-        // in one press, #556) and its cells were unreachable by keyboard.
+        // in one press) and its cells were unreachable by keyboard.
         // O(lines), once per move.
         let covered_rows: std::collections::HashSet<(u32, i32)> = lines
             .iter()
@@ -940,7 +939,7 @@ impl<'a> LayoutSnapshot<'a> {
             // slot after a page break that ends a paragraph is a zero-tall line
             // level with the next page's first line; ranked first by flow order,
             // it took a Down press of its own, on which the caret vanished (it
-            // has no height) and the walk lost a step (`docs/109` HF-372). Word
+            // has no height) and the walk lost a step. Word
             // keeps that slot on the break's own line, so one Down crosses it.
             let zero_tall = i32::from(lb.line.height.raw() <= 0);
             (vertical, zero_tall, (lb.left.raw() - affinity.raw()).abs())
@@ -1161,7 +1160,7 @@ impl<'a> LayoutSnapshot<'a> {
     }
 
     /// [`Self::text_box_line_boxes`], optionally without the boxes whose text
-    /// is TURNED (`docs/182` G-3). A turned box's lines are in its upright
+    /// is TURNED. A turned box's lines are in its upright
     /// content space, not the page's, so a page point can only be matched
     /// against them after `TextOrientation::to_content`.
     fn text_box_line_boxes_where(&self, page_number: u32, turned: bool) -> Vec<LineBox<'a>> {
@@ -1240,12 +1239,12 @@ impl<'a> LayoutSnapshot<'a> {
     /// Resolves a point inside an inline text box's content, if it falls in one.
     ///
     /// Separate from `hit_test` on purpose: a single click on a text box selects
-    /// the OBJECT (docs/85 §4), so ordinary clicks must keep resolving against
+    /// the OBJECT, so ordinary clicks must keep resolving against
     /// the body. The host asks for this only once it has entered the box's text,
     /// exactly as it does for a header band.
     #[must_use]
     pub fn hit_test_text_box(&self, page_number: u32, point: Point) -> Option<HitResult> {
-        // A point inside a TURNED text box (`docs/182` G-3) is mapped into that
+        // A point inside a TURNED text box is mapped into that
         // box's upright content space and resolved against its lines alone;
         // the topmost such box wins. Exact at quarter turns; to the nearest twip
         // at any other angle.
@@ -1375,7 +1374,7 @@ impl<'a> LayoutSnapshot<'a> {
 }
 
 // ---------------------------------------------------------------------------
-// Page-window geometry (`docs/architecture/180` E2, `109` HF-411)
+// Page-window geometry
 // ---------------------------------------------------------------------------
 
 /// The line boxes of a contiguous run of pages, built **once** and then asked
@@ -1386,7 +1385,7 @@ impl<'a> LayoutSnapshot<'a> {
 /// which is `O(document)` per call. A host that marks every misspelling on
 /// screen made one such call per mark, and its paragraph walk made one
 /// `caret_rect` call per paragraph to learn which page it was on: measured at
-/// 466 ms per keystroke on a 20,000-paragraph document (`docs/architecture/180` §2.3). A
+/// 466 ms per keystroke on a 20,000-paragraph document. A
 /// window answers every question about the pages on screen from one
 /// `O(window)` build.
 ///
@@ -1581,7 +1580,7 @@ where
 }
 
 // ---------------------------------------------------------------------------
-// Table chrome geometry (docs/141 D-1)
+// Table chrome geometry
 // ---------------------------------------------------------------------------
 
 // Fragment visits made by the geometry walks in this module.
@@ -1634,7 +1633,7 @@ struct ChromeCell {
     anchor: Option<NodeId>,
     /// The first GRID column the cell covers — the sum of the spans before it,
     /// not its index in the row, which stops being a grid column the moment a
-    /// cell spans (`docs/171`).
+    /// cell spans.
     column: usize,
     /// Grid columns covered, at least 1.
     span: usize,
@@ -1740,7 +1739,7 @@ fn chrome_from_rows(rows: Vec<ChromeRow>) -> Vec<TableChrome> {
 /// The boundaries of one table from the rows of it painted on one page.
 fn chrome_for_table(table: NodeId, rows: &[ChromeRow]) -> Option<TableChrome> {
     let first = rows.first()?;
-    // GRID columns, as the model's grid map counts them (`docs/171`): a row of
+    // GRID columns, as the model's grid map counts them: a row of
     // three cells, one spanning two, covers four columns. Counting cells here put
     // every boundary after a merged cell on the wrong grid column.
     let columns = rows
@@ -1799,7 +1798,7 @@ fn chrome_for_table(table: NodeId, rows: &[ChromeRow]) -> Option<TableChrome> {
     //
     // A boundary is drawn where a cell ENDS at that grid column; a merged cell
     // crossing it in one row does not hide it, because another row's cell ends
-    // there (`docs/171`). A boundary no painted row ends at has no line to drag.
+    // there. A boundary no painted row ends at has no line to drag.
     let column_edges = (0..columns)
         .filter_map(|col| {
             // Prefer a one-column cell, whose width IS the column's width.
@@ -2153,7 +2152,7 @@ fn stops_for(line: &Line, left: Twip) -> Vec<CaretStop> {
     }
 
     // A line that ENDS in a tab — "Name:", Tab, nothing typed yet, the moment
-    // right after the Tab key (`docs/109` UX-073) — has no glyph after the tab,
+    // right after the Tab key — has no glyph after the tab,
     // so nothing above made a stop past it: the run's trailing stop claimed the
     // line's end offset at the end of the TEXT, and the caret after the tab was
     // drawn before it. The tab resolver recorded where the tab's advance ends
@@ -2189,7 +2188,7 @@ fn stops_for(line: &Line, left: Twip) -> Vec<CaretStop> {
     if stops.is_empty() {
         // An empty line (e.g. an empty paragraph) still has one caret slot.
         //
-        // Its x is the ALIGNED origin, not the content box's leading edge (HF-121).
+        // Its x is the ALIGNED origin, not the content box's leading edge.
         // An empty paragraph's line carries no glyphs, so the alignment the
         // paragraph has used to be lost here: Enter after a centred title parked
         // the caret at the left margin while the next keystroke landed in the
@@ -2217,7 +2216,7 @@ fn stops_for(line: &Line, left: Twip) -> Vec<CaretStop> {
 }
 
 /// The x of an empty line's one caret slot: `left` plus the origin of the
-/// zero-glyph anchor run an aligned empty paragraph carries (HF-121), else
+/// zero-glyph anchor run an aligned empty paragraph carries, else
 /// `left` itself. O(runs) on this line.
 fn empty_line_x(line: &Line, left: Twip) -> Twip {
     line.runs
@@ -3086,7 +3085,7 @@ mod tests {
         );
     }
 
-    /// HF-164: a short line must CLAMP the caret without consuming the column
+    /// A short line must CLAMP the caret without consuming the column
     /// the run of Down presses is aiming at.
     ///
     /// The reported walk, in twips rather than the pixels the owner measured:
@@ -3918,7 +3917,7 @@ mod tests {
         );
     }
 
-    /// `docs/109` HF-165: Down and Up step INTO a table whose cells all lie
+    /// Down and Up step INTO a table whose cells all lie
     /// outside the caret's column, rather than jumping clean over it.
     ///
     /// Body paragraph 100, then an indented one-row table (cells 300 and 400,
@@ -4569,7 +4568,7 @@ mod table_chrome_tests {
     /// A nested table is reported beside its host rather than swallowed by it, so
     /// the chrome layer behaves the same inside a cell as in the body (the
     /// uniform-pipeline rule).
-    /// The column strip must never cover the line above a table (HF-344), so
+    /// The column strip must never cover the line above a table, so
     /// the chrome reports how much free space there is, measured from layout.
     /// A table first on the page has the whole top margin; one directly below a
     /// paragraph has exactly the gap between that paragraph's line box and the

@@ -1,4 +1,4 @@
-//! Objects kept as bytes and never opened (`SEC-C07`, Tier 1L): an OLE object, an ActiveX
+//! Objects kept as bytes and never opened: an OLE object, an ActiveX
 //! control, a 3D model. Only who an object is and which image stands in for it are
 //! modelled. Everything else stays in the file, and nothing here is ever followed.
 

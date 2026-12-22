@@ -36,7 +36,7 @@ pub(crate) fn axis_px(
                 } else {
                     // The *display* question, so it asks the session and gets
                     // the union of the shared hidden sets and this
-                    // participant's own personal view (`COL-32`, docs/71).
+                    // participant's own personal view.
                     // `Sheet::is_row_hidden` is the other question — the one
                     // `SUBTOTAL` asks — and answering this one with it is what
                     // makes a personal filter invisible on screen.
@@ -679,7 +679,7 @@ pub fn session_cells(
 }
 
 /// The cells of several row bands crossed with several column bands, in one
-/// call — what a window with frozen panes is (`PERF-23`).
+/// call — what a window with frozen panes is.
 ///
 /// `rows` and `cols` are flat `[first, last, first, last, …]` pairs. A frozen
 /// row and column make the window four rectangles — the corner, the frozen
@@ -722,7 +722,7 @@ type SharedStats = std::rc::Rc<Vec<misty_sheets_layout::conditional::RangeStats>
 
 thread_local! {
     /// The last range statistics computed, with the session generation and
-    /// sheet they were computed for (`PERF-24`).
+    /// sheet they were computed for.
     static CF_STATS: RefCell<Option<(u64, usize, SharedStats)>> = const { RefCell::new(None) };
     /// How many times the statistics were actually computed. Diagnostics: a
     /// scroll over an unchanged sheet should not move it.
@@ -730,7 +730,7 @@ thread_local! {
 }
 
 /// Every conditional format's range statistics for a sheet, computed once per
-/// session generation (`PERF-24`).
+/// session generation.
 ///
 /// A colour scale, a data bar, a top-N, an above-average and a duplicate rule
 /// all need a pass over their whole applies-to range — extremes, mean, cutoff,
@@ -767,7 +767,7 @@ pub(crate) fn cached_cf_stats(wb: &Workbook, sheet_index: usize, sheet: &Sheet) 
 }
 
 /// How many times conditional-format range statistics have been computed in
-/// this page (`PERF-24`). Diagnostics for a test: scrolling an unchanged sheet
+/// this page. Diagnostics for a test: scrolling an unchanged sheet
 /// must not move it, and any edit must.
 #[wasm_bindgen]
 #[must_use]
@@ -828,7 +828,7 @@ fn cells_in_bands(sheet: usize, row_bands: &[(u32, u32)], col_bands: &[(u32, u32
             // per-cell predicate.
 
             // One implementation, shared with the headless renderer: the canvas
-            // used to resolve these here and the PNG not at all (`RND-05`).
+            // used to resolve these here and the PNG not at all.
             let effect = misty_sheets_layout::conditional::effect_for(
                 sheet,
                 &cf_stats,
@@ -1659,8 +1659,8 @@ mod show_formulas_tests {
 
     /// **Show Formulas prints each formula as typed** (fit-gap XL-UX-001).
     ///
-    /// A stored formula's references are offsets from the cell that holds it
-    /// (`PERF-11`), so printing the tree with no origin turned every relative
+    /// A stored formula's references are offsets from the cell that holds it,
+    /// so printing the tree with no origin turned every relative
     /// reference into `#REF!`: Ctrl+` showed `=SUM(#REF!:#REF!)` for
     /// `=SUM(D2:D4)`. The formula bar printed at the cell and was right, which
     /// is why only the grid's view was wrong.
@@ -1743,7 +1743,7 @@ mod frame_fetch_tests {
         session_add_cf(0, 0, 0, 19, 0, "colorscale", 0.0, 0.0, "FF0000,00FF00", "").unwrap();
     }
 
-    /// **The statistics are computed once and then reused** (`PERF-24`):
+    /// **The statistics are computed once and then reused**:
     /// asking again with nothing changed does no range pass.
     #[test]
     fn unchanged_sheet_reuses_its_statistics() {
@@ -1823,7 +1823,7 @@ mod frame_fetch_tests {
     }
 
     /// **The four panes of a frozen window are the bounding box's cells that
-    /// lie in them, in the same order** (`PERF-23`), and nothing scrolled
+    /// lie in them, in the same order**, and nothing scrolled
     /// past. Compared item by item against one bounding-box fetch, filtered.
     #[test]
     fn frozen_panes_fetch_their_own_cells_and_nothing_between() {

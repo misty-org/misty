@@ -1,5 +1,5 @@
-//! Read who a retained object is and what stands in for it, and name every retained part
-//! (`SEC-C07`, Tier 1L). An OLE object, a control, a VML drawing, a 3D model and a macro
+//! Read who a retained object is and what stands in for it, and name every retained part.
+//! An OLE object, a control, a VML drawing, a 3D model and a macro
 //! project are bytes: nothing here decodes one, starts one, or follows a link out of the file.
 
 use misty_slides_model::retained::{RetainedKind, RetainedObject};

@@ -104,7 +104,7 @@
 //! `w:documentProtection`'s password material is an integrity marker in plain-text XML:
 //! ISO/IEC 29500-1 §17.15.1.29 says in its own note that the protection "does not encrypt the
 //! document, and malicious applications might circumvent its use. This protection is not
-//! intended as a security feature." No hash is modelled or verified here (ADR-052), and the
+//! intended as a security feature." No hash is modelled or verified here, and the
 //! *grant* — [`crate::access`] — is the only thing in this engine that is a boundary.
 //!
 //! # Complexity
@@ -648,8 +648,7 @@ pub(crate) fn is_tracked_only(document: &Document, op: &Operation) -> bool {
         Operation::SetParagraphProperties { node, properties } => {
             current_properties(document, *node).is_some_and(|current| {
                 // The mark as it was, or an untracked mark now a tracked DELETION (the
-                // paragraph break a cross-paragraph suggested deletion strikes, `docs/183`
-                // §24): rejecting it restores the break, so the "before" view is the same.
+                // paragraph break a cross-paragraph suggested deletion strikes): rejecting it restores the break, so the "before" view is the same.
                 (properties.mark_revision == current.mark_revision
                     || (current.mark_revision.is_none()
                         && properties
@@ -703,7 +702,7 @@ pub(crate) fn is_tracked_only(document: &Document, op: &Operation) -> bool {
             id,
             instance: Some(_),
         } => !document.definitions().numbering.contains_key(id),
-        // A tracked table insertion (`docs/183` §23): Word's `w:trPr/w:ins` on every row, and
+        // A tracked table insertion: Word's `w:trPr/w:ins` on every row, and
         // nothing in a cell that is not itself a tracked insertion, so rejecting it removes
         // exactly what it added.
         Operation::InsertTable { table, .. } => is_inserted_table(table),
@@ -1078,7 +1077,7 @@ fn collect_revision_ids(inlines: &[InlineNode], out: &mut Vec<NodeId>) {
 /// piece keeps the run's id and the trailing pieces are minted fresh, exactly as
 /// `FormatText` does. Compared by full equality, that split looked like an edit,
 /// so a suggester (and a commenter) was refused every mark that did not fall on
-/// an existing run boundary (`docs/109` RM-47, found by the first headless
+/// an existing run boundary (found by the first headless
 /// suggester). Only a run whose id `held` does NOT contain is joined, and only
 /// onto an immediately preceding run with identical properties, so identity is
 /// still compared everywhere it existed before: a held run that comes back
@@ -1788,7 +1787,7 @@ mod tests {
         }
 
         // A MARK PLACED MID-RUN splits the run: the leading piece keeps its id and the
-        // tail is minted fresh. That is a suggestion and a comment, not an edit (RM-47).
+        // tail is minted fresh. That is a suggestion and a comment, not an edit.
         let split_suggestion = review(vec![
             run(11, "a"),
             revision(41, RevisionKind::Insertion, vec![run(42, "X")]),

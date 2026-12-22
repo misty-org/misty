@@ -62,7 +62,7 @@ pub enum RenderError {
 }
 
 impl RenderError {
-    /// The stable diagnostic code (`docs/20`).
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
             Self::InvalidSize { .. } => "SLIDES-RND-0001",

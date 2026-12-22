@@ -82,8 +82,8 @@ impl ResolvedEdge {
     /// for `double` at 2/4/8 — i.e. 3× per edge in both directions.
     ///
     /// Composition paints a cell edge across this whole band, so a `double`
-    /// cell border shows as line-gap-line with each part the authored width
-    /// (`109` RM-40). Paragraph borders (`w:pBdr`) do not reserve this band yet
+    /// cell border shows as line-gap-line with each part the authored width.
+    /// Paragraph borders (`w:pBdr`) do not reserve this band yet
     /// and still paint a `double` inside the authored width.
     #[must_use]
     pub fn total_thickness(self) -> Twip {
@@ -521,8 +521,7 @@ impl CellTurn {
     }
 }
 
-/// A cell whose text is turned a quarter turn (`docs/168` RM-37,
-/// `table.cell-text-direction`).
+/// A cell whose text is turned a quarter turn (`table.cell-text-direction`).
 ///
 /// The cell's blocks are flowed through the SAME pipeline as any other cell
 /// (the uniform-flow rule), UPRIGHT, at a line length of
@@ -828,7 +827,7 @@ impl BlockFragment {
     /// glyph runs and glyphs, their inline bars/images/field markers, and
     /// recursively the blocks of any table cell.
     ///
-    /// This is what a windowed layout budgets against (`docs/113` §4 Q3). It
+    /// This is what a windowed layout budgets against. It
     /// is **counted, not estimated**, because that is the whole argument for
     /// budgeting in bytes rather than in pages: a page of prose and a page of
     /// dense table differ by orders of magnitude, so a page-counted budget is

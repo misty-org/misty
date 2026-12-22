@@ -3,7 +3,7 @@
 //! # Why snapshots
 //!
 //! Not a preference. The collaboration log is a **resume buffer** and not a
-//! history (`SAVE-09`): no timestamps, no per-revision author, four to six
+//! history: no timestamps, no per-revision author, four to six
 //! hundred operations retained, and nothing persisted past thirty seconds after
 //! the last participant leaves. And a log that could be kept still could not be
 //! replayed reproducibly — `COL-50` has an insert meeting a delete settle a
@@ -12,12 +12,12 @@
 //! refuses three pairs outright. A snapshot is bytes; putting one back requires
 //! no transform and no ordering argument. So snapshots are the only available
 //! option here rather than the expensive one, and history is **not** blocked on
-//! `COL-50`.
+//!
 //!
 //! # What a version costs
 //!
 //! One version is one [`Workbook::to_snapshot`] — the same deterministic
-//! normalized JSON the collaboration server already exchanges (ADR-010), so
+//! normalized JSON the collaboration server already exchanges, so
 //! nothing new is serialized and nothing new can drift. It is a **whole copy**:
 //! there is no delta encoding here, because a delta chain is only as
 //! recoverable as its weakest link and the point of this feature is to be the
@@ -48,7 +48,7 @@
 //!
 //! **This is not `session_save()`.** docs/83 §6.3 describes a version as
 //! "`session_save()` bytes + metadata", and taking that literally would cost
-//! **424 ms** at 300 000 cells (`SAVE-06`) — a serialization to a zipped OOXML
+//! **424 ms** at 300 000 cells — a serialization to a zipped OOXML
 //! package. The model snapshot is the same state at 27 ms, fifteen times
 //! cheaper, and it is what the collaboration server already exchanges. A
 //! version is the *document*, not a file the document could be written as.

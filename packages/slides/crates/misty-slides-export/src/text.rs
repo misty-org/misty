@@ -1,4 +1,4 @@
-//! Patch text bodies and list styles in place (ADR-013, Tier 1F).
+//! Patch text bodies and list styles in place.
 //!
 //! Each element is compared with the model as read, and only what differs is touched.
 //! Paragraphs, runs and tab stops match by position, and the tail may grow or shrink.

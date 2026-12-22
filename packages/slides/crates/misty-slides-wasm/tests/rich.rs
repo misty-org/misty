@@ -1,4 +1,4 @@
-//! Rich objects like PowerPoint (`VS-11`): Insert > Table, typing in its cells, rows and
+//! Rich objects like PowerPoint: Insert > Table, typing in its cells, rows and
 //! columns added and deleted, a Table Design style; Insert > Chart, and its data edited.
 //! Each op undoes and redoes, a save writes a deck that opens again as the model said
 //! with a chart part and a workbook, undoing every edit saves the opened bytes, and the

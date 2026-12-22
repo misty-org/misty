@@ -10,10 +10,10 @@ publish = false
 [dependencies]
 misty-sheets-layout = { path = "../misty-sheets-layout" }
 # The bundled faces and their advances, which moved below layout so the
-# chart legend could be measured there too (`RND-11`).
+# chart legend could be measured there too.
 misty-sheets-text = { path = "../misty-sheets-text" }
 tiny-skia = "0.11"
-# The raster formats a browser draws and this backend could not (`RND-12`).
+# The raster formats a browser draws and this backend could not.
 # Default features off and named one by one: the full crate carries codecs
 # nobody here asks for, and every one of them is a decoder reached by a
 # workbook's own bytes. Vector formats are deliberately absent — see

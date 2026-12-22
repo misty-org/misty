@@ -9,7 +9,7 @@
 //! admitted subset into `misty_docs_model::v1`.
 //!
 //! The supported, degraded, and dropped construct families are enumerated in
-//! `docs/110-RTF-IMPORT-PROFILE.md`. Anything this crate does not map produces
+//! Anything this crate does not map produces
 //! a compatibility finding; nothing is dropped silently.
 //!
 //! ```

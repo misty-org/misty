@@ -10,7 +10,7 @@ use crate::block::{
     BlockFragment, BorderPattern, CellBorders, CellVerticalMerge, ParagraphDecor,
     ResolvedBorderSegment, ResolvedEdge,
 };
-// Own line (anti-conflict): table edge ownership (`109` FID-L-30).
+// Own line (anti-conflict): table edge ownership.
 use crate::block::CellFragment;
 use crate::display::{
     Color, DisplayList, Fill, Gradient, GradientKind, GradientStop, PaintItem, ShapeGeometry,
@@ -19,13 +19,13 @@ use crate::display::{
 // Own line (anti-conflict): the inline picture's paint transform.
 use crate::display::ShapeTransform;
 use crate::page::{AnchorContent, AnchorStroke, Page, PlacedAnchor, ResolvedPageBorders};
-// Own line (anti-conflict): placed-stack composition (`109` FID-L-30).
+// Own line (anti-conflict): placed-stack composition.
 use crate::page::PlacedFragment;
 // Own line: keeps the watermark's import out of the shared sorted list above.
 use crate::display::LayerBlend;
 // Own line (anti-conflict): a geometry path's `a:path@fill` mode.
 use misty_docs_model::v1::PathFill;
-// Own line (anti-conflict): a path's fill rule (`docs/182` G-2).
+// Own line (anti-conflict): a path's fill rule.
 use misty_docs_model::v1::FillRule;
 // Own line (anti-conflict): the paint-only non-printing-character overlay.
 use crate::formatting_marks::{FormattingMarks, MarkLayer};
@@ -164,7 +164,7 @@ fn compose_paragraph_into(
             let mut placed = run.clone();
             placed.origin = Point::new(placed_x, baseline_y);
             list.push(PaintItem::Glyphs { run: placed });
-            // Run furniture painted OVER the glyphs (`docs/105` FID-L-14): the
+            // Run furniture painted OVER the glyphs: the
             // `w:bdr` box frames the run the way a page border frames the page,
             // and `w:em` marks sit clear of the glyph box above or below it.
             // Both are keyed off the same run box the shading/highlight use.
@@ -247,7 +247,7 @@ fn compose_paragraph_into(
         // Inline charts: each primitive is box-local, so it is translated by the
         // chart box's own page-space origin and emitted through the SAME display
         // vocabulary everything else uses — there is no chart-specific paint item
-        // and the backend needed no change (`docs/155` §7.2).
+        // and the backend needed no change.
         for chart in &line.charts {
             let box_origin = Point::new(origin.x + chart.origin.x, origin.y + chart.origin.y);
             // Clipped to the authored `wp:extent`: a chart whose labels or series
@@ -498,7 +498,7 @@ pub fn compose_page_with(page: &Page, options: &ComposeOptions) -> DisplayList {
     // Margin line numbers (`w:lnNumType`): page furniture in the margin, already
     // positioned in page-local twips by the post-pagination pass. Painted after
     // the body — nothing overlaps them, the margin carries no glyphs — and before
-    // the page border, which frames everything (`docs/105` FID-L-09).
+    // the page border, which frames everything.
     for stamp in &page.line_numbers {
         list.push(PaintItem::Glyphs {
             run: stamp.run.clone(),
@@ -590,7 +590,7 @@ fn compose_footnote_separators(list: &mut DisplayList, page: &Page) {
 /// its side of the frame rectangle, reusing the shared edge painter (so pattern
 /// styles — double/dashed/… — match paragraph and table borders).
 /// Emits the page's watermark, bracketed by its rotation so the whole stamp turns
-/// as one object (`109` OO-006).
+/// as one object.
 fn compose_watermark(list: &mut DisplayList, page: &Page) {
     let Some(stamp) = &page.watermark else {
         return;
@@ -674,7 +674,7 @@ fn compose_page_borders(list: &mut DisplayList, borders: &ResolvedPageBorders) {
 /// is drawn inward from it, so a bordered run never grows the line box. Word
 /// insets the glyphs slightly from the frame; the engine does not reserve that
 /// padding (it would change line breaking), so a tight box is the deliberate
-/// difference (`docs/105` FID-L-14).
+/// difference.
 fn compose_run_border(list: &mut DisplayList, rect: Rect, edge: ResolvedEdge) {
     if rect.size.width <= Twip::ZERO || rect.size.height <= Twip::ZERO {
         return;
@@ -880,7 +880,7 @@ fn compose_anchor(list: &mut DisplayList, anchor: &PlacedAnchor, marks: &mut Mar
             // chrome inside ONE layer through the frame's transform, rather than
             // threading it into each item: the border is a flat `Rect`, which
             // carries no transform, and would otherwise stay upright around a
-            // turned fill (`docs/182` G-3).
+            // turned fill.
             let chrome_layer = anchor.transform.is_some();
             let chrome_transform = if chrome_layer {
                 list.push(PaintItem::PushLayer {
@@ -953,7 +953,7 @@ fn compose_anchor(list: &mut DisplayList, anchor: &PlacedAnchor, marks: &mut Mar
         AnchorContent::Chart { primitives } => {
             // A floating chart paints through the SAME primitive translation an
             // in-line chart takes, clipped to its authored extent so labels
-            // cannot spill over the text it floats beside (HF-260).
+            // cannot spill over the text it floats beside.
             list.push(PaintItem::PushClip(anchor.rect));
             for primitive in primitives {
                 compose_chart_primitive(list, primitive, anchor.rect.origin);
@@ -1298,7 +1298,7 @@ fn compose_fragment(
 
 /// Composes one of a page's placed stacks (header, body, footnotes, footer)
 /// through the same path, so every band gets the same cell-edge ownership
-/// (`109` FID-L-30; one pipeline for every block container).
+/// (one pipeline for every block container).
 ///
 /// A fragment is "followed by" the next placed one only when that one sits
 /// directly underneath it: same leading x and starting at this one's bottom.
@@ -1330,7 +1330,7 @@ fn compose_placed_stack(list: &mut DisplayList, stack: &[PlacedFragment], marks:
 
 /// `compose_fragment` for a fragment directly followed, in the same stack,
 /// by `below`. A table row uses it to leave a shared horizontal cell edge to the
-/// row underneath, which paints it as its top (FID-L-30): painting it in both
+/// row underneath, which paints it as its top: painting it in both
 /// cells doubled every interior rule.
 fn compose_fragment_above(
     list: &mut DisplayList,
@@ -1528,8 +1528,8 @@ impl EdgeOwnership {
     };
 }
 
-/// The two facts edge ownership needs about a row, indexed once per row
-/// (`109` FID-L-30): which x positions some cell of the row ends at (a cell
+/// The two facts edge ownership needs about a row, indexed once per row:
+/// which x positions some cell of the row ends at (a cell
 /// starting there shares its leading edge), and which spans the row below
 /// covers with painted cells (a cell over a covered span shares its bottom).
 ///
@@ -2158,7 +2158,7 @@ mod tests {
             .collect()
     }
 
-    /// `109` FID-L-30: two cells share an edge that border-conflict resolution
+    /// Two cells share an edge that border-conflict resolution
     /// gave BOTH the same 3pt (`w:sz=24`, 60-twip) winner. Word paints one rule,
     /// centred on the grid line; painting each cell's own side drew two adjacent
     /// 60-twip bars, one inside each cell, over the cell text.
@@ -2423,7 +2423,7 @@ mod tests {
         );
     }
 
-    /// RM-40: a `double` cell edge occupies three times its authored width in
+    /// A `double` cell edge occupies three times its authored width in
     /// layout (`ResolvedEdge::total_thickness`) and is painted as line, gap,
     /// line across that band, each part the authored width. It used to paint
     /// two thirds-of-a-width bands inside the authored width, which at `w:sz=2`
@@ -3751,7 +3751,7 @@ mod tests {
         assert!(matches!(outline.dash, DashStyle::DashDot));
     }
 
-    // --- Emphasis marks and run borders (`docs/105` FID-L-14) ---------------
+    // --- Emphasis marks and run borders ---------------
     //
     // These go through the real shaper on purpose. `w:em` and `w:bdr` are not
     // `parley` decorations, so they have to ride the run brush across shaping to

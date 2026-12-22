@@ -103,7 +103,7 @@ fn written_package_reopens_and_preserves_data() {
     let a3 = sheet.cells.get(CellRef::new(2, 0)).unwrap();
     let expr = wb.formula(a3.formula.unwrap()).unwrap();
     // Printed **at A3**, which is where it lives: a stored tree's references
-    // are offsets from the holding cell (`PERF-11`), so `Display` shows the
+    // are offsets from the holding cell, so `Display` shows the
     // absolute form — `#REF!*2` here, since "two rows up" from `A1` is off the
     // sheet.
     assert_eq!(
@@ -1930,7 +1930,7 @@ fn entity_references_in_text_survive_the_reader() {
     );
 }
 
-/// FID-21 — a relationship id this writer mints must step aside for a retained
+/// A relationship id this writer mints must step aside for a retained
 /// one, rather than being emitted twice.
 ///
 /// `Id` is an `xsd:ID`, so two `<Relationship>` elements sharing one in a single
@@ -2114,7 +2114,7 @@ fn a_note_and_a_retained_sheet_relationship_do_not_both_claim_rid1() {
     );
 }
 
-/// FID-20 — a `/hyperlink` is modelled only when a *worksheet* declares it.
+/// A `/hyperlink` is modelled only when a *worksheet* declares it.
 ///
 /// `Sheet::hyperlinks` carries the links on cells, resolved from the worksheet's
 /// own `.rels` and re-minted on write, so retaining those too would write each
@@ -3687,9 +3687,9 @@ mod future_functions {
 }
 
 /// An imported chart is written back from its retained part, so shifting the
-/// model's series (FID-26) moved the picture on screen and left the saved file
+/// model's series moved the picture on screen and left the saved file
 /// saying what it always said. Insert a row above the data and the file must
-/// name the shifted rows (FID-27).
+/// name the shifted rows.
 ///
 /// The part carries a `<c:serAx>` before the series and a `<c:valAx>` after it,
 /// both holding a `<c:f>`, so that an axis definition is never rewritten as if
@@ -3818,7 +3818,7 @@ fn an_unshifted_retained_chart_part_is_written_back_unchanged() {
 
 /// An imported chart's *frame* lives in the retained drawing, where nothing
 /// names the chart — the link is the anchor's `r:id`. So a shifted frame never
-/// reached the file even after FID-27 fixed the series (FID-29).
+/// reached the file even after FID-27 fixed the series.
 ///
 /// The offsets below are non-zero so that surviving unchanged means something:
 /// a row insert moves a frame by whole rows, and where it sits *within* a row
@@ -3974,7 +3974,7 @@ fn a_drawing_rebuilt_without_chart_parts_does_not_write_its_rels_twice() {
 /// Until now only *imported* pivots reached the file, written back from their
 /// retained part; one created in the editor arrived as whatever values its last
 /// refresh happened to write, so Excel opened a block of numbers with no field
-/// list, no layout to change and nothing to refresh (`PIV-02`).
+/// list, no layout to change and nothing to refresh.
 ///
 /// Read back through this project's **own importer**, which was written against
 /// real Excel files — so a shape it accepts is a shape Excel writes. That is not
@@ -4081,7 +4081,7 @@ fn a_created_pivot_is_written_as_a_pivot_and_reads_back() {
 // the whole report from the definition when the file is opened**. A feature the
 // definition does not state is therefore a feature the reopened file does not
 // have — it comes back as raw sums under our caption, which is `PIV-05`'s P0
-// written from the writing end (`docs/85` §1.4).
+// written from the writing end.
 //
 // The model has nowhere to hold Show Values As, grouping or a calculated field
 // yet; those fields arrive with slices C, D and E, each paying a protocol bump
@@ -4257,7 +4257,7 @@ fn a_pivot_table_definition_carries_the_data_caption_the_schema_makes_required()
 /// This is the P0 the row exists to prevent. `refreshOnLoad="1"` means Excel
 /// recomputes the report on open; a `<dataField>` with no `@showDataAs` is a
 /// plain sum, so the reopened file shows raw sums under a caption reading
-/// `% of Grand Total` — `PIV-05` again, from the writing end (`docs/85` §1.4).
+/// `% of Grand Total` — `PIV-05` again, from the writing end.
 ///
 /// `@baseItem` moves to `1048832`, "no item chosen": the schema's default
 /// (`sml.xsd:1279`) and what a real `showDataAs="percentOfTotal"` carries — see
@@ -4294,7 +4294,7 @@ fn a_show_values_as_measure_states_its_mode_instead_of_being_rebuilt_as_a_sum() 
 /// **A base-relative mode carries its base field and base item.**
 ///
 /// `difference`, `percent`, `percentDiff` and `runTotal` are refused by the
-/// first release (`docs/85` §7) precisely because they need these two, and the
+/// first release precisely because they need these two, and the
 /// writer has to be able to state them before the release that honours them —
 /// otherwise adding the mode later is a file-format change as well as a
 /// behaviour one.
@@ -4349,7 +4349,7 @@ fn a_base_relative_mode_carries_its_base_field_and_item() {
 ///
 /// `@baseField` is a *cache* field index and `docs/85` §8 makes the model's
 /// `base_field` a `source_column`, which `structural.rs` renumbers with the
-/// sheet (`PIV-06`, `PIV-08`). One past the source columns names a calculated
+/// sheet. One past the source columns names a calculated
 /// or a group field, which is not a thing a measure can be relative to; writing
 /// it would be a plausible number pointing at the wrong field.
 #[test]
@@ -4383,8 +4383,8 @@ fn a_base_field_past_the_source_columns_falls_back_rather_than_naming_a_derived_
 /// **Three group levels over one date column are three cache fields.**
 ///
 /// Excel's Group dialog with Years, Quarters and Months ticked puts *three*
-/// fields on the row axis, each a cache field with `@base` naming the original
-/// (`docs/85` §3.2). Our model says the same thing as three `PivotAxisField`s
+/// fields on the row axis, each a cache field with `@base` naming the original.
+/// Our model says the same thing as three `PivotAxisField`s
 /// on one `source_column` with three different groups, and translating that
 /// into OOXML's single cache-field space is this module's job.
 ///
@@ -4460,7 +4460,7 @@ fn a_date_column_grouped_three_ways_becomes_three_cache_fields_the_row_axis_name
 /// one needs a calendar this crate cannot reach — `serial_to_ymd` is in
 /// `misty-sheets-layout`, which is not a dependency and making it one is a DAG
 /// change rather than an export change. It costs nothing in the first release,
-/// whose three honoured units are all auto-bounded (`docs/85` §5.2).
+/// whose three honoured units are all auto-bounded.
 #[test]
 fn a_numeric_group_carries_its_bounds_and_a_dated_one_carries_its_interval_only() {
     use crate::pivot::{PivotAxisKind, PivotDerived};
@@ -4728,7 +4728,7 @@ fn a_calculated_index_with_no_field_behind_it_never_reaches_the_file() {
 /// The parts are spliced into a written `.xlsx` because `write_workbook` reads
 /// the derivation off the model, which cannot hold one yet; the bytes are the
 /// ones slices C/D/E will produce through the ordinary path. The importer
-/// reports the three as losses today (`PIV-05`) and *removing* those counters is
+/// reports the three as losses today and *removing* those counters is
 /// slice F — what matters here is that the definition is still readable as a
 /// pivot rather than being dropped.
 #[test]
@@ -4992,7 +4992,7 @@ xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
     }
 
     /// **A stacked-to-clustered edit keeps the formatting the model cannot
-    /// describe** (`CHT-16`).
+    /// describe**.
     ///
     /// `CHT-05` fixed what detaching *loses*: the model carries grouping now, so
     /// a rebuild no longer converts a stacked chart to a clustered one. It did
@@ -5315,7 +5315,7 @@ xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
     }
 }
 
-/// **A percentage measure round-trips with its format** (`PIV-12`).
+/// **A percentage measure round-trips with its format**.
 ///
 /// `<dataField>` was written with no `numFmtId` at all, so every measure came
 /// out as Excel's General. A `0.00%` measure therefore showed as a percentage
@@ -5825,7 +5825,7 @@ fn spill_and_intersection_operators_round_trip_through_xlsx() {
     }
 }
 
-/// The sheet left open is the one a reopened file opens on (`PIPE-05`).
+/// The sheet left open is the one a reopened file opens on.
 ///
 /// Excel records it twice: `<workbookView activeTab>` in the workbook part and
 /// `tabSelected="1"` on that sheet's `<sheetView>`. The views travel verbatim

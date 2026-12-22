@@ -410,7 +410,7 @@ pub(crate) fn html_cell_css(style: &Style) -> String {
     }
     // **Validated, not escaped.** A colour comes out of the file's `styles.xml`
     // verbatim — the importer preserves whatever the attribute said, as it must
-    // (docs/34) — and this string is dropped into a `style="…"` attribute that
+    // — and this string is dropped into a `style="…"` attribute that
     // `session_print_html` hands to `document.write` in a window inheriting the
     // editor's origin. A workbook whose `<color rgb>` closed the attribute and
     // opened an `<img onerror=…>` therefore ran script with a live
@@ -1164,7 +1164,7 @@ pub fn session_clip_paste_mode(
             // follows.** The block itself travels verbatim, which is right --
             // the cell did not change what it means. But every *other* formula
             // that named those cells kept its old address and silently began
-            // reading whatever moved in underneath (`UX-CUT-03`). Excel
+            // reading whatever moved in underneath. Excel
             // repoints them, and it must happen inside this same batch so the
             // move is one undo step rather than two.
             //
@@ -1223,8 +1223,8 @@ pub fn session_clip_paste_mode(
                 }
                 // Defined names name cells too, and a name is the
                 // indirection people use *so that* they need not track
-                // addresses -- the worst place for one to go stale
-                // (`UX-CUT-04`). `SetDefinedNames` inverts, so this joins the
+                // addresses -- the worst place for one to go stale.
+                // `SetDefinedNames` inverts, so this joins the
                 // same undo step.
                 if let Some(names) = misty_sheets_transaction::defined_names_after_move(
                     session.workbook(),

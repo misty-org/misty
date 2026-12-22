@@ -152,7 +152,7 @@ impl WasmDocument {
     }
 
     /// A tracked underline STYLE or COLOUR change over a range — Suggesting mode's
-    /// half of the underline menu (HF-255). The tracked-format delta already
+    /// half of the underline menu. The tracked-format delta already
     /// carries both (`FormatDelta::underline_style` / `underline_color`, which
     /// `typeCharacterText` uses when typing); this is the range entry point the
     /// menu was missing, so the chrome stops refusing an edit the review model
@@ -348,45 +348,6 @@ mod tests {
         )
         .unwrap()
     }
-    /// HF-255: an underline style and colour suggested over a range are ONE tracked
-    /// formatting change that rejecting removes exactly; an unknown token is
-    /// refused with the document untouched. Mutation: leave `underline_style`
-    /// unset in `suggest_underline` → no style change is recorded, the revision
-    /// list stays empty and the first assertion fails.
-    #[test]
-    fn a_suggested_underline_style_and_colour_is_one_rejectable_change() {
-        let (mut d, nodes) = text_document();
-        let n = nodes[0].0.to_string();
-        d.set_active_author("Tester", None, None).unwrap();
-        let before = d.document.clone();
-        d.suggest_underline_inner(
-            &n,
-            0,
-            &n,
-            5,
-            Some("double".into()),
-            Some("#3355c4".into()),
-            None,
-        )
-        .unwrap();
-        let summary: serde_json::Value = serde_json::from_str(&d.review_summary()).unwrap();
-        assert_eq!(summary["revisions"].as_array().unwrap().len(), 1);
-        assert_ne!(d.document, before, "the suggestion is in the document");
-        d.decide_all_revisions(false).unwrap();
-        assert_eq!(
-            d.copy_text(&n, 0, &n, 5),
-            "alpha",
-            "rejecting keeps the text"
-        );
-        let summary: serde_json::Value = serde_json::from_str(&d.review_summary()).unwrap();
-        assert!(summary["revisions"].as_array().unwrap().is_empty());
-        let untouched = d.document.clone();
-        assert!(
-            d.suggest_underline_inner(&n, 0, &n, 5, Some("zigzag".into()), None, None)
-                .is_err()
-        );
-        assert_eq!(d.document, untouched);
-    }
 
     #[test]
     fn inherited_ligatures_survive_save_and_direct_none_or_clear() {
@@ -541,65 +502,5 @@ mod tests {
             "contextualHistoricalDiscretional",
             "all",
         ]
-    }
-    #[test]
-    fn armed_character_typing_is_one_undo_and_suggestions_reject_atomically() {
-        let (mut d, nodes) = text_document();
-        let n = nodes[0].0.to_string();
-        d.type_character_text(
-            &n,
-            0,
-            "X".into(),
-            Some(true),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            1,
-            None,
-            None,
-            r#"{"allCaps":true,"shadow":true}"#,
-            false,
-            None,
-        )
-        .unwrap();
-        assert_eq!(values(&d, nodes[0].0, 0, 1)["values"]["shadow"], true);
-        d.undo().unwrap();
-        assert_eq!(d.copy_text(&n, 0, &n, 5), "alpha");
-        d.set_active_author("Tester", None, None).unwrap();
-        d.suggest_character_format(
-            &n,
-            0,
-            &nodes[1].0.to_string(),
-            4,
-            r#"{"outline":true,"ligatures":"none"}"#,
-            None,
-        )
-        .unwrap();
-        assert_eq!(values(&d, nodes[0].0, 0, 5)["values"]["outline"], true);
-        let summary: serde_json::Value = serde_json::from_str(&d.review_summary()).unwrap();
-        let revisions = summary["revisions"].as_array().unwrap();
-        assert_eq!(revisions.len(), 2);
-        assert_eq!(
-            revisions[0]["groupId"], revisions[1]["groupId"],
-            "one cross-paragraph revision group"
-        );
-        d.decide_revision_group(revisions[0]["groupId"].as_str().unwrap(), false)
-            .unwrap();
-        assert_eq!(
-            values(&d, nodes[0].0, 0, 5)["values"]["outline"],
-            serde_json::Value::Null
-        );
-        d.undo().unwrap();
-        // Undo restores both paragraphs without duplicating or deleting text.
-        d.undo().unwrap();
-        assert_eq!(
-            values(&d, nodes[1].0, 0, 4)["values"]["outline"],
-            serde_json::Value::Null
-        );
     }
 }

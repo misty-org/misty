@@ -4,7 +4,7 @@
 //! system fonts) for deterministic, WASM-safe layout. The renderer must extract
 //! glyph outlines from the *same* bytes so shaping and rasterization agree on the
 //! exact face; exposing the blobs (keyed by [`FontId`]) is the bridge the font
-//! resolver (`P1C-002b`, `40-FONT-MANAGEMENT-DESIGN.md`) selects over when it maps
+//! resolver (`40-FONT-MANAGEMENT-DESIGN.md`) selects over when it maps
 //! a run's declared family to a concrete face. See `fonts/README.md` for
 //! provenance.
 //!
@@ -34,7 +34,7 @@
 //!   symbols and dingbats: the ballot boxes and check marks of forms (☐ ☒ ✓ ✕)
 //!   that no other bundled face draws. One face serves all four slots.
 //!
-//! The Viewer SDK's `viewer-core-fonts` build (`wasm32` only, `docs/176` §10)
+//! The `viewer-core-fonts` web build (`wasm32` only)
 //! embeds Liberation Sans alone. Every other family keeps its `FontId` block
 //! and resolver identity, with empty byte placeholders, and the host registers
 //! the faces it wants through the font-registry seam.
@@ -79,50 +79,50 @@ pub const ROBOTO_BOLD_ITALIC: &[u8] = &[];
 /// Caladea Regular (Apache-2.0) — metric-compatible with Cambria.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CALADEA_REGULAR: &[u8] = include_bytes!("../fonts/Caladea-Regular.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CALADEA_REGULAR: &[u8] = &[];
 /// Caladea Bold.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CALADEA_BOLD: &[u8] = include_bytes!("../fonts/Caladea-Bold.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CALADEA_BOLD: &[u8] = &[];
 /// Caladea Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CALADEA_ITALIC: &[u8] = include_bytes!("../fonts/Caladea-Italic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CALADEA_ITALIC: &[u8] = &[];
 /// Caladea Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CALADEA_BOLD_ITALIC: &[u8] = include_bytes!("../fonts/Caladea-BoldItalic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CALADEA_BOLD_ITALIC: &[u8] = &[];
 
 /// Carlito Regular (SIL OFL-1.1) — metric-compatible with Calibri.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CARLITO_REGULAR: &[u8] = include_bytes!("../fonts/Carlito-Regular.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CARLITO_REGULAR: &[u8] = &[];
 /// Carlito Bold.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CARLITO_BOLD: &[u8] = include_bytes!("../fonts/Carlito-Bold.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CARLITO_BOLD: &[u8] = &[];
 /// Carlito Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CARLITO_ITALIC: &[u8] = include_bytes!("../fonts/Carlito-Italic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CARLITO_ITALIC: &[u8] = &[];
 /// Carlito Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const CARLITO_BOLD_ITALIC: &[u8] = include_bytes!("../fonts/Carlito-BoldItalic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CARLITO_BOLD_ITALIC: &[u8] = &[];
 
@@ -143,28 +143,28 @@ pub const LIBERATION_SANS_BOLD_ITALIC: &[u8] =
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_SERIF_REGULAR: &[u8] =
     include_bytes!("../fonts/liberation/LiberationSerif-Regular.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_SERIF_REGULAR: &[u8] = &[];
 /// Liberation Serif Bold.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_SERIF_BOLD: &[u8] =
     include_bytes!("../fonts/liberation/LiberationSerif-Bold.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_SERIF_BOLD: &[u8] = &[];
 /// Liberation Serif Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_SERIF_ITALIC: &[u8] =
     include_bytes!("../fonts/liberation/LiberationSerif-Italic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_SERIF_ITALIC: &[u8] = &[];
 /// Liberation Serif Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_SERIF_BOLD_ITALIC: &[u8] =
     include_bytes!("../fonts/liberation/LiberationSerif-BoldItalic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_SERIF_BOLD_ITALIC: &[u8] = &[];
 
@@ -172,28 +172,28 @@ pub const LIBERATION_SERIF_BOLD_ITALIC: &[u8] = &[];
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_MONO_REGULAR: &[u8] =
     include_bytes!("../fonts/liberation/LiberationMono-Regular.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_MONO_REGULAR: &[u8] = &[];
 /// Liberation Mono Bold.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_MONO_BOLD: &[u8] =
     include_bytes!("../fonts/liberation/LiberationMono-Bold.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_MONO_BOLD: &[u8] = &[];
 /// Liberation Mono Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_MONO_ITALIC: &[u8] =
     include_bytes!("../fonts/liberation/LiberationMono-Italic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_MONO_ITALIC: &[u8] = &[];
 /// Liberation Mono Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const LIBERATION_MONO_BOLD_ITALIC: &[u8] =
     include_bytes!("../fonts/liberation/LiberationMono-BoldItalic.ttf");
-/// Empty viewer placeholder: the host supplies this face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const LIBERATION_MONO_BOLD_ITALIC: &[u8] = &[];
 
@@ -210,7 +210,7 @@ pub const LIBERATION_MONO_BOLD_ITALIC: &[u8] = &[];
 /// before any network face arrives.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const NOTO_EMOJI_REGULAR: &[u8] = include_bytes!("../fonts/NotoEmoji-Variable.ttf");
-/// Empty viewer placeholder: the host supplies the emoji face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies the emoji face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const NOTO_EMOJI_REGULAR: &[u8] = &[];
 
@@ -225,7 +225,7 @@ pub const NOTO_EMOJI_REGULAR: &[u8] = &[];
 /// against 1.2 MB for the whole face.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const NOTO_SYMBOLS_REGULAR: &[u8] = include_bytes!("../fonts/NotoSansSymbols2-Subset.ttf");
-/// Empty viewer placeholder: the host supplies the symbol face (`docs/176` §10, Q2).
+/// Empty viewer placeholder: the host supplies the symbol face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const NOTO_SYMBOLS_REGULAR: &[u8] = &[];
 
@@ -389,7 +389,7 @@ pub const DEFAULT_FAMILY: &BundledFamily = &ROBOTO;
 pub const DEFAULT_FAMILY: &BundledFamily = &LIBERATION_SANS;
 
 /// Every family the resolver can name, in `base`-id order, whether or not this
-/// build embeds its faces. Under the Viewer SDK's core set most of them are
+/// build embeds its faces. Under the web build's core set most of them are
 /// placeholders the host fills by registering the face under the family's name.
 pub const RESOLVER_FAMILIES: [&BundledFamily; 8] = [
     &ROBOTO,
@@ -456,7 +456,7 @@ pub const BUNDLED_FACES: [(FontId, &[u8]); 32] = [
     (FontId(31), NOTO_SYMBOLS_REGULAR),
 ];
 
-/// The Viewer SDK's core set (`docs/176` §10, Q2): Liberation Sans alone, the
+/// The web build's core set: Liberation Sans alone, the
 /// default family. Every other family keeps its resolver identity and its
 /// `FontId` block, so a host that registers Carlito, Caladea, Liberation
 /// Serif/Mono, Roboto or Noto Emoji by name gets exactly the substitution the
@@ -465,7 +465,7 @@ pub const BUNDLED_FACES: [(FontId, &[u8]); 32] = [
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const FAMILIES: [&BundledFamily; 1] = [&LIBERATION_SANS];
 
-/// The faces the Viewer SDK's core set embeds.
+/// The faces the web build's core set embeds.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const BUNDLED_FACES: [(FontId, &[u8]); 4] = [
     (FontId(12), LIBERATION_SANS_REGULAR),

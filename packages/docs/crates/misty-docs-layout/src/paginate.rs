@@ -3,11 +3,11 @@
 //! The block/flow engine produces a galley (a `Vec<BlockFragment>` in flow
 //! order, in twips); this paginator places them into [`Page`]s whose content
 //! area comes from the section's page box and margins. Fragments are placed
-//! atomically (a paragraph or row goes wholly on a page) with break control
-//! (`P1D-002`): `w:pageBreakBefore` forces a page, and `w:keepNext` groups a
+//! atomically (a paragraph or row goes wholly on a page) with break control:
+//! `w:pageBreakBefore` forces a page, and `w:keepNext` groups a
 //! paragraph with the next block so a heading is never orphaned at a page foot.
 //! Line-level splitting of a tall paragraph (+ widow/orphan), tables across
-//! pages, and footnotes are the following slices (`P1D-002b/003`, `43-…` §7).
+//! pages, and footnotes are the following slices (`43-…` §7).
 //!
 //! Following the LayoutNG discipline (`42-…` §1.4) the output [`PaginatedLayout`]
 //! is immutable; each [`Page`] records the model range it spans, which is the key
@@ -57,7 +57,7 @@ use crate::units::{Point, Rect, Size, Twip};
 /// So a header shorter than the top margin costs the body nothing (the common
 /// case) — the previous implementation subtracted the full band height on top of
 /// the full margin, over-reserving `header_height + footer_height` on every page
-/// and over-paginating every header/footer document (`docs/46` §F6a). Band
+/// and over-paginating every header/footer document. Band
 /// heights are **fixed per section** (the tallest of the section's header/footer
 /// variants), so every page in the section shares one content area — which is
 /// what lets the incremental paginator reuse pages (it keys reuse on a single
@@ -259,7 +259,7 @@ pub fn paginate_with_checkpoints(
 /// document, and the checkpoints any page can be re-derived from.
 ///
 /// This is the pass that makes an exact page count affordable for a document
-/// whose shaped galley would not fit in memory (`docs/113` §4 Q1). It runs the
+/// whose shaped galley would not fit in memory. It runs the
 /// *same* `Paginator` as [`paginate`], over fragments that carry heights and
 /// break opportunities but no glyphs, and emits
 /// [`PageOutline`](crate::measure::PageOutline)s instead of [`Page`]s. Because
@@ -512,7 +512,7 @@ pub fn repaginate_with_stats(
 /// [`repaginate_with_stats`] for a caller that already **knows** where the galley
 /// changed and no longer holds the galley it changed — the editor, which splices
 /// the new fragments into the retained galley in place and so has nothing left to
-/// diff against (`109` HF-182).
+/// diff against.
 ///
 /// The guarantee is unchanged: the result is field-for-field identical to a full
 /// [`paginate`] of `new_galley`, which is what the `incremental_equals_full_*`
@@ -748,7 +748,7 @@ impl HaltLookup {
 }
 
 /// The carry state that lets pagination restart at a page boundary instead of
-/// at the top of the document (`docs/113` §3.1).
+/// at the top of the document.
 ///
 /// Pagination is a **forward fill** and each page begins at a fresh content-top
 /// cursor, so everything below a page boundary is a pure function of the state
@@ -1150,7 +1150,7 @@ impl<'a, F: Paginable> Paginator<'a, F> {
         }
     }
 
-    /// Places a table row (`P1D-003`): it stays whole when it fits; a `cantSplit`
+    /// Places a table row: it stays whole when it fits; a `cantSplit`
     /// row (and any header row) that does not fit moves whole to the next page;
     /// otherwise the row is split across the page boundary. Whenever a table's
     /// body continues onto a fresh page, its header rows are repeated on top.
@@ -1627,7 +1627,7 @@ pub(crate) fn build_page(
 
 /// Assembles a page that carries **no** body content — the parity blank a
 /// `w:type="evenPage"`/`"oddPage"` section break inserts when the page the next
-/// section would otherwise open on has the wrong parity (`docs/105` FID-L-03).
+/// section would otherwise open on has the wrong parity.
 ///
 /// Word still paints running content on that page, so it is a real page in every
 /// other respect: it belongs to the *preceding* section (whose header/footer it
@@ -1714,7 +1714,7 @@ pub fn resolve_fields(layout: &mut PaginatedLayout, shaper: &dyn LineShaper) {
 ///
 /// `total` is what `NUMPAGES` prints. It is a **string, not a count**, because a
 /// layout can have a page count and still have no honest number to print for it:
-/// a reflow layout's pages are tiles (`docs/151` §6.5), and the driver passes a
+/// a reflow layout's pages are tiles, and the driver passes a
 /// refusal token rather than a tile count. Widening the parameter was cheaper than
 /// the alternative the design proposed — a field on `PaginatedLayout`, which every
 /// literal constructing one in another crate's test module would have had to grow.
@@ -2715,7 +2715,7 @@ mod tests {
         );
     }
 
-    /// FID-L-29: a keepNext heading, then a 20-line widow-controlled paragraph,
+    /// A keepNext heading, then a 20-line widow-controlled paragraph,
     /// with room left on page 1 for the heading plus exactly five lines.
     fn heading_then_long_paragraph(body_control: BreakControl) -> (PageConfig, Vec<BlockFragment>) {
         let config = letter_config();
@@ -2822,7 +2822,7 @@ mod tests {
         golden(&prev, &new, &config);
     }
 
-    // --- Incremental re-pagination (P1D-004a) ----------------------------------
+    // --- Incremental re-pagination ----------------------------------
     //
     // The golden invariant: for ANY edit, `repaginate` must return a layout that
     // is *field-for-field identical* to a full `paginate` of the new galley
@@ -3106,7 +3106,7 @@ mod tests {
         golden(&prev, &new, &config);
     }
 
-    // --- Table pagination (P1D-003) -------------------------------------------
+    // --- Table pagination -------------------------------------------
 
     use crate::block::{
         CellBorders, CellContentMargins, CellFragment, CellVAlign, CellVerticalMerge,

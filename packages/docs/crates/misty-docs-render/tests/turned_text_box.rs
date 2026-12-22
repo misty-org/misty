@@ -1,7 +1,7 @@
 // Copyright The opendoc Authors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Turned text-box text reaches the pixels (`docs/182` G-3).
+//! Turned text-box text reaches the pixels.
 //!
 //! A whole page is rasterised — model → layout → display list → tiny-skia — and
 //! the ink of a vertical text box is measured. Upright, one line of the probe

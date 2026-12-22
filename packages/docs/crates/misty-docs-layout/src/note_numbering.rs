@@ -1,5 +1,5 @@
 //! Footnote and endnote numbering and placement options — the layout consumer for
-//! `w:footnotePr`/`w:endnotePr` (`docs/105` FID-L-05).
+//! `w:footnotePr`/`w:endnotePr`.
 //!
 //! The model has carried `w:pos`, `w:numFmt`, `w:numStart` and `w:numRestart`
 //! (per section *and* as a document default in `w:settings`) for a long time with
@@ -225,7 +225,7 @@ impl NoteLabels {
 
     /// A stable fingerprint of these labels — the generation stamp the galley
     /// cache keys a retained galley on, so a galley built before a note was
-    /// added, removed or renumbered is never reused after (`109` HF-182).
+    /// added, removed or renumbered is never reused after.
     ///
     /// `O(referenced notes)`, which is independent of document length; labels
     /// exist only for notes the body references.

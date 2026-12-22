@@ -1,4 +1,4 @@
-//! Patch slide-like parts and their shape trees in place (ADR-013, Tier 1D).
+//! Patch slide-like parts and their shape trees in place.
 //!
 //! The part is read again with a map from each `ObjectId` to the element it came
 //! from; the wanted model is compared with what the tree says, and only the
@@ -10,7 +10,7 @@
 //! `useBgFill`, `bwMode`, through `drawing.rs` its geometry, fill, line, effects
 //! and 3D, through `text.rs` its text body, and through `table.rs` a frame's table; a
 //! part's root attributes,
-//! `cSld/@name`, `cSld/bg` (`VS-12`), `clrMap` slots, `clrMapOvr`, `hf`, `txStyles` and
+//! `cSld/@name`, `cSld/bg`, `clrMap` slots, `clrMapOvr`, `hf`, `txStyles` and
 //! `notesStyle`. Anything else that differs (a node added, removed
 //! or reordered, a layout list) is refused as `SLIDES-SLE-0001`, and
 //! nothing is saved: those edits belong to the writer tier (1N) and to Phase 4.
@@ -55,7 +55,7 @@ pub enum SlideExportError {
         part: String,
     },
     /// The node sits in an `mc:AlternateContent` branch, so its other branches
-    /// would go stale (BEH-25).
+    /// would go stale.
     StaleAlternate {
         /// The part.
         part: String,
@@ -361,7 +361,7 @@ impl Patch<'_, '_> {
         Ok(())
     }
 
-    /// `cSld/bg` (`VS-12`): patched node by node from what was read, put first in `cSld`
+    /// `cSld/bg`: patched node by node from what was read, put first in `cSld`
     /// when the part had none, or taken away so the part inherits again.
     fn background(
         &mut self,
@@ -712,7 +712,7 @@ impl Patch<'_, '_> {
                 continue;
             }
             let (Some(bl), Some(al)) = (before, after) else {
-                // Insert > Link on a shape (`UX-006`): a new `hlinkClick` or
+                // Insert > Link on a shape: a new `hlinkClick` or
                 // `hlinkHover` in `cNvPr`'s order. Its relationship is the writer's
                 // op's, added before this patch runs. Taking one away would leave its
                 // relationship behind, so it is still refused.

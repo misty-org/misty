@@ -11,8 +11,7 @@
 //! twips; the device scale (DPI × zoom) is applied here, at paint.
 //!
 //! Glyph outlines require the font bytes for a [`FontId`]; a [`GlyphSource`]
-//! supplies them, keeping this crate independent of how fonts are resolved
-//! (`P1C-002`).
+//! supplies them, keeping this crate independent of how fonts are resolved.
 
 #![forbid(unsafe_code)]
 
@@ -44,7 +43,7 @@ use misty_docs_model::v1::{CROP_FULL, CropRect, OPACITY_FULL};
 // Kept on a separate `use` line (anti-conflict): the dash/line-end model types the
 // shape paint path consumes.
 use misty_docs_model::v1::{DashStyle, LineEnd, LineEndKind, LineEndSize};
-// Own line (anti-conflict): the model's path fill rule (`docs/182` G-2).
+// Own line (anti-conflict): the model's path fill rule.
 use misty_docs_model::v1::FillRule as ModelFillRule;
 use skrifa::bitmap::BitmapData;
 use skrifa::color::{Brush, ColorPainter, PaintCachedColorGlyph, PaintError};
@@ -126,8 +125,7 @@ impl Surface {
     /// Creates a fully transparent `width × height` surface. A page is never
     /// painted on one; it is the tile another backend rasterizes a single item
     /// into through this crate and composites over its own page, so the item's
-    /// pixels are the reference renderer's (`misty-docs-render-gpu`, `docs/architecture/179`
-    /// §6).
+    /// pixels are the reference renderer's.
     pub fn transparent(width: u32, height: u32) -> Result<Self, RenderError> {
         let pixmap = Pixmap::new(width, height).ok_or(RenderError::InvalidSize)?;
         Ok(Self { pixmap })
@@ -401,13 +399,13 @@ pub fn render(
 
 /// Decodes an inline image's bytes and blits them, scaled, into `rect` (twips,
 /// scaled to device pixels here) under the current `clip`. Two distinct
-/// no-media-drawn cases are handled differently (`docs/55` §8):
+/// no-media-drawn cases are handled differently:
 ///
 /// - **No bytes at all** (`media.media_bytes` misses): there is genuinely
 ///   nothing to show, so nothing is painted.
 /// - **Bytes present but the format isn't decodable** by the PNG/JPEG-only
 ///   path below (e.g. an EMF/WMF vector metafile — real metafile decoding
-///   remains future work, `P1F-28`): the picture's box is fully known even
+///   remains future work): the picture's box is fully known even
 ///   though its content isn't, so a visible placeholder (a bordered box with
 ///   a diagonal cross, the "broken image" convention) is painted in `rect`
 ///   instead of a silent blank gap — the same never-silently-drop spirit as
@@ -536,7 +534,7 @@ fn collect_layer<'a>(items: &mut impl Iterator<Item = &'a PaintItem>) -> Display
 /// The pixmap covers the layer's CONTENT ([`layer_bounds`]), not the page. A
 /// page-sized one cost an allocation, a clear and a bilinear composite of every
 /// page pixel per layer, and a recognised scan page opens two layers per OCR
-/// line: ~70 lines took 12.9 s to paint at 192 dpi (HF-423, measured in
+/// line: ~70 lines took 12.9 s to paint at 192 dpi (measured in
 /// Chrome), and the tab froze on every scroll. Sized to its content, a layer
 /// costs O(its own pixels). The content is moved by a whole-pixel number of
 /// twips ([`whole_pixel_twips`]) and drawn back at that offset, so an upright
@@ -1083,7 +1081,7 @@ fn render_glyph_run(
                 clip,
             );
         }
-        // Synthetic bold (issues #947/#950): the face has no bold, so the
+        // Synthetic bold: the face has no bold, so the
         // filled outline is also stroked, growing every stem by half the
         // stroke on each side.
         let embolden = if effects.synthetic_bold {
@@ -2024,7 +2022,7 @@ fn ellipse_path(rect: Rect, dpi: f32) -> Option<tiny_skia::Path> {
 
 /// Builds the device path for a polyline. A CLOSED path needs three vertices to
 /// enclose anything; an OPEN one needs only two, which is exactly the shape a
-/// custom-geometry horizontal rule has (docs/119), so the minimum depends on
+/// custom-geometry horizontal rule has, so the minimum depends on
 /// `closed` — a fixed three-vertex floor silently dropped every two-point
 /// freeform.
 /// A closed vertex list as a path, for the FLAT [`PaintItem::Polygon`].
@@ -2248,7 +2246,7 @@ fn render_shape(
             }
         }
         paint.anti_alias = true;
-        // A path states its rule (`docs/182` G-2); every other primitive is a
+        // A path states its rule; every other primitive is a
         // single contour, for which the two rules agree.
         let rule = match geometry {
             ShapeGeometry::Path {
@@ -2539,7 +2537,7 @@ fn size_factor(size: Option<LineEndSize>) -> f32 {
 }
 
 /// A [`GlyphSource`] backed by a single font blob for `FontId(0)` — the current
-/// default face until the font resolver (`P1C-002`) supplies the full set.
+/// default face until the font resolver supplies the full set.
 #[derive(Clone, Copy, Debug)]
 pub struct SingleFontSource<'a> {
     data: &'a [u8],
@@ -3148,7 +3146,7 @@ mod tests {
         surface
     }
 
-    /// Issues #947/#950: synthetic bold puts visibly more ink on the same
+    /// Synthetic bold puts visibly more ink on the same
     /// glyphs (Word, FreeType and browsers embolden a face with no bold), and
     /// synthetic italic leans the tops of the glyphs right of the baseline.
     #[test]
@@ -4182,8 +4180,7 @@ mod tests {
         );
     }
 
-    /// A cubic Bézier bends, rather than being flattened to its chord
-    /// (`109` FID-G-02).
+    /// A cubic Bézier bends, rather than being flattened to its chord.
     ///
     /// Written in pixels for the same reason the open-path guard below is: the
     /// failure this catches is "a curve paints as a straight line", and the only
@@ -4279,7 +4276,7 @@ mod tests {
     }
 
     /// An OPEN custom-geometry path is stroked along the path, not around the
-    /// box it lives in (docs/119, `109` FID-G-01).
+    /// box it lives in.
     ///
     /// The test is written as pixels rather than as a type assertion on purpose:
     /// the defect this closes is "a freeform paints as its bounding rectangle",

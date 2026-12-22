@@ -641,7 +641,7 @@ fn overlay_paragraph(base: &mut ParagraphProperties, over: &ParagraphProperties)
     // `w:suppressLineNumbers` had no arm here at all, so a *style* that
     // suppressed line numbers lost the flag the moment `resolve_paragraph` ran —
     // and a pleading template puts it on the style, not on every quotation
-    // paragraph (`docs/105` FID-L-09).
+    // paragraph.
     if over.suppress_line_numbers.is_some() {
         base.suppress_line_numbers = over.suppress_line_numbers;
     }
@@ -668,7 +668,7 @@ fn overlay_paragraph(base: &mut ParagraphProperties, over: &ParagraphProperties)
     // `resolve_paragraph` ran, because this function had no arm for them —
     // even a *direct* `w:bidi` on the paragraph's own `w:pPr` was dropped, since
     // direct properties are overlaid through this same function. Fixed as part
-    // of deriving `LineConstraints.rtl` from `w:bidi` (`docs/55` §7): these are
+    // of deriving `LineConstraints.rtl` from `w:bidi`: these are
     // simple tri-state replace-when-set toggles, the same idiom as
     // `outline_level` above.
     if over.bidi.is_some() {

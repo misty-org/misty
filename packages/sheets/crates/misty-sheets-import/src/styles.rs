@@ -259,7 +259,7 @@ fn color_ref(
 
 /// A resolved dxf colour as the `RRGGBB` the model stores: the last six hex
 /// digits, upper-cased. `None` for anything that is not a colour we could
-/// paint with — [`color_ref`] keeps a non-hex `rgb` verbatim (docs/34: preserve
+/// paint with — [`color_ref`] keeps a non-hex `rgb` verbatim (preserve
 /// what we do not model), and conditional formatting is one of the consumers
 /// that has to validate it rather than hand it on.
 fn dxf_rgb(hex: &str) -> Option<String> {

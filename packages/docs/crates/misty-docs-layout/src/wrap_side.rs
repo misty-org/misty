@@ -97,7 +97,7 @@ impl From<WrapSide> for WrapSides {
 /// **ignored its argument** and returned [`WrapSides::BothSides`] for every
 /// float — so the authored value was discarded at layout for every float in
 /// every document, including the DrawingML path where the model, import and
-/// export halves had already landed (#738, #739). The exclusion arithmetic in
+/// export halves had already landed. The exclusion arithmetic in
 /// [`band_exclusion`] was complete and guarded the whole time; it was simply
 /// never being told what the author asked for.
 ///

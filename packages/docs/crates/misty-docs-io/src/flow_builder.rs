@@ -1488,7 +1488,7 @@ fn monospace() -> RunProperties {
 /// shape as `misty_docs_command::lists::level`, so an imported list and one
 /// made with the ribbon's list button indent and number identically: `1.` /
 /// `a.` / `i.` (one placeholder per marker) or `•` / `◦` / `▪` / `–`, stepping
-/// 720 twips with a 360-twip hanging indent (`docs/109` HF-227). Copied, not
+/// 720 twips with a 360-twip hanging indent. Copied, not
 /// depended on: `misty-docs-io` is linked by the read-only viewer, which must
 /// not carry the editing crates. `misty-docs-wasm`'s
 /// `the_imported_list_level_is_the_editor_list_level` holds the two copies

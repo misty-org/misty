@@ -8,7 +8,7 @@
 //! [`super::RunProperties`]. Those two structs are 304 and 352 bytes, and they
 //! are *identical* across almost every node of almost every document — a
 //! plain-text file of 1,303,306 paragraphs has exactly **one** distinct value
-//! of each, and used to store 1,303,306 copies of both (`docs/111` §4).
+//! of each, and used to store 1,303,306 copies of both.
 //!
 //! That is textbook redundancy, and the textbook answer is normalization:
 //! store each distinct value once and let the nodes reference it. [`Shared`]

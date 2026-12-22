@@ -138,7 +138,7 @@ pub(crate) fn eval_error_type(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr
         return Value::Error(ErrorValue::Value);
     };
     match ev.eval_expr(sheet, arg) {
-        // A pending custom function (`MACRO-04`) has no type yet: the answer
+        // A pending custom function has no type yet: the answer
         // is still on its way, so this waits with it rather than classifying
         // the placeholder. Excel publishes no ERROR.TYPE number for #BUSY!.
         Value::Error(ErrorValue::Busy) => Value::Error(ErrorValue::Busy),
@@ -213,7 +213,7 @@ pub(crate) fn eval_is_formula(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr
 
 /// `FORMULATEXT(reference)` — the formula in the referenced cell, as text.
 ///
-/// Printed **at that cell** (`PERF-11`): a stored tree's references are
+/// Printed **at that cell**: a stored tree's references are
 /// offsets from the cell that holds it, so printing it anywhere else would
 /// shift every relative reference. The text is the display form — `TRUE`
 /// rather than LibreOffice's `TRUE()`, and no `_xlfn.` prefixes, which belong

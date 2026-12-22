@@ -38,7 +38,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use misty_docs_model::v1::Document;
-// Own line (anti-conflict): non-DOCX font programs (`docs/182` G-1).
+// Own line (anti-conflict): non-DOCX font programs.
 use fontique::Blob;
 use misty_docs_model::v1::FontProgramFormat;
 
@@ -248,8 +248,7 @@ pub enum EmbeddedFaceError {
     /// them (unparseable tables).
     NotRegistrable,
     /// A font program in a format no shaper here can register — a bare CFF
-    /// table with no sfnt wrapper (`FontProgramFormat::BareCff`, `docs/182`
-    /// G-1). The run keeps its substitute and the loss is reported.
+    /// table with no sfnt wrapper (`FontProgramFormat::BareCff`). The run keeps its substitute and the loss is reported.
     UnsupportedFormat,
 }
 
@@ -472,7 +471,7 @@ pub fn register_embedded_fonts_bounded<'bytes>(
             }
         }
     }
-    // Font programs from a non-DOCX source (`docs/182` G-1): the same tier, the
+    // Font programs from a non-DOCX source: the same tier, the
     // same budget and the same report, but plain bytes — nothing to de-obfuscate.
     for program in &document.definitions().font_programs {
         let slot = program.style.embed_element();

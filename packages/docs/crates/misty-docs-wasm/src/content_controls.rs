@@ -2,7 +2,7 @@
 
 //! Authoring content controls (`w:sdt`): Word's Developer ▸ Controls
 //! (`docs/153` `page.contentControls`, `shell.content-controls`,
-//! `shell.form-fields`; `docs/109` RM-34).
+//! `shell.form-fields`).
 //!
 //! The model has carried `w:sdt` as a first-class container since Layer 1, and
 //! import, layout and export all honour it. What was missing is everything a

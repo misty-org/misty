@@ -1,4 +1,4 @@
-//! Insert > Header & Footer (`UX-006`): the date, the footer text and the slide
+//! Insert > Header & Footer: the date, the footer text and the slide
 //! number on a slide, or on every slide with Apply to All, as PowerPoint puts them:
 //! each a copy of its layout's `dt`, `ftr` or `sldNum` placeholder on the slide, with
 //! no position of its own, so it sits where the layout and master put it. The slide

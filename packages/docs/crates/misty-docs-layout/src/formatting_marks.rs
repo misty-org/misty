@@ -101,7 +101,7 @@
 //!   line's own ink unless the host overrides it.
 //! - **An empty centred paragraph's pilcrow sits at the centre**, where Word
 //!   puts it: the flow leaves a zero-glyph anchor run at an aligned empty
-//!   line's origin (HF-121), and `content_end` measures from it.
+//!   line's origin, and `content_end` measures from it.
 
 use misty_docs_model::v1::DashStyle;
 

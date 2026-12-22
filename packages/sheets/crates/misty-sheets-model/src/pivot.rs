@@ -16,8 +16,6 @@
 //! the output unreferenceable, because `A5` might be a region or a product
 //! depending on how far it is indented. Tabular puts each field in its own
 //! column, which is what a formula, a chart, or a second pivot can read.
-//!
-//! See `docs/54-PIVOT-TABLES.md`.
 
 use serde::{Deserialize, Serialize};
 
@@ -137,10 +135,9 @@ pub enum PivotSort {
 /// These are OOXML's `dataField/@showDataAs` values (`ST_ShowDataAs`,
 /// `schemas/ooxml/sml.xsd:1515`), and all nine are here deliberately even
 /// though the first release honours five. A new externally-tagged variant is a
-/// break an old peer cannot read at all (`COL-54`), so completing the set once
+/// break an old peer cannot read at all, so completing the set once
 /// — in the release that has working behaviour behind it — makes every later
-/// mode a *behaviour* change rather than a second protocol change. See
-/// `docs/85` §5.1.
+/// mode a *behaviour* change rather than a second protocol change.
 ///
 /// **Nothing on [`PivotValueField`] carries this yet.** The field that does
 /// arrives with `docs/85` §9 slice C, which is what pays the protocol bump;
@@ -219,7 +216,7 @@ impl PivotBaseItem {
     /// **Not verified against a file Excel wrote.** [`Self::UNSET`] is pinned
     /// by the schema and by a fixture; these two reserved encodings are pinned
     /// by neither. They are unreachable in the first release, because the four
-    /// modes that need a base item are refused (`docs/85` §7), and they must be
+    /// modes that need a base item are refused, and they must be
     /// checked against a real file before any of those modes lands.
     pub const PREVIOUS: u32 = 1_048_828;
     /// `@baseItem`'s reserved value for *(next)*. See [`Self::PREVIOUS`] for
@@ -305,7 +302,7 @@ impl PivotGroupBy {
 ///
 /// `<cacheField><fieldGroup><rangePr>`. Grouping changes an item's *key*, not
 /// its label: a month's key is the ordinal `1..12`, so ascending order is
-/// January-first rather than alphabetical. See `docs/85` §5.2.
+/// January-first rather than alphabetical.
 ///
 /// As with [`PivotShowAs`], no field on [`PivotAxisField`] or
 /// [`PivotFilterField`] carries this yet; that arrives with `docs/85` §9 slice
@@ -334,7 +331,7 @@ pub struct PivotGroup {
 /// formula once, so `Units*Price` reports `SUM(Units) × SUM(Price)` and the
 /// column does not add up. That is what this file's `@formula` means to Excel
 /// when it is reopened, which is why it is the binding here — any other one
-/// would give a single file two answers. See `docs/85` §3.3 and §12 Q1.
+/// would give a single file two answers.
 ///
 /// No field on [`PivotTable`] carries these yet; that arrives with `docs/85`
 /// §9 slice E.

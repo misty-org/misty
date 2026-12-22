@@ -1,10 +1,10 @@
 //! The **measure tier** of the galley — what pagination needs, without glyphs.
 //!
-//! `docs/113` §3.2: the paginator asks fragments how tall they are and where
+//! The paginator asks fragments how tall they are and where
 //! they may break. It never reads a glyph. But a [`BlockFragment`] carries its
 //! [`LineLayout`](crate::text::LineLayout), and a line carries its
 //! [`GlyphRun`](crate::text::GlyphRun)s at 96 B each, which is where
-//! ~4.7 KB/paragraph of resident memory lives (`docs/111` §2). So the galley
+//! ~4.7 KB/paragraph of resident memory lives. So the galley
 //! splits in two:
 //!
 //! - the **measure tier** ([`FragmentMeasure`]) — total height, per-line heights,
@@ -75,7 +75,7 @@ pub struct CellMeasure {
 
 /// A table row's measure tier. Boxed inside [`FragmentMeasure`] so a paragraph —
 /// which a document is nearly entirely made of — is not charged for the row
-/// variant's size (`docs/111` §4 stage 1b: a `Vec` pays for its enum's largest
+/// variant's size (a `Vec` pays for its enum's largest
 /// variant on every element).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RowMeasure {
@@ -708,7 +708,7 @@ impl PaginableCell for CellMeasure {
 
 /// Where [`crate::flow`] puts the block fragments it produces.
 ///
-/// `docs/113` §6 step 4. Until this existed the flow engine could only append
+/// Until this existed the flow engine could only append
 /// to a `Vec<BlockFragment>`, so the *only* way to obtain the measure tier was
 /// to build the whole paint tier and project it ([`measure_galley`]) — which
 /// made the measure tier's small footprint a projection rather than a peak. A
@@ -951,7 +951,7 @@ impl GalleySink for MeasureSink {
 }
 
 /// A sink that keeps the paint tier for **one galley window** and drops
-/// everything else (`docs/113` §6 step 4).
+/// everything else.
 ///
 /// Same lookback contract and same shape as [`MeasureSink`] — the difference
 /// is what happens to a fragment that leaves the lookback: the measure sink

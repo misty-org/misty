@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Lexer, parser and printer for the spreadsheet-like formula syntax (docs/36 §6.1, prototype 1a):
+//! Lexer, parser and printer for the spreadsheet-like formula syntax (prototype 1a):
 //! `prop("Price") * prop("Qty")`, upper-case functions accepted in any case, `&` joins text,
 //! `""` escapes a quote inside a string.
 

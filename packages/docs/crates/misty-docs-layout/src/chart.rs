@@ -2,15 +2,15 @@
 
 //! Chart composition — turning a typed [`Chart`] projection into the box-local
 //! paint primitives a chart box carries (`docs/155` §9 increment 5, ADR-050
-//! part 4, `docs/105` FID-R-08).
+//! part 4).
 //!
 //! # What this is
 //!
-//! `misty_docs_model::v1::Chart` is a **read projection of a retained part**
-//! (`docs/155` §6.1): the chart's XML is byte-preserved and re-emitted verbatim,
+//! `misty_docs_model::v1::Chart` is a **read projection of a retained part**:
+//! the chart's XML is byte-preserved and re-emitted verbatim,
 //! and this module never writes anything back. It reads the projection's cached
 //! data tables — the cache *is* the data, which is what Word and ONLYOFFICE's
-//! document editor both draw from (`docs/155` §3.2) — and produces a list of
+//! document editor both draw from — and produces a list of
 //! [`ChartPrimitive`]s positioned relative to the chart box's own top-left
 //! corner. Composition translates them into page space, exactly as it does for an
 //! inline text box.
@@ -25,7 +25,7 @@
 //! column, line (including `c:smooth`), area and scatter (tier 1A) use the
 //! rectangle, straight-line and polyline primitives the display list has. Pie
 //! and doughnut (tier 1B) needed an arc between two radii; they draw through the
-//! shared sector geometry in [`crate::arc`] (`docs/155` §7.4) rather than a
+//! shared sector geometry in [`crate::arc`] rather than a
 //! many-sided polygon fan, which `docs/119` §6 named the wrong axis.
 //! [`is_drawable`] is the single place that decides, and a chart with no drawable
 //! group yields no primitives at all — so the caller keeps its reported
@@ -42,7 +42,7 @@
 //! [`compose_chart`] is O(points in the chart + labels shaped), and the point
 //! count is bounded by `MAX_CHART_DATA_POINTS` per range. It is **per visible
 //! chart** work and is independent of document size, so it does not enter the
-//! O(1)-per-interaction budget (`docs/107` §4, `SKILL` §8). Every by-id lookup is
+//! O(1)-per-interaction budget (`SKILL` §8). Every by-id lookup is
 //! hoisted out of its loop: a group's axes are resolved once per group, never per
 //! point.
 
@@ -51,10 +51,10 @@ use misty_docs_model::v1::{
     ChartGroupKind, ChartValue, Color, DataLabelPosition, DataRange, DisplayBlanks, Grouping,
     LegendPosition, ScatterStyle, Series, TickLabelPosition, TickMark,
 };
-// Own line (anti-conflict): chart text formatting and line dashes (`docs/155` §19).
+// Own line (anti-conflict): chart text formatting and line dashes.
 use misty_docs_model::v1::{CHART_FONT_SIZE_RANGE, ChartFont, ChartLine, DashStyle};
 
-// Own line (anti-conflict): trendlines and error bars (`docs/155` §19).
+// Own line (anti-conflict): trendlines and error bars.
 mod analysis;
 #[cfg(test)]
 mod tests;
@@ -62,7 +62,7 @@ mod tests;
 // Own line (anti-conflict): Excel number-format codes for labels.
 use crate::chart_number_format::{format_chart_number, is_general};
 
-// Own line (anti-conflict): the shared arc/sector geometry (`docs/155` §7.4).
+// Own line (anti-conflict): the shared arc/sector geometry.
 use crate::arc::{FULL_TURN, sector};
 use crate::text::{ChartPrimitive, ChartStroke, GlyphRun};
 use crate::units::{Point, Rect, Size, Twip};
@@ -153,7 +153,7 @@ impl ChartLabel {
 
 /// The text formatting one chart label is shaped with: a chart element's
 /// [`ChartFont`] laid over the chart-space font, with Word's defaults for what
-/// neither declares (`docs/155` §19).
+/// neither declares.
 ///
 /// `typeface` is the authored `a:latin@typeface`, verbatim — a face name or a
 /// theme reference (`+mn-lt`, `+mj-lt`), which the caller's shaper resolves
@@ -375,7 +375,7 @@ pub fn has_drawable_content(chart: &Chart) -> bool {
 ///
 /// Every label is shaped in its element's own [`ChartTextStyle`]: the title at
 /// 14 pt, axis titles at 10 pt, tick labels, the legend and data labels at
-/// 9 pt — each `font.over(chart.font)` first (`docs/155` §19).
+/// 9 pt — each `font.over(chart.font)` first.
 ///
 /// Returns an empty list when nothing is drawable, which is the signal to keep
 /// the placeholder — see [`has_drawable_content`].
@@ -1689,7 +1689,7 @@ fn draw_markers(
 }
 
 /// A circular series marker centred on a point. An [`crate::display::PaintItem::Ellipse`]
-/// already covers a round marker, so this needs no arc (`docs/155` §7.2).
+/// already covers a round marker, so this needs no arc.
 fn push_marker(centre: Point, color: [u8; 4], out: &mut Vec<ChartPrimitive>) {
     let half = Twip(MARKER_SIZE.raw() / 2);
     out.push(ChartPrimitive::Ellipse {
@@ -1955,7 +1955,7 @@ fn show_value(series: &Series) -> bool {
 ///
 /// `c:smooth` is a function evaluated at points, not a shape outline, so a
 /// sampled polyline is the honest representation and is what ONLYOFFICE's
-/// shipping `calculateSplineLine` produces (`docs/155` §3.3, §7.3). When
+/// shipping `calculateSplineLine` produces. When
 /// [`crate::display::PathCommand`] gains an arc this becomes a real cubic; until
 /// then it is not an approximation standing in for one.
 ///
@@ -2208,8 +2208,7 @@ fn category_labels(chart: &Chart) -> Vec<String> {
 /// The group's value axis is the **last** `c:axId` it names that resolves to a
 /// value axis: Word writes the category axis id first, and for a scatter group
 /// both ids are value axes with the y axis second. A group that names a second
-/// value axis is plotted against it — that is all a secondary axis is
-/// (`docs/155` §4.2).
+/// value axis is plotted against it — that is all a secondary axis is.
 ///
 /// Complexity: O(axes + series in the chart). Resolved once per group and carried,
 /// never looked up per point.

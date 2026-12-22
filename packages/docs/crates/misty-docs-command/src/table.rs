@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Table-structure lowerings the editor and agents share (`docs/181` §4.2,
-//! step 1).
+//! Table-structure lowerings the editor and agents share.
 //!
-//! The merged-cell rules live in `misty_docs_edit::table_structure` (`docs/171`);
+//! The merged-cell rules live in `misty_docs_edit::table_structure`;
 //! what lives here is the choice of operations: one row inserted or deleted and
 //! nothing else changed is the fine-grained `InsertRow`/`DeleteRow` a concurrent
 //! edit transforms against, and anything more (a merge the rule grew or
@@ -270,7 +269,7 @@ pub fn delete_column_of_cell(table: &Table, row: usize, cell: usize) -> Result<T
 
 /// Merges grid rectangle `rect` (already grown to whole merged cells) into one
 /// cell, its content moved into the merged cell in reading order
-/// (`table_structure::merge_rect`, `docs/171`). The caret goes to the merged
+/// (`table_structure::merge_rect`). The caret goes to the merged
 /// cell. O(cells of the table).
 ///
 /// # Errors
@@ -298,7 +297,7 @@ pub fn merge(table: &Table, rect: GridRect, ids: MintId<'_>) -> Result<TableEdit
 }
 
 /// Unmerges the merged cell physical cell (`row`, `cell`) belongs to, from any
-/// of its rows (`table_structure::unmerge`, `docs/171`). The caret goes to the
+/// of its rows (`table_structure::unmerge`). The caret goes to the
 /// merged cell's top-left. O(cells of the table).
 ///
 /// # Errors

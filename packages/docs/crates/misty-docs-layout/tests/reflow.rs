@@ -1,4 +1,4 @@
-//! Reflow (pageless) layout — ADR-046, `docs/151`.
+//! Reflow (pageless) layout.
 //!
 //! Reflow lays the body out at a width the *caller* chooses and cuts the result
 //! into tiles, instead of laying it out on the document's paper. A phone cannot
@@ -38,7 +38,7 @@ use misty_docs_layout::hittest::LayoutSnapshot;
 use misty_docs_layout::incremental::{DirtySet, GalleyCache};
 use misty_docs_layout::model::ModelPos;
 use misty_docs_layout::page::{Page, PaginatedLayout};
-// Own line (anti-conflict): per-table horizontal scrolling (`docs/151` §6.3d).
+// Own line (anti-conflict): per-table horizontal scrolling.
 use misty_docs_layout::reflow_scroll;
 use misty_docs_layout::shape::ParleyShaper;
 use misty_docs_layout::units::{Point, Twip};
@@ -1276,7 +1276,7 @@ fn reflow_geometry_that_is_not_a_reading_column_is_refused_with_a_reason() {
 /// but `is_reflow()`, so a document with no footnotes was told where its footnotes
 /// go and a document with no `PAGE` field was told that its page numbers refuse —
 /// and the one approximation a reader can actually see, content fitted to the
-/// measure, was not in the list at all (`docs/166` R-7 and R-1).
+/// measure, was not in the list at all.
 ///
 /// MUTATION PROOF: restoring the constant list (returning all four sentences
 /// whenever `is_reflow()`) fails on the first assertion with
@@ -1318,8 +1318,8 @@ fn reflow_reports_what_this_document_approximates_and_paged_reports_none() {
     );
 
     // A document whose top-level table is wider than the measure: the SCROLL
-    // sentence, not the fitting one — the table keeps its widths now
-    // (`docs/151` §6.3d), and telling the reader its columns were narrowed
+    // sentence, not the fitting one — the table keeps its widths now,
+    // and telling the reader its columns were narrowed
     // would be the over-report this list was rebuilt to stop.
     let wide = view.approximations(&table_document());
     assert_eq!(
@@ -1374,7 +1374,7 @@ fn table_cell_paragraph(row: u64, col: u64) -> NodeId {
 /// available width, and it **fitted**. Every assertion below was therefore
 /// satisfied by arithmetic and could not have failed however badly an over-wide
 /// table behaved, which is exactly the shape `SKILL.md` §4 forbids and is why
-/// `docs/166` R-1 survived two design documents (`docs/166` §5, last paragraph).
+/// `docs/166` R-1 survived two design documents (last paragraph).
 ///
 /// So it now declares `w:tblW` in `dxa` at 12,960 twips over a four-column grid
 /// of 3,240 each: the one input the solver consulted `available` for neither
@@ -1431,7 +1431,7 @@ fn table_document_rows(rows: u64) -> Document {
 ///
 /// This is the half of Google's pageless behaviour the layout owns: *"you can
 /// create wide tables and view them by scrolling left and right"* (answer
-/// 11528737). The fit that preceded it (FID-R-13) narrowed the author's columns
+/// 11528737). The fit that preceded it narrowed the author's columns
 /// to the measure — lossless, and the wrong trade for a data table, which is what
 /// the owner asked to have changed. Every tile the table reaches past is reported
 /// by `table_overflows`, which is what the host hangs its scroller on; a tile the
@@ -1615,8 +1615,7 @@ fn reflow_work(paragraphs: usize) -> (usize, usize) {
 }
 
 /// Entering reflow is `O(document)` — by design, it is a full re-shape — and a
-/// keystroke *in* reflow is `O(edit)`, which is the owner's constraint (`docs/107`
-/// §4 B1) and the reason reflow can be an editable view at all.
+/// keystroke *in* reflow is `O(edit)`, which is the owner's constraint and the reason reflow can be an editable view at all.
 ///
 /// Guarded by doubling `n`, not by a millisecond threshold: a threshold cannot
 /// tell a slow constant from a linear walk, and the keystroke half is asserted
@@ -1852,7 +1851,7 @@ fn image_document(width_emu: i64, height_emu: i64) -> Document {
 }
 
 // --------------------------------------------------------------------------
-// Per-table horizontal scrolling (`docs/151` §6.3d)
+// Per-table horizontal scrolling
 // --------------------------------------------------------------------------
 
 /// THE INVARIANT the scroll offset's idempotence rests on: in a reflow layout,

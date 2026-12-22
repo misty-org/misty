@@ -288,7 +288,7 @@ fn solitary_whitespace(run: &GlyphRun) -> impl Iterator<Item = bool> + '_ {
 /// (a header's `PAGE of NUMPAGES` is laid out once per page), and there a
 /// cluster offset lands in other characters: such a reading is refused and
 /// the glyph keeps its character-map entry. Found by the reflow ground truth
-/// (`tools/misty-docs-reflow-score`, `docs/182` §18.10): every space of a
+/// (`tools/misty-docs-reflow-score`): every space of a
 /// document whose footer read "1 of 14" copied as " 14".
 fn plausible(slice: &str, whitespace: bool) -> bool {
     if whitespace {

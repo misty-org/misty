@@ -1,4 +1,4 @@
-// Slice 11's tests (`VS-11`): each rich-object operation, applied then inverted, gives
+// Slice 11's tests: each rich-object operation, applied then inverted, gives
 // the model back; the table edits keep the table's shape rules.
 
 use super::rich::{

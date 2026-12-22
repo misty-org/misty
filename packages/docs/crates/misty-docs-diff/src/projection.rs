@@ -32,7 +32,7 @@
 //! `t` is text bytes and `p` is *distinct* property values — not nodes. Property
 //! and object hashes are memoized by flyweight identity ([`ValueHashes`]), which
 //! is what keeps a 1.3-million-paragraph plain-text document from serializing
-//! 1.3 million identical `ParagraphProperties` (`docs/111` §4: that document has
+//! 1.3 million identical `ParagraphProperties` (that document has
 //! exactly one distinct value).
 
 use std::collections::HashMap;
@@ -51,7 +51,7 @@ use crate::record::{PathSegment, SideSummary, Story};
 
 /// The review projection a version diff reads.
 ///
-/// `FinalWithMarkup` is the runtime projection (`docs/133` decision 1), so the
+/// `FinalWithMarkup` is the runtime projection, so the
 /// diff compares **what the editor shows**. A pending tracked change that is
 /// accepted between two versions therefore leaves the projected text identical;
 /// that is not a missed change, it is a [`crate::record::DiffFamily::Review`]

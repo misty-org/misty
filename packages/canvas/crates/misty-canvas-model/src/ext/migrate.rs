@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Declarative block migrations (BSDK-05, docs/15 §4.2).
+//! Declarative block migrations.
 //!
 //! A manifest's `migrations` maps each data version N to the steps that turn version N into
 //! N + 1. A step is data, never code, so the server and the editor can both run it: there is
-//! no third-party code on the server (ADR-040). Steps work on `{"attrs": {…}, "data": {…}}`
+//! no third-party code on the server. Steps work on `{"attrs": {…}, "data": {…}}`
 //! with JSON-pointer paths (`/attrs/title`, `/data/score`):
 //!
 //! - `{"op": "set", "path", "value"}`: write the value.
@@ -18,7 +18,7 @@
 //!
 //! A step whose source is missing does nothing, so a migration is total. The result is
 //! validated against the new version's schema by the caller. A manifest that names a script
-//! (`"migrations": "migrations.js"`) runs in the block sandbox (BSDK-03) instead; the server
+//! (`"migrations": "migrations.js"`) runs in the block sandbox instead; the server
 //! cannot migrate those blocks and treats older data as read-only until a client with the
 //! package migrates it.
 
@@ -44,7 +44,7 @@ pub enum Migrations {
     None,
     /// Steps from each version to the next.
     Declarative(BTreeMap<u64, Vec<Step>>),
-    /// A script for the sandbox (BSDK-03); the path inside the package.
+    /// A script for the sandbox; the path inside the package.
     Script(String),
 }
 

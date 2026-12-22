@@ -379,6 +379,6 @@ pub struct DeckComments {
     /// Modern comment parts, by slide.
     pub threaded: Vec<SlideComments<ThreadedCommentList>>,
     /// Comment and author parts that could not be read. Set aside: retained byte for byte,
-    /// and named in the report. Each opens as nothing (owner instruction 24).
+    /// and named in the report. Each opens as nothing.
     pub set_aside: Vec<String>,
 }

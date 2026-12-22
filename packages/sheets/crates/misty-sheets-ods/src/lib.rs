@@ -16,8 +16,8 @@
 //!
 //! `meta.xml` was the last part of a `.ods` this dropped **silently** — not
 //! because anybody decided to, but because the report is assembled while
-//! reading `content.xml`, and nothing can count what was never opened
-//! (`ODS-03`). It is now read into
+//! reading `content.xml`, and nothing can count what was never opened.
+//! It is now read into
 //! [`DocumentProperties`](misty_sheets_model::DocumentProperties) and written
 //! back, so an author's name survives a round trip instead of appearing in a
 //! list of regrets. `styles.xml` and `settings.xml` are still not read, and are
@@ -147,7 +147,7 @@ pub fn import_ods(bytes: &[u8]) -> Result<(Workbook, CompatibilityReport), OdsEr
     let (mut workbook, mut report) = read_content(&xml)?;
     read_document_meta(&mut zip, &mut workbook.properties, &mut report);
     report_unread_parts(&mut zip, &mut report);
-    // Everything interned so far came out of this document (`FID-36`).
+    // Everything interned so far came out of this document.
     // OpenDocument writes its text inside the cells, so an unreferenced entry
     // cannot arrive this way — but the watermark is about provenance, not about
     // how many entries happen to be orphaned, and a reader that left it at zero
@@ -208,7 +208,7 @@ fn read_part_bounded(
 
 /// Read `meta.xml` into the workbook's document properties.
 ///
-/// **The one loss in this crate that used to be silent** (`ODS-03`). Every
+/// **The one loss in this crate that used to be silent**. Every
 /// other thing a `.ods` carries and this does not — styles, merges, charts —
 /// is met while reading `content.xml` and named there. Document metadata is not
 /// in `content.xml` at all, so nothing ever met it: the author, the title and
@@ -538,7 +538,7 @@ fn read_content(xml: &str) -> Result<(Workbook, CompatibilityReport), OdsError> 
                     // this reader walked straight past it, so `"  padded  "`
                     // came back as `"padded"` and a space-only cell came back
                     // empty. A silent change to ordinary documents, on the most
-                    // ordinary content there is (`ODS-04`).
+                    // ordinary content there is.
                     //
                     // `text:c` defaults to 1 and counts the spaces *this*
                     // element stands for.
@@ -721,7 +721,7 @@ fn place(
     // A formula is stored once and shared by handle, which is what the model's
     // interning is for — a repeated run of the same formula is one AST.
     //
-    // **Stored relative to the cell that holds it** (`PERF-11`): the text
+    // **Stored relative to the cell that holds it**: the text
     // names addresses, and the evaluator reads a stored tree as offsets from
     // its cell. Storing the parsed tree as it came made `[.B2]*[.C2]` in D2
     // compute E3*F3. A repeated run shares the first cell's relative tree,
@@ -1122,7 +1122,7 @@ fn content_xml(workbook: &Workbook) -> String {
         // Invisible from inside this crate, and that is the lesson: our own
         // reader matches attributes by *local* name, so it read the file back
         // perfectly and every round-trip test passed. Only a real LibreOffice
-        // round trip could see it (`ODS-06`).
+        // round trip could see it.
         r#" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2""#,
         r#" office:version="1.2">"#,
         r#"<office:body><office:spreadsheet>"#,
@@ -1552,7 +1552,7 @@ mod tests {
     use super::*;
     use misty_sheets_formula::stored::ABSOLUTE;
 
-    /// **Padding is elements, not text** (`ODS-04`).
+    /// **Padding is elements, not text**.
     ///
     /// ODF collapses whitespace inside `<text:p>`, so LibreOffice writes a
     /// leading, trailing or repeated space as `<text:s text:c="N"/>`. This
@@ -2349,7 +2349,7 @@ mod tests {
     }
 
     /// **Macros cannot travel in an `.ods` this writer produces, so the save
-    /// says so** (`MACRO-02`). Counted per macro and per function source.
+    /// says so**. Counted per macro and per function source.
     #[test]
     fn an_ods_save_names_the_macros_it_leaves_behind() {
         let mut wb = Workbook::new(Id::from_parts(1, 1));
@@ -2388,8 +2388,7 @@ mod tests {
         assert!(matches!(import_ods(&empty), Err(OdsError::NoContent)));
     }
 
-    /// **Document metadata: the one loss this crate used to make silently**
-    /// (`ODS-03`).
+    /// **Document metadata: the one loss this crate used to make silently**.
     ///
     /// Everything else a `.ods` carries and this does not is met while reading
     /// `content.xml`, and named there. `meta.xml` was never opened, so the

@@ -1,5 +1,4 @@
-//! The version-diff facade: two checkpoints in, one typed sidecar out
-//! (`docs/140` §11, H3).
+//! The version-diff facade: two checkpoints in, one typed sidecar out.
 //!
 //! # What a host calls
 //!
@@ -51,7 +50,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use misty_docs_diff::{DiffJob, DiffSides, MediaDigests, Progress};
-// Applying a comparison as tracked changes (ADR-061): the sidecar read back, and
+// Applying a comparison as tracked changes: the sidecar read back, and
 // the one walk that resolves a change's path against a document this session
 // holds. Separate `use` lines, in sorted position, per the parallel-lane import
 // rule.
@@ -116,7 +115,7 @@ pub struct WasmVersionDiff {
     result: Option<String>,
     /// The finished sidecar as a value, kept beside the two parsed sides so a
     /// redline view can be painted from them without re-parsing either
-    /// (`WasmDocument::showComparison`, ADR-065).
+    /// (`WasmDocument::showComparison`).
     diff: Option<VersionDiff>,
     cancelled: bool,
     total_blocks: u32,
@@ -429,7 +428,7 @@ fn count_blocks(blocks: &[BlockNode]) -> u32 {
 }
 
 // =============================================================================
-// Applying a comparison to the open document as tracked changes (ADR-061).
+// Applying a comparison to the open document as tracked changes.
 // =============================================================================
 
 /// How much removed text a change record can carry verbatim: `misty-docs-diff`'s
@@ -598,7 +597,7 @@ fn verbatim_removed_text(change: &DiffChange) -> Option<String> {
 /// The removed text of a change, read from the OLDER DOCUMENT itself when the
 /// caller still holds it, else [`verbatim_removed_text`].
 ///
-/// A redline view holds both parsed sides (ADR-065), so it is not limited to
+/// A redline view holds both parsed sides, so it is not limited to
 /// what the record's excerpt carries: the left anchor's byte range is sliced
 /// out of the left block's projected text, which is the same space the anchor
 /// was recorded in. A range that does not fall on character boundaries is
@@ -743,8 +742,7 @@ impl WasmDocument {
     /// disagree. See `misty_docs_diff::identity`.
     ///
     /// Complexity: **O(blocks + text bytes + definitions)**. Call it at SAVE, not
-    /// per edit — per-interaction work stays O(1) in document size (`docs/107`
-    /// §4), and no editing path calls this.
+    /// per edit — per-interaction work stays O(1) in document size, and no editing path calls this.
     #[wasm_bindgen(js_name = contentDigest)]
     #[must_use]
     pub fn content_digest(&self) -> String {
@@ -896,8 +894,8 @@ impl WasmDocument {
     /// The ONE review operation that marks a comparison's paragraph-local
     /// edits, or `None` when nothing in them could be expressed.
     ///
-    /// Shared by Review ▸ Compare (`apply_diff_as_revisions`, ADR-061) and the
-    /// redline view (`show_comparison`, ADR-065), so the two cannot mark the
+    /// Shared by Review ▸ Compare (`apply_diff_as_revisions`) and the
+    /// redline view (`show_comparison`), so the two cannot mark the
     /// same change differently.
     ///
     /// Complexity: **O(edits + the paragraphs they touch)**, plus one paragraph
@@ -922,7 +920,7 @@ impl WasmDocument {
         // paragraph. `review_paragraph_body` — what every `suggest*` method uses
         // — resolves its one id with `find_paragraph_any`, which walks every
         // surface; that is right for a keystroke and quadratic here, where a
-        // comparison can touch hundreds of paragraphs (`104` HF-111, `116`). The
+        // comparison can touch hundreds of paragraphs. The
         // index is built, read, and dropped before the mutation starts, because
         // it borrows the document the edits are about to change.
         let mut planned: Vec<(Vec<ComparisonEdit>, Vec<BlockNode>)> = Vec::new();
@@ -997,7 +995,7 @@ mod tests {
     use crate::open_document;
 
     // =========================================================================
-    // Applying a comparison as tracked changes (ADR-061).
+    // Applying a comparison as tracked changes.
     // =========================================================================
 
     /// A document and a comparison of it against `older`, in the orientation

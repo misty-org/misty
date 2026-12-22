@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Trendlines and error bars — the series analysis Word draws over a chart's
-//! series (`c:trendline`, `c:errBars`; `docs/155` §19).
+//! series (`c:trendline`, `c:errBars`).
 //!
 //! # What is drawn
 //!

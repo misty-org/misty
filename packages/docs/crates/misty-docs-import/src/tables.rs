@@ -583,7 +583,7 @@ impl TableStack {
     /// a trailing nested table is not, because each of its own cells is a block
     /// container in its own right.
     ///
-    /// Exists for the field-range repair (`docs/128` §4a): a cell is a block
+    /// Exists for the field-range repair: a cell is a block
     /// container, so a field range a cell's markup leaves open has its `end`
     /// synthesized into the cell's last paragraph rather than leaking out of it.
     /// O(1) — it looks at the last block, not the cell's content.

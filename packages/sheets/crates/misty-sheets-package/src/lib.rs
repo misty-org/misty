@@ -8,8 +8,6 @@
 //! `misty-sheets-ods`). Delimited text formats (CSV/TSV/PSV) are *not* packages
 //! and do not pass through this crate — they are handled by `misty-sheets-io`
 //! adapters.
-//!
-//! See `docs/28-XLSX-PACKAGE-READER.md` and `docs/21-PARSER-LIMITS.md`.
 
 mod error;
 mod limits;

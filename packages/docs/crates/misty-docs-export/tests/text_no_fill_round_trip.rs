@@ -1,5 +1,5 @@
 //! `w14:textFill/w14:noFill` (laid-out text painted with no fill) survives a
-//! save and a reopen (`docs/182` §20b).
+//! save and a reopen.
 //!
 //! An image-text line box over a scan carries its recognised text this way
 //! until the line is edited: the page shows the scan's own pixels, the text

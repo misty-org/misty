@@ -1,4 +1,4 @@
-//! A shared session's forms of an edit (`COL-01`, `COL-04`): what is sent, and what
+//! A shared session's forms of an edit: what is sent, and what
 //! undo takes back, each an operation another editor can apply the same way.
 //!
 //! Alone, typed text takes its format from a neighbour and every inverse is a

@@ -6,7 +6,7 @@ name = "misty-canvas-formula"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Misty Canvas formula engine (ADR-078): parser, type checker, evaluator, relations and rollups; native and WASM"
+description = "Misty Canvas formula engine: parser, type checker, evaluator, relations and rollups; native and WASM"
 
 [lib]
 crate-type = ["rlib", "cdylib"]

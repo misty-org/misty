@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Links between canvases (LINK-01/02, ADR-081, docs/38 §2): the `canvasLink` inline node, the
+//! Links between canvases (LINK-01/02): the `canvasLink` inline node, the
 //! host URL patterns that make a pasted URL the same link, and the outgoing edges of a saved
 //! `document.json` that the server's link index keeps.
 //!
@@ -9,7 +9,7 @@
 //! label or text ever leaves this module (LINK-A3).
 //!
 //! `canvasLink {fileId, targetBlockId?, rowId?, label}`: the target block is `targetBlockId`,
-//! not `blockId`, because `blockId` names a node's own id everywhere else (ADR-023; the patch
+//! not `blockId`, because `blockId` names a node's own id everywhere else (the patch
 //! layer finds blocks by it at any depth).
 
 use std::collections::HashSet;
@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 /// The inline node.
 pub const CANVAS_LINK: &str = "canvasLink";
-/// Most edges kept per source file; the rest are dropped and counted (docs/38 §2.3).
+/// Most edges kept per source file; the rest are dropped and counted.
 pub const MAX_EDGES: usize = 2000;
 /// Longest id kept in an edge (file ids are host ids; block and row ids are ours).
 pub const MAX_ID: usize = 1024;
@@ -351,7 +351,7 @@ pub fn extract(doc: &Value, patterns: &UrlPatterns) -> Extracted {
 pub const MAX_ALIASES: usize = 8;
 pub const ALIAS_MAX: usize = 100;
 
-/// LINK-05: a canvas's other names (`meta.aliases`, docs/38 §2.6), for unlinked mentions and the
+/// LINK-05: a canvas's other names (`meta.aliases`), for unlinked mentions and the
 /// `[[` picker: trimmed, non-empty, at most [`MAX_ALIASES`] of at most [`ALIAS_MAX`] characters.
 pub fn aliases(doc: &Value) -> Vec<String> {
     let mut out: Vec<String> = vec![];

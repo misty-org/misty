@@ -1,4 +1,4 @@
-//! Insert > Link on a shape (`UX-006`): the link saved as an external relationship
+//! Insert > Link on a shape: the link saved as an external relationship
 //! and an `hlinkClick`, read back, a fixed point, undone to the opened bytes; an
 //! address that is not a web or mail address refused.
 

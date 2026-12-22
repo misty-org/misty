@@ -9,7 +9,7 @@ use misty_docs_model::v1::{
 };
 
 use crate::master_page::{HeaderFooterInline, HeaderFooterRegion, MasterPageContent};
-// Page regions through the body's pipeline (HF-210), on their own line per the
+// Page regions through the body's pipeline, on their own line per the
 // parallel-lane import rule.
 use misty_docs_model::v1::{Style, StyleId};
 use misty_docs_package::{
@@ -443,7 +443,7 @@ impl<'a> OdtPackage<'a> {
                 }
                 let reference =
                     HeaderFooterId::new(ids.next_id().map_err(|_| OdfError::InvalidModel)?);
-                // The region through the BODY's own pipeline (HF-210), so its
+                // The region through the BODY's own pipeline, so its
                 // formatting, tables, pictures, hyperlinks and fields arrive as
                 // the body's would. The bounded plain-text reader is the
                 // fallback for a region that pipeline cannot read, and says so;

@@ -3,7 +3,7 @@
 //!
 //! Both steps rest on one property, and it is the only thing standing between
 //! this and a document that paginates differently depending on where the user
-//! scrolled (`docs/113` §5):
+//! scrolled:
 //!
 //! > **A windowed or resumed page must equal the same page of a full
 //! > `paginate_document`, field for field.**
@@ -30,7 +30,7 @@
 use misty_docs_layout::block::BlockFragment;
 use misty_docs_layout::block::BoxMetrics;
 use misty_docs_layout::block::BreakControl;
-// Separate `use` line (anti-conflict): the cell border reserve, FID-L-21.
+// Separate `use` line (anti-conflict): the cell border reserve.
 use misty_docs_layout::block::CellBorderReserve;
 use misty_docs_layout::block::CellContentMargins;
 use misty_docs_layout::block::CellFragment;
@@ -550,11 +550,11 @@ fn the_measure_tier_answers_every_question_the_paint_tier_does() {
 
 #[test]
 fn the_measure_tier_costs_less_than_a_single_shaped_line() {
-    // The whole point of the tier split (`docs/113` §3.2): a paragraph's entire
+    // The whole point of the tier split: a paragraph's entire
     // measure — node id, per-line heights, break opportunities, box space — must
     // be cheaper than *one* of the paint-tier lines it replaces. Written as a
     // relationship rather than a constant so it cannot be "fixed" by raising a
-    // number alongside the regression it was meant to catch (`docs/111` §4).
+    // number alongside the regression it was meant to catch.
     assert!(
         size_of::<FragmentMeasure>() <= size_of::<Line>(),
         "a whole measure fragment ({} B) must cost no more than one paint-tier line ({} B)",

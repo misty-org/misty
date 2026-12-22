@@ -1,4 +1,4 @@
-//! TP1 over a candidate set that contains **line moves** — `COL-44`.
+//! TP1 over a candidate set that contains **line moves**.
 //!
 //! ```text
 //! apply(apply(S, a), transform_with_formulas(b, a)) == apply(apply(S, b), transform_with_formulas(a, b))
@@ -629,7 +629,7 @@ fn overlapping_but_unequal_move_bands_are_refused() {
     ));
 }
 
-/// The **complete** set of pairs this transform refuses, pinned (`COL-61`).
+/// The **complete** set of pairs this transform refuses, pinned.
 ///
 /// Every other test here asks whether one pair behaves. None of them asks the
 /// question this one does: *what is the whole refusal surface?* Nothing did,
@@ -665,7 +665,7 @@ fn the_refusal_surface_is_exactly_these_cases() {
         count,
         before,
     };
-    // A typed formula meeting a concurrent sheet removal (`PIPE-01`): refused
+    // A typed formula meeting a concurrent sheet removal: refused
     // only when what it names could be the removed sheet.
     let typed = |base: &mut Workbook, text: &str| {
         let mut cell = Cell::value(CellValue::Empty);

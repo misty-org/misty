@@ -6,8 +6,7 @@
 //! drawn as text with embedded subset fonts, rules and borders are paths, and
 //! a picture is embedded once as an image XObject rather than flattened into a
 //! page bitmap. The output is selectable, searchable, copyable and a fraction
-//! of the size of the 150-DPI raster it replaces (`docs/104` HF-030,
-//! `docs/105` OO-010, `docs/98`).
+//! of the size of the 150-DPI raster it replaces.
 //!
 //! # The parity rule
 //!
@@ -28,7 +27,7 @@
 //! - **Tagged PDF** (`/StructTreeRoot`, marked content, reading order, alt
 //!   text, `/Lang`) — a separate roadmap row; nothing here forecloses it.
 //! - **Hyperlink, outline/bookmark and destination annotations** — these need a
-//!   semantic side-channel from layout (`docs/98` §6) that does not exist yet.
+//!   semantic side-channel from layout that does not exist yet.
 //!   A hyperlink's text is exported; its clickable annotation is not.
 //! - **PDF/A**, encryption, comment/markup export, page ranges.
 //! - **Emphasis marks** and SVG pictures, neither of which the raster backend

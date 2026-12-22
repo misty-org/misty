@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The **values-only workbook** behind a chart this editor wrote
-//! (`docs/155` §5.3).
+//! The **values-only workbook** behind a chart this editor wrote.
 //!
 //! # Why a chart part is not enough
 //!

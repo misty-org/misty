@@ -409,9 +409,9 @@ fn no_damage_at_any_offset_panics_or_breaks_the_image() {
     }
 }
 
-/// Strict admission refuses a local header whose sizes differ from the directory's
-/// (`SEC-P11`), so the recovering reader must say it read past one, or the deck opens
-/// repaired with nothing in the report (`T1N-09`).
+/// Strict admission refuses a local header whose sizes differ from the directory's,
+/// so the recovering reader must say it read past one, or the deck opens
+/// repaired with nothing in the report.
 #[test]
 fn a_local_header_disagreeing_on_size_is_read_by_the_directory_and_reported() {
     let mut whole = deflated(&[("a.xml", BODY), ("b/c.xml", BODY)]);

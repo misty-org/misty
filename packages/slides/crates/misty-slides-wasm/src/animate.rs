@@ -1,4 +1,4 @@
-//! Transitions and animations (`VS-10`): the Transitions tab's choice and duration,
+//! Transitions and animations: the Transitions tab's choice and duration,
 //! Apply To All, and the Animations tab's effects on the selected shape with the
 //! Animation Pane's order, each one undoable edit through `misty-slides-transaction`.
 //! For the slide show, a slide drawn with some shapes hidden, so an entrance can start
@@ -18,7 +18,7 @@ use misty_slides_transaction::{
 
 use crate::{BridgeError, Viewer};
 
-/// A slide's transition as the Transitions tab shows it (`UX-004`).
+/// A slide's transition as the Transitions tab shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransitionChoice {
     /// Which of the tab's choices; `None` for an effect it does not offer.
@@ -114,7 +114,7 @@ impl Viewer {
         })
     }
 
-    /// The Timing group's Advance Slide on slide `index` (`UX-004`): on a click, and
+    /// The Timing group's Advance Slide on slide `index`: on a click, and
     /// after `after_ms` where given. One undo step.
     pub fn set_transition_advance(
         &mut self,
@@ -312,7 +312,7 @@ impl Viewer {
         })
     }
 
-    /// Effect Options, Duration and Delay of the effect at `at` (`UX-006`): it is built
+    /// Effect Options, Duration and Delay of the effect at `at`: it is built
     /// again with `option` (`None` keeps its own), `duration_ms` and `delay_ms`, in its
     /// place, as one undo step.
     ///
@@ -347,7 +347,7 @@ impl Viewer {
         })
     }
 
-    /// Animation Painter (`UX-006`): shape `to` gets shape `from`'s effects, those this
+    /// Animation Painter: shape `to` gets shape `from`'s effects, those this
     /// build writes, with their options, timing and start, in place of its own, at the
     /// end of the sequence. One undo step.
     ///

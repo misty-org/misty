@@ -1,14 +1,14 @@
-//! Read `p:timing` from an [`XmlTree`] (Tier 1I, `T1I-01`):
+//! Read `p:timing` from an [`XmlTree`]:
 //! every time node, behaviour, condition, target and build list, in the part or in
 //! `mc:AlternateContent`, whose every branch is read and whose choice is the resolver's.
 //!
-//! **Bad timing never loses the deck (owner instruction 24, `SEC-C10`).** A value that
+//! **Bad timing never loses the deck.** A value that
 //! cannot be used is reported and left out. Over a bound in [`TimingLimits`], or where
 //! the reader itself cannot go on, the whole of `p:timing` reads as
 //! [`Slot::Unread`], the tree keeps it, the report says so, and the part still reads.
 //! Depth follows the input only as far as `max_node_depth`, and nothing is evaluated:
 //! a path, a formula and a command are strings, and nothing here runs them or plays
-//! anything. Nothing about what the tree does when it runs is decided here (`BEH-23`).
+//! anything. Nothing about what the tree does when it runs is decided here.
 //!
 //! Findings carry element and attribute names only. Commands, formulas and filters are
 //! file content and never reach a report.

@@ -1,5 +1,4 @@
 //! Package admission errors, each carrying a stable diagnostic code.
-//! See `docs/20-ERROR-CODE-REGISTRY.md`.
 
 use core::fmt;
 
@@ -28,7 +27,7 @@ pub enum PackageError {
 }
 
 impl PackageError {
-    /// The stable diagnostic code for this error (`docs/20`).
+    /// The stable diagnostic code for this error.
     pub fn code(&self) -> &'static str {
         match self {
             PackageError::InputTooLarge { .. } => "SHEETS-PKG-0001",

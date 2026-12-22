@@ -369,7 +369,7 @@ pub(crate) fn sorted(mut v: Vec<u32>) -> Vec<u32> {
     v
 }
 
-/// Who last changed a cell, or empty (`HIST-02`).
+/// Who last changed a cell, or empty.
 ///
 /// Returns the display name. The host's opaque id is what the model *compares*
 /// — two people called Alex are two authors — but it is not something to show
