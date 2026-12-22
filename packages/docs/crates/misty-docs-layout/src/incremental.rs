@@ -39,8 +39,7 @@ use std::collections::{BTreeSet, HashMap};
 use misty_docs_model::NodeId;
 
 use crate::block::BlockFragment;
-use crate::page::{Page, PaginatedLayout};
-use crate::paginate::{PageConfig, RepaginateStats, repaginate_with_stats};
+use crate::page::Page;
 use crate::units::Twip;
 
 // --- Dirty tracking --------------------------------------------------------
@@ -168,88 +167,6 @@ impl Extend<NodeId> for DirtySet {
     fn extend<I: IntoIterator<Item = NodeId>>(&mut self, iter: I) {
         self.nodes.extend(iter);
     }
-}
-
-/// The index of the first galley fragment affected by `dirty`, or `None` if no
-/// fragment in `galley` carries a dirty node. This is the model-to-galley bridge:
-/// a `misty-docs-model` transaction reports node ids, and each `BlockFragment`
-/// carries the node it came from (`BlockFragment::node_id`), so the earliest
-/// changed fragment is the earliest fragment whose node is dirty. An `everything`
-/// set maps to the first fragment.
-#[must_use]
-pub fn first_dirty_fragment(galley: &[BlockFragment], dirty: &DirtySet) -> Option<usize> {
-    if dirty.is_all() {
-        return (!galley.is_empty()).then_some(0);
-    }
-    galley.iter().position(|f| dirty.contains(f.node_id()))
-}
-
-/// Re-paginates `new_galley` after a model transaction reported `changed_nodes`,
-/// reusing the previous layout everywhere the edit did not disturb it. This is
-/// the clean editor entry point: given the previous layout, the galley it came
-/// from, the freshly (cache-)rebuilt galley, and the transaction's damage set, it
-/// returns a layout **field-for-field identical to a full
-/// [`crate::paginate::paginate`]** of `new_galley` — the golden invariant, which
-/// [`repaginate_with_stats`] owns.
-///
-/// `changed_nodes` is the model-side damage; the galley-content diff inside
-/// `repaginate` is the layout-side source of truth. The two must agree (the
-/// galley can only differ at or after the first fragment whose node was reported
-/// dirty), which is asserted in debug builds — a caller that forgets to report a
-/// touched node is a bug worth catching early.
-#[must_use]
-pub fn reflow(
-    prev: &PaginatedLayout,
-    prev_galley: &[BlockFragment],
-    new_galley: &[BlockFragment],
-    changed_nodes: &DirtySet,
-    config: &PageConfig,
-) -> PaginatedLayout {
-    reflow_with_stats(prev, prev_galley, new_galley, changed_nodes, config).0
-}
-
-/// [`reflow`] plus the [`RepaginateStats`] describing how much work the edit
-/// actually cost (reused-prefix / reflowed / reused-tail).
-#[must_use]
-pub fn reflow_with_stats(
-    prev: &PaginatedLayout,
-    prev_galley: &[BlockFragment],
-    new_galley: &[BlockFragment],
-    changed_nodes: &DirtySet,
-    config: &PageConfig,
-) -> (PaginatedLayout, RepaginateStats) {
-    debug_assert!(
-        damage_covers_galley_diff(prev_galley, new_galley, changed_nodes),
-        "the reported damage set must cover the first galley fragment that changed"
-    );
-    repaginate_with_stats(prev, prev_galley, new_galley, config)
-}
-
-/// Whether `dirty` accounts for the first place the two galleys diverge — the
-/// consistency check behind [`reflow_with_stats`]'s debug assertion. The first
-/// fragment that differs (or the first extra fragment when one galley is longer)
-/// must carry a node the transaction reported dirty.
-fn damage_covers_galley_diff(
-    prev: &[BlockFragment],
-    new: &[BlockFragment],
-    dirty: &DirtySet,
-) -> bool {
-    if dirty.is_all() {
-        return true;
-    }
-    let common = prev.len().min(new.len());
-    for i in 0..common {
-        if prev[i] != new[i] {
-            return dirty.contains(new[i].node_id()) || dirty.contains(prev[i].node_id());
-        }
-    }
-    if let Some(extra) = new.get(common) {
-        return dirty.contains(extra.node_id());
-    }
-    if let Some(extra) = prev.get(common) {
-        return dirty.contains(extra.node_id());
-    }
-    true
 }
 
 // --- Paragraph-level galley cache ------------------------------------------
@@ -445,49 +362,10 @@ impl GalleyCache {
         Self::default()
     }
 
-    /// An empty cache that holds at most `budget_bytes` of paint tier,
-    /// evicting least-recently-used paragraphs past that.
-    ///
-    /// The budget is in **bytes, not paragraphs**, for the reason
-    /// `docs/113` §4 Q3 gives: a paragraph of prose and a paragraph inside a
-    /// dense nested table differ by orders of magnitude, so counting entries
-    /// bounds the wrong quantity. [`BlockFragment::paint_bytes`] counts each
-    /// entry rather than estimating it.
-    ///
-    /// Eviction can never change what a build produces — an evicted paragraph
-    /// is re-shaped, which is a cost, not a different answer. That is why a
-    /// budget is safe to apply to live entries: correctness does not depend on
-    /// a hit.
-    #[must_use]
-    pub fn with_budget(budget_bytes: usize) -> Self {
-        Self {
-            budget_bytes: Some(budget_bytes),
-            ..Self::default()
-        }
-    }
-
-    /// Sets (or clears) the paint-tier byte budget. Takes effect at the end of
-    /// the next build.
-    pub fn set_budget(&mut self, budget_bytes: Option<usize>) {
-        self.budget_bytes = budget_bytes;
-    }
-
-    /// The paint-tier byte budget, if one is set.
-    #[must_use]
-    pub fn budget_bytes(&self) -> Option<usize> {
-        self.budget_bytes
-    }
-
     /// Paint-tier bytes currently held.
     #[must_use]
     pub fn bytes(&self) -> usize {
         self.bytes
-    }
-
-    /// Entries the budget evicted during the most recent build.
-    #[must_use]
-    pub fn evicted_last_build(&self) -> usize {
-        self.evicted_last_build
     }
 
     /// The number of cached paragraphs.
@@ -527,14 +405,6 @@ impl GalleyCache {
     #[must_use]
     pub fn rebuilt_last_build(&self) -> usize {
         self.rebuilt_last_build
-    }
-
-    /// The lowest galley fragment index the most recent build re-derived, or
-    /// `None` when it re-derived none. The exact resume point an incremental
-    /// re-pagination needs — no galley diff required.
-    #[must_use]
-    pub fn first_rebuilt_last_build(&self) -> Option<usize> {
-        self.first_rebuilt_last_build
     }
 
     /// The half-open galley range the most recent build re-derived, and the
@@ -885,15 +755,6 @@ impl PageRange {
     pub fn new(start: usize, end: usize) -> Self {
         Self { start, end }
     }
-
-    /// The single-page window `[index, index + 1)`.
-    #[must_use]
-    pub fn single(index: usize) -> Self {
-        Self {
-            start: index,
-            end: index + 1,
-        }
-    }
 }
 
 /// One page inside the visible window: its stacked y-offset in the continuous
@@ -919,42 +780,6 @@ pub struct ViewportLayout {
     pub pages: Vec<VisiblePage>,
 }
 
-/// Windows an already-computed [`PaginatedLayout`] to the pages `range` covers —
-/// the cheap scroll path. In an editor the full layout is computed once (and kept
-/// fresh incrementally by [`reflow`]); every subsequent scroll is just this
-/// windowing, which touches only the visible pages, so composing and painting
-/// stays bounded to the viewport (`43-…` §7.4 step 4).
-///
-/// Each returned page equals the corresponding page of the source layout
-/// field-for-field, tagged with its absolute stacked y-offset. `range` is clamped
-/// to the available pages.
-#[must_use]
-pub fn viewport_of(
-    layout: &PaginatedLayout,
-    config: &PageConfig,
-    range: PageRange,
-) -> ViewportLayout {
-    let total_pages = layout.pages.len();
-    let end = range.end.min(total_pages);
-    let start = range.start.min(end);
-    let page_height = i64::from(config.page_size.height.raw());
-    let pages = (start..end)
-        .map(|i| VisiblePage {
-            y_offset: stacked_offset(page_height, i),
-            page: layout.pages[i].clone(),
-        })
-        .collect();
-    ViewportLayout { total_pages, pages }
-}
-
-/// The top of page `index` in a continuous scroll where pages stack by their full
-/// height, saturating rather than overflowing a twip for a pathologically long
-/// document.
-fn stacked_offset(page_height: i64, index: usize) -> Twip {
-    let raw = page_height.saturating_mul(index as i64);
-    Twip(raw.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
-}
-
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -967,10 +792,7 @@ mod tests {
     use super::*;
     use crate::flow::{build_galley, build_galley_cached};
     use crate::model::ModelRange;
-    use crate::paginate::paginate;
     use crate::text::{Line, LineBreak, LineConstraints, LineLayout, LineShaper, StyledRun};
-    use crate::units::Size;
-    use misty_docs_model::v1::SectionId;
 
     /// A `LineShaper` that counts its calls (to prove the cache re-shapes only
     /// dirty paragraphs) and encodes the run text length into the line height (so
@@ -1048,21 +870,6 @@ mod tests {
             })
             .collect();
         Document::new(node(9_000), body, Definitions::default()).unwrap()
-    }
-
-    fn letter_config() -> PageConfig {
-        PageConfig {
-            section: SectionId::new(node(9_100)),
-            page_size: Size::new(Twip(12_240), Twip(15_840)),
-            margin_top: Twip(1_440),
-            margin_bottom: Twip(1_440),
-            margin_start: Twip(1_440),
-            margin_end: Twip(1_440),
-            header_distance: Twip(720),
-            footer_distance: Twip(720),
-            header_height: Twip::ZERO,
-            footer_height: Twip::ZERO,
-        }
     }
 
     const WIDTH: Twip = Twip(9_360);
@@ -1181,68 +988,6 @@ mod tests {
             3,
             "a width change re-shapes every paragraph"
         );
-    }
-
-    #[test]
-    fn first_dirty_fragment_maps_a_node_to_its_fragment() {
-        let shaper = SpyShaper::new();
-        let document = doc(&["a", "b", "c", "d"]);
-        let galley = build_galley(&document, &shaper, WIDTH);
-        let dirty: DirtySet = [node(3)].into_iter().collect();
-        assert_eq!(first_dirty_fragment(&galley, &dirty), Some(2));
-        assert_eq!(
-            first_dirty_fragment(&galley, &DirtySet::new()),
-            None,
-            "no dirty node maps to no fragment"
-        );
-        assert_eq!(
-            first_dirty_fragment(&galley, &DirtySet::everything()),
-            Some(0),
-            "a whole-document invalidation starts at the first fragment"
-        );
-    }
-
-    #[test]
-    fn reflow_equals_a_full_paginate_of_the_new_galley() {
-        let config = letter_config();
-        let shaper = SpyShaper::new();
-        let mut cache = GalleyCache::new();
-
-        let first = doc(&["a", "b", "c", "d", "e", "f"]);
-        let prev_galley =
-            build_galley_cached(&first, &shaper, WIDTH, &mut cache, &DirtySet::everything());
-        let prev_layout = paginate(&prev_galley, &config);
-
-        let second = doc(&["a", "b", "C-EDITED", "d", "e", "f"]);
-        let dirty: DirtySet = [node(3)].into_iter().collect();
-        let new_galley = build_galley_cached(&second, &shaper, WIDTH, &mut cache, &dirty);
-
-        let (layout, _stats) =
-            reflow_with_stats(&prev_layout, &prev_galley, &new_galley, &dirty, &config);
-        assert_eq!(
-            layout,
-            paginate(&new_galley, &config),
-            "reflow must equal a full paginate of the new galley"
-        );
-    }
-
-    #[test]
-    fn viewport_of_windows_a_prebuilt_layout_and_clamps_out_of_range() {
-        let config = letter_config();
-        let shaper = SpyShaper::new();
-        let document = doc(&["a", "b", "c"]);
-        let galley = build_galley(&document, &shaper, WIDTH);
-        let layout = paginate(&galley, &config);
-
-        // A range past the end clamps to the available pages.
-        let viewport = viewport_of(&layout, &config, PageRange::new(0, 999));
-        assert_eq!(viewport.total_pages, layout.pages.len());
-        assert_eq!(viewport.pages.len(), layout.pages.len());
-
-        // A range wholly past the end yields no pages but the true total.
-        let empty = viewport_of(&layout, &config, PageRange::new(50, 60));
-        assert_eq!(empty.total_pages, layout.pages.len());
-        assert!(empty.pages.is_empty());
     }
 
     #[test]

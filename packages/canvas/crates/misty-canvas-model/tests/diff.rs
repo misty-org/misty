@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use misty_canvas_model::diff::{DiffCache, DiffError, Limits, diff_json};
+use misty_canvas_model::diff::{DiffError, Limits, diff_json};
 use serde_json::{Value, json};
 
 fn doc(content: Value) -> Value {
@@ -391,22 +391,6 @@ fn large_documents_stay_fast() {
     )
     .unwrap();
     assert_eq!(r["summary"]["changed"], 200);
-}
-
-#[test]
-fn cache_is_bounded_by_bytes_and_expires() {
-    let c: DiffCache<String> = DiffCache::new(100, Duration::from_secs(300));
-    let t0 = std::time::Instant::now();
-    c.insert_at("a".into(), "A".into(), 60, t0);
-    c.insert_at("b".into(), "B".into(), 60, t0);
-    // Over 100 bytes: the least recently used entry ("a") went.
-    assert!(c.get_at("a", t0).is_none());
-    assert_eq!(c.get_at("b", t0).as_deref(), Some(&"B".to_string()));
-    // Expired after the TTL.
-    assert!(c.get_at("b", t0 + Duration::from_secs(301)).is_none());
-    // An entry bigger than the whole cache is not kept.
-    c.insert_at("huge".into(), "H".into(), 1000, t0);
-    assert!(c.get_at("huge", t0).is_none());
 }
 
 /// Shared fixtures: `expected` is what the web renderer decorates from.

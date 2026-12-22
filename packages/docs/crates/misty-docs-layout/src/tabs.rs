@@ -253,16 +253,6 @@ impl FlowItem<'_> {
     }
 }
 
-/// The model byte length of a whole flattened paragraph — the value every line
-/// range in that paragraph must end at.
-#[must_use]
-pub fn paragraph_model_bytes(items: &[FlowItem<'_>]) -> u32 {
-    items
-        .iter()
-        .map(FlowItem::model_bytes)
-        .fold(0u32, u32::saturating_add)
-}
-
 /// Whether an item stream needs the tab/break layer at all: any tab, any hard
 /// break, or any `bar` tab stop (which draws even without a tab character). When
 /// this is `false`, the caller uses the base shaper directly.

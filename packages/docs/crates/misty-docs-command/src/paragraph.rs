@@ -28,17 +28,6 @@ pub type Track<'a> = &'a mut dyn FnMut(
     ParagraphProperties,
 ) -> Result<ParagraphProperties, String>;
 
-/// A tracker that tracks nothing: direct formatting.
-///
-/// # Errors
-/// Never.
-pub fn untracked(
-    _current: &ParagraphProperties,
-    next: ParagraphProperties,
-) -> Result<ParagraphProperties, String> {
-    Ok(next)
-}
-
 const NO_INDENT: Indentation = Indentation {
     start_twips: None,
     end_twips: None,

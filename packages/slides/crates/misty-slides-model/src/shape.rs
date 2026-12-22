@@ -88,28 +88,6 @@ token_enum!(
     }
 );
 
-impl PlaceholderType {
-    /// Every value, in schema order.
-    pub const ALL: [Self; 16] = [
-        Self::Title,
-        Self::Body,
-        Self::CtrTitle,
-        Self::SubTitle,
-        Self::Dt,
-        Self::SldNum,
-        Self::Ftr,
-        Self::Hdr,
-        Self::Obj,
-        Self::Chart,
-        Self::Tbl,
-        Self::ClipArt,
-        Self::Dgm,
-        Self::Media,
-        Self::SldImg,
-        Self::Pic,
-    ];
-}
-
 token_enum!(
     /// `p:ST_PlaceholderSize`.
     PlaceholderSize {
@@ -132,86 +110,6 @@ pub struct Placeholder {
     pub idx: Option<u32>,
     /// `@hasCustomPrompt`.
     pub has_custom_prompt: Option<bool>,
-}
-
-/// What a `ppaction://` action asks for (`MS-OI29500` 2.1.1395). Parsed and kept;
-/// nothing here runs a program or a macro (`SEC-N04`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Action {
-    /// `ppaction://customshow?id=…`, with `&return=true` if present.
-    CustomShow {
-        /// The show's id, as written.
-        id: Option<String>,
-        /// Return to the calling slide afterwards.
-        return_after: bool,
-    },
-    /// `ppaction://hlinkfile`: open the file `r:id` names.
-    File,
-    /// `ppaction://hlinkpres?slideindex=…`: another presentation.
-    Presentation {
-        /// The slide index, as written.
-        slide_index: Option<String>,
-    },
-    /// `ppaction://hlinkshowjump?jump=…`.
-    ShowJump(Option<String>),
-    /// `ppaction://hlinksldjump`: the slide `r:id` names.
-    SlideJump,
-    /// `ppaction://macro?name=…`. Never run.
-    Macro(Option<String>),
-    /// `ppaction://program`. Never run.
-    Program,
-    /// `ppaction://noaction`.
-    NoAction,
-    /// `ppaction://media`.
-    Media,
-    /// `ppaction://ole?verb=…`. Never run.
-    Ole(Option<String>),
-    /// Another `ppaction://` verb, or another scheme. Kept as written.
-    Other,
-}
-
-impl Action {
-    /// Classify an `action` attribute. Case of the scheme and verb is ignored.
-    pub fn parse(action: &str) -> Self {
-        let lower = action.to_ascii_lowercase();
-        let Some(rest) = lower.strip_prefix("ppaction://") else {
-            return Self::Other;
-        };
-        let (verb, query) = rest.split_once('?').unwrap_or((rest, ""));
-        // From the original text, so a value keeps its case.
-        let original_query = action
-            .get(action.len().saturating_sub(query.len())..)
-            .unwrap_or_default();
-        let param = |name: &str| {
-            original_query.split('&').find_map(|pair| {
-                let (k, v) = pair.split_once('=')?;
-                k.eq_ignore_ascii_case(name).then(|| v.to_owned())
-            })
-        };
-        match verb {
-            "customshow" => Self::CustomShow {
-                id: param("id"),
-                return_after: param("return").is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            },
-            "hlinkfile" => Self::File,
-            "hlinkpres" => Self::Presentation {
-                slide_index: param("slideindex"),
-            },
-            "hlinkshowjump" => Self::ShowJump(param("jump")),
-            "hlinksldjump" => Self::SlideJump,
-            "macro" => Self::Macro(param("name")),
-            "program" => Self::Program,
-            "noaction" => Self::NoAction,
-            "media" => Self::Media,
-            "ole" => Self::Ole(param("verb")),
-            _ => Self::Other,
-        }
-    }
-
-    /// Whether following it would run code: a program, a macro or an OLE verb.
-    pub fn runs_code(&self) -> bool {
-        matches!(self, Self::Program | Self::Macro(_) | Self::Ole(_))
-    }
 }
 
 token_enum!(
@@ -687,16 +585,6 @@ impl ShapeNode {
     /// The node's placeholder, if it is one.
     pub fn placeholder(&self) -> Option<&Placeholder> {
         self.app.as_ref()?.placeholder.as_ref()
-    }
-
-    /// A media node's poster frame: the blip of the picture its `nvPr` sits on. `None`
-    /// on anything else, a picture with no media included.
-    pub fn poster(&self) -> Option<&crate::fill::Blip> {
-        let app = self.app.as_ref()?;
-        if app.media.is_none() && app.media_extension.is_none() {
-            return None;
-        }
-        self.properties.picture.as_ref()?.blip.as_ref()
     }
 
     /// Every node in the subtree, this one first, depth first. Iterative.

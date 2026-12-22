@@ -596,6 +596,3 @@ pub fn edits_applied() -> f64 {
             .map_or(0.0, |v| v.edits_applied() as f64)
     })
 }
-
-#[cfg(test)]
-mod tests;

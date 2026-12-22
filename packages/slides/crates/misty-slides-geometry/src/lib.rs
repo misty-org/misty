@@ -92,23 +92,3 @@ pub fn text_warps() -> &'static [GeometryDef] {
 pub fn builtin_guide_names() -> &'static [&'static str] {
     &generated::BUILTIN_ORDER
 }
-
-/// One number for the whole table: every preset and warp at a fixed set of sizes,
-/// through [`ResolvedGeometry::fingerprint`]. A test pins it, and the same value on
-/// another target is the evidence that results reproduce there.
-pub fn table_fingerprint() -> u64 {
-    const SIZES: [(i64, i64); 4] = [
-        (914_400, 914_400),
-        (1_200_000, 800_000),
-        (333, 7_777_777),
-        (12_192_000, 6_858_000),
-    ];
-    let mut combined = 0xcbf2_9ce4_8422_2325u64;
-    for def in preset_shapes().iter().chain(text_warps()) {
-        for (w, h) in SIZES {
-            let value = def.evaluate(Extents::new(w, h), &[]).fingerprint();
-            combined = (combined ^ value).wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-    combined
-}

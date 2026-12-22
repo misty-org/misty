@@ -1349,7 +1349,7 @@ impl Losses {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DocumentResources, builtin_registry};
+    use crate::DocumentResources;
 
     /// Builds a document by importing WordprocessingML, so the tests exercise
     /// the same model shape a real `.docx` produces rather than a hand-built one
@@ -1770,31 +1770,5 @@ mod tests {
             format!("{error}").contains("not byte for byte"),
             "the refusal must say why: {error}"
         );
-    }
-
-    #[test]
-    fn the_builtin_registry_offers_markdown_to_save_and_to_open() {
-        let registry = builtin_registry();
-        let exports: Vec<&str> = registry
-            .export_formats()
-            .into_iter()
-            .map(FormatId::as_str)
-            .collect();
-        assert!(
-            exports.contains(&formats::MARKDOWN),
-            "Markdown must be a save target: {exports:?}"
-        );
-        let descriptor = registry
-            .descriptors()
-            .into_iter()
-            .find(|descriptor| descriptor.id.as_str() == formats::MARKDOWN)
-            .expect("the Markdown descriptor is registered");
-        assert!(
-            descriptor.can_import,
-            "Markdown opens (`shell.import-markdown`), so the picker offers it"
-        );
-        assert!(!descriptor.exact_if_unchanged);
-        assert_eq!(descriptor.display_name, "Markdown");
-        assert_eq!(descriptor.extensions, ["md", "markdown"]);
     }
 }

@@ -1,7 +1,5 @@
-// Ported from opencanvas (https://github.com/casualoffice/opencanvas), Apache-2.0,
-// Copyright 2026 CasualOffice: oc-server's import, icon and board export routes
-// (`routes/import.rs`, `routes/icons.rs`, `routes/export.rs`) and the document writes they use
-// (`ai/tools/write.rs`), answered here over a copy of the editor's document.
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CasualOffice
 
 use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};

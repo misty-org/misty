@@ -674,7 +674,7 @@ pub fn html_to_json(src: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::export::{to_html, to_markdown};
+    use crate::export::to_markdown;
 
     #[test]
     fn reads_common_markup() {
@@ -729,17 +729,6 @@ mod tests {
         assert!(md.contains("| A | B |\n| --- | --- |\n| 1 |  |"), "{md}");
         assert!(md.trim_end().ends_with("loose text"), "{md}");
         assert!(!md.contains("alert"));
-    }
-
-    #[test]
-    fn html_export_reads_back() {
-        let doc = json!({"content":[
-            {"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Title"}]},
-            {"type":"paragraph","content":[{"type":"text","text":"a "},{"type":"text","text":"b","marks":[{"type":"italic"}]}]},
-            {"type":"callout","content":[{"type":"paragraph","content":[{"type":"text","text":"note"}]}]}
-        ]});
-        let back = html_to_json(&to_html(&doc));
-        assert_eq!(back["content"], doc["content"]);
     }
 
     /// Release audit (docs/18 SEC-29): the tree walks after `parse` recurse, so an import of

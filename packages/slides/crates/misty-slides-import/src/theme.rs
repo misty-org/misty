@@ -11,15 +11,12 @@ use misty_slides_model::drawing::ShapeProperties;
 use misty_slides_model::fill::Fill;
 use misty_slides_model::line::Line;
 use misty_slides_model::theme::{
-    BaseStyles, ClipboardStyleSheet, ColorMap, ColorMapOverride, ColorMapSlot, ColorScheme,
-    ColorSchemeIndex, CustomColor, EffectReference, ExtraColorScheme, FontCollection,
-    FontCollectionIndex, FontRef, FontScheme, FormatScheme, ObjectDefaults, ShapeDefinition,
-    ShapeStyle, StyleEffect, StyleMatrixRef, SupplementalFont, TextFont, Theme, ThemeFamily,
-    ThemeManager, ThemeOverride, ThemeableFont, ThemeableStyle,
+    BaseStyles, ColorMap, ColorMapOverride, ColorMapSlot, ColorScheme, ColorSchemeIndex,
+    CustomColor, ExtraColorScheme, FontCollection, FontCollectionIndex, FontRef, FontScheme,
+    FormatScheme, ObjectDefaults, ShapeDefinition, ShapeStyle, StyleEffect, StyleMatrixRef,
+    SupplementalFont, TextFont, Theme, ThemeFamily, ThemeableFont,
 };
-use misty_slides_ooxml::{
-    ElementId, OoxmlError, OoxmlLimits, PresentationPackage, Relationship, XmlTree,
-};
+use misty_slides_ooxml::{ElementId, OoxmlError, OoxmlLimits, Relationship, XmlTree};
 
 use crate::color::{
     FindingKind, Findings, bounded_children, dml_name, is_color_element, read_color_choice,
@@ -36,11 +33,6 @@ use crate::text::{TextCounts, TextReader};
 
 /// The Office 2013 theme extension's namespace.
 pub const THEME_ML_2012: &str = "http://schemas.microsoft.com/office/thememl/2012/main";
-/// A theme part's content type.
-pub const THEME_CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.theme+xml";
-/// A theme override part's content type.
-pub const THEME_OVERRIDE_CONTENT_TYPE: &str =
-    "application/vnd.openxmlformats-officedocument.themeOverride+xml";
 
 /// A part read, with what was noticed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,32 +81,6 @@ fn expect_root(tree: &XmlTree, expected: &'static str) -> Result<ElementId, Them
     }
 }
 
-/// Every theme and theme override part in a package by declared content type,
-/// sorted by name, with each one's tree parsed under the package's limits.
-pub fn read_theme_parts(
-    pkg: &mut PresentationPackage,
-) -> Result<Vec<(String, XmlTree)>, ThemeImportError> {
-    let mut names: Vec<String> = pkg
-        .part_names()
-        .into_iter()
-        .filter(|name| {
-            matches!(
-                pkg.content_types().resolve(name),
-                Some(THEME_CONTENT_TYPE | THEME_OVERRIDE_CONTENT_TYPE)
-            )
-        })
-        .collect();
-    names.sort_unstable();
-    let limits: OoxmlLimits = *pkg.limits();
-    let mut out = Vec::with_capacity(names.len());
-    for name in names {
-        let bytes = pkg.read_xml_part(&name)?;
-        let tree = XmlTree::parse(&bytes, &name, &limits)?;
-        out.push((name, tree));
-    }
-    Ok(out)
-}
-
 /// Read a `theme` part under the default limits.
 pub fn import_theme(tree: &XmlTree) -> Result<Imported<Theme>, ThemeImportError> {
     import_theme_limited(tree, &OoxmlLimits::default())
@@ -127,16 +93,6 @@ pub fn import_theme_limited(
     limits: &OoxmlLimits,
 ) -> Result<Imported<Theme>, ThemeImportError> {
     read_theme(tree, None, limits)
-}
-
-/// Read a `theme` part with its relationships, so a picture in a format scheme that names
-/// none of them is reported.
-pub fn import_theme_with_rels(
-    tree: &XmlTree,
-    rels: &[Relationship],
-    limits: &OoxmlLimits,
-) -> Result<Imported<Theme>, ThemeImportError> {
-    read_theme(tree, Some(rels), limits)
 }
 
 fn read_theme(
@@ -164,118 +120,6 @@ fn read_theme(
         &mut findings,
     );
     Ok(Imported { value, findings })
-}
-
-/// Read a `themeOverride` part.
-pub fn import_theme_override(tree: &XmlTree) -> Result<Imported<ThemeOverride>, ThemeImportError> {
-    read_theme_override(tree, None)
-}
-
-/// Read a `themeOverride` part with its relationships.
-pub fn import_theme_override_with_rels(
-    tree: &XmlTree,
-    rels: &[Relationship],
-) -> Result<Imported<ThemeOverride>, ThemeImportError> {
-    read_theme_override(tree, Some(rels))
-}
-
-// spec-audit: owner=themeOverride
-fn read_theme_override(
-    tree: &XmlTree,
-    rels: Option<&[Relationship]>,
-) -> Result<Imported<ThemeOverride>, ThemeImportError> {
-    // spec-audit: a:<themeOverride>
-    let root = expect_root(tree, "themeOverride")?;
-    let mut findings = Findings::default();
-    let mut r = Reader {
-        tree,
-        findings: &mut findings,
-    };
-    let mut value = ThemeOverride::default();
-    r.strangers(root, &[]);
-    for child in r.children(root) {
-        match dml_name(tree, child) {
-            Some("clrScheme") => {
-                r.once(&mut value.color_scheme, child, Reader::color_scheme);
-            }
-            Some("fontScheme") => {
-                r.once(&mut value.font_scheme, child, Reader::font_scheme);
-            }
-            Some("fmtScheme") => {
-                r.once(&mut value.format_scheme, child, Reader::format_scheme);
-            }
-            _ => r.unknown(child),
-        }
-    }
-    read_by_other_tiers(
-        tree,
-        rels,
-        value.format_scheme.as_mut(),
-        None,
-        &mut findings,
-    );
-    Ok(Imported { value, findings })
-}
-
-/// Read a `themeManager` part, which by its schema holds nothing. Whatever it does hold
-/// stays in the part, and is reported.
-// spec-audit: owner=themeManager
-pub fn import_theme_manager(tree: &XmlTree) -> Result<Imported<ThemeManager>, ThemeImportError> {
-    // spec-audit: a:<themeManager>
-    let root = expect_root(tree, "themeManager")?;
-    let mut findings = Findings::default();
-    let mut r = Reader {
-        tree,
-        findings: &mut findings,
-    };
-    r.strangers(root, &[]);
-    for child in r.children(root) {
-        r.unknown(child);
-    }
-    Ok(Imported {
-        value: ThemeManager,
-        findings,
-    })
-}
-
-/// Read `CT_EffectReference`, an `a:effect` that names an effect. A missing `@ref` is
-/// reported and left absent.
-pub fn read_effect_reference(
-    tree: &XmlTree,
-    el: ElementId,
-    findings: &mut Findings,
-) -> EffectReference {
-    let mut r = Reader { tree, findings };
-    let reference = if r.readable(el) {
-        r.required(el, "ref")
-    } else {
-        None
-    };
-    EffectReference { reference }
-}
-
-/// Read a `CT_ClipboardStyleSheet` root, by its schema shape.
-// spec-audit: owner=objectDefaults
-pub fn import_clipboard_style_sheet(tree: &XmlTree) -> Imported<ClipboardStyleSheet> {
-    let mut findings = Findings::default();
-    let mut r = Reader {
-        tree,
-        findings: &mut findings,
-    };
-    let mut value = ClipboardStyleSheet::default();
-    for child in r.children(tree.root()) {
-        match dml_name(tree, child) {
-            Some("themeElements") => r.once(&mut value.elements, child, Reader::base_styles),
-            Some("clrMap") => r.once(&mut value.map, child, Reader::color_map),
-            _ => r.unknown(child),
-        }
-    }
-    let scheme = value
-        .elements
-        .as_mut()
-        .and_then(|e| e.format_scheme.as_mut());
-    read_by_other_tiers(tree, None, scheme, None, &mut findings);
-    Imported { value, findings }
 }
 
 /// Read `CT_ColorMapping` from any element with that shape: `p:clrMap` on a
@@ -334,31 +178,6 @@ pub fn read_style_matrix_ref(
     findings: &mut Findings,
 ) -> StyleMatrixRef {
     Reader { tree, findings }.matrix_ref(el)
-}
-
-/// Read `CT_FontReference`.
-pub fn read_font_ref(tree: &XmlTree, el: ElementId, findings: &mut Findings) -> FontRef {
-    Reader { tree, findings }.font_ref(el)
-}
-
-/// Read `EG_ThemeableFillStyle` or `EG_ThemeableEffectStyle` from their holder.
-// spec-audit: owner=tblBg
-pub fn read_themeable_style(
-    tree: &XmlTree,
-    holder: ElementId,
-    findings: &mut Findings,
-) -> Option<ThemeableStyle> {
-    let mut r = Reader { tree, findings };
-    for child in r.children(holder) {
-        match dml_name(tree, child) {
-            Some("fill" | "effect") => return Some(ThemeableStyle::Inline),
-            Some("fillRef" | "effectRef") => {
-                return Some(ThemeableStyle::Ref(r.matrix_ref(child)));
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 /// Read `EG_ThemeableFontStyles` from its holder.

@@ -24,7 +24,7 @@ use misty_slides_transaction::{Document, Operation};
 
 use wasm_bindgen::prelude::*;
 
-use crate::{BridgeError, SESSION, Viewer, with_viewer};
+use crate::{BridgeError, Viewer, with_viewer};
 
 /// One built-in theme: a name, its fonts, and its colour variants, the first its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -581,30 +581,6 @@ impl Viewer {
         }
         self.apply_design(Operation::Batch(ops))
     }
-
-    /// The colour scheme and fonts the first master's theme has now: twelve colours as
-    /// `0xRRGGBB` (0 where a slot is not plain RGB), for the gallery's current mark.
-    pub fn theme_colors(&self) -> Vec<u32> {
-        let Some(scheme) = self
-            .masters()
-            .first()
-            .and_then(|m| self.deck.themes().get(m))
-            .and_then(|t| t.elements.as_ref())
-            .and_then(|e| e.color_scheme.as_ref())
-        else {
-            return Vec::new();
-        };
-        scheme
-            .slots
-            .iter()
-            .map(|c| match c.as_ref().map(|c| &c.value) {
-                Some(misty_slides_model::color::ColorValue::Srgb(v)) => {
-                    u32::from_be_bytes([0, v.r, v.g, v.b])
-                }
-                _ => 0,
-            })
-            .collect()
-    }
 }
 
 /// The built-in themes, one line each: `name|major|minor|variants`, the variants
@@ -688,18 +664,3 @@ pub fn design_background(
         v.set_background(index, choice)
     })
 }
-
-/// The first master's twelve theme colours now, `0xRRGGBB`; empty with no theme.
-#[wasm_bindgen]
-#[must_use]
-pub fn design_theme_colors() -> Vec<u32> {
-    SESSION.with(|s| {
-        s.borrow()
-            .as_ref()
-            .map(Viewer::theme_colors)
-            .unwrap_or_default()
-    })
-}
-
-#[cfg(test)]
-mod tests;

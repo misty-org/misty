@@ -1051,17 +1051,6 @@ pub(crate) fn current_routes(doc: &Value, board_id: &str) -> std::collections::H
         .collect()
 }
 
-/// Every connector's resolved points, in paint order (the web `exportResolvedArrows` for
-/// arrows): the parity check between the two resolvers (`tests/fixtures/board-ports.resolved.json`,
-/// `board-avoid.resolved.json`).
-pub fn resolved_points(doc: &Value, board_id: &str) -> Vec<(String, Vec<[f64; 2]>)> {
-    with_resolved_arrows(&read_shapes(doc, board_id))
-        .into_iter()
-        .filter(|s| s.kind == "arrow")
-        .map(|s| (s.id, s.pts))
-        .collect()
-}
-
 // ---------------------------------------------------------------- ops.ts (wrapping)
 
 /// JavaScript `\s` / `String.prototype.trim` whitespace (all in the BMP).
@@ -1157,7 +1146,6 @@ mod sticky_text {
     pub const SIZE: f64 = 14.0;
     pub const LH: f64 = 20.0;
     pub const TOP: f64 = 30.0;
-    pub const PAD: f64 = 14.0;
     pub const BOTTOM: f64 = 22.0;
 }
 
@@ -1725,28 +1713,6 @@ fn render_svg(
         n(y0),
         p::BG
     )
-}
-
-/// Every image `src` used on any board (except inline `data:` URLs), for the caller to fetch.
-pub fn image_sources(doc: &Value) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let Some(boards) = doc["boards"].as_object() else {
-        return out;
-    };
-    let mut ids: Vec<&String> = boards.keys().collect();
-    ids.sort();
-    for id in ids {
-        for s in read_shapes(doc, id) {
-            if s.kind == "image"
-                && !s.src.is_empty()
-                && !s.src.starts_with("data:")
-                && !out.contains(&s.src)
-            {
-                out.push(s.src);
-            }
-        }
-    }
-    out
 }
 
 /// Number of shapes and their texts (stickies, text, labels) in paint order, for captions and

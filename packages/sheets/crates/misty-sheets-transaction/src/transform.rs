@@ -334,12 +334,6 @@ pub trait FormulaTable {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoFormulas;
 
-impl FormulaTable for NoFormulas {
-    fn rebase(&mut self, _: FormulaHandle, _: &dyn Fn(&Expr) -> Expr) -> Option<FormulaHandle> {
-        None
-    }
-}
-
 impl FormulaTable for misty_sheets_model::Workbook {
     fn rebase(
         &mut self,
@@ -1617,22 +1611,4 @@ fn cell_target(op: &Operation) -> Option<(usize, CellRef)> {
         | Operation::ClearCell { sheet, at } => Some((sheet, at)),
         _ => None,
     }
-}
-
-/// Whether two operations touch anything in common — the question the server
-/// asks before deciding it can commit both without ordering them.
-///
-/// Conservative: `true` when unsure. A false negative here is two edits merged
-/// that should have been ordered, which is data loss.
-#[must_use]
-pub fn conflicts(a: &Operation, b: &Operation) -> bool {
-    match (sheet_of(a), sheet_of(b)) {
-        (Some(x), Some(y)) if x != y => return false,
-        _ => {}
-    }
-    let (fa, fb) = (a.sheet_fields(), b.sheet_fields());
-    if fa != SheetFields::NONE && fb != SheetFields::NONE {
-        return fa.intersects(fb);
-    }
-    true
 }

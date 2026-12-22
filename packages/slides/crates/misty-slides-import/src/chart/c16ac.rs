@@ -2,9 +2,9 @@
 //! The reader for this namespace's types. See `tools/chart-codegen/generate.py`.
 
 #[allow(unused_imports)] // Each namespace uses its own few of these.
-use misty_slides_model::chart::{c16ac::*, OpenList, Open};
+use misty_slides_model::chart::{OpenList, Open};
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 #[allow(unused_imports)]
 use misty_slides_model::properties::Float64;
 

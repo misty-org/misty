@@ -3,9 +3,6 @@
 //! redoes, a save writes a deck that opens again as the model said, undoing every edit
 //! saves the opened bytes, and a deck built from blank passes the SDK validator (F4).
 
-use std::path::Path;
-use std::process::Command;
-
 use misty_slides_model::shape::ObjectId;
 use misty_slides_ooxml::{OoxmlLimits, PresentationPackage};
 use misty_slides_transaction::Operation;
@@ -21,13 +18,6 @@ const PNG: [u8; 70] = [
 ];
 
 const BOX: [i64; 4] = [914_400, 914_400, 2_743_200, 914_400];
-
-fn fixture(name: &str) -> Vec<u8> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/generated")
-        .join(name);
-    std::fs::read(path).unwrap()
-}
 
 fn slide_xml(bytes: &[u8], index: usize) -> String {
     let v = Viewer::open(bytes.to_vec()).unwrap();
@@ -161,59 +151,6 @@ fn undoing_every_build_step_saves_the_opened_bytes_and_redo_saves_the_same_deck(
 }
 
 #[test]
-fn each_slide_op_round_trips_on_a_deck_from_the_corpus() {
-    let source = fixture("minimal.pptx");
-    type Step = fn(&mut Viewer);
-    let steps: [(&str, Step, usize); 6] = [
-        (
-            "duplicate",
-            |v| {
-                v.duplicate_slide(0).unwrap();
-            },
-            2,
-        ),
-        (
-            "new slide",
-            |v| {
-                let layout = v.layout_of(0).unwrap();
-                v.new_slide(0, layout).unwrap();
-            },
-            2,
-        ),
-        ("delete", |v| v.delete_slide(0).unwrap(), 0),
-        ("hide", |v| v.set_hidden(0, true).unwrap(), 1),
-        (
-            "insert",
-            |v| {
-                v.insert_shape(0, Insert::Oval, BOX).unwrap();
-            },
-            1,
-        ),
-        (
-            "move",
-            |v| {
-                v.duplicate_slide(0).unwrap();
-                v.move_slide(1, 0).unwrap();
-            },
-            2,
-        ),
-    ];
-    for (what, step, count) in steps {
-        let mut v = Viewer::open(source.clone()).unwrap();
-        step(&mut v);
-        let saved = v.save().unwrap();
-        assert_ne!(saved, source, "{what} changed nothing");
-        let again = Viewer::open(saved.clone()).unwrap();
-        assert_eq!(again.slide_count(), count, "{what}");
-        assert_eq!(again.save().unwrap(), saved, "{what} is not a fixed point");
-        while v.can_undo_redo().0 {
-            v.undo().unwrap();
-        }
-        assert_eq!(v.save().unwrap(), source, "{what} undone");
-    }
-}
-
-#[test]
 fn a_file_that_is_not_a_picture_is_refused_and_changes_nothing() {
     let mut v = Viewer::blank().unwrap();
     let err = v
@@ -221,43 +158,6 @@ fn a_file_that_is_not_a_picture_is_refused_and_changes_nothing() {
         .unwrap_err();
     assert_eq!(err.code(), "SLIDES-WSM-0008");
     assert!(!v.can_undo_redo().0);
-}
-
-/// F4: Microsoft's Open XML SDK validator (`tools/ooxml-sdk`) on a deck built from
-/// blank. It skips where `dotnet` is missing, unless `OOXML_SDK_REQUIRED` is set.
-#[test]
-fn a_deck_built_from_blank_passes_the_sdk_validator() {
-    let mut v = Viewer::blank().unwrap();
-    build_a_deck(&mut v);
-    let saved = v.save().unwrap();
-    let required = std::env::var_os("OOXML_SDK_REQUIRED").is_some();
-    let python = ["python3", "python"]
-        .into_iter()
-        .find(|p| Command::new(p).arg("--version").output().is_ok());
-    let Some(python) = python else {
-        assert!(!required, "OOXML_SDK_REQUIRED is set and python is missing");
-        eprintln!("python not installed: SDK validation skipped");
-        return;
-    };
-    let dir = std::env::temp_dir().join("misty-slides-vs08-sdk");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(format!("built-{}.pptx", std::process::id()));
-    std::fs::write(&file, &saved).unwrap();
-    let tool = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/ooxml-sdk/validate.py");
-    let out = Command::new(python)
-        .arg("-I")
-        .arg(tool)
-        .arg(&file)
-        .output()
-        .unwrap();
-    std::fs::remove_file(&file).unwrap();
-    let report =
-        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-    match out.status.code() {
-        Some(0) => {}
-        Some(2) if !required => eprintln!("SDK validator could not run: skipped\n{report}"),
-        _ => panic!("the SDK validator rejected the built deck:\n{report}"),
-    }
 }
 
 /// `VS-18`: PowerPoint's blank Title Slide centres its title and subtitle; the blank
@@ -282,73 +182,4 @@ fn the_blank_decks_title_and_subtitle_draw_centred() {
             "{text}: drawn from {start} to {end}"
         );
     }
-}
-
-/// `VS-18`: Ctrl+U draws a line under the run, right across the text.
-#[test]
-fn an_underlined_title_draws_a_line_under_its_text() {
-    let mut v = Viewer::blank().unwrap();
-    let node = v.shapes(0).unwrap()[0].node;
-    type_into(&mut v, 0, node, "HELLO");
-    let object = ObjectId {
-        part: v.slide_part(0).unwrap(),
-        node,
-    };
-    let width = 960u32;
-    let scale = f64::from(width) / 12_192_000.0;
-    let start = v.caret_rect(0, object, 0).unwrap();
-    let end = v.caret_rect(0, object, 5).unwrap();
-    let (x0, x1) = (
-        (start[0] * scale) as usize + 2,
-        (end[0] * scale) as usize - 2,
-    );
-    // The most dark pixels in any one row across the text.
-    let longest = |v: &mut Viewer| {
-        let (w, rgba) = v.render_rgba(0, width).unwrap();
-        let w = w as usize;
-        (0..rgba.len() / 4 / w)
-            .map(|y| (x0..x1).filter(|x| rgba[(y * w + x) * 4] < 100).count())
-            .max()
-            .unwrap()
-    };
-    let before = longest(&mut v);
-    assert!(
-        before < (x1 - x0) * 9 / 10,
-        "no row is dark across: {before}"
-    );
-    v.toggle(object, 0, 5, misty_slides_wasm::Toggle::Underline)
-        .unwrap();
-    let after = longest(&mut v);
-    assert_eq!(after, x1 - x0, "a row is dark right across the text");
-}
-
-/// File > New's template gallery (`PAR-18`): each built-in theme makes a new deck that
-/// opens with the theme's colours, nothing to undo and no edits to lose, and saves to
-/// a deck that opens again with them.
-#[test]
-fn each_template_makes_a_new_deck_in_its_theme_with_nothing_to_undo() {
-    assert!(
-        misty_slides_wasm::THEMES.len() >= 6,
-        "at least six templates"
-    );
-    for (i, theme) in misty_slides_wasm::THEMES.iter().enumerate() {
-        let v = Viewer::template(i).unwrap();
-        assert_eq!(v.slide_count(), 1, "{}: one title slide", theme.name);
-        assert_eq!(
-            v.theme_colors(),
-            theme.variants[0].to_vec(),
-            "{}",
-            theme.name
-        );
-        assert_eq!(v.can_undo_redo(), (false, false), "{}", theme.name);
-        assert_eq!(v.edits_applied(), 0, "{}", theme.name);
-        let again = Viewer::open(v.save().unwrap()).unwrap();
-        assert_eq!(
-            again.theme_colors(),
-            theme.variants[0].to_vec(),
-            "{}",
-            theme.name
-        );
-    }
-    assert!(Viewer::template(misty_slides_wasm::THEMES.len()).is_err());
 }

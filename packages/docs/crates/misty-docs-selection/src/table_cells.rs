@@ -235,47 +235,6 @@ pub fn cell_merge(table: &Table, row_index: usize, cell_index: usize) -> Option<
     })
 }
 
-/// The column boundaries of `table` that **no cell straddles**, as the grid
-/// column on the leading side of each.
-///
-/// Boundary `i` lies between grid columns `i` and `i + 1`. It is straddled when
-/// some row has one cell covering both sides of it, and only then is a resize
-/// ambiguous: there is no single cell on either side whose width the drag means.
-/// Every other boundary is as resizable in a merged table as in a regular one,
-/// which is the difference between disarming a gesture on four boundaries and
-/// disarming it on one.
-///
-/// A row that stops short of a boundary does not straddle it — a ragged grid
-/// disarms nothing it does not have to.
-///
-/// Complexity: O(cells of `table`); O(1) in document size. Returns an empty list
-/// for a table with no rows, or one grid column, where there is no boundary to
-/// drag.
-#[must_use]
-pub fn unstraddled_column_boundaries(table: &Table) -> Vec<u32> {
-    let Ok(grid) = TableGrid::build(table) else {
-        return Vec::new();
-    };
-    if grid.columns < 2 {
-        return Vec::new();
-    }
-    let mut straddled = vec![false; grid.columns - 1];
-    for slot in grid.rows.iter().flatten() {
-        // A cell covering `[start, end]` straddles every boundary strictly
-        // inside it: `start`, `start + 1`, … `end - 1`.
-        // `.max(grid_start)` only so the slice range can never invert; a cell
-        // always starts inside the grid, so this changes no answer.
-        let inside = slot.grid_start..slot.grid_end().min(grid.columns - 1).max(slot.grid_start);
-        for crossed in &mut straddled[inside] {
-            *crossed = true;
-        }
-    }
-    (0..grid.columns - 1)
-        .filter(|boundary| !straddled[*boundary])
-        .map(|boundary| boundary as u32)
-        .collect()
-}
-
 /// A rectangular block of table cells, as the user dragged it: `anchor` is the
 /// cell the gesture started in, `focus` the cell it is currently over. Both are
 /// **cell** ids; a host holding a paragraph id resolves it first (the wasm facade
@@ -302,24 +261,6 @@ impl TableCellSelection {
             anchor,
             focus,
         }
-    }
-
-    /// The table this selection is inside.
-    #[must_use]
-    pub const fn table(&self) -> NodeId {
-        self.table
-    }
-
-    /// The cell the gesture started in.
-    #[must_use]
-    pub const fn anchor(&self) -> NodeId {
-        self.anchor
-    }
-
-    /// The cell the gesture is currently over.
-    #[must_use]
-    pub const fn focus(&self) -> NodeId {
-        self.focus
     }
 
     /// The inclusive grid rectangle this selection covers, expanded until it

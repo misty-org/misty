@@ -114,16 +114,6 @@ impl IdGenerator {
         self.next_counter
     }
 
-    /// Moves future ids into `namespace`, **keeping the counter**.
-    ///
-    /// Keeping the counter is the whole safety property: a generator that re-entered a
-    /// namespace it had already minted in — a participant rejoining a session under the
-    /// number it held before — would otherwise reissue ids it had already handed out. The
-    /// counter never goes backwards, so re-entry cannot reissue.
-    pub const fn rebase(&mut self, namespace: u64) {
-        self.namespace = namespace;
-    }
-
     /// Guarantees the next id's counter is above `counter`.
     ///
     /// Callers use this with [`IdSpace`]-scoped knowledge of what a document already holds,
@@ -211,22 +201,6 @@ impl IdSpace {
     #[must_use]
     pub const fn local(base: Self) -> Self {
         Self(base.0 ^ ODD_MULTIPLIER)
-    }
-
-    /// The space participant `number` mints in, given the document's own space.
-    ///
-    /// Derived, not assigned, so no wire field carries it and a receiver can compute the
-    /// sender's space from a message's participant number alone.
-    ///
-    /// Returns `None` for the two participant numbers that would alias a reserved space:
-    /// `u64::MAX` (which would be [`IdSpace::local`]) and `u64::MAX - 1` (which would be
-    /// the document's own space).
-    #[must_use]
-    pub const fn participant(base: Self, number: u64) -> Option<Self> {
-        match number.checked_add(2) {
-            Some(offset) => Some(Self(base.0 ^ ODD_MULTIPLIER.wrapping_mul(offset))),
-            None => None,
-        }
     }
 
     /// Whether `id` was minted in this space.

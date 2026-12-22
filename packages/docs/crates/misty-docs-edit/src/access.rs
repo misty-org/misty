@@ -286,24 +286,6 @@ impl Capabilities {
         self
     }
 
-    /// The capabilities held by **both**, which is how a host narrows a role.
-    ///
-    /// `143` §10: "Role presets are convenience. The wire carries explicit capabilities so a
-    /// host can narrow a role without inventing a new role vocabulary." Intersection is the
-    /// only composition offered, deliberately: a union would let one grant widen another, and
-    /// a narrowing operation that can widen is not a narrowing operation.
-    #[must_use]
-    pub const fn narrowed_to(self, other: Self) -> Self {
-        Self {
-            comment: self.comment && other.comment,
-            suggest: self.suggest && other.suggest,
-            review: self.review && other.review,
-            edit: self.edit && other.edit,
-            manage_protection: self.manage_protection && other.manage_protection,
-            manage_access: self.manage_access && other.manage_access,
-        }
-    }
-
     /// Whether comments may be added, edited or removed.
     #[must_use]
     pub const fn may_comment(self) -> bool {
@@ -369,21 +351,6 @@ impl Capabilities {
     #[must_use]
     pub const fn may_write(self) -> bool {
         self.comment || self.suggest || self.review || self.edit || self.manage_protection
-    }
-
-    /// Whether this and `other` are the same capability set.
-    ///
-    /// `const` because [`refuse_access_change`] is, and `PartialEq::eq` is not usable in a
-    /// `const fn`. Deliberately private: the derived `PartialEq` is the one callers use, and two
-    /// public equalities on one type is an invitation for them to drift.
-    #[must_use]
-    const fn eq_to(self, other: Self) -> bool {
-        self.comment == other.comment
-            && self.suggest == other.suggest
-            && self.review == other.review
-            && self.edit == other.edit
-            && self.manage_protection == other.manage_protection
-            && self.manage_access == other.manage_access
     }
 
     /// Whether this and `other` share at least one capability.
@@ -453,149 +420,6 @@ impl AccessRefusal {
             ),
         }
     }
-}
-
-/// Why a participant's attempt to change **somebody else's** access was refused.
-///
-/// A separate vocabulary from [`AccessRefusal`], deliberately, and the split is the same one the
-/// module header draws between the two authorities. `AccessRefusal` answers "may this gesture
-/// touch the document"; this answers "may this participant change the room". Folding the variants
-/// below into `AccessRefusal` would have given that enum arms [`refuse_if_not_permitted`] can
-/// never return, which is the kind of value that gets read as evidence of a check nothing
-/// performs.
-///
-/// Each carries a `session.*` routing code, the same family and for the same reason: the cause is
-/// who the reader is, not what the file asks.
-///
-/// # What a client is told, and why it is less than this
-///
-/// On the wire all of them become one undetailed refusal (`ODC-7011`), exactly as
-/// `misty_docs_relay::GrantRefusal` collapses its three variants into `NotAuthorised`. The argument
-/// is that enum's, unchanged: detail that helps an operator diagnose also helps an attacker
-/// enumerate — and here it is specifically a *ceiling* an attacker would be enumerating, one
-/// request at a time.
-///
-/// **That costs the reader nothing, and the reason it costs nothing is worth stating**, because
-/// normally collapsing a refusal does cost something. Every variant here is unreachable from an
-/// honest chrome: a participant without [`Capabilities::may_manage_access`] is not offered the
-/// surface at all, the surface does not list the reader's own row, and it offers no role outside
-/// the ceiling the relay told it about. So a reader never meets one of these, and the only sender
-/// who can is one who wrote their own client. The distinction survives where it is useful — the
-/// relay returns this value and an operator's log can carry it.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[non_exhaustive]
-pub enum AccessChangeRefusal {
-    /// This participant may not change what other people may do.
-    NotPermitted,
-    /// A participant may not change their **own** access.
-    ///
-    /// Not a railing around a hole — the ceiling rule already stops self-escalation, since a
-    /// participant's ceiling is their own verified grant. It is the rule Google Docs and Word both
-    /// hold, for the reason that the one change nobody can undo for you is the one that took your
-    /// ability to make changes: a room with a single owner must not be able to lock itself out
-    /// with one click. Handing the last owner's role on is a *host* action, which is the half of
-    /// `143` §10's `share.admin` that stays host-side.
-    OwnAccessUnchangeable,
-    /// The request named a capability the target's own host-signed grant does not carry.
-    AboveCeiling,
-    /// The request named a capability the **actor** does not hold.
-    ///
-    /// Separate from [`AccessChangeRefusal::AboveCeiling`] because the two are different
-    /// escalations: one hands somebody a right the host never issued them, the other hands it to
-    /// somebody by a route the actor could not take themselves. A room where an editor may appoint
-    /// an owner is a room in which owner is not a privilege.
-    AboveActor,
-    /// The request named somebody the room has not admitted.
-    NotAParticipant,
-}
-
-impl AccessChangeRefusal {
-    /// The refusal as the reader sees it, carrying its stable routing code.
-    ///
-    /// See [`crate::refusal`] for the contract this string satisfies.
-    #[must_use]
-    pub const fn reason(self) -> &'static str {
-        match self {
-            Self::NotPermitted => crate::refused!(
-                "session.no-access-change",
-                "You are not allowed to change what other people may do with this document."
-            ),
-            Self::OwnAccessUnchangeable => crate::refused!(
-                "session.own-access-unchangeable",
-                "You cannot change your own access to this document."
-            ),
-            Self::AboveCeiling => crate::refused!(
-                "session.above-grant-ceiling",
-                "That is more than this person was given access to do."
-            ),
-            Self::AboveActor => crate::refused!(
-                "session.above-own-access",
-                "You cannot give somebody access you do not have yourself."
-            ),
-            Self::NotAParticipant => crate::refused!(
-                "session.not-a-participant",
-                "That person is not in this shared document."
-            ),
-        }
-    }
-}
-
-/// Refuses a change of **somebody else's** access that this participant may not make.
-///
-/// The whole rule, in one pure function, so the state machine that owns the participant table and
-/// the relay that owns the connection apply the *same* rule rather than each holding half of it.
-/// Nothing here reads a document, a clock or a key; everything it judges is passed in.
-///
-/// # The lines it holds, in the order they are checked
-///
-/// 1. **The actor holds [`Capabilities::may_manage_access`].** Checked first, because the later
-///    answers describe a target, and an unauthorised actor must not be able to use them to *probe*
-///    one — the same ordering `ServerSession::commit` uses when it puts membership ahead of the
-///    dedupe read.
-/// 2. **The actor is not the target.** See [`AccessChangeRefusal::OwnAccessUnchangeable`].
-/// 3. **The request fits inside both ceilings** — the target's host-verified grant, and the
-///    actor's own capabilities. `requested.narrowed_to(bound) == requested` is the test, which is
-///    intersection used as a subset predicate rather than a second mechanism for one.
-///
-/// # Why this refuses rather than clamping
-///
-/// Intersection is how a grant composes everywhere else here — `narrowed_to` in the engine,
-/// `adopt_participant_capabilities` at the facade, `narrowedToWire` in the chrome — and all three
-/// *clamp* silently, because all three are applying a grant somebody else already decided. This is
-/// not that: it is an administrative request with a reader waiting to see its result, and a surface
-/// that reports success after applying something the actor did not ask for is a surface that lies.
-/// So the answer is a refusal, and the refusal is the **only** mechanism: refusing *and* clamping
-/// would be two implementations of one rule, which is the pair that diverges.
-///
-/// # Errors
-///
-/// The [`AccessChangeRefusal`] for the line that refused, naming what the actor may do rather than
-/// what they asked for.
-///
-/// # Complexity
-///
-/// O(1). No document, no walk, no allocation.
-pub const fn refuse_access_change(
-    actor: Capabilities,
-    actor_is_target: bool,
-    target_ceiling: Capabilities,
-    requested: Capabilities,
-) -> Result<(), AccessChangeRefusal> {
-    if !actor.may_manage_access() {
-        return Err(AccessChangeRefusal::NotPermitted);
-    }
-    if actor_is_target {
-        return Err(AccessChangeRefusal::OwnAccessUnchangeable);
-    }
-    // Subset, expressed as the intersection this module already uses for narrowing: `requested`
-    // fits inside `bound` exactly when intersecting the two changes nothing.
-    if !requested.narrowed_to(target_ceiling).eq_to(requested) {
-        return Err(AccessChangeRefusal::AboveCeiling);
-    }
-    if !requested.narrowed_to(actor).eq_to(requested) {
-        return Err(AccessChangeRefusal::AboveActor);
-    }
-    Ok(())
 }
 
 /// Any **one** of these capabilities admits `op`, judged without looking at a document.

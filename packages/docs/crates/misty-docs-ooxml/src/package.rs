@@ -276,19 +276,6 @@ impl<'a> DocxPackage<'a> {
         self.package.entries()
     }
 
-    /// Returns aggregate declared expanded bytes for admitted file parts.
-    #[must_use]
-    pub const fn total_expanded_bytes(&self) -> u64 {
-        self.package.total_expanded_bytes()
-    }
-
-    /// Returns the total byte size of the source package (the input `.docx`
-    /// bytes). This is an envelope/filesystem fact, not document metadata.
-    #[must_use]
-    pub const fn package_bytes(&self) -> u64 {
-        self.package.package_bytes()
-    }
-
     /// Reads and verifies one admitted part into owned bytes.
     pub fn read_part(&mut self, part_name: &str) -> Result<Vec<u8>, PackageError> {
         self.package

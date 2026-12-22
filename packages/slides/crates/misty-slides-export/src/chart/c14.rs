@@ -4,17 +4,10 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::c14::*;
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 
 #[allow(unused_imports)]
 use super::{C, C14, C15, C16, C16AC, C16R2, C16R3, CDR, CDR14, CS, CX, N, Space, dml};
-
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn c14_boolean_true(v: &BooleanTrue, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &[]);
-    n.attr("val", v.val.as_ref());
-    n
-}
 
 // spec-audit: owner=dropZoneCategories,dropZoneData,dropZoneFilter,dropZoneSeries,dropZonesVisible
 pub(crate) fn c14_boolean_false(v: &BooleanFalse, name: &'static str, space: Space) -> N {
@@ -59,4 +52,3 @@ pub(crate) fn c14_style(v: &Style, name: &'static str, space: Space) -> N {
     n.attr("val", v.val.as_ref());
     n
 }
-

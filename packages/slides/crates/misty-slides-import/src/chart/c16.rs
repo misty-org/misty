@@ -4,7 +4,7 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::{c16::*, OpenList, Open};
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 #[allow(unused_imports)]
 use misty_slides_model::properties::Float64;
 
@@ -173,89 +173,6 @@ impl ChartReader<'_, '_> {
         }
         if out.category_filter_exception.is_empty() {
             self.r.note(K::MissingRequired, el, Some("categoryFilterException"));
-        }
-        Ok(out)
-    }
-
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn c16_num_filtered_literal_cache(&mut self, el: &Elem) -> Res<NumFilteredLiteralCache> {
-        let e = el.clone();
-        let mut out = NumFilteredLiteralCache::default();
-        self.r.finish(&e);
-        for child in self.r.children(el)? {
-            match child.local.as_str() {
-                "numCache" if child.in_namespace(NS_C16) => {
-                    if out.num_cache.is_some() {
-                        self.dup(&child);
-                    } else {
-                        out.num_cache = Some(Box::new(self.c_num_data(&child)?));
-                    }
-                }
-                _ => self.other(&child),
-            }
-        }
-        if out.num_cache.is_none() {
-            self.r.note(K::MissingRequired, el, Some("numCache"));
-        }
-        Ok(out)
-    }
-
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn c16_str_filtered_literal_cache(&mut self, el: &Elem) -> Res<StrFilteredLiteralCache> {
-        let e = el.clone();
-        let mut out = StrFilteredLiteralCache::default();
-        self.r.finish(&e);
-        for child in self.r.children(el)? {
-            match child.local.as_str() {
-                "strCache" if child.in_namespace(NS_C16) => {
-                    if out.str_cache.is_some() {
-                        self.dup(&child);
-                    } else {
-                        out.str_cache = Some(Box::new(self.c_str_data(&child)?));
-                    }
-                }
-                _ => self.other(&child),
-            }
-        }
-        if out.str_cache.is_none() {
-            self.r.note(K::MissingRequired, el, Some("strCache"));
-        }
-        Ok(out)
-    }
-
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn c16_multi_lvl_str_filtered_literal_cache(&mut self, el: &Elem) -> Res<MultiLvlStrFilteredLiteralCache> {
-        let e = el.clone();
-        let mut out = MultiLvlStrFilteredLiteralCache::default();
-        self.r.finish(&e);
-        for child in self.r.children(el)? {
-            match child.local.as_str() {
-                "multiLvlStrCache" if child.in_namespace(NS_C16) => {
-                    if out.multi_lvl_str_cache.is_some() {
-                        self.dup(&child);
-                    } else {
-                        out.multi_lvl_str_cache = Some(Box::new(self.c_multi_lvl_str_data(&child)?));
-                    }
-                }
-                _ => self.other(&child),
-            }
-        }
-        if out.multi_lvl_str_cache.is_none() {
-            self.r.note(K::MissingRequired, el, Some("multiLvlStrCache"));
-        }
-        Ok(out)
-    }
-
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn c16_literal_data_chart(&mut self, el: &Elem) -> Res<LiteralDataChart> {
-        let mut e = el.clone();
-        let mut out = LiteralDataChart::default();
-        out.val = self.r.required(&mut e, "val", |_: &bool| true)?;
-        self.r.finish(&e);
-        for child in self.r.children(el)? {
-            match child.local.as_str() {
-                _ => self.other(&child),
-            }
         }
         Ok(out)
     }

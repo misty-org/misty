@@ -215,23 +215,6 @@ impl StoredRef {
         ResolvedRef::from(reference).store(ABSOLUTE)
     }
 
-    /// The address this holds, read as the absolute form.
-    ///
-    /// `None` for a genuinely relative reference pointing off the sheet, which
-    /// is `#REF!` and not an address.
-    #[must_use]
-    pub fn as_absolute(&self) -> Option<CellReference> {
-        self.resolve(ABSOLUTE).map(|r| CellReference {
-            sheet: r.sheet,
-            col: r.col,
-            row: r.row,
-            col_absolute: r.col_absolute,
-            row_absolute: r.row_absolute,
-            row_implicit: r.row_implicit,
-            col_implicit: r.col_implicit,
-        })
-    }
-
     /// This reference as it would be written in the cell at `origin`.
     ///
     /// Resolve then re-store: the address is what the reader sees, and the

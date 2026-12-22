@@ -260,16 +260,6 @@ impl SpreadsheetPackage {
         }
         Ok(out)
     }
-
-    /// Every entry path in the package, in archive order.
-    pub fn entry_names(&self) -> Vec<String> {
-        self.package.entry_names()
-    }
-
-    /// Consume this inspector, returning the underlying package.
-    pub fn into_package(self) -> Package {
-        self.package
-    }
 }
 
 /// Read a part that must exist, mapping a lookup failure to `MissingPart`.

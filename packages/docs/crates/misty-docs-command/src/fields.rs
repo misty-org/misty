@@ -9,9 +9,6 @@
 use misty_docs_edit::table_structure::MintId;
 use misty_docs_edit::{CommonField, Operation, Pos};
 
-/// The field kinds a person or an agent can insert, in menu order.
-pub const KINDS: [&str; 6] = ["page", "numpages", "date", "time", "filename", "author"];
-
 /// The common field `kind` names (case-insensitive), caching `result` as the
 /// display value of the clock and context kinds; `page` and `numpages`
 /// recompute at pagination and ignore it. O(1).

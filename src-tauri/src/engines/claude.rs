@@ -300,7 +300,7 @@ fn saved_session(session: &str) -> bool {
 
 #[path = "claude_core_launch.rs"]
 mod core_launch;
-pub(crate) use core_launch::{core_launch, denial, note_frame, plan_record};
+pub(crate) use core_launch::{core_launch, denial, note_frame};
 
 #[cfg(test)]
 mod tests {

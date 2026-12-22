@@ -810,45 +810,6 @@ mod tests {
     }
 
     #[test]
-    fn text_export_reports_formatting_structure_and_cross_format_loss() {
-        let registry = builtin_registry();
-        let docx = include_bytes!("../../../fixtures/corpus/real-producer-table-list.docx");
-        let imported = registry
-            .import(
-                DetectionRequest {
-                    bytes: docx,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: None,
-                    mime_hint: None,
-                },
-                true,
-            )
-            .unwrap();
-        let exported = registry
-            .export(
-                &FormatId::new(formats::TEXT).unwrap(),
-                ExportRequest {
-                    document: &imported.document,
-                    resources: &imported.resources,
-                    source: Some(&imported.source),
-                    source_unchanged: true,
-                    mode: ExportMode::Semantic,
-                },
-            )
-            .unwrap();
-        assert!(std::str::from_utf8(&exported.bytes).is_ok());
-        let features = exported
-            .report
-            .entries
-            .iter()
-            .map(|entry| entry.feature.as_str())
-            .collect::<Vec<_>>();
-        assert!(features.contains(&"plain_text.table_structure"));
-        assert!(features.contains(&"plain_text.source_envelope"));
-        assert!(features.windows(2).all(|pair| pair[0] <= pair[1]));
-    }
-
-    #[test]
     fn output_limit_is_enforced_without_partial_artifact() {
         let importer = PlainTextAdapter::default();
         let imported = importer

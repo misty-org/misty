@@ -480,33 +480,6 @@ impl Manifest {
     pub fn major(&self) -> u64 {
         self.version.major
     }
-
-    /// What the editor and agents see about the type (`blocks` in the session,
-    /// `blocks_describe`): never the package path.
-    pub fn describe(&self) -> Value {
-        json!({
-            "type": self.ty,
-            "version": self.version.to_string(),
-            "v": self.major(),
-            "title": self.title,
-            "icon": self.icon,
-            "description": self.description,
-            "publisher": self.publisher,
-            "keywords": self.keywords,
-            "discovery": {
-                "label": self.discovery.label.as_deref().unwrap_or(&self.title),
-                "category": self.discovery.category,
-                "keywords": self.keywords,
-                "profiles": self.discovery.profiles,
-                "complexity": self.discovery.complexity,
-            },
-            "content": self.content,
-            "attrs": self.attrs_json,
-            "data": self.data_json,
-            "export": self.export_json,
-            "migrations": self.migrations_json,
-        })
-    }
 }
 
 fn integrity_ok(s: &str) -> bool {
@@ -537,37 +510,6 @@ mod tests {
             "entry": "block.js",
             "integrity": format!("sha384-{}", "A".repeat(64))
         })
-    }
-
-    #[test]
-    fn discovery_defaults_merges_keywords_and_refuses_unknown_names() {
-        let m = Manifest::from_json(&okr(), false).unwrap();
-        assert_eq!(m.discovery, Discovery::default());
-        assert_eq!(m.describe()["discovery"]["label"], "OKR");
-        let mut v = okr();
-        v["keywords"] = json!(["goals"]);
-        v["discovery"] = json!({"label": "Gantt chart", "category": "data-planning",
-            "keywords": ["Timeline", "goals"], "profiles": ["project", "meeting"], "complexity": "advanced"});
-        let m = Manifest::from_json(&v, false).unwrap();
-        assert_eq!(m.keywords, ["goals", "timeline"]);
-        let d = m.describe()["discovery"].clone();
-        assert_eq!(
-            d,
-            json!({"label": "Gantt chart", "category": "data-planning",
-            "keywords": ["goals", "timeline"], "profiles": ["project", "meeting"], "complexity": "advanced"})
-        );
-        for bad in [
-            json!({"category": "games"}),
-            json!({"profiles": ["kiosk"]}),
-            json!({"profiles": []}),
-            json!({"complexity": "expert"}),
-            json!({"label": ""}),
-            json!("notes"),
-        ] {
-            let mut v = okr();
-            v["discovery"] = bad.clone();
-            assert!(Manifest::from_json(&v, false).is_err(), "{bad}");
-        }
     }
 
     #[test]

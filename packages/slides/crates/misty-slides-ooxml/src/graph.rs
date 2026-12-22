@@ -3,9 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
-use misty_slides_package::{
-    Package, PackageError, PartEdits, Salvaged, part_entry_key, salvage, scrub_name,
-};
+use misty_slides_package::{Package, PackageError, PartEdits, Salvaged, part_entry_key, salvage};
 
 use crate::content_types::{CONTENT_TYPES_PART, ContentTypes};
 use crate::error::OoxmlError;
@@ -13,7 +11,7 @@ use crate::limits::OoxmlLimits;
 use crate::mce::{Compatibility, resolve_compatibility};
 use crate::namespaces::{to_strict, to_transitional};
 use crate::part_name::{PartIndex, entry_key, part_name_key};
-use crate::recovery::{RecoveryReport, Repair, ReportLine};
+use crate::recovery::Repair;
 use crate::rels::{
     ExternalKind, Relationship, TargetMode, classify_external, parse_relationships, rels_part_for,
     resolve_internal, source_of_rels,
@@ -152,14 +150,6 @@ impl PresentationKind {
                 "template.macroEnabled.main+xml" => Self::MacroTemplate,
                 _ => return None,
             },
-        )
-    }
-
-    /// Whether this kind may carry a VBA project, which is never run.
-    pub fn is_macro_enabled(self) -> bool {
-        matches!(
-            self,
-            Self::MacroPresentation | Self::MacroSlideshow | Self::MacroTemplate
         )
     }
 }
@@ -544,32 +534,9 @@ impl PresentationPackage {
         self.strict
     }
 
-    /// Whether anything was repaired.
-    pub fn was_repaired(&self) -> bool {
-        !self.repairs.is_empty()
-    }
-
     /// Whether a part's content is not what arrived: it was mended, or made.
     pub fn is_damaged(&self, part: &str) -> bool {
         self.damaged.contains(&part_entry_key(part))
-    }
-
-    /// What to tell the user, in plain language. Part names and fixed text: no document
-    /// text. Empty for a deck that arrived healthy.
-    pub fn recovery_report(&self) -> RecoveryReport {
-        let lines = self
-            .repairs
-            .iter()
-            .filter_map(|f| match f.kind {
-                FindingKind::Repaired(repair) => Some(ReportLine {
-                    code: repair.code(),
-                    part: scrub_name(&f.part),
-                    text: repair.plain(),
-                }),
-                _ => None,
-            })
-            .collect();
-        RecoveryReport { lines }
     }
 
     /// A reader above could not use this part: put a stand-in in its place, retaining its
@@ -634,12 +601,6 @@ impl PresentationPackage {
         self.package.source_bytes()
     }
 
-    /// The deck as a clean file, with nothing edited: an explicit repair.
-    pub fn save_repaired(&mut self) -> Result<Vec<u8>, OoxmlError> {
-        self.prepare_for_edit()?;
-        Ok(self.package.source_bytes().to_vec())
-    }
-
     /// Every entry name, in archive order.
     pub fn part_names(&self) -> Vec<String> {
         self.package.entry_names()
@@ -698,12 +659,6 @@ impl PresentationPackage {
         self.repair_now(&BTreeSet::new())?;
         let actual = self.actual_name(name)?;
         Ok(self.package.read_part_capped(&actual, cap)?)
-    }
-
-    /// Bytes charged to the package's read budget so far: each part read, once.
-    /// Opening charges only the structure it reads, never media.
-    pub fn consumed(&self) -> u64 {
-        self.package.consumed()
     }
 
     /// Read a part that is not XML, such as a picture or a clip, within a caller's ceiling.

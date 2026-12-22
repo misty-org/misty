@@ -38,23 +38,6 @@ thread_local! {
     static GRID_CELL_VISITS: Cell<u64> = const { Cell::new(0) };
 }
 
-/// How many cells [`TableGridMap::build`] has read on this thread since the last
-/// [`reset_table_grid_cell_visits`].
-///
-/// The complexity meter for every table operation that reads the grid: a guard
-/// runs an operation on tables of `n` and `2n` rows and asserts the count
-/// doubles rather than quadruples, which a millisecond threshold cannot do
-/// (`SKILL` section 8).
-#[must_use]
-pub fn table_grid_cell_visits() -> u64 {
-    GRID_CELL_VISITS.with(Cell::get)
-}
-
-/// Zeroes the [`table_grid_cell_visits`] counter for this thread.
-pub fn reset_table_grid_cell_visits() {
-    GRID_CELL_VISITS.with(|visits| visits.set(0));
-}
-
 /// One physical cell's footprint in the shared grid.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GridCell {

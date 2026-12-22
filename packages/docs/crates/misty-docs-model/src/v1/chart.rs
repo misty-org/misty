@@ -142,12 +142,6 @@ impl ChartValue {
             Self::Text(_) | Self::Blank => None,
         }
     }
-
-    /// Whether this value is [`ChartValue::Blank`].
-    #[must_use]
-    pub const fn is_blank(&self) -> bool {
-        matches!(self, Self::Blank)
-    }
 }
 
 /// A cached data range — **the cache is the data** (`docs/155` §5.2).

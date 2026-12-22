@@ -413,19 +413,6 @@ pub struct GeometryRect {
     pub bottom: GeometryValue,
 }
 
-impl GeometryRect {
-    /// `l t r b` — the whole shape box, which is what Word writes on every
-    /// freeform and what an absent `a:rect` means.
-    #[must_use]
-    pub fn is_whole_box(&self) -> bool {
-        let named = |value: &GeometryValue, name: &str| matches!(value, GeometryValue::Guide(guide) if guide == name);
-        named(&self.left, "l")
-            && named(&self.top, "t")
-            && named(&self.right, "r")
-            && named(&self.bottom, "b")
-    }
-}
-
 /// One adjust handle (`a:ahLst/a:ahXY` or `a:ahPolar`): the drag affordance that
 /// edits a shape's adjust values. `ahLst` is the ADJUST-HANDLE list — not
 /// arrowheads (`docs/119` §1).
@@ -679,27 +666,6 @@ impl CustomGeometry {
             paths,
             ..Self::default()
         }
-    }
-
-    /// Sets the guide formulas (`a:gdLst`).
-    #[must_use]
-    pub fn with_guides(mut self, guides: Vec<ShapeAdjustment>) -> Self {
-        self.guides = guides;
-        self
-    }
-
-    /// Sets the adjust handles (`a:ahLst`).
-    #[must_use]
-    pub fn with_handles(mut self, handles: Vec<AdjustHandle>) -> Self {
-        self.handles = handles;
-        self
-    }
-
-    /// Sets the connection sites (`a:cxnLst`).
-    #[must_use]
-    pub fn with_connections(mut self, connections: Vec<ConnectionSite>) -> Self {
-        self.connections = connections;
-        self
     }
 
     /// Sets the text rectangle (`a:rect`).

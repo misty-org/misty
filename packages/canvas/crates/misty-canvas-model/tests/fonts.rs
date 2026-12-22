@@ -90,21 +90,3 @@ fn cjk_renders_from_font_dirs() {
     assert_drawn('中');
     assert_drawn('文');
 }
-
-#[test]
-fn coverage_lists_characters_no_font_has() {
-    env();
-    assert_eq!(
-        misty_canvas_model::fonts::coverage("Done ✓ → 中文"),
-        Vec::<char>::new()
-    );
-    // Not in the fixture subset, and system fonts are off.
-    assert_eq!(
-        misty_canvas_model::fonts::coverage("日本 日"),
-        vec!['日', '本']
-    );
-    assert_eq!(
-        misty_canvas_model::fonts::coverage("a\u{10FFFD}"),
-        vec!['\u{10FFFD}']
-    );
-}

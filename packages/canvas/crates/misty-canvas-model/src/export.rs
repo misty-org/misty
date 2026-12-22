@@ -112,17 +112,6 @@ pub fn sheet_tables(doc: &Value, n: &Value) -> Vec<misty_canvas_sheet::block::Ta
         .collect()
 }
 
-/// An `.xlsx` package's MIME type.
-pub const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-/// A Spreadsheet block (its `sheets` root key) as an `.xlsx`; `None` when there is no such block.
-pub fn sheet_to_xlsx(doc: &Value, key: &str) -> Option<Result<Vec<u8>, String>> {
-    let block = &doc["sheets"][key];
-    block
-        .is_object()
-        .then(|| misty_canvas_sheet::block::to_xlsx(block).map_err(|e| e.0))
-}
-
 /// An `.xlsx` (`format` "xlsx") or `.ods` ("ods") file as a new Spreadsheet block's logical
 /// JSON, ready for the `sheets` root.
 pub fn sheet_from_file(bytes: &[u8], format: &str) -> Result<Value, String> {
@@ -132,12 +121,6 @@ pub fn sheet_from_file(bytes: &[u8], format: &str) -> Result<Value, String> {
         other => return Err(format!("not a spreadsheet format: {other}")),
     };
     misty_canvas_sheet::block::from_file(bytes, f).map_err(|e| e.0)
-}
-
-/// A formula typed in A1 on one sheet of a block, in its stored form (references as ids).
-pub fn sheet_input_to_ids(doc: &Value, key: &str, sheet: &str, typed: &str) -> String {
-    let sheets = misty_canvas_sheet::block::book_sheets(&doc["sheets"][key]);
-    misty_canvas_sheet::refs::to_ids(typed, sheet, &misty_canvas_sheet::engine::grid_of(&sheets))
 }
 
 /// `(field name, description)` for fields that carry a non-blank description, whitespace runs
@@ -222,15 +205,6 @@ pub struct Options<'a> {
 struct Cx<'a> {
     doc: &'a Value,
     opts: &'a Options<'a>,
-}
-
-fn data_url(bytes: &[u8]) -> Option<String> {
-    use base64::Engine;
-    let mime = crate::board::sniff_image(bytes)?;
-    Some(format!(
-        "data:{mime};base64,{}",
-        base64::engine::general_purpose::STANDARD.encode(bytes)
-    ))
 }
 
 /// OFF-05 (docs/34 §3.3, ADR-064): what an export shows for an image added offline whose
@@ -654,20 +628,6 @@ pub fn file_meta(n: &Value) -> Vec<String> {
     out
 }
 
-/// `card` or `preview` (docs/15 §4): absent means preview for PDFs, card otherwise.
-pub fn file_display(n: &Value) -> &'static str {
-    match attr_str(n, "display") {
-        "card" => "card",
-        "preview" => "preview",
-        _ if attr_str(n, "mime") == "application/pdf"
-            || attr_str(n, "name").to_ascii_lowercase().ends_with(".pdf") =>
-        {
-            "preview"
-        }
-        _ => "card",
-    }
-}
-
 /// `[label](url)`, or just the label when the URL is not a safe target.
 fn md_link(label: &str, url: &str) -> String {
     let label = md_text(label);
@@ -691,348 +651,8 @@ fn fallback<'a>(a: &'a str, b: &'a str) -> &'a str {
 
 // ---------------- html ----------------
 
-pub fn escape(t: &str) -> String {
-    t.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-pub(crate) fn safe_url(u: &str) -> String {
-    let lower = u.trim().to_ascii_lowercase();
-    let ok = ["http://", "https://", "mailto:", "/", "#"]
-        .iter()
-        .any(|p| lower.starts_with(p));
-    if ok { escape(u) } else { String::new() }
-}
-
-pub fn to_html(doc: &Value) -> String {
-    to_html_with(doc, &Options::default())
-}
-
-pub fn to_html_with(doc: &Value, opts: &Options) -> String {
-    // BSDK-02: SDK blocks become their template (or fallback) rendering first.
-    let live = crate::live::expand(doc);
-    let expanded = crate::ext::expand(live.as_ref(), &crate::ext::installed());
-    let doc = expanded.as_ref();
-    let cx = &Cx { doc, opts };
-    let t = title(doc);
-    let mut body = String::new();
-    if !t.is_empty() && !starts_with_h1(doc) {
-        body.push_str(&format!("<h1>{}</h1>\n", escape(t)));
-    }
-    for n in children(doc) {
-        body.push_str(&html_block(cx, n));
-        body.push('\n');
-    }
-    // Self-contained (print / PDF): everything is inline, so forbid the renderer any fetch.
-    let csp = if opts.images.is_some() {
-        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">"
-    } else {
-        ""
-    };
-    format!(
-        "<!doctype html>\n<html><head><meta charset=\"utf-8\">{csp}<title>{}</title>\
-         <style>body{{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px}}\
-         table{{border-collapse:collapse}}td,th{{border:1px solid #ddd;padding:4px 8px}}\
-         blockquote{{border-left:3px solid #ddd;margin:0;padding-left:12px}}\
-         img,figure.board svg{{max-width:100%;height:auto}}figure{{margin:16px 0}}figcaption{{color:#55555e;font-size:14px}}\
-         figure.board{{break-inside:avoid}}\
-         @media print{{body{{margin:0;max-width:none}}@page{{margin:18mm}}}}</style></head>\n<body>\n{body}</body></html>\n",
-        escape(if t.is_empty() { "Canvas" } else { t })
-    )
-}
-
-pub(crate) fn html_inline(nodes: &[Value]) -> String {
-    nodes
-        .iter()
-        .map(|n| match s(n, "type") {
-            "text" => {
-                let mut t = escape(s(n, "text"));
-                for m in n
-                    .get("marks")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                {
-                    t = match s(m, "type") {
-                        "bold" => format!("<strong>{t}</strong>"),
-                        "italic" => format!("<em>{t}</em>"),
-                        "strike" => format!("<s>{t}</s>"),
-                        "underline" => format!("<u>{t}</u>"),
-                        "code" => format!("<code>{t}</code>"),
-                        "highlight" => format!("<mark>{t}</mark>"),
-                        "textColor" => match text_color_hex(attr_str(m, "color")) {
-                            Some(hex) => format!(
-                                "<span style=\"color:{hex}\" data-color=\"{}\">{t}</span>",
-                                attr_str(m, "color")
-                            ),
-                            None => t,
-                        },
-                        "link" => format!("<a href=\"{}\">{t}</a>", safe_url(attr_str(m, "href"))),
-                        _ => t,
-                    };
-                }
-                t
-            }
-            "canvasLink" => escape(attr_str(n, "label")),
-            "mention" => format!(
-                "<span class=\"mention\">@{}</span>",
-                escape(attr_str(n, "label"))
-            ),
-            "dateMention" => match iso_date(attr_str(n, "date")) {
-                Some(d) => format!("<time datetime=\"{d}\">{}</time>", date_text(d)),
-                None => String::new(),
-            },
-            "hardBreak" => "<br>".into(),
-            _ => html_inline(children(n)),
-        })
-        .collect()
-}
-
-fn html_children(cx: &Cx, n: &Value) -> String {
-    children(n).iter().map(|c| html_block(cx, c)).collect()
-}
-
-fn html_table(header: &[String], rows: &[Vec<String>]) -> String {
-    let th: String = header
-        .iter()
-        .map(|h| format!("<th>{}</th>", escape(h)))
-        .collect();
-    let trs: String = rows
-        .iter()
-        .map(|r| {
-            format!(
-                "<tr>{}</tr>",
-                r.iter()
-                    .map(|c| format!("<td>{}</td>", escape(c)))
-                    .collect::<String>()
-            )
-        })
-        .collect();
-    format!("<table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table>")
-}
-
-fn html_block(cx: &Cx, n: &Value) -> String {
-    match s(n, "type") {
-        "paragraph" => format!("<p>{}</p>", html_inline(children(n))),
-        "heading" => {
-            let l = attr(n, "level").as_u64().unwrap_or(1).clamp(1, 6);
-            format!("<h{l}>{}</h{l}>", html_inline(children(n)))
-        }
-        "bulletList" => format!("<ul>{}</ul>", html_children(cx, n)),
-        "orderedList" => format!("<ol>{}</ol>", html_children(cx, n)),
-        "taskList" => format!("<ul class=\"tasks\">{}</ul>", html_children(cx, n)),
-        "listItem" => format!("<li>{}</li>", html_children(cx, n)),
-        "taskItem" => {
-            let checked = if attr(n, "checked").as_bool() == Some(true) {
-                " checked"
-            } else {
-                ""
-            };
-            format!(
-                "<li><input type=\"checkbox\" disabled{checked}> {}</li>",
-                html_children(cx, n)
-            )
-        }
-        "blockquote" => format!("<blockquote>{}</blockquote>", html_children(cx, n)),
-        "callout" => format!("<aside class=\"callout\">{}</aside>", html_children(cx, n)),
-        "codeBlock" => format!("<pre><code>{}</code></pre>", escape(&plain_text(n))),
-        "horizontalRule" => "<hr>".into(),
-        "image" if is_pending(attr_str(n, "src")) => format!(
-            "<figure class=\"misty-canvas-upload-pending\"><p>{PENDING_TEXT}{}</p></figure>",
-            match attr_str(n, "alt") {
-                "" => String::new(),
-                a => format!(": {}", escape(a)),
-            }
-        ),
-        "image" => {
-            let src = attr_str(n, "src");
-            let alt = escape(attr_str(n, "alt"));
-            let img = match cx.opts.images {
-                None => format!("<img src=\"{}\" alt=\"{alt}\">", safe_url(src)),
-                Some(images) => match images.get(src).and_then(|b| data_url(b)) {
-                    Some(data) => format!("<img src=\"{data}\" alt=\"{alt}\">"),
-                    // Not fetched (not on an allowed origin): a link, never a request.
-                    None => format!(
-                        "<a href=\"{}\">{}</a>",
-                        safe_url(src),
-                        if alt.is_empty() {
-                            "Image".to_string()
-                        } else {
-                            format!("Image: {alt}")
-                        }
-                    ),
-                },
-            };
-            match attr_str(n, "caption") {
-                "" => format!("<figure>{img}</figure>"),
-                c => format!(
-                    "<figure>{img}<figcaption>{}</figcaption></figure>",
-                    escape(c)
-                ),
-            }
-        }
-        "table" => format!("<table>{}</table>", html_children(cx, n)),
-        "tableRow" => format!("<tr>{}</tr>", html_children(cx, n)),
-        "tableHeader" => format!("<th>{}</th>", html_children(cx, n)),
-        "tableCell" => format!("<td>{}</td>", html_children(cx, n)),
-        "toggle" => format!("<details>{}</details>", html_children(cx, n)),
-        "toggleSummary" => format!("<summary>{}</summary>", html_inline(children(n))),
-        "database" => {
-            let (name, header, rows) = database_table(cx.doc, attr_str(n, "dbId"));
-            format!("<h3>{}</h3>{}", escape(&name), html_table(&header, &rows))
-        }
-        crate::chart::CHART_NODE => {
-            let data = crate::chart::chart_data(cx.doc, n);
-            let (header, rows) = crate::chart::to_table(&data);
-            format!(
-                "<figure class=\"misty-canvas-chart\" aria-label=\"{}\"><figcaption>{}</figcaption>{}</figure>",
-                crate::chart::kind_label(n),
-                escape(&crate::chart::chart_title(cx.doc, n, &data)),
-                html_table(&header, &rows)
-            )
-        }
-        SHEET_NODE => sheet_tables(cx.doc, n)
-            .iter()
-            .map(|t| {
-                format!(
-                    "<h3>{}</h3>{}",
-                    escape(&t.name),
-                    html_table(&t.rows[0], &t.rows[1..])
-                )
-            })
-            .collect(),
-        "board" => {
-            let id = attr_str(n, "boardId");
-            let svg = match cx.opts.images {
-                Some(images) => crate::board::to_svg_self_contained(cx.doc, id, images),
-                None => crate::board::to_svg(cx.doc, id),
-            };
-            format!("<figure class=\"board\">{svg}<figcaption>Whiteboard</figcaption></figure>")
-        }
-        "bookmark" | "embed" => {
-            let label = fallback(attr_str(n, "title"), attr_str(n, "url"));
-            format!(
-                "<p><a href=\"{}\">{}</a></p>",
-                safe_url(attr_str(n, "url")),
-                escape(label)
-            )
-        }
-        // FILE-01: a card (link + type + size). `display` records how the canvas showed it; an
-        // embedded viewer is never exported.
-        "fileAttachment" if is_pending(attr_str(n, "url")) => format!(
-            "<p class=\"misty-canvas-file misty-canvas-upload-pending\">{PENDING_FILE_TEXT}: {}</p>",
-            escape(attr_str(n, "name"))
-        ),
-        "fileAttachment" => format!(
-            "<p class=\"misty-canvas-file\" data-display=\"{}\"><a href=\"{}\">{}</a> <span class=\"misty-canvas-file-meta\">{}</span></p>",
-            file_display(n),
-            safe_url(attr_str(n, "url")),
-            escape(attr_str(n, "name")),
-            escape(&file_meta(n).join(" · "))
-        ),
-        "columns" => {
-            // LAY-01: `widths` ("25,75") becomes the grid; only digits and commas get through.
-            let w: Vec<u32> = attr_str(n, "widths")
-                .split(',')
-                .filter_map(|x| x.trim().parse().ok())
-                .filter(|x| (1..=100).contains(x))
-                .collect();
-            let style = if w.len() >= 2 && w.len() == children(n).len() {
-                let t: Vec<String> = w.iter().map(|x| format!("{x}fr")).collect();
-                format!(
-                    " style=\"display:grid;grid-template-columns:{};gap:24px\"",
-                    t.join(" ")
-                )
-            } else {
-                String::new()
-            };
-            format!(
-                "<div class=\"columns\"{style}>{}</div>",
-                html_children(cx, n)
-            )
-        }
-        "column" => {
-            let title = attr_str(n, "title").trim();
-            let head = if title.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "<p class=\"column-title\"><strong>{}</strong></p>",
-                    escape(title)
-                )
-            };
-            format!("<div class=\"column\">{head}{}</div>", html_children(cx, n))
-        }
-        _ => html_children(cx, n),
-    }
-}
-
 #[cfg(test)]
 mod tests {
-
-    /// LAY-01: column widths and titles survive in HTML; titles become bold lines in Markdown.
-    #[test]
-    fn column_titles_and_widths_export() {
-        let doc = json!({"content": [{"type": "columns", "attrs": {"widths": "25,75"}, "content": [
-            {"type": "column", "attrs": {"title": "Host <app>"}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "a"}]}]},
-            {"type": "column", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "b"}]}]}
-        ]}]});
-        let html = to_html(&doc);
-        assert!(html.contains("<div class=\"columns\" style=\"display:grid;grid-template-columns:25fr 75fr;gap:24px\">"), "{html}");
-        assert!(html.contains("<div class=\"column\"><p class=\"column-title\"><strong>Host &lt;app&gt;</strong></p><p>a</p></div>"), "{html}");
-        let md = to_markdown(&doc);
-        assert!(md.contains("**Host \\<app>**\n\na"), "{md}");
-    }
-
-    /// UX-02: text colour (palette names only) and date chips in Markdown and HTML.
-    #[test]
-    fn text_colour_and_dates_export() {
-        let doc = json!({"content": [
-            {"type": "paragraph", "content": [
-                {"type": "text", "text": "Ship "},
-                {"type": "text", "text": "it", "marks": [{"type": "textColor", "attrs": {"color": "blue"}}]},
-                {"type": "text", "text": " by ", "marks": [{"type": "textColor", "attrs": {"color": "url(x)"}}]},
-                {"type": "dateMention", "attrs": {"date": "2026-12-04"}},
-                {"type": "dateMention", "attrs": {"date": "<b>"}}
-            ]}
-        ]});
-        let html = to_html(&doc);
-        assert!(
-            html.contains("Ship <span style=\"color:#2350c8\" data-color=\"blue\">it</span> by <time datetime=\"2026-12-04\">Dec 4, 2026</time>"),
-            "{html}"
-        );
-        assert!(!html.contains("url(x)") && !html.contains("<b>"), "{html}");
-        let md = to_markdown(&doc);
-        assert!(md.contains("Ship it by 2026-12-04"), "{md}");
-    }
-
-    /// FILE-01: a file block exports as a card (name, type, size, how it was shown), never
-    /// as an embedded viewer; Markdown keeps a plain link with the type and size.
-    #[test]
-    fn file_blocks_export_as_cards() {
-        let doc = json!({"content": [
-            {"type": "fileAttachment", "attrs": {"url": "https://files.example/a.pdf", "name": "Brief <v2>.pdf",
-                "mime": "application/pdf", "size": 2048, "display": "preview", "height": 640}},
-            {"type": "fileAttachment", "attrs": {"url": "https://files.example/n.txt", "name": "notes.txt", "mime": "text/plain", "size": 0}}
-        ]});
-        let html = to_html(&doc);
-        assert!(
-            html.contains("<p class=\"misty-canvas-file\" data-display=\"preview\"><a href=\"https://files.example/a.pdf\">Brief &lt;v2&gt;.pdf</a> <span class=\"misty-canvas-file-meta\">PDF · 2 KB</span></p>"),
-            "{html}"
-        );
-        assert!(html.contains("<p class=\"misty-canvas-file\" data-display=\"card\"><a href=\"https://files.example/n.txt\">notes.txt</a> <span class=\"misty-canvas-file-meta\">TXT</span></p>"), "{html}");
-        let md = to_markdown(&doc);
-        assert!(
-            md.contains("[Brief \\<v2>.pdf](https://files.example/a.pdf) (PDF, 2 KB)"),
-            "{md}"
-        );
-        assert!(
-            md.contains("[notes.txt](https://files.example/n.txt) (TXT)"),
-            "{md}"
-        );
-    }
 
     /// SEC-15: Markdown output is rendered by hosts. Script URLs must not become links and raw
     /// HTML in text must not become markup.
@@ -1069,51 +689,7 @@ mod tests {
     }
     use super::*;
 
-    /// OFF-05 (ADR-064): an image or file added offline (`misty-pending:<uuid>`) is drawn as a
-    /// placeholder, never fetched or linked.
-    #[test]
-    fn pending_uploads_export_as_placeholders() {
-        let doc = json!({"type": "doc", "content": [
-            {"type": "image", "attrs": {"src": "misty-pending:7d1c", "pendingBy": "u1", "alt": "chart"}},
-            {"type": "fileAttachment", "attrs": {"url": "misty-pending:9f2a", "pendingBy": "u1", "name": "deck.pdf"}},
-        ]});
-        let md = to_markdown(&doc);
-        let html = to_html(&doc);
-        for out in [&md, &html] {
-            assert!(out.contains(PENDING_TEXT), "{out}");
-            assert!(!out.contains("misty-pending"), "{out}");
-        }
-        assert!(md.contains("chart") && md.contains("deck.pdf"), "{md}");
-        assert!(crate::docx::image_sources(&doc).is_empty(), "never fetched");
-    }
     use serde_json::json;
-
-    #[test]
-    fn markdown_covers_common_blocks() {
-        let doc = json!({
-            "meta": {"title": "Notes"},
-            "databases": {"d1": {"name": "Tasks", "fields": [{"id":"f1","name":"Name"},{"id":"f2","name":"Status"}],
-                "order": ["r1"], "rows": {"r1": {"f1": "Ship", "f2": {"v":"Done","c":"green"}}}}},
-            "boards": {"b1": {"shapes": {"s1": {}, "s2": {}}}},
-            "content": [
-                {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Plan"}]},
-                {"type":"paragraph","content":[{"type":"text","text":"bold","marks":[{"type":"bold"}]}]},
-                {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"done"}]}]}]},
-                {"type":"database","attrs":{"dbId":"d1"}},
-                {"type":"board","attrs":{"boardId":"b1"}}
-            ]
-        });
-        let md = to_markdown(&doc);
-        assert!(md.starts_with("# Notes\n\n## Plan"));
-        assert!(md.contains("**bold**"));
-        assert!(md.contains("- [x] done"));
-        assert!(md.contains("### Tasks"));
-        assert!(md.contains("| Ship | Done |"));
-        assert!(md.contains("2 shapes"));
-        let html = to_html(&doc);
-        assert!(html.contains("<strong>bold</strong>"));
-        assert!(html.contains("<td>Done</td>"));
-    }
 
     #[test]
     fn markdown_lists_field_descriptions_under_the_table() {
@@ -1133,15 +709,6 @@ mod tests {
         assert!(!md.contains("*Due*"), "{md}");
     }
 
-    #[test]
-    fn html_blocks_javascript_urls() {
-        let doc =
-            json!({"content":[{"type":"image","attrs":{"src":"javascript:alert(1)","alt":"<x>"}}]});
-        let html = to_html(&doc);
-        assert!(!html.contains("javascript:"));
-        assert!(html.contains("&lt;x&gt;"));
-    }
-
     fn board_doc() -> Value {
         json!({
             "boards": {"b1": {"order": ["s1", "i1"], "shapes": {
@@ -1153,14 +720,6 @@ mod tests {
                 {"type":"image","attrs":{"src":"https://evil.example/x.png","alt":"X"}}
             ]
         })
-    }
-
-    #[test]
-    fn html_inlines_board_svg() {
-        let html = to_html(&board_doc());
-        assert!(html.contains("<figure class=\"board\"><svg "), "{html}");
-        assert!(html.contains(">Idea</text>"));
-        assert!(html.contains("<figcaption>Whiteboard</figcaption>"));
     }
 
     #[test]
@@ -1194,27 +753,5 @@ mod tests {
         let svg = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b64).unwrap();
         assert!(String::from_utf8(svg).unwrap().contains(">Idea</text>"));
         assert!(!md.contains("ticket="));
-    }
-
-    #[test]
-    fn self_contained_html_fetches_nothing() {
-        let png = b"\x89PNG\r\n\x1a\n0000000000000000".to_vec();
-        let mut images = std::collections::HashMap::new();
-        images.insert("https://cdn.example/a.png".to_string(), png.clone());
-        images.insert("https://cdn.example/b.png".to_string(), png);
-        let html = to_html_with(
-            &board_doc(),
-            &Options {
-                images: Some(&images),
-                ..Default::default()
-            },
-        );
-        assert!(html.contains("<img src=\"data:image/png;base64,"), "{html}");
-        assert!(html.contains("<image href=\"data:image/png;base64,"));
-        // The unfetched image is a link, not something the renderer would load.
-        assert!(!html.contains("src=\"https://evil.example"));
-        assert!(html.contains("href=\"https://evil.example/x.png\""));
-        assert!(html.contains("default-src 'none'"));
-        assert!(!html.contains("src=\"http"));
     }
 }

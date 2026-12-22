@@ -48,7 +48,6 @@
 //! | Text style | Title placeholders take `titleStyle`; `dt`, `ftr`, `sldNum`, `hdr` and non-placeholders `otherStyle`; other placeholders `bodyStyle`; a notes body `notesStyle`; else the presentation default | ECMA-376 19.3.1.51 for title, body, other; the footer types Inferred |
 //! | Text properties | Run or paragraph, shape list style, the shape's `fontRef`, layout placeholder, the theme's object defaults, master placeholder, master text styles, presentation default | [`text`] |
 
-pub mod table;
 pub mod text;
 
 use misty_slides_model::presentation::{Point, PositiveSize};
@@ -433,14 +432,6 @@ impl<'a> Chain<'a> {
         out
     }
 
-    /// Whether the slide is hidden in a show.
-    pub fn hidden(&self) -> Resolved<bool> {
-        match self.slide.and_then(|s| s.show) {
-            Some(show) => Resolved::new(!show, Level::Slide),
-            None => Resolved::new(false, Level::SchemaDefault),
-        }
-    }
-
     /// Header and footer flags: the layout's `hf`, else the master's.
     pub fn header_footer(&self) -> Option<Resolved<EffectiveHeaderFooter>> {
         let effective = |hf: &HeaderFooter| EffectiveHeaderFooter {
@@ -478,16 +469,5 @@ impl<'a> Chain<'a> {
         } else {
             Resolved::new(TextStyle::PresentationDefault, Level::Presentation)
         }
-    }
-
-    /// `showMasterPhAnim`: whether the master's placeholder animations play.
-    pub fn master_placeholder_animations(&self) -> Resolved<bool> {
-        [(self.slide, Level::Slide), (self.layout, Level::Layout)]
-            .into_iter()
-            .find_map(|(p, level)| {
-                p?.show_master_placeholder_animations
-                    .map(|v| Resolved::new(v, level))
-            })
-            .unwrap_or(Resolved::new(true, Level::SchemaDefault))
     }
 }

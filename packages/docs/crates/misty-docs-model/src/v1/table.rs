@@ -147,13 +147,6 @@ impl Shading {
     pub fn is_empty(&self) -> bool {
         self.fill.is_none() && self.theme_fill.is_none() && !self.fill_none
     }
-
-    /// Whether this shading paints a background — false for an absent shading
-    /// and for an explicit cancellation alike.
-    #[must_use]
-    pub fn paints_nothing(&self) -> bool {
-        self.fill.is_none() && self.theme_fill.is_none()
-    }
 }
 
 /// One border edge (`w:top`/`w:start`/`w:bottom`/`w:end`/`w:insideH`/`w:insideV`).

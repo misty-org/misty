@@ -159,27 +159,6 @@ pub struct ImportPackage {
     pub baseline: Vec<u8>,
 }
 
-/// One edited page the save asks the PDF module to prepare.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageRequest {
-    /// Zero-based page index.
-    pub index: u32,
-    /// The page object the import recorded; a different one now is a refusal.
-    pub object: Option<(u32, u16)>,
-    /// The show operators to remove, ascending.
-    pub remove: Vec<u32>,
-}
-
-/// The pages a byte-preserving save rewrites.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RevisionRequest {
-    /// The page count the import recorded; a file with another is refused
-    /// (`page_count_changed`).
-    pub expected_pages: u32,
-    /// In page order.
-    pub pages: Vec<PageRequest>,
-}
-
 /// The original's last revision (`misty-docs-pdf-read`'s `RevisionTail`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RevisionTail {
@@ -246,7 +225,6 @@ pub struct Refusal {
 }
 
 const PACKAGE_MAGIC: &[u8; 8] = b"ODPDFPK1";
-const REQUEST_MAGIC: &[u8; 8] = b"ODPDFRQ1";
 
 struct Out(Vec<u8>);
 
@@ -542,139 +520,6 @@ impl ImportPackage {
     }
 }
 
-impl RevisionRequest {
-    /// The request's bytes. O(request).
-    #[must_use]
-    pub fn encode(&self) -> Vec<u8> {
-        let mut out = Out::new(REQUEST_MAGIC);
-        out.u32(self.expected_pages);
-        out.len(self.pages.len());
-        for page in &self.pages {
-            out.u32(page.index);
-            out.object(page.object);
-            out.u32s(&page.remove);
-        }
-        out.0
-    }
-
-    /// Decodes a request. O(bytes).
-    ///
-    /// # Errors
-    ///
-    /// [`WireError`].
-    pub fn decode(bytes: &[u8]) -> Result<Self, WireError> {
-        let mut r = In::new(bytes, REQUEST_MAGIC)?;
-        let expected_pages = r.u32()?;
-        let n = r.count(13)?;
-        let mut pages = Vec::with_capacity(n);
-        for _ in 0..n {
-            pages.push(PageRequest {
-                index: r.u32()?,
-                object: r.object()?,
-                remove: r.u32s()?,
-            });
-        }
-        r.end()?;
-        Ok(Self {
-            expected_pages,
-            pages,
-        })
-    }
-}
-
-/// One section's digests (`misty-docs-pdf-save`'s baseline).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SectionDigest {
-    /// Everything on the page.
-    pub whole: u128,
-    /// Everything but the text frames, when the page is one anchor paragraph.
-    pub fixed: Option<u128>,
-    /// Each text frame's digest, by node id, ascending.
-    pub frames: Vec<(u128, u128)>,
-}
-
-/// What a byte-preserving save compares the document against: the import's
-/// content digests and the source map (`docs/182` §19.2). Opaque to the main
-/// module, which keeps it beside the original and hands it back at save.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Baseline {
-    /// `misty-docs-diff`'s whole-document content digest.
-    pub document: u128,
-    /// The definitions without `sections`.
-    pub definitions: u128,
-    /// Every story but the body and comments.
-    pub stories: u128,
-    /// One per section.
-    pub sections: Vec<SectionDigest>,
-    /// Page objects and frame operators.
-    pub sources: SourceMap,
-}
-
-const BASELINE_MAGIC: &[u8; 8] = b"ODPDFBL1";
-
-impl Baseline {
-    /// The baseline's bytes. O(sections + frames).
-    #[must_use]
-    pub fn encode(&self) -> Vec<u8> {
-        let mut out = Out::new(BASELINE_MAGIC);
-        out.u128(self.document);
-        out.u128(self.definitions);
-        out.u128(self.stories);
-        out.len(self.sections.len());
-        for section in &self.sections {
-            out.u128(section.whole);
-            out.bool(section.fixed.is_some());
-            if let Some(fixed) = section.fixed {
-                out.u128(fixed);
-            }
-            out.len(section.frames.len());
-            for (frame, digest) in &section.frames {
-                out.u128(*frame);
-                out.u128(*digest);
-            }
-        }
-        put_sources(&mut out, &self.sources);
-        out.0
-    }
-
-    /// Decodes a baseline. O(bytes).
-    ///
-    /// # Errors
-    ///
-    /// [`WireError`].
-    pub fn decode(bytes: &[u8]) -> Result<Self, WireError> {
-        let mut r = In::new(bytes, BASELINE_MAGIC)?;
-        let document = r.u128()?;
-        let definitions = r.u128()?;
-        let stories = r.u128()?;
-        let n = r.count(25)?;
-        let mut sections = Vec::with_capacity(n);
-        for _ in 0..n {
-            let whole = r.u128()?;
-            let fixed = if r.bool()? { Some(r.u128()?) } else { None };
-            let frames_n = r.count(32)?;
-            let mut frames = Vec::with_capacity(frames_n);
-            for _ in 0..frames_n {
-                frames.push((r.u128()?, r.u128()?));
-            }
-            sections.push(SectionDigest {
-                whole,
-                fixed,
-                frames,
-            });
-        }
-        let sources = get_sources(&mut r)?;
-        r.end()?;
-        Ok(Self {
-            document,
-            definitions,
-            stories,
-            sections,
-            sources,
-        })
-    }
-}
-
 /// One page the update rewrites, as the planner decided it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedPage {
@@ -709,43 +554,6 @@ pub enum SaveAnswer {
 }
 
 const ANSWER_MAGIC: &[u8; 8] = b"ODPDFSV1";
-
-fn put_sources(out: &mut Out, sources: &SourceMap) {
-    out.len(sources.pages.len());
-    for page in &sources.pages {
-        out.object(page.object);
-        out.opt_u32(page.shows);
-    }
-    out.len(sources.frames.len());
-    for frame in &sources.frames {
-        out.u32(frame.page);
-        out.u128(frame.frame);
-        out.u32s(&frame.shows);
-        out.bool(frame.complete);
-    }
-}
-
-fn get_sources(r: &mut In<'_>) -> Result<SourceMap, WireError> {
-    let n = r.count(2)?;
-    let mut pages = Vec::with_capacity(n);
-    for _ in 0..n {
-        pages.push(PageSource {
-            object: r.object()?,
-            shows: r.opt_u32()?,
-        });
-    }
-    let n = r.count(29)?;
-    let mut frames = Vec::with_capacity(n);
-    for _ in 0..n {
-        frames.push(FrameSource {
-            page: r.u32()?,
-            frame: r.u128()?,
-            shows: r.u32s()?,
-            complete: r.bool()?,
-        });
-    }
-    Ok(SourceMap { pages, frames })
-}
 
 impl SaveAnswer {
     /// The answer's bytes. O(answer).
@@ -891,33 +699,6 @@ impl SaveAnswer {
     }
 }
 
-/// Encodes the PDF module's answer to a [`RevisionRequest`] (parts, or a
-/// refusal), as [`SaveAnswer`]'s bytes: `Update` with no planned pages.
-#[must_use]
-pub fn encode_revision(answer: &Result<RevisionParts, Refusal>) -> Vec<u8> {
-    match answer {
-        Ok(parts) => SaveAnswer::Update {
-            parts: parts.clone(),
-            pages: Vec::new(),
-        },
-        Err(refusal) => SaveAnswer::Refused(refusal.clone()),
-    }
-    .encode()
-}
-
-/// Decodes [`encode_revision`]'s bytes.
-///
-/// # Errors
-///
-/// [`WireError`] when the bytes are not one well-formed answer.
-pub fn decode_revision(bytes: &[u8]) -> Result<Result<RevisionParts, Refusal>, WireError> {
-    match SaveAnswer::decode(bytes)? {
-        SaveAnswer::Update { parts, .. } => Ok(Ok(parts)),
-        SaveAnswer::Refused(refusal) => Ok(Err(refusal)),
-        SaveAnswer::WriteBack => Err(WireError("unexpected write-back answer")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -960,63 +741,6 @@ mod tests {
     fn a_package_round_trips() {
         let p = package();
         assert_eq!(ImportPackage::decode(&p.encode()).unwrap(), p);
-    }
-
-    #[test]
-    fn a_save_answer_and_a_baseline_round_trip() {
-        let parts = RevisionParts {
-            page_count: 2,
-            tail: RevisionTail {
-                startxref: 99,
-                size: 8,
-                root: b"1 0 R".to_vec(),
-                info: None,
-                id_first: Some(b"<00>".to_vec()),
-                xref_stream: true,
-                signed: false,
-                certified: true,
-            },
-            pages: vec![PageParts {
-                index: 1,
-                object: (5, 0),
-                entries: b"/Parent 2 0 R".to_vec(),
-                resource_entries: vec![],
-                xobject_entries: vec![],
-                xobject_names: vec![b"Im1".to_vec()],
-                kept_content: b"q Q".to_vec(),
-                user_from_display: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-                display_size: (612.0, 792.0),
-            }],
-        };
-        for answer in [
-            SaveAnswer::Update {
-                parts,
-                pages: vec![PlannedPage {
-                    index: 1,
-                    paragraphs: vec![3, 4],
-                    removed_frames: 1,
-                }],
-            },
-            SaveAnswer::WriteBack,
-            SaveAnswer::Refused(Refusal {
-                reason: "kept_text_would_move".to_owned(),
-                page: Some(1),
-            }),
-        ] {
-            assert_eq!(SaveAnswer::decode(&answer.encode()).unwrap(), answer);
-        }
-        let baseline = Baseline {
-            document: 1,
-            definitions: 2,
-            stories: 3,
-            sections: vec![SectionDigest {
-                whole: 4,
-                fixed: Some(5),
-                frames: vec![(6, 7)],
-            }],
-            sources: package().sources,
-        };
-        assert_eq!(Baseline::decode(&baseline.encode()).unwrap(), baseline);
     }
 
     #[test]

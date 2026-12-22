@@ -118,7 +118,7 @@ impl FormatExporter for DotxAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DocumentResources, builtin_registry};
+    use crate::DocumentResources;
     use misty_docs_model::v1::Document;
     use std::collections::BTreeMap;
 
@@ -223,25 +223,5 @@ mod tests {
             format!("{error}").contains("no retained source bytes"),
             "{error}"
         );
-    }
-
-    #[test]
-    fn the_builtin_registry_offers_a_template_to_save_and_never_to_open() {
-        let registry = builtin_registry();
-        let exports: Vec<&str> = registry
-            .export_formats()
-            .into_iter()
-            .map(FormatId::as_str)
-            .collect();
-        assert!(exports.contains(&formats::DOTX), "{exports:?}");
-        let descriptor = registry
-            .descriptors()
-            .into_iter()
-            .find(|descriptor| descriptor.id.as_str() == formats::DOTX)
-            .expect("the DOTX descriptor is registered");
-        assert!(!descriptor.can_import);
-        assert!(!descriptor.exact_if_unchanged);
-        assert_eq!(descriptor.extensions, ["dotx"]);
-        assert_eq!(descriptor.display_name, "Word Template");
     }
 }

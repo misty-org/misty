@@ -355,34 +355,6 @@ pub fn session_set_row_height(sheet: usize, row: u32, px: u32) -> Result<(), JsE
     )
 }
 
-/// Clear a column's explicit width, reverting it to the sheet default (undoable).
-#[wasm_bindgen]
-pub fn session_clear_col_width(sheet: usize, col: u32) -> Result<(), JsError> {
-    edit_axis(
-        sheet,
-        "formatColumns",
-        EditOperation::SetColumnWidth {
-            sheet,
-            col,
-            width: None,
-        },
-    )
-}
-
-/// Clear a row's explicit height, reverting it to the sheet default (undoable).
-#[wasm_bindgen]
-pub fn session_clear_row_height(sheet: usize, row: u32) -> Result<(), JsError> {
-    edit_axis(
-        sheet,
-        "formatRows",
-        EditOperation::SetRowHeight {
-            sheet,
-            row,
-            height: None,
-        },
-    )
-}
-
 /// Set every column's width to `px` (the sheet default, clearing overrides).
 #[wasm_bindgen]
 pub fn session_set_all_col_width(sheet: usize, px: u32) -> Result<(), JsError> {
@@ -1683,9 +1655,7 @@ mod offset_overflow_tests {
 
 #[cfg(test)]
 mod show_formulas_tests {
-    use crate::{
-        session_cells, session_find_opts, session_new, session_set_cell, session_set_view_option,
-    };
+    use crate::{session_cells, session_new, session_set_cell, session_set_view_option};
 
     /// **Show Formulas prints each formula as typed** (fit-gap XL-UX-001).
     ///
@@ -1710,20 +1680,6 @@ mod show_formulas_tests {
         );
         assert!(json.contains("\"=B5*2\""), "Show Formulas printed {json}");
         assert!(!json.contains("#REF!"), "Show Formulas printed {json}");
-    }
-
-    /// Find searches formulas as typed too: the same printer fed it, so a
-    /// search for `B2` inside a formula found nothing.
-    #[test]
-    fn find_in_formulas_sees_the_references_as_typed() {
-        session_new();
-        session_set_cell(0, 1, 1, "3").unwrap();
-        session_set_cell(0, 4, 1, "=SUM(B2:B4)").unwrap();
-        let hits = session_find_opts(0, "B2:B4", false, false, false, false, false);
-        assert!(
-            hits.contains("\"r\":4"),
-            "Find did not see the formula: {hits}"
-        );
     }
 }
 

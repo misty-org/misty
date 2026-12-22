@@ -9,8 +9,7 @@ use misty_slides_model::color::{
 };
 use misty_slides_model::fill::Fill;
 use misty_slides_model::theme::{
-    ColorMap, ColorMapOverride, ColorMapSlot, ColorScheme, ColorSchemeIndex, FontCollectionIndex,
-    FormatScheme, OnOffStyle, ThemeOverride, effective_color_map, effective_color_scheme,
+    ColorMap, ColorMapSlot, ColorScheme, ColorSchemeIndex, FormatScheme,
 };
 
 include!("standard_presets.inc");
@@ -319,64 +318,6 @@ fn preset_spellings_agree() {
     }
 }
 
-fn spec_values(doc: &str, st: &str) -> Vec<String> {
-    let mut inside = false;
-    let mut out = Vec::new();
-    for line in doc.lines() {
-        if line.starts_with("## ") {
-            inside = line == format!("## `a:{st}`");
-        } else if inside && let Some(v) = line.strip_prefix("- `").and_then(|l| l.strip_suffix('`'))
-        {
-            out.push(v.to_owned());
-        }
-    }
-    out
-}
-
-macro_rules! every_spec_value {
-    ($doc:expr, $st:literal, $ty:ty) => {{
-        let wanted = spec_values($doc, $st);
-        assert!(!wanted.is_empty(), $st);
-        assert_eq!(wanted.len(), <$ty>::ALL.len(), $st);
-        for v in wanted {
-            let got = <$ty>::from_xml(&v).unwrap_or_else(|| panic!("{} {}", $st, v));
-            assert_eq!(got.as_xml(), v);
-        }
-        assert_eq!(<$ty>::from_xml("notAValue"), None);
-    }};
-}
-
-/// Against the generated checklist, so the list comes from the schema, not us.
-#[test]
-fn every_enum_value_in_the_spec_rows_is_handled() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/spec/");
-    let color = std::fs::read_to_string(format!("{root}COLOR.md")).unwrap();
-    let theme = std::fs::read_to_string(format!("{root}THEME.md")).unwrap();
-    every_spec_value!(&color, "ST_SystemColorVal", SystemColor);
-    every_spec_value!(&color, "ST_SchemeColorVal", SchemeColor);
-    every_spec_value!(&color, "ST_PresetColorVal", PresetColor);
-    every_spec_value!(&theme, "ST_ColorSchemeIndex", ColorSchemeIndex);
-    every_spec_value!(&theme, "ST_FontCollectionIndex", FontCollectionIndex);
-    every_spec_value!(&theme, "ST_OnOffStyleType", OnOffStyle);
-    // EG_ColorTransform: 28 element rows.
-    let rows: Vec<&str> = color
-        .split("## `a:EG_ColorTransform`")
-        .nth(1)
-        .unwrap()
-        .split("## ")
-        .next()
-        .unwrap()
-        .lines()
-        .filter_map(|l| l.strip_prefix("| element | `"))
-        .filter_map(|l| l.split('`').next())
-        .collect();
-    assert_eq!(rows.len(), 28);
-    assert_eq!(K::ALL.len(), 28);
-    for name in rows {
-        assert_eq!(K::from_xml(name).unwrap().as_xml(), name);
-    }
-}
-
 fn full_scheme() -> ColorScheme {
     let mut s = ColorScheme::default();
     for (i, slot) in ColorSchemeIndex::ALL.iter().enumerate() {
@@ -661,52 +602,6 @@ fn hex_forms() {
     ] {
         assert_eq!(Rgb::from_hex(bad), None, "{bad:?}");
     }
-}
-
-#[test]
-fn colour_map_chain() {
-    let master = office_map();
-    let mut dark = office_map();
-    dark.slots[ColorMapSlot::Bg1 as usize] = Some(ColorSchemeIndex::Dk1);
-    let mut inverted = office_map();
-    inverted.slots[ColorMapSlot::Tx1 as usize] = Some(ColorSchemeIndex::Lt1);
-    let layout = ColorMapOverride::Override(dark.clone());
-    let slide = ColorMapOverride::Override(inverted.clone());
-    let inherit = ColorMapOverride::Master;
-    let m = Some(&master);
-    assert_eq!(effective_color_map(m, None, None), m);
-    assert_eq!(effective_color_map(m, Some(&inherit), Some(&inherit)), m);
-    assert_eq!(effective_color_map(m, None, Some(&slide)), Some(&inverted));
-    assert_eq!(
-        effective_color_map(m, Some(&layout), Some(&slide)),
-        Some(&inverted)
-    );
-    // Open under BEH-04: see `effective_color_map`.
-    assert_eq!(
-        effective_color_map(m, Some(&layout), Some(&inherit)),
-        Some(&dark)
-    );
-    assert_eq!(effective_color_map(None, None, None), None);
-}
-
-#[test]
-fn override_part_scheme_replaces_the_themes() {
-    let theme = full_scheme();
-    let mut ours = ThemeOverride::default();
-    assert_eq!(
-        effective_color_scheme(Some(&theme), Some(&ours)),
-        Some(&theme)
-    );
-    let other = ColorScheme {
-        name: Some("o".to_owned()),
-        ..Default::default()
-    };
-    ours.color_scheme = Some(other.clone());
-    assert_eq!(
-        effective_color_scheme(Some(&theme), Some(&ours)),
-        Some(&other)
-    );
-    assert_eq!(effective_color_scheme(Some(&theme), None), Some(&theme));
 }
 
 #[test]

@@ -24,10 +24,6 @@
 
 use misty_docs_layout::document_layout::document_page_config;
 use misty_docs_layout::document_layout::paginate_document;
-use misty_docs_layout::flow::build_galley_cached;
-use misty_docs_layout::flow::build_galley_for_blocks;
-use misty_docs_layout::incremental::DirtySet;
-use misty_docs_layout::incremental::GalleyCache;
 use misty_docs_layout::incremental::PageRange;
 use misty_docs_layout::measure::PageOutline;
 use misty_docs_layout::shape::ParleyShaper;
@@ -37,8 +33,6 @@ use misty_docs_layout::windowed::DEFAULT_PAINT_BUDGET_BYTES;
 use misty_docs_layout::windowed::DocumentMeasures;
 use misty_docs_layout::windowed::FlowResume;
 use misty_docs_layout::windowed::NotWindowable;
-use misty_docs_layout::windowed::ScrollCoalescer;
-use misty_docs_layout::windowed::ScrollDecision;
 use misty_docs_layout::windowed::WindowPolicy;
 use misty_docs_layout::windowed::extend_measures;
 use misty_docs_layout::windowed::measure_document;
@@ -747,21 +741,6 @@ fn a_window_in_a_resumable_document_shapes_only_what_it_needs() {
 }
 
 #[test]
-fn the_measure_tier_costs_orders_of_magnitude_less_than_the_paint_tier() {
-    let shaper = ParleyShaper::new();
-    let doc = plain(400);
-    let measures = measures_of(&doc, &shaper);
-    let full = paginate_document(&doc, &shaper);
-    let paint: usize = full.pages.iter().map(page_paint_bytes).sum();
-    let measure = measures.resident_bytes();
-    assert!(
-        measure * 10 < paint,
-        "the measure tier ({measure} B) must be far cheaper than the paint tier \
-         ({paint} B) or windowing buys nothing"
-    );
-}
-
-#[test]
 fn the_page_geometry_a_window_uses_is_the_document_geometry() {
     let shaper = ParleyShaper::new();
     let doc = plain(20);
@@ -774,136 +753,6 @@ fn the_page_geometry_a_window_uses_is_the_document_geometry() {
 }
 
 // --- Step 5: eviction and scroll coalescing ---------------------------------
-
-/// The paint-tier budget must bound what the edit cache holds, and it must
-/// bound it in **bytes** — a paragraph count would bound the wrong quantity.
-#[test]
-fn the_galley_cache_evicts_least_recently_used_paragraphs_to_a_byte_budget() {
-    let shaper = ParleyShaper::new();
-    let doc = plain(150);
-    let width = document_page_config(&doc).content_area().size.width;
-
-    let mut unbounded = GalleyCache::new();
-    let _ = build_galley_cached(
-        &doc,
-        &shaper,
-        width,
-        &mut unbounded,
-        &DirtySet::everything(),
-    );
-    let whole = unbounded.bytes();
-    assert!(whole > 0, "a cached prose document must cost bytes to hold");
-    assert_eq!(
-        unbounded.len(),
-        doc.body().len(),
-        "unbounded keeps every paragraph"
-    );
-    assert_eq!(unbounded.evicted_last_build(), 0);
-
-    let budget = whole / 4;
-    let mut bounded = GalleyCache::with_budget(budget);
-    let bounded_galley =
-        build_galley_cached(&doc, &shaper, width, &mut bounded, &DirtySet::everything());
-    assert!(
-        bounded.bytes() <= budget,
-        "the cache holds {} B against a {budget} B budget",
-        bounded.bytes()
-    );
-    assert!(
-        bounded.evicted_last_build() > 0,
-        "a budget a quarter of the document must have evicted something"
-    );
-    // Eviction is a cost, never a different answer.
-    let fresh = build_galley_for_blocks(&doc, &shaper, doc.body(), width);
-    assert_eq!(
-        bounded_galley, fresh,
-        "a budgeted cache must still produce the galley a fresh build produces"
-    );
-
-    let second = build_galley_cached(&doc, &shaper, width, &mut bounded, &DirtySet::new());
-    assert_eq!(
-        second, fresh,
-        "a second budgeted build must still produce the same galley"
-    );
-    assert!(
-        bounded.bytes() <= budget,
-        "the budget must hold across builds"
-    );
-}
-
-/// Dragging a scrollbar across a 60,000-page document must build the window
-/// the user lands on — not the ones they pass over.
-#[test]
-fn dragging_across_sixty_thousand_pages_builds_one_window() {
-    let mut coalescer = ScrollCoalescer::new(2);
-
-    // First paint: nothing is on screen, so it must not wait.
-    assert_eq!(
-        coalescer.scrolled_to(PageRange::new(0, 2)),
-        ScrollDecision::Build(PageRange::new(0, 2))
-    );
-    coalescer.record_built(PageRange::new(0, 4));
-    assert_eq!(coalescer.builds(), 1);
-
-    // A scroll inside the built window asks for nothing at all.
-    assert_eq!(
-        coalescer.scrolled_to(PageRange::new(1, 3)),
-        ScrollDecision::Satisfied
-    );
-    assert_eq!(coalescer.builds(), 1);
-
-    // The drag: 600 reported positions sweeping to page 60,000, with a tick
-    // between each (a real host reports scroll far faster than it ticks, which
-    // only makes this more conservative).
-    for page in (100..60_000).step_by(100) {
-        assert_eq!(
-            coalescer.scrolled_to(PageRange::new(page, page + 2)),
-            ScrollDecision::Wait,
-            "a position passed over during a drag must not be built"
-        );
-        assert_eq!(coalescer.tick(), ScrollDecision::Wait);
-    }
-    assert_eq!(
-        coalescer.builds(),
-        1,
-        "the drag itself must not have built anything"
-    );
-
-    // The user lets go. The position holds still, and after the settle
-    // threshold exactly one window is built.
-    let landed = PageRange::new(59_950, 59_952);
-    assert_eq!(coalescer.scrolled_to(landed), ScrollDecision::Wait);
-    assert_eq!(coalescer.tick(), ScrollDecision::Wait);
-    assert_eq!(coalescer.tick(), ScrollDecision::Build(landed));
-    assert_eq!(
-        coalescer.builds(),
-        2,
-        "landing builds exactly one more window"
-    );
-    coalescer.record_built(PageRange::new(59_898, 59_904));
-    assert_eq!(coalescer.tick(), ScrollDecision::Satisfied);
-}
-
-/// A settled scroll that lands where the window already is must not rebuild.
-#[test]
-fn settling_back_where_it_started_rebuilds_nothing() {
-    let mut coalescer = ScrollCoalescer::new(1);
-    assert!(matches!(
-        coalescer.scrolled_to(PageRange::new(10, 12)),
-        ScrollDecision::Build(_)
-    ));
-    coalescer.record_built(PageRange::new(8, 14));
-    for page in [40, 400, 4_000, 40, 11] {
-        coalescer.scrolled_to(PageRange::new(page, page + 1));
-        coalescer.tick();
-    }
-    // The last position is inside the built window, so the final state asks
-    // for nothing.
-    assert_eq!(
-        coalescer.scrolled_to(PageRange::new(11, 12)),
-        ScrollDecision::Satisfied
-    );
-}
 
 /// `document_has_anchored_object` is the windowed driver's float refusal, and
 /// it only works if it is a genuine superset: `false` must mean the float

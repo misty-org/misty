@@ -61,11 +61,6 @@ impl Report {
 
 static WARNINGS_TOTAL: AtomicU64 = AtomicU64::new(0);
 
-/// Warnings seen by [`record`] since start (the server's `schema_warnings_total`).
-pub fn warnings_total() -> u64 {
-    WARNINGS_TOTAL.load(Ordering::Relaxed)
-}
-
 /// Counts a report's warnings in [`warnings_total`] and returns the report.
 pub fn record(report: Report) -> Report {
     WARNINGS_TOTAL.fetch_add(report.warnings.len() as u64, Ordering::Relaxed);

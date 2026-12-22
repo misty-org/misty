@@ -26,10 +26,6 @@ pub struct Review {
     pub authors: Option<AuthorList>,
 }
 
-fn review<D: Document + ?Sized>(doc: &mut D) -> Result<&mut Review, TxnError> {
-    doc.review_mut().ok_or(TxnError::NoReview)
-}
-
 fn is_kind(parts: &SlideParts, ordinal: u32, kind: SlideKind) -> bool {
     parts
         .structure

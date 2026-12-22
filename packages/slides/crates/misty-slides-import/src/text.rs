@@ -19,11 +19,10 @@ use misty_slides_model::presentation::{Coordinate, Percentage};
 use misty_slides_model::properties::trim_xml;
 use misty_slides_model::text::{
     Autofit, BULLET_SIZE_MAX, BULLET_SIZE_MIN, BULLET_START_MAX, BodyProperties, BooleanElement,
-    Bullet, BulletColor, BulletFont, BulletSize, CharacterProperties, FONT_SCALE_MAX,
-    FONT_SCALE_MIN, FONT_SIZE_MIN, LineBreak, Paragraph, ParagraphProperties, SPACING_PERCENT_MAX,
-    SPACING_POINT_MAX, TEXT_COLUMNS_MAX, TEXT_LEVEL_MAX, TEXT_MARGIN_MAX, TEXT_POINT_MAX, TabStop,
-    Text3D, TextBody, TextField, TextItem, TextListStyle, TextPoint, TextRun, TextSpacing,
-    UnderlineFill, UnderlineLine, Written,
+    Bullet, BulletColor, BulletFont, BulletSize, CharacterProperties, FONT_SIZE_MIN, LineBreak,
+    Paragraph, ParagraphProperties, SPACING_PERCENT_MAX, SPACING_POINT_MAX, TEXT_COLUMNS_MAX,
+    TEXT_LEVEL_MAX, TEXT_MARGIN_MAX, TEXT_POINT_MAX, TabStop, Text3D, TextBody, TextField, TextItem,
+    TextListStyle, TextPoint, TextRun, TextSpacing, UnderlineFill, UnderlineLine, Written,
 };
 use misty_slides_ooxml::Relationship;
 
@@ -90,12 +89,6 @@ fn coordinate32(c: &Written<Coordinate>) -> bool {
 
 fn percent_written(p: &Written<Percentage>) -> bool {
     p.written().is_some_and(|w| w.contains('%'))
-}
-
-/// `ST_TextFontScalePercentOrPercentString`: the range binds the decimal form, and
-/// the percent form has no range in the schema.
-fn font_scale(p: &Written<Percentage>) -> bool {
-    percent_written(p) || (FONT_SCALE_MIN..=FONT_SCALE_MAX).contains(&p.value().0)
 }
 
 /// `ST_TextSpacingPercentOrPercentString`, the same way.

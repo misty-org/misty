@@ -98,15 +98,6 @@ impl WriterError {
             Self::Emission { .. } => "SLIDES-SAV-0020",
         }
     }
-
-    /// Whether a refusal names `rule`, as `INV-PN-03`. For tests and reports.
-    pub fn names_rule(&self, rule: &str) -> bool {
-        match self {
-            Self::Preflight { violations } => violations.iter().any(|v| v.rule == rule),
-            Self::Emission { rule: r, .. } => *r == rule,
-            _ => false,
-        }
-    }
 }
 
 impl fmt::Display for WriterError {

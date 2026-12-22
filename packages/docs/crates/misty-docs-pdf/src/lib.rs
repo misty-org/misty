@@ -69,7 +69,6 @@ mod cluster;
 mod content;
 mod font;
 mod incremental;
-pub mod inspect;
 mod picture;
 mod subset;
 mod writer;
@@ -94,7 +93,6 @@ pub use font::PdfFontSource;
 pub use incremental::EditedPage;
 pub use incremental::IncrementalExport;
 pub use incremental::write_incremental_update;
-pub use picture::MapMediaSource;
 pub use picture::NoMediaSource;
 pub use picture::PdfMediaSource;
 pub use writer::IncrementalBase;
@@ -206,16 +204,6 @@ impl From<FontError> for PdfError {
     }
 }
 
-/// A [`PdfFontSource`] over the layout crate's bundled faces.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct BundledFontSource;
-
-impl PdfFontSource for BundledFontSource {
-    fn font_data(&self, font: FontId) -> Option<&[u8]> {
-        Some(misty_docs_layout::fonts::face_bytes(font))
-    }
-}
-
 /// A [`PdfFontSource`] over the bundled faces **and** a shaper's dynamic
 /// registry, so a system-resolved or host-registered fallback face is embedded
 /// as the face it is rather than substituted.
@@ -254,25 +242,6 @@ impl PdfFontSource for RegistryFontSource {
     fn face_index(&self, font: FontId) -> u32 {
         self.dynamic.get(&font.0).map_or(0, |face| face.index)
     }
-}
-
-/// Lays a document out and exports every page as real-text PDF.
-///
-/// The pagination pass here is the **same** `paginate_document` /
-/// `compose_page` pair the on-screen viewer runs, and the faces come from that
-/// pass's own registry, so the PDF carries the faces the layout actually
-/// measured with.
-///
-/// # Errors
-///
-/// Returns [`PdfError::TooManyPages`] for a document past the page ceiling and
-/// [`PdfError::Font`] when a face the layout used cannot be embedded.
-pub fn export_document(
-    document: &Document,
-    media: &dyn PdfMediaSource,
-    options: &PdfExportOptions,
-) -> Result<PdfExport, PdfError> {
-    export_document_with_shaper(document, &ParleyShaper::new(), media, options)
 }
 
 /// Exports with the host's shaper. Cost: one pagination, O(document).
@@ -318,48 +287,6 @@ pub fn export_document_with_shaper(
     // character map happens to say.
     let text = DocumentText::new(document);
     write_pdf_with_metadata(&pages, &fonts, media, options, &metadata, &text)
-}
-
-/// Writes pages that have already been laid out.
-///
-/// This is the seam a host uses when it already holds the display lists — the
-/// viewer, for instance, which must not lay the document out twice. With no
-/// document at hand the text layer falls back to each face's own character map,
-/// so a ligature copies as its presentation-form character and a substituted
-/// glyph copies as nothing; a host that *does* hold the document should call
-/// [`write_pdf_with_text`] with a [`DocumentText`] instead.
-///
-/// # Errors
-///
-/// Returns [`PdfError::TooManyPages`] past the page ceiling and
-/// [`PdfError::Font`] when a face cannot be embedded.
-pub fn write_pdf(
-    pages: &[PdfPage<'_>],
-    fonts: &dyn PdfFontSource,
-    media: &dyn PdfMediaSource,
-    options: &PdfExportOptions,
-) -> Result<PdfExport, PdfError> {
-    write_pdf_with_metadata(pages, fonts, media, options, &[], &NoTextSource)
-}
-
-/// [`write_pdf`], plus the document text the glyph runs' cluster offsets index.
-///
-/// The exact-`ToUnicode` seam: with `text` in hand, a ligature's glyph maps to
-/// every character it stands for and a glyph reached only by substitution maps to
-/// the characters behind it, so the text layer says what the document says.
-///
-/// # Errors
-///
-/// Returns [`PdfError::TooManyPages`] past the page ceiling and
-/// [`PdfError::Font`] when a face cannot be embedded.
-pub fn write_pdf_with_text(
-    pages: &[PdfPage<'_>],
-    fonts: &dyn PdfFontSource,
-    media: &dyn PdfMediaSource,
-    options: &PdfExportOptions,
-    text: &dyn PdfTextSource,
-) -> Result<PdfExport, PdfError> {
-    write_pdf_with_metadata(pages, fonts, media, options, &[], text)
 }
 
 fn write_pdf_with_metadata(

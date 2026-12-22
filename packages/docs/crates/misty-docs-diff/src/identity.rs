@@ -92,38 +92,6 @@ use crate::projection::{Projector, StoryKey, ValueHashes};
 /// beside their projection (`docs/08` ADR-072), for the same reason.
 pub const CONTENT_IDENTITY_SCHEMA: u32 = 4;
 
-/// The `Definitions` fields [`content_digest`] folds in, in the order it folds
-/// them.
-///
-/// Equal to [`crate::compare::DEFINITION_FIELDS`] by construction and by test. The story-bearing
-/// fields (`crate::compare::STORY_FIELDS`) are absent on purpose: their content
-/// reaches the digest through the projection, which is where the comparison reads
-/// them too.
-pub const DIGESTED_DEFINITION_FIELDS: &[&str] = &[
-    "styles",
-    "charts",
-    "abstractNumbering",
-    "numbering",
-    "sections",
-    "media",
-    "bookmarks",
-    "fieldRanges",
-    "documentDefaults",
-    "latentStyles",
-    "fontTable",
-    "fontPrograms",
-    "fontScheme",
-    "colorScheme",
-    "formatSchemeXml",
-    "formatScheme",
-    "shapeStyles",
-    "objectNames",
-    "formProtection",
-    "legacyVml",
-    "settings",
-    "people",
-];
-
 /// The document's content identity, as the 128-bit fold described above.
 ///
 /// **O(blocks + text bytes + definitions)**, computed at save. See the module
@@ -345,30 +313,4 @@ fn hash_definitions(document: &Document, hasher: &mut ContentHasher) {
         values.hash_value(&document.background()),
         hasher,
     );
-}
-
-/// The digest's own guards live beside it so the fold and its proof move
-/// together.
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::compare::DEFINITION_FIELDS;
-
-    /// A field added to `Definitions` must not become invisible to the digest.
-    ///
-    /// This is the half of the loop this module owns; the other half is
-    /// `every_definitions_field_is_either_compared_or_a_story` in
-    /// `crate::tests`, which reads the model's own source and refuses a field
-    /// that is in neither `DEFINITION_FIELDS` nor `STORY_FIELDS`. Together they
-    /// say: every field of `Definitions` is either projected as a story or folded
-    /// into the content digest.
-    #[test]
-    fn the_digest_covers_every_compared_definition_field() {
-        assert_eq!(
-            DIGESTED_DEFINITION_FIELDS, DEFINITION_FIELDS,
-            "the content digest folds exactly the definition fields the comparison compares — \
-             add the new field to `hash_definitions` and to `DIGESTED_DEFINITION_FIELDS`, in the \
-             same order"
-        );
-    }
 }

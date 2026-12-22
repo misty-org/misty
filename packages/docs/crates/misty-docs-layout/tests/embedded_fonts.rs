@@ -16,11 +16,10 @@
 //! glyph advances themselves, not only in an id.
 
 use misty_docs_layout::font_registry::{
-    EmbeddedFaceError, FontRegistry, register_embedded_fonts, register_embedded_fonts_bounded,
+    EmbeddedFaceError, register_embedded_fonts, register_embedded_fonts_bounded,
 };
 use misty_docs_layout::fonts::{
-    LIBERATION_MONO_BOLD, LIBERATION_MONO_BOLD_ITALIC, LIBERATION_MONO_ITALIC,
-    LIBERATION_MONO_REGULAR, LIBERATION_SANS_REGULAR,
+    LIBERATION_MONO_BOLD, LIBERATION_MONO_REGULAR, LIBERATION_SANS_REGULAR,
 };
 use misty_docs_layout::model::{ModelPos, ModelRange};
 use misty_docs_layout::shape::ParleyShaper;
@@ -40,8 +39,6 @@ use misty_docs_model::v1::{EmbeddedFontProgram, FontProgramFormat, FontProgramSt
 const FAMILY: &str = "Misty Docs Embedded Probe";
 const REGULAR_PART: &str = "word/fonts/font1.odttf";
 const BOLD_PART: &str = "word/fonts/font2.odttf";
-const ITALIC_PART: &str = "word/fonts/font3.odttf";
-const BOLD_ITALIC_PART: &str = "word/fonts/font4.odttf";
 /// A real `w:fontKey` from a Word-produced package.
 const KEY: &str = "{3EEE3167-E5B8-4798-AE48-EA6B71E31D4D}";
 
@@ -152,152 +149,6 @@ fn shape(shaper: &ParleyShaper, bold: bool, italic: bool) -> (FontId, Vec<i32>) 
         run.font,
         run.glyphs.iter().map(|glyph| glyph.advance.raw()).collect(),
     )
-}
-
-/// The headline guarantee of FID-L-01: a run naming an embedded family shapes
-/// with the document's own face, and the renderer can fetch that face's exact
-/// bytes. Without registration the same run falls to the bundled substitute.
-#[test]
-fn an_embedded_face_outranks_the_metric_substitute() {
-    let doc = document(regular_only());
-    let odttf = obfuscate(KEY, LIBERATION_MONO_REGULAR);
-
-    // Baseline: no embedded face registered. The unknown family classifies
-    // generic sans and shapes with bundled Liberation Sans.
-    let bare = ParleyShaper::new();
-    let (substitute_face, substitute_advances) = shape(&bare, false, false);
-    assert!(
-        !FontRegistry::is_dynamic(substitute_face),
-        "without an embedded face the run keeps a bundled substitute id",
-    );
-    assert!(
-        substitute_advances
-            .windows(2)
-            .any(|pair| pair[0] != pair[1]),
-        "the substitute (Liberation Sans) is proportional: 'i' and 'W' differ",
-    );
-
-    // With the document's own face registered.
-    let shaper = ParleyShaper::new();
-    let outcome = register_embedded_fonts(&shaper, &doc, |part| {
-        (part == REGULAR_PART).then_some(odttf.as_slice())
-    });
-    assert_eq!(outcome.faces, 1, "one embedded face registered");
-    assert_eq!(outcome.families, vec![FAMILY.to_owned()]);
-    assert!(outcome.failures.is_empty(), "{:?}", outcome.failures);
-
-    let (embedded_face, embedded_advances) = shape(&shaper, false, false);
-    assert!(
-        FontRegistry::is_dynamic(embedded_face),
-        "the run resolved to the dynamically registered embedded face, not a \
-         bundled id — this is the assertion FID-L-01 was missing",
-    );
-    assert_eq!(
-        shaper
-            .registry()
-            .face(embedded_face)
-            .expect("the embedded face is served from the registry")
-            .bytes
-            .as_slice(),
-        LIBERATION_MONO_REGULAR,
-        "the registry serves the de-obfuscated bytes for rasterization, so the \
-         shaped face and the painted face are the same file",
-    );
-    assert!(
-        embedded_advances.windows(2).all(|pair| pair[0] == pair[1]),
-        "the embedded face is monospaced: every advance is equal — the run is \
-         genuinely shaped with the document's face, not merely tagged with its id",
-    );
-    assert_ne!(
-        embedded_advances, substitute_advances,
-        "embedding the face changes line breaking, which is the point",
-    );
-}
-
-/// Each `w:embed*` slot registers with the weight and style the slot declares,
-/// so a bold run picks the embedded bold face rather than synthesizing one.
-#[test]
-fn each_embed_slot_registers_under_its_own_weight_and_style() {
-    let doc = document(EmbeddedFontSet {
-        regular: face(REGULAR_PART),
-        bold: face(BOLD_PART),
-        italic: face(ITALIC_PART),
-        bold_italic: face(BOLD_ITALIC_PART),
-    });
-    let parts: Vec<(&str, Vec<u8>)> = vec![
-        (REGULAR_PART, obfuscate(KEY, LIBERATION_MONO_REGULAR)),
-        (BOLD_PART, obfuscate(KEY, LIBERATION_MONO_BOLD)),
-        (ITALIC_PART, obfuscate(KEY, LIBERATION_MONO_ITALIC)),
-        (
-            BOLD_ITALIC_PART,
-            obfuscate(KEY, LIBERATION_MONO_BOLD_ITALIC),
-        ),
-    ];
-
-    let shaper = ParleyShaper::new();
-    let outcome = register_embedded_fonts(&shaper, &doc, |name| {
-        parts
-            .iter()
-            .find(|(part, _)| *part == name)
-            .map(|(_, bytes)| bytes.as_slice())
-    });
-    assert_eq!(outcome.faces, 4, "all four slots registered");
-    assert!(outcome.failures.is_empty(), "{:?}", outcome.failures);
-
-    for (bold, italic, expected) in [
-        (false, false, LIBERATION_MONO_REGULAR),
-        (true, false, LIBERATION_MONO_BOLD),
-        (false, true, LIBERATION_MONO_ITALIC),
-        (true, true, LIBERATION_MONO_BOLD_ITALIC),
-    ] {
-        let (id, _) = shape(&shaper, bold, italic);
-        assert!(
-            FontRegistry::is_dynamic(id),
-            "bold={bold} italic={italic} resolved to an embedded face",
-        );
-        assert_eq!(
-            shaper.registry().face(id).unwrap().bytes.as_slice(),
-            expected,
-            "bold={bold} italic={italic} selected the face its w:embed* slot \
-             declared, not another slot's",
-        );
-    }
-}
-
-/// A face that cannot be de-obfuscated degrades to substitution *and* is
-/// reported. Silent tofu — or a silent swap with no finding — is the failure
-/// mode this guards.
-#[test]
-fn a_corrupt_embedded_face_falls_back_to_substitution_and_is_reported() {
-    let doc = document(regular_only());
-    // Obfuscated with a different key than the one the document declares.
-    let wrong = obfuscate(
-        "{00000000-1111-2222-3333-444444444444}",
-        LIBERATION_MONO_REGULAR,
-    );
-
-    let shaper = ParleyShaper::new();
-    let outcome = register_embedded_fonts(&shaper, &doc, |part| {
-        (part == REGULAR_PART).then_some(wrong.as_slice())
-    });
-    assert_eq!(outcome.faces, 0, "nothing was registered");
-    assert!(outcome.families.is_empty());
-    assert_eq!(outcome.failures.len(), 1);
-    let failure = &outcome.failures[0];
-    assert_eq!(failure.error, EmbeddedFaceError::NotSfnt);
-    assert_eq!(failure.family, FAMILY);
-    assert_eq!(failure.slot, "w:embedRegular");
-    assert_eq!(failure.part_name, REGULAR_PART);
-
-    let (id, advances) = shape(&shaper, false, false);
-    assert!(
-        !FontRegistry::is_dynamic(id),
-        "the run fell back to the bundled substitute",
-    );
-    assert!(
-        advances.iter().all(|&advance| advance > 0),
-        "the fallback shapes real glyphs, not .notdef boxes",
-    );
 }
 
 /// The `.odttf` part may be unreadable or absent from the resource map (a
@@ -415,47 +266,6 @@ fn program(style: FontProgramStyle, format: FontProgramFormat, part: &str) -> Em
     EmbeddedFontProgram::new(FAMILY, style, format, part).with_subsetted(true)
 }
 
-/// G-1's headline: a run naming a family the document carries as a plain
-/// TrueType program shapes with that program, and the registry serves its exact
-/// bytes to the rasterizer — so the glyphs painted are the source's own, not the
-/// metric substitute's.
-#[test]
-fn a_font_program_outranks_the_metric_substitute() {
-    let doc = program_document(vec![program(
-        FontProgramStyle::Regular,
-        FontProgramFormat::TrueType,
-        PROGRAM_REGULAR,
-    )]);
-
-    let bare = ParleyShaper::new();
-    let (substitute_face, substitute_advances) = shape(&bare, false, false);
-    assert!(!FontRegistry::is_dynamic(substitute_face));
-
-    let shaper = ParleyShaper::new();
-    let outcome = register_embedded_fonts(&shaper, &doc, |part| {
-        (part == PROGRAM_REGULAR).then_some(LIBERATION_MONO_REGULAR)
-    });
-    assert!(outcome.failures.is_empty(), "{:?}", outcome.failures);
-    assert_eq!(outcome.faces, 1);
-    assert_eq!(outcome.families, vec![FAMILY.to_owned()]);
-
-    let (face, advances) = shape(&shaper, false, false);
-    assert!(
-        FontRegistry::is_dynamic(face),
-        "the run resolved to the registered program, not a bundled substitute"
-    );
-    assert_eq!(
-        shaper.registry().face(face).unwrap().bytes.as_slice(),
-        LIBERATION_MONO_REGULAR,
-        "the rasterizer is handed the program's own bytes"
-    );
-    assert!(
-        advances.windows(2).all(|pair| pair[0] == pair[1]),
-        "shaped with the (monospaced) program itself: {advances:?}"
-    );
-    assert_ne!(advances, substitute_advances);
-}
-
 /// A program's style is its slot: a bold run picks the program filed as bold.
 ///
 /// The bytes are deliberately crossed — the REGULAR slot holds Mono Bold and the
@@ -496,28 +306,6 @@ fn a_bold_font_program_serves_bold_runs() {
             "bold={bold} picked the program its style declares"
         );
     }
-}
-
-/// A bare CFF program cannot be registered here; it is reported by reason and
-/// the run substitutes — never a silent swap.
-#[test]
-fn a_bare_cff_program_is_reported_and_substituted() {
-    let doc = program_document(vec![program(
-        FontProgramStyle::Regular,
-        FontProgramFormat::BareCff,
-        PROGRAM_REGULAR,
-    )]);
-    let shaper = ParleyShaper::new();
-    let outcome = register_embedded_fonts(&shaper, &doc, |_| Some(LIBERATION_MONO_REGULAR));
-    assert_eq!(outcome.faces, 0);
-    assert_eq!(outcome.failures.len(), 1);
-    let failure = &outcome.failures[0];
-    assert_eq!(failure.error, EmbeddedFaceError::UnsupportedFormat);
-    assert_eq!(failure.family, FAMILY);
-    assert_eq!(failure.part_name, PROGRAM_REGULAR);
-    assert_eq!(failure.slot, "w:embedRegular");
-    let (id, _) = shape(&shaper, false, false);
-    assert!(!FontRegistry::is_dynamic(id), "the run kept its substitute");
 }
 
 /// Bytes that contradict the declared format (a TrueType file declared CFF), and

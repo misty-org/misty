@@ -143,17 +143,6 @@ pub fn is_understood(uri: &str) -> bool {
             .any(|&(s, t)| s == uri || t == uri)
 }
 
-/// Every namespace [`is_understood`] accepts, in a fixed order.
-pub fn understood_namespaces() -> Vec<&'static str> {
-    let mut all = vec![MARKUP_COMPATIBILITY, XML_NAMESPACE];
-    all.extend_from_slice(OTHER_UNDERSTOOD);
-    for &(strict, transitional) in STRICT_TO_TRANSITIONAL {
-        all.push(strict);
-        all.push(transitional);
-    }
-    all
-}
-
 /// The Transitional spelling of a namespace. Any other URI comes back unchanged.
 pub fn to_transitional(uri: &str) -> &str {
     STRICT_TO_TRANSITIONAL

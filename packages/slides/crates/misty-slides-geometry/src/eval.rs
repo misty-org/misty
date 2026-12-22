@@ -461,53 +461,6 @@ pub struct ResolvedGeometry<'d> {
 }
 
 impl ResolvedGeometry<'_> {
-    /// FNV-1a over the exact bits of the result. Two targets agree on this only if
-    /// they agree on every coordinate to the last bit.
-    pub fn fingerprint(&self) -> u64 {
-        let mut hash = Fingerprint::default();
-        for path in &self.paths {
-            hash.mix(path.w as u64);
-            hash.mix(path.h as u64);
-            hash.mix(path.fill as u64);
-            hash.mix(u64::from(path.stroke));
-            hash.mix(u64::from(path.extrusion_ok));
-            for segment in &path.segments {
-                match segment {
-                    Segment::MoveTo(p) => hash.points(0, &[*p]),
-                    Segment::LineTo(p) => hash.points(1, &[*p]),
-                    Segment::QuadTo { ctrl, end } => hash.points(2, &[*ctrl, *end]),
-                    Segment::CubicTo { c1, c2, end } => hash.points(3, &[*c1, *c2, *end]),
-                    Segment::Close => hash.mix(4),
-                    Segment::ArcTo(arc) => {
-                        hash.points(5, &[arc.center, arc.start, arc.end]);
-                        hash.floats(&[
-                            arc.wr,
-                            arc.hr,
-                            arc.st_ang,
-                            arc.sw_ang,
-                            arc.start_param,
-                            arc.sweep_param,
-                        ]);
-                    }
-                }
-            }
-        }
-        let t = self.text_rect;
-        hash.floats(&[t.l, t.t, t.r, t.b]);
-        for site in &self.connection_sites {
-            hash.points(6, &[site.pos]);
-            hash.floats(&[site.ang]);
-        }
-        for handle in &self.adjust_handles {
-            match handle {
-                AdjustHandle::Xy { pos, .. } | AdjustHandle::Polar { pos, .. } => {
-                    hash.points(7, &[*pos]);
-                }
-            }
-        }
-        hash.0
-    }
-
     /// The value of a guide or built-in, after evaluation. Where a name is defined
     /// more than once, the last definition.
     pub fn guide(&self, name: &str) -> Option<f64> {
@@ -521,35 +474,6 @@ impl ResolvedGeometry<'_> {
         }
         let i = BUILTIN_ORDER.binary_search(&name).ok()?;
         self.slots.get(i).copied()
-    }
-}
-
-struct Fingerprint(u64);
-
-impl Default for Fingerprint {
-    fn default() -> Fingerprint {
-        Fingerprint(0xcbf2_9ce4_8422_2325)
-    }
-}
-
-impl Fingerprint {
-    fn mix(&mut self, value: u64) {
-        for byte in value.to_le_bytes() {
-            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-
-    fn floats(&mut self, values: &[f64]) {
-        for value in values {
-            self.mix(value.to_bits());
-        }
-    }
-
-    fn points(&mut self, tag: u64, points: &[Point]) {
-        self.mix(tag);
-        for point in points {
-            self.floats(&[point.x, point.y]);
-        }
     }
 }
 

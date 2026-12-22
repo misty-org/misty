@@ -355,19 +355,6 @@ pub fn toc_levels_of(instruction: &str) -> u8 {
     TocOptions::from_instruction(instruction).max_level
 }
 
-/// The instruction a generated table of contents carries with the default
-/// settings. `\z` (hide in web layout) and `\u` (use outline levels) are
-/// Word's own defaults; `\h` is absent unless asked for (see the module note).
-/// O(1).
-#[must_use]
-pub fn toc_instruction(max_level: u8) -> String {
-    TocOptions {
-        max_level,
-        ..TocOptions::default()
-    }
-    .instruction()
-}
-
 /// The right-align and leader choice the existing entries in `blocks` carry:
 /// the first entry's end-aligned tab stop, or "not right aligned" when its
 /// tab has no stop. `None` when no block is an entry with a tab (a table with
@@ -903,72 +890,6 @@ fn nothing_to_list(options: &TocOptions) -> String {
 }
 
 // ---- Insert -----------------------------------------------------------------
-
-/// Inserts a table of contents before the top-level body block holding
-/// `before`, listing every heading down to `max_level` (see [`toc_level`]),
-/// with the default settings. See [`insert_table_of_contents_with`].
-///
-/// # Errors
-/// As [`insert_table_of_contents_with`].
-pub fn insert_table_of_contents(
-    document: &Document,
-    facts: &impl LayoutFacts,
-    before: NodeId,
-    max_level: u8,
-    tab_position_twips: i32,
-    ids: MintId<'_>,
-) -> Result<Placed, String> {
-    let options = TocOptions {
-        max_level,
-        ..TocOptions::default()
-    };
-    insert_contents(
-        document,
-        facts,
-        before,
-        &options,
-        tab_position_twips,
-        ids,
-        Replace::Refuse,
-    )
-}
-
-/// Inserts a table of FIGURES before the top-level body block holding
-/// `before`: every caption of `label`, with or without the label in front of
-/// each entry, with the default entry format (page numbers on a right-aligned
-/// dot leader). The agent command's lowering; the editor's dialog reaches the
-/// same table through [`insert_table_of_contents_with`] with
-/// [`TocSource::Captions`]. Like [`insert_table_of_contents`] it refuses inside
-/// an existing table rather than replacing it.
-///
-/// # Errors
-/// As [`insert_table_of_contents_with`], and inside an existing table.
-pub fn insert_table_of_figures(
-    document: &Document,
-    facts: &impl LayoutFacts,
-    before: NodeId,
-    label: &str,
-    include_label: bool,
-    tab_position_twips: i32,
-    ids: MintId<'_>,
-) -> Result<Placed, String> {
-    let options = TocOptions {
-        source: TocSource::Captions {
-            label: label.to_owned(),
-            include_label,
-        },
-        ..TocOptions::default()
-    };
-    insert_contents(
-        document,
-        facts,
-        before,
-        &options,
-        tab_position_twips,
-        ids,
-        Replace::Refuse,
-    )
-}
 
 /// What an insert does when the caret is inside an existing table.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1583,17 +1504,6 @@ pub fn add_paragraphs_to_contents(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The default is byte-for-byte the instruction the editor always wrote,
-    /// so every table already in a document reads back as itself.
-    #[test]
-    fn the_default_instruction_is_unchanged() {
-        assert_eq!(toc_instruction(3), " TOC \\o \"1-3\" \\z \\u ");
-        assert_eq!(
-            TocOptions::from_instruction(" TOC \\o \"1-3\" \\z \\u "),
-            TocOptions::default()
-        );
-    }
 
     /// Every switch the settings write is read back. Mutation: drop the `\h`
     /// read in `from_instruction` and the hyperlinked round trips go red.

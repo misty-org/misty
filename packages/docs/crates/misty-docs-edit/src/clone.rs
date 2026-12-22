@@ -460,18 +460,6 @@ fn clone_group_children(
     Some(out)
 }
 
-/// Every `NodeId` in a block tree, in document order — the sibling of
-/// `Document::validate`'s uniqueness pass, for a caller that wants to assert a
-/// clone shares no identity with its source.
-///
-/// `O(size of blocks)`.
-#[must_use]
-pub fn node_ids_of_blocks(blocks: &[BlockNode]) -> Vec<NodeId> {
-    let mut out = Vec::new();
-    collect_block_ids(blocks, &mut out);
-    out
-}
-
 /// Every `NodeId` in one inline node's subtree, the node's own first — the
 /// single-node face of [`node_ids_of_blocks`], for a caller deciding whether a
 /// copy of that node would leave a node-keyed side table behind.

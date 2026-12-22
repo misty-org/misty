@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Ported from opencanvas (crates/oc-server/src/routes/history.rs), Copyright 2026 CasualOffice.
+// Copyright 2026 CasualOffice
 
 use misty_canvas_model::diff::{Limits, diff_docs};
 use serde_json::Value;

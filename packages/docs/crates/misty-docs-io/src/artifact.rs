@@ -89,12 +89,6 @@ impl SourceEnvelope {
         &self.format
     }
 
-    /// Returns the adapter version that created this envelope.
-    #[must_use]
-    pub fn adapter_version(&self) -> &str {
-        &self.adapter_version
-    }
-
     pub(crate) fn state<T: Any>(&self) -> Option<&T> {
         self.state.as_ref().as_any().downcast_ref()
     }

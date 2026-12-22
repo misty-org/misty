@@ -19,7 +19,6 @@
 // The drop-shadow raster (`object.shape-shadow`).
 pub mod image_text;
 mod shadow;
-pub mod svg;
 
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -2554,23 +2553,11 @@ impl<'a> SingleFontSource<'a> {
     }
 }
 
-impl GlyphSource for SingleFontSource<'_> {
-    fn font_data(&self, font: FontId) -> Option<&[u8]> {
-        (font == FontId(0)).then_some(self.data)
-    }
-}
-
 /// A [`GlyphSource`] over the layout crate's bundled face set — serves the right
 /// Roboto face (regular/bold/italic/bold-italic) for a [`FontId`], matching the
 /// face the shaper resolved.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BundledFontSource;
-
-impl GlyphSource for BundledFontSource {
-    fn font_data(&self, font: FontId) -> Option<&[u8]> {
-        Some(misty_docs_layout::fonts::face_bytes(font))
-    }
-}
 
 /// A [`GlyphSource`] over both the bundled faces *and* the shaper's dynamic
 /// [`FontRegistry`] — the seam that lets the renderer rasterize the same
@@ -2621,12 +2608,6 @@ impl GlyphSource for RegistryFontSource {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoMediaSource;
 
-impl MediaSource for NoMediaSource {
-    fn media_bytes(&self, _media: &str) -> Option<&[u8]> {
-        None
-    }
-}
-
 /// A [`MediaSource`] backed by an in-memory map from media key (package part name)
 /// to encoded bytes — built by the pipeline/example from the package's
 /// `word/media` parts (mirroring how fonts are served).
@@ -2640,17 +2621,6 @@ impl MapMediaSource {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Registers the encoded bytes for a media key (its package part name).
-    pub fn insert(&mut self, media: impl Into<String>, bytes: Vec<u8>) {
-        self.parts.insert(media.into(), bytes);
-    }
-}
-
-impl MediaSource for MapMediaSource {
-    fn media_bytes(&self, media: &str) -> Option<&[u8]> {
-        self.parts.get(media).map(Vec::as_slice)
     }
 }
 
@@ -3926,62 +3896,6 @@ mod tests {
             pixel_at(&surface, 50, 2, 2),
             [255, 255, 255, 255],
             "the placeholder stays within the image's own rect"
-        );
-    }
-
-    /// End to end for the host-registered (populator 3) path: a font handed to the
-    /// shaper at runtime gets a dynamic `FontId`, and the renderer rasterizes real
-    /// ink for glyphs addressed by that id through the `RegistryFontSource` — the
-    /// same seam a browser uses to feed network-fetched Noto CJK. Deterministic
-    /// (no `system-fonts` feature needed).
-    #[test]
-    fn a_host_registered_face_rasterizes_through_the_registry_source() {
-        use misty_docs_layout::font_registry::FontRegistry;
-
-        let shaper = ParleyShaper::new();
-        let host = shaper.register_font(ROBOTO_REGULAR.to_vec())[0];
-        assert!(FontRegistry::is_dynamic(host), "host faces get dynamic ids");
-
-        // Shape real text to obtain valid Roboto glyph ids, then re-address the run
-        // at the host `FontId`: the registry source must fetch the host bytes.
-        let node = NodeId::from_parts(1, 1).unwrap();
-        let layout = shaper.shape_paragraph(
-            &[StyledRun {
-                text: "Hi".into(),
-                requested_family: None,
-                requested_family_kind: None,
-                font: FontId(0),
-                size: Twip::from_points(28),
-                character_scale_percent: 100,
-                bold: false,
-                italic: false,
-                letter_spacing: Twip::ZERO,
-                color: [0, 0, 0, 255],
-                decoration: Decoration::default(),
-                highlight: None,
-                shading: None,
-                baseline_shift: Twip::ZERO,
-            }],
-            LineConstraints {
-                max_width: Twip::from_points(500),
-                ..LineConstraints::default()
-            },
-            ModelRange::new(ModelPos::new(node, 0), ModelPos::new(node, 0)),
-        );
-        let mut list = DisplayList::new();
-        for line_run in &layout.lines[0].runs {
-            let mut run = line_run.clone();
-            run.font = host;
-            run.origin = Point::new(Twip::from_points(6), Twip::from_points(28));
-            list.push(PaintItem::Glyphs { run });
-        }
-
-        let fonts = RegistryFontSource::new(&shaper.registry());
-        let mut surface = Surface::new(200, 60).unwrap();
-        render(&list, &mut surface, 96.0, &fonts, &NoMediaSource);
-        assert!(
-            dark_pixel_count(&surface) > 50,
-            "the host-registered face rasterizes real ink via the registry source"
         );
     }
 

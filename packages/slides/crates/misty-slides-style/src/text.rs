@@ -202,11 +202,6 @@ impl<'a> Chain<'a> {
 }
 
 impl<'a> TextChain<'a> {
-    /// How many list styles this chain holds.
-    pub fn list_style_count(&self) -> usize {
-        self.styles.len()
-    }
-
     /// A paragraph property: `pPr`, then each list style's level.
     ///
     /// `own` is the paragraph's `pPr`; its `lvl` picks the level.
@@ -351,16 +346,6 @@ impl<'a> TextChain<'a> {
             .unwrap_or(TextResolved::new(1800, TextLevel::SchemaDefault))
     }
 
-    /// `@baseline`, 0 if no level says (`MS-OI29500` 2.1.1399 (d)).
-    pub fn baseline(
-        &self,
-        run: Option<&'a CharacterProperties>,
-        paragraph: Option<&ParagraphProperties>,
-    ) -> TextResolved<i32> {
-        self.run(run, paragraph, |c| c.baseline.as_ref().map(|b| b.value().0))
-            .unwrap_or(TextResolved::new(0, TextLevel::SchemaDefault))
-    }
-
     /// `@marL`, 0 if no level says (`MS-OI29500` 2.1.1406 (a)).
     pub fn margin_left(&self, own: Option<&'a ParagraphProperties>) -> TextResolved<i32> {
         self.paragraph(own, |p| p.margin_left)
@@ -371,35 +356,6 @@ impl<'a> TextChain<'a> {
     pub fn indent(&self, own: Option<&'a ParagraphProperties>) -> TextResolved<i32> {
         self.paragraph(own, |p| p.indent)
             .unwrap_or(TextResolved::new(0, TextLevel::SchemaDefault))
-    }
-
-    /// `@defTabSz`, 914400 if no level says (`MS-OI29500` 2.1.1406 (e)).
-    pub fn default_tab_size(&self, own: Option<&'a ParagraphProperties>) -> TextResolved<i64> {
-        self.paragraph(own, |p| {
-            p.default_tab_size.as_ref().map(|size| size.value().0)
-        })
-        .unwrap_or(TextResolved::new(914_400, TextLevel::SchemaDefault))
-    }
-
-    /// `@eaLnBrk`, true if no level says (`MS-OI29500` 2.1.1406 (c)).
-    pub fn east_asian_line_break(
-        &self,
-        own: Option<&'a ParagraphProperties>,
-    ) -> TextResolved<bool> {
-        self.paragraph(own, |p| p.east_asian_line_break)
-            .unwrap_or(TextResolved::new(true, TextLevel::SchemaDefault))
-    }
-
-    /// `@hangingPunct`, true if no level says (`MS-OI29500` 2.1.1406 (d)).
-    pub fn hanging_punctuation(&self, own: Option<&'a ParagraphProperties>) -> TextResolved<bool> {
-        self.paragraph(own, |p| p.hanging_punctuation)
-            .unwrap_or(TextResolved::new(true, TextLevel::SchemaDefault))
-    }
-
-    /// `@latinLnBrk`, false if no level says (`MS-OI29500` 2.1.1406 (g)).
-    pub fn latin_line_break(&self, own: Option<&'a ParagraphProperties>) -> TextResolved<bool> {
-        self.paragraph(own, |p| p.latin_line_break)
-            .unwrap_or(TextResolved::new(false, TextLevel::SchemaDefault))
     }
 
     /// Every list style of this chain folded into one, nearest first, attribute by

@@ -4,7 +4,7 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::c16::*;
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 
 #[allow(unused_imports)]
 use super::{C, C14, C15, C16, C16AC, C16R2, C16R3, CDR, CDR14, CS, CX, N, Space, dml};
@@ -80,40 +80,6 @@ pub(crate) fn c16_category_filter_exceptions(v: &CategoryFilterExceptions, name:
     n
 }
 
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn c16_num_filtered_literal_cache(v: &NumFilteredLiteralCache, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &["numCache"]);
-    if let Some(x) = &v.num_cache {
-        n.push(super::c::c_num_data(x, "numCache", C16));
-    }
-    n
-}
-
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn c16_str_filtered_literal_cache(v: &StrFilteredLiteralCache, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &["strCache"]);
-    if let Some(x) = &v.str_cache {
-        n.push(super::c::c_str_data(x, "strCache", C16));
-    }
-    n
-}
-
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn c16_multi_lvl_str_filtered_literal_cache(v: &MultiLvlStrFilteredLiteralCache, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &["multiLvlStrCache"]);
-    if let Some(x) = &v.multi_lvl_str_cache {
-        n.push(super::c::c_multi_lvl_str_data(x, "multiLvlStrCache", C16));
-    }
-    n
-}
-
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn c16_literal_data_chart(v: &LiteralDataChart, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &[]);
-    n.attr("val", v.val.as_ref());
-    n
-}
-
 // spec-audit: owner=pivotOptions16
 pub(crate) fn c16_pivot_options16(v: &PivotOptions16, name: &'static str, space: Space) -> N {
     let mut n = N::new(space, name, &["showExpandCollapseFieldButtons"]);
@@ -122,4 +88,3 @@ pub(crate) fn c16_pivot_options16(v: &PivotOptions16, name: &'static str, space:
     }
     n
 }
-

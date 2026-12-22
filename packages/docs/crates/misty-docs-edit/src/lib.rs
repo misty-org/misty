@@ -5293,84 +5293,6 @@ fn ensure_run_boundary(
     Ok(())
 }
 
-/// Whether each toggle is uniformly on across a formatted range — drives a
-/// toolbar's active state and the toggle direction.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct FormatState {
-    /// Every covered run is bold.
-    pub bold: bool,
-    /// Every covered run is italic.
-    pub italic: bool,
-    /// Every covered run is underlined.
-    pub underline: bool,
-    /// Every covered run is struck through.
-    pub strike: bool,
-}
-
-/// The [`FormatState`] of the runs a `range` covers within one paragraph — `true`
-/// for a toggle only when **every** covered run sets it (an empty range or no
-/// covered runs yields all-false).
-#[must_use]
-pub fn format_state(document: &Document, range: Range) -> FormatState {
-    if range.start.node != range.end.node || range.end.offset <= range.start.offset {
-        return FormatState::default();
-    }
-    let covered = run_properties_in_range(document, range);
-    if covered.is_empty() {
-        return FormatState::default();
-    }
-    let all = |f: fn(&RunProperties) -> Option<bool>| covered.iter().all(|p| f(p) == Some(true));
-    FormatState {
-        bold: all(|p| p.bold),
-        italic: all(|p| p.italic),
-        underline: all(|p| p.underline),
-        strike: all(|p| p.strike),
-    }
-}
-
-/// The run formatting a caret at `(node, offset)` inherits — what new typing there
-/// would carry. Word's rule: the run to the **left** of the caret, or (at a
-/// paragraph start) the run to the right, or defaults for an empty paragraph. This
-/// drives the toolbar's active state at a collapsed caret and the "type bold"
-/// toggle direction, where [`format_state`] (which needs a non-empty range) returns
-/// all-false.
-#[must_use]
-pub fn caret_format(document: &Document, node: NodeId, offset: u32) -> FormatState {
-    let props = caret_run_properties(document, node, offset)
-        .cloned()
-        .unwrap_or_default();
-    let on = |v: Option<bool>| v == Some(true);
-    FormatState {
-        bold: on(props.bold),
-        italic: on(props.italic),
-        underline: on(props.underline),
-        strike: on(props.strike),
-    }
-}
-
-/// The size / color / font / super-sub a caret at `(node, offset)` inherits — the
-/// caret counterpart to [`run_style_state`], so a collapsed caret reflects (and can
-/// arm) the same run styling a selection does. Defaults when the paragraph is empty.
-#[must_use]
-pub fn caret_run_style(document: &Document, node: NodeId, offset: u32) -> RunStyleState {
-    let Some(props) = caret_run_properties(document, node, offset) else {
-        return RunStyleState::default();
-    };
-    RunStyleState {
-        size_half_points: props.size_half_points,
-        color_rgb: match props.color {
-            Some(Color::Rgb(c)) => Some(c),
-            _ => None,
-        },
-        font: match &props.font_ref {
-            Some(FontRef::Named(name)) => Some(name.name.clone()),
-            _ => None,
-        },
-        superscript: props.vertical_alignment == Some(VerticalAlignment::Superscript),
-        subscript: props.vertical_alignment == Some(VerticalAlignment::Subscript),
-    }
-}
-
 /// The run properties a caret at `(node, offset)` inherits — the run to its left
 /// (Word's rule), else the run to its right at a paragraph start, else the first
 /// run; `None` for an empty paragraph. The shared basis of the caret-format and
@@ -5401,52 +5323,6 @@ pub fn caret_run_properties(
         .or_else(|| segs.iter().find(|s| offset >= s.start && offset < s.end))
         .or_else(|| segs.first())
         .map(|s| s.properties)
-}
-
-/// The uniform run styling across a range — each field is `Some`/`true` only when
-/// **every** covered run shares that value, so a toolbar can show the current
-/// size/color/font (or blank for a mixed selection).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct RunStyleState {
-    /// Common font size in half-points, if uniform.
-    pub size_half_points: Option<u32>,
-    /// Common RGB text color, if uniform (theme colors count as mixed).
-    pub color_rgb: Option<RgbColor>,
-    /// Common font family, if uniform.
-    pub font: Option<String>,
-    /// Every covered run is superscript.
-    pub superscript: bool,
-    /// Every covered run is subscript.
-    pub subscript: bool,
-}
-
-/// The [`RunStyleState`] of the runs a `range` covers within one paragraph.
-#[must_use]
-pub fn run_style_state(document: &Document, range: Range) -> RunStyleState {
-    if range.start.node != range.end.node || range.end.offset <= range.start.offset {
-        return RunStyleState::default();
-    }
-    let covered = run_properties_in_range(document, range);
-    if covered.is_empty() {
-        return RunStyleState::default();
-    }
-    RunStyleState {
-        size_half_points: uniform(&covered, |p| p.size_half_points),
-        color_rgb: uniform(&covered, |p| match p.color {
-            Some(Color::Rgb(c)) => Some(c),
-            _ => None,
-        }),
-        font: uniform(&covered, |p| match &p.font_ref {
-            Some(FontRef::Named(name)) => Some(name.name.clone()),
-            _ => None,
-        }),
-        superscript: covered
-            .iter()
-            .all(|p| p.vertical_alignment == Some(VerticalAlignment::Superscript)),
-        subscript: covered
-            .iter()
-            .all(|p| p.vertical_alignment == Some(VerticalAlignment::Subscript)),
-    }
 }
 
 /// The direct run properties covered by a non-empty range within one paragraph.
@@ -5511,20 +5387,6 @@ pub fn run_property_spans(para: &Paragraph) -> Vec<RunPropertySpan<'_>> {
         .filter(|s| s.start < s.end)
         .map(|s| (s.start, s.end, s.properties))
         .collect()
-}
-
-/// The common value of `f` across all covered runs, or `None` if any run differs
-/// or leaves it unset.
-fn uniform<T: PartialEq>(
-    covered: &[&RunProperties],
-    f: impl Fn(&RunProperties) -> Option<T>,
-) -> Option<T> {
-    let first = f(covered[0])?;
-    covered
-        .iter()
-        .skip(1)
-        .all(|p| f(p).as_ref() == Some(&first))
-        .then_some(first)
 }
 
 /// Finds the paragraph with `id` (immutable), recursing into tables and content
@@ -6152,27 +6014,6 @@ pub fn reset_block_visits() {
 
 thread_local! {
     static BLOCK_VISITS: Cell<u64> = const { Cell::new(0) };
-}
-
-/// How many paragraphs have been recorded into a [`ParagraphIndex`] on this thread since
-/// [`reset_indexed_paragraphs`].
-///
-/// A second meter, because [`block_visits`] cannot see this cost. It charges a whole block
-/// list whether a walk returned early or not, so an early-returning lookup and a full index
-/// build over the same list score the same — while the index also allocates a hash entry per
-/// paragraph, which on the owner's 1.3-million-paragraph file is 1.3 million inserts.
-///
-/// Building an index is right when a caller resolves *many* ids and would otherwise be
-/// quadratic. It is wrong on a per-keystroke path resolving one, and that is a distinction
-/// only this meter can state, so a guard can assert a keystroke indexes nothing.
-#[must_use]
-pub fn indexed_paragraphs() -> u64 {
-    INDEXED_PARAGRAPHS.with(Cell::get)
-}
-
-/// Zeroes the [`indexed_paragraphs`] counter for this thread.
-pub fn reset_indexed_paragraphs() {
-    INDEXED_PARAGRAPHS.with(|count| count.set(0));
 }
 
 thread_local! {
@@ -12645,86 +12486,6 @@ mod tests {
         );
         apply(&mut d, &mut ids, &inverse).expect("undo removes the created style");
         assert!(!d.definitions().styles.contains_key(&sid));
-    }
-
-    /// REVIEW-GAP-030: the toolbar-reflection queries must descend into a
-    /// pending tracked revision so selecting (or resting a caret in) suggested
-    /// text reflects its real run formatting, not the paragraph default. Before
-    /// the fix `run_properties_in_range`/`caret_run_properties` matched only a
-    /// top-level `InlineNode::Run` and silently skipped the wrapped run.
-    #[test]
-    fn reflection_sees_formatting_inside_a_pending_revision() {
-        // "Hi " (0..3) + a pending bold insertion "bold" (3..7) + " tail" (7..12).
-        let bold_run = InlineNode::Run(Run {
-            id: n(20),
-            properties: RunProperties {
-                bold: Some(true),
-                ..RunProperties::default()
-            }
-            .into(),
-            text: "bold".to_string(),
-        });
-        let insertion = InlineNode::Revision(Box::new(Revision {
-            id: n(21),
-            kind: RevisionKind::Insertion,
-            author: Some("Reviewer".to_owned()),
-            date: None,
-            revision_id: Some("21".to_owned()),
-            editor_group: None,
-            inlines: vec![bold_run],
-        }));
-        let p = n(10);
-        let document = doc(vec![para(
-            10,
-            vec![run(19, "Hi "), insertion, run(22, " tail")],
-        )]);
-
-        // A selection wholly inside the pending insertion.
-        let inside = Range {
-            start: Pos::new(p, 3),
-            end: Pos::new(p, 7),
-        };
-        let covered = run_properties_in_range(&document, inside);
-        assert_eq!(covered.len(), 1, "the wrapped run is now covered");
-        assert_eq!(covered[0].bold, Some(true));
-        assert!(
-            format_state(&document, inside).bold,
-            "the toolbar reflects bold for a selection inside a suggestion"
-        );
-
-        // A caret resting inside the pending insertion reflects it too.
-        assert!(
-            caret_format(&document, p, 5).bold,
-            "the toolbar reflects bold at a caret inside a suggestion"
-        );
-
-        // A selection spanning plain + pending + plain text sees all three runs,
-        // and is correctly reported as mixed (not uniformly bold).
-        let whole = Range {
-            start: Pos::new(p, 0),
-            end: Pos::new(p, 12),
-        };
-        let across = run_properties_in_range(&document, whole);
-        assert_eq!(across.len(), 3, "top-level and wrapped runs both covered");
-        assert_eq!(
-            across
-                .iter()
-                .filter(|props| props.bold == Some(true))
-                .count(),
-            1
-        );
-        assert!(
-            !format_state(&document, whole).bold,
-            "a mixed selection is not reported as uniformly bold"
-        );
-
-        // A rejected/zero-width deletion still contributes nothing to the
-        // projected offsets, so plain-text reflection is unchanged.
-        let plain = Range {
-            start: Pos::new(p, 7),
-            end: Pos::new(p, 12),
-        };
-        assert!(!format_state(&document, plain).bold);
     }
 
     // --- REVIEW-GAP-007: revision-aware range splitting (docs/86) -------------

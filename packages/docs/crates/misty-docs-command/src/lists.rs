@@ -156,23 +156,6 @@ pub fn new_definition(
     install((0..=8).map(|n| level(numbered, n)).collect(), ids)
 }
 
-/// An instance already in `document` that is exactly the editor's bullet or
-/// numbered list with no overrides, so a second agent edit joins the first
-/// one's list rather than starting another (the editor reuses its own the
-/// same way). O(numbering definitions).
-#[must_use]
-pub fn existing_definition(document: &Document, numbered: bool) -> Option<NumberingInstanceId> {
-    let definitions = document.definitions();
-    let first = level(numbered, 0);
-    definitions.numbering.iter().find_map(|(id, instance)| {
-        let abstract_numbering = definitions.abstract_numbering.get(&instance.abstract_ref)?;
-        (instance.overrides.is_empty()
-            && abstract_numbering.levels.len() == 9
-            && abstract_numbering.levels.first() == Some(&first))
-        .then_some(*id)
-    })
-}
-
 /// The number format of an instance's first level, if it resolves. O(1).
 #[must_use]
 pub fn number_format(document: &Document, instance: NumberingInstanceId) -> Option<NumberFormat> {

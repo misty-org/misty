@@ -33,14 +33,8 @@ pub mod import;
 pub mod links;
 pub mod live;
 #[cfg(feature = "yrs")]
-pub mod parts;
-#[cfg(feature = "yrs")]
 pub mod patch;
 pub mod pending;
-#[cfg(feature = "yrs")]
-pub mod people;
-#[cfg(feature = "yrs")]
-pub mod preview;
 #[cfg(feature = "yrs")]
 pub mod restore;
 #[cfg(feature = "yrs")]
@@ -48,14 +42,12 @@ pub mod search;
 #[cfg(feature = "yrs")]
 pub mod sync;
 #[cfg(feature = "yrs")]
-pub mod templates;
-#[cfg(feature = "yrs")]
 pub mod validate;
 
 #[cfg(feature = "yrs")]
-pub use canvas_file::{CommitInfo, Error, read_canvas_file, write_canvas_file};
+pub use canvas_file::{CommitInfo, Error, write_canvas_file};
 #[cfg(feature = "yrs")]
-pub use doc::{doc_to_json, ensure_roots, is_empty, new_doc};
+pub use doc::{doc_to_json, ensure_roots, new_doc};
 #[cfg(feature = "yrs")]
 pub use validate::{
     Issue, Report, validate, validate_blocks, validate_blocks_with, validate_json,

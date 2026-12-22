@@ -4,7 +4,7 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::{c14::*, OpenList, Open};
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 #[allow(unused_imports)]
 use misty_slides_model::properties::Float64;
 
@@ -16,20 +16,6 @@ use crate::properties::Elem;
 use crate::properties::ns;
 
 impl ChartReader<'_, '_> {
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn c14_boolean_true(&mut self, el: &Elem) -> Res<BooleanTrue> {
-        let mut e = el.clone();
-        let mut out = BooleanTrue::default();
-        out.val = self.r.attr::<bool>(&mut e, "val")?;
-        self.r.finish(&e);
-        for child in self.r.children(el)? {
-            match child.local.as_str() {
-                _ => self.other(&child),
-            }
-        }
-        Ok(out)
-    }
-
     // spec-audit: owner=dropZoneCategories,dropZoneData,dropZoneFilter,dropZoneSeries,dropZonesVisible
     pub(crate) fn c14_boolean_false(&mut self, el: &Elem) -> Res<BooleanFalse> {
         let mut e = el.clone();

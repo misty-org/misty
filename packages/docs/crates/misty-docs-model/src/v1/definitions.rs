@@ -1305,14 +1305,6 @@ impl PasswordAttribute {
             Self::Salt => "salt",
         }
     }
-
-    /// The attribute a local name denotes, if it is one of the sixteen.
-    #[must_use]
-    pub fn from_local_name(name: &[u8]) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|attribute| attribute.local_name().as_bytes() == name)
-    }
 }
 
 /// A protection's password verifier, kept verbatim so a save writes back what
@@ -1779,11 +1771,6 @@ pub struct DrawingGrid {
 }
 
 impl DrawingGrid {
-    /// The largest spacing or origin kept, in twips (22 inches).
-    pub const MAX_TWIPS: u32 = 31_680;
-    /// The largest "display every" count kept.
-    pub const MAX_EVERY: u32 = 32_767;
-
     /// Whether the file stated nothing about the grid.
     #[must_use]
     pub fn is_empty(&self) -> bool {

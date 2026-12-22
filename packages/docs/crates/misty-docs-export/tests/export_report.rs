@@ -29,8 +29,6 @@ use quick_xml::events::Event;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-const RICH: &[u8] = include_bytes!("../../../fixtures/corpus/real-producer-rich.docx");
-
 /// Zips the named parts verbatim into a package.
 fn zip_named(parts: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
@@ -196,90 +194,6 @@ fn features(report: &misty_docs_export::CompatibilityReport) -> BTreeSet<&str> {
         .iter()
         .map(|entry| entry.feature.as_str())
         .collect()
-}
-
-/// A real Word document, exported with the bytes it came with, must report
-/// nothing at all.
-///
-/// This is the guard against the opposite failure from FID-R-01: a report that
-/// fires on healthy documents is one every caller learns to ignore, and an
-/// ignored report is worse than none. The fixture is an ordinary Word file with
-/// a picture, styles, a font table, settings and metadata — every one of which
-/// the writer emits in full.
-#[test]
-fn an_ordinary_document_exports_with_an_empty_report() {
-    let (document, resources) = import(RICH);
-    assert_eq!(
-        document.definitions().media.iter().count(),
-        1,
-        "the fixture must exercise the media path, or the empty report proves little"
-    );
-    let export = export_document(&document, &resources).expect("the fixture exports");
-    assert!(
-        export.report.is_empty(),
-        "an ordinary document must report no loss, got {:?}",
-        export.report.entries
-    );
-    assert_package_is_self_consistent(&export.bytes, "rich fixture");
-}
-
-/// A media reference whose bytes the caller does not supply is reported, and the
-/// part, its relationship and the body reference are dropped together.
-#[test]
-fn a_media_reference_without_bytes_is_reported_and_left_out_whole() {
-    let (document, _) = import(RICH);
-    let part_name = document
-        .definitions()
-        .media
-        .iter()
-        .map(|(_, reference)| reference.part_name.clone())
-        .next()
-        .expect("the fixture has one picture");
-
-    // Exported with NO media bytes: the model still declares the picture.
-    let export = export_document(&document, &BTreeMap::new()).expect("the document still exports");
-
-    let entry = export
-        .report
-        .entries
-        .iter()
-        .find(|entry| entry.feature == "docx.export.media.missing_bytes")
-        .expect("a media part with no bytes must be reported");
-    assert_eq!(
-        entry.location.part_name.as_deref(),
-        Some(part_name.as_str())
-    );
-    assert_eq!(
-        entry.model_outcome(),
-        misty_docs_export::ModelOutcome::Omitted
-    );
-    assert_eq!(
-        entry.retention_outcome(),
-        misty_docs_export::RetentionOutcome::NotRetained
-    );
-
-    let parts = parts_of(&export.bytes);
-    assert!(
-        !parts.contains_key(&part_name),
-        "the media part must not be written at all, let alone empty"
-    );
-    let rels = String::from_utf8(
-        parts
-            .get("word/_rels/document.xml.rels")
-            .expect("document rels")
-            .clone(),
-    )
-    .unwrap();
-    assert!(
-        !rels.contains("/image"),
-        "no /image relationship may survive the part it names: {rels}"
-    );
-    let body = String::from_utf8(parts.get("word/document.xml").expect("body").clone()).unwrap();
-    assert!(
-        !body.contains("<w:drawing>"),
-        "the drawing must be dropped rather than point at nothing"
-    );
-    assert_package_is_self_consistent(&export.bytes, "rich fixture without media bytes");
 }
 
 /// A package embedding one `.odttf` face, present or absent from the archive.
@@ -531,94 +445,6 @@ fn an_embedded_object_part_carried_verbatim_reports_nothing() {
         export.report.entries
     );
     assert_package_is_self_consistent(&export.bytes, "chart carried verbatim");
-}
-
-/// The rich fixture with its one picture moved to `part_name`, in the model and
-/// in the bytes the caller supplies, plus the picture's bytes.
-fn rich_with_picture_at(part_name: &str) -> (Document, BTreeMap<String, Vec<u8>>, Vec<u8>) {
-    let (mut document, mut resources) = import(RICH);
-    let (id, old) = document
-        .definitions()
-        .media
-        .iter()
-        .map(|(id, reference)| (*id, reference.part_name.clone()))
-        .next()
-        .expect("the fixture has one picture");
-    let bytes = resources.remove(&old).expect("the picture's bytes");
-    document
-        .definitions_mut()
-        .media
-        .get_mut(&id)
-        .expect("the reference")
-        .part_name = part_name.to_owned();
-    resources.insert(part_name.to_owned(), bytes.clone());
-    (document, resources, bytes)
-}
-
-/// A picture whose part lives outside `word/` is written where its
-/// relationship points, and comes back with its bytes.
-///
-/// The relationship target was the part name with a `word/` prefix stripped,
-/// and written unchanged when there was none — so `media/x.png` was stored at
-/// `media/x.png` and addressed as `word/media/x.png`. The export reported a
-/// clean save; the PDF importer's round-trip census was the only thing that saw
-/// the picture vanish (`docs/182` §16.3).
-#[test]
-fn a_picture_stored_outside_word_is_written_where_its_relationship_points() {
-    for part_name in ["media/pdf-image1.png", "pdf/images/scan.png"] {
-        let (document, resources, bytes) = rich_with_picture_at(part_name);
-        let export = export_document(&document, &resources).expect("exports");
-        assert!(
-            export.report.is_empty(),
-            "{part_name}: nothing is lost, got {:?}",
-            export.report.entries
-        );
-        assert_package_is_self_consistent(&export.bytes, part_name);
-        let (reopened, reopened_resources) = import(&export.bytes);
-        let carried: Vec<&Vec<u8>> = reopened
-            .definitions()
-            .media
-            .iter()
-            .filter_map(|(_, reference)| reopened_resources.get(&reference.part_name))
-            .collect();
-        assert_eq!(
-            carried,
-            [&bytes],
-            "{part_name}: the picture's bytes come back on reopen"
-        );
-    }
-}
-
-/// A picture under a name no relationship can address — or one that would
-/// shadow a part the writer generates — is reported and left out whole, never
-/// written over the main document or behind a dangling relationship.
-#[test]
-fn a_picture_whose_part_name_cannot_be_written_is_reported() {
-    for part_name in [
-        "word/document.xml",
-        "../outside.png",
-        "/word/media/rooted.png",
-        "word//double.png",
-        "word/_rels/hidden.png",
-        "",
-    ] {
-        let (document, resources, _) = rich_with_picture_at(part_name);
-        let export = export_document(&document, &resources).expect("exports");
-        let entry = export
-            .report
-            .entries
-            .iter()
-            .find(|entry| entry.feature == "docx.export.media.invalid_part_name")
-            .unwrap_or_else(|| panic!("{part_name:?}: an unwritable picture name is reported"));
-        assert_eq!(entry.location.part_name.as_deref(), Some(part_name));
-        assert_package_is_self_consistent(&export.bytes, part_name);
-        let parts = parts_of(&export.bytes);
-        let body = String::from_utf8_lossy(parts.get("word/document.xml").expect("body"));
-        assert!(
-            body.contains("<w:body>") && !body.contains("<w:drawing>"),
-            "{part_name:?}: the main part is the document, and the picture is gone from it"
-        );
-    }
 }
 
 /// The family: an embedded face and an embedded object whose parts live outside

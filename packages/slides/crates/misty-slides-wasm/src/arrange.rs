@@ -146,19 +146,4 @@ impl Viewer {
         self.reports.remove(&index);
         Ok(changed)
     }
-
-    /// Whether shape `node` of slide `index` is flipped `(horizontally, vertically)`
-    /// by its own transform.
-    pub fn shape_flips(&self, index: usize, node: u32) -> (bool, bool) {
-        let t = self.slide_ordinal(index).ok().and_then(|part| {
-            self.deck
-                .parts()
-                .get(part)?
-                .node(ObjectId { part, node })?
-                .transform
-        });
-        t.map_or((false, false), |t| {
-            (t.flip_h == Some(true), t.flip_v == Some(true))
-        })
-    }
 }

@@ -4,7 +4,7 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::{cx::*, OpenList, Open};
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 #[allow(unused_imports)]
 use misty_slides_model::properties::Float64;
 
@@ -16,21 +16,6 @@ use crate::properties::Elem;
 use crate::properties::ns;
 
 impl ChartReader<'_, '_> {
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn cx_feature_extension(&mut self, el: &Elem) -> Res<FeatureExtension> {
-        let mut e = el.clone();
-        let mut out = FeatureExtension::default();
-        out.feature = self.r.required(&mut e, "feature", |_: &String| true)?;
-        out.drop = self.r.attr::<ExtensionDropModeValue>(&mut e, "drop")?;
-        self.r.finish(&e);
-        // spec-audit: x:drawing/2014/chartex:CT_FeatureExtension/xsd:any
-        for child in self.r.children(el)? {
-            let _ = &child;
-            out.items.push(self.ext_item(&child)?);
-        }
-        Ok(out)
-    }
-
     // spec-audit: owner=ext
     pub(crate) fn cx_extension(&mut self, el: &Elem) -> Res<Extension> {
         let mut e = el.clone();
@@ -68,21 +53,6 @@ impl ChartReader<'_, '_> {
         let mut out = NumberFormat::default();
         out.format_code = self.r.required(&mut e, "formatCode", |_: &String| true)?;
         out.source_linked = self.r.attr::<bool>(&mut e, "sourceLinked")?;
-        self.r.finish(&e);
-        for child in self.r.children(el)? {
-            match child.local.as_str() {
-                _ => self.other(&child),
-            }
-        }
-        Ok(out)
-    }
-
-    // spec-audit: owner=chart
-    #[allow(dead_code)] // No element in these schemas holds this type, or a hand-written reader reads it.
-    pub(crate) fn cx_rel_id(&mut self, el: &Elem) -> Res<RelId> {
-        let mut e = el.clone();
-        let mut out = RelId::default();
-        out.id = self.rel(&mut e, "id", true)?;
         self.r.finish(&e);
         for child in self.r.children(el)? {
             match child.local.as_str() {

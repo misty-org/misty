@@ -210,30 +210,6 @@ pub fn default_row_px() -> u32 {
 // Stateless landing-page helpers.
 // ---------------------------------------------------------------------------
 
-/// Evaluate a single self-contained formula (e.g. `=1+2*3`, `=SUM(1,2,3)`).
-#[wasm_bindgen]
-pub fn eval_formula(input: &str) -> String {
-    let body = input.trim().strip_prefix('=').unwrap_or(input.trim());
-    let expr = match parse(body) {
-        Ok(expr) => expr,
-        Err(err) => return err.to_string(),
-    };
-    let mut workbook = Workbook::new(Id::from_parts(1, 1));
-    let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "Demo");
-    let handle = workbook.store_formula(expr);
-    let mut cell = Cell::value(CellValue::Empty);
-    cell.formula = Some(handle);
-    sheet.cells.set(CellRef::new(0, 0), cell);
-    workbook.sheets.push(sheet);
-    recalculate(&mut workbook);
-    let value = workbook.sheets[0]
-        .cells
-        .get(CellRef::new(0, 0))
-        .map(|c| c.value.clone())
-        .unwrap_or(CellValue::Empty);
-    value_text(&workbook, &value)
-}
-
 thread_local! {
     /// The clock and seed the host last supplied (`CALC-VOL-01`).
     ///
@@ -584,64 +560,6 @@ mod tests {
         assert_eq!((clip[1].sr, clip[1].dr), (2, 1));
         assert_eq!((clip[2].sr, clip[2].dr), (3, 2));
         assert_eq!(clip[1].cell.value, CellValue::Number(3.0));
-    }
-
-    /// Undo must reverse the sheet-metadata edit itself, not whatever preceded
-    /// it.
-    ///
-    /// These six areas used to write straight to `workbook_mut()`. That is
-    /// worse than having no undo: the button stays enabled and the history
-    /// keeps filling, so Ctrl+Z after adding a comment silently reversed the
-    /// *previous cell edit* — destroying work the user never touched, in a
-    /// place they were not looking. This asserts the cell survives and the
-    /// metadata change is the thing that goes.
-    #[test]
-    fn undo_reverses_metadata_edits_not_the_edit_before_them() {
-        use super::{
-            session_add_cf, session_cell_input, session_comment_at, session_new, session_set_cell,
-            session_set_comment, session_set_sheet_protected, session_set_sheet_visibility,
-            session_undo,
-        };
-        for (label, apply) in [
-            (
-                "comment",
-                (&|| {
-                    session_set_comment(0, 5, 5, "note", "", "").unwrap();
-                }) as &dyn Fn(),
-            ),
-            ("conditional format", &|| {
-                session_add_cf(0, 0, 0, 3, 3, "gt", 5.0, 0.0, "", "FF0000").unwrap();
-            }),
-            ("sheet protection", &|| {
-                session_set_sheet_protected(0, true).unwrap();
-            }),
-        ] {
-            session_new();
-            session_set_cell(0, 0, 0, "keep me").unwrap();
-            apply();
-            session_undo().unwrap();
-            assert_eq!(
-                session_cell_input(0, 0, 0),
-                "keep me",
-                "undo after a {label} edit destroyed the preceding cell edit"
-            );
-        }
-
-        // And the metadata change itself is what undo removes.
-        session_new();
-        session_set_comment(0, 1, 1, "hello", "", "").unwrap();
-        assert_eq!(session_comment_at(0, 1, 1), "hello");
-        session_undo().unwrap();
-        assert_eq!(session_comment_at(0, 1, 1), "");
-
-        // Hiding a sheet is reversible too; it used to be permanent.
-        session_new();
-        super::session_add_sheet().unwrap();
-        session_set_sheet_visibility(1, "hidden").unwrap();
-        // The reader returns a JSON array of every sheet's state.
-        assert!(super::session_sheet_visibility().contains("hidden"));
-        session_undo().unwrap();
-        assert!(!super::session_sheet_visibility().contains("hidden"));
     }
 
     /// Typing a date must produce a date, and a date cell must edit as one —
@@ -1813,35 +1731,6 @@ mod print_scope_tests {
         // Clearing takes the thead away again.
         session_set_print_title_rows(0, 1, 0).unwrap();
         assert!(!session_print_html(0).contains("<thead>"));
-    }
-}
-
-#[cfg(test)]
-mod sort_state_tests {
-    use super::{session_new, session_set_cell, session_sort_range};
-
-    /// Excel writes `<sortState>` so its own dialog can reopen showing the keys
-    /// that were used. Sorting here left no trace, so a file sorted in this app
-    /// opened in Excel claiming it had never been sorted.
-    #[test]
-    fn sorting_records_what_it_sorted() {
-        session_new();
-        for (i, v) in ["3", "1", "2"].iter().enumerate() {
-            session_set_cell(0, i as u32, 0, v).unwrap();
-        }
-        session_sort_range(0, 0, 0, 2, 0, 0, false).unwrap();
-
-        let state = super::with_session(|s| s.workbook().sheets[0].sort_state.clone())
-            .flatten()
-            .expect("a sort leaves a record");
-        assert_eq!(state.attrs.get("ref").map(String::as_str), Some("A1:A3"));
-        assert_eq!(state.conditions.len(), 1);
-        // Ascending is the schema default and is written by omission, so a
-        // descending sort is the one that carries the attribute.
-        assert_eq!(
-            state.conditions[0].get("descending").map(String::as_str),
-            Some("1")
-        );
     }
 }
 

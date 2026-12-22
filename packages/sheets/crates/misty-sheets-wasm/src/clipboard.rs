@@ -337,33 +337,6 @@ pub fn session_fill_mode(
     })
 }
 
-/// Sort the rows of a range `[r0..=r1] × [c0..=c1]` by the values in column
-/// `key_col`, moving each whole row (values + styles + formula handles) as a
-/// unit — one undo step. Blanks sort last in both directions; otherwise numbers
-/// order before text, text case-insensitively. Formula handles move verbatim
-/// (their references are not re-anchored — sorting a data range is the intent).
-#[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn session_sort_range(
-    sheet: usize,
-    r0: u32,
-    c0: u32,
-    r1: u32,
-    c1: u32,
-    key_col: u32,
-    ascending: bool,
-) -> Result<(), JsError> {
-    session_sort_range_multi(
-        sheet,
-        r0,
-        c0,
-        r1,
-        c1,
-        vec![key_col],
-        vec![u8::from(ascending)],
-    )
-}
-
 /// Copy a range as an HTML `<table>` so external apps (Excel, Sheets, mail,
 /// docs) receive formatted cells. Paired with the plain-text TSV payload on the
 /// OS clipboard; the in-app rich paste still uses the internal clipboard.

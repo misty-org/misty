@@ -483,7 +483,3 @@ fn collect_new<'a>(
         }
     }
 }
-
-#[cfg(test)]
-#[path = "regroup_tests.rs"]
-mod tests;

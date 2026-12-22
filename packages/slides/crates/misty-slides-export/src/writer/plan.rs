@@ -38,30 +38,6 @@ impl Default for WriterLimits {
     }
 }
 
-/// Repair a deck with nothing edited: the clean file, through the same preflight an edit
-/// goes through (`docs/29`). What it found is in the outcome's report; nothing is saved over
-/// the bytes that arrived, which [`PresentationPackage::save_unedited`] still returns.
-pub fn repair_deck(
-    package: &mut PresentationPackage,
-    limits: WriterLimits,
-) -> Result<WriterOutcome, WriterError> {
-    package.prepare_for_edit()?;
-    let bytes = package.base_bytes().to_vec();
-    let mut draft = Draft::new(package, limits);
-    let verdict = draft.preflight()?;
-    let mut outcome = draft.emit()?;
-    outcome.bytes = bytes;
-    outcome
-        .report
-        .extend(verdict.arrived.iter().map(|v| super::draft::ReportEntry {
-            code: "SLIDES-SAV-0021",
-            rule: v.rule,
-            part: v.part.clone(),
-            detail: v.detail.clone(),
-        }));
-    Ok(outcome)
-}
-
 #[derive(Debug, Clone)]
 struct SlidePatches<'a> {
     structure: &'a DeckStructure,
@@ -91,13 +67,6 @@ impl<'a> SavePlan<'a> {
     /// A plan that changes nothing.
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// The limits to read back through, and to hold the plan to.
-    pub fn with_limits(mut self, import_limits: ImportLimits, limits: WriterLimits) -> Self {
-        self.import_limits = import_limits;
-        self.limits = limits;
-        self
     }
 
     /// Bring properties, the presentation part, `presProps` and `viewProps` to this model.
@@ -131,26 +100,6 @@ impl<'a> SavePlan<'a> {
     /// Add a file-level operation.
     pub fn op(mut self, op: Op) -> Self {
         self.ops.push(op);
-        self
-    }
-
-    /// What only the host knows: the time, the user, the application and a fresh
-    /// thumbnail. With none given, `core.xml` is left alone (`docs/36`).
-    pub fn host(mut self, host: HostInputs) -> Self {
-        self.host = Some(host);
-        self
-    }
-
-    /// The host has told the user that editing removes the deck's signatures
-    /// (`INV-SG-02`). Without this, an edit of a signed deck is `SLIDES-SAV-0015`.
-    pub fn acknowledge_signature(mut self) -> Self {
-        self.signature_acknowledged = true;
-        self
-    }
-
-    /// `created` takes the supplied time too: a new deck from a template (`INV-SA-07`).
-    pub(crate) fn new_created(mut self) -> Self {
-        self.new_created = true;
         self
     }
 

@@ -14,7 +14,6 @@ pub mod drawing;
 pub mod effect;
 pub mod fill;
 pub mod geometry;
-pub mod ink;
 pub mod line;
 pub mod math;
 pub mod media;

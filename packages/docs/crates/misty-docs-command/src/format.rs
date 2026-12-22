@@ -14,8 +14,6 @@ use misty_docs_edit::{FormatDelta, Operation, Pos, Range};
 use misty_docs_model::NodeId;
 use misty_docs_model::v1::{HighlightColor, RgbColor};
 
-use crate::edit::TextFormat;
-
 /// A colour written `#RRGGBB` (the `#` optional), or `None`. Only ASCII hex
 /// digits are accepted, so the byte slices below are always on character
 /// boundaries: a six-byte multibyte string used to pass a length check and
@@ -78,39 +76,6 @@ pub fn half_points(points: f32) -> Result<u32, String> {
         reason = "checked above: positive, at most 3276, and integral"
     )]
     Ok((points * 2.0) as u32)
-}
-
-/// The `FormatDelta` an agent's `format` asks for. O(1).
-///
-/// # Errors
-/// When a value is out of range or unknown, or `format` sets nothing.
-pub fn delta(format: &TextFormat) -> Result<FormatDelta, String> {
-    let delta = FormatDelta {
-        bold: format.bold,
-        italic: format.italic,
-        underline: format.underline,
-        strike: format.strike,
-        size_half_points: format.size.map(half_points).transpose()?,
-        color: format
-            .color
-            .as_deref()
-            .map(|value| parse_color(value).ok_or_else(|| "A colour is `#RRGGBB`.".to_owned()))
-            .transpose()?,
-        highlight: format
-            .highlight
-            .as_deref()
-            .map(|value| {
-                parse_highlight(value)
-                    .ok_or_else(|| "That highlight colour is not one Word has.".to_owned())
-            })
-            .transpose()?,
-        font: format.font.clone(),
-        ..FormatDelta::default()
-    };
-    if delta == FormatDelta::default() {
-        return Err("`format` sets nothing.".to_owned());
-    }
-    Ok(delta)
 }
 
 /// One `FormatText` per `(paragraph, start, end)` range, in order: a selection

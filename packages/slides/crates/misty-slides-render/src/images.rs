@@ -20,12 +20,6 @@ pub trait ImageSource {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NoImages;
 
-impl ImageSource for NoImages {
-    fn part_bytes(&self, _path: &str) -> Option<&[u8]> {
-        None
-    }
-}
-
 impl ImageSource for BTreeMap<String, Vec<u8>> {
     fn part_bytes(&self, path: &str) -> Option<&[u8]> {
         self.get(path).map(Vec::as_slice)
@@ -107,12 +101,6 @@ pub struct ImageReport {
 }
 
 impl ImageReport {
-    /// Whether every picture in the display list reached the surface.
-    #[must_use]
-    pub fn is_complete(&self) -> bool {
-        self.undrawn.is_empty()
-    }
-
     pub(crate) fn drew(&mut self) {
         self.drawn = self.drawn.saturating_add(1);
     }

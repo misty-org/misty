@@ -117,13 +117,6 @@ impl FontRegistry {
         Self::default()
     }
 
-    /// Whether `font` addresses a dynamically registered face (system or host),
-    /// as opposed to a bundled face served from [`crate::fonts`].
-    #[must_use]
-    pub fn is_dynamic(font: FontId) -> bool {
-        font.0 >= DYNAMIC_FONT_BASE
-    }
-
     /// Interns a `(blob, face index)` pair, returning a stable [`FontId`] for it.
     /// Idempotent: the same blob+index always maps to the same id, so a face used
     /// across many runs is stored once. Used for system-resolved and
@@ -196,18 +189,6 @@ impl FontRegistry {
             .iter()
             .filter_map(|&c| char::from_u32(c))
             .collect()
-    }
-
-    /// Forgets the recorded coverage gap, so the next layout pass reports only
-    /// what IT could not draw. A batch host calls this before re-laying out
-    /// after registering faces; otherwise a gap a new face closed would still
-    /// be reported. O(gap size).
-    pub fn clear_missing_coverage(&self) {
-        self.inner
-            .lock()
-            .expect("font registry mutex poisoned")
-            .missing
-            .clear();
     }
 }
 
@@ -586,17 +567,6 @@ mod tests {
     }
 
     #[test]
-    fn interning_is_idempotent_and_dynamic() {
-        let registry = FontRegistry::new();
-        let data = blob(crate::fonts::ROBOTO_REGULAR);
-        let a = registry.intern(data.clone(), 0);
-        let b = registry.intern(data, 0);
-        assert_eq!(a, b, "the same blob+index interns to the same id");
-        assert!(FontRegistry::is_dynamic(a), "interned ids are dynamic");
-        assert!(a.0 >= DYNAMIC_FONT_BASE);
-    }
-
-    #[test]
     fn distinct_faces_get_distinct_ids_and_serve_their_bytes() {
         let registry = FontRegistry::new();
         let a = registry.intern(blob(crate::fonts::ROBOTO_REGULAR), 0);
@@ -613,12 +583,6 @@ mod tests {
         // A face index rides through.
         let c = registry.intern(blob(crate::fonts::CALADEA_REGULAR), 3);
         assert_eq!(registry.face(c).unwrap().index, 3);
-    }
-
-    #[test]
-    fn bundled_ids_are_not_dynamic() {
-        assert!(!FontRegistry::is_dynamic(FontId(0)));
-        assert!(!FontRegistry::is_dynamic(FontId(11)));
     }
 
     #[test]

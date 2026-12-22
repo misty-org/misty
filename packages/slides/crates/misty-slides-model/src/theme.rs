@@ -98,34 +98,6 @@ pub enum ColorMapOverride {
     Override(ColorMap),
 }
 
-/// The colour map in force on a slide.
-///
-/// An override on the slide wins, then one on its layout, then the master's map.
-/// ECMA-376 19.3.1.7 reads as if `masterClrMapping` on a slide skipped the layout;
-/// docs/22 specifies this chain instead, and it is how dark layouts are recalled
-/// to behave in PowerPoint. Open under BEH-04 until a PowerPoint fixture settles
-/// it.
-pub fn effective_color_map<'a>(
-    master: Option<&'a ColorMap>,
-    layout: Option<&'a ColorMapOverride>,
-    slide: Option<&'a ColorMapOverride>,
-) -> Option<&'a ColorMap> {
-    let overriding = |o: Option<&'a ColorMapOverride>| match o {
-        Some(ColorMapOverride::Override(map)) => Some(map),
-        _ => None,
-    };
-    overriding(slide).or(overriding(layout)).or(master)
-}
-
-/// The colour scheme in force: an override part's scheme replaces the theme's
-/// whole, since `CT_ColorScheme` always carries all twelve.
-pub fn effective_color_scheme<'a>(
-    theme: Option<&'a ColorScheme>,
-    overriding: Option<&'a ThemeOverride>,
-) -> Option<&'a ColorScheme> {
-    overriding.and_then(|o| o.color_scheme.as_ref()).or(theme)
-}
-
 /// `CT_TextFont`, as a theme font scheme uses it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TextFont {
@@ -239,18 +211,6 @@ pub struct BaseStyles {
     pub extensions: Vec<String>,
 }
 
-/// `CT_BaseStylesOverride`: a `themeOverride` part.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-// spec-audit: a:<themeOverride>
-pub struct ThemeOverride {
-    /// `clrScheme`.
-    pub color_scheme: Option<ColorScheme>,
-    /// `fontScheme`.
-    pub font_scheme: Option<FontScheme>,
-    /// `fmtScheme`.
-    pub format_scheme: Option<FormatScheme>,
-}
-
 /// `CT_StyleMatrixReference`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StyleMatrixRef {
@@ -280,28 +240,6 @@ pub struct ShapeStyle {
     pub effect: Option<StyleMatrixRef>,
     /// `fontRef`.
     pub font: Option<FontRef>,
-}
-
-/// `CT_EffectReference`: `a:effect` in an effect list, naming an effect by `@ref`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct EffectReference {
-    /// `@ref`, a token as written.
-    pub reference: Option<String>,
-}
-
-/// `a:themeManager`, `CT_EmptyElement`: the root of a part that holds nothing.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-// spec-audit: a:<themeManager>
-pub struct ThemeManager;
-
-/// `EG_ThemeableFillStyle`, `EG_ThemeableEffectStyle`: a reference into the
-/// format scheme, or an inline value that stays in the part.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ThemeableStyle {
-    /// `fill` or `effect`, preserved but not modelled.
-    Inline,
-    /// `fillRef` or `effectRef`.
-    Ref(StyleMatrixRef),
 }
 
 /// `EG_ThemeableFontStyles`.
@@ -390,13 +328,4 @@ pub struct Theme {
     pub extensions: Vec<String>,
     /// The `themeFamily` extension, where present.
     pub family: Option<ThemeFamily>,
-}
-
-/// `CT_ClipboardStyleSheet`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ClipboardStyleSheet {
-    /// `themeElements`.
-    pub elements: Option<BaseStyles>,
-    /// `clrMap`.
-    pub map: Option<ColorMap>,
 }

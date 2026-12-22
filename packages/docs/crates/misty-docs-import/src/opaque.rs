@@ -158,20 +158,6 @@ impl RetainedParts {
         self.parts.is_empty()
     }
 
-    /// Aggregate retained byte count (part bytes plus their owned `_rels`),
-    /// used to bound the side-table against the parser byte ceiling.
-    #[must_use]
-    pub fn total_bytes(&self) -> usize {
-        self.parts
-            .iter()
-            .map(|part| {
-                part.bytes
-                    .len()
-                    .saturating_add(part.rels.as_ref().map_or(0, |rels| rels.bytes.len()))
-            })
-            .fold(0_usize, usize::saturating_add)
-    }
-
     /// The side-table a save of an **edited** document may carry, and the parts
     /// it must leave behind because they describe the document as it was.
     ///

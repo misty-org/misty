@@ -197,12 +197,6 @@ impl DiffJob {
         self.result = None;
     }
 
-    /// Whether the job was cancelled.
-    #[must_use]
-    pub fn is_cancelled(&self) -> bool {
-        self.phase == Some(Phase::Cancelled)
-    }
-
     /// The finished sidecar, once. Returns `None` before completion, after
     /// cancellation, or on a second call.
     pub fn take(&mut self) -> Option<VersionDiff> {

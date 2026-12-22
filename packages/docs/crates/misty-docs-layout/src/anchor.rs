@@ -422,34 +422,6 @@ fn push_body_wrap_rect(
     });
 }
 
-/// The header band height needed so the body content clears the section's
-/// **positioned header floats** — the VML/DrawingML text boxes and images anchored
-/// in the header part (the Chinese SDS positions its title/version/date boxes there
-/// with page-relative offsets that reach *past* the top margin). Those floats are
-/// placed by [`place_floats`] **after** pagination and so contribute nothing to the
-/// flowed [`RunningContent::band_heights`](crate::running::RunningContent::band_heights);
-/// without this the body starts at `margin_top` and collides with them.
-///
-/// Returns the extra header-band height to reserve, i.e. `max(0, extent -
-/// header_distance)` where `extent` is the lowest painted bottom edge of any header
-/// float (a text box uses the taller of its box and its *flowed* content, so an
-/// overflowing box still reserves its true extent). Feeding this into
-/// `PageConfig::header_height` makes `body_top = max(margin_top, header_distance +
-/// header_height)` cover the header content extent (Word's geometry). Zero for a
-/// document whose header has no positioned float (the common case), so it never
-/// perturbs an ordinary header/footer document.
-#[must_use]
-pub fn header_float_reserve(
-    document: &Document,
-    shaper: &dyn LineShaper,
-    config: &PageConfig,
-) -> Twip {
-    let Some(section) = document.definitions().sections.first() else {
-        return Twip::ZERO;
-    };
-    header_float_reserve_for_section(document, shaper, config, section)
-}
-
 /// Section-scoped form of [`header_float_reserve`], used by the document driver
 /// when each section owns a distinct running-content band and page geometry.
 #[must_use]

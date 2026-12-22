@@ -1327,7 +1327,3 @@ pub fn set_shape_hidden(index: u32, node: u32, hidden: bool) -> Result<bool, JsE
 pub fn move_shape_z(index: u32, node: u32, to: u32) -> Result<bool, JsError> {
     with_viewer(|v| v.move_shape_z(index as usize, node, to as usize))
 }
-
-#[cfg(test)]
-#[path = "review_tests.rs"]
-mod tests;

@@ -946,17 +946,6 @@ impl Color {
     }
 }
 
-/// `CT_ColorChangeEffect`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ColorChange {
-    /// `clrFrom`.
-    pub from: Option<Color>,
-    /// `clrTo`.
-    pub to: Option<Color>,
-    /// `@useA`, if the file has it.
-    pub use_alpha: Option<bool>,
-}
-
 /// The final colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ResolvedColor {

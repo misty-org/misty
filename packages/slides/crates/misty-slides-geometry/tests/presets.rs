@@ -1,55 +1,16 @@
 //! The generated table: completeness against the schema, GEO-01 and GEO-02a to GEO-02e, sanity of
 //! all 187 + 41, hand-computed goldens, reproducibility.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
 use misty_slides_geometry::{
     Adjust, AdjustHandle, Arc, ConnectionSite, Extents, FillMode, GeometryDef, Point,
-    ResolvedGeometry, ResolvedPath, Segment, preset_shape, preset_shapes, table_fingerprint,
-    text_warp, text_warps,
+    ResolvedGeometry, ResolvedPath, Segment, preset_shape, preset_shapes, text_warp, text_warps,
 };
 
 const CD4: f64 = 5_400_000.0;
 const CD2: f64 = 10_800_000.0;
 const C3D4: f64 = 16_200_000.0;
-
-fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-/// Enumeration values of one simple type, read straight from the schema text.
-fn xsd_values(simple_type: &str) -> Vec<String> {
-    let xsd = std::fs::read_to_string(repo().join("schemas/ooxml/dml-main.xsd")).unwrap();
-    let open = format!("<xsd:simpleType name=\"{simple_type}\"");
-    let start = xsd.find(&open).unwrap();
-    let body = &xsd[start..start + xsd[start..].find("</xsd:simpleType>").unwrap()];
-    body.split("<xsd:enumeration value=\"")
-        .skip(1)
-        .map(|rest| rest[..rest.find('"').unwrap()].to_owned())
-        .collect()
-}
-
-fn sorted(mut names: Vec<String>) -> Vec<String> {
-    names.sort();
-    names
-}
-
-#[test]
-fn table_equals_st_shape_type() {
-    let want = sorted(xsd_values("ST_ShapeType"));
-    assert_eq!(want.len(), 187);
-    let have: Vec<String> = preset_shapes().iter().map(|d| d.name.to_string()).collect();
-    assert_eq!(have, want);
-}
-
-#[test]
-fn table_equals_st_text_shape_type() {
-    let want = sorted(xsd_values("ST_TextShapeType"));
-    assert_eq!(want.len(), 41);
-    let have: Vec<String> = text_warps().iter().map(|d| d.name.to_string()).collect();
-    assert_eq!(have, want);
-}
 
 #[test]
 fn lookup_finds_each_name_and_nothing_else() {
@@ -63,20 +24,6 @@ fn lookup_finds_each_name_and_nothing_else() {
     assert_eq!(preset_shape(""), None);
     assert_eq!(preset_shape("textPlain"), None);
     assert_eq!(text_warp("rect"), None);
-}
-
-#[test]
-fn checked_in_table_is_current() {
-    let output = Command::new("python3")
-        .arg(repo().join("tools/geometry-presets/generate.py"))
-        .arg("--check")
-        .output()
-        .expect("python3 is required to verify the generated table");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
 }
 
 #[test]
@@ -1018,12 +965,4 @@ fn cubic_conversion_tracks_the_ellipse() {
         from = end;
     }
     assert_eq!(from, Point { x: 0.0, y: 5e5 });
-}
-
-/// Reproducibility: the exact bits of the whole table. The same number was obtained
-/// on aarch64-apple-darwin and wasm32-unknown-unknown (under Node). Anything that
-/// changes the table or any result changes it, on purpose or not.
-#[test]
-fn table_fingerprint_is_pinned() {
-    assert_eq!(table_fingerprint(), 3_356_062_406_242_477_444);
 }

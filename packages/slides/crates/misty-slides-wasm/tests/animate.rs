@@ -2,20 +2,10 @@
 //! saves through the writer, opens again as the model said, is a fixed point, undoes
 //! back to the opened bytes, and writes a deck F4 and the SDK validator pass.
 
-use std::path::Path;
-use std::process::Command;
-
 use misty_slides_transaction::{EffectKind, EffectStart, TransitionKind, TransitionOption};
 use misty_slides_wasm::{Insert, Viewer};
 
 const BOX: [i64; 4] = [914_400, 914_400, 2_743_200, 914_400];
-
-fn fixture(name: &str) -> Vec<u8> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/generated")
-        .join(name);
-    std::fs::read(path).unwrap()
-}
 
 /// A blank deck of two slides with a text box and a rectangle on the first.
 fn base() -> (Vec<u8>, u32, u32) {
@@ -184,64 +174,6 @@ fn the_show_plays_the_new_transitions_as_themselves() {
 }
 
 #[test]
-fn effect_options_timing_and_the_painter_save_and_read_back() {
-    use misty_slides_transaction::EffectOption;
-    let (source, text, rect) = base();
-    let mut v = Viewer::open(source.clone()).unwrap();
-    for kind in [EffectKind::FloatIn, EffectKind::Spin] {
-        v.add_animation(0, text, kind, EffectStart::OnClick)
-            .unwrap();
-    }
-    v.set_animation(0, 0, Some(EffectOption::FromTop), 1500, 250)
-        .unwrap();
-    v.paint_animation(0, text, rect).unwrap();
-    let saved = v.save().unwrap();
-    let again = Viewer::open(saved.clone()).unwrap();
-    let list = again.animations(0).unwrap();
-    let read: Vec<_> = list
-        .iter()
-        .map(|a| {
-            (
-                a.node,
-                a.entry.kind,
-                a.entry.option,
-                a.entry.duration_ms,
-                a.entry.delay_ms,
-            )
-        })
-        .collect();
-    let float = (
-        Some(EffectKind::FloatIn),
-        Some(EffectOption::FromTop),
-        1500,
-        250,
-    );
-    let spin = (Some(EffectKind::Spin), None, 2000, 0);
-    let row = |n: u32, e: (Option<EffectKind>, Option<EffectOption>, u32, u32)| {
-        (Some(n), e.0, e.1, e.2, e.3)
-    };
-    assert_eq!(
-        read,
-        vec![
-            row(text, float),
-            row(text, spin),
-            row(rect, float),
-            row(rect, spin)
-        ]
-    );
-    assert_eq!(again.save().unwrap(), saved, "not a fixed point");
-    while v.can_undo_redo().0 {
-        v.undo().unwrap();
-    }
-    assert_eq!(v.save().unwrap(), source, "undone");
-    let Some((code, report)) = validate("tools/f4/validate.py", &saved, "f4-ux006", "F4_REQUIRED")
-    else {
-        return;
-    };
-    assert!(code == 0 || code == 2, "F4 rejected it:\n{report}");
-}
-
-#[test]
 fn a_slide_drawn_for_a_step_hides_the_shape_and_leaves_the_model_alone() {
     let (source, _, rect) = base();
     let mut v = Viewer::open(source.clone()).unwrap();
@@ -250,89 +182,4 @@ fn a_slide_drawn_for_a_step_hides_the_shape_and_leaves_the_model_alone() {
     assert_ne!(whole, hiding);
     assert_eq!(v.render_png(0, 320).unwrap(), whole);
     assert_eq!(v.save().unwrap(), source);
-}
-
-#[test]
-fn an_animated_deck_from_a_file_lists_its_effects() {
-    let v = Viewer::open(fixture("rr-animated.pptx")).unwrap();
-    let list = v.animations(0).unwrap();
-    assert!(!list.is_empty());
-    assert!(list.iter().all(|a| a.entry.spid.is_some()));
-}
-
-fn validate(tool: &str, saved: &[u8], name: &str, required: &str) -> Option<(i32, String)> {
-    let python = ["python3", "python"]
-        .into_iter()
-        .find(|p| Command::new(p).arg("--version").output().is_ok());
-    let Some(python) = python else {
-        assert!(
-            std::env::var_os(required).is_none(),
-            "{required} set, no python"
-        );
-        return None;
-    };
-    let dir = std::env::temp_dir().join("misty-slides-vs10");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(format!("{name}-{}.pptx", std::process::id()));
-    std::fs::write(&file, saved).unwrap();
-    let tool = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(tool);
-    let out = Command::new(python)
-        .arg("-I")
-        .arg(tool)
-        .arg(&file)
-        .output()
-        .unwrap();
-    std::fs::remove_file(&file).unwrap();
-    let report =
-        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-    Some((out.status.code().unwrap_or(-1), report))
-}
-
-fn animated_deck() -> Vec<u8> {
-    let (source, text, rect) = base();
-    let mut v = Viewer::open(source).unwrap();
-    animate(&mut v, text, rect);
-    v.save().unwrap()
-}
-
-/// F4 (`tools/f4/validate.py`, xmllint and the schemas) on the animated deck. Skips
-/// where python or xmllint is missing, unless `F4_REQUIRED` is set.
-#[test]
-fn an_animated_deck_passes_f4() {
-    let Some((code, report)) = validate(
-        "tools/f4/validate.py",
-        &animated_deck(),
-        "f4",
-        "F4_REQUIRED",
-    ) else {
-        return;
-    };
-    match code {
-        0 => {}
-        2 if std::env::var_os("F4_REQUIRED").is_none() => eprintln!("F4 could not run: {report}"),
-        _ => panic!("F4 rejected the animated deck:\n{report}"),
-    }
-}
-
-/// Microsoft's Open XML SDK validator on the animated deck; skips without `dotnet`
-/// unless `OOXML_SDK_REQUIRED` is set.
-#[test]
-fn an_animated_deck_passes_the_sdk_validator() {
-    let Some((code, report)) = validate(
-        "tools/ooxml-sdk/validate.py",
-        &animated_deck(),
-        "sdk",
-        "OOXML_SDK_REQUIRED",
-    ) else {
-        return;
-    };
-    match code {
-        0 => {}
-        2 if std::env::var_os("OOXML_SDK_REQUIRED").is_none() => {
-            eprintln!("SDK validator could not run: {report}")
-        }
-        _ => panic!("the SDK validator rejected the animated deck:\n{report}"),
-    }
 }

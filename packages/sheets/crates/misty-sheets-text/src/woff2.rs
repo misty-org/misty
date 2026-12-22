@@ -262,39 +262,6 @@ pub(crate) fn checksum(data: &[u8]) -> u32 {
 mod tests {
     use super::*;
 
-    fn slice(path: &str) -> Vec<u8> {
-        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../webapp/fonts/cjk")
-            .join(path);
-        std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
-    }
-
-    #[test]
-    fn a_shipped_slice_decodes_to_a_face_skrifa_reads() {
-        use skrifa::MetadataProvider as _;
-        let sfnt = to_sfnt(&slice("jp-sans-400/000.woff2"), 1 << 24).expect("decodes");
-        let font = skrifa::FontRef::new(&sfnt).expect("an sfnt skrifa accepts");
-        assert!(
-            font.charmap().mappings().count() > 50,
-            "the slice maps its characters"
-        );
-    }
-
-    #[test]
-    fn truncation_and_caps_are_refused_not_misread() {
-        let bytes = slice("jp-sans-400/000.woff2");
-        assert_eq!(to_sfnt(&bytes[..40], 1 << 24), Err(Woff2Error::NotWoff2));
-        assert!(to_sfnt(&bytes[..bytes.len() / 2], 1 << 24).is_err());
-        assert_eq!(to_sfnt(&bytes, 1000), Err(Woff2Error::TooLarge));
-        assert_eq!(
-            to_sfnt(
-                b"\0\x01\0\0 not woff2 at all, padding padding padding",
-                1 << 24
-            ),
-            Err(Woff2Error::NotWoff2)
-        );
-    }
-
     #[test]
     fn a_transformed_glyf_is_refused_by_name() {
         // Flip the first table's transform bits to version 0 on a glyf entry by

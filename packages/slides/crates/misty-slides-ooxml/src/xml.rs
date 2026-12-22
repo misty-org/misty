@@ -13,7 +13,7 @@
 //! nothing a part contains can reach a log through one.
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use quick_xml::Reader;
 use quick_xml::errors::{Error as XmlError, IllFormedError};
@@ -21,7 +21,6 @@ use quick_xml::events::{BytesStart, Event};
 
 use crate::error::OoxmlError;
 use crate::limits::OoxmlLimits;
-use crate::recover_xml::{Prune, XmlRepair, declaration_disagrees, recover_xml};
 
 const PREDEFINED: [&[u8]; 5] = [b"lt", b"gt", b"amp", b"apos", b"quot"];
 pub(crate) const XML_NS: &[u8] = b"http://www.w3.org/XML/1998/namespace";
@@ -714,36 +713,6 @@ impl XmlTree {
         Ok(tree)
     }
 
-    /// Read a part that [`XmlTree::parse`] may refuse: strict first, and on failure the
-    /// recovering reader, for this part only. `None` if no root element could be found.
-    ///
-    /// **The tree is still byte-faithful:** untouched, it writes back exactly what arrived,
-    /// damage included. Edited, it writes the repaired text, so an edit gives valid XML.
-    pub fn parse_recovering(
-        bytes: &[u8],
-        part: &str,
-        limits: &OoxmlLimits,
-    ) -> Option<(Self, BTreeSet<XmlRepair>)> {
-        if !declaration_disagrees(bytes)
-            && let Ok(tree) = Self::parse(bytes, part, limits)
-        {
-            return Some((tree, BTreeSet::new()));
-        }
-        let recovered = recover_xml(bytes, limits, Prune::Nothing);
-        let mut tree = Self::parse(&recovered.bytes, part, limits).ok()?;
-        tree.recovered_from = Some(Box::new(RecoveredSource {
-            original: bytes.to_vec(),
-            repaired: recovered.bytes,
-        }));
-        Some((tree, recovered.repairs))
-    }
-
-    /// The well-formed text this tree stands for: for a tree read by
-    /// [`XmlTree::parse_recovering`], the repaired form even when untouched.
-    pub fn to_repaired_bytes(&self) -> Vec<u8> {
-        self.serialized()
-    }
-
     /// The bytes, identical to the input for an untouched tree.
     pub fn to_bytes(&self) -> Vec<u8> {
         let out = self.serialized();
@@ -938,37 +907,6 @@ impl XmlTree {
                 start.truncate(trimmed);
             }
         }
-    }
-
-    /// Append a new child element with text, after the last child, using `name`
-    /// as written, prefix included.
-    pub fn append_text_child(&mut self, parent: ElementId, name: &str, value: &str) -> ElementId {
-        let text = self.nodes.len();
-        let id = text + 1;
-        self.nodes.push(Node::Text(escape(value)));
-        self.parents.push(Some(id));
-        self.nodes.push(Node::Element {
-            start: name.to_owned(),
-            end: Some(name.to_owned()),
-            children: vec![text],
-        });
-        self.parents.push(Some(parent.0));
-        if let Node::Element {
-            start,
-            end,
-            children,
-        } = &mut self.nodes[parent.0]
-        {
-            if end.is_none() {
-                let tag = start
-                    .split(|c: char| c.is_ascii_whitespace())
-                    .next()
-                    .unwrap_or("");
-                *end = Some(tag.to_owned());
-            }
-            children.push(id);
-        }
-        ElementId(id)
     }
 
     /// An element's parent element.
@@ -1804,17 +1742,6 @@ mod tree_tests {
         );
         assert_eq!(t.namespace(t.child(root, "w").unwrap()), None);
         assert_eq!(t.to_bytes(), source.as_bytes());
-    }
-
-    #[test]
-    fn parents_survive_an_edit() {
-        let mut t = parse("<r><a/></r>");
-        let a = t.child(t.root(), "a").unwrap();
-        assert_eq!(t.parent_element(a), Some(t.root()));
-        assert_eq!(t.parent_element(t.root()), None);
-        t.set_text(a, "x");
-        let b = t.append_text_child(t.root(), "b", "y");
-        assert_eq!(t.parent_element(b), Some(t.root()));
     }
 
     #[test]

@@ -38,7 +38,6 @@ mod body;
 mod chart;
 mod comments_ext;
 mod config;
-mod coverage;
 mod error;
 mod font_table;
 mod math;
@@ -67,8 +66,6 @@ mod watermark;
 mod xml_repair;
 
 pub use config::{ImportConfig, ImportMode};
-// Own line, kept out of any sorted block (the repo's parallel-PR rule).
-pub use coverage::{MeaningfulMarkup, meaningful_markup};
 pub use error::ImportError;
 pub use opaque::{
     RelationshipOwner, RetainedPart, RetainedParts, RetainedRelationship, RetainedRels,

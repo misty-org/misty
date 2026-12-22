@@ -396,46 +396,6 @@ impl SheetMetadata {
             sort_state: sheet.sort_state.clone(),
         }
     }
-
-    /// Install every field, returning what was there before — the exact
-    /// inverse. Equivalent to [`Self::install_masked`] with
-    /// [`SheetFields::ALL`].
-    pub fn install(self, sheet: &mut Sheet) -> Self {
-        Self {
-            merges: std::mem::replace(&mut sheet.merges, self.merges),
-            columns: std::mem::replace(&mut sheet.columns, self.columns),
-            rows: std::mem::replace(&mut sheet.rows, self.rows),
-            hidden_rows: std::mem::replace(&mut sheet.hidden_rows, self.hidden_rows),
-            hidden_cols: std::mem::replace(&mut sheet.hidden_cols, self.hidden_cols),
-            view: std::mem::replace(&mut sheet.view, self.view),
-            auto_filter: std::mem::replace(&mut sheet.auto_filter, self.auto_filter),
-            filter_hidden: std::mem::replace(&mut sheet.filter_hidden, self.filter_hidden),
-            row_outline_levels: std::mem::replace(
-                &mut sheet.row_outline_levels,
-                self.row_outline_levels,
-            ),
-            col_outline_levels: std::mem::replace(
-                &mut sheet.col_outline_levels,
-                self.col_outline_levels,
-            ),
-            collapsed_rows: std::mem::replace(&mut sheet.collapsed_rows, self.collapsed_rows),
-            collapsed_cols: std::mem::replace(&mut sheet.collapsed_cols, self.collapsed_cols),
-            validations: std::mem::replace(&mut sheet.validations, self.validations),
-            conditional_formats: std::mem::replace(
-                &mut sheet.conditional_formats,
-                self.conditional_formats,
-            ),
-            comments: std::mem::replace(&mut sheet.comments, self.comments),
-            visibility: std::mem::replace(&mut sheet.visibility, self.visibility),
-            protection: std::mem::replace(&mut sheet.protection, self.protection),
-            hyperlinks: std::mem::replace(&mut sheet.hyperlinks, self.hyperlinks),
-            tables: std::mem::replace(&mut sheet.tables, self.tables),
-            charts: std::mem::replace(&mut sheet.charts, self.charts),
-            pivots: std::mem::replace(&mut sheet.pivots, self.pivots),
-            print: std::mem::replace(&mut sheet.print, self.print),
-            sort_state: std::mem::replace(&mut sheet.sort_state, self.sort_state),
-        }
-    }
 }
 
 /// The retained bytes an inverse has to put back.

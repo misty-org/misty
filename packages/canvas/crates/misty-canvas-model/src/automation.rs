@@ -20,10 +20,8 @@
 //! warnings, never errors, so a file with a rule from a newer version still opens.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map as JsonMap, Value, json};
-use yrs::{Any, Doc, Map, MapRef, Out, ReadTxn, Transact, TransactionMut};
-
-use crate::doc::out_to_json;
+use serde_json::{Value, json};
+use yrs::{Any, Map, Out, ReadTxn, Transact};
 
 /// The root name.
 pub const ROOT: &str = "automations";
@@ -90,21 +88,6 @@ fn nine() -> String {
 }
 
 impl Trigger {
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Self::ChecklistChecked { .. } => "checklist.checked",
-            Self::RowAdded { .. } => "row.added",
-            Self::FieldChanged { .. } => "field.changed",
-            Self::DateReached { .. } => "date.reached",
-            Self::Schedule { .. } => "schedule",
-            Self::CommentAdded {} => "comment.added",
-            Self::MentionAdded {} => "mention.added",
-        }
-    }
-    /// Date and schedule triggers run from the schedule table, even with the room closed.
-    pub fn is_timed(&self) -> bool {
-        matches!(self, Self::DateReached { .. } | Self::Schedule { .. })
-    }
     /// The database the trigger watches, if any.
     pub fn database(&self) -> Option<&str> {
         match self {
@@ -175,20 +158,6 @@ pub enum Action {
     },
 }
 
-impl Action {
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Self::FieldSet { .. } => "field.set",
-            Self::RowMove { .. } => "row.move",
-            Self::TodoSet { .. } => "todo.set",
-            Self::TodoAdd { .. } => "todo.add",
-            Self::CommentAdd { .. } => "comment.add",
-            Self::Notify { .. } => "notify",
-            Self::HttpPost { .. } => "http.post",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MoveTarget {
     pub database: String,
@@ -238,13 +207,6 @@ fn one() -> u32 {
 }
 fn all() -> String {
     "all".into()
-}
-
-impl Rule {
-    /// Enabled, owned and not paused.
-    pub fn runnable(&self) -> bool {
-        self.enabled && self.owner_id.is_some() && self.paused.is_none()
-    }
 }
 
 /// A rule id: 1-64 of `[A-Za-z0-9_-]`.
@@ -356,80 +318,6 @@ pub fn parse_hhmm(s: &str) -> Option<u32> {
     (h < 24 && m < 60 && s.len() == 5).then_some(h * 60 + m)
 }
 
-fn map_json<T: ReadTxn>(txn: &T, m: &MapRef) -> JsonMap<String, Value> {
-    m.iter(txn)
-        .map(|(k, v)| (k.to_string(), out_to_json(txn, &v)))
-        .collect()
-}
-
-/// Every rule in the document: `(id, its JSON, parsed or why not)`, sorted by id.
-pub fn read_rules(doc: &Doc) -> Vec<(String, Value, Result<Rule, String>)> {
-    let txn = doc.transact();
-    let Some(root) = txn.get_map(ROOT) else {
-        return vec![];
-    };
-    let mut out: Vec<_> = root
-        .iter(&txn)
-        .map(|(id, v)| {
-            let json = match &v {
-                Out::YMap(m) => Value::Object(map_json(&txn, m)),
-                other => out_to_json(&txn, other),
-            };
-            let parsed = if json.is_object() {
-                parse_rule(id, &json)
-            } else {
-                Err("a rule must be an object".into())
-            };
-            (id.to_string(), json, parsed)
-        })
-        .collect();
-    out.sort_by(|a, b| a.0.cmp(&b.0));
-    out
-}
-
-fn to_any(v: &Value) -> Any {
-    crate::import::json_to_any(v)
-}
-
-/// Writes rule fields (one key each), keeping the rule's other keys (rule 7).
-pub fn write_fields(
-    txn: &mut TransactionMut,
-    root: &MapRef,
-    id: &str,
-    fields: &JsonMap<String, Value>,
-) {
-    let rule = match root.get(txn, id) {
-        Some(Out::YMap(m)) => m,
-        _ => root.insert(txn, id, yrs::MapPrelim::default()),
-    };
-    for (k, v) in fields {
-        if v.is_null() {
-            rule.remove(txn, k);
-        } else {
-            rule.insert(txn, k.as_str(), to_any(v));
-        }
-    }
-}
-
-/// A copied canvas keeps its rules switched off and with no owner until an editor turns them
-/// on (ADR-067). Applied to the copy only.
-pub fn disable_all(doc: &Doc) {
-    let ids: Vec<String> = read_rules(doc).into_iter().map(|(id, ..)| id).collect();
-    if ids.is_empty() {
-        return;
-    }
-    let root = doc.get_or_insert_map(ROOT);
-    let mut txn = doc.transact_mut();
-    for id in ids {
-        let mut f = JsonMap::new();
-        f.insert("enabled".into(), json!(false));
-        f.insert("ownerId".into(), Value::Null);
-        f.insert("ownerName".into(), Value::Null);
-        f.insert("paused".into(), Value::Null);
-        write_fields(&mut txn, &root, &id, &f);
-    }
-}
-
 /// MOD-01 for the root: the shape is an error (the file is refused), a rule that does not parse
 /// is a warning (kept as is, not run).
 pub fn check_root(
@@ -471,15 +359,6 @@ mod tests {
     }
 
     #[test]
-    fn parses_the_documented_rule() {
-        let r = parse_rule("au_1", &rule()).unwrap();
-        assert!(r.runnable());
-        assert_eq!(r.trigger.kind(), "field.changed");
-        assert_eq!(r.actions[0].kind(), "row.move");
-        assert_eq!(r.match_mode, "all");
-    }
-
-    #[test]
     fn refuses_what_cannot_run_in_words() {
         let mut bad = rule();
         bad["trigger"]["kind"] = json!("planet.aligned");
@@ -496,38 +375,5 @@ mod tests {
         assert!(parse_rule("a/b", &rule()).is_err());
         assert_eq!(parse_hhmm("09:30"), Some(570));
         assert_eq!(parse_hhmm("9:30"), None);
-    }
-
-    #[test]
-    fn rules_round_trip_and_copies_switch_them_off() {
-        let doc = crate::new_doc();
-        {
-            let root = doc.get_or_insert_map(ROOT);
-            let mut txn = doc.transact_mut();
-            let f = rule().as_object().unwrap().clone();
-            write_fields(&mut txn, &root, "au_1", &f);
-        }
-        let rules = read_rules(&doc);
-        assert_eq!(rules.len(), 1);
-        assert!(rules[0].2.as_ref().unwrap().runnable());
-        // In document.json too, and validated (warnings only for an unknown kind).
-        let j = crate::doc_to_json(&doc);
-        assert_eq!(j[ROOT]["au_1"]["name"], "Move done items");
-        assert!(crate::validate_json(&j).is_ok());
-        // A 0.2 reader defines no `automations` root: the rules ride along in ydoc.bin
-        // unchanged and come back when a 0.3 reader opens the file it saved (AUTO-A8).
-        let bytes = crate::canvas_file::write_canvas_file(&doc, &Default::default()).unwrap();
-        let state = crate::canvas_file::read_canvas_file(&bytes).unwrap();
-        let old = yrs::Doc::new();
-        old.get_or_insert_xml_fragment(crate::roots::CONTENT);
-        crate::canvas_file::apply_update_bytes(&old, &crate::canvas_file::encode_state(&state.doc))
-            .unwrap();
-        let back = crate::new_doc();
-        crate::canvas_file::apply_update_bytes(&back, &crate::canvas_file::encode_state(&old))
-            .unwrap();
-        assert_eq!(read_rules(&back)[0].1, read_rules(&doc)[0].1);
-        disable_all(&doc);
-        let r = read_rules(&doc).remove(0).2.unwrap();
-        assert!(!r.enabled && r.owner_id.is_none());
     }
 }

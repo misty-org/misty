@@ -22,15 +22,6 @@ pub fn has_scheme(v: &str) -> bool {
     id_of(v).is_some()
 }
 
-/// A well-formed pending reference: `misty-pending:` + 1-64 of `[A-Za-z0-9-]`.
-pub fn is_well_formed(v: &str) -> bool {
-    id_of(v).is_some_and(|id| {
-        !id.is_empty()
-            && id.len() <= 64
-            && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    })
-}
-
 /// Every pending reference in `doc` (any depth): `(node type, reference, pendingBy)`.
 pub fn refs(doc: &Value) -> Vec<(String, String, String)> {
     fn walk(n: &Value, out: &mut Vec<(String, String, String)>) {
@@ -56,78 +47,4 @@ pub fn refs(doc: &Value) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     walk(doc, &mut out);
     out
-}
-
-/// The first pending reference that `after` has and `before` did not (new, or with another
-/// `pendingBy`) which is malformed or does not name `writer`. `None`: the change is fine.
-pub fn error(before: &Value, after: &Value, writer: &str) -> Option<String> {
-    let had = refs(before);
-    refs(after)
-        .into_iter()
-        .filter(|r| !had.contains(r))
-        .find_map(|(ty, v, by)| {
-            if !is_well_formed(v.trim()) {
-                Some(format!("{ty}: a malformed {SCHEME} reference"))
-            } else if by != writer {
-                Some(format!(
-                    "{ty}: an {SCHEME} upload must name its own device's person in pendingBy"
-                ))
-            } else {
-                None
-            }
-        })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn doc(nodes: Value) -> Value {
-        json!({"type": "doc", "content": nodes})
-    }
-
-    #[test]
-    fn a_pending_upload_must_name_its_writer() {
-        let empty = doc(json!([]));
-        let mine = doc(
-            json!([{"type": "image", "attrs": {"src": "misty-pending:9b1e-77", "pendingBy": "u1"}}]),
-        );
-        let theirs = doc(
-            json!([{"type": "image", "attrs": {"src": "misty-pending:9b1e-77", "pendingBy": "u2"}}]),
-        );
-        let file = doc(
-            json!([{"type": "columns", "content": [{"type": "column", "content": [
-            {"type": "fileAttachment", "attrs": {"url": "misty-pending:abc", "pendingBy": "u2"}}]}]}]),
-        );
-        assert_eq!(error(&empty, &mine, "u1"), None);
-        assert!(
-            error(&empty, &theirs, "u1").is_some(),
-            "someone else's name"
-        );
-        assert!(
-            error(&empty, &file, "u1").is_some(),
-            "nested file attachment"
-        );
-        assert_eq!(error(&empty, &file, "u2"), None);
-        assert!(
-            error(&mine, &theirs, "u1").is_some(),
-            "re-pointing pendingBy"
-        );
-        assert_eq!(
-            error(&theirs, &theirs, "u1"),
-            None,
-            "untouched references pass"
-        );
-        let bad = doc(
-            json!([{"type": "image", "attrs": {"src": "misty-pending:../x", "pendingBy": "u1"}}]),
-        );
-        assert!(error(&empty, &bad, "u1").is_some(), "malformed");
-        let done = doc(json!([{"type": "image", "attrs": {"src": "https://cdn/x.png"}}]));
-        assert_eq!(
-            error(&theirs, &done, "u1"),
-            None,
-            "rewriting to a real URL is an ordinary edit"
-        );
-    }
 }

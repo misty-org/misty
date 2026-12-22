@@ -89,28 +89,6 @@ pub(crate) fn admit(bytes: &[u8]) -> Result<misty_sheets_import::Import, JsError
         .map_err(js)
 }
 
-/// A short summary of an opened `.xlsx`.
-///
-/// Stoppable: see [`render_xlsx`].
-///
-/// # Errors
-///
-/// If the bytes are not an admissible package, or the import was stopped.
-#[wasm_bindgen]
-pub fn describe_xlsx(bytes: &[u8]) -> Result<String, JsError> {
-    let outcome = admit(bytes)?;
-    let wb = outcome.workbook;
-    let (name, cells) = wb
-        .sheets
-        .first()
-        .map(|s| (s.name.clone(), s.cells.len()))
-        .unwrap_or_default();
-    Ok(format!(
-        "{} sheet(s); \"{name}\" has {cells} populated cell(s)",
-        wb.sheets.len()
-    ))
-}
-
 // ---------------------------------------------------------------------------
 // Editor session.
 // ---------------------------------------------------------------------------
@@ -122,21 +100,6 @@ pub fn session_new() {
     // sheets has nothing to draw, and both hosts had worked that out separately
     // and written the same fix twice (`SDK-011`).
     set_session(WorkbookSession::with_sheet());
-}
-
-/// Open an `.xlsx` into the editor session.
-///
-/// Stoppable: see [`session_set_time_budget_ms`]. A cancelled open reports
-/// `SHEETS-IMP-0007` and leaves whatever session was already loaded untouched,
-/// because a half-built workbook under the old one's name is worse than no
-/// workbook at all.
-///
-/// # Errors
-///
-/// If the bytes are not a package this build admits, or the open was stopped.
-#[wasm_bindgen]
-pub fn session_open(bytes: &[u8]) -> Result<(), JsError> {
-    session_open_as("xlsx", bytes)
 }
 
 /// Open bytes whose format is named by a filename extension.
@@ -286,19 +249,6 @@ pub fn writable_extensions() -> String {
 fn writable_format(ext: &str) -> Option<misty_sheets_sdk::SessionFormat> {
     misty_sheets_sdk::SessionFormat::for_extension(ext)
         .filter(|format| format.extension().eq_ignore_ascii_case(ext))
-}
-
-/// Open delimited text (CSV/TSV/PSV) into the editor session. `delimiter` is the
-/// separator byte (e.g. `,`, tab, `|`).
-///
-/// Goes through the SDK rather than building a workbook and handing it over,
-/// because that is what makes the session **remember it opened a `.csv`** —
-/// and so what makes [`session_save`] write one back instead of a package with
-/// a `.csv` name on it (`WOPI-05`).
-#[wasm_bindgen]
-pub fn session_open_delimited(bytes: &[u8], delimiter: u8) -> Result<(), JsError> {
-    set_session(WorkbookSession::open_delimited(bytes.to_vec(), delimiter).map_err(js)?);
-    Ok(())
 }
 
 /// The format the session saves as: `xlsx`, `csv`, `tsv`, `psv` or `txt`.

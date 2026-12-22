@@ -96,25 +96,6 @@ impl ContainerFaultKind {
             Self::TooManyEntries => "SLIDES-REC-0109",
         }
     }
-
-    /// What to tell the user, in plain language. Fixed text.
-    pub fn plain(self) -> &'static str {
-        match self {
-            Self::DirectoryRebuilt => "the file's table of contents was unusable and was rebuilt",
-            Self::BytesAroundArchive => "extra data around the file's contents was ignored",
-            Self::Truncated => "this item was cut short, and only part of it could be read",
-            Self::ChecksumMismatch => {
-                "this item failed its integrity check, and may hold damaged content"
-            }
-            Self::DuplicateEntry => "this item appears more than once; one copy is used",
-            Self::UnsafeName => "this item has an unsafe name; it was kept but is not used",
-            Self::OverLimit => {
-                "this item is too large to open safely; it was kept unopened and left out"
-            }
-            Self::Unreadable => "this item could not be read; it was kept unopened and left out",
-            Self::TooManyEntries => "the file holds too many items; the rest were not read",
-        }
-    }
 }
 
 /// One thing wrong with the container.

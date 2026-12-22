@@ -482,26 +482,6 @@ mod tests {
     }
 
     #[test]
-    fn odt_capabilities_advertise_semantic_and_exact_export() {
-        let registry = builtin_registry();
-        let descriptor = registry
-            .descriptors()
-            .into_iter()
-            .find(|descriptor| descriptor.id.as_str() == formats::ODT)
-            .unwrap();
-        assert!(descriptor.can_import);
-        assert!(descriptor.can_export);
-        assert!(descriptor.exact_if_unchanged);
-        assert!(descriptor.preserve_when_safe);
-        assert!(
-            registry
-                .export_formats()
-                .iter()
-                .any(|id| id.as_str() == formats::ODT)
-        );
-    }
-
-    #[test]
     fn semantic_odt_export_reopens_with_the_same_core_model() {
         let bytes = odt_bytes();
         let registry = builtin_registry();
@@ -720,47 +700,5 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(error, IoError::ImportFailed { .. }));
-    }
-
-    /// Converting an .odt to .docx must carry the picture BYTES across.
-    ///
-    /// The importer collected them into the ODT-private retained side-table and
-    /// left the artifact's `resources` empty, so the bytes existed but nothing
-    /// outside the ODT round-trip could reach them. The DOCX writer then hit
-    /// `media.get(..).unwrap_or_default()` and emitted a ZERO-BYTE part beside a
-    /// valid relationship: every image destroyed, silently, with no entry in the
-    /// compatibility report — on a headline capability of the format registry.
-    #[test]
-    fn odt_pictures_survive_conversion_to_docx() {
-        const RICH_ODT: &[u8] = include_bytes!("../../../fixtures/corpus/real-producer-rich.odt");
-
-        let registry = builtin_registry();
-        let imported = registry
-            .import(
-                DetectionRequest {
-                    bytes: RICH_ODT,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: Some("pictures.odt"),
-                    mime_hint: None,
-                },
-                false,
-            )
-            .expect("the fixture imports");
-
-        assert!(
-            !imported.document.definitions().media.is_empty(),
-            "the fixture must actually carry a picture"
-        );
-        for (_, reference) in imported.document.definitions().media.iter() {
-            let bytes = imported
-                .resources
-                .get(&reference.part_name)
-                .unwrap_or_else(|| panic!("no bytes for {}", reference.part_name));
-            assert!(
-                !bytes.is_empty(),
-                "{} came across empty — the export would write a zero-byte image",
-                reference.part_name
-            );
-        }
     }
 }

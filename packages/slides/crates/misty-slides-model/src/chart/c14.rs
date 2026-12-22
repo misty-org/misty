@@ -12,13 +12,6 @@ use crate::properties::{Float64, token_enum};
 #[allow(unused_imports)]
 use crate::text::TextBody;
 
-/// `c14:CT_BooleanTrue`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct BooleanTrue {
-    /// `val`.
-    pub val: Option<bool>,
-}
-
 /// `c14:CT_BooleanFalse`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BooleanFalse {
@@ -54,4 +47,3 @@ pub struct Style {
     /// `val`.
     pub val: Option<u8>,
 }
-

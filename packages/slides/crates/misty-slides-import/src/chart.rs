@@ -18,8 +18,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
 use misty_slides_model::chart::{
-    AlternateContentPart, AlternateStyle, AxisId, ChartPart, ChartReference, Retained, c, cdr, cs,
-    cx,
+    AlternateContentPart, AlternateStyle, AxisId, ChartPart, ChartReference, Retained, c,
 };
 use misty_slides_model::color::Color;
 use misty_slides_model::drawing::ShapeProperties;
@@ -947,30 +946,6 @@ fn read_one(
 pub fn chart_of(part: &ChartPart) -> Option<&c::ChartSpace> {
     match part {
         ChartPart::Chart(chart) => Some(chart),
-        _ => None,
-    }
-}
-
-/// A 2016+ chart, for a caller's convenience.
-pub fn chart_ex_of(part: &ChartPart) -> Option<&cx::ChartSpace> {
-    match part {
-        ChartPart::ChartEx(chart) => Some(chart),
-        _ => None,
-    }
-}
-
-/// A chart's drawing, for a caller's convenience.
-pub fn user_shapes_of(part: &ChartPart) -> Option<&cdr::Drawing> {
-    match part {
-        ChartPart::UserShapes(drawing) => Some(drawing),
-        _ => None,
-    }
-}
-
-/// A chart's style part, for a caller's convenience.
-pub fn chart_style_of(part: &ChartPart) -> Option<&cs::ChartStyle> {
-    match part {
-        ChartPart::Style(style) => Some(style),
         _ => None,
     }
 }

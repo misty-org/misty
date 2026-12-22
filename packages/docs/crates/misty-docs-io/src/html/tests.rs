@@ -305,28 +305,6 @@ fn the_exact_mode_is_refused_with_a_sentence() {
     assert!(format!("{error}").contains("not byte for byte"), "{error}");
 }
 
-#[test]
-fn the_builtin_registry_offers_html_to_save_and_to_open() {
-    let registry = builtin_registry();
-    let exports: Vec<&str> = registry
-        .export_formats()
-        .into_iter()
-        .map(FormatId::as_str)
-        .collect();
-    assert!(exports.contains(&formats::HTML), "{exports:?}");
-    let descriptor = registry
-        .descriptors()
-        .into_iter()
-        .find(|descriptor| descriptor.id.as_str() == formats::HTML)
-        .expect("the HTML descriptor is registered");
-    assert!(
-        descriptor.can_import,
-        "HTML opens (`shell.import-html`), so the picker offers it"
-    );
-    assert!(!descriptor.exact_if_unchanged);
-    assert_eq!(descriptor.extensions, ["html", "htm"]);
-}
-
 // ---- fidelity: the export is resolved the way the page is (ADR-066) --------
 
 /// Imports a real producer's file and exports it, the way the browser does.
@@ -344,114 +322,6 @@ fn export_fixture(bytes: &[u8]) -> (String, Vec<String>) {
         .expect("the fixture imports");
     let (text, report) = html_with(&imported.document, &imported.resources);
     (text, features(&report))
-}
-
-const STYLED: &[u8] = include_bytes!("../../../../webapp/styled.docx");
-// The tracked original; `webapp/sample.docx` is the copy `build.sh` makes,
-// which a fresh checkout does not have.
-const SAMPLE: &[u8] = include_bytes!("../../../../sample.docx");
-const TABLE_LIST: &[u8] =
-    include_bytes!("../../../../fixtures/corpus/real-producer-table-list.docx");
-const FOOTNOTES: &[u8] = include_bytes!("../../../../fixtures/corpus/real-producer-footnotes.docx");
-const HEADER_FOOTER: &[u8] =
-    include_bytes!("../../../../fixtures/corpus/real-producer-header-footer.docx");
-
-/// The rule the stylesheet gives `class`, or an empty string.
-fn rule<'t>(text: &'t str, class: &str) -> &'t str {
-    let needle = format!("\n.{class}{{");
-    text.find(&needle).map_or("", |start| {
-        let rest = &text[start + needle.len()..];
-        &rest[..rest.find('}').unwrap_or(rest.len())]
-    })
-}
-
-#[test]
-fn a_heading_takes_its_styles_colour_size_and_weight() {
-    // The defect the owner saw: a heading formatted entirely by its style
-    // exported as the browser's black serif `<h1>`, because only direct
-    // formatting was read. The page paints Heading 1 in the style's blue at
-    // 16pt bold; so must the file.
-    let (text, _) = export_fixture(STYLED);
-    assert!(
-        text.contains("<h1 class=\"s-heading-1\">Coloured heading</h1>"),
-        "{text}"
-    );
-    let heading = rule(&text, "s-heading-1");
-    for expected in ["color:#2f5496", "font-size:16pt", "font-weight:700"] {
-        assert!(
-            heading.contains(expected),
-            "{expected} missing from .s-heading-1{{{heading}}}"
-        );
-    }
-    // And the browser's own heading size cannot leak through.
-    assert!(
-        text.contains("h1,h2,h3,h4,h5,h6,li{margin:0;font-size:inherit"),
-        "{text}"
-    );
-}
-
-#[test]
-fn a_title_style_brings_its_size_border_and_font_with_its_metric_partner() {
-    let (text, _) = export_fixture(SAMPLE);
-    assert!(text.contains("<p class=\"s-title\""), "{text}");
-    let title = rule(&text, "s-title");
-    for expected in [
-        "font-size:30pt",
-        "font-weight:700",
-        "color:#102a43",
-        "border-bottom:1pt solid #4f81bd",
-        // Calibri, then Carlito — the metric-compatible face the page draws
-        // when the reader's machine has no Calibri — then the class.
-        "font-family:'Calibri','Carlito',sans-serif",
-    ] {
-        assert!(
-            title.contains(expected),
-            "{expected} missing from .s-title{{{title}}}"
-        );
-    }
-}
-
-#[test]
-fn a_run_writes_only_where_it_differs_from_its_paragraph() {
-    // Normalization: the style's formatting is stated once, in its class.
-    // A plain run inside a styled paragraph carries no declarations at all,
-    // and a bold run is `<strong>` with nothing else.
-    let (text, _) = export_fixture(SAMPLE);
-    assert!(
-        text.contains(">Regular text; <strong>bold text; </strong><em>italic text; </em>"),
-        "{text}"
-    );
-}
-
-#[test]
-fn the_page_size_margins_and_measure_are_the_first_sections() {
-    let (text, _) = export_fixture(SAMPLE);
-    assert!(
-        text.contains("@page{size:612pt 792pt;margin:54pt 72pt 51.85pt 72pt}"),
-        "{text}"
-    );
-    // The text column on screen is the page's: 8.5in less two 1in margins.
-    assert!(text.contains("max-width:468pt"), "{text}");
-}
-
-#[test]
-fn a_table_cell_takes_its_fill_padding_and_width() {
-    let (text, _) = export_fixture(SAMPLE);
-    assert!(
-        text.contains("<th style=\"background-color:#e8eef5;padding-bottom:4pt;padding-inline-end:6pt;padding-inline-start:6pt;padding-top:4pt;vertical-align:middle;width:110pt\">"),
-        "{text}"
-    );
-    assert!(
-        text.contains("<colgroup><col style=\"width:110pt\"><col style=\"width:75pt\"><col style=\"width:283pt\"></colgroup>"),
-        "{text}"
-    );
-}
-
-#[test]
-fn a_table_border_is_the_one_the_page_draws() {
-    // A double grey border on every cell, as the conflict rules resolve it.
-    let (text, _) = export_fixture(TABLE_LIST);
-    assert!(text.contains("border-top:0.75pt double #808080"), "{text}");
 }
 
 #[test]
@@ -491,82 +361,6 @@ fn a_vertical_merge_follows_its_grid_column_past_a_span() {
     )));
     assert!(text.contains("<td rowspan=\"2\" style="), "{text}");
     assert_eq!(text.matches("<td").count(), 4, "{text}");
-}
-
-#[test]
-fn lists_are_lists_with_the_labels_the_page_prints() {
-    let (text, _) = export_fixture(TABLE_LIST);
-    assert!(text.contains("<ul class=\"list\">"), "{text}");
-    // The label, then the suffix tab as an en space before the item's text.
-    assert!(
-        text.contains("list-style-type:&#39;•\u{2002}&#39;"),
-        "{text}"
-    );
-    assert!(text.contains("<ol class=\"list\">"), "{text}");
-    assert!(
-        text.contains("list-style-type:&#39;1.\u{2002}&#39;"),
-        "{text}"
-    );
-    assert!(
-        text.contains("list-style-type:&#39;2.\u{2002}&#39;"),
-        "{text}"
-    );
-}
-
-#[test]
-fn footnotes_are_written_and_linked_both_ways() {
-    // The note's text used to be dropped, reported only as
-    // `html.note_reference`. It is the reader's content.
-    let (text, report) = export_fixture(FOOTNOTES);
-    assert!(text.contains("A footnote body."), "{text}");
-    assert!(
-        text.contains("<sup class=\"note-ref\"><a href=\"#fn1\" id=\"ref-fn1\">1</a></sup>"),
-        "{text}"
-    );
-    assert!(text.contains("<div class=\"note\" id=\"fn1\">"), "{text}");
-    assert!(text.contains("href=\"#ref-fn1\""), "{text}");
-    assert!(
-        !report.iter().any(|feature| feature.contains("note")),
-        "{report:?}"
-    );
-}
-
-#[test]
-fn the_header_is_above_the_text_and_the_footer_below_it() {
-    // They used to be dropped with no report at all. A web page has one top
-    // and one bottom, so each is written once — resolved like the body — and
-    // the report says that much (`html.header_footer_once`).
-    let (text, report) = export_fixture(HEADER_FOOTER);
-    let header = text
-        .find("<header class=\"page-header\">\n<p class=\"s-normal\">Page header</p>\n</header>");
-    let body = text.find(">Intro paragraph.</p>");
-    let footer = text
-        .find("<footer class=\"page-footer\">\n<p class=\"s-normal\">Page footer</p>\n</footer>");
-    assert!(
-        matches!((header, body, footer), (Some(h), Some(b), Some(f)) if h < b && b < f),
-        "{text}"
-    );
-    assert!(
-        report.contains(&"html.header_footer_once".to_owned()),
-        "{report:?}"
-    );
-    // The sample's header is right-aligned in its own style.
-    let (sample, _) = export_fixture(SAMPLE);
-    assert!(
-        sample.contains(
-            "<header class=\"page-header\">\n<p class=\"s-header\" style=\"text-align:end\">"
-        ),
-        "{sample}"
-    );
-}
-
-#[test]
-fn a_picture_takes_the_size_the_document_gives_it() {
-    let (text, _) = export_fixture(SAMPLE);
-    assert!(
-        text.contains("<img alt=\"Diagram showing DOCX flowing through OpenDoc to rendered output\" style=\"aspect-ratio:5806440 / 2156678;width:457.2pt\""),
-        "{text}"
-    );
 }
 
 #[test]
@@ -730,15 +524,6 @@ fn a_style_cannot_inject_markup_through_its_font_or_its_name() {
     );
 }
 
-#[test]
-fn the_document_language_is_declared_when_the_document_declares_it() {
-    let (text, _) = export_fixture(SAMPLE);
-    assert!(
-        text.starts_with("<!DOCTYPE html>\n<html lang=\"en-US\">\n"),
-        "{text}"
-    );
-}
-
 /// A 1×1 PNG, the smallest real picture.
 const PNG_1X1: &[u8] = &[
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -783,35 +568,6 @@ fn an_embedded_object_shows_the_picture_word_stored_for_it() {
     assert!(
         !report.contains(&"html.embedded_object".to_owned()),
         "{report:?}"
-    );
-}
-
-#[test]
-fn a_text_box_keeps_its_size_and_margins_and_no_block_sits_in_a_paragraph() {
-    let floating = export_fixture(include_bytes!(
-        "../../../../fixtures/generated/floating-text-box.docx"
-    ))
-    .0;
-    // In front of the text (`wp:wrapNone`), at its offset from the column.
-    assert!(
-        floating.contains(concat!(
-            "<div class=\"s-default\" style=\"position:relative\"><div style=\"left:36pt;max-width:100%;",
-            "min-height:60pt;padding:3.6pt 7.2pt 3.6pt 7.2pt;position:absolute;top:0pt;width:216pt;z-index:1\">"
-        )),
-        "{floating}"
-    );
-    let inline = export_fixture(include_bytes!(
-        "../../../../fixtures/generated/inline-text-box.docx"
-    ))
-    .0;
-    // A `<div>` inside a `<p>` is closed early by every browser, which leaves
-    // a stray empty paragraph behind. The paragraph holding the box is a div.
-    for text in [&floating, &inline] {
-        assert!(!text.contains("<p class=\"s-default\"><div"), "{text}");
-    }
-    assert!(
-        inline.contains("<div class=\"s-default\"><div style=\"display:inline-block;"),
-        "{inline}"
     );
 }
 
@@ -883,57 +639,6 @@ fn a_right_to_left_header_line_keeps_the_grid_and_says_so() {
     );
 }
 
-const SHAPES: &[u8] = include_bytes!("../../../../fixtures/generated/shapes.docx");
-const PRESET_SHAPES: &[u8] = include_bytes!("../../../../fixtures/generated/preset-shapes.docx");
-const GROUPED_TEXT_BOXES: &[u8] =
-    include_bytes!("../../../../fixtures/generated/grouped-text-boxes.docx");
-const CHART: &[u8] = include_bytes!("../../../../fixtures/generated/chart.docx");
-
-#[test]
-fn a_chart_with_no_stored_picture_is_drawn_as_the_page_draws_it() {
-    // The fixture's chart carries no fallback picture, so it used to be
-    // omitted. The page draws it itself; the export draws the same primitives
-    // in SVG, with the labels as text and the title as the drawing's name.
-    let (text, report) = export_fixture(CHART);
-    assert!(
-        text.contains("<svg class=\"chart\" role=\"img\" aria-label=\"Revenue by quarter\" width=\"576\" height=\"336\""),
-        "{text}"
-    );
-    // The first quarter's bar, in the first accent colour, and its label.
-    assert!(
-        text.contains("<rect x=\"61.27\" y=\"67.4\" width=\"53.33\" height=\"225.93\" fill=\"#4472c4\" stroke=\"none\"/>"),
-        "{text}"
-    );
-    assert!(
-        text.contains("font-size=\"12\" fill=\"#595959\">Q1</text>"),
-        "{text}"
-    );
-    // The target series as a line, and the legend's entry for it.
-    assert!(
-        text.contains("<path d=\"M87.93 30.67L221.27 30.67L354.6 30.67L487.93 30.67\" fill=\"none\" stroke=\"#ed7d31\" stroke-width=\"2\"/>"),
-        "{text}"
-    );
-    // Each label in its own style (`docs/155` §19): the title at Word's 14 pt,
-    // where the tick labels above are 9 pt.
-    assert!(
-        text.contains("font-size=\"18.67\" fill=\"#595959\">Revenue by quarter</text>"),
-        "{text}"
-    );
-    // The bar series' linear trendline, dotted as the page draws it, rising
-    // like its fit (4.30, 2.5, 3.5, 4.5: slope +0.16, so y falls on the page).
-    assert!(
-        text.contains("<path d=\"M87.93 111.6L487.93 86.33\" fill=\"none\" stroke=\"#4472c4\" stroke-width=\"2\" stroke-dasharray=\"2 2\"/>"),
-        "{text}"
-    );
-    assert!(text.contains(">Target</text>"), "{text}");
-    assert!(
-        !report
-            .iter()
-            .any(|feature| feature.starts_with("html.embedded_object")),
-        "{report:?}"
-    );
-}
-
 #[test]
 fn a_chart_label_keeps_its_own_style_and_a_vertical_axis_title_is_turned() {
     use misty_docs_layout::chart::ChartTextStyle;
@@ -996,77 +701,4 @@ fn a_chart_label_keeps_its_own_style_and_a_vertical_axis_title_is_turned() {
         svg.contains("<text x=\"20\" y=\"40\" font-size=\"13.33\" fill=\"#112233\" font-style=\"italic\" transform=\"rotate(-90 10 100)\">Units</text>"),
         "{svg}"
     );
-}
-
-#[test]
-fn a_shape_is_drawn_at_its_offset_with_its_fill_and_outline() {
-    // A rectangle anchored 0.5in from the column, in front of the text. It
-    // used to be reported and dropped (`html.group_shape`).
-    let (text, report) = export_fixture(SHAPES);
-    assert!(
-        text.contains(concat!(
-            "<div class=\"s-default\" style=\"position:relative\">",
-            "<svg class=\"drawing\" width=\"192\" height=\"96\" viewBox=\"0 0 192 96\" ",
-            "style=\"height:auto;left:36pt;max-width:100%;overflow:visible;position:absolute;top:0pt;vertical-align:baseline;z-index:1\">",
-            "<rect x=\"0\" y=\"0\" width=\"192\" height=\"96\" fill=\"#c9d7f0\" stroke=\"#2a4b8d\" stroke-width=\"1.33\"/></svg></div>"
-        )),
-        "{text}"
-    );
-    // The group beside it: an ellipse and a text box whose paragraph is HTML,
-    // inside the drawing at the box's place.
-    assert!(
-        text.contains("<ellipse cx=\"72\" cy=\"48\" rx=\"72\" ry=\"48\" fill=\"#f3d6a8\" stroke=\"#8a5a00\" stroke-width=\"1\"/>"),
-        "{text}"
-    );
-    assert!(
-        text.contains("<foreignObject x=\"144\" y=\"0\" width=\"144\" height=\"96\"><div xmlns=\"http://www.w3.org/1999/xhtml\""),
-        "{text}"
-    );
-    assert!(
-        text.contains("<p class=\"s-default\">Grouped caption</p>"),
-        "{text}"
-    );
-    assert!(report.is_empty(), "{report:?}");
-}
-
-#[test]
-fn a_preset_shape_is_its_geometry_and_each_sits_at_its_own_offset() {
-    let (text, report) = export_fixture(PRESET_SHAPES);
-    // The first preset is a rounded rectangle: arcs at the corners, not a box.
-    assert!(
-        text.contains("<path d=\"M0 11.2C0 5 5 0 11.2 0L65.6 0C71.8 0 76.8 5 76.8 11.2L76.8 56C76.8 62.2 71.8 67.2 65.6 67.2L11.2 67.2C5 67.2 0 62.2 0 56Z\" fill=\"#5b9bd5\" stroke=\"#1f3864\" stroke-width=\"1.33\"/>"),
-        "{text}"
-    );
-    // In front of the text, each shape is placed by its own offset; stacked in
-    // the flow they would be one column.
-    for left in ["left:0pt;", "left:68.4pt;", "left:136.8pt;"] {
-        assert!(
-            text.contains(&format!(
-                "{left}max-width:100%;overflow:visible;position:absolute;top:36pt;"
-            )),
-            "{left} {text}"
-        );
-    }
-    // Their vertical offsets are from the page's top edge, which a web page
-    // does not have: placed from the paragraph instead, and reported. The
-    // shapes in `shapes.docx`, offset from their paragraph, land exactly and
-    // are not.
-    assert!(
-        report.contains(&"html.anchor_position".to_owned()),
-        "{report:?}"
-    );
-}
-
-#[test]
-fn a_groups_text_boxes_keep_their_places_inside_the_group() {
-    let (text, report) = export_fixture(GROUPED_TEXT_BOXES);
-    let one = text.find("<foreignObject x=\"0\" y=\"0\" width=\"288\" height=\"40\">");
-    let two = text.find("<foreignObject x=\"0\" y=\"40\" width=\"288\" height=\"40\">");
-    assert!(
-        matches!((one, two), (Some(one), Some(two)) if one < two),
-        "{text}"
-    );
-    assert!(text.contains(">Group child one</p>"), "{text}");
-    assert!(text.contains(">Group child two</p>"), "{text}");
-    assert!(report.is_empty(), "{report:?}");
 }

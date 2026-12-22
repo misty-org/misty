@@ -4,22 +4,10 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::cx::*;
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 
 #[allow(unused_imports)]
 use super::{C, C14, C15, C16, C16AC, C16R2, C16R3, CDR, CDR14, CS, CX, N, Space, dml};
-
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn cx_feature_extension(v: &FeatureExtension, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &[]);
-    n.attr("feature", v.feature.as_ref());
-    n.attr("drop", v.drop.as_ref());
-    // spec-audit: x:drawing/2014/chartex:CT_FeatureExtension/xsd:any
-    for x in &v.items {
-        n.push(super::ext_item(x));
-    }
-    n
-}
 
 // spec-audit: owner=ext
 pub(crate) fn cx_extension(v: &Extension, name: &'static str, space: Space) -> N {
@@ -46,14 +34,6 @@ pub(crate) fn cx_number_format(v: &NumberFormat, name: &'static str, space: Spac
     let mut n = N::new(space, name, &[]);
     n.attr("formatCode", v.format_code.as_ref());
     n.attr("sourceLinked", v.source_linked.as_ref());
-    n
-}
-
-// spec-audit: owner=chart
-#[allow(dead_code)] // No element in these schemas holds this type, or a hand-written writer writes it.
-pub(crate) fn cx_rel_id(v: &RelId, name: &'static str, space: Space) -> N {
-    let mut n = N::new(space, name, &[]);
-    n.rel_attr("id", v.id.as_ref());
     n
 }
 
@@ -1292,4 +1272,3 @@ pub(crate) fn cx_chart_space(v: &ChartSpace, name: &'static str, space: Space) -
     }
     n
 }
-

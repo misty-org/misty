@@ -34,6 +34,7 @@ pub(crate) mod hosted;
 pub(crate) mod gemini;
 pub mod grok;
 pub mod images;
+pub(crate) mod live_runs;
 mod item_projection;
 #[cfg(windows)]
 pub(crate) mod job;
@@ -284,7 +285,10 @@ pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
         "agy" => Some(Box::new(agy::AgyEngine)),
         "grok" => Some(Box::new(grok::GrokEngine)),
         "gemini" => Some(Box::new(gemini::GeminiEngine)),
-        other => acp_core::flavor_of(other).map(|flavor| Box::new(AcpEngine(flavor)) as Box<dyn Engine>),
+        other => match live_runs::kind_of(other)? {
+            engine::EngineKind::Acp(flavor) => Some(Box::new(AcpEngine(flavor))),
+            _ => None,
+        },
     }
 }
 pub(crate) fn engine_home(env_key: Option<&str>, default_dir: &str) -> PathBuf {
@@ -614,12 +618,7 @@ pub(crate) fn adopt_hosted(info: &protocol::EngineInfo) {
         bridge::redirect(&info.run_id, &chat_run);
     }
     bridge::open(&chat_run, true);
-    match info.engine.as_str() {
-        "claude" => claude_core::adopt(info, &chat_run, &conversation),
-        "codex" => codex_core::adopt(info, &chat_run, &folder),
-        other if acp_core::flavor_of(other).is_some() => acp_core::adopt(info, &chat_run, &folder),
-        _ => return,
-    }
+    live_runs::adopt(info, &chat_run, &conversation, &folder);
 }
 
 pub(crate) fn not_ready() -> String {
@@ -781,112 +780,6 @@ fn prepare_launch(
     Ok(Launch { req, bin, built })
 }
 
-pub(crate) struct CoreRequest {
-    pub(crate) req: SendRequest,
-    pub(crate) bin: String,
-    pub(crate) env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn claude_core_request(
-    state: &crate::engines::support::EngineState,
-    run_id: &str,
-    folder: &str,
-    session_id: Option<String>,
-    prompt: String,
-    images: Vec<String>,
-    model: Option<String>,
-    effort: Option<String>,
-    permission: &str,
-    provider_id: Option<String>,
-    mcp_servers: Option<Value>,
-    system: Option<String>,
-) -> Result<CoreRequest, String> {
-    let launch = prepare_launch(
-        "claude",
-        folder,
-        session_id,
-        prompt,
-        Vec::new(),
-        Some(images),
-        model,
-        effort,
-        Some(permission.to_owned()),
-        launch_dirs(state, Some(run_id)),
-        provider_id,
-        mcp_servers,
-        system,
-    )?;
-    cleanup_staged_files(&launch.built.cleanup_files);
-    let env = launch
-        .built
-        .command
-        .as_std()
-        .get_envs()
-        .filter_map(|(key, value)| Some((key.to_owned(), value?.to_owned())))
-        .collect();
-    Ok(CoreRequest {
-        req: launch.req,
-        bin: launch.bin,
-        env,
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn acp_core_request(
-    state: &crate::engines::support::EngineState,
-    engine: &str,
-    run_id: &str,
-    folder: &str,
-    session_id: Option<String>,
-    prompt: String,
-    images: Vec<String>,
-    model: Option<String>,
-    effort: Option<String>,
-    permission: &str,
-    provider_id: Option<String>,
-    mcp_servers: Option<Value>,
-    system: Option<String>,
-) -> Result<(CoreRequest, Vec<PathBuf>), String> {
-    let mut launch = prepare_launch(
-        engine,
-        folder,
-        session_id,
-        prompt,
-        Vec::new(),
-        Some(images),
-        model,
-        effort,
-        Some(permission.to_owned()),
-        launch_dirs(state, Some(run_id)),
-        provider_id,
-        mcp_servers,
-        system,
-    )?;
-    let cleanup = std::mem::take(&mut launch.built.cleanup_files);
-    let env = launch
-        .built
-        .command
-        .as_std()
-        .get_envs()
-        .filter_map(|(key, value)| Some((key.to_owned(), value?.to_owned())))
-        .filter(|(key, _)| {
-            !matches!(
-                key.to_str(),
-                Some("GROK_SANDBOX" | "GROK_DISABLE_AUTOUPDATER" | "GROK_MEMORY")
-            )
-        })
-        .collect();
-    Ok((
-        CoreRequest {
-            req: launch.req,
-            bin: launch.bin,
-            env,
-        },
-        cleanup,
-    ))
-}
-
 fn launch_dirs(state: &crate::engines::support::EngineState, run_id: Option<&str>) -> Vec<String> {
     let mut dirs = state.db.granted_roots().unwrap_or_default();
     if let Some(run_id) = run_id {
@@ -904,23 +797,9 @@ pub async fn answer_question(
     request_id: String,
     answers: Option<Value>,
 ) -> Result<(), String> {
-    if let Some(answered) =
-        claude_core::answer_question(&session_id, &request_id, answers.clone()).await
-    {
-        return answered;
-    }
-    if let Some(answered) =
-        acp_core::answer_question(&session_id, &request_id, answers.clone()).await
-    {
-        return answered;
-    }
-    if let Some(answered) =
-        codex_core::answer_question(&session_id, &request_id, answers.clone()).await
-    {
-        return answered;
-    }
-    let _ = state;
-    Err("This question is no longer waiting.".into())
+    live_runs::answer_question(&session_id, &request_id, answers)
+        .await
+        .unwrap_or_else(|| Err("This question is no longer waiting.".into()))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -963,17 +842,8 @@ pub async fn respond_plan_review(
         return Ok(PlanRespondOutcome::Applied { review });
     }
 
-    let core_plan = (review.engine == "claude" && claude_core::holds_plan(&plan_id))
-        || acp_core::holds_plan(&plan_id)
-        || codex_core::holds_plan(&plan_id);
-    if core_plan {
-        let delivered = if acp_core::holds_plan(&plan_id) {
-            acp_core::answer_plan(&plan_id, decision, feedback.clone()).await
-        } else if codex_core::holds_plan(&plan_id) {
-            codex_core::answer_plan(&plan_id, decision, feedback.clone()).await
-        } else {
-            claude_core::answer_plan(&plan_id, decision, feedback.clone()).await
-        };
+    if live_runs::holds_plan(&plan_id) {
+        let delivered = live_runs::answer_plan(&plan_id, decision, feedback.clone()).await;
         if let Err(message) = delivered {
             return fail(format!("plan decision was NOT delivered: {message}"));
         }

@@ -115,30 +115,6 @@ fn pdf_format() -> FormatId {
     FormatId::new(formats::PDF).expect("built-in PDF format id is valid")
 }
 
-/// The import artifact of a PDF-origin session: the document, its media, the
-/// report and the retained source. `original` is `None` when the host did not
-/// ask to retain it; `baseline` is the encoded `misty-docs-pdf-wire`
-/// `Baseline` the importer computed (`misty-docs-pdf-save::baseline`), `None`
-/// when there is none, and then no edited save preserves. O(findings).
-#[must_use]
-pub fn pdf_session_artifact(
-    document: Document,
-    resources: DocumentResources,
-    findings: &[Finding],
-    baseline: Option<Vec<u8>>,
-    original: Option<Arc<Vec<u8>>>,
-) -> ImportArtifact {
-    session_artifact(SessionParts {
-        document,
-        resources,
-        findings,
-        baseline,
-        original,
-        ocr: OcrSummary::default(),
-        layout: PdfLayout::Fixed,
-    })
-}
-
 /// [`pdf_session_artifact`] with what OCR did. O(findings).
 pub(crate) fn session_artifact(parts: SessionParts<'_>) -> ImportArtifact {
     let SessionParts {

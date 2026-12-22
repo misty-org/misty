@@ -18,17 +18,6 @@ fn next(ids: MintId<'_>) -> Result<NodeId, String> {
     ids().ok_or_else(|| "id space exhausted".to_owned())
 }
 
-/// The break kind a name gives: `line`, `page` or `column`. O(1).
-#[must_use]
-pub fn break_kind(name: &str) -> Option<BreakKind> {
-    match name {
-        "line" => Some(BreakKind::Line),
-        "page" => Some(BreakKind::Page),
-        "column" => Some(BreakKind::Column),
-        _ => None,
-    }
-}
-
 /// A line, page or column break at `at`. A line break goes anywhere a caret
 /// does (Shift+Enter); a page or column break is refused, naming the
 /// container, where only the body's paginator would ignore it (a table cell, a
@@ -79,19 +68,6 @@ pub fn insert_blank_page(
             })),
         })
         .collect())
-}
-
-/// The section start type a name gives: `nextPage`, `continuous`, `evenPage`
-/// or `oddPage` (the editor's tokens; snake_case is accepted too). O(1).
-#[must_use]
-pub fn section_start(name: &str) -> Option<SectionType> {
-    match name {
-        "nextPage" | "next_page" => Some(SectionType::NextPage),
-        "continuous" => Some(SectionType::Continuous),
-        "evenPage" | "even_page" => Some(SectionType::EvenPage),
-        "oddPage" | "odd_page" => Some(SectionType::OddPage),
-        _ => None,
-    }
 }
 
 /// A lowered section break.

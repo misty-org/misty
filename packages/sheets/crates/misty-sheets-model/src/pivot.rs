@@ -188,36 +188,6 @@ impl PivotShowAs {
             Self::Index => "index",
         }
     }
-
-    /// Parse an OOXML `@showDataAs` token. Unknown tokens fall back to
-    /// [`Self::Normal`], which is the schema's own default.
-    #[must_use]
-    pub fn from_token(token: &str) -> Self {
-        match token {
-            "difference" => Self::Difference,
-            "percent" => Self::Percent,
-            "percentDiff" => Self::PercentDiff,
-            "runTotal" => Self::RunTotal,
-            "percentOfRow" => Self::PercentOfRow,
-            "percentOfCol" => Self::PercentOfCol,
-            "percentOfTotal" => Self::PercentOfTotal,
-            "index" => Self::Index,
-            _ => Self::Normal,
-        }
-    }
-
-    /// Whether this mode reads a base field and a base item at all.
-    ///
-    /// The five that do not are the ones whose base is a truncation of the
-    /// cell's own key, and they are the five the first release honours
-    /// (`docs/85` §5.1).
-    #[must_use]
-    pub fn needs_base(self) -> bool {
-        matches!(
-            self,
-            Self::Difference | Self::Percent | Self::PercentDiff | Self::RunTotal
-        )
-    }
 }
 
 /// Which item of the base field a base-relative [`PivotShowAs`] measures
@@ -308,22 +278,6 @@ impl PivotGroupBy {
             Self::Months => "months",
             Self::Quarters => "quarters",
             Self::Years => "years",
-        }
-    }
-
-    /// Parse an OOXML `@groupBy` token. Unknown tokens fall back to
-    /// [`Self::Range`], which is the schema's own default.
-    #[must_use]
-    pub fn from_token(token: &str) -> Self {
-        match token {
-            "seconds" => Self::Seconds,
-            "minutes" => Self::Minutes,
-            "hours" => Self::Hours,
-            "days" => Self::Days,
-            "months" => Self::Months,
-            "quarters" => Self::Quarters,
-            "years" => Self::Years,
-            _ => Self::Range,
         }
     }
 
@@ -552,17 +506,5 @@ impl PivotTable {
     /// describes it. Returns the part path that has to be dropped, if any.
     pub fn detach(&mut self) -> Option<String> {
         self.part.take()
-    }
-
-    /// Whether the field at `source_column` is used anywhere.
-    #[must_use]
-    pub fn uses(&self, source_column: u32) -> bool {
-        self.rows.iter().any(|f| f.source_column == source_column)
-            || self.cols.iter().any(|f| f.source_column == source_column)
-            || self
-                .filters
-                .iter()
-                .any(|f| f.source_column == source_column)
-            || self.values.iter().any(|f| f.source_column == source_column)
     }
 }

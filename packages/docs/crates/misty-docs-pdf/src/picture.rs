@@ -40,37 +40,6 @@ pub trait PdfMediaSource {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoMediaSource;
 
-impl PdfMediaSource for NoMediaSource {
-    fn media_bytes(&self, _media: &str) -> Option<&[u8]> {
-        None
-    }
-}
-
-/// A media source over an in-memory map from media key to encoded bytes.
-#[derive(Clone, Debug, Default)]
-pub struct MapMediaSource {
-    parts: BTreeMap<String, Vec<u8>>,
-}
-
-impl MapMediaSource {
-    /// An empty map.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Adds or replaces one part's bytes.
-    pub fn insert(&mut self, media: impl Into<String>, bytes: Vec<u8>) {
-        self.parts.insert(media.into(), bytes);
-    }
-}
-
-impl PdfMediaSource for MapMediaSource {
-    fn media_bytes(&self, media: &str) -> Option<&[u8]> {
-        self.parts.get(media).map(Vec::as_slice)
-    }
-}
-
 /// One picture prepared for writing.
 struct PlannedImage {
     resource: String,
@@ -397,18 +366,6 @@ mod tests {
         assert!(prepare(&[]).is_none());
         // A JPEG header with no frame must not be passed through.
         assert!(jpeg_geometry(&[0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02]).is_none());
-    }
-
-    #[test]
-    fn the_same_picture_is_embedded_once_however_often_it_is_placed() {
-        let mut writer = Writer::new();
-        let mut table = ImageTable::new();
-        let mut media = MapMediaSource::new();
-        media.insert("word/media/image1.png", png());
-        let first = table.use_image(&mut writer, &media, "word/media/image1.png");
-        let second = table.use_image(&mut writer, &media, "word/media/image1.png");
-        assert_eq!(first, second);
-        assert_eq!(table.planned.len(), 1);
     }
 
     #[test]

@@ -190,12 +190,6 @@ impl Variant {
         })
     }
 
-    /// The CSS family the editor registers this variant's slices under.
-    #[must_use]
-    pub fn css_family(self) -> String {
-        css_family(self.region, self.style)
-    }
-
     /// The same style and weight in another region.
     #[must_use]
     pub fn in_region(self, region: Region) -> Self {
@@ -686,146 +680,9 @@ pub fn any_loaded(ch: char) -> Option<&'static [u8]> {
     None
 }
 
-/// How many slices are registered, and their decoded size in bytes.
-#[must_use]
-pub fn registered_slices() -> (usize, usize) {
-    REGISTRY
-        .read()
-        .ok()
-        .and_then(|g| g.as_ref().map(|r| (r.faces.len(), r.total)))
-        .unwrap_or((0, 0))
-}
-
 // ---------------------------------------------------------------------------
 // Finding the slice a character is in
 // ---------------------------------------------------------------------------
-
-/// Which slice holds which characters, per region — `{region}.ranges` in the
-/// slice directory, one line per slice in CSS `unicode-range` form without the
-/// `U+` (`4e00-4e05,4e08`).
-#[derive(Debug, Clone, Default)]
-pub struct SliceIndex {
-    /// Per region: `(first, last, slice)`, sorted by `first`.
-    regions: HashMap<Region, Vec<(u32, u32, u32)>>,
-}
-
-impl SliceIndex {
-    /// Add one region's `.ranges` text. Lines that do not parse are skipped
-    /// rather than fatal: a slice that cannot be found is reported as a
-    /// missing glyph, which is the honest outcome.
-    pub fn add_region(&mut self, region: Region, text: &str) {
-        let mut spans = Vec::new();
-        for (slice, line) in text.lines().enumerate() {
-            let Ok(slice) = u32::try_from(slice) else {
-                break;
-            };
-            for part in line.split(',') {
-                let part = part.trim();
-                let (a, b) = part.split_once('-').unwrap_or((part, part));
-                if let (Ok(a), Ok(b)) = (u32::from_str_radix(a, 16), u32::from_str_radix(b, 16))
-                    && a <= b
-                {
-                    spans.push((a, b, slice));
-                }
-            }
-        }
-        spans.sort_unstable();
-        self.regions.insert(region, spans);
-    }
-
-    /// The slice of `region` that holds `ch`.
-    #[must_use]
-    pub fn slice_for(&self, region: Region, ch: char) -> Option<u32> {
-        let spans = self.regions.get(&region)?;
-        let cp = u32::from(ch);
-        let at = spans.partition_point(|&(a, _, _)| a <= cp);
-        let &(a, b, slice) = spans.get(at.checked_sub(1)?)?;
-        (a..=b).contains(&cp).then_some(slice)
-    }
-
-    /// The slice to fetch for a character wanted in `variant`: the first
-    /// region along [`Variant::chain`] that has it — the same walk the
-    /// browser makes down the CSS font stack.
-    #[must_use]
-    pub fn locate(&self, variant: Variant, ch: char) -> Option<(Variant, u32)> {
-        variant
-            .chain()
-            .into_iter()
-            .find_map(|v| self.slice_for(v.region, ch).map(|i| (v, i)))
-    }
-}
-
-/// The relative path of one slice file: `jp-sans-400/007.woff2`.
-#[must_use]
-pub fn slice_path(variant: Variant, slice: u32) -> String {
-    format!("{}/{slice:03}.woff2", variant.key())
-}
-
-/// A directory of slices on disk — `webapp/fonts/cjk/` — for a host that
-/// renders natively (a server exporting PDFs, the command line, tests).
-///
-/// The browser host does the same thing with `fetch` (`editor.core.js`); this
-/// is that loop for a host with a file system.
-#[derive(Debug, Clone)]
-pub struct SliceDirectory {
-    root: std::path::PathBuf,
-    index: SliceIndex,
-}
-
-impl SliceDirectory {
-    /// Read the `.ranges` files under `root`.
-    ///
-    /// # Errors
-    ///
-    /// When none of the four can be read — `root` is not a slice directory.
-    pub fn open(root: impl Into<std::path::PathBuf>) -> std::io::Result<Self> {
-        let root = root.into();
-        let mut index = SliceIndex::default();
-        let mut found = false;
-        for region in Region::ALL {
-            if let Ok(text) =
-                std::fs::read_to_string(root.join(format!("{}.ranges", region.code())))
-            {
-                index.add_region(region, &text);
-                found = true;
-            }
-        }
-        if !found {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("no CJK .ranges files under {}", root.display()),
-            ));
-        }
-        Ok(Self { root, index })
-    }
-
-    /// The index this directory was read into.
-    #[must_use]
-    pub fn index(&self) -> &SliceIndex {
-        &self.index
-    }
-
-    /// Register the slices that hold `wanted`, returning how many were newly
-    /// read. Each slice is read at most once per call; a file that is missing
-    /// or will not register is skipped, and its characters stay reported as
-    /// missing by whatever asked.
-    pub fn load(&self, wanted: impl IntoIterator<Item = (Variant, char)>) -> usize {
-        let mut files: std::collections::BTreeSet<(Variant, u32)> = Default::default();
-        for (variant, ch) in wanted {
-            if let Some(hit) = self.index.locate(variant, ch) {
-                files.insert(hit);
-            }
-        }
-        files
-            .into_iter()
-            .filter(|&(variant, slice)| {
-                std::fs::read(self.root.join(slice_path(variant, slice)))
-                    .ok()
-                    .is_some_and(|bytes| register_slice(variant, &bytes).is_ok())
-            })
-            .count()
-    }
-}
 
 #[cfg(test)]
 mod tests {

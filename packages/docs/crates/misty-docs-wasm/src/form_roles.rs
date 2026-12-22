@@ -168,15 +168,6 @@ impl WasmDocument {
     pub fn set_form_roles(&mut self, json: &str) -> Result<(), JsValue> {
         self.set_form_roles_inner(json).map_err(to_js)
     }
-
-    /// Fills as `role` from now on, or as nobody in particular with `None`.
-    ///
-    /// # Errors
-    /// When `role` is not defined.
-    #[wasm_bindgen(js_name = setFormFillRole)]
-    pub fn set_form_fill_role(&mut self, role: Option<String>) -> Result<(), JsValue> {
-        self.set_form_fill_role_inner(role).map_err(to_js)
-    }
 }
 
 impl WasmDocument {
@@ -184,13 +175,6 @@ impl WasmDocument {
         let roles: FormRoles = serde_json::from_str(json)
             .map_err(|error| format!("The form roles could not be read: {error}"))?;
         self.form_roles = roles.validated()?;
-        Ok(())
-    }
-
-    pub(crate) fn set_form_fill_role_inner(&mut self, role: Option<String>) -> Result<(), String> {
-        let mut next = self.form_roles.clone();
-        next.filling_as = role.filter(|name| !name.is_empty());
-        self.form_roles = next.validated()?;
         Ok(())
     }
 }

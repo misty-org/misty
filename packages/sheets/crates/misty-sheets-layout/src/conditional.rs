@@ -227,12 +227,6 @@ pub trait CfExpressions {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoExpressions;
 
-impl CfExpressions for NoExpressions {
-    fn matches(&self, _rule: usize, _row: u32, _col: u32) -> bool {
-        false
-    }
-}
-
 /// The order rules are considered in: **by priority, not by document order**.
 ///
 /// Lowest priority wins, and a rule with no priority sorts last. Returned

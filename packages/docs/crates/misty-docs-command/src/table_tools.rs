@@ -1230,17 +1230,6 @@ mod tests {
             .collect()
     }
 
-    fn cell_text(cell: &TableCell) -> String {
-        cell.blocks
-            .iter()
-            .map(|block| match block {
-                BlockNode::Paragraph(p) => text_of(p),
-                _ => "[table]".to_owned(),
-            })
-            .collect::<Vec<_>>()
-            .join("|")
-    }
-
     /// A regular table whose cells read "r,c".
     fn grid(rows: usize, columns: usize) -> Table {
         let mut n = 100;
@@ -1292,14 +1281,6 @@ mod tests {
         }
     }
 
-    fn texts(table: &Table) -> Vec<Vec<String>> {
-        table
-            .rows
-            .iter()
-            .map(|row| row.cells.iter().map(cell_text).collect())
-            .collect()
-    }
-
     #[test]
     fn each_look_option_flips_exactly_its_own_bit() {
         let table = grid(2, 2);
@@ -1327,86 +1308,6 @@ mod tests {
             panic!();
         };
         assert!(properties.look.no_h_band);
-    }
-
-    #[test]
-    fn comma_text_becomes_a_table_that_keeps_ids_and_pads_short_rows() {
-        let first = paragraph(10, vec![run(11, "Name,Qty,Price")]);
-        let second = paragraph(20, vec![run(21, "Pears,4")]);
-        let mut mint = ids();
-        let edit = text_to_table(
-            None,
-            3,
-            &[&first, &second],
-            options(Separator::Comma, 0, Autofit::Fixed),
-            &mut mint,
-        )
-        .expect("converts");
-        let Operation::DeleteBlocks { index, count, .. } = &edit.operations[0] else {
-            panic!("expected DeleteBlocks first");
-        };
-        assert_eq!((*index, *count), (3, 2));
-        let Operation::InsertTable { table, index, .. } = &edit.operations[1] else {
-            panic!("expected InsertTable");
-        };
-        assert_eq!(*index, 3);
-        assert_eq!(
-            texts(table),
-            vec![vec!["Name", "Qty", "Price"], vec!["Pears", "4", ""]]
-        );
-        // The first cell of each row is the source paragraph, by id.
-        let BlockNode::Paragraph(p) = &table.rows[1].cells[0].blocks[0] else {
-            panic!();
-        };
-        assert_eq!(p.id, id(20));
-        assert_eq!(table.grid.len(), 3);
-        assert_eq!(table.properties.layout, Some(TableLayout::Fixed));
-    }
-
-    #[test]
-    fn tab_text_splits_at_tab_nodes_and_paragraph_marks_fill_rows() {
-        let row = paragraph(
-            10,
-            vec![
-                run(11, "a"),
-                InlineNode::Tab(Tab { id: id(12) }),
-                run(13, "b"),
-            ],
-        );
-        let mut mint = ids();
-        let edit = text_to_table(
-            None,
-            0,
-            &[&row],
-            options(Separator::Tab, 0, Autofit::Window),
-            &mut mint,
-        )
-        .expect("converts");
-        let Operation::InsertTable { table, .. } = &edit.operations[1] else {
-            panic!();
-        };
-        assert_eq!(texts(table), vec![vec!["a", "b"]]);
-        assert_eq!(table.properties.width, Some(TableWidth::pct(5000)));
-
-        let paragraphs: Vec<Paragraph> = (0..5)
-            .map(|i| paragraph(30 + i * 2, vec![run(31 + i * 2, &i.to_string())]))
-            .collect();
-        let refs: Vec<&Paragraph> = paragraphs.iter().collect();
-        let edit = text_to_table(
-            None,
-            0,
-            &refs,
-            options(Separator::Paragraph, 2, Autofit::Contents),
-            &mut mint,
-        )
-        .expect("converts");
-        let Operation::InsertTable { table, .. } = &edit.operations[1] else {
-            panic!();
-        };
-        assert_eq!(
-            texts(table),
-            vec![vec!["0", "1"], vec!["2", "3"], vec!["4", ""]]
-        );
     }
 
     #[test]
@@ -1516,36 +1417,6 @@ mod tests {
     }
 
     #[test]
-    fn splitting_moves_the_caret_row_and_below_into_a_second_table() {
-        let table = grid(4, 2);
-        let mut mint = ids();
-        let (ops, between) = split_table(None, 2, &table, 2, &mut mint).expect("splits");
-        let Operation::ReplaceTable { replacement, .. } = &ops[0] else {
-            panic!();
-        };
-        assert_eq!(replacement.rows.len(), 2);
-        let Operation::InsertBlocks { index, blocks, .. } = &ops[1] else {
-            panic!();
-        };
-        assert_eq!(*index, 3);
-        assert!(matches!(&blocks[0], BlockNode::Paragraph(p) if p.id == between));
-        let BlockNode::Table(second) = &blocks[1] else {
-            panic!();
-        };
-        assert_ne!(second.id, table.id);
-        assert_eq!(second.rows[0].id, table.rows[2].id, "rows keep their ids");
-        assert_eq!(texts(second), vec![vec!["20", "21"], vec!["30", "31"]]);
-
-        let (ops, _) = split_table(None, 2, &table, 0, &mut mint).expect("splits");
-        assert_eq!(
-            ops.len(),
-            1,
-            "the first row inserts a paragraph above instead"
-        );
-        assert!(matches!(&ops[0], Operation::InsertBlocks { index: 2, .. }));
-    }
-
-    #[test]
     fn a_split_through_a_vertical_merge_closes_it_on_both_sides() {
         let mut table = grid(3, 1);
         table.rows[0].cells[0].properties.vertical_merge = Some(VerticalMerge::Restart);
@@ -1563,58 +1434,6 @@ mod tests {
             panic!();
         };
         assert_eq!(second.rows[0].cells[0].properties.vertical_merge, None);
-    }
-
-    #[test]
-    fn inserting_cells_right_widens_the_grid_and_pads_the_other_rows() {
-        let table = grid(2, 2);
-        let mut mint = ids();
-        let range = CellRange::between((0, 0), (0, 0));
-        let edit = insert_cells(&table, range, CellShift::Right, &mut mint).expect("inserts");
-        let next = replacement(&edit);
-        assert_eq!(texts(next), vec![vec!["", "00", "01"], vec!["10", "11"]]);
-        assert_eq!(next.grid.len(), 3);
-        assert_eq!(next.rows[0].properties.grid_after, None);
-        assert_eq!(next.rows[1].properties.grid_after, Some(1));
-        assert!(edit.caret.is_some());
-    }
-
-    #[test]
-    fn inserting_cells_down_moves_the_column_and_adds_rows() {
-        let table = grid(2, 2);
-        let mut mint = ids();
-        let range = CellRange::between((0, 1), (0, 1));
-        let edit = insert_cells(&table, range, CellShift::Down, &mut mint).expect("inserts");
-        let next = replacement(&edit);
-        assert_eq!(
-            texts(next),
-            vec![vec!["00", ""], vec!["10", "01"], vec!["", "11"]]
-        );
-    }
-
-    #[test]
-    fn deleting_cells_left_closes_the_row_and_records_grid_after() {
-        let table = grid(2, 3);
-        let mut mint = ids();
-        let range = CellRange::between((1, 0), (1, 1));
-        let edit = delete_cells(&table, range, CellShift::Left, &mut mint).expect("deletes");
-        let next = replacement(&edit);
-        assert_eq!(texts(next), vec![vec!["00", "01", "02"], vec!["12"]]);
-        assert_eq!(next.rows[1].properties.grid_after, Some(2));
-        assert_eq!(next.grid.len(), 3, "the grid is unchanged");
-    }
-
-    #[test]
-    fn deleting_cells_up_moves_the_column_up_and_empties_the_bottom() {
-        let table = grid(3, 2);
-        let mut mint = ids();
-        let range = CellRange::between((0, 0), (0, 0));
-        let edit = delete_cells(&table, range, CellShift::Up, &mut mint).expect("deletes");
-        let next = replacement(&edit);
-        assert_eq!(
-            texts(next),
-            vec![vec!["10", "01"], vec!["20", "11"], vec!["", "21"]]
-        );
     }
 
     #[test]

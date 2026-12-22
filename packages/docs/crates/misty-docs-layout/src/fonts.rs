@@ -51,14 +51,6 @@
 
 use crate::text::FontId;
 
-/// Whether this target embeds Roboto rather than expecting the host to register
-/// it. The feature is deliberately WASM-only so `--all-features` native builds
-/// retain deterministic baselines.
-pub const ROBOTO_IS_BUNDLED: bool = !cfg!(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-));
-
 /// Roboto Regular (Apache-2.0).
 #[cfg(not(any(
     all(feature = "external-web-fonts", target_arch = "wasm32"),

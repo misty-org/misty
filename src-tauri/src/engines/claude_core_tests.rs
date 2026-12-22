@@ -1,19 +1,6 @@
 use super::*;
-
-#[test]
-fn misty_launch_modes_map_onto_the_four_modes() {
-    assert_eq!(mode_of("manual"), MistyMode::Supervised);
-    assert_eq!(mode_of("auto"), MistyMode::AcceptEdits);
-    assert_eq!(mode_of("plan"), MistyMode::Plan);
-    assert_eq!(mode_of("bypass"), MistyMode::FullAccess);
-    assert_eq!(mode_of("anything"), MistyMode::Supervised);
-}
-
-#[test]
-fn a_run_no_session_holds_is_not_owned() {
-    assert!(!owns("no-such-run"));
-    assert!(!stop("no-such-run"));
-}
+use engine::{EngineKind, ThreadId, TurnId};
+use serde_json::json;
 
 #[test]
 fn images_ride_along_as_attachments_with_their_data() {

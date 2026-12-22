@@ -358,22 +358,6 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 
-/// Prints a node in canonical form: binary operations in parentheses, functions upper case.
-pub fn print(n: &Node) -> String {
-    match &n.e {
-        Expr::Num(x) => format!("{x}"),
-        Expr::Str(s) => quote(s),
-        Expr::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
-        Expr::Prop(p) => format!("prop({})", quote(p)),
-        Expr::Call(f, a) => format!(
-            "{f}({})",
-            a.iter().map(print).collect::<Vec<_>>().join(", ")
-        ),
-        Expr::Neg(x) => format!("-{}", print(x)),
-        Expr::Bin(op, a, b) => format!("({} {op} {})", print(a), print(b)),
-    }
-}
-
 /// Rewrites token spans in `src`, keeping everything else (spacing, literals) as typed.
 fn rewrite(src: &str, f: impl Fn(&[Spanned], usize) -> Option<String>) -> String {
     let Ok(toks) = lex(src) else {

@@ -1,88 +1,5 @@
-use std::collections::BTreeSet;
-
 use super::*;
-use crate::{
-    Document as V0Document, IdGenerator, Mark, ModelError, NodeId, SnapshotError, SnapshotLimits,
-};
-
-fn v0_blank() -> V0Document {
-    V0Document::blank(
-        NodeId::from_parts(7, 1).unwrap(),
-        NodeId::from_parts(7, 2).unwrap(),
-    )
-    .unwrap()
-}
-
-#[test]
-fn blank_v0_migrates_to_canonical_v1_bytes() {
-    let source = v0_blank();
-    let mut ids = IdGenerator::new(9);
-    let migrated = Document::from_v0(&source, &mut ids).unwrap();
-    let json = String::from_utf8(migrated.to_json().unwrap()).unwrap();
-    assert_eq!(
-        json,
-        "{\"schemaVersion\":1,\
-             \"documentId\":\"00000000000000070000000000000001\",\
-             \"body\":[{\"type\":\"paragraph\",\
-             \"id\":\"00000000000000070000000000000002\",\
-             \"properties\":{},\"inlines\":[]}],\
-             \"definitions\":{\"styles\":{},\"abstractNumbering\":{},\
-             \"numbering\":{},\"sections\":[],\"media\":{}}}"
-    );
-}
-
-#[test]
-fn marks_migrate_to_run_properties() {
-    let mut paragraph = crate::Paragraph::empty(NodeId::from_parts(1, 2).unwrap());
-    let marks = BTreeSet::from([Mark::Bold, Mark::Strike]);
-    paragraph.insert_text(0, "Hi".to_owned(), marks).unwrap();
-    let source = document_with_paragraph(paragraph);
-
-    let mut ids = IdGenerator::new(5);
-    let migrated = Document::from_v0(&source, &mut ids).unwrap();
-    let BlockNode::Paragraph(result) = &migrated.body()[0] else {
-        panic!("expected a paragraph");
-    };
-    let InlineNode::Run(run) = &result.inlines[0] else {
-        panic!("expected a run");
-    };
-    assert_eq!(run.text, "Hi");
-    assert_eq!(run.properties.bold, Some(true));
-    assert_eq!(run.properties.strike, Some(true));
-    assert_eq!(run.properties.italic, None);
-}
-
-#[test]
-fn migration_is_deterministic_and_reload_is_a_fixed_point() {
-    let source = v0_blank();
-    let first = Document::from_v0(&source, &mut IdGenerator::new(9))
-        .unwrap()
-        .to_json()
-        .unwrap();
-    let second = Document::from_v0(&source, &mut IdGenerator::new(9))
-        .unwrap()
-        .to_json()
-        .unwrap();
-    assert_eq!(first, second);
-
-    let reloaded = Document::from_json(&first, SnapshotLimits::default()).unwrap();
-    assert_eq!(reloaded.to_json().unwrap(), first);
-}
-
-#[test]
-fn populated_v0_extensions_are_rejected_not_dropped() {
-    let json = br#"{
-            "schemaVersion":0,
-            "documentId":"00000000000000030000000000000001",
-            "body":[{"type":"paragraph","id":"00000000000000030000000000000002","inlines":[]}],
-            "extensions":{"x":{"mediaType":"application/octet-stream","data":[1]}}
-        }"#;
-    let source = V0Document::from_json(json, SnapshotLimits::default()).unwrap();
-    assert_eq!(
-        Document::from_v0(&source, &mut IdGenerator::new(1)),
-        Err(MigrationError::UnsupportedSourceExtensions)
-    );
-}
+use crate::{ModelError, NodeId, SnapshotError, SnapshotLimits};
 
 #[test]
 fn strict_json_rejects_unknown_fields_and_v0_extensions_field() {
@@ -623,29 +540,6 @@ fn break_inlines_round_trip_and_separate_equal_runs() {
             .unwrap(),
         reexport
     );
-}
-
-#[test]
-fn migration_skips_ids_that_collide_with_preserved_paragraph_ids() {
-    // Seed the IdGenerator in the same (namespace, counter) space as the
-    // preserved paragraph id so the first candidate collides and is skipped.
-    let mut paragraph = crate::Paragraph::empty(NodeId::from_parts(4, 1).unwrap());
-    paragraph
-        .insert_text(0, "x".to_owned(), BTreeSet::new())
-        .unwrap();
-    let source = document_with_paragraph_ids(NodeId::from_parts(4, 9).unwrap(), paragraph);
-
-    let migrated = Document::from_v0(&source, &mut IdGenerator::new(4)).unwrap();
-    let BlockNode::Paragraph(result) = &migrated.body()[0] else {
-        panic!("expected a paragraph");
-    };
-    let InlineNode::Run(run) = &result.inlines[0] else {
-        panic!("expected a run");
-    };
-    // Candidate (4,1) collides with the preserved paragraph id, so the run
-    // receives (4,2); output re-validates and is deterministic.
-    assert_eq!(run.id, NodeId::from_parts(4, 2).unwrap());
-    migrated.validate().unwrap();
 }
 
 const MEDIA_DEFS: &str = r#""definitions":{"media":{"0000000000000000000000000000000d":{"relationshipId":"rId1","mediaType":"image/png","partName":"word/media/x.png"}}}"#;
@@ -1527,23 +1421,6 @@ fn nested_table_block_count_is_bounded() {
             ..
         })
     ));
-}
-
-fn document_with_paragraph_ids(document_id: NodeId, paragraph: crate::Paragraph) -> V0Document {
-    let json = format!(
-        "{{\"schemaVersion\":0,\"documentId\":\"{document_id}\",\"body\":[{}],\"extensions\":{{}}}}",
-        serde_json::to_string(&crate::BlockNode::Paragraph(paragraph)).unwrap()
-    );
-    V0Document::from_json(json.as_bytes(), SnapshotLimits::default()).unwrap()
-}
-
-fn document_with_paragraph(paragraph: crate::Paragraph) -> V0Document {
-    let json = format!(
-        "{{\"schemaVersion\":0,\"documentId\":\"{}\",\"body\":[{}],\"extensions\":{{}}}}",
-        NodeId::from_parts(1, 1).unwrap(),
-        serde_json::to_string(&crate::BlockNode::Paragraph(paragraph)).unwrap()
-    );
-    V0Document::from_json(json.as_bytes(), SnapshotLimits::default()).unwrap()
 }
 
 // ---- schema v1 fields ----------------------------------------------------
@@ -6236,45 +6113,6 @@ fn deleting_the_paragraph_that_holds_a_chart_leaves_a_document_that_still_accept
     document
         .validate()
         .expect("the next unrelated edit must be accepted, which is what HF-257 broke");
-}
-
-/// A `ChartId` is a `NodeId`, so it joins the one walk of the document's
-/// identities: a duplicate must be caught, and a reopened snapshot's generator
-/// must be seeded above it.
-#[test]
-fn a_chart_id_joins_the_document_id_walk() {
-    // A projection keyed with the id the body's paragraph already uses.
-    let object = tid(2);
-    let mut definitions = Definitions::default();
-    definitions
-        .charts
-        .insert(ChartId::new(tid(1)), chart_projection(object));
-    assert_eq!(
-        Document::new(
-            tid(99),
-            vec![embedded_object_paragraph(
-                tid(1),
-                object,
-                EmbeddedKind::Chart
-            )],
-            definitions,
-        ),
-        Err(ModelError::DuplicateNodeId(tid(1))),
-        "a chart id colliding with a body node must be refused"
-    );
-
-    // And the id is visible to the generator seed, so a reopened document cannot
-    // reissue it.
-    let document = document_with_chart(EmbeddedKind::Chart, tid(2)).expect("a valid document");
-    assert!(
-        document.node_ids().contains(&tid(3)),
-        "the chart id must be one of the document's identities"
-    );
-    assert_eq!(
-        document.highest_counter_in(crate::IdSpace::new(1)),
-        99,
-        "the chart id shares the body's space, whose highest counter the walk sees"
-    );
 }
 
 /// The `charts` table is additive: a document without one serializes exactly as

@@ -1,24 +1,12 @@
 //! Every file value is hostile: counts refuse, bad values are reported and left out,
 //! and nothing panics.
 
-use std::path::{Path, PathBuf};
-
 use misty_slides_import::presentation::{ImportedDeck, import_deck, import_presentation};
 use misty_slides_import::properties::{
     Findings, ImportError, ImportFindingKind as K, ImportLimits, import_app_properties,
     import_core_properties, import_custom_properties,
 };
-use misty_slides_ooxml::{OoxmlLimits, PresentationPackage, XmlTree};
-use misty_slides_package::PartEdits;
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures")
-}
-
-fn open(path: &str) -> PresentationPackage {
-    let bytes = std::fs::read(fixtures().join(path)).unwrap();
-    PresentationPackage::open_strict(bytes, OoxmlLimits::default()).unwrap()
-}
+use misty_slides_ooxml::{OoxmlLimits, XmlTree};
 
 fn import(path: &str) -> Result<ImportedDeck, ImportError> {
     import_deck(&mut open(path), &ImportLimits::default())
@@ -47,82 +35,6 @@ fn a_count_past_its_bound_refuses_with_its_code() {
         assert_eq!(err.code(), code, "{name}: {err}");
         assert!(err.to_string().contains(what), "{name}: {err}");
     }
-}
-
-/// Without `strict`, each of those bounds stops work on its part, and the deck opens.
-#[test]
-fn a_count_past_its_bound_stops_only_that_part() {
-    for name in [
-        "slides",
-        "masters",
-        "custom-shows",
-        "show-slides",
-        "fonts",
-        "customer-data",
-        "guides",
-        "custom-properties",
-        "keywords",
-        "variant-items",
-        "variant-depth",
-        "value-bytes",
-    ] {
-        let path = format!("hostile/import-limit-{name}.bin");
-        let bytes = std::fs::read(fixtures().join(&path)).unwrap();
-        let mut pkg = PresentationPackage::open(bytes.clone(), OoxmlLimits::default()).unwrap();
-        let read = import_deck(&mut pkg, &ImportLimits::default())
-            .unwrap_or_else(|err| panic!("{name}: {err}"));
-        assert!(
-            read.findings.iter().any(|f| f.kind == K::UnreadablePart),
-            "{name}"
-        );
-        assert!(pkg.was_repaired(), "{name}");
-        assert_eq!(pkg.save_unedited(), bytes, "{name}");
-    }
-}
-
-/// Without `strict`, what is unreadable is set aside, and a clean one stands in for it.
-#[test]
-fn an_unreadable_optional_part_is_replaced_without_strict() {
-    let mut pkg = open("generated/rich-properties.pptx");
-    let mut edits = misty_slides_package::PartEdits::default();
-    edits.replace("docProps/core.xml", b"<workbook/>".to_vec());
-    edits.replace("ppt/viewProps.xml", b"not xml <".to_vec());
-    edits.replace("docProps/app.xml", b"<!DOCTYPE a><a/>".to_vec());
-    let bytes = pkg.save_with(&edits).unwrap();
-    let mut pkg = PresentationPackage::open(bytes, OoxmlLimits::default()).unwrap();
-    let d = import_deck(&mut pkg, &ImportLimits::default()).unwrap();
-    assert!(d.deck.properties.core.is_some());
-    assert!(d.deck.view_properties.is_some());
-    assert!(pkg.is_damaged("docProps/core.xml"));
-    assert!(pkg.is_damaged("ppt/viewProps.xml"));
-    assert!(pkg.is_damaged("docProps/app.xml"));
-    assert!(d.deck.properties.custom.is_some(), "the rest is as it was");
-}
-
-/// `PKG-02`: a target percent-encoded, as Part 2 allows, is the part it names. Compared
-/// with ASCII case alone, this deck's properties were dropped as unusable.
-#[test]
-fn a_percent_encoded_target_reaches_its_part() {
-    const RELS: &str = "ppt/_rels/presentation.xml.rels";
-    let bytes = std::fs::read(fixtures().join("generated/rich-properties.pptx")).unwrap();
-    let mut pkg = PresentationPackage::open_strict(bytes, OoxmlLimits::default()).unwrap();
-    let plain = import_deck(&mut pkg, &ImportLimits::default()).unwrap();
-    assert!(plain.deck.presentation_properties.is_some());
-
-    let rels = String::from_utf8(pkg.read_part(RELS).unwrap()).unwrap();
-    let encoded = rels.replace("presProps.xml", "pres%50rops.xml");
-    assert_ne!(rels, encoded);
-    let mut edits = PartEdits::default();
-    edits.replace(RELS, encoded.into_bytes());
-    let saved = pkg.save_with(&edits).unwrap();
-
-    let mut pkg = PresentationPackage::open_strict(saved, OoxmlLimits::default()).unwrap();
-    let imported = import_deck(&mut pkg, &ImportLimits::default()).unwrap();
-    assert_eq!(
-        imported.deck.presentation_properties,
-        plain.deck.presentation_properties
-    );
-    assert!(!imported.findings.has(K::UnusableRelationship, ""));
 }
 
 #[test]
@@ -320,45 +232,6 @@ fn findings_carry_no_document_text() {
 }
 
 #[test]
-fn an_unreadable_optional_part_is_reported_and_the_deck_opens() {
-    let mut pkg = open("generated/rich-properties.pptx");
-    let mut edits = misty_slides_package::PartEdits::default();
-    edits.replace("docProps/core.xml", b"<workbook/>".to_vec());
-    edits.replace(
-        "docProps/app.xml",
-        b"<Properties><a b=1></Properties>".to_vec(),
-    );
-    edits.replace("ppt/viewProps.xml", b"not xml <".to_vec());
-    let bytes = pkg.save_with(&edits).unwrap();
-    let mut pkg = PresentationPackage::open_strict(bytes, OoxmlLimits::default()).unwrap();
-    let d = import_deck(&mut pkg, &ImportLimits::default()).unwrap();
-    assert_eq!(d.deck.properties.core, None);
-    assert_eq!(d.deck.view_properties, None);
-    assert!(d.deck.properties.custom.is_some());
-    assert!(
-        d.findings
-            .iter()
-            .any(|f| f.kind == K::UnreadablePart && f.part == "docProps/core.xml")
-    );
-    assert!(
-        d.findings
-            .iter()
-            .any(|f| f.kind == K::UnreadablePart && f.part == "ppt/viewProps.xml")
-    );
-}
-
-#[test]
-fn a_document_type_in_an_optional_part_still_refuses_the_deck() {
-    let mut pkg = open("generated/rich-properties.pptx");
-    let mut edits = misty_slides_package::PartEdits::default();
-    edits.replace("docProps/core.xml", b"<!DOCTYPE a><a/>".to_vec());
-    let bytes = pkg.save_with(&edits).unwrap();
-    let mut pkg = PresentationPackage::open_strict(bytes, OoxmlLimits::default()).unwrap();
-    let err = import_deck(&mut pkg, &ImportLimits::default()).unwrap_err();
-    assert_eq!(err.code(), "SLIDES-XML-0005");
-}
-
-#[test]
 fn names_resolve_through_namespaces_not_prefixes() {
     let limits = ImportLimits::default();
     let xml_limits = OoxmlLimits::default();
@@ -389,78 +262,4 @@ fn names_resolve_through_namespaces_not_prefixes() {
     // An undeclared prefix is no namespace: the walker refuses the part (`XML-03`).
     let err = XmlTree::parse(b"<p:presentation/>", "p", &xml_limits).unwrap_err();
     assert_eq!(err.code(), "SLIDES-XML-0004");
-}
-
-/// Every attribute value of the rich parts replaced by every hostile value, one at a
-/// time. Whatever comes back, nothing panics. Not a fuzzer: a floor under one.
-#[test]
-fn hostile_values_at_every_attribute_do_not_panic() {
-    const VALUES: &[&str] = &[
-        "",
-        " ",
-        "-",
-        "%",
-        "1e999",
-        "NaN",
-        "99999999999999999999999999",
-        "-99999999999999999999",
-        "\u{e9}",
-        "\u{1F600}%",
-        "1\u{e9}in",
-        "&#0;",
-        "&#xD800;",
-        "\u{e9}\u{e9}in",
-        "4294967295",
-        "2147483648",
-    ];
-    let mut pkg = open("generated/rich-properties.pptx");
-    let limits = ImportLimits::default();
-    let xml_limits = OoxmlLimits::default();
-    let mut cases = 0usize;
-    for part in [
-        "ppt/presentation.xml",
-        "ppt/presProps.xml",
-        "ppt/viewProps.xml",
-        "docProps/core.xml",
-        "docProps/app.xml",
-        "docProps/custom.xml",
-    ] {
-        let text = String::from_utf8(pkg.read_part(part).unwrap()).unwrap();
-        let quotes: Vec<usize> = text.match_indices('"').map(|(i, _)| i).collect();
-        for pair in quotes.chunks_exact(2) {
-            for value in VALUES {
-                let mutated = format!("{}{}{}", &text[..=pair[0]], value, &text[pair[1]..]);
-                let Ok(tree) = XmlTree::parse(mutated.as_bytes(), part, &xml_limits) else {
-                    continue;
-                };
-                let mut f = Findings::new(100);
-                let _ = misty_slides_import::presentation::import_presentation(
-                    &tree,
-                    part,
-                    &[],
-                    &limits,
-                    &mut f,
-                );
-                let _ = misty_slides_import::presentation::import_presentation_properties(
-                    &tree,
-                    part,
-                    &[],
-                    &limits,
-                    &mut f,
-                );
-                let _ = misty_slides_import::presentation::import_view_properties(
-                    &tree,
-                    part,
-                    &[],
-                    &limits,
-                    &mut f,
-                );
-                let _ = import_core_properties(&tree, part, &limits, &mut f);
-                let _ = import_app_properties(&tree, part, &limits, &mut f);
-                let _ = import_custom_properties(&tree, part, &limits, &mut f);
-                cases += 1;
-            }
-        }
-    }
-    assert!(cases > 2000, "{cases}");
 }

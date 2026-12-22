@@ -354,13 +354,6 @@ pub fn session_set_volatile(now: f64, seed: f64) {
     });
 }
 
-/// What the volatile clock currently reads, for a host that wants to check.
-#[wasm_bindgen]
-#[must_use]
-pub fn session_volatile_now() -> f64 {
-    with_session(|s| s.workbook().volatile_now).unwrap_or(0.0)
-}
-
 /// Excel's Goal Seek (XL-FEAT-032): the number for the cell at
 /// `(change_row, change_col)` that makes the formula at `(set_row, set_col)`
 /// evaluate to `target`, both on `sheet`.

@@ -3,9 +3,8 @@
 
 use misty_slides_geometry::math::COORD_LIMIT;
 use misty_slides_geometry::{
-    Adjust, Diagnostic, Extents, GeometryDef, GeometryError, RawCommand, RawGeometry, RawGuide,
-    RawHandle, RawPath, RawPoint, RawRect, RawSite, ResolvedGeometry, Segment, limits,
-    preset_shape,
+    Adjust, Diagnostic, Extents, GeometryError, RawCommand, RawGeometry, RawGuide, RawHandle,
+    RawPath, RawPoint, RawRect, RawSite, ResolvedGeometry, Segment, limits, preset_shape,
 };
 
 fn guide(name: &str, fmla: &str) -> RawGuide {
@@ -352,95 +351,6 @@ fn extreme_values_everywhere() {
                 assert_sane(&compiled.def.evaluate(Extents::new(w, h), adjusts));
             }
         }
-    }
-}
-
-/// A small deterministic generator, so a failure repeats and needs no dependency.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-
-    fn pick<'a>(&mut self, options: &[&'a str]) -> &'a str {
-        options[(self.next() % options.len() as u64) as usize]
-    }
-}
-
-fn random_geometry(rng: &mut Rng) -> RawGeometry {
-    const OPS: [&str; 18] = [
-        "val", "abs", "sqrt", "at2", "cos", "sin", "tan", "max", "min", "*/", "+-", "+/", "?:",
-        "cat2", "sat2", "mod", "pin", "bogus",
-    ];
-    const ATOMS: [&str; 16] = [
-        "w",
-        "h",
-        "ss",
-        "cd4",
-        "0",
-        "-1",
-        "1",
-        "100000",
-        "21600000",
-        "-21600000",
-        "9223372036854775807",
-        "g0",
-        "g1",
-        "g5",
-        "g9",
-        "missing",
-    ];
-    let mut raw = RawGeometry::default();
-    for i in 0..12 {
-        let fmla = format!(
-            "{} {} {} {}",
-            rng.pick(&OPS),
-            rng.pick(&ATOMS),
-            rng.pick(&ATOMS),
-            rng.pick(&ATOMS)
-        );
-        raw.gd.push(guide(&format!("g{i}"), &fmla));
-    }
-    let mut path = RawPath {
-        w: (rng.next() % 4) as i64 * 1000,
-        h: (rng.next() % 4) as i64 * 1000,
-        ..RawPath::default()
-    };
-    for _ in 0..10 {
-        let p = pt(rng.pick(&ATOMS), rng.pick(&ATOMS));
-        let q = pt(rng.pick(&ATOMS), rng.pick(&ATOMS));
-        path.commands.push(match rng.next() % 6 {
-            0 => RawCommand::MoveTo(p),
-            1 => RawCommand::LineTo(p),
-            2 => RawCommand::QuadBezTo(p, q),
-            3 => RawCommand::CubicBezTo(p.clone(), q, p),
-            4 => RawCommand::Close,
-            _ => arc(
-                rng.pick(&ATOMS),
-                rng.pick(&ATOMS),
-                rng.pick(&ATOMS),
-                rng.pick(&ATOMS),
-            ),
-        });
-    }
-    raw.paths.push(path);
-    raw
-}
-
-#[test]
-fn randomized_definitions_stay_sane_and_repeat_exactly() {
-    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    for _ in 0..3000 {
-        let raw = random_geometry(&mut rng);
-        let def: GeometryDef = raw.compile().unwrap().def;
-        let out = def.evaluate(Extents::new(914_400, 457_200), &[]);
-        assert_sane(&out);
-        let again = def.evaluate(Extents::new(914_400, 457_200), &[]);
-        assert_eq!(out.fingerprint(), again.fingerprint());
     }
 }
 

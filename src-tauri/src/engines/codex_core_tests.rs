@@ -1,6 +1,7 @@
 use super::*;
-use engine::ThreadId;
-use engine::TurnId;
+use engine::adapter::TurnInput;
+use engine::items::InputIntent;
+use engine::{EngineKind, ThreadId, TurnId};
 
 fn ask(kind: RequestKind, input: Value, plan_approved: bool) -> GateAsk {
     GateAsk {
@@ -104,22 +105,14 @@ fn a_plan_changes_nothing_until_it_is_approved() {
 }
 
 #[test]
-fn launch_levels_map_to_mistys_modes() {
-    assert_eq!(mode_of("read-only"), MistyMode::Supervised);
-    assert_eq!(mode_of("auto"), MistyMode::AcceptEdits);
-    assert_eq!(mode_of("plan"), MistyMode::Plan);
-    assert_eq!(mode_of("bypass"), MistyMode::FullAccess);
-}
-
-#[test]
 fn a_recorded_codex_turn_projects_its_patch_and_command_as_tool_rows() {
     use engine::codex::translate::{Effect, State};
     use engine::output::EngineOutput;
     let fixture = include_str!("../../crates/engine/testdata/codex/edit_passes_command_asks.ndjson");
     let mut state = State::new(ThreadId::from("thread"), None, false);
-    let mut projector = super::Projector::default();
+    let mut projector = crate::engines::item_projection::Projector::default();
     let mut payloads = Vec::new();
-    let mut project = |projector: &mut super::Projector, outputs: Vec<EngineOutput>| {
+    let mut project = |projector: &mut crate::engines::item_projection::Projector, outputs: Vec<EngineOutput>| {
         for output in outputs {
             payloads.extend(projector.project(&output));
         }

@@ -32,7 +32,6 @@
 pub mod breaks;
 pub mod charts;
 pub mod coverage;
-pub mod edit;
 pub mod fields;
 pub mod format;
 pub mod links;
@@ -42,12 +41,7 @@ pub mod objects;
 pub mod paragraph;
 // Own line (anti-conflict): tables of contents, captions and cross-references.
 pub mod references;
-pub mod registry;
-pub mod rewrite;
-pub mod schema;
 pub mod sections;
 pub mod table;
 // Own line (anti-conflict): style options, text and tables, split, cell shifts, text direction.
 pub mod table_tools;
-
-pub use registry::{COMMANDS, Command, Family, Trackable, find, ids};

@@ -9,7 +9,7 @@
 use serde_json::{Map, Value, json};
 
 use misty_sheets_model::HAlign;
-use misty_sheets_sdk::{CellRef, EditOperation, SessionFormat, Style, WorkbookSession};
+use misty_sheets_sdk::{SessionFormat, Style, WorkbookSession};
 
 use crate::engine::{self, BookError, BookSheet};
 use crate::refs;
@@ -162,19 +162,6 @@ pub fn tables(block: &Value) -> Vec<Table> {
         .collect()
 }
 
-/// The block as an `.xlsx` package (inputs as typed, formulas in A1, values computed).
-pub fn to_xlsx(block: &Value) -> Result<Vec<u8>, BookError> {
-    let sheets = book_sheets(block);
-    if sheets.is_empty() {
-        return Err(BookError("the block has no sheets".into()));
-    }
-    let (blk, list) = (block.clone(), sheets.clone());
-    engine::guarded(sheets, move |b| {
-        apply_formats(b, &blk, &list)?;
-        b.save_as(SessionFormat::Xlsx)
-    })
-}
-
 /* ---------------------------------------------------------------- cell styles (SHEET-07) */
 
 /// Twips per rem (1 rem = 16 px; 15 twips per px).
@@ -249,25 +236,6 @@ fn format_of(code: &str) -> (Option<&'static str>, Option<u32>) {
     (nf, dp)
 }
 
-/// The editor's `nf` and `dp` as a number-format code.
-fn code_of(nf: Option<&str>, dp: Option<u32>) -> Option<String> {
-    let frac = |n: u32| {
-        if n == 0 {
-            String::new()
-        } else {
-            format!(".{}", "0".repeat(n as usize))
-        }
-    };
-    Some(match nf {
-        Some("pct") => format!("0{}%", frac(dp.unwrap_or(0))),
-        Some("cur") => format!("\"€\"#,##0{}", frac(dp.unwrap_or(2))),
-        Some("date") => "mmm d, yyyy".into(),
-        Some("sci") => format!("0{}E+00", frac(dp.unwrap_or(2))),
-        Some("num") => format!("#,##0{}", frac(dp.unwrap_or(2))),
-        _ => format!("0{}", frac(dp?)),
-    })
-}
-
 /// An engine cell style as the editor's style JSON (keys sorted, as `writeStyle` writes them),
 /// `None` when nothing the editor shows is set. Black text and white fill are the defaults.
 fn style_json(st: &Style) -> Option<String> {
@@ -308,106 +276,6 @@ fn style_json(st: &Style) -> Option<String> {
     }
     // serde_json's map is ordered by key, as `JSON.stringify(next, sortedKeys)`.
     (!m.is_empty()).then(|| Value::Object(m).to_string())
-}
-
-/// The editor's style JSON as an engine style.
-fn engine_style(j: &Value) -> Style {
-    let hex = |k: &str| {
-        j[k].as_str()
-            .and_then(css_colour)
-            .map(|c| c[1..].to_ascii_uppercase())
-    };
-    Style {
-        bold: j["b"] == true,
-        italic: j["i"] == true,
-        strike: j["st"] == true,
-        font_color: hex("fg"),
-        fill_color: hex("bg"),
-        align: match j["al"].as_str() {
-            Some("l") => Some(HAlign::Left),
-            Some("c") => Some(HAlign::Center),
-            Some("r") => Some(HAlign::Right),
-            _ => None,
-        },
-        number_format: code_of(j["nf"].as_str(), j["dp"].as_u64().map(|d| d.min(30) as u32)),
-        ..Style::default()
-    }
-}
-
-/// Applies the block's cell styles, column widths and row heights to an opened book (exports).
-fn apply_formats(
-    book: &mut engine::Book,
-    block: &Value,
-    sheets: &[BookSheet],
-) -> Result<(), BookError> {
-    use crate::refs::Grid;
-    let styles = &block["styles"];
-    let mut ops = Vec::new();
-    for (k, s) in sheets.iter().enumerate() {
-        let raw = &block["sheets"][&s.id];
-        let grid = book.grid();
-        if let Some(cells) = raw["cells"].as_object() {
-            for (key, v) in cells {
-                let Some(json) = v["s"].as_str().and_then(|sk| styles[sk].as_str()) else {
-                    continue;
-                };
-                let Ok(j) = serde_json::from_str::<Value>(json) else {
-                    continue;
-                };
-                let Some((r, c)) = key.split_once(':') else {
-                    continue;
-                };
-                if let (Some(row), Some(col)) = (grid.row_index(&s.id, r), grid.col_index(&s.id, c))
-                {
-                    ops.push((k, Some(CellRef { row, col }), None, engine_style(&j)));
-                }
-            }
-        }
-        for (field, is_col) in [("widths", true), ("heights", false)] {
-            for (id, rem) in raw[field].as_object().into_iter().flatten() {
-                let Some(rem) = rem.as_f64().filter(|r| *r > 0.0) else {
-                    continue;
-                };
-                let at = if is_col {
-                    grid.col_index(&s.id, id)
-                } else {
-                    grid.row_index(&s.id, id)
-                };
-                if let Some(at) = at {
-                    let twips = (rem * TWIPS_PER_REM).round() as i64;
-                    ops.push((k, None, Some((is_col, at, twips)), Style::default()));
-                }
-            }
-        }
-    }
-    let session = book.session_mut();
-    for (k, at, size, style) in ops {
-        let op = match (at, size) {
-            (Some(at), _) => {
-                let id = session.workbook_mut().intern_style(style);
-                EditOperation::SetStyle {
-                    sheet: k,
-                    at,
-                    style: Some(id),
-                }
-            }
-            (None, Some((true, col, w))) => EditOperation::SetColumnWidth {
-                sheet: k,
-                col,
-                width: Some(w),
-            },
-            (None, Some((false, row, h))) => EditOperation::SetRowHeight {
-                sheet: k,
-                row,
-                height: Some(h),
-            },
-            _ => continue,
-        };
-        session
-            .apply_raw(op)
-            .map_err(|e| BookError(format!("format: {e:?}")))?;
-    }
-    Ok(())
 }
 
 /// A cell style's key in the block's `styles` (as `styleKey` in `web/packages/sheet/src/model.ts`:
@@ -589,27 +457,6 @@ mod tests {
     }
 
     #[test]
-    fn xlsx_round_trips_inputs_and_formulas() {
-        let bytes = to_xlsx(&with_sum(budget())).unwrap();
-        assert!(bytes.starts_with(b"PK"));
-        let block = from_file(&bytes, FileFormat::Xlsx).unwrap();
-        let t = tables(&block);
-        assert_eq!(t[0].name, "Budget");
-        assert_eq!(t[0].rows[3], vec!["Total", "5000"]);
-        // The formula is stored with ids and reads back as typed.
-        let sheets = book_sheets(&block);
-        let grid = engine::grid_of(&sheets);
-        let (_, _, stored) = sheets[0]
-            .cells
-            .iter()
-            .find(|(_, _, v)| v.starts_with('='))
-            .unwrap();
-        assert!(stored.contains(refs::OPEN), "{stored}");
-        assert_eq!(refs::to_a1(stored, "s0", &grid), "=SUM(B2:B3)");
-        assert_eq!(sheets[0].rows.len(), NEW_ROWS);
-    }
-
-    #[test]
     fn ods_imports() {
         let book = engine::Book::open(book_sheets(&with_sum(budget()))).unwrap();
         let bytes = book.save_as(SessionFormat::Ods).unwrap();
@@ -625,95 +472,6 @@ mod tests {
             "smcxb24"
         );
         assert_eq!(style_key(r#"{"i":true,"fg":"€"}"#), "slaw8gl");
-    }
-
-    /// The budget with cell styles, a column width and a row height, stored as the editor does.
-    fn styled() -> Value {
-        let mut b = with_sum(budget());
-        let put = |b: &mut Value, json: &str| {
-            let k = style_key(json);
-            b["styles"][&k] = json!(json);
-            k
-        };
-        let head = put(
-            &mut b,
-            r##"{"al":"c","b":true,"bg":"#ffeb9c","fg":"#c00000"}"##,
-        );
-        let money = put(&mut b, r#"{"dp":2,"i":true,"nf":"cur"}"#);
-        let pct = put(&mut b, r#"{"dp":1,"nf":"pct"}"#);
-        let plain = put(&mut b, r#"{"al":"r","dp":3}"#);
-        let cells = &mut b["sheets"]["s1"]["cells"];
-        cells["a:x"]["s"] = json!(head);
-        cells["a:y"]["s"] = json!(head);
-        cells["b:y"]["s"] = json!(money);
-        cells["c:y"]["s"] = json!(pct);
-        cells["d:y"]["s"] = json!(plain);
-        cells["c:x"].as_object_mut().unwrap().remove("s"); // the fixture's unknown key
-        b["sheets"]["s1"]["widths"] = json!({"x": 12.5});
-        b["sheets"]["s1"]["heights"] = json!({"a": 2.5});
-        b
-    }
-
-    #[test]
-    fn styled_xlsx_round_trips_formats_styles_and_widths() {
-        let bytes = to_xlsx(&styled()).unwrap();
-        let block = from_file(&bytes, FileFormat::Xlsx).unwrap();
-        let s0 = &block["sheets"]["s0"];
-        let style_at = |key: &str| -> Value {
-            let k = s0["cells"][key]["s"]
-                .as_str()
-                .unwrap_or_else(|| panic!("{key} has no style: {block}"));
-            let j = block["styles"][k].as_str().unwrap();
-            assert_eq!(style_key(j), k, "the key is the JSON's hash");
-            serde_json::from_str(j).unwrap()
-        };
-        assert_eq!(
-            style_at("s0r0:s0c0"),
-            json!({"al": "c", "b": true, "bg": "#ffeb9c", "fg": "#c00000"})
-        );
-        assert_eq!(style_at("s0r0:s0c1"), style_at("s0r0:s0c0"));
-        assert_eq!(
-            style_at("s0r1:s0c1"),
-            json!({"dp": 2, "i": true, "nf": "cur"})
-        );
-        assert_eq!(style_at("s0r2:s0c1"), json!({"dp": 1, "nf": "pct"}));
-        assert_eq!(style_at("s0r3:s0c1"), json!({"al": "r", "dp": 3}));
-        assert!(
-            s0["cells"]["s0r2:s0c0"].get("s").is_none(),
-            "unstyled stays unstyled"
-        );
-        // Inputs still read as typed (a currency cell keeps its number).
-        assert_eq!(s0["cells"]["s0r1:s0c1"]["in"], "4200");
-        assert_eq!(s0["widths"]["s0c0"], json!(12.5));
-        assert!(s0["widths"].get("s0c1").is_none());
-        assert_eq!(s0["heights"]["s0r0"], json!(2.5));
-        // And the same again from the imported block.
-        let again = from_file(&to_xlsx(&block).unwrap(), FileFormat::Xlsx).unwrap();
-        assert_eq!(again["styles"], block["styles"]);
-        assert_eq!(again["sheets"]["s0"]["widths"], s0["widths"]);
-    }
-
-    /// A file written by another tool (the e2e fixture: numFmt `"$"#,##0.00`, a bold red header,
-    /// column A 24 characters wide) imports with the same style keys.
-    #[test]
-    fn an_excel_written_file_keeps_its_styles() {
-        let bytes = include_bytes!("../../../e2e/fixtures/sheets/budget.xlsx");
-        let block = from_file(bytes, FileFormat::Xlsx).unwrap();
-        let s0 = &block["sheets"]["s0"];
-        let style = |key: &str| -> Value {
-            let k = s0["cells"][key]["s"].as_str().unwrap();
-            serde_json::from_str(block["styles"][k].as_str().unwrap()).unwrap()
-        };
-        assert_eq!(style("s0r0:s0c0"), json!({"b": true, "fg": "#c00000"}));
-        assert_eq!(style("s0r1:s0c1"), json!({"dp": 2, "nf": "cur"}));
-        assert_eq!(s0["cells"]["s0r1:s0c1"]["in"], "4200");
-        assert!(s0["cells"]["s0r1:s0c0"].get("s").is_none());
-        let w = s0["widths"]["s0c0"].as_f64().unwrap();
-        assert!(
-            (10.0..14.0).contains(&w),
-            "24 characters is about 11.5 rem: {w}"
-        );
-        assert_eq!(tables(&block)[0].rows[3], vec!["Total", "5000"]);
     }
 
     #[test]

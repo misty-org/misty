@@ -592,11 +592,6 @@ impl MemGrid {
         g
     }
 
-    /// The sheets, in tab order.
-    pub fn sheets(&self) -> &[GridSheet] {
-        &self.sheets
-    }
-
     /// Changes the sheets (insert, delete or rename) and rebuilds the index.
     pub fn edit(&mut self, f: impl FnOnce(&mut Vec<GridSheet>)) {
         f(&mut self.sheets);

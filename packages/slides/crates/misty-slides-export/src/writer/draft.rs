@@ -347,15 +347,6 @@ impl<'p> Draft<'p> {
         }
     }
 
-    /// Edit a part's tree in place.
-    pub fn edit_part<T>(
-        &mut self,
-        name: &str,
-        edit: impl FnOnce(&mut XmlTree) -> T,
-    ) -> Result<T, WriterError> {
-        Ok(edit(self.tree(name)?))
-    }
-
     /// The tree of a part, opened on first use. It writes back the bytes it read, so
     /// a part opened and left alone is unchanged.
     pub(crate) fn tree(&mut self, name: &str) -> Result<&mut XmlTree, WriterError> {
@@ -802,16 +793,6 @@ impl<'p> Draft<'p> {
         Ok((before, after))
     }
 
-    /// Forget a report entry, as a save that lost it would. A way to seed a break.
-    pub fn forget_report(&mut self, code: &str) {
-        self.report.retain(|e| e.code != code);
-    }
-
-    /// Forget the signature acknowledgement. A way to seed a break.
-    pub fn forget_acknowledgement(&mut self) {
-        self.log.books.acknowledged = false;
-    }
-
     /// Add a relationship with its id and form as given: a part already names the id.
     pub(crate) fn add_relationship_exact(
         &mut self,
@@ -837,22 +818,6 @@ impl<'p> Draft<'p> {
         }
         tree.insert_child(root, None, new);
         Ok(())
-    }
-
-    /// The edits this draft stands for, with no check at all. The way a fixture writes a
-    /// seeded deck; anything meant for a user goes through [`Draft::emit`].
-    pub fn into_part_edits(mut self) -> Result<PartEdits, WriterError> {
-        self.settle()?;
-        let mut edits = PartEdits::default();
-        for name in &self.log.removed {
-            if !self.overlay.contains_key(name) {
-                edits.remove(name);
-            }
-        }
-        for (name, bytes) in std::mem::take(&mut self.overlay) {
-            edits.replace(name, bytes);
-        }
-        Ok(edits)
     }
 
     /// Preflight, write, and check what was written. With nothing dirty, the input bytes.

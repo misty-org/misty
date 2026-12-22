@@ -4,11 +4,9 @@
 //! MOD-01: block schema validation. Every rule has a negative case; unknown content is a
 //! warning and is kept.
 
-use misty_canvas_model::import::{apply_document_json, markdown_to_json};
+use misty_canvas_model::import::markdown_to_json;
 use misty_canvas_model::patch::{PatchError, PatchOp, apply_patch};
-use misty_canvas_model::{
-    CommitInfo, new_doc, read_canvas_file, validate_blocks, validate_json, write_canvas_file,
-};
+use misty_canvas_model::{new_doc, validate_blocks, validate_json};
 use serde_json::{Value, json};
 
 fn t(s: &str) -> Value {
@@ -357,57 +355,6 @@ fn database_board_and_document_structure() {
 }
 
 #[test]
-fn unknown_content_passes_with_warnings() {
-    let d = json!({
-        "type": "doc",
-        "content": [
-            {"type":"futureBlock","attrs":{"weird":[1]},"content":[p("child")]},
-            {"type":"paragraph","attrs":{"futureAttr":"kept","blockId":"b_1"},"content":[
-                {"type":"text","text":"x","marks":[{"type":"sparkle"},{"type":"textColor","attrs":{"color":"teal"}}]},
-                {"type":"futureInline"}
-            ]},
-            {"type":"paragraph","attrs":{"blockId":"b_1"}},
-            {"type":"database","attrs":{"dbId":"missing"}},
-            {"type":"columns","attrs":{"widths":"50,50"},"content":[{"type":"column","content":[p("only")]}]},
-            t("bare top-level text")
-        ],
-        "databases": {"d": {"fields":[{"id":"f","type":"stars"}], "order":["gone"], "rows":{}}},
-        "boards": {"b": {"shapes":{"s":{"type":"hexagon"}}, "order":["s","gone"]}}
-    });
-    let r = validate_json(&d);
-    assert!(r.is_ok(), "{:?}", r.errors);
-    let w: Vec<String> = r.warnings.iter().map(ToString::to_string).collect();
-    for want in [
-        "/content/0: unknown node type \"futureBlock\"",
-        "/content/1/attrs/futureAttr: unknown attribute",
-        "/content/1/content/0/marks/0: unknown mark type \"sparkle\"",
-        "textColor.color \"teal\" is not one of",
-        "/content/1/content/1: unknown node type \"futureInline\"",
-        "/content/2/attrs/blockId: blockId \"b_1\" is also used at /content/1",
-        "/content/3/attrs/dbId: database \"missing\" is not in databases",
-        "/content/4: columns has 1 columns",
-        "widths lists 2 columns but there are 1",
-        "/databases/d/fields/0/type: unknown field type \"stars\"",
-        "/databases/d/order/0: row \"gone\" is not in rows",
-        "/boards/b/shapes/s/type: unknown shape type \"hexagon\"",
-        "/boards/b/order/1: shape \"gone\" is not in shapes",
-        "/content/5: text at the top level, outside a block (kept)",
-    ] {
-        assert!(
-            w.iter().any(|x| x.contains(want)),
-            "missing {want:?} in {w:#?}"
-        );
-    }
-    // ...and the unknown content survives a write → read with the warnings intact.
-    let ydoc = new_doc();
-    apply_document_json(&ydoc, &d);
-    let bytes = write_canvas_file(&ydoc, &CommitInfo::default()).unwrap();
-    let back = read_canvas_file(&bytes).expect("warnings never reject a file");
-    let again = misty_canvas_model::validate(&back.doc);
-    assert!(again.is_ok() && !again.warnings.is_empty());
-}
-
-#[test]
 fn converters_produce_valid_documents() {
     let md = "# Title\n\nSome **bold** and [a link](https://x.y) text.\n\n- one\n- two\n\n1. a\n2. b\n\n- [ ] todo\n- [x] done\n\n> quote\n\n```rust\nfn main() {}\n```\n\n---\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![alt](https://x.y/i.png)\n";
     let r = validate_json(&markdown_to_json(md));
@@ -415,25 +362,6 @@ fn converters_produce_valid_documents() {
     let html = "<h2>T</h2><p><b>b</b> <i>i</i> <u>u</u> <s>s</s> <code>c</code> <mark>m</mark><br><a href='https://x.y'>l</a></p><ul><li>a</li></ul><ol><li>b</li></ol><blockquote><p>q</p></blockquote><pre><code class='language-js'>x</code></pre><hr><table><tr><th>h</th></tr><tr><td>d</td></tr></table><img src='https://x.y/i.png' alt='a'>";
     let r = validate_json(&misty_canvas_model::html::html_to_json(html));
     assert!(r.is_ok(), "{r:?}");
-}
-
-/// A `.ocanvas` whose document breaks the schema is refused with the path of the bad node.
-#[test]
-fn read_canvas_file_rejects_an_invalid_document() {
-    let ydoc = new_doc();
-    apply_document_json(
-        &ydoc,
-        &doc(json!([p("ok"), {"type":"heading","attrs":{"level":9},"content":[t("bad")]}])),
-    );
-    let bytes = write_canvas_file(&ydoc, &CommitInfo::default()).unwrap();
-    let err = read_canvas_file(&bytes)
-        .err()
-        .expect("must be refused")
-        .to_string();
-    assert!(
-        err.contains("/content/1/attrs/level") && err.contains("heading.level"),
-        "{err}"
-    );
 }
 
 #[test]

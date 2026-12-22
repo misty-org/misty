@@ -18,8 +18,6 @@
 //! [`Engine::transform`] meets TP1 (`docs/24` §Text OT), which `tests.rs` checks over
 //! the real model.
 
-use std::collections::BTreeMap;
-
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -165,23 +163,6 @@ pub struct Submission<E: Engine> {
     pub ops: Vec<E::Op>,
 }
 
-/// What committing a chunk did.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Commit<E: Engine> {
-    /// Newly committed: the operations as they landed, and the revision reached.
-    Applied {
-        /// The rebased operations, which every other participant is sent.
-        ops: Vec<E::Op>,
-        /// The revision the document reached.
-        revision: u64,
-    },
-    /// Already committed by an earlier delivery of this chunk; nothing applied twice.
-    Duplicate {
-        /// Where it landed the first time.
-        revision: u64,
-    },
-}
-
 /// How many chunks a client keeps in flight before it stops making more.
 ///
 /// One: stop and wait. Misty Sheets pipelines up to 32 with a `Chained` base (its
@@ -191,10 +172,6 @@ pub enum Commit<E: Engine> {
 /// (`COL-02`). With one chunk in flight, each chunk names the revision it was written
 /// against, which includes everything the client has received.
 const MAX_OUTSTANDING: usize = 1;
-
-/// The largest frame either end sends or accepts, in bytes. A snapshot travels in
-/// one, base64 in JSON, so this bounds the deck a room can share.
-pub const MAX_FRAME_BYTES: usize = 48 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 struct Outstanding<Op> {
@@ -226,12 +203,6 @@ impl<E: Engine> ClientSession<E> {
             chunks: 0,
             desynced: false,
         }
-    }
-
-    /// Carry on after a reconnect the server resumed.
-    pub fn resume(&mut self, client: ClientId, revision: u64) {
-        self.client = client;
-        self.revision = revision;
     }
 
     /// This participant.
@@ -284,39 +255,11 @@ impl<E: Engine> ClientSession<E> {
         Some(submission)
     }
 
-    /// Every chunk in flight again, for a resumed connection.
-    #[must_use]
-    pub fn resend(&self) -> Vec<Submission<E>> {
-        if self.desynced {
-            return Vec::new();
-        }
-        self.sent
-            .iter()
-            .enumerate()
-            .map(|(i, chunk)| Submission {
-                client: self.client,
-                seq: chunk.seq,
-                base: if i == 0 {
-                    Base::Revision(self.revision)
-                } else {
-                    Base::Chained
-                },
-                ops: chunk.ops.clone(),
-            })
-            .collect()
-    }
-
     /// The server committed every chunk through `through`; the document is at
     /// `revision`.
     pub fn acknowledge(&mut self, through: u64, revision: u64) {
         self.sent.retain(|chunk| chunk.seq > through);
         self.revision = revision;
-    }
-
-    /// Whether an arrival failed to apply, so the replica must join again.
-    #[must_use]
-    pub fn is_desynced(&self) -> bool {
-        self.desynced
     }
 
     /// Apply an operation another participant made, as the server ordered it, rebased
@@ -349,103 +292,6 @@ impl<E: Engine> ClientSession<E> {
         }
         self.revision = revision;
         Ok(arriving)
-    }
-}
-
-/// The server's side of a session: the ordered log and who has had what accepted.
-/// The server never applies an operation, so it holds no model of the deck.
-#[derive(Debug, Clone)]
-pub struct ServerSession<E: Engine> {
-    revision: u64,
-    log: Vec<E::Op>,
-    first: u64,
-    accepted: BTreeMap<ClientId, (u64, u64)>,
-}
-
-impl<E: Engine> Default for ServerSession<E> {
-    fn default() -> Self {
-        Self {
-            revision: 0,
-            log: Vec::new(),
-            first: 0,
-            accepted: BTreeMap::new(),
-        }
-    }
-}
-
-impl<E: Engine> ServerSession<E> {
-    /// A new session at revision 0.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// The revision the document has reached.
-    #[must_use]
-    pub fn revision(&self) -> u64 {
-        self.revision
-    }
-
-    /// Every operation committed since `revision`, if the log still holds them.
-    #[must_use]
-    pub fn history_since(&self, revision: u64) -> Option<&[E::Op]> {
-        if revision < self.first || revision > self.revision {
-            return None;
-        }
-        let skip = usize::try_from(revision - self.first).ok()?;
-        self.log.get(skip..)
-    }
-
-    /// Order a chunk: rebase it over everything committed since its base, append it
-    /// to the log, and say how it landed. A resend of a committed chunk is
-    /// [`Commit::Duplicate`].
-    pub fn commit(&mut self, submission: &Submission<E>) -> Result<Commit<E>, SessionError> {
-        if let Some(&(seq, revision)) = self.accepted.get(&submission.client)
-            && submission.seq <= seq
-        {
-            return Ok(Commit::Duplicate { revision });
-        }
-        let base = match submission.base {
-            Base::Revision(revision) => revision,
-            Base::Chained => match self.accepted.get(&submission.client) {
-                Some(&(_, landed)) => landed,
-                None => {
-                    return Err(SessionError::UnknownRevision {
-                        claimed: 0,
-                        oldest: self.first,
-                        current: self.revision,
-                    });
-                }
-            },
-        };
-        let Some(since) = self.history_since(base) else {
-            return Err(SessionError::UnknownRevision {
-                claimed: base,
-                oldest: self.first,
-                current: self.revision,
-            });
-        };
-        let mut history: Vec<E::Op> = since.to_vec();
-        let mut rebased = Vec::with_capacity(submission.ops.len());
-        for op in &submission.ops {
-            let mut current = op.clone();
-            for committed in &mut history {
-                let next = E::transform(&current, committed, Side::Later);
-                *committed = E::transform(committed, &current, Side::Earlier);
-                current = next;
-            }
-            rebased.push(current);
-        }
-        for op in &rebased {
-            self.log.push(op.clone());
-            self.revision += 1;
-        }
-        self.accepted
-            .insert(submission.client, (submission.seq, self.revision));
-        Ok(Commit::Applied {
-            ops: rebased,
-            revision: self.revision,
-        })
     }
 }
 
@@ -502,72 +348,4 @@ pub enum ClientMessage<E: Engine> {
     },
     /// Leaving.
     Leave,
-}
-
-/// What the server says to a client.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", bound = "")]
-pub enum ServerMessage<E: Engine> {
-    /// Joined: the deck as seeded, base64, and every operation since, which the client
-    /// applies in order to reach `revision`.
-    Welcome {
-        /// [`Engine::PROTOCOL`].
-        protocol: u32,
-        /// This participant's number.
-        client: ClientId,
-        /// Its colour, `#rrggbb`.
-        colour: String,
-        /// The seed.
-        snapshot: String,
-        /// Operations since the seed.
-        ops: Vec<E::Op>,
-        /// The revision they reach.
-        revision: u64,
-    },
-    /// Own chunks through `through` are committed; the document is at `revision`.
-    Ack {
-        /// The last chunk committed.
-        through: u64,
-        /// The revision reached.
-        revision: u64,
-    },
-    /// Another participant's operations, as they landed.
-    Apply {
-        /// The operations.
-        ops: Vec<E::Op>,
-        /// The revision they reach.
-        revision: u64,
-    },
-    /// Another participant's presence.
-    Presence {
-        /// Who.
-        client: ClientId,
-        /// Their name.
-        name: String,
-        /// Their colour.
-        colour: String,
-        /// Where they are.
-        #[serde(flatten)]
-        presence: Presence,
-    },
-    /// A participant left.
-    Departed {
-        /// Who.
-        client: ClientId,
-    },
-    /// The answer to a ping.
-    Pong {
-        /// The ping's nonce.
-        nonce: u64,
-    },
-    /// A message was refused; the connection stays.
-    Refused {
-        /// Why, as a stable code.
-        reason: String,
-    },
-    /// The session ended for this connection.
-    Stopped {
-        /// Why, as a stable code.
-        reason: String,
-    },
 }

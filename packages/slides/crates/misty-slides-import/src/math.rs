@@ -14,15 +14,11 @@ pub mod schema;
 use misty_slides_model::math::schema as m;
 use misty_slides_model::math::{InlineMath, MathAlternate, MathItem, TextMath};
 use misty_slides_model::text::TextItem;
-use misty_slides_ooxml::{MARKUP_COMPATIBILITY, Relationship, XmlTree};
+use misty_slides_ooxml::MARKUP_COMPATIBILITY;
 
-use crate::color::Findings as ColorFindings;
-use crate::diagram::{GraphicError, GraphicFinding, GraphicLimits, Res, SchemaReader};
-use crate::drawing::DrawingLimits;
-use crate::properties::{
-    Elem, Findings, ImportError, ImportFindingKind as K, ImportLimits, Reader, ns,
-};
-use crate::text::{TextCounts, TextReader};
+use crate::diagram::{GraphicError, GraphicFinding, Res, SchemaReader};
+use crate::properties::{Elem, ImportError, ImportFindingKind as K, Reader, ns};
+use crate::text::TextReader;
 
 /// `a14:`.
 pub const A14: &[&str] = &["http://schemas.microsoft.com/office/drawing/2010/main"];
@@ -168,29 +164,4 @@ impl TextReader<'_, '_> {
             }
         })
     }
-}
-
-/// Read a tree as a standalone OMML element: `m:oMath`, `m:oMathPara` or `m:mathPr`.
-/// `None` if its root is none of them.
-pub fn import_math_root(
-    tree: &XmlTree,
-    part: &str,
-    rels: &[Relationship],
-    limits: &GraphicLimits,
-    import_limits: &ImportLimits,
-    findings: &mut Findings,
-) -> Result<Option<m::Root>, GraphicError> {
-    let mut r = Reader::new(tree, part, import_limits, findings);
-    let root = Elem::root(tree, part).map_err(ImportError::from)?;
-    let mut color = ColorFindings::default();
-    let mut counts = TextCounts::default();
-    let mut c = SchemaReader::new(
-        &mut r,
-        rels,
-        &mut color,
-        &mut counts,
-        DrawingLimits::default(),
-        *limits,
-    );
-    schema::read_root(&mut c, &root)
 }

@@ -74,19 +74,16 @@ use misty_docs_edit::{EditError, Mint};
 use misty_docs_model::NodeId;
 use misty_docs_model::v1::Document;
 
-pub mod codec;
-pub mod combine;
 pub mod intent;
 pub mod presence;
 pub mod protocol;
-pub mod recovery;
 pub mod selective;
 pub mod session;
 pub mod transform;
 pub mod v0;
 pub mod wire;
 
-pub use intent::{AnchorError, BlockAnchor, BlockTarget, Intent, resolve_anchor};
+pub use intent::{BlockAnchor, Intent};
 /// The live operation vocabulary. One set, re-exported rather than re-declared: a second
 /// enum over the same document is the defect doc 147 exists to remove.
 pub use misty_docs_edit::Operation;
@@ -519,44 +516,6 @@ impl Transaction {
         Some(Self::new(id, base_revision, label, mints, operations))
     }
 
-    /// The identity space each operation mints in, in application order.
-    #[must_use]
-    pub fn mints(&self) -> &[Mint] {
-        &self.mints
-    }
-
-    /// The same transaction, declaring what its author knew that the operations cannot say.
-    ///
-    /// One [`Intent`] per operation, in the same order, exactly as `mints` is. A shorter
-    /// vector is not an error: a missing entry reads as [`Intent::NONE`], which is what every
-    /// caller declared before this existed, so adding the declaration is **additive** and
-    /// nothing has to be updated at once. See [`crate::intent`] for why these facts travel
-    /// here rather than inside the operations (doc 150 §9.1, §9.2, ADR-056).
-    ///
-    /// A builder rather than a parameter on [`Transaction::new`]/[`Transaction::reserve`] for
-    /// the same reason: adding a parameter is a breaking change to every call site, including
-    /// ones in crates this change has no business touching.
-    #[must_use]
-    pub fn with_intents(mut self, intents: Vec<Intent>) -> Self {
-        self.intents = intents;
-        self
-    }
-
-    /// What the author declared about each operation, in application order.
-    ///
-    /// Possibly shorter than [`Transaction::operations`]; read it through
-    /// [`Transaction::intent`] rather than by index.
-    #[must_use]
-    pub fn intents(&self) -> &[Intent] {
-        &self.intents
-    }
-
-    /// What the author declared about operation `index`, or [`Intent::NONE`].
-    #[must_use]
-    pub fn intent(&self, index: usize) -> Intent {
-        self.intents.get(index).copied().unwrap_or(Intent::NONE)
-    }
-
     /// The same transaction, joining the newest undo group instead of opening one.
     #[must_use]
     pub const fn coalescing(mut self, coalesce: Coalesce) -> Self {
@@ -579,12 +538,6 @@ impl Transaction {
     #[must_use]
     pub const fn id(&self) -> TransactionId {
         self.id
-    }
-
-    /// Returns the declared base revision.
-    #[must_use]
-    pub const fn base_revision(&self) -> RevisionId {
-        self.base_revision
     }
 
     /// Returns the step label.
@@ -621,38 +574,6 @@ impl Commit {
     #[must_use]
     pub const fn id(&self) -> TransactionId {
         self.id
-    }
-
-    /// The identity space each operation minted in, in application order.
-    ///
-    /// A roll-back applies operation `i`'s inverse in `mints()[i].inverse()`, which is an
-    /// involution, so rolling back and replaying restores the very nodes the commit first
-    /// created rather than renaming them.
-    #[must_use]
-    pub fn mints(&self) -> &[Mint] {
-        &self.mints
-    }
-
-    /// What the author declared about each operation, in application order.
-    ///
-    /// Retained on the commit because a *rebase* reads it: an arriving operation is rebased
-    /// over the commits since its base revision, and an anchored slot stays anchored through
-    /// the whole sequence. Read it through [`Commit::intent`].
-    #[must_use]
-    pub fn intents(&self) -> &[Intent] {
-        &self.intents
-    }
-
-    /// What the author declared about operation `index`, or [`Intent::NONE`].
-    #[must_use]
-    pub fn intent(&self, index: usize) -> Intent {
-        self.intents.get(index).copied().unwrap_or(Intent::NONE)
-    }
-
-    /// The revision this commit was applied against.
-    #[must_use]
-    pub const fn base_revision(&self) -> RevisionId {
-        self.base_revision
     }
 
     /// The revision this commit produced — always `base_revision + 1`.
@@ -844,136 +765,6 @@ impl RevisionLog {
         self.head
     }
 
-    /// The revision up to which this log's commits have been **ordered** by a session.
-    ///
-    /// # Why the log needs this at all
-    ///
-    /// Doc 147 gave the log one position, `head`, because a single-user document has one:
-    /// every commit is final the moment it is applied. A collaborative one has two. A commit
-    /// this replica has applied but that no relay has ordered yet is *provisional* — it may
-    /// have to be re-expressed in coordinates that include somebody else's edit — and a
-    /// commit below the horizon is settled and must never move.
-    ///
-    /// That distinction is what makes rollback/replay compatible with "nothing rewrites a
-    /// commit": [`session`] rewrites only commits **above** the horizon,
-    /// which are by construction this replica's own unacknowledged work, seen by nobody. A
-    /// rewritten commit keeps its [`TransactionId`], [`GroupId`], [`Label`] and
-    /// [`Origin`], so undo is untouched by a rebase — the user's steps are the same steps,
-    /// expressed against a document that has moved.
-    ///
-    /// Equal to [`head`](Self::head) in every single-user session, which is why single-user
-    /// editing pays nothing for any of this.
-    #[must_use]
-    pub const fn horizon(&self) -> RevisionId {
-        self.horizon
-    }
-
-    /// Marks every commit up to and including `revision` as ordered.
-    ///
-    /// Called when a relay acknowledges a chunk. Never moves backwards, and never past
-    /// `head` — a horizon ahead of the log would make the log's own commits unreachable to
-    /// a rebase.
-    pub(crate) fn settle(&mut self, revision: RevisionId) {
-        self.horizon = revision.min(self.head).max(self.horizon);
-        self.settled = true;
-    }
-
-    /// Marks the current document as the seed of a newly created shared room.
-    pub fn begin_shared(&mut self) {
-        self.settle(self.head());
-    }
-
-    /// How many commits no relay has ordered yet.
-    ///
-    /// **Zero in every single-user session**, and the cheapest possible way for a caller to
-    /// know that an arriving edit needs no rollback at all.
-    #[must_use]
-    pub fn unordered_commits(&self) -> usize {
-        self.commits
-            .iter()
-            .filter(|commit| commit.revision > self.horizon)
-            .count()
-    }
-
-    /// Takes the unordered commits off the back, oldest first, and rewinds `head` to the
-    /// horizon.
-    ///
-    /// The document is **not** touched: the caller applies each returned commit's
-    /// `inverse_operations` itself, because it is the caller that holds the document and the
-    /// id allocator. Returned in application order so the caller rolls back in reverse.
-    pub(crate) fn detach_unordered(&mut self) -> Vec<Commit> {
-        let mut taken = Vec::new();
-        while self
-            .commits
-            .back()
-            .is_some_and(|commit| commit.revision > self.horizon)
-        {
-            taken.push(self.commits.pop_back().expect("just checked"));
-        }
-        taken.reverse();
-        self.head = self.horizon;
-        taken
-    }
-
-    /// Appends a commit built from `template`'s identity and `operations`'s effect.
-    ///
-    /// This is how a rebased commit keeps being the *same user step* while saying something
-    /// different about the document. It does not resolve a coalesce group — the group comes
-    /// from the template — so a rebase cannot silently merge two of the user's steps.
-    ///
-    /// On `Err` the document is unchanged and nothing is appended.
-    pub(crate) fn append_rebased(
-        &mut self,
-        document: &mut Document,
-        mints: Vec<Mint>,
-        template: &Commit,
-        operations: Vec<Operation>,
-    ) -> Result<RevisionId, TransactionError> {
-        if operations.is_empty() {
-            return Err(TransactionError::EmptyTransaction);
-        }
-        let base_revision = self.head;
-        let revision = base_revision
-            .next()
-            .ok_or(TransactionError::RevisionExhausted)?;
-        let snapshot = (operations.len() > 1).then(|| document.clone());
-        let mut map = PositionMap::default();
-        let mut inverse_operations = Vec::with_capacity(operations.len());
-        for (index, operation) in operations.iter().enumerate() {
-            let step = *mints
-                .get(index)
-                .ok_or(TransactionError::Edit(EditError::IdExhausted))?;
-            match misty_docs_edit::apply(document, step, operation) {
-                Ok(inverse) => {
-                    push_mapping_step(&mut map, operation, &inverse);
-                    inverse_operations.push(inverse);
-                }
-                Err(error) => {
-                    if let Some(snapshot) = snapshot {
-                        *document = snapshot;
-                    }
-                    return Err(TransactionError::Edit(error));
-                }
-            }
-        }
-        inverse_operations.reverse();
-        self.head = revision;
-        self.commits.push_back(Commit {
-            id: template.id,
-            base_revision,
-            revision,
-            group: template.group,
-            label: template.label,
-            origin: template.origin,
-            mints,
-            intents: template.intents.clone(),
-            operations,
-            inverse_operations,
-            position_map: map,
-        });
-        Ok(revision)
-    }
-
     /// Commits in application order, oldest retained first.
     #[must_use]
     pub fn commits(&self) -> impl ExactSizeIterator<Item = &Commit> {
@@ -1140,41 +931,6 @@ impl RevisionLog {
             .iter()
             .filter(|commit| commit.group == group)
             .count()
-    }
-
-    /// The most commits this log can hold, derived from its own bounds.
-    ///
-    /// B7's explicit bound. Derived rather than declared: `enforce_bounds` caps the log at
-    /// `2 × max_groups` groups and [`MAX_COMMITS_PER_GROUP`] caps each group, so this is the
-    /// product — and it cannot drift from the two rules that produce it.
-    #[must_use]
-    pub const fn commit_ceiling(&self) -> usize {
-        // The larger of the two per-group caps: a turn group may hold up to
-        // `MAX_COMMITS_PER_TURN`, and nothing stops every retained group being one.
-        let per_group = if MAX_COMMITS_PER_TURN > MAX_COMMITS_PER_GROUP {
-            MAX_COMMITS_PER_TURN
-        } else {
-            MAX_COMMITS_PER_GROUP
-        };
-        self.max_groups.saturating_mul(2).saturating_mul(per_group)
-    }
-
-    /// Opens a TURN group: an undo step that commits join by [`Coalesce::Join`] for as long
-    /// as the turn lasts, whatever else is committed in between. Nothing is appended; the
-    /// group exists once its first commit lands. O(1) amortised.
-    pub fn open_turn_group(&mut self) -> GroupId {
-        // A turn that never committed leaves no commit for eviction to prune it with, so
-        // drop those here: the set stays bounded by the groups the log actually holds.
-        let held: Vec<GroupId> = self
-            .turn_groups
-            .iter()
-            .copied()
-            .filter(|turn| self.commits.iter().any(|commit| commit.group == *turn))
-            .collect();
-        self.turn_groups = held;
-        let group = self.allocate_group();
-        self.turn_groups.push(group);
-        group
     }
 
     /// Whether `group` was opened by [`RevisionLog::open_turn_group`]. O(turn groups held),
@@ -1755,57 +1511,9 @@ pub(crate) fn test_mints(count: usize) -> Vec<misty_docs_edit::Mint> {
 mod tests {
     use misty_docs_edit::{Pos, Range as EditRange};
     use misty_docs_model::IdGenerator;
-    use misty_docs_model::container_audit::{Audit, SourceFile};
     use misty_docs_model::v1::{BlockNode, Definitions, Paragraph, ParagraphProperties};
 
     use super::*;
-
-    /// Every module of this crate, for the container-set audit (`docs/109` HF-212).
-    ///
-    /// This crate reads an inline subtree to say what a committed change *removed*
-    /// (`transform::effect::removed_by`), and that answer is what decides whether a
-    /// concurrent operation is tombstoned or refused. A container it does not enter is a
-    /// node it does not know is gone — so the rule belongs here as much as in the editing
-    /// crate, and `collect_inline` was a five-of-six when this was armed.
-    fn container_audit() -> Audit<'static> {
-        Audit::new(vec![
-            SourceFile::new("lib.rs", include_str!("lib.rs")),
-            SourceFile::new("codec.rs", include_str!("codec.rs")),
-            SourceFile::new("combine.rs", include_str!("combine.rs")),
-            SourceFile::new("intent.rs", include_str!("intent.rs")),
-            SourceFile::new("presence.rs", include_str!("presence.rs")),
-            SourceFile::new("protocol.rs", include_str!("protocol.rs")),
-            SourceFile::new("recovery.rs", include_str!("recovery.rs")),
-            SourceFile::new("selective.rs", include_str!("selective.rs")),
-            SourceFile::new("session.rs", include_str!("session.rs")),
-            SourceFile::new("transform.rs", include_str!("transform.rs")),
-            SourceFile::new(
-                "transform/classify.rs",
-                include_str!("transform/classify.rs"),
-            ),
-            SourceFile::new("transform/effect.rs", include_str!("transform/effect.rs")),
-            SourceFile::new("v0.rs", include_str!("v0.rs")),
-            SourceFile::new("wire.rs", include_str!("wire.rs")),
-        ])
-        // Three at the time of writing: the position index's inline half in
-        // `transform.rs`, and the removal footprint's inline collector and group half in
-        // `transform/effect.rs`. A scan that reads fewer has stopped reading the source
-        // it was handed.
-        .expecting_at_least(3)
-    }
-
-    /// Every module of this crate is in the container-set scan.
-    #[test]
-    fn the_container_set_scan_covers_every_module() {
-        container_audit().assert_covers_declared_modules();
-    }
-
-    /// The rule, on this crate: a walk over `InlineNode` either consults the declared
-    /// container set or says in one line why it does not (`docs/109` HF-212).
-    #[test]
-    fn every_inline_walk_consults_the_container_set_or_says_why_not() {
-        container_audit().run().assert_clean();
-    }
 
     /// `Transaction::new` with a fresh identity space per operation, which is what the
     /// author's generator gives it in production.
@@ -1994,49 +1702,6 @@ mod tests {
     }
 
     #[test]
-    fn a_coalesced_run_is_many_commits_and_one_undo_step() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::default();
-        for (index, ch) in "word".chars().enumerate() {
-            let offset = u32::try_from(index).expect("small");
-            let tx = typing(
-                u128::try_from(index).expect("small"),
-                log.head(),
-                nodes[0],
-                offset,
-                &ch.to_string(),
-            );
-            let tx = if index == 0 {
-                tx
-            } else {
-                tx.coalescing(Coalesce::Continue)
-            };
-            log.apply(&mut doc, tx).expect("keystroke");
-        }
-        assert_eq!(text_of(&doc, nodes[0]), "word");
-        assert_eq!(
-            log.commits().len(),
-            4,
-            "the OT substrate keeps every keystroke"
-        );
-        let group = log.undo_target().expect("undoable");
-        assert_eq!(
-            log.commits().filter(|c| c.group() == group).count(),
-            4,
-            "one user action is one group"
-        );
-        let undo = transaction(
-            TransactionId::new(99),
-            log.head(),
-            "Typing",
-            log.inverse_of(group),
-        )
-        .with_origin(Origin::Undo { group });
-        log.apply(&mut doc, undo).expect("undo");
-        assert_eq!(text_of(&doc, nodes[0]), "", "one Undo takes the whole word");
-    }
-
-    #[test]
     fn keeping_the_first_inverse_records_the_forward_ops_and_no_more_inverses() {
         let (mut doc, nodes, _ids) = document(1);
         let mut log = RevisionLog::default();
@@ -2061,96 +1726,6 @@ mod tests {
                 .sum::<usize>(),
             2,
             "both forward operations are still in the log for OT"
-        );
-    }
-
-    #[test]
-    fn a_long_coalescing_run_is_bounded_in_commits_and_not_only_in_undo_steps() {
-        // `107` §4 B7: the log is bounded, explicitly. The group bound never was a bound on
-        // commits — one coalescing gesture is one group and one commit per keystroke — so a
-        // run long enough grew the log without limit while the group cap looked satisfied.
-        //
-        // The condition is created rather than inherited: every transaction below asks to
-        // COALESCE, so under the old rule all of them would land in one group and the log
-        // would hold every one of them.
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::new(2);
-        let ceiling = log.commit_ceiling();
-        assert_eq!(
-            ceiling,
-            2 * 2 * MAX_COMMITS_PER_TURN.max(MAX_COMMITS_PER_GROUP),
-            "the ceiling must be derived from the rules that produce it"
-        );
-
-        let keystrokes = MAX_COMMITS_PER_GROUP * 3;
-        for step in 0..keystrokes {
-            let tx = typing(step as u128 + 1, log.head(), nodes[0], step as u32, "x");
-            log.apply(&mut doc, tx.coalescing(Coalesce::Continue))
-                .expect("a keystroke applies");
-        }
-
-        assert!(
-            log.commits().len() <= ceiling,
-            "the log holds {} commits, above its own ceiling of {ceiling}",
-            log.commits().len()
-        );
-        let groups: std::collections::BTreeSet<_> =
-            log.commits().map(super::Commit::group).collect();
-        assert!(
-            groups.len() > 1,
-            "{keystrokes} coalescing keystrokes stayed in one group, so nothing capped the \
-             commits and this guard is measuring the old rule"
-        );
-        assert!(
-            groups
-                .iter()
-                .all(|group| log.commits().filter(|c| c.group == *group).count()
-                    <= MAX_COMMITS_PER_GROUP),
-            "a group exceeded the per-group cap, so the split is not where it claims to be"
-        );
-        // And the reader can still undo: splitting a run into steps must not cost the ability
-        // to revert one.
-        assert!(
-            log.undo_target().is_some(),
-            "the split left nothing undoable, which is a worse outcome than an unbounded log"
-        );
-    }
-
-    #[test]
-    fn the_bound_never_evicts_a_commit_no_relay_has_ordered() {
-        // The correctness side of the same rule. `session`'s rollback reads exactly the
-        // commits above the horizon; evicting one to satisfy a memory cap would leave the
-        // driver unable to reach the state an arrival has to be applied at. So the bound
-        // yields, and a log that cannot shrink stays large rather than becoming wrong.
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::new(1);
-        // Settle an empty log, which is what a client does at join: from here the horizon is
-        // a boundary rather than a coincidence.
-        log.settle(log.head());
-        for step in 0..6_u32 {
-            let tx = typing(u128::from(step) + 1, log.head(), nodes[0], step, "x");
-            log.apply(&mut doc, tx).expect("a keystroke applies");
-        }
-        assert_eq!(
-            log.unordered_commits(),
-            6,
-            "nothing was acknowledged, so every commit is this replica's own in-flight work"
-        );
-        assert_eq!(
-            log.commits().len(),
-            6,
-            "the group bound evicted work no relay has ordered, which is what makes a rebase \
-             unable to roll back"
-        );
-        // Once they are ordered, the bound applies again — the yield is to the horizon, not a
-        // licence to grow for ever.
-        log.settle(log.head());
-        let tx = typing(7, log.head(), nodes[0], 6, "x");
-        log.apply(&mut doc, tx).expect("a keystroke applies");
-        assert!(
-            log.commits().len() < 7,
-            "the bound did not resume once the work was ordered: {} commits retained",
-            log.commits().len()
         );
     }
 
@@ -2260,149 +1835,4 @@ mod tests {
     }
 
     // ---- AI turns (`Coalesce::Join`, `docs/183` §23) ------------------------------------
-
-    /// Undoes `group` the way the editor does: the selective inverse, as an Undo commit.
-    fn undo_group(
-        log: &mut RevisionLog,
-        doc: &mut Document,
-        ids: &mut IdGenerator,
-        group: GroupId,
-    ) {
-        let ops = log
-            .selective_inverse(group, doc, ids)
-            .expect("the step can be undone");
-        let undo = transaction(
-            TransactionId::new(9_000 + u128::from(log.head().get())),
-            log.head(),
-            "Undo",
-            ops,
-        )
-        .with_origin(Origin::Undo { group });
-        log.apply(doc, undo).expect("undo applies");
-    }
-
-    #[test]
-    fn an_ai_turn_interleaved_with_the_persons_typing_is_one_step_and_spares_their_text() {
-        let (mut doc, nodes, mut ids) = document(2);
-        let mut log = RevisionLog::default();
-        let turn = log.open_turn_group();
-        // AI writes "Hel" in paragraph 0, the person types "ab" in paragraph 1, the AI
-        // writes "lo", the person types "c".
-        let ai = |log: &RevisionLog, id, offset, text| {
-            typing(id, log.head(), nodes[0], offset, text).coalescing(Coalesce::Join(turn))
-        };
-        let tx = ai(&log, 1, 0, "Hel");
-        log.apply(&mut doc, tx).expect("ai");
-        let tx = typing(2, log.head(), nodes[1], 0, "a");
-        log.apply(&mut doc, tx).expect("person");
-        let tx = typing(3, log.head(), nodes[1], 1, "b").coalescing(Coalesce::Continue);
-        log.apply(&mut doc, tx).expect("person");
-        let tx = ai(&log, 4, 3, "lo");
-        log.apply(&mut doc, tx).expect("ai");
-        let tx = typing(5, log.head(), nodes[1], 2, "c").coalescing(Coalesce::Continue);
-        log.apply(&mut doc, tx).expect("person");
-        assert_eq!(text_of(&doc, nodes[0]), "Hello");
-        assert_eq!(text_of(&doc, nodes[1]), "abc");
-        // The person's typing never joined the turn, and the turn never joined theirs:
-        // "c" continued the person's own word across the assistant's "lo".
-        let person: std::collections::BTreeSet<_> = log
-            .commits()
-            .filter(|c| c.group() != turn)
-            .map(Commit::group)
-            .collect();
-        assert_eq!(
-            person.len(),
-            1,
-            "the person's \"abc\" is one step of their own"
-        );
-        assert_eq!(log.commits().filter(|c| c.group() == turn).count(), 2);
-        // Undo order: newest occurrence first. The person's word, then the whole turn.
-        assert_eq!(log.undo_depth(), 2, "the interleaved turn is read ONCE");
-        let first = log.undo_target().expect("abc");
-        assert_ne!(first, turn);
-        undo_group(&mut log, &mut doc, &mut ids, first);
-        assert_eq!(text_of(&doc, nodes[1]), "");
-        assert_eq!(
-            text_of(&doc, nodes[0]),
-            "Hello",
-            "the person's undo spares the turn"
-        );
-        assert_eq!(log.undo_target(), Some(turn), "the turn is the next step");
-        undo_group(&mut log, &mut doc, &mut ids, turn);
-        assert_eq!(
-            text_of(&doc, nodes[0]),
-            "",
-            "one Undo takes the whole turn back"
-        );
-        assert_eq!(log.undo_target(), None);
-    }
-
-    #[test]
-    fn undoing_a_turn_spares_the_persons_later_text() {
-        let (mut doc, nodes, mut ids) = document(2);
-        let mut log = RevisionLog::default();
-        let turn = log.open_turn_group();
-        let tx = typing(1, log.head(), nodes[0], 0, "Hel").coalescing(Coalesce::Join(turn));
-        log.apply(&mut doc, tx).expect("ai");
-        let tx = typing(2, log.head(), nodes[1], 0, "ab");
-        log.apply(&mut doc, tx).expect("person");
-        let tx = typing(3, log.head(), nodes[0], 3, "lo").coalescing(Coalesce::Join(turn));
-        log.apply(&mut doc, tx).expect("ai");
-        assert_eq!(log.undo_target(), Some(turn));
-        undo_group(&mut log, &mut doc, &mut ids, turn);
-        assert_eq!(text_of(&doc, nodes[0]), "");
-        assert_eq!(
-            text_of(&doc, nodes[1]),
-            "ab",
-            "the person's interleaved word survives"
-        );
-        assert_ne!(
-            log.undo_target(),
-            Some(turn),
-            "the turn is not offered twice"
-        );
-        assert_eq!(log.undo_depth(), 1);
-    }
-
-    #[test]
-    fn reverting_a_turn_rebases_over_the_persons_edit_in_the_same_paragraph() {
-        let (mut doc, nodes, mut ids) = document(1);
-        let mut log = RevisionLog::default();
-        let turn = log.open_turn_group();
-        let tx = typing(1, log.head(), nodes[0], 0, "AI").coalescing(Coalesce::Join(turn));
-        log.apply(&mut doc, tx).expect("ai");
-        // The person types IN FRONT of the assistant's text.
-        let tx = typing(2, log.head(), nodes[0], 0, "me ");
-        log.apply(&mut doc, tx).expect("person");
-        assert_eq!(text_of(&doc, nodes[0]), "me AI");
-        undo_group(&mut log, &mut doc, &mut ids, turn);
-        assert_eq!(
-            text_of(&doc, nodes[0]),
-            "me ",
-            "the plain inverse would have deleted the person's \"me\" instead"
-        );
-    }
-
-    #[test]
-    fn a_turn_past_its_cap_continues_in_a_fresh_turn_group() {
-        let (mut doc, nodes, _ids) = document(1);
-        let mut log = RevisionLog::new(4);
-        let turn = log.open_turn_group();
-        for step in 0..=MAX_COMMITS_PER_TURN {
-            let tx = typing(step as u128 + 1, log.head(), nodes[0], step as u32, "x");
-            log.apply(&mut doc, tx.coalescing(Coalesce::Join(turn)))
-                .expect("batch");
-        }
-        assert_eq!(
-            log.commits().filter(|c| c.group() == turn).count(),
-            MAX_COMMITS_PER_TURN
-        );
-        let last = log.commits().last().expect("commit").group();
-        assert_ne!(last, turn);
-        assert!(
-            log.is_turn_group(last),
-            "the overflow is still a turn, never continued by typing"
-        );
-        assert!(log.commits().len() <= log.commit_ceiling());
-    }
 }

@@ -54,14 +54,6 @@ pub(crate) mod c15;
 #[rustfmt::skip]
 #[allow(clippy::all)] // Generated.
 pub(crate) mod c16;
-#[path = "chart/c16ac.rs"]
-#[rustfmt::skip]
-#[allow(clippy::all)] // Generated.
-pub(crate) mod c16ac;
-#[path = "chart/c16r2.rs"]
-#[rustfmt::skip]
-#[allow(clippy::all)] // Generated.
-pub(crate) mod c16r2;
 #[path = "chart/c16r3.rs"]
 #[rustfmt::skip]
 #[allow(clippy::all)] // Generated.
@@ -734,32 +726,6 @@ pub fn patch_chart_part(
         });
     }
     Ok(changes)
-}
-
-/// Write a model into a tree holding only an empty root, by the path a new child takes in
-/// [`patch_chart_part`]. Never used to save: edits patch named nodes (ADR-013). It is how
-/// tests hold the writer to every row: what comes out must read back as the model.
-pub fn rewrite_from_model(
-    tree: &mut XmlTree,
-    part: &str,
-    rels: &[Relationship],
-    model: &ChartPart,
-) -> Result<usize, ExportError> {
-    let root = Elem::root(tree, part).map_err(ExportError::from)?;
-    let mut w = Writer {
-        tree,
-        part,
-        strict: false,
-        known_rels: None,
-        changes: 0,
-    };
-    let _ = rels;
-    let mut patch = Patch {
-        w: &mut w,
-        new_retained: NewRetained::Empty,
-    };
-    patch.node(&root, None, &root_node(model))?;
-    Ok(w.changes)
 }
 
 /// Save edited chart parts over the package they came from. Only those parts change; with

@@ -16,7 +16,7 @@
 //! glyph. A character no font has is drawn as `.notdef` and logged once per script.
 //! All fonts are OFL; see `crates/misty-canvas-model/fonts/THIRD-PARTY.md`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -176,36 +176,10 @@ fn first_with(db: &Database, c: char, weight: u16, exclude: &[ID]) -> Option<ID>
         .find(|&id| has_char(db, id, c))
 }
 
-/// Whether some face in the process database has `c` (cached per character).
-fn covered(c: char) -> bool {
-    static CACHE: OnceLock<Mutex<HashMap<char, bool>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(Default::default);
-    if let Some(&hit) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&c) {
-        return hit;
-    }
-    let db = database();
-    let hit = db.faces().any(|f| has_char(&db, f.id, c));
-    cache
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(c, hit);
-    hit
-}
-
 fn needs_glyph(c: char) -> bool {
     !c.is_whitespace()
         && !c.is_control()
         && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{FE00}'..='\u{FE0F}')
-}
-
-/// The characters of `text` (in order, without repeats) that no loaded font can draw.
-/// Whitespace, controls, zero-width marks and variation selectors are ignored.
-pub fn coverage(text: &str) -> Vec<char> {
-    let mut seen = HashSet::new();
-    text.chars()
-        .filter(|&c| needs_glyph(c) && seen.insert(c))
-        .filter(|&c| !covered(c))
-        .collect()
 }
 
 /// Logs once per script (per process) that a character could not be drawn. Never logs the

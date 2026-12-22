@@ -1113,80 +1113,7 @@ mod tests {
     use std::collections::HashMap;
 
     use super::*;
-    use misty_docs_model::IdGenerator;
-    use misty_docs_model::v1::Definitions;
     use misty_docs_model::v1::ParagraphProperties;
-
-    /// Facts a test states outright: every paragraph whose text starts with
-    /// `#` is a level-1 heading, and the pages are whatever the test says.
-    struct Stated {
-        pages: HashMap<NodeId, String>,
-        whole: bool,
-    }
-
-    impl LayoutFacts for Stated {
-        fn heading_level(&self, paragraph: &Paragraph) -> Option<u8> {
-            node_plain_text(&paragraph.inlines)
-                .starts_with('#')
-                .then_some(1)
-        }
-
-        fn page_label(&self, node: NodeId) -> Option<String> {
-            self.pages.get(&node).cloned()
-        }
-
-        fn whole_pagination(&self) -> Result<(), String> {
-            if self.whole {
-                Ok(())
-            } else {
-                Err("one window only".to_owned())
-            }
-        }
-    }
-
-    fn id(n: u64) -> NodeId {
-        NodeId::from_parts(9, n).expect("non-zero")
-    }
-
-    fn paragraph(n: u64, text: &str) -> BlockNode {
-        BlockNode::Paragraph(Paragraph {
-            id: id(n),
-            properties: ParagraphProperties::default().into(),
-            inlines: vec![InlineNode::Run(Run {
-                id: id(n + 100),
-                properties: RunProperties::default().into(),
-                text: text.to_owned(),
-            })],
-        })
-    }
-
-    fn document() -> Document {
-        Document::new(
-            id(1),
-            vec![
-                paragraph(2, "Intro"),
-                paragraph(3, "#One"),
-                paragraph(4, "#Two"),
-            ],
-            Definitions::default(),
-        )
-        .expect("a valid document")
-    }
-
-    fn entry_texts(operations: &[Operation]) -> Vec<String> {
-        operations
-            .iter()
-            .filter_map(|op| match op {
-                Operation::InsertFieldRange { blocks, .. } => Some(blocks),
-                _ => None,
-            })
-            .flatten()
-            .map(|block| match block {
-                BlockNode::Paragraph(paragraph) => node_plain_text(&paragraph.inlines),
-                _ => String::new(),
-            })
-            .collect()
-    }
 
     #[test]
     fn toc_levels_are_read_out_of_the_instruction() {
@@ -1196,47 +1123,5 @@ mod tests {
         assert_eq!(toc_levels_of(""), DEFAULT_TOC_LEVEL);
         assert_eq!(toc_level(0), DEFAULT_TOC_LEVEL);
         assert_eq!(toc_level(40), MAX_TOC_LEVEL);
-    }
-
-    /// The seam this module exists for: the operations are a function of the
-    /// document and the facts the caller lends, so the editor and an agent
-    /// that lend the same facts get the same table. The page column is the
-    /// facts' labels, verbatim — including a label no page index could
-    /// produce — and nothing is read from anywhere else.
-    #[test]
-    fn a_table_of_contents_prints_the_page_labels_the_caller_supplies() {
-        let document = document();
-        let facts = Stated {
-            pages: HashMap::from([(id(3), "iv".to_owned()), (id(4), "12".to_owned())]),
-            whole: true,
-        };
-        let mut ids = IdGenerator::new(77);
-        let placed = insert_table_of_contents(&document, &facts, id(2), 3, 9000, &mut || {
-            ids.next_id().ok()
-        })
-        .expect("lowers");
-        assert_eq!(entry_texts(&placed.operations), ["#One\tiv", "#Two\t12"]);
-        assert!(
-            matches!(
-                placed.operations.last(),
-                Some(Operation::InsertFieldRange { index: 0, .. })
-            ),
-            "the table goes before the block holding `before`"
-        );
-    }
-
-    #[test]
-    fn a_layout_that_cannot_answer_for_the_whole_document_is_a_refusal_not_a_guess() {
-        let document = document();
-        let facts = Stated {
-            pages: HashMap::new(),
-            whole: false,
-        };
-        let mut ids = IdGenerator::new(77);
-        let refused = insert_table_of_contents(&document, &facts, id(2), 3, 9000, &mut || {
-            ids.next_id().ok()
-        })
-        .expect_err("refused");
-        assert_eq!(refused, "one window only");
     }
 }

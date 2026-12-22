@@ -3,7 +3,6 @@
 pub mod chart;
 pub mod color;
 pub mod comment;
-pub mod custom_data;
 pub mod d3;
 pub mod diagram;
 pub mod drawing;

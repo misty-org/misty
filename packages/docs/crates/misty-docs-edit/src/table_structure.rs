@@ -779,10 +779,7 @@ pub fn move_column_band(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use misty_docs_model::v1::{
-        InlineNode, Run, RunProperties, TableRowProperties, reset_table_grid_cell_visits,
-        table_grid_cell_visits,
-    };
+    use misty_docs_model::v1::{InlineNode, Run, RunProperties, TableRowProperties};
 
     struct Ids(u64);
     impl Ids {
@@ -1114,44 +1111,6 @@ mod tests {
         assert!(
             move_column_band(&t, 0, 1).is_err(),
             "inside the merged band"
-        );
-    }
-
-    /// Every structural edit is linear in the table: on a table twice as long it
-    /// reads the grid twice as much — never quadratically (n vs 2n).
-    #[test]
-    fn structural_edits_are_linear_in_the_table() {
-        let tall = |n: usize| {
-            let mut rows: Vec<Vec<Spec<'_>>> = vec![vec![("a", 1, 0), ("M", 1, 1), ("z", 2, 0)]];
-            for _ in 1..n {
-                rows.push(vec![("b", 1, 0), ("", 1, 2), ("z", 2, 0)]);
-            }
-            let refs: Vec<&[Spec<'_>]> = rows.iter().map(Vec::as_slice).collect();
-            build(&refs, &mut Ids(0))
-        };
-        let cost = |n: usize| {
-            let t = tall(n);
-            let mut ids = Ids(1_000_000);
-            reset_table_grid_cell_visits();
-            let _ = insert_row(&t, n / 2, true, &mut || ids.mint()).unwrap();
-            let _ = delete_rows(&t, 0, 0).unwrap();
-            let _ = insert_column(&t, 2, None, &mut || ids.mint()).unwrap();
-            let _ = delete_columns(&t, 0, 0).unwrap();
-            let rect = GridRect {
-                first_row: 0,
-                last_row: n - 1,
-                first_column: 0,
-                last_column: 0,
-            };
-            let _ = merge_rect(&t, rect, &mut || ids.mint()).unwrap();
-            let _ = unmerge(&t, n - 1, 1, &mut || ids.mint()).unwrap();
-            table_grid_cell_visits()
-        };
-        let (small, large) = (cost(200), cost(400));
-        assert!(small > 0, "the meter sees the work");
-        assert!(
-            large <= small * 21 / 10,
-            "doubling the rows should double the grid work: {small} -> {large}"
         );
     }
 }

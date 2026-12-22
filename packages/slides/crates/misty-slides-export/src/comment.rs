@@ -16,13 +16,10 @@
 use std::collections::HashMap;
 
 use misty_slides_import::color::Findings as ColorFindings;
-use misty_slides_import::comment::{
-    ReviewLimits, import_authors, import_comment_authors, import_comments, import_threaded_comments,
-};
+use misty_slides_import::comment::{ReviewLimits, import_authors, import_threaded_comments};
 use misty_slides_import::properties::{Elem, Findings, ImportLimits, ns};
 use misty_slides_model::comment::{
-    Author, AuthorList, Comment, CommentAnchor, CommentAuthor, CommentAuthorList, CommentList,
-    CommentReply, CommentThreading, Moniker, PresenceInfo, Reactions, TaskAction, TaskDetails,
+    Author, AuthorList, CommentAnchor, CommentReply, Moniker, Reactions, TaskAction, TaskDetails,
     ThreadedComment, ThreadedCommentList,
 };
 use misty_slides_model::presentation::Point;
@@ -37,8 +34,6 @@ type Result<T = ()> = std::result::Result<T, ExportError>;
 
 /// `p14:`.
 pub(crate) const P14: Space = Space::P14;
-/// `p15:`.
-pub(crate) const P15: Space = Space::P15;
 /// `p188:`.
 pub(crate) const P188: Space = Space::Other(misty_slides_import::comment::P188, "p188");
 /// `p223:`.
@@ -63,11 +58,6 @@ pub(crate) const ACS: Space = Space::Other(misty_slides_import::section::ACS, "a
 pub(crate) const P202: Space = Space::Other(misty_slides_import::section::P202, "p202");
 /// `clbl:`.
 pub(crate) const CLBL: Space = Space::Other(misty_slides_import::custom_data::CLBL, "clbl");
-
-/// A `presenceInfo` entry's `uri`, as `fixtures/real` has it.
-const PRESENCE_URI: &str = "{19B8F6BF-5375-455C-9EA6-DF929625EA0E}";
-/// A `threadingInfo` entry's `uri`. Inferred: no deck here holds one.
-const THREADING_URI: &str = "{C676402C-5697-4E1C-873F-D02D1690AC5C}";
 
 const COMMENT_ORDER: &[&str] = &[
     "sldMkLst",
@@ -305,184 +295,6 @@ pub(crate) fn point_node(space: Space, local: &'static str, p: &Point) -> Node {
 }
 
 // ---------------------------------------------------------------- legacy
-
-// spec-audit: owner=presenceInfo
-fn presence_node(p: &PresenceInfo) -> Node {
-    Node::new(P15, "presenceInfo")
-        .lex("userId", p.user_id.as_ref())
-        .lex("providerId", p.provider_id.as_ref())
-}
-
-// spec-audit: owner=cmAuthor
-fn cm_author_node(a: &CommentAuthor) -> Node {
-    Node::new(Space::Pml, "cmAuthor")
-        .lex("id", a.id.as_ref())
-        .lex("name", a.name.as_ref())
-        .lex("initials", a.initials.as_ref())
-        .lex("lastIdx", a.last_idx.as_ref())
-        .lex("clrIdx", a.clr_idx.as_ref())
-}
-
-fn patch_cm_author(
-    w: &mut Writer<'_>,
-    el: &Elem,
-    b: Option<&CommentAuthor>,
-    a: &CommentAuthor,
-) -> Result {
-    patch(w, el, b.map(cm_author_node).as_ref(), &cm_author_node(a))?;
-    patch_ext_item(
-        w,
-        el,
-        Space::Pml,
-        Some(PRESENCE_URI),
-        b.and_then(|b| b.presence.as_ref())
-            .map(presence_node)
-            .as_ref(),
-        a.presence.as_ref().map(presence_node).as_ref(),
-        P15,
-        "presenceInfo",
-    )
-}
-
-/// Patch a `commentAuthors` tree to say `after`. Returns the nodes changed.
-// spec-audit: owner=cmAuthorLst
-// spec-audit: p:<cmAuthorLst>
-pub fn patch_comment_authors(
-    tree: &mut XmlTree,
-    part: &str,
-    strict: bool,
-    after: &CommentAuthorList,
-    limits: &ReviewLimits,
-    import: &ImportLimits,
-    xml: &OoxmlLimits,
-) -> Result<usize> {
-    let read = |t: &XmlTree| {
-        import_comment_authors(
-            t,
-            part,
-            limits,
-            import,
-            &mut Findings::new(import.max_findings),
-        )
-    };
-    let before = read(tree)?;
-    if &before == after {
-        return Ok(0);
-    }
-    let root = Elem::root(tree, part)?;
-    let mut w = Writer {
-        tree,
-        part,
-        strict,
-        known_rels: None,
-        changes: 0,
-    };
-    sync_items(
-        &mut w,
-        &root,
-        Space::Pml,
-        "cmAuthor",
-        &before.authors,
-        &after.authors,
-        |a| a.id.map(|i| i.to_string()),
-        patch_cm_author,
-    )?;
-    let changes = w.changes;
-    verify(tree, part, xml, after, read)?;
-    Ok(changes)
-}
-
-// spec-audit: owner=threadingInfo
-fn threading_node(t: &CommentThreading) -> Node {
-    Node::new(P15, "threadingInfo")
-        .lex("timeZoneBias", t.time_zone_bias.as_ref())
-        .opt(t.parent.map(|p| parent_node(&p)))
-}
-
-// spec-audit: owner=parentCm
-fn parent_node(p: &misty_slides_model::comment::ParentComment) -> Node {
-    Node::new(P15, "parentCm")
-        .lex("authorId", p.author_id.as_ref())
-        .lex("idx", p.idx.as_ref())
-}
-
-// spec-audit: owner=cm
-fn legacy_node(c: &Comment) -> Node {
-    Node::new(Space::Pml, "cm")
-        .lex("authorId", c.author_id.as_ref())
-        .lex("dt", c.dt.as_ref())
-        .lex("idx", c.idx.as_ref())
-        .opt(c.pos.as_ref().map(|p| point_node(Space::Pml, "pos", p)))
-        .opt(
-            c.text
-                .as_ref()
-                .map(|t| Node::new(Space::Pml, "text").text(Some(t.clone()))),
-        )
-}
-
-fn patch_legacy(w: &mut Writer<'_>, el: &Elem, b: Option<&Comment>, a: &Comment) -> Result {
-    patch(w, el, b.map(legacy_node).as_ref(), &legacy_node(a))?;
-    patch_ext_item(
-        w,
-        el,
-        Space::Pml,
-        Some(THREADING_URI),
-        b.and_then(|b| b.threading.as_ref())
-            .map(threading_node)
-            .as_ref(),
-        a.threading.as_ref().map(threading_node).as_ref(),
-        P15,
-        "threadingInfo",
-    )
-}
-
-/// Patch a legacy `comments` tree to say `after`. Returns the nodes changed.
-// spec-audit: owner=cmLst
-// spec-audit: p:<cmLst>
-pub fn patch_comments(
-    tree: &mut XmlTree,
-    part: &str,
-    strict: bool,
-    after: &CommentList,
-    limits: &ReviewLimits,
-    import: &ImportLimits,
-    xml: &OoxmlLimits,
-) -> Result<usize> {
-    let read = |t: &XmlTree| {
-        import_comments(
-            t,
-            part,
-            limits,
-            import,
-            &mut Findings::new(import.max_findings),
-        )
-    };
-    let before = read(tree)?;
-    if &before == after {
-        return Ok(0);
-    }
-    let root = Elem::root(tree, part)?;
-    let mut w = Writer {
-        tree,
-        part,
-        strict,
-        known_rels: None,
-        changes: 0,
-    };
-    sync_items(
-        &mut w,
-        &root,
-        Space::Pml,
-        "cm",
-        &before.comments,
-        &after.comments,
-        |_| None,
-        patch_legacy,
-    )?;
-    let changes = w.changes;
-    verify(tree, part, xml, after, read)?;
-    Ok(changes)
-}
 
 // ---------------------------------------------------------------- modern
 

@@ -203,18 +203,6 @@ impl<'a> BoundedPackage<'a> {
         &self.entries
     }
 
-    /// Returns aggregate declared expanded bytes for admitted file parts.
-    #[must_use]
-    pub const fn total_expanded_bytes(&self) -> u64 {
-        self.total_expanded_bytes
-    }
-
-    /// Returns the total byte size of the source package.
-    #[must_use]
-    pub const fn package_bytes(&self) -> u64 {
-        self.package_bytes
-    }
-
     /// Reads and verifies one admitted part into owned bytes.
     pub fn read_part(&mut self, part_name: &str) -> Result<Vec<u8>, PackageError> {
         self.read_part_with_cancellation(part_name, &CancellationToken::default())

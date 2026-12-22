@@ -19,7 +19,7 @@ use crate::fill::Fill;
 use crate::line::Line;
 use crate::properties::Lexical;
 use crate::shape::{BlackWhiteMode, Transform};
-use crate::text::{TextBody, TextItem};
+use crate::text::TextBody;
 
 /// An `xsd:list`: tokens separated by whitespace.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -117,17 +117,6 @@ pub enum DiagramRole {
     Colors,
     /// `dsp:dataModelExt/@relId`: `dsp:drawing`.
     Drawing,
-}
-
-impl DiagramRole {
-    /// All five, in the order parts are read.
-    pub const ALL: [Self; 5] = [
-        Self::Data,
-        Self::Layout,
-        Self::Style,
-        Self::Colors,
-        Self::Drawing,
-    ];
 }
 
 /// A part that could not be read, left in the package as it was. `code` is the stable
@@ -295,81 +284,9 @@ impl Diagram {
         }
         found
     }
-
-    /// Put text in a point and in every drawing shape that shows it, so the data model and
-    /// the drawing say the same thing. The first run of each body takes the text and keeps
-    /// its properties; the other runs and paragraphs go. Geometry is not recomputed, which
-    /// is the one thing a layout engine would add (`DGM-01`). `false` if no point has that
-    /// id, or no shape shows it.
-    pub fn set_point_text(&mut self, model_id: &str, text: &str) -> bool {
-        let id = norm_id(model_id);
-        let mut shown: BTreeSet<String> = BTreeSet::new();
-        shown.insert(id.clone());
-        for pt in self.points() {
-            if let (Some(own), Some(set)) = (&pt.model_id, pt.pr_set.as_deref())
-                && set.pres_assoc_id.as_deref().map(norm_id).as_ref() == Some(&id)
-            {
-                shown.insert(norm_id(own));
-            }
-        }
-        let Some(list) = self.data.as_mut().and_then(|d| d.pt_lst.as_deref_mut()) else {
-            return false;
-        };
-        let Some(point) = list
-            .pt
-            .iter_mut()
-            .find(|p| p.model_id.as_deref().is_some_and(|m| norm_id(m) == id))
-        else {
-            return false;
-        };
-        let Some(body) = point.t.as_deref_mut() else {
-            return false;
-        };
-        set_body_text(body, text);
-        let Some(tree) = self.drawing.as_mut().and_then(|d| d.sp_tree.as_deref_mut()) else {
-            return false;
-        };
-        let mut hit = false;
-        let mut todo = vec![tree];
-        while let Some(group) = todo.pop() {
-            for item in &mut group.items {
-                match item {
-                    schema::DspGroupShapeItem::GrpSp(g) => todo.push(g),
-                    schema::DspGroupShapeItem::Sp(s) => {
-                        let mine = s
-                            .model_id
-                            .as_deref()
-                            .is_some_and(|m| shown.contains(&norm_id(m)));
-                        if mine && let Some(body) = s.tx_body.as_deref_mut() {
-                            set_body_text(body, text);
-                            hit = true;
-                        }
-                    }
-                }
-            }
-        }
-        hit
-    }
 }
 
 /// A model id: a number, or a GUID in any case.
 fn norm_id(id: &str) -> String {
     id.trim().to_ascii_lowercase()
-}
-
-fn set_body_text(body: &mut TextBody, text: &str) {
-    body.paragraphs.truncate(1);
-    let Some(paragraph) = body.paragraphs.first_mut() else {
-        return;
-    };
-    let mut kept = None;
-    for item in paragraph.items.drain(..) {
-        if let TextItem::Run(run) = item {
-            kept = Some(run);
-            break;
-        }
-    }
-    let mut run = kept.unwrap_or_default();
-    run.text = Some(text.to_owned());
-    paragraph.items = vec![TextItem::Run(run)];
 }

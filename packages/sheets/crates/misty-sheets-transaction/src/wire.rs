@@ -190,24 +190,6 @@ mod interned_keys {
 }
 
 impl WireOperation {
-    /// Package `op` with the meanings its handles have in `workbook`.
-    ///
-    /// A handle that resolves to nothing is left out rather than guessed at, so
-    /// [`Self::localise`] sees the same absence the sender had rather than a
-    /// silently different formula.
-    #[must_use]
-    /// The same, attributed to whoever made it (`HIST-02`).
-    ///
-    /// Separate from [`of`](Self::of) rather than replacing it: the author is a
-    /// property of the *session* that made the submission and cannot be read
-    /// off the workbook, and every existing caller is a path where there is no
-    /// author to state.
-    pub fn of_by(op: Operation, workbook: &Workbook, author: Option<Author>) -> Self {
-        let mut wire = Self::of(op, workbook);
-        wire.author = author;
-        wire
-    }
-
     pub fn of(op: Operation, workbook: &Workbook) -> Self {
         let mut formulas = BTreeMap::new();
         let mut styles = BTreeMap::new();
@@ -451,37 +433,6 @@ fn rewrite_sheet(
     }
 }
 
-/// Whether an operation refers to a formula or a style by handle.
-///
-/// What to check before sending an operation that has not been through
-/// [`WireOperation::of`]: such an operation is not wrong here, only meaningless
-/// anywhere else.
-#[must_use]
-pub fn carries_handles(op: &Operation) -> bool {
-    let mut found = false;
-    visit(op, &mut |formula, style| {
-        found |= formula.is_some() || style.is_some();
-    });
-    found
-}
-
-/// A formula handle that resolves to nothing in `workbook`.
-///
-/// A server can use this to refuse an operation rather than commit one whose
-/// cell the writer will silently drop.
-#[must_use]
-pub fn dangling_handle(op: &Operation, workbook: &Workbook) -> Option<FormulaHandle> {
-    let mut dangling = None;
-    visit(op, &mut |formula, _| {
-        if let Some(handle) = formula
-            && workbook.formula(handle).is_none()
-        {
-            dangling = Some(handle);
-        }
-    });
-    dangling
-}
-
 #[cfg(test)]
 mod tests {
     use misty_sheets_model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Style, Workbook};
@@ -672,42 +623,6 @@ mod tests {
             panic!("still a cell edit")
         };
         assert_eq!(cell.formula, None, "dropped, not silently rebound");
-    }
-
-    #[test]
-    fn carrying_no_handles_is_detectable() {
-        let plain = Operation::SetValue {
-            sheet: 0,
-            at: CellRef::new(0, 0),
-            value: CellValue::Number(1.0),
-        };
-        assert!(!carries_handles(&plain));
-
-        let mut wb = workbook(1);
-        let handle = wb.store_formula(misty_sheets_formula::parse("1").unwrap());
-        let mut cell = Cell::value(CellValue::Number(1.0));
-        cell.formula = Some(handle);
-        assert!(carries_handles(&Operation::SetCell {
-            sheet: 0,
-            at: CellRef::new(0, 0),
-            cell: Some(cell),
-        }));
-    }
-
-    #[test]
-    fn a_dangling_handle_is_reportable_so_a_server_can_refuse_it() {
-        let wb = workbook(1);
-        let mut cell = Cell::value(CellValue::Number(1.0));
-        cell.formula = Some(misty_sheets_model::FormulaHandle(3));
-        let op = Operation::SetCell {
-            sheet: 0,
-            at: CellRef::new(0, 0),
-            cell: Some(cell),
-        };
-        assert_eq!(
-            dangling_handle(&op, &wb),
-            Some(misty_sheets_model::FormulaHandle(3))
-        );
     }
 }
 
@@ -1027,75 +942,6 @@ mod attribution_on_the_wire {
             at,
             cell: Some(Cell::value(CellValue::SharedString(id))),
         }
-    }
-
-    /// **The author crosses with the edit, and is interned on arrival.**
-    ///
-    /// An `AuthorId` is replica-local exactly as a `StringId` is, so sending the
-    /// id would mean *the sender's* third author — somebody else on the
-    /// receiver. This is the same failure `COL-12` found for strings.
-    #[test]
-    fn an_edit_arrives_attributed_to_the_person_who_made_it() {
-        let mut sender = workbook();
-        let op = set(CellRef::new(0, 0), "hello", &mut sender);
-        let who = Author {
-            id: "u_7".to_owned(),
-            name: "Priya".to_owned(),
-        };
-        let wire = WireOperation::of_by(op, &sender, Some(who));
-
-        // A receiver that already knows somebody else, so the ids cannot line
-        // up by accident — which is the whole point of interning on arrival.
-        let mut receiver = workbook();
-        receiver.authors.intern(Author {
-            id: "u_1".to_owned(),
-            name: "Someone Else".to_owned(),
-        });
-
-        let localised = wire.localise(&mut receiver);
-        misty_sheets_transaction_apply(&mut receiver, localised);
-
-        let id = receiver.sheets[0]
-            .attribution
-            .get(&CellRef::new(0, 0))
-            .copied()
-            .expect("the arriving edit was not attributed");
-        assert_eq!(
-            receiver.authors.get(id).map(|a| a.name.as_str()),
-            Some("Priya"),
-            "the author arrived as the sender's id and resolved to the wrong person"
-        );
-    }
-
-    /// **A peer that has never heard of authorship still reads the message.**
-    ///
-    /// This is why `PROTOCOL_VERSION` does not move — the same `Draft` case as
-    /// `COL-62`, and it is a test rather than a paragraph for the same reason.
-    #[test]
-    fn a_peer_that_predates_attribution_still_reads_a_message_carrying_it() {
-        #[derive(serde::Deserialize)]
-        struct OldWireOperation {
-            #[allow(dead_code)]
-            op: Operation,
-        }
-
-        let mut sender = workbook();
-        let op = set(CellRef::new(1, 1), "hi", &mut sender);
-        let wire = WireOperation::of_by(
-            op,
-            &sender,
-            Some(Author {
-                id: "u_7".to_owned(),
-                name: "Priya".to_owned(),
-            }),
-        );
-        let json = serde_json::to_string(&wire).expect("encode");
-        assert!(
-            json.contains("Priya"),
-            "the fixture carries no author, so it cannot show that one is skippable"
-        );
-        serde_json::from_str::<OldWireOperation>(&json)
-            .expect("a peer without the author field refused a message carrying one");
     }
 
     /// **An unattributed edit stays unattributed**, and costs no bytes saying so.

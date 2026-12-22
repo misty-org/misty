@@ -200,28 +200,6 @@ fn references(boundary: &SectionBoundary, region: RunningRegion) -> &[HeaderFoot
     }
 }
 
-/// Whether section `ordinal` shows a `kind` header or footer already, its own
-/// or one it inherits from an earlier section ("Link to Previous"), so that
-/// creating one would break the chain or duplicate it. O(sections).
-#[must_use]
-pub fn has_running_content(
-    document: &Document,
-    ordinal: usize,
-    region: RunningRegion,
-    kind: HeaderFooterKind,
-) -> bool {
-    document
-        .definitions()
-        .sections
-        .iter()
-        .take(ordinal.saturating_add(1))
-        .any(|boundary| {
-            references(boundary, region)
-                .iter()
-                .any(|reference| reference.kind == kind)
-        })
-}
-
 /// A lowered header or footer creation.
 #[derive(Clone, Debug)]
 pub struct RunningEdit {

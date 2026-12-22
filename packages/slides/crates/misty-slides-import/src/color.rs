@@ -5,8 +5,8 @@
 //! names an element and an attribute, never a value from the file.
 
 use misty_slides_model::color::{
-    Angle, Color, ColorChange, ColorTransform, ColorValue, Percentage, PresetColor, Rgb,
-    SchemeColor, SystemColor, TransformKind, ValueDomain, parse_int, parse_percentage,
+    Angle, Color, ColorTransform, ColorValue, Percentage, PresetColor, Rgb, SchemeColor,
+    SystemColor, TransformKind, ValueDomain, parse_int, parse_percentage,
 };
 use misty_slides_ooxml::{ElementId, OoxmlLimits, XmlTree};
 
@@ -440,56 +440,4 @@ fn read_transform(
             None
         }
     }
-}
-
-/// `CT_ColorMRU`: every colour under this element, bounded.
-pub fn read_color_mru(tree: &XmlTree, el: ElementId, findings: &mut Findings) -> Vec<Color> {
-    let mut out = Vec::new();
-    for child in bounded_children(tree, el, findings) {
-        if out.len() >= findings.bounds.list_entries {
-            findings.push(FindingKind::ListCapped, tree, el, "");
-            break;
-        }
-        if is_color_element(tree, child) {
-            out.extend(read_color(tree, child, findings));
-        } else {
-            findings.push(FindingKind::Unmodelled, tree, child, "");
-        }
-    }
-    out
-}
-
-/// `CT_ColorChangeEffect`.
-pub fn read_color_change(tree: &XmlTree, el: ElementId, findings: &mut Findings) -> ColorChange {
-    let mut change = ColorChange {
-        from: None,
-        to: None,
-        use_alpha: None,
-    };
-    if !tree.attributes_valid(el) {
-        findings.push(FindingKind::MalformedAttributes, tree, el, "");
-        return change;
-    }
-    change.use_alpha = match tree.plain_attribute(el, "useA").as_deref() {
-        None => None,
-        Some("1" | "true" | "on") => Some(true),
-        Some("0" | "false" | "off") => Some(false),
-        Some(_) => {
-            findings.push(FindingKind::BadValue, tree, el, "useA");
-            None
-        }
-    };
-    for child in bounded_children(tree, el, findings) {
-        match dml_name(tree, child) {
-            Some("clrFrom") => change.from = read_color_choice(tree, child, findings),
-            Some("clrTo") => change.to = read_color_choice(tree, child, findings),
-            _ => findings.push(FindingKind::Unmodelled, tree, child, ""),
-        }
-    }
-    change
-}
-
-/// `CT_ColorReplaceEffect`.
-pub fn read_color_replace(tree: &XmlTree, el: ElementId, findings: &mut Findings) -> Option<Color> {
-    read_color_choice(tree, el, findings)
 }

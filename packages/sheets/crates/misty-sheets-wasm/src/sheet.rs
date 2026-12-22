@@ -108,12 +108,6 @@ pub fn session_duplicate_sheet(index: usize) -> Result<usize, JsError> {
     })
 }
 
-/// All cells whose display text contains `query`, as JSON `[{r,c}, …]`.
-#[wasm_bindgen]
-pub fn session_find(sheet: usize, query: &str, match_case: bool) -> String {
-    session_find_opts(sheet, query, match_case, false, false, false, false)
-}
-
 /// Set (or, with an empty/invalid string, clear) a sheet's tab color. Accepts
 /// `RRGGBB` or `#RRGGBB`; stored uppercased without the `#`.
 #[wasm_bindgen]

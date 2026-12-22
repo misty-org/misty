@@ -32,8 +32,6 @@ use crate::diff::{Op, myers_unbounded};
 
 pub const INDEX: &str = "history/index.json";
 pub const PREFIX: &str = "history/";
-/// One inflated diff may not exceed this (zip-bomb guard on read).
-const MAX_INFLATED: u64 = 32 * 1024 * 1024;
 
 /// One kept version.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,56 +46,6 @@ pub struct Entry {
     pub diff: Vec<u8>,
 }
 
-/// What a version is, without its diff.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct VersionMeta {
-    pub id: String,
-    pub kind: CommitKind,
-    pub name: Option<String>,
-    pub authors: Vec<String>,
-    pub at: String,
-    pub restored_from: Option<String>,
-}
-
-impl VersionMeta {
-    /// From a `.ocanvas` manifest's `commit`.
-    pub fn from_manifest(m: &Value) -> Self {
-        let c = &m["commit"];
-        let s = |k: &str| c[k].as_str().map(String::from);
-        Self {
-            id: s("id").unwrap_or_default(),
-            kind: CommitKind::parse(c["kind"].as_str()),
-            name: s("message"),
-            authors: c["authors"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(Value::as_str)
-                        .map(String::from)
-                        .collect()
-                })
-                .unwrap_or_default(),
-            at: s("at").unwrap_or_default(),
-            restored_from: s("restoredFrom"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    pub max_bytes: usize,
-    pub max_versions: usize,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Self {
-            max_bytes: 1024 * 1024,
-            max_versions: 50,
-        }
-    }
-}
-
 /// The kept versions, oldest first.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FileHistory {
@@ -105,24 +53,6 @@ pub struct FileHistory {
 }
 
 // ---------- compression ----------
-
-fn deflate(v: &Value) -> Vec<u8> {
-    let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
-    let _ = e.write_all(&serde_json::to_vec(v).unwrap_or_default());
-    e.finish().unwrap_or_default()
-}
-
-fn inflate(b: &[u8]) -> Option<Value> {
-    let mut out = Vec::new();
-    flate2::read::DeflateDecoder::new(b)
-        .take(MAX_INFLATED + 1)
-        .read_to_end(&mut out)
-        .ok()?;
-    if out.len() as u64 > MAX_INFLATED {
-        return None;
-    }
-    serde_json::from_slice(&out).ok()
-}
 
 // ---------- reverse diff ----------
 
@@ -245,120 +175,11 @@ pub fn reverse_diff(newer: &Value, older: &Value) -> Value {
     out
 }
 
-/// Applies a reverse diff to `newer`; comments and people stay those of `newer`.
-pub fn apply_reverse(newer: &Value, diff: &Value) -> Value {
-    let mut out = newer.clone();
-    if let Some(ops) = diff["content"].as_array() {
-        let src = newer["content"].as_array().cloned().unwrap_or_default();
-        let mut i = 0;
-        let mut content = Vec::new();
-        for op in ops {
-            match op[0].as_str() {
-                Some("k") => {
-                    let n = op[1].as_u64().unwrap_or(0) as usize;
-                    content.extend(src.iter().skip(i).take(n).cloned());
-                    i += n;
-                }
-                Some("d") => i += op[1].as_u64().unwrap_or(0) as usize,
-                Some("i") => content.extend(op[1].as_array().cloned().unwrap_or_default()),
-                _ => {}
-            }
-        }
-        out["content"] = Value::Array(content);
-    }
-    for r in ROOTS {
-        if let Some(d) = diff.get(r) {
-            let cur = newer.get(r).cloned().unwrap_or_else(|| json!({}));
-            out[r] = obj_apply(&cur, d);
-        }
-    }
-    out
-}
-
 // ---------- the chain ----------
 
 impl FileHistory {
     pub fn bytes(&self) -> usize {
         self.entries.iter().map(|e| e.diff.len()).sum()
-    }
-
-    /// Every kept version's `document.json`, oldest first, rebuilt from `current`.
-    /// `None` when a diff cannot be read.
-    pub fn states(&self, current: &Value) -> Option<Vec<Value>> {
-        let mut out = vec![Value::Null; self.entries.len()];
-        let mut next = current.clone();
-        for (i, e) in self.entries.iter().enumerate().rev() {
-            let d = inflate(&e.diff)?;
-            next = apply_reverse(&next, &d);
-            out[i] = next.clone();
-        }
-        Some(out)
-    }
-
-    /// One version's `document.json` by id.
-    pub fn state_of(&self, current: &Value, id: &str) -> Option<Value> {
-        let pos = self.entries.iter().position(|e| e.id == id)?;
-        let mut next = current.clone();
-        for e in self.entries[pos..].iter().rev() {
-            next = apply_reverse(&next, &inflate(&e.diff)?);
-        }
-        Some(next)
-    }
-
-    /// The file is about to be saved as `new_current`. `prev` is the previous save's content
-    /// and description; when `keep_prev` it becomes a version (a checkpoint, a named or restore
-    /// save, or the state the room loaded), else it is dropped and the newest version's diff is
-    /// rebased onto `new_current`. Then the bounds apply.
-    pub fn advance(
-        &mut self,
-        prev: &Value,
-        prev_meta: &VersionMeta,
-        keep_prev: bool,
-        new_current: &Value,
-        limits: Limits,
-    ) {
-        if keep_prev {
-            if prev != new_current || prev_meta.kind != CommitKind::Auto {
-                self.entries.push(Entry {
-                    id: prev_meta.id.clone(),
-                    kind: prev_meta.kind,
-                    name: prev_meta.name.clone(),
-                    authors: prev_meta.authors.clone(),
-                    at: prev_meta.at.clone(),
-                    restored_from: prev_meta.restored_from.clone(),
-                    diff: deflate(&reverse_diff(new_current, prev)),
-                });
-            }
-        } else if let Some(last) = self.entries.last_mut()
-            && let Some(d) = inflate(&last.diff)
-        {
-            let newest = apply_reverse(prev, &d);
-            last.diff = deflate(&reverse_diff(new_current, &newest));
-        }
-        self.prune(new_current, limits);
-    }
-
-    /// Drops versions until both bounds hold (oldest automatic first, then oldest).
-    pub fn prune(&mut self, current: &Value, limits: Limits) {
-        while !self.entries.is_empty()
-            && (self.entries.len() > limits.max_versions || self.bytes() > limits.max_bytes)
-        {
-            let victim = self
-                .entries
-                .iter()
-                .position(|e| e.kind == CommitKind::Auto)
-                .unwrap_or(0);
-            if victim > 0 {
-                // Rebase the older neighbour onto the newer one.
-                let Some(states) = self.states(current) else {
-                    self.entries.clear();
-                    return;
-                };
-                let newer = states.get(victim + 1).unwrap_or(current);
-                self.entries[victim - 1].diff = deflate(&reverse_diff(newer, &states[victim - 1]));
-            }
-            self.entries.remove(victim);
-        }
     }
 
     // ---------- zip layout ----------
@@ -389,62 +210,6 @@ impl FileHistory {
             ),
         );
         out
-    }
-
-    /// Reads the layout back; entries whose file is missing are dropped (with every older one,
-    /// as the chain would break there).
-    pub fn from_files(index: &[u8], get: impl Fn(&str) -> Option<Vec<u8>>) -> Self {
-        let Ok(v) = serde_json::from_slice::<Value>(index) else {
-            return Self::default();
-        };
-        let mut entries = Vec::new();
-        for m in v["versions"].as_array().into_iter().flatten() {
-            let Some(id) = m["id"].as_str().filter(|i| !i.is_empty()) else {
-                entries.clear();
-                continue;
-            };
-            let Some(diff) = get(&format!("{PREFIX}{}.deflate", safe_id(id))) else {
-                entries.clear();
-                continue;
-            };
-            let s = |k: &str| m[k].as_str().map(String::from);
-            entries.push(Entry {
-                id: id.to_string(),
-                kind: CommitKind::parse(m["kind"].as_str()),
-                name: s("name"),
-                authors: m["authors"]
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(Value::as_str)
-                            .map(String::from)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                at: s("at").unwrap_or_default(),
-                restored_from: s("restoredFrom"),
-                diff,
-            });
-        }
-        Self { entries }
-    }
-
-    /// The versions, newest first, as the history API lists them.
-    pub fn list(&self) -> Vec<Value> {
-        self.entries
-            .iter()
-            .rev()
-            .map(|e| {
-                let mut m = json!({"version": e.id, "kind": e.kind.as_str(), "authors": e.authors, "at": e.at, "size": e.diff.len()});
-                if let Some(n) = &e.name {
-                    m["name"] = json!(n);
-                }
-                if let Some(r) = &e.restored_from {
-                    m["restoredFrom"] = json!(r);
-                }
-                m
-            })
-            .collect()
     }
 }
 

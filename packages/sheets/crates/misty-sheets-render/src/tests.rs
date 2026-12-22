@@ -3,7 +3,7 @@
 use misty_sheets_layout::{GridGeometry, Viewport, layout_full};
 use misty_sheets_model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Workbook};
 
-use crate::{needs_shaping, render_pixmap, render_png, shaping_available};
+use crate::{render_pixmap, render_png, shaping_available};
 
 fn sample() -> Workbook {
     let mut wb = Workbook::new(Id::from_parts(1, 1));
@@ -1257,45 +1257,6 @@ fn a_build_reports_whether_it_can_shape() {
         shaping_available(),
         cfg!(feature = "shaping"),
         "the reported capability disagrees with the build"
-    );
-}
-
-/// **The scripts that need shaping are the ones that say so.**
-///
-/// Not a font question — answerable from the string alone, so a caller can ask
-/// before rendering anything.
-#[test]
-fn the_scripts_that_need_shaping_are_named() {
-    // Cursive, right-to-left, reordering: unreadable drawn per `char`.
-    for text in ["مرحبا", "שלום", "नमस्ते", "สวัสดี", "ជំរាបសួរ"]
-    {
-        assert!(
-            needs_shaping(text),
-            "{text:?} needs shaping and was not named"
-        );
-    }
-    // Rendered acceptably glyph-by-glyph.
-    for text in ["Total", "Итого", "合計", "Σύνολο", "1 234,56 €", ""] {
-        assert!(
-            !needs_shaping(text),
-            "{text:?} does not need shaping and was named"
-        );
-    }
-}
-
-/// **The two answers together are what a caller acts on.**
-///
-/// Neither alone decides anything: a build without shaping is fine until the
-/// document contains Arabic, and Arabic is fine on a build that shapes. The
-/// combination is the thumbnail that is silently wrong.
-#[test]
-fn the_pair_identifies_a_picture_that_would_be_wrong() {
-    let arabic = "مرحبا";
-    let would_be_wrong = needs_shaping(arabic) && !shaping_available();
-    assert_eq!(
-        would_be_wrong,
-        !cfg!(feature = "shaping"),
-        "the two answers do not compose into the decision they exist for"
     );
 }
 

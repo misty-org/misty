@@ -739,16 +739,6 @@ impl Operation {
         }
     }
 
-    /// Whether this changes which slides the deck lists, or their order: a host
-    /// redraws its slide list rather than one slide.
-    pub fn changes_slide_list(&self) -> bool {
-        match self {
-            Self::InsertSlide { .. } | Self::RemoveSlide { .. } | Self::MoveSlide { .. } => true,
-            Self::Batch(ops) => ops.iter().any(Operation::changes_slide_list),
-            _ => false,
-        }
-    }
-
     /// A short name for a menu label: "Undo Typing".
     pub fn label(&self) -> &'static str {
         match self {
@@ -919,32 +909,6 @@ fn typing_properties(p: &Paragraph, c: usize) -> Option<Box<CharacterProperties>
         .or(after)
         .unwrap_or_else(|| p.end_properties.as_deref().cloned())
         .map(Box::new)
-}
-
-/// Whether text typed at `offset` of `body` takes the format of what follows rather
-/// than of the character before: no run holds the character before, as at a
-/// paragraph's start or after a line break or field. Collaboration needs it to grow a
-/// concurrent format over typed text exactly as applying them in either order would
-/// (`collab::wire`).
-pub fn typing_takes_after(body: &TextBody, offset: usize) -> bool {
-    let Ok((p, c)) = locate(body, offset) else {
-        return false;
-    };
-    let Some(p) = body.paragraphs.get(p) else {
-        return false;
-    };
-    let mut acc = 0usize;
-    for item in &p.items {
-        let len = item_length(item);
-        if matches!(item, TextItem::Run(_)) && acc < c && c <= acc.saturating_add(len) {
-            return false;
-        }
-        acc = acc.saturating_add(len);
-        if acc >= c {
-            break;
-        }
-    }
-    true
 }
 
 /// Insert plain text, with no break in it, at `c` of a paragraph.
@@ -1626,12 +1590,6 @@ impl History {
         self.journal = gate.map(|_| Vec::new());
     }
 
-    /// Whether a shared session is on.
-    #[must_use]
-    pub fn is_shared(&self) -> bool {
-        self.gate.is_some()
-    }
-
     /// Every operation applied since the last call, with its inverse, in order.
     pub fn take_journal(&mut self) -> Vec<(Operation, Operation)> {
         self.journal
@@ -1739,11 +1697,6 @@ impl History {
     /// Whether there is anything to redo.
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
-    }
-
-    /// What undo would apply, without applying it.
-    pub fn peek_undo(&self) -> Option<&Operation> {
-        self.undo.last()
     }
 
     /// Apply an undo or redo step, journaling it; its inverse, in the shared form when

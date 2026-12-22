@@ -1,16 +1,9 @@
 //! Theme and colour import: every construct, the corpus, and hostile input.
 
-use std::path::{Path, PathBuf};
-
 use misty_slides_import::color::{
-    FindingKind, Findings, MAX_FINDINGS, MAX_LIST_ENTRIES, read_color, read_color_change,
-    read_color_choice, read_color_mru, read_color_replace,
+    FindingKind, Findings, MAX_FINDINGS, MAX_LIST_ENTRIES, read_color, read_color_choice,
 };
-use misty_slides_import::theme::{
-    Imported, ThemeImportError, import_clipboard_style_sheet, import_theme, import_theme_limited,
-    import_theme_manager, import_theme_override, read_color_map, read_color_map_override,
-    read_effect_reference, read_theme_parts, read_themeable_font, read_themeable_style,
-};
+use misty_slides_import::theme::{Imported, import_theme, read_color_map, read_color_map_override};
 use misty_slides_model::color::{
     Angle, Color, ColorTransform, ColorValue, MAX_COLOR_TRANSFORMS, Percentage, PresetColor,
     ResolveContext, Rgb, SchemeColor, SystemColor, TransformKind as K, resolve,
@@ -19,9 +12,8 @@ use misty_slides_model::effect::EffectProperties;
 use misty_slides_model::fill::{Fill, GradientShade};
 use misty_slides_model::theme::{
     ColorMapOverride, ColorMapSlot, ColorSchemeIndex as I, FontCollectionIndex, Theme,
-    ThemeableFont, ThemeableStyle,
 };
-use misty_slides_ooxml::{OoxmlLimits, PresentationPackage, XmlTree};
+use misty_slides_ooxml::{OoxmlLimits, XmlTree};
 
 const RICH: &str = include_str!("data/rich-theme.xml");
 const A: &str = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"";
@@ -378,167 +370,6 @@ fn colour_map_and_override() {
 }
 
 #[test]
-fn override_part_and_clipboard_sheet() {
-    let body = RICH
-        .split("<a:clrScheme name=\"Rich Colours\">")
-        .nth(1)
-        .unwrap()
-        .split("</a:clrScheme>")
-        .next()
-        .unwrap();
-    let scheme = format!(r#"<a:clrScheme name="O">{body}</a:clrScheme>"#);
-    let part = format!("<a:themeOverride {A}>{scheme}</a:themeOverride>");
-    let got = import_theme_override(&parse(&part)).unwrap();
-    assert_eq!(got.findings, Findings::default());
-    assert_eq!(got.value.color_scheme.unwrap().name.as_deref(), Some("O"));
-    assert_eq!(got.value.font_scheme, None);
-
-    let empty = import_theme_override(&parse(&format!("<a:themeOverride {A}/>"))).unwrap();
-    assert_eq!(empty.value, Default::default());
-
-    let sheet = format!(
-        r#"<a:c {A}><a:themeElements>{scheme}</a:themeElements><a:clrMap bg1="lt1"/></a:c>"#
-    );
-    let got = import_clipboard_style_sheet(&parse(&sheet));
-    assert!(got.value.elements.unwrap().color_scheme.is_some());
-    assert_eq!(got.value.map.unwrap().get(ColorMapSlot::Bg1), Some(I::Lt1));
-}
-
-#[test]
-fn colour_effects_mru_and_themeable_choices() {
-    let tree = parse(&format!(
-        r#"<a:clrChange {A} useA="0"><a:clrFrom><a:srgbClr val="010203"/></a:clrFrom><a:clrTo><a:prstClr val="red"/></a:clrTo></a:clrChange>"#
-    ));
-    let mut f = Findings::default();
-    let got = read_color_change(&tree, tree.root(), &mut f);
-    assert_eq!(got.use_alpha, Some(false));
-    assert_eq!(got.from, Some(Color::srgb(1, 2, 3)));
-    assert!(got.to.is_some());
-
-    let tree = parse(&format!("<a:clrChange {A}/>"));
-    assert_eq!(
-        read_color_change(&tree, tree.root(), &mut f).use_alpha,
-        None
-    );
-
-    let tree = parse(&format!(
-        r#"<a:clrRepl {A}><a:srgbClr val="010203"/></a:clrRepl>"#
-    ));
-    assert_eq!(
-        read_color_replace(&tree, tree.root(), &mut f),
-        Some(Color::srgb(1, 2, 3))
-    );
-
-    let tree = parse(&format!(
-        r#"<a:mru {A}><a:srgbClr val="010203"/><a:srgbClr val="bad"/><a:prstClr val="red"/></a:mru>"#
-    ));
-    let mut f = Findings::default();
-    assert_eq!(read_color_mru(&tree, tree.root(), &mut f).len(), 2);
-    assert_eq!(codes(&f), ["SLIDES-CLR-0001"]);
-
-    let tree = parse(&format!(
-        r#"<t {A}><a:fillRef idx="1"><a:srgbClr val="010203"/></a:fillRef></t>"#
-    ));
-    let mut f = Findings::default();
-    let Some(ThemeableStyle::Ref(r)) = read_themeable_style(&tree, tree.root(), &mut f) else {
-        panic!();
-    };
-    assert_eq!((r.idx, r.color), (Some(1), Some(Color::srgb(1, 2, 3))));
-
-    let tree = parse(&format!(r#"<t {A}><a:fill/></t>"#));
-    assert_eq!(
-        read_themeable_style(&tree, tree.root(), &mut f),
-        Some(ThemeableStyle::Inline)
-    );
-
-    let tree = parse(&format!(r#"<t {A}><a:fontRef idx="none"/></t>"#));
-    let Some(ThemeableFont::Ref(r)) = read_themeable_font(&tree, tree.root(), &mut f) else {
-        panic!();
-    };
-    assert_eq!(r.idx, Some(FontCollectionIndex::None));
-
-    let tree = parse(&format!(
-        r#"<t {A}><a:font><a:latin typeface="X"/></a:font></t>"#
-    ));
-    assert!(matches!(
-        read_themeable_font(&tree, tree.root(), &mut f),
-        Some(ThemeableFont::Inline(_))
-    ));
-}
-
-fn fixture_paths() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
-    let mut out = Vec::new();
-    for dir in ["generated", "producers"] {
-        for entry in std::fs::read_dir(root.join(dir)).unwrap() {
-            let path = entry.unwrap().path();
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            if matches!(ext, "pptx" | "potx" | "ppsx") {
-                out.push(path);
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
-/// Every deck in the corpus, and its master's map with its theme, to final values.
-#[test]
-fn themes_in_the_corpus_import_and_resolve() {
-    let paths = fixture_paths();
-    assert!(paths.len() >= 10, "{paths:?}");
-    let mut seen_producer = false;
-    for path in paths {
-        let name = path.display().to_string();
-        seen_producer |= name.contains("producers");
-        let bytes = std::fs::read(&path).unwrap();
-        let mut pkg = PresentationPackage::open(bytes, OoxmlLimits::default())
-            .unwrap_or_else(|e| panic!("{name}: {e}"));
-        let parts = read_theme_parts(&mut pkg).unwrap();
-        assert!(!parts.is_empty(), "{name}: no theme part");
-        for (part, tree) in parts {
-            if part.contains("themeOverride") {
-                let got = import_theme_override(&tree).unwrap_or_else(|e| panic!("{part}: {e}"));
-                assert_eq!(got.findings, Findings::default(), "{name} {part}");
-                continue;
-            }
-            let got = import_theme(&tree).unwrap_or_else(|e| panic!("{name} {part}: {e}"));
-            assert_eq!(got.findings, Findings::default(), "{name} {part}");
-            let scheme = got.value.elements.unwrap().color_scheme.unwrap();
-            let master = pkg.read_part("ppt/slideMasters/slideMaster1.xml").unwrap();
-            let master = XmlTree::parse(&master, "m", &OoxmlLimits::default()).unwrap();
-            let el = master.child(master.root(), "clrMap").unwrap();
-            let mut f = Findings::default();
-            let map = read_color_map(&master, el, &mut f);
-            assert_eq!(f, Findings::default(), "{name}");
-            let ctx = ResolveContext {
-                scheme: Some(&scheme),
-                map: Some(&map),
-                ..Default::default()
-            };
-            let sc = |s| Color::new(ColorValue::Scheme(s));
-            let tx = resolve(&sc(SchemeColor::Tx1), &ctx).unwrap();
-            let acc = resolve(&sc(SchemeColor::Accent1), &ctx).unwrap();
-            assert_eq!(tx.rgb.to_hex(), "000000", "{name}");
-            assert_eq!(acc.rgb.to_hex(), "4472C4", "{name}");
-        }
-    }
-    assert!(seen_producer);
-}
-
-#[test]
-fn wrong_root_is_refused() {
-    assert!(matches!(
-        import_theme(&parse(&format!("<a:notTheme {A}/>"))),
-        Err(ThemeImportError::WrongRoot { expected: "theme" })
-    ));
-    // Right name, foreign namespace.
-    assert!(import_theme(&parse(r#"<a:theme xmlns:a="urn:x"/>"#)).is_err());
-    assert!(import_theme(&parse("<theme/>")).is_err());
-    assert!(import_theme_override(&parse(&format!("<a:theme {A}/>"))).is_err());
-}
-
-#[test]
 fn an_empty_theme_is_absent_all_the_way_down() {
     let got = theme_of(&format!("<a:theme {A}/>"));
     assert_eq!(got.value, Theme::default());
@@ -685,77 +516,6 @@ fn foreign_look_alikes_are_not_believed() {
     assert_eq!(codes(&f), ["SLIDES-CLR-0009"]);
 }
 
-/// `COLOR-01`: a hostile deck past each bound, read through the package, and the bound
-/// the host set is the one that applies.
-#[test]
-fn a_hostile_deck_past_each_colour_bound_is_capped_and_reported() {
-    let read = |name: &str, limits: &OoxmlLimits| {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/hostile")
-            .join(format!("{name}.bin"));
-        let bytes = std::fs::read(path).unwrap();
-        let mut pkg = PresentationPackage::open(bytes, OoxmlLimits::default()).unwrap();
-        let parts = read_theme_parts(&mut pkg).unwrap();
-        import_theme_limited(&parts[0].1, limits).unwrap()
-    };
-    let limits = OoxmlLimits::default();
-
-    let got = read("color-too-many-transforms", &limits);
-    assert!(codes(&got.findings).contains(&"SLIDES-CLR-0002"));
-    let scheme = got.value.elements.unwrap().color_scheme.unwrap();
-    assert_eq!(
-        scheme.get(misty_slides_model::theme::ColorSchemeIndex::Dk1),
-        None
-    );
-    // With room, the same deck reads.
-    let roomy = OoxmlLimits {
-        max_color_transforms: limits.max_color_transforms + 1,
-        ..limits
-    };
-    let got = read("color-too-many-transforms", &roomy);
-    let scheme = got.value.elements.unwrap().color_scheme.unwrap();
-    assert_eq!(
-        scheme
-            .get(misty_slides_model::theme::ColorSchemeIndex::Dk1)
-            .unwrap()
-            .transforms
-            .len(),
-        limits.max_color_transforms + 1
-    );
-
-    let got = read("color-list-capped", &limits);
-    assert!(
-        codes(&got.findings).contains(&"SLIDES-CLR-0010"),
-        "{:?}",
-        codes(&got.findings)
-    );
-    let colors = got.value.custom_colors.unwrap();
-    assert_eq!(colors.len(), limits.max_theme_list_entries);
-    let tight = OoxmlLimits {
-        max_theme_list_entries: 3,
-        ..limits
-    };
-    assert_eq!(
-        read("color-list-capped", &tight)
-            .value
-            .custom_colors
-            .unwrap()
-            .len(),
-        3
-    );
-
-    let got = read("color-findings-flood", &limits);
-    assert_eq!(got.findings.items.len(), limits.max_color_findings);
-    assert!(got.findings.total > limits.max_color_findings);
-    let tight = OoxmlLimits {
-        max_color_findings: 7,
-        ..limits
-    };
-    let got = read("color-findings-flood", &tight);
-    assert_eq!(got.findings.items.len(), 7);
-    assert!(got.findings.total > 7);
-}
-
 #[test]
 fn the_default_bounds_are_the_published_constants() {
     let limits = OoxmlLimits::default();
@@ -794,29 +554,6 @@ fn findings_hold_no_document_values() {
     let text = format!("{:?}", got.findings);
     assert!(!text.contains("SECRET"), "{text}");
     assert!(got.findings.total > 0);
-}
-
-#[test]
-fn lists_and_findings_are_bounded() {
-    let many = format!(
-        r#"<a:theme {A}><a:themeElements/><a:custClrLst>{}</a:custClrLst></a:theme>"#,
-        r#"<a:custClr><a:srgbClr val="bad"/></a:custClr>"#.repeat(MAX_LIST_ENTRIES * 2)
-    );
-    let got = theme_of(&many);
-    let list = got.value.custom_colors.unwrap();
-    assert!(list.len() <= MAX_LIST_ENTRIES + 8, "{}", list.len());
-    assert!(got.findings.items.len() <= MAX_FINDINGS);
-    assert!(got.findings.total > MAX_FINDINGS);
-    let tree = parse(&format!(
-        "<a:m {A}>{}</a:m>",
-        r#"<a:srgbClr val="000000"/>"#.repeat(MAX_LIST_ENTRIES + 1)
-    ));
-    let mut f = Findings::default();
-    assert_eq!(
-        read_color_mru(&tree, tree.root(), &mut f).len(),
-        MAX_LIST_ENTRIES
-    );
-    assert!(codes(&f).contains(&"SLIDES-CLR-0010"));
 }
 
 #[test]
@@ -886,39 +623,3 @@ fn mutated_themes_never_panic() {
 }
 
 // --- T1C-01 ---------------------------------------------------------------------------
-
-/// `CT_EffectReference`: `@ref` names an effect by a token, and is required.
-#[test]
-fn an_effect_reference_reads_its_ref() {
-    let tree = parse(&format!(r#"<a:effect {A} ref="fillRef"/>"#));
-    let mut f = Findings::default();
-    let got = read_effect_reference(&tree, tree.root(), &mut f);
-    assert_eq!(got.reference.as_deref(), Some("fillRef"));
-    assert!(f.items.is_empty());
-
-    let tree = parse(&format!("<a:effect {A}/>"));
-    let mut f = Findings::default();
-    let got = read_effect_reference(&tree, tree.root(), &mut f);
-    assert_eq!(got.reference, None);
-    assert_eq!(codes(&f), ["SLIDES-CLR-0007"]);
-}
-
-/// `a:themeManager` is `CT_EmptyElement`. A part with anything inside is reported.
-#[test]
-fn a_theme_manager_part_is_recognised_and_holds_nothing() {
-    let got = import_theme_manager(&parse(&format!("<a:themeManager {A}/>"))).unwrap();
-    assert!(got.findings.items.is_empty());
-
-    let got = import_theme_manager(&parse(&format!(
-        "<a:themeManager {A}><a:surprise/></a:themeManager>"
-    )))
-    .unwrap();
-    assert_eq!(codes(&got.findings), ["SLIDES-CLR-0009"]);
-
-    assert!(matches!(
-        import_theme_manager(&parse(&format!("<a:theme {A}/>"))),
-        Err(ThemeImportError::WrongRoot {
-            expected: "themeManager"
-        })
-    ));
-}

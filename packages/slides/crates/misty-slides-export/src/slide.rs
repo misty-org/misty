@@ -33,14 +33,11 @@ use misty_slides_model::slide::{
 };
 use misty_slides_model::theme::{ColorMapOverride, ColorMapSlot};
 use misty_slides_ooxml::{Conformance, OoxmlLimits, PresentationPackage, Relationship, XmlTree};
-use misty_slides_package::PartEdits;
 
-use crate::presentation::SaveOutcome;
 use crate::properties::{ExportError, Writer};
 use crate::text::{patch_list_style, patch_text_body};
 use crate::theme::{set_color_map_override, set_color_map_slot};
 use crate::timing::{new_dangling_target, patch_motion};
-use crate::writer::{SavePlan, WriterError, WriterLimits};
 
 /// Why a slide-like part could not be written. Nothing was saved.
 #[derive(Debug)]
@@ -1401,47 +1398,4 @@ pub(crate) fn slide_part_changes(
     }
     changed.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(changed)
-}
-
-/// The part edits that bring each given part to its model. Parts not given are
-/// not read. Returns the edits and the names of the parts that changed.
-pub fn slide_part_edits(
-    package: &mut PresentationPackage,
-    structure: &DeckStructure,
-    parts: &[&SlidePart],
-    limits: &SlideLimits,
-    import_limits: &ImportLimits,
-) -> Result<(PartEdits, Vec<String>)> {
-    let mut edits = PartEdits::default();
-    let mut changed = Vec::new();
-    for (name, bytes) in slide_part_changes(package, structure, parts, limits, import_limits)? {
-        changed.push(name.clone());
-        edits.replace(name, bytes);
-    }
-    Ok((edits, changed))
-}
-
-/// Save the given parts over the package they came from. Nothing else is read or
-/// written; with nothing changed, the input bytes come back.
-pub fn save_slide_parts(
-    package: &mut PresentationPackage,
-    structure: &DeckStructure,
-    parts: &[&SlidePart],
-    limits: &SlideLimits,
-    import_limits: &ImportLimits,
-) -> Result<SaveOutcome> {
-    let plan = SavePlan::new()
-        .with_limits(*import_limits, WriterLimits::default())
-        .acknowledge_signature()
-        .slide_parts(structure, parts, limits);
-    let outcome = plan.save(package).map_err(|err| match err {
-        WriterError::Slide(err) => err,
-        WriterError::Export(err) => SlideExportError::Export(err),
-        other => SlideExportError::Export(ExportError::Refused(Box::new(other))),
-    })?;
-    Ok(SaveOutcome {
-        bytes: outcome.bytes,
-        changed_parts: outcome.changed_parts,
-        signature_invalidated: outcome.signature_invalidated,
-    })
 }

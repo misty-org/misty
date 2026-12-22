@@ -56,10 +56,6 @@ pub(crate) mod prelude {
     pub(crate) use misty_slides_model::properties::Lexical;
 }
 
-/// The relationship type of a diagram's drawing part.
-pub const DIAGRAM_DRAWING_RELATIONSHIP: &str =
-    "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing";
-
 /// Bounds on diagrams, equations and ink. Over one, the part is set aside and reported;
 /// in a slide's text, the equation stays in the tree and is reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

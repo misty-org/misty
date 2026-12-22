@@ -52,12 +52,6 @@ fn markdown_shows_computed_values() {
 }
 
 #[test]
-fn html_shows_computed_values() {
-    let html = misty_canvas_model::export::to_html(&doc());
-    assert!(html.contains("<td>5000</td>"), "{html}");
-}
-
-#[test]
 fn word_shows_computed_values() {
     let (bytes, _) = misty_canvas_model::docx::to_docx(&doc(), &HashMap::new()).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();

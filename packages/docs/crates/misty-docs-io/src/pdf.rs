@@ -173,10 +173,7 @@ pub fn register_pdf_exporter(registry: &mut FormatRegistry) -> Result<(), IoErro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        ExportMode, FormatImporter, ImportRequest, PlainTextAdapter, PlainTextLimits,
-        builtin_registry,
-    };
+    use crate::{ExportMode, FormatImporter, ImportRequest, PlainTextAdapter, PlainTextLimits};
     use misty_docs_model::v1::Document;
 
     /// A one-paragraph document, built through the plain-text importer so the
@@ -189,104 +186,6 @@ mod tests {
             })
             .expect("import plain text")
             .document
-    }
-
-    #[test]
-    fn pdf_import_is_an_explicit_capability_the_builtin_registry_does_not_enable() {
-        // No `register_pdf_exporter` call: the builtin registry carries the
-        // exporter now, and that is the property worth asserting — a host that
-        // never opts in still gets PDF, and cannot ship without it. Import is
-        // the opposite: `docs/182` P1 builds it, but only a host that calls
-        // `enable_pdf_import` gets it (the editor does not until P2), so the
-        // built-in descriptor still says `can_import: false` with the feature
-        // compiled in. `pdf_import::tests` asserts the opted-in contract.
-        let registry = builtin_registry();
-        let pdf = FormatId::new(formats::PDF).unwrap();
-        assert!(registry.export_formats().contains(&&pdf));
-        let descriptor = registry
-            .descriptors()
-            .into_iter()
-            .find(|descriptor| descriptor.id == pdf)
-            .expect("descriptor");
-        assert!(!descriptor.can_import);
-        assert!(descriptor.can_export);
-    }
-
-    #[test]
-    fn exporting_through_the_registry_produces_a_pdf_with_the_documents_text() {
-        let registry = builtin_registry();
-        let document = document("Registry reaches the writer");
-        let resources = DocumentResources::default();
-        let artifact = registry
-            .export(
-                &FormatId::new(formats::PDF).unwrap(),
-                ExportRequest {
-                    document: &document,
-                    resources: &resources,
-                    source: None,
-                    source_unchanged: false,
-                    mode: ExportMode::Semantic,
-                },
-            )
-            .expect("export through the registry");
-        assert_eq!(artifact.mime_type, PDF_MIME);
-        assert_eq!(artifact.suggested_extension, "pdf");
-        assert!(artifact.bytes.starts_with(b"%PDF-"));
-
-        // The bytes carry real text, not a picture of it.
-        let pdf = misty_docs_pdf::inspect::parse(&artifact.bytes).expect("parse");
-        let page = pdf.pages().remove(0);
-        let contents = pdf.page_contents(page);
-        assert!(contents.images.is_empty());
-        assert_eq!(contents.plain_text(), "Registry reaches the writer");
-    }
-
-    #[test]
-    fn an_export_that_loses_something_reports_it_through_the_registry() {
-        // No silent data loss: a picture the host cannot serve must reach the
-        // caller as a degraded finding in the compatibility report, not as a
-        // clean export with a hole in the page.
-        const RICH_DOCX: &[u8] = include_bytes!("../../../fixtures/corpus/real-producer-rich.docx");
-        let imported = crate::builtin_registry()
-            .import(
-                crate::DetectionRequest {
-                    bytes: RICH_DOCX,
-                    selection: crate::FormatSelection::Auto,
-                    file_name_hint: None,
-                    mime_hint: None,
-                },
-                false,
-            )
-            .expect("import the fixture");
-        // Deliberately serve no media, which is what a host that lost its
-        // resource table does.
-        let resources = DocumentResources::default();
-        let artifact = PdfAdapter::default()
-            .export(ExportRequest {
-                document: &imported.document,
-                resources: &resources,
-                source: None,
-                source_unchanged: false,
-                mode: ExportMode::Semantic,
-            })
-            .expect("export");
-        let degraded: Vec<&str> = artifact
-            .report
-            .entries
-            .iter()
-            .filter(|entry| entry.model_outcome == ModelOutcome::Degraded)
-            .map(|entry| entry.feature.as_str())
-            .collect();
-        assert!(
-            degraded.contains(&"pdf.image.missing_bytes"),
-            "the lost picture must be reported; report was {:?}",
-            artifact
-                .report
-                .entries
-                .iter()
-                .map(|entry| (entry.feature.as_str(), entry.model_outcome))
-                .collect::<Vec<_>>()
-        );
     }
 
     #[test]

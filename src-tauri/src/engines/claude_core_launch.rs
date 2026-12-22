@@ -5,7 +5,6 @@ use super::{
     looks_like_permission_denial, record_background_tasks, record_task_update, stage_private_json,
     stage_private_text, SendRequest, MISTY_TOOL_TIMEOUT_MS,
 };
-use crate::engines::plan_review::{self, PlanReview, PlanReviewKind};
 
 pub(crate) struct CoreLaunch {
     pub(crate) args: Vec<std::ffi::OsString>,
@@ -96,41 +95,6 @@ pub(crate) fn note_frame(value: &Value) {
         },
         _ => {}
     }
-}
-
-pub(crate) fn plan_record(native: &str, input: &Value) -> Option<PlanReview> {
-    let plan = input.get("plan").and_then(Value::as_str)?.trim();
-    if plan.is_empty() {
-        return None;
-    }
-    Some(PlanReview {
-        plan_id: format!("claude/{native}"),
-        engine: "claude".to_string(),
-        session_id: String::new(),
-        workspace_path: String::new(),
-        run_id: None,
-        revision: 0,
-        title: plan
-            .lines()
-            .map(|line| line.trim_start_matches('#').trim())
-            .find(|line| !line.is_empty())
-            .map(|line| line.chars().take(80).collect())
-            .unwrap_or_else(|| "Claude Code plan".to_string()),
-        content: plan.to_string(),
-        content_hash: plan_review::content_hash(plan),
-        complete: true,
-        review_kind: PlanReviewKind::NativeRequest,
-        native_plan_id: Some(native.to_string()),
-        exec_permission: "auto".to_string(),
-        status: plan_review::PlanStatus::AwaitingReview,
-        execution: plan_review::PlanExecution::NotStarted,
-        decision: None,
-        decision_intent_at: None,
-        applied_at: None,
-        created_at: 0,
-        updated_at: 0,
-        superseded_by: None,
-    })
 }
 
 pub(crate) fn denial(text: &str) -> Option<Option<String>> {

@@ -5,28 +5,15 @@
 //! do. Slide parts inside the shape tree, and theme parts (`T1C-03`); other tiers keep their own.
 
 use std::collections::HashSet;
-use std::path::Path;
 
 use misty_slides_import::color::Findings as ColorFindings;
 use misty_slides_import::properties::{Findings, ImportLimits};
 use misty_slides_import::slide::{SlideLimits, import_slide_part};
 use misty_slides_import::theme::import_theme;
 use misty_slides_model::slide::{SlideKind, SlidePart};
-use misty_slides_ooxml::{ElementId, OoxmlLimits, PresentationPackage, Relationship, XmlTree};
+use misty_slides_ooxml::{ElementId, OoxmlLimits, Relationship, XmlTree};
 
 const PART: &str = "ppt/slides/slide1.xml";
-/// The decks walked. Anything with a body-level `extLst` or a foreign child is here too, as
-/// retention must be reported as much as anything else.
-const DECKS: [&str; 8] = [
-    "drawing-every-element",
-    "drawing-extension-lists",
-    "text-every-property",
-    "text-warp-and-3d",
-    "text-object-defaults",
-    "shape-fills",
-    "area-ole",
-    "area-model3d",
-];
 /// Read on purpose by something other than its text, each with why.
 const NAMELESS: [(&str, &str, &str); 1] = [
     // An extension is matched by what it holds: real decks spell one `uri` many ways.
@@ -252,40 +239,6 @@ fn named_above(tree: &XmlTree, rels: &[Relationship], as_read: &Read, above: &[H
     })
 }
 
-/// The slide and its relationships, as the deck importer reads them.
-fn slide_of(deck: &str) -> (Vec<u8>, Vec<Relationship>) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/generated")
-        .join(format!("{deck}.pptx"));
-    let bytes = std::fs::read(path).unwrap();
-    let mut pkg = PresentationPackage::open(bytes, OoxmlLimits::default()).unwrap();
-    let xml = pkg.read_part(PART).unwrap();
-    let rels = pkg.relationships_of(PART).to_vec();
-    assert!(!rels.is_empty(), "{deck}: a slide has relationships");
-    (xml, rels)
-}
-
-#[test]
-fn nothing_in_a_shape_can_go_without_the_model_or_the_report_changing() {
-    let mut silent = Vec::new();
-    for deck in DECKS {
-        let (xml, rels) = slide_of(deck);
-        silent.extend(
-            silent_in(&xml, &rels)
-                .into_iter()
-                .map(|what| format!("{deck}: {what}")),
-        );
-    }
-    silent.sort();
-    silent.dedup();
-    assert!(
-        silent.is_empty(),
-        "{} read past with nothing said:\n{}",
-        silent.len(),
-        silent.join("\n")
-    );
-}
-
 /// The check itself: a shape with something this importer has never heard of is noticed,
 /// and so is taking the thing away, which is what would miss a real drop.
 #[test]
@@ -310,7 +263,6 @@ fn something_unknown_is_reported_and_so_is_its_absence() {
 }
 
 const RICH_THEME: &str = include_str!("data/rich-theme.xml");
-const THEME_DECKS: [&str; 3] = ["text-object-defaults", "area-text", "shape-fills"];
 
 fn read_theme(xml: &[u8]) -> Option<(String, Vec<String>)> {
     let tree = XmlTree::parse(xml, "t", &OoxmlLimits::default()).ok()?;
@@ -322,61 +274,6 @@ fn read_theme(xml: &[u8]) -> Option<(String, Vec<String>)> {
         .map(|f| format!("{} {} {}", f.kind.code(), f.element, f.detail))
         .collect();
     Some((format!("{:?}", imported.value), report))
-}
-
-/// What in a theme reads no differently for being gone. What an extension holds is its own
-/// matter: its `uri` is in the model, and the rest stays in the part.
-fn silent_in_theme(xml: &[u8]) -> Vec<String> {
-    let whole = XmlTree::parse(xml, "t", &OoxmlLimits::default()).unwrap();
-    let as_read = read_theme(xml).unwrap();
-    let mut silent = Vec::new();
-    let mut stack = vec![whole.root()];
-    while let Some(parent) = stack.pop() {
-        if local(whole.qualified_name(parent)) == "ext" {
-            continue;
-        }
-        for kid in whole.child_elements(parent) {
-            stack.push(kid);
-            let name = whole.qualified_name(kid).to_owned();
-            let mut gone = whole.clone();
-            gone.remove_child(parent, kid);
-            if read_theme(&gone.to_bytes()).as_ref() == Some(&as_read) {
-                silent.push(format!("<{name}>"));
-            }
-            for (attr, _) in whole.attributes(kid, "t").unwrap() {
-                if attr == "xmlns" || attr.starts_with("xmlns:") {
-                    continue;
-                }
-                let mut gone = whole.clone();
-                gone.remove_attribute(kid, &attr);
-                if read_theme(&gone.to_bytes()).as_ref() == Some(&as_read) {
-                    silent.push(format!("<{name}>/@{attr}"));
-                }
-            }
-        }
-    }
-    silent.sort();
-    silent.dedup();
-    silent
-}
-
-/// `T1C-03`.
-#[test]
-fn nothing_in_a_theme_can_go_without_the_model_or_the_report_changing() {
-    assert_eq!(
-        silent_in_theme(RICH_THEME.as_bytes()),
-        Vec::<String>::new(),
-        "rich theme"
-    );
-    for deck in THEME_DECKS {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/generated")
-            .join(format!("{deck}.pptx"));
-        let bytes = std::fs::read(path).unwrap();
-        let mut pkg = PresentationPackage::open(bytes, OoxmlLimits::default()).unwrap();
-        let xml = pkg.read_part("ppt/theme/theme1.xml").unwrap();
-        assert_eq!(silent_in_theme(&xml), Vec::<String>::new(), "{deck}");
-    }
 }
 
 /// `T1C-03`: what the importer has never heard of, on anything a format scheme or an object

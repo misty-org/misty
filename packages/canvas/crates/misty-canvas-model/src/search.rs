@@ -364,22 +364,6 @@ fn cap(mut v: Value, max: usize) -> Value {
     v
 }
 
-/// `search.json` as stored in a `.ocanvas`, when present (hosts and tests read it).
-pub fn read_entry(bytes: &[u8]) -> Option<Value> {
-    use std::io::Read;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
-    let entry = zip.by_name(ENTRY).ok()?;
-    if entry.size() > MAX_BYTES as u64 {
-        return None;
-    }
-    let mut buf = Vec::new();
-    entry
-        .take(MAX_BYTES as u64 + 1)
-        .read_to_end(&mut buf)
-        .ok()?;
-    serde_json::from_slice(&buf).ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

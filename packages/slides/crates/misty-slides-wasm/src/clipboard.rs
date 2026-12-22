@@ -697,9 +697,3 @@ pub(crate) fn keep(clip: Clip) {
 pub(crate) fn kept() -> Option<Clip> {
     CLIPBOARD.with(|c| c.borrow().clone())
 }
-
-/// The spid a pasted shape's original had, for a test that follows it.
-#[cfg(test)]
-pub(crate) fn clip_spids(clip: &Clip) -> Vec<Option<u32>> {
-    clip.shapes.iter().map(|s| spid(&s.node)).collect()
-}

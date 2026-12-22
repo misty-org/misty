@@ -34,9 +34,7 @@ use crate::properties::{
     ExportError, Writer, patch_app_properties, patch_core_properties, patch_custom_properties,
     verify,
 };
-use crate::writer::{
-    SavePlan, WriterError, WriterLimits, next_rel_id, read_relationships, target_for,
-};
+use crate::writer::{next_rel_id, read_relationships, target_for};
 
 pub(crate) const PRESENTATION_ORDER: &[&str] = &[
     "sldMasterIdLst",
@@ -1642,29 +1640,6 @@ impl Save<'_> {
 
 fn main_dir(main: &str) -> &str {
     main.rfind('/').map_or("", |i| main.get(..=i).unwrap_or(""))
-}
-
-/// Save `after` over the package it came from. What did not change is not touched;
-/// with nothing changed, the input bytes come back. Parts whose bytes are not
-/// edited keep their compressed bytes.
-pub fn save_deck(
-    package: &mut PresentationPackage,
-    after: &Deck,
-    limits: &ImportLimits,
-) -> Result<SaveOutcome, ExportError> {
-    let plan = SavePlan::new()
-        .with_limits(*limits, WriterLimits::default())
-        .acknowledge_signature()
-        .deck(after);
-    let outcome = plan.save(package).map_err(|err| match err {
-        WriterError::Export(err) => err,
-        other => ExportError::Refused(Box::new(other)),
-    })?;
-    Ok(SaveOutcome {
-        bytes: outcome.bytes,
-        changed_parts: outcome.changed_parts,
-        signature_invalidated: outcome.signature_invalidated,
-    })
 }
 
 /// The parts that bring the package to `after`: presentation, properties, and the

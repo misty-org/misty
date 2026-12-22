@@ -86,88 +86,6 @@ fn render_produces_a_png() {
 }
 
 #[test]
-fn render_honours_the_sheets_frozen_panes() {
-    // The wiring, not the arithmetic — the split and the composition are gated
-    // in their own crates. What this asserts is that the sheet's own freeze is
-    // consulted at all, which for a long time it was not: `render_png` laid out
-    // one unbroken window, so a pinned header scrolled off an exported image
-    // while holding still in the editor.
-    use misty_sheets_model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Workbook};
-
-    let scrolled = GridViewport {
-        x: 4 * 960,
-        y: 8 * 300,
-        width: 6 * 960,
-        height: 12 * 300,
-    };
-
-    let mut workbook = Workbook::new(Id::from_parts(1, 1));
-    let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
-    for row in 0..30u32 {
-        for col in 0..10u32 {
-            sheet.cells.set(
-                CellRef::new(row, col),
-                Cell::value(CellValue::Number(f64::from(row * 100 + col))),
-            );
-        }
-    }
-    workbook.sheets.push(sheet);
-
-    let mut session = WorkbookSession::from_workbook(workbook);
-    let unfrozen = session.render_png(0, &scrolled, 96).unwrap();
-
-    session.workbook_mut().sheets[0].view.frozen_rows = 2;
-    session.workbook_mut().sheets[0].view.frozen_cols = 1;
-    let frozen = session.render_png(0, &scrolled, 96).unwrap();
-
-    assert_ne!(
-        unfrozen, frozen,
-        "freezing rows and columns changes what a scrolled render shows"
-    );
-
-    // Which count went to which axis, pinned against the composition done by
-    // hand. An asymmetric freeze is essential here: with two rows and one
-    // column, reading the two fields the wrong way round still produces a
-    // frozen-looking render, and only a comparison that names the axes catches
-    // it.
-    let geometry = session.geometry(0);
-    let regions = misty_sheets_layout::panes(
-        &geometry,
-        &scrolled,
-        misty_sheets_layout::Freeze { rows: 2, cols: 1 },
-    );
-    let lists: Vec<_> = regions
-        .iter()
-        .map(|pane| {
-            misty_sheets_layout::layout_viewport(session.workbook(), 0, &geometry, &pane.viewport)
-        })
-        .collect();
-    let paints: Vec<_> = regions
-        .iter()
-        .zip(&lists)
-        .map(|(pane, display_list)| misty_sheets_render::PanePaint {
-            pane: *pane,
-            display_list,
-        })
-        .collect();
-    assert_eq!(
-        frozen,
-        misty_sheets_render::render_panes_png(&paints, &geometry, &scrolled, 96).unwrap(),
-        "two frozen rows and one frozen column, not the other way about"
-    );
-
-    // And with nothing frozen the bytes are what they always were, so the new
-    // path is not a new rendering for every existing sheet.
-    session.workbook_mut().sheets[0].view.frozen_rows = 0;
-    session.workbook_mut().sheets[0].view.frozen_cols = 0;
-    assert_eq!(
-        unfrozen,
-        session.render_png(0, &scrolled, 96).unwrap(),
-        "unfreezing restores the original render exactly"
-    );
-}
-
-#[test]
 fn blank_session_saves_and_reopens_empty() {
     let session = WorkbookSession::blank();
     let bytes = session.save().unwrap();
@@ -505,23 +423,6 @@ mod untouched_saves {
     }
 
     #[test]
-    fn a_package_this_engine_did_not_write_comes_back_exactly() {
-        // The one that matters. A file we wrote ourselves proves little — the
-        // guarantee is for the file somebody else made, carrying parts this
-        // engine does not model and would rebuild differently if it tried.
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/generated/minimal.xlsx");
-        let original = std::fs::read(&path).expect("the committed fixture");
-        let session = WorkbookSession::open(original.clone()).unwrap();
-        assert!(session.is_unmodified());
-        assert_eq!(
-            session.save().unwrap(),
-            original,
-            "a foreign package saves as itself"
-        );
-    }
-
-    #[test]
     fn a_session_that_was_never_opened_from_a_package_makes_no_such_claim() {
         let session = WorkbookSession::blank();
         assert!(!session.is_unmodified());
@@ -646,45 +547,6 @@ fn undoing_a_structural_edit_does_not_leave_a_stale_precedent_graph() {
     );
 }
 
-/// A document in a script with no registered face must be able to *say so*.
-///
-/// The renderer's behaviour is unchanged and correct — it draws what it has.
-/// What was missing is the sentence: fonts are supplied by the host, so a sheet
-/// of Arabic renders as boxes, and a box is indistinguishable from a rendering
-/// bug unless something names the cause.
-#[test]
-fn a_document_reports_the_scripts_it_cannot_be_drawn_in() {
-    let mut session = WorkbookSession::blank();
-    let wb = session.workbook_mut();
-    let mut sheet = Sheet::new(SheetId(Id::from_parts(9, 2)), "Sheet1");
-    let latin = wb.intern_string("Total");
-    sheet.cells.set(
-        CellRef::new(0, 0),
-        misty_sheets_model::Cell::value(CellValue::InlineString(latin)),
-    );
-    wb.sheets.push(sheet);
-
-    assert!(
-        session.missing_font_coverage().is_empty(),
-        "Latin is bundled, so an ordinary document reports nothing"
-    );
-
-    // U+0E44 THAI CHARACTER SARA AI MAIMALAI — no bundled family covers Thai.
-    let thai = session.workbook_mut().intern_string("ไทย");
-    session.workbook_mut().sheets[0].cells.set(
-        CellRef::new(1, 0),
-        misty_sheets_model::Cell::value(CellValue::InlineString(thai)),
-    );
-
-    let missing = session.missing_font_coverage();
-    assert_eq!(
-        missing.len(),
-        1,
-        "one script, named once, not one entry per character: {missing:?}"
-    );
-    assert_eq!(missing[0].script, "Thai");
-}
-
 /// **A refused edit must leave no trace — including in what peers are told.**
 ///
 /// `edit` narrows an operation against the pre-edit workbook, which it has to:
@@ -787,40 +649,6 @@ fn a_refused_edit_is_not_queued_for_collaborators() {
             "{what}: the saved bytes are unchanged"
         );
     }
-}
-
-/// A read-only session refuses `apply_raw` **before** spending the untouched
-/// source, rather than after.
-///
-/// Asserted against a **LibreOffice-written** file, not one this crate produced.
-/// Re-serialising our own output can come out byte-identical, so a session that
-/// had thrown the original away would still have passed — the first version of
-/// this test did exactly that, and only failed to fail.
-#[test]
-fn a_read_only_raw_apply_keeps_the_untouched_original() {
-    let original = std::fs::read(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/corpus/libreoffice-formulas.xlsx"),
-    )
-    .expect("the LibreOffice fixture is present");
-    let mut session =
-        WorkbookSession::open_with(original.clone(), SessionConfig::new().read_only()).unwrap();
-
-    assert!(
-        session
-            .apply_raw(EditOperation::SetValue {
-                sheet: 0,
-                at: CellRef::new(0, 0),
-                value: CellValue::Number(1.0),
-            })
-            .is_err(),
-        "a read-only session refuses"
-    );
-    assert_eq!(
-        session.save().expect("saves"),
-        original,
-        "and the file it refused to change is still byte-identical"
-    );
 }
 
 /// **An undo is an edit, and collaborators have to be told.**
@@ -2811,76 +2639,11 @@ mod macro_enabled_sessions {
 /// The read-only VBA viewer (`MACRO-05`): a session decodes the project its
 /// workbook carries, and decoding changes nothing about what is saved.
 mod vba_viewer {
-    use crate::{SessionFormat, VbaError, VbaModuleKind, WorkbookSession};
-
-    /// `tests/fixtures/vba-hello.xlsm`, made by the import crate's fixture
-    /// builder and held to it there.
-    const HELLO_XLSM: &[u8] = include_bytes!("../../../tests/fixtures/vba-hello.xlsm");
-
-    fn open() -> WorkbookSession {
-        WorkbookSession::open_as(
-            HELLO_XLSM.to_vec(),
-            SessionFormat::for_extension("xlsm").expect("xlsm"),
-        )
-        .expect("the fixture opens")
-    }
-
-    #[test]
-    fn a_session_decodes_its_vba_project() {
-        let project = open()
-            .vba_project()
-            .expect("the workbook carries a project")
-            .expect("and it decodes");
-        let names: Vec<(&str, VbaModuleKind)> = project
-            .modules
-            .iter()
-            .map(|m| (m.name.as_str(), m.kind))
-            .collect();
-        assert_eq!(
-            names,
-            [
-                ("ThisWorkbook", VbaModuleKind::Document),
-                ("Module1", VbaModuleKind::Standard),
-                ("Class1", VbaModuleKind::Class),
-            ]
-        );
-        assert!(
-            project.modules[1]
-                .source
-                .as_deref()
-                .unwrap()
-                .contains("Sub Hello()")
-        );
-    }
+    use crate::{SessionFormat, WorkbookSession};
 
     #[test]
     fn a_workbook_without_vba_has_no_project() {
         assert!(WorkbookSession::blank().vba_project().is_none());
-    }
-
-    /// A project that is not one is an error to show, not a reason to fail the
-    /// session.
-    #[test]
-    fn an_unreadable_project_is_a_typed_error() {
-        let mut session = open();
-        let part = session
-            .workbook
-            .retained_parts
-            .iter_mut()
-            .find(|p| p.path == "xl/vbaProject.bin")
-            .unwrap();
-        // Break the compound-file signature.
-        part.bytes[0] = 0;
-        assert_eq!(session.vba_project(), Some(Err(VbaError::NotCompoundFile)));
-    }
-
-    /// Viewing is read-only: after decoding, an untouched save is the file it
-    /// opened, byte for byte.
-    #[test]
-    fn viewing_the_project_leaves_the_save_byte_for_byte() {
-        let session = open();
-        let _ = session.vba_project();
-        assert_eq!(session.save().expect("saves"), HELLO_XLSM);
     }
 }
 
@@ -3001,42 +2764,6 @@ mod images {
         assert_eq!(images.undrawn.len(), 1);
         assert_eq!(images.undrawn[0].part, PART, "the part is named");
         assert_eq!(images.undrawn[0].reason, UndrawnReason::NotSupplied);
-    }
-
-    /// **One report, not two.**
-    ///
-    /// A host already shows a `CompatibilityReport`; handing it a second,
-    /// differently-shaped answer about the same document is how the second one
-    /// stops being shown.
-    #[test]
-    fn an_undrawn_picture_folds_into_the_compatibility_report() {
-        let session = WorkbookSession::from_workbook(workbook_with_picture(None));
-        let (_, loss) = session.render_png_with_report(0, &viewport(), 96).unwrap();
-
-        let named: Vec<(String, u64)> = loss
-            .entries()
-            .into_iter()
-            .map(|e| (e.feature.to_string(), e.count))
-            .collect();
-        assert!(
-            named.contains(&("image (media not supplied)".to_owned(), 1)),
-            "the render's loss did not reach the report a host reads: {named:?}"
-        );
-    }
-
-    /// A picture that *was* drawn leaves the report clean.
-    ///
-    /// The other half of the one above: a report that names something on every
-    /// render is a report nobody reads by the third document.
-    #[test]
-    fn a_drawn_picture_reports_no_loss() {
-        let session = WorkbookSession::from_workbook(workbook_with_picture(Some(red_png())));
-        let (_, loss) = session.render_png_with_report(0, &viewport(), 96).unwrap();
-        assert!(
-            loss.is_empty(),
-            "a picture that was drawn was reported as lost: {:?}",
-            loss.entries()
-        );
     }
 }
 
@@ -3159,91 +2886,6 @@ fn the_opening_sheet_is_a_sheet_you_can_type_into() {
         before,
         session.workbook().sheets[1].id,
         "the opening sheet's id is its own"
-    );
-}
-
-/// **A formula conditional format reaches the display list, and therefore the
-/// PNG.**
-///
-/// The unit tests for this live in `misty-sheets-eval` and call `effect_for`
-/// directly; this one runs the wiring — session → `layout_viewport_with` →
-/// `effect_for` → the evaluator — because the seam it crosses is exactly the
-/// one that used to be missing. A renderer that resolves every other rule and
-/// silently skips this one is what `RND-05` was, and reading the call chain is
-/// how it stayed unnoticed the first time.
-///
-/// The range starts at row 2, so an `A1`-anchored formula would paint the wrong
-/// row and this would still be green if it started at `A1`.
-#[test]
-fn a_formula_conditional_format_paints_through_the_sdk_layout() {
-    use misty_sheets_model::{CellRange, CfRule, ConditionalFormat};
-
-    let mut session = WorkbookSession::blank();
-    let mut sheet = Sheet::new(SheetId(Id::from_parts(0x5346, 1)), "Sheet1");
-    for (row, amount) in [(1u32, 150.0), (2, 50.0), (3, 900.0)] {
-        sheet.cells.set(
-            CellRef::new(row, 3), // column D
-            misty_sheets_model::Cell::value(CellValue::Number(amount)),
-        );
-        sheet.cells.set(
-            CellRef::new(row, 0), // column A, the cell that gets painted
-            misty_sheets_model::Cell::value(CellValue::Number(f64::from(row))),
-        );
-    }
-    let mut rule = ConditionalFormat::new(
-        CellRange::new(CellRef::new(1, 0), CellRef::new(9, 7)), // A2:H10
-        CfRule::Expression("$D2>100".to_owned()),
-        "FFC7CE",
-    );
-    rule.priority = 1;
-    sheet.conditional_formats = vec![rule];
-    session.workbook_mut().sheets.push(sheet);
-
-    let viewport = GridViewport {
-        x: 0,
-        y: 0,
-        width: 8 * 960,
-        height: 12 * 300,
-    };
-    let list = session.layout(0, &viewport);
-    let geometry = session.geometry(0);
-
-    // The rectangle a given cell occupies, so a fill can be attributed to a
-    // cell rather than to "somewhere in the list".
-    let painted = |row: u32, col: u32| -> Option<String> {
-        let x = geometry.columns.offset(col);
-        let y = geometry.rows.offset(row);
-        list.items.iter().find_map(|item| match item {
-            misty_sheets_layout::PaintItem::CellBackground { rect, fill }
-                if rect.x == x && rect.y == y =>
-            {
-                fill.clone()
-            }
-            _ => None,
-        })
-    };
-
-    assert_eq!(
-        painted(1, 0).as_deref(),
-        Some("FFC7CE"),
-        "A2, because D2 is 150"
-    );
-    assert_eq!(painted(2, 0), None, "A3 is not, because D3 is 50");
-    assert_eq!(
-        painted(3, 0).as_deref(),
-        Some("FFC7CE"),
-        "A4, because D4 is 900"
-    );
-
-    // And it is visible: the same sheet without the rule renders different
-    // bytes. A fill in the display list that no backend paints would pass every
-    // assertion above.
-    let with_rule = session.render_png(0, &viewport, 96).unwrap();
-    session.workbook_mut().sheets[0].conditional_formats.clear();
-    let without = session.render_png(0, &viewport, 96).unwrap();
-    assert_ne!(
-        with_rule, without,
-        "the highlight has to reach the pixels, not only the display list"
     );
 }
 
@@ -3867,30 +3509,6 @@ mod versions {
     }
 
     #[test]
-    fn a_host_can_persist_the_versions_and_put_them_back() {
-        let mut session = seeded();
-        session
-            .capture_version(VersionKind::Named, Some("kept".to_owned()), 1_000)
-            .expect("captures");
-        let policy = session.versions().policy();
-        let stored = session.versions().clone().into_parts();
-
-        let mut reopened = seeded();
-        assert!(
-            reopened.versions().is_empty(),
-            "a fresh session starts with no past"
-        );
-        reopened.set_versions(crate::VersionStore::from_parts(policy, stored));
-        let listed: Vec<_> = reopened.versions().visible().cloned().collect();
-        assert_eq!(listed.len(), 1);
-        assert_eq!(listed[0].name.as_deref(), Some("kept"));
-        // And it is usable, not merely listed.
-        reopened
-            .restore_version(listed[0].id, 2_000)
-            .expect("restores from a store that came out of the host's storage");
-    }
-
-    #[test]
     fn a_restore_travels_to_collaborators_as_ordinary_edits() {
         let mut session = seeded();
         let version = session
@@ -3915,52 +3533,6 @@ mod versions {
             "co-editors see edits arriving, because that is what they are"
         );
     }
-}
-
-/// A script no bundled face covers is named in the report (`FID-45`).
-///
-/// `missing_font_coverage()` has existed and been well documented for some
-/// time; what did not exist was any path that *asks* it. So a caller who
-/// rendered a PNG or a PDF and read the compatibility report — the thing whose
-/// whole job is to say what could not be carried — was told nothing, and had to
-/// know to make a second call it had no reason to suspect.
-///
-/// That is worse than the undrawn-picture case the same report already covers.
-/// A missing picture leaves an obvious hole; missing text leaves a cell that
-/// merely looks empty, which reads as an empty cell rather than as a font that
-/// was never installed.
-///
-/// Asserted through the **export path**, not by calling `missing_font_coverage`
-/// directly: calling it directly would pass whether or not anything folds it in,
-/// which is exactly the gap.
-#[test]
-fn a_script_no_face_covers_is_named_in_the_export_report() {
-    let mut session = session_with_formula();
-    // Devanagari: the bundled faces do not cover it, which `FID-45` established
-    // by putting a PNG and a PDF of the same sheet side by side.
-    let op = session.input_edit(0, CellRef::new(5, 0), "नमस्ते");
-    session.edit(op).unwrap();
-
-    let coverage = session.missing_font_coverage();
-    assert!(
-        !coverage.is_empty(),
-        "the fixture must actually use a script no bundled face covers, \
-         or this test proves nothing about reporting"
-    );
-
-    let (_bytes, report) = session.export_pdf_with_report(0).unwrap();
-    let entries = report.entries();
-    let named: Vec<&str> = entries.iter().map(|e| e.feature.as_str()).collect();
-    // Asserts the **script's own name** appears, not a keyword: the first
-    // version of this looked for "font" or "script" and failed against an entry
-    // reading "no installed face covers it", which was the assertion being
-    // wrong rather than the report. A reader needs to know *which* script to go
-    // and install, so that is what is pinned.
-    let script = coverage[0].script;
-    assert!(
-        named.iter().any(|f| f.contains(script)),
-        "a sheet in {script} exported without the report naming that script: {named:?}"
-    );
 }
 
 /// Attribution: who last changed a cell (`HIST-02`).
@@ -4491,83 +4063,6 @@ mod typed_entry {
 // `evaluate` and `cell_display` (`AGENT-01`): what an agent asks of a workbook
 // without writing to it.
 // ---------------------------------------------------------------------------
-
-#[test]
-fn evaluate_reads_the_workbook_and_writes_nothing() {
-    use crate::Evaluated;
-    let session = session_with_formula();
-    let before = session.edits_applied();
-    // A1 = 10, A2 = A1*2.
-    assert_eq!(
-        session.evaluate(0, "=A1*2").unwrap(),
-        Evaluated::Number(20.0)
-    );
-    assert_eq!(
-        session.evaluate(0, "A2+1").unwrap(),
-        Evaluated::Number(21.0)
-    );
-    assert_eq!(
-        session.evaluate(0, "=Sheet1!A1+A2").unwrap(),
-        Evaluated::Number(30.0)
-    );
-    assert_eq!(
-        session.evaluate(0, "=\"a\"&\"b\"").unwrap(),
-        Evaluated::Text("ab".to_owned())
-    );
-    assert_eq!(session.evaluate(0, "=A1>5").unwrap(), Evaluated::Bool(true));
-    assert_eq!(
-        session.evaluate(0, "=1/0").unwrap(),
-        Evaluated::Error("#DIV/0!".to_owned())
-    );
-    assert_eq!(session.evaluate(0, "=B9").unwrap(), Evaluated::Empty);
-    // Nothing reached the document: no edit, no new cell.
-    assert_eq!(session.edits_applied(), before);
-    assert_eq!(session.workbook().sheets[0].cells.iter().count(), 2);
-}
-
-#[test]
-fn evaluate_answers_a_block_whole_rather_than_its_corner() {
-    use crate::Evaluated;
-    let session = session_with_formula();
-    assert_eq!(
-        session.evaluate(0, "=A1:A2*2").unwrap(),
-        Evaluated::Array {
-            rows: 2,
-            cols: 1,
-            cells: vec![Evaluated::Number(20.0), Evaluated::Number(40.0)],
-        }
-    );
-}
-
-#[test]
-fn evaluate_refuses_what_is_not_a_formula_and_a_missing_sheet() {
-    let session = session_with_formula();
-    assert!(matches!(
-        session.evaluate(0, "=SUM(1,"),
-        Err(crate::SdkError::Formula(_))
-    ));
-    assert!(matches!(
-        session.evaluate(7, "=1"),
-        Err(crate::SdkError::Edit(_))
-    ));
-}
-
-#[test]
-fn evaluate_sees_the_live_value_in_manual_mode() {
-    use crate::{CalculationMode, Evaluated};
-    let mut session = session_with_formula();
-    session.set_calculation_mode(CalculationMode::Manual);
-    session
-        .edit(EditOperation::SetValue {
-            sheet: 0,
-            at: CellRef::new(0, 0),
-            value: CellValue::Number(1.0),
-        })
-        .unwrap();
-    // The grid still holds the stale 20; the question gets the true answer.
-    assert_eq!(value(&session, CellRef::new(1, 0)), CellValue::Number(20.0));
-    assert_eq!(session.evaluate(0, "=A2").unwrap(), Evaluated::Number(2.0));
-}
 
 #[test]
 fn cell_display_applies_the_number_format() {

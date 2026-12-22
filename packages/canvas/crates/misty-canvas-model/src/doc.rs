@@ -27,18 +27,6 @@ pub fn ensure_roots(doc: &Doc) {
     }
 }
 
-/// True when the canvas has no content and no metadata yet (a brand-new file).
-pub fn is_empty(doc: &Doc) -> bool {
-    let txn = doc.transact();
-    let content_empty = txn
-        .get_xml_fragment(roots::CONTENT)
-        .is_none_or(|f| f.len(&txn) == 0);
-    let maps_empty = [roots::META, roots::DATABASES, roots::BOARDS, roots::SHEETS]
-        .iter()
-        .all(|n| txn.get_map(*n).is_none_or(|m| m.len(&txn) == 0));
-    content_empty && maps_empty
-}
-
 pub fn any_to_json(any: &Any) -> Value {
     serde_json::to_value(any).unwrap_or(Value::Null)
 }

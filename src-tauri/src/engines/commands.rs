@@ -110,16 +110,7 @@ pub async fn engine_answer_approval<R: tauri::Runtime>(
         return Err("That turn has ended.".into());
     }
     let by = answerer(by_user.as_deref());
-    if super::acp_core::owns(&run_id) {
-        return super::acp_core::answer_approval(&run_id, &request_id, decision, by).await;
-    }
-    if super::codex_core::owns(&run_id) {
-        return super::codex_core::answer_approval(&run_id, &request_id, decision, by).await;
-    }
-    if !super::claude_core::owns(&run_id) {
-        return Err("That turn has ended.".into());
-    }
-    super::claude_core::answer_approval(&run_id, &request_id, decision, by).await
+    super::live_runs::answer_approval(&run_id, &request_id, decision, by).await
 }
 
 pub(crate) fn answerer(by_user: Option<&str>) -> Option<&str> {
@@ -144,13 +135,7 @@ pub async fn engine_steer<R: tauri::Runtime>(
     if text.is_empty() || !super::runs::is_live(&run_id) {
         return Ok(false);
     }
-    if let Some(steered) = super::claude_core::steer(&run_id, text.clone(), &message_id).await {
-        return steered;
-    }
-    if let Some(steered) = super::codex_core::steer(&run_id, text.clone(), &message_id).await {
-        return steered;
-    }
-    super::acp_core::steer(&run_id, text, &message_id)
+    super::live_runs::steer(&run_id, text, &message_id)
         .await
         .unwrap_or(Ok(false))
 }
@@ -310,7 +295,7 @@ pub async fn engine_context_usage<R: tauri::Runtime>(
     if engine != "claude" {
         return Ok(None);
     }
-    if let Some(answer) = super::claude_core::context_usage(&account, &conversation).await {
+    if let Some(answer) = super::live_runs::context_usage(&account, &conversation).await {
         return Ok(Some(super::slash::claude::breakdown_of(&answer)));
     }
     let context =

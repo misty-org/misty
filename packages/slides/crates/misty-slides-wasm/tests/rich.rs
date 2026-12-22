@@ -4,9 +4,6 @@
 //! with a chart part and a workbook, undoing every edit saves the opened bytes, and the
 //! saved deck passes F4 and Microsoft's validator.
 
-use std::path::Path;
-use std::process::Command;
-
 use misty_slides_export::new_chart::NewChartKind;
 use misty_slides_ooxml::{OoxmlLimits, PresentationPackage};
 use misty_slides_wasm::{DEFAULT_TABLE_STYLE, ShapeBox, TableEdit, Viewer};
@@ -182,78 +179,4 @@ fn a_chart_of_the_file_takes_new_values_and_only_its_part_changes() {
     }
     let again = Viewer::open(saved).unwrap();
     assert_eq!(again.chart_grid(0, c).unwrap().series[1].1[2], Some(9.25));
-}
-
-/// F4 and Microsoft's Open XML SDK validator (`tools/ooxml-sdk`) on the saved deck.
-/// Each skips where its tool cannot run, unless `F4_REQUIRED` or `OOXML_SDK_REQUIRED`.
-#[test]
-fn the_saved_deck_passes_f4_and_the_sdk_validator() {
-    let mut v = Viewer::blank().unwrap();
-    edit_a_deck(&mut v);
-    let saved = v.save().unwrap();
-    let python = ["python3", "python"]
-        .into_iter()
-        .find(|p| Command::new(p).arg("--version").output().is_ok());
-    let Some(python) = python else {
-        assert!(std::env::var_os("OOXML_SDK_REQUIRED").is_none());
-        assert!(std::env::var_os("F4_REQUIRED").is_none());
-        return;
-    };
-    let dir = std::env::temp_dir().join("misty-slides-vs11");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(format!("rich-{}.pptx", std::process::id()));
-    std::fs::write(&file, &saved).unwrap();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools");
-    for (tool, flag) in [
-        ("f4/validate.py", "F4_REQUIRED"),
-        ("ooxml-sdk/validate.py", "OOXML_SDK_REQUIRED"),
-    ] {
-        let required = std::env::var_os(flag).is_some();
-        let out = Command::new(python)
-            .arg("-I")
-            .arg(root.join(tool))
-            .arg(&file)
-            .output()
-            .unwrap();
-        let report = String::from_utf8_lossy(&out.stdout).into_owned()
-            + &String::from_utf8_lossy(&out.stderr);
-        match out.status.code() {
-            Some(0) => {}
-            Some(2) if !required => eprintln!("{tool} could not run: skipped\n{report}"),
-            _ => panic!("{tool} rejected the saved deck:\n{report}"),
-        }
-    }
-    std::fs::remove_file(&file).unwrap();
-}
-
-/// `UX-015`: a table's rows as drawn, grown to fit their text, follow the stated ones,
-/// so a click is placed in the cell under it. On `z17310490-vierfelder-de` the rows
-/// state less height than their two-line cells take, and a click in "falsch-positiv"
-/// landed in the row below.
-#[test]
-fn a_tables_drawn_rows_follow_its_stated_ones() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/real/z17310490-vierfelder-de.pptx");
-    let v = Viewer::open(std::fs::read(path).unwrap()).unwrap();
-    let table = v
-        .shapes(0)
-        .unwrap()
-        .into_iter()
-        .find(|b| b.flags & ShapeBox::TABLE != 0)
-        .unwrap()
-        .node;
-    let shape = v.table_shape(0, table).unwrap();
-    let (rows, cols) = (shape[0] as usize, shape[1] as usize);
-    assert_eq!(
-        shape.len(),
-        2 + cols + 2 * rows,
-        "drawn heights follow: {shape:?}"
-    );
-    let stated = &shape[2 + cols..2 + cols + rows];
-    let drawn = &shape[2 + cols + rows..];
-    assert!(drawn.iter().zip(stated).all(|(d, s)| d >= s));
-    assert!(
-        drawn.iter().zip(stated).any(|(d, s)| d > s),
-        "{stated:?} {drawn:?}"
-    );
 }

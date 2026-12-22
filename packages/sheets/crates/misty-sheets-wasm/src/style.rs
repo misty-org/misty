@@ -781,55 +781,6 @@ pub fn session_cell_format(sheet: usize, row: u32, col: u32) -> String {
     .unwrap_or_else(|| "{}".to_owned())
 }
 
-/// Whether every cell in a range carries a full (four-edge) border.
-#[wasm_bindgen]
-pub fn session_range_bordered(sheet: usize, r0: u32, c0: u32, r1: u32, c1: u32) -> bool {
-    with_session(|s| {
-        let wb = s.workbook();
-        let Some(sh) = wb.sheets.get(sheet) else {
-            return false;
-        };
-        let mut any = false;
-        for r in r0..=r1 {
-            for c in c0..=c1 {
-                any = true;
-                let full = sh
-                    .cells
-                    .get(CellRef::new(r, c))
-                    .and_then(|cell| cell.style)
-                    .and_then(|id| wb.styles.get(id))
-                    .and_then(|st| st.border.as_ref())
-                    .is_some_and(|b| {
-                        b.left.is_some()
-                            && b.right.is_some()
-                            && b.top.is_some()
-                            && b.bottom.is_some()
-                    });
-                if !full {
-                    return false;
-                }
-            }
-        }
-        any
-    })
-    .unwrap_or(false)
-}
-
-/// Toggle a full thin box border across a range (one undo step).
-#[wasm_bindgen]
-pub fn session_toggle_border(
-    sheet: usize,
-    r0: u32,
-    c0: u32,
-    r1: u32,
-    c1: u32,
-) -> Result<(), JsError> {
-    let on = !session_range_bordered(sheet, r0, c0, r1, c1);
-    apply_style_range(sheet, r0, c0, r1, c1, move |st| {
-        st.border = on.then(full_thin_border);
-    })
-}
-
 /// Apply a border placement across a range (one undo step) with a chosen line
 /// `style` and `color`. `kind` is one of `all`, `inner`, `outer`, `horizontal`,
 /// `vertical`, `top`, `bottom`, `left`, `right`, or `none` (clear). `style` is
@@ -923,23 +874,6 @@ pub(crate) fn border_edges(
         "horizontal" => (r > r0, r < r1, false, false),
         "vertical" => (false, false, c > c0, c < c1),
         _ => (false, false, false, false),
-    }
-}
-
-/// A four-edge thin border with the default (auto) color.
-pub(crate) fn full_thin_border() -> Borders {
-    let edge = || {
-        Some(BorderEdge {
-            style: "thin".to_owned(),
-            color: None,
-        })
-    };
-    Borders {
-        left: edge(),
-        right: edge(),
-        top: edge(),
-        bottom: edge(),
-        ..Borders::default()
     }
 }
 
@@ -1052,33 +986,6 @@ pub(crate) fn apply_style_range_pos(
 #[wasm_bindgen]
 pub fn session_undo_label() -> String {
     with_session(|s| s.undo_label().unwrap_or_default().to_owned()).unwrap_or_default()
-}
-
-/// How many fonts have been supplied at runtime.
-#[wasm_bindgen]
-#[must_use]
-pub fn registered_font_count() -> usize {
-    misty_sheets_render::registered_count()
-}
-
-/// Which scripts in `text` no available face can draw, as JSON:
-/// `[{"script":"Thai","sample":"ไ"}]`, empty for the ordinary document.
-///
-/// The counterpart to [`register_font`]. Registering is how a host fixes the
-/// gap; this is how it finds out there is one, before a user sees a picture of
-/// boxes and files a rendering bug.
-///
-/// Answers for whatever is registered at the moment of the call, so ask after
-/// registering. Only the headless PNG path needs it — the editor draws through
-/// the browser, which brings its own faces.
-#[wasm_bindgen]
-#[must_use]
-pub fn missing_font_scripts(text: &str) -> String {
-    let missing: Vec<serde_json::Value> = misty_sheets_render::missing_scripts(text)
-        .into_iter()
-        .map(|m| serde_json::json!({ "script": m.script, "sample": m.sample.to_string() }))
-        .collect();
-    serde_json::to_string(&missing).unwrap_or_else(|_| "[]".to_owned())
 }
 
 /// The protocol version this engine speaks.

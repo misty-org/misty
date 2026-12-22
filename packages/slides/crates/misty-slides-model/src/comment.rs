@@ -273,36 +273,6 @@ pub struct CommentReply {
     pub reactions: Option<Reactions>,
 }
 
-impl ThreadedComment {
-    /// Who a comment's text mentions: the `id` of each `a:fld` of type `mention`, in order.
-    /// That form is Inferred: `MS-PPTX` gives no schema for a mention.
-    pub fn mentions(&self) -> Vec<&str> {
-        mentions_in(self.tx_body.as_ref())
-    }
-}
-
-impl CommentReply {
-    /// Who a reply's text mentions, as [`ThreadedComment::mentions`].
-    pub fn mentions(&self) -> Vec<&str> {
-        mentions_in(self.tx_body.as_ref())
-    }
-}
-
-fn mentions_in(body: Option<&TextBody>) -> Vec<&str> {
-    let mut out = Vec::new();
-    for paragraph in body.iter().flat_map(|b| &b.paragraphs) {
-        for item in &paragraph.items {
-            if let crate::text::TextItem::Field(field) = item
-                && field.field_type.as_deref() == Some("mention")
-                && let Some(id) = &field.id
-            {
-                out.push(id.as_str());
-            }
-        }
-    }
-    out
-}
-
 /// `p223:CT_Reactions`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reactions {

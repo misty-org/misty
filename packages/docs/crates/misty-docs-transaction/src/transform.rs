@@ -71,8 +71,6 @@
 //! **Single-user pays nothing.** Nothing in the engine calls this; a lone editor allocates
 //! no transform state and runs no transform. `107` exit gate 7 and doc 150 §7.
 
-use std::collections::HashMap;
-
 use misty_docs_edit::{FormatDelta, Operation, Pos, Range as EditRange, RunningRegion};
 use misty_docs_model::NodeId;
 
@@ -122,33 +120,6 @@ impl Side {
     }
 }
 
-/// Every reason [`transform`] can refuse for — doc 150 §6.
-///
-/// Refusing is a first-class answer: an untransformed operation applied to a state it was
-/// not written against diverges the replicas *quietly*, and quiet divergence is the one
-/// outcome this layer must not produce. So the surface is enumerated rather than
-/// discovered, `the_refusal_surface_is_exactly_these_cases` fails when a refusal reaches
-/// the surface without being listed here, and a companion check fails the build if a
-/// refusal is written as a bare string literal instead of a constant.
-pub const REFUSAL_REASONS: [&str; 16] = [
-    MALFORMED_CHANGE,
-    HYPERLINK_CANNOT_DIVIDE,
-    SPLIT_SEPARATED_THE_JOIN,
-    INSERTION_SEPARATED_THE_JOIN,
-    NO_PLACEMENT_FOR_SPLIT,
-    NO_PLACEMENT_FOR_JOIN,
-    NO_PLACEMENT_FOR_ADJACENCY,
-    JOIN_MERGED_INTO_A_REMOVAL,
-    INLINE_INDEX_ACROSS_TEXT,
-    INLINE_INDEX_ACROSS_MEMBERSHIP,
-    INSERTION_AT_AN_ABSORBED_PARAGRAPH_START,
-    REWRITE_MEETS_A_STRUCTURAL_EDIT,
-    REWRITE_MEETS_A_POSITIONAL_EDIT,
-    TABLE_AXIS_NEEDS_A_FRESH_CELL,
-    INSERTION_DECLARED_THE_FOLLOWING_SIDE,
-    ANCHOR_UNRESOLVED,
-];
-
 /// The change's inverse does not describe what its operation did, so the change cannot say
 /// what it moved or destroyed. `Coalesce::ContinueKeepingFirstInverse` is the shape that
 /// produces this (doc 150 §6 U4).
@@ -186,15 +157,6 @@ const INSERTION_AT_AN_ABSORBED_PARAGRAPH_START: &str = "text inserted at the sta
 /// author was understood and the operation set cannot carry out what they meant, which is a
 /// statement about the engine. The other says nobody knows what they meant.
 const INSERTION_DECLARED_THE_FOLLOWING_SIDE: &str = "text inserted at the start of a paragraph a concurrent join absorbed belongs with the text that follows it, and no operation attaches text to the run after a boundary";
-/// A declared block anchor could not be resolved against the state the operation was about to
-/// be applied to — doc 150 §9.1, ADR-056.
-///
-/// Not the same thing as a destroyed anchor, which is a reportable **loss** and not a refusal:
-/// this is "the container is not one the index walked", the same degradation
-/// [`BlockPlacement`] has, and it becomes a refusal for the same reason — an unknown answer
-/// must never become a wrong one.
-pub const ANCHOR_UNRESOLVED: &str =
-    "a declared block anchor could not be resolved in the container it names";
 /// U9.
 const TABLE_AXIS_NEEDS_A_FRESH_CELL: &str = "a concurrent insertion on the other table axis needs one more cell than the operation carries, and a transform may not mint identities";
 /// U8.
@@ -259,20 +221,6 @@ pub enum Rebase {
     Satisfied,
     /// The thing this operation addressed no longer exists. **Must be reported.**
     Tombstoned(Tombstone),
-}
-
-impl Rebase {
-    /// The rebased operations, in application order — empty when nothing survived.
-    ///
-    /// The shape a caller builds a [`Transaction`](crate::Transaction) from.
-    #[must_use]
-    pub fn into_operations(self) -> Vec<Operation> {
-        match self {
-            Self::Keep(operation) => vec![operation],
-            Self::KeepMany(operations) => operations,
-            Self::Satisfied | Self::Tombstoned(_) => Vec::new(),
-        }
-    }
 }
 
 /// Why a pair could not be transformed.
@@ -347,139 +295,6 @@ impl BlockPlacement for NoPlacement {
     }
 }
 
-/// Every block's container and sibling index, resolved once.
-///
-/// **O(document blocks) to build, O(1) to query.** Building one per arriving operation
-/// would violate `107` B2; a session that maintains one incrementally alongside the log
-/// pays nothing per operation (doc 150 §10 Q1).
-///
-/// An unwalked container answers `None`, which becomes a **refusal**, never a wrong
-/// answer — which is why the seam is safe to ship before every container kind is walked.
-#[derive(Clone, Debug, Default)]
-pub struct BlockIndex {
-    positions: HashMap<NodeId, (Option<NodeId>, u32)>,
-    counts: HashMap<Option<NodeId>, u32>,
-}
-
-impl BlockIndex {
-    /// Indexes every block of `document`: the body, table cells, block content controls
-    /// and text-box bodies.
-    #[must_use]
-    pub fn of(document: &Document) -> Self {
-        let mut positions = HashMap::new();
-        let mut counts = HashMap::new();
-        index_blocks(document.body(), None, &mut positions, &mut counts);
-        Self { positions, counts }
-    }
-}
-
-impl BlockPlacement for BlockIndex {
-    fn block_position(&self, node: NodeId) -> Option<(Option<NodeId>, u32)> {
-        self.positions.get(&node).copied()
-    }
-}
-
-/// The same index, read as the state an operation is **about to be applied to**.
-///
-/// One index answers both questions; the two traits keep the two preconditions apart. See
-/// [`crate::intent::BlockTarget`] for why that distinction is load-bearing rather than
-/// pedantic.
-impl crate::intent::BlockTarget for BlockIndex {
-    fn block_position(&self, node: NodeId) -> Option<(Option<NodeId>, u32)> {
-        self.positions.get(&node).copied()
-    }
-
-    fn block_count(&self, container: Option<NodeId>) -> Option<u32> {
-        self.counts.get(&container).copied()
-    }
-}
-
-fn index_blocks(
-    blocks: &[BlockNode],
-    container: Option<NodeId>,
-    out: &mut HashMap<NodeId, (Option<NodeId>, u32)>,
-    counts: &mut HashMap<Option<NodeId>, u32>,
-) {
-    counts.insert(container, u32::try_from(blocks.len()).unwrap_or(u32::MAX));
-    for (index, block) in blocks.iter().enumerate() {
-        let index = u32::try_from(index).unwrap_or(u32::MAX);
-        out.insert(block_id(block), (container, index));
-        match block {
-            BlockNode::Paragraph(paragraph) => {
-                for inline in &paragraph.inlines {
-                    index_inline(inline, out, counts);
-                }
-            }
-            BlockNode::Table(table) => {
-                for row in &table.rows {
-                    for cell in &row.cells {
-                        index_blocks(&cell.blocks, Some(cell.id), out, counts);
-                    }
-                }
-            }
-            BlockNode::Sdt(sdt) => index_blocks(&sdt.blocks, Some(sdt.id), out, counts),
-            BlockNode::AltChunk(_) => {}
-        }
-    }
-}
-
-fn index_inline(
-    inline: &InlineNode,
-    out: &mut HashMap<NodeId, (Option<NodeId>, u32)>,
-    counts: &mut HashMap<Option<NodeId>, u32>,
-) {
-    match inline {
-        InlineNode::Hyperlink(node) => {
-            for child in &node.inlines {
-                index_inline(child, out, counts);
-            }
-        }
-        InlineNode::Field(node) => {
-            for child in &node.inlines {
-                index_inline(child, out, counts);
-            }
-        }
-        InlineNode::Revision(node) => {
-            for child in &node.inlines {
-                index_inline(child, out, counts);
-            }
-        }
-        InlineNode::Sdt(node) => {
-            for child in &node.inlines {
-                index_inline(child, out, counts);
-            }
-        }
-        InlineNode::TextBox(node) => index_blocks(&node.blocks, Some(node.id), out, counts),
-        // Everything else carries no block container. DrawingML group internals are
-        // deliberately not walked: a block inside a group answers `None`, which is a
-        // refusal, not a wrong answer.
-        InlineNode::Run(_)
-        | InlineNode::Tab(_)
-        | InlineNode::Break(_)
-        | InlineNode::Drawing(_)
-        | InlineNode::AnchoredDrawing(_)
-        | InlineNode::EmbeddedObject(_)
-        | InlineNode::Group(_)
-        | InlineNode::NoteReference(_)
-        | InlineNode::NoteNumberMark(_)
-        | InlineNode::CommentReference(_)
-        | InlineNode::CommentRangeStart(_)
-        | InlineNode::CommentRangeEnd(_)
-        | InlineNode::BookmarkStart(_)
-        | InlineNode::BookmarkEnd(_)
-        | InlineNode::FieldRangeStart(_)
-        | InlineNode::FieldRangeEnd(_)
-        | InlineNode::MoveRangeStart(_)
-        | InlineNode::MoveRangeEnd(_)
-        | InlineNode::Math(_)
-        | InlineNode::Symbol(_)
-        | InlineNode::HorizontalRule(_)
-        | InlineNode::NoBreakHyphen(_)
-        | InlineNode::SoftHyphen(_)
-        | InlineNode::PositionalTab(_) => {}
-    }
-}
-
 fn block_id(block: &BlockNode) -> NodeId {
     match block {
         BlockNode::Paragraph(paragraph) => paragraph.id,
@@ -487,30 +302,6 @@ fn block_id(block: &BlockNode) -> NodeId {
         BlockNode::Sdt(sdt) => sdt.id,
         BlockNode::AltChunk(chunk) => chunk.id,
     }
-}
-
-/// How many pair transforms have run on this thread since [`reset_transforms`].
-///
-/// Instrumentation for `107` §4's **B2**: the cost of receiving one remote operation must be
-/// O(the operations concurrent with it), never O(the log) and never O(the document). That is a
-/// claim about *how much work happens*, and a guard proves it by building sessions with `k`
-/// and `2k` unacknowledged commits and asserting this count roughly doubles — and by doubling
-/// the **document** and asserting it does not move at all.
-///
-/// A millisecond threshold could do neither: it cannot tell a quadratic from a slow constant,
-/// it needs a machine-specific baseline, and it is flaky under load. This counts work, runs in
-/// the ordinary test job, and cannot be made green by a faster machine. `misty-docs-edit`'s
-/// `block_visits` is the same instrument for the same reason.
-///
-/// Thread-local, so guards running in parallel do not observe each other.
-#[must_use]
-pub fn transforms() -> u64 {
-    TRANSFORMS.with(std::cell::Cell::get)
-}
-
-/// Zeroes the [`transforms`] counter for this thread.
-pub fn reset_transforms() {
-    TRANSFORMS.with(|count| count.set(0));
 }
 
 std::thread_local! {
@@ -708,7 +499,7 @@ mod classify;
 mod effect;
 
 use classify::{Container, Coordinates, coordinates, set_coordinates};
-pub use classify::{Tier, tier, variant_name};
+pub use classify::variant_name;
 use effect::{Band, Effect, Key, Removed, TextEffect, effect_of, removed_by};
 #[cfg(test)]
 use effect::{collect_block, collect_inline};

@@ -138,17 +138,6 @@ impl Package {
         self.archive.is_empty()
     }
 
-    /// The paths of all entries, in archive order.
-    pub fn entry_names(&self) -> Vec<String> {
-        // Every name decoded when the package was opened (`open`), so none is
-        // dropped here.
-        self.archive
-            .file_names()
-            .filter_map(Result::ok)
-            .map(std::borrow::Cow::into_owned)
-            .collect()
-    }
-
     /// Metadata for every entry, in archive order.
     pub fn entries(&mut self) -> Result<Vec<EntryInfo>, PackageError> {
         let count = self.archive.len();

@@ -311,13 +311,6 @@ impl SessionConfig {
         self
     }
 
-    /// Set the package admission bounds.
-    #[must_use]
-    pub fn with_limits(mut self, limits: OoxmlLimits) -> Self {
-        self.limits = limits;
-        self
-    }
-
     /// Open the workbook for reading only.
     #[must_use]
     pub fn read_only(mut self) -> Self {
@@ -366,36 +359,6 @@ pub enum SdkError {
     /// Text handed to [`WorkbookSession::evaluate`] is not a formula this
     /// engine can parse. Carries the parser's message.
     Formula(String),
-}
-
-/// The value of a formula from [`WorkbookSession::evaluate`].
-///
-/// Its own type rather than [`CellValue`], because a cell's text is an id into
-/// the workbook's string table and an evaluated formula's text is not in that
-/// table — interning it would write to the workbook, which `evaluate` promises
-/// not to do.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub enum Evaluated {
-    /// Blank — what a reference to an empty cell yields.
-    Empty,
-    /// A number.
-    Number(f64),
-    /// `TRUE` or `FALSE`.
-    Bool(bool),
-    /// Text.
-    Text(String),
-    /// An error, named as Excel names it (`#DIV/0!`, `#REF!`).
-    Error(String),
-    /// A block of values, row-major — what a range or an array formula yields.
-    Array {
-        /// Row count.
-        rows: usize,
-        /// Column count.
-        cols: usize,
-        /// `rows × cols` scalar values, row by row.
-        cells: Vec<Evaluated>,
-    },
 }
 
 impl core::fmt::Display for SdkError {
@@ -1829,16 +1792,6 @@ impl WorkbookSession {
         self.author = author.map(|a| self.workbook.authors.intern(a));
     }
 
-    /// The interned author this session stamps its edits with, if any.
-    #[must_use]
-    pub const fn author(&self) -> Option<AuthorId> {
-        self.author
-    }
-
-    pub fn set_versions(&mut self, versions: VersionStore) {
-        self.versions = versions;
-    }
-
     /// Capture the document as it stands as a new version.
     ///
     /// `captured_at_ms` is the host's clock — this crate reads no clock, for
@@ -1869,30 +1822,6 @@ impl WorkbookSession {
         Ok(self
             .versions
             .capture(&self.workbook, kind, name, captured_at_ms, 0)?)
-    }
-
-    /// The same, recording the collaboration revision the snapshot sits at.
-    ///
-    /// A collaborative host knows the revision and a local one does not, which
-    /// is the whole difference between the two entry points. Recording it makes
-    /// a version answerable to the question a support case actually asks — "was
-    /// this before or after the change we are looking at" — and it is the one
-    /// fact the op log cannot supply later, because the log will be gone
-    /// (`SAVE-09`).
-    ///
-    /// # Errors
-    ///
-    /// As [`capture_version`](Self::capture_version).
-    pub fn capture_version_at(
-        &mut self,
-        kind: VersionKind,
-        name: Option<String>,
-        captured_at_ms: i64,
-        revision: u64,
-    ) -> Result<Captured, SdkError> {
-        Ok(self
-            .versions
-            .capture(&self.workbook, kind, name, captured_at_ms, revision)?)
     }
 
     /// What restoring `id` would do, without doing it.
@@ -2121,43 +2050,6 @@ impl WorkbookSession {
         outcome
     }
 
-    /// Evaluate a formula against this workbook **without writing it
-    /// anywhere** (`AGENT-01`, docs/97 `evaluate`).
-    ///
-    /// `formula` is what would be typed into a cell, with or without the
-    /// leading `=`. References are read as written — `A1` is A1 — on sheet
-    /// `sheet`, which is also the sheet an unqualified reference names.
-    ///
-    /// The answer is the live one: formula cells the expression reads are
-    /// computed afresh rather than taken from their cached values, so a
-    /// session in manual calculation mode still gets the value the formula
-    /// *would* have, not the stale one in the grid. An expression that yields
-    /// a block (`=A1:B2*2`, `=SEQUENCE(3)`) is answered as an
-    /// [`Evaluated::Array`] rather than collapsed to its corner, because a
-    /// caller asking "what is this?" should see the whole answer.
-    ///
-    /// Nothing is recorded: no undo step, no outgoing operation, and
-    /// [`edits_applied`](Self::edits_applied) does not move.
-    ///
-    /// # Errors
-    ///
-    /// [`SdkError::Formula`] when the text does not parse as a formula, and
-    /// [`SdkError::Edit`] (`SheetNotFound`) for a sheet index past the end.
-    pub fn evaluate(&self, sheet: usize, formula: &str) -> Result<Evaluated, SdkError> {
-        if sheet >= self.workbook.sheets.len() {
-            return Err(SdkError::Edit(TxnError::SheetNotFound { index: sheet }));
-        }
-        let text = formula.trim();
-        let body = text.strip_prefix('=').unwrap_or(text);
-        let expr = parse(body).map_err(|e| SdkError::Formula(e.to_string()))?;
-        // A parsed tree is in the absolute form (`ABSOLUTE` is A1), which is
-        // exactly "references read as written"; the evaluator with no holding
-        // cell evaluates it in that form. A fresh evaluator with no dirty set
-        // computes every formula it reaches rather than trusting caches.
-        let mut evaluator = misty_sheets_eval::Evaluator::new(&self.workbook);
-        Ok(evaluated(evaluator.eval_expr_array(sheet, &expr)))
-    }
-
     /// A cell's value as the grid shows it, with its number format applied
     /// (`50%`, `$5.00`, `12/31/2026`) — the companion to
     /// [`cell_input`](Self::cell_input), which is what the formula bar shows.
@@ -2255,37 +2147,6 @@ impl WorkbookSession {
         &mut self.workbook
     }
 
-    /// Which scripts this document contains that the renderer cannot draw.
-    ///
-    /// Ask before shipping a PNG. Fonts are supplied by the host rather than
-    /// bundled ([ADR-018](../../../docs/64-TEXT-SHAPING.md)), which is the right
-    /// trade and leaves one sharp edge: a sheet in a script nobody registered
-    /// renders as a row of boxes, and a box looks like a bug in the renderer
-    /// rather than a font that was never installed. This is the difference
-    /// between a support ticket and a sentence naming what to install.
-    ///
-    /// Empty is the answer for the overwhelming majority of documents, and an
-    /// empty vector costs one pass over the string table to obtain.
-    ///
-    /// Only the **editor** is exempt from caring: it draws through the browser,
-    /// which supplies its own faces. This is about the headless renderer —
-    /// thumbnails, previews, server-side exports.
-    #[must_use]
-    pub fn missing_font_coverage(&self) -> Vec<misty_sheets_render::MissingScript> {
-        // The string table holds every piece of text in the document exactly
-        // once, which is both cheaper than walking cells and more complete:
-        // a string is there whether or not any cell currently shows it.
-        let mut text = String::new();
-        for s in self.workbook.strings.iter() {
-            text.push_str(s);
-        }
-        // Sheet names are drawn by the editor's tab strip rather than by this
-        // renderer, so they are deliberately not included: reporting a script
-        // that no PNG will ever contain is a false alarm, and a false alarm in
-        // a diagnostic is worse than no diagnostic.
-        misty_sheets_render::missing_scripts(&text)
-    }
-
     /// The grid geometry (column widths / row heights) of a sheet.
     fn geometry(&self, sheet_index: usize) -> GridGeometry {
         self.workbook
@@ -2293,20 +2154,6 @@ impl WorkbookSession {
             .get(sheet_index)
             .map(GridGeometry::for_sheet)
             .unwrap_or_default()
-    }
-
-    /// Lay out a viewport of a sheet into a display list.
-    ///
-    /// Formula conditional-format rules are resolved, so what this returns is
-    /// what the canvas and the PNG show.
-    pub fn layout(&self, sheet_index: usize, viewport: &Viewport) -> DisplayList {
-        misty_sheets_layout::layout_viewport_with(
-            &self.workbook,
-            sheet_index,
-            &self.geometry(sheet_index),
-            viewport,
-            &misty_sheets_eval::conditional::CfExpressionRules::new(&self.workbook, sheet_index),
-        )
     }
 
     /// Render a viewport of a sheet to PNG bytes.
@@ -2322,36 +2169,6 @@ impl WorkbookSession {
     ) -> Result<Vec<u8>, SdkError> {
         let geometry = self.geometry(sheet_index);
         render_sheet_png(&self.workbook, sheet_index, &geometry, viewport, dpi)
-    }
-
-    /// Render a viewport, and say what its pictures cost.
-    ///
-    /// The same bytes [`render_png`](Self::render_png) returns, plus the half
-    /// of the answer that signature cannot carry: the pictures are drawn from
-    /// this session's own media either way, and this one names the ones that
-    /// could not be.
-    ///
-    /// The report is a [`CompatibilityReport`] — the type
-    /// [`compatibility_report`](Self::compatibility_report) and
-    /// [`format_loss`](Self::format_loss) already speak — so a host has one
-    /// place to show what a document lost rather than two that must be merged
-    /// by hand. [`image_loss`] is the fold, and
-    /// [`render_sheet_png_with_report`] the unfolded form for a caller that
-    /// wants the part paths.
-    ///
-    /// # Errors
-    ///
-    /// As [`render_png`](Self::render_png).
-    pub fn render_png_with_report(
-        &self,
-        sheet_index: usize,
-        viewport: &Viewport,
-        dpi: u32,
-    ) -> Result<(Vec<u8>, CompatibilityReport), SdkError> {
-        let geometry = self.geometry(sheet_index);
-        let (png, images) =
-            render_sheet_png_with_report(&self.workbook, sheet_index, &geometry, viewport, dpi)?;
-        Ok((png, image_loss(&images)))
     }
 
     /// Export a sheet as a paginated PDF.
@@ -2797,44 +2614,6 @@ pub fn render_sheet_png_with_report(
     Ok(render_panes_png_with_images(
         &paints, geometry, viewport, dpi, &media,
     )?)
-}
-
-/// Cut a sheet into pages and write them as a PDF.
-///
-/// The **composition** step of the PDF path, and the exact counterpart of
-/// [`render_sheet_png_with_report`]: the paginator says which rows and columns
-/// land on which sheet of paper, this lays each band out into a display list,
-/// and [`misty_sheets_render::pdf::write_pdf`] executes them. Neither of the two
-/// halves knows about the other's business, which is what stops a second
-/// opinion about the page geometry existing.
-///
-/// A page is up to four bands, for the same reason a frozen sheet is up to four
-/// panes: the repeated title rows and columns hold still while the body moves
-/// under them. A band is laid out **once** and referred to from every page that
-/// shows it — the repeated header of a forty-page report is one display list,
-/// not forty.
-///
-/// The report carries three losses, all of them named rather than counted
-/// silently: pictures (this backend draws none), a print area of more than one
-/// rectangle, and a sheet so large the [page cap](misty_sheets_layout::print::MAX_PAGES)
-/// cut it short.
-///
-/// # Errors
-///
-/// [`SdkError::Render`] if the paper has no area.
-pub fn sheet_pdf(
-    workbook: &Workbook,
-    sheet_index: usize,
-    geometry: &GridGeometry,
-    title: &str,
-) -> Result<(Vec<u8>, CompatibilityReport), SdkError> {
-    sheet_pdf_with_context(
-        workbook,
-        sheet_index,
-        geometry,
-        title,
-        &PrintContext::default(),
-    )
 }
 
 /// [`sheet_pdf`], with the host values `&D`, `&T`, `&F` and `&Z` are
@@ -3301,8 +3080,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::views::PersonalViews;
 
 #[cfg(test)]
-mod cjk_tests;
-#[cfg(test)]
 mod custom_function_tests;
 #[cfg(test)]
 mod tests;
@@ -3424,27 +3201,6 @@ fn delimited_carries_style(style: &Style) -> bool {
     let mut bare = style.clone();
     let format = bare.number_format.take();
     bare == Style::default() && format.is_none_or(|code| misty_sheets_io::is_date_format(&code))
-}
-
-/// An evaluator value as the SDK's [`Evaluated`].
-///
-/// A `LAMBDA` that was never called has no value a cell could hold, and
-/// Excel shows `#CALC!` for exactly that, so that is what it is reported as.
-fn evaluated(value: misty_sheets_eval::Value) -> Evaluated {
-    use misty_sheets_eval::Value;
-    match value {
-        Value::Empty => Evaluated::Empty,
-        Value::Number(n) => Evaluated::Number(n),
-        Value::Bool(b) => Evaluated::Bool(b),
-        Value::Text(t) => Evaluated::Text(t),
-        Value::Error(e) => Evaluated::Error(e.to_string()),
-        Value::Lambda(_) => Evaluated::Error("#CALC!".to_owned()),
-        Value::Array { rows, cols, cells } => Evaluated::Array {
-            rows,
-            cols,
-            cells: cells.into_iter().map(|v| evaluated(v.scalar())).collect(),
-        },
-    }
 }
 
 /// Install the configured clock and seed on the workbook.

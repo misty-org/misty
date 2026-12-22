@@ -1274,21 +1274,6 @@ impl TargetVisitor for Spids<'_> {
     }
 }
 
-struct Retarget {
-    from: u32,
-    to: u32,
-    changed: usize,
-}
-
-impl TargetVisitor for Retarget {
-    fn shape(&mut self, _element: &'static str, spid: &mut u32) {
-        if *spid == self.from {
-            *spid = self.to;
-            self.changed += 1;
-        }
-    }
-}
-
 impl SlidePart {
     /// Every `spid` this part's timing names, in every branch, repeats included.
     pub fn animated_spids(&self) -> Vec<u32> {
@@ -1307,27 +1292,6 @@ impl SlidePart {
             .descendants()
             .find(|node: &&ShapeNode| node.non_visual.as_ref().and_then(|v| v.spid) == Some(spid))
             .map(|node| node.id)
-    }
-
-    /// Give the node with `from` the `spid` `to`, and every animation target with it,
-    /// so targets follow their shape. Returns how many targets moved. Without a node of
-    /// that `spid`, nothing changes, and 0 comes back.
-    pub fn retarget_shape(&mut self, from: u32, to: u32) -> usize {
-        let Some(id) = self.animated_node(from) else {
-            return 0;
-        };
-        if let Some(visual) = self.node_mut(id).and_then(|n| n.non_visual.as_mut()) {
-            visual.spid = Some(to);
-        }
-        let mut visitor = Retarget {
-            from,
-            to,
-            changed: 0,
-        };
-        for value in self.timing.iter_mut().flat_map(Slot::values_mut) {
-            value.visit(&mut visitor);
-        }
-        visitor.changed
     }
 }
 

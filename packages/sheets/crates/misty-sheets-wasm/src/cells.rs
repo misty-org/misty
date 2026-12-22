@@ -4,123 +4,6 @@
 
 use super::*;
 
-/// One viewport's worth of paint instructions, as JSON.
-///
-/// **Measurement first, bridge second.** `RND-10` defers sharing the display
-/// list between the canvas and the PNG renderer on the grounds that "a naive
-/// per-frame serialisation would be slower than what it replaces". The native
-/// half of that is now measured — `display-list-frame-serialise`, a median
-/// 178 µs against a 16.67 ms frame — and the half that was still a guess is the
-/// WASM→JS crossing itself, which nothing could measure because nothing crossed.
-///
-/// This is the smallest thing that makes that measurable: the same
-/// `layout_viewport` the PNG renderer uses, serialised once. It is deliberately
-/// **not** wired into the canvas — the editor still paints from its per-cell
-/// payload, so this changes no drawing and cannot regress a frame. Whether the
-/// canvas moves onto it is the decision this exists to inform, not one it makes.
-///
-/// Pixels and a dpi rather than the layout's own units, because every other
-/// geometry binding here takes pixels and a caller that had to convert would be
-/// the one place that did.
-#[wasm_bindgen]
-pub fn session_display_list(
-    sheet: usize,
-    width_px: u32,
-    height_px: u32,
-    dpi: u32,
-) -> Result<String, JsError> {
-    with_session(|s| {
-        let workbook = s.workbook();
-        let Some(sheet_ref) = workbook.sheets.get(sheet) else {
-            return Ok(String::from(r#"{"items":[]}"#));
-        };
-        let geometry = misty_sheets_layout::GridGeometry::for_sheet(sheet_ref);
-        let viewport = crate::viewport_px(width_px, height_px, dpi);
-        let list = misty_sheets_layout::layout_viewport(workbook, sheet, &geometry, &viewport);
-        serde_json::to_string(&list).map_err(|why| JsError::new(&format!("display list: {why}")))
-    })
-    .unwrap_or_else(|| Ok(String::from(r#"{"items":[]}"#)))
-}
-
-/// Search a sheet — or the whole workbook — with the options a find bar offers,
-/// as JSON `[{r,c,s}, …]`.
-///
-/// - `whole_cell`: the cell must equal the query, not merely contain it.
-/// - `in_values`: match what the cell *displays* (Excel's "Values" look-in)
-///   rather than what you would type into it.
-/// - `all_sheets`: search every sheet, tagging each hit with its sheet index.
-///
-/// A wrapper over [`session_find_ex`]'s search, kept for callers of the older
-/// signature; there is one matcher.
-#[wasm_bindgen]
-pub fn session_find_opts(
-    sheet: usize,
-    query: &str,
-    match_case: bool,
-    whole_cell: bool,
-    in_values: bool,
-    all_sheets: bool,
-    wildcards: bool,
-) -> String {
-    let opts = crate::find::FindOptions {
-        match_case,
-        whole_cell,
-        look_in: if in_values {
-            crate::find::LookIn::Values
-        } else {
-            crate::find::LookIn::Formulas
-        },
-        all_sheets,
-        by_columns: false,
-        wildcards,
-        range: None,
-    };
-    with_session(|s| {
-        let pattern = crate::find::Pattern::new(query, wildcards, match_case);
-        let hits: Vec<String> = crate::find::scan(s.workbook(), sheet, &pattern, &opts)
-            .into_iter()
-            .map(|h| {
-                format!(
-                    "{{\"r\":{},\"c\":{},\"s\":{}}}",
-                    h.at.row, h.at.col, h.sheet
-                )
-            })
-            .collect();
-        format!("[{}]", hits.join(","))
-    })
-    .unwrap_or_else(|| "[]".to_owned())
-}
-
-/// Replace `find` with `replace` in every cell of one sheet, returning the
-/// count (one undo step). Literal text, substring match — the older signature,
-/// now a wrapper over [`session_replace_all_ex`].
-#[wasm_bindgen]
-pub fn session_replace_all(
-    sheet: usize,
-    find: &str,
-    replace: &str,
-    match_case: bool,
-) -> Result<usize, JsError> {
-    let opts = format!("{{\"matchCase\":{match_case},\"wildcards\":false}}");
-    session_replace_all_ex(sheet, find, replace, &opts)
-}
-
-/// Replace occurrences of `find` in a single cell's editable text, re-parsing
-/// the result. Returns whether the cell changed. A wrapper over
-/// [`session_replace_at_ex`].
-#[wasm_bindgen]
-pub fn session_replace_at(
-    sheet: usize,
-    row: u32,
-    col: u32,
-    find: &str,
-    replace: &str,
-    match_case: bool,
-) -> Result<bool, JsError> {
-    let opts = format!("{{\"matchCase\":{match_case},\"wildcards\":false}}");
-    session_replace_at_ex(sheet, row, col, find, replace, &opts)
-}
-
 /// The data-edge cell reached by Ctrl+Arrow from `(row,col)` moving by
 /// `(dr,dc)` ∈ {-1,0,1}, using Excel's block-jump rule. Returns JSON `{row,col}`.
 #[wasm_bindgen]
@@ -314,44 +197,6 @@ pub fn session_set_cell(sheet: usize, row: u32, col: u32, input: &str) -> Result
         let session = guard.as_mut().ok_or_else(|| JsError::new("no session"))?;
         let op = session.input_edit(sheet, CellRef::new(row, col), input);
         session.edit(op).map_err(js)
-    })
-}
-
-/// Apply bold + an optional solid fill (`RRGGBB` hex, empty for none) to a cell,
-/// preserving its value/formula and number format.
-#[wasm_bindgen]
-pub fn session_set_style(
-    sheet: usize,
-    row: u32,
-    col: u32,
-    bold: bool,
-    fill: &str,
-) -> Result<(), JsError> {
-    SESSION.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        let session = guard.as_mut().ok_or_else(|| JsError::new("no session"))?;
-        let at = CellRef::new(row, col);
-        // Preserve the cell's other formatting (number format, italic, font
-        // color, borders); only bold and fill are being set here.
-        let mut style = session
-            .workbook()
-            .sheets
-            .get(sheet)
-            .and_then(|s| s.cells.get(at))
-            .and_then(|c| c.style)
-            .and_then(|id| session.workbook().styles.get(id))
-            .cloned()
-            .unwrap_or_default();
-        style.bold = bold;
-        style.fill_color = (!fill.is_empty()).then(|| fill.to_owned());
-        let id = session.workbook_mut().intern_style(style);
-        session
-            .edit(EditOperation::SetStyle {
-                sheet,
-                at,
-                style: Some(id),
-            })
-            .map_err(js)
     })
 }
 
@@ -550,30 +395,6 @@ pub fn session_cell_author(sheet: usize, row: u32, col: u32) -> String {
             .unwrap_or_default()
     })
     .unwrap_or_default()
-}
-
-/// Tell the engine who this session's edits are by (`HIST-02`).
-///
-/// `id` is the host's own opaque key — its user id, a JWT subject, anything —
-/// and is what identity is decided by. `name` is for display only. A host that
-/// has no id passes an empty one, and the name becomes the identity, which is
-/// exactly what a host supplying nothing has today.
-///
-/// Passing an empty name clears the author, which is what a session that stops
-/// being collaborative should do rather than keep stamping a stale name.
-#[wasm_bindgen]
-pub fn session_set_author(id: &str, name: &str) {
-    let _ = with_session_mut(|s| {
-        if name.trim().is_empty() {
-            s.set_author(None);
-        } else {
-            s.set_author(Some(misty_sheets_model::Author {
-                id: id.to_owned(),
-                name: name.to_owned(),
-            }));
-        }
-        Ok(())
-    });
 }
 
 #[cfg(test)]

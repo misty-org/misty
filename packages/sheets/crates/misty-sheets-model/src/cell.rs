@@ -14,8 +14,6 @@ use crate::value::CellValue;
 pub struct CellFlags(u8);
 
 impl CellFlags {
-    /// The cached value is stale and awaits recalculation.
-    pub const DIRTY: u8 = 1 << 0;
     /// This cell is the origin of a spilled dynamic array.
     pub const SPILL_ANCHOR: u8 = 1 << 1;
     /// This cell is filled by a neighboring spill anchor.

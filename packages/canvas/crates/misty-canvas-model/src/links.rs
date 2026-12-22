@@ -217,41 +217,6 @@ fn decode(s: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| s.to_string())
 }
 
-/// `[host.links] url_template` filled for a link (exports): `{fileId}` and `{blockId}` are
-/// percent-encoded; without a block the `{blockId}` part and one separator before it go.
-pub fn host_url(template: &str, file_id: &str, block_id: Option<&str>) -> String {
-    let mut s = template.replace("{fileId}", &encode(file_id));
-    match block_id.filter(|b| !b.is_empty()) {
-        Some(b) => s = s.replace("{blockId}", &encode(b)),
-        None => {
-            if let Some(i) = s.find("{blockId}") {
-                let mut start = i;
-                if let Some(c) = s[..i].chars().last().filter(|c| "#?&=/".contains(*c)) {
-                    start -= c.len_utf8();
-                    // `?block=` / `&block=`: drop the whole parameter.
-                    if c == '=' {
-                        start = s[..start].rfind(['?', '&']).unwrap_or(start);
-                    }
-                }
-                s.replace_range(start..i + "{blockId}".len(), "");
-            }
-        }
-    }
-    s
-}
-
-fn encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or_default()
 }
@@ -380,42 +345,6 @@ pub fn extract(doc: &Value, patterns: &UrlPatterns) -> Extracted {
         }
     }
     w.out
-}
-
-/// The fallback a reader without `canvasLink` shows (docs/38 §2.2 item 5): the label as text
-/// with a `link` mark to the host URL.
-pub fn fallback_text(attrs: &Value, template: Option<&str>) -> Value {
-    let label = s(attrs, "label");
-    let label = if label.is_empty() { "Canvas" } else { label };
-    let block = Some(s(attrs, "targetBlockId")).filter(|b| !b.is_empty());
-    match template {
-        Some(t) => json!({
-            "type": "text",
-            "text": label,
-            "marks": [{"type": "link", "attrs": {"href": host_url(t, s(attrs, "fileId"), block)}}],
-        }),
-        None => json!({"type": "text", "text": label}),
-    }
-}
-
-/// Rewrites every `canvasLink` of a document into its fallback text (exports to formats that
-/// have no such node). `template`: `[host.links] url_template`.
-pub fn lower(doc: &mut Value, template: Option<&str>) {
-    fn go(n: &mut Value, template: Option<&str>, depth: usize) {
-        if depth > 64 {
-            return;
-        }
-        if let Some(c) = n.get_mut("content").and_then(Value::as_array_mut) {
-            for child in c.iter_mut() {
-                if s(child, "type") == CANVAS_LINK {
-                    *child = fallback_text(&child["attrs"], template);
-                } else {
-                    go(child, template, depth + 1);
-                }
-            }
-        }
-    }
-    go(doc, template, 0);
 }
 
 /// Most aliases a canvas may have, and their longest.
@@ -596,32 +525,6 @@ pub fn targets(doc: &Value, max_rows: usize) -> Vec<Target> {
     out
 }
 
-/// The target named by a link's `targetBlockId` (or `rowId`), when the document has it.
-pub fn find_target<'a>(all: &'a [Target], block: &str) -> Option<&'a Target> {
-    all.iter().find(|t| t.id == block)
-}
-
-/// A block of `doc` by id, at any depth.
-pub fn block_by_id<'a>(doc: &'a Value, id: &str) -> Option<&'a Value> {
-    fn go<'a>(nodes: &'a [Value], id: &str, depth: usize) -> Option<&'a Value> {
-        if depth > 64 {
-            return None;
-        }
-        for n in nodes {
-            if s(&n["attrs"], crate::patch::BLOCK_ID) == id {
-                return Some(n);
-            }
-            if let Some(c) = n["content"].as_array()
-                && let Some(hit) = go(c, id, depth + 1)
-            {
-                return Some(hit);
-            }
-        }
-        None
-    }
-    go(doc["content"].as_array()?, id, 0)
-}
-
 /// The first lines of a document as plain text (previews): at most `n` non-empty blocks.
 pub fn first_lines(doc: &Value, n: usize) -> Vec<String> {
     let mut out = vec![];
@@ -650,78 +553,6 @@ pub fn first_lines(doc: &Value, n: usize) -> Vec<String> {
         go(c, &mut out, n, 0);
     }
     out
-}
-
-/// LINK-05: `block` with the first whole-word, case-insensitive mention of `name` (outside code
-/// and existing links) turned into a `canvasLink` to `file_id`. `None` when there is none.
-pub fn link_mention(block: &Value, name: &str, file_id: &str) -> Option<Value> {
-    let needle: Vec<char> = name.trim().chars().flat_map(char::to_lowercase).collect();
-    if needle.is_empty() {
-        return None;
-    }
-    let mut out = block.clone();
-    fn word(c: Option<char>) -> bool {
-        c.is_some_and(char::is_alphanumeric)
-    }
-    fn go(n: &mut Value, needle: &[char], file_id: &str, depth: usize) -> bool {
-        if depth > 64 || s(n, "type") == "codeBlock" {
-            return false;
-        }
-        let Some(c) = n.get_mut("content").and_then(Value::as_array_mut) else {
-            return false;
-        };
-        for i in 0..c.len() {
-            let t = &c[i];
-            if s(t, "type") == "text" {
-                let marks = t["marks"].as_array().cloned().unwrap_or_default();
-                if marks
-                    .iter()
-                    .any(|m| matches!(s(m, "type"), "code" | "link"))
-                {
-                    continue;
-                }
-                let text: Vec<char> = s(t, "text").chars().collect();
-                let lower: Vec<char> = text
-                    .iter()
-                    .map(|ch| ch.to_lowercase().next().unwrap_or(*ch))
-                    .collect();
-                if lower.len() < needle.len() {
-                    continue;
-                }
-                for at in 0..=lower.len() - needle.len() {
-                    if lower[at..at + needle.len()] == *needle
-                        && !word(at.checked_sub(1).map(|j| text[j]))
-                        && !word(text.get(at + needle.len()).copied())
-                    {
-                        let before: String = text[..at].iter().collect();
-                        let hit: String = text[at..at + needle.len()].iter().collect();
-                        let after: String = text[at + needle.len()..].iter().collect();
-                        let mut parts = vec![];
-                        let piece = |s: String| {
-                            let mut v = json!({"type": "text", "text": s});
-                            if !marks.is_empty() {
-                                v["marks"] = Value::Array(marks.clone());
-                            }
-                            v
-                        };
-                        if !before.is_empty() {
-                            parts.push(piece(before));
-                        }
-                        parts.push(json!({"type": CANVAS_LINK, "attrs": {"fileId": file_id, "label": hit}}));
-                        if !after.is_empty() {
-                            parts.push(piece(after));
-                        }
-                        c.splice(i..=i, parts);
-                        return true;
-                    }
-                }
-            } else if go(&mut c[i], needle, file_id, depth + 1) {
-                return true;
-            }
-        }
-        false
-    }
-    go(&mut out, &needle, file_id, 0).then_some(out)
 }
 
 #[cfg(test)]
@@ -826,96 +657,6 @@ mod tests {
         assert!(UrlPatterns::parse(&["ftp://x/{fileId}".into()]).is_err());
         assert!(UrlPatterns::parse(&["https://x/{blockId}".into()]).is_err());
         assert!(UrlPatterns::parse(&["https://x/{fileId}{blockId}".into()]).is_err());
-    }
-
-    #[test]
-    fn host_urls_are_built_with_and_without_a_block() {
-        let t = "https://docs.acme.test/f/{fileId}#{blockId}";
-        assert_eq!(
-            host_url(t, "a b", Some("h1")),
-            "https://docs.acme.test/f/a%20b#h1"
-        );
-        assert_eq!(host_url(t, "a", None), "https://docs.acme.test/f/a");
-        let q = "https://x.test/open?file={fileId}&block={blockId}";
-        assert_eq!(host_url(q, "a", None), "https://x.test/open?file=a");
-    }
-
-    #[test]
-    fn lowering_writes_the_label_with_the_host_url() {
-        let mut doc = json!({"content": [{"type": "paragraph", "content": [link("f2", "b9")]}]});
-        lower(
-            &mut doc,
-            Some("https://docs.acme.test/f/{fileId}#{blockId}"),
-        );
-        assert_eq!(
-            doc["content"][0]["content"][0],
-            json!({"type": "text", "text": "MARKER-LABEL", "marks": [{"type": "link", "attrs": {"href": "https://docs.acme.test/f/f2#b9"}}]})
-        );
-    }
-
-    #[test]
-    fn targets_list_headings_blocks_databases_and_rows() {
-        let doc = json!({"content": [
-            {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Phase 2: enforce SSO"}]},
-            {"type": "heading", "attrs": {"level": 3, "blockId": "h9"}, "content": [{"type": "text", "text": "Open questions"}]},
-            {"type": "paragraph", "attrs": {"blockId": "p1"}, "content": [{"type": "text", "text": "Workspace owners"}]},
-            {"type": "paragraph", "content": [{"type": "text", "text": "no id"}]},
-        ]});
-        let t = targets(&doc, 5);
-        let got: Vec<(&str, &str, u8)> = t
-            .iter()
-            .map(|t| (t.id.as_str(), t.kind.as_str(), t.level))
-            .collect();
-        assert_eq!(
-            got,
-            vec![
-                ("h:phase-2-enforce-sso", "heading", 2),
-                ("h9", "heading", 3),
-                ("p1", "paragraph", 0)
-            ]
-        );
-        assert_eq!(
-            heading_anchor("  Phase 2: enforce   SSO! "),
-            "h:phase-2-enforce-sso"
-        );
-        assert_eq!(
-            first_lines(&doc, 2),
-            vec!["Phase 2: enforce SSO", "Open questions"]
-        );
-        assert_eq!(
-            plain_text(block_by_id(&doc, "p1").unwrap()),
-            "Workspace owners"
-        );
-    }
-
-    #[test]
-    fn a_mention_becomes_a_link_once_whole_words_only() {
-        let block = json!({"type": "paragraph", "attrs": {"blockId": "p"}, "content": [
-            {"type": "text", "text": "the SSO rollout plans and "},
-            {"type": "text", "text": "SSO rollout plan", "marks": [{"type": "code"}]},
-            {"type": "text", "text": " then the sso Rollout Plan.", "marks": [{"type": "bold"}]},
-        ]});
-        let out = link_mention(&block, "SSO rollout plan", "doc_t").unwrap();
-        let c = out["content"].as_array().unwrap();
-        assert_eq!(c[2]["text"], " then the ");
-        assert_eq!(c[2]["marks"], json!([{"type": "bold"}]));
-        assert_eq!(
-            c[3],
-            json!({"type": "canvasLink", "attrs": {"fileId": "doc_t", "label": "sso Rollout Plan"}})
-        );
-        assert_eq!(c[4]["text"], ".");
-        assert_eq!(
-            c[0]["text"], "the SSO rollout plans and ",
-            "\"plans\" is not a whole-word match"
-        );
-        assert!(
-            link_mention(
-                &json!({"type": "paragraph", "content": [{"type": "text", "text": "nothing"}]}),
-                "SSO",
-                "x"
-            )
-            .is_none()
-        );
     }
 
     #[test]

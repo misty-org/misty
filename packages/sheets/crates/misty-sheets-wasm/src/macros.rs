@@ -32,23 +32,11 @@ pub fn session_macros() -> String {
     .unwrap_or_else(|| r#"{"macros":[],"customFunctions":[]}"#.to_owned())
 }
 
-/// One macro's source, or `None` when no macro has that guid.
-#[wasm_bindgen]
-pub fn session_macro_source(guid: &str) -> Option<String> {
-    with_session(|s| s.workbook().macros.get(guid).map(|m| m.source.clone())).flatten()
-}
-
 /// Whether any macro asks to run when the workbook opens — the question the
 /// editor asks before offering to run them.
 #[wasm_bindgen]
 pub fn session_has_autostart_macros() -> bool {
     with_session(|s| s.workbook().macros.has_autostart()).unwrap_or(false)
-}
-
-/// Whether the macro with this guid asks to run on open.
-#[wasm_bindgen]
-pub fn session_macro_autostart(guid: &str) -> bool {
-    with_session(|s| s.workbook().macros.get(guid).is_some_and(|m| m.autostart)).unwrap_or(false)
 }
 
 /// Apply `change` to a copy of the library and submit it as one edit, unless
@@ -197,35 +185,6 @@ mod tests {
                 .collect()
         })
         .unwrap()
-    }
-
-    #[test]
-    fn create_edit_rename_toggle_delete_each_one_undo_step() {
-        fresh();
-        session_set_macro("g1", "Fill", "Api.GetActiveSheet();", false).unwrap();
-        session_set_macro("g2", "Tidy", "// tidy", false).unwrap();
-        assert_eq!(names(), ["Fill", "Tidy"]);
-        session_rename_macro("g1", " Fill all ").unwrap();
-        session_set_macro_source("g1", "1+1;").unwrap();
-        session_set_macro_autostart("g2", true).unwrap();
-        assert!(session_has_autostart_macros());
-        assert!(session_macro_autostart("g2"));
-        assert_eq!(session_macro_source("g1").as_deref(), Some("1+1;"));
-        assert_eq!(names(), ["Fill all", "Tidy"]);
-        session_delete_macro("g2").unwrap();
-        assert_eq!(names(), ["Fill all"]);
-        assert!(!session_has_autostart_macros());
-
-        // Each change above was one step: undo walks them back one at a time.
-        with_session_mut(|s| s.undo().map(|_| ()).map_err(js)).unwrap();
-        assert_eq!(
-            names(),
-            ["Fill all", "Tidy"],
-            "undo brings the deleted macro back"
-        );
-        let json: serde_json::Value = serde_json::from_str(&session_macros()).unwrap();
-        assert_eq!(json["macros"][1]["autostart"], true);
-        assert_eq!(json["customFunctions"], serde_json::json!([]));
     }
 
     #[test]

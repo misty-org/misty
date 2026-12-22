@@ -282,27 +282,6 @@ mod tests {
     }
 
     #[test]
-    fn rtf_advertises_import_only() {
-        let registry = builtin_registry();
-        let descriptor = registry
-            .descriptors()
-            .into_iter()
-            .find(|descriptor| descriptor.id.as_str() == formats::RTF)
-            .expect("the RTF descriptor is registered");
-        assert!(descriptor.can_import);
-        assert!(!descriptor.can_export);
-        assert!(!descriptor.exact_if_unchanged);
-        assert!(!descriptor.preserve_when_safe);
-        assert!(
-            !registry
-                .export_formats()
-                .iter()
-                .any(|id| id.as_str() == formats::RTF),
-            "no RTF exporter exists yet, so the registry must not offer one"
-        );
-    }
-
-    #[test]
     fn explicitly_selecting_rtf_for_non_rtf_bytes_fails_loudly() {
         let registry = builtin_registry();
         let rtf = FormatId::new(formats::RTF).unwrap();

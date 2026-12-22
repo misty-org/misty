@@ -29,9 +29,7 @@ pub use misty_sheets_text::cjk;
 pub use images::{
     ImageReport, ImageSource, MAX_IMAGE_PIXELS, NoImages, UndrawnImage, UndrawnReason,
 };
-pub use misty_sheets_text::faces::{
-    MissingScript, Resolved, TextFaces, missing_scripts, register_face, registered_count, script_of,
-};
+pub use misty_sheets_text::faces::{Resolved, TextFaces, register_face, registered_count, script_of};
 #[cfg(feature = "shaping")]
 mod shape;
 
@@ -588,30 +586,6 @@ pub const fn shaping_available() -> bool {
     cfg!(feature = "shaping")
 }
 
-/// Whether `text` is written in a script that needs shaping to be correct.
-///
-/// Latin, Greek, Cyrillic and CJK render acceptably glyph-by-glyph. Arabic and
-/// Hebrew are cursive or right-to-left; Devanagari, Bengali, Tamil, Thai and
-/// Khmer reorder and combine. Drawing those per `char` does not produce
-/// slightly-worse text — it produces text a reader of that script cannot read.
-///
-/// Deliberately a *script* question and not a font question: it is answerable
-/// from the string alone, so a caller can ask it before rendering anything.
-#[must_use]
-pub fn needs_shaping(text: &str) -> bool {
-    text.chars().any(|c| {
-        matches!(u32::from(c),
-            // Arabic, Hebrew, Syriac, Thaana, N'Ko.
-            0x0590..=0x08FF
-            // Devanagari through Malayalam, Sinhala, Thai, Lao, Tibetan.
-            | 0x0900..=0x0FFF
-            // Khmer, Myanmar.
-            | 0x1000..=0x109F | 0x1780..=0x17FF
-            // Arabic Presentation Forms.
-            | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
-    })
-}
-
 pub const DATA_BAR_PAD_X: f32 = 1.0;
 /// A data bar's inset from the cell's top/bottom edge, in pixels.
 pub const DATA_BAR_PAD_Y: f32 = 2.0;
@@ -1024,20 +998,6 @@ pub fn render_png(
         .map_err(|_| RenderError::Encode)
 }
 
-/// Render a viewport to a PNG, drawing the pictures `images` supplies.
-pub fn render_png_with_images(
-    display_list: &DisplayList,
-    geometry: &GridGeometry,
-    viewport: &Viewport,
-    dpi: u32,
-    images: &dyn ImageSource,
-) -> Result<(Vec<u8>, ImageReport), RenderError> {
-    let (pixmap, report) =
-        render_pixmap_with_images(display_list, geometry, viewport, dpi, images)?;
-    let png = pixmap.encode_png().map_err(|_| RenderError::Encode)?;
-    Ok((png, report))
-}
-
 /// A pane and the display list laid out for it.
 ///
 /// The two are separate arguments in every other signature here; a frozen
@@ -1112,18 +1072,6 @@ pub fn render_panes_with_images(
 
     draw_freeze_lines(&mut pixmap, panes, dpi);
     Ok((pixmap, report))
-}
-
-/// Render a split viewport to a PNG byte buffer.
-pub fn render_panes_png(
-    panes: &[PanePaint<'_>],
-    geometry: &GridGeometry,
-    viewport: &Viewport,
-    dpi: u32,
-) -> Result<Vec<u8>, RenderError> {
-    render_panes(panes, geometry, viewport, dpi)?
-        .encode_png()
-        .map_err(|_| RenderError::Encode)
 }
 
 /// Render a split viewport to a PNG, drawing the pictures `images` supplies.

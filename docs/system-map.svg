@@ -140,11 +140,11 @@
   <rect x="56" y="1576" width="1688" height="120" fill="#181e35" stroke="#364965" stroke-width="1.7" rx="18"/>
   <text font-family="Arial, sans-serif" x="84" y="1621" font-size="28" font-weight="700" fill="#f4f8ff" text-anchor="start">04    Shared runtime</text>
   <text font-family="Arial, sans-serif" x="1712" y="1620" font-size="22" font-weight="700" fill="#b9cbe2" text-anchor="end">misty-agents host    /    Local grants, credentials, sandbox and approval checks</text>
-  <text font-family="Arial, sans-serif" x="85" y="1665" font-size="22" font-weight="700" fill="#7cd6ff" text-anchor="start">Herdr</text>
-  <text font-family="Arial, sans-serif" x="158" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Persistent host, PTY and reattach</text>
-  <text font-family="Arial, sans-serif" x="625" y="1665" font-size="22" font-weight="700" fill="#c1adff" text-anchor="start">T3 Code</text>
+  <text font-family="Arial, sans-serif" x="85" y="1665" font-size="22" font-weight="700" fill="#7cd6ff" text-anchor="start">Host</text>
+  <text font-family="Arial, sans-serif" x="158" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Keeps terminals and runs alive, and reattaches</text>
+  <text font-family="Arial, sans-serif" x="625" y="1665" font-size="22" font-weight="700" fill="#c1adff" text-anchor="start">Agents</text>
   <text font-family="Arial, sans-serif" x="737" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Providers, turns and replay</text>
-  <text font-family="Arial, sans-serif" x="1172" y="1665" font-size="22" font-weight="700" fill="#ffc581" text-anchor="start">Orca</text>
+  <text font-family="Arial, sans-serif" x="1172" y="1665" font-size="22" font-weight="700" fill="#ffc581" text-anchor="start">Work</text>
   <text font-family="Arial, sans-serif" x="1235" y="1665" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Workspaces and worker supervision</text>
   <text font-family="Arial, sans-serif" x="56" y="1764" font-size="21" font-weight="700" fill="#7cd6ff" text-anchor="start">05</text>
   <text font-family="Arial, sans-serif" x="110" y="1764" font-size="30" font-weight="700" fill="#f4f8ff" text-anchor="start">How the team learns</text>

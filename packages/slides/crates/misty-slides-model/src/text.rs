@@ -119,10 +119,6 @@ pub const TEXT_POINT_MAX: i32 = 400_000;
 pub const SPACING_POINT_MAX: i32 = 158_400;
 /// Largest `ST_TextSpacingPercent`, in thousandths.
 pub const SPACING_PERCENT_MAX: i32 = 13_200_000;
-/// Smallest `ST_TextFontScalePercent`, in thousandths.
-pub const FONT_SCALE_MIN: i32 = 1_000;
-/// Largest `ST_TextFontScalePercent`, in thousandths.
-pub const FONT_SCALE_MAX: i32 = 100_000;
 /// Smallest `ST_TextBulletSizeDecimal` and `ST_TextBulletSizePercent`, in thousandths.
 pub const BULLET_SIZE_MIN: i32 = 25_000;
 /// Largest `ST_TextBulletSizeDecimal` and `ST_TextBulletSizePercent`, in thousandths.

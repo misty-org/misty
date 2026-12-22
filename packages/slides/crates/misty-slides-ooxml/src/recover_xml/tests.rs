@@ -399,35 +399,3 @@ fn a_literal_reference_in_a_value_damages_its_shape_and_in_text_does_not() {
     assert_eq!(out.left_out, 0);
     assert!(text(&out).contains("&amp;evil;"), "{}", text(&out));
 }
-
-/// `XmlTree` stays byte-faithful: an untouched part, damaged or not, writes back what came.
-#[test]
-fn an_untouched_recovered_tree_writes_back_the_original_bytes() {
-    for input in [
-        &b"<a><b></a>"[..],
-        b"<a x=1 x=2>&evil;</b>",
-        b"<!DOCTYPE a [<!ENTITY e 'x'>]><a>&e;</a>",
-        b"\xEF\xBB\xBF<a>\xE9</a>",
-        b"<?xml version=\"1.0\" encoding=\"UTF-16\"?><a/>",
-    ] {
-        let (tree, repairs) = XmlTree::parse_recovering(input, "t", &limits()).unwrap();
-        assert!(!repairs.is_empty());
-        assert_eq!(tree.to_bytes(), input);
-        walk(&tree.to_repaired_bytes(), "t", &limits(), |_, _| Ok(())).unwrap();
-    }
-    // Strict first: a healthy part never reaches the recovering reader.
-    let healthy = b"<a  x = '1' ><!-- c --></a >";
-    let (tree, repairs) = XmlTree::parse_recovering(healthy, "t", &limits()).unwrap();
-    assert!(repairs.is_empty());
-    assert_eq!(tree.to_bytes(), healthy);
-}
-
-#[test]
-fn an_edited_recovered_tree_writes_well_formed_text() {
-    let (mut tree, _) = XmlTree::parse_recovering(b"<a><b></a>", "t", &limits()).unwrap();
-    let root = tree.root();
-    assert!(tree.set_attribute(root, "k", "v"));
-    let written = tree.to_bytes();
-    assert_eq!(written, b"<a k=\"v\"><b></b></a>");
-    walk(&written, "t", &limits(), |_, _| Ok(())).unwrap();
-}

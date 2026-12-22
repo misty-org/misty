@@ -37,21 +37,6 @@ pub enum FileFormat {
 }
 
 impl FileFormat {
-    /// Every format, in the order of the grid in `docs/36`.
-    pub const ALL: [Self; 11] = [
-        Self::Pptx,
-        Self::Pptm,
-        Self::Ppsx,
-        Self::Ppsm,
-        Self::Potx,
-        Self::Potm,
-        Self::Thmx,
-        Self::Ppam,
-        Self::Odp,
-        Self::Pdf,
-        Self::Ppt,
-    ];
-
     /// The extension, with no dot.
     pub fn extension(self) -> &'static str {
         match self {
@@ -211,23 +196,4 @@ pub fn save_as(
             .save(&mut package)
         }
     }
-}
-
-/// `INV-SA-07`: *New from template*. The result is a `.pptx` with no VBA, no signature, and,
-/// with a time in `plan`'s host inputs, a new `created`. Nothing needs confirming, since a
-/// new deck never inherited the project.
-pub fn new_from_template(
-    input: &[u8],
-    plan: SavePlan<'_>,
-    limits: OoxmlLimits,
-) -> Result<WriterOutcome, WriterError> {
-    let mut package = PresentationPackage::open(input.to_vec(), limits)?;
-    let mut plan = plan.acknowledge_signature().new_created();
-    if has_vba(&package) {
-        plan = plan.op(Op::DropVba);
-    }
-    plan.op(Op::Retype {
-        extension: "pptx".to_owned(),
-    })
-    .save(&mut package)
 }

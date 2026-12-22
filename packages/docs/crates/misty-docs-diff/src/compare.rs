@@ -53,36 +53,6 @@ use crate::record::{
 /// into a `Truncated` finding.
 pub const MAX_FIELD_PATHS: usize = 24;
 
-/// `Definitions` fields whose content is compared by the story pipeline, because
-/// they hold block content rather than definitions.
-pub const STORY_FIELDS: &[&str] = &["headers", "footers", "footnotes", "endnotes", "comments"];
-
-/// `Definitions` fields compared by [`compare_definitions`].
-pub const DEFINITION_FIELDS: &[&str] = &[
-    "styles",
-    "charts",
-    "abstractNumbering",
-    "numbering",
-    "sections",
-    "media",
-    "bookmarks",
-    "fieldRanges",
-    "documentDefaults",
-    "latentStyles",
-    "fontTable",
-    "fontPrograms",
-    "fontScheme",
-    "colorScheme",
-    "formatSchemeXml",
-    "formatScheme",
-    "shapeStyles",
-    "objectNames",
-    "formProtection",
-    "legacyVml",
-    "settings",
-    "people",
-];
-
 /// Constructs this engine retains **verbatim** rather than modeling, so a
 /// difference inside one can be located but not characterised. Every one of
 /// these produces a `NotCompared` finding alongside its change record, which is

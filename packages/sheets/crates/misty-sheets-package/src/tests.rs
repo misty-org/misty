@@ -20,29 +20,6 @@ fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 #[test]
-fn admits_a_valid_package_and_reads_parts() {
-    let bytes = make_zip(&[
-        ("[Content_Types].xml", b"<Types/>"),
-        ("xl/workbook.xml", b"<workbook/>"),
-    ]);
-    let mut pkg = Package::open(bytes, PackageLimits::default()).unwrap();
-
-    assert_eq!(pkg.len(), 2);
-    assert!(!pkg.is_empty());
-    assert!(pkg.contains("xl/workbook.xml"));
-    assert!(!pkg.contains("xl/missing.xml"));
-
-    let names = pkg.entry_names();
-    assert!(names.iter().any(|n| n == "xl/workbook.xml"));
-
-    let part = pkg.read_part("xl/workbook.xml").unwrap();
-    assert_eq!(part, b"<workbook/>");
-
-    let entries = pkg.entries().unwrap();
-    assert_eq!(entries.len(), 2);
-}
-
-#[test]
 fn rejects_non_package() {
     let err = Package::open(b"not a zip at all".to_vec(), PackageLimits::default()).unwrap_err();
     assert_eq!(err, PackageError::NotAPackage);

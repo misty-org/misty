@@ -5,27 +5,15 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
-// The build guard that holds every crate in this workspace to the inline container
-// set `v1::inline_descent` declares (`docs/109` HF-212). Public, and in this crate,
-// because the rule and the declaration have to ship together: a declaration nothing
-// enforces is a comment, and the defect HF-212 names is each walk deciding the set
-// for itself inside a `_ =>` arm. See the module header for why one scanner here
-// beats one copy per consumer.
-pub mod container_audit;
-
 mod body;
-mod document;
 mod error;
-mod extension;
 mod ids;
 mod snapshot;
 
 pub mod v1;
 
-pub use body::{BlockNode, InlineNode, Mark, Paragraph, TextRun};
-pub use document::Document;
+pub use body::Mark;
 pub use error::ModelError;
-pub use extension::ExtensionValue;
 pub use ids::{IdGenerator, IdSpace, NodeId};
 pub use snapshot::{SnapshotError, SnapshotLimits};
 
@@ -60,9 +48,6 @@ pub fn strip_xml_forbidden(text: &str) -> std::borrow::Cow<'_, str> {
     }
     std::borrow::Cow::Owned(text.chars().filter(|c| permitted(*c)).collect())
 }
-
-/// The normalized document schema implemented at the crate root (v0).
-pub const SCHEMA_VERSION: u32 = 0;
 
 #[cfg(test)]
 mod tests;

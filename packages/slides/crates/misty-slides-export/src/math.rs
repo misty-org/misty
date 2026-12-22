@@ -6,17 +6,15 @@
 
 pub mod schema;
 
-use misty_slides_import::diagram::GraphicLimits;
-use misty_slides_import::math::{A14, import_math_root};
-use misty_slides_import::properties::{Elem, Findings, ImportLimits};
+use misty_slides_import::math::A14;
+use misty_slides_import::properties::Elem;
 use misty_slides_model::math::schema as m;
 use misty_slides_model::math::{InlineMath, MathAlternate, MathItem, TextMath};
 use misty_slides_model::text::TextItem;
-use misty_slides_ooxml::{MARKUP_COMPATIBILITY, OoxmlLimits, Relationship, XmlTree};
+use misty_slides_ooxml::MARKUP_COMPATIBILITY;
 
 use crate::diagram::{R, sync_items};
 use crate::properties::{ExportError, Writer};
-use crate::slide::SlideExportError;
 use crate::text::patch_items;
 
 const MC: &[&str] = &[MARKUP_COMPATIBILITY];
@@ -183,62 +181,4 @@ fn patch_alternate(
         }
     }
     Ok(())
-}
-
-/// Bring a tree holding standalone OMML to a value, read back whole.
-#[allow(clippy::too_many_arguments)] // As `patch_slide_part`.
-pub fn patch_math_part(
-    tree: &mut XmlTree,
-    part: &str,
-    strict: bool,
-    rels: &[Relationship],
-    after: &m::Root,
-    limits: &GraphicLimits,
-    import_limits: &ImportLimits,
-    xml: &OoxmlLimits,
-) -> Result<usize, SlideExportError> {
-    let read = |tree: &XmlTree| {
-        let mut findings = Findings::new(import_limits.max_findings);
-        import_math_root(tree, part, rels, limits, import_limits, &mut findings)
-    };
-    let fault = |e: misty_slides_import::diagram::GraphicError| SlideExportError::Unsupported {
-        what: match e.code() {
-            "SLIDES-GFX-0001" | "SLIDES-GFX-0002" => "a part over a bound",
-            _ => "a part that does not read",
-        },
-        part: part.to_owned(),
-    };
-    let before = read(tree).map_err(fault)?;
-    if before.as_ref() == Some(after) {
-        return Ok(0);
-    }
-    let Some(before) = before else {
-        return Err(SlideExportError::Unsupported {
-            what: "a part of another kind",
-            part: part.to_owned(),
-        });
-    };
-    if std::mem::discriminant(&before) != std::mem::discriminant(after) {
-        return Err(SlideExportError::Unsupported {
-            what: "a part of another kind",
-            part: part.to_owned(),
-        });
-    }
-    let root = Elem::root(tree, part).map_err(ExportError::from)?;
-    let mut w = Writer {
-        tree,
-        part,
-        strict,
-        known_rels: Some(rels.iter().map(|r| r.id.clone()).collect()),
-        changes: 0,
-    };
-    schema::patch_root(&mut w, &root, Some(&before), after)?;
-    let changes = w.changes;
-    let again = XmlTree::parse(&tree.to_bytes(), part, xml).map_err(ExportError::from)?;
-    if read(&again).map_err(fault)?.as_ref() != Some(after) {
-        return Err(SlideExportError::Export(ExportError::RoundTrip {
-            part: part.to_owned(),
-        }));
-    }
-    Ok(changes)
 }

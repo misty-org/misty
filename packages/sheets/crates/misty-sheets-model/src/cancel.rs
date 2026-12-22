@@ -79,18 +79,6 @@ impl CancelFlag {
         // gives no guarantee about the second.
         self.0.store(true, Ordering::Release);
     }
-
-    /// Whether it has been raised.
-    #[must_use]
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Acquire)
-    }
-}
-
-impl Cancel for CancelFlag {
-    fn cancelled(&self) -> bool {
-        self.is_cancelled()
-    }
 }
 
 /// How often a loop should ask.

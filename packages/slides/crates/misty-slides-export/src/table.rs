@@ -12,28 +12,22 @@
 //! model through the same patches an edited one takes. Adding or removing the table
 //! itself, or the grid, is refused as `SLIDES-EXP-0009`, and nothing is saved.
 
-use misty_slides_import::properties::{Elem, Findings, ImportLimits, ns};
-use misty_slides_import::slide::SlideLimits;
-use misty_slides_import::table::{TABLE_STYLES_RELATIONSHIP, import_table_styles};
+use misty_slides_import::properties::{Elem, ns};
 use misty_slides_model::table::{
     Cell3D, Headers, Table, TableBackgroundStyle, TableBorder, TableCell, TableCellBorderStyle,
     TableCellProperties, TableCol, TablePartKind, TablePartStyle, TableProperties, TableRow,
     TableStyle, TableStyleCellStyle, TableStyleChoice, TableStyleEffect, TableStyleFill,
-    TableStyleList, TableStyleTextStyle,
+    TableStyleTextStyle,
 };
 use misty_slides_model::theme::{FontCollection, FontRef, StyleMatrixRef, TextFont, ThemeableFont};
-use misty_slides_ooxml::{Conformance, OoxmlLimits, PresentationPackage, Relationship, XmlTree};
-
-use misty_slides_import::presentation::{PartLocation, locate_part};
 
 use crate::d3::{bevel, light_rig};
 use crate::drawing::{Node, Space, patch};
 use crate::effect::effect_properties_node;
 use crate::fill::fill_node;
 use crate::line::line_node;
-use crate::presentation::SaveOutcome;
 use crate::properties::{ExportError, Writer};
-use crate::slide::{SlideExportError, sync_ordered};
+use crate::slide::sync_ordered;
 use crate::text::patch_text_body;
 
 type Result<T = ()> = std::result::Result<T, ExportError>;
@@ -564,119 +558,4 @@ pub(crate) fn patch_frame_table(
     let data = find(w, &graphic, ns::DML, "graphicData")?;
     let table = find(w, &data, ns::DML, "tbl")?;
     patch_table(w, &table, b, a)
-}
-
-// spec-audit: owner=tblStyleLst
-// spec-audit: a:<tblStyleLst>
-fn list_node(l: &TableStyleList) -> Node {
-    Node::a("tblStyleLst")
-        .lex("def", l.def.as_ref())
-        .list(l.tbl_style.iter().map(|s| tbl_style("tblStyle", s)))
-}
-
-/// Patch a `tableStyles` tree to say `after`. Returns the nodes changed; with 0, the tree
-/// is as it was. What was asked is read back before returning.
-#[allow(clippy::too_many_arguments)]
-pub fn patch_table_styles(
-    tree: &mut XmlTree,
-    part: &str,
-    strict: bool,
-    rels: &[Relationship],
-    after: &TableStyleList,
-    limits: &SlideLimits,
-    import_limits: &ImportLimits,
-    xml_limits: &OoxmlLimits,
-) -> std::result::Result<usize, SlideExportError> {
-    let read = |tree: &XmlTree| {
-        let mut findings = Findings::new(import_limits.max_findings);
-        let mut color = misty_slides_import::color::Findings::default();
-        import_table_styles(
-            tree,
-            part,
-            rels,
-            limits,
-            import_limits,
-            &mut findings,
-            &mut color,
-        )
-    };
-    let before = read(tree)?;
-    if &before == after {
-        return Ok(0);
-    }
-    let root = Elem::root(tree, part).map_err(ExportError::from)?;
-    let mut w = Writer {
-        tree,
-        part,
-        strict,
-        known_rels: Some(rels.iter().map(|r| r.id.clone()).collect()),
-        changes: 0,
-    };
-    patch(&mut w, &root, Some(&list_node(&before)), &list_node(after))?;
-    let changes = w.changes;
-    let again = XmlTree::parse(&tree.to_bytes(), part, xml_limits).map_err(ExportError::from)?;
-    if &read(&again)? != after {
-        return Err(SlideExportError::Export(ExportError::RoundTrip {
-            part: part.to_owned(),
-        }));
-    }
-    Ok(changes)
-}
-
-/// Save a table style list over the package it came from. Only its part changes; with
-/// nothing changed, the input bytes come back. A deck with no such part is refused
-/// as `SLIDES-EXP-0005`'s sibling: adding a part is the writer tier's.
-pub fn save_table_styles(
-    package: &mut PresentationPackage,
-    after: &TableStyleList,
-    limits: &SlideLimits,
-    import_limits: &ImportLimits,
-) -> std::result::Result<SaveOutcome, SlideExportError> {
-    let main = package.main_part().to_owned();
-    let mut findings = Findings::new(import_limits.max_findings);
-    let PartLocation::At(part) =
-        locate_part(package, &main, TABLE_STYLES_RELATIONSHIP, &mut findings)
-    else {
-        return Err(SlideExportError::Unsupported {
-            what: "a table style list where the deck has no such part",
-            part: main,
-        });
-    };
-    let strict = package.conformance() == Conformance::Strict;
-    let xml = *package.limits();
-    let bytes = package.read_part(&part).map_err(ExportError::from)?;
-    let mut tree = XmlTree::parse(&bytes, &part, &xml).map_err(ExportError::from)?;
-    let rels = package.relationships_of(&part).to_vec();
-    let changes = patch_table_styles(
-        &mut tree,
-        &part,
-        strict,
-        &rels,
-        after,
-        limits,
-        import_limits,
-        &xml,
-    )?;
-    let out = tree.to_bytes();
-    if changes == 0 || out == bytes {
-        return Ok(SaveOutcome {
-            bytes: package.save_unedited(),
-            changed_parts: Vec::new(),
-            signature_invalidated: false,
-        });
-    }
-    // Through the writer, so a signature, a thumbnail and a count are what any edit leaves.
-    let outcome = crate::writer::SavePlan::new()
-        .acknowledge_signature()
-        .replace_part(part, out)
-        .save(package)
-        .map_err(|err| match err {
-            crate::writer::WriterError::Export(err) => err,
-            other => ExportError::Refused(Box::new(other)),
-        })?;
-    Ok(SaveOutcome {
-        bytes: outcome.bytes,
-        changed_parts: outcome.changed_parts,
-        signature_invalidated: outcome.signature_invalidated,
-    })
 }

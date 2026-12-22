@@ -39,12 +39,6 @@ pub const NOT_FLOATING_WRAP: &str = refused!(
     "Only a floating object has text wrapping to change."
 );
 
-/// The largest picture an agent may insert in one edit, decoded: 8 MiB.
-pub const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
-
-/// EMU per point.
-pub const EMU_PER_POINT: i64 = 12_700;
-
 /// The package media type and file extension of an image MIME type the
 /// renderer and the writer both accept. O(1).
 #[must_use]
@@ -153,74 +147,6 @@ pub fn insert_picture(
     })
 }
 
-/// Decodes standard base64 (RFC 4648 §4, padding optional, ASCII whitespace
-/// ignored), refusing anything else and anything that decodes past `limit`
-/// bytes before decoding it. O(input).
-///
-/// # Errors
-/// A character outside the alphabet, bad padding, or a payload over `limit`.
-pub fn decode_base64(input: &str, limit: usize) -> Result<Vec<u8>, String> {
-    let clean: Vec<u8> = input
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .collect();
-    let trimmed = clean
-        .strip_suffix(b"==")
-        .or_else(|| clean.strip_suffix(b"="))
-        .unwrap_or(&clean);
-    let padded = clean.len() != trimmed.len();
-    if trimmed.len() % 4 == 1 || (padded && !clean.len().is_multiple_of(4)) {
-        return Err("The base64 data is truncated or wrongly padded.".to_owned());
-    }
-    if trimmed.len() / 4 * 3 > limit {
-        return Err(format!(
-            "A picture is at most {} MiB.",
-            limit / (1024 * 1024)
-        ));
-    }
-    let value = |byte: u8| -> Result<u32, String> {
-        Ok(u32::from(match byte {
-            b'A'..=b'Z' => byte - b'A',
-            b'a'..=b'z' => byte - b'a' + 26,
-            b'0'..=b'9' => byte - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return Err("The data is not standard base64.".to_owned()),
-        }))
-    };
-    let mut out = Vec::with_capacity(trimmed.len() / 4 * 3 + 2);
-    for chunk in trimmed.chunks(4) {
-        let mut acc = 0u32;
-        for (index, byte) in chunk.iter().enumerate() {
-            acc |= value(*byte)? << (18 - 6 * index);
-        }
-        let bytes = acc.to_be_bytes();
-        out.extend_from_slice(&bytes[1..chunk.len()]);
-    }
-    if out.len() > limit {
-        return Err(format!(
-            "A picture is at most {} MiB.",
-            limit / (1024 * 1024)
-        ));
-    }
-    Ok(out)
-}
-
-/// Whether `bytes` start with the signature of `media_type` (one of
-/// [`image_part_type`]'s). O(1).
-#[must_use]
-pub fn bytes_are(media_type: &str, bytes: &[u8]) -> bool {
-    match media_type {
-        "image/png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
-        "image/jpeg" => bytes.starts_with(&[0xFF, 0xD8, 0xFF]),
-        "image/gif" => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
-        "image/bmp" => bytes.starts_with(b"BM"),
-        "image/tiff" => bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*"),
-        "image/webp" => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
-        _ => false,
-    }
-}
-
 /// The pixel size a picture's header states, for PNG, GIF, JPEG and BMP;
 /// `None` for the formats whose size needs a decoder. O(header), never more
 /// than one pass over the JPEG marker chain.
@@ -268,15 +194,6 @@ pub fn pixel_size(media_type: &str, bytes: &[u8]) -> Option<(u32, u32)> {
 #[must_use]
 pub fn pixels_to_emu(pixels: u32) -> i64 {
     i64::from(pixels) * 9_525
-}
-
-/// EMU for `points`, if it is a positive, finite size inside the model's
-/// bound. O(1).
-#[must_use]
-pub fn points_to_emu(points: f64) -> Option<i64> {
-    let emu = (points * EMU_PER_POINT as f64).round();
-    #[allow(clippy::cast_possible_truncation)] // bounded just below
-    (emu.is_finite() && emu >= 1.0 && emu <= MAX_EMU as f64).then_some(emu as i64)
 }
 
 /// The anchor of the floating object `object` in `blocks` (paragraphs, table
@@ -363,16 +280,6 @@ pub fn anchor_of(document: &Document, object: NodeId) -> Option<DrawingAnchor> {
         .into_iter()
         .find_map(|blocks| anchor_in_blocks(blocks, object))
 }
-
-/// The wrap tokens, in menu order.
-pub const WRAPS: [&str; 6] = [
-    "square",
-    "tight",
-    "through",
-    "topAndBottom",
-    "behind",
-    "front",
-];
 
 /// `anchor` with its wrap set to `mode` (one of [`WRAPS`]; `behind` and
 /// `front` are wrap-none behind or over the text). O(1).
@@ -611,46 +518,4 @@ pub fn set_shape_outline_style(
         shape,
         stroke: Some(stroke),
     }]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{bytes_are, decode_base64, pixel_size};
-
-    const PNG_1X1: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
-
-    #[test]
-    fn base64_decodes_strictly_and_within_its_ceiling() {
-        assert_eq!(decode_base64("aGVsbG8=", 100).as_deref(), Ok(&b"hello"[..]));
-        assert_eq!(decode_base64("aGVsbG8", 100).as_deref(), Ok(&b"hello"[..]));
-        assert_eq!(
-            decode_base64("aGVs\nbG8=", 100).as_deref(),
-            Ok(&b"hello"[..])
-        );
-        assert!(decode_base64("aGVsbG8*", 100).is_err(), "not the alphabet");
-        assert!(decode_base64("aGVsbG8==", 100).is_err(), "wrong padding");
-        assert!(decode_base64("a", 100).is_err(), "truncated");
-        assert!(
-            decode_base64("aGVsbG8=", 4).is_err(),
-            "refused past the ceiling"
-        );
-    }
-
-    #[test]
-    fn a_picture_is_the_format_it_claims_and_states_its_size() {
-        let png = decode_base64(PNG_1X1, 1024).expect("base64");
-        assert!(bytes_are("image/png", &png));
-        assert!(!bytes_are("image/jpeg", &png), "a PNG is not a JPEG");
-        assert_eq!(pixel_size("image/png", &png), Some((1, 1)));
-        let gif = b"GIF89a\x03\x00\x02\x00";
-        assert_eq!(pixel_size("image/gif", gif), Some((3, 2)));
-        // A JPEG's size is in its first start-of-frame marker, after an APP0.
-        let jpeg = [
-            0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00,
-            0x20, 0x00, 0x40, 0x01, 0x01, 0x11, 0x00,
-        ];
-        assert_eq!(pixel_size("image/jpeg", &jpeg), Some((64, 32)));
-        assert_eq!(pixel_size("image/webp", b"RIFF\0\0\0\0WEBP"), None);
-        assert_eq!(pixel_size("image/jpeg", &[0xFF, 0xD8]), None, "truncated");
-    }
 }

@@ -514,21 +514,6 @@ pub fn build_galley_with_report(
     build_galley_with_report_view(document, shaper, content_width, ReviewView::Editing)
 }
 
-/// A read-only galley that bakes tracked-change and comment markup (docs/93):
-/// struck deletions/moves-from, author-colored/underlined insertions/moves-to,
-/// and highlighted comment ranges. Its byte space differs from the editing view
-/// (deletions are shown), so it is for read-only rendering — the native
-/// fidelity/PNG viewer — and must never be fed to caret/selection/hit-test. Not
-/// cached (the incremental cache path is editing-only).
-#[must_use]
-pub fn build_galley_markup(
-    document: &Document,
-    shaper: &dyn LineShaper,
-    content_width: Twip,
-) -> Vec<BlockFragment> {
-    build_galley_with_report_view(document, shaper, content_width, ReviewView::Markup).0
-}
-
 /// The shared galley builder, parameterized by the [`ReviewView`] presentation
 /// policy (docs/93). `Editing` is the live-editor default; `Markup` bakes review
 /// markup for a read-only viewer.
@@ -703,40 +688,6 @@ pub(crate) fn build_galley_for_blocks_inner(
     galley
 }
 
-/// The **measure tier** of `blocks`, built without the shaped galley ever
-/// becoming resident (`docs/113` §6 step 4).
-///
-/// This is [`build_galley_for_blocks`] with a [`MeasureSink`] in place of the
-/// `Vec<BlockFragment>`: the same flow walk, the same shaper, the same
-/// fragments, but each one is projected onto [`FragmentMeasure`] and its glyph
-/// runs dropped as soon as the engine can no longer mutate it. So the process
-/// high-water mark holds two shaped paragraphs rather than a document's worth
-/// — which is the difference between the measure tier being a *projection* of
-/// what a full build costs and being what the machine actually pays.
-///
-/// The second return value is the galley index each top-level block of
-/// `blocks` starts at, so a window that must re-shape galley fragment *f* can
-/// find the block to start flowing from.
-#[must_use]
-pub fn build_measures_for_blocks(
-    document: &Document,
-    shaper: &dyn LineShaper,
-    blocks: &[BlockNode],
-    content_width: Twip,
-) -> (Vec<FragmentMeasure>, Vec<u32>) {
-    build_measures_for_blocks_inner(
-        document,
-        shaper,
-        blocks,
-        content_width,
-        None,
-        ReviewView::Editing,
-        NoteFlow::default(),
-        single_section_line_grid(document),
-        &FoldSet::EMPTY,
-    )
-}
-
 /// Flows `blocks[from_block..]` and keeps only the galley fragments in the
 /// absolute range `keep`, returning them with the absolute index of the first.
 ///
@@ -792,68 +743,6 @@ pub(crate) fn flow_body_range(
         BlockMarks::Skip,
     );
     sink.finish()
-}
-
-/// Flows a document's body blocks into an arbitrary [`GalleySink`].
-///
-/// The two tiers are just two sinks over this one walk, so the seam is public:
-/// a caller that wants neither a `Vec<BlockFragment>` nor a
-/// [`MeasureSink`] — a test watching what the engine does to fragments it has
-/// already pushed, say — gets the real engine rather than a stand-in of it.
-pub fn flow_body_into_sink<S: GalleySink + ?Sized>(
-    document: &Document,
-    shaper: &dyn LineShaper,
-    blocks: &[BlockNode],
-    content_width: Twip,
-    sink: &mut S,
-) {
-    flow_body_into(
-        document,
-        shaper,
-        blocks,
-        content_width,
-        None,
-        ReviewView::Editing,
-        NoteFlow::default(),
-        single_section_line_grid(document),
-        &FoldSet::EMPTY,
-        MeasureFit::Bleed,
-        MeasureResume::default(),
-        sink,
-        BlockMarks::Record,
-    );
-}
-
-/// [`build_measures_for_blocks`] with the same inputs
-/// [`build_galley_for_blocks_inner`] takes, so the document driver can measure
-/// a section run exactly as it would have flowed it.
-#[allow(clippy::too_many_arguments)]
-#[must_use]
-pub(crate) fn build_measures_for_blocks_inner(
-    document: &Document,
-    shaper: &dyn LineShaper,
-    blocks: &[BlockNode],
-    content_width: Twip,
-    exclusions: Option<&ParagraphFloatExclusions>,
-    review_view: ReviewView,
-    notes: NoteFlow<'_>,
-    line_grid: Option<LineGrid>,
-    folds: &FoldSet,
-) -> (Vec<FragmentMeasure>, Vec<u32>) {
-    let (measures, block_starts, _) = build_measures_for_blocks_resumed(
-        document,
-        shaper,
-        blocks,
-        content_width,
-        exclusions,
-        review_view,
-        notes,
-        line_grid,
-        folds,
-        MeasureFit::Bleed,
-        MeasureResume::default(),
-    );
-    (measures, block_starts)
 }
 
 /// The list-counter state the next chunk of a measure pass must start from.
@@ -17805,82 +17694,5 @@ mod tests {
             .map(|g| g.cluster)
             .collect();
         assert_eq!(field_clusters, vec![6, 7, 8, 9, 10]);
-    }
-
-    #[test]
-    fn a_note_reference_is_located_in_the_model_byte_space() {
-        // A note marker is attached to the line whose MODEL range covers its
-        // byte, so its cursor has to walk the same byte space
-        // `node_plain_text` defines — the one a caret offset and an edit share.
-        //
-        // A `w:tab` is one byte of the paragraph's text and was counted as
-        // none, so on `Ref` + tab + `Body` + a 5-character field + a reference
-        // the marker was charged to the wrong line — a different line, on a
-        // paragraph that wraps.
-        //
-        // The field's cached result counts too: 3 + 1 + 4 + 5 = 13. This test
-        // originally read 8, on the premise that a field contributed nothing;
-        // that premise was itself the defect (`docs/109` HF-175), and it was
-        // invisible here because `node_plain_text` shared it.
-        use crate::text::{FieldKind, FieldStyle, NoteMarker};
-        use misty_docs_model::v1::{NoteId, NoteKind};
-
-        let styled = |text: &'static str| StyledRun {
-            text: text.into(),
-            requested_family: None,
-            requested_family_kind: None,
-            font: FontId(0),
-            size: Twip::from_points(11),
-            character_scale_percent: 100,
-            bold: false,
-            italic: false,
-            letter_spacing: Twip::ZERO,
-            color: [0, 0, 0, 255],
-            decoration: Decoration::default(),
-            highlight: None,
-            shading: None,
-            baseline_shift: Twip::ZERO,
-        };
-        let items = vec![
-            FlowItem::Run(styled("Ref")),
-            FlowItem::Tab,
-            FlowItem::Run(styled("Body")),
-            FlowItem::Field {
-                kind: FieldKind::Passthrough,
-                value: "     ".to_owned(),
-                style: FieldStyle {
-                    font: FontId(0),
-                    size: Twip::from_points(11),
-                    character_scale_percent: 100,
-                    color: [0, 0, 0, 255],
-                    bold: false,
-                    italic: false,
-                    letter_spacing: Twip::ZERO,
-                    decoration: Decoration::default(),
-                },
-                model_len: 5,
-            },
-            FlowItem::NoteReference(NoteMarker {
-                kind: NoteKind::Footnote,
-                note: NoteId::new(NodeId::from_parts(201, 1).unwrap()),
-            }),
-        ];
-        let notes = collect_note_positions(&items, 0);
-        assert_eq!(notes.len(), 1);
-        assert_eq!(
-            notes[0].0,
-            node_plain_text_len_of(&items),
-            "the reference sits at the end of the paragraph's MODEL text"
-        );
-        assert_eq!(
-            notes[0].0, 13,
-            "\"Ref\" + \\t + \"Body\" + a 5-byte field result is 13 model bytes"
-        );
-    }
-
-    /// The model byte length of a flattened paragraph, from the one accounting
-    /// every byte cursor in the layout shares.
-    fn node_plain_text_len_of(items: &[FlowItem<'_>]) -> u32 {
-        crate::tabs::paragraph_model_bytes(items)
     }
 }

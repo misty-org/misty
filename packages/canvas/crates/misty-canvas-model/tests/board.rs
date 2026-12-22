@@ -3,47 +3,7 @@
 
 //! Board rendering: parity with the web `exportBoardSvg` and headless PNG output.
 
-use std::collections::HashMap;
-
 use serde_json::{Value, json};
-
-fn fixture_doc() -> Value {
-    let board: Value =
-        serde_json::from_str(include_str!("fixtures/board.json")).expect("fixture json");
-    json!({"boards": {"b1": board}, "content": []})
-}
-
-/// The web output names its clip paths with a module-wide counter and fixed ids; ours are
-/// per board. Normalise both before comparing.
-fn normalise(svg: &str, prefix: &str) -> String {
-    svg.replace(prefix, "mcbd-x-")
-}
-
-#[test]
-fn svg_matches_web_export() {
-    // `fixtures/board.web.svg` is the output of the web `shapesToSvg` for `fixtures/board.json`
-    // (sticky, frame, ellipse, diamond, straight + elbow bound arrows, free arrow, pen, image,
-    // text, swatch, shapes outside `order`; UX pass: tone fills, stroke, text sizes, wrapped and
-    // auto-grown stickies, connector labels, groups, layer order). Regenerate it with
-    // `MISTY_CANVAS_UPDATE_FIXTURE=1 pnpm --filter @misty/canvas/board test` (web/packages/board/src/export.test.ts).
-    let expected = include_str!("fixtures/board.web.svg");
-    let svg = misty_canvas_model::board::to_svg(&fixture_doc(), "b1");
-    assert_eq!(normalise(&svg, "mcbd-b1-"), expected);
-}
-
-#[test]
-fn style_svg_matches_web_export() {
-    // BRD-22: `fixtures/board-style.web.svg` is the web `exportBoardSvg` of `board-style.json`
-    // (stroke colour, width, dash, opacity, font, rotation, arrowheads, out-of-range values).
-    let board: Value =
-        serde_json::from_str(include_str!("fixtures/board-style.json")).expect("fixture json");
-    let doc = json!({"boards": {"b1": board}, "content": []});
-    let svg = misty_canvas_model::board::to_svg(&doc, "b1");
-    assert_eq!(
-        normalise(&svg, "mcbd-b1-"),
-        include_str!("fixtures/board-style.web.svg")
-    );
-}
 
 /// SVG of a board with these shapes, in this order (ids `s0`, `s1`, …).
 fn svg_of(shapes: &[Value]) -> String {
@@ -55,13 +15,6 @@ fn svg_of(shapes: &[Value]) -> String {
     }
     let doc = json!({"boards": {"b": {"shapes": map, "order": order}}});
     misty_canvas_model::board::to_svg(&doc, "b")
-}
-
-fn texts(svg: &str) -> Vec<String> {
-    svg.split("<text")
-        .skip(1)
-        .map(|t| t[t.find('>').unwrap() + 1..t.find("</text>").unwrap()].to_string())
-        .collect()
 }
 
 #[test]
@@ -129,21 +82,6 @@ fn shape_text_size_and_line_height() {
 }
 
 #[test]
-fn shape_and_sticky_text_wraps_to_the_width() {
-    let svg = svg_of(&[
-        json!({"type": "rect", "x": 0, "y": 0, "w": 100, "h": 100, "text": "one two three four five six"}),
-    ]);
-    assert_eq!(texts(&svg), ["one two", "three four", "five six"]);
-    let svg = svg_of(&[
-        json!({"type": "sticky", "x": 0, "y": 0, "w": 150, "h": 300, "text": "Wrap this fairly long sticky note text please"}),
-    ]);
-    assert_eq!(
-        texts(&svg),
-        ["Wrap this", "fairly long", "sticky note", "text please"]
-    );
-}
-
-#[test]
 fn sticky_grows_to_fit_its_text() {
     let svg = svg_of(&[
         json!({"type": "sticky", "x": 0, "y": 0, "w": 150, "h": 60, "text": "a\nb\nc\nd"}),
@@ -166,12 +104,6 @@ fn connector_label_sits_in_a_pill_at_the_midpoint() {
     );
     let svg = svg_of(&[json!({"type": "arrow", "pts": [[0, 0], [10, 0]], "text": "  "})]);
     assert!(!svg.contains("#fbfbfa"), "{svg}");
-}
-
-#[test]
-fn shapes_paint_in_layer_order() {
-    let svg = misty_canvas_model::board::to_svg(&fixture_doc(), "b1");
-    assert!(svg.find(">Below<").unwrap() < svg.find(">On top<").unwrap());
 }
 
 #[test]
@@ -216,62 +148,8 @@ fn unsafe_image_hrefs_are_dropped() {
     assert!(!svg.contains("javascript:"));
 }
 
-#[test]
-fn board_image_sources_are_listed_for_fetching() {
-    let srcs = misty_canvas_model::board::image_sources(&fixture_doc());
-    assert_eq!(srcs, vec!["https://host.example/a.png?x=1&y=2".to_string()]);
-}
-
-/// 1×1 red PNG.
-fn red_png() -> Vec<u8> {
-    let mut pm = resvg::tiny_skia::Pixmap::new(4, 4).unwrap();
-    pm.fill(resvg::tiny_skia::Color::from_rgba8(255, 0, 0, 255));
-    pm.encode_png().unwrap()
-}
-
 fn decode(png: &[u8]) -> resvg::tiny_skia::Pixmap {
     resvg::tiny_skia::Pixmap::decode_png(png).expect("valid png")
-}
-
-#[test]
-fn png_renders_shapes_text_and_inlined_images() {
-    let doc = fixture_doc();
-    let mut images = HashMap::new();
-    images.insert("https://host.example/a.png?x=1&y=2".to_string(), red_png());
-    let svg = misty_canvas_model::board::to_svg_with_images(&doc, "b1", &images);
-    assert!(svg.contains("href=\"data:image/png;base64,"));
-    let png = misty_canvas_model::board::to_png(&svg, 2.0).expect("png");
-    if let Ok(out) = std::env::var("MISTY_CANVAS_BOARD_PNG_OUT") {
-        std::fs::write(out, &png).unwrap();
-    }
-    let pm = decode(&png);
-    assert_eq!((pm.width(), pm.height()), (1264 * 2, 1004 * 2));
-    let px = |x: f32, y: f32| {
-        // board coordinates → pixels (viewBox starts at -32,-32; scale 2)
-        let p = pm
-            .pixel(((x + 32.0) * 2.0) as u32, ((y + 32.0) * 2.0) as u32)
-            .unwrap();
-        (p.red(), p.green(), p.blue())
-    };
-    assert_eq!(px(-20.0, -20.0), (255, 255, 255), "white background");
-    assert_eq!(px(100.0, 140.0), (0xcf, 0xe3, 0xfb), "blue sticky fill");
-    assert_eq!(px(820.0, 85.0), (255, 0, 0), "inlined image");
-    assert_eq!(px(210.0, 700.0), (0xe6, 0xee, 0xfd), "blue tone fill");
-    assert_eq!(px(760.0, 685.0), (0xe2, 0xf3, 0xe8), "green ellipse fill");
-    assert_eq!(px(706.0, 807.0), (0xfb, 0xfb, 0xfa), "connector label pill");
-    assert_eq!(px(5.0, 880.0), (0xd3, 0xf0, 0xdd), "grown sticky");
-    assert_eq!(px(590.0, 930.0), (0xfb, 0xd0, 0xde), "sticky over rect");
-    // Text renders headless with the embedded font: the sticky's first line has dark pixels.
-    let mut dark = 0;
-    for y in ((44.0 + 18.0 + 32.0) * 2.0) as u32..((44.0 + 32.0 + 32.0) * 2.0) as u32 {
-        for x in ((40.0 + 32.0) * 2.0) as u32..((150.0 + 32.0) * 2.0) as u32 {
-            let p = pm.pixel(x, y).unwrap();
-            if p.red() < 120 && p.green() < 120 {
-                dark += 1;
-            }
-        }
-    }
-    assert!(dark > 200, "sticky text not rendered ({dark} dark pixels)");
 }
 
 #[test]

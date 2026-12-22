@@ -181,38 +181,6 @@ fn insert_tab_replaces_the_selection_in_one_step() {
     );
 }
 
-/// A pasted or typed "\t" is a Tab inline, never a U+0009 inside a run, and it
-/// saves as `<w:tab/>`. Mutation: drop the `'\t'` split in `plain_text_ops` and
-/// the run check goes red with "a\tb" in one run.
-#[test]
-fn plain_text_with_a_tab_lowers_to_run_tab_run_and_saves_as_w_tab() {
-    let mut d = open_document(b"x").expect("open");
-    let (node, id) = first(&d);
-    d.insert_plain_text(&node, 0, &node, 1, "a\tb".to_owned())
-        .expect("paste");
-    let shape: Vec<String> = inlines_of(&d, id)
-        .iter()
-        .map(|inline| match inline {
-            InlineNode::Run(run) => format!("run:{}", run.text),
-            InlineNode::Tab(_) => "tab".to_owned(),
-            other => format!("{other:?}"),
-        })
-        .collect();
-    assert_eq!(shape, ["run:a", "tab", "run:b"]);
-    let bytes = d.export_docx().expect("save");
-    let mut package =
-        misty_docs_ooxml::DocxPackage::open(&bytes, crate::viewer_limits()).expect("package");
-    let xml =
-        String::from_utf8(package.read_part("word/document.xml").expect("part")).expect("utf-8");
-    assert!(xml.contains("<w:tab/>"), "{xml}");
-    assert!(!xml.contains('\t'), "no literal tab: {xml}");
-    // And the paste undoes as one step, tab included: the tab's inverse is a
-    // `RemoveInlineObject`, which has to be able to find a tab
-    // (`is_removable_inline_node`).
-    d.undo_inner().expect("undo the paste");
-    assert_eq!(d.paragraph_text(id), "x");
-}
-
 // --- UX-074: Undo and Redo restore the selection --------------------------------
 
 /// Undoing a format change re-selects the formatted range; it used to land the

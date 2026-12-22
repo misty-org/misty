@@ -531,32 +531,6 @@ pub(crate) fn current_region(
     (r0, c0, r1, c1)
 }
 
-/// The topmost chart whose frame covers a cell, or `null`.
-///
-/// Topmost rather than first: charts overlap, and the one drawn last is the one
-/// a click lands on.
-#[wasm_bindgen]
-pub fn session_chart_at(sheet: usize, row: u32, col: u32) -> String {
-    with_session(|s| {
-        let Some(sh) = s.workbook().sheets.get(sheet) else {
-            return "null".to_owned();
-        };
-        let found = sh.charts.iter().enumerate().rev().find(|(_, c)| {
-            row >= c.anchor.start.row
-                && row <= c.anchor.end.row
-                && col >= c.anchor.start.col
-                && col <= c.anchor.end.col
-        });
-        match found {
-            Some((i, c)) => {
-                serde_json::to_string(&chart_to_wire(c, i)).unwrap_or_else(|_| "null".to_owned())
-            }
-            None => "null".to_owned(),
-        }
-    })
-    .unwrap_or_else(|| "null".to_owned())
-}
-
 /// A sheet name as it is written before the `!` of a reference: bare when it
 /// is a plain identifier nothing else can be read as, else in single quotes
 /// with any quote inside doubled — `Sheet1`, `'My Sheet'`, `'A1'`, `'R1C1'`,
@@ -1048,27 +1022,6 @@ pub fn session_pivot_items(sheet: usize, index: usize, field: u32) -> String {
     .unwrap_or_else(|| "[]".to_owned())
 }
 
-/// The source header names for a range, before any pivot exists over it — what
-/// the "create pivot" dialog lists.
-#[wasm_bindgen]
-pub fn session_pivot_fields_for(sheet: usize, r0: u32, c0: u32, r1: u32, c1: u32) -> String {
-    with_session(|s| {
-        let Some(sh) = s.workbook().sheets.get(sheet) else {
-            return "[]".to_owned();
-        };
-        let probe = PivotTable::new(
-            0,
-            String::new(),
-            sh.id,
-            CellRange::new(CellRef::new(r0, c0), CellRef::new(r1, c1)),
-            CellRef::new(0, 0),
-        );
-        serde_json::to_string(&pivot_fields(s.workbook(), &probe))
-            .unwrap_or_else(|_| "[]".to_owned())
-    })
-    .unwrap_or_else(|| "[]".to_owned())
-}
-
 pub(crate) fn pivot_fields(workbook: &Workbook, pivot: &PivotTable) -> Vec<String> {
     misty_sheets_eval::pivot::field_names(workbook, pivot)
 }
@@ -1426,24 +1379,6 @@ pub fn session_delete_pivot(sheet: usize, index: usize) -> Result<(), JsError> {
     })
 }
 
-/// A cell's comment text, or `""` if it has none.
-#[wasm_bindgen]
-pub fn session_comment_at(sheet: usize, row: u32, col: u32) -> String {
-    with_session(|s| {
-        s.workbook()
-            .sheets
-            .get(sheet)
-            .and_then(|sh| {
-                sh.comments
-                    .iter()
-                    .find(|c| c.at.row == row && c.at.col == col)
-            })
-            .map(|c| c.text.clone())
-            .unwrap_or_default()
-    })
-    .unwrap_or_default()
-}
-
 /// A cell's whole thread as JSON, or `null` if it has none:
 /// `{"text","author","created","resolved",replies:[{"text","author","created"}]}`.
 #[wasm_bindgen]
@@ -1747,13 +1682,6 @@ pub fn session_define_name(name: &str, refers_to: &str) -> Result<(), JsError> {
     })
 }
 
-/// Delete a defined name in every scope (undoable); recalculates so dependents
-/// become `#NAME?`.
-#[wasm_bindgen]
-pub fn session_delete_name(name: &str) -> Result<(), JsError> {
-    delete_names(|d| d.name == name)
-}
-
 /// Delete the one defined name `name` of scope `sheet` (`-1` the workbook) —
 /// the Name Manager's Delete, which acts on a row, not on every same-spelled
 /// name in the file.
@@ -1902,40 +1830,6 @@ pub(crate) fn shown_value(v: &misty_sheets_eval::Value) -> String {
             out
         }
     }
-}
-
-/// The target range of a defined name as JSON `{r0,c0,r1,c1}`, or `null` if the
-/// name is unknown or refers to something other than a cell/range.
-#[wasm_bindgen]
-pub fn session_name_target(name: &str) -> String {
-    with_session(|s| {
-        // Case-insensitive, as Excel's names are: `totals` finds `Totals`.
-        let Some(d) = s
-            .workbook()
-            .defined_names
-            .iter()
-            .find(|d| d.name.eq_ignore_ascii_case(name))
-        else {
-            return "null".to_owned();
-        };
-        match &d.formula {
-            Expr::Reference(r) => {
-                format!(
-                    "{{\"r0\":{},\"c0\":{},\"r1\":{},\"c1\":{}}}",
-                    r.row, r.col, r.row, r.col
-                )
-            }
-            Expr::Range(a, b) => format!(
-                "{{\"r0\":{},\"c0\":{},\"r1\":{},\"c1\":{}}}",
-                a.row.min(b.row),
-                a.col.min(b.col),
-                a.row.max(b.row),
-                a.col.max(b.col)
-            ),
-            _ => "null".to_owned(),
-        }
-    })
-    .unwrap_or_else(|| "null".to_owned())
 }
 
 /// The merged ranges of a sheet as JSON `[{r0,c0,r1,c1}, …]`.
@@ -3063,25 +2957,6 @@ mod hyperlink_tests {
         let cells: Vec<serde_json::Value> =
             serde_json::from_str(&session_hyperlink_cells(0, 10, 0, 12, 3)).unwrap();
         assert_eq!(cells.len(), 3);
-    }
-
-    #[test]
-    fn locations_resolve_through_the_engine_and_names_ignore_case() {
-        session_new();
-        session_add_sheet().unwrap();
-        session_define_name("Totals", "Sheet2!$B$3:$D$5").unwrap();
-        let place: serde_json::Value =
-            serde_json::from_str(&session_resolve_location(0, "totals")).unwrap();
-        assert_eq!(
-            place,
-            serde_json::json!({"sheet": 1, "r0": 2, "c0": 1, "r1": 4, "c1": 3})
-        );
-        assert_eq!(session_resolve_location(0, "Nowhere!A1"), "null");
-        assert_ne!(
-            session_name_target("TOTALS"),
-            "null",
-            "names are case-insensitive"
-        );
     }
 }
 

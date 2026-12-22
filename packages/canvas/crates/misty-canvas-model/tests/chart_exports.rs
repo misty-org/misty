@@ -32,22 +32,6 @@ fn sheet_doc() -> Value {
     })
 }
 
-fn db_doc() -> Value {
-    json!({
-        "type": "doc",
-        "content": [{"type": "chart", "attrs": {"kind": "pie", "title": "", "src": "db", "dbId": "d1",
-            "groupBy": "f2", "agg": "sum", "field": "f3"}}],
-        "meta": {}, "boards": {}, "comments": {}, "sheets": {},
-        "databases": {"d1": {"name": "Launch budget",
-            "fields": [{"id": "f1", "name": "Item", "type": "title"}, {"id": "f2", "name": "Category", "type": "select"},
-                       {"id": "f3", "name": "Total", "type": "number"}],
-            "order": ["r1", "r2", "r3"],
-            "rows": {"r1": {"f1": "Venue hire", "f2": "Venue", "f3": 4200},
-                     "r2": {"f1": "Lunch", "f2": "Food", "f3": 38},
-                     "r3": {"f1": "Insurance", "f2": "Venue", "f3": 890}}}}
-    })
-}
-
 #[test]
 fn markdown_shows_the_charted_values() {
     let md = misty_canvas_model::export::to_markdown(&sheet_doc());
@@ -57,19 +41,6 @@ fn markdown_shows_the_charted_values() {
     assert!(md.contains("| Food | 800.5 |"), "{md}");
     // Computed by the sheet engine, as the editor shows it.
     assert!(md.contains("| Print | 40 |"), "{md}");
-}
-
-#[test]
-fn html_groups_a_database() {
-    let html = misty_canvas_model::export::to_html(&db_doc());
-    assert!(
-        html.contains("<figcaption>Sum of Total by Category</figcaption>"),
-        "{html}"
-    );
-    assert!(html.contains("<th>Category</th>"), "{html}");
-    assert!(html.contains("<th>Sum of Total</th>"), "{html}");
-    assert!(html.contains("<td>Venue</td><td>5090</td>"), "{html}");
-    assert!(html.contains("<td>Food</td><td>38</td>"), "{html}");
 }
 
 #[test]

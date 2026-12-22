@@ -474,25 +474,6 @@ impl Quantity {
         })
     }
 
-    /// The unit this quantity is in.
-    ///
-    /// O(1).
-    #[must_use]
-    pub const fn unit(self) -> MeasurementUnit {
-        self.unit
-    }
-
-    /// The amount, as the `f64` a host needs for a slider or a chart.
-    ///
-    /// Deliberately **not** the path to [`Twip`]s: [`Quantity::to_twips`] goes
-    /// through integers instead, so nothing the user typed is rounded twice.
-    ///
-    /// O(1).
-    #[must_use]
-    pub fn amount(self) -> f64 {
-        self.mantissa as f64 / 10_f64.powi(self.places as i32)
-    }
-
     /// The engine measurement this quantity is, rounded half-away-from-zero to
     /// the nearest whole twip.
     ///

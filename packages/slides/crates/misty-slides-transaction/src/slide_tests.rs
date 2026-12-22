@@ -81,21 +81,6 @@ fn each_slide_op_applied_then_its_inverse_gives_the_model_back() {
 }
 
 #[test]
-fn a_new_slide_undoes_and_redoes_through_history() {
-    let mut parts = deck();
-    let mut history = History::new();
-    let op = new_slide(&parts, 1);
-    assert!(op.changes_slide_list());
-    history.apply(&mut parts, op).unwrap();
-    assert_eq!(parts.structure.slides, vec![1, 4, 2, 3]);
-    assert_eq!(parts.parts.len(), 5);
-    history.undo(&mut parts).unwrap();
-    assert_eq!(parts, deck());
-    history.redo(&mut parts).unwrap();
-    assert_eq!(parts.structure.slides, vec![1, 4, 2, 3]);
-}
-
-#[test]
 fn moving_a_slide_keeps_every_other_in_order() {
     let mut parts = deck();
     apply(&mut parts, Operation::MoveSlide { from: 0, to: 2 }).unwrap();

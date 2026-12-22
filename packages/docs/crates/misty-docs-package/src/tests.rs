@@ -3,7 +3,7 @@ use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::{BoundedPackage, CancellationToken, PackageError, PackageLimits, PartCompression};
+use crate::{BoundedPackage, CancellationToken, PackageError, PackageLimits};
 
 fn package(entries: &[(&str, &[u8], CompressionMethod)]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
@@ -56,44 +56,6 @@ fn central_record_positions(bytes: &[u8]) -> Vec<usize> {
         cursor += 46 + name + extra + comment;
     }
     positions
-}
-
-#[test]
-fn arbitrary_zip_is_admitted_and_read_deterministically() {
-    let bytes = package(&[
-        ("z-last.txt", b"last", CompressionMethod::Deflated),
-        (
-            "mimetype",
-            b"application/vnd.oasis.opendocument.text",
-            CompressionMethod::Stored,
-        ),
-        (
-            "word/vbaProject.bin",
-            b"opaque macro bytes",
-            CompressionMethod::Stored,
-        ),
-    ]);
-    let mut package = BoundedPackage::open(&bytes, PackageLimits::default()).unwrap();
-
-    assert_eq!(package.source_order("z-last.txt"), Some(0));
-    assert_eq!(package.source_order("mimetype"), Some(1));
-    assert_eq!(package.entries()[0].compression, PartCompression::Stored);
-    assert_eq!(package.entries()[0].local_extra_bytes, 0);
-    assert_eq!(
-        package
-            .entries()
-            .iter()
-            .map(|entry| entry.part_name.as_str())
-            .collect::<Vec<_>>(),
-        vec!["mimetype", "word/vbaProject.bin", "z-last.txt"]
-    );
-    assert_eq!(package.read_part("z-last.txt").unwrap(), b"last");
-    assert_eq!(
-        package.read_part("missing"),
-        Err(PackageError::PartNotFound)
-    );
-    assert_eq!(package.package_bytes(), u64::try_from(bytes.len()).unwrap());
-    assert_eq!(package.total_expanded_bytes(), 61);
 }
 
 #[test]

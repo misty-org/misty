@@ -212,12 +212,6 @@ impl Schema {
         out
     }
 
-    pub fn is_valid(&self, v: &Value) -> bool {
-        let mut out = Vec::new();
-        self.check(&self.root, v, "", &mut out, 0);
-        out.is_empty()
-    }
-
     fn ok(&self, n: &Node, v: &Value, depth: usize) -> bool {
         let mut out = Vec::new();
         self.check(n, v, "", &mut out, depth);
@@ -728,25 +722,5 @@ mod tests {
             [": must be integer"]
         );
         assert!(errs(json!({"multipleOf": 0.1}), json!(0.3)).is_empty());
-    }
-
-    #[test]
-    fn unsupported_or_remote_keywords_are_refused() {
-        for s in [
-            json!({"$dynamicRef": "#x"}),
-            json!({"$ref": "https://example.com/s.json"}),
-            json!({"$ref": "#/$defs/missing"}),
-            json!({"unevaluatedProperties": false}),
-            json!({"$schema": "http://json-schema.org/draft-07/schema#"}),
-            json!({"pattern": "("}),
-            json!({"type": "integr"}),
-        ] {
-            assert!(Schema::compile(&s).is_err(), "{s}");
-        }
-        // Self-references are fine and do not loop.
-        let s = Schema::compile(&json!({"type": "object", "properties": {"child": {"$ref": "#"}}}))
-            .unwrap();
-        assert!(s.is_valid(&json!({"child": {"child": {}}})));
-        assert!(!s.is_valid(&json!({"child": 1})));
     }
 }

@@ -16,8 +16,6 @@ use zip::{CompressionMethod, ZipWriter};
 
 use crate::export::{BoardInfo, board_info, database_table};
 
-pub const MIME: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
 /// EMU per CSS pixel at 96 dpi.
 const EMU_PER_PX: u64 = 9525;
 /// Text width of an A4 page with 1" margins, in EMU (6.27").
@@ -73,30 +71,6 @@ fn safe_url(u: &str) -> Option<&str> {
         .iter()
         .any(|p| l.starts_with(p))
         .then_some(u.trim())
-}
-
-/// Every image `src` in the document and on its boards, for the caller to fetch.
-pub fn image_sources(doc: &Value) -> Vec<String> {
-    fn walk(n: &Value, out: &mut Vec<String>) {
-        if s(n, "type") == "image" {
-            let src = attr_str(n, "src");
-            // OFF-05: an upload still on someone's device is never fetched.
-            if !src.is_empty() && !crate::export::is_pending(src) && !out.iter().any(|x| x == src) {
-                out.push(src.to_string());
-            }
-        }
-        for c in children(n) {
-            walk(c, out);
-        }
-    }
-    let mut out = Vec::new();
-    walk(doc, &mut out);
-    for src in crate::board::image_sources(doc) {
-        if !out.contains(&src) {
-            out.push(src);
-        }
-    }
-    out
 }
 
 /// Sniffs PNG / JPEG / GIF bytes: (extension, width px, height px).

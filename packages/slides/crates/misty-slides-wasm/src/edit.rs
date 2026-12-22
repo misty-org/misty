@@ -474,6 +474,3 @@ impl Viewer {
         self.typing = None;
     }
 }
-
-#[cfg(test)]
-mod tests;

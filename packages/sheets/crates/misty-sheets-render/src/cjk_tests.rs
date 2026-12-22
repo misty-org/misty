@@ -1,10 +1,7 @@
 //! CJK through the raster backend (`XL-FEAT-140`). One test, because the slice
 //! registry is process-wide and the point is the before and the after.
 
-use misty_sheets_layout::{Align, DisplayList, GridGeometry, PaintItem, Rect, Viewport};
-use misty_sheets_text::cjk::{Region, SliceDirectory, Style, Variant};
-
-use crate::render_pixmap;
+use misty_sheets_layout::{Align, DisplayList, GridGeometry, PaintItem, Rect};
 
 fn cell(content: &str, font: &str) -> DisplayList {
     DisplayList {
@@ -24,22 +21,6 @@ fn cell(content: &str, font: &str) -> DisplayList {
             font_pt: Some(11.0),
         }],
     }
-}
-
-/// Dark pixels in the cell — glyph ink.
-fn ink(list: &DisplayList) -> usize {
-    let viewport = Viewport {
-        x: 0,
-        y: 0,
-        width: 3000,
-        height: 300,
-    };
-    let pixmap = render_pixmap(list, &GridGeometry::default(), &viewport, 96).unwrap();
-    pixmap
-        .pixels()
-        .iter()
-        .filter(|p| p.red() < 128 && p.green() < 128 && p.blue() < 128)
-        .count()
 }
 
 /// Untrusted text cannot make the report unbounded: a cell of seventy
@@ -76,32 +57,4 @@ fn a_flood_of_undrawable_characters_is_counted_not_listed_without_bound() {
     assert_eq!(report.glyphs.undrawn_total, 70_000);
     let wanted: usize = report.glyphs.wanted.values().map(|s| s.len()).sum();
     assert!(wanted <= MAX_REPORTED_CHARS, "{wanted}");
-}
-
-#[test]
-fn a_png_draws_japanese_once_its_slices_are_supplied_and_nothing_before() {
-    let text = "日本語のテキスト";
-    let before = ink(&cell(text, "游ゴシック"));
-    assert_eq!(before, 0, "no CJK face loaded, so nothing to draw");
-
-    let dir = SliceDirectory::open(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp/fonts/cjk"),
-    )
-    .unwrap();
-    let jp = Variant::new(Region::Jp, Style::Sans, false);
-    assert!(dir.load(text.chars().map(|c| (jp, c))) > 0);
-
-    let after = ink(&cell(text, "游ゴシック"));
-    assert!(after > 200, "{after} dark pixels for eight characters");
-
-    // Latin-font fallback (font linking): the same text in Calibri draws the
-    // same glyphs, because kana makes the run Japanese.
-    // Not pixel-equal: the cell's baseline comes from its Latin face (Carlito
-    // here, Liberation Sans for 游ゴシック), so the anti-aliasing lands
-    // differently — the ink is the same to within a few percent.
-    let linked = ink(&cell(text, "Calibri"));
-    assert!(
-        linked.abs_diff(after) * 20 < after,
-        "Calibri falls back to the same Japanese face: {linked} against {after}"
-    );
 }

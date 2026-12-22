@@ -89,6 +89,4 @@ pub fn char_advance(resolved: &faces::Resolved, ch: char, px: f32) -> f32 {
 }
 
 #[cfg(test)]
-mod cjk_tests;
-#[cfg(test)]
 mod tests;

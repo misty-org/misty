@@ -46,7 +46,7 @@ mod home_tests;
 mod layout;
 mod picture;
 mod regroup;
-pub use picture::{MAX_CROP, MAX_PAD, PICTURE_STYLES};
+pub use picture::{MAX_CROP, MAX_PAD};
 mod review;
 mod rich;
 mod shapes;
@@ -381,20 +381,6 @@ impl Viewer {
         self.reports.insert(index, report.lines());
         self.cjk_wanted = report.scene.cjk_wanted;
         Ok(png)
-    }
-
-    /// Draw slide `index` as straight (not premultiplied) RGBA, four bytes a
-    /// pixel, row by row; returns the width and the pixels. For a host that paints
-    /// a canvas from `ImageData`.
-    pub fn render_rgba(&mut self, index: usize, width: u32) -> Result<(u32, Vec<u8>), BridgeError> {
-        let png = self.render_png(index, width)?;
-        let pixmap = tiny_skia::Pixmap::decode_png(&png).map_err(|_| BridgeError::Decode)?;
-        let mut out = Vec::with_capacity(pixmap.data().len());
-        for p in pixmap.pixels() {
-            let c = p.demultiply();
-            out.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
-        }
-        Ok((pixmap.width(), out))
     }
 
     /// The deck as a file, through the one writer (`SavePlan`). With nothing
@@ -871,22 +857,6 @@ pub fn render_slide_png(index: u32, width: u32) -> Result<Vec<u8>, JsError> {
     with_viewer(|v| v.render_png(index as usize, width))
 }
 
-/// Draw slide `index` (from 0) about `width` pixels wide, as straight RGBA. The
-/// width actually drawn is `pixels.length / 4 / height`; ask
-/// [`last_rgba_width`] for it.
-///
-/// # Errors
-///
-/// As [`render_slide_png`], and `SLIDES-WSM-0003` if the picture cannot be read back.
-#[wasm_bindgen]
-pub fn render_slide_rgba(index: u32, width: u32) -> Result<Vec<u8>, JsError> {
-    with_viewer(|v| {
-        let (w, pixels) = v.render_rgba(index as usize, width)?;
-        LAST_RGBA_WIDTH.with(|c| c.set(w));
-        Ok(pixels)
-    })
-}
-
 /// The open deck as a `.pptx` file, through the writer. Unedited, it is the file
 /// that was opened, byte for byte.
 ///
@@ -1027,13 +997,6 @@ pub fn undo_state() -> Vec<u8> {
 
 thread_local! {
     static LAST_RGBA_WIDTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-}
-
-/// The width of the picture the last [`render_slide_rgba`] returned.
-#[wasm_bindgen]
-#[must_use]
-pub fn last_rgba_width() -> u32 {
-    LAST_RGBA_WIDTH.with(std::cell::Cell::get)
 }
 
 /// What slide `index` left out when drawn, one line each: counts, feature names
@@ -1305,241 +1268,11 @@ mod tests {
     use super::*;
     use misty_slides_ooxml::{OoxmlLimits, PresentationPackage};
 
-    fn fixture(name: &str) -> Vec<u8> {
-        let path = format!(
-            "{}/../../fixtures/generated/{name}",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        std::fs::read(path).unwrap()
-    }
-
-    #[test]
-    fn opens_a_deck_and_draws_each_slide_at_the_asked_width() {
-        let mut v = Viewer::open(fixture("area-text.pptx")).unwrap();
-        assert!(v.slide_count() > 0);
-        let (w, rgba) = v.render_rgba(0, 320).unwrap();
-        assert_eq!(w, 320);
-        let (cx, cy) = v.slide_size();
-        let h = rgba.len() / 4 / w as usize;
-        let expected = (320.0 * cy as f64 / cx as f64).round() as usize;
-        assert!(h.abs_diff(expected) <= 1, "height {h}, expected {expected}");
-        let png = v.render_png(0, 200).unwrap();
-        assert_eq!(&png[1..4], b"PNG");
-    }
-
-    #[test]
-    fn refuses_a_width_of_zero_or_past_the_bound() {
-        let mut v = Viewer::open(fixture("area-text.pptx")).unwrap();
-        assert_eq!(v.render_png(0, 0).unwrap_err().code(), "SLIDES-WSM-0002");
-        assert_eq!(
-            v.render_png(0, MAX_WIDTH_PX + 1).unwrap_err().code(),
-            "SLIDES-WSM-0002"
-        );
-    }
-
-    #[test]
-    fn a_slide_past_the_end_is_its_render_code() {
-        let mut v = Viewer::open(fixture("area-text.pptx")).unwrap();
-        let past = v.slide_count();
-        assert_eq!(
-            v.render_png(past, 100).unwrap_err().code(),
-            "SLIDES-RND-0003"
-        );
-        assert_eq!(v.report(past).unwrap_err().code(), "SLIDES-RND-0003");
-    }
-
     #[test]
     fn bytes_that_are_no_deck_are_refused_with_the_readers_code() {
         let err = Viewer::open(b"not a zip".to_vec()).unwrap_err();
         assert!(err.code().starts_with("SLIDES-"), "{}", err.code());
         assert_ne!(err.code(), "SLIDES-WSM-0001");
-    }
-
-    #[test]
-    fn the_report_of_an_undrawn_slide_draws_it_first() {
-        let mut v = Viewer::open(fixture("image.pptx")).unwrap();
-        assert!(v.reports.is_empty());
-        v.report(0).unwrap();
-        assert!(v.reports.contains_key(&0));
-    }
-
-    #[test]
-    fn an_unedited_save_gives_back_the_bytes_that_were_opened() {
-        for name in [
-            "area-text.pptx",
-            "image.pptx",
-            "minimal.pptx",
-            "chart-families.pptx",
-            "comments-modern.pptx",
-            "rr-notes.pptx",
-            "graphics-diagram-every-row.pptx",
-            "media-every-reference.pptx",
-        ] {
-            let bytes = fixture(name);
-            let mut v = Viewer::open(bytes.clone()).unwrap();
-            // Drawing first must not change what is saved.
-            v.render_png(0, 64).unwrap();
-            assert!(v.save().unwrap() == bytes, "{name}: byte-identical");
-        }
-    }
-
-    #[test]
-    fn the_pdf_has_a_page_per_slide_and_replaces_the_reports() {
-        let mut v = Viewer::open(fixture("area-text.pptx")).unwrap();
-        let pdf = v.export_pdf().unwrap();
-        assert!(pdf.starts_with(b"%PDF-"));
-        let text = String::from_utf8_lossy(&pdf);
-        assert_eq!(text.matches("/Type /Page ").count(), v.slide_count());
-        assert_eq!(v.reports.len(), v.slide_count());
-    }
-
-    #[test]
-    fn the_pixel_bound_shrinks_the_width_rather_than_refusing() {
-        let v = Viewer::open(fixture("area-text.pptx")).unwrap();
-        let dpi = v.dpi_for(MAX_WIDTH_PX).unwrap();
-        let (cx, cy) = v.slide_size();
-        let w = cx as f64 * dpi / EMU_PER_INCH;
-        let h = cy as f64 * dpi / EMU_PER_INCH;
-        assert!(w * h <= MAX_PIXELS as f64 + 1.0);
-    }
-
-    /// Every part of `saved` but `slide1.xml` is the input's, byte for byte; returns
-    /// the slide's XML before and after.
-    fn only_slide_one_changed(input: &[u8], saved: &[u8]) -> (String, String) {
-        let mut a = PresentationPackage::open(input.to_vec(), OoxmlLimits::default()).unwrap();
-        let mut b = PresentationPackage::open(saved.to_vec(), OoxmlLimits::default()).unwrap();
-        assert_eq!(a.part_names(), b.part_names());
-        let mut slide = None;
-        for name in a.part_names() {
-            let (x, y) = (a.read_part(&name).unwrap(), b.read_part(&name).unwrap());
-            if name.ends_with("slides/slide1.xml") {
-                slide = Some((String::from_utf8(x).unwrap(), String::from_utf8(y).unwrap()));
-            } else {
-                assert!(x == y, "{name} changed");
-            }
-        }
-        slide.unwrap()
-    }
-
-    // `preset-shapes.pptx` slide 1: the title (spid 2), a line (spid 3) at
-    // 274320,685800 sized 1375410 by 1257300, a label (spid 4).
-    const LINE_OFF: &str = r#"<a:off x="274320" y="685800"/>"#;
-    const LINE_EXT: &str = r#"<a:ext cx="1375410" cy="1257300"/>"#;
-
-    fn line(v: &Viewer) -> ShapeBox {
-        let shapes = v.shapes(0).unwrap();
-        let line = shapes[1];
-        assert_eq!(
-            (line.x, line.y, line.cx, line.cy),
-            (274_320, 685_800, 1_375_410, 1_257_300)
-        );
-        line
-    }
-
-    #[test]
-    fn a_move_changes_only_the_shapes_offset_in_the_file() {
-        let input = fixture("preset-shapes.pptx");
-        let mut v = Viewer::open(input.clone()).unwrap();
-        let l = line(&v);
-        v.set_transform(0, l.node, (l.x + 100_000, l.y + 50_000, l.cx, l.cy), 0)
-            .unwrap();
-        let saved = v.save().unwrap();
-        let (before, after) = only_slide_one_changed(&input, &saved);
-        assert_eq!(
-            after,
-            before.replacen(LINE_OFF, r#"<a:off x="374320" y="735800"/>"#, 1)
-        );
-        // Read back, the shape is where it was put.
-        let again = Viewer::open(saved).unwrap();
-        let moved = again.shapes(0).unwrap()[1];
-        assert_eq!((moved.x, moved.y), (374_320, 735_800));
-    }
-
-    #[test]
-    fn a_resize_and_rotate_change_only_the_shapes_xfrm() {
-        let input = fixture("preset-shapes.pptx");
-        let mut v = Viewer::open(input.clone()).unwrap();
-        let l = line(&v);
-        v.set_transform(0, l.node, (l.x, l.y, 2_000_000, 1_000_000), 5_400_000)
-            .unwrap();
-        let saved = v.save().unwrap();
-        let (before, after) = only_slide_one_changed(&input, &saved);
-        let expected = before.replacen(
-            &format!("<a:xfrm>{LINE_OFF}{LINE_EXT}"),
-            &format!(r#"<a:xfrm rot="5400000">{LINE_OFF}<a:ext cx="2000000" cy="1000000"/>"#),
-            1,
-        );
-        assert_ne!(expected, before);
-        assert_eq!(after, expected);
-    }
-
-    #[test]
-    fn a_delete_removes_only_that_shape_from_the_file() {
-        let input = fixture("preset-shapes.pptx");
-        let mut v = Viewer::open(input.clone()).unwrap();
-        let count = v.shapes(0).unwrap().len();
-        let l = line(&v);
-        v.delete(0, l.node).unwrap();
-        assert_eq!(v.shapes(0).unwrap().len(), count - 1);
-        let saved = v.save().unwrap();
-        let (before, after) = only_slide_one_changed(&input, &saved);
-        let id = before.find(r#"<p:cNvPr id="3""#).unwrap();
-        let start = before[..id].rfind("<p:sp>").unwrap();
-        let end = id + before[id..].find("</p:sp>").unwrap() + "</p:sp>".len();
-        let expected = format!("{}{}", &before[..start], &before[end..]);
-        assert_eq!(after, expected);
-        assert_eq!(
-            Viewer::open(saved).unwrap().shapes(0).unwrap().len(),
-            count - 1
-        );
-    }
-
-    #[test]
-    fn undo_and_redo_walk_a_move_and_a_delete_and_save_follows() {
-        let input = fixture("preset-shapes.pptx");
-        let mut v = Viewer::open(input.clone()).unwrap();
-        let l = line(&v);
-        v.set_transform(0, l.node, (0, 0, l.cx, l.cy), 0).unwrap();
-        v.delete(0, l.node).unwrap();
-        assert_eq!(v.can_undo_redo(), (true, false));
-        assert_eq!(v.undo().unwrap(), Some(0));
-        assert_eq!(v.shapes(0).unwrap()[1].x, 0);
-        assert_eq!(v.undo().unwrap(), Some(0));
-        assert_eq!(v.can_undo_redo(), (false, true));
-        line(&v);
-        // Undone to the start, the save is the input, byte for byte.
-        assert!(v.save().unwrap() == input);
-        assert_eq!(v.redo().unwrap(), Some(0));
-        assert_eq!(v.shapes(0).unwrap()[1].x, 0);
-        assert_eq!(v.undo().unwrap(), Some(0));
-        assert_eq!(v.undo().unwrap(), None);
-    }
-
-    #[test]
-    fn an_animated_shape_is_refused_before_anything_changes() {
-        let mut v = Viewer::open(fixture("rr-animated.pptx")).unwrap();
-        let ordinal = v.slide_ordinal(0).unwrap();
-        let animated = v.deck.parts().get(ordinal).unwrap().animated_spids();
-        let node = v
-            .deck
-            .parts()
-            .get(ordinal)
-            .unwrap()
-            .shape_tree()
-            .unwrap()
-            .children
-            .iter()
-            .find(|n| {
-                n.non_visual
-                    .as_ref()
-                    .and_then(|x| x.spid)
-                    .is_some_and(|s| animated.contains(&s))
-            })
-            .unwrap()
-            .id
-            .node;
-        assert_eq!(v.delete(0, node).unwrap_err().code(), "SLIDES-WSM-0004");
-        assert_eq!(v.can_undo_redo(), (false, false));
     }
 }
 

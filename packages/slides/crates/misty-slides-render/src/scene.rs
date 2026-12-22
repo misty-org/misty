@@ -45,16 +45,6 @@ pub trait MediaResolver {
     fn media_part(&self, ordinal: u32, rel_id: &str) -> Option<String>;
 }
 
-/// A resolver that knows no relationships: every picture is reported.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoMedia;
-
-impl MediaResolver for NoMedia {
-    fn media_part(&self, _ordinal: u32, _rel_id: &str) -> Option<String> {
-        None
-    }
-}
-
 /// What building a slide's display list left out or approximated, counted by a
 /// stable feature key. Keys name constructs; no document content.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -302,19 +302,6 @@ impl TextFaces {
         }
     }
 
-    /// The face the run's metrics (ascent, descent) come from: the cell's
-    /// substituted Latin face.
-    #[must_use]
-    pub fn primary(&self) -> &'static [u8] {
-        self.primary
-    }
-
-    /// The CJK variant this run's East Asian text is drawn in.
-    #[must_use]
-    pub fn target(&self) -> crate::cjk::Variant {
-        self.target
-    }
-
     fn cjk(&self, ch: char, first: crate::cjk::Variant) -> Option<(&'static [u8], bool)> {
         first
             .chain()
@@ -416,35 +403,6 @@ fn find_registered(ch: char) -> Option<&'static [u8]> {
 }
 
 static REGISTERED: std::sync::RwLock<Vec<&'static [u8]>> = std::sync::RwLock::new(Vec::new());
-
-/// Add a face for the renderer to use, ahead of the bundled ones.
-///
-/// Returns whether the bytes are a face this can read — a caller handing over a
-/// 404 page instead of a font should be told, rather than discovering it from a
-/// thumbnail full of boxes.
-///
-/// Idempotent by content: registering the same bytes twice does not search them
-/// twice.
-pub fn register_face(bytes: Vec<u8>) -> bool {
-    if skrifa::FontRef::new(&bytes).is_err() {
-        return false;
-    }
-    let Ok(mut guard) = REGISTERED.write() else {
-        return false;
-    };
-    let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
-    if guard.contains(&leaked) {
-        return true;
-    }
-    guard.push(leaked);
-    true
-}
-
-/// How many faces have been supplied. For a host reporting its own setup.
-#[must_use]
-pub fn registered_count() -> usize {
-    REGISTERED.read().map_or(0, |g| g.len())
-}
 
 /// A script this build cannot draw, and one character from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -639,46 +597,6 @@ mod tests {
             coverage_face_bytes(ch, false, false).expect("a bundled family must cover U+03E2");
         assert!(face_covers(bytes, ch));
         assert_ne!(bytes, ROBOTO.face_bytes(false, false));
-    }
-}
-
-#[cfg(test)]
-mod ingest_tests {
-    use super::*;
-
-    /// A supplied face covers what the bundle does not.
-    ///
-    /// Uses a bundled face as the stand-in for a supplied one, because the point
-    /// is the *mechanism* — a host hands over bytes and they are searched first
-    /// — and asserting it with a real Noto would mean carrying a Noto, which is
-    /// exactly what this exists to avoid.
-    #[test]
-    fn a_supplied_face_is_searched_before_the_bundled_ones() {
-        let before = registered_count();
-        assert!(
-            register_face(CARLITO.face_bytes(false, false).to_vec()),
-            "a real face is accepted"
-        );
-        assert_eq!(
-            registered_count(),
-            before + 1,
-            "and is remembered for the next render"
-        );
-        // Registering it again does not search it twice.
-        assert!(register_face(CARLITO.face_bytes(false, false).to_vec()));
-        assert_eq!(registered_count(), before + 1, "idempotent by content");
-    }
-
-    #[test]
-    fn bytes_that_are_not_a_face_are_refused_rather_than_stored() {
-        // The realistic failure: a host fetches a font URL and gets an error
-        // page. Storing it would produce a renderer that searches an HTML
-        // document for glyphs and a thumbnail full of boxes with nothing to
-        // explain it.
-        assert!(!register_face(
-            b"<!doctype html><title>404</title>".to_vec()
-        ));
-        assert!(!register_face(Vec::new()));
     }
 }
 

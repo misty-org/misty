@@ -2,17 +2,15 @@
 
 use std::collections::BTreeSet;
 
-use misty_slides_ooxml::{ElementId, PresentationPackage, Relationship, TargetMode, XmlTree};
+use misty_slides_ooxml::{ElementId, Relationship, TargetMode, XmlTree};
 
 use super::clone::ClonePolicy;
 use super::draft::{Draft, rel_kind, set_attr, sibling_name};
 use super::error::WriterError;
 use super::names::{key, target_for};
 use super::notes::{check_text, new_slide_xml};
-use super::plan::SavePlan;
 use super::preflight::is_section_guid;
 use super::view::{pml_child, pml_children, prefix_is_relationships, rel_attribute};
-use crate::media::{MediaReplacement, NewMedia};
 
 const PML: &str = "application/vnd.openxmlformats-officedocument.presentationml.";
 const AUTHORS_TYPE: &str =
@@ -333,63 +331,11 @@ pub struct MediaBytes {
     pub content_type: String,
 }
 
-/// The operation that saves a planned replacement. `tree_bytes` is the part's XML after
-/// [`crate::media::replace_media`] patched it; `media` is what [`new_media_for`] was given.
-pub fn media_replacement_op(
-    part: &str,
-    replacement: &MediaReplacement,
-    tree_bytes: Vec<u8>,
-    media: Option<MediaBytes>,
-) -> Op {
-    Op::ApplyMediaReplacement {
-        part: part.to_owned(),
-        xml: tree_bytes,
-        added: replacement.added.clone(),
-        released: replacement.released.clone(),
-        media,
-    }
-}
-
-/// Where these bytes will live, for [`crate::media::replace_media`] to plan with: the media
-/// part that already holds them (`INV-SP-03`), or the name a new one would take.
-pub fn new_media_for(
-    package: &mut PresentationPackage,
-    part: &str,
-    media: &MediaBytes,
-) -> Result<NewMedia, WriterError> {
-    let mut draft = SavePlan::new().stage(package)?;
-    let existing = draft.existing_media(&media.bytes)?;
-    let name = match existing {
-        Some(name) => name,
-        None => draft.families.mint(
-            "ppt/media",
-            media_stem(&media.content_type),
-            &media.extension,
-        )?,
-    };
-    Ok(NewMedia {
-        rel_type: draft.rel_type(media_kind(&media.content_type)),
-        target: target_for(part, &name, false),
-        mode: TargetMode::Internal,
-    })
-}
-
 fn media_stem(content_type: &str) -> &'static str {
     if is_image(content_type) {
         "image"
     } else {
         "media"
-    }
-}
-
-fn media_kind(content_type: &str) -> &'static str {
-    let lower = content_type.to_ascii_lowercase();
-    if lower.starts_with("audio/") {
-        "audio"
-    } else if lower.starts_with("video/") {
-        "video"
-    } else {
-        "image"
     }
 }
 

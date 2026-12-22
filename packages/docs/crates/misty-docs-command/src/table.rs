@@ -67,23 +67,6 @@ pub fn insert_row(
     })
 }
 
-/// Inserts an empty row so that it lands at index `index` (0 = above the
-/// first row, `rows` = below the last), formatted like the row it follows (the
-/// first row when `index` is 0). O(cells of the table).
-///
-/// # Errors
-/// When `index` is past the end of `table`, or ids run out.
-pub fn insert_row_at(table: &Table, index: usize, ids: MintId<'_>) -> Result<RowEdit, String> {
-    if index > table.rows.len() {
-        return Err("The row index is past the end of the table.".to_owned());
-    }
-    if index == 0 {
-        insert_row(table, 0, false, ids)
-    } else {
-        insert_row(table, index - 1, true, ids)
-    }
-}
-
 /// Deletes row `row`. A merged cell anchored in it that continues below keeps
 /// its content and properties on its first surviving row. O(cells of the
 /// table).
@@ -232,16 +215,6 @@ pub fn insert_column_beside(
     insert_column(table, row, boundary, beside, ids)
 }
 
-/// Inserts an empty column so it lands at grid column `index` (0 = left of the
-/// first, the column count = right of the last), as wide as its left
-/// neighbour (the first column when `index` is 0). O(cells of the table).
-///
-/// # Errors
-/// As [`insert_column`].
-pub fn insert_column_at(table: &Table, index: usize, ids: MintId<'_>) -> Result<TableEdit, String> {
-    insert_column(table, 0, index, index.saturating_sub(1), ids)
-}
-
 /// Deletes grid columns `first..=last`, refusing the table's last column. A
 /// regular table losing one column gets the fine-grained `DeleteColumn`; any
 /// other case the `docs/171` rule's `ReplaceTable`. The caret goes to the cell
@@ -293,36 +266,6 @@ pub fn delete_column_of_cell(table: &Table, row: usize, cell: usize) -> Result<T
         .ok_or_else(|| "caret is not inside a table".to_owned())?;
     let region = *grid.region(slot.region);
     delete_columns(table, row, region.first_column, region.last_column)
-}
-
-/// The grid rectangle between two physical cells, grown until it contains
-/// every merged cell it touches (`misty_docs_selection`'s rule, the one a
-/// dragged selection uses). O(cells of the table).
-///
-/// # Errors
-/// When either cell is not in the table.
-pub fn cell_rect(
-    table: &Table,
-    from: (usize, usize),
-    to: (usize, usize),
-) -> Result<GridRect, String> {
-    let cell = |(row, cell): (usize, usize)| {
-        table
-            .rows
-            .get(row)
-            .and_then(|r| r.cells.get(cell))
-            .map(|c| c.id)
-            .ok_or_else(|| "That table has no such cell.".to_owned())
-    };
-    let range = TableCellSelection::new(table.id, cell(from)?, cell(to)?)
-        .normalised(table)
-        .map_err(|error| error.to_string())?;
-    Ok(GridRect {
-        first_row: range.first_row(),
-        last_row: range.last_row(),
-        first_column: range.first_column(),
-        last_column: range.last_column(),
-    })
 }
 
 /// Merges grid rectangle `rect` (already grown to whole merged cells) into one
@@ -416,24 +359,6 @@ pub(crate) fn grid_borders(properties: &mut TableProperties) {
 /// The most rows and columns a new table may have.
 pub const MAX_NEW_TABLE: (u32, u32) = (50, 20);
 
-/// Inserts a fresh `rows`×`columns` table (clamped to 1..=50 by 1..=20) at
-/// body index `index`, with equal columns spanning `content_width` twips and a
-/// thin single grid on every edge. Ids are minted per cell (cell, then its
-/// paragraph), then the row, and the table last. The caret goes to the first
-/// cell. O(rows × columns).
-///
-/// # Errors
-/// When ids run out or the body index overflows.
-pub fn insert_table(
-    index: usize,
-    rows: u32,
-    columns: u32,
-    content_width: i32,
-    ids: MintId<'_>,
-) -> Result<TableEdit, String> {
-    insert_table_in(None, index, rows, columns, content_width, ids)
-}
-
 /// [`insert_table`] into `container` (`None` = the body, else the table cell
 /// or content control whose blocks receive it): how a table is nested inside a
 /// cell (`docs/153` `table.nested`). `content_width` is then the cell's own
@@ -505,19 +430,6 @@ pub fn insert_table_in(
         }],
         caret,
     })
-}
-
-/// Makes the first row of every table an `InsertTable` lowering in `operations` inserts a
-/// repeating header row (`w:tblHeader`), as a table built from data with a header gets.
-/// O(operations).
-pub fn mark_header_row(operations: &mut [Operation]) {
-    for operation in operations {
-        if let Operation::InsertTable { table, .. } = operation
-            && let Some(row) = table.rows.first_mut()
-        {
-            row.properties.header = true;
-        }
-    }
 }
 
 /// The body index right after the top-level block holding paragraph `node`

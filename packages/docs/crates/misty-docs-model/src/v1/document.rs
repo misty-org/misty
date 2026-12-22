@@ -56,29 +56,6 @@ pub struct Document {
     background: Option<RgbColor>,
 }
 
-/// How many **whole-document** validations have run on this thread since
-/// [`reset_whole_document_validations`].
-///
-/// This is instrumentation for a complexity guard, in the shape `SKILL` §8 asks for.
-/// [`Document::validate`] is O(document) by construction — 19 sub-validators, a full node-id
-/// walk and a grapheme count per run — so a per-keystroke path that calls it is O(document)
-/// per keystroke however fast it feels on a fixture. That is `104` HF-111.
-///
-/// Counting *calls* rather than milliseconds is what makes the guard able to fail honestly:
-/// the guarantee is "a keystroke runs none of these", and a clock cannot tell a
-/// whole-document pass from a slow constant.
-///
-/// Thread-local, so guards running in parallel do not observe each other's work.
-#[must_use]
-pub fn whole_document_validations() -> u64 {
-    VALIDATIONS.with(std::cell::Cell::get)
-}
-
-/// Zeroes the [`whole_document_validations`] counter for this thread.
-pub fn reset_whole_document_validations() {
-    VALIDATIONS.with(|count| count.set(0));
-}
-
 thread_local! {
     static VALIDATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -159,12 +136,6 @@ impl Document {
     #[must_use]
     pub const fn background(&self) -> Option<RgbColor> {
         self.background
-    }
-
-    /// Returns the schema version (always 1 for a valid v1 document).
-    #[must_use]
-    pub const fn schema_version(&self) -> u32 {
-        self.schema_version
     }
 
     /// Returns the document id.
@@ -665,33 +636,6 @@ impl Document {
                 Err(ModelError::DuplicateNodeId(id))
             }
         })
-    }
-
-    /// Every node id this document holds, in a stable order.
-    ///
-    /// The set [`Document::validate`] checks for duplicates, exposed because "what identities
-    /// does this document actually hold" is a different question from "what did an allocator
-    /// hand out", and a caller that infers the first from the second is reading the
-    /// allocator's bookkeeping rather than the document. They stopped agreeing when
-    /// operations began declaring the space they mint in: a declaration reserves a block and
-    /// an operation spends two or three of it, so a burned counter is no longer evidence of a
-    /// node.
-    ///
-    /// # Complexity
-    ///
-    /// O(document): the same single walk `validate` makes. Not for a keystroke.
-    #[must_use]
-    pub fn node_ids(&self) -> BTreeSet<NodeId> {
-        let mut ids = BTreeSet::new();
-        // The closure never returns `Err`, so the walk is total and the `unwrap_or` is
-        // unreachable rather than a swallowed failure.
-        let () = self
-            .visit_node_ids(&mut |id| {
-                ids.insert(id);
-                Ok(())
-            })
-            .unwrap_or(());
-        ids
     }
 
     /// The highest counter any node id already in this document carries **in `space`**.

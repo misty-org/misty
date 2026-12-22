@@ -61,7 +61,6 @@
 //! [`transform`](crate::transform::transform) and by [`resolve_anchor`], and by nothing
 //! else.
 
-use misty_docs_edit::Operation;
 use misty_docs_model::NodeId;
 use serde::{Deserialize, Serialize};
 
@@ -109,24 +108,6 @@ impl Intent {
         affinity: None,
     };
 
-    /// The operation was authored immediately before `block`.
-    #[must_use]
-    pub const fn before(block: NodeId) -> Self {
-        Self {
-            anchor: Some(BlockAnchor::Before(block)),
-            affinity: None,
-        }
-    }
-
-    /// The operation was authored at the end of its container.
-    #[must_use]
-    pub const fn at_end() -> Self {
-        Self {
-            anchor: Some(BlockAnchor::AtEnd),
-            affinity: None,
-        }
-    }
-
     /// The same intent, declaring which side of a boundary the author's content belongs to.
     ///
     /// [`Affinity::Before`] means *with the text that precedes the position*;
@@ -155,136 +136,5 @@ impl Intent {
     #[must_use]
     pub const fn is_none(self) -> bool {
         self.anchor.is_none() && self.affinity.is_none()
-    }
-}
-
-/// Where a block sits **in the state an operation is about to be applied to**.
-///
-/// # Why this is a different trait from [`BlockPlacement`](crate::transform::BlockPlacement)
-///
-/// They have the same shape and opposite preconditions, and conflating them is the hazard
-/// `150` §4 spends a paragraph on. `BlockPlacement` must describe the **base** state — the
-/// state both concurrent operations were written against — which neither replica holds at
-/// the moment it transforms, so a caller that cannot produce one must take a refusal.
-/// `BlockTarget` describes the state the caller is **about to mutate**, which every caller
-/// holds by definition. One is a promise that is hard to keep; the other is a fact in hand.
-///
-/// Two traits over one [`BlockIndex`](crate::transform::BlockIndex) is therefore not two
-/// mechanisms for one rule — it is one mechanism answering two different questions, and the
-/// names are what stop the wrong one being passed.
-pub trait BlockTarget {
-    /// The container holding `node`'s block and `node`'s 0-based index within it.
-    ///
-    /// `None` when the block is not there — which, for an anchor, means a concurrent change
-    /// destroyed it.
-    fn block_position(&self, node: NodeId) -> Option<(Option<NodeId>, u32)>;
-
-    /// How many blocks `container` holds (`None` = the document body).
-    ///
-    /// `None` when the container is not one this target walked, which becomes a refusal.
-    fn block_count(&self, container: Option<NodeId>) -> Option<u32>;
-}
-
-/// Why an anchor could not be resolved against the state it was to be applied to.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AnchorError {
-    /// The anchored block is gone: a concurrent change destroyed it. The operation's
-    /// intention named a neighbour that no longer exists, so there is no position to put it
-    /// in — the caller must report this as a loss, exactly as a
-    /// [`Tombstone`](crate::transform::Tombstone) is reported.
-    AnchorDestroyed {
-        /// The block the operation was authored before.
-        anchor: NodeId,
-    },
-    /// The container is not one the target indexed, so the answer is unknown rather than
-    /// wrong. The degradation rule `150` §4 states for `BlockPlacement` holds here too.
-    ContainerUnknown,
-    /// The operation does not address a block slot, so an anchor means nothing for it. A
-    /// caller declaring one is a programming error, reported rather than ignored.
-    NotASlotOperation {
-        /// The operation that was handed an anchor.
-        operation: &'static str,
-    },
-}
-
-/// Rewrites a block-slot operation's cached index from the anchor its author declared.
-///
-/// # Why the caller does this and `transform` does not
-///
-/// An arriving operation is rebased over *every* commit since its base revision, so a
-/// resolution performed inside one transform step would be against an intermediate state
-/// and would then have to be rebased again by the next step — reintroducing exactly the
-/// arithmetic the anchor removes. The anchor is invariant through the whole sequence, so
-/// there is one correct moment to resolve it: immediately before the operation is applied.
-/// `transform` therefore leaves an anchored slot *alone* and this function is the single
-/// place the index is re-derived.
-///
-/// That split is also what keeps `transform` pure: it reads two operations and a settled
-/// order, never a document.
-///
-/// # Errors
-///
-/// [`AnchorError`] — and a caller must treat `AnchorDestroyed` as a loss rather than as a
-/// reason to fall back on the stale index, because falling back is silent divergence.
-///
-/// # Complexity
-///
-/// O(1) given a built [`BlockTarget`]. Building one is O(document blocks) and happens once
-/// per *applied* arrival, not once per keystroke: a single-user edit never resolves an
-/// anchor at all, because it never transforms.
-pub fn resolve_anchor(
-    operation: &mut Operation,
-    anchor: BlockAnchor,
-    target: &dyn BlockTarget,
-) -> Result<(), AnchorError> {
-    let (container, index) = match operation {
-        Operation::InsertBlocks {
-            container, index, ..
-        }
-        | Operation::InsertTable {
-            container, index, ..
-        } => (container, index),
-        // A body-level-only operation: its container is the body by construction, so the
-        // anchor only re-derives the index.
-        Operation::InsertFieldRange { index, .. } => {
-            *index = resolve_index(anchor, None, target)?;
-            return Ok(());
-        }
-        other => {
-            return Err(AnchorError::NotASlotOperation {
-                operation: crate::transform::variant_name(other),
-            });
-        }
-    };
-    let resolved_container = match anchor {
-        BlockAnchor::Before(block) => {
-            target
-                .block_position(block)
-                .ok_or(AnchorError::AnchorDestroyed { anchor: block })?
-                .0
-        }
-        // Appending stays in the container the operation already named: "the end" is a
-        // position in a container, and nothing about a concurrent edit moves it elsewhere.
-        BlockAnchor::AtEnd => *container,
-    };
-    *index = resolve_index(anchor, resolved_container, target)?;
-    *container = resolved_container;
-    Ok(())
-}
-
-/// The 0-based slot `anchor` names in `container`, in the target state.
-fn resolve_index(
-    anchor: BlockAnchor,
-    container: Option<NodeId>,
-    target: &dyn BlockTarget,
-) -> Result<u32, AnchorError> {
-    match anchor {
-        BlockAnchor::Before(block) => target
-            .block_position(block)
-            .map(|(_, index)| index)
-            .ok_or(AnchorError::AnchorDestroyed { anchor: block }),
-        BlockAnchor::AtEnd => target
-            .block_count(container)
-            .ok_or(AnchorError::ContainerUnknown),
     }
 }

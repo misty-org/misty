@@ -321,42 +321,11 @@ impl VersionStore {
         }
     }
 
-    /// The policy in force.
-    #[must_use]
-    pub const fn policy(&self) -> RetentionPolicy {
-        self.policy
-    }
-
     /// Change the policy. The ring is **not** applied retroactively: tightening
     /// a budget does not silently destroy versions a user can currently see.
     /// The next [`capture`](Self::capture) enforces it.
     pub const fn set_policy(&mut self, policy: RetentionPolicy) {
         self.policy = policy;
-    }
-
-    /// Rebuild a store a host persisted, under `policy`.
-    ///
-    /// Entries are sorted by id and the next id continues past the highest, so
-    /// a store that comes back from storage in some other order — an IndexedDB
-    /// cursor makes no promise this crate can rely on — still numbers
-    /// monotonically and still lists in the order the versions were made.
-    #[must_use]
-    pub fn from_parts(policy: RetentionPolicy, mut entries: Vec<VersionSnapshot>) -> Self {
-        entries.sort_by_key(|entry| entry.version.id);
-        let next_id = entries
-            .last()
-            .map_or(1, |entry| entry.version.id.0.saturating_add(1));
-        Self {
-            entries,
-            next_id,
-            policy,
-        }
-    }
-
-    /// Hand the versions back to the host, oldest first.
-    #[must_use]
-    pub fn into_parts(self) -> Vec<VersionSnapshot> {
-        self.entries
     }
 
     /// The versions, oldest first, including hidden ones.
@@ -398,12 +367,6 @@ impl VersionStore {
     #[must_use]
     pub fn get(&self, id: VersionId) -> Option<&VersionSnapshot> {
         self.entries.iter().find(|entry| entry.version.id == id)
-    }
-
-    /// The newest version, whatever its tier.
-    #[must_use]
-    pub fn newest(&self) -> Option<&VersionSnapshot> {
-        self.entries.last()
     }
 
     /// Hide a version from the list, keeping its bytes.

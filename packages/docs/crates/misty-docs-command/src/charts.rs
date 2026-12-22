@@ -20,27 +20,6 @@ use misty_docs_model::v1::{
     ScatterStyle, Series,
 };
 
-/// The chart families an agent or a person can insert, as `kind` tokens.
-pub const KINDS: [&str; 17] = [
-    "column",
-    "column-stacked",
-    "column-percent",
-    "bar",
-    "bar-stacked",
-    "bar-percent",
-    "line",
-    "line-markers",
-    "line-stacked",
-    "line-percent",
-    "area",
-    "area-stacked",
-    "area-percent",
-    "scatter",
-    "scatter-smooth",
-    "pie",
-    "doughnut",
-];
-
 fn next(ids: MintId<'_>) -> Result<NodeId, String> {
     ids().ok_or_else(|| "id space exhausted".to_owned())
 }
@@ -382,16 +361,5 @@ pub fn default_chart_projection(object: NodeId, group: ChartGroupKind) -> Chart 
         vary_colors: chart_colors_by_point(group),
         external_data: None,
         dirty: false,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn every_listed_kind_is_a_painted_family() {
-        for kind in super::KINDS {
-            assert!(super::chart_group_for_kind(kind).is_some(), "{kind}");
-        }
-        assert!(super::chart_group_for_kind("radar").is_none());
     }
 }

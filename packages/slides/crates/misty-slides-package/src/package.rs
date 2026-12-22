@@ -14,17 +14,6 @@ use crate::limits::PackageLimits;
 use crate::part_name::part_entry_key;
 use crate::path::is_safe_part_path;
 
-/// Metadata for one admitted entry (part).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntryInfo {
-    /// The part's path within the package.
-    pub name: String,
-    /// Declared uncompressed size in bytes.
-    pub uncompressed: u64,
-    /// Compressed size in bytes.
-    pub compressed: u64,
-}
-
 /// A security-bounded, admitted ZIP/OPC package.
 ///
 /// [`Package::open`] validates the whole archive against [`PackageLimits`]
@@ -385,27 +374,6 @@ impl Package {
             .filter_map(Result::ok)
             .map(std::borrow::Cow::into_owned)
             .collect()
-    }
-
-    /// Metadata for every entry, in archive order.
-    pub fn entries(&mut self) -> Result<Vec<EntryInfo>, PackageError> {
-        let count = self.archive.len();
-        let mut out = Vec::with_capacity(count);
-        for i in 0..count {
-            let entry = self
-                .archive
-                .by_index(i)
-                .map_err(|_| PackageError::NotAPackage)?;
-            out.push(EntryInfo {
-                name: entry
-                    .name()
-                    .map_err(|_| PackageError::NotAPackage)?
-                    .into_owned(),
-                uncompressed: entry.size(),
-                compressed: entry.compressed_size(),
-            });
-        }
-        Ok(out)
     }
 
     /// Whether a part with the given path exists.

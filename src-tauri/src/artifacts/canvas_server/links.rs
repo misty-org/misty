@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
-// Ported from opencanvas (oc-server `links.rs`: `source_text`, `inline_text`), Apache-2.0.
 
 use std::collections::HashMap;
 

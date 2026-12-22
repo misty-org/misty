@@ -102,13 +102,7 @@ pub(crate) fn cancel(run_id: &str) -> bool {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .insert(run_id.to_string());
-    if super::claude_core::stop(run_id) {
-        return true;
-    }
-    if super::acp_core::stop(run_id) {
-        return true;
-    }
-    if super::codex_core::stop(run_id) {
+    if super::live_runs::stop(run_id) {
         return true;
     }
     bridge::cancel(run_id);
@@ -124,21 +118,15 @@ pub fn stop_all() {
     for run in runs {
         cancel(&run);
     }
-    super::claude_core::close_all();
-    super::acp_core::close_all();
-    super::codex_core::close_all();
+    super::live_runs::close_all();
 }
 
 pub fn stop_parked() {
-    super::claude_core::close_all();
-    super::acp_core::close_all();
-    super::codex_core::close_all();
+    super::live_runs::close_all();
 }
 
 pub fn stop_idle() {
-    super::claude_core::close_idle();
-    super::acp_core::close_idle();
-    super::codex_core::close_idle();
+    super::live_runs::close_idle();
 }
 
 pub(crate) fn install(app: &AppHandle) -> Result<support::EngineState, String> {
@@ -325,9 +313,8 @@ async fn launch(
             warm: false,
         },
     );
-    let core_acp = super::acp_core::flavor_of(&engine).is_some();
-    let core_codex = engine == "codex";
-    bridge::open(&run_id, engine == "claude" || core_acp || core_codex);
+    let kind = super::live_runs::kind_of(&engine);
+    bridge::open(&run_id, kind.is_some());
     if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
         super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
@@ -347,93 +334,35 @@ async fn launch(
         .collect();
     #[cfg(desktop)]
     let key = key.into_iter().chain(crate::config::proxy::fingerprint()).collect();
-    if engine == "claude" {
-        let started = super::claude_core::launch(super::claude_core::Launch {
-            run_id: run_id.clone(),
-            account: facts.account.clone(),
-            conversation: conversation_text.clone(),
-            folder: folder_text,
-            session,
-            prompt,
-            images: images
-                .iter()
-                .map(|path| path.to_string_lossy().into_owned())
-                .collect(),
-            model: pick("model"),
-            effort: pick("effort"),
-            profile_id: pick("profile_id"),
-            permission: permission.to_string(),
-            sandboxed: engine_impl.folder_sandbox(),
-            mcp_servers,
-            system,
-            key,
-            runner: super::core_runner::RunnerOptions::of(&run_id, &body),
-        })
-        .await;
-        if let Err(error) = started {
-            bridge::fail(&run_id, &error);
-        }
+    let Some(kind) = kind else {
+        bridge::fail(&run_id, "That engine has no adapter.");
         return Ok(());
+    };
+    let started = super::live_runs::launch(super::live_runs::Launch {
+        kind,
+        run_id: run_id.clone(),
+        account: facts.account.clone(),
+        conversation: conversation_text.clone(),
+        folder: folder_text,
+        session,
+        prompt,
+        images: images
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect(),
+        model: pick("model"),
+        effort: pick("effort"),
+        profile_id: pick("profile_id"),
+        permission: permission.to_string(),
+        sandboxed: engine_impl.folder_sandbox(),
+        mcp_servers,
+        system,
+        key,
+        runner: super::core_runner::RunnerOptions::of(&run_id, &body),
+    })
+    .await;
+    if let Err(error) = started {
+        bridge::fail(&run_id, &error);
     }
-    if core_codex {
-        let started = super::codex_core::launch(super::codex_core::Launch {
-            run_id: run_id.clone(),
-            account: facts.account.clone(),
-            conversation: conversation_text.clone(),
-            folder: folder_text,
-            session,
-            prompt,
-            images: images
-                .iter()
-                .map(|path| path.to_string_lossy().into_owned())
-                .collect(),
-            model: pick("model"),
-            effort: pick("effort"),
-            profile_id: pick("profile_id"),
-            permission: permission.to_string(),
-            mcp_servers,
-            system,
-            key,
-            runner: super::core_runner::RunnerOptions::of(&run_id, &body),
-        })
-        .await;
-        if let Err(error) = started {
-            bridge::fail(&run_id, &error);
-        }
-        return Ok(());
-    }
-    if core_acp {
-        let engine_static = engine::EngineKind::from_id(&engine)
-            .map(engine::EngineKind::id)
-            .unwrap_or("agy");
-        let started = super::acp_core::launch(super::acp_core::Launch {
-            engine: engine_static,
-            run_id: run_id.clone(),
-            account: facts.account.clone(),
-            conversation: conversation_text.clone(),
-            folder: folder_text,
-            session,
-            prompt,
-            images: images
-                .iter()
-                .map(|path| path.to_string_lossy().into_owned())
-                .collect(),
-            model: pick("model"),
-            effort: pick("effort"),
-            profile_id: pick("profile_id"),
-            permission: permission.to_string(),
-            sandboxed: engine_impl.folder_sandbox(),
-            mcp_servers,
-            system,
-            key,
-            runner: super::core_runner::RunnerOptions::of(&run_id, &body),
-        })
-        .await;
-        if let Err(error) = started {
-            bridge::fail(&run_id, &error);
-        }
-        return Ok(());
-    }
-    bridge::fail(&run_id, "That engine has no adapter.");
     Ok(())
 }

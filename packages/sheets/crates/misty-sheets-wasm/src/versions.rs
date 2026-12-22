@@ -65,36 +65,6 @@ pub fn session_capture_version(
     })
 }
 
-/// The same, recording the collaboration revision the snapshot sits at.
-///
-/// A collaborative host knows the revision and a local one does not. Recording
-/// it is what makes a version answerable to "was this before or after the
-/// change we are looking at", and it is the one fact the op log cannot supply
-/// later, because the log will be gone (`SAVE-09`).
-///
-/// # Errors
-///
-/// As [`session_capture_version`].
-#[wasm_bindgen]
-pub fn session_capture_version_at(
-    kind: &str,
-    name: Option<String>,
-    at_ms: f64,
-    revision: f64,
-) -> Result<String, JsError> {
-    let kind = kind_from(kind)?;
-    let name = name.filter(|n| !n.trim().is_empty());
-    with_session_mut(|s| {
-        let captured = s.capture_version_at(kind, name, at_ms as i64, revision as u64)?;
-        Ok(serde_json::json!({
-            "id": captured.id.0,
-            "stored": captured.stored,
-            "evicted": captured.evicted.iter().map(|v| v.0).collect::<Vec<_>>(),
-        })
-        .to_string())
-    })
-}
-
 /// Every version a user should see, newest first.
 ///
 /// Hidden entries are omitted — hiding is the user asking not to see one, and
@@ -137,20 +107,6 @@ pub fn session_versions() -> String {
 #[wasm_bindgen]
 pub fn session_versions_bytes() -> f64 {
     with_session(|s| s.versions().total_bytes() as f64).unwrap_or(0.0)
-}
-
-/// Give a version a name, which also promotes nothing — the kind is unchanged.
-///
-/// Returns `false` if there is no such version.
-#[wasm_bindgen]
-pub fn session_name_version(id: f64, name: &str) -> bool {
-    with_session_mut(|s| {
-        Ok(s.versions_mut().name(
-            misty_sheets_transaction::version::VersionId(id as u64),
-            name,
-        ))
-    })
-    .unwrap_or(false)
 }
 
 /// Hide a version from the list, keeping its bytes.
@@ -238,68 +194,3 @@ pub fn session_restore_version(id: f64, at_ms: f64) -> Result<String, JsError> {
 // when a version is actually restored. It is the same split
 // `webapp/editor.drafts.js` already keeps for drafts (`meta` and `bytes` object
 // stores), for the same reason.
-
-/// Every version's metadata, **including hidden ones**, oldest first.
-///
-/// Deliberately not [`session_versions`], which omits hidden entries because a
-/// panel should not show them. Persistence is a different question: hiding is a
-/// display choice the user made and losing it on reload would un-hide
-/// everything they had tidied away.
-#[wasm_bindgen]
-pub fn session_versions_manifest() -> String {
-    with_session(|s| {
-        let all: Vec<&misty_sheets_transaction::version::Version> =
-            s.versions().versions().collect();
-        serde_json::to_string(&all).unwrap_or_else(|_| "[]".to_owned())
-    })
-    .unwrap_or_else(|| "[]".to_owned())
-}
-
-/// One version's snapshot bytes, for the host to write to its own store.
-///
-/// # Errors
-///
-/// If there is no session, or no version with that id.
-#[wasm_bindgen]
-pub fn session_version_bytes(id: f64) -> Result<Vec<u8>, JsError> {
-    with_session(|s| {
-        s.versions()
-            .get(misty_sheets_transaction::version::VersionId(id as u64))
-            .map(|entry| entry.bytes.clone())
-    })
-    .flatten()
-    .ok_or_else(|| JsError::new("no such version"))
-}
-
-/// Put a version back exactly as it was, from the host's store.
-///
-/// The id, kind, name, capture time and revision all come back with it: a
-/// restored history whose ids were renumbered would be a different history, and
-/// the id is what the panel and `restore_version` address a version by.
-///
-/// Adding an id the store already holds replaces it rather than duplicating,
-/// so a host that loads twice — a double `initVersions`, a reconnect — does not
-/// end up showing everything twice.
-///
-/// # Errors
-///
-/// If there is no session, or the metadata is not a version.
-#[wasm_bindgen]
-pub fn session_version_add(meta: &str, bytes: Vec<u8>) -> Result<(), JsError> {
-    let version: misty_sheets_transaction::version::Version =
-        serde_json::from_str(meta).map_err(|why| JsError::new(&format!("bad version: {why}")))?;
-    with_session_mut(|s| {
-        // The policy travels with the entries: `from_parts` takes one, and a
-        // store rebuilt under the default would quietly change which versions
-        // the retention ring may discard.
-        let policy = s.versions().policy();
-        let store = core::mem::take(s.versions_mut());
-        let mut entries = store.into_parts();
-        entries.retain(|entry| entry.version.id != version.id);
-        entries.push(misty_sheets_transaction::version::VersionSnapshot { version, bytes });
-        s.set_versions(misty_sheets_transaction::version::VersionStore::from_parts(
-            policy, entries,
-        ));
-        Ok(())
-    })
-}

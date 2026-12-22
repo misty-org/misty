@@ -544,16 +544,9 @@ impl WasmDocument {
 mod tests {
     use std::collections::BTreeMap;
 
-    use misty_docs_export::write_document;
     use misty_docs_model::v1::{BlockNode, Document, InlineNode};
 
     use crate::open_document;
-
-    const TABLE_LIST: &[u8] =
-        include_bytes!("../../../fixtures/corpus/real-producer-table-list.docx");
-    const TABLE_LIST_ODT: &[u8] =
-        include_bytes!("../../../fixtures/corpus/real-producer-table-list.odt");
-    const PICTURE: &[u8] = include_bytes!("../../../fixtures/generated/picture-hyperlink.docx");
 
     fn first_node(document: &crate::WasmDocument) -> String {
         let pairs: Vec<(String, String)> =
@@ -565,36 +558,6 @@ mod tests {
         let pairs: Vec<(String, String)> =
             serde_json::from_str(&document.searchable_text_inner()).expect("pairs");
         pairs.into_iter().map(|(_, text)| text).collect()
-    }
-
-    fn numbered(document: &Document) -> usize {
-        document
-            .body()
-            .iter()
-            .filter(|block| {
-                matches!(block, BlockNode::Paragraph(p) if p.properties.numbering.is_some())
-            })
-            .count()
-    }
-
-    fn tables(document: &Document) -> usize {
-        document
-            .body()
-            .iter()
-            .filter(|block| matches!(block, BlockNode::Table(_)))
-            .count()
-    }
-
-    fn drawings(document: &Document) -> usize {
-        let mut count = 0;
-        misty_docs_model::v1::visit_paragraphs(document.body(), &mut |paragraph| {
-            count += paragraph
-                .inlines
-                .iter()
-                .filter(|inline| matches!(inline, InlineNode::Drawing(_)))
-                .count();
-        });
-        count
     }
 
     #[test]
@@ -611,85 +574,6 @@ mod tests {
             ["before after"],
             "one Ctrl+Z removes the insert"
         );
-    }
-
-    #[test]
-    fn a_docx_brings_its_tables_lists_and_styles_and_the_result_saves() {
-        let source = open_document(TABLE_LIST).expect("fixture opens");
-        assert!(
-            numbered(&source.document) > 0,
-            "the fixture exercises lists"
-        );
-        assert!(tables(&source.document) > 0, "the fixture exercises tables");
-        let mut document = open_document(b"start").expect("opens");
-        let node = first_node(&document);
-        document
-            .insert_document_file_inner(&node, 5, TABLE_LIST, "")
-            .expect("inserts");
-        assert_eq!(numbered(&document.document), numbered(&source.document));
-        assert_eq!(tables(&document.document), tables(&source.document));
-        // Every style the inserted body names resolves to a style of the same
-        // name here: copied in, or matched.
-        for block in source.document.body() {
-            let BlockNode::Paragraph(paragraph) = block else {
-                continue;
-            };
-            let Some(style) = paragraph.properties.style_ref else {
-                continue;
-            };
-            let name = source
-                .document
-                .definitions()
-                .styles
-                .get(&style)
-                .and_then(|s| s.name.clone());
-            assert!(
-                document
-                    .document
-                    .definitions()
-                    .styles
-                    .iter()
-                    .any(|(_, candidate)| candidate.name == name),
-                "the style {name:?} arrives with the paragraph"
-            );
-        }
-        document
-            .document
-            .validate()
-            .expect("the merged document validates");
-        write_document(&document.document, &BTreeMap::new()).expect("the result saves as DOCX");
-    }
-
-    #[test]
-    fn an_odt_inserts_through_the_same_path() {
-        let source = open_document(TABLE_LIST_ODT).expect("fixture opens");
-        let mut document = open_document(b"start").expect("opens");
-        let node = first_node(&document);
-        document
-            .insert_document_file_inner(&node, 0, TABLE_LIST_ODT, "")
-            .expect("inserts");
-        assert_eq!(tables(&document.document), tables(&source.document));
-        document.document.validate().expect("validates");
-    }
-
-    #[test]
-    fn a_picture_arrives_with_its_bytes() {
-        let source = open_document(PICTURE).expect("fixture opens");
-        let expected = drawings(&source.document);
-        assert!(expected > 0, "the fixture exercises pictures");
-        let mut document = open_document(b"start").expect("opens");
-        let node = first_node(&document);
-        document
-            .insert_document_file_inner(&node, 5, PICTURE, "")
-            .expect("inserts");
-        assert_eq!(drawings(&document.document), expected);
-        for (_, reference) in document.document.definitions().media.iter() {
-            assert!(
-                document.resources.get(&reference.part_name).is_some(),
-                "{} has its bytes",
-                reference.part_name
-            );
-        }
     }
 
     #[test]

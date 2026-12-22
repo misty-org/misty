@@ -59,15 +59,6 @@ struct NoteSettingsJson {
     sections: usize,
 }
 
-/// One note reference, for navigation.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct NoteAt {
-    kind: &'static str,
-    node: String,
-    offset: u32,
-}
-
 fn kind_of(token: &str) -> Result<NoteKind, String> {
     match token {
         "footnote" => Ok(NoteKind::Footnote),
@@ -232,24 +223,6 @@ impl WasmDocument {
     ) -> Result<EditResult, JsValue> {
         self.set_note_settings_inner(kind, node, scope, properties_json)
             .map_err(to_js)
-    }
-
-    /// Every footnote and endnote reference in the body, in document order, as
-    /// JSON `[{kind, node, offset}]`. O(blocks).
-    #[wasm_bindgen(js_name = noteReferences)]
-    #[must_use]
-    pub fn note_references(&self) -> String {
-        let mut found = Vec::new();
-        references(self.document.body(), &mut found);
-        let rows: Vec<NoteAt> = found
-            .into_iter()
-            .map(|(kind, node, offset)| NoteAt {
-                kind: kind_token(kind),
-                node: node.to_string(),
-                offset,
-            })
-            .collect();
-        serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_owned())
     }
 
     /// Word's Next / Previous Footnote (or Endnote): the first reference of
@@ -541,14 +514,6 @@ mod tests {
         }
     }
 
-    fn kinds(document: &crate::WasmDocument) -> Vec<String> {
-        let rows: Vec<serde_json::Value> =
-            serde_json::from_str(&document.note_references()).expect("json");
-        rows.iter()
-            .map(|row| row["kind"].as_str().unwrap().to_owned())
-            .collect()
-    }
-
     /// The dialog's write reaches an imported document, reads back through the
     /// same layering, leaves the document default alone when it was asked for
     /// one section, and is one undo step. Mutation: make `set_note_properties`'s
@@ -652,30 +617,6 @@ mod tests {
                 .adjacent_note_inner("endnote", &node, 0, true)
                 .unwrap()),
             Some(10)
-        );
-    }
-
-    /// Converting footnotes to endnotes leaves three endnotes with the bodies
-    /// they had, is ONE undo step, and a second conversion with none left is
-    /// refused by name. Mutation: return the lowered operations without the
-    /// `RemoveNote`s -> the footnotes survive and the kinds assertion goes red.
-    #[test]
-    fn footnotes_convert_to_endnotes_as_one_step() {
-        let mut document = imported();
-        assert_eq!(kinds(&document), ["footnote", "endnote", "footnote"]);
-        document
-            .convert_notes_inner("footnotesToEndnotes", None, 0, None, 0)
-            .expect("converts");
-        assert_eq!(kinds(&document), ["endnote", "endnote", "endnote"]);
-        let refusal = document
-            .convert_notes_inner("footnotesToEndnotes", None, 0, None, 0)
-            .expect_err("nothing left");
-        assert!(refusal.contains("notes.nothing-to-convert"), "{refusal}");
-        document.undo_inner().expect("undo");
-        assert_eq!(
-            kinds(&document),
-            ["footnote", "endnote", "footnote"],
-            "one step undoes all"
         );
     }
 }

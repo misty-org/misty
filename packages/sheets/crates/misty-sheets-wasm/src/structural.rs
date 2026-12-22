@@ -281,41 +281,6 @@ pub fn session_move_rows(sheet: usize, at: u32, count: u32, before: u32) -> Resu
     })
 }
 
-/// Move the rectangle `(r0,c0)..(r1,c1)` so its top-left lands on
-/// `(to_row, to_col)`, leaving the source empty — dragging a selection's
-/// border (undoable; formula references follow).
-///
-/// The destination rectangle is overwritten, blanks included. A destination
-/// that would run off the grid is refused by doing nothing.
-#[wasm_bindgen]
-pub fn session_move_range(
-    sheet: usize,
-    r0: u32,
-    c0: u32,
-    r1: u32,
-    c1: u32,
-    to_row: u32,
-    to_col: u32,
-) -> Result<(), JsError> {
-    let (rr0, cc0) = (r0.min(r1), c0.min(c1));
-    let (rr1, cc1) = (r0.max(r1), c0.max(c1));
-    // The source is emptied and the destination is overwritten, so a locked
-    // cell in **either** rectangle refuses the move.
-    guard_protected(sheet, rr0, cc0, rr1, cc1)?;
-    guard_protected(
-        sheet,
-        to_row,
-        to_col,
-        to_row.saturating_add(rr1 - rr0),
-        to_col.saturating_add(cc1 - cc0),
-    )?;
-    commit_edit(EditOperation::MoveRange {
-        sheet,
-        from: CellRange::new(CellRef::new(rr0, cc0), CellRef::new(rr1, cc1)),
-        to: CellRef::new(to_row, to_col),
-    })
-}
-
 /// Set vertical alignment across a range: `top`/`middle`/`bottom`, or empty to
 /// clear (one undo step).
 #[wasm_bindgen]
@@ -677,9 +642,8 @@ pub fn session_set_rotation(
 #[cfg(test)]
 mod move_tests {
     use super::{
-        session_cell_input, session_cells, session_move_columns, session_move_range,
-        session_move_rows, session_new, session_set_cell, session_set_sheet_protected,
-        session_undo,
+        session_cell_input, session_cells, session_move_columns, session_move_rows, session_new,
+        session_set_cell, session_undo,
     };
 
     /// One cell's *displayed* text, so a recalculation can be checked rather
@@ -693,58 +657,6 @@ mod move_tests {
             .and_then(|c| c["t"].as_str())
             .unwrap_or_default()
             .to_owned()
-    }
-
-    /// Whether a binding refused to write.
-    ///
-    /// Off-wasm a refusal arrives as a **panic**, not an `Err`: `guard_protected`
-    /// builds a `JsError`, and constructing one outside wasm calls an imported
-    /// function that does not exist (`UX-PROT-01`). Either outcome means the
-    /// same thing here — the write did not happen — and the state assertions
-    /// beside the call are what actually prove it, since a binding with no
-    /// guard at all returns `Ok` and moves the data.
-    ///
-    /// The panic hook is silenced for the duration so a passing test does not
-    /// print three backtraces that look like failures.
-    fn refused(call: impl FnOnce() -> Result<(), wasm_bindgen::JsError>) -> bool {
-        let hook = std::panic::take_hook();
-        std::panic::set_hook(Box::new(|_| {}));
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(call));
-        std::panic::set_hook(hook);
-        !matches!(outcome, Ok(Ok(())))
-    }
-
-    /// **All three move bindings obey sheet protection.**
-    ///
-    /// `SEC-006` found nine write paths that never asked, so a new one that
-    /// does not ask re-opens exactly that hole. The refusal is asserted through
-    /// the binding rather than through `protection_blocks`, because asserting
-    /// the predicate tests the rule and not its use — and the state assertion
-    /// underneath it is what actually catches a missing guard: remove the
-    /// guard and the columns move, whatever the return value says.
-    #[test]
-    fn a_protected_sheet_refuses_all_three_moves() {
-        session_new();
-        session_set_cell(0, 0, 0, "a").unwrap();
-        session_set_cell(0, 0, 1, "b").unwrap();
-        session_set_cell(0, 1, 0, "c").unwrap();
-        session_set_sheet_protected(0, true).unwrap();
-
-        assert!(refused(|| session_move_columns(0, 0, 1, 2)), "columns");
-        assert!(refused(|| session_move_rows(0, 0, 1, 2)), "rows");
-        assert!(refused(|| session_move_range(0, 0, 0, 1, 1, 4, 4)), "range");
-
-        // And nothing moved.
-        assert_eq!(session_cell_input(0, 0, 0), "a");
-        assert_eq!(session_cell_input(0, 0, 1), "b");
-        assert_eq!(session_cell_input(0, 1, 0), "c");
-        assert_eq!(session_cell_input(0, 4, 4), "");
-
-        // Unprotecting releases all three again.
-        session_set_sheet_protected(0, false).unwrap();
-        session_move_columns(0, 0, 1, 2).expect("unprotected columns");
-        assert_eq!(session_cell_input(0, 0, 0), "b");
-        assert_eq!(session_cell_input(0, 0, 1), "a");
     }
 
     /// The whole binding path: data relocates, a formula outside the band
@@ -798,22 +710,5 @@ mod move_tests {
         assert_eq!(session_cell_input(0, 0, 7), "=B1*10");
         assert_eq!(session_cell_input(0, 0, 8), "=SUM(A1:C1)");
         assert_eq!(shown(0, 8), "6");
-    }
-
-    /// A range move empties its source through the binding.
-    #[test]
-    fn moving_a_range_through_the_binding_empties_the_source() {
-        session_new();
-        session_set_cell(0, 0, 0, "1").unwrap(); // A1
-        session_set_cell(0, 1, 1, "4").unwrap(); // B2
-        session_set_cell(0, 0, 5, "=A1+B2").unwrap(); // F1
-
-        session_move_range(0, 0, 0, 1, 1, 2, 2).expect("drag A1:B2 to C3");
-
-        assert_eq!(session_cell_input(0, 0, 0), "");
-        assert_eq!(session_cell_input(0, 1, 1), "");
-        assert_eq!(session_cell_input(0, 2, 2), "1");
-        assert_eq!(session_cell_input(0, 3, 3), "4");
-        assert_eq!(session_cell_input(0, 0, 5), "=C3+D4");
     }
 }

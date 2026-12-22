@@ -4,7 +4,7 @@
 #[allow(unused_imports)] // Each namespace uses its own few of these.
 use misty_slides_model::chart::cdr::*;
 #[allow(unused_imports)]
-use misty_slides_model::chart::{c, c14, c15, c16, c16ac, c16r2, c16r3, cdr, cdr14, cs, cx};
+use misty_slides_model::chart::{c, c14, c15, c16, c16r3, cdr, cdr14, cs, cx};
 
 #[allow(unused_imports)]
 use super::{C, C14, C15, C16, C16AC, C16R2, C16R3, CDR, CDR14, CS, CX, N, Space, dml};
@@ -249,4 +249,3 @@ pub(crate) fn cdr_drawing(v: &Drawing, name: &'static str, space: Space) -> N {
     }
     n
 }
-

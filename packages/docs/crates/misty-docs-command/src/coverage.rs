@@ -136,24 +136,3 @@ classify! {
     // no command sets or lifts protection.
     SetSectionFormProtection => Agent,
 }
-
-/// The most operations that may be not exposed. Lower it when a family moves
-/// into the registry; raising it needs an ADR line (`docs/181` §3).
-///
-/// 16 -> 17 with `SetSectionPageBorders` (`109` HF-193, #912): page borders are a
-/// person's design choice in the Page Borders dialog, recorded in `docs/181` §3.
-/// 17 -> 18 with `SetNoteProperties` (`docs/153` `page.note.settings`, `109` RM-24):
-/// note options are a person's layout choice in the Footnote and Endnote dialog,
-/// recorded in `docs/181` §3. 18 -> 16 when `table_set_style_options` reached
-/// `SetTableProperties` and `remove_table_of_contents` reached
-/// `RemoveFieldRange` (`docs/181` §3, round 3).
-pub const NOT_EXPOSED_CEILING: usize = 16;
-
-/// The reach of the variant named `name`, if it is one. O(variants).
-#[must_use]
-pub fn reach(name: &str) -> Option<Reach> {
-    OPERATIONS
-        .iter()
-        .find(|(variant, _)| *variant == name)
-        .map(|(_, reach)| *reach)
-}

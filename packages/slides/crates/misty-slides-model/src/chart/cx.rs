@@ -215,18 +215,6 @@ token_enum!(
     }
 );
 
-/// `cx:CT_FeatureExtension`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct FeatureExtension {
-    /// `feature`.
-    pub feature: Option<String>,
-    /// `drop`.
-    pub drop: Option<ExtensionDropModeValue>,
-    /// what an extension holds.
-    // spec-audit: x:drawing/2014/chartex:CT_FeatureExtension/xsd:any
-    pub items: Vec<ExtItem>,
-}
-
 /// `cx:CT_Extension`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Extension {
@@ -251,13 +239,6 @@ pub struct NumberFormat {
     pub format_code: Option<String>,
     /// `sourceLinked`.
     pub source_linked: Option<bool>,
-}
-
-/// `cx:CT_RelId`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RelId {
-    /// `id`.
-    pub id: Option<String>,
 }
 
 /// `cx:CT_ValueColors`.
@@ -1375,4 +1356,3 @@ pub struct ChartSpace {
     /// `extLst`.
     pub ext_lst: Option<Box<ExtensionList>>,
 }
-

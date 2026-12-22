@@ -13,9 +13,6 @@ use misty_docs_edit::table_structure::MintId;
 use misty_docs_edit::{Operation, Pos, Range};
 use misty_docs_model::v1::{BookmarkId, Document, ExternalTarget, HyperlinkTarget, InternalTarget};
 
-/// The most bytes a link target may hold (the model's URL bound).
-pub const MAX_TARGET_BYTES: usize = 2048;
-
 fn next(ids: MintId<'_>) -> Result<misty_docs_model::NodeId, String> {
     ids().ok_or_else(|| "id space exhausted".to_owned())
 }
@@ -33,42 +30,6 @@ pub fn target(target: &str) -> HyperlinkTarget {
             url: target.to_owned(),
             anchor: None,
         }),
-    }
-}
-
-/// Whether an agent may write `target`: a bookmark (`#name`) or an absolute
-/// `http`, `https`, `mailto`, `ftp` or `tel` URL. The editor lets a person
-/// type any target (the host owns activation); an agent's target is untrusted
-/// input, so a `javascript:` or `file:` link is refused rather than planted
-/// (`docs/181` R6, `docs/178` §5.8). O(target).
-///
-/// # Errors
-/// The sentence an agent reads.
-pub fn agent_target(target: &str) -> Result<(), String> {
-    if target.is_empty() || target.len() > MAX_TARGET_BYTES {
-        return Err(format!(
-            "A link target is 1 to {MAX_TARGET_BYTES} bytes: a URL, or `#` and a bookmark name."
-        ));
-    }
-    if let Some(name) = target.strip_prefix('#') {
-        return if name.is_empty() {
-            Err("`#` must be followed by a bookmark name.".to_owned())
-        } else {
-            Ok(())
-        };
-    }
-    let lower = target.to_ascii_lowercase();
-    let allowed = ["http://", "https://", "mailto:", "ftp://", "tel:"]
-        .iter()
-        .any(|scheme| lower.starts_with(scheme));
-    if allowed && !target.chars().any(char::is_control) {
-        Ok(())
-    } else {
-        Err(
-            "A link target must be an http, https, mailto, ftp or tel URL, or `#` and a bookmark \
-             name."
-                .to_owned(),
-        )
     }
 }
 
@@ -168,16 +129,4 @@ pub fn rename_bookmark(bookmark: BookmarkId, name: String) -> Vec<Operation> {
 #[must_use]
 pub fn delete_bookmark(bookmark: BookmarkId) -> Vec<Operation> {
     vec![Operation::DeleteBookmark { bookmark }]
-}
-
-/// The bookmark called exactly `name`, if any.
-/// O(bookmarks).
-#[must_use]
-pub fn bookmark_named(document: &Document, name: &str) -> Option<BookmarkId> {
-    document
-        .definitions()
-        .bookmarks
-        .iter()
-        .find(|(_, bookmark)| bookmark.name == name)
-        .map(|(id, _)| *id)
 }

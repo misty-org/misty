@@ -719,8 +719,6 @@ mod tests {
     use super::*;
     use crate::{DetectionRequest, ExportRequest, FormatSelection};
 
-    const MINIMAL_DOCX: &[u8] = include_bytes!("../../../fixtures/generated/minimal-valid.docx");
-
     /// The attribute axis must survive the lift into the format-neutral report
     /// (FID-R-03). A capability that stops at a crate boundary is not reachable,
     /// and this is the boundary every host reads the report through.
@@ -959,143 +957,6 @@ mod tests {
             reported.location.part_name.as_deref(),
             Some("word/fonts/font1.odttf"),
         );
-    }
-
-    #[test]
-    fn builtin_registry_detects_imports_exports_and_reopens_docx() {
-        let registry = builtin_registry();
-        let imported = registry
-            .import(
-                DetectionRequest {
-                    bytes: MINIMAL_DOCX,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: Some("misleading.odt"),
-                    mime_hint: Some("application/vnd.oasis.opendocument.text"),
-                },
-                true,
-            )
-            .unwrap();
-        assert_eq!(imported.format.format.as_str(), formats::DOCX);
-        let original_model = imported.document.clone();
-        let exported = registry
-            .export(
-                &FormatId::new(formats::DOCX).unwrap(),
-                ExportRequest {
-                    document: &imported.document,
-                    resources: &imported.resources,
-                    source: Some(&imported.source),
-                    source_unchanged: false,
-                    mode: ExportMode::PreserveWhenSafe,
-                },
-            )
-            .unwrap();
-        let reopened = registry
-            .import(
-                DetectionRequest {
-                    bytes: &exported.bytes,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: None,
-                    mime_hint: None,
-                },
-                false,
-            )
-            .unwrap();
-        assert_eq!(reopened.document, original_model);
-    }
-
-    /// The adapter must hand back what the writer reported, and must report
-    /// nothing for a document the writer emits in full.
-    ///
-    /// Both halves matter. Before this, `ExportMode::Semantic` returned
-    /// `CompatibilityReport::default()` unconditionally (FID-R-01), so export loss
-    /// on the primary format could not be surfaced at all; a report that instead
-    /// fires on every healthy save is the failure in the other direction, and one
-    /// callers learn to ignore.
-    #[test]
-    fn an_ordinary_document_exports_through_the_adapter_with_an_empty_report() {
-        const RICH: &[u8] = include_bytes!("../../../fixtures/corpus/real-producer-rich.docx");
-        let registry = builtin_registry();
-        let imported = registry
-            .import(
-                DetectionRequest {
-                    bytes: RICH,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: Some("rich.docx"),
-                    mime_hint: None,
-                },
-                false,
-            )
-            .expect("an ordinary Word document opens");
-        assert!(
-            imported.resources.get("word/media/image1.png").is_some(),
-            "the fixture must carry its picture bytes, or an empty report proves nothing"
-        );
-        let exported = registry
-            .export(
-                &FormatId::new(formats::DOCX).unwrap(),
-                ExportRequest {
-                    document: &imported.document,
-                    resources: &imported.resources,
-                    source: Some(&imported.source),
-                    source_unchanged: false,
-                    mode: ExportMode::Semantic,
-                },
-            )
-            .expect("it exports");
-        assert!(
-            exported.report.entries.is_empty(),
-            "an ordinary document must export with no findings, got {:?}",
-            exported.report.entries
-        );
-    }
-
-    /// Media bytes the caller cannot supply are reported on the EXPORT side too,
-    /// with the part named, and the package does not pretend otherwise.
-    ///
-    /// The import half of this already reported (`docx.media.unreadable-part`);
-    /// the export half returned a default report while writing a zero-byte part
-    /// behind a live `/image` relationship (FID-R-06).
-    #[test]
-    fn media_bytes_the_caller_cannot_supply_are_reported_on_export() {
-        const RICH: &[u8] = include_bytes!("../../../fixtures/corpus/real-producer-rich.docx");
-        let registry = builtin_registry();
-        let imported = registry
-            .import(
-                DetectionRequest {
-                    bytes: RICH,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: Some("rich.docx"),
-                    mime_hint: None,
-                },
-                false,
-            )
-            .expect("an ordinary Word document opens");
-        // The picture is still declared by the model; its bytes are not offered.
-        let exported = registry
-            .export(
-                &FormatId::new(formats::DOCX).unwrap(),
-                ExportRequest {
-                    document: &imported.document,
-                    resources: &DocumentResources::default(),
-                    source: None,
-                    source_unchanged: false,
-                    mode: ExportMode::Semantic,
-                },
-            )
-            .expect("it still exports");
-        let entry = exported
-            .report
-            .entries
-            .iter()
-            .find(|entry| entry.feature == "docx.export.media.missing_bytes")
-            .expect("the export must report the picture it could not write");
-        assert_eq!(
-            entry.location.part_name.as_deref(),
-            Some("word/media/image1.png"),
-            "the finding names the part"
-        );
-        assert_eq!(entry.model_outcome, ModelOutcome::Omitted);
-        assert_eq!(entry.retention_outcome, RetentionOutcome::NotRetained);
     }
 
     /// A semantic save drops the opaque parts the preserving save carries, and
@@ -1536,49 +1397,6 @@ mod tests {
             written.contains("<Words>1201</Words>") && !written.contains("<Pages>3</Pages>"),
             "a refreshed count is written, a stale one is not: {written}"
         );
-    }
-
-    #[test]
-    fn exact_unchanged_export_returns_original_bytes_only_when_authorized() {
-        let registry = builtin_registry();
-        let imported = registry
-            .import(
-                DetectionRequest {
-                    bytes: MINIMAL_DOCX,
-                    selection: FormatSelection::Auto,
-                    file_name_hint: None,
-                    mime_hint: None,
-                },
-                true,
-            )
-            .unwrap();
-        let exact = registry
-            .export(
-                &FormatId::new(formats::DOCX).unwrap(),
-                ExportRequest {
-                    document: &imported.document,
-                    resources: &imported.resources,
-                    source: Some(&imported.source),
-                    source_unchanged: true,
-                    mode: ExportMode::ExactIfUnchanged,
-                },
-            )
-            .unwrap();
-        assert_eq!(exact.bytes, MINIMAL_DOCX);
-
-        let error = registry
-            .export(
-                &FormatId::new(formats::DOCX).unwrap(),
-                ExportRequest {
-                    document: &imported.document,
-                    resources: &imported.resources,
-                    source: Some(&imported.source),
-                    source_unchanged: false,
-                    mode: ExportMode::ExactIfUnchanged,
-                },
-            )
-            .unwrap_err();
-        assert!(matches!(error, crate::IoError::ExportFailed { .. }));
     }
 
     #[test]

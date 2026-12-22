@@ -295,7 +295,3 @@ impl WasmDocument {
         self.apply_action_caret_as(lowered.operations, lowered.caret, HistoryKind::FieldChange)
     }
 }
-
-#[cfg(test)]
-#[path = "running_tests.rs"]
-mod running_tests;

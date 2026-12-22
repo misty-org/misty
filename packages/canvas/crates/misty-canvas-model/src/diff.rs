@@ -21,8 +21,7 @@
 //! At most [`MAX_ENTRIES`] entries (then `truncated`), and [`MAX_TIME`] per diff (then
 //! [`DiffError::TimedOut`]). [`DiffCache`] keeps results and decoded versions in memory only.
 
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map as JsonMap, Value, json};
@@ -1276,115 +1275,6 @@ fn shape_changes(
 }
 
 // ---------- cache ----------
-
-struct Entry<V> {
-    value: Arc<V>,
-    weight: usize,
-    at: Instant,
-}
-
-struct Inner<V> {
-    map: HashMap<String, Entry<V>>,
-    /// Least recently used first.
-    lru: VecDeque<String>,
-    bytes: usize,
-}
-
-/// In-memory LRU bounded by bytes, with a time to live (docs/30 §6.1: 64 MB per node, 5 min).
-/// Nothing in it is ever written anywhere (AGENTS.md rule 5).
-pub struct DiffCache<V> {
-    cap: usize,
-    ttl: Duration,
-    inner: Mutex<Inner<V>>,
-}
-
-impl<V> DiffCache<V> {
-    pub fn new(cap_bytes: usize, ttl: Duration) -> Self {
-        Self {
-            cap: cap_bytes,
-            ttl,
-            inner: Mutex::new(Inner {
-                map: HashMap::new(),
-                lru: VecDeque::new(),
-                bytes: 0,
-            }),
-        }
-    }
-
-    pub fn get(&self, key: &str) -> Option<Arc<V>> {
-        self.get_at(key, Instant::now())
-    }
-
-    pub fn insert(&self, key: String, value: V, weight: usize) -> Arc<V> {
-        self.insert_at(key, value, weight, Instant::now())
-    }
-
-    pub fn get_at(&self, key: &str, now: Instant) -> Option<Arc<V>> {
-        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let fresh = g
-            .map
-            .get(key)
-            .map(|e| now.saturating_duration_since(e.at) <= self.ttl)?;
-        if !fresh {
-            Self::remove(&mut g, key);
-            return None;
-        }
-        if let Some(p) = g.lru.iter().position(|k| k == key) {
-            let k = g.lru.remove(p).expect("position is in range");
-            g.lru.push_back(k);
-        }
-        g.map.get(key).map(|e| e.value.clone())
-    }
-
-    pub fn insert_at(&self, key: String, value: V, weight: usize, now: Instant) -> Arc<V> {
-        let value = Arc::new(value);
-        if weight > self.cap {
-            return value;
-        }
-        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        Self::remove(&mut g, &key);
-        while g.bytes + weight > self.cap {
-            let Some(k) = g.lru.front().cloned() else {
-                break;
-            };
-            Self::remove(&mut g, &k);
-        }
-        g.bytes += weight;
-        g.lru.push_back(key.clone());
-        g.map.insert(
-            key,
-            Entry {
-                value: value.clone(),
-                weight,
-                at: now,
-            },
-        );
-        value
-    }
-
-    /// Drops every entry whose key starts with `prefix` (a room's entries when it closes).
-    pub fn remove_prefix(&self, prefix: &str) {
-        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let keys: Vec<String> = g
-            .map
-            .keys()
-            .filter(|k| k.starts_with(prefix))
-            .cloned()
-            .collect();
-        for k in keys {
-            Self::remove(&mut g, &k);
-        }
-    }
-
-    fn remove(g: &mut Inner<V>, key: &str) {
-        if let Some(e) = g.map.remove(key) {
-            g.bytes -= e.weight;
-            if let Some(p) = g.lru.iter().position(|k| k == key) {
-                g.lru.remove(p);
-            }
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {

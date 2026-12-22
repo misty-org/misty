@@ -28,12 +28,6 @@ pub mod c15;
 pub mod c16;
 #[rustfmt::skip]
 #[allow(clippy::all)] // Generated.
-pub mod c16ac;
-#[rustfmt::skip]
-#[allow(clippy::all)] // Generated.
-pub mod c16r2;
-#[rustfmt::skip]
-#[allow(clippy::all)] // Generated.
 pub mod c16r3;
 #[rustfmt::skip]
 #[allow(clippy::all)] // Generated.

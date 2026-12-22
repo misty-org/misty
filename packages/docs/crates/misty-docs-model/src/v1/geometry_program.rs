@@ -641,11 +641,6 @@ impl GeometryProgram {
         })
     }
 
-    /// The adjust values this geometry declares, in definition order.
-    pub fn adjust_names(&self) -> impl Iterator<Item = &str> + '_ {
-        self.adjust_names.iter().map(String::as_str)
-    }
-
     /// Evaluates every adjust value and guide for a `width` × `height` box.
     ///
     /// An adjust value named in `overrides` is taken from there; one whose

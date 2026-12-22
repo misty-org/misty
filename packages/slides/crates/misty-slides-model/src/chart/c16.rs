@@ -68,38 +68,9 @@ pub struct CategoryFilterExceptions {
     pub category_filter_exception: Vec<CategoryFilterException>,
 }
 
-/// `c16:CT_NumFilteredLiteralCache`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct NumFilteredLiteralCache {
-    /// `numCache`.
-    pub num_cache: Option<Box<super::c::NumData>>,
-}
-
-/// `c16:CT_StrFilteredLiteralCache`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct StrFilteredLiteralCache {
-    /// `strCache`.
-    pub str_cache: Option<Box<super::c::StrData>>,
-}
-
-/// `c16:CT_MultiLvlStrFilteredLiteralCache`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct MultiLvlStrFilteredLiteralCache {
-    /// `multiLvlStrCache`.
-    pub multi_lvl_str_cache: Option<Box<super::c::MultiLvlStrData>>,
-}
-
-/// `c16:CT_LiteralDataChart`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LiteralDataChart {
-    /// `val`.
-    pub val: Option<bool>,
-}
-
 /// `c16:CT_PivotOptions16`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PivotOptions16 {
     /// `showExpandCollapseFieldButtons`.
     pub show_expand_collapse_field_buttons: Option<Box<BooleanFalse>>,
 }
-

@@ -30,10 +30,10 @@ pub use mce::{
 };
 pub use namespaces::{
     MARKUP_COMPATIBILITY, STRICT_TO_TRANSITIONAL, is_understood, relationship_type_to_strict,
-    relationship_type_to_transitional, to_strict, to_transitional, understood_namespaces,
+    relationship_type_to_transitional, to_strict, to_transitional,
 };
 pub use part_name::{part_name_key, part_names_equivalent};
 pub use recover_xml::{Prune, RecoveredXml, XmlRepair, declaration_disagrees, recover_xml};
-pub use recovery::{RecoveryReport, Repair, ReportLine};
+pub use recovery::Repair;
 pub use rels::{ExternalKind, Relationship, TargetMode, classify_external, resolve_internal};
 pub use xml::{ElementId, XmlTree, walk};

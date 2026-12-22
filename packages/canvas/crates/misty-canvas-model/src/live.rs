@@ -180,13 +180,6 @@ pub fn rule_errors(doc: &Value, policy: Snapshot) -> Vec<String> {
     errs
 }
 
-/// A snapshot value for a node: `{"markdown": md}`, or `None` when it would be larger than
-/// [`SNAPSHOT_MAX`].
-pub fn snapshot_value(markdown: &str) -> Option<Value> {
-    let v = json!({ "markdown": markdown });
-    (v.to_string().len() <= SNAPSHOT_MAX).then_some(v)
-}
-
 /// What an export may show for one reference.
 #[derive(Debug, Clone)]
 pub enum Resolved {
@@ -380,27 +373,6 @@ pub fn expand(doc: &Value) -> std::borrow::Cow<'_, Value> {
     std::borrow::Cow::Owned(d)
 }
 
-/// The `document.json` holding one block of `doc` (by `blockId`, at any depth), with the
-/// document's roots (a `blockRef` projection, LIVE-04). `None` when there is no such block.
-pub fn block_document(doc: &Value, block_id: &str) -> Option<Value> {
-    let mut found = None;
-    if let Some(content) = doc.get("content").and_then(Value::as_array) {
-        walk(content, 0, &mut |n| {
-            if found.is_none() && n["attrs"][crate::patch::BLOCK_ID].as_str() == Some(block_id) {
-                found = Some(n.clone());
-            }
-        });
-    }
-    let block = found?;
-    let mut out = json!({"type": "doc", "content": [block]});
-    for root in ["databases", "boards", "ext"] {
-        if let Some(v) = doc.get(root) {
-            out[root] = v.clone();
-        }
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -521,31 +493,5 @@ mod tests {
             "{:?}",
             r.errors
         );
-    }
-
-    #[test]
-    fn nodes_round_trip_through_the_crdt_and_export_as_captions() {
-        let mut n = live("b1", "f1", "OKRs");
-        n["attrs"]["hostId"] = json!("acme");
-        n["attrs"]["snapshot"] = json!({"markdown": "kept"});
-        let d = doc(json!([n]));
-        let y = crate::new_doc();
-        crate::import::apply_document_json(&y, &d);
-        let back = crate::doc_to_json(&y);
-        assert_eq!(back["content"], d["content"]);
-        let md = crate::export::to_markdown(&back);
-        assert!(md.contains("Live block: OKRs"), "{md}");
-        let html = crate::export::to_html(&back);
-        assert!(html.contains("Live block: OKRs"), "{html}");
-    }
-
-    #[test]
-    fn block_document_finds_nested_blocks() {
-        let d = json!({"type": "doc", "content": [{"type": "blockquote", "content": [
-            {"type": "paragraph", "attrs": {"blockId": "p1"}, "content": [{"type": "text", "text": "x"}]}
-        ]}], "databases": {}});
-        let b = block_document(&d, "p1").unwrap();
-        assert_eq!(b["content"][0]["attrs"]["blockId"], "p1");
-        assert!(block_document(&d, "nope").is_none());
     }
 }

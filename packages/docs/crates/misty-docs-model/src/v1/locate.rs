@@ -565,34 +565,6 @@ impl Document {
             _ => {}
         }
     }
-
-    /// Records the route to block `block` of cell (`row`, `cell`) of table
-    /// `table`, when that block is a paragraph, and returns its id: the cell
-    /// paragraph a `cell.text = …` edits next is then a hit. **O(1) in document
-    /// size** when the table's own route is cached (one [`Document::table`]
-    /// lookup otherwise).
-    #[must_use]
-    pub fn hint_cell_paragraph(
-        &self,
-        table: NodeId,
-        row: usize,
-        cell: usize,
-        block: usize,
-    ) -> Option<NodeId> {
-        self.table(table)?;
-        let route = table_hint(self.id(), table)?;
-        let mut steps = route.steps().to_vec();
-        steps.extend([
-            u32::try_from(row).ok()?,
-            u32::try_from(cell).ok()?,
-            u32::try_from(block).ok()?,
-        ]);
-        let paragraph = resolve_in_blocks(self.route_blocks(route.surface)?, &steps)?;
-        if let Some(cached) = route_from(route.surface, &steps) {
-            record(self.id(), paragraph.id, cached);
-        }
-        Some(paragraph.id)
-    }
 }
 
 /// The table a route leads to, if it is still the table `id`. **O(route depth)**.

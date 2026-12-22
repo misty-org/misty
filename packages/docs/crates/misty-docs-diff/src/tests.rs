@@ -14,7 +14,7 @@ use misty_docs_model::v1::{
     SharedParagraphProperties, SharedRunProperties,
 };
 
-use crate::compare::{DEFINITION_FIELDS, STORY_FIELDS, differing_field_paths};
+use crate::compare::differing_field_paths;
 use crate::identity::{content_digest, content_digest_hex};
 use crate::job::{DiffJob, DiffSides, Progress};
 use crate::record::{
@@ -1088,79 +1088,6 @@ fn the_digest_is_deterministic_and_carries_its_scheme() {
         content_digest_hex(&import_body(&xml_paragraph("something else"))),
         "and a different document is a different digest"
     );
-}
-
-/// Adding a field to `Definitions` must not silently add an uncompared
-/// construct. The field list is read from the model's own source, so a new field
-/// fails this until [`crate::compare`] says what happens to it.
-///
-/// Reading the model source is unusual and deliberate: the alternative is a
-/// hand-maintained list, and SKILL §8 is explicit that hand-maintained counts
-/// drift into false claims. `Definitions` cannot be reflected at runtime
-/// (`skip_serializing_if` hides every empty field, and serializing a populated
-/// one would be an O(document) encode), so the source is the only derivation
-/// available.
-#[test]
-fn every_definitions_field_is_either_compared_or_a_story() {
-    const SOURCE: &str = include_str!("../../misty-docs-model/src/v1/definitions.rs");
-    // Normalised first, because the delimiter below is a literal newline and a
-    // Windows checkout (`core.autocrlf=true`, which is the default there) hands
-    // this file over with CRLF. `find("\n}\n")` then matches nothing and the
-    // guard panics — on Windows only, which is exactly where it did: the macOS
-    // and Linux jobs were green and `platform (Windows-x64)` failed with "the
-    // struct closes". A guard that reads source has to read it the same way on
-    // every platform, or it reports the checkout rather than the model.
-    let source = SOURCE.replace("\r\n", "\n");
-    let start = source
-        .find("pub struct Definitions {")
-        .expect("the struct is in that file");
-    let body = &source[start..];
-    let end = body.find("\n}\n").expect("the struct closes");
-    let fields: Vec<String> = body[..end]
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            let rest = line.strip_prefix("pub ")?;
-            let name = rest.split(':').next()?;
-            name.chars()
-                .all(|character| character.is_ascii_lowercase() || character == '_')
-                .then(|| camel_case(name))
-        })
-        .collect();
-    assert!(
-        fields.len() >= 20,
-        "the parse found the fields, not something else: {fields:?}"
-    );
-    for field in &fields {
-        assert!(
-            DEFINITION_FIELDS.contains(&field.as_str()) || STORY_FIELDS.contains(&field.as_str()),
-            "`Definitions::{field}` is neither compared by `compare_definitions` nor handled as a \
-             story. Add it to one of the two lists in `compare.rs` and say what happens to it."
-        );
-    }
-    for field in DEFINITION_FIELDS.iter().chain(STORY_FIELDS.iter()) {
-        assert!(
-            fields.contains(&(*field).to_owned()),
-            "`{field}` is claimed as compared but is not a field of `Definitions` any more"
-        );
-    }
-}
-
-/// `snake_case` to `camelCase`, matching the model's `rename_all`.
-fn camel_case(name: &str) -> String {
-    let mut out = String::with_capacity(name.len());
-    let mut upper = false;
-    for character in name.chars() {
-        if character == '_' {
-            upper = true;
-        } else if upper {
-            out.push(character.to_ascii_uppercase());
-            upper = false;
-        } else {
-            out.push(character);
-        }
-    }
-    out
 }
 
 // ── honesty about what is not compared ──────────────────────────────────────

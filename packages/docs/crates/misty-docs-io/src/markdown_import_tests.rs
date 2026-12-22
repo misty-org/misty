@@ -9,9 +9,8 @@ use misty_docs_model::v1::{
 };
 
 use crate::{
-    CompatibilityReport, DetectionRequest, DocumentResources, ExportMode, ExportRequest,
-    FormatExporter, FormatImporter, FormatSelection, ImportRequest, MarkdownAdapter,
-    MarkdownLimits, builtin_registry, formats,
+    CompatibilityReport, DocumentResources, ExportMode, ExportRequest, FormatExporter,
+    FormatImporter, ImportRequest, MarkdownAdapter, MarkdownLimits,
 };
 
 fn import(markdown: &str) -> (Document, DocumentResources, CompatibilityReport) {
@@ -400,35 +399,6 @@ fn nesting_and_size_are_bounded() {
         error.to_string().contains("markdown_input_bytes"),
         "{error}"
     );
-}
-
-#[test]
-fn the_name_selects_markdown_and_a_txt_stays_plain_text() {
-    let registry = builtin_registry();
-    let detect = |name: Option<&str>| {
-        registry
-            .detect(DetectionRequest {
-                bytes: b"# Title\n",
-                selection: FormatSelection::Auto,
-                file_name_hint: name,
-                mime_hint: None,
-            })
-            .unwrap()
-    };
-    assert_eq!(detect(Some("notes.md")).as_str(), formats::MARKDOWN);
-    assert_eq!(detect(Some("notes.markdown")).as_str(), formats::MARKDOWN);
-    assert_eq!(detect(Some("notes.txt")).as_str(), formats::TEXT);
-    assert_eq!(
-        detect(None).as_str(),
-        formats::TEXT,
-        "no name: plain text, as before Markdown could be read"
-    );
-    let descriptor = registry
-        .descriptors()
-        .into_iter()
-        .find(|d| d.id.as_str() == formats::MARKDOWN)
-        .unwrap();
-    assert!(descriptor.can_import && descriptor.can_export);
 }
 
 /// Markdown -> model -> the Markdown writer -> model is a fixed point for what

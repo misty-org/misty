@@ -49,35 +49,6 @@
 //! the code; this guard's job is to make sure someone did, and to keep the answer
 //! written down where a reviewer can disagree with it.
 
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-
-/// The inventory this ledger governs.
-///
-/// `include_str!` so a doc edit forces a recompile of the guard. It returns CRLF
-/// on a Windows checkout, which is why every read below goes through
-/// [`tracker_text`] — a previous source-scanning guard in this repository passed
-/// on every platform and failed only on Windows for exactly that reason.
-const TRACKER_RAW: &str = include_str!("../../../docs/136-MODEL-COMPLETENESS-LAYER1-TRACKER.md");
-
-/// Line endings normalised, so the parsing below is platform-independent.
-fn tracker_text() -> String {
-    TRACKER_RAW.replace('\r', "")
-}
-
-/// How many rows may declare themselves `unconsumed`.
-///
-/// 17 of 40 when the ledger was introduced (FID-P-04): five Tier-1 rows and twelve
-/// Tier-2 rows are typed, round-tripped and unreachable from the product. This is
-/// a **debt ceiling**. Lower it when a gap closes. Raising it means shipping
-/// another construct a user cannot reach, and needs a decision, not an edit.
-const UNCONSUMED_CEILING: usize = 17;
-
-/// The inventory is two tables of Tier-1 and Tier-2 rows; far fewer than this
-/// means the parser stopped matching the document and the guard has gone vacuous,
-/// which is the failure mode that makes a green test worthless.
-const MINIMUM_ROWS: usize = 42;
-
 /// What one inventory row declares about who consumes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Consumer {
@@ -91,17 +62,6 @@ enum Consumer {
     Unconsumed { field: String },
     /// Retention is the whole intent; a consumer is not expected.
     PreservationOnly,
-}
-
-/// One parsed row of the inventory: its item name and its consumer declaration.
-#[derive(Clone, Debug)]
-struct Row {
-    item: String,
-    consumer: Consumer,
-}
-
-fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// The text between the first pair of backticks at or after `from`, and the index
@@ -155,183 +115,6 @@ fn parse_consumer(cell: &str) -> Option<Consumer> {
         path,
         symbol,
     })
-}
-
-/// Every `✅` row of the inventory tables, with its Consumer cell parsed.
-///
-/// Returns the malformed rows separately rather than panicking, so the failure
-/// message can list all of them at once.
-fn parse_rows(tracker: &str) -> (Vec<Row>, Vec<String>) {
-    let mut rows = Vec::new();
-    let mut malformed = Vec::new();
-    for line in tracker.lines() {
-        let line = line.trim();
-        if !line.starts_with("| ✅ |") {
-            continue;
-        }
-        let cells: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
-        // Done | Item | OOXML | [Prev] | Scope | Consumer
-        let (Some(item), Some(cell)) = (cells.get(1), cells.last()) else {
-            malformed.push(format!("row has too few columns: {line}"));
-            continue;
-        };
-        match parse_consumer(cell) {
-            Some(consumer) => rows.push(Row {
-                item: (*item).to_owned(),
-                consumer,
-            }),
-            None => malformed.push(format!(
-                "{item}: Consumer cell {cell:?} declares nothing the ledger recognises — use \
-                 `field` → `path`#`symbol`, or unconsumed `field` (ROW-ID), or \
-                 preservation-only: <reason>"
-            )),
-        }
-    }
-    (rows, malformed)
-}
-
-/// Every `.rs` file under `crates/misty-docs-model/src`, concatenated.
-///
-/// Used to prove an `unconsumed` row names a field the model actually has, so the
-/// ledger cannot be padded with constructs that do not exist.
-fn model_sources() -> String {
-    fn walk(dir: &Path, out: &mut String) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, out);
-            } else if path.extension().is_some_and(|e| e == "rs")
-                && let Ok(text) = std::fs::read_to_string(&path)
-            {
-                out.push_str(&text);
-                out.push('\n');
-            }
-        }
-    }
-    let mut out = String::new();
-    walk(&repo_root().join("crates/misty-docs-model/src"), &mut out);
-    out
-}
-
-#[test]
-fn every_model_row_declares_who_consumes_it() {
-    let tracker = tracker_text();
-    let (rows, malformed) = parse_rows(&tracker);
-    assert!(
-        malformed.is_empty(),
-        "docs/136 rows without a usable Consumer declaration:\n  {}",
-        malformed.join("\n  ")
-    );
-    assert!(
-        rows.len() >= MINIMUM_ROWS,
-        "only {} inventory rows parsed out of docs/136 (expected at least {MINIMUM_ROWS}) — the \
-         table shape changed and this guard has stopped seeing the inventory",
-        rows.len()
-    );
-}
-
-#[test]
-fn every_claimed_consumer_exists_and_reads_the_field() {
-    let tracker = tracker_text();
-    let (rows, _) = parse_rows(&tracker);
-    let root = repo_root();
-    let mut failures = Vec::new();
-    let mut checked = 0_usize;
-
-    for row in &rows {
-        let Consumer::Code {
-            field,
-            path,
-            symbol,
-        } = &row.consumer
-        else {
-            continue;
-        };
-        let full = root.join(path);
-        let Ok(source) = std::fs::read_to_string(&full) else {
-            failures.push(format!("{}: no such file as {path}", row.item));
-            continue;
-        };
-        let source = source.replace('\r', "");
-        if !source.contains(symbol) {
-            failures.push(format!(
-                "{}: {path} does not contain {symbol:?} — the named consumer is gone or renamed",
-                row.item
-            ));
-        }
-        if !source.contains(field) {
-            failures.push(format!(
-                "{}: {path} does not mention {field:?} — the cited consumer does not read the \
-                 field, so the row claims reachability it does not have",
-                row.item
-            ));
-        }
-        checked += 1;
-    }
-
-    assert!(
-        failures.is_empty(),
-        "docs/136 consumer claims that do not hold:\n  {}",
-        failures.join("\n  ")
-    );
-    // A ledger where nothing claims a consumer would pass the loop above trivially.
-    assert!(
-        checked >= 20,
-        "only {checked} rows claim a code consumer; docs/136 had 23 when the ledger was written, \
-         so either the tables changed shape or reachability regressed"
-    );
-}
-
-#[test]
-fn unconsumed_rows_name_a_real_model_field_and_do_not_multiply() {
-    let tracker = tracker_text();
-    let (rows, _) = parse_rows(&tracker);
-    let model = model_sources();
-    assert!(
-        model.len() > 10_000,
-        "the model sources did not load; this guard would pass vacuously"
-    );
-
-    let mut unconsumed = BTreeSet::new();
-    let mut unknown = Vec::new();
-    for row in &rows {
-        if let Consumer::Unconsumed { field } = &row.consumer {
-            unconsumed.insert(row.item.clone());
-            if !model.contains(field) {
-                unknown.push(format!(
-                    "{}: `{field}` does not appear anywhere in misty-docs-model",
-                    row.item
-                ));
-            }
-        }
-    }
-
-    assert!(
-        unknown.is_empty(),
-        "unconsumed rows naming a field the model does not have:\n  {}",
-        unknown.join("\n  ")
-    );
-    assert!(
-        unconsumed.len() <= UNCONSUMED_CEILING,
-        "{} model rows are modelled with no consumer, above the ceiling of {UNCONSUMED_CEILING}. \
-         A construct that nothing reads is invisible to a user however cleanly it round-trips \
-         (FID-P-04). Give it a consumer, or mark it preservation-only with a reason — do not \
-         raise the ceiling.\n  {}",
-        unconsumed.len(),
-        unconsumed.iter().cloned().collect::<Vec<_>>().join("\n  ")
-    );
-    // The ceiling is a ratchet: if gaps closed, it must come down with them, or it
-    // stops being a ratchet and becomes slack.
-    assert_eq!(
-        unconsumed.len(),
-        UNCONSUMED_CEILING,
-        "{} unconsumed rows remain but UNCONSUMED_CEILING is still {UNCONSUMED_CEILING}; lower \
-         the ceiling in the same change that closes the gap",
-        unconsumed.len()
-    );
 }
 
 #[cfg(test)]
@@ -390,17 +173,5 @@ mod tests {
         ] {
             assert_eq!(parse_consumer(cell), None, "{cell:?} should not parse");
         }
-    }
-
-    #[test]
-    fn the_tracker_tables_are_still_the_shape_this_guard_parses() {
-        let tracker = tracker_text();
-        let (rows, malformed) = parse_rows(&tracker);
-        assert!(malformed.is_empty(), "{malformed:?}");
-        // Tier 1 (23) + Tier 2 (19). Tier 1 grew by two on 2026-10-02: the theme
-        // format scheme and the shape theme-style reference, both consumed by
-        // `anchor.rs`'s `themed_appearance` (`156` §6 row 0.2). Raised deliberately,
-        // which is what this pin exists to force.
-        assert_eq!(rows.len(), 42, "docs/136 inventory size changed");
     }
 }

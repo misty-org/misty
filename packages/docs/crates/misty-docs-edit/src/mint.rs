@@ -114,23 +114,6 @@ impl Mint {
         NodeId::from_parts(ids.namespace(), base).ok().map(Self)
     }
 
-    /// The lane whose first identity is `base`, or `None` if `base` is not lane-aligned.
-    ///
-    /// The wire's constructor: a receiver builds the sender's mint from the bytes and gets
-    /// a refusal rather than a silently misaligned lane.
-    #[must_use]
-    pub fn at(base: NodeId) -> Option<Self> {
-        (base.as_u128() as u64)
-            .is_multiple_of(Self::LANE)
-            .then_some(Self(base))
-    }
-
-    /// The first identity this lane hands out.
-    #[must_use]
-    pub const fn base(self) -> NodeId {
-        self.0
-    }
-
     /// One lane per operation, from a single reservation.
     ///
     /// The shape a transaction wants: `count` blocks reserved in one step, handed back as
@@ -317,13 +300,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_misaligned_base_is_not_a_lane() {
-        let lane = mint();
-        assert!(Mint::at(lane.base()).is_some());
-        let misaligned = NodeId::from_parts(9, (lane.base().as_u128() as u64) + 1).expect("an id");
-        assert!(Mint::at(misaligned).is_none());
-    }
     #[test]
     fn one_operation_applied_to_one_state_twice_mints_the_same_identities() {
         use misty_docs_model::v1::{

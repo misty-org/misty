@@ -196,9 +196,6 @@ pub struct Emu {
 }
 
 impl Emu {
-    /// EMUs in one pixel at 96 dpi.
-    pub const PER_PIXEL: i64 = 9_525;
-
     /// Whether both axes are zero — the common case, so it is not serialized.
     #[must_use]
     pub fn is_zero(&self) -> bool {

@@ -130,13 +130,6 @@ pub struct OnOff {
     pub val: Option<String>,
 }
 
-/// `m:CT_String`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct StringType {
-    /// `@val`.
-    pub val: Option<String>,
-}
-
 /// `m:CT_XAlign`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct XAlign {
@@ -786,64 +779,6 @@ pub struct OMathParaPr {
     pub jc: Option<Box<OMathJc>>,
 }
 
-/// `m:CT_TwipsMeasure`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TwipsMeasure {
-    /// `@val`.
-    pub val: Option<String>,
-}
-
-/// `m:CT_BreakBin`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct BreakBin {
-    /// `@val`.
-    pub val: Option<BreakBinKind>,
-}
-
-/// `m:CT_BreakBinSub`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct BreakBinSub {
-    /// `@val`.
-    pub val: Option<BreakBinSubKind>,
-}
-
-/// `m:CT_MathPr`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct MathPr {
-    /// `mathFont`.
-    pub math_font: Option<Box<StringType>>,
-    /// `brkBin`.
-    pub brk_bin: Option<Box<BreakBin>>,
-    /// `brkBinSub`.
-    pub brk_bin_sub: Option<Box<BreakBinSub>>,
-    /// `smallFrac`.
-    pub small_frac: Option<Box<OnOff>>,
-    /// `dispDef`.
-    pub disp_def: Option<Box<OnOff>>,
-    /// `lMargin`.
-    pub l_margin: Option<Box<TwipsMeasure>>,
-    /// `rMargin`.
-    pub r_margin: Option<Box<TwipsMeasure>>,
-    /// `defJc`.
-    pub def_jc: Option<Box<OMathJc>>,
-    /// `preSp`.
-    pub pre_sp: Option<Box<TwipsMeasure>>,
-    /// `postSp`.
-    pub post_sp: Option<Box<TwipsMeasure>>,
-    /// `interSp`.
-    pub inter_sp: Option<Box<TwipsMeasure>>,
-    /// `intraSp`.
-    pub intra_sp: Option<Box<TwipsMeasure>>,
-    /// `wrapIndent`.
-    pub wrap_indent: Option<Box<TwipsMeasure>>,
-    /// `wrapRight`.
-    pub wrap_right: Option<Box<OnOff>>,
-    /// `intLim`.
-    pub int_lim: Option<Box<LimLoc>>,
-    /// `naryLim`.
-    pub nary_lim: Option<Box<LimLoc>>,
-}
-
 /// `m:CT_OMathPara`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OMathPara {
@@ -903,15 +838,4 @@ pub enum OMathItem {
     SSup(Box<SSup>),
     /// `r`.
     R(Box<R>),
-}
-
-/// A part or element of `math` that can stand alone, by its root.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Root {
-    /// `m:mathPr`.
-    MathPr(Box<MathPr>),
-    /// `m:oMathPara`.
-    OMathPara(Box<OMathPara>),
-    /// `m:oMath`.
-    OMath(Box<OMath>),
 }
