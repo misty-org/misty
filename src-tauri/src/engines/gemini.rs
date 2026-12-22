@@ -70,12 +70,8 @@ fn supported(version: &str) -> bool {
 }
 
 pub(super) fn verify_run(
-    limits: super::run_limits::RunLimits,
     servers: Option<&serde_json::Value>,
 ) -> Result<(), String> {
-    if limits.hosted || limits.web_off {
-        return Err("This run needs restrictions Gemini CLI cannot enforce here.".into());
-    }
     if !super::mcp::token_in(servers).is_some_and(|token| !token.is_empty()) {
         return Err("Gemini CLI needs the local Misty tools connection. Try again.".into());
     }
@@ -162,25 +158,14 @@ mod tests {
 
     #[test]
     fn gemini_requires_scoped_tools_and_refuses_inherited_teammate_constraints() {
-        use super::super::run_limits::RunLimits;
         let connector = json!({"misty":{"headers":{"Authorization":"Bearer fixture"}}});
-        let local = RunLimits::default();
-        assert!(verify_run(local, Some(&connector)).is_ok());
+        assert!(verify_run(Some(&connector)).is_ok());
         for missing in [
             None,
             Some(&json!({})),
             Some(&json!({"misty":{"headers":{"Authorization":"Bearer "}}})),
         ] {
-            assert!(verify_run(local, missing).is_err());
-        }
-        let hosted = json!({"hosted":true});
-        let hub = json!({"hub":{"skills":[]}});
-        for limits in [
-            RunLimits::of(&hosted, None),
-            RunLimits::of(&json!({}), Some(&hosted)),
-            RunLimits::of(&hub, None),
-        ] {
-            assert!(verify_run(limits, Some(&connector)).is_err());
+            assert!(verify_run(missing).is_err());
         }
     }
 

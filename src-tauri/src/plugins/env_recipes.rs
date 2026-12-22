@@ -74,9 +74,3 @@ pub fn ext_env_recipe_approve(
     save_approvals(&default_approvals_path(), &map);
     Ok(json!({ "approved": true, "hash": clean_hash }))
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

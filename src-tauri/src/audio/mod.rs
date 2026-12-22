@@ -1,8 +1,5 @@
 mod capture;
-mod echo;
-mod preroll;
 mod resample;
-mod router;
 mod types;
 
 #[cfg(target_os = "macos")]

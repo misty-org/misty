@@ -89,7 +89,7 @@ async fn nothing_is_sent_without_the_account_s_session() {
 
     fake.signed_in("ada");
     let other = Server::new(fake.base.clone(), "bob".into()).unwrap();
-    let error = other.send(Method::GET, "/spaces", None).await.unwrap_err();
+    let error = other.json::<Value>(Method::GET, "/spaces", None).await.unwrap_err();
     assert_eq!(error.code, "signed_out");
     assert!(fake.seen().is_empty(), "no request left this device");
 }
@@ -136,15 +136,6 @@ async fn refusals_read_as_plain_words() {
     let unreadable = error("/odd").await;
     assert_eq!(unreadable.code, "bad_answer");
     assert_eq!(String::from(unreadable.clone()), unreadable.to_string());
-    assert!(server.send(Method::DELETE, "/odd", None).await.is_ok());
-    assert_eq!(
-        server
-            .send(Method::DELETE, "/gone", None)
-            .await
-            .unwrap_err()
-            .status,
-        404
-    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -154,7 +145,7 @@ async fn an_unreachable_server_reads_as_offline() {
     drop(listener);
     crate::account::session::sign_in_for_tests(&base, "ada");
     let server = Server::new(base, "ada".into()).unwrap();
-    let error = server.send(Method::GET, "/x", None).await.unwrap_err();
+    let error = server.json::<Value>(Method::GET, "/x", None).await.unwrap_err();
     assert_eq!(error.code, "offline");
 }
 

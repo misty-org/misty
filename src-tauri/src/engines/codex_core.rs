@@ -6,13 +6,13 @@ use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 use engine::adapter::{
     NativeSession, PlanDecision, RequestAnswer, RuntimePolicy, Selection, TurnInput,
 };
-use engine::approvals::{ApprovalDecision, Grant, Grants, RequestKind};
+use engine::approvals::{ApprovalDecision, RequestKind};
 use engine::gate::{Gate, GateAsk, GateVerdict};
 use engine::items::{Attachment, InputIntent, ItemBody, ItemStatus, PlanReviewState};
 use engine::modes::MistyMode;
 use engine::output::{EngineOutput, TerminalOutcome};
 use engine::turn_runner::SendOutcome;
-use engine::{EngineKind, RequestId, ThreadId, TurnId};
+use engine::{EngineKind, RequestId, TurnId};
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
@@ -82,7 +82,6 @@ fn note_frame(frame: &Value) {
 
 static LIVE: LazyLock<Mutex<HashMap<String, Arc<Live>>>> = LazyLock::new(Default::default);
 static RUNS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
-static ALWAYS: LazyLock<Mutex<Grants>> = LazyLock::new(Default::default);
 
 fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -414,44 +413,8 @@ impl Gate for MistyGate {
                 return GateVerdict::Deny("This run has ended.".into());
             };
             let facts = RunFacts::of_request(chat.as_deref().unwrap_or(""), &body);
-            if let Some(channel) = super::claude_core::always_channel(&body) {
-                let context = super::claude_core::always_context(
-                    EngineKind::Codex,
-                    &channel,
-                    &live.account,
-                    ask.kind,
-                    ask.thread.clone(),
-                    ask.rule.clone(),
-                );
-                if held(&ALWAYS).find(&context).is_some() {
-                    return GateVerdict::Allow;
-                }
-            }
             verdict(facts.mode_kind(), facts.planning, &ask, &live.roots)
         })
-    }
-
-    fn granted(&self, grant: Grant) {
-        let Some(live) = self.live.get().and_then(Weak::upgrade) else {
-            return;
-        };
-        let chat = held(&live.inner).chat_run.clone();
-        let Some(channel) = chat
-            .as_deref()
-            .and_then(super::runs::request_of)
-            .and_then(|body| super::claude_core::always_channel(&body))
-        else {
-            return;
-        };
-        let context = super::claude_core::always_context(
-            EngineKind::Codex,
-            &channel,
-            &live.account,
-            grant.kind,
-            grant.thread.clone().unwrap_or_else(|| ThreadId::from("")),
-            Some(grant.rule.clone()),
-        );
-        held(&ALWAYS).record(&context, &ApprovalDecision::AllowAlways, grant.created_ms);
     }
 }
 
@@ -497,20 +460,9 @@ async fn prepare(launch: &Launch, model: Option<String>) -> Result<Prepared, Str
         super::launch_dirs(state, Some(&launch.run_id)),
         launch.profile_id.clone(),
         launch.mcp_servers.clone(),
-        None,
         launch.system.clone(),
     )?;
     super::codex_provider_env::apply(&mut prepared.built.command).await;
-    if launch.runner.limits != Default::default() {
-        let servers =
-            tokio::task::spawn_blocking(|| crate::config::mcp::server_names(Some("codex")))
-                .await
-                .map_err(|error| error.to_string())?;
-        prepared
-            .built
-            .command
-            .args(launch.runner.limits.codex_args(&servers)?);
-    }
     let command = prepared.built.command.as_std();
     let config =
         super::codex_app::sandbox::permission_profile(&prepared.req).unwrap_or(Value::Null);

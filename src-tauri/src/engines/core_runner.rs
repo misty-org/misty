@@ -10,7 +10,6 @@ use serde_json::Value;
 pub(crate) struct RunnerOptions {
     pub(crate) caps: Caps,
     pub(crate) waker: Option<Waker>,
-    pub(crate) limits: super::run_limits::RunLimits,
 }
 
 impl RunnerOptions {
@@ -20,21 +19,11 @@ impl RunnerOptions {
         let wants = body["engine"]["resume_after_limit"].as_bool() == Some(true);
         let waker = (wants && !body["resumed_from"].is_string())
             .then(|| resume_waker(run_id.to_owned(), body.clone()));
-        let limits = limits_of(body);
         Self {
             caps,
             waker,
-            limits,
         }
     }
-}
-
-pub(crate) fn limits_of(body: &Value) -> super::run_limits::RunLimits {
-    let parent = body["parent_run_id"]
-        .as_str()
-        .filter(|id| !id.is_empty())
-        .and_then(super::runs::request_of);
-    super::run_limits::RunLimits::of(body, parent.as_ref())
 }
 
 pub(crate) fn resume_body(run_id: &str, mut body: Value) -> Value {

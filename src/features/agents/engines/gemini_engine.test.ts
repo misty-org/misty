@@ -20,9 +20,6 @@ const engine = {
   supportsWorkerWorktrees: true,
   supportsWorkerRepositorySelection: true,
   supportsEffort: true,
-  supportsPrivateAttachments: true,
-  supportsPrivateScratch: true,
-  supportsPrivateWorktrees: true,
   modes: [mode, { id: "other", kind: "asks" }, { id: "auto", kind: "edits" }],
 };
 beforeEach(() => {
@@ -39,11 +36,8 @@ it("offers only Gemini's supervised capability without probing or affecting othe
     modes: [mode],
     supportsMcp: true,
     supportsEffort: false,
-    supportsPrivateAttachments: false,
-    supportsPrivateScratch: true,
     supportsWorkerWorktrees: true,
     supportsWorkerRepositorySelection: false,
-    supportsPrivateWorktrees: false,
   });
   expect(native).toHaveBeenCalledExactlyOnceWith("engines_list");
 });
@@ -54,7 +48,6 @@ it("disables Gemini modes when the binary is installed but too old", async () =>
     installed: true,
     modes: [],
     supportsMcp: false,
-    supportsPrivateScratch: false,
     supportsWorkerWorktrees: false,
   });
 });

@@ -6,7 +6,7 @@ use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 use engine::adapter::{
     NativeSession, PlanDecision, RequestAnswer, RuntimePolicy, Selection, TurnInput,
 };
-use engine::approvals::{ApprovalDecision, AskContext, Grant, Grants};
+use engine::approvals::ApprovalDecision;
 use engine::gate::{Gate, GateAsk, GateVerdict};
 use engine::hosted::{Call, HostedSpec};
 use engine::items::{Attachment, InputIntent, ItemBody, ItemStatus, PlanReviewState};
@@ -54,7 +54,6 @@ const FRAMES: [&str; 4] = [
 
 static LIVE: LazyLock<Mutex<HashMap<String, Arc<Live>>>> = LazyLock::new(Default::default);
 static RUNS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
-static ALWAYS: LazyLock<Mutex<Grants>> = LazyLock::new(Default::default);
 
 fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -314,34 +313,6 @@ struct MistyGate {
     live: Arc<OnceLock<Weak<Live>>>,
 }
 
-pub(crate) fn always_channel(body: &Value) -> Option<String> {
-    [&body["engine"]["channel"], &body["agent_memory"]["conversation_id"]]
-        .into_iter()
-        .filter_map(Value::as_str)
-        .map(str::trim)
-        .find(|channel| !channel.is_empty())
-        .map(str::to_owned)
-}
-
-pub(crate) fn always_context(
-    engine: EngineKind,
-    channel: &str,
-    member: &str,
-    kind: engine::approvals::RequestKind,
-    thread: ThreadId,
-    rule: Option<String>,
-) -> AskContext {
-    AskContext {
-        engine,
-        thread,
-        channel: channel.to_owned(),
-        member: member.to_owned(),
-        kind,
-        rule,
-        misty_tool: false,
-    }
-}
-
 pub(crate) fn writable_roots(run_id: &str, folder: Option<PathBuf>) -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = folder
         .or_else(|| super::runs::folder_of(run_id))
@@ -409,19 +380,6 @@ impl Gate for MistyGate {
             if super::mcp::names_misty_tool(&ask.tool) && !facts.planning {
                 return GateVerdict::Allow;
             }
-            if let Some(channel) = always_channel(&body) {
-                let context = always_context(
-                    EngineKind::Claude,
-                    &channel,
-                    &live.account,
-                    ask.kind,
-                    ask.thread.clone(),
-                    ask.rule.clone(),
-                );
-                if held(&ALWAYS).find(&context).is_some() {
-                    return GateVerdict::Allow;
-                }
-            }
             let roots = if facts.planning && ask.plan_approved {
                 writable_roots(&chat, None)
             } else {
@@ -429,29 +387,6 @@ impl Gate for MistyGate {
             };
             claude_verdict(facts.mode_kind(), facts.planning, &ask, &roots)
         })
-    }
-
-    fn granted(&self, grant: Grant) {
-        let Some(live) = self.live.get().and_then(Weak::upgrade) else {
-            return;
-        };
-        let chat = held(&live.inner).chat_run.clone();
-        let Some(channel) = chat
-            .as_deref()
-            .and_then(super::runs::request_of)
-            .and_then(|body| always_channel(&body))
-        else {
-            return;
-        };
-        let context = always_context(
-            grant.engine,
-            &channel,
-            &live.account,
-            grant.kind,
-            grant.thread.clone().unwrap_or_else(|| ThreadId::from("")),
-            Some(grant.rule.clone()),
-        );
-        held(&ALWAYS).record(&context, &ApprovalDecision::AllowAlways, grant.created_ms);
     }
 }
 
@@ -469,7 +404,6 @@ pub(crate) struct Launch {
     pub(crate) permission: String,
     pub(crate) sandboxed: bool,
     pub(crate) mcp_servers: Option<Value>,
-    pub(crate) allowed_tools: Option<Vec<String>>,
     pub(crate) system: Option<String>,
     pub(crate) key: Vec<String>,
     pub(crate) runner: super::core_runner::RunnerOptions,
@@ -514,7 +448,6 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         &launch.permission,
         launch.profile_id.clone(),
         launch.mcp_servers.clone(),
-        launch.allowed_tools.clone(),
         launch.system.clone(),
     )?;
     let key = if launch.conversation.is_empty() {
@@ -531,10 +464,8 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "profile": launch.profile_id,
         "tier": prepared.req.service_tier,
         "dirs": prepared.req.additional_dirs,
-        "tools": prepared.req.allowed_tools,
         "key": launch.key,
         "caps": launch.runner.caps,
-        "limits": launch.runner.limits.claude_args(),
     })
     .to_string();
     let attachments = attachments(&prepared.req.prompt, &prepared.req.images, &launch.folder)?;
@@ -702,16 +633,11 @@ async fn open_live(
         None,
     );
     spec.policy = RuntimePolicy::of(
-        if prepared.req.allowed_tools.is_some() {
-            MistyMode::Plan
-        } else {
-            mode_of(&launch.permission)
-        },
+        mode_of(&launch.permission),
         launch.sandboxed,
     );
     spec.budget_usd = launch.runner.caps.turn_cost_usd;
     spec.args = text_args(&core.args);
-    spec.args.extend(launch.runner.limits.claude_args());
     spec.reported_modes = super::modes::reported("claude").unwrap_or_default();
     spec.observe = FRAMES.iter().map(|frame| (*frame).to_owned()).collect();
     support::mcp::register_run(&launch.run_id, &launch.folder);

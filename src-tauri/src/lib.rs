@@ -42,8 +42,6 @@ mod project;
 #[cfg(desktop)]
 mod repository;
 #[cfg(desktop)]
-mod sandbox;
-#[cfg(desktop)]
 mod sessions;
 #[cfg(desktop)]
 mod server_api;

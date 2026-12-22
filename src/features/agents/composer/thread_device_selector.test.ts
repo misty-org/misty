@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { useEnvironmentStore } from "@/features/environment";
 import { useSessionRegistry } from "@/features/sessions";
 import {
   resolveThreadDevice,
@@ -9,19 +8,25 @@ import {
 
 const DEVICES: ThreadDeviceOption[] = [
   { deviceId: "local", label: "This Mac", kind: "local", online: true },
-  { deviceId: "device:studio", label: "Mac Studio", kind: "remote", online: true, remoteControl: true },
-  { deviceId: "device:mini", label: "Mac Mini", kind: "remote", online: false, remoteControl: true },
+  {
+    deviceId: "device:studio",
+    label: "Mac Studio",
+    kind: "remote",
+    online: true,
+    remoteControl: true,
+  },
+  {
+    deviceId: "device:mini",
+    label: "Mac Mini",
+    kind: "remote",
+    online: false,
+    remoteControl: true,
+  },
   { deviceId: "ssh:linux", label: "Linux Box", kind: "remote", online: true },
 ];
 
 describe("thread_device_selector", () => {
   beforeEach(() => {
-    useEnvironmentStore.setState({
-      scope: "test",
-      presets: [],
-      workspaceOverrides: {},
-      sessionOverrides: {},
-    });
     useSessionRegistry.setState({ account: "acc_1", sessionsById: {}, hydrated: true });
   });
 

@@ -104,7 +104,10 @@ vi.mock("@/features/spaces", () => ({
   useProjectRepositoryStore: () => undefined,
   useSpaceConversationList: () => ({ data: [] }),
 }));
-vi.mock("@/features/settings", () => ({ openSettings: () => {} }));
+vi.mock("@/features/settings", async (original) => ({
+  ...(await original<typeof import("@/features/settings")>()),
+  openSettings: () => {},
+}));
 vi.mock("@/features/settings/chat_options", () => ({
   useChatOptions: () => ({ workLayout: "chat" }),
 }));

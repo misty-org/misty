@@ -92,10 +92,6 @@ impl Engine for ClaudeEngine {
         }
     }
 
-    fn supports_tool_constraints(&self) -> bool {
-        true
-    }
-
     fn build_command(&self, req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
         let mut cmd = command_for_binary(bin);
         cmd.arg("-p");
@@ -111,39 +107,24 @@ impl Engine for ClaudeEngine {
         let mut preapproved: Vec<&str> = Vec::new();
         let extra_dirs = extra_dirs(req);
         let mut settings_passed = false;
-        if let Some(tools) = req.allowed_tools.as_deref() {
-            cmd.arg("--permission-mode");
-            cmd.arg("plan");
-            cmd.arg("--allowedTools");
-            for tool in tools {
-                cmd.arg(tool);
+        match self.resolve_permission(req.permission.as_deref()) {
+            "bypass" => {
+                cmd.arg("--dangerously-skip-permissions");
+                let mut settings = folder_sandbox_settings(&extra_dirs);
+                hide_chat_transcripts(&mut settings);
+                cmd.arg("--settings");
+                cmd.arg(settings.to_string());
+                settings_passed = true;
             }
-            cmd.arg("--disallowedTools");
-            for tool in ["Bash", "Edit", "Write", "NotebookEdit", "Task"] {
-                if !tools.iter().any(|allowed| allowed == tool) {
-                    cmd.arg(tool);
-                }
-            }
-        } else {
-            match self.resolve_permission(req.permission.as_deref()) {
-                "bypass" => {
-                    cmd.arg("--dangerously-skip-permissions");
-                    let mut settings = folder_sandbox_settings(&extra_dirs);
-                    hide_chat_transcripts(&mut settings);
-                    cmd.arg("--settings");
-                    cmd.arg(settings.to_string());
-                    settings_passed = true;
-                }
-                mode => {
-                    cmd.arg("--permission-mode");
-                    cmd.arg(match mode {
-                        "manual" => manual_mode_value(),
-                        "plan" => "plan",
-                        _ => "acceptEdits",
-                    });
-                    if mode == "auto" {
-                        preapproved.extend(["WebSearch", "WebFetch"]);
-                    }
+            mode => {
+                cmd.arg("--permission-mode");
+                cmd.arg(match mode {
+                    "manual" => manual_mode_value(),
+                    "plan" => "plan",
+                    _ => "acceptEdits",
+                });
+                if mode == "auto" {
+                    preapproved.extend(["WebSearch", "WebFetch"]);
                 }
             }
         }
@@ -414,39 +395,6 @@ mod tests {
                 .and_then(|(_, v)| v),
             Some(std::ffi::OsStr::new("ultra"))
         );
-    }
-
-    #[test]
-    fn read_only_tool_constraints_force_plan_mode_and_whitelist() {
-        let engine = ClaudeEngine::new();
-        assert!(engine.supports_tool_constraints());
-        let request = SendRequest {
-            permission: Some("auto".into()),
-            allowed_tools: Some(vec!["Read".into(), "Grep".into()]),
-            ..SendRequest::for_test("/tmp", "hi")
-        };
-        let built = engine.build_command(&request, "claude").unwrap();
-        let args: Vec<String> = built
-            .command
-            .as_std()
-            .get_args()
-            .map(|a| a.to_string_lossy().to_string())
-            .collect();
-        assert!(args.windows(2).any(|w| w == ["--permission-mode", "plan"]));
-        assert!(args.windows(2).any(|w| w == ["--allowedTools", "Read"]));
-        let deny_at = args
-            .iter()
-            .position(|a| a == "--disallowedTools")
-            .expect("deny list");
-        for tool in ["Bash", "Edit", "Write", "NotebookEdit", "Task"] {
-            assert!(
-                args[deny_at + 1..].iter().any(|a| a == tool),
-                "{tool} must be explicitly denied"
-            );
-        }
-        assert!(!args
-            .windows(2)
-            .any(|w| w == ["--permission-mode", "acceptEdits"]));
     }
 
     #[test]

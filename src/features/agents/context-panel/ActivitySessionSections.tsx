@@ -16,11 +16,9 @@ import {
   ActivitySection,
   ContextUsage,
   type ContextUsageTone,
-  MenuItem,
   iconBarItem,
   Mark,
   OverflowFadeText,
-  notify,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
@@ -38,9 +36,6 @@ import {
 import { formatCost } from "./chat_usage";
 import { formatTokens } from "@/features/agents/conversations/view/meta/format";
 import { useChatDialog } from "./side_panel_store";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { useEnvironmentStore } from "@/features/environment";
-import { hasTauriInternals } from "@/shared/platform/tauri";
 
 const MIN_SPIN_MS = 600;
 

@@ -12,7 +12,7 @@ import {
 } from "@misty/ui";
 import { useHostsStore } from "@/features/account";
 import { listUnifiedDevices } from "@/features/account/devices/device_compatibility";
-import { useEnvironmentStore } from "@/features/environment";
+import { sessionDevices } from "@/features/environment";
 import { useCurrentDeviceId } from "./bot_registry";
 import {
   resolveThreadDevice,
@@ -37,10 +37,6 @@ export function WorkspaceDeviceMenu({
 }) {
   const devices = useHostsStore((state) => state.devices);
   const currentDeviceId = useCurrentDeviceId();
-  // Subscribe to sessionOverrides so changing this thread's device re-renders immediately
-  const sessionDeviceOverride = useEnvironmentStore((state) =>
-    sessionId ? state.sessionOverrides[sessionId]?.deviceId : undefined,
-  );
 
   const options = useMemo<ThreadDeviceOption[]>(() => {
     const unified = listUnifiedDevices(devices, currentDeviceId).filter((d) => d.isComputer);
@@ -63,10 +59,12 @@ export function WorkspaceDeviceMenu({
   }, [devices, currentDeviceId, localDevice.label]);
 
   const effectiveSessionId = sessionId || `draft:${scope}`;
+  // Re-renders this menu when the choice changes.
+  const chosen = sessionDevices.useEntry(effectiveSessionId);
   const resolved = useMemo(
     () => resolveThreadDevice(effectiveSessionId, workspaceDefaultHostId, options),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveSessionId, workspaceDefaultHostId, options, sessionDeviceOverride],
+    [effectiveSessionId, workspaceDefaultHostId, options, chosen],
   );
 
   const DeviceIcon =
@@ -92,16 +90,18 @@ export function WorkspaceDeviceMenu({
         {options.map((opt, idx) => {
           const selected = opt.deviceId === resolved.deviceId;
           const suffix =
-            opt.kind === "local"
-              ? " · This computer"
-              : opt.online
-                ? " · Online"
-                : " · Offline";
+            opt.kind === "local" ? " · This computer" : opt.online ? " · Online" : " · Offline";
           return (
             <div key={opt.deviceId}>
               {idx === 1 ? <MenuSeparator /> : null}
               <MenuItem
-                icon={selected ? Check : opt.kind === "local" ? deviceIcons[localDevice.platform] : Monitor}
+                icon={
+                  selected
+                    ? Check
+                    : opt.kind === "local"
+                      ? deviceIcons[localDevice.platform]
+                      : Monitor
+                }
                 label={`${opt.label}${suffix}`}
                 onSelect={() => {
                   selectThreadDevice(effectiveSessionId, opt.deviceId, opt.label);

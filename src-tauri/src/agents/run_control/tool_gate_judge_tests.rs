@@ -117,21 +117,6 @@ fn plan_mode_refuses_what_changes_things() {
 }
 
 #[test]
-fn a_tool_outside_the_agents_list_is_refused_in_every_mode() {
-    let (_directory, store) = store();
-    for base in [asking(), auto(), facts(true, true, false)] {
-        let limited = RunFacts {
-            allowed_tools: vec!["files.read".into()],
-            ..base
-        };
-        assert_eq!(
-            refused_code(judge(&store, &limited, &runs(), "shell.run", json!({}))),
-            "tool_not_allowed"
-        );
-    }
-}
-
-#[test]
 fn screen_control_needs_it_turned_on_for_the_message() {
     let (_directory, store) = store();
     let click = json!({ "x": 1, "y": 2 });

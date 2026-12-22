@@ -179,9 +179,3 @@ pub async fn fresh_token(server_id: &str, force_refresh: bool) -> Result<(String
         .map_err(|e| e.to_string())??;
     Ok((url, token))
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

@@ -3,7 +3,6 @@ use crate::browser::*;
 mod find;
 pub use find::*;
 mod navigation;
-mod pick;
 pub use navigation::*;
 
 mod visibility;

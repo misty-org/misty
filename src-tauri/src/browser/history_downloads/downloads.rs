@@ -2,8 +2,6 @@ use crate::browser::*;
 use ::files::fs;
 
 pub(crate) mod control;
-#[cfg(target_os = "macos")]
-pub(crate) mod macos;
 #[cfg(windows)]
 pub(crate) mod webview2_operations;
 

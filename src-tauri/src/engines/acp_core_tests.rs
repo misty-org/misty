@@ -1,4 +1,5 @@
 use super::*;
+use engine::ThreadId;
 
 #[test]
 fn acp_adapter_routes_exclude_native_protocols() {

@@ -50,15 +50,12 @@ pub(crate) mod mcp;
 pub mod models;
 pub mod modes;
 pub mod plan_review;
-pub mod providers;
-pub(crate) mod secret_request;
 pub mod skill_manifest;
 pub mod skills_secrets;
 mod reader;
 pub(crate) mod recall;
 mod registry;
 pub mod resolve;
-pub(crate) mod run_limits;
 mod run_prompt;
 pub mod runs;
 mod shell_env;
@@ -68,8 +65,6 @@ pub mod support;
 #[cfg(all(test, unix))]
 mod test_support;
 pub mod thread_turns;
-#[cfg(desktop)]
-pub(crate) mod thread_workspace;
 pub(crate) mod transcripts;
 pub mod turn;
 
@@ -151,7 +146,6 @@ pub struct SendRequest {
     pub additional_dirs: Vec<String>,
     pub provider_id: Option<String>,
     pub mcp_servers: Option<Value>,
-    pub allowed_tools: Option<Vec<String>>,
     pub system: Option<String>,
 }
 
@@ -171,7 +165,6 @@ impl SendRequest {
             additional_dirs: Vec::new(),
             provider_id: None,
             mcp_servers: None,
-            allowed_tools: None,
             system: None,
         }
     }
@@ -212,9 +205,6 @@ pub trait Engine: Send + Sync {
         false
     }
     fn supports_effort(&self) -> bool {
-        false
-    }
-    fn supports_tool_constraints(&self) -> bool {
         false
     }
     fn modes(&self) -> &'static [modes::EngineMode];
@@ -357,13 +347,9 @@ pub struct EngineInfo {
     pub installed: bool,
     pub version: Option<String>,
     pub supports_images: bool,
-    pub supports_private_attachments: bool,
-    pub supports_private_worktrees: bool,
-    pub supports_private_comparison_files: bool,
     pub supports_worker_worktrees: bool,
     pub supports_top_level_worker_worktrees: bool,
     pub supports_worker_repository_selection: bool,
-    pub supports_private_scratch: bool,
     pub supports_mcp: bool,
     pub supports_effort: bool,
     pub supports_web_search: bool,
@@ -510,11 +496,6 @@ fn list_engines_blocking() -> Vec<(EngineInfo, String)> {
                 installed,
                 version: None,
                 supports_images: engine.supports_images(),
-                supports_private_attachments: run_prompt::supports_private_attachments(id),
-                supports_private_scratch: cfg!(desktop) && run_prompt::supports_private_scratch(id),
-                supports_private_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
-                supports_private_comparison_files: cfg!(desktop)
-                    && run_prompt::supports_private_attachments(id),
                 supports_worker_worktrees: cfg!(desktop)
                     && matches!(*id, "codex" | "claude" | "gemini" | "grok" | "agy"),
                 supports_top_level_worker_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
@@ -647,18 +628,6 @@ pub(crate) fn adopt_hosted(info: &protocol::EngineInfo) {
         other if acp_core::flavor_of(other).is_some() => acp_core::adopt(info, &chat_run, &folder),
         _ => return,
     }
-    if let Some(app) = runs::app() {
-        use tauri::Emitter as _;
-        let _ = app.emit(
-            "misty://host-run-adopted",
-            serde_json::json!({
-                "runId": chat_run,
-                "engine": info.engine,
-                "conversationId": conversation,
-                "waiting": info.waiting,
-            }),
-        );
-    }
 }
 
 pub(crate) fn not_ready() -> String {
@@ -714,7 +683,6 @@ fn prepare_launch(
     additional_dirs: Vec<String>,
     provider_id: Option<String>,
     mcp_servers: Option<Value>,
-    allowed_tools: Option<Vec<String>>,
     system: Option<String>,
 ) -> Result<Launch, String> {
     let engine_impl = engine_by_id(engine).ok_or_else(|| format!("unknown engine: {engine}"))?;
@@ -727,25 +695,6 @@ fn prepare_launch(
             engine_name(engine)
         ));
     }
-    let allowed_tools = match allowed_tools {
-        Some(tools) if !tools.is_empty() => {
-            if !engine_impl.supports_tool_constraints() {
-                return Err(format!(
-                    "engine {engine} does not support per-call tool constraints"
-                ));
-            }
-            Some(
-                tools
-                    .into_iter()
-                    .map(|tool| tool.trim().to_string())
-                    .filter(|tool| !tool.is_empty())
-                    .take(32)
-                    .collect::<Vec<_>>(),
-            )
-        }
-        Some(_) => return Err("tool constraints must not be empty".into()),
-        None => None,
-    };
     let provider_id = provider_id.filter(|s| !s.trim().is_empty());
     let provider =
         crate::engines::support::config::resolve_provider(engine, provider_id.as_deref())?;
@@ -802,7 +751,6 @@ fn prepare_launch(
             .collect(),
         provider_id,
         mcp_servers: mcp_servers.filter(|_| engine_impl.supports_mcp()),
-        allowed_tools,
         system: system.filter(|text| !text.trim().is_empty()),
     };
     let bin = engine_bin(&settings, engine);
@@ -860,7 +808,6 @@ pub(crate) fn claude_core_request(
     permission: &str,
     provider_id: Option<String>,
     mcp_servers: Option<Value>,
-    allowed_tools: Option<Vec<String>>,
     system: Option<String>,
 ) -> Result<CoreRequest, String> {
     let launch = prepare_launch(
@@ -876,7 +823,6 @@ pub(crate) fn claude_core_request(
         launch_dirs(state, Some(run_id)),
         provider_id,
         mcp_servers,
-        allowed_tools,
         system,
     )?;
     cleanup_staged_files(&launch.built.cleanup_files);
@@ -923,7 +869,6 @@ pub(crate) fn acp_core_request(
         launch_dirs(state, Some(run_id)),
         provider_id,
         mcp_servers,
-        None,
         system,
     )?;
     let cleanup = std::mem::take(&mut launch.built.cleanup_files);
@@ -1100,17 +1045,6 @@ mod permission_tests {
     fn every_registered_engine_has_an_adapter() {
         for id in crate::engines::support::config::ENGINES {
             assert!(engine_by_id(id).is_some(), "{id}");
-        }
-    }
-
-    #[test]
-    fn tool_constraint_support_is_explicit() {
-        assert!(engine_by_id("claude").unwrap().supports_tool_constraints());
-        for id in ["codex", "agy", "grok"] {
-            assert!(
-                !engine_by_id(id).unwrap().supports_tool_constraints(),
-                "{id}"
-            );
         }
     }
 

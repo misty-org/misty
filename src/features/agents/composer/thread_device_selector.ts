@@ -1,5 +1,4 @@
-import { normalizeDeviceKind, type DeviceKind } from "@/features/environment";
-import { useEnvironmentStore } from "@/features/environment";
+import { sessionDevices, type DeviceKind } from "@/features/environment";
 import { useSessionRegistry } from "@/features/sessions";
 
 export type ThreadDeviceKind = DeviceKind;
@@ -10,7 +9,6 @@ export interface ThreadDeviceOption {
   kind: ThreadDeviceKind;
   online: boolean;
   remoteControl?: boolean;
-  cloudVmKeyExpired?: boolean;
 }
 
 export interface ThreadDeviceResolution {
@@ -35,9 +33,7 @@ export function resolveThreadDevice(
   workspaceDefaultHostId: string | undefined,
   availableDevices: readonly ThreadDeviceOption[],
 ): ThreadDeviceResolution {
-  const sessionOverride = sessionId
-    ? useEnvironmentStore.getState().sessionOverrides[sessionId]?.deviceId
-    : undefined;
+  const sessionOverride = sessionId ? sessionDevices.get(sessionId) : undefined;
   const registryDevice = sessionId
     ? useSessionRegistry.getState().sessionsById[sessionId]?.activeDeviceId
     : undefined;
@@ -72,23 +68,13 @@ export function resolveThreadDevice(
     };
   }
 
-  if (normalizeDeviceKind(device.kind) === "remote" && device.remoteControl === false) {
+  if (device.kind === "remote" && device.remoteControl === false) {
     return {
       deviceId: targetId,
       device,
       source,
       executable: false,
       blockedReason: `Remote control is disabled on "${device.label}".`,
-    };
-  }
-
-  if (normalizeDeviceKind(device.kind) === "remote" && device.cloudVmKeyExpired) {
-    return {
-      deviceId: targetId,
-      device,
-      source,
-      executable: false,
-      blockedReason: `Remote host "${device.label}" key expired. Reconnect the device or pick another one.`,
     };
   }
 
@@ -109,6 +95,6 @@ export function selectThreadDevice(
   targetDeviceId: string,
   targetDeviceName?: string,
 ): void {
-  useEnvironmentStore.getState().setSessionDevice(sessionId, targetDeviceId);
+  sessionDevices.set(sessionId, targetDeviceId);
   useSessionRegistry.getState().switchSessionDevice(sessionId, targetDeviceId, targetDeviceName);
 }

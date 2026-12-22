@@ -220,9 +220,6 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         let arguments = params["arguments"].clone();
         return crate::computer_use::tools::call(app, &caller.run_id, name, arguments).await;
     }
-    if name == super::secret_request::TOOL {
-        return super::secret_request::ask(app, &caller.run_id, &params["arguments"]).await;
-    }
     if name == super::recall::RECALL {
         let Some(body) = super::runs::request_of(&caller.run_id) else {
             return tool_error("Recall needs your chat's run, and Misty can't find it.".into());
@@ -424,9 +421,6 @@ async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
     let mut tools = super::domain_router::Catalog::for_run(app, &caller.run_id).await.tools;
     // 2. Top-level reflexive memory search alias
     tools.push(super::recall::tool());
-    if let Some(tool) = super::secret_request::offered(&caller.run_id) {
-        tools.push(tool);
-    }
     // 3. Conditional flat browser loop (when browser is attached to this run)
     if caller.browser {
         tools.extend(

@@ -7,14 +7,14 @@ use engine::acp::client_policy;
 use engine::adapter::{
     NativeSession, PlanDecision, RequestAnswer, RuntimePolicy, Selection, TurnInput,
 };
-use engine::approvals::{ApprovalDecision, Grant, Grants};
+use engine::approvals::ApprovalDecision;
 use engine::engine::AcpFlavor;
 use engine::gate::{Gate, GateAsk, GateVerdict};
 use engine::items::{Attachment, InputIntent, ItemBody, ItemStatus, PlanReviewState};
 use engine::modes::MistyMode;
 use engine::output::{EngineOutput, TerminalOutcome};
 use engine::turn_runner::SendOutcome;
-use engine::{EngineKind, RequestId, ThreadId, TurnId};
+use engine::{EngineKind, RequestId, TurnId};
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
@@ -50,7 +50,6 @@ struct Live {
 
 static LIVE: LazyLock<Mutex<HashMap<String, Arc<Live>>>> = LazyLock::new(Default::default);
 static RUNS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
-static ALWAYS: LazyLock<Mutex<Grants>> = LazyLock::new(Default::default);
 
 fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -344,44 +343,8 @@ impl Gate for MistyGate {
                 return GateVerdict::Deny("This run has ended.".into());
             };
             let facts = RunFacts::of_request(chat.as_deref().unwrap_or(""), &body);
-            if let Some(channel) = super::claude_core::always_channel(&body) {
-                let context = super::claude_core::always_context(
-                    live.kind,
-                    &channel,
-                    &live.account,
-                    ask.kind,
-                    ask.thread.clone(),
-                    ask.rule.clone(),
-                );
-                if held(&ALWAYS).find(&context).is_some() {
-                    return GateVerdict::Allow;
-                }
-            }
             verdict(&ask, &live.roots, facts.planning)
         })
-    }
-
-    fn granted(&self, grant: Grant) {
-        let Some(live) = self.live.get().and_then(Weak::upgrade) else {
-            return;
-        };
-        let chat = held(&live.inner).chat_run.clone();
-        let Some(channel) = chat
-            .as_deref()
-            .and_then(super::runs::request_of)
-            .and_then(|body| super::claude_core::always_channel(&body))
-        else {
-            return;
-        };
-        let context = super::claude_core::always_context(
-            live.kind,
-            &channel,
-            &live.account,
-            grant.kind,
-            grant.thread.clone().unwrap_or_else(|| ThreadId::from("")),
-            Some(grant.rule.clone()),
-        );
-        held(&ALWAYS).record(&context, &ApprovalDecision::AllowAlways, grant.created_ms);
     }
 }
 
@@ -427,7 +390,7 @@ fn attachments(images: &[String], folder: &str) -> Result<Vec<Attachment>, Strin
 pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
     let flavor = flavor_of(launch.engine).ok_or("That engine has no adapter.")?;
     if flavor == AcpFlavor::Gemini {
-        super::gemini::verify_run(launch.runner.limits, launch.mcp_servers.as_ref())?;
+        super::gemini::verify_run(launch.mcp_servers.as_ref())?;
     }
     let state = support::state().ok_or_else(super::not_ready)?;
     let model = match launch.model.clone() {
@@ -476,8 +439,6 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "dirs": prepared.req.additional_dirs,
         "key": launch.key,
         "caps": launch.runner.caps,
-        "limits": launch.runner.limits.grok_args(&[]),
-        "hosted": launch.runner.limits.hosted,
     })
     .to_string();
     let attachments = match attachments(&prepared.req.images, &launch.folder) {
@@ -640,17 +601,6 @@ async fn open_live(
     } else {
         Vec::new()
     };
-    if flavor == AcpFlavor::Grok && launch.runner.limits != Default::default() {
-        let servers = tokio::task::spawn_blocking(|| crate::config::mcp::server_names(None))
-            .await
-            .map_err(|error| error.to_string())?;
-        spec.args
-            .extend(launch.runner.limits.grok_args(&servers));
-        for (key, value) in launch.runner.limits.grok_env() {
-            spec.env.retain(|(have, _)| have != key);
-            spec.env.push(((*key).to_string(), (*value).to_string()));
-        }
-    }
     spec.writable = super::claude_core::writable_roots(&launch.run_id, Some(folder.clone()))
         .into_iter()
         .skip(1)

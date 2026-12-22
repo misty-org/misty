@@ -66,40 +66,6 @@ pub(crate) fn launch_for(
     Ok(wanted.launch)
 }
 
-const CLAUDE_READ_ONLY: &[&str] = &["Read", "Glob", "Grep", "WebFetch", "WebSearch"];
-
-fn allows_shell(tools: &[String]) -> bool {
-    tools.iter().any(|tool| {
-        let tool = tool.trim();
-        tool == "*"
-            || tool == "shell.run"
-            || tool
-                .strip_suffix(".*")
-                .or_else(|| tool.strip_suffix('*'))
-                .is_some_and(|family| "shell.run".starts_with(family))
-    })
-}
-
-pub(crate) fn engine_tools(
-    engine: &dyn Engine,
-    facts: &super::tool_policy::RunFacts,
-) -> Result<Option<Vec<String>>, String> {
-    if facts.allowed_tools.is_empty() || allows_shell(&facts.allowed_tools) {
-        return Ok(None);
-    }
-    let names: &[&str] = match engine.id() {
-        "claude" => CLAUDE_READ_ONLY,
-        _ => &[],
-    };
-    if names.is_empty() || !engine.supports_tool_constraints() {
-        let name = crate::engines::engine_name(engine.id());
-        return Err(format!(
-            "{name} can't be limited to this agent's tools. Allow the shell, or run it on Claude Code."
-        ));
-    }
-    Ok(Some(names.iter().map(|name| name.to_string()).collect()))
-}
-
 #[cfg(test)]
 #[path = "engine_modes_tests.rs"]
 mod tests;

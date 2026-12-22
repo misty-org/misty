@@ -1,4 +1,5 @@
 use super::*;
+use engine::ThreadId;
 use engine::TurnId;
 
 fn ask(kind: RequestKind, input: Value, plan_approved: bool) -> GateAsk {

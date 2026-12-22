@@ -109,8 +109,6 @@ pub fn forget_chat(store: &Store, account: &str, conversation: &str) -> Result<(
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(text)?;
-    #[cfg(desktop)]
-    super::thread_workspace::forget(&tx, account, conversation)?;
     tx.execute(
         "DELETE FROM engine_sessions WHERE account = ?1 AND conversation_id = ?2",
         [account, conversation],
@@ -145,18 +143,11 @@ pub(super) fn keep_run_session(
     engine: &str,
     folder: &str,
     session: &str,
-    _revision: Option<&str>,
 ) -> Result<(), String> {
     let mut db = store.connect().map_err(text)?;
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(text)?;
-    #[cfg(desktop)]
-    if super::thread_workspace::is_native_bound_conn(&tx, account, conversation)
-        || !super::thread_workspace::accepts_session(&tx, account, conversation, _revision)
-    {
-        return Ok(());
-    }
     write_session(&tx, account, conversation, engine, folder, session)?;
     tx.commit().map_err(text)
 }

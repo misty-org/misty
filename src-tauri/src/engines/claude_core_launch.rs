@@ -49,16 +49,7 @@ pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch,
             args.push(config.to_string().into());
         }
     }
-    if let Some(tools) = req.allowed_tools.as_deref() {
-        args.push("--allowedTools".into());
-        args.extend(tools.iter().map(Into::into));
-        args.push("--disallowedTools".into());
-        for tool in ["Bash", "Edit", "Write", "NotebookEdit", "Task"] {
-            if !tools.iter().any(|allowed| allowed == tool) {
-                args.push(tool.into());
-            }
-        }
-    } else if launch == "auto" {
+    if launch == "auto" {
         args.push("--allowedTools".into());
         args.push("WebSearch".into());
         args.push("WebFetch".into());

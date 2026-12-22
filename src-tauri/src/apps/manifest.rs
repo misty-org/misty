@@ -45,10 +45,3 @@ pub fn valid_id(id: &str) -> bool {
             .iter()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-
-}

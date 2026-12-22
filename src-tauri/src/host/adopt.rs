@@ -135,15 +135,6 @@ pub(crate) async fn adopt_terminals(hub: &Arc<Hub>, account: &str) {
     };
     let matched = adoptable_terminals(&terminals, account);
     crate::project::terminal::record_adoptable(account, &matched);
-    if !matched.is_empty() {
-        if let Some(app) = crate::engines::runs::app() {
-            use tauri::Emitter as _;
-            let _ = app.emit(
-                "misty://host-terminals-adopted",
-                serde_json::json!({ "count": matched.len() }),
-            );
-        }
-    }
 }
 
 pub(crate) async fn adopt_engines(hub: &Arc<Hub>, account: &str) {

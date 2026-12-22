@@ -156,9 +156,3 @@ pub fn ext_consent_grant(
         "hash": hash,
     }))
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

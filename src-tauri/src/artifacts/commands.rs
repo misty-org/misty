@@ -108,24 +108,17 @@ pub async fn project_artifact_create(webview: tauri::Webview, request: tauri::ip
     person_window(&webview)?;
     let bytes = body(&request)?;
     let space = header(&request, "x-space");
-    let agent = header(&request, "x-agent");
-    let thread = header(&request, "x-thread");
     let path = header(&request, "x-path");
     let name = header(&request, "x-name");
     let mime = header(&request, "x-mime");
     checked(&[&space])?;
-    for tag in [&agent, &thread] {
-        if !tag.is_empty() {
-            checked(&[tag])?;
-        }
-    }
     if path.len() > 4096 || path.chars().any(char::is_control) || mime.len() > 255 {
         return Err("That artifact can't be saved.".into());
     }
     let server = crate::server_api::active()?;
     let tags = Tags {
-        agent_id: &agent,
-        thread_id: &thread,
+        agent_id: "",
+        thread_id: "",
         path: &path,
     };
     super::create(&server, &space, &Source::Bytes(bytes), name.trim(), &mime, &tags).await
@@ -140,16 +133,9 @@ pub async fn project_artifact_save_version(
     let bytes = body(&request)?;
     let space = header(&request, "x-space");
     let artifact = header(&request, "x-artifact");
-    let agent = header(&request, "x-agent");
-    let thread = header(&request, "x-thread");
     checked(&[&space, &artifact])?;
-    for tag in [&agent, &thread] {
-        if !tag.is_empty() {
-            checked(&[tag])?;
-        }
-    }
     let server = crate::server_api::active()?;
-    super::add_version(&server, &space, &artifact, &Source::Bytes(bytes), &agent, &thread).await
+    super::add_version(&server, &space, &artifact, &Source::Bytes(bytes), "", "").await
 }
 
 #[tauri::command]

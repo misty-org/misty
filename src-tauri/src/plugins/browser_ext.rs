@@ -251,9 +251,3 @@ pub fn ext_browser_host_list(webview: Webview, install_id: String) -> Result<Vec
         .ok_or_else(|| "Invalid plugin install identifier.".to_owned())?;
     Ok(grants_map().get(&id).cloned().unwrap_or_default())
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

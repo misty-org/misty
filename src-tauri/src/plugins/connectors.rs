@@ -119,9 +119,3 @@ pub fn get_connector(id: &str) -> Option<ConnectorSpec> {
         .cloned()
         .or_else(|| protocol::sanitize_install_id(id).and_then(|clean| map.get(&clean).cloned()))
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

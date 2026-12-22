@@ -12,7 +12,7 @@ vi.mock("@/api/client/request", () => ({
   apiResponse: apiMocks.apiResponse,
 }));
 
-describe("mergeWorkspaces, mergeRemoteBots & mergeWorkTabs", () => {
+describe("mergeWorkspaces", () => {
   it("merges workspaces by id using newest timestamp and strips invalid remote entries", () => {
     const local: LocalWorkspaceEntry[] = [
       {
@@ -59,20 +59,14 @@ describe("pushWorkSync", () => {
     apiMocks.apiResponse.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ revision: 2, workspaces: [], tabs: [], bots: [] }),
+      json: async () => ({ revision: 2, workspaces: [] }),
     });
-    const okRes = await pushWorkSync(1, { workspaces: [], tabs: [], bots: [] });
+    const okRes = await pushWorkSync(1, { workspaces: [] });
     expect(okRes).toEqual({
       ok: true,
       snapshot: {
         revision: 2,
         workspaces: [],
-        tabs: [],
-        bots: [],
-        presets: [],
-        workspace_overrides: [],
-        automation_owners: [],
-        updated_at: undefined,
       },
     });
 
@@ -81,21 +75,15 @@ describe("pushWorkSync", () => {
       status: 409,
       json: async () => ({
         error: "revision_conflict",
-        current: { revision: 3, workspaces: [], tabs: [], bots: [] },
+        current: { revision: 3, workspaces: [] },
       }),
     });
-    const conflictRes = await pushWorkSync(1, { workspaces: [], tabs: [], bots: [] });
+    const conflictRes = await pushWorkSync(1, { workspaces: [] });
     expect(conflictRes).toEqual({
       ok: false,
       conflict: {
         revision: 3,
         workspaces: [],
-        tabs: [],
-        bots: [],
-        presets: [],
-        workspace_overrides: [],
-        automation_owners: [],
-        updated_at: undefined,
       },
     });
   });

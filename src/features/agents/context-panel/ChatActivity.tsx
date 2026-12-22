@@ -58,7 +58,7 @@ import {
   useActivityLayout,
   type ActivityId,
 } from "./activity_details";
-import { ResolvedEnvironmentRows } from "./ResolvedEnvironmentOverview";
+import { ChatGitRows } from "./ChatGitRows";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
 export { useFolderGrants } from "./AgentFolders";
 
@@ -150,11 +150,7 @@ function EnvironmentSection({
         />
       ))}
       <ActivityRow icon={FolderPlus} label="Add" onOpen={() => void addFolder(agent.id)} />
-      <ResolvedEnvironmentRows
-        conversationId={conversationId}
-        agent={agent}
-        workingFolder={effectiveFolder}
-      />
+      <ChatGitRows conversationId={conversationId} workingFolder={effectiveFolder} />
     </ActivitySection>
   );
 }

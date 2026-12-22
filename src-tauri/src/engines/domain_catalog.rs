@@ -6,7 +6,7 @@ use super::{
 };
 use crate::agents::run_control::{
     local_tools::sdk_for_run,
-    tool_policy::{sdk_offered, RunFacts},
+    tool_policy::RunFacts,
 };
 use crate::engines::mcp::tool_error;
 use serde_json::{json, Value};
@@ -64,7 +64,6 @@ impl Catalog {
             let live_actions: Vec<&str> = live_tool
                 .into_iter()
                 .flat_map(actions)
-                .filter(|action| sdk_offered(facts, domain, action))
                 .filter(|action| !planning || action_safety(domain, action) == ActionSafety::Read)
                 .collect();
             // Compose native actions with the SDK's current action enum. Never
@@ -131,7 +130,7 @@ impl Catalog {
             },
             "annotations":{"readOnlyHint":true}
         });
-        if live.iter().any(|tool| tool["name"] == "help") && sdk_offered(facts, "help", "") {
+        if live.iter().any(|tool| tool["name"] == "help") {
             let mut sdk_help = help.clone();
             sdk_help["inputSchema"]["properties"]["domain"]["enum"] =
                 Value::Array(sdk.iter().map(|tool| tool["name"].clone()).collect());
@@ -372,10 +371,9 @@ mod tests {
     }
 
     #[test]
-    fn listing_and_help_obey_the_same_live_actions_and_hub_skills() {
-        let mut facts = RunFacts {
+    fn listing_and_help_obey_the_same_live_actions() {
+        let facts = RunFacts {
             planning: true,
-            hub_skills: Some(vec![]),
             ..Default::default()
         };
         let registered = vec![
@@ -409,9 +407,9 @@ mod tests {
         assert!(!catalog
             .tools
             .iter()
-            .any(|tool| tool["name"] == "docs" || tool["name"] == "theme"));
+            .any(|tool| tool["name"] == "theme"));
         for (domain, action) in [
-            ("docs", "read"),
+            ("docs", "insert"),
             ("agents", "run_status"),
             ("spaces", "info"),
             ("spaces", "message_send"),
@@ -430,12 +428,5 @@ mod tests {
         assert!(catalog
             .help(&json!({"domain":"preview","action":"logs"}))
             .is_none());
-        facts.hub_skills = Some(vec!["docs".into(), "channels".into()]);
-        facts.allowed_tools = vec!["app.misty.docs".into(), "app.misty.help".into()];
-        let limited = Catalog::build(&facts, registered, |_, _| true);
-        assert!(limited
-            .help(&json!({"domain":"docs","action":"read"}))
-            .is_none());
-        assert!(!limited.tools.iter().any(|tool| tool["name"] == "spaces"));
     }
 }

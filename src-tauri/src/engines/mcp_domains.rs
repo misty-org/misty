@@ -88,7 +88,7 @@ pub(super) async fn dispatch(
         let Some(request) = request_of(id) else {
             return tool_error("No active local run.".into());
         };
-        if !is_live(id) || request["hosted"] == true || domain_router::orchestration_schema(action).is_none() {
+        if !is_live(id) || domain_router::orchestration_schema(action).is_none() {
             return tool_error("This local orchestration action is unavailable.".into());
         }
         if action == "worker-stop" {
@@ -233,8 +233,6 @@ pub(crate) fn owns_worker(id: &str, parent: &Value, child: &Value) -> bool {
         && parent["parent_run_id"].as_str().unwrap_or("").is_empty()
         && parent["delegated_from"].as_str().unwrap_or("").is_empty()
         && parent["trigger"] != "delegated"
-        && parent["hosted"] != true
-        && child["hosted"] != true
         && child["trigger"] == "delegated"
         && child["parent_run_id"] == id
         && child["delegated_from"] == id
@@ -273,9 +271,6 @@ mod tests {
             other[field] = json!("other");
             assert!(!owns_worker("p", &p, &other));
         }
-        let mut hosted = c.clone();
-        hosted["hosted"] = json!(true);
-        assert!(!owns_worker("p", &p, &hosted));
         let mut nested = p.clone();
         nested["parent_run_id"] = json!("another");
         assert!(!owns_worker("p", &nested, &c));

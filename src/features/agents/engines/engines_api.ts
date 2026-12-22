@@ -12,13 +12,9 @@ export interface EngineInfo {
   installed: boolean;
   version: string | null;
   supportsImages?: boolean;
-  supportsPrivateAttachments?: boolean;
-  supportsPrivateWorktrees?: boolean;
-  supportsPrivateComparisonFiles?: boolean;
   supportsWorkerWorktrees?: boolean;
   supportsTopLevelWorkerWorktrees?: boolean;
   supportsWorkerRepositorySelection?: boolean;
-  supportsPrivateScratch?: boolean;
   supportsMcp?: boolean;
   supportsWebSearch?: boolean;
   supportsEffort?: boolean;
@@ -38,13 +34,9 @@ const loadEngines = () =>
           ...engine,
           supportsMcp: usable && engine.supportsMcp,
           supportsEffort: false,
-          supportsPrivateAttachments: false,
-          supportsPrivateScratch: usable && Boolean(engine.supportsPrivateScratch),
           supportsWorkerWorktrees: usable && Boolean(engine.supportsWorkerWorktrees),
           supportsTopLevelWorkerWorktrees: false,
           supportsWorkerRepositorySelection: false,
-          supportsPrivateWorktrees: false,
-          supportsPrivateComparisonFiles: false,
           modes: usable
             ? engine.modes?.filter(({ kind, id }) => kind === "asks" && id === "default")
             : [],

@@ -11,7 +11,7 @@ use crate::app::runtime::MistyRuntime;
 
 use super::bridge;
 use super::run_prompt::{
-    agent_note, history_note, kit_note, save_files, save_images, system_text, turn_text, work_note,
+    agent_note, history_note, save_files, save_images, system_text, with_attached_files, work_note,
     BROWSER_NOTE,
 };
 use super::{store, support};
@@ -24,7 +24,6 @@ mod worker_checkout;
 use notes::note;
 
 struct LiveRun {
-    workspace_revision: Option<String>,
     #[cfg(desktop)]
     account_epoch: u64,
     body: Value,
@@ -61,7 +60,6 @@ pub(crate) fn adopt(
     folder: &str,
 ) {
     live().entry(run_id.to_owned()).or_insert_with(|| LiveRun {
-        workspace_revision: None,
         #[cfg(desktop)]
         account_epoch: crate::browser::profiles::account_epoch(),
         body,
@@ -175,35 +173,6 @@ pub(crate) async fn start_from(
     started
 }
 
-async fn add_shared_servers(
-    app: &AppHandle,
-    servers: &mut Option<Value>,
-    engine: &str,
-    chosen: &Value,
-) {
-    let names: Vec<String> = chosen
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_string)
-        .collect();
-    if let Some(map) = servers.as_mut().and_then(Value::as_object_mut) {
-        if !names.is_empty() {
-            let engine = engine.to_string();
-            let shared = tokio::task::spawn_blocking(move || {
-                crate::config::mcp::shared_servers(&engine, &names)
-            })
-            .await
-            .unwrap_or_default();
-            for (name, server) in shared {
-                map.entry(name).or_insert(server);
-            }
-        }
-    }
-    super::mcp::rewrite_oauth_servers(app, servers).await;
-}
-
 async fn launch(
     app: &AppHandle,
     run_id: String,
@@ -234,7 +203,7 @@ async fn launch(
         let checked = crate::config::engine_channels::ensure_enabled(&engine)
             .and_then(|_| worker_checkout::authorized(&run_id, &body, &engine, app));
         let checkout = checked.map_err(|_| worker_checkout::REJECTED.to_owned())?;
-        checkout.verify(app).await?;
+        checkout.verify()?;
         Some(checkout)
     } else {
         None
@@ -243,51 +212,13 @@ async fn launch(
     if body.get("worker_worktree").is_some() {
         return Err("Worker checkouts require Misty desktop.".into());
     }
-    let private_files = body["private_attachments"].as_bool() == Some(true);
-    let comparison = if body.get("private_worktree").is_some() {
-        super::run_prompt::validate_comparison(&body, &engine)?;
-        crate::config::engine_channels::ensure_enabled(&engine)?;
-        Some(body["private_worktree"].as_str().ok_or("Missing worktree base.")?.to_owned())
-    } else if conversation.starts_with("comparison_") {
-        return Err("Open the comparison in its original worktree.".into());
-    } else {
-        None
-    };
-    let scratch = body["private_scratch"] == true;
-    if scratch || conversation.starts_with("scratch_") {
-        super::run_prompt::validate_scratch(&body, &engine)?;
-        crate::config::engine_channels::ensure_enabled(&engine)?;
-    }
-    let isolated = private_files || scratch || comparison.is_some();
-    if isolated {
-        use super::modes::ModeKind;
-        let desired = match body["permission_mode"].as_str() {
-            Some("supervised") => ModeKind::Asks,
-            Some("plan") => ModeKind::Plans,
-            _ => return Err("Select supervised or plan mode for a private run.".into()),
-        };
-        if engine_modes::of_request(&body).map(|mode| mode.kind) != Some(desired) {
-            return Err("This CLI cannot enforce the requested private mode.".into());
-        }
-    }
-    let fresh = isolated || body["engine"]["fresh"].as_bool() == Some(true);
+    let fresh = body["engine"]["fresh"].as_bool() == Some(true);
     let resumed_session = body["engine"]["session_id"]
         .as_str()
         .filter(|id| !id.is_empty() && body["resumed_from"].is_string())
         .map(str::to_owned);
-    // Serialize folder selection with moves until this launch has a live run.
     #[cfg(desktop)]
-    let _reservation = (!conversation.is_empty() && body["engine"]["channel"].is_string())
-        .then(|| super::thread_workspace::reserve(&facts.account, &conversation))
-        .transpose()?;
-    #[cfg(desktop)]
-    let workspace = super::thread_workspace::select(app, &body, _caller).await?;
-    #[cfg(desktop)]
-    let requested_workspace_folder = if !isolated
-        && comparison.is_none()
-        && checkout.is_none()
-        && workspace.is_none()
-    {
+    let requested_workspace_folder = if checkout.is_none() {
         if let Some(requested) = body["workspace_folder"]
             .as_str()
             .map(str::trim)
@@ -304,17 +235,7 @@ async fn launch(
     } else {
         None
     };
-    #[cfg(desktop)]
-    let selected_native_session = workspace.as_ref().and_then(|w| w.native_session.clone());
-    #[cfg(desktop)]
-    if selected_native_session.is_some() && fresh {
-        return Err("The private thread or computer changed. Reopen the thread and try again.".into());
-    }
     let (folder, session) = {
-        #[cfg(desktop)]
-        let selected = workspace.as_ref().map(|w| w.folder.clone());
-        #[cfg(desktop)]
-        let selected_native = selected_native_session;
         #[cfg(desktop)]
         let checkout = checkout.clone();
         let (db, account, conversation, engine, run) = (
@@ -325,20 +246,19 @@ async fn launch(
             run_id.clone(),
         );
         tokio::task::spawn_blocking(move || -> Result<_, String> {
-            let folder = match comparison {
-                #[cfg(desktop)]
-                Some(base) => crate::repository::worktree::comparison_folder(
-                    &db, &account, &conversation, &base,
-                )?,
-                #[cfg(not(desktop))]
-                Some(_) => return Err("Worktree comparisons require Misty desktop.".into()),
-                #[cfg(desktop)]
-                None if checkout.is_some() => checkout.unwrap().create(&db)
-                    .map_err(|_| worker_checkout::REJECTED.to_owned())?,
-                #[cfg(desktop)]
-                None if selected.is_some() => selected.unwrap(),
-                #[cfg(desktop)]
-                None if requested_workspace_folder.is_some() => requested_workspace_folder.unwrap(),
+            #[cfg(desktop)]
+            let chosen = match checkout {
+                Some(checkout) => Some(
+                    checkout
+                        .create(&db)
+                        .map_err(|_| worker_checkout::REJECTED.to_owned())?,
+                ),
+                None => requested_workspace_folder,
+            };
+            #[cfg(not(desktop))]
+            let chosen: Option<PathBuf> = None;
+            let folder = match chosen {
+                Some(folder) => folder,
                 None => super::chat_folder::for_run(&db, &account, &conversation, "", &run)?,
             };
             let folder_text = folder.to_string_lossy().into_owned();
@@ -348,13 +268,6 @@ async fn launch(
             } else if resumed_session.is_some() {
                 resumed_session
             } else {
-                #[cfg(desktop)]
-                if let Some(native) = selected_native {
-                    Some(native)
-                } else {
-                    store::session(&db, &account, &conversation, &engine, &folder_text)
-                }
-                #[cfg(not(desktop))]
                 store::session(&db, &account, &conversation, &engine, &folder_text)
             };
             Ok((folder, session))
@@ -364,7 +277,7 @@ async fn launch(
     };
     #[cfg(desktop)]
     if let Some(checkout) = checkout.as_ref() {
-        checkout.verify(app).await?;
+        checkout.verify()?;
     }
     let folder_text = folder.to_string_lossy().into_owned();
     if !::files::fs::is_dir(&folder) {
@@ -372,30 +285,22 @@ async fn launch(
     }
     let engine_impl = super::engine_by_id(&engine).ok_or("That engine has no adapter.")?;
     let permission = engine_modes::launch_for(engine_impl.as_ref(), &body)?;
-    let allowed_tools = engine_modes::engine_tools(engine_impl.as_ref(), &facts)?;
     let pick = |name: &str| {
         body["engine"][name]
             .as_str()
             .filter(|value| !value.is_empty())
             .map(str::to_string)
     };
-    let (images, files) = if private_files {
-        super::run_prompt::private_inputs(&body, &run_id, &engine, engine_impl.supports_images())?
-    } else {
-        (
-            save_images(&body["attachments"]),
-            save_files(&body["attachments"], &run_id),
-        )
-    };
+    let images = save_images(&body["attachments"]);
+    let files = save_files(&body["attachments"], &run_id);
     let typed = body["prompt"].as_str().unwrap_or("");
-    let prompt = turn_text(typed, &files, &body["engine"]["teammates"]);
+    let prompt = with_attached_files(typed.to_string(), &files);
     let fresh = session.is_none();
     let system = system_text([
         agent_note(&body["agent"]),
-        kit_note(&body["agent_kit"]),
         Some(work_note(
             crate::artifacts::tools::space_of(&body).is_some(),
-            body["thread_prompt_id"].is_string() && !super::chat_folder::is_scratch(&db, &folder),
+            !super::chat_folder::is_scratch(&db, &folder),
         )),
         Some(BROWSER_NOTE.to_string()),
         if fresh {
@@ -409,10 +314,6 @@ async fn launch(
         run_id.clone(),
         LiveRun {
             #[cfg(desktop)]
-            workspace_revision: workspace.as_ref().map(|w| w.revision().to_owned()),
-            #[cfg(not(desktop))]
-            workspace_revision: None,
-            #[cfg(desktop)]
             account_epoch,
             body: body.clone(),
             engine: engine.clone(),
@@ -424,50 +325,19 @@ async fn launch(
             warm: false,
         },
     );
-    let core_acp = super::acp_core::flavor_of(&engine).is_some() && allowed_tools.is_none();
-    let core_codex = engine == "codex" && allowed_tools.is_none();
+    let core_acp = super::acp_core::flavor_of(&engine).is_some();
+    let core_codex = engine == "codex";
     bridge::open(&run_id, engine == "claude" || core_acp || core_codex);
     if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
         super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
-    let limits = super::core_runner::limits_of(&body);
-    // A private review uses native CLI approval prompts, without a Misty
-    // workspace token or shared project connectors.
-    let mut mcp_servers = if isolated {
-        None
-    } else {
-        super::mcp::servers_for(app, &run_id).await
-    };
-    if !isolated && !limits.hosted {
-        add_shared_servers(
-            app,
-            &mut mcp_servers,
-            &engine,
-            &body["agent_kit"]["mcp_servers"],
-        )
-        .await;
-    }
+    let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
+    super::mcp::rewrite_oauth_servers(app, &mut mcp_servers).await;
     super::mcp::resolve_servers_secrets(&mut mcp_servers).await;
     #[cfg(desktop)]
     if let Some(checkout) = checkout.as_ref() {
-        if checkout.verify(app).await.is_err() {
+        if checkout.verify().is_err() {
             bridge::fail(&run_id, "The coordinator changed during checkout.");
-            return Ok(());
-        }
-    }
-    #[cfg(desktop)]
-    if let Some(selected) = workspace.as_ref() {
-        if let Err(error) = selected.check(app).await {
-            bridge::fail(&run_id, &error);
-            return Ok(());
-        }
-    }
-    if engine == "agy" {
-        let servers = tokio::task::spawn_blocking(|| crate::config::mcp::server_names(Some("agy")))
-            .await
-            .map_err(|error| error.to_string())?;
-        if let Some(refusal) = limits.antigravity_refusal(&servers) {
-            bridge::fail(&run_id, &refusal);
             return Ok(());
         }
     }
@@ -476,18 +346,8 @@ async fn launch(
         .filter(|flag| body[*flag].as_bool() == Some(true))
         .map(str::to_string)
         .collect();
-    // Include the revision in the warm CLI fingerprint, even after A → B → A.
     #[cfg(desktop)]
-    let key = {
-        let mut key = key;
-        if let Some(selected) = workspace.as_ref() {
-            key.push(format!("workspace:{}", selected.revision()));
-        }
-        if let Some(proxy_fp) = crate::config::proxy::fingerprint() {
-            key.push(proxy_fp);
-        }
-        key
-    };
+    let key = key.into_iter().chain(crate::config::proxy::fingerprint()).collect();
     if engine == "claude" {
         let started = super::claude_core::launch(super::claude_core::Launch {
             run_id: run_id.clone(),
@@ -506,7 +366,6 @@ async fn launch(
             permission: permission.to_string(),
             sandboxed: engine_impl.folder_sandbox(),
             mcp_servers,
-            allowed_tools,
             system,
             key,
             runner: super::core_runner::RunnerOptions::of(&run_id, &body),

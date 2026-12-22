@@ -18,9 +18,3 @@ pub struct Presentation {
     appearance: Appearance,
     viewport: Option<[u16; 2]>,
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

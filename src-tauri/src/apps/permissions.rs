@@ -34,12 +34,3 @@ pub fn close_window(webview: &str) {
     *closings().entry(webview.to_owned()).or_insert(0) += 1;
     sessions.retain(|_, session| session.webview != webview);
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-
-
-
-}

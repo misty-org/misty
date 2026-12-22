@@ -296,7 +296,6 @@ fn command(folder: &Path, session: Option<&str>, fork: bool) -> Result<BuiltComm
             additional_dirs: Vec::new(),
             provider_id: None,
             mcp_servers: None,
-            allowed_tools: None,
             system: None,
         };
         if let Err(error) = crate::engines::claude_channel::apply(&mut built, provider, &env, &req)

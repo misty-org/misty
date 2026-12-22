@@ -186,10 +186,7 @@ pub(crate) async fn call(
     let db = app.state::<MistyRuntime>().environment.store();
     // A thread can run from a linked checkout. Its private artifact root
     // stays in the thread folder even when the checkout has its own outputs/.
-    if !place.thread.is_empty()
-        && crate::engines::runs::request_of(&facts.run_id)
-            .is_some_and(|body| body["thread_prompt_id"].is_string())
-    {
+    if !place.thread.is_empty() {
         place.folder = Some(crate::engines::chat_folder::working_folder(&db, &place.thread)
             .map_err(|message| refused("no_folder", message))?);
     }

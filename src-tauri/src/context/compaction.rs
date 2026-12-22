@@ -261,9 +261,3 @@ pub fn context_hydrate(
 ) -> Result<HydratedThreadContext, String> {
     hydrate_context(&state.environment.store(), &session_id, max_chars.unwrap_or(120_000))
 }
-
-#[cfg(test)]
-mod tests {
-    
-
-}

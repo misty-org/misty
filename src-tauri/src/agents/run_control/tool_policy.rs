@@ -17,11 +17,9 @@ pub(crate) struct RunFacts {
     pub(crate) parent_run_id: String,
     pub(crate) nested_worker_max_depth: Option<usize>,
     pub(crate) engine: bool,
-    pub(crate) allowed_tools: Vec<String>,
     pub(crate) computer_use: bool,
     pub(crate) conversation_id: String,
     pub(crate) agent_delete: bool,
-    pub(crate) hub_skills: Option<Vec<String>>,
 }
 
 impl RunFacts {
@@ -59,27 +57,8 @@ impl RunFacts {
             engine: body["engine"]["id"]
                 .as_str()
                 .is_some_and(|id| !id.is_empty()),
-            allowed_tools: body["allowed_tools"]
-                .as_array()
-                .map(|tools| {
-                    tools
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default(),
             computer_use: body["computer_use"].as_bool() == Some(true),
             agent_delete: false,
-            hub_skills: body["hub"].is_object().then(|| {
-                body["hub"]["skills"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .map(str::to_owned)
-                    .collect()
-            }),
         }
     }
 
@@ -256,26 +235,6 @@ pub(crate) const COMPUTER_ACTS: &[&str] = &[
     "computer.sequence",
 ];
 
-fn allowed_by_list(facts: &RunFacts, name: &str) -> bool {
-    const ALWAYS: &[&str] = &[
-        "conversation.ask_user",
-        "log.work.write",
-        "artifacts.list",
-        "artifacts.read",
-        "artifacts.save",
-        "artifacts.open",
-    ];
-    facts.allowed_tools.is_empty()
-        || ALWAYS.contains(&name)
-        || facts.allowed_tools.iter().any(|allowed| {
-            allowed == name
-                || allowed
-                    .strip_suffix(".*")
-                    .or_else(|| allowed.strip_suffix('*'))
-                    .is_some_and(|family| name.starts_with(family))
-        })
-}
-
 pub(crate) const URL_TOOLS: &[&str] = &["browser.navigate", "screen.open", "web.fetch"];
 
 fn consequential_goal(goal: &str) -> bool {
@@ -353,80 +312,15 @@ fn private_address_refusal(facts: &RunFacts, url: &str) -> Option<Decision> {
     })
 }
 
-fn skill_of(name: &str, input: &Value) -> Option<&'static str> {
-    let action = crate::engines::domain_router::sdk_action(input);
-    match name.strip_prefix("app.misty.") {
-        Some("docs" | "canvas") => Some("docs"),
-        Some("sheets") => Some("sheets"),
-        Some("slides") => Some("slides"),
-        Some("projects") => {
-            (action.starts_with("task") || action.starts_with("label")).then_some("tasks")
-        }
-        Some("agents") => matches!(
-            action,
-            "channel_create" | "channel_archive" | "run_start" | "run_status" | "run_read"
-        )
-        .then_some("channels"),
-        Some("spaces") => matches!(
-            action,
-            "channel_create"
-                | "channel_update"
-                | "channel_delete"
-                | "category_manage"
-                | "message_send"
-                | "message_edit"
-        )
-        .then_some("channels"),
-        Some(_) => None,
-        None if name.starts_with("task.") => Some("tasks"),
-        None if name.starts_with("browser.")
-            || name.starts_with("web.")
-            || name == "screen.open" =>
-        {
-            Some("research")
-        }
-        None => None,
-    }
-}
-
-fn hub_decision(facts: &RunFacts, name: &str, input: &Value) -> Option<Decision> {
-    let skills = facts.hub_skills.as_ref()?;
-    let skill = skill_of(name, input)?;
-    (!skills.iter().any(|on| on == skill)).then(|| Decision::Refuse {
-        code: "skill_off",
-        message: format!(
-            "The {skill} skill is off for Hub in this Space. Nothing was done. Say so to the person; they can turn it on in Hub."
-        ),
-    })
-}
-
-pub(crate) fn sdk_offered(facts: &RunFacts, domain: &str, action: &str) -> bool {
-    let name = crate::engines::domain_router::internal_name(domain);
-    allowed_by_list(facts, &name)
-        && hub_decision(facts, &name, &serde_json::json!({ "action": action })).is_none()
-}
-
 pub(crate) fn orchestration_offered(facts: &RunFacts, action: &str) -> bool {
     let Some(schema) = crate::engines::domain_router::orchestration_schema(action) else {
         return false;
     };
-    allowed_by_list(facts, "agent.orchestration")
-        && (facts.parent_run_id.is_empty() || schema["worker"] == true)
+    (facts.parent_run_id.is_empty() || schema["worker"] == true)
         && (!facts.planning || schema["read"] == true)
-        && (!matches!(action, "worker-start" | "dispatch") || allowed_by_list(facts, "agent.delegate"))
-        && (action != "worker-stop" || allowed_by_list(facts, "agent.stop"))
 }
 
 pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
-    if !allowed_by_list(facts, name) {
-        return Decision::Refuse {
-            code: "tool_not_allowed",
-            message: format!("This agent isn't allowed to use {name}. Nothing was done."),
-        };
-    }
-    if let Some(decision) = hub_decision(facts, name, input) {
-        return decision;
-    }
     if name == "agent.orchestration" {
         let action = crate::engines::domain_router::sdk_action(input);
         if !orchestration_offered(facts, action) {
