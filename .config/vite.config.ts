@@ -185,7 +185,6 @@ export default defineConfig(({ command, mode }) => {
         "lucide-react",
         "yjs",
         "y-protocols",
-        "lib0",
         "prosemirror-model",
         "prosemirror-state",
         "prosemirror-transform",

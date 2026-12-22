@@ -99,8 +99,7 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
   const [liveRev, setLiveRev] = useState(0);
   const [liveBytes, setLiveBytes] = useState<Uint8Array | null>(null);
   const remoteBytesRef = useRef<((bytes: Uint8Array) => void | Promise<void>) | null>(null);
-  const remoteOpRef = useRef<((wire: string, rev: number) => void | Promise<void>) | null>(null);
-  const { peers, broadcastBytes, broadcastOp } = useOfficeLiveRoom(
+  const { peers, broadcastBytes } = useOfficeLiveRoom(
     artifact.space_id,
     artifact.id,
     "sheets",
@@ -111,9 +110,6 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
       }
       setLiveBytes(bytes);
       setLiveRev((value) => value + 1);
-    },
-    (wire, seq) => {
-      void remoteOpRef.current?.(wire, seq);
     },
   );
   useEffect(() => {
@@ -144,12 +140,6 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
       bindRemoteBytes: (apply) => {
         remoteBytesRef.current = apply;
       },
-      bindRemoteOp: (apply) => {
-        remoteOpRef.current = apply;
-      },
-      emitCollabOp: (wire) => {
-        void broadcastOp(wire);
-      },
       changed: () => {
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => {
@@ -179,7 +169,7 @@ export function SheetsEditorView({ artifact }: { artifact: Artifact }) {
         }
       },
     };
-  }, [loaded, liveBytes, broadcastBytes, broadcastOp]);
+  }, [loaded, liveBytes, broadcastBytes]);
 
   if (loaded.state !== "ready" || !host) {
     return (

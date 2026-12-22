@@ -9,9 +9,5 @@ publish = false
 [dependencies]
 misty-slides-model = { path = "../misty-slides-model" }
 
-[dev-dependencies]
-misty-slides-import = { path = "../misty-slides-import" }
-misty-slides-ooxml = { path = "../misty-slides-ooxml" }
-
 [lints]
 workspace = true

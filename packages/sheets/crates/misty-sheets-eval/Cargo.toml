@@ -19,8 +19,5 @@ misty-sheets-layout = { path = "../misty-sheets-layout" }
 # already beneath this crate, so this adds nothing to the build graph.
 misty-sheets-io = { path = "../misty-sheets-io" }
 
-[dev-dependencies]
-misty-sheets-import = { path = "../misty-sheets-import" }
-
 [lints]
 workspace = true

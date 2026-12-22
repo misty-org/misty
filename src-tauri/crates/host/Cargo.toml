@@ -18,7 +18,7 @@ bytes = "1"
 engine = { path = "../engine" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.3"
-ghostty-vt = { git = "https://github.com/herdrdev/herdr", rev = "fc0f99a5c54e40e60270c4f91c20ebaef03bb924" }
+ghostty-vt = { path = "../ghostty-vt" }
 protocol = { path = "../protocol" }
 interprocess = "2.4.2"
 libc = "0.2"

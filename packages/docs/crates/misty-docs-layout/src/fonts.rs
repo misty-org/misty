@@ -14,7 +14,7 @@
 //! with the source:
 //!
 //! - `FontId(0)..=3` — **Roboto** (Apache-2.0), the native/headless default.
-//!   The `external-web-fonts` WASM build omits these four byte blobs and uses
+//!   The `viewer-core-fonts` WASM build omits these four byte blobs and uses
 //!   Liberation Sans until the browser registers its pinned external Roboto.
 //! - `FontId(4)..=7` — **Caladea** (Apache-2.0), a metric-compatible substitute
 //!   for Cambria.
@@ -52,52 +52,28 @@
 use crate::text::FontId;
 
 /// Roboto Regular (Apache-2.0).
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const ROBOTO_REGULAR: &[u8] = include_bytes!("../fonts/Roboto-Regular.ttf");
 /// Empty web placeholder for the externally provisioned Roboto Regular face.
-#[cfg(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-))]
+#[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const ROBOTO_REGULAR: &[u8] = &[];
 /// Roboto Bold.
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const ROBOTO_BOLD: &[u8] = include_bytes!("../fonts/Roboto-Bold.ttf");
 /// Empty web placeholder for the externally provisioned Roboto Bold face.
-#[cfg(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-))]
+#[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const ROBOTO_BOLD: &[u8] = &[];
 /// Roboto Italic.
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const ROBOTO_ITALIC: &[u8] = include_bytes!("../fonts/Roboto-Italic.ttf");
 /// Empty web placeholder for the externally provisioned Roboto Italic face.
-#[cfg(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-))]
+#[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const ROBOTO_ITALIC: &[u8] = &[];
 /// Roboto Bold Italic.
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const ROBOTO_BOLD_ITALIC: &[u8] = include_bytes!("../fonts/Roboto-BoldItalic.ttf");
 /// Empty web placeholder for the externally provisioned Roboto Bold Italic face.
-#[cfg(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-))]
+#[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const ROBOTO_BOLD_ITALIC: &[u8] = &[];
 
 /// Caladea Regular (Apache-2.0) — metric-compatible with Cambria.
@@ -292,7 +268,7 @@ impl BundledFamily {
 /// Deliberately NOT `ROBOTO.name`. `BundledFamily` owns its four face byte
 /// slices, so any reference to the `ROBOTO` constant keeps all four Roboto blobs
 /// (~2 MB) linked into the binary — including the WebAssembly build, whose whole
-/// point under `external-web-fonts` is that the host fetches Roboto over the
+/// point under `viewer-core-fonts` is that the host fetches Roboto over the
 /// network instead. A caller that only wants the NAME must not touch the family.
 pub const ROBOTO_FAMILY_NAME: &str = "Roboto";
 
@@ -406,16 +382,10 @@ pub const NOTO_SYMBOLS: BundledFamily = BundledFamily {
 /// The target's deterministic default family. Browser builds use Liberation
 /// Sans until the host-provided Roboto family is registered; native/headless
 /// builds retain Roboto.
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const DEFAULT_FAMILY: &BundledFamily = &ROBOTO;
 /// Web-only fallback while external fonts load.
-#[cfg(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-))]
+#[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const DEFAULT_FAMILY: &BundledFamily = &LIBERATION_SANS;
 
 /// Every family the resolver can name, in `base`-id order, whether or not this
@@ -434,10 +404,7 @@ pub const RESOLVER_FAMILIES: [&BundledFamily; 8] = [
 
 /// Every bundled family, in `base`-id order — the resolver's fallback chain and
 /// the shaper's registration order.
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const FAMILIES: [&BundledFamily; 8] = [
     &ROBOTO,
     &CALADEA,
@@ -451,73 +418,14 @@ pub const FAMILIES: [&BundledFamily; 8] = [
     &NOTO_SYMBOLS,
 ];
 
-/// The web bundle excludes Roboto's four blobs; the family remains a semantic
-/// resolver target and is supplied dynamically by the host.
-#[cfg(all(
-    feature = "external-web-fonts",
-    not(feature = "viewer-core-fonts"),
-    target_arch = "wasm32"
-))]
-pub const FAMILIES: [&BundledFamily; 7] = [
-    &CALADEA,
-    &CARLITO,
-    &LIBERATION_SANS,
-    &LIBERATION_SERIF,
-    &LIBERATION_MONO,
-    // Last: a pictographic face must never win a code point a text face covers.
-    &NOTO_EMOJI,
-    // After the emoji base: it fills only what nothing else draws.
-    &NOTO_SYMBOLS,
-];
-
 /// Every bundled face, `(FontId, bytes)`, in id order — the shaper registration
 /// and renderer lookup table.
-#[cfg(not(any(
-    all(feature = "external-web-fonts", target_arch = "wasm32"),
-    all(feature = "viewer-core-fonts", target_arch = "wasm32")
-)))]
+#[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
 pub const BUNDLED_FACES: [(FontId, &[u8]); 32] = [
     (FontId(0), ROBOTO_REGULAR),
     (FontId(1), ROBOTO_BOLD),
     (FontId(2), ROBOTO_ITALIC),
     (FontId(3), ROBOTO_BOLD_ITALIC),
-    (FontId(4), CALADEA_REGULAR),
-    (FontId(5), CALADEA_BOLD),
-    (FontId(6), CALADEA_ITALIC),
-    (FontId(7), CALADEA_BOLD_ITALIC),
-    (FontId(8), CARLITO_REGULAR),
-    (FontId(9), CARLITO_BOLD),
-    (FontId(10), CARLITO_ITALIC),
-    (FontId(11), CARLITO_BOLD_ITALIC),
-    (FontId(12), LIBERATION_SANS_REGULAR),
-    (FontId(13), LIBERATION_SANS_BOLD),
-    (FontId(14), LIBERATION_SANS_ITALIC),
-    (FontId(15), LIBERATION_SANS_BOLD_ITALIC),
-    (FontId(16), LIBERATION_SERIF_REGULAR),
-    (FontId(17), LIBERATION_SERIF_BOLD),
-    (FontId(18), LIBERATION_SERIF_ITALIC),
-    (FontId(19), LIBERATION_SERIF_BOLD_ITALIC),
-    (FontId(20), LIBERATION_MONO_REGULAR),
-    (FontId(21), LIBERATION_MONO_BOLD),
-    (FontId(22), LIBERATION_MONO_ITALIC),
-    (FontId(23), LIBERATION_MONO_BOLD_ITALIC),
-    (FontId(24), NOTO_EMOJI_REGULAR),
-    (FontId(25), NOTO_EMOJI_REGULAR),
-    (FontId(26), NOTO_EMOJI_REGULAR),
-    (FontId(27), NOTO_EMOJI_REGULAR),
-    (FontId(28), NOTO_SYMBOLS_REGULAR),
-    (FontId(29), NOTO_SYMBOLS_REGULAR),
-    (FontId(30), NOTO_SYMBOLS_REGULAR),
-    (FontId(31), NOTO_SYMBOLS_REGULAR),
-];
-
-/// Every face retained in the web bundle.
-#[cfg(all(
-    feature = "external-web-fonts",
-    not(feature = "viewer-core-fonts"),
-    target_arch = "wasm32"
-))]
-pub const BUNDLED_FACES: [(FontId, &[u8]); 28] = [
     (FontId(4), CALADEA_REGULAR),
     (FontId(5), CALADEA_BOLD),
     (FontId(6), CALADEA_ITALIC),

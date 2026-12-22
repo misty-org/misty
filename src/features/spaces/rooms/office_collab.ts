@@ -32,23 +32,8 @@ import {
   slidesUndo,
 } from "@/features/spaces/slides/slides_native";
 import { roomKinds, type RoomKind } from "./room_kinds";
+import { bytesToBase64, type OfficeLiveOp } from "./office_live_room";
 import { isFastForward, paceTextChunks, paceWait, useAgentPaceStore } from "./agent_pace";
-
-export interface OfficeLiveOp {
-  kind: "docs" | "sheets" | "slides";
-  action: string;
-  author: string;
-  bytesBase64: string;
-}
-
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
 
 export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.byteLength);

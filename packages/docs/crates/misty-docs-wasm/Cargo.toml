@@ -39,7 +39,6 @@ wasm-opt = ['-Oz', '--enable-bulk-memory', '--enable-sign-ext', '--enable-nontra
 misty-docs-diff.workspace = true
 misty-docs-edit.workspace = true
 misty-docs-export.workspace = true
-misty-docs-import.workspace = true
 # `pdf-source`: a PDF-origin session without the PDF reader (`docs/182`
 # §17a). The reader, the importer and hayro are in the lazily loaded PDF
 # module (`misty-docs-wasm-pdf`); `webapp/tests/wasm_size.test.mjs` fails the
@@ -77,6 +76,9 @@ wasm-bindgen = "0.2"
 # Word's protection-password verifier is SHA-512 (`review_protection.rs`). Already in the
 # lock through `misty-docs-ocr`; no default features, so nothing but the hashes is linked.
 sha2 = { version = "0.10.9", default-features = false }
+
+[dev-dependencies]
+misty-docs-import.workspace = true
 
 [lints]
 workspace = true

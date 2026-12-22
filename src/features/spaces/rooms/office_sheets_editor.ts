@@ -15,12 +15,12 @@ import { roomKinds } from "./room_kinds";
 import { isFastForward, paceWait, useAgentPaceStore } from "./agent_pace";
 import {
   broadcastLiveFrame,
-  bytesToBase64,
   describeAction,
   openAgentOfficeSession,
   persistAndBroadcast,
   toArrayBuffer,
 } from "./office_collab";
+import { bytesToBase64 } from "./office_live_room";
 
 function parseCellAddress(address: string): { row: number; col: number } | null {
   const match = /^([A-Za-z]+)(\d+)$/.exec(address.trim());

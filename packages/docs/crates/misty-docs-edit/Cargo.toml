@@ -20,13 +20,6 @@ serde.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
-# The field-result guards drive the repository's real `sample.docx` footer rather
-# than a constructed fixture: the defect they cover turned on how that file's
-# four-part complex fields IMPORT (an inline `Field`, not a `FieldRange` pair),
-# which only the importer can answer. Dev-only, and neither crate depends on this
-# one, so there is no cycle.
-misty-docs-import.workspace = true
-misty-docs-ooxml.workspace = true
 # `paragraph_length_agrees_with_the_text_the_reader_sees` compares this crate's
 # `inline_text_len` against `misty_docs_layout::flow::node_plain_text`, the two
 # answers to "how long is this paragraph" whose disagreement has now been found

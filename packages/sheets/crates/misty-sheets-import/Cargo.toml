@@ -15,7 +15,6 @@ quick-xml = "0.41"
 
 [dev-dependencies]
 misty-sheets-eval = { path = "../misty-sheets-eval" }
-misty-sheets-layout = { path = "../misty-sheets-layout" }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [lints]

@@ -19,7 +19,3 @@ misty-sheets-model = { path = "../../../sheets/crates/misty-sheets-model" }
 # Precedents and formula trees, so an edit reads back only the cells it can change.
 misty-sheets-eval = { path = "../../../sheets/crates/misty-sheets-eval" }
 misty-sheets-formula = { path = "../../../sheets/crates/misty-sheets-formula" }
-
-[dev-dependencies]
-proptest = "1"
-zip.workspace = true

@@ -13,7 +13,6 @@ misty-slides-ooxml = { path = "../misty-slides-ooxml" }
 misty-slides-package = { path = "../misty-slides-package" }
 
 [dev-dependencies]
-misty-slides-geometry = { path = "../misty-slides-geometry" }
 misty-slides-import = { path = "../misty-slides-import" }
 
 [lints]

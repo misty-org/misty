@@ -6,8 +6,7 @@ export interface OfficeLiveOp {
   kind: "docs" | "sheets" | "slides";
   action: string;
   author: string;
-  bytesBase64?: string;
-  collabWire?: string;
+  bytesBase64: string;
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -31,14 +30,11 @@ export function useOfficeLiveRoom(
   artifactId: string,
   kind: "docs" | "sheets" | "slides",
   onRemoteBytes: (bytes: Uint8Array) => void,
-  onRemoteOp?: (wire: string, seq: number) => void,
 ) {
   const [peers, setPeers] = useState<OtPeer[]>([]);
   const roomRef = useRef<OtRoomClient<OfficeLiveOp> | null>(null);
   const onRemoteRef = useRef(onRemoteBytes);
   onRemoteRef.current = onRemoteBytes;
-  const onRemoteOpRef = useRef(onRemoteOp);
-  onRemoteOpRef.current = onRemoteOp;
 
   useEffect(() => {
     let active = true;
@@ -52,12 +48,8 @@ export function useOfficeLiveRoom(
           fileId: artifactId,
           participant: `human:${artifactId}`,
           transform: (incoming) => incoming,
-          onRemoteOp: (op, seq) => {
-            if (op.collabWire && onRemoteOpRef.current) {
-              onRemoteOpRef.current(op.collabWire, seq);
-              return;
-            }
-            if (op.bytesBase64) onRemoteRef.current(base64ToBytes(op.bytesBase64));
+          onRemoteOp: (op) => {
+            onRemoteRef.current(base64ToBytes(op.bytesBase64));
           },
         });
         roomRef.current = room;
@@ -99,23 +91,5 @@ export function useOfficeLiveRoom(
     [kind],
   );
 
-  const broadcastOp = useCallback(
-    async (collabWire: string, action = "collab") => {
-      const room = roomRef.current;
-      if (!room || !collabWire) return;
-      try {
-        await room.sendOp({
-          kind,
-          action,
-          author: "human",
-          collabWire,
-        });
-      } catch {
-        // Offline or disconnected; persistence still saves through artifactsAPI.
-      }
-    },
-    [kind],
-  );
-
-  return { peers, broadcastBytes, broadcastOp };
+  return { peers, broadcastBytes };
 }

@@ -11,7 +11,6 @@ publish = false
 
 [dependencies]
 misty-docs-model.workspace = true
-misty-docs-transaction.workspace = true
 
 [lints]
 workspace = true

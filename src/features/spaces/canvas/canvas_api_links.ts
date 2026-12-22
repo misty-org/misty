@@ -314,7 +314,7 @@ async function search(url: URL, ctx: CanvasApiContext): Promise<Response> {
   const all = found.flatMap((result) => result.hits);
   const items = all.slice(offset, offset + limit);
   const next = offset + items.length < all.length ? `o${offset + items.length}` : null;
-  return jsonResponse({ items, scopes: [], partial, next });
+  return jsonResponse({ items, partial, next });
 }
 
 interface GraphEdge {
@@ -480,15 +480,6 @@ export const handleLinks: CanvasApiRoute = (url, init, ctx) => {
   switch (url.pathname) {
     case "/v1/backlinks":
       return method === "GET" ? backlinks(url, ctx) : null;
-    case "/v1/backlinks/mentions":
-      return method === "GET"
-        ? Promise.resolve(jsonResponse({ available: false, items: [] }))
-        : null;
-    case "/v1/backlinks/link":
-    case "/v1/backlinks/unlink":
-      return Promise.resolve(
-        errorResponse(404, "NOT_FOUND", "Linking mentions isn't available here."),
-      );
     case "/v1/links/resolve":
       return method === "POST" ? resolve(init, ctx) : null;
     case "/v1/links/targets":

@@ -34,8 +34,3 @@ unicode-linebreak = "0.1"
 [features]
 default = []
 all-fonts = []
-
-[dev-dependencies]
-# The corpus test reads every generated and real deck through import.
-misty-slides-import = { path = "../misty-slides-import" }
-misty-slides-ooxml = { path = "../misty-slides-ooxml" }

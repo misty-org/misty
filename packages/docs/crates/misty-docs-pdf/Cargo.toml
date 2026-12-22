@@ -52,12 +52,5 @@ image = { version = "0.25", default-features = false, features = [
     "webp",
 ] }
 
-[dev-dependencies]
-misty-docs-import.workspace = true
-misty-docs-ooxml.workspace = true
-# The guards encode a known picture and assert the bytes come back out of the
-# file unchanged; the same crate and features the library already builds.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-
 [lints]
 workspace = true

@@ -36,6 +36,3 @@ percent-encoding = "2"
 # are already in Cargo.lock; regex itself is the one new crate (MIT OR Apache-2.0).
 regex = "1"
 semver = "1"
-
-[dev-dependencies]
-zip.workspace = true

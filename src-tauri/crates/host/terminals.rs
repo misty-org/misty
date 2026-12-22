@@ -220,7 +220,7 @@ impl Screen {
                 return Ok(String::new());
             }
             let start = total.saturating_sub(max_lines.max(1));
-            vt.read_text_screen((0, start as u32), (cols - 1, (total - 1) as u32), false)
+            vt.read_text_screen((0, start as u32), (cols - 1, (total - 1) as u32))
         })()
         .unwrap_or_default()
     }
@@ -382,14 +382,8 @@ fn foreground_resume(agent: detect::Agent, args: &[String]) -> Option<Vec<String
     (plan.get(1..) == Some(args)).then_some(plan)
 }
 
-fn cursor(vt: &ghostty_vt::Terminal) -> Result<ghostty_vt::RenderCursor, ghostty_vt::Error> {
-    let mut render = ghostty_vt::RenderState::new()?;
-    render.update(vt)?;
-    render.cursor()
-}
-
 fn cursor_column(vt: &ghostty_vt::Terminal) -> Result<u16, ghostty_vt::Error> {
-    Ok(cursor(vt)?.viewport.map_or(0, |place| place.x))
+    Ok(vt.cursor()?.place.map_or(0, |(column, _)| column))
 }
 
 fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
@@ -404,12 +398,7 @@ fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
         let rows = usize::from(vt.rows()?.max(1));
         let mut start = 0_usize;
         let body = loop {
-            let text = vt.read_ansi_screen(
-                (0, start as u32),
-                (cols - 1, (total - 1) as u32),
-                false,
-                false,
-            )?;
+            let text = vt.read_ansi_screen((0, start as u32), (cols - 1, (total - 1) as u32))?;
             let left = total - start;
             if text.len() <= SNAPSHOT_MOST || left <= rows {
                 break text;
@@ -435,7 +424,7 @@ fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
     if !vt.mode_get(AUTOWRAP).unwrap_or(true) {
         out.extend_from_slice(b"\x1b[?7l");
     }
-    if !cursor(vt).map(|cursor| cursor.visible).unwrap_or(true) {
+    if !vt.cursor().map(|cursor| cursor.visible).unwrap_or(true) {
         out.extend_from_slice(b"\x1b[?25l");
     }
     Ok(out)

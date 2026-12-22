@@ -11,8 +11,5 @@ misty-slides-geometry = { path = "../misty-slides-geometry" }
 misty-slides-model = { path = "../misty-slides-model" }
 misty-slides-ooxml = { path = "../misty-slides-ooxml" }
 
-[dev-dependencies]
-misty-slides-package = { path = "../misty-slides-package" }
-
 [lints]
 workspace = true

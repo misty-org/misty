@@ -6,7 +6,6 @@ license.workspace = true
 rust-version.workspace = true
 publish = false
 
-
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -36,9 +35,6 @@ misty-slides-text = { path = "../misty-slides-text" }
 # The Shapes gallery's icons and the adjust handles (`SHAPE-01`): presets evaluated by
 # the one geometry engine, as `-render` draws them.
 misty-slides-geometry = { path = "../misty-slides-geometry" }
-# RGBA output: the PNG `-render` writes, decoded by the same backend (already in
-# the tree through `-render`, ADR-019).
-tiny-skia = { version = "0.11", default-features = false, features = ["std", "png-format"] }
 # The browser transport, as Misty Sheets (MIT or Apache-2.0).
 wasm-bindgen = "0.2"
 # Co-editing (`COL-04`): the protocol's JSON, already in the tree through

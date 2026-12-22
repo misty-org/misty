@@ -18,7 +18,6 @@ export default defineConfig({
       "lucide-react",
       "yjs",
       "y-protocols",
-      "lib0",
       "react-resizable-panels",
       "prosemirror-model",
       "prosemirror-state",
