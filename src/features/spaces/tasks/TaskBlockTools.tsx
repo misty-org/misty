@@ -25,10 +25,7 @@ import {
 } from "lucide-react";
 import { FormatBar, FormatBarGap, FormatButton, OptionSelect } from "@misty/ui";
 import { codeLanguageIds } from "@/shared/lib/highlight/code_languages";
-import {
-  imageTitle,
-  readImageTitle,
-} from "@/features/spaces/journal/notes/components/journal_image";
+import { imageTitle, readImageTitle } from "./task_image";
 
 export interface Suggestion {
   id: string;

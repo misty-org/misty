@@ -242,61 +242,55 @@ it("preserves the filter and unsent message across workspace history and graph n
   expect(api.commitAndPush).not.toHaveBeenCalled();
 });
 
-const review = (checkout = "/review") => (
-  <ProjectDiffsView
-    workspaceReview
-    checkout={checkout}
-    repoLabel="repo"
-    defaultBranch="trunk"
-    webUrl={null}
-  />
-);
-it.each([
-  ["Pull requests", "pullRequests"],
-  ["Issues", "issues"],
-] as const)("loads %s only for the chosen checkout and on demand", async (label, method) => {
-  api.remoteInfo.mockResolvedValue({
-    url: "git@github.com:org/review.git",
-    defaultBranch: "trunk",
-  });
-  api[method].mockResolvedValue([]);
-  render(review());
-  await screen.findByText("feature");
-  expect(api.remoteInfo).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("Commit message"), { target: { value: "Draft" } });
-  fireEvent.click(button(label));
-  await waitFor(() => expect(api[method]).toHaveBeenCalledExactlyOnceWith("/review", "open"));
-  expect(api.remoteInfo).toHaveBeenCalledExactlyOnceWith("/review");
-  fireEvent.click(button("Back to changes"));
-  expect((screen.getByLabelText("Commit message") as HTMLTextAreaElement).value).toBe("Draft");
-});
-it("never shows origin credentials and does not call a forge for a local-only checkout", async () => {
-  api.remoteInfo
-    .mockResolvedValueOnce({ url: "https://secret@github.com/org/review.git" })
-    .mockRejectedValueOnce("secret path");
-  render(review());
-  await screen.findByText("feature");
-  fireEvent.click(button("Issues"));
-  await screen.findByText("Repository unavailable");
-  fireEvent.click(button("Try again"));
-  await screen.findByText("Repository unavailable");
-  expect(document.body.textContent).not.toContain("secret");
-  expect(api.issues).not.toHaveBeenCalled();
-});
-it("drops late origin metadata after a checkout change", async () => {
-  let finish!: (value: unknown) => void;
-  api.remoteInfo.mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve;
-    }),
-  );
-  const panel = render(review());
-  await screen.findByText("feature");
-  fireEvent.click(button("Pull requests"));
-  panel.rerender(review("/other"));
-  await act(async () => finish({ url: "https://github.com/org/review", defaultBranch: "trunk" }));
-  expect(api.pullRequests).not.toHaveBeenCalled();
-  expect(button("Pull requests")).toBeTruthy();
+it("opens pull requests and issues in Tasks when linked to a project", async () => {
+  const opened: string[] = [];
+  const onOpen = (event: Event) => {
+    const detail = (event as CustomEvent<{ route: string }>).detail;
+    if (detail?.route) opened.push(detail.route);
+  };
+  window.addEventListener("misty:open-route", onOpen);
+  try {
+    render(
+      <ProjectDiffsView
+        workspaceReview
+        spaceId="team"
+        trackerProject={{
+          id: "proj-1",
+          space_id: "team",
+          name: "App",
+          key: "APP",
+          description: "",
+          position: 0,
+          role: "admin",
+          task_count: 0,
+          done_count: 0,
+          can_manage: true,
+          revision: 1,
+          owner_user_id: "u1",
+          repository_url: "git@github.com:org/review.git",
+          repository_default_branch: "trunk",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        }}
+        checkout="/review"
+        repoLabel="repo"
+        defaultBranch="trunk"
+        webUrl={null}
+      />,
+    );
+    await screen.findByText("feature");
+    fireEvent.click(button("Pull requests"));
+    fireEvent.click(button("Issues"));
+    expect(api.remoteInfo).not.toHaveBeenCalled();
+    expect(api.pullRequests).not.toHaveBeenCalled();
+    expect(api.issues).not.toHaveBeenCalled();
+    expect(opened).toEqual([
+      "/spaces/team/tasks?project=proj-1&surface=prs",
+      "/spaces/team/tasks?project=proj-1&surface=issues",
+    ]);
+  } finally {
+    window.removeEventListener("misty:open-route", onOpen);
+  }
 });
 
 it("separates unmerged and untracked U entries, keeps conflicts out of bulk writes and drops a resolved selection", async () => {

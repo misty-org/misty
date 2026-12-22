@@ -17,6 +17,7 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { checkoutChanged, committedBeforePushFailed } from "@/shared/lib/checkout_updates";
 import { FileNameIcon } from "@/features/files";
 import { openExternalLink } from "@/shared/platform/open_external_link";
@@ -34,7 +35,7 @@ import { formatForgeError } from "./ForgeVisuals";
 import { SourceDraftAction } from "./SourceDraftAction";
 import type { SpaceProject } from "./task_types";
 import { CheckoutToolbar } from "./CheckoutToolbar";
-import { WorkspaceForgeView } from "./WorkspaceForgeView";
+import { spaceTasksPath } from "./tasks_route";
 
 export function ProjectDiffsView(props: Parameters<typeof CheckoutChanges>[0]) {
   return (
@@ -71,7 +72,7 @@ function CheckoutChanges({
   /** The changes over their files, for a narrow panel. */
   stacked?: boolean;
 }) {
-  const [panel, setPanel] = useState<"history" | "prs" | "issues">();
+  const [panel, setPanel] = useState<"history">();
   const [scope, setScope] = useState<WorkingDiffScope>("all");
   const [tree, setTree] = useState(false);
   const [query, setQuery] = useState("");
@@ -200,17 +201,17 @@ function CheckoutChanges({
     notify({ message: "Save or discard open editor changes before switching branches." });
     return false;
   };
-  if (workspaceReview && panel && panel !== "history")
-    return (
-      <WorkspaceForgeView
-        trackerProject={trackerProject}
-        spaceId={spaceId}
-        checkout={checkout}
-        panel={panel}
-        canSwitch={canSwitch}
-        onBack={() => setPanel(undefined)}
-      />
-    );
+  const openTasksSurface = (surface: "prs" | "issues") =>
+    spaceId && trackerProject
+      ? () =>
+          requestOpenRoute(
+            spaceTasksPath(
+              spaceId,
+              new URLSearchParams({ project: trackerProject.id, surface }),
+            ),
+            false,
+          )
+      : undefined;
   if (workspaceReview && panel === "history")
     return (
       <ProjectCommitsView
@@ -283,8 +284,8 @@ function CheckoutChanges({
               onQuery={setQuery}
               busy={busy}
               onHistory={workspaceReview ? () => setPanel("history") : undefined}
-              onPullRequests={workspaceReview ? () => setPanel("prs") : undefined}
-              onIssues={workspaceReview ? () => setPanel("issues") : undefined}
+              onPullRequests={workspaceReview ? openTasksSurface("prs") : undefined}
+              onIssues={workspaceReview ? openTasksSurface("issues") : undefined}
               onPull={() =>
                 void runGit(() => repositoryForgeAPI.pull(checkout), "Pulled latest changes.")
               }

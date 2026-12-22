@@ -1,8 +1,7 @@
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { expect, it, vi } from "vitest";
-import { journalImage } from "./journal_image";
-import type { JournalImageLease } from "@/features/spaces/journal/journal_assets";
+import { taskImage, type TaskImageLease } from "./task_image";
 
 it("keeps the stable shared reference in the document and releases rendered URLs", async () => {
   const release = vi.fn(),
@@ -12,7 +11,7 @@ it("keeps the stable shared reference in the document and releases rendered URLs
   document.body.append(element);
   const editor = new Editor({
     element,
-    extensions: [StarterKit, journalImage(resolve)],
+    extensions: [StarterKit, taskImage(resolve)],
     content: {
       type: "doc",
       content: [{ type: "image", attrs: { src: reference, alt: "A note attachment" } }],
@@ -26,7 +25,7 @@ it("keeps the stable shared reference in the document and releases rendered URLs
   expect(release).toHaveBeenCalledOnce();
 });
 it("releases a late image resolution after its editor closes", async () => {
-  let finish!: (lease: JournalImageLease) => void;
+  let finish!: (lease: TaskImageLease) => void;
   const release = vi.fn();
   const element = document.createElement("div");
   document.body.append(element);
@@ -34,7 +33,7 @@ it("releases a late image resolution after its editor closes", async () => {
     element,
     extensions: [
       StarterKit,
-      journalImage(
+      taskImage(
         () =>
           new Promise((resolve) => {
             finish = resolve;

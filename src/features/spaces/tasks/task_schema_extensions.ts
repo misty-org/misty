@@ -10,9 +10,9 @@ import { UniqueID } from "@tiptap/extension-unique-id";
 import type { AnyExtension } from "@tiptap/core";
 import { Markdown } from "@tiptap/markdown";
 import { StarterKit } from "@tiptap/starter-kit";
-import { NoteCodeBlock } from "./note_code_block";
+import { TaskCodeBlock } from "./task_code_block";
 
-export function noteSchemaExtensions(options: {
+export function taskSchemaExtensions(options: {
   image?: AnyExtension;
   collaborative?: boolean;
   linkProtocols?: string[];
@@ -44,7 +44,7 @@ export function noteSchemaExtensions(options: {
     TextAlign.configure({
       types: ["heading", "paragraph"],
     }),
-    NoteCodeBlock.configure({
+    TaskCodeBlock.configure({
       defaultLanguage: null,
     }),
     Table.configure({

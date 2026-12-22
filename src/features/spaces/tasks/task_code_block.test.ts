@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const tokenize = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/lib/highlight/shiki_highlighter", () => ({ tokenize }));
 
-import { NoteCodeBlock } from "./note_code_block";
+import { TaskCodeBlock } from "./task_code_block";
 
 const editors: Editor[] = [];
 
@@ -14,7 +14,7 @@ function editorWith(language: string | null, code: string) {
   document.body.append(element);
   const editor = new Editor({
     element,
-    extensions: [StarterKit.configure({ codeBlock: false }), NoteCodeBlock],
+    extensions: [StarterKit.configure({ codeBlock: false }), TaskCodeBlock],
     content: {
       type: "doc",
       content: [
@@ -44,7 +44,7 @@ afterEach(() => {
   tokenize.mockReset();
 });
 
-describe("NoteCodeBlock", () => {
+describe("TaskCodeBlock", () => {
   it("colors a known language's code once its tokens arrive", async () => {
     tokenize.mockResolvedValue([
       [

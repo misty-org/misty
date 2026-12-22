@@ -21,11 +21,6 @@ interface ChatMessage {
   content: { type: string; text?: string; label?: string }[];
 }
 
-const excerpt = (text: string) => {
-  const clean = text.split(/\s+/).filter(Boolean).join(" ");
-  return [...clean].length > 240 ? `${[...clean].slice(0, 239).join("")}…` : clean;
-};
-
 function relevantChunk(content: string, query: string): string {
   const text = content.trim();
   if ([...text].length <= maxChunk) return text;
@@ -42,30 +37,6 @@ const spansText = (spans: ChatMessage["content"]) =>
     .map((span) => (span.type === "text" ? (span.text ?? "") : span.label ? `@${span.label}` : ""))
     .join("")
     .trim();
-
-async function note(reference: AiContextReference, spaceId: string): Promise<ResolvedSource> {
-  const note = await apiRequest<{
-    id: string;
-    title: string;
-    markdown?: string;
-    revision?: unknown;
-  }>(spacePath(spaceId, `/notes/${encodeURIComponent(reference.id)}`));
-  const body = (note.markdown ?? "").trim();
-  const title = firstText(note.title, reference.title, "Note");
-  return {
-    kind: "note",
-    title,
-    content: body,
-    citation: {
-      id: note.id,
-      kind: "note",
-      title,
-      href: "",
-      revision: note.revision as AiCitation["revision"],
-      excerpt: excerpt(body),
-    },
-  };
-}
 
 async function chat(reference: AiContextReference, spaceId: string): Promise<ResolvedSource> {
   const everyone = reference.id === "everyone" || reference.id === spaceId;
@@ -112,9 +83,6 @@ function workspaceScope(reference: AiContextReference): ResolvedSource | null {
 async function resolveOne(reference: AiContextReference): Promise<ResolvedSource | null> {
   const spaceId = reference.spaceId?.trim() ?? "";
   switch (reference.kind.trim().toLowerCase()) {
-    case "note":
-    case "notes":
-      return spaceId ? note(reference, spaceId) : null;
     case "space.chat":
       return spaceId ? chat(reference, spaceId) : null;
     case "workspace.scope":

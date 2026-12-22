@@ -5,7 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { ThemedToken } from "shiki/core";
 import { codeLanguage } from "@/shared/lib/highlight/code_languages";
 
-const highlightKey = new PluginKey<DecorationSet>("noteCodeHighlight");
+const highlightKey = new PluginKey<DecorationSet>("taskCodeHighlight");
 const LIMIT = 64;
 const tokens = new Map<string, ThemedToken[][]>();
 
@@ -89,7 +89,7 @@ function highlightPlugin(name: string) {
   });
 }
 
-export const NoteCodeBlock = CodeBlock.extend({
+export const TaskCodeBlock = CodeBlock.extend({
   addProseMirrorPlugins() {
     return [...(this.parent?.() ?? []), highlightPlugin(this.name)];
   },

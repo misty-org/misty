@@ -23,9 +23,9 @@ import {
 } from "@misty/ui";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
-import { journalImage } from "@/features/spaces/journal/notes/components/journal_image";
-import { noteSchemaExtensions } from "@/features/spaces/journal/notes/components/note_schema_extensions";
-import "@/features/spaces/journal/notes/components/note_tiptap_editor.css";
+import { taskImage } from "./task_image";
+import { taskSchemaExtensions } from "./task_schema_extensions";
+import "./task_tiptap_editor.css";
 import { mermaidDiagrams, taskKeyChips, type KnownTask } from "./task_editor_extensions";
 import { BlockTools, blockChoices, toggleTaskItem, type Suggestion } from "./TaskBlockTools";
 import { FormatTools } from "./TaskFormatTools";
@@ -147,8 +147,8 @@ export function TaskTextEditor({
   });
   const extensions = useMemo(
     () => [
-      ...noteSchemaExtensions({
-        image: journalImage(resolver(spaceId)),
+      ...taskSchemaExtensions({
+        image: taskImage(resolver(spaceId)),
         linkProtocols: ["misty-file", "misty-artifact"],
         collaborative: Boolean(live),
       }),

@@ -20,7 +20,7 @@ vi.mock("@/features/agents/local_run", () => ({
 import { resolveContext } from "./resolved_context";
 
 const ref = (patch: Record<string, unknown>) =>
-  ({ kind: "note", id: "n1", title: "", spaceId: "s1", ...patch }) as never;
+  ({ kind: "space.chat", id: "everyone", title: "", spaceId: "s1", ...patch }) as never;
 
 beforeEach(() => {
   host.replies = {};
@@ -31,24 +31,6 @@ describe("resolveContext", () => {
   it("reads nothing while signed out", async () => {
     expect(await resolveContext([ref({})], false)).toEqual([]);
     expect(host.asked).toEqual([]);
-  });
-
-  it("reads a note with a short excerpt as its citation", async () => {
-    host.replies["/spaces/s1/notes/n1"] = {
-      id: "n1",
-      title: "",
-      markdown: `  ${"word ".repeat(80)}  `,
-      revision: 3,
-    };
-    const [source] = await resolveContext([ref({ title: "Plan" }), ref({ title: "Plan" })], true);
-    expect(host.asked).toEqual(["/spaces/s1/notes/n1"]);
-    expect(source).toMatchObject({
-      kind: "note",
-      title: "Plan",
-      citation: { id: "n1", kind: "note", href: "", revision: 3 },
-    });
-    expect([...source!.citation.excerpt!]).toHaveLength(240);
-    expect(source!.citation.excerpt!.endsWith("…")).toBe(true);
   });
 
   it("reads a Space's chat as lines of who said what", async () => {
@@ -120,15 +102,13 @@ describe("resolveContext", () => {
     ).toEqual([]);
   });
 
-  it("skips kinds it doesn't know, references with no Space and ones that fail", async () => {
-    host.replies["/spaces/s1/notes/gone"] = new Error("404");
+  it("skips kinds it doesn't know and references with no Space", async () => {
     expect(
       await resolveContext(
         [
           ref({ kind: "file" }),
           ref({ spaceId: " " }),
           ref({ kind: "space.chat", spaceId: "" }),
-          ref({ id: "gone" }),
         ],
         true,
       ),

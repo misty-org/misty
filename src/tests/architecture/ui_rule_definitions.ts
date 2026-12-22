@@ -31,7 +31,7 @@ const codeStylesheets = [
   /^src\/features\/agents\/context-panel\/code_views\.css$/,
   /^src\/features\/agents\/context-panel\/terminal\/terminal\.css$/,
   /^src\/features\/agents\/runs\/markdown\//,
-  /^src\/features\/spaces\/journal\/notes\/components\/note_tiptap_editor\.css$/,
+  /^src\/features\/spaces\/tasks\/task_tiptap_editor\.css$/,
 ] as const;
 
 const contentStylesheets = [...codeStylesheets] as const;

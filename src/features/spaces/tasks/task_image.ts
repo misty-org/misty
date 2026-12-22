@@ -1,5 +1,5 @@
 import { Image } from "@tiptap/extension-image";
-import type { JournalImageLease } from "@/features/spaces/journal/journal_assets";
+export type TaskImageLease = { url: string; release(): void };
 
 export function readImageTitle(title: unknown): { width: number | null; caption: string } {
   const text = typeof title === "string" ? title : "";
@@ -14,7 +14,7 @@ export function imageTitle(width: number | null, caption: string): string | null
   return words || null;
 }
 
-export function journalImage(resolve: (reference: string) => Promise<JournalImageLease>) {
+export function taskImage(resolve: (reference: string) => Promise<TaskImageLease>) {
   return Image.extend({
     addNodeView() {
       return ({ node, getPos, editor }) => {
