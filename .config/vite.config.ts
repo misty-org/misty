@@ -8,21 +8,6 @@ import { recoverDeadPages } from "../tasks/dead_page_watchdog.ts";
 import { thirdPartyLicensesPlugin } from "../tasks/desktop_licenses.ts";
 import { whenStranded } from "../tasks/stranded.ts";
 
-const nodeShims: Record<string, string> = {
-  fs: "fs",
-  "fs/promises": "fs_promises",
-  path: "path",
-  os: "os",
-  util: "util",
-  crypto: "crypto",
-  buffer: "buffer",
-  assert: "other",
-  async_hooks: "other",
-  child_process: "other",
-  net: "other",
-  string_decoder: "other",
-};
-
 function sharedUiDependencies(): string[] {
   const ui = resolve(process.cwd(), "node_modules/@misty/ui");
   const read = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -225,30 +210,6 @@ export default defineConfig(({ command, mode }) => {
       ],
       alias: [
         { find: "@", replacement: fileURLToPath(new URL("../src", import.meta.url)) },
-        ...Object.entries(nodeShims).map(([name, file]) => ({
-          find: new RegExp(`^node:${name}$`),
-          replacement: fileURLToPath(
-            new URL(`../src/shared/platform/nodeShims/${file}.ts`, import.meta.url),
-          ),
-        })),
-        {
-          find: /^sharp$/,
-          replacement: fileURLToPath(
-            new URL("../src/shared/platform/nodeShims/sharp.ts", import.meta.url),
-          ),
-        },
-        {
-          find: /^\.\/report-html-template\.mjs$/,
-          replacement: fileURLToPath(
-            new URL("../src/shared/platform/nodeShims/midscene_report.ts", import.meta.url),
-          ),
-        },
-        {
-          find: /^@excalidraw\/mermaid-to-excalidraw$/,
-          replacement: fileURLToPath(
-            new URL("../src/shared/platform/nodeShims/mermaid_to_excalidraw.ts", import.meta.url),
-          ),
-        },
       ],
     },
     worker: {

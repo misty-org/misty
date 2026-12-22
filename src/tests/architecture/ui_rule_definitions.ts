@@ -230,8 +230,8 @@ export const uiRules = {
     pattern: /\b(?:FilterChip|CollectionFilters|SectionChip)\b/g,
     guidance:
       "never a row of category chips or section buttons: stack a list's groups as Shelfs or under " +
-      "SectionHeadings, give a page's sections headed groups down the page, filter " +
-      "with CollectionFilterMenu, and put a bar's controls in CollectionControls",
+      "SectionHeadings, give a page's sections headed groups down the page, and filter " +
+      "with CollectionFilterMenu",
   },
   "sparkles-icon": {
     pattern: /\b\w*Sparkles?\w*\b/g,

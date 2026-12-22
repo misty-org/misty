@@ -58,6 +58,7 @@ export function CanvasPage({
       doc={opened.doc}
       awareness={opened.awareness}
       editable={opened.editable}
+      unsaved={opened.unsaved}
       onRename={onRename}
     />
   );
@@ -107,6 +108,7 @@ function CanvasRoom(props: {
   doc: Y.Doc;
   awareness: Awareness | null;
   editable: boolean;
+  unsaved: boolean;
   onRename(name: string): Promise<void>;
 }) {
   const { artifact, doc, editable } = props;
@@ -204,6 +206,7 @@ function CanvasRoom(props: {
         awareness={props.awareness ?? undefined}
         user={me}
         role={editable ? "edit" : "view"}
+        unsaved={editable ? props.unsaved : undefined}
         file={{ id: artifact.id, name: roomTitle(artifact.name) }}
         hostName="Misty"
         host={host}

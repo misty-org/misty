@@ -412,7 +412,7 @@ permissions = [
   "allow-project-artifact-rename",
   "allow-canvas-export-docx",
   "allow-canvas-export-markdown",
-  "allow-canvas-export-ocanvas",
+  "allow-canvas-export-file",
   "allow-canvas-server-import",
   "allow-canvas-server-icon-upload",
   "allow-canvas-server-icon-change",

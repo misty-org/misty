@@ -161,11 +161,11 @@ export function exportCanvasPdf(): void {
   window.print();
 }
 
-export async function exportCanvasOcanvas(doc: Y.Doc, title: string): Promise<void> {
-  const name = `${title || "Untitled"}.ocanvas`;
+export async function exportCanvasFile(doc: Y.Doc, title: string): Promise<void> {
+  const name = `${title || "Untitled"}.mistycanvas`;
   try {
     const state = Array.from(Y.encodeStateAsUpdate(doc));
-    const bytes = await invoke<number[]>("canvas_export_ocanvas", { state });
+    const bytes = await invoke<number[]>("canvas_export_file", { state });
     downloadBlob(name, new Blob([new Uint8Array(bytes)], { type: "application/zip" }));
   } catch {
     downloadText(name, saveCanvas(doc), "application/json");
@@ -180,7 +180,7 @@ export function exportCanvasJson(editor: Editor, doc: Y.Doc, title: string): voi
   );
 }
 
-export type CanvasExportFormat = "md" | "html" | "ocanvas" | "json" | "docx" | "pdf";
+export type CanvasExportFormat = "md" | "html" | "mistycanvas" | "json" | "docx" | "pdf";
 
 export async function exportCanvasAs(
   format: CanvasExportFormat,
@@ -188,7 +188,7 @@ export async function exportCanvasAs(
   title: string,
 ): Promise<void> {
   if (format === "pdf") return exportCanvasPdf();
-  if (format === "ocanvas") return await exportCanvasOcanvas(doc, title);
+  if (format === "mistycanvas") return await exportCanvasFile(doc, title);
   const copy = new Y.Doc();
   Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
   const reader = { id: "export", name: "Export", color: "" };

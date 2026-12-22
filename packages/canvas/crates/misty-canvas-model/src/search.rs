@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 //! `search.json` (SRCH-02): the plain-text projection of a canvas that
-//! every save carries inside the `.ocanvas`, so the host can index it in its own engine.
+//! every save carries inside the `.mistycanvas`, so the host can index it in its own engine.
 //! Misty Canvas keeps no index; this is computed from the document at save time (or statelessly
 //! by `POST /api/v1/extract`) and never stored by the server.
 //!

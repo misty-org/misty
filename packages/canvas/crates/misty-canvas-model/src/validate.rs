@@ -8,7 +8,7 @@
 //! database and board structure, and ids. Anything a newer client may have written (an
 //! unknown node, mark, attribute, field type or shape type) is a **warning**, never an
 //! error: it is kept as is (forward compatibility, FC-01/02). Errors are what a reader
-//! cannot represent faithfully; a `.ocanvas` with errors is refused, and so are REST
+//! cannot represent faithfully; a `.mistycanvas` with errors is refused, and so are REST
 //! patches, imports and MCP writes.
 
 use std::collections::{HashMap, HashSet};

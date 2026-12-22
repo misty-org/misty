@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! `.ocanvas` zip: `manifest.json`, `document.json`, `ydoc.bin`.
+//! `.mistycanvas` zip: `manifest.json`, `document.json`, `ydoc.bin`.
 
 use std::io::{Cursor, Write};
 
@@ -18,7 +18,7 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("not a valid .ocanvas zip: {0}")]
+    #[error("not a valid .mistycanvas zip: {0}")]
     Zip(#[from] zip::result::ZipError),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),

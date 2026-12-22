@@ -22,6 +22,7 @@ export type OpenedRoom =
       awareness: Awareness | null;
       live: boolean;
       editable: boolean;
+      unsaved: boolean;
       room: JsonRoom | null;
     };
 
@@ -70,6 +71,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
             awareness: made.room.awareness,
             live: true,
             editable: now.editable,
+            unsaved: now.unsaved,
             room: made,
           });
         };
@@ -100,6 +102,12 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
     let saving = Promise.resolve();
     let dirty = false;
     setOpened({ state: "loading" });
+    const showUnsaved = (unsaved: boolean) => {
+      if (!current) return;
+      setOpened((now) =>
+        now.state === "ready" && now.unsaved !== unsaved ? { ...now, unsaved } : now,
+      );
+    };
     const save = () => {
       window.clearTimeout(timer);
       saving = saving.then(async () => {
@@ -112,6 +120,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
             new Blob([codecRef.current.save(doc)], { type: codecRef.current.mime }),
           );
           announceArtifact(saved);
+          if (!dirty) showUnsaved(false);
         } catch {
           notify({ message: `${artifact.name} couldn't be saved.`, tone: "error" });
         }
@@ -120,6 +129,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
     const onUpdate = (_update: Uint8Array, origin: unknown) => {
       if (origin === "load") return;
       dirty = true;
+      showUnsaved(true);
       window.clearTimeout(timer);
       timer = window.setTimeout(save, SAVE_AFTER_MS);
     };
@@ -135,6 +145,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
           awareness: null,
           live: false,
           editable: true,
+          unsaved: false,
           room: null,
         });
       } catch (cause) {

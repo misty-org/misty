@@ -8,6 +8,7 @@ export interface JsonRoomState {
   editable: boolean;
   loaded: boolean;
   connected: boolean;
+  unsaved: boolean;
 }
 
 export interface JsonRoom {
@@ -38,7 +39,14 @@ export async function openJsonRoom(
 
   let closed = false;
   let saveTimer = 0;
-  let state: JsonRoomState = { editable: true, loaded: false, connected: false };
+  let edits = 0;
+  let saveFailed = false;
+  let state: JsonRoomState = {
+    editable: true,
+    loaded: false,
+    connected: false,
+    unsaved: false,
+  };
   const listeners = new Set<(state: JsonRoomState) => void>();
   let resolveReady!: () => void;
   const ready = new Promise<void>((resolve) => {
@@ -57,20 +65,33 @@ export async function openJsonRoom(
     options.notice(problem.message);
   });
 
+  const reportFailedSave = () => {
+    if (closed || saveFailed) return;
+    saveFailed = true;
+    options.notice("Your latest changes couldn't be saved. Misty tries again when you edit.");
+  };
+
   const scheduleSave = () => {
     if (closed || !state.loaded || !state.editable) return;
+    edits += 1;
+    if (!state.unsaved) set({ unsaved: true });
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       if (closed || !state.editable) return;
+      const saving = edits;
       try {
         const text = codec.save(client.doc);
         const blob = new Blob([text], { type: "application/json" });
         void artifactsAPI
           .saveVersion(spaceId, fileId, blob)
-          .then((saved) => announceArtifact(saved))
-          .catch(() => undefined);
+          .then((saved) => {
+            saveFailed = false;
+            announceArtifact(saved);
+            if (!closed && saving === edits) set({ unsaved: false });
+          })
+          .catch(reportFailedSave);
       } catch {
-        return;
+        reportFailedSave();
       }
     }, SAVE_QUIET_MS);
   };

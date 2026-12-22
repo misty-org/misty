@@ -497,7 +497,7 @@ macro_rules! with_more_commands {
             #[cfg(any(target_os = "macos", windows))]
             crate::buddy::bar::buddy_submit_drawing,
             crate::artifacts::canvas_model::canvas_export_docx,
-            crate::artifacts::canvas_model::canvas_export_ocanvas,
+            crate::artifacts::canvas_model::canvas_export_file,
             crate::artifacts::canvas_model::canvas_export_markdown,
             crate::artifacts::canvas_server::import::canvas_server_import,
             crate::artifacts::canvas_server::import::canvas_server_icon_upload,

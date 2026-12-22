@@ -39,7 +39,9 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
           publishOfficeEditEvent({
             spaceId: ctx.spaceId,
             domain,
-            artifactId: String(input.document ?? input.deck ?? input.canvas ?? input.board ?? input.sheet ?? ""),
+            artifactId: String(
+              input.document ?? input.deck ?? input.canvas ?? input.board ?? input.sheet ?? "",
+            ),
             action,
             runId: `run-${agentId}-${domain}`,
             timestamp: Date.now(),
@@ -72,16 +74,56 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       };
 
       const results = await Promise.all([
-        router.call("docs", { action: "insert", document: "Release.docx", text: "Alex intro" }, alexCtx),
-        router.call("docs", { action: "insert", document: "Release.docx", text: "Sam rollout" }, samCtx),
-        router.call("slides", { action: "slide_add", deck: "Launch.pptx", title: "Alex Slide" }, alexCtx),
-        router.call("slides", { action: "shape_add", deck: "Launch.pptx", slide: 0, text: "Sam Shape" }, samCtx),
-        router.call("canvas", { action: "write", canvas: "Plan.canvas", markdown: "# Alex" }, alexCtx),
-        router.call("canvas", { action: "board_add", canvas: "Plan.canvas", shapes: [{ type: "card" }] }, samCtx),
-        router.call("whiteboard", { action: "add", board: "Arch.excalidraw", elements: [{ type: "rectangle" }] }, alexCtx),
-        router.call("whiteboard", { action: "add_mermaid", board: "Arch.excalidraw", mermaid: "graph TD; A-->B;" }, samCtx),
-        router.call("sheets", { action: "set_cells", sheet: "Budget.xlsx", cells: { A1: "Alex" } }, alexCtx),
-        router.call("sheets", { action: "set_cells", sheet: "Budget.xlsx", cells: { B1: "Sam" } }, samCtx),
+        router.call(
+          "docs",
+          { action: "insert", document: "Release.docx", text: "Alex intro" },
+          alexCtx,
+        ),
+        router.call(
+          "docs",
+          { action: "insert", document: "Release.docx", text: "Sam rollout" },
+          samCtx,
+        ),
+        router.call(
+          "slides",
+          { action: "slide_add", deck: "Launch.pptx", title: "Alex Slide" },
+          alexCtx,
+        ),
+        router.call(
+          "slides",
+          { action: "shape_add", deck: "Launch.pptx", slide: 0, text: "Sam Shape" },
+          samCtx,
+        ),
+        router.call(
+          "canvas",
+          { action: "write", canvas: "Plan.canvas", markdown: "# Alex" },
+          alexCtx,
+        ),
+        router.call(
+          "canvas",
+          { action: "board_add", canvas: "Plan.canvas", shapes: [{ type: "card" }] },
+          samCtx,
+        ),
+        router.call(
+          "whiteboard",
+          { action: "add", board: "Arch.excalidraw", elements: [{ type: "rectangle" }] },
+          alexCtx,
+        ),
+        router.call(
+          "whiteboard",
+          { action: "add_mermaid", board: "Arch.excalidraw", mermaid: "graph TD; A-->B;" },
+          samCtx,
+        ),
+        router.call(
+          "sheets",
+          { action: "set_cells", sheet: "Budget.xlsx", cells: { A1: "Alex" } },
+          alexCtx,
+        ),
+        router.call(
+          "sheets",
+          { action: "set_cells", sheet: "Budget.xlsx", cells: { B1: "Sam" } },
+          samCtx,
+        ),
       ]);
 
       expect(results.every((r) => !r.isError)).toBe(true);
@@ -105,8 +147,16 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
     const doc = new Y.Doc();
     const awareness = new Awareness(doc);
     const host = { doc, awareness };
-    const alexRoom = joinAsAgent(host, { id: "agent-alex", name: "Alex Agent" }, { scope: (d) => d.getMap("shared") });
-    const samRoom = joinAsAgent(host, { id: "agent-sam", name: "Sam Agent" }, { scope: (d) => d.getMap("shared") });
+    const alexRoom = joinAsAgent(
+      host,
+      { id: "agent-alex", name: "Alex Agent" },
+      { scope: (d) => d.getMap("shared") },
+    );
+    const samRoom = joinAsAgent(
+      host,
+      { id: "agent-sam", name: "Sam Agent" },
+      { scope: (d) => d.getMap("shared") },
+    );
     try {
       expect(alexRoom.clientId).not.toBe(samRoom.clientId);
       alexRoom.transact((d) => d.getMap("shared").set("k1", "from-alex"));
@@ -118,8 +168,12 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
         agent?: string;
         agent_identity?: { id: string; name: string };
       }>;
-      expect(states.some((s) => s.agent === "agent-alex" && s.agent_identity?.name === "Alex Agent")).toBe(true);
-      expect(states.some((s) => s.agent === "agent-sam" && s.agent_identity?.name === "Sam Agent")).toBe(true);
+      expect(
+        states.some((s) => s.agent === "agent-alex" && s.agent_identity?.name === "Alex Agent"),
+      ).toBe(true);
+      expect(
+        states.some((s) => s.agent === "agent-sam" && s.agent_identity?.name === "Sam Agent"),
+      ).toBe(true);
     } finally {
       alexRoom.destroy();
       samRoom.destroy();
@@ -146,7 +200,9 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       });
       expect(result.isError).toBe(true);
       const message = result.content.map((c) => ("text" in c ? c.text : "")).join(" ");
-      expect(message).toContain(`The ${domain} live editor handler is not connected in this session.`);
+      expect(message).toContain(
+        `The ${domain} live editor handler is not connected in this session.`,
+      );
     }
 
     // Invoking a disconnected AgentInRoom handle throws an explicit error.

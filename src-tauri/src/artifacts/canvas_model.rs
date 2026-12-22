@@ -23,7 +23,7 @@ pub(crate) fn canvas_export_docx(
 }
 
 #[tauri::command]
-pub(crate) fn canvas_export_ocanvas(
+pub(crate) fn canvas_export_file(
     webview: tauri::Webview,
     state: Vec<u8>,
 ) -> Result<Vec<u8>, String> {

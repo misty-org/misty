@@ -113,7 +113,7 @@
     "browser_webviews_set_overlay_active",
     "canvas_export_docx",
     "canvas_export_markdown",
-    "canvas_export_ocanvas",
+    "canvas_export_file",
     "canvas_history_diff",
     "canvas_history_restore",
     "canvas_links_index",

@@ -1,7 +1,11 @@
 import { Editor, generateJSON, getSchema } from "@tiptap/core";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
-import { typeIntoRichText, type RichTextKit, type RichTextTypist } from "@misty/runtime/text/tiptap";
+import {
+  typeIntoRichText,
+  type RichTextKit,
+  type RichTextTypist,
+} from "@misty/runtime/text/tiptap";
 import {
   addShape,
   boardsRoot,
