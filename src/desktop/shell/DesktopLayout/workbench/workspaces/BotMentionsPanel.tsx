@@ -1,6 +1,16 @@
 import { Check, RefreshCw, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ActivitySection, Badge, Button, IconButton, Text, notify } from "@misty/ui";
+import {
+  ActivitySection,
+  Badge,
+  Button,
+  IconButton,
+  RowTools,
+  Surface,
+  Text,
+  Textarea,
+  notify,
+} from "@misty/ui";
 import {
   listOwnerBotMentions,
   publishOwnerBotMention,
@@ -147,14 +157,11 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
       title="Mentions"
       subject={activeMentions.length > 0 ? String(activeMentions.length) : undefined}
       end={
-        <IconButton
-          label="Refresh Space mentions"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          <RefreshCw />
-        </IconButton>
+        <RowTools>
+          <IconButton label="Refresh Space mentions" onClick={() => void load()} disabled={loading}>
+            <RefreshCw />
+          </IconButton>
+        </RowTools>
       }
     >
       <div data-testid="bot-mentions-panel" className="flex flex-col gap-2">
@@ -175,14 +182,17 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
               const isBusy = busyId === mention.id;
               const isPublished = mention.status === "published";
               return (
-                <div
+                <Surface
                   key={mention.id}
+                  tone="none"
+                  edge="hairline"
+                  radius="md"
                   data-testid={`bot-mention-card-${mention.id}`}
-                  className="flex flex-col gap-2 rounded-md border border-charcoal-border bg-[var(--color-surface-subtle)] p-2.5"
+                  className="flex flex-col gap-2 p-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <Text size="caption" tone="muted" className="truncate">
-                      Space {mention.space_id} · Message {mention.source_message_id}
+                    <Text size="caption" tone="muted">
+                      Message {mention.source_message_id} in Space {mention.space_id}
                     </Text>
                     <Badge tone={mentionTone(mention.status)}>{mentionLabel(mention.status)}</Badge>
                   </div>
@@ -193,7 +203,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
                     </Text>
                   ) : (
                     <>
-                      <textarea
+                      <Textarea
                         aria-label={`Draft reply for mention ${mention.id}`}
                         value={draftValue}
                         onChange={(e) =>
@@ -201,7 +211,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
                         }
                         placeholder="Write or edit the reply to publish to this Space…"
                         rows={3}
-                        className="w-full resize-y rounded-md border border-charcoal-border bg-[var(--color-surface)] px-2 py-1.5 text-[12px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:outline-none"
+                        className="resize-y"
                       />
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
@@ -234,7 +244,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
                       </div>
                     </>
                   )}
-                </div>
+                </Surface>
               );
             })}
           </div>

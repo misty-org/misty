@@ -1,0 +1,82 @@
+import { useEffect, useRef, type ComponentProps } from "react";
+import { FolderSearch } from "lucide-react";
+import { EmptyState, PaneLoading } from "@misty/ui";
+import { WorkspaceFiles } from "./files/WorkspaceFiles";
+import type { useWorkspaceFileTarget } from "./files/workspace_file_target";
+import { beginWorkspaceReview } from "./files/workspace_review";
+import type { useVerifiedFolder } from "./workspace_folder";
+
+/** Stands in for a tool that needs the workspace's folder while it has none. */
+export function UnlinkedFolder({
+  what,
+  checking,
+  onEdit,
+}: {
+  what: string;
+  checking: boolean;
+  onEdit(): void;
+}) {
+  if (checking) return <PaneLoading label="Checking the folder" />;
+  return (
+    <EmptyState
+      icon={FolderSearch}
+      title={`Link a folder to see its ${what}`}
+      action={{ label: "Edit workspace", onClick: onEdit }}
+    />
+  );
+}
+
+/** The workspace's files. Extra Files tabs keep their own view and leave commands to the first. */
+export function WorkspaceFilesPane({
+  paneTabId,
+  explorer,
+  folder,
+  commandsRef,
+  scope,
+  workspaceId,
+  account,
+  name,
+  stacked,
+}: {
+  paneTabId?: string;
+  explorer: ReturnType<typeof useWorkspaceFileTarget>;
+  folder: NonNullable<ReturnType<typeof useVerifiedFolder>["folder"]>;
+  commandsRef: ComponentProps<typeof WorkspaceFiles>["commandsRef"];
+  scope: string;
+  workspaceId: string;
+  account: string;
+  name: string;
+  stacked: boolean;
+}) {
+  const request = explorer.request;
+  if (!request) return <OpenFiles onOpen={() => explorer.browse()} />;
+  if (!explorer.viewId || !explorer.history) return <PaneLoading label="Restore workspace tabs" />;
+  const isExtra = Boolean(paneTabId && paneTabId !== "files");
+  const viewId = isExtra ? `${explorer.viewId}::${paneTabId}` : explorer.viewId;
+  return (
+    <WorkspaceFiles
+      key={JSON.stringify([account, viewId, request.root])}
+      commandsRef={isExtra ? undefined : commandsRef}
+      git={!!folder.git && folder.path === request.root}
+      scope={scope}
+      workspaceId={workspaceId}
+      viewId={viewId}
+      root={request.root}
+      account={account}
+      name={name}
+      stacked={stacked}
+      review={beginWorkspaceReview}
+      memory={isExtra ? undefined : explorer.history.memory}
+      history={explorer.history}
+      target={isExtra ? undefined : request.target}
+      onRead={explorer.history.remember}
+    />
+  );
+}
+
+/** Files opens on the workspace's folder the first time it is picked. */
+function OpenFiles({ onOpen }: { onOpen(): void }) {
+  const open = useRef(onOpen);
+  useEffect(() => open.current(), []);
+  return <PaneLoading label="Opening files" />;
+}

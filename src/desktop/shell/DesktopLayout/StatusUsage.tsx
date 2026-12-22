@@ -20,8 +20,12 @@ import {
 import { useShortcutHandler } from "@/features/shortcuts";
 import { openSettings } from "@/features/settings";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import { RunUsageDashboard } from "./RunUsageDashboard";
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { useNavigationOwner } from "./shell_modes";
+
+const RunUsageDashboard = lazyPart(() =>
+  import("./RunUsageDashboard").then((m) => m.RunUsageDashboard),
+);
 
 const LIVE_REFRESH_MS = 5 * 60_000;
 const liveProviders = ["claude", "codex"] as const;

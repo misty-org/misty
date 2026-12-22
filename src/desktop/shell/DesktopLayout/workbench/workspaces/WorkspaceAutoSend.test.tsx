@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminal_live";
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
-import { useWorkspaceStructuredSessionStore } from "./use_workspace_structured_session";
+import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 import {
   clearWorkspacePrompt,
   readWorkspacePrompt,

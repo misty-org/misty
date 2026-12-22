@@ -16,11 +16,13 @@ import {
   DropdownMenuContent,
   FramedBar,
   IconButton,
+  Input,
   MenuItem,
   MenuTrigger,
   notify,
   OverflowFadeText,
   PaneLoading,
+  Text,
 } from "@misty/ui";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { BrowserLog } from "@/features/agents/browser-log/BrowserLog";
@@ -151,8 +153,11 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
                   go(addressDraft);
                 }}
               >
-                <Lock aria-hidden className="size-3.5 flex-none text-cream-muted" />
-                <input
+                <Text bare tone="muted" className="flex flex-none">
+                  <Lock aria-hidden className="size-3.5" />
+                </Text>
+                <Input
+                  variant="bare"
                   type="text"
                   aria-label="Page address"
                   placeholder="Search or enter website"
@@ -169,18 +174,22 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
                       event.currentTarget.blur();
                     }
                   }}
-                  className="min-w-0 flex-1 bg-transparent text-control text-cream outline-none placeholder:text-cream-muted"
+                  className="flex-1"
                 />
               </form>
             ) : shown.url ? (
-              <div
+              <Text
+                as="div"
+                bare
+                size="control"
+                tone="muted"
                 role="status"
                 aria-label="Page address"
-                className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-surface-subtle px-2 text-control text-cream-muted"
+                className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-surface-subtle px-2"
               >
                 <Lock aria-hidden className="size-3.5 flex-none" />
                 <OverflowFadeText>{hostAddress(shown.url)}</OverflowFadeText>
-              </div>
+              </Text>
             ) : null}
           </>
         }

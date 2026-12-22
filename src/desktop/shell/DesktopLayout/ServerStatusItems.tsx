@@ -3,7 +3,7 @@ import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/
 import { useProxyStatus } from "@/features/engine-config/network";
 import { useSpacesConnection } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
-import { Button, StateMark } from "@misty/ui";
+import { Button, OverflowFadeText, StateMark } from "@misty/ui";
 
 function useServerName(): string {
   const choice = useServerChoice((state) => state.choice);
@@ -80,9 +80,9 @@ export function ProxyStatus() {
       icon={<StateMark kind={status.reachable ? "online" : "failed"} label={label} />}
       onClick={() => openSettings("network")}
     >
-      <span className="truncate">
+      <OverflowFadeText>
         {status.reachable ? `Proxy (${host})` : `Proxy unreachable (${host})`}
-      </span>
+      </OverflowFadeText>
     </Button>
   );
 }

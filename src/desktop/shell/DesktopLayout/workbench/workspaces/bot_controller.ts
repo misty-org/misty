@@ -19,20 +19,11 @@ import {
   hostStopTurn,
   hostSubscribe,
   type ApprovalDecisionValue,
-  type HostDurableBotDelegation,
-  type HostDurableBotSchedule,
   type HostScheduledRun,
-  type ScheduledRunOutcome,
   type RequestAnswer,
 } from "@/features/account/remote_devices";
 import type { StructuredRunDescriptor } from "@/features/agents/transcript";
-import {
-  useBotsStore,
-  useSessionRegistry,
-  type AgentSession,
-  type BotRecord,
-  type UnifiedSessionStatus,
-} from "@/features/sessions";
+import { useBotsStore, type BotRecord } from "@/features/sessions";
 import {
   botRunEvent,
   withEvent,
@@ -41,117 +32,20 @@ import {
   type BotThreadRun,
   type BotThreadState,
 } from "@/features/agents/bot_runs";
-
-const STORAGE_KEY = "misty.bot-controller.v1";
-
-export type BotDelegationStatus =
-  "accepted" | "running" | "needs_input" | "completed" | "failed" | "canceled" | "offline_blocked";
-
-export interface BotDelegationApproval {
-  requestId: string;
-  tool: string;
-  summary: string;
-  status: "pending" | "decided";
-  decision?: ApprovalDecisionValue;
-}
-
-export interface BotDelegationRecord {
-  delegationId: string;
-  botId: string;
-  botHostDeviceId?: string;
-  parentRequestId: string;
-  childRequestId: string;
-  runId: string;
-  targetDeviceId: string;
-  targetDeviceName: string;
-  targetWorkspaceId: string;
-  targetWorkspaceName: string;
-  targetSessionId: string;
-  provider: string;
-  model?: string;
-  location?: string;
-  prompt: string;
-  status: BotDelegationStatus;
-  output: string;
-  error?: string;
-  pendingApprovals: BotDelegationApproval[];
-  needsReview?: boolean;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export type ScheduleMissedRunPolicy = "skip" | "run_once" | "catch_up";
-
-export interface BotScheduleRecord {
-  id: string;
-  botId: string;
-  botHostDeviceId?: string;
-  name: string;
-  prompt: string;
-  cron: string;
-  timezone: string;
-  retryLimit: number;
-  missedRunPolicy: ScheduleMissedRunPolicy;
-  enabled: boolean;
-  lastRunAt?: number;
-  lastOutcome?: ScheduledRunOutcome;
-  lastError?: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export type BotScheduleInput = Pick<
-  BotScheduleRecord,
-  "name" | "prompt" | "cron" | "timezone" | "retryLimit" | "missedRunPolicy" | "enabled"
-> & { id?: string };
-
-export interface SyncedWorkspaceRef {
-  workspaceId: string;
-  name: string;
-  deviceId: string;
-  deviceName?: string;
-  folder?: string;
-}
-
-export interface BotCatalogWorkspace {
-  workspaceId: string;
-  name: string;
-  deviceId: string;
-  deviceName: string;
-  folder?: string;
-  label: string;
-}
-
-export interface BotCatalogDevice {
-  deviceId: string;
-  name: string;
-  online: boolean;
-  remoteControl: boolean;
-  shellOnly: boolean;
-}
-
-export interface BotCatalogSession {
-  sessionId: string;
-  workspaceId: string;
-  workspaceName: string;
-  deviceId: string;
-  deviceName: string;
-  agentName: string;
-  provider: string;
-  status: UnifiedSessionStatus;
-  shellOnly: boolean;
-}
-
-export interface BotAuthorizedCatalog {
-  workspaces: BotCatalogWorkspace[];
-  devices: BotCatalogDevice[];
-  sessions: BotCatalogSession[];
-  memorySummary: {
-    turnCount: number;
-    delegationCount: number;
-    activeScheduleCount: number;
-  };
-}
+import {
+  fromDurableDelegation,
+  fromDurableSchedule,
+  makeBotId,
+  type BotDelegationRecord,
+  type BotDelegationStatus,
+  type BotScheduleInput,
+  type BotScheduleRecord,
+} from "./bot_records";
+import {
+  readPersistedSnapshot,
+  writePersistedSnapshot,
+  type PersistedBotControllerSnapshot,
+} from "./bot_snapshot";
 
 export interface DispatchDelegationInput {
   botId: string;
@@ -171,228 +65,10 @@ export interface DispatchDelegationInput {
   prompt: string;
 }
 
-interface PersistedBotControllerSnapshot {
-  threadsByBotId: Record<string, BotThreadState>;
-  delegationsById: Record<string, BotDelegationRecord>;
-  schedulesById: Record<string, BotScheduleRecord>;
-}
-
-function fromDurableDelegation(
-  raw: HostDurableBotDelegation,
-  botHostDeviceId: string,
-): BotDelegationRecord {
-  return {
-    delegationId: raw.delegation_id,
-    botId: raw.bot_id,
-    botHostDeviceId,
-    parentRequestId: raw.parent_request_id,
-    childRequestId: raw.child_request_id,
-    runId: raw.run_id,
-    targetDeviceId: raw.target_device_id,
-    targetDeviceName: raw.target_device_name,
-    targetWorkspaceId: raw.target_workspace_id,
-    targetWorkspaceName: raw.target_workspace_name,
-    targetSessionId: raw.target_session_id,
-    provider: raw.provider,
-    model: raw.model,
-    location: raw.location,
-    prompt: raw.prompt,
-    status: raw.status,
-    output: raw.output,
-    error: raw.error,
-    pendingApprovals: (raw.pending_approvals ?? []).map((a) => ({
-      requestId: a.request_id,
-      tool: a.tool,
-      summary: a.summary,
-      status: a.status,
-      decision: a.decision,
-    })),
-    needsReview: raw.needs_review,
-    createdAt: raw.created_at_ms,
-    updatedAt: raw.updated_at_ms,
-  };
-}
-
-function fromDurableSchedule(
-  raw: HostDurableBotSchedule,
-  botHostDeviceId: string,
-): BotScheduleRecord {
-  return {
-    id: raw.id,
-    botId: raw.bot_id,
-    botHostDeviceId,
-    name: raw.name,
-    prompt: raw.prompt,
-    cron: raw.cron,
-    timezone: raw.timezone,
-    retryLimit: raw.retry_limit,
-    missedRunPolicy: raw.missed_run_policy,
-    enabled: raw.enabled,
-    lastRunAt: raw.last_run_at_ms,
-    lastOutcome: raw.last_outcome,
-    lastError: raw.last_error,
-    createdAt: raw.created_at_ms,
-    updatedAt: raw.updated_at_ms,
-  };
-}
-
 const delegationStreams = new Map<string, HostStreamHandle<HostSubscribeInitial>>();
-
-function makeId(prefix: string): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-  }
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-// Local cache only for client thread UI recovery when offline; authoritative
-// schedule, delegation, and approval state lives on dedicated Bot host C.
-function readPersistedSnapshot(): PersistedBotControllerSnapshot {
-  try {
-    if (typeof localStorage === "undefined") {
-      return { threadsByBotId: {}, delegationsById: {}, schedulesById: {} };
-    }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { threadsByBotId: {}, delegationsById: {}, schedulesById: {} };
-    const parsed = JSON.parse(raw) as Partial<PersistedBotControllerSnapshot>;
-    return {
-      threadsByBotId:
-        parsed.threadsByBotId && typeof parsed.threadsByBotId === "object"
-          ? parsed.threadsByBotId
-          : {},
-      delegationsById:
-        parsed.delegationsById && typeof parsed.delegationsById === "object"
-          ? parsed.delegationsById
-          : {},
-      schedulesById:
-        parsed.schedulesById && typeof parsed.schedulesById === "object"
-          ? parsed.schedulesById
-          : {},
-    };
-  } catch {
-    return { threadsByBotId: {}, delegationsById: {}, schedulesById: {} };
-  }
-}
-
-function writePersistedSnapshot(snapshot: PersistedBotControllerSnapshot): void {
-  try {
-    if (typeof localStorage === "undefined") return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-  } catch {
-    // Ignore storage quota / private mode failures.
-  }
-}
 
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-/**
- * Account-wide authorized catalog discovery for a Bot.
- * - Preserves distinct IDs for same-named workspaces across different devices
- *   (e.g. `"Orbit"` on Device A vs `"Orbit"` on Device B).
- * - Resolves online remote computers (`computerDevicesOf(hosts)`).
- * - Resolves active agent sessions (`useSessionRegistry`).
- * - Labels shell-only targets separately so Bots never confuse raw SSH/PTY shells
- *   with structured agent workspaces.
- */
-export function discoverBotCatalog(input: {
-  account: string;
-  botId?: string;
-  hosts?: ReturnType<typeof useHostsStore.getState>["devices"];
-  sessions?: AgentSession[];
-  syncedWorkspaces?: readonly SyncedWorkspaceRef[];
-}): BotAuthorizedCatalog {
-  const hosts = input.hosts ?? useHostsStore.getState().devices;
-  const computers = computerDevicesOf(hosts);
-  const deviceNameById = new Map<string, string>();
-  const devices: BotCatalogDevice[] = computers.map((host) => {
-    const name = host.name?.trim() || host.id;
-    deviceNameById.set(host.id, name);
-    return {
-      deviceId: host.id,
-      name,
-      online: Boolean(host.online),
-      remoteControl: Boolean(host.remote_control),
-      shellOnly: false,
-    };
-  });
-
-  const rawSessions =
-    input.sessions ??
-    Object.values(useSessionRegistry.getState().sessionsById).filter(
-      (s) => !s.archived && (!input.account || s.account === input.account),
-    );
-
-  const sessions: BotCatalogSession[] = rawSessions
-    .filter((s) => !s.archived)
-    .map((s) => {
-      const isShellOnly =
-        s.bindings.length > 0 && s.bindings.every((b) => b.kind === "terminal_pty") && !s.provider;
-      return {
-        sessionId: s.sessionId,
-        workspaceId: s.workspaceId,
-        workspaceName: s.workspaceName,
-        deviceId: s.activeDeviceId,
-        deviceName: s.activeDeviceName || deviceNameById.get(s.activeDeviceId) || s.activeDeviceId,
-        agentName: s.agentName,
-        provider: s.provider,
-        status: s.status,
-        shellOnly: isShellOnly,
-      };
-    });
-
-  // Preserve distinct `(workspaceId, deviceId)` entries; never collapse same-named workspaces!
-  const workspaceMap = new Map<string, BotCatalogWorkspace>();
-  for (const ws of input.syncedWorkspaces ?? []) {
-    const key = `${ws.deviceId}::${ws.workspaceId}`;
-    const deviceName = ws.deviceName?.trim() || deviceNameById.get(ws.deviceId) || ws.deviceId;
-    workspaceMap.set(key, {
-      workspaceId: ws.workspaceId,
-      name: ws.name,
-      deviceId: ws.deviceId,
-      deviceName,
-      folder: ws.folder,
-      label: `${ws.name} (${deviceName})`,
-    });
-  }
-  for (const sess of sessions) {
-    if (sess.workspaceId.startsWith("bot:")) continue;
-    const key = `${sess.deviceId}::${sess.workspaceId}`;
-    if (!workspaceMap.has(key)) {
-      workspaceMap.set(key, {
-        workspaceId: sess.workspaceId,
-        name: sess.workspaceName,
-        deviceId: sess.deviceId,
-        deviceName: sess.deviceName,
-        label: `${sess.workspaceName} (${sess.deviceName})`,
-      });
-    }
-  }
-
-  const controllerState = useBotControllerStore.getState();
-  const turnCount = input.botId
-    ? (controllerState.threadsByBotId[input.botId]?.runs.length ?? 0)
-    : 0;
-  const delegationCount = input.botId
-    ? Object.values(controllerState.delegationsById).filter((d) => d.botId === input.botId).length
-    : Object.keys(controllerState.delegationsById).length;
-  const activeScheduleCount = input.botId
-    ? Object.values(controllerState.schedulesById).filter(
-        (s) => s.botId === input.botId && s.enabled,
-      ).length
-    : Object.values(controllerState.schedulesById).filter((s) => s.enabled).length;
-
-  return {
-    workspaces: [...workspaceMap.values()],
-    devices,
-    sessions,
-    memorySummary: {
-      turnCount,
-      delegationCount,
-      activeScheduleCount,
-    },
-  };
 }
 
 interface BotControllerStoreState {
@@ -614,8 +290,8 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     }
 
     const now = Date.now();
-    const delegationId = makeId("dlg");
-    const runId = makeId("drun");
+    const delegationId = makeBotId("dlg");
+    const runId = makeBotId("drun");
     const hosts = computerDevicesOf(useHostsStore.getState().devices);
     const targetHost = hosts.find((h) => h.id === input.targetDeviceId);
     const targetDeviceName =
@@ -877,7 +553,7 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
           break;
         }
         case "approval_request": {
-          const requestId = asString(mapped.payload.approval_id) ?? makeId("apr");
+          const requestId = asString(mapped.payload.approval_id) ?? makeBotId("apr");
           const tool = asString(mapped.payload.tool) ?? "permission";
           const summary = asString(mapped.payload.summary) ?? "Approval required";
           const already = latest.pendingApprovals.some((a) => a.requestId === requestId);

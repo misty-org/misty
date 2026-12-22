@@ -7,9 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ArrowLeft, Copy, Send, Square, SquareArrowOutUpRight, Wrench, X } from "lucide-react";
+import { ArrowLeft, Square, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import {
-  Button,
   ChannelHeader,
   ChannelWelcome,
   ComposerDock,
@@ -17,18 +16,17 @@ import {
   FramedBar,
   IconButton,
   Text,
-  devicePlatform,
   notify,
   type ActionBarItem,
 } from "@misty/ui";
 import {
-  AgentWorkspaceFrame,
   DraftDictation,
   MistyComposer,
   chatToolInfo,
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
+import { AgentWorkspaceFrame } from "@/features/agents/methods/AgentWorkspaceFrame";
 import { AgentAvatar } from "@/features/agents";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
 import {
@@ -39,15 +37,15 @@ import {
 } from "@/features/agents/transcript";
 import { useFavoriteEditor } from "@/features/agents/project_repository";
 import { spaceWindow, useWorkspaceViewFocused } from "@/features/app-windows";
-import { useSessionRegistry, type AgentSession } from "@/features/sessions";
+import { useSessionRegistry } from "@/features/sessions";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
-import {
-  useWorkspaceStructuredSession,
-  useWorkspaceStructuredSessionStore,
-} from "./use_workspace_structured_session";
+import { PendingPromptBar } from "./PendingPromptBar";
+import { useWorkspaceStructuredSession } from "./use_workspace_structured_session";
+import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
+import { localPlatformInfo, supportsStructuredSession } from "./workspace_session_support";
 import { WorkspacePromptQueue } from "./WorkspacePromptQueue";
 import {
   canAutoSendWorkspacePrompt,
@@ -58,35 +56,6 @@ import {
   restoreWorkspacePrompt,
   type WorkspaceSession,
 } from "./workspace_session_view";
-
-function localPlatformInfo(): { platform: ReturnType<typeof devicePlatform>; label: string } {
-  const raw =
-    typeof navigator !== "undefined" ? `${navigator.platform} ${navigator.userAgent}` : "";
-  const lower = raw.toLowerCase();
-  if (lower.includes("mac")) return { platform: devicePlatform("macos"), label: "Mac" };
-  if (lower.includes("win")) return { platform: devicePlatform("windows"), label: "Windows" };
-  return { platform: devicePlatform("linux"), label: "Linux" };
-}
-
-function supportsStructuredSession(
-  session: WorkspaceSession,
-  registrySession: AgentSession | undefined,
-  paired: ReturnType<typeof parsePairedTarget>,
-): boolean {
-  if (session.kind !== "agent") return false;
-  if (paired) return false;
-  if (session.target.startsWith("bridge-")) return false;
-  if (
-    session.mode === "terminal" &&
-    registrySession &&
-    registrySession.bindings.length > 0 &&
-    registrySession.bindings.every((b) => b.kind === "terminal_pty") &&
-    !registrySession.provider
-  ) {
-    return false;
-  }
-  return true;
-}
 
 /** One running agent or terminal, rendering structured agent transcripts with Misty's composer and tools. */
 export function WorkspaceSessionView({
@@ -242,16 +211,6 @@ export function WorkspaceSessionView({
     void deliverPrompt(trimmed, false, true);
   }
 
-  async function copyPrompt() {
-    if (!pendingPrompt) return;
-    try {
-      await navigator.clipboard.writeText(pendingPrompt);
-      notify({ message: "Copied prompt." });
-    } catch {
-      notify({ tone: "error", message: "Couldn’t copy this prompt." });
-    }
-  }
-
   function dismissPrompt() {
     clearWorkspacePrompt(target);
     refreshPrompt((n) => n + 1);
@@ -361,35 +320,6 @@ export function WorkspaceSessionView({
     </FramedBar>
   );
 
-  const pendingBar =
-    structuredSupported && pendingPrompt ? (
-      <FramedBar
-        size="tools"
-        aria-label="Pending prompt"
-        start={
-          <Text size="meta" tone="muted" className="min-w-0">
-            {pendingPrompt}
-          </Text>
-        }
-      >
-        <Button
-          size="sm"
-          variant="primary"
-          icon={Send}
-          disabled={sendingPending}
-          onClick={sendPendingPrompt}
-        >
-          Send
-        </Button>
-        <IconButton label="Copy prompt" onClick={() => void copyPrompt()}>
-          <Copy />
-        </IconButton>
-        <IconButton label="Dismiss prompt" onClick={dismissPrompt}>
-          <X />
-        </IconButton>
-      </FramedBar>
-    ) : null;
-
   return (
     <AgentWorkspaceFrame
       agent={profile}
@@ -447,7 +377,14 @@ export function WorkspaceSessionView({
                 agent={profile}
                 working={structured.working}
               />
-              {pendingBar}
+              {structuredSupported && pendingPrompt ? (
+                <PendingPromptBar
+                  prompt={pendingPrompt}
+                  sending={sendingPending}
+                  onSend={sendPendingPrompt}
+                  onDismiss={dismissPrompt}
+                />
+              ) : null}
               <WorkspacePromptQueue
                 conversationId={effectiveConversationId}
                 queue={structured.queue}

@@ -3,12 +3,15 @@ import { FolderOpen, Plus } from "lucide-react";
 import {
   Badge,
   Button,
+  CodeText,
   EmptyState,
   HubEntryRow,
   HubFilterChips,
   HubInspector,
   HubRegistryLayout,
+  PaneLoading,
   ProjectSkillDialog,
+  Surface,
   Text,
   notify,
   type DiscoveredSkill,
@@ -168,7 +171,7 @@ export function HubSkillsView({
     <HubInspector
       itemKey={selected.id}
       title={selected.name}
-      subtitle={selected.providers.map((p) => p.label).join(" · ")}
+      subtitle={selected.providers.map((p) => p.label).join(", ")}
       source={sourceLabel(selected.sourceKind)}
       summary={selected.description || `Discovered from ${sourceLabel(selected.sourceKind)}.`}
       mark={markForEngine(selected.providers[0]?.id)}
@@ -187,7 +190,7 @@ export function HubSkillsView({
             disabled={reviewState?.id === selected.id && reviewState.loading}
             onClick={() => void loadReview(selected)}
           >
-            {reviewState?.id === selected.id && reviewState.loading ? "Reviewing…" : "Review"}
+            Review
           </Button>
         ) : null
       }
@@ -214,9 +217,16 @@ export function HubSkillsView({
         </Text>
       ) : null}
       {reviewState?.id === selected.id && reviewState.content ? (
-        <pre className="misty-scrollbar-stable max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-charcoal-border bg-charcoal-bg p-2.5 font-mono text-micro text-cream">
-          {reviewState.content}
-        </pre>
+        <Surface
+          tone="page"
+          edge="hairline"
+          radius="lg"
+          className="misty-scrollbar-stable max-h-56 overflow-auto p-2.5"
+        >
+          <CodeText size="micro" tone="default">
+            {reviewState.content}
+          </CodeText>
+        </Surface>
       ) : null}
       <Text size="caption" tone="muted" wrap>
         Discovered read-only from local provider CLI directories. Misty never modifies external CLI
@@ -230,9 +240,15 @@ export function HubSkillsView({
       <HubRegistryLayout
         banner={
           scan?.failure ? (
-            <div className="rounded-lg border border-tone-amber/30 bg-tone-amber/10 px-3 py-2 text-caption text-cream">
+            <Text
+              as="div"
+              bare
+              size="caption"
+              tone="default"
+              className="rounded-lg border border-tone-amber/30 bg-tone-amber/10 px-3 py-2"
+            >
               {scan.failure}
-            </div>
+            </Text>
           ) : null
         }
         subHeader={
@@ -270,9 +286,7 @@ export function HubSkillsView({
         onMobileInspectorOpenChange={setMobileOpen}
       >
         {!scan ? (
-          <Text size="meta" tone="muted" className="px-1 py-4">
-            Scanning local skills…
-          </Text>
+          <PaneLoading label="Scanning local skills" inline />
         ) : visible.length === 0 ? (
           <EmptyState
             title="No skills found"
@@ -291,7 +305,7 @@ export function HubSkillsView({
               name={skill.name}
               summary={skill.description || `Discovered in ${skill.skillFilePath}`}
               source={sourceLabel(skill.sourceKind)}
-              meta={skill.providers.map((p) => p.label).join(" · ")}
+              meta={skill.providers.map((p) => p.label).join(", ")}
               mark={markForEngine(skill.providers[0]?.id)}
               fallbackIcon="skill"
               active={selected?.id === skill.id}

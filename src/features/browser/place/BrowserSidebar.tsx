@@ -102,7 +102,6 @@ export function BrowserSidebar() {
             {pinnedExtensions.map((item) => (
               <IconButton
                 key={item.id}
-                size="sm"
                 label={item.name}
                 onClick={(event) =>
                   openExtension(item, event.currentTarget, extensionAction(item) === "Options")

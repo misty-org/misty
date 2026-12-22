@@ -8,6 +8,7 @@ import {
   IconButton,
   OverflowFadeText,
   Separator,
+  Surface,
   cn,
   useTouch,
 } from "@misty/ui";
@@ -69,8 +70,10 @@ export function SearchControls({
   return (
     <>
       <div className={cn("flex min-w-0 items-center", touch && "shrink-0 gap-2 px-4 pt-1 pb-2")}>
-        <div
-          className={cn("flex min-w-0 flex-1 items-center", touch && "h-10 rounded-xl bg-cream/6")}
+        <Surface
+          tone={touch ? "faint" : "none"}
+          radius={touch ? "xl" : "none"}
+          className={cn("flex min-w-0 flex-1 items-center", touch && "h-10")}
         >
           {!acting && !scope ? <CommandPaletteLens /> : null}
           {acting ? (
@@ -147,7 +150,7 @@ export function SearchControls({
               <X />
             </IconButton>
           )}
-        </div>
+        </Surface>
         {trailing}
       </div>
       {!acting && !scope ? (

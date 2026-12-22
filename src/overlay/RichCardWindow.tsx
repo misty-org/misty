@@ -255,7 +255,7 @@ function Scene3dView({
     };
   }, [spec, onSelectPart]);
 
-  return <div ref={mountRef} className="h-full w-full min-h-[280px]" />;
+  return <div ref={mountRef} className="h-full w-full min-h-64" />;
 }
 
 function RichCardApp() {

@@ -2,7 +2,15 @@ import { createPort } from "@/shared/lib/seams";
 import type * as Y from "yjs";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 
-export const canvasNativeRoutesPort = createPort<CanvasApiRoute[]>("canvasNativeRoutes");
+/** The routes this app answers itself. They load with the Canvas page, never at startup. */
+export const canvasNativeRoutesPort =
+  createPort<() => Promise<CanvasApiRoute[]>>("canvasNativeRoutes");
+
+let routes: CanvasApiRoute[] = [];
+
+export async function loadCanvasRoutes(): Promise<void> {
+  routes = (await canvasNativeRoutesPort.maybe()?.()) ?? [];
+}
 
 export const canvasExportPort =
   createPort<(format: string, doc: Y.Doc, title: string) => Promise<void>>("canvasExport");
@@ -43,7 +51,6 @@ export async function bodyJson<T>(init: RequestInit | undefined): Promise<T> {
 }
 
 export function canvasApi(ctx: CanvasApiContext) {
-  const routes = canvasNativeRoutesPort.maybe() ?? [];
   return (url: URL, init: RequestInit | undefined): Promise<Response> | null => {
     for (const route of routes) {
       const answered = route(url, init, ctx);

@@ -11,12 +11,11 @@ import {
 import { useEffect, useState } from "react";
 import {
   Button,
-  IconButton,
+  MenuTrigger,
   notify,
   OptionSelect,
   Popover,
   PopoverContent,
-  PopoverTrigger,
   Text,
 } from "@misty/ui";
 import { confirmAction } from "@/shared/lib/confirm_action";
@@ -68,7 +67,9 @@ function SiteSettings({ view, origin }: { view: string; origin: string }) {
     if (!row) return null;
     return (
       <div key={name} className="flex items-center gap-2">
-        <row.icon aria-hidden className="size-4 flex-none text-cream-muted" />
+        <Text bare tone="muted" className="flex flex-none">
+          <row.icon aria-hidden />
+        </Text>
         <Text size="control" className="min-w-0 flex-1">
           {row.label}
         </Text>
@@ -110,23 +111,26 @@ export function SiteInfo({ tab }: { tab?: WebTab }) {
   const live = page.view && !page.creating && !page.failure ? page.view : "";
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <IconButton size="sm" label="Site information" disabled={!url}>
-          <Info />
-        </IconButton>
-      </PopoverTrigger>
+      <MenuTrigger
+        kind="popover"
+        iconOnly
+        size="sm"
+        icon={Info}
+        label="Site information"
+        disabled={!url}
+      />
       <PopoverContent align="start" aria-label="Site information">
         <div className="flex flex-col gap-2">
           <Text size="control" weight="medium" className="break-all">
             {origin}
           </Text>
           {web ? (
-            <span className="flex items-center gap-2 text-cream-muted">
-              <State aria-hidden className="size-4 flex-none" />
+            <Text bare tone="muted" className="flex items-center gap-2">
+              <State aria-hidden />
               <Text size="control" tone="muted">
                 {secure ? "Encrypted connection" : "Not secure"}
               </Text>
-            </span>
+            </Text>
           ) : null}
           {tab && live && web ? (
             <>

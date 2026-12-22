@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Input, OptionSelect, Text } from "@misty/ui";
+import { Badge, Button, Input, OptionSelect, Surface, Text } from "@misty/ui";
 import { openSettings } from "@/features/settings";
 import {
   whisperServerAPI,
@@ -199,7 +199,12 @@ export function WhisperSetupControls({
           </div>
         </>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-charcoal-border bg-charcoal-workspace/60 px-3 py-2.5">
+        <Surface
+          tone="workspace"
+          edge="hairline"
+          radius="lg"
+          className="flex items-center justify-between gap-3 px-3 py-2.5"
+        >
           <Text size="caption" tone="muted" wrap className="min-w-0 flex-1">
             {whisper?.cliBinaryAvailable
               ? whisper.installedModels.length > 0
@@ -218,7 +223,7 @@ export function WhisperSetupControls({
           >
             Models
           </Button>
-        </div>
+        </Surface>
       )}
 
       {localError ? (

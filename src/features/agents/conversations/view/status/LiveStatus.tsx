@@ -46,8 +46,8 @@ export function LiveStatus({
         controls={output ? outputId : undefined}
       />
       {retrying && proxy?.enabled ? (
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <Text as="span" bare size="meta" tone={proxy.reachable ? "muted" : "danger"} wrap>
+        <div className="mt-1 flex items-center gap-1.5">
+          <Text as="span" size="meta" tone={proxy.reachable ? "muted" : "danger"} wrap>
             {proxy.reachable
               ? `Using proxy ${proxy.url ?? ""}.`
               : (proxy.error ?? `Proxy ${proxy.url ?? ""} is unreachable.`)}

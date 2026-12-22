@@ -21,7 +21,11 @@ const windows: Record<
 > = {
   main: {
     html: "index.html",
-    eager: ["src/desktop/shell/DesktopApp.tsx", "src/desktop/shell/DesktopLayout/index.tsx", "src/styles/styles.css"],
+    eager: [
+      "src/desktop/shell/DesktopApp.tsx",
+      "src/desktop/shell/DesktopLayout/index.tsx",
+      "src/styles/styles.css",
+    ],
     entry: "src/desktop/Desktop.tsx",
   },
 };
@@ -60,11 +64,13 @@ function startupFiles(
   entry?: string,
 ): Set<string> {
   const scripts = [...page.matchAll(/<script[^>]*\ssrc="\/?([^"]+)"/g)].map((found) => found[1]);
-  const entries = entry
-    ? [keyOf(manifest, chunks, entry)]
-    : Object.keys(manifest).filter((key) => scripts.includes(manifest[key].file));
+  const entries = Object.keys(manifest).filter((key) => scripts.includes(manifest[key].file));
   if (!entries.length) throw new Error("A page of the build loads no chunk the manifest knows.");
-  const roots = entries.flatMap((key) => [key, ...(manifest[key].dynamicImports ?? [])]);
+  // A window with its own entry names what else it always loads in `eager`. The rest of its dynamic
+  // imports are screens that load when they open, so they don't count as startup.
+  const roots = entry
+    ? [...entries, keyOf(manifest, chunks, entry)]
+    : entries.flatMap((key) => [key, ...(manifest[key].dynamicImports ?? [])]);
   for (const source of eager) roots.push(keyOf(manifest, chunks, source));
   const seen = new Set<string>();
   const files = new Set<string>();

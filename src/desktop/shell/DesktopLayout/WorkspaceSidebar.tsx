@@ -69,7 +69,7 @@ export function WorkspaceSidebar(props: {
             tone="sidebar"
             className={cn(
               "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-              left ? "border-r border-charcoal-border" : "border-l border-charcoal-border",
+              left ? "border-r" : "border-l",
             )}
           >
             {browser ? (

@@ -1,7 +1,7 @@
 import { SpaceSwitcher } from "./SpaceSwitcher";
 import { useNavigate } from "react-router-dom";
 import type { WorkbenchItem } from "@misty/ui";
-import { UnifiedTasksPage } from "@/features/spaces";
+import { UnifiedTasksPage } from "@/features/spaces/tasks/UnifiedTasksPage";
 import { pageContextKey, updatePageSpaceContext, usePageSpaceContext } from "./page_space_context";
 import { globalPagePath, useNavigationOwner } from "./shell_modes";
 import type { WorkspaceCatalog } from "./workbench/workspaces/catalog";

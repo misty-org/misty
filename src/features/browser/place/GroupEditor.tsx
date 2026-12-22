@@ -1,6 +1,14 @@
 import { SquarePlus, Trash2, Ungroup, X } from "lucide-react";
 import { useRef } from "react";
-import { Button, Input, Popover, PopoverAnchor, PopoverContent, TabGroupSwatches } from "@misty/ui";
+import {
+  Button,
+  Input,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  Separator,
+  TabGroupSwatches,
+} from "@misty/ui";
 import { newTab } from "./browser_actions";
 import { closeGroup, ungroup, updateGroup, useBrowserTabs } from "./browser_tabs";
 
@@ -37,7 +45,8 @@ export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {
             onChange={(event) => updateGroup(id, { title: event.target.value })}
           />
           <TabGroupSwatches value={group.color} onChange={(color) => updateGroup(id, { color })} />
-          <div className="-mx-1.5 -mb-1.5 flex flex-col border-t-[length:var(--hairline)] border-charcoal-border-strong pt-1.5">
+          <div className="-mx-1.5 -mb-1.5 flex flex-col">
+            <Separator strong className="mb-1.5 h-(--hairline)" />
             <Button
               variant="quiet"
               justify="start"

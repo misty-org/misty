@@ -17,6 +17,7 @@ import {
   Surface,
   TabBar,
   TabBarItem,
+  Text,
   appIcons,
   type StackRoute,
 } from "@misty/ui";
@@ -232,7 +233,11 @@ function MobileTabs() {
         }
         label="Places"
         topLabel="Account and search"
-        topCenter={<MistyMark size={24} className="text-cream-bright" />}
+        topCenter={
+          <Text bare tone="bright" className="flex">
+            <MistyMark size={24} />
+          </Text>
+        }
         value={tab}
         onValueChange={(value) => {
           if (tabs.has(value)) useMobileNavigation.getState().setTab(value as MobileTab);

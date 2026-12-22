@@ -42,7 +42,7 @@ export function useMentionableAgents(
         agent_name: bot.name,
         owner_user_id: userId,
         kind: "bot",
-        detail: bot.deviceName ? `Bot · ${bot.deviceName}` : "Bot",
+        detail: bot.deviceName ? `Bot on ${bot.deviceName}` : "Bot",
       });
     }
     return out;

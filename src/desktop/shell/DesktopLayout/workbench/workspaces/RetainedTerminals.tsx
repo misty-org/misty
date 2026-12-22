@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { create } from "zustand";
-import { TerminalView } from "@/features/agents";
+import { Portal } from "@misty/ui";
+import { TerminalView } from "@/features/agents/context-panel/terminal/TerminalView";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { leaveWorkspaceSession } from "./workspace_session_view";
 
@@ -96,19 +96,20 @@ export function RetainedTerminals({
   active: string | undefined;
 }) {
   const live = { workspaceId };
-  return createPortal(
-    ids
-      .filter((id) => !parsePairedTarget(id) && isScopedTerminalId(id))
-      .map((id) => (
-        <RetainedTerminal
-          key={id}
-          id={id}
-          scope={scope}
-          folder={folder}
-          active={id === active}
-          live={live}
-        />
-      )),
-    dock,
+  return (
+    <Portal container={dock}>
+      {ids
+        .filter((id) => !parsePairedTarget(id) && isScopedTerminalId(id))
+        .map((id) => (
+          <RetainedTerminal
+            key={id}
+            id={id}
+            scope={scope}
+            folder={folder}
+            active={id === active}
+            live={live}
+          />
+        ))}
+    </Portal>
   );
 }

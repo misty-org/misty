@@ -20,20 +20,12 @@ import {
   computerDevicesOf,
   installRemoteControlRealtime,
   useHostsStore,
-  type HostStreamHandle,
-  type HostSubscribeInitial,
-  hostBotDelegationAnswer,
-  hostBotDelegationCancel,
-  hostBotStateGet,
   hostRemoteTurnAnswer,
   hostRemoteTurnStart,
   hostStopTurn,
-  hostSubscribe,
-  type ApprovalDecisionValue,
-  type HostDurableBotDelegation,
   type RequestAnswer,
 } from "@/features/account/remote_devices";
-import { botRunEvent, type BotThreadRun } from "@/features/agents/bot_runs";
+import type { BotThreadRun } from "@/features/agents/bot_runs";
 import { buildStructuredTranscript } from "@/features/agents/transcript";
 import { useBotsStore } from "@/features/sessions/bots_store";
 import { useSessionRegistry } from "@/features/sessions/session_registry";
@@ -44,7 +36,10 @@ import {
   type MobileApprovalDecision,
   type MobileTurnItem,
 } from "./AgentTurnCard";
+import { BotDelegationList } from "./BotDelegationList";
 import { useMobileBotThreadsStore } from "./mobile_bot_thread";
+import { useBotDelegations } from "./use_bot_delegations";
+import { useBotRunStream } from "./use_bot_run_stream";
 
 const EMPTY_RUNS: BotThreadRun[] = [];
 
@@ -69,9 +64,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
 
   const [draft, setDraft] = useState("");
   const [composerError, setComposerError] = useState<string | null>(null);
-  const [delegations, setDelegations] = useState<HostDurableBotDelegation[]>([]);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
-  const streamRef = useRef<HostStreamHandle<HostSubscribeInitial> | null>(null);
 
   useEffect(() => {
     installRemoteControlRealtime();
@@ -92,94 +85,11 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
   const deviceOnline = Boolean(remoteHost?.online && remoteHost?.remote_control);
   const viewerUserId = user?.id || visibleBot?.account || "local";
 
-  const syncBot = useCallback(async () => {
-    if (!visibleBot) return;
-    const saved = await hostBotStateGet(visibleBot.deviceId, visibleBot.botId).catch(() => null);
-    if (!saved) return;
-    setDelegations(saved.delegations ?? []);
-    useMobileBotThreadsStore.getState().showScheduledRuns(visibleBot, saved.scheduled_runs ?? []);
-  }, [visibleBot]);
-
-  useEffect(() => {
-    if (deviceOnline) void syncBot();
-  }, [deviceOnline, syncBot]);
-
-  useEffect(() => {
-    if (!visibleBot || !deviceOnline) {
-      streamRef.current?.close();
-      streamRef.current = null;
-      return;
-    }
-
-    let cancelled = false;
-    const openStream = async () => {
-      try {
-        const handle = await hostSubscribe(visibleBot.deviceId, {
-          onData: (ev) => {
-            if (cancelled) return;
-            if (ev.event === "runs.changed") {
-              // A schedule may have started or finished this Bot.
-              void syncBot();
-              return;
-            }
-            const currentActiveId =
-              useMobileBotThreadsStore.getState().threadsByBotId[visibleBot.botId]?.activeRunId ??
-              undefined;
-            if (!currentActiveId) return;
-            const mapped = botRunEvent(ev, visibleBot.sessionId, currentActiveId, viewerUserId);
-            if (!mapped) return;
-            useMobileBotThreadsStore
-              .getState()
-              .appendEvent(visibleBot.botId, currentActiveId, mapped.kind, mapped.payload);
-
-            if (mapped.kind === "approval_request") {
-              useSessionRegistry
-                .getState()
-                .updateStatus(
-                  visibleBot.sessionId,
-                  "needs_you",
-                  String(mapped.payload.summary ?? "Approval required"),
-                );
-            } else if (
-              mapped.kind === "running" ||
-              mapped.kind === "text_delta" ||
-              mapped.kind === "message" ||
-              mapped.kind === "reasoning_delta" ||
-              mapped.kind === "tool_call" ||
-              mapped.kind === "approval_decision"
-            ) {
-              useSessionRegistry.getState().updateStatus(visibleBot.sessionId, "working", "");
-            } else if (mapped.kind === "completed" || mapped.kind === "canceled") {
-              useSessionRegistry.getState().updateStatus(visibleBot.sessionId, "idle", "");
-            } else if (mapped.kind === "failed") {
-              const err =
-                typeof mapped.payload.error === "string"
-                  ? mapped.payload.error
-                  : "Remote Bot run failed.";
-              useSessionRegistry.getState().updateStatus(visibleBot.sessionId, "needs_you", err);
-            }
-          },
-          onClose: () => {
-            streamRef.current = null;
-          },
-        });
-        if (cancelled) {
-          handle.close();
-          return;
-        }
-        streamRef.current = handle;
-      } catch {
-        // Subscription will be retried on host reconnect or send.
-      }
-    };
-
-    void openStream();
-    return () => {
-      cancelled = true;
-      streamRef.current?.close();
-      streamRef.current = null;
-    };
-  }, [visibleBot, deviceOnline, viewerUserId, syncBot]);
+  const { delegations, syncBot, answerDelegation, cancelDelegation } = useBotDelegations(
+    visibleBot,
+    deviceOnline,
+  );
+  useBotRunStream({ bot: visibleBot, deviceOnline, viewerUserId, onRunsChanged: syncBot });
 
   const adaptedRuns = useMemo(() => {
     if (!visibleBot) return [];
@@ -327,61 +237,6 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
     void deliverPrompt(text);
   }, [draft, deliverPrompt]);
 
-  const answerDelegation = useCallback(
-    async (
-      delegation: HostDurableBotDelegation,
-      approvalRequestId: string,
-      decision: ApprovalDecisionValue,
-    ) => {
-      if (!visibleBot || !deviceOnline) return;
-      try {
-        const res = await hostBotDelegationAnswer(visibleBot.deviceId, {
-          delegation_id: delegation.delegation_id,
-          request_id: approvalRequestId,
-          decision,
-        });
-        await hostRemoteTurnAnswer(delegation.target_device_id, {
-          session: delegation.target_session_id,
-          request_id: approvalRequestId,
-          answer: { kind: "approval", answer: { decision } },
-        }).catch(() => undefined);
-        if (res?.delegation) {
-          setDelegations((prev) =>
-            prev.map((d) =>
-              d.delegation_id === res.delegation.delegation_id ? res.delegation : d,
-            ),
-          );
-        }
-      } catch (reason) {
-        notify({ message: errorText(reason), tone: "error" });
-      }
-    },
-    [visibleBot, deviceOnline],
-  );
-
-  const cancelDelegation = useCallback(
-    async (delegation: HostDurableBotDelegation) => {
-      if (!visibleBot || !deviceOnline) return;
-      try {
-        const res = await hostBotDelegationCancel(visibleBot.deviceId, delegation.delegation_id);
-        await hostStopTurn(delegation.target_device_id, {
-          session: delegation.target_session_id,
-          run_id: delegation.run_id,
-        }).catch(() => undefined);
-        if (res?.delegation) {
-          setDelegations((prev) =>
-            prev.map((d) =>
-              d.delegation_id === res.delegation.delegation_id ? res.delegation : d,
-            ),
-          );
-        }
-      } catch (reason) {
-        notify({ message: errorText(reason), tone: "error" });
-      }
-    },
-    [visibleBot, deviceOnline],
-  );
-
   const handleStop = useCallback(() => {
     if (!visibleBot || !activeRunId || !deviceOnline) return;
     void hostStopTurn(visibleBot.deviceId, {
@@ -425,9 +280,11 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Bot className="size-4 shrink-0 text-cream-muted" aria-hidden />
-              <Text size="meta" tone="muted" className="truncate">
-                {hostName} · {visibleBot.provider}
+              <Text bare tone="muted" className="flex shrink-0">
+                <Bot aria-hidden />
+              </Text>
+              <Text size="meta" tone="muted">
+                {hostName}, {visibleBot.provider}
               </Text>
             </div>
             {working ? (
@@ -445,7 +302,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
                 role="status"
                 className="flex items-start gap-2 border border-tone-amber/30 px-3 py-2"
               >
-                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-tone-amber" aria-hidden />
+                <ShieldAlert className="mt-0.5 text-tone-amber" aria-hidden />
                 <Text size="meta" tone="muted" wrap>
                   {blockedMessage}
                 </Text>
@@ -453,85 +310,13 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
             </div>
           ) : null}
 
-          {delegations.length > 0 ? (
-            <div className="flex flex-col gap-2 border-b border-border/60 px-3 py-2">
-              <Text size="caption" weight="medium" tone="muted">
-                Delegated work ({delegations.length})
-              </Text>
-              {delegations.map((del) => {
-                const pending = (del.pending_approvals ?? []).filter((a) => a.status === "pending");
-                return (
-                  <Surface
-                    key={del.delegation_id}
-                    tone="card"
-                    radius="lg"
-                    className="flex flex-col gap-1.5 border border-border/60 px-2.5 py-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Text size="meta" weight="medium" className="truncate">
-                        {del.target_workspace_name} · {del.target_device_name}
-                      </Text>
-                      <Badge
-                        tone={
-                          del.status === "completed"
-                            ? "green"
-                            : del.status === "needs_input" || del.status === "offline_blocked"
-                              ? "amber"
-                              : undefined
-                        }
-                      >
-                        {del.status}
-                      </Badge>
-                    </div>
-                    {del.output ? (
-                      <Text size="caption" tone="muted" wrap>
-                        {del.output}
-                      </Text>
-                    ) : null}
-                    {del.error ? (
-                      <Text size="caption" tone="danger" wrap>
-                        {del.error}
-                      </Text>
-                    ) : null}
-                    {pending.map((apr) => (
-                      <div key={apr.request_id} className="flex flex-col gap-1 pt-1">
-                        <Text size="caption" wrap>
-                          {apr.summary}
-                        </Text>
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void answerDelegation(del, apr.request_id, "deny")}
-                          >
-                            Deny
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => void answerDelegation(del, apr.request_id, "allow_once")}
-                          >
-                            Allow
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    {del.status === "running" || del.status === "accepted" ? (
-                      <div className="flex justify-end">
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          onClick={() => void cancelDelegation(del)}
-                        >
-                          Stop child
-                        </Button>
-                      </div>
-                    ) : null}
-                  </Surface>
-                );
-              })}
-            </div>
-          ) : null}
+          <BotDelegationList
+            delegations={delegations}
+            onAnswer={(delegation, requestId, decision) =>
+              void answerDelegation(delegation, requestId, decision)
+            }
+            onCancel={(delegation) => void cancelDelegation(delegation)}
+          />
 
           <div
             ref={transcriptRef}
@@ -565,7 +350,9 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
                     </Surface>
                     <div className="flex flex-col gap-1.5 px-1">
                       <div className="flex items-center gap-2">
-                        <Bot className="size-4 shrink-0 text-cream-muted" aria-hidden />
+                        <Text bare tone="muted" className="flex shrink-0">
+                          <Bot aria-hidden />
+                        </Text>
                         <Text size="control" weight="medium" tone="bright">
                           {visibleBot.name}
                         </Text>

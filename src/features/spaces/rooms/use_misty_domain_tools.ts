@@ -61,17 +61,7 @@ import { createSheetsEditorHandler } from "./office_sheets_editor";
 import { endJsonSessions } from "./json_room_tools";
 import { checkDomainOwner } from "./misty_domain_owner";
 import { roomKinds, roomPath } from "./room_kinds";
-
-export type StatusControl = (patch: Record<string, unknown>) => Promise<unknown>;
-
-let statusControl: StatusControl | null = null;
-
-export function connectStatusControl(control: StatusControl) {
-  statusControl = control;
-  return () => {
-    if (statusControl === control) statusControl = null;
-  };
-}
+import { statusControl } from "./status_control";
 
 const BLOCKED_SETTING_KEYS = new Set([
   "password",
@@ -247,8 +237,9 @@ function createAppControlHost(): AppControlHost {
       }
       if (text !== undefined) patch.custom_text = text;
       if (emoji !== undefined) patch.custom_emoji = emoji;
-      if (!statusControl) throw new Error("Status control is not connected in this session.");
-      return { updated: true, status: await statusControl(patch) };
+      const setStatus = statusControl();
+      if (!setStatus) throw new Error("Status control is not connected in this session.");
+      return { updated: true, status: await setStatus(patch) };
     },
   };
 }

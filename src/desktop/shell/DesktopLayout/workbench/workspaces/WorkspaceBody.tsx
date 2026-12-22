@@ -1,29 +1,12 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import { useWorkspaceCheckoutStatus } from "./workspace_checkout_status";
-import { useWorkspaceDrafts } from "./files/workspace_drafts";
 import { useWorkspaceViewFocused, useWorkspaceViewShown } from "@/features/app-windows";
 import { useWorkspacePreview } from "./WorkspacePreview";
-import { beginWorkspaceReview } from "./files/workspace_review";
-import { readWorkspaceVersion } from "./files/workspace_files";
-import { WorkspaceFiles } from "./files/WorkspaceFiles";
 import { useFileCommands } from "./files/use_file_commands";
 import { useWorkspaceFileTarget } from "./files/workspace_file_target";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FileDiff, FolderSearch } from "lucide-react";
-import {
-  Button,
-  ConfirmDeleteDialog,
-  EmptyState,
-  NavRow,
-  NavRowLabel,
-  PaneLoading,
-  Text,
-  WorkspaceSessionList,
-  notify,
-  type ResourceSession,
-  type WorkspaceEntry,
-} from "@misty/ui";
+import { notify, type ResourceSession, type WorkspaceEntry } from "@misty/ui";
 import {
   WorkspaceToolsContext,
   controlResourceSession,
@@ -36,18 +19,13 @@ import {
   useSidePanel,
   type WorkspaceTools,
 } from "@/features/agents";
-import {
-  ProjectDiffsView,
-  useProjectListResource,
-  useProjectRepositoryStore,
-  type Space,
-} from "@/features/spaces";
+import { useProjectListResource, useProjectRepositoryStore, type Space } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
 import { SimulatorSection } from "@/features/devices/hub";
 import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useWorkspaceFolder, useVerifiedFolder, readWorkspaceFolder } from "./workspace_folder";
 import { worktreesChanged, requestWorkspace, updateLocalWorkspace } from "./catalog";
-import { useWorkspaceSessions, copySessionId } from "./use_workspace_sessions";
+import { useWorkspaceSessions } from "./use_workspace_sessions";
 import {
   isWorkspaceAgentSession,
   sessionIds,
@@ -61,11 +39,15 @@ import {
   parsePairedTarget,
   useExecutionHostId,
 } from "./execution_host_terminal";
-import { WorkspaceTerminal } from "./WorkspaceTerminal";
+import { RunningSessions } from "./RunningSessions";
+import { UnlinkedFolder, WorkspaceFilesPane } from "./WorkspaceFilesPane";
+import { WorkspaceRecovery } from "./WorkspaceRecovery";
+import { KillTerminalDialog } from "./KillTerminalDialog";
+import { WorkspaceChangesPane } from "./WorkspaceChangesPane";
+import { workspaceTerminalTool } from "./WorkspaceTerminalTool";
 import {
   dropWorkspaceShell,
   readWorkspaceShells,
-  selectWorkspaceShell,
   showWorkspaceShell,
   useWorkspaceShells,
 } from "./workspace_terminals";
@@ -301,129 +283,60 @@ export function WorkspaceBody({
     }
   }
   const live = session && hasTauriInternals() ? session : undefined;
-  const noFolder = (what: string) =>
-    verified.busy ? (
-      <PaneLoading label="Checking the folder" />
-    ) : (
-      <EmptyState
-        icon={FolderSearch}
-        title={`Link a folder to see its ${what}`}
-        action={{
-          label: "Edit workspace",
-          onClick: () => requestWorkspace.run(scope, { kind: "edit", id: entry.id } as const),
-        }}
-      />
-    );
-  const files = (paneTabId?: string) => {
-    if (!verified.folder) return noFolder("files");
-    if (!request) return <OpenFiles onOpen={() => explorer.browse()} />;
-    if (!explorer.viewId || !explorer.history)
-      return <PaneLoading label="Restore workspace tabs" />;
-    const isExtra = Boolean(paneTabId && paneTabId !== "files");
-    const viewId = isExtra ? `${explorer.viewId}::${paneTabId}` : explorer.viewId;
-    return (
-      <WorkspaceFiles
-        key={JSON.stringify([account, viewId, request.root])}
-        commandsRef={isExtra ? undefined : commandsRef}
-        git={!!verified.folder.git && verified.folder.path === request.root}
+  const editWorkspace = () => requestWorkspace.run(scope, { kind: "edit", id: entry.id } as const);
+  const noFolder = (what: string) => (
+    <UnlinkedFolder what={what} checking={verified.busy} onEdit={editWorkspace} />
+  );
+  const files = (paneTabId?: string) =>
+    verified.folder ? (
+      <WorkspaceFilesPane
+        paneTabId={paneTabId}
+        explorer={explorer}
+        folder={verified.folder}
+        commandsRef={commandsRef}
         scope={scope}
         workspaceId={entry.id}
-        viewId={viewId}
-        root={request.root}
         account={account}
         name={entry.name}
         stacked={!widened}
-        review={beginWorkspaceReview}
-        memory={isExtra ? undefined : explorer.history.memory}
-        history={explorer.history}
-        target={isExtra ? undefined : request.target}
-        onRead={explorer.history.remember}
       />
+    ) : (
+      noFolder("files")
     );
-  };
   const changes = (paneTabId?: string) => {
     if (!checkout || !verified.folder) return noFolder("changes");
-    if (!verified.folder.git)
-      return <EmptyState icon={FileDiff} title="This folder isn’t a Git checkout" />;
     return (
-      <ProjectDiffsView
-        key={`${checkout}::${paneTabId ?? "changes"}`}
-        workspaceReview
-        stacked={!widened}
-        trackerProject={project}
-        spaceId={space?.id}
-        workspaceAccount={account}
-        readConflictFile={readWorkspaceVersion}
-        hasPendingEdits={() =>
-          [...useWorkspaceDrafts.getState().drafts.values()].some(
-            (draft) => draft.owner.root === checkout,
-          )
-        }
+      <WorkspaceChangesPane
+        paneTabId={paneTabId}
         checkout={checkout}
-        repoLabel={verified.folder.git.repo_name}
-        defaultBranch={project?.repository_default_branch ?? ""}
-        webUrl={null}
+        folder={verified.folder}
+        project={project}
+        spaceId={space?.id}
+        account={account}
+        stacked={!widened}
       />
     );
   };
-  // The Toolkit is the only visible host for a retained agent PTY.
-  // Structured sessions (sess_*) do not own a PTY, so Terminal falls back to the workspace shell.
-  const agentTab = live;
-  const agentHasPty =
-    agentTab?.kind === "agent" &&
-    (Boolean(parsePairedTarget(agentTab.target)) || isScopedTerminalId(agentTab.target));
-  const retained =
-    agentTab?.kind === "agent" &&
-    !parsePairedTarget(agentTab.target) &&
-    isScopedTerminalId(agentTab.target);
-  const showingAgent = agentHasPty && (selectedAgentTerminal === agentTab.target || !shells.active);
   const tools: WorkspaceTools = {
     files: { render: files },
     changes: { render: changes },
     ...(hasTauriInternals()
       ? {
-          terminal: {
-            render: () =>
-              showingAgent && retained ? (
-                <DockSlot dock={dock} />
-              ) : (
-                <WorkspaceTerminal
-                  scope={scope}
-                  shell={
-                    showingAgent
-                      ? {
-                          id: agentTab.target,
-                          title: agentTab.title,
-                          folder: folder ?? "",
-                        }
-                      : shells.active
-                  }
-                  waiting={verified.busy || busy}
-                  onStart={startShell}
-                  onGone={showingAgent ? () => leaveWorkspaceSession(scope, entry.id) : closeShell}
-                />
-              ),
-            tabs: {
-              items: [
-                ...(agentTab ? [{ id: agentTab.target, label: agentTab.title }] : []),
-                ...shells.items.map((shell, index) => ({
-                  id: shell.id,
-                  label:
-                    shell.title === "Terminal" && index ? `Terminal ${index + 1}` : shell.title,
-                })),
-              ],
-              active: showingAgent ? agentTab.target : shells.active?.id,
-              select: (id) => {
-                selectAgentTerminal(id === agentTab?.target ? id : undefined);
-                if (id !== agentTab?.target) selectWorkspaceShell(scope, entry.id, id);
-              },
-              close: (id) => {
-                if (id === agentTab?.target) useSidePanel.getState().close("terminal");
-                else setKilling(id);
-              },
-            },
-            again: () => void launch(verified.folder ? "project" : "scratch"),
-          },
+          terminal: workspaceTerminalTool({
+            scope,
+            workspaceId: entry.id,
+            folder,
+            dock,
+            shells,
+            agent: live,
+            selectedAgent: selectedAgentTerminal,
+            selectAgent: selectAgentTerminal,
+            waiting: verified.busy || busy,
+            onStart: startShell,
+            onGone: closeShell,
+            onClose: setKilling,
+            onAgain: () => void launch(verified.folder ? "project" : "scratch"),
+          }),
         }
       : {}),
     ...(preview.surface ? { ports: { render: () => preview.surface } } : {}),
@@ -468,20 +381,16 @@ export function WorkspaceBody({
       sessions.length > 1 ||
       sessions.some((item) => item.binding === "unbound" || item.binding === "pending"));
   const overview = showRunningSessions ? (
-    <section aria-label="Running sessions" className="mx-2 flex flex-col py-3">
-      <WorkspaceSessionList
-        sessions={sessions}
-        busy={busy}
-        onRefresh={() => void refresh()}
-        onResume={(session) => void launch(session)}
-        onStop={async (session) => {
-          await stop(session);
-          if (mounted.current)
-            updateLocalWorkspace(scope, entry.id, { lastActivityAt: Date.now() });
-        }}
-        onCopyId={(session) => void copySessionId(session)}
-      />
-    </section>
+    <RunningSessions
+      sessions={sessions}
+      busy={busy}
+      onRefresh={() => void refresh()}
+      onResume={(session) => void launch(session)}
+      onStop={async (session) => {
+        await stop(session);
+        if (mounted.current) updateLocalWorkspace(scope, entry.id, { lastActivityAt: Date.now() });
+      }}
+    />
   ) : undefined;
   const page = () => {
     if (live)
@@ -522,39 +431,21 @@ export function WorkspaceBody({
         folder={verified.folder}
         busy={busy}
         verifiedBusy={verified.busy}
-        onEditWorkspace={() => requestWorkspace.run(scope, { kind: "edit", id: entry.id } as const)}
+        onEditWorkspace={editWorkspace}
         onManageEngines={() => openSettings("engines-clis")}
         onSessionStarted={() => chats.current && chats.remove(chats.current.id)}
         overview={overview}
         recovery={
           error || preview.recovery || verified.error || unavailable ? (
-            <div className="flex w-full flex-col gap-2" aria-label="Workspace terminals">
-              {preview.recovery}
-              {verified.error && (
-                <NavRow onClick={verified.refresh}>
-                  <NavRowLabel>
-                    {/agents host|host is gone|host didn(?:'|’)t answer/i.test(verified.error)
-                      ? "Agents host unavailable. Retry"
-                      : "Folder unavailable. Retry"}
-                  </NavRowLabel>
-                </NavRow>
-              )}
-              {unavailable && (
-                <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border-[length:var(--hairline)] border-[var(--workbench-divider)] px-3 py-2">
-                  <Text tone="muted" size="meta">
-                    Reconnect the original folder to continue editing your unsaved files.
-                  </Text>
-                  <Button variant="quiet" onClick={() => void explorer.discardUnavailable()}>
-                    Discard unsaved file edits
-                  </Button>
-                </div>
-              )}
-              {error && (
-                <NavRow onClick={() => void refresh()}>
-                  <NavRowLabel>Retry loading terminals</NavRowLabel>
-                </NavRow>
-              )}
-            </div>
+            <WorkspaceRecovery
+              preview={preview.recovery}
+              folderError={verified.error}
+              onRetryFolder={verified.refresh}
+              unsavedElsewhere={unavailable}
+              onDiscardUnsaved={() => void explorer.discardUnavailable()}
+              terminalsError={!!error}
+              onRetryTerminals={() => void refresh()}
+            />
           ) : null
         }
       />
@@ -585,26 +476,14 @@ export function WorkspaceBody({
           active={live?.kind === "agent" ? live.target : undefined}
         />
       )}
-      <ConfirmDeleteDialog
+      <KillTerminalDialog
+        title={killingShell?.title}
         open={!!killingShell}
-        onOpenChange={(open) => {
-          if (!open) setKilling(null);
-        }}
-        title={`Kill "${killingShell?.title ?? "terminal"}"?`}
-        what="Its shell and anything running in it stop now. This can't be undone."
-        confirmLabel="Kill"
-        onConfirm={async () => {
+        onClose={() => setKilling(null)}
+        onKill={async () => {
           if (killing) await killShell(killing);
-          setKilling(null);
         }}
       />
     </WorkspaceToolsContext>
   );
-}
-
-/** Files opens on the workspace's folder the first time it is picked. */
-function OpenFiles({ onOpen }: { onOpen(): void }) {
-  const open = useRef(onOpen);
-  useEffect(() => open.current(), []);
-  return <PaneLoading label="Opening files" />;
 }

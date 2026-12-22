@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { DesktopSettingsNotice, DesktopSettingsRow } from "@/features/settings";
-import { Button, ErrorState, Input, PaneLoading, Switch, Text } from "@misty/ui";
+import { Button, ErrorState, Input, PaneLoading, Spinner, Switch, Text } from "@misty/ui";
 import { proxyAPI, type ProxySettings } from "./api";
 import { notifyProxyChanged, useProxyStatus } from "./use_proxy_status";
 import { errorText } from "@/shared/lib/format";
@@ -161,6 +161,7 @@ export function NetworkSection() {
             >
               <div className="flex flex-col items-end gap-1.5">
                 <div className="flex items-center gap-2">
+                  {saving && enabledDraft ? <Spinner label="Checking the proxy" size="sm" /> : null}
                   <Input
                     aria-label="Proxy address"
                     className="w-64"
@@ -177,7 +178,7 @@ export function NetworkSection() {
                     disabled={!settings || saving || !dirty}
                     onClick={onSave}
                   >
-                    {saving && enabledDraft ? "Checking…" : "Save"}
+                    Save
                   </Button>
                 </div>
                 {unreachableNote ? (

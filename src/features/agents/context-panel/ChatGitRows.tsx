@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileDiff, GitBranch, Link2, RefreshCw } from "lucide-react";
-import { ActivityRow, IconButton, ToolLines, Tooltip } from "@misty/ui";
+import { ActivityRow, IconButton, RowTools, ToolLines, Tooltip } from "@misty/ui";
 import { useSessionRegistry } from "@/features/sessions";
 import { useChatChanges } from "./chat_activity_api";
 import { repositoryForgeAPI, type GitRepoStatus } from "./repository_forge_api";
@@ -77,7 +77,7 @@ function EnvironmentGitRows({
         clean ? "Clean working tree" : "",
       ]
         .filter(Boolean)
-        .join(" · ")
+        .join(", ")
     : "";
 
   return (
@@ -99,9 +99,11 @@ function EnvironmentGitRows({
             ) : undefined
           }
           end={
-            <IconButton size="sm" label="Refresh branch" disabled={busy} onClick={refresh}>
-              <RefreshCw />
-            </IconButton>
+            <RowTools>
+              <IconButton label="Refresh branch" disabled={busy} onClick={refresh}>
+                <RefreshCw />
+              </IconButton>
+            </RowTools>
           }
           onOpen={() => useSidePanel.getState().open("changes")}
         />

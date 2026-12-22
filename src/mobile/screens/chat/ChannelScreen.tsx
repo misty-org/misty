@@ -8,19 +8,8 @@ import {
   EmptyState,
   useHideTabBar,
 } from "@misty/ui";
-import {
-  PersonOpenerContext,
-  SpaceChat,
-  hideChatMembers,
-  loadSpaceMembers,
-  useChatBar,
-  useDirectChat,
-  useSpaceConversations,
-  useSpacesStore,
-  type Space,
-  type SpaceConversation,
-  type SpaceMember,
-} from "@/features/spaces";
+import { PersonOpenerContext, hideChatMembers, loadSpaceMembers, useChatBar, useDirectChat, useSpaceConversations, useSpacesStore, type Space, type SpaceConversation, type SpaceMember } from "@/features/spaces";
+import { SpaceChat } from "@/features/spaces/chat/SpaceChat";
 import { chatMuteId } from "@/shared/lib/message_notices";
 import { openMobilePlace } from "@/mobile/shell/mobile_navigation";
 import { MissingSpace } from "@/mobile/screens/spaces/MissingSpace";

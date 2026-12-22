@@ -1,17 +1,13 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import {
   Archive,
-  ArchiveRestore,
   Bot,
   FolderOpen,
-  FolderSearch,
   GitBranch,
   MessageSquarePlus,
   Pencil,
   Pin,
   PinOff,
-  Plus,
-  Search,
   Server,
   Trash2,
 } from "lucide-react";
@@ -22,13 +18,8 @@ import {
 } from "@/features/sessions/workspace_threads_store";
 import { buildWorkspaceThreadRows } from "./WorkspaceThreadRows";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  IconButton,
   MenuItem,
   MenuSeparator,
-  MenuSubmenu,
   WorkspaceCardActions,
   type WorkbenchRow,
   type WorkbenchSection,
@@ -36,8 +27,9 @@ import {
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { WorkspaceView } from "@/features/app-windows";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
-import { revealDestination } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
+import { AddWorkspaceMenu } from "./AddWorkspaceMenu";
 import { OpenElsewhere } from "./ProjectRow";
+import { buildWorktreeRow } from "./WorktreeRow";
 import {
   removeLocalRepository,
   updateLocalRepository,
@@ -55,12 +47,7 @@ import {
 } from "./workspaces/catalog";
 import { canArchiveWorkspace } from "./workspaces/files/workspace_drafts";
 import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
-import {
-  canonicalWorkspacePath,
-  dedupeWorkspacesByPath,
-  discoverNestedRepos,
-  pickWorkspaceDirectory,
-} from "./workspaces_helpers";
+import { canonicalWorkspacePath, dedupeWorkspacesByPath } from "./workspaces_helpers";
 
 import { WorkspaceDot } from "@/features/work/WorkspaceDot";
 
@@ -332,105 +319,23 @@ export function useWorkspacesSection({
 
     if (hasChildren) {
       for (const tree of worktrees) {
-        const branch =
-          tree.branch?.replace(/^refs\/heads\//, "") ||
-          (tree.detached ? "Detached HEAD" : tree.bare ? "Bare repository" : "Worktree");
         const treeKey = canonicalWorkspacePath(tree.path);
         const matched = treeKey ? wsByPath.get(treeKey) : undefined;
         if (matched) consumedWsIds.add(matched.id);
-        const card = matched ? cards.get(matched.id) : undefined;
-        const running = Boolean(card?.sessions.some((s) => s.state === "working"));
-        const waiting = Boolean(card?.sessions.some((s) => s.state === "blocked"));
-        const statusDot: WorkbenchRow["statusDot"] = running
-          ? "running"
-          : waiting
-            ? "waiting"
-            : undefined;
-        const sessionCount = matched ? (workspaceCounts.get(matched.id) ?? 0) : 0;
-        const terminal = !tree.prunable && !tree.bare;
-        const worktreeTitle =
-          matched?.name && matched.name !== `${repo.name}, ${branch}` ? matched.name : branch;
-        rows.push({
-          id: `tree:${repo.id}:${tree.path}`,
-          depth: 1,
-          title: worktreeTitle,
-          detail: tree.main ? "default" : tree.prunable ? "prunable" : undefined,
-          keywords: `${repo.name} ${tree.path}`,
-          icon: <GitBranch />,
-          current: Boolean(matched && matched.id === activeWorkspaceId),
-          statusDot,
-          count: sessionCount,
-          onOpen: () => {
-            if (matched) {
-              openWorkPage(workspacePath(null, matched.id), onOpen);
-            } else if (terminal && desktop) {
-              requestWorkspace.run(scope, {
-                kind: "new",
-                folder: tree.path,
-                suggestedName: `${repo.name}, ${branch}`,
-              });
-            } else {
-              void onVisitFolder(tree.path);
-            }
-          },
-          actions: () => (
-            <>
-              {matched && terminal && (
-                <MenuItem
-                  icon={Bot}
-                  label="Start agent"
-                  onSelect={() =>
-                    requestWorkspace.run(scope, {
-                      kind: "card",
-                      action: "agent",
-                      id: matched.id,
-                      path: tree.path,
-                    })
-                  }
-                />
-              )}
-              <MenuItem
-                icon={FolderOpen}
-                label="Show in folder"
-                onSelect={() => void onVisitFolder(tree.path)}
-              />
-              {matched && <OpenElsewhere route={workspacePath(null, matched.id)} onOpen={onOpen} />}
-              {matched && (
-                <>
-                  <MenuSeparator />
-                  <MenuItem
-                    icon={Pencil}
-                    label="Rename"
-                    onSelect={() => requestWorkspace.run(scope, { kind: "edit", id: matched.id })}
-                  />
-                  <MenuItem
-                    icon={Archive}
-                    label="Remove from list"
-                    onSelect={() => {
-                      if (canArchiveWorkspace(scope, matched.id))
-                        updateLocalWorkspace(scope, matched.id, { archived: true });
-                    }}
-                  />
-                  <MenuItem
-                    icon={Trash2}
-                    label="Delete"
-                    danger
-                    onSelect={() => {
-                      onRequestDelete({
-                        title: `Delete “${worktreeTitle}”?`,
-                        what: "This removes the workspace entry from Misty. Files on disk are not deleted.",
-                        onConfirm: () => {
-                          if (canArchiveWorkspace(scope, matched.id))
-                            removeLocalWorkspace(scope, matched.id);
-                        },
-                      });
-                    }}
-                  />
-                </>
-              )}
-            </>
-          ),
-        });
+        rows.push(
+          buildWorktreeRow({
+            scope,
+            repo,
+            tree,
+            matched,
+            card: matched ? cards.get(matched.id) : undefined,
+            current: Boolean(matched && matched.id === activeWorkspaceId),
+            sessionCount: matched ? (workspaceCounts.get(matched.id) ?? 0) : 0,
+            onOpen,
+            onVisitFolder,
+            onRequestDelete,
+          }),
+        );
       }
     }
   }
@@ -517,52 +422,14 @@ export function useWorkspacesSection({
     id: "workspaces",
     title: "Workspaces",
     tools: (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton label="Add workspace">
-            <Plus />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <MenuItem
-            icon={FolderOpen}
-            label="Add folder"
-            onSelect={() => void pickWorkspaceDirectory(account, scope, onRefreshTrees)}
-          />
-          <MenuItem icon={GitBranch} label="Clone repository" onSelect={onOpenClone} />
-          <MenuItem
-            icon={FolderSearch}
-            label="Discover nested repos"
-            onSelect={() => void discoverNestedRepos(scope, onRefreshTrees)}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={Plus}
-            label="New workspace"
-            onSelect={() => requestWorkspace.run(scope, { kind: "new" })}
-          />
-          <MenuSeparator />
-          <MenuItem
-            label="Switch workspace"
-            icon={Search}
-            onSelect={() => requestWorkspace.run(scope, { kind: "switch" })}
-          />
-          {!!archived.length && (
-            <MenuSubmenu label="Restore workspace" icon={ArchiveRestore}>
-              {archived.map((item) => (
-                <MenuItem
-                  key={item.id}
-                  label={item.name}
-                  onSelect={() => {
-                    updateLocalWorkspace(scope, item.id, { archived: false });
-                    revealDestination(workspacePath(null, item.id), onOpen);
-                  }}
-                />
-              ))}
-            </MenuSubmenu>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <AddWorkspaceMenu
+        account={account}
+        scope={scope}
+        archived={archived}
+        onOpen={onOpen}
+        onOpenClone={onOpenClone}
+        onRefreshTrees={onRefreshTrees}
+      />
     ),
     empty: rows.length ? undefined : "Add a folder or clone a repository",
     rows,

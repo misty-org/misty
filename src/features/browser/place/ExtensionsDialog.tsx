@@ -13,6 +13,7 @@ import {
   MenuItem,
   RowGroup,
   Switch,
+  Text,
   useConfirmDelete,
 } from "@misty/ui";
 import { addTab } from "./browser_tabs";
@@ -48,11 +49,17 @@ export function AddExtensionDialog() {
           </DialogDescription>
         </DialogHeader>
         {abilities.length ? (
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-body text-cream-bright">
+          <Text
+            as="ul"
+            bare
+            size="body"
+            tone="bright"
+            className="flex list-disc flex-col gap-1.5 pl-5"
+          >
             {abilities.map((ability) => (
               <li key={ability}>{ability}</li>
             ))}
-          </ul>
+          </Text>
         ) : null}
         <DialogFooter>
           <Button variant="quiet" onClick={() => void answerExtension(false)}>

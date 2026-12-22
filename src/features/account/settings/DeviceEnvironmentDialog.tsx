@@ -16,6 +16,9 @@ import {
   Mark,
   OptionSelect,
   PaneLoading,
+  RowGroup,
+  Spinner,
+  Surface,
   Text,
   Textarea,
   hasMark,
@@ -271,12 +274,12 @@ export function DeviceEnvironmentDialog({
                 </Field>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <Text size="control" weight="medium">
                     Approval policy
                   </Text>
-                  <Text size="meta" tone="muted">
+                  <Text size="meta" tone="muted" wrap>
                     Hosts enforce their own ceiling — this request can never widen permissions.
                   </Text>
                 </div>
@@ -298,7 +301,6 @@ export function DeviceEnvironmentDialog({
                     onChange={(e) => setFoldersText(e.target.value)}
                     rows={3}
                     placeholder="/srv/work/project"
-                    className="font-mono text-xs"
                   />
                 </Field>
                 <Field label="Expected CLIs (comma-separated)">
@@ -307,7 +309,6 @@ export function DeviceEnvironmentDialog({
                     onChange={(e) => setProvidersText(e.target.value)}
                     rows={3}
                     placeholder="claude, codex"
-                    className="font-mono text-xs"
                   />
                 </Field>
               </div>
@@ -319,7 +320,12 @@ export function DeviceEnvironmentDialog({
               ) : null}
 
               {applyNotice && !applyNotice.accepted ? (
-                <div className="flex flex-col gap-1 rounded-md border border-[var(--color-border)] p-2.5">
+                <Surface
+                  tone="none"
+                  edge="hairline"
+                  radius="md"
+                  className="flex flex-col gap-1 p-2.5"
+                >
                   <Text size="control" weight="medium">
                     Pending local approval on host
                   </Text>
@@ -333,7 +339,7 @@ export function DeviceEnvironmentDialog({
                       Ungranted folders: {applyNotice.pending.join(", ")}
                     </Text>
                   ) : null}
-                </div>
+                </Surface>
               ) : null}
 
               <div className="flex flex-col gap-2">
@@ -341,15 +347,18 @@ export function DeviceEnvironmentDialog({
                   <Text size="control" weight="medium">
                     Installed agent CLIs (read-only probe)
                   </Text>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={RefreshCw}
-                    disabled={probing}
-                    onClick={() => void loadAll(true)}
-                  >
-                    {probing ? "Checking…" : "Re-check"}
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {probing ? <Spinner label="Checking installed agent CLIs" size="sm" /> : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={RefreshCw}
+                      disabled={probing}
+                      onClick={() => void loadAll(true)}
+                    >
+                      Re-check
+                    </Button>
+                  </div>
                 </div>
                 <Text size="meta" tone="muted">
                   Misty never signs in remotely or copies API keys. Authenticate CLIs directly on
@@ -360,7 +369,7 @@ export function DeviceEnvironmentDialog({
                     No provider probe results reported yet.
                   </Text>
                 ) : (
-                  <div className="flex flex-col divide-y divide-charcoal-border rounded-lg border border-charcoal-border">
+                  <RowGroup>
                     {providers.map((item) => (
                       <ListRow
                         key={item.id}
@@ -370,7 +379,7 @@ export function DeviceEnvironmentDialog({
                         trailing={<Badge tone={authTone(item)}>{authLabel(item)}</Badge>}
                       />
                     ))}
-                  </div>
+                  </RowGroup>
                 )}
               </div>
 
@@ -388,6 +397,7 @@ export function DeviceEnvironmentDialog({
             Close
           </Button>
           <div className="flex items-center gap-2">
+            {saving ? <Spinner label="Sending environment.toml" size="sm" /> : null}
             <Button variant="secondary" icon={Copy} onClick={() => void handleCopy()}>
               Copy TOML
             </Button>
@@ -397,7 +407,7 @@ export function DeviceEnvironmentDialog({
               disabled={saving || Boolean(validationError) || loading || Boolean(error)}
               onClick={() => void handleApply()}
             >
-              {saving ? "Sending…" : isLocal ? "Save locally" : "Send request to host"}
+              {isLocal ? "Save locally" : "Send request to host"}
             </Button>
           </div>
         </DialogFooter>

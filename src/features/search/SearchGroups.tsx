@@ -122,7 +122,7 @@ export function SearchGroups({
                   {typed ? <Marked parts={markParts(hit.title, text)} /> : hit.title}
                 </OverflowFadeText>
                 {touch && hit.detail && !hit.excerpt?.length ? (
-                  <Text size="caption" tone="muted" className="min-w-0 truncate">
+                  <Text size="caption" tone="muted" className="min-w-0">
                     {hit.detail}
                   </Text>
                 ) : null}

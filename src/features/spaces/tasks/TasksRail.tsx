@@ -72,7 +72,7 @@ export function ProjectPicker({
       <MenuTrigger
         label="Pick a project"
         value={project?.name ?? "Select a project"}
-        className="min-w-0 max-w-full font-semibold"
+        className="max-w-full font-semibold"
       />
       <DropdownMenuContent align="start">
         <MenuRadioGroup value={project?.id ?? ""} onValueChange={pick}>

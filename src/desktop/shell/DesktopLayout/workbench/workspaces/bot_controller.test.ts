@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useHostsStore, type HostStreamEvent } from "@/features/account/devices/remote_control";
 import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
 import type { HostScheduledRun } from "@/features/account/devices/host_transport";
-import { discoverBotCatalog, useBotControllerStore } from "./bot_controller";
+import { discoverBotCatalog } from "./bot_catalog";
+import { useBotControllerStore } from "./bot_controller";
 
 const mocks = vi.hoisted(() => ({
   hostRemoteTurnStart: vi.fn(),

@@ -6,6 +6,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
+  Text,
   deviceIcons,
   notify,
   type devicePlatform,
@@ -89,8 +90,7 @@ export function WorkspaceDeviceMenu({
       <DropdownMenuContent align="start">
         {options.map((opt, idx) => {
           const selected = opt.deviceId === resolved.deviceId;
-          const suffix =
-            opt.kind === "local" ? " · This computer" : opt.online ? " · Online" : " · Offline";
+          const state = opt.kind === "local" ? "This computer" : opt.online ? "Online" : "Offline";
           return (
             <div key={opt.deviceId}>
               {idx === 1 ? <MenuSeparator /> : null}
@@ -102,7 +102,12 @@ export function WorkspaceDeviceMenu({
                       ? deviceIcons[localDevice.platform]
                       : Monitor
                 }
-                label={`${opt.label}${suffix}`}
+                label={opt.label}
+                count={
+                  <Text bare size="meta" tone="muted">
+                    {state}
+                  </Text>
+                }
                 onSelect={() => {
                   selectThreadDevice(effectiveSessionId, opt.deviceId, opt.label);
                   if (!opt.online) {

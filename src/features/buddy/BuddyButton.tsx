@@ -1,34 +1,18 @@
 import { listen } from "@tauri-apps/api/event";
-import {
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Lock,
-  Mic,
-  MousePointer2,
-  MousePointerClick,
-  ScanEye,
-  Settings,
-  Square,
-  SquareMousePointer,
-  Volume2,
-} from "lucide-react";
+import { MousePointer2, Settings, Square, SquareMousePointer } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   Badge,
   Button,
   IconButton,
   IndicatorDot,
-  Mark,
-  OptionSelect,
   Popover,
   PopoverContent,
   PopoverHeader,
   PopoverTrigger,
-  Switch,
+  Separator,
   Text,
   Tooltip,
-  type BuddyMode,
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { openSettings } from "@/features/settings";
@@ -41,8 +25,16 @@ import {
   type BuddySnapshot,
   type WhisperServerStatus,
 } from "./buddy_controls";
-import { BuddyOnboarding, type BuddyOnboardingStep } from "./BuddyOnboarding";
-import { WhisperSetupControls } from "./WhisperSetupControls";
+import { BuddyFold } from "./BuddyFold";
+import type { BuddyOnboardingStep } from "./BuddyOnboarding";
+import { BuddyPermissionsFold } from "./BuddyPermissionsFold";
+import { BuddyQuickSettings } from "./BuddyQuickSettings";
+import { lazyPart } from "@/shared/lib/LazyPart";
+
+const BuddyOnboarding = lazyPart(() => import("./BuddyOnboarding").then((m) => m.BuddyOnboarding));
+const WhisperSetupControls = lazyPart(() =>
+  import("./WhisperSetupControls").then((m) => m.WhisperSetupControls),
+);
 
 type Shown = Pick<
   BuddySnapshot,
@@ -207,7 +199,7 @@ export function BuddyButton() {
         </span>
 
         <PopoverContent side="bottom" align="end" kind="flush" size="xl">
-          <div className="shrink-0 border-b border-charcoal-border px-3.5 py-2.5">
+          <div className="shrink-0 px-3.5 py-2.5">
             <PopoverHeader
               title={
                 <span className="inline-flex items-center gap-2">
@@ -223,13 +215,14 @@ export function BuddyButton() {
               }
             />
           </div>
+          <Separator />
 
           <div className="misty-scrollbar-floating flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3.5 py-3">
             {/* Primary controls */}
             <div className="flex items-center gap-2">
               <Button
                 variant={state.visible ? "secondary" : "primary"}
-                className="min-w-0 flex-1"
+                className="flex-1"
                 onClick={() =>
                   void buddyControls
                     .toggle()
@@ -266,268 +259,47 @@ export function BuddyButton() {
               ) : null}
             </div>
 
-            {/* Mode & engine */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="flex min-w-0 flex-col gap-1">
-                <Text bare size="caption" weight="medium" tone="muted">
-                  Mode
-                </Text>
-                <OptionSelect
-                  aria-label="Buddy control mode"
-                  value={state.mode}
-                  onValueChange={(mode) => configure({ mode: mode as BuddyMode })}
-                  options={[
-                    { value: "background", label: "Background" },
-                    { value: "dry_run", label: "Dry-run" },
-                    { value: "guide", label: "Guide" },
-                    {
-                      value: "drive",
-                      label: state.driveConsent ? "Drive" : "Drive (locked)",
-                      disabled: !state.driveConsent,
-                      reason: state.driveConsent
-                        ? undefined
-                        : "Enable Allow Drive mode below first.",
-                    },
-                  ]}
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <Text bare size="caption" weight="medium" tone="muted">
-                  Engine
-                </Text>
-                <OptionSelect
-                  aria-label="Buddy CLI engine"
-                  value={state.engineId}
-                  onValueChange={(engineId) => configure({ engineId })}
-                  options={
-                    state.availableEngines.length > 0
-                      ? state.availableEngines.map((engine) => ({
-                          value: engine.id,
-                          icon: <Mark of={`engine:${engine.id}`} label={engine.name} aria-hidden />,
-                          label: engine.installed ? engine.name : `${engine.name} (not installed)`,
-                          disabled: !engine.installed,
-                          reason: engine.installed
-                            ? undefined
-                            : `Install ${engine.name} to use it here.`,
-                        }))
-                      : [
-                          {
-                            value: state.engineId,
-                            icon: <Mark of={`engine:${state.engineId}`} aria-hidden />,
-                            label: state.engineId,
-                          },
-                        ]
-                  }
-                />
-              </div>
-            </div>
+            <BuddyQuickSettings state={state} onConfigure={configure} />
 
-            {/* Quick toggles */}
-            <div className="flex flex-col gap-2.5 rounded-lg border border-charcoal-border bg-charcoal-workspace/50 px-3 py-2.5">
-              <label className="flex min-h-6 cursor-pointer items-center justify-between gap-3">
-                <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                  <MousePointerClick aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                  Allow Drive mode
-                </span>
-                <Switch
-                  aria-label="Allow Drive mode"
-                  checked={state.driveConsent}
-                  onCheckedChange={(driveConsent) => configure({ driveConsent })}
-                />
-              </label>
-              <label className="flex min-h-6 cursor-pointer items-center justify-between gap-3">
-                <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                  <Lock aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                  Private mode
-                </span>
-                <Switch
-                  aria-label="Private mode"
-                  checked={state.privateMode}
-                  onCheckedChange={(privateMode) => configure({ privateMode })}
-                />
-              </label>
-              <label className="flex min-h-6 cursor-pointer items-center justify-between gap-3">
-                <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                  <Volume2 aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                  Speak replies
-                </span>
-                <Switch
-                  aria-label="Speak replies"
-                  checked={state.speakReplies}
-                  onCheckedChange={(speakReplies) => configure({ speakReplies })}
-                />
-              </label>
-            </div>
-
-            {/* Permissions setup section */}
             {permissions.osPermissionsRequired ? (
-              <div className="flex flex-col gap-2.5 rounded-lg border border-charcoal-border bg-charcoal-bg/60 p-3">
-                <button
-                  type="button"
-                  onClick={() => setPermissionsExpanded((v) => !v)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
-                >
-                  <span className="inline-flex min-w-0 items-center gap-1.5 text-meta font-semibold text-cream-bright">
-                    {permissionsExpanded ? (
-                      <ChevronDown aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                    ) : (
-                      <ChevronRight aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                    )}
-                    macOS permissions
-                  </span>
-                  {missingAnyPerm ? (
-                    <Badge tone="amber">{missingCount} missing</Badge>
-                  ) : (
-                    <Badge tone="green">All allowed</Badge>
-                  )}
-                </button>
-
-                {permissionsExpanded ? (
-                  <div className="flex flex-col gap-2.5 pt-0.5">
-                    <div className="flex min-h-7 items-center justify-between gap-3">
-                      <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                        <ScanEye aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                        Screen Recording
-                      </span>
-                      {permissions.screenRecording ? (
-                        <Text
-                          bare
-                          size="caption"
-                          tone="muted"
-                          className="inline-flex shrink-0 items-center gap-1"
-                        >
-                          <Check aria-hidden className="size-3.5 text-tone-green" />
-                          Allowed
-                        </Text>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => openWizard("screenRecording")}
-                        >
-                          Set up
-                        </Button>
-                      )}
-                    </div>
-
-                    <div className="flex min-h-7 items-center justify-between gap-3">
-                      <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                        <MousePointerClick
-                          aria-hidden
-                          className="size-4 shrink-0 text-cream-muted"
-                        />
-                        Accessibility
-                      </span>
-                      {permissions.accessibility ? (
-                        <Text
-                          bare
-                          size="caption"
-                          tone="muted"
-                          className="inline-flex shrink-0 items-center gap-1"
-                        >
-                          <Check aria-hidden className="size-3.5 text-tone-green" />
-                          Allowed
-                        </Text>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => openWizard("accessibility")}
-                        >
-                          Set up
-                        </Button>
-                      )}
-                    </div>
-
-                    <div className="flex min-h-7 items-center justify-between gap-3">
-                      <span className="inline-flex min-w-0 items-center gap-2 text-meta text-cream">
-                        <Mic aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                        Microphone
-                      </span>
-                      {permissions.microphone === "granted" ? (
-                        <Text
-                          bare
-                          size="caption"
-                          tone="muted"
-                          className="inline-flex shrink-0 items-center gap-1"
-                        >
-                          <Check aria-hidden className="size-3.5 text-tone-green" />
-                          Allowed
-                        </Text>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => openWizard("microphone")}
-                        >
-                          Allow
-                        </Button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                      {missingScreen ? (
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          onClick={() =>
-                            void buddyPermissionsAPI
-                              .relaunch()
-                              .catch(() => setError("Couldn't restart Misty."))
-                          }
-                        >
-                          Restart
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="sm"
-                        variant={missingAnyPerm ? "primary" : "secondary"}
-                        className="min-w-0 flex-1"
-                        onClick={() => openWizard()}
-                      >
-                        {missingAnyPerm ? "Guided setup" : "Verify permissions"}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
+              <BuddyPermissionsFold
+                missing={{
+                  screenRecording: missingScreen,
+                  accessibility: missingAx,
+                  microphone: missingMic,
+                }}
+                open={permissionsExpanded}
+                onOpenChange={setPermissionsExpanded}
+                onSetUp={openWizard}
+                onRestart={() =>
+                  void buddyPermissionsAPI
+                    .relaunch()
+                    .catch(() => setError("Couldn't restart Misty."))
+                }
+              />
             ) : null}
 
-            {/* Whisper setup section */}
-            <div className="flex flex-col gap-2.5 rounded-lg border border-charcoal-border bg-charcoal-bg/60 p-3">
-              <button
-                type="button"
-                onClick={() => setWhisperExpanded((v) => !v)}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
-              >
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-meta font-semibold text-cream-bright">
-                  {whisperExpanded ? (
-                    <ChevronDown aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                  ) : (
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-cream-muted" />
-                  )}
-                  Whisper voice server
-                </span>
-                {whisperReady ? (
+            <BuddyFold
+              title="Whisper voice server"
+              open={whisperExpanded}
+              onOpenChange={setWhisperExpanded}
+              state={
+                whisperReady ? (
                   <Badge tone="green">Ready</Badge>
                 ) : whisperUnreachable ? (
                   <Badge tone="amber">Unreachable</Badge>
                 ) : (
                   <Badge variant="outline">Setup</Badge>
-                )}
-              </button>
-
-              {whisperExpanded ? (
-                <div className="pt-0.5">
-                  <WhisperSetupControls
-                    compact
-                    onStatusChange={setWhisper}
-                    onError={setError}
-                    onNavigate={() => setOpen(false)}
-                  />
-                </div>
-              ) : null}
-            </div>
+                )
+              }
+            >
+              <WhisperSetupControls
+                compact
+                onStatusChange={setWhisper}
+                onError={setError}
+                onNavigate={() => setOpen(false)}
+              />
+            </BuddyFold>
 
             {error ? (
               <Text size="caption" tone="danger" wrap>
@@ -536,8 +308,8 @@ export function BuddyButton() {
             ) : null}
           </div>
 
-          {/* Footer */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-charcoal-border px-3.5 py-2">
+          <Separator />
+          <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 py-2">
             <Button
               size="sm"
               variant="quiet"
@@ -556,19 +328,21 @@ export function BuddyButton() {
         </PopoverContent>
       </Popover>
 
-      <BuddyOnboarding
-        open={onboardingOpen}
-        onOpenChange={setOnboardingOpen}
-        initialStep={onboardingStep}
-        permissions={permissions}
-        onPermissionsChange={setPermissions}
-        onOpenBuddy={() =>
-          void buddyControls
-            .toggle()
-            .then(applyBuddy)
-            .catch(() => undefined)
-        }
-      />
+      {(onboardingOpen || onboardingStep) && (
+        <BuddyOnboarding
+          open={onboardingOpen}
+          onOpenChange={setOnboardingOpen}
+          initialStep={onboardingStep}
+          permissions={permissions}
+          onPermissionsChange={setPermissions}
+          onOpenBuddy={() =>
+            void buddyControls
+              .toggle()
+              .then(applyBuddy)
+              .catch(() => undefined)
+          }
+        />
+      )}
     </>
   );
 }

@@ -1,4 +1,3 @@
-import { createPort } from "@/shared/lib/seams";
 import * as Y from "yjs";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
@@ -6,9 +5,7 @@ import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { readCanvasFile } from "./canvas_codec";
 import { indexCanvasStateJs } from "./canvas_index_js";
-
-export const canvasLinksIndexerPort =
-  createPort<(state: Uint8Array) => Promise<CanvasIndexEntry>>("canvasLinksIndexer");
+import { canvasLinksIndexerPort } from "./canvas_links_port";
 
 export type CanvasLinkKind = "link" | "relation";
 

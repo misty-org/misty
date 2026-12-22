@@ -10,7 +10,6 @@ import {
   type WorkspaceEntry,
 } from "@misty/ui";
 import {
-  AgentWorkspaceFrame,
   DraftDictation,
   MistyComposer,
   chatToolInfo,
@@ -18,6 +17,7 @@ import {
   useSidePanel,
   type TerminalAgentId,
 } from "@/features/agents";
+import { AgentWorkspaceFrame } from "@/features/agents/methods/AgentWorkspaceFrame";
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";

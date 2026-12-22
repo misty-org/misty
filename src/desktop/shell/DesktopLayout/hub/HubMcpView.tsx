@@ -132,7 +132,7 @@ export function HubMcpView({
     <HubInspector
       itemKey={`remote:${selectedRemote.id}`}
       title={selectedRemote.name}
-      subtitle={`${selectedRemote.publisher} · OAuth 2.1`}
+      subtitle={`${selectedRemote.publisher}, OAuth 2.1`}
       source="Remote MCP"
       summary={selectedRemote.description}
       mark={markForMcp(selectedRemote.id)}
@@ -164,7 +164,7 @@ export function HubMcpView({
             disabled={busyKey === `remote:${selectedRemote.id}`}
             onClick={() => void handleConnect(selectedRemote)}
           >
-            {busyKey === `remote:${selectedRemote.id}` ? "Connecting…" : "Connect"}
+            Connect
           </Button>
         ) : null
       }
@@ -263,7 +263,7 @@ export function HubMcpView({
                     name={entry.name}
                     summary={[engineLabel[entry.engine], shortTarget(entry)]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                     source={entry.transport ?? undefined}
                     mark={markForEngine(entry.engine)}
                     fallbackIcon="mcp"

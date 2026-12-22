@@ -6,12 +6,10 @@ import { runCardAction } from "./workspace_card_actions";
 import { startCreatedWorkspace } from "./workspace_start";
 import { canArchiveWorkspace } from "./files/workspace_drafts";
 import { useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
-import { ExternalTrackerPanel } from "./ExternalTrackerPanel";
-import { WorkspaceMaintenancePanel } from "./WorkspaceMaintenancePanel";
-import { WorkspaceSetup } from "./WorkspaceSetup";
 import { bindWorkspaceFolder, getWorkspaceFolders } from "./workspace_folder";
 import { canonicalWorkspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces_helpers";
-import { WorkspaceBoard, WorkspaceJumpPalette, workspaceNavigationOrder } from "@misty/ui";
+import { workspaceNavigationOrder } from "@misty/ui";
+import { lazyPart } from "@/shared/lib/LazyPart";
 import {
   activeLayoutView,
   setBrowserWebviewsSuspended,
@@ -37,6 +35,18 @@ import {
   useWorkspaceBoardButton,
   type WorkspaceIntent,
 } from "./catalog";
+
+const ExternalTrackerPanel = lazyPart(() =>
+  import("./ExternalTrackerPanel").then((m) => m.ExternalTrackerPanel),
+);
+const WorkspaceMaintenancePanel = lazyPart(() =>
+  import("./WorkspaceMaintenancePanel").then((m) => m.WorkspaceMaintenancePanel),
+);
+const WorkspaceSetup = lazyPart(() => import("./WorkspaceSetup").then((m) => m.WorkspaceSetup));
+const WorkspaceBoard = lazyPart(() => import("./WorkspaceSwitchers").then((m) => m.WorkspaceBoard));
+const WorkspaceJumpPalette = lazyPart(() =>
+  import("./WorkspaceSwitchers").then((m) => m.WorkspaceJumpPalette),
+);
 
 type Open = (view: WorkspaceView) => void;
 

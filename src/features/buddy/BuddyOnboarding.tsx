@@ -1,19 +1,6 @@
-import {
-  AlertTriangle,
-  Check,
-  ExternalLink,
-  FolderOpen,
-  Mic,
-  MousePointer2,
-  MousePointerClick,
-  RefreshCw,
-  RotateCcw,
-  ScanEye,
-  Sparkles,
-} from "lucide-react";
+import { Check, MousePointer2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -22,7 +9,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DraggableAppTile,
   Text,
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -34,7 +20,13 @@ import {
   type ScreenRecordingCheck,
   type WhisperServerStatus,
 } from "./buddy_controls";
-import { WhisperSetupControls } from "./WhisperSetupControls";
+import type { BuddyAppDragActions, BuddyAppIdentity } from "./BuddyAppDrag";
+import {
+  AccessibilityStep,
+  MicrophoneStep,
+  ScreenRecordingStep,
+  WhisperStep,
+} from "./BuddyOnboardingSteps";
 
 export type BuddyOnboardingStep = BuddyPermissionKind | "whisper";
 
@@ -124,8 +116,11 @@ export function BuddyOnboarding({
   }, [open, refresh]);
 
   const appName = permissions?.appName || "Misty";
-  const appPath = permissions?.appPath || "";
-  const isAppBundle = permissions?.isAppBundle ?? true;
+  const app: BuddyAppIdentity = {
+    appName,
+    appPath: permissions?.appPath || "",
+    isAppBundle: permissions?.isAppBundle ?? true,
+  };
   const screenGranted = isPermissionGranted(permissions, "screenRecording");
   const axGranted = isPermissionGranted(permissions, "accessibility");
   const micGranted = isPermissionGranted(permissions, "microphone");
@@ -232,68 +227,12 @@ export function BuddyOnboarding({
     return whisperReady;
   };
 
-  const renderAppDragSection = (paneLabel: string, kind: "screenRecording" | "accessibility") => (
-    <div className="flex flex-col gap-2.5">
-      {!isAppBundle ? (
-        <div className="flex items-start gap-2 rounded-lg border border-tone-amber/30 bg-tone-amber/10 px-3 py-2">
-          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-tone-amber" />
-          <Text bare size="caption" tone="default" wrap>
-            Running as an unbundled dev binary (<code>{appName}</code>). macOS tracks permissions
-            per exact binary — dragging this binary in works for this session, or run a packaged{" "}
-            <code>.app</code> bundle for stable grants across rebuilds.
-          </Text>
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-2 rounded-xl border border-charcoal-border bg-charcoal-bg/70 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <Text bare size="caption" weight="semibold" className="text-cream-bright">
-            1. Open {paneLabel}
-          </Text>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={ExternalLink}
-            disabled={busy}
-            onClick={() => handleOpenSettings(kind)}
-          >
-            Open Settings
-          </Button>
-        </div>
-
-        <Text bare size="caption" weight="semibold" className="mt-1 text-cream-bright">
-          2. Drag {appName} directly into the System Settings list
-        </Text>
-        <DraggableAppTile
-          appName={appName}
-          appPath={appPath}
-          isAppBundle={isAppBundle}
-          hint={`Press and drag into ${paneLabel}`}
-          onDragStartNative={handleStartDrag}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <Button
-            size="sm"
-            variant="quiet"
-            icon={FolderOpen}
-            disabled={busy}
-            onClick={handleRevealApp}
-          >
-            Reveal in Finder
-          </Button>
-          <Button
-            size="sm"
-            variant="quiet"
-            icon={RotateCcw}
-            disabled={busy || !isAppBundle}
-            onClick={() => handleResetPermission(kind)}
-          >
-            Reset stale entry
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+  const dragActions = (kind: "screenRecording" | "accessibility"): BuddyAppDragActions => ({
+    onOpenSettings: () => handleOpenSettings(kind),
+    onRevealApp: handleRevealApp,
+    onStartDrag: handleStartDrag,
+    onReset: () => handleResetPermission(kind),
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -304,34 +243,33 @@ export function BuddyOnboarding({
             Grant macOS permissions by dragging {appName} directly into System Settings, then verify
             everything works.
           </DialogDescription>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2 flex items-center gap-1.5">
             {STEPS.map((item, idx) => {
               const active = item.id === step;
               const done = isDone(item.id);
               return (
-                <button
+                <Button
                   key={item.id}
-                  type="button"
+                  size="sm"
+                  variant={active ? "secondary" : "quiet"}
+                  aria-current={active ? "step" : undefined}
+                  icon={
+                    done ? (
+                      <Check aria-hidden className="text-tone-green" />
+                    ) : (
+                      <Text bare className="tabular-nums">
+                        {idx + 1}
+                      </Text>
+                    )
+                  }
                   onClick={() => {
                     setStep(item.id);
                     setError("");
                     setMessage("");
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption transition-colors ${
-                    active
-                      ? "border-tone-blue/60 bg-tone-blue/15 text-cream-bright"
-                      : done
-                        ? "border-tone-green/35 bg-tone-green/10 text-tone-green"
-                        : "border-charcoal-border bg-charcoal-workspace/60 text-cream-muted hover:text-cream-bright"
-                  }`}
                 >
-                  {done ? (
-                    <Check aria-hidden className="size-3" />
-                  ) : (
-                    <span className="tabular-nums opacity-75">{idx + 1}</span>
-                  )}
-                  <span>{item.label}</span>
-                </button>
+                  {item.label}
+                </Button>
               );
             })}
           </div>
@@ -339,190 +277,48 @@ export function BuddyOnboarding({
 
         <DialogBody className="flex flex-col gap-3">
           {step === "screenRecording" ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ScanEye aria-hidden className="size-4 text-cream-muted" />
-                  <Text bare size="control" weight="semibold" className="text-cream-bright">
-                    Screen &amp; System Audio Recording
-                  </Text>
-                </div>
-                {screenGranted ? (
-                  <Badge tone="green">Allowed</Badge>
-                ) : (
-                  <Badge tone="amber">Not granted</Badge>
-                )}
-              </div>
-              <Text bare size="meta" tone="muted" wrap>
-                Lets Buddy see what is on your screen (unless you turn on Private mode).
-              </Text>
-
-              {renderAppDragSection("Screen & System Audio Recording", "screenRecording")}
-
-              <div className="flex flex-col gap-2 rounded-xl border border-tone-amber/25 bg-tone-amber/5 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Text bare size="caption" weight="semibold" className="text-cream-bright">
-                    Already see {appName} toggled ON?
-                  </Text>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={RefreshCw}
-                      disabled={busy}
-                      onClick={handleVerifyScreen}
-                    >
-                      Verify capture
-                    </Button>
-                    <Button size="sm" variant="primary" disabled={busy} onClick={handleRelaunch}>
-                      Restart Misty
-                    </Button>
-                  </div>
-                </div>
-                <Text bare size="caption" tone="muted" wrap>
-                  macOS caches Screen Recording until the app restarts — and rebuilt dev apps can
-                  leave a stale toggle ON. Click <strong>Restart Misty</strong> first; if it still
-                  says Not granted, click <strong>Reset stale entry</strong> above and drag{" "}
-                  <strong>{appName}</strong> back in.
-                </Text>
-              </div>
-
-              {checkResult ? (
-                <div
-                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 ${
-                    checkResult.captureOk
-                      ? "border-tone-green/35 bg-tone-green/10"
-                      : "border-tone-amber/35 bg-tone-amber/10"
-                  }`}
-                >
-                  {checkResult.captureOk ? (
-                    <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-tone-green" />
-                  ) : (
-                    <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-tone-amber" />
-                  )}
-                  <div className="flex flex-col gap-0.5">
-                    {checkResult.error ? (
-                      <Text bare size="caption" weight="semibold" className="text-cream-bright">
-                        {checkResult.error}
-                      </Text>
-                    ) : null}
-                    <Text bare size="caption" tone="muted" wrap>
-                      {checkResult.hint}
-                    </Text>
-                  </div>
-                </div>
-              ) : null}
-            </>
+            <ScreenRecordingStep
+              app={app}
+              granted={screenGranted}
+              busy={busy}
+              checkResult={checkResult}
+              drag={dragActions("screenRecording")}
+              onVerify={handleVerifyScreen}
+              onRelaunch={handleRelaunch}
+            />
           ) : null}
 
           {step === "accessibility" ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MousePointerClick aria-hidden className="size-4 text-cream-muted" />
-                  <Text bare size="control" weight="semibold" className="text-cream-bright">
-                    Accessibility
-                  </Text>
-                </div>
-                {axGranted ? (
-                  <Badge tone="green">Allowed</Badge>
-                ) : (
-                  <Badge tone="amber">Not granted</Badge>
-                )}
-              </div>
-              <Text bare size="meta" tone="muted" wrap>
-                Lets Buddy inspect buttons and text fields in Background mode and perform actions in
-                Drive mode. This updates live as soon as macOS enables it.
-              </Text>
-              {renderAppDragSection("Accessibility", "accessibility")}
-            </>
+            <AccessibilityStep
+              app={app}
+              granted={axGranted}
+              busy={busy}
+              drag={dragActions("accessibility")}
+            />
           ) : null}
 
           {step === "microphone" ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mic aria-hidden className="size-4 text-cream-muted" />
-                  <Text bare size="control" weight="semibold" className="text-cream-bright">
-                    Microphone
-                  </Text>
-                </div>
-                {micGranted ? (
-                  <Badge tone="green">Allowed</Badge>
-                ) : micState === "denied" ? (
-                  <Badge tone="red">Denied</Badge>
-                ) : (
-                  <Badge tone="amber">Not allowed yet</Badge>
-                )}
-              </div>
-              <Text bare size="meta" tone="muted" wrap>
-                Needed only for voice commands in Buddy. Audio is transcribed locally by your
-                Whisper server or whisper-cli.
-              </Text>
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-charcoal-border bg-charcoal-bg/70 p-3">
-                <Button
-                  variant={micGranted ? "secondary" : "primary"}
-                  disabled={busy || micGranted}
-                  onClick={handleAllowMic}
-                >
-                  {micGranted ? "Microphone allowed" : "Allow Microphone"}
-                </Button>
-                <Button
-                  variant="quiet"
-                  icon={ExternalLink}
-                  disabled={busy}
-                  onClick={() => handleOpenSettings("microphone")}
-                >
-                  Open Microphone Settings
-                </Button>
-              </div>
-            </>
+            <MicrophoneStep
+              granted={micGranted}
+              micState={micState}
+              busy={busy}
+              onAllow={handleAllowMic}
+              onOpenSettings={() => handleOpenSettings("microphone")}
+            />
           ) : null}
 
           {step === "whisper" ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles aria-hidden className="size-4 text-cream-muted" />
-                  <Text bare size="control" weight="semibold" className="text-cream-bright">
-                    Local Whisper &amp; Readiness
-                  </Text>
-                </div>
-                {whisperReady ? (
-                  <Badge tone="green">Ready</Badge>
-                ) : (
-                  <Badge variant="outline">Optional</Badge>
-                )}
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: "Screen Recording", ok: screenGranted },
-                  { label: "Accessibility", ok: axGranted },
-                  { label: "Microphone", ok: micGranted },
-                ].map((row) => (
-                  <div
-                    key={row.label}
-                    className="flex items-center justify-between gap-1.5 rounded-lg border border-charcoal-border bg-charcoal-workspace/60 px-2.5 py-2"
-                  >
-                    <Text bare size="caption" className="truncate text-cream-bright">
-                      {row.label}
-                    </Text>
-                    {row.ok ? (
-                      <Check aria-hidden className="size-3.5 shrink-0 text-tone-green" />
-                    ) : (
-                      <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-tone-amber" />
-                    )}
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-xl border border-charcoal-border bg-charcoal-bg/70 p-3">
-                <WhisperSetupControls
-                  onStatusChange={setWhisperStatus}
-                  onError={setError}
-                  onNavigate={() => onOpenChange(false)}
-                />
-              </div>
-            </>
+            <WhisperStep
+              ready={whisperReady}
+              grants={[
+                { label: "Screen Recording", ok: screenGranted },
+                { label: "Accessibility", ok: axGranted },
+                { label: "Microphone", ok: micGranted },
+              ]}
+              onStatusChange={setWhisperStatus}
+              onError={setError}
+              onNavigate={() => onOpenChange(false)}
+            />
           ) : null}
 
           {message ? (

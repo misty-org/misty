@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Button,
+  Checkbox,
   ChoiceGroup,
   Dialog,
   DialogBody,
@@ -11,6 +12,7 @@ import {
   Field,
   Input,
   OptionSelect,
+  Text,
   spaceIcons,
   type ChoiceGroupOption,
 } from "@misty/ui";
@@ -287,23 +289,25 @@ export function CreateEditConversationDialog({
                     selectableGroupMembers.map((member) => {
                       const checked = groupPeers.includes(member.user_id);
                       return (
-                        <label
+                        <Text
+                          as="label"
+                          bare
+                          size="control"
                           key={member.user_id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-surface-hover"
+                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-surface-hover"
                         >
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={checked}
-                            onChange={() => toggleGroupPeer(member.user_id)}
+                            onCheckedChange={() => toggleGroupPeer(member.user_id)}
                           />
                           <span>{member.name || member.email || member.user_id}</span>
-                        </label>
+                        </Text>
                       );
                     })
                   ) : (
-                    <span className="px-2 py-1 text-xs text-muted">
+                    <Text size="caption" tone="muted" className="px-2 py-1">
                       No other members in this Space.
-                    </span>
+                    </Text>
                   )}
                 </div>
               </Field>

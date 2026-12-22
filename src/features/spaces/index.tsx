@@ -20,7 +20,6 @@ export {
 } from "@/api/realtime/realtime_extras";
 export { useVoicePresence, watchVoicePresence } from "./list/voice_presence";
 export { memberCan, prepareMemberCan, spaceCan, useSpaceCan } from "./roles/use_space_roles";
-export { SpaceChat } from "./chat/SpaceChat";
 export {
   ChatSearchBox,
   chatBarActions,
@@ -52,7 +51,7 @@ export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
 export { NoSpaces } from "./create/NoSpaces";
 export { NewSpaceRequests } from "./create/NewSpaceRequests";
 export { inviteToken } from "./create/invite_token";
-export { connectStatusControl, useMistyDomainTools } from "./rooms/use_misty_domain_tools";
+export { connectStatusControl } from "./rooms/status_control";
 export { artifactIdFromRoute, useAgentPaceStore } from "./rooms/agent_pace";
 export { roomKinds } from "./rooms/room_kinds";
 export { preloadSpaceSection } from "./overview/SpaceSectionView";
@@ -84,7 +83,6 @@ export { channelAudience } from "./api/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
 export { useProjectListResource } from "./tasks/use_tasks";
-export { ProjectDiffsView } from "./tasks/ProjectDiffsView";
 export {
   followProjectCheckouts,
   useProjectRepositoryStore,
@@ -125,7 +123,6 @@ export { blankOfficeFilesPort, nativeEditorsPort } from "./overview/section_port
 export { SpaceInvitations } from "./components/SpaceInvitations";
 
 export { projectRepositoryPort } from "./tasks/project_ports";
-export { UnifiedTasksPage } from "./tasks/UnifiedTasksPage";
 export { SourceControlSection } from "./tasks/SourceControlSection";
 export { isPrivateAudience } from "./api/channel_audience";
 export { GlobalWorkbenchTasksPage } from "./tasks/TaskLists";

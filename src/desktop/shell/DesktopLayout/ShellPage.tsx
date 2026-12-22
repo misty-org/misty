@@ -1,8 +1,5 @@
 import { FolderOpen, FolderPlus, GitBranchPlus, Columns3 } from "lucide-react";
 import { MobileSettingsRedirect } from "./MobilePairingPage";
-import { HubPage } from "./HubPage";
-import { ShellTasksHost } from "./ShellTasksHost";
-import { BotThreadView } from "./workbench/workspaces/BotThreadView";
 import { remoteBotRouteId } from "./workbench/bot_registry";
 import { parseBotWorkspaceId, useBotsStore } from "@/features/sessions";
 import { lazy, Suspense } from "react";
@@ -24,7 +21,6 @@ import {
 import { useShortcutLabel } from "@/features/shortcuts";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { WorkspaceHome } from "./workbench/workspaces/WorkspaceHome";
 import {
   taskWorkspaceActions,
   repositoryWorkspaceActions,
@@ -36,6 +32,16 @@ import {
 } from "./workbench/workspaces/catalog";
 import { globalPagePath, globalScopeKey, navigationKey, useNavigationOwner } from "./shell_modes";
 
+const HubPage = lazy(() => import("./HubPage").then((m) => ({ default: m.HubPage })));
+const ShellTasksHost = lazy(() =>
+  import("./ShellTasksHost").then((m) => ({ default: m.ShellTasksHost })),
+);
+const BotThreadView = lazy(() =>
+  import("./workbench/workspaces/BotThreadView").then((m) => ({ default: m.BotThreadView })),
+);
+const WorkspaceHome = lazy(() =>
+  import("./workbench/workspaces/WorkspaceHome").then((m) => ({ default: m.WorkspaceHome })),
+);
 const BrowserPage = lazy(() =>
   import("@/features/browser/place").then((place) => ({ default: place.BrowserPage })),
 );
@@ -102,38 +108,42 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   }
   return (
     <Surface tone="page" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      {page === "browser" ? (
-        <Suspense fallback={null}>
+      <Suspense fallback={null}>
+        {page === "browser" ? (
           <BrowserPage />
-        </Suspense>
-      ) : page === "mobile" ? (
-        <MobileSettingsRedirect />
-      ) : page === "hub" || page === "skills" ? (
-        <HubPage key={scope} scope={scope} route={page === "skills" ? "?tab=skills" : tab.route} />
-      ) : page === "agent-tasks" ? (
-        <ShellTasksHost
-          key={scope}
-          scope={scope}
-          catalog={catalog}
-          onExternalIssues={
-            taskWorkspaces && account
-              ? () => requestWorkspace.run(scope, { kind: "trackers" })
-              : undefined
-          }
-          workspaceFor={taskWorkspaces ? taskWorkspaceActions(scope, catalog) : undefined}
-          startRepositoryWorkspace={
-            taskWorkspaces ? repositoryWorkspaceActions(scope, catalog) : undefined
-          }
-        />
-      ) : handoff && handoffSpaceId ? (
-        <WorkbenchHandoff id={handoff} spaceId={handoffSpaceId} />
-      ) : botId ? (
-        <BotThreadView key={`bot:${botId}`} botId={botId} />
-      ) : workspaceId ? (
-        <WorkspaceHome key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
-      ) : (
-        <Workbench key={scope} scope={scope} space={space} />
-      )}
+        ) : page === "mobile" ? (
+          <MobileSettingsRedirect />
+        ) : page === "hub" || page === "skills" ? (
+          <HubPage
+            key={scope}
+            scope={scope}
+            route={page === "skills" ? "?tab=skills" : tab.route}
+          />
+        ) : page === "agent-tasks" ? (
+          <ShellTasksHost
+            key={scope}
+            scope={scope}
+            catalog={catalog}
+            onExternalIssues={
+              taskWorkspaces && account
+                ? () => requestWorkspace.run(scope, { kind: "trackers" })
+                : undefined
+            }
+            workspaceFor={taskWorkspaces ? taskWorkspaceActions(scope, catalog) : undefined}
+            startRepositoryWorkspace={
+              taskWorkspaces ? repositoryWorkspaceActions(scope, catalog) : undefined
+            }
+          />
+        ) : handoff && handoffSpaceId ? (
+          <WorkbenchHandoff id={handoff} spaceId={handoffSpaceId} />
+        ) : botId ? (
+          <BotThreadView key={`bot:${botId}`} botId={botId} />
+        ) : workspaceId ? (
+          <WorkspaceHome key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
+        ) : (
+          <Workbench key={scope} scope={scope} space={space} />
+        )}
+      </Suspense>
     </Surface>
   );
 }

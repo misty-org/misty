@@ -1,4 +1,3 @@
-export { ChannelsSection } from "./ChannelsSection";
 export {
   ENGINE_DOCS_URLS,
   ENGINE_IDS,

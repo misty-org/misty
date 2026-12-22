@@ -46,7 +46,7 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
     const people = new Set(direct.participants.map((person) => person.user_id));
     const outline = avatarOutline(member?.avatar_decoration);
     const face = isGroup ? (
-      <Users className="h-4 w-4 text-muted" aria-hidden="true" />
+      <Users className="text-muted" aria-hidden="true" />
     ) : (
       <ChatAvatar
         id={peerId || direct.id}

@@ -5,6 +5,7 @@ import {
   Badge,
   BotIcon,
   Button,
+  ChoiceTile,
   Dialog,
   DialogBody,
   DialogContent,
@@ -15,6 +16,7 @@ import {
   Input,
   Mark,
   OptionSelect,
+  Surface,
   Text,
   Textarea,
   deviceIcons,
@@ -253,27 +255,17 @@ export function BotEditorDialog({
           </Field>
 
           <Field label="Look">
-            <div
-              role="radiogroup"
-              aria-label="Bot sprite"
-              className="flex flex-wrap items-center gap-2"
-            >
+            <div role="radiogroup" aria-label="Bot sprite" className="grid grid-cols-9 gap-2">
               {BOT_SPRITES.map((sprite) => {
                 const selected = avatar === sprite.id;
                 return (
-                  <button
+                  <ChoiceTile
                     key={sprite.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={sprite.id.replace(/-/g, " ")}
+                    radio
+                    label={sprite.id.replace(/-/g, " ")}
+                    selected={selected}
                     data-testid={`bot-sprite-option-${sprite.id}`}
-                    onClick={() => setAvatar(sprite.id)}
-                    className={`flex size-10 items-center justify-center rounded-xl border transition-colors ${
-                      selected
-                        ? "border-ink bg-[var(--color-surface-subtle)]"
-                        : "border-transparent bg-transparent hover:border-charcoal-border hover:bg-[var(--color-surface-subtle)]"
-                    }`}
+                    onSelect={() => setAvatar(sprite.id)}
                   >
                     <BotIcon
                       variant={sprite.id}
@@ -281,7 +273,7 @@ export function BotEditorDialog({
                       seed={sprite.id}
                       className="size-6"
                     />
-                  </button>
+                  </ChoiceTile>
                 );
               })}
             </div>
@@ -310,17 +302,22 @@ export function BotEditorDialog({
           </div>
 
           {deviceOptions.length === 0 ? (
-            <div
+            <Surface
+              tone="none"
+              edge="hairline"
+              radius="lg"
               role="status"
               data-testid="no-remote-computers-notice"
-              className="flex items-start gap-2.5 rounded-lg border border-charcoal-border bg-[var(--color-surface-subtle)] px-3 py-2.5"
+              className="flex items-start gap-2.5 px-3 py-2.5"
             >
-              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-tone-amber" />
+              <Text bare tone="waiting" className="mt-0.5 flex flex-none">
+                <ShieldAlert aria-hidden="true" />
+              </Text>
               <Text size="meta" tone="muted" wrap>
                 Bots require an enrolled dedicated remote computer. Pair and enroll a remote
                 computer in Devices before creating a Bot.
               </Text>
-            </div>
+            </Surface>
           ) : null}
 
           <div className="flex items-start justify-between gap-4">
@@ -342,12 +339,17 @@ export function BotEditorDialog({
           </div>
 
           {probeStatus ? (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-charcoal-border px-3 py-2">
+            <Surface
+              tone="none"
+              edge="hairline"
+              radius="lg"
+              className="flex items-center justify-between gap-3 px-3 py-2"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <span className="flex size-4 shrink-0 items-center justify-center">
                   {providerMark(provider)}
                 </span>
-                <Text size="meta" tone="muted" className="truncate">
+                <Text size="meta" tone="muted">
                   {probeStatus.setupHint || probeStatus.version || `${provider} status`}
                 </Text>
               </div>
@@ -372,7 +374,7 @@ export function BotEditorDialog({
                         ? "Signed out"
                         : "Unknown"}
               </Badge>
-            </div>
+            </Surface>
           ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -422,7 +424,7 @@ export function BotEditorDialog({
             disabled={busy || !hasValidRemoteHost}
             onClick={() => void handleSubmit()}
           >
-            {busy ? "Saving…" : existing ? "Save" : "Create Bot"}
+            {existing ? "Save" : "Create Bot"}
           </Button>
         </DialogFooter>
       </DialogContent>

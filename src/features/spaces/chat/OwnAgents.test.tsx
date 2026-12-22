@@ -36,7 +36,7 @@ describe("agents to mention", () => {
   it("offers the person's own bots", () => {
     const { result } = renderHook(() => useMentionableAgents("me", "s"));
     expect(result.current).toEqual([
-      expect.objectContaining({ agent_id: "bot-1", kind: "bot", detail: "Bot · mac-mini" }),
+      expect.objectContaining({ agent_id: "bot-1", kind: "bot", detail: "Bot on mac-mini" }),
     ]);
   });
 

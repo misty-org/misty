@@ -2,7 +2,6 @@ export { ConnectedAppsSection } from "./connected-apps/ConnectedAppsSection";
 export { AgentControlQuestions } from "./island/AgentControlQuestions";
 export { agentAccountId } from "./personal/agent_account";
 export { aiSurfaceAPI } from "./runs/invocations/api";
-export { AgentJobWorker } from "./runs/jobs/AgentJobWorker";
 export { MistyMarkdown } from "./runs/markdown/MistyMarkdown";
 export { AgentFoldersSection, AgentPermissionsSection } from "./settings/FeatureSections";
 export { AgentBehaviorSection } from "./settings/AgentBehaviorSection";
@@ -29,7 +28,6 @@ export { chatToolInfo } from "./context-panel/chat_tools";
 export { WorkspaceToolsContext, type WorkspaceTools } from "./context-panel/workspace_tools";
 export { modeTerminalFolder } from "./context-panel/terminal/terminal_store";
 export { sidePanelWidened } from "./context-panel/side_panel_store";
-export { AgentWorkspaceFrame } from "./methods/AgentWorkspaceFrame";
 export {
   modelEffortItem,
   useEngineModels,
@@ -49,7 +47,6 @@ export { watchTurnItems } from "./turns/turn_items_store";
 export { listEngines } from "./engines/engines_api";
 export { thisComputerDeviceId } from "./personal/use_agents_store";
 export { TerminalConnectionCheck } from "./context-panel/terminal/TerminalConnectionCheck";
-export { TerminalView } from "./context-panel/terminal/TerminalView";
 export {
   closePairedShell,
   connectPairedShell,

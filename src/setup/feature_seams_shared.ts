@@ -26,7 +26,8 @@ import {
   projectArtifacts,
   type ProjectPartProps,
 } from "@/features/spaces";
-import { lazyPart } from "./LazyPart";
+import { loadCanvasRoutes } from "@/features/spaces/canvas/canvas_api";
+import { lazyPart } from "@/shared/lib/LazyPart";
 
 const VoiceChannelPage = lazyPart(() =>
   import("@/features/voice/calls/VoiceChannelPage").then((module) => module.VoiceChannelPage),
@@ -46,8 +47,13 @@ projectArtifacts.provide(ProjectArtifactsPage);
     import("@/features/spaces/slides/SlidesRoute").then((m) => ({ default: m.SlidesRoute }));
   const loadSheets = () =>
     import("@/features/spaces/sheets/SheetsRoute").then((m) => ({ default: m.SheetsRoute }));
-  const loadCanvas = () =>
-    import("@/features/spaces/canvas/CanvasRoute").then((m) => ({ default: m.CanvasRoute }));
+  const loadCanvas = async () => {
+    const [page] = await Promise.all([
+      import("@/features/spaces/canvas/CanvasRoute"),
+      loadCanvasRoutes(),
+    ]);
+    return { default: page.CanvasRoute };
+  };
   const loadWhiteboard = () =>
     import("@/features/spaces/whiteboard/WhiteboardRoute").then((m) => ({
       default: m.WhiteboardRoute,

@@ -148,7 +148,7 @@ describe("MobileBotThreadScreen", () => {
   it("sends remote turns via hostRemoteTurnStart, streams structured output, and answers approvals canonically", async () => {
     renderBotScreen("bot-1");
 
-    expect(screen.getByText("Mac Studio · codex")).toBeTruthy();
+    expect(screen.getByText("Mac Studio, codex")).toBeTruthy();
     expect(screen.getByText("Online")).toBeTruthy();
     await waitFor(() =>
       expect(mocks.hostSubscribe).toHaveBeenCalledWith("host-bot-1", expect.any(Object)),

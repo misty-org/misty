@@ -1,8 +1,7 @@
 import { GitCommitHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Button,
-  DiffView,
   OverflowFadeText,
   Popover,
   PopoverContent,
@@ -19,6 +18,10 @@ import {
 } from "@/features/agents";
 import { useSpaceWindowStore, activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+
+const GitBlameChange = lazy(() =>
+  import("./GitBlameChange").then((m) => ({ default: m.GitBlameChange })),
+);
 
 export function GitBlameStatus() {
   const focus = useFocusedLine((s) => s.current);
@@ -111,7 +114,11 @@ function LineStatus({ focus }: { focus: FocusedLine }) {
           {info.summary}
         </Text>
         <Text tone="muted" size="meta">{`${info.author} (${date})  ${info.oid.slice(0, 8)}`}</Text>
-        {info.change && <DiffView input={info.change} layout="unified" />}
+        {info.change && (
+          <Suspense fallback={null}>
+            <GitBlameChange change={info.change} />
+          </Suspense>
+        )}
         {problem && (
           <Text size="meta" tone="muted">
             {problem}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SquareTerminal } from "lucide-react";
 import { EmptyState, PaneLoading } from "@misty/ui";
-import { TerminalView } from "@/features/agents";
+import { TerminalView } from "@/features/agents/context-panel/terminal/TerminalView";
 import { createExecutionPeerConnector, parsePairedTarget } from "./execution_host_terminal";
 import type { WorkspaceShell } from "./workspace_terminals";
 

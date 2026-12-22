@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Bot, Laptop } from "lucide-react";
 import {
   Badge,
@@ -9,6 +9,7 @@ import {
   MenuTrigger,
   NavRow,
   NavRowLabel,
+  PaneLoading,
   StackPage,
   Text,
   useStack,
@@ -116,6 +117,16 @@ export function MobileWorkspaceTargetScreen({
   );
 }
 
+/** A connection may never come up, so a long wait says so instead of spinning on. */
+const connecting = (
+  <PaneLoading
+    label="Connecting to the computer"
+    what="the connection"
+    inline
+    stallAfterMs={20_000}
+  />
+);
+
 function WorkContent({
   hostId,
   name,
@@ -124,7 +135,7 @@ function WorkContent({
   computers,
   selectedHostId,
   onSelectHost,
-  failure,
+  workspacesNote,
   activityNote,
 }: {
   hostId: string | null;
@@ -134,8 +145,8 @@ function WorkContent({
   computers: ReturnType<typeof computerDevicesOf>;
   selectedHostId: string;
   onSelectHost: (id: string) => void;
-  failure: string;
-  activityNote: string;
+  workspacesNote: ReactNode;
+  activityNote: ReactNode;
 }) {
   const stack = useStack();
   const live = useLiveHost(hostId);
@@ -195,12 +206,16 @@ function WorkContent({
     return {
       id: bot.botId,
       title: bot.name,
-      detail: `${hostLabel} · ${statusLabel}`,
-      icon: <Bot className="size-4 text-cream-muted" aria-hidden />,
+      detail: `${hostLabel}, ${statusLabel}`,
+      icon: (
+        <Text bare tone="muted" className="flex">
+          <Bot aria-hidden />
+        </Text>
+      ),
       statusDot,
       trailingBadge: (
         <span className="flex shrink-0 items-center gap-1.5 pr-1">
-          <Text size="caption" tone="muted" className="max-w-28 truncate">
+          <Text size="caption" tone="muted" className="max-w-28">
             {hostLabel}
           </Text>
           <Badge tone={online ? "green" : "amber"}>{statusLabel}</Badge>
@@ -220,8 +235,10 @@ function WorkContent({
       {computers.length > 1 ? (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <Laptop className="size-3.5 shrink-0 text-cream-muted" aria-hidden />
-            <Text size="caption" tone="muted" className="truncate">
+            <Text bare tone="muted" className="flex shrink-0">
+              <Laptop aria-hidden />
+            </Text>
+            <Text size="caption" tone="muted">
               Computer
             </Text>
           </div>
@@ -253,7 +270,7 @@ function WorkContent({
           id: "workspaces",
           title: "Workspaces",
           rows,
-          empty: failure || "No workspaces yet.",
+          empty: workspacesNote || "No workspaces yet.",
         }}
         activityCount={count}
         activity={{
@@ -275,7 +292,7 @@ function WorkContent({
                   : hostId
                     ? live.status
                       ? "Live activity unavailable."
-                      : "Connecting…"
+                      : connecting
                     : undefined)
               : undefined,
         }}
@@ -304,7 +321,8 @@ export function WorkScreen() {
   const deviceError = useHostsStore((s) => s.error);
   const botsById = useBotsStore((s) => s.botsById);
   const [entries, setEntries] = useState<LocalWorkspaceEntry[]>([]);
-  const [failure, setFailure] = useState("Loading workspaces…");
+  const [failure, setFailure] = useState("");
+  const [loadingWorkspaces, setLoadingWorkspaces] = useState(true);
   const [visible, setVisible] = useState(!document.hidden);
   const connection = useSyncExternalStore(onRealtimeConnection, realtimeConnectionId);
 
@@ -329,12 +347,14 @@ export function WorkScreen() {
           mergeWorkspaces([], Array.isArray(snapshot?.workspaces) ? snapshot.workspaces : []),
         );
         setFailure("");
+        setLoadingWorkspaces(false);
         void hydrateMobileBots(accountId);
       })
       .catch((reason) => {
         if (current) {
           setEntries([]);
           setFailure(errorText(reason));
+          setLoadingWorkspaces(false);
         }
         void hydrateMobileBots(accountId);
       });
@@ -351,17 +371,19 @@ export function WorkScreen() {
     active && connection && !deviceError && host?.online && host.remote_control ? host.id : null;
   const activityNote =
     deviceError ||
-    (!loaded
-      ? "Loading devices…"
-      : !host
-        ? "No device selected."
-        : !host.online
-          ? "Device offline"
-          : !host.remote_control
-            ? "Remote control off"
-            : !connection
-              ? "Connecting…"
-              : "");
+    (!loaded ? (
+      <PaneLoading label="Loading devices" inline />
+    ) : !host ? (
+      "No device selected."
+    ) : !host.online ? (
+      "Device offline"
+    ) : !host.remote_control ? (
+      "Remote control off"
+    ) : !connection ? (
+      connecting
+    ) : (
+      ""
+    ));
 
   const ownerBots = useMemo(
     () =>
@@ -385,7 +407,9 @@ export function WorkScreen() {
       computers={computers}
       selectedHostId={host?.id ?? ""}
       onSelectHost={(id) => setActiveHost(id)}
-      failure={failure}
+      workspacesNote={
+        loadingWorkspaces ? <PaneLoading label="Loading workspaces" inline /> : failure
+      }
       activityNote={activityNote}
     />
   );

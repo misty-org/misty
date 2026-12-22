@@ -1,6 +1,6 @@
 import { sessionDestination } from "./workbench/workspaces/open_workspace_session";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AgentDashboard, notify, type DashboardAgent, type ResourceSession } from "@misty/ui";
+import { notify, type DashboardAgent, type ResourceSession } from "@misty/ui";
 import { controlResourceSession, readResourceSessions } from "@/features/agents";
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
@@ -10,6 +10,9 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { AgentDashboardContext, useBottomBarOpen } from "./bottom_bar_open_context";
 import { globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { revealDestination } from "./use_shell_navigation";
+import { lazyPart } from "@/shared/lib/LazyPart";
+
+const AgentDashboard = lazyPart(() => import("./AgentDashboardView").then((m) => m.AgentDashboard));
 
 export function AgentDashboardHost({ children }: { children: ReactNode }) {
   return hasTauriInternals() ? <DesktopDashboard>{children}</DesktopDashboard> : children;

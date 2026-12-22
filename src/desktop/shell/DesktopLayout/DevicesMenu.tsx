@@ -15,6 +15,8 @@ import {
   IconButton,
   Mark,
   MenuSeparator,
+  Pressable,
+  RowTools,
   Text,
   Tooltip,
   hasMark,
@@ -115,14 +117,15 @@ export function DevicesMenu() {
             <Text size="meta" weight="semibold">
               Devices
             </Text>
-            <IconButton
-              size="sm"
-              label="Refresh devices"
-              disabled={refreshing}
-              onClick={() => void refresh()}
-            >
-              <RefreshCw />
-            </IconButton>
+            <RowTools>
+              <IconButton
+                label="Refresh devices"
+                disabled={refreshing}
+                onClick={() => void refresh()}
+              >
+                <RefreshCw />
+              </IconButton>
+            </RowTools>
           </div>
           <MenuSeparator />
           {devices.length === 0 ? (
@@ -136,14 +139,14 @@ export function DevicesMenu() {
               {devices.map((device) => {
                 const Icon = device.isComputer ? Monitor : Smartphone;
                 return (
-                  <button
+                  <Pressable
                     key={device.id}
-                    type="button"
+                    wash="control"
                     onClick={() => {
                       setOpen(false);
                       setSelected(device);
                     }}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-control-hover"
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span
@@ -154,10 +157,10 @@ export function DevicesMenu() {
                             : "size-1.5 shrink-0 rounded-full bg-ink-muted opacity-50"
                         }
                       />
-                      <Icon aria-hidden="true" className="size-3.5 shrink-0 text-cream-muted" />
-                      <Text size="control" className="truncate">
-                        {device.name}
+                      <Text bare tone="muted" className="flex shrink-0">
+                        <Icon aria-hidden="true" />
                       </Text>
+                      <Text size="control">{device.name}</Text>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {device.isCurrent && installedEngineMarks.length > 0 ? (
@@ -171,7 +174,7 @@ export function DevicesMenu() {
                         {device.isCurrent ? "This device" : device.online ? "Online" : "Offline"}
                       </Text>
                     </div>
-                  </button>
+                  </Pressable>
                 );
               })}
             </div>
@@ -184,11 +187,9 @@ export function DevicesMenu() {
           <DialogContent className="max-w-sm">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                {selected.isComputer ? (
-                  <Monitor className="size-4 text-cream-muted" />
-                ) : (
-                  <Smartphone className="size-4 text-cream-muted" />
-                )}
+                <Text bare tone="muted" className="flex shrink-0">
+                  {selected.isComputer ? <Monitor /> : <Smartphone />}
+                </Text>
                 <span>{selected.name}</span>
               </DialogTitle>
               <DialogDescription>
@@ -234,7 +235,8 @@ export function DevicesMenu() {
                   />
                   <Text
                     size="meta"
-                    className={selected.online ? "text-tone-green" : "text-cream-muted"}
+                    tone={selected.online ? undefined : "muted"}
+                    className={selected.online ? "text-tone-green" : undefined}
                   >
                     {selected.isCurrent ? "This device" : selected.online ? "Online" : "Offline"}
                   </Text>
@@ -258,7 +260,7 @@ export function DevicesMenu() {
               ) : null}
             </div>
 
-            <DialogFooter className="mt-2 justify-between border-t border-charcoal-border pt-3 sm:justify-between">
+            <DialogFooter className="mt-2 justify-between border-t pt-3 sm:justify-between">
               {selected.isComputer && !selected.isMain ? (
                 <Button
                   size="sm"

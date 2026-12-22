@@ -5,6 +5,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
+  PaneLoading,
   TabStrip,
   type ResourceSession,
   type TabStripTab,
@@ -177,7 +178,7 @@ export function WorkspaceChatTabs(props: {
               />
             ))}
             {launcher.loading || launcher.discovering ? (
-              <MenuItem disabled label="Checking installed agents…" />
+              <PaneLoading row label="Checking installed agents" className="px-2" />
             ) : !launcher.options.length ? (
               <MenuItem disabled label="No installed agents found" />
             ) : null}

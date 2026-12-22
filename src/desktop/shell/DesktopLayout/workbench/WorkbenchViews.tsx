@@ -289,7 +289,7 @@ function WorkbenchList({
           setBotDialogOpen(true);
         }}
       >
-        <Plus className="h-4 w-4" />
+        <Plus />
       </IconButton>
     ),
     rows: botList.map((bot) => {

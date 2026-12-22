@@ -1,18 +1,8 @@
 import { closeSearchPanel, openSearchPanel } from "@codemirror/search";
-import { LanguageDescription } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
-import { EditorSelection, type Extension } from "@codemirror/state";
+import { EditorSelection } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, PaneLoading, Text, WorkspaceHtmlPreview } from "@misty/ui";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import type { FileContent } from "@/features/agents/context-panel/files/files_api";
@@ -39,6 +29,8 @@ import {
   opensInPreview,
   type EditorViewMode,
 } from "./editor_view_mode";
+import { useDocumentTheme } from "./use_document_theme";
+import { useFileLanguage } from "./use_file_language";
 import { useEditorNavigation, type WorkspaceEditorBinding } from "./workspace_editor_navigation";
 import { WorkspaceEditorCommands } from "./WorkspaceEditorCommands";
 import {
@@ -51,18 +43,6 @@ import {
 import { FileEditorHeader } from "./FileEditorHeader";
 import { HtmlPreview } from "./HtmlPreview";
 import { MarkdownPreview } from "./MarkdownPreview";
-
-function observeDocumentTheme(changed: () => void) {
-  if (typeof document === "undefined") return () => {};
-  const observer = new MutationObserver(changed);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
-
-function readDocumentTheme(): "light" | "dark" {
-  if (typeof document === "undefined") return "dark";
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
-}
 
 export default function EditorPane({ path }: { path: string }) {
   const entry = useFilesStore((state) => state.fileStates[path]);
@@ -113,11 +93,7 @@ export function FileEditor({
   onToggleWordWrap(): void;
 }) {
   const workspace = editorBinding(input);
-  const documentTheme = useSyncExternalStore<"light" | "dark">(
-    observeDocumentTheme,
-    readDocumentTheme,
-    () => "dark",
-  );
+  const documentTheme = useDocumentTheme();
   const privateBuffer = !!workspace?.privateBuffer;
   const path = privateBuffer ? fileName(filePath) : filePath;
   const setFileDirty = useFilesStore((state) => state.setFileDirty);
@@ -155,7 +131,7 @@ export function FileEditor({
   const viewMode = workspace ? (preview?.shown ? "preview" : "edit") : chatViewMode;
   const [previewReloadKey, setPreviewReloadKey] = useState(0);
   const [previewSearchOpen, setPreviewSearchOpen] = useState(false);
-  const [languageExtension, setLanguageExtension] = useState<Extension[]>([]);
+  const languageExtension = useFileLanguage(name);
   const readOnly = content.truncated;
 
   const [editorView, setEditorView] = useState<EditorView | null>(null);
@@ -352,20 +328,6 @@ export function FileEditor({
     },
     [closeEditorSearch, preview],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    setLanguageExtension([]);
-    const described = LanguageDescription.matchFilename(languages, name);
-    if (!described) return;
-    void described
-      .load()
-      .then((support) => !cancelled && setLanguageExtension([support]))
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [name]);
 
   useEffect(
     () => () => {

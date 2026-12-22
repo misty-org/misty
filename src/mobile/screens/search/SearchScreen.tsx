@@ -5,6 +5,7 @@ import {
   CommandPaletteList,
   ErrorState,
   StackPage,
+  Text,
   Button,
   spaceIcons,
   useStack,
@@ -249,7 +250,11 @@ export function SearchScreen() {
           group: "Bots",
           title: bot.name,
           detail: bot.deviceName || bot.deviceId,
-          icon: <Bot className="size-4 text-cream-muted" aria-hidden />,
+          icon: (
+            <Text bare tone="muted" className="flex">
+              <Bot aria-hidden />
+            </Text>
+          ),
           match,
           open: () => openMobilePlace({ kind: "bot", botId: bot.botId }),
         });
@@ -325,11 +330,7 @@ export function SearchScreen() {
           raw={raw}
           filters={mobileFilters}
           trailing={
-            <Button
-              variant="quiet"
-              className="min-h-10 px-1 text-cream"
-              onClick={() => useMobileNavigation.getState().dismissSearch()}
-            >
+            <Button variant="quiet" onClick={() => useMobileNavigation.getState().dismissSearch()}>
               Cancel
             </Button>
           }

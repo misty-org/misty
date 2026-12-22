@@ -74,7 +74,7 @@ function ZoomRow({ tab, zoom }: { tab?: string; zoom: number }) {
   const actions = [
     {
       label: "Zoom out",
-      content: <Minus size={15} />,
+      content: <Minus />,
       off: zoom <= zoomLevels[0]!,
       run: (id: string) => stepZoom(id, -1),
     },
@@ -86,7 +86,7 @@ function ZoomRow({ tab, zoom }: { tab?: string; zoom: number }) {
     },
     {
       label: "Zoom in",
-      content: <Plus size={15} />,
+      content: <Plus />,
       off: zoom >= zoomLevels.at(-1)!,
       run: (id: string) => stepZoom(id, 1),
     },
@@ -108,17 +108,20 @@ function ZoomRow({ tab, zoom }: { tab?: string; zoom: number }) {
           {actions.map(({ label, content, off, run }) => (
             <Pressable
               key={label}
+              wash="control"
               aria-label={label}
               tabIndex={-1}
               disabled={!tab || off}
-              className="grid h-6 min-w-6 place-items-center rounded-md px-1 text-control text-cream tabular-nums hover:bg-control-hover disabled:opacity-40"
+              className="grid h-6 min-w-6 place-items-center rounded-md px-1 tabular-nums disabled:opacity-40"
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
                 if (tab) run(tab);
               }}
             >
-              {content}
+              <Text bare size="control" tone="default">
+                {content}
+              </Text>
             </Pressable>
           ))}
         </span>
@@ -174,7 +177,7 @@ export function BrowserMenu({
         ) : null}
         <MenuSubmenu
           icon={UserRound}
-          label={activeProfile ? `Profile · ${activeProfile.name}` : "Profile"}
+          label={activeProfile ? `Profile, ${activeProfile.name}` : "Profile"}
           disabled={Boolean(tab?.private)}
           reason={tab?.private ? "Private tabs don't use a profile." : undefined}
           width="lg"

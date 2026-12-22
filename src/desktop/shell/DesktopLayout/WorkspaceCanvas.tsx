@@ -19,7 +19,7 @@ import {
 } from "@/features/app-windows";
 import { activeLayoutView, allLayoutViews } from "@/features/app-windows";
 import type { DockSplitDirection } from "@/features/app-windows";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceDockTree } from "./WorkspaceDockTree";
 import { SidebarDrawer } from "./SidebarDrawer";
@@ -38,7 +38,6 @@ import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
 import {
   spaceArtifactsPath,
   spaceChatPath,
-  useMistyDomainTools,
   useSpacesStore,
   useWindowSpace,
 } from "@/features/spaces";
@@ -54,6 +53,10 @@ import { RailAccount } from "./SidebarAccountBar";
 import { CallAudioControls } from "@/features/voice";
 import { BuddyButton } from "@/features/buddy";
 import { NowPlayingButton, SidebarNowPlaying } from "./SidebarNowPlaying";
+
+const SpaceToolHost = lazy(() =>
+  import("@/features/spaces/rooms/SpaceToolHost").then((m) => ({ default: m.SpaceToolHost })),
+);
 
 export function WorkspaceCanvas(props: {
   tabPosition?: TabSide;
@@ -176,7 +179,6 @@ export function WorkspaceCanvas(props: {
     Boolean(user),
     navigation.fallback,
   );
-  useMistyDomainTools(windowSpace?.id);
   useEffect(() => {
     const open = (event: Event) => {
       const detail = (event as CustomEvent<OpenRouteDetail>).detail;
@@ -340,6 +342,9 @@ export function WorkspaceCanvas(props: {
       <BottomBarModeContext.Provider value={navigation}>
         <WorkspaceCommands onOpen={openTab} />
       </BottomBarModeContext.Provider>
+      <Suspense fallback={null}>
+        <SpaceToolHost spaceId={windowSpace?.id} />
+      </Suspense>
       <PromptLinkHost account={user?.id} spaceId={windowSpace?.id} />
       <PaneSwapMode />
       <WorkspaceSearch

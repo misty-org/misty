@@ -3,7 +3,7 @@ import { Check, Pencil, Send, X } from "lucide-react";
 import { Button, ComposerStatusRow, IconButton, Input, notify } from "@misty/ui";
 import { QueueOrderMenu } from "./QueueOrderMenu";
 import type { OpenedQueueEntry } from "./queued_deadline";
-import type { PersonalQueuedPrompt } from "./use_workspace_structured_session";
+import type { PersonalQueuedPrompt } from "./workspace_structured_session_store";
 
 function toQueueEntry(item: PersonalQueuedPrompt, conversationId: string): OpenedQueueEntry {
   return {

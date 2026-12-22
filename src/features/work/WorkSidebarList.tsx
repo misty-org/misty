@@ -14,6 +14,8 @@ import {
   NavRow,
   NavRowLabel,
   NavRowCount,
+  OverflowFadeText,
+  Pressable,
   RowActions,
   RowTools,
   Text,
@@ -92,31 +94,28 @@ function WorkRowItem({
       ) : null}
       <NavRowLabel
         bright={row.current}
-        className={cn(
-          "min-w-0 group-hover/nav-row:text-inherit",
-          "truncate",
-          nested && "text-meta",
-        )}
+        className={cn("min-w-0 group-hover/nav-row:text-inherit", nested && "text-meta")}
       >
         {row.title}
       </NavRowLabel>
       {row.count !== undefined && (
-        <span className="inline-flex shrink-0 text-[var(--workspace-tab-muted)]">
+        <Text bare tone="chrome-muted" className="inline-flex shrink-0">
           <NavRowCount count={row.count} />
-        </span>
+        </Text>
       )}
       <StatusMark dot={row.statusDot} />
     </NavRow>
   );
 
   const wrapped = (
-    <div
+    <Text
+      as="div"
+      bare
+      tone="chrome-muted"
       className={cn(
         "group/row relative flex min-w-0 items-center rounded-md transition-colors",
         nested && "ms-4.5",
-        hasActiveFill
-          ? "bg-row-active text-[var(--workspace-tab-text)]"
-          : "hover:bg-row-hover hover:text-[var(--workspace-tab-text)]",
+        hasActiveFill ? "bg-row-active" : "hover:bg-row-hover",
       )}
       data-workbench-row=""
     >
@@ -136,17 +135,17 @@ function WorkRowItem({
         </div>
       ) : null}
       {fold && (
-        <button
-          type="button"
+        <Pressable
+          wash="text"
           aria-label={(fold.open ? "Collapse " : "Expand ") + row.title}
           aria-expanded={fold.open}
           onClick={fold.onToggle}
-          className="flex size-6 shrink-0 items-center justify-center rounded text-[var(--workspace-tab-muted)] opacity-60 hover:text-[var(--workspace-tab-text)] hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ring)]"
+          className="flex size-6 shrink-0 items-center justify-center rounded opacity-60 hover:opacity-100 focus-visible:opacity-100"
         >
           <FoldChevron open={fold.open} />
-        </button>
+        </Pressable>
       )}
-    </div>
+    </Text>
   );
 
   if (!row.actions) return wrapped;
@@ -178,6 +177,28 @@ function WorkSidebarSection({
   const touch = useTouch();
   const groups = groupRows(section.rows);
   const [closed, setClosed] = useState<string[]>([]);
+  const moveClass = touch
+    ? undefined
+    : "opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100";
+  const moves =
+    onMoveUp || onMoveDown ? (
+      <>
+        {onMoveUp ? (
+          <IconButton label={`Move ${section.title} up`} className={moveClass} onClick={onMoveUp}>
+            <ArrowUp />
+          </IconButton>
+        ) : null}
+        {onMoveDown ? (
+          <IconButton
+            label={`Move ${section.title} down`}
+            className={moveClass}
+            onClick={onMoveDown}
+          >
+            <ArrowDown />
+          </IconButton>
+        ) : null}
+      </>
+    ) : null;
   return (
     <section
       aria-label={section.title}
@@ -192,44 +213,18 @@ function WorkSidebarSection({
       >
         <Text
           as="h2"
+          bare
           aria-label={`${section.title} ${count ?? groups.length}`}
           size="caption"
           tone="muted"
           weight="medium"
           className="flex min-w-0 items-center gap-1.5 opacity-70"
         >
-          <span className="truncate">{section.title}</span>
+          <OverflowFadeText>{section.title}</OverflowFadeText>
           <NavRowCount count={count ?? groups.length} />
         </Text>
         <div className="flex items-center gap-0.5 opacity-70">
-          {onMoveUp ? (
-            <IconButton
-              label={`Move ${section.title} up`}
-              size={touch ? "md" : "sm"}
-              className={
-                touch
-                  ? undefined
-                  : "opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100"
-              }
-              onClick={onMoveUp}
-            >
-              <ArrowUp className="h-3.5 w-3.5" />
-            </IconButton>
-          ) : null}
-          {onMoveDown ? (
-            <IconButton
-              label={`Move ${section.title} down`}
-              size={touch ? "md" : "sm"}
-              className={
-                touch
-                  ? undefined
-                  : "opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100"
-              }
-              onClick={onMoveDown}
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-            </IconButton>
-          ) : null}
+          {touch ? moves : moves && <RowTools>{moves}</RowTools>}
           {section.tools ? <RowTools reveal="always">{section.tools}</RowTools> : null}
         </div>
       </div>

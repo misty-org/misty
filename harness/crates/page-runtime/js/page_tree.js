@@ -61,9 +61,9 @@
             props.push("readonly");
         if (role === "textbox" && (el.tagName === "TEXTAREA" || aria("aria-multiline") === "true" || el.isContentEditable))
             props.push("multiline");
-        // What a name can't say: the kind of value a field takes, a hint that isn't its name, a
-        // date format, the popup a control opens, a link that opens a new tab, and a component's
-        // own open/closed state where ARIA says none.
+        // What a name can't say: the kind of value a field takes, a hint that isn't its name, a date
+        // format, the popup a control opens, a link that opens a new tab, and a component's own
+        // open/closed state where ARIA says none.
         if (el.tagName === "INPUT") {
             const type = (el.getAttribute("type") || "").toLowerCase();
             if (["date", "time", "datetime-local", "month", "week", "number", "email", "tel", "url", "color"].includes(type))
@@ -117,8 +117,8 @@
     };
     /**
      * How far a block can still scroll, or null when it doesn't. A box scrolls when its overflow
-     * says so, or when it sets its scrollbar's width or gutter, which only boxes made to scroll
-     * do (some only turn overflow on under the pointer). Less than 4px of room is no room.
+     * says so, or when it sets its scrollbar's width or gutter, which only boxes made to scroll do
+     * (some only turn overflow on under the pointer). Less than 4px of room is no room.
      */
     const scrollRoom = (el, style) => {
         const signal = (style.scrollbarWidth && style.scrollbarWidth !== "auto") ||

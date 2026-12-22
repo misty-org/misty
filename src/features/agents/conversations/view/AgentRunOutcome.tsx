@@ -46,7 +46,7 @@ export function AgentRunOutcome({
     );
   if (compact)
     return (
-      <div role="status" className="mt-2 flex flex-wrap items-center gap-2">
+      <div role="status" className="mt-2 flex items-center gap-2">
         <Text size="caption" tone="danger" wrap>
           {failure || "Run failed"}
         </Text>
