@@ -32,7 +32,7 @@ mod value;
 mod workbook;
 
 pub use author::{Author, AuthorId, AuthorTable};
-pub use cancel::{CANCEL_CHECK_INTERVAL, Cancel, CancelFlag, Never, should_check};
+pub use cancel::{CANCEL_CHECK_INTERVAL, Cancel, Never, should_check};
 pub use cell::{Cell, CellFlags};
 pub use chart::{ChartGrouping, ChartKind, ChartSeries, ChartView, Emu, ImageView};
 pub use custom_functions::{

@@ -14,15 +14,17 @@
 
 Misty is an open-source agentic development environment for desktop and mobile. Your agents run on authorized computers using your own engine sign-ins. A [Misty server](https://github.com/misty-org/misty-server) coordinates the team's Spaces. People and their agents can edit the same live document while each person controls their own work.
 
-Read the [architecture decision](docs/architecture.md), [implementation plan](docs/delivery.md) and [migration gates](docs/migration.md) for the target design, including server-backed memory and dedicated Bot computers. The plan distinguishes planned capabilities from current behavior.
+The [system map](docs/system-map.svg) shows how the parts fit together.
 
 ## What's inside
 
-- **Agents on any engine.** Run Claude Code, Codex, Grok, or Antigravity side-by-side inside granted folders or isolated git worktrees (locally, over SSH, or on optional cloud VMs), with approval cards, activity timelines, persistent terminal sessions, and an embedded browser you can watch or take over.
-- **Spaces.** Channels, calls, private conversations and live artifacts for people and their agents.
-- **Work & Tasks.** Local repositories, git worktrees, native diffs (staging, unstaging, commits, push/pull), pull requests, issues, commit history, and tasks.
-- **Library & Office.** Collaborative docs, canvases, sheets, slides, and artifacts shared with teammates and agents.
-- **Plugins & Mobile.** Declarative and worker plugins, MCP servers, external connectors, and mobile companion pairing.
+- **Agents on any engine.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, inside folders you grant or separate git worktrees, on this computer, a paired one or over SSH. You get approval cards, activity timelines, terminals that keep running, and an embedded browser you can watch or take over.
+- **Bots.** Agents with their own computer, private thread, schedules and memory. They can hand work to your other computers.
+- **Spaces.** Channels, DMs, calls and live artifacts for people and their agents.
+- **Work & Tasks.** Work shows repositories, worktrees, diffs and commits. Tasks holds tasks, pull requests, issues and checks.
+- **Library.** Docs, Sheets, Slides, Canvas and Whiteboard, edited live with teammates and agents.
+- **Hub.** Skills and MCP servers for your agents.
+- **Mobile.** Pair your phone to follow work, start it and answer approvals.
 
 ## Install
 

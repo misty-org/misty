@@ -837,7 +837,7 @@ pub(crate) fn test_mints(count: usize) -> Vec<misty_docs_edit::Mint> {
 #[cfg(test)]
 mod tests {
     use misty_docs_edit::Pos;
-    use misty_docs_model::IdGenerator;
+    use misty_docs_model::{IdGenerator, NodeId};
     use misty_docs_model::v1::{BlockNode, Definitions, Paragraph, ParagraphProperties};
 
     use super::*;

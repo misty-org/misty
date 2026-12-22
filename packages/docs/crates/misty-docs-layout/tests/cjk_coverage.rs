@@ -43,7 +43,6 @@ use misty_docs_layout::text::{
 };
 use misty_docs_layout::units::Twip;
 use misty_docs_model::NodeId;
-use skrifa::MetadataProvider;
 
 /// One case per CJK script family the subset covers, so a failure names the
 /// script rather than "CJK".

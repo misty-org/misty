@@ -2309,7 +2309,7 @@ mod macro_enabled_sessions {
 /// The read-only VBA viewer: a session decodes the project its
 /// workbook carries, and decoding changes nothing about what is saved.
 mod vba_viewer {
-    use crate::{SessionFormat, WorkbookSession};
+    use crate::WorkbookSession;
 
     #[test]
     fn a_workbook_without_vba_has_no_project() {

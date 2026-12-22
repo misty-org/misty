@@ -25,6 +25,9 @@ misty-docs-rtf.workspace = true
 pulldown-cmark = { version = "0.13.5", default-features = false }
 misty-docs-pdf-wire = { workspace = true, optional = true }
 
+[dev-dependencies]
+zip.workspace = true
+
 [features]
 default = []
 pdf-source = [

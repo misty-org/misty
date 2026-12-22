@@ -23,8 +23,6 @@ use misty_slides_model::text::TextBody;
 use misty_slides_model::text::{Bullet, CharacterProperties, TextItem};
 use misty_slides_transaction::Operation;
 
-#[cfg(test)]
-use crate::build::spid;
 use crate::build::{MAX_PICTURE_BYTES, Origin, embed, highest, renumber_part, sniff};
 use crate::{BridgeError, Viewer};
 

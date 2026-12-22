@@ -46,8 +46,6 @@ use misty_docs_transaction::{Coalesce, Origin, RevisionLog, Transaction, Transac
 
 use misty_docs_edit::{object_descr, text_box_body_properties};
 use misty_docs_export::write_document;
-#[cfg(test)]
-use misty_docs_import::ImportConfig;
 use misty_docs_io::PlainTextLimits;
 use misty_docs_io::formats;
 use misty_docs_io::{
@@ -25020,7 +25018,7 @@ fn dirty_pages(old: &PaginatedLayout, new: &PaginatedLayout) -> Vec<u32> {
 mod tests {
     use super::*;
     use misty_docs_edit::find_paragraph;
-    use misty_docs_model::v1::TabLeader;
+    
 
     /// The top-level body paragraphs, as `(id, text)`.
     fn body_paragraphs(doc: &WasmDocument) -> Vec<(NodeId, String)> {
@@ -27341,7 +27339,7 @@ mod tests {
     #[test]
     fn comment_inside_hidden_deletion_has_a_collapsed_projected_anchor() {
         let paragraph = NodeId::from_parts(93, 1).unwrap();
-        let comment = CommentId::new(NodeId::from_parts(93, 2).unwrap());
+        let comment = misty_docs_model::v1::CommentId::new(NodeId::from_parts(93, 2).unwrap());
         let inlines = vec![InlineNode::Revision(Box::new(Revision {
             id: NodeId::from_parts(93, 3).unwrap(),
             kind: RevisionKind::Deletion,
@@ -27443,7 +27441,6 @@ mod tests {
             editing_a_form_field: false,
             form_roles: form_roles::FormRoles::default(),
             capabilities: Capabilities::local(),
-            host_ceiling: Capabilities::local(),
             edit_context: EditContext::Body,
             document,
             layout: BodyLayout::Whole(layout),
@@ -27920,7 +27917,6 @@ mod tests {
             editing_a_form_field: false,
             form_roles: form_roles::FormRoles::default(),
             capabilities: Capabilities::local(),
-            host_ceiling: Capabilities::local(),
             edit_context: EditContext::Body,
             document,
             layout: BodyLayout::Whole(layout),
@@ -28777,7 +28773,6 @@ mod tests {
             editing_a_form_field: false,
             form_roles: form_roles::FormRoles::default(),
             capabilities: Capabilities::local(),
-            host_ceiling: Capabilities::local(),
             edit_context: EditContext::Body,
             document,
             layout: BodyLayout::Whole(layout),
@@ -29056,7 +29051,6 @@ mod tests {
             editing_a_form_field: false,
             form_roles: form_roles::FormRoles::default(),
             capabilities: Capabilities::local(),
-            host_ceiling: Capabilities::local(),
             edit_context: EditContext::Body,
             document,
             layout: BodyLayout::Whole(layout),
@@ -30581,7 +30575,7 @@ mod tests {
         // --- Definitions the markers and objects resolve against. -------------
         let media = MediaId::new(NodeId::from_parts(31, 900).unwrap());
         let bookmark = BookmarkId::new(NodeId::from_parts(31, 901).unwrap());
-        let comment = CommentId::new(NodeId::from_parts(31, 902).unwrap());
+        let comment = misty_docs_model::v1::CommentId::new(NodeId::from_parts(31, 902).unwrap());
         let note = NoteId::new(NodeId::from_parts(31, 903).unwrap());
         let field_range = FieldRangeId::new(NodeId::from_parts(31, 904).unwrap());
         let mut definitions = Definitions::default();
@@ -32478,7 +32472,7 @@ mod tests {
             );
         }
         let message = unpainted_chart_refusal("radar");
-        let (text, _) = misty_docs_edit::refusal::split(&message);
+        let (text, code) = misty_docs_edit::refusal::split(&message);
         assert_eq!(
             code,
             Some("chart.unpainted-family"),

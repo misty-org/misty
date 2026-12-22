@@ -328,7 +328,6 @@ name = "misty-sheets-eval"
 version = "0.0.0"
 dependencies = [
  "misty-sheets-formula",
- "misty-sheets-import",
  "misty-sheets-io",
  "misty-sheets-layout",
  "misty-sheets-model",
@@ -358,7 +357,6 @@ version = "0.0.0"
 dependencies = [
  "misty-sheets-eval",
  "misty-sheets-formula",
- "misty-sheets-layout",
  "misty-sheets-model",
  "misty-sheets-ooxml",
  "quick-xml",
@@ -451,10 +449,6 @@ dependencies = [
  "tiny-skia",
  "zip",
 ]
-
-[[package]]
-name = "misty-sheets-selection"
-version = "0.0.0"
 
 [[package]]
 name = "misty-sheets-text"

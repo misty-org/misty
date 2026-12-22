@@ -642,7 +642,7 @@ pub fn session_set_rotation(
 #[cfg(test)]
 mod move_tests {
     use super::{
-        session_cell_input, session_cells, session_move_columns, session_move_rows, session_new,
+        session_cell_input, session_cells, session_move_columns, session_new,
         session_set_cell, session_undo,
     };
 

@@ -14,16 +14,19 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 | `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
 | `packages/runtime/` | The private `@misty/runtime` package: live rooms, and the tools agents call in a Space. A root install links it. |
 | `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
-| `src-tauri/` | Rust Tauri 2 host, native commands, permissions/ACLs (`src-tauri/permissions/`), and worker binaries. |
+| `packages/browser-harness/` | A typed client for Chromium's debugging protocol. Agents don't use it yet. |
+| `src-tauri/` | Tauri 2 app, native commands, permissions (`src-tauri/permissions/`), and the agents host (`crates/host`). |
 | `harness/` | The page runtime agents use in the Chromium browser, and its tests. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
 | `.githooks/` | Public-history audit script (`check_public_history.py`). |
+| `docs/` | The system map and the generated UI rules (`npm run design:rules`). |
 
 ## Prerequisites
 
-- **Git** and **GitHub CLI (`gh`)** (used by the Projects Issues & Pull Requests views; run `gh auth login` once).
+- **Git** and **GitHub CLI (`gh`)** (used by issues and pull requests in Tasks; run `gh auth login` once).
 - **Node.js 24.12+** and **npm 11+**.
 - **Rust via `rustup`:** `rust-toolchain.toml` pins the expected toolchain (currently `1.96.0`; Rust `1.91+` is required by `tauri 2.12+`).
+- **Zig 0.16:** builds the terminal engine from Ghostty's source, which the first build fetches from GitHub. On a Mac, `brew install zig@0.16`.
 - **Platform build tools:** Xcode Command Line Tools on macOS, or Visual Studio Build Tools (C++ workload + WebView2) on Windows.
 - **macOS signing (optional for local dev):** An Apple Development signing certificate in Xcode keeps Keychain grants alive across rebuilds. Set `MISTY_DEV_SIGNING_IDENTITY` if you have multiple identities.
 

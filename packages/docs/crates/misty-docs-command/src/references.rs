@@ -1109,10 +1109,10 @@ pub fn insert_cross_reference(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    
 
     use super::*;
-    use misty_docs_model::v1::ParagraphProperties;
+    
 
     #[test]
     fn toc_levels_are_read_out_of_the_instruction() {

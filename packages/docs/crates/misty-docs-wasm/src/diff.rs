@@ -992,7 +992,7 @@ impl WasmDocument {
 mod tests {
     use super::*;
 
-    use crate::open_document;
+    
 
     // =========================================================================
     // Applying a comparison as tracked changes.

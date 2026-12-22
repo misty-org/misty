@@ -7,7 +7,6 @@ use misty_slides_import::properties::{
 };
 use misty_slides_model::color::Percentage;
 use misty_slides_model::line::LineDash;
-use misty_slides_model::properties::Lexical;
 use misty_slides_ooxml::{OoxmlLimits, XmlTree};
 
 #[test]

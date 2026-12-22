@@ -1,20 +1,23 @@
-# Desktop worker delivery
+# Building and checking `misty-agents`
 
-From the app root, run `node tasks/worker_sources.ts` to inspect the worker files in a fresh archive of HEAD. Supply a commit or tag as the first argument to inspect a release candidate. Use `node tasks/worker_sources.ts --worktree` to check the current source files, including nonignored untracked work. A passing worktree check alone cannot establish that a release contains the changes.
+`misty-agents` is the program that runs agents and terminals. It ships inside the desktop app. Run every command from the app root.
 
-Each check uses a temporary directory and read-only Git commands. It verifies the `misty-agents` binary target with offline metadata, compares the pinned terminal dependency revisions, checks Rust module paths and embedded resources, validates ConPTY notice digests and verifies its Tauri sidecar entry. It reports a digest of the selected worker sources. It does not build, sign or run the worker.
+## Check the sources
 
-Run `node --test tasks/worker_sources.test.ts tasks/worker_bundle.test.ts tasks/agents_program.test.ts tasks/windows_workers.test.ts` for the source, staging and pre-bundle fixtures. See the [Windows worker guide](windows/README.md) for the Microsoft SDK and optional ConPTY package.
+- `node tasks/worker_sources.ts` checks a fresh archive of HEAD. Give a commit or tag to check that instead.
+- `node tasks/worker_sources.ts --worktree` checks the files on disk, untracked ones included. A pass here does not prove that a commit holds the changes.
+- `node tasks/worker_sources.ts HEAD --inventory` compares the archive with the files on disk, and fails if they differ. Run it before cutting a release.
+- `node --test tasks/worker_sources.test.ts tasks/worker_bundle.test.ts tasks/agents_program.test.ts tasks/windows_workers.test.ts` tests the build tasks.
 
-## Desktop release preflight
+These only read. They do not build, sign or run anything.
 
-Run `node tasks/worker_sources.ts HEAD --inventory` in the full Misty checkout before cutting a release. Replace `HEAD` with a candidate commit or tag as needed. It compares the actual Git archive to the local export, lists missing, changed and extra paths, and exits unsuccessfully on differences or failed validation. The separate ignored list is informational and excludes build output. The check includes the embedded font paths from the four local document crates and their package notices. The desktop compiles those dependencies even though the worker binary alone does not.
+## Build the desktop app
 
-For a desktop build, use the project launcher with `npm run tauri -- build`. During the build the launcher records a one-use digest of the target, optimization profile and worker file. Tauri checks the file again immediately before creating the bundle. A changed file, dangling symlink or zero-byte placeholder stops packaging. With a separate `npm run tauri -- bundle` invocation, the hook builds the locked worker for the requested target and profile first. The hook does not run the desktop worker for phone targets. Building a bundle requires the full desktop checkout, dependencies, toolchain and release configuration.
+Use `npm run tauri -- build`. It builds `misty-agents` first and records its digest. Tauri checks that digest just before making the bundle, and stops if the file changed or is empty. `npm run tauri -- bundle` builds `misty-agents` itself first.
 
-## Standalone worker builds
+## Build only `misty-agents`
 
-Use a new destination with an existing parent. From the Misty checkout, export a commit for release checks or substitute `--worktree` for `HEAD` to include local, untracked changes.
+The output folder must not exist yet, but its parent must.
 
 ```sh
 node tasks/worker_sources.ts HEAD --export ../misty-workers
@@ -22,14 +25,13 @@ cd ../misty-workers
 node tasks/agents_program.ts dev --offline
 ```
 
-The export includes both Cargo lockfiles, local dependencies, the build tasks, the host restart and paired tests, LICENSE and NOTICE. The report includes a content digest of every exported file ordered by relative path. The exporter refuses an existing destination. The digest identifies the source inputs and does not certify the resulting executables.
+- You need the toolchain in `rust-toolchain.toml`, Zig 0.16 and the target's SDK. npm is not needed.
+- `--offline` works only when Cargo's packages are already downloaded. The first build also fetches Ghostty's source from GitHub.
+- Use `build` for an optimized build. Add `--target TRIPLE` for another CPU, or `--target universal-apple-darwin` for both kinds of Mac.
+- The copy for Tauri goes to `src-tauri/target/workers`.
 
-Use Node with native TypeScript support, the Rust toolchain in `rust-toolchain.toml`, Zig 0.16 and the target SDK. With `--offline`, the Cargo registry, Git dependencies and matching Rust target must already be cached. No npm install, Tauri frontend, app launch, signing or desktop installer is involved. Use `build` for optimized workers or `dev` for debug workers. Add `--target TRIPLE` for the corresponding CPU or `--target universal-apple-darwin` for both Mac slices.
+For Windows, see the [Windows guide](windows/README.md).
 
-The task stages the target-suffixed binary under `src-tauri/target/workers` for Tauri and keeps the plain executable under `src-tauri/target/[TRIPLE/]debug` or `release`.
+## Linux
 
-## Linux packaging fixtures
-
-The worker task understands x86_64 and aarch64 Linux GNU and MUSL targets. It checks executable permissions, ELF class and byte order, architecture, image type and entry point before replacing the staged worker. Desktop bundles inherit the `externalBin` entry from the common Tauri configuration.
-
-Linux packaging is experimental and requires explicit bundle selection. The desktop host launcher and the confined document worker currently decline Linux startup. The macOS and Windows shell sandboxes have no Linux equivalent in this checkout. A successful staging check alone does not indicate a usable Linux desktop.
+Linux bundles are experimental. The build runs for GNU targets, but the desktop host and the document worker do not start on Linux yet, and there is no sandbox for shells there.

@@ -7,8 +7,6 @@ use misty_slides_import::color::Findings as ColorFindings;
 use misty_slides_import::properties::{Findings, ImportLimits};
 use misty_slides_import::slide::{SlideLimits, import_slide_part};
 use misty_slides_model::slide::{SlideKind, SlidePart};
-use misty_slides_model::timing::*;
-use misty_slides_model::transition::*;
 use misty_slides_ooxml::{ElementId, OoxmlLimits, XmlTree};
 
 const PART: &str = "ppt/slides/slide1.xml";

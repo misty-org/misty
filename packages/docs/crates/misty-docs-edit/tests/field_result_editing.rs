@@ -26,7 +26,6 @@
 //! the repository, so a test reading it passes only on a machine that has built
 //! the webapp.
 
-use std::str::FromStr as _;
 
 use misty_docs_edit::{EditError, FieldRefusal, Mint, Operation, Pos, find_paragraph_any};
 use misty_docs_model::v1::{BlockNode, Document, Field, FieldKind, InlineNode};
@@ -84,6 +83,12 @@ fn all_paragraph_ids(document: &Document) -> Vec<NodeId> {
         walk(&footer.blocks, &mut out);
     }
     out
+}
+
+fn ids() -> IdGenerator {
+    // A namespace no node in `sample.docx` occupies, so a minted run id cannot
+    // collide with an imported one.
+    IdGenerator::new(0x5150)
 }
 
 /// `misty_docs_edit::apply`, with the mint taken from the generator the caller supplies.

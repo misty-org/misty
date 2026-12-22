@@ -542,9 +542,9 @@ impl WasmDocument {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
+    
 
-    use misty_docs_model::v1::{BlockNode, Document, InlineNode};
+    
 
     use crate::open_document;
 

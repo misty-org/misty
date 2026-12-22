@@ -274,7 +274,6 @@ dependencies = [
 name = "misty-slides-export"
 version = "0.0.0"
 dependencies = [
- "misty-slides-geometry",
  "misty-slides-import",
  "misty-slides-model",
  "misty-slides-ooxml",
@@ -292,7 +291,6 @@ dependencies = [
  "misty-slides-geometry",
  "misty-slides-model",
  "misty-slides-ooxml",
- "misty-slides-package",
 ]
 
 [[package]]
@@ -306,7 +304,6 @@ dependencies = [
  "misty-slides-geometry",
  "misty-slides-package",
  "quick-xml",
- "zip",
 ]
 
 [[package]]
@@ -337,9 +334,7 @@ dependencies = [
 name = "misty-slides-style"
 version = "0.0.0"
 dependencies = [
- "misty-slides-import",
  "misty-slides-model",
- "misty-slides-ooxml",
 ]
 
 [[package]]
@@ -348,9 +343,7 @@ version = "0.0.0"
 dependencies = [
  "brotli-decompressor",
  "harfrust",
- "misty-slides-import",
  "misty-slides-model",
- "misty-slides-ooxml",
  "misty-slides-style",
  "skrifa",
  "unicode-linebreak",
@@ -361,8 +354,6 @@ name = "misty-slides-transaction"
 version = "0.0.0"
 dependencies = [
  "misty-slides-model",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -380,7 +371,6 @@ dependencies = [
  "misty-slides-text",
  "misty-slides-transaction",
  "serde_json",
- "tiny-skia",
  "wasm-bindgen",
 ]
 
@@ -497,7 +487,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
- "serde_derive",
 ]
 
 [[package]]

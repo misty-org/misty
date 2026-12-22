@@ -2737,7 +2737,7 @@ mod tests {
         assert_eq!(prev_end, total, "the last line ends at the paragraph's end");
     }
 
-    use crate::font_registry::FontRegistry;
+    
 
     /// The run-font-driven single line for a size (Word's default), the target the
     /// CJK fallback normalization drives a line box to.

@@ -8,7 +8,6 @@ use misty_slides_import::color::Findings as ColorFindings;
 use misty_slides_import::properties::{Findings, ImportLimits};
 use misty_slides_import::slide::{SlideLimits, import_slide_part};
 use misty_slides_model::fill::Fill;
-use misty_slides_model::line::Line;
 use misty_slides_model::shape::ShapeNode;
 use misty_slides_model::slide::{SlideKind, SlidePart};
 use misty_slides_model::text::{TextRun, UnderlineLine};

@@ -13,7 +13,6 @@ use misty_slides_model::color::{ColorValue, Percentage, Rgb};
 use misty_slides_model::fill::Fill;
 use misty_slides_model::geometry::{Geometry, PathCommand};
 use misty_slides_model::line::{Line, LineDash, LineJoin};
-use misty_slides_model::properties::Lexical;
 use misty_slides_model::shape::ShapeNode;
 use misty_slides_model::slide::{SlideKind, SlidePart};
 use misty_slides_model::theme::FontCollectionIndex;

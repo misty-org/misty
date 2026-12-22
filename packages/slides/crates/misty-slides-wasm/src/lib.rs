@@ -1149,7 +1149,7 @@ pub fn edit_break_typing() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use misty_slides_ooxml::{OoxmlLimits, PresentationPackage};
+    
 
     #[test]
     fn bytes_that_are_no_deck_are_refused_with_the_readers_code() {

@@ -1,7 +1,5 @@
 # Tabs
 
-Use **CDP for control** (attach, activate known targets, inspect). Use **UI automation for visible order**.
-
 ## Pure CDP
 
 ```js
@@ -40,34 +38,9 @@ const { targetInfo } = await session.Target.getTargetInfo({ targetId })
 
 2. **New tab may open behind the active one.** Add `Target.activateTarget` if the user needs to see it.
 
-## Visible tab-strip order (platform UI)
+## Order on screen
 
-CDP's `Target.getTargets` returns an arbitrary order — not left-to-right.
-
-### macOS
-
-```applescript
-tell application "Google Chrome"
-  set out to {}
-  set i to 1
-  repeat with t in every tab of front window
-    set end of out to {tab_index:i, tab_title:(title of t), tab_url:(URL of t)}
-    set i to i + 1
-  end repeat
-  return out
-end tell
-```
-
-```applescript
-tell application "Google Chrome"
-  set active tab index of front window to 2
-  activate
-end tell
-```
-
-### Linux
-
-No AppleScript. Use `xdotool`, `wmctrl`, or desktop-environment scripting. The split is the same — CDP for attach/activate-by-id, window manager for visible ordering.
+`Target.getTargets` returns tabs in no useful order. To find the tab the user means, compare titles and addresses, or take a screenshot.
 
 ## Traps
 

@@ -38,9 +38,7 @@
 //! Test-time only.
 
 use std::collections::BTreeMap;
-use std::io::Read;
 
-use misty_docs_model::v1::Document;
 
 /// One `wp:` element's schema contract: the attributes it must carry, and the
 /// children it must contain, in schema order. A child entry with several names

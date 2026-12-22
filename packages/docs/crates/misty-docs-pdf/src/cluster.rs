@@ -55,6 +55,12 @@ pub trait PdfTextSource {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoTextSource;
 
+impl PdfTextSource for NoTextSource {
+    fn node_text(&self, _node: NodeId) -> Option<String> {
+        None
+    }
+}
+
 /// A [`PdfTextSource`] over a whole document, backed by one paragraph index.
 ///
 /// # Complexity

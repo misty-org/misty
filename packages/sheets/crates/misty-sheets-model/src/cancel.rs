@@ -25,9 +25,6 @@
 //! a closure over `performance.now()`, a native one over `Instant`, and neither
 //! has to be described here.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 /// Something a long job asks, now and then, whether it should stop.
 pub trait Cancel {
     /// Whether the caller has asked for this job to stop.
@@ -57,30 +54,6 @@ impl<F: Fn() -> bool> Cancel for F {
     }
 }
 
-/// A flag a host can raise from anywhere, including another thread.
-///
-/// Cloning shares the flag; raising it on any clone stops every job holding
-/// one.
-#[derive(Debug, Clone, Default)]
-pub struct CancelFlag(Arc<AtomicBool>);
-
-impl CancelFlag {
-    /// A flag that has not been raised.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Ask every job holding this flag to stop.
-    pub fn cancel(&self) {
-        // `Release`/`Acquire` rather than `Relaxed`: the point of raising this
-        // is that the job stops *and* sees whatever the canceller wrote before
-        // raising it — a reason string, a request id — and relaxed ordering
-        // gives no guarantee about the second.
-        self.0.store(true, Ordering::Release);
-    }
-}
-
 /// How often a loop should ask.
 ///
 /// Asking on every cell costs a virtual call per cell on a path that is
@@ -102,18 +75,6 @@ pub fn should_check(progress: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_flag_stops_every_holder() {
-        let flag = CancelFlag::new();
-        let held = flag.clone();
-        assert!(!flag.cancelled());
-        assert!(!held.cancelled());
-
-        held.cancel();
-        assert!(flag.cancelled(), "the flag is shared, not copied");
-        assert!(held.cancelled());
-    }
 
     #[test]
     fn never_never_does() {

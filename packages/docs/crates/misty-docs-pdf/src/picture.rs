@@ -40,6 +40,12 @@ pub trait PdfMediaSource {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoMediaSource;
 
+impl PdfMediaSource for NoMediaSource {
+    fn media_bytes(&self, _media: &str) -> Option<&[u8]> {
+        None
+    }
+}
+
 /// One picture prepared for writing.
 struct PlannedImage {
     resource: String,

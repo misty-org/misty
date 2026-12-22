@@ -4589,7 +4589,7 @@ fn the_1900_leap_year_bug_is_reproduced_as_excel_has_it() {
 mod cancellation {
     use super::*;
     use crate::{Recalculated, recalculate_cancellable};
-    use misty_sheets_model::{CancelFlag, Never};
+    use misty_sheets_model::Never;
     use std::cell::Cell as StdCell;
 
     /// Enough formula cells for the periodic check to come round twice — once
@@ -4617,8 +4617,7 @@ mod cancellation {
     #[test]
     fn a_recalculation_stops_when_asked() {
         let mut wb = many_formulas();
-        let stop = CancelFlag::new();
-        stop.cancel();
+        let stop = || true;
 
         assert_eq!(
             recalculate_cancellable(&mut wb, &stop),
@@ -4657,8 +4656,7 @@ mod cancellation {
     #[test]
     fn a_cancelled_recalculation_says_so_rather_than_looking_complete() {
         let mut wb = many_formulas();
-        let stop = CancelFlag::new();
-        stop.cancel();
+        let stop = || true;
         assert_eq!(
             recalculate_cancellable(&mut wb, &stop),
             Recalculated::Cancelled,

@@ -1171,7 +1171,7 @@ mod admission_budget {
 mod cancellation {
     use super::*;
     use crate::{ImportError, import_package_cancellable, import_package_with};
-    use misty_sheets_model::{CancelFlag, Never};
+    use misty_sheets_model::Never;
     use misty_sheets_ooxml::OoxmlLimits;
     use std::cell::Cell as StdCell;
 
@@ -1198,8 +1198,7 @@ mod cancellation {
     /// browser has until it finished.
     #[test]
     fn an_import_stops_when_asked() {
-        let stop = CancelFlag::new();
-        stop.cancel();
+        let stop = || true;
 
         // Matched rather than `expect_err`, which would Debug-print an entire
         // workbook into the failure message.

@@ -256,3 +256,7 @@ fn the_imported_list_level_is_the_editor_list_level() {
         }
     }
 }
+
+fn mint(ids: &mut IdGenerator) -> impl FnMut() -> Option<NodeId> + '_ {
+    move || ids.next_id().ok()
+}

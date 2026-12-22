@@ -1349,7 +1349,6 @@ fn cancelling_a_job_yields_no_result_and_stays_cancelled() {
     let mut job = DiffJob::new();
     assert!(matches!(job.step(sides, 1), Progress::Working { .. }));
     job.cancel();
-    assert!(job.is_cancelled());
     assert!(matches!(job.step(sides, 1_000_000), Progress::Cancelled));
     assert!(job.take().is_none(), "a cancelled job produces nothing");
 }

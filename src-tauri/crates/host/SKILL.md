@@ -14,7 +14,7 @@ Inside any run or shell started by Misty, two environment variables are set auto
 - `MISTY_HOST_API`: absolute path to `host-api.sock`
 - `MISTY_HOST_TOKEN`: per-run bearer token scoped to the active account/Space
 
-When running `misty terminal` outside a managed run, the CLI automatically searches `${MISTY_DATA_ROOT:-$HOME}/.misty/shared/host/<channel>/<session>/host.json` for the newest active host session (or you can pass `--socket` and `--token` explicitly).
+`misty terminal` reads them, so it works only inside Misty unless you pass `--socket` and `--token`. It runs on macOS and Linux only.
 
 ## OSC 7501 Status Reporting
 
@@ -72,7 +72,12 @@ Each request is one newline-terminated JSON object:
 | `terminal.close` | `{"id"}` | Persist crash-safe snapshot and close a terminal |
 | `terminal.label` | `{"id", "label?"}` | Set or clear a host-synced custom status label |
 | `terminal.resume` | `{"id"}` | Execute the validated `resume_command` recorded for a terminal |
-| `status.report` | `{"id", "state", "agent?"}` | Report agent status over RPC (equivalent to OSC 7501) |
+| `status.report` | `{"id", "state", "agent?"}` | Report agent status over RPC: `idle`, `working`, `blocked`, `done` or `clear` |
+| `git.info` | `{"path"}` | Describe the repository at a granted path |
+| `worktree.list` | `{"repo"}` | List a repository's worktrees |
+| `worktree.add` | `{"repo", "path", "branch?", "new_branch?", "base?"}` | Add a worktree inside a writable grant |
+| `worktree.remove` | `{"path", "force?"}` | Remove a worktree |
+| `notification.show` | `{"title", "body?"}` | Show the person a notice, at most one every ten seconds |
 | `events.subscribe` | `{"terminal_id?", "include_output?"}` | Stream newline-delimited events: `terminal.opened`, `terminal.state`, `terminal.output`, `terminal.closed` |
 
 ## CLI Commands (`misty`)
@@ -95,10 +100,4 @@ misty terminal resume <id>
 misty terminal resize <id> 120 40
 misty terminal close <id>
 misty terminal subscribe --no-output
-
-
-# Manage terminal agent manifests
-misty agent list
-misty agent install ./my-agent.toml
-misty agent remove my-agent
 ```
