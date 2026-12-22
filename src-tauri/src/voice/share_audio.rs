@@ -32,7 +32,7 @@ pub async fn voice_share_audio_start(
             let Ok(mut pending) = pending.lock() else {
                 return;
             };
-            pending.extend(chunk.samples.iter().flat_map(|sample| sample.to_le_bytes()));
+            pending.extend(chunk.iter().flat_map(|sample| sample.to_le_bytes()));
             if pending.len() >= CHUNK_SAMPLES * 2 {
                 let bytes = std::mem::replace(&mut *pending, Vec::with_capacity(CHUNK_SAMPLES * 2));
                 let _ = audio.send(InvokeResponseBody::Raw(bytes));

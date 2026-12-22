@@ -1,4 +1,3 @@
-use crate::audio::{AudioSource, CaptureError, PcmChunk};
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
@@ -7,8 +6,9 @@ use crate::audio::macos as platform;
 use crate::audio::unsupported as platform;
 #[cfg(target_os = "windows")]
 use crate::audio::windows as platform;
+use crate::audio::CaptureError;
 
-pub(crate) type Sink = Arc<dyn Fn(PcmChunk) + Send + Sync + 'static>;
+pub(crate) type Sink = Arc<dyn Fn(&[i16]) + Send + Sync + 'static>;
 pub(crate) type FailureSink = Arc<dyn Fn(CaptureError) + Send + Sync + 'static>;
 
 pub struct Capture {
@@ -16,11 +16,7 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn stop(mut self) {
-        if let Some(inner) = self.inner.take() {
-            inner.stop();
-        }
-    }
+    pub fn stop(self) {}
 }
 
 impl Drop for Capture {
@@ -31,56 +27,32 @@ impl Drop for Capture {
     }
 }
 
+/// Records the microphone as 16 kHz mono.
 pub fn start(
-    source: AudioSource,
-    on_chunk: impl Fn(PcmChunk) + Send + Sync + 'static,
+    on_samples: impl Fn(&[i16]) + Send + Sync + 'static,
     on_failure: impl Fn(CaptureError) + Send + Sync + 'static,
 ) -> Result<Capture, CaptureError> {
-    if let AudioSource::Processes(pids) = &source {
-        if pids.is_empty() {
-            return Err(CaptureError::NoSuchProcess);
-        }
-    }
-    let running = platform::start(source, Arc::new(on_chunk), Arc::new(on_failure))?;
+    let running = platform::start(Arc::new(on_samples), Arc::new(on_failure))?;
     Ok(Capture {
         inner: Some(running),
     })
 }
 
+/// Records what the computer plays, without Misty's own sound, as 48 kHz stereo.
 pub fn start_share(
-    on_chunk: impl Fn(PcmChunk) + Send + Sync + 'static,
+    on_samples: impl Fn(&[i16]) + Send + Sync + 'static,
     on_failure: impl Fn(CaptureError) + Send + Sync + 'static,
 ) -> Result<Capture, CaptureError> {
     #[cfg(target_os = "macos")]
     {
-        let running = platform::start_share(Arc::new(on_chunk), Arc::new(on_failure))?;
+        let running = platform::start_share(Arc::new(on_samples), Arc::new(on_failure))?;
         Ok(Capture {
             inner: Some(running),
         })
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (on_chunk, on_failure);
+        let _ = (on_samples, on_failure);
         Err(CaptureError::Unsupported("Sharing a screen's sound"))
-    }
-}
-
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
-pub(crate) struct FrameCounter(u64);
-
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
-impl FrameCounter {
-    pub fn new() -> Self {
-        Self(0)
-    }
-
-    pub fn chunk(&mut self, channel: crate::audio::Channel, samples: Vec<i16>) -> PcmChunk {
-        let start_frame = self.0;
-        self.0 += samples.len() as u64;
-        PcmChunk {
-            channel,
-            start_frame,
-            samples,
-        }
     }
 }

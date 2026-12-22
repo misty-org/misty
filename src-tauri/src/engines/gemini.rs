@@ -43,10 +43,7 @@ impl Engine for GeminiEngine {
             .env("GIT_TERMINAL_PROMPT", "0");
         Ok(BuiltCommand {
             command,
-            stdin_payload: None,
-            keep_stdin_open: true,
             cleanup_files: Vec::new(),
-            preassigned_session_id: None,
         })
     }
 }

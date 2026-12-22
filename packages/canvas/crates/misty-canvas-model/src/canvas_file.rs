@@ -5,8 +5,7 @@
 
 use std::io::{Cursor, Write};
 
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use yrs::updates::decoder::Decode;
 use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 use zip::write::SimpleFileOptions;
@@ -38,87 +37,12 @@ pub enum Error {
     Invalid(String),
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CommitInfo {
-    pub id: String,
-    pub authors: Vec<String>,
-    /// RFC 3339 timestamp.
-    pub at: String,
-    /// What this save is (docs/30 §2 c2): `auto`, `named` or `restore`.
-    pub kind: CommitKind,
-    /// The version's name (named and restore saves), at most 120 characters.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-    /// Restore saves: the version that was restored.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub restored_from: Option<String>,
-}
-
-/// The kind of a save (manifest `commit.kind`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CommitKind {
-    #[default]
-    Auto,
-    Named,
-    Restore,
-}
-
-impl CommitKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Named => "named",
-            Self::Restore => "restore",
-        }
-    }
-    /// Unknown or missing kinds read as `auto`.
-    pub fn parse(s: Option<&str>) -> Self {
-        match s {
-            Some("named") => Self::Named,
-            Some("restore") => Self::Restore,
-            _ => Self::Auto,
-        }
-    }
-}
-
 pub fn encode_state(doc: &Doc) -> Vec<u8> {
     doc.transact()
         .encode_state_as_update_v1(&StateVector::default())
 }
 
-pub fn write_canvas_file(doc: &Doc, commit: &CommitInfo) -> Result<Vec<u8>, Error> {
-    write_canvas_file_with(doc, commit, None)
-}
-
-/// Like [`write_canvas_file`], with in-file history as `history/` entries.
-pub fn write_canvas_file_with(
-    doc: &Doc,
-    commit: &CommitInfo,
-    history: Option<&crate::history::FileHistory>,
-) -> Result<Vec<u8>, Error> {
-    write_canvas_file_opts(doc, commit, history, crate::search::Options::default())
-}
-
-/// Like [`write_canvas_file_with`], with the `search.json` options (SRCH-02).
-pub fn write_canvas_file_opts(
-    doc: &Doc,
-    commit: &CommitInfo,
-    history: Option<&crate::history::FileHistory>,
-    search: crate::search::Options,
-) -> Result<Vec<u8>, Error> {
-    write_canvas_file_doc(doc, commit, history, search).map(|(b, _)| b)
-}
-
-/// Like [`write_canvas_file_opts`], also giving back the `document.json` it wrote, so a caller
-/// that needs it (the link index, LINK-02) does not encode the document twice.
-pub fn write_canvas_file_doc(
-    doc: &Doc,
-    commit: &CommitInfo,
-    history: Option<&crate::history::FileHistory>,
-    search: crate::search::Options,
-) -> Result<(Vec<u8>, Value), Error> {
+pub fn write_canvas_file(doc: &Doc) -> Result<Vec<u8>, Error> {
     let document = doc_to_json(doc);
     let title = document["meta"]["title"]
         .as_str()
@@ -130,14 +54,7 @@ pub fn write_canvas_file_doc(
         "schemaVersion": SCHEMA_VERSION,
         "createdWith": concat!("misty-canvas/", env!("CARGO_PKG_VERSION")),
         "title": title,
-        "commit": commit,
     });
-    // BSDK-02: the SDK block types and data versions the document uses; additive,
-    // format version 1 unchanged.
-    let blocks = crate::ext::requires(&document);
-    if !blocks.is_empty() {
-        manifest["requires"] = json!({ "blocks": blocks });
-    }
     // FTY-02: a typed file says so, so it reopens the same way in any host.
     let ftype = document["meta"]["app"]
         .as_str()
@@ -159,24 +76,12 @@ pub fn write_canvas_file_doc(
     // SRCH-02: the plain-text projection the host indexes; additive to format 1
     // (older readers skip the entry). Never read back: every save writes it afresh.
     zip.start_file(crate::search::ENTRY, deflate)?;
-    let mut sj = crate::search::search_json(&document, search);
+    let mut sj = crate::search::search_json(&document, crate::search::Options::default());
     if let Some(t) = ftype {
         sj["type"] = json!(t);
     }
     zip.write_all(&serde_json::to_vec(&sj)?)?;
-    if let Some(h) = history.filter(|h| !h.entries.is_empty()) {
-        let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-        for (name, bytes) in h.to_files() {
-            let opts = if name == crate::history::INDEX {
-                deflate
-            } else {
-                stored
-            };
-            zip.start_file(name, opts)?;
-            zip.write_all(&bytes)?;
-        }
-    }
-    Ok((zip.finish()?.into_inner(), document))
+    Ok(zip.finish()?.into_inner())
 }
 
 /// Applies a Yjs update, v1 or v2. A v2 update starts with a 0 feature byte, which a v1

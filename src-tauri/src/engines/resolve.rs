@@ -637,6 +637,7 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
     find_cli_binary(name, None)
 }
 
+#[cfg(windows)]
 pub fn command_for(path: &Path) -> Command {
     command_for_binary(&path.to_string_lossy())
 }

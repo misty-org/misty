@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, Webview};
 
-use crate::audio::{AudioSource, Capture, SAMPLE_RATE};
+use crate::audio::{Capture, SAMPLE_RATE};
 use crate::browser::site_data::app_store::OwnStore;
 
 use super::annotations::{self, AnnotationsSnapshot};

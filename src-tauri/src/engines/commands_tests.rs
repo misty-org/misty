@@ -104,11 +104,9 @@ async fn commands_for_an_engine_with_no_adapter_are_refused() {
 #[tokio::test]
 async fn answering_a_question_needs_a_live_turn() {
     let fixture = Fixture::new();
-    let state = fixture.app.state::<EngineState>();
     assert_eq!(
         engine_answer_question(
             fixture.webview(),
-            state,
             "commands-test-ended-run".into(),
             "q".into(),
             None,

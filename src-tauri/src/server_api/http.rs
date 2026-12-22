@@ -79,11 +79,6 @@ impl From<ServerError> for String {
     }
 }
 
-enum Outgoing {
-    Json(Value),
-    Bytes(Vec<u8>),
-}
-
 pub(crate) struct Answer {
     pub status: u16,
     pub location: Option<String>,
@@ -135,7 +130,7 @@ impl Server {
         path: &str,
         body: Option<Value>,
     ) -> Result<Answer, ServerError> {
-        self.request_with(method, path, body.map(Outgoing::Json), &[])
+        self.request_with(method, path, body, &[])
             .await
     }
 
@@ -143,7 +138,7 @@ impl Server {
         &self,
         method: Method,
         path: &str,
-        body: Option<Outgoing>,
+        body: Option<Value>,
         headers: &[(&str, &str)],
     ) -> Result<Answer, ServerError> {
         let url = self.url(path)?;
@@ -175,15 +170,10 @@ impl Server {
                 builder = builder.header(header_name, header_value);
             }
             match &body {
-                Some(Outgoing::Json(body)) => {
+                Some(body) => {
                     builder = builder
                         .header(CONTENT_TYPE, "application/json")
                         .body(body.to_string());
-                }
-                Some(Outgoing::Bytes(bytes)) => {
-                    builder = builder
-                        .header(CONTENT_TYPE, "application/octet-stream")
-                        .body(bytes.clone());
                 }
                 None => {}
             }
@@ -251,7 +241,7 @@ impl Server {
         headers: &[(&str, &str)],
     ) -> Result<T, ServerError> {
         let answer = self
-            .request_with(method, path, body.map(Outgoing::Json), headers)
+            .request_with(method, path, body, headers)
             .await?;
         if !(200..300).contains(&answer.status) {
             return Err(ServerError::of_answer(answer.status, &answer.body));

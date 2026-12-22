@@ -248,18 +248,3 @@ fn the_host_moves_to_the_next_window_when_it_closes() {
         note_closed(handle, &label, &key);
     }
 }
-
-struct ScopeGuard(String);
-impl ScopeGuard {
-    fn enter(scope: &str) -> Self {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let reset = Self(current_scope());
-        set_scope(scope);
-        reset
-    }
-}
-impl Drop for ScopeGuard {
-    fn drop(&mut self) {
-        set_scope(&self.0);
-    }
-}

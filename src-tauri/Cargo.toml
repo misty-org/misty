@@ -81,7 +81,7 @@ misty-cef = { path = "crates/cef" }
 files = { path = "crates/files" }
 thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
-misty-canvas-model = { path = "../packages/canvas/crates/misty-canvas-model", features = ["yrs"] }
+misty-canvas-model = { path = "../packages/canvas/crates/misty-canvas-model" }
 yrs = { version = "0.28", features = ["sync"] }
 misty-docs = { path = "../packages/docs/crates/misty-docs" }
 misty-docs-wasm = { path = "../packages/docs/crates/misty-docs-wasm", default-features = false }

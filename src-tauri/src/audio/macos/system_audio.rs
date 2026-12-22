@@ -1,6 +1,5 @@
 use super::sources::{number, process_objects};
 use super::{convert_and_send, global, output_format, Delivery, StartFailure, SYSTEM};
-use crate::audio::Format;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
@@ -12,7 +11,7 @@ use objc2_core_audio::{
     kAudioAggregateDeviceTapAutoStartKey, kAudioAggregateDeviceTapListKey,
     kAudioAggregateDeviceUIDKey, kAudioHardwareIllegalOperationError,
     kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyProcessObjectList,
-    kAudioHardwarePropertyTranslatePIDToProcessObject, kAudioProcessPropertyPID,
+    kAudioProcessPropertyPID,
     kAudioSubTapDriftCompensationKey, kAudioSubTapUIDKey, kAudioTapPropertyDescription,
     kAudioTapPropertyFormat, AudioDeviceCreateIOProcIDWithBlock, AudioDeviceDestroyIOProcID,
     AudioDeviceIOProcID, AudioDeviceStart, AudioDeviceStop, AudioHardwareCreateAggregateDevice,
@@ -50,6 +49,8 @@ fn own_processes() -> Vec<AudioObjectID> {
     objects.sort_unstable();
     objects
 }
+
+const SAMPLE_RATE: u32 = 48_000;
 
 type CreateProcessTap =
     unsafe extern "C-unwind" fn(*const CATapDescription, *mut AudioObjectID) -> i32;
@@ -145,12 +146,8 @@ impl SystemAudioCapture {
     }
 
     fn start(
-        &mut self,
-        processes: &[AudioObjectID],
-        exclude_self: bool,
-        format: Format,
-    ) -> Result<(), Failure> {
-        let result = self.open(processes, exclude_self, format);
+&mut self) -> Result<(), Failure> {
+        let result = self.open();
         if result.is_err() {
             self.stop();
         }
@@ -158,35 +155,14 @@ impl SystemAudioCapture {
     }
 
     fn open(
-        &mut self,
-        processes: &[AudioObjectID],
-        exclude_self: bool,
-        format: Format,
-    ) -> Result<(), Failure> {
-        let stereo = format.channels() == 2;
-        let global_tap = processes.is_empty();
-        let own = if global_tap && exclude_self {
-            own_processes()
-        } else {
-            Vec::new()
-        };
+&mut self) -> Result<(), Failure> {
+        let own = own_processes();
         // SAFETY: plain initialisers and setters on a fresh description.
         let description = unsafe {
-            let alloc = CATapDescription::alloc();
-            let description = match (global_tap, stereo) {
-                (true, false) => {
-                    CATapDescription::initMonoGlobalTapButExcludeProcesses(alloc, &numbers(&own))
-                }
-                (true, true) => {
-                    CATapDescription::initStereoGlobalTapButExcludeProcesses(alloc, &numbers(&own))
-                }
-                (false, false) => {
-                    CATapDescription::initMonoMixdownOfProcesses(alloc, &numbers(processes))
-                }
-                (false, true) => {
-                    CATapDescription::initStereoMixdownOfProcesses(alloc, &numbers(processes))
-                }
-            };
+            let description = CATapDescription::initStereoGlobalTapButExcludeProcesses(
+                CATapDescription::alloc(),
+                &numbers(&own),
+            );
             description.setName(ns_string!("Misty capture"));
             description.setPrivate(true);
             description.setMuteBehavior(CATapMuteBehavior::Unmuted);
@@ -224,7 +200,7 @@ impl SystemAudioCapture {
             AVAudioFormat::initWithStreamDescription(AVAudioFormat::alloc(), NonNull::from(&asbd))
         }
         .ok_or(Failure::Device)?;
-        let output = output_format(format).ok_or(Failure::Device)?;
+        let output = output_format(SAMPLE_RATE, 2).ok_or(Failure::Device)?;
         let converter = unsafe {
             AVAudioConverter::initFromFormat_toFormat(
                 AVAudioConverter::alloc(),
@@ -332,7 +308,7 @@ impl SystemAudioCapture {
         );
         self.listen(kAudioHardwarePropertyDefaultOutputDevice, listener)?;
 
-        if global_tap && exclude_self {
+        {
             let tap = self.tap;
             let excluded = Mutex::new(own);
             let description = description.clone();
@@ -421,42 +397,14 @@ impl SystemAudioCapture {
     }
 }
 
-fn process_object(pid: libc::pid_t) -> Option<AudioObjectID> {
-    let mut object: AudioObjectID = 0;
-    let mut size = size_of::<AudioObjectID>() as u32;
-    let address = global(kAudioHardwarePropertyTranslatePIDToProcessObject);
-    // SAFETY: every pointer is to a live local of the size passed.
-    let status = unsafe {
-        AudioObjectGetPropertyData(
-            SYSTEM,
-            NonNull::from(&address),
-            size_of::<libc::pid_t>() as u32,
-            (&pid as *const libc::pid_t).cast(),
-            NonNull::from(&mut size),
-            NonNull::from(&mut object).cast(),
-        )
-    };
-    (status == 0 && object != 0).then_some(object)
-}
-
 pub(super) fn start(
-    pids: &[i32],
-    exclude_self: bool,
-    format: Format,
     delivery: Arc<Delivery>,
 ) -> Result<SystemAudioCapture, StartFailure> {
     let Some(api) = tap_api() else {
         return Err(StartFailure::Unsupported);
     };
-    let mut processes = Vec::new();
-    if !pids.is_empty() {
-        processes = pids.iter().filter_map(|pid| process_object(*pid)).collect();
-        if processes.is_empty() {
-            return Err(StartFailure::NoSuchProcess);
-        }
-    }
     let mut capture = SystemAudioCapture::new(api, delivery);
-    match capture.start(&processes, exclude_self, format) {
+    match capture.start() {
         Ok(()) => Ok(capture),
         Err(Failure::CoreAudio(code)) if code == kAudioHardwareIllegalOperationError => {
             Err(StartFailure::Denied)

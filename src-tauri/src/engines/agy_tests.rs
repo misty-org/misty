@@ -35,8 +35,6 @@ fn runs_as_an_acp_server_with_the_added_folders() {
             "/b"
         ]
     );
-    let built = AgyEngine.host_command(&req(None), "agy").unwrap();
-    assert!(built.keep_stdin_open, "the gate answers on the pipe");
 }
 
 #[test]

@@ -65,15 +65,6 @@ pub fn doc_to_json(doc: &Doc) -> Value {
         out["people"] = people;
     }
     // BSDK-02: SDK block data, only when there is some.
-    let ext = map_json(&txn, txn.get_map(roots::EXT));
-    if ext.as_object().is_some_and(|e| !e.is_empty()) {
-        out["ext"] = ext;
-    }
-    // AUTO-01: automation rules, only when there are some.
-    let autos = map_json(&txn, txn.get_map(roots::AUTOMATIONS));
-    if autos.as_object().is_some_and(|a| !a.is_empty()) {
-        out["automations"] = autos;
-    }
     // SHEET-03: Spreadsheet blocks, only when there are some.
     let sheets = map_json(&txn, txn.get_map(roots::SHEETS));
     if sheets.as_object().is_some_and(|s| !s.is_empty()) {

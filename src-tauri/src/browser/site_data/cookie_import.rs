@@ -58,6 +58,7 @@ fn firefox_expiry(value: i64) -> i64 {
 
 fn discover_sources() -> Vec<CookieBrowserSource> {
     let mut sources = Vec::new();
+    #[cfg_attr(windows, allow(unused_variables))]
     let Some(home) = dirs::home_dir() else {
         return sources;
     };

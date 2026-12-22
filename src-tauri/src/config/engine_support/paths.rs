@@ -18,7 +18,7 @@ fn engines_in(misty_root: &std::path::Path) -> PathBuf {
 }
 
 pub fn home_dir() -> PathBuf {
-    #[cfg(any(test, test))]
+    #[cfg(test)]
     {
         if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
             return PathBuf::from(home);
@@ -32,11 +32,11 @@ pub fn home_dir() -> PathBuf {
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
-#[cfg(any(test, test))]
+#[cfg(test)]
 pub static HOME_ENV_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
 pub fn app_home() -> PathBuf {
-    #[cfg(any(test, test))]
+    #[cfg(test)]
     {
         return engines_in(&home_dir().join(".misty"));
     }

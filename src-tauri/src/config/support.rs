@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use serde::{de::DeserializeOwned, Serialize};
 
 pub fn home_dir() -> PathBuf {
-    #[cfg(any(test, test))]
+    #[cfg(test)]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
             return PathBuf::from(home);
@@ -17,16 +17,16 @@ pub fn home_dir() -> PathBuf {
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
-#[cfg(any(test, test))]
+#[cfg(test)]
 pub static HOME_ENV_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
-#[cfg(any(test, test))]
+#[cfg(test)]
 pub struct TestHome {
     _lock: parking_lot::MutexGuard<'static, ()>,
     saved: Vec<(&'static str, Option<std::ffi::OsString>)>,
 }
 
-#[cfg(any(test, test))]
+#[cfg(test)]
 impl TestHome {
     const KEYS: [&'static str; 3] = ["MISTY_TEST_ENGINE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"];
 
@@ -44,7 +44,7 @@ impl TestHome {
     }
 }
 
-#[cfg(any(test, test))]
+#[cfg(test)]
 impl Drop for TestHome {
     fn drop(&mut self) {
         for (key, value) in &self.saved {
@@ -84,7 +84,7 @@ pub fn claude_home() -> PathBuf {
 }
 
 pub fn app_home() -> PathBuf {
-    #[cfg(any(test, test))]
+    #[cfg(test)]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
             return PathBuf::from(home).join(".misty").join("engine-config");
@@ -203,7 +203,7 @@ fn write_staged(tmp: &Path, target: &Path, content: &str) -> Result<(), String> 
 }
 
 pub fn store() -> storage::store::Store {
-    #[cfg(any(test, test))]
+    #[cfg(test)]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
             return storage::store::Store::at(PathBuf::from(home).join(".misty").join("misty.db"));
@@ -264,22 +264,27 @@ pub fn now_ms() -> i64 {
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
 
+#[cfg(not(test))]
 pub const CHANNEL_KEY_SERVICE: &str = "com.mistysys.desktop";
 
+#[cfg(not(test))]
 fn channel_entry(account: &str) -> String {
     format!("engine-channels/{account}")
 }
 
+#[cfg(not(test))]
 pub fn load_secret(account: &str) -> Result<Option<String>, String> {
     storage::keychain::load(CHANNEL_KEY_SERVICE, &channel_entry(account))
         .map_err(|_| "The key couldn't be read from the keychain.".to_string())
 }
 
+#[cfg(not(test))]
 pub fn store_secret(account: &str, value: &str) -> Result<(), String> {
     storage::keychain::store(CHANNEL_KEY_SERVICE, &channel_entry(account), value)
         .map_err(|_| "The key couldn't be saved to the keychain.".to_string())
 }
 
+#[cfg(not(test))]
 pub fn delete_secret(account: &str) -> Result<(), String> {
     storage::keychain::delete(CHANNEL_KEY_SERVICE, &channel_entry(account))
         .map_err(|_| "The key couldn't be removed from the keychain.".to_string())

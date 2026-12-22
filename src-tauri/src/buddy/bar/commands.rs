@@ -736,7 +736,6 @@ pub(crate) async fn start_voice_capture_internal(app: AppHandle) -> Result<Buddy
     let error_app = app.clone();
 
     let capture = crate::audio::start(
-        AudioSource::Mic,
         move |chunk| {
             if stopped_vad.load(Ordering::SeqCst) {
                 return;
@@ -744,8 +743,8 @@ pub(crate) async fn start_voice_capture_internal(app: AppHandle) -> Result<Buddy
             let sample_len = if let Ok(mut buf) = samples_sink.lock() {
                 if buf.len() < MAX_VOICE_SAMPLES {
                     let room = MAX_VOICE_SAMPLES - buf.len();
-                    let take = room.min(chunk.samples.len());
-                    buf.extend_from_slice(&chunk.samples[..take]);
+                    let take = room.min(chunk.len());
+                    buf.extend_from_slice(&chunk[..take]);
                 }
                 buf.len()
             } else {
@@ -753,7 +752,7 @@ pub(crate) async fn start_voice_capture_internal(app: AppHandle) -> Result<Buddy
             };
             let decision = detector_vad
                 .lock()
-                .map(|mut d| d.push_chunk(&chunk.samples, Instant::now()))
+                .map(|mut d| d.push_chunk(chunk, Instant::now()))
                 .unwrap_or(VadDecision::Idle);
             match decision {
                 VadDecision::Speaking => {

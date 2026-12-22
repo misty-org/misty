@@ -212,7 +212,7 @@ fn merge_secrets(provider: &mut Value, secrets: &Secrets) {
     }
 }
 
-#[cfg(not(any(test, test)))]
+#[cfg(not(test))]
 mod secret_store {
     pub fn load(account: &str) -> Result<Option<String>, String> {
         super::support::load_secret(account)
@@ -225,7 +225,7 @@ mod secret_store {
     }
 }
 
-#[cfg(any(test, test))]
+#[cfg(test)]
 pub mod secret_store {
     use std::collections::HashMap;
     static SECRETS: parking_lot::Mutex<Option<HashMap<String, String>>> =

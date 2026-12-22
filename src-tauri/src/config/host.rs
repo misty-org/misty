@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -19,13 +19,13 @@ pub enum AppServerError {
 
 pub struct Host {
     pub version: &'static str,
+    #[cfg(windows)]
+    pub command_for: fn(&std::path::Path) -> tokio::process::Command,
     pub is_person_window: fn(&str) -> bool,
     pub find_program: fn(&str) -> Option<PathBuf>,
     pub search_path: fn() -> OsString,
-    pub command_for: fn(&Path) -> tokio::process::Command,
     pub engine_bin: fn(&AppSettings, &str) -> String,
     pub installed: fn(&str) -> bool,
-    pub engine_busy: fn(&str) -> bool,
     pub codex_home: fn() -> PathBuf,
     pub codex_app_server_call: fn(
         tokio::process::Command,
@@ -86,10 +86,10 @@ mod tests {
         is_person_window,
         find_program: |name| which::which(name).ok(),
         search_path: || std::env::var_os("PATH").unwrap_or_default(),
+        #[cfg(windows)]
         command_for: |path| tokio::process::Command::new(path),
         engine_bin: |_, engine| engine.to_string(),
         installed: |_| false,
-        engine_busy: |_| false,
         codex_home: || home("CODEX_HOME", ".codex"),
         codex_app_server_call: |_, _, _| Box::pin(async { Err(AppServerError::NotInstalled) }),
     };

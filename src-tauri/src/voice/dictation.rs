@@ -16,7 +16,7 @@ mod stream;
 pub(super) use catalog::multilingual;
 use catalog::WHISPER_MODELS;
 
-use crate::audio::{AudioSource, Capture, SAMPLE_RATE};
+use crate::audio::{Capture, SAMPLE_RATE};
 
 const STREAM_CHUNK_SAMPLES: usize = 1_600; // 100ms at 16kHz
 const MAX_RECORDING_SAMPLES: usize = SAMPLE_RATE as usize * 300; // 5 minutes max
@@ -381,20 +381,19 @@ pub async fn voice_dictation_start(
     let pending = Mutex::new(Vec::<u8>::with_capacity(STREAM_CHUNK_SAMPLES * 2));
 
     let capture = crate::audio::start(
-        AudioSource::Mic,
         move |chunk| {
             if let Ok(mut recorded) = samples_sink.lock() {
                 if recorded.len() < MAX_RECORDING_SAMPLES {
                     let room = MAX_RECORDING_SAMPLES - recorded.len();
-                    let take = room.min(chunk.samples.len());
-                    recorded.extend_from_slice(&chunk.samples[..take]);
+                    let take = room.min(chunk.len());
+                    recorded.extend_from_slice(&chunk[..take]);
                 }
             }
             if !emit_audio {
                 return;
             }
             if let Ok(mut buf) = pending.lock() {
-                buf.extend(chunk.samples.iter().flat_map(|sample| sample.to_le_bytes()));
+                buf.extend(chunk.iter().flat_map(|sample| sample.to_le_bytes()));
                 if buf.len() >= STREAM_CHUNK_SAMPLES * 2 {
                     let bytes =
                         std::mem::replace(&mut *buf, Vec::with_capacity(STREAM_CHUNK_SAMPLES * 2));

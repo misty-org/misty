@@ -26,7 +26,7 @@ const LOCAL_MOST = 200;
 const FULL_MOST = 2000;
 const HITS_PER_CANVAS = 5;
 const SNIPPET_MOST = 200;
-const KINDS = new Set(["link", "embed", "relation"]);
+const KINDS = new Set(["link", "relation"]);
 
 const titleOf = (artifact: Artifact) => roomTitle(artifact.name);
 

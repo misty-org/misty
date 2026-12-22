@@ -1,59 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! In-file bounded history.
+//! What turns one `document.json` back into an earlier one.
 //!
-//! Earlier versions travel inside the `.ocanvas` as **reverse diffs**: each entry turns the next
-//! newer state (the file's own content for the newest entry) back into that version. Nothing is
-//! a full copy, and Yjs garbage collection stays on: the diffs are over the `document.json`
-//! projection (`content`, `meta`, `databases`, `boards`; comments and people are not history).
-//!
-//! Layout, additive to format version 1 (readers that do not know it ignore it):
-//! - `history/index.json`: `{"format": 1, "versions": [{id, kind, name?, authors, at,
-//!   restoredFrom?, size}]}`, oldest first; `size` is the compressed diff's byte count.
-//! - `history/<id>.deflate`: the reverse diff as raw-deflate JSON (stored, not re-compressed).
-//!
-//! Reverse diff JSON (`{"v": 1, …}`):
 //! - `content`: `[["k", n] | ["d", n] | ["i", [node…]]]` over the top-level blocks: keep `n`,
 //!   drop `n`, insert the older version's blocks.
 //! - `meta`, `databases`, `boards`: an object diff `{"s": {key: older value}, "d": [key…],
 //!   "o": {key: nested object diff}}` (set, delete, recurse), absent when equal.
-//!
-//! Bounds: a byte budget and a count. Over either, the oldest automatic version goes first (its
-//! neighbours' diffs are recomputed so the chain stays whole); named and restore versions are
-//! kept until only they remain, then the oldest of them.
-
 
 use serde_json::{Map as JsonMap, Value, json};
 
-use crate::canvas_file::CommitKind;
 use crate::diff::{Op, myers_unbounded};
-
-pub const INDEX: &str = "history/index.json";
-pub const PREFIX: &str = "history/";
-
-/// One kept version.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Entry {
-    pub id: String,
-    pub kind: CommitKind,
-    pub name: Option<String>,
-    pub authors: Vec<String>,
-    pub at: String,
-    pub restored_from: Option<String>,
-    /// The reverse diff, raw-deflate compressed.
-    pub diff: Vec<u8>,
-}
-
-/// The kept versions, oldest first.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct FileHistory {
-    pub entries: Vec<Entry>,
-}
-
-// ---------- compression ----------
-
-// ---------- reverse diff ----------
 
 fn obj_diff(newer: &Value, older: &Value) -> Option<Value> {
     if newer == older {
@@ -172,56 +129,4 @@ pub fn reverse_diff(newer: &Value, older: &Value) -> Value {
         }
     }
     out
-}
-
-// ---------- the chain ----------
-
-impl FileHistory {
-    pub fn bytes(&self) -> usize {
-        self.entries.iter().map(|e| e.diff.len()).sum()
-    }
-
-    // ---------- zip layout ----------
-
-    /// `history/index.json` and the entries' file names and bytes.
-    pub fn to_files(&self) -> Vec<(String, Vec<u8>)> {
-        let mut out = Vec::new();
-        let mut index = Vec::new();
-        for e in &self.entries {
-            let mut m = json!({"id": e.id, "kind": e.kind.as_str(), "authors": e.authors, "at": e.at, "size": e.diff.len()});
-            if let Some(n) = &e.name {
-                m["name"] = json!(n);
-            }
-            if let Some(r) = &e.restored_from {
-                m["restoredFrom"] = json!(r);
-            }
-            index.push(m);
-            out.push((
-                format!("{PREFIX}{}.deflate", safe_id(&e.id)),
-                e.diff.clone(),
-            ));
-        }
-        out.insert(
-            0,
-            (
-                INDEX.to_string(),
-                serde_json::to_vec(&json!({"format": 1, "versions": index})).unwrap_or_default(),
-            ),
-        );
-        out
-    }
-}
-
-/// Entry file names: the id with anything outside `[A-Za-z0-9_-]` replaced.
-fn safe_id(id: &str) -> String {
-    id.chars()
-        .take(64)
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect()
 }

@@ -1,5 +1,6 @@
 mod controls;
-pub(crate) mod serve_sim;
+#[cfg(target_os = "macos")]
+mod serve_sim;
 pub(crate) mod stream;
 
 use base64::Engine as _;
@@ -27,27 +28,6 @@ pub struct SimulatorDevice {
     pub transport_id: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_device_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RemoteDeviceRelayRequest {
-    pub host_device_id: String,
-    pub platform: String,
-    pub device_id: String,
-    pub action: String,
-    #[serde(default)]
-    pub value: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RemoteDeviceRelayResponse {
-    pub host_device_id: String,
-    pub queued: bool,
-    pub action: String,
-    pub result: Option<String>,
-    pub message: String,
 }
 
 #[cfg(target_os = "macos")]
@@ -691,14 +671,19 @@ pub async fn devices_simulator_action(
     .map_err(|err| err.to_string())?
 }
 
-#[allow(dead_code)]
-pub async fn devices_remote_simulator_relay(
-    request: RemoteDeviceRelayRequest,
-) -> Result<RemoteDeviceRelayResponse, String> {
-    if request.host_device_id.trim().is_empty() {
-        return Err("Missing remote host device ID.".into());
+#[tauri::command]
+pub async fn devices_install_serve_sim(webview: tauri::Webview) -> Result<String, String> {
+    if !crate::browser::app_windows::is_person_window(webview.label()) {
+        return Err("Install serve-sim from a desktop window.".into());
     }
-    Err("Remote simulator relay is not available yet.".into())
+    #[cfg(target_os = "macos")]
+    {
+        serve_sim::install().await
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("serve-sim is only available on macOS.".into())
+    }
 }
 
 #[cfg(test)]

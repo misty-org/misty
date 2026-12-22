@@ -10,7 +10,7 @@ import { indexCanvasStateJs } from "./canvas_index_js";
 export const canvasLinksIndexerPort =
   createPort<(state: Uint8Array) => Promise<CanvasIndexEntry>>("canvasLinksIndexer");
 
-export type CanvasLinkKind = "link" | "embed" | "relation";
+export type CanvasLinkKind = "link" | "relation";
 
 export interface CanvasEdge {
   srcBlock: string;

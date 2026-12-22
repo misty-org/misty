@@ -37,16 +37,8 @@ impl PendingFormat {
     }
 }
 
-pub(super) struct PaintedPage {
-    dpi: u32,
-    width: u32,
-    height: u32,
-    rows: Vec<u64>,
-}
-
 pub(super) struct DocSession {
     pub(super) doc: WasmDocument,
-    pub(super) painted: HashMap<u32, PaintedPage>,
     pub(super) anchor_node: String,
     pub(super) anchor_offset: u32,
     pub(super) focus_node: String,
@@ -400,7 +392,6 @@ fn docs_open_blocking(bytes: Option<Vec<u8>>, author: Option<String>) -> Result<
     let first = doc.first_position();
     let session = DocSession {
         doc,
-        painted: HashMap::new(),
         anchor_node: first.node(),
         anchor_offset: first.offset(),
         focus_node: first.node(),

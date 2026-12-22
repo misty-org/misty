@@ -90,6 +90,7 @@ pub(crate) fn account_changed(base: &url::Url, account: Option<&str>) {
 
 // Keep the configured API path (which may include a prefix) while
 // verifying the window's signed-in origin and account.
+#[cfg(not(test))]
 pub(crate) fn active_for_scope(scope: &str) -> Result<Server, String> {
     let active = ACTIVE
         .lock()

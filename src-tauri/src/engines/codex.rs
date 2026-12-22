@@ -357,10 +357,7 @@ impl Engine for CodexEngine {
         }
         Ok(BuiltCommand {
             command: cmd,
-            stdin_payload: None,
-            keep_stdin_open: true,
             cleanup_files: Vec::new(),
-            preassigned_session_id: None,
         })
     }
 

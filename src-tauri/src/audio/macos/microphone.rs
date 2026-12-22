@@ -1,5 +1,5 @@
+use crate::audio::SAMPLE_RATE;
 use super::{convert_and_send, output_format, Delivery, StartFailure};
-use crate::audio::Format;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};
@@ -113,7 +113,7 @@ fn tap_input(
     if rate.is_nan() || rate <= 0.0 || channels == 0 {
         return Err(StartFailure::Device);
     }
-    let output = output_format(Format::Speech).ok_or(StartFailure::Device)?;
+    let output = output_format(SAMPLE_RATE, 1).ok_or(StartFailure::Device)?;
     // SAFETY: a plain initialiser; nil comes back as None.
     let converter = unsafe {
         AVAudioConverter::initFromFormat_toFormat(AVAudioConverter::alloc(), &format, &output)

@@ -277,24 +277,19 @@ fn command(folder: &Path, session: Option<&str>, fork: bool) -> Result<BuiltComm
     }
     let mut built = BuiltCommand {
         command,
-        stdin_payload: None,
-        keep_stdin_open: true,
         cleanup_files: Vec::new(),
-        preassigned_session_id: None,
     };
     if let Some(provider) = provider.as_ref() {
         let req = SendRequest {
             session_id: session.map(str::to_string),
             workspace: folder.to_path_buf(),
             prompt: String::new(),
-            prompt_contributions: Vec::new(),
             images: Vec::new(),
             model,
             effort: None,
             service_tier: None,
             permission: None,
             additional_dirs: Vec::new(),
-            provider_id: None,
             mcp_servers: None,
             system: None,
         };

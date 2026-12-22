@@ -5,8 +5,6 @@ use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-#[cfg(any(test, test))]
-const FLUSH_INTERVAL: Duration = Duration::from_millis(32);
 const CHAT_FLUSH_INTERVAL: Duration = Duration::from_millis(16);
 const FLUSH_BYTES: usize = 64 * 1024;
 
@@ -32,11 +30,6 @@ pub struct EventSink {
 impl EventSink {
     pub fn new(emitter: Arc<dyn Emit>) -> Arc<Self> {
         Self::with_interval(emitter, ENGINE_EVENT_NAME, CHAT_FLUSH_INTERVAL)
-    }
-
-    #[cfg(any(test, test))]
-    pub fn with_name(emitter: Arc<dyn Emit>, name: &'static str) -> Arc<Self> {
-        Self::with_interval(emitter, name, FLUSH_INTERVAL)
     }
 
     fn with_interval(

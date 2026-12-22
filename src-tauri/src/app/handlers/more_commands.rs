@@ -299,7 +299,7 @@ macro_rules! with_more_commands {
             crate::devices::simulators::devices_simulator_action,
             crate::devices::simulators::stream::devices_simulator_stream,
             crate::devices::simulators::stream::devices_simulator_stream_stop,
-            crate::devices::simulators::serve_sim::devices_install_serve_sim,
+            crate::devices::simulators::devices_install_serve_sim,
             crate::host::commands::host_alerts,
             crate::host::commands::host_remote_control_get,
             crate::host::commands::host_providers_probe,

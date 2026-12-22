@@ -1,8 +1,5 @@
-#[path = "windows_sources.rs"]
-mod sources;
-
-use crate::audio::capture::{FailureSink, FrameCounter, Sink};
-use crate::audio::{AudioSource, CaptureError, Resampler};
+use crate::audio::capture::{FailureSink, Sink};
+use crate::audio::{CaptureError, Resampler};
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread;
@@ -28,19 +25,15 @@ impl Running {
 }
 
 pub(crate) fn start(
-    source: AudioSource,
     sink: Sink,
     failure: FailureSink,
 ) -> Result<Running, CaptureError> {
     let (stop, stop_rx) = mpsc::channel();
     let (started_tx, started_rx) = mpsc::sync_channel(1);
     let worker = thread::Builder::new()
-        .name(match source {
-            AudioSource::Mic => "misty-wasapi-microphone".into(),
-            _ => "misty-wasapi-loopback".into(),
-        })
+        .name("misty-wasapi-microphone".into())
         .spawn(move || {
-            if let Err(error) = capture_loop(&source, &stop_rx, &started_tx, &sink) {
+            if let Err(error) = capture_loop(&stop_rx, &started_tx, &sink) {
                 if started_tx.try_send(Err(error.clone())).is_err() {
                     failure(error);
                 }
@@ -64,153 +57,85 @@ pub(crate) fn start(
 struct Stream {
     client: AudioClient,
     capture: AudioCaptureClient,
-    channels: usize,
     bytes: VecDeque<u8>,
     resampler: Resampler,
-    pcm: Vec<i16>,
 }
 
 fn device_error(error: impl std::fmt::Display) -> CaptureError {
     CaptureError::Device(error.to_string())
 }
 
-fn open_streams(source: &AudioSource) -> Result<Vec<Stream>, CaptureError> {
-    let clients: Vec<(AudioClient, usize)> = match source {
-        AudioSource::Mic => {
-            let device = DeviceEnumerator::new()
-                .and_then(|e| e.get_default_device(&Direction::Capture))
-                .map_err(|_| CaptureError::Unsupported("A microphone"))?;
-            vec![(device.get_iaudioclient().map_err(device_error)?, 1)]
-        }
-        AudioSource::System { exclude_self: true } => {
-            vec![(
-                AudioClient::new_application_loopback_client(std::process::id(), false)
-                    .map_err(device_error)?,
-                2,
-            )]
-        }
-        AudioSource::System {
-            exclude_self: false,
-        } => {
-            let device = DeviceEnumerator::new()
-                .and_then(|e| e.get_default_device(&Direction::Render))
-                .map_err(device_error)?;
-            vec![(device.get_iaudioclient().map_err(device_error)?, 2)]
-        }
-        AudioSource::Processes(pids) => pids
-            .iter()
-            .map(|pid| {
-                AudioClient::new_application_loopback_client(*pid, true)
-                    .map(|client| (client, 2))
-                    .map_err(|_| CaptureError::NoSuchProcess)
-            })
-            .collect::<Result<_, _>>()?,
+fn open_stream() -> Result<Stream, CaptureError> {
+    let device = DeviceEnumerator::new()
+        .and_then(|e| e.get_default_device(&Direction::Capture))
+        .map_err(|_| CaptureError::Unsupported("A microphone"))?;
+    let mut client = device.get_iaudioclient().map_err(device_error)?;
+    let format = WaveFormat::new(32, 32, &SampleType::Float, DEVICE_RATE, 1, None);
+    let mode = StreamMode::PollingShared {
+        autoconvert: true,
+        buffer_duration_hns: 200_000,
     };
-    let mut streams = Vec::with_capacity(clients.len());
-    for (mut client, channels) in clients {
-        let format = WaveFormat::new(32, 32, &SampleType::Float, DEVICE_RATE, channels, None);
-        let mode = StreamMode::PollingShared {
-            autoconvert: true,
-            buffer_duration_hns: 200_000,
-        };
-        client
-            .initialize_client(&format, &Direction::Capture, &mode)
-            .map_err(device_error)?;
-        let capture = client.get_audiocaptureclient().map_err(device_error)?;
-        streams.push(Stream {
-            client,
-            capture,
-            channels,
-            bytes: VecDeque::new(),
-            resampler: Resampler::new(DEVICE_RATE as u32, channels),
-            pcm: Vec::new(),
-        });
-    }
-    Ok(streams)
+    client
+        .initialize_client(&format, &Direction::Capture, &mode)
+        .map_err(device_error)?;
+    let capture = client.get_audiocaptureclient().map_err(device_error)?;
+    client.start_stream().map_err(device_error)?;
+    Ok(Stream {
+        client,
+        capture,
+        bytes: VecDeque::new(),
+        resampler: Resampler::new(DEVICE_RATE as u32, 1),
+    })
 }
 
 const REOPEN_MOST: usize = 4;
 const REOPEN_WINDOW: Duration = Duration::from_secs(10);
 
 fn capture_loop(
-    source: &AudioSource,
     stop: &mpsc::Receiver<()>,
     started: &mpsc::SyncSender<Result<(), CaptureError>>,
     sink: &Sink,
 ) -> Result<(), CaptureError> {
     wasapi::initialize_mta().ok().map_err(device_error)?;
     let result = (|| {
-        let mut streams = open_streams(source)?;
-        for stream in &streams {
-            stream.client.start_stream().map_err(device_error)?;
-        }
+        let mut stream = open_stream()?;
         let _ = started.send(Ok(()));
-        let channel = source.channel();
-        let mut frames = FrameCounter::new();
         let mut floats = Vec::new();
+        let mut pcm = Vec::new();
         let mut reopened: Vec<Instant> = Vec::new();
         while stop.try_recv().is_err() {
-            let mut lost = None;
-            for stream in &mut streams {
-                if let Err(error) = stream.capture.read_from_device_to_deque(&mut stream.bytes) {
-                    lost = Some(error);
-                    break;
-                }
-                let frame_bytes = 4 * stream.channels;
-                let whole = stream.bytes.len() / frame_bytes * frame_bytes;
-                floats.clear();
-                floats.extend(
-                    stream
-                        .bytes
-                        .drain(..whole)
-                        .collect::<Vec<u8>>()
-                        .chunks_exact(4)
-                        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
-                );
-                stream.resampler.push_f32(&floats, &mut stream.pcm);
-            }
-            if let Some(error) = lost {
+            if let Err(error) = stream.capture.read_from_device_to_deque(&mut stream.bytes) {
                 let now = Instant::now();
                 reopened.retain(|at| now.duration_since(*at) < REOPEN_WINDOW);
-                if !matches!(source, AudioSource::Mic) || reopened.len() >= REOPEN_MOST {
+                if reopened.len() >= REOPEN_MOST {
                     return Err(device_error(error));
                 }
                 reopened.push(now);
-                for stream in &streams {
-                    let _ = stream.client.stop_stream();
-                }
+                let _ = stream.client.stop_stream();
                 thread::sleep(Duration::from_millis(200));
-                streams = open_streams(source)?;
-                for stream in &streams {
-                    stream.client.start_stream().map_err(device_error)?;
-                }
+                stream = open_stream()?;
                 continue;
             }
-            let mixed = mix(&mut streams);
-            if !mixed.is_empty() {
-                sink(frames.chunk(channel, mixed));
+            let whole = stream.bytes.len() / 4 * 4;
+            floats.clear();
+            floats.extend(
+                stream
+                    .bytes
+                    .drain(..whole)
+                    .collect::<Vec<u8>>()
+                    .chunks_exact(4)
+                    .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
+            );
+            stream.resampler.push_f32(&floats, &mut pcm);
+            if !pcm.is_empty() {
+                sink(&pcm);
+                pcm.clear();
             }
             thread::sleep(Duration::from_millis(10));
         }
-        for stream in &streams {
-            let _ = stream.client.stop_stream();
-        }
+        let _ = stream.client.stop_stream();
         Ok(())
     })();
     wasapi::deinitialize();
     result
-}
-
-fn mix(streams: &mut [Stream]) -> Vec<i16> {
-    let ready = streams.iter().map(|s| s.pcm.len()).min().unwrap_or(0);
-    let mut mixed = vec![0i32; ready];
-    for stream in streams.iter_mut() {
-        for (total, sample) in mixed.iter_mut().zip(stream.pcm.drain(..ready)) {
-            *total += sample as i32;
-        }
-    }
-    mixed
-        .into_iter()
-        .map(|s| s.clamp(i16::MIN as i32, i16::MAX as i32) as i16)
-        .collect()
 }

@@ -223,9 +223,6 @@ pub fn to_markdown(doc: &Value) -> String {
 }
 
 pub fn to_markdown_with(doc: &Value, opts: &Options) -> String {
-    // LIVE-05: references the server did not resolve show their caption or snapshot.
-    let live = crate::live::expand(doc);
-    let doc = live.as_ref();
     let cx = &Cx { doc, opts };
     let mut out = String::new();
     if !title(doc).is_empty() && !starts_with_h1(doc) {
@@ -534,17 +531,6 @@ fn md_block(cx: &Cx, n: &Value) -> String {
             } else {
                 format!("{link} ({meta})")
             }
-        }
-        // BSDK-02: the package's Markdown template, else the sanitised fallback, then the
-        // block's own children.
-        "extBlock" => {
-            let r = crate::ext::render(&crate::ext::installed(), n, &cx.doc["ext"]);
-            let body = md_children(cx, n, "\n\n");
-            [r.markdown, body]
-                .into_iter()
-                .filter(|x| !x.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join("\n\n")
         }
         "column"
             if n["attrs"]["title"]

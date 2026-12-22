@@ -2,8 +2,8 @@ mod microphone;
 mod sources;
 mod system_audio;
 
-use crate::audio::capture::{FailureSink, FrameCounter, Sink};
-use crate::audio::{AudioSource, CaptureError, Channel, Format};
+use crate::audio::capture::{FailureSink, Sink};
+use crate::audio::CaptureError;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::AnyThread;
@@ -28,7 +28,6 @@ enum StartFailure {
     Denied,
     Device,
     Unsupported,
-    NoSuchProcess,
 }
 
 impl StartFailure {
@@ -38,59 +37,46 @@ impl StartFailure {
             StartFailure::Unsupported => {
                 CaptureError::Unsupported("System audio capture (macOS 14.2 or later)")
             }
-            StartFailure::NoSuchProcess => CaptureError::NoSuchProcess,
             StartFailure::Device => CaptureError::Device("the audio device could not start".into()),
         }
     }
 }
 
-struct DeliveryState {
-    open: bool,
-    frames: FrameCounter,
-}
-
 struct Delivery {
-    state: Mutex<DeliveryState>,
-    channel: Channel,
+    open: Mutex<bool>,
     sink: Sink,
     failure: FailureSink,
 }
 
 impl Delivery {
-    fn new(channel: Channel, sink: Sink, failure: FailureSink) -> Self {
+    fn new(sink: Sink, failure: FailureSink) -> Self {
         Self {
-            state: Mutex::new(DeliveryState {
-                open: true,
-                frames: FrameCounter::new(),
-            }),
-            channel,
+            open: Mutex::new(true),
             sink,
             failure,
         }
     }
 
-    fn state(&self) -> MutexGuard<'_, DeliveryState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    fn open(&self) -> MutexGuard<'_, bool> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn send(&self, samples: &[i16]) {
-        let mut state = self.state();
-        if state.open {
-            let chunk = state.frames.chunk(self.channel, samples.to_vec());
-            (self.sink)(chunk);
+        if *self.open() {
+            (self.sink)(samples);
         }
     }
 
     fn fail(&self) {
-        let mut state = self.state();
-        if state.open {
+        let mut open = self.open();
+        if *open {
             (self.failure)(CaptureError::Device("the audio device changed".into()));
-            state.open = false;
+            *open = false;
         }
     }
 
     fn close(&self) {
-        self.state().open = false;
+        *self.open() = false;
     }
 }
 
@@ -102,14 +88,14 @@ fn global(selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
     }
 }
 
-fn output_format(format: Format) -> Option<Retained<AVAudioFormat>> {
+fn output_format(rate: u32, channels: u32) -> Option<Retained<AVAudioFormat>> {
     // SAFETY: a plain initialiser with valid arguments; nil comes back as None.
     unsafe {
         AVAudioFormat::initWithCommonFormat_sampleRate_channels_interleaved(
             AVAudioFormat::alloc(),
             AVAudioCommonFormat::PCMFormatInt16,
-            format.sample_rate() as f64,
-            format.channels(),
+            f64::from(rate),
+            channels,
             true,
         )
     }
@@ -207,29 +193,19 @@ impl Running {
 }
 
 pub(crate) fn start(
-    source: AudioSource,
     sink: Sink,
     failure: FailureSink,
 ) -> Result<Running, CaptureError> {
-    let delivery = Arc::new(Delivery::new(source.channel(), sink, failure));
-    let native = match &source {
-        AudioSource::Mic => microphone::start(delivery).map(NativeCapture::Microphone),
-        AudioSource::System { exclude_self } => {
-            system_audio::start(&[], *exclude_self, Format::Speech, delivery)
-                .map(NativeCapture::System)
-        }
-        AudioSource::Processes(pids) => {
-            let pids: Vec<i32> = pids.iter().map(|pid| *pid as i32).collect();
-            system_audio::start(&pids, false, Format::Speech, delivery).map(NativeCapture::System)
-        }
-    }
-    .map_err(StartFailure::into_error)?;
-    Ok(Running { native })
+    let delivery = Arc::new(Delivery::new(sink, failure));
+    let capture = microphone::start(delivery).map_err(StartFailure::into_error)?;
+    Ok(Running {
+        native: NativeCapture::Microphone(capture),
+    })
 }
 
 pub(crate) fn start_share(sink: Sink, failure: FailureSink) -> Result<Running, CaptureError> {
-    let delivery = Arc::new(Delivery::new(Channel::System, sink, failure));
-    let capture = system_audio::start(&[], true, Format::Share, delivery)
+    let delivery = Arc::new(Delivery::new(sink, failure));
+    let capture = system_audio::start(delivery)
         .map_err(StartFailure::into_error)?;
     Ok(Running {
         native: NativeCapture::System(capture),

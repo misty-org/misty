@@ -73,18 +73,8 @@ pub fn validate(doc: &Doc) -> Report {
 }
 
 /// Validates a whole `document.json` (`{type:"doc", content, meta, databases, boards, comments}`).
-/// SDK blocks are checked against the packages this process installed ([`crate::ext::install`]).
 pub fn validate_json(v: &Value) -> Report {
-    validate_json_with(v, &crate::ext::installed())
-}
-
-/// [`validate_json`] against an explicit block registry.
-pub fn validate_json_with(v: &Value, reg: &crate::ext::Registry) -> Report {
-    let mut cx = Cx {
-        reg: Some(reg.clone()),
-        ext: Some(v.get("ext").cloned().unwrap_or(Value::Null)),
-        ..Cx::default()
-    };
+    let mut cx = Cx::default();
     let Some(obj) = v.as_object() else {
         cx.r.err("", "the document must be a JSON object");
         return cx.r;
@@ -98,22 +88,6 @@ pub fn validate_json_with(v: &Value, reg: &crate::ext::Registry) -> Report {
         None => {}
         Some(Value::Array(nodes)) => cx.children("/content", nodes, &Content::Blocks(0), "doc"),
         Some(_) => cx.r.err("/content", "content must be an array"),
-    }
-    if let Some(ext) = obj.get("ext") {
-        crate::ext::check_root(ext, &mut |p, m| cx.r.err(&p, m));
-    }
-    if let Some(a) = obj.get(crate::automation::ROOT) {
-        let mut errs = vec![];
-        let mut warns = vec![];
-        crate::automation::check_root(a, &mut |p, m| errs.push((p, m)), &mut |p, m| {
-            warns.push((p, m))
-        });
-        for (p, m) in errs {
-            cx.r.err(&p, m);
-        }
-        for (p, m) in warns {
-            cx.r.warn(&p, m);
-        }
     }
     for key in ["meta", "databases", "boards", "comments", "people"] {
         if obj.get(key).is_some_and(|m| !m.is_object()) {
@@ -159,11 +133,6 @@ pub fn validate_json_with(v: &Value, reg: &crate::ext::Registry) -> Report {
             }
         }
     }
-    // LIVE-02: the depth rule (a live file holds no references) and the reference limit.
-    // The snapshot policy is the host's; the room checks it.
-    for e in crate::live::rule_errors(v, crate::live::Snapshot::Content) {
-        cx.r.err("/content", e);
-    }
     // Blocks that point at a database or board the document doesn't have.
     for (path, id) in std::mem::take(&mut cx.db_refs) {
         if !dbs.is_some_and(|d| d.contains_key(&id)) {
@@ -187,16 +156,7 @@ pub fn validate_json_with(v: &Value, reg: &crate::ext::Registry) -> Report {
 /// under `prefix`. Each root may be any known node (a patch can replace a list item), but
 /// everything inside it must follow the schema.
 pub fn validate_blocks(prefix: &str, blocks: &[Value]) -> Report {
-    validate_blocks_with(prefix, blocks, &crate::ext::installed())
-}
-
-/// [`validate_blocks`] against an explicit block registry. SDK block data is not checked here
-/// (patch input carries none); the writer checks it with the `ext` root it writes.
-pub fn validate_blocks_with(prefix: &str, blocks: &[Value], reg: &crate::ext::Registry) -> Report {
-    let mut cx = Cx {
-        reg: Some(reg.clone()),
-        ..Cx::default()
-    };
+    let mut cx = Cx::default();
     for (i, b) in blocks.iter().enumerate() {
         cx.node(&format!("{prefix}/{i}"), b);
     }
@@ -393,45 +353,6 @@ fn spec(ty: &str) -> Option<Spec> {
             C::None,
             false,
         ),
-        // BSDK-02: every SDK block; `crate::ext::check` checks its attributes.
-        "extBlock" => s(
-            Block,
-            &[
-                ("type", A::Any),
-                ("v", A::Any),
-                ("attrs", A::Any),
-                ("dataId", A::Any),
-                ("fallback", A::Any),
-            ],
-            C::Blocks(0),
-            true,
-        ),
-        // LIVE-02: references to content in another host file.
-        "liveBlock" => s(
-            Block,
-            &[
-                ("fileId", A::Id),
-                ("hostId", A::Str),
-                ("kind", A::Soft(crate::live::KINDS)),
-                ("title", A::Str),
-                ("snapshot", A::Any),
-                ("snapshotAt", A::Str),
-            ],
-            C::None,
-            true,
-        ),
-        "blockRef" => s(
-            Block,
-            &[
-                ("fileId", A::Id),
-                ("refBlockId", A::Id),
-                ("title", A::Str),
-                ("snapshot", A::Any),
-                ("snapshotAt", A::Str),
-            ],
-            C::None,
-            true,
-        ),
         _ => return None,
     })
 }
@@ -462,10 +383,6 @@ const MAX_NEST: usize = 64;
 #[derive(Default)]
 struct Cx {
     r: Report,
-    /// Installed SDK blocks (`None`: an empty registry).
-    reg: Option<crate::ext::Registry>,
-    /// The document's `ext` root; `None` for patch input (no data to check).
-    ext: Option<Value>,
     depth: usize,
     block_ids: HashMap<String, String>,
     db_refs: Vec<(String, String)>,
@@ -592,37 +509,6 @@ impl Cx {
         };
         if let Some(a) = attrs {
             self.attrs(path, ty, a, spec.attrs, spec.block_id);
-        }
-        if crate::live::is_ref_node(ty)
-            && let Some(snap) = attrs.and_then(|a| a.get("snapshot"))
-            && snap.to_string().len() > crate::live::SNAPSHOT_MAX
-        {
-            self.r.err(
-                &format!("{path}/attrs/snapshot"),
-                format!(
-                    "a snapshot is at most {} KB",
-                    crate::live::SNAPSHOT_MAX / 1024
-                ),
-            );
-        }
-        if ty == crate::ext::NODE {
-            let reg = self.reg.take().unwrap_or_default();
-            let (mut errs, mut warns) = (Vec::new(), Vec::new());
-            crate::ext::check(
-                &reg,
-                path,
-                attrs,
-                self.ext.as_ref(),
-                &mut |p, m| errs.push((p, m)),
-                &mut |p, m| warns.push((p, m)),
-            );
-            self.reg = Some(reg);
-            for (p, m) in errs {
-                self.r.err(&p, m);
-            }
-            for (p, m) in warns {
-                self.r.warn(&p, m);
-            }
         }
         let c = content.map(Vec::as_slice).unwrap_or_default();
         self.children(&format!("{path}/content"), c, &spec.content, ty);

@@ -84,12 +84,6 @@ pub(crate) fn wants(body: &Value) -> bool {
     body["engine"]["id"].as_str().is_some_and(super::is_engine)
 }
 
-pub(crate) fn engine_busy(engine: &str) -> bool {
-    live()
-        .values()
-        .any(|run| run.engine == engine && !run.parked)
-}
-
 pub(crate) fn is_live(run_id: &str) -> bool {
     live().get(run_id).is_some_and(|run| !run.parked)
 }

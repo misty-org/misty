@@ -9,7 +9,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use crate::audio::{AudioSource, Capture, SAMPLE_RATE};
+use crate::audio::{Capture, SAMPLE_RATE};
 
 pub const DICTATION_EVENT: &str = "misty://buddy-dictation";
 const MAX_DICTATION_SAMPLES: usize = SAMPLE_RATE as usize * 120; // 2 minutes cap
@@ -67,12 +67,11 @@ pub(crate) fn start(app: &AppHandle) -> Result<(), String> {
     let sink = Arc::clone(&samples);
     let err_app = app.clone();
     let capture = crate::audio::start(
-        AudioSource::Mic,
         move |chunk| {
             if let Ok(mut buf) = sink.lock() {
                 if buf.len() < MAX_DICTATION_SAMPLES {
-                    let take = (MAX_DICTATION_SAMPLES - buf.len()).min(chunk.samples.len());
-                    buf.extend_from_slice(&chunk.samples[..take]);
+                    let take = (MAX_DICTATION_SAMPLES - buf.len()).min(chunk.len());
+                    buf.extend_from_slice(&chunk[..take]);
                 }
             }
         },

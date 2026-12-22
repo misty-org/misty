@@ -28,7 +28,6 @@ export function setBrowserPagePresented(runtimeId: string, presented: boolean): 
 export function serializeBounds(bounds: BrowserBounds): string {
   return [bounds.x, bounds.y, bounds.width, bounds.height, ...(bounds.cornerRadii ?? [])]
     .map((value) => String(Math.round(value * 2) / 2))
-    .concat(bounds.cornerColor ? [bounds.cornerColor] : [])
     .concat(bounds.presentation ? [JSON.stringify(bounds.presentation)] : [])
     .join(":");
 }

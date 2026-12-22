@@ -7,7 +7,7 @@
 //! by `POST /api/v1/extract`) and never stored by the server.
 //!
 //! Shape: `{v: 1, title, lang?, blocks: [{id?, type, path, text, done?}], databases: [{id,
-//! title, rows: [{id, text}]}], boards: [{id, text: [..]}], live: [{blockId, fileId, title}],
+//! title, rows: [{id, text}]}], boards: [{id, text: [..]}],
 //! comments?: [{id, text}], truncated}`. Comments only when asked (`[host.search] comments`);
 //! in-file history is never included. At most [`MAX_BYTES`], then `truncated: true`.
 
@@ -69,7 +69,6 @@ struct Walk<'a> {
     blocks: Vec<Value>,
     databases: Vec<Value>,
     boards: Vec<Value>,
-    live: Vec<Value>,
     seen_db: Vec<String>,
     seen_board: Vec<String>,
 }
@@ -225,24 +224,6 @@ impl Walk<'_> {
                 self.push(n, "bookmark", t, None);
             }
             "fileAttachment" => self.push(n, "file", attr_str(n, "name").to_string(), None),
-            "extBlock" => {
-                // SDK blocks: their stored fallback text (their content lives in the sandbox).
-                let fb = attr(n, "fallback");
-                let t = fb["text"]
-                    .as_str()
-                    .or_else(|| fb["markdown"].as_str())
-                    .unwrap_or_default();
-                let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
-                self.push(n, "ext", t, None);
-            }
-            "liveBlock" => {
-                // Live blocks are listed by title only; their text is in their own file.
-                let mut l = json!({"fileId": attr_str(n, "fileId"), "title": attr_str(n, "title")});
-                if let Some(id) = attr(n, "blockId").as_str() {
-                    l["blockId"] = json!(id);
-                }
-                self.live.push(l);
-            }
             t if TEXT_BLOCKS.contains(&t) => {
                 let text = text_of(n);
                 self.push(n, t, text, None);
@@ -264,7 +245,6 @@ pub fn search_json(doc: &Value, opts: Options) -> Value {
         blocks: vec![],
         databases: vec![],
         boards: vec![],
-        live: vec![],
         seen_db: vec![],
         seen_board: vec![],
     };
@@ -292,7 +272,6 @@ pub fn search_json(doc: &Value, opts: Options) -> Value {
         "blocks": w.blocks,
         "databases": w.databases,
         "boards": w.boards,
-        "live": w.live,
         "truncated": false,
     });
     if let Some(lang) = doc["meta"]["lang"].as_str() {
@@ -335,7 +314,7 @@ fn cap(mut v: Value, max: usize) -> Value {
         return v;
     }
     v["truncated"] = json!(true);
-    for key in ["comments", "live", "boards", "databases", "blocks"] {
+    for key in ["comments", "boards", "databases", "blocks"] {
         loop {
             if size(&v) <= max {
                 return v;

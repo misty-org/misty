@@ -235,7 +235,6 @@ pub async fn project_terminal_ports<R: tauri::Runtime>(
 // The workspace map is a renderer hint. Only the person's live native shell
 // inventory can authorize this page. No device-wide port scan, listener
 // connection, network probe, file grant or agent session is needed.
-#[cfg(target_os = "macos")]
 pub(crate) async fn local_preview_owner(
     app: &tauri::AppHandle,
     caller: &tauri::Webview,

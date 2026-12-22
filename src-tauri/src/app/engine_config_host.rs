@@ -6,13 +6,13 @@ use serde_json::Value;
 pub(crate) fn install() {
     crate::config::host::set(Host {
         version: env!("CARGO_PKG_VERSION"),
+        #[cfg(windows)]
+        command_for: crate::engines::resolve::command_for,
         is_person_window: crate::browser::app_windows::is_person_window,
         find_program: crate::engines::resolve::find_program,
         search_path: crate::engines::resolve::search_path,
-        command_for: crate::engines::resolve::command_for,
         engine_bin: crate::engines::engine_bin,
         installed: crate::engines::installed,
-        engine_busy: crate::engines::runs::engine_busy,
         codex_home: crate::engines::codex_home,
         codex_app_server_call,
     });

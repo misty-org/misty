@@ -15,7 +15,7 @@ use yrs::types::ToJson;
 use yrs::{Doc, Map, MapRef, Out, ReadTxn, StateVector, Transact, TransactionMut, XmlFragment};
 
 use crate::doc::doc_to_json;
-use crate::history::reverse_diff;
+use crate::object_diff::reverse_diff;
 use crate::import::{insert_children, json_to_any, json_to_in};
 use crate::roots;
 
@@ -72,7 +72,7 @@ pub fn restore_update(doc: &Doc, target: &Value) -> Result<Vec<u8>, String> {
     Ok(scratch.transact().encode_state_as_update_v1(&before))
 }
 
-/// Applies an object diff (`history::reverse_diff` form) to a Y.Map.
+/// Applies an object diff (`object_diff::reverse_diff` form) to a Y.Map.
 fn apply_map(txn: &mut TransactionMut, map: &MapRef, d: &Value, plain: bool) {
     for k in d["d"]
         .as_array()
@@ -97,7 +97,7 @@ fn apply_map(txn: &mut TransactionMut, map: &MapRef, d: &Value, plain: bool) {
                 let cur = other
                     .map(|o| crate::doc::any_to_json(&o.to_json(txn)))
                     .unwrap_or(Value::Null);
-                let next = crate::history::apply_object_diff(&cur, sub);
+                let next = crate::object_diff::apply_object_diff(&cur, sub);
                 if plain {
                     map.insert(txn, k.as_str(), json_to_any(&next));
                 } else {

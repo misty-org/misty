@@ -26,8 +26,6 @@ mod codex_read_only;
 pub(crate) mod codex_rpc;
 pub mod commands;
 mod core_runner;
-#[cfg(all(test, unix))]
-mod fake_acp;
 pub mod folder_grant;
 pub(crate) mod gate_policy;
 pub(crate) mod hosted;
@@ -55,8 +53,6 @@ mod shell_env;
 pub mod slash;
 pub mod store;
 pub mod support;
-#[cfg(all(test, unix))]
-mod test_support;
 pub mod thread_turns;
 pub(crate) mod transcripts;
 pub mod turn;
@@ -93,11 +89,9 @@ pub enum PromptPlacement {
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptContribution {
-    pub id: String,
     pub content: String,
     pub placement: PromptPlacement,
     pub visibility: String,
-    pub persistence: String,
 }
 
 fn effective_prompt(prompt: &str, contributions: Vec<PromptContribution>) -> String {
@@ -130,14 +124,12 @@ pub struct SendRequest {
     pub session_id: Option<String>,
     pub workspace: PathBuf,
     pub prompt: String,
-    pub prompt_contributions: Vec<PromptContribution>,
     pub images: Vec<String>,
     pub model: Option<String>,
     pub effort: Option<String>,
     pub service_tier: Option<String>,
     pub permission: Option<String>,
     pub additional_dirs: Vec<String>,
-    pub provider_id: Option<String>,
     pub mcp_servers: Option<Value>,
     pub system: Option<String>,
 }
@@ -149,14 +141,12 @@ impl SendRequest {
             session_id: None,
             workspace: workspace.into(),
             prompt: prompt.into(),
-            prompt_contributions: Vec::new(),
             images: Vec::new(),
             model: None,
             effort: None,
             service_tier: None,
             permission: None,
             additional_dirs: Vec::new(),
-            provider_id: None,
             mcp_servers: None,
             system: None,
         }
@@ -165,10 +155,7 @@ impl SendRequest {
 
 pub struct BuiltCommand {
     pub command: Command,
-    pub stdin_payload: Option<String>,
-    pub keep_stdin_open: bool,
     pub cleanup_files: Vec<PathBuf>,
-    pub preassigned_session_id: Option<String>,
 }
 pub trait Engine: Send + Sync {
     fn id(&self) -> &'static str;
@@ -181,10 +168,7 @@ pub trait Engine: Send + Sync {
     fn host_command(&self, _req: &SendRequest, _bin: &str) -> Result<BuiltCommand, String> {
         Ok(BuiltCommand {
             command: Command::new("unused-virtual-engine"),
-            stdin_payload: None,
-            keep_stdin_open: false,
             cleanup_files: Vec::new(),
-            preassigned_session_id: None,
         })
     }
     fn drives_own_transport(&self) -> bool {
@@ -242,10 +226,7 @@ impl Engine for AcpEngine {
         }
         Ok(BuiltCommand {
             command: cmd,
-            stdin_payload: None,
-            keep_stdin_open: true,
             cleanup_files: Vec::new(),
-            preassigned_session_id: None,
         })
     }
 
@@ -724,7 +705,6 @@ fn prepare_launch(
         session_id: session_id.filter(|s| !s.trim().is_empty()),
         workspace: PathBuf::from(workspace_path),
         prompt: effective_prompt(&prompt, prompt_contributions),
-        prompt_contributions: Vec::new(),
         images: image_paths.unwrap_or_default(),
         model,
         effort,
@@ -740,7 +720,6 @@ fn prepare_launch(
             .filter(|d| !d.is_empty() && Path::new(d).is_absolute())
             .take(32)
             .collect(),
-        provider_id,
         mcp_servers: mcp_servers.filter(|_| engine_impl.supports_mcp()),
         system: system.filter(|text| !text.trim().is_empty()),
     };
@@ -792,7 +771,6 @@ fn launch_dirs(state: &crate::engines::support::EngineState, run_id: Option<&str
 }
 
 pub async fn answer_question(
-    state: tauri::State<'_, crate::engines::support::EngineState>,
     session_id: String,
     request_id: String,
     answers: Option<Value>,
@@ -832,7 +810,7 @@ pub async fn respond_plan_review(
         plan_review::revert_submission(&state.db, &plan_id, expected_revision, claimed)?;
         Err(message)
     };
-    let review = plan_review::get_review(&state.db, &plan_id, expected_revision)?
+    plan_review::get_review(&state.db, &plan_id, expected_revision)?
         .ok_or_else(|| "plan review vanished mid-decision".to_string())?;
 
     if decision == plan_review::PlanDecision::Defer {
@@ -874,18 +852,14 @@ mod prompt_contribution_tests {
             "visible",
             vec![
                 PromptContribution {
-                    id: "system".into(),
                     content: "system context".into(),
                     placement: PromptPlacement::SystemTail,
                     visibility: "internal".into(),
-                    persistence: "turn".into(),
                 },
                 PromptContribution {
-                    id: "request".into(),
                     content: "request context".into(),
                     placement: PromptPlacement::RequestTail,
                     visibility: "internal".into(),
-                    persistence: "turn".into(),
                 },
             ],
         );

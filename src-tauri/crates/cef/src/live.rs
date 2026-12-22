@@ -21,6 +21,7 @@ struct PendingBrowser {
     parent: usize,
     bounds: TabBounds,
     visible: bool,
+    #[cfg(target_os = "macos")]
     corners: [f64; 4],
     script: Option<String>,
     navigate: Option<String>,
@@ -32,6 +33,7 @@ struct LiveBrowserEntry {
     browser: Browser,
     bounds: TabBounds,
     visible: bool,
+    #[cfg(target_os = "macos")]
     corners: [f64; 4],
     pending_cdp: Arc<PendingCdpCalls>,
     frame_sessions: Vec<String>,
@@ -541,6 +543,7 @@ pub(crate) fn on_browser_created(
         parent,
         bounds,
         visible,
+        #[cfg(target_os = "macos")]
         corners,
         script: start_script,
         navigate,
@@ -580,6 +583,7 @@ pub(crate) fn on_browser_created(
                 browser,
                 bounds,
                 visible,
+                #[cfg(target_os = "macos")]
                 corners,
                 pending_cdp,
                 frame_sessions: Vec::new(),
@@ -629,6 +633,7 @@ pub(crate) fn on_browser_created(
     }
 }
 
+#[cfg(target_os = "macos")]
 type Placement = (TabBounds, bool, [f64; 4]);
 
 /// Where a page that is still opening belongs. `None` once it was closed.

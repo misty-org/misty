@@ -3,8 +3,7 @@
 
 use misty_canvas_model::import::apply_markdown;
 use misty_canvas_model::{doc_to_json, new_doc};
-use serde_json::json;
-use yrs::{Map, ReadTxn, Transact};
+use yrs::Map;
 
 #[test]
 fn markdown_import_builds_blocks() {

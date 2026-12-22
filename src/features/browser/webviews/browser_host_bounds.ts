@@ -1,6 +1,5 @@
 import { getAppliedAppRenderScale } from "@/shared/hooks/use_app_zoom";
 import { cssLengthPx } from "@misty/ui";
-import { opaqueColorHex } from "./opaque_color_hex";
 import type { BrowserBounds } from "@/features/app-windows";
 
 const clipsOverflow = (value: string) =>
@@ -38,7 +37,6 @@ export function visibleBrowserBounds(host: HTMLElement): BrowserBounds | null {
   const height = bottom - y;
   if (width < 2 || height < 2) return null;
   const cornerRadii = clippedCornerRadii(host, rect);
-  const cornerColor = cornerRadii ? paneChromeColor(host) : undefined;
   return browserBoundsAtAppZoom(
     {
       x,
@@ -46,7 +44,6 @@ export function visibleBrowserBounds(host: HTMLElement): BrowserBounds | null {
       width,
       height,
       ...(cornerRadii ? { cornerRadii } : {}),
-      ...(cornerColor ? { cornerColor } : {}),
     },
     getAppliedAppRenderScale(),
   );
@@ -79,19 +76,6 @@ function paneEdge(host: HTMLElement, rect: DOMRect) {
         : line(box.bottom - rect.bottom, style.paddingBottom),
     left: line(rect.left - box.left, style.paddingLeft),
   };
-}
-
-function paneChromeColor(host: HTMLElement): string | undefined {
-  const pane = host.closest<HTMLElement>('[data-browser-corner-clip="seam"]');
-  if (!pane) return undefined;
-  const seam = getComputedStyle(pane, "::before");
-  for (const value of [seam.boxShadow, seam.backgroundImage]) {
-    for (const match of value.matchAll(/(rgba?|color)\(([^)]+)\)/g)) {
-      const hex = opaqueColorHex(match[1]!, match[2]!);
-      if (hex) return hex;
-    }
-  }
-  return undefined;
 }
 
 function clippedCornerRadii(
@@ -159,7 +143,6 @@ function browserBoundsAtAppZoom(bounds: BrowserBounds, appZoom: number): Browser
           ],
         }
       : {}),
-    ...(bounds.cornerColor ? { cornerColor: bounds.cornerColor } : {}),
   });
 }
 
@@ -171,6 +154,5 @@ function quantizeBrowserBounds(bounds: BrowserBounds): BrowserBounds {
     width: Math.max(1, quantize(bounds.width)),
     height: Math.max(1, quantize(bounds.height)),
     ...(bounds.cornerRadii ? { cornerRadii: bounds.cornerRadii } : {}),
-    ...(bounds.cornerColor ? { cornerColor: bounds.cornerColor } : {}),
   };
 }

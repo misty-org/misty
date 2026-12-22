@@ -21,9 +21,7 @@ use super::controls;
 
 const SERVE_SIM_VERSION: &str = "0.1.50";
 const TOUCH_MESSAGE_TAG: u8 = 0x03;
-#[cfg(target_os = "macos")]
 const DEVICE_HUB_INPUT_KEY: &str = "com.apple.coredevice.dtuhidd.active";
-#[cfg(target_os = "macos")]
 const MAC_OPEN_SHIM: &str = r#"#!/bin/sh
 has_simulator_target=0
 for arg in "$@"; do
@@ -40,7 +38,6 @@ fi
 exec /usr/bin/open "$@"
 "#;
 
-#[cfg(target_os = "macos")]
 static INSTALLING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static ACTIVE_SESSIONS: LazyLock<Mutex<HashMap<String, (String, u64)>>> =
     LazyLock::new(Mutex::default);
@@ -59,12 +56,10 @@ pub(super) struct ServeSimSession {
     pub token: u64,
 }
 
-#[cfg(target_os = "macos")]
 fn install_dir() -> Option<PathBuf> {
     ::files::paths::misty_shared_dir("tools").map(|dir| dir.join("serve-sim"))
 }
 
-#[cfg(target_os = "macos")]
 pub(super) fn resolve() -> Option<Executable> {
     if let Some(binary) = controls::local_tool("serve-sim") {
         return Some(Executable::Binary(binary));
@@ -82,10 +77,7 @@ pub(super) fn resolve() -> Option<Executable> {
 }
 
 pub(super) fn is_available() -> bool {
-    #[cfg(target_os = "macos")]
-    return resolve().is_some();
-    #[cfg(not(target_os = "macos"))]
-    false
+    resolve().is_some()
 }
 
 pub(super) fn kill_args(udid: &str) -> [String; 2] {
@@ -165,7 +157,6 @@ pub(super) fn parse_detached_session(
     Ok((device, stream_url, ws_url))
 }
 
-#[cfg(target_os = "macos")]
 fn ensure_open_shim() -> Option<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let dir = ::files::paths::misty_shared_dir("tools")?.join("serve-sim-bin");
@@ -188,7 +179,6 @@ fn ensure_open_shim() -> Option<PathBuf> {
     Some(dir)
 }
 
-#[cfg(target_os = "macos")]
 fn compose_path(extra_dirs: &[PathBuf]) -> std::ffi::OsString {
     let mut dirs: Vec<PathBuf> = extra_dirs.to_vec();
     for entry in std::env::split_paths(&crate::config::support::search_path()) {
@@ -219,7 +209,6 @@ fn concise_failure(stdout: &str, stderr: &str) -> String {
     line.trim().chars().take(240).collect()
 }
 
-#[cfg(target_os = "macos")]
 async fn run_command_bounded(
     mut command: Command,
     limit: Duration,
@@ -269,7 +258,6 @@ async fn run_command_bounded(
     .map_err(|_| "The simulator helper timed out.".to_owned())?
 }
 
-#[cfg(target_os = "macos")]
 pub(super) async fn run(args: &[&str], limit: Duration) -> Result<String, String> {
     let exec = resolve().ok_or("serve-sim is not installed.")?;
     let mut extra_paths = Vec::new();
@@ -309,7 +297,6 @@ pub(super) async fn run(args: &[&str], limit: Duration) -> Result<String, String
     Ok(stdout)
 }
 
-#[cfg(target_os = "macos")]
 async fn wait_for_tcp_ready(stream_url: &str, limit: Duration) -> bool {
     let Ok(parsed) = url::Url::parse(stream_url) else {
         return false;
@@ -338,7 +325,6 @@ async fn wait_for_tcp_ready(stream_url: &str, limit: Duration) -> bool {
     false
 }
 
-#[cfg(target_os = "macos")]
 pub(super) async fn start_session(udid: &str) -> Result<ServeSimSession, String> {
     if !controls::ios_id(udid) {
         return Err("Select a running local iOS simulator.".into());
@@ -382,7 +368,6 @@ pub(super) fn unregister_session(udid: &str, token: u64) {
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(super) async fn stop_session(udid: &str) {
     if !controls::ios_id(udid) {
         return;
@@ -414,7 +399,6 @@ pub(super) async fn stop_session(udid: &str) {
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(super) async fn assert_not_shadowed_by_device_hub(udid: &str) -> Result<(), String> {
     let mut cmd = Command::new("/usr/bin/xcrun");
     cmd.args(["simctl", "spawn", udid, "notifyutil", "-g", DEVICE_HUB_INPUT_KEY]);
@@ -431,7 +415,6 @@ pub(super) async fn assert_not_shadowed_by_device_hub(udid: &str) -> Result<(), 
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
 pub(super) async fn tap(udid: &str, x: i32, y: i32) -> Result<String, String> {
     if !controls::ios_id(udid) {
         return Err("Select a running local iOS simulator.".into());
@@ -471,7 +454,6 @@ fn build_masked_ws_frame(opcode: u8, payload: &[u8], mask: [u8; 4]) -> Vec<u8> {
     out
 }
 
-#[cfg(target_os = "macos")]
 async fn send_ws_frames(ws_url: &str, frames: &[Vec<u8>]) -> Result<(), String> {
     let parsed = url::Url::parse(ws_url).map_err(|_| "Invalid simulator input URL.")?;
     if parsed.scheme() != "ws" || !is_loopback_host(parsed.host_str()) {
@@ -560,7 +542,6 @@ async fn send_ws_frames(ws_url: &str, frames: &[Vec<u8>]) -> Result<(), String> 
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
 pub(super) async fn swipe(
     udid: &str,
     x1: i32,
@@ -648,8 +629,7 @@ impl MjpegAccumulator {
     }
 }
 
-#[cfg(target_os = "macos")]
-async fn install_serve_sim() -> Result<String, String> {
+pub(super) async fn install() -> Result<String, String> {
     let _guard = INSTALLING
         .try_lock()
         .map_err(|_| "serve-sim installation is already in progress.".to_owned())?;
@@ -721,21 +701,6 @@ async fn install_serve_sim() -> Result<String, String> {
         return Err("serve-sim finished installing, but its entrypoint was not found.".into());
     }
     Ok(format!("serve-sim {SERVE_SIM_VERSION} installed."))
-}
-
-#[tauri::command]
-pub async fn devices_install_serve_sim(webview: tauri::Webview) -> Result<String, String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Install serve-sim from a desktop window.".into());
-    }
-    #[cfg(target_os = "macos")]
-    {
-        install_serve_sim().await
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        Err("serve-sim is only available on macOS.".into())
-    }
 }
 
 #[cfg(test)]

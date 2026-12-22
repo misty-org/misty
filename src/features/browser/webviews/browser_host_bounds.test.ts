@@ -7,7 +7,6 @@ import { visibleBrowserBounds } from "./browser_host_bounds";
 
 type Box = { left: number; top: number; right: number; bottom: number };
 const styles = new Map<Element, Record<string, string>>();
-const pseudo = new Map<Element, Record<string, string>>();
 
 function place(element: HTMLElement, box: Box) {
   element.getBoundingClientRect = () =>
@@ -41,15 +40,14 @@ beforeEach(() => {
   zoom.scale = 1;
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
-  vi.spyOn(window, "getComputedStyle").mockImplementation((element, kind) =>
-    styled((kind ? pseudo : styles).get(element) ?? {}),
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element) =>
+    styled(styles.get(element) ?? {}),
   );
 });
 
 afterEach(() => {
   document.body.innerHTML = "";
   styles.clear();
-  pseudo.clear();
 });
 
 function host(box: Box) {
@@ -119,13 +117,12 @@ it("rounds the corners the page meets inside a rounded pane", () => {
   });
 });
 
-it("takes the window's seam color and corners from a seam pane", () => {
+it("takes the window's corners from a seam pane", () => {
   const pane = document.createElement("div");
   pane.dataset.browserCornerClip = "seam";
   document.body.append(pane);
   place(pane, { left: 0, top: 0, right: 500, bottom: 400 });
   styles.set(pane, { "--pane-corner-top-left": "14px" });
-  pseudo.set(pane, { boxShadow: "rgba(1, 2, 3, 0.5) 0 0, rgb(16, 32, 48) 0 0 0 4px" });
   const page = document.createElement("div");
   pane.append(page);
   place(page, { left: 0, top: 0, right: 500, bottom: 400 });
@@ -135,10 +132,7 @@ it("takes the window's seam color and corners from a seam pane", () => {
     width: 500,
     height: 400,
     cornerRadii: [14, 0, 0, 0],
-    cornerColor: "#102030",
   });
-  pseudo.set(pane, { backgroundImage: "linear-gradient(rgba(0, 0, 0, 0.1), rgba(0,0,0,0.2))" });
-  expect(visibleBrowserBounds(page)!.cornerColor).toBeUndefined();
 });
 
 it("fills a borderless browser pane while preserving the outer corner and framed insets", () => {

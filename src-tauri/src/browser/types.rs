@@ -50,9 +50,6 @@ pub struct BrowserWebviewBoundsRequest {
     pub corner_radii: Option<[f64; 4]>,
     #[serde(default)]
     pub presentation: Option<crate::browser::pages::create::Presentation>,
-    #[cfg(windows)]
-    #[serde(default)]
-    pub corner_color: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

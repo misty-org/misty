@@ -73,7 +73,7 @@ fn live_of(run_id: &str) -> Option<Arc<Live>> {
     held(&LIVE).get(&key).cloned()
 }
 
-fn mode_of(launch: &str) -> MistyMode {
+pub(super) fn mode_of(launch: &str) -> MistyMode {
     match launch {
         "bypass" => MistyMode::FullAccess,
         "plan" => MistyMode::Plan,

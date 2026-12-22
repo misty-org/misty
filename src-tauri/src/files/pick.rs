@@ -22,6 +22,7 @@ pub struct Pick {
 }
 
 impl Pick {
+    #[cfg(target_os = "macos")]
     pub fn file(title: &str) -> Self {
         Self {
             title: title.to_owned(),

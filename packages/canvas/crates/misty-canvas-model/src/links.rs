@@ -30,8 +30,6 @@ pub const MAX_BLOCK_ID: usize = 128;
 pub enum Kind {
     /// A `canvasLink`, or a `link` mark whose URL matches the host's patterns.
     Link,
-    /// A `liveBlock` or a `blockRef`.
-    Embed,
     /// A database relation field to a database in another canvas.
     Relation,
 }
@@ -40,7 +38,6 @@ impl Kind {
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::Link => "link",
-            Kind::Embed => "embed",
             Kind::Relation => "relation",
         }
     }
@@ -48,7 +45,6 @@ impl Kind {
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "link" => Kind::Link,
-            "embed" => Kind::Embed,
             "relation" => Kind::Relation,
             _ => return None,
         })
@@ -276,20 +272,6 @@ impl Walk<'_> {
                         kind: Kind::Link,
                     });
                 }
-                crate::live::LIVE_BLOCK => self.push(Edge {
-                    src_block: here.to_string(),
-                    dst_file: s(&n["attrs"], "fileId").to_string(),
-                    dst_block: String::new(),
-                    dst_row: String::new(),
-                    kind: Kind::Embed,
-                }),
-                crate::live::BLOCK_REF => self.push(Edge {
-                    src_block: here.to_string(),
-                    dst_file: s(&n["attrs"], "fileId").to_string(),
-                    dst_block: s(&n["attrs"], "refBlockId").to_string(),
-                    dst_row: String::new(),
-                    kind: Kind::Embed,
-                }),
                 "text" if !self.patterns.is_empty() => {
                     for m in n["marks"].as_array().into_iter().flatten() {
                         if s(m, "type") == "link"
@@ -315,7 +297,7 @@ impl Walk<'_> {
 }
 
 /// The outgoing edges of a document's logical JSON ([`crate::doc_to_json`]): `canvasLink`
-/// nodes, `link` marks matching `patterns`, live blocks and block references, and relation
+/// nodes, `link` marks matching `patterns`, and relation
 /// fields to a database in another canvas. Links to `self_file` (the canvas itself) are kept:
 /// a block of this canvas linked from another block is a backlink like any other.
 pub fn extract(doc: &Value, patterns: &UrlPatterns) -> Extracted {
@@ -558,6 +540,7 @@ pub fn first_lines(doc: &Value, n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn pats() -> UrlPatterns {
         UrlPatterns::parse(&[
@@ -572,7 +555,7 @@ mod tests {
     }
 
     #[test]
-    fn extracts_links_embeds_relations_and_matching_urls() {
+    fn extracts_links_relations_and_matching_urls() {
         let doc = json!({
             "meta": {"title": "MARKER-TITLE"},
             "content": [
@@ -583,8 +566,6 @@ mod tests {
                     {"type": "text", "text": "y", "marks": [{"type": "link", "attrs": {"href": "https://elsewhere.test/f/f4"}}]},
                 ]},
                 {"type": "paragraph", "content": [link("f2", "b9"), link("f5", "")]},
-                {"type": "liveBlock", "attrs": {"blockId": "l1", "fileId": "f6", "title": "MARKER"}},
-                {"type": "blockRef", "attrs": {"blockId": "r1", "fileId": "f7", "refBlockId": "p3", "title": "MARKER"}},
             ],
             "databases": {"d1": {"fields": [
                 {"id": "a", "type": "relation", "rel": {"db": "k", "file": "f8"}},
@@ -611,8 +592,6 @@ mod tests {
                 ("h1", "f3", "", "link"),
                 ("", "f2", "b9", "link"),
                 ("", "f5", "", "link"),
-                ("l1", "f6", "", "embed"),
-                ("r1", "f7", "p3", "embed"),
                 ("d1", "f8", "k", "relation"),
             ]
         );

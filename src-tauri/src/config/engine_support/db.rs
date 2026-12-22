@@ -32,7 +32,7 @@ impl Db {
         Ok(Self(Mutex::new(conn), Mutex::new(reader)))
     }
 
-    #[cfg(any(test, test))]
+    #[cfg(test)]
     pub fn open_at(path: &std::path::Path) -> rusqlite::Result<Self> {
         Self::open_store(&storage::store::Store::at(path))
     }

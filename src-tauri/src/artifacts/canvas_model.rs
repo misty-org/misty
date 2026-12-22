@@ -29,7 +29,7 @@ pub(crate) fn canvas_export_ocanvas(
 ) -> Result<Vec<u8>, String> {
     person_window(&webview)?;
     let doc = super::canvas_server::doc::from_state(&state)?;
-    misty_canvas_model::canvas_file::write_canvas_file(&doc, &misty_canvas_model::canvas_file::CommitInfo::default())
+    misty_canvas_model::canvas_file::write_canvas_file(&doc)
         .map_err(|err| err.to_string())
 }
 

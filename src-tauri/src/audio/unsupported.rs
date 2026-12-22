@@ -1,5 +1,5 @@
 use crate::audio::capture::{FailureSink, Sink};
-use crate::audio::{AudioSource, Capabilities, CaptureError, CaptureSources};
+use crate::audio::CaptureError;
 
 pub(crate) struct Running;
 
@@ -7,14 +7,6 @@ impl Running {
     pub fn stop(self) {}
 }
 
-pub(crate) fn start(_: AudioSource, _: Sink, _: FailureSink) -> Result<Running, CaptureError> {
+pub(crate) fn start(_: Sink, _: FailureSink) -> Result<Running, CaptureError> {
     Err(CaptureError::Unsupported("Audio capture"))
-}
-
-pub(crate) fn capture_sources() -> Result<CaptureSources, CaptureError> {
-    Err(CaptureError::Unsupported("Audio capture"))
-}
-
-pub(crate) fn capabilities() -> Capabilities {
-    Capabilities::default()
 }

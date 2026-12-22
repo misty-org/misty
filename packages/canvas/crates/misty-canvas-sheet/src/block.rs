@@ -414,6 +414,7 @@ pub fn from_file(bytes: &[u8], format: FileFormat) -> Result<Value, BookError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use misty_sheets_sdk::SessionFormat;
 
     fn budget() -> Value {
         json!({

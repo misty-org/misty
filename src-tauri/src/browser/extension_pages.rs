@@ -67,6 +67,7 @@ pub struct OpenExtensionRequest {
     options: bool,
     bounds: Option<TabBounds>,
     /// The button that was clicked. Chrome's popup opens beside it.
+    #[cfg(target_os = "macos")]
     #[serde(default)]
     button: Option<TabBounds>,
 }

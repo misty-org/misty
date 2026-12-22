@@ -1,15 +1,8 @@
 use super::{global, SYSTEM};
-
-
-
 use objc2_core_audio::{
-    kAudioHardwarePropertyProcessObjectList
-,
-    AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectID,
-    AudioObjectPropertySelector,
+    kAudioHardwarePropertyProcessObjectList, AudioObjectGetPropertyData,
+    AudioObjectGetPropertyDataSize, AudioObjectID, AudioObjectPropertySelector,
 };
-
-
 use std::mem::size_of;
 use std::ptr::{self, NonNull};
 

@@ -14,7 +14,9 @@ use super::{
 const OAUTH_USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const OAUTH_BETA_HEADER: &str = "oauth-2025-04-20";
 const OAUTH_USER_AGENT: &str = "claude-code/2.1.0";
+#[cfg(any(target_os = "macos", test))]
 const KEYCHAIN_SERVICE_BASE: &str = "Claude Code-credentials";
+#[cfg(any(target_os = "macos", test))]
 const KEYCHAIN_FALLBACK_USER: &str = "claude-code-user";
 const SIGNED_OUT_HOLD_MS: i64 = 15 * 60_000;
 const RATE_LIMIT_HOLD_MS: i64 = 60_000;
@@ -133,6 +135,7 @@ fn record_hold(
     map.insert(hash, (now_ms.saturating_add(ttl), reason));
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn keychain_account_from(raw_user: Option<&str>) -> String {
     let user = raw_user.unwrap_or_default().trim();
     if !user.is_empty()
@@ -155,6 +158,7 @@ fn keychain_account() -> String {
     keychain_account_from(user.as_deref())
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn keychain_service_for(config_dir: Option<&str>) -> String {
     match config_dir.map(str::trim).filter(|s| !s.is_empty()) {
         None => KEYCHAIN_SERVICE_BASE.to_owned(),

@@ -1,4 +1,4 @@
-use super::{command_for_binary, images, BuiltCommand, Engine, SendRequest};
+use super::{command_for_binary, BuiltCommand, Engine, SendRequest};
 use serde_json::Value;
 
 #[path = "claude_denials.rs"]
@@ -195,27 +195,17 @@ impl Engine for ClaudeEngine {
             cmd.arg("--add-dir");
             cmd.arg(dir);
         }
-        let mut preassigned = None;
         if let Some(session_id) = req.session_id.as_deref() {
             if !saved_session(session_id) {
                 cmd.arg("--session-id");
-                preassigned = Some(session_id.to_string());
             } else {
                 cmd.arg("--resume");
             }
             cmd.arg(session_id);
         }
-        let stdin_payload = Some(images::claude_stdin_message(
-            &req.prompt,
-            &req.images,
-            &req.workspace,
-        )?);
         Ok(BuiltCommand {
             command: cmd,
-            stdin_payload,
-            keep_stdin_open: true,
             cleanup_files,
-            preassigned_session_id: preassigned,
         })
     }
 }
@@ -344,10 +334,6 @@ mod tests {
             b"# Who you are\nYou are Juno."
         );
         assert!(built.cleanup_files.contains(&file));
-        let payload = built.stdin_payload.unwrap();
-        let line: Value = serde_json::from_str(&payload).unwrap();
-        assert_eq!(line["message"]["content"][0]["text"], "/compact");
-        assert!(!payload.contains("Juno"));
         let _ = ::files::fs::remove_file(&file);
 
         let plain = engine

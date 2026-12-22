@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use storage::store::Store;
 
 pub mod acp;
 pub mod agy;
@@ -30,13 +29,8 @@ impl Command {
 }
 
 pub struct Context {
-    pub engine: String,
-    pub account: String,
-    pub conversation: String,
     pub folder: Option<PathBuf>,
     pub session: Option<String>,
-    pub args: String,
-    pub db: Store,
 }
 
 pub fn commands(engine: &str) -> &'static [Command] {

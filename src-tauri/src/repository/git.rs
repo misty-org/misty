@@ -143,7 +143,6 @@ fn plain_error(stderr: &str, reaching: Option<&str>) -> String {
 enum Place {
     None,
     Dir(PathBuf),
-    Worktree { admin: PathBuf, folder: PathBuf },
 }
 
 pub(crate) struct Run<'a> {
@@ -327,13 +326,6 @@ impl Run<'_> {
             Place::Dir(dir) => {
                 command.arg("-C").arg(dir).current_dir(dir);
             }
-            Place::Worktree { admin, folder } => {
-                let mut git_dir = OsString::from("--git-dir=");
-                git_dir.push(admin);
-                let mut work_tree = OsString::from("--work-tree=");
-                work_tree.push(folder);
-                command.arg(git_dir).arg(work_tree).current_dir(folder);
-            }
         }
         command.args(&self.args);
         #[cfg(windows)]
@@ -354,10 +346,6 @@ impl Run<'_> {
             place: match &self.place {
                 Place::None => Place::None,
                 Place::Dir(dir) => Place::Dir(dir.clone()),
-                Place::Worktree { admin, folder } => Place::Worktree {
-                    admin: admin.clone(),
-                    folder: folder.clone(),
-                },
             },
             args: ["config", "--get", "core.sshCommand"]
                 .iter()

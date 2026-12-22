@@ -3,91 +3,36 @@
 
 //! Misty Canvas document model: Y.Doc layout helpers, `.ocanvas` files and exports.
 
-#[cfg(feature = "yrs")]
-pub mod automation;
 pub mod board;
-#[cfg(feature = "yrs")]
 pub mod canvas_file;
 pub mod chart;
 pub mod diagram_export;
 pub mod diagram_import;
-#[cfg(feature = "yrs")]
 pub mod diff;
-#[cfg(feature = "yrs")]
 pub mod doc;
-#[cfg(feature = "yrs")]
 pub mod doc_icons;
 pub mod docx;
 pub mod export;
-pub mod ext;
 pub mod fonts;
 pub mod formula;
-#[cfg(feature = "yrs")]
-pub mod history;
 pub mod html;
 pub mod icon_clean;
 pub mod icons;
-#[cfg(feature = "yrs")]
 pub mod import;
-#[cfg(feature = "yrs")]
 pub mod links;
-pub mod live;
-#[cfg(feature = "yrs")]
+pub mod object_diff;
 pub mod patch;
 pub mod pending;
-#[cfg(feature = "yrs")]
 pub mod restore;
-#[cfg(feature = "yrs")]
 pub mod search;
-#[cfg(feature = "yrs")]
 pub mod sync;
-#[cfg(feature = "yrs")]
 pub mod validate;
 
-#[cfg(feature = "yrs")]
-pub use canvas_file::{CommitInfo, Error, write_canvas_file};
-#[cfg(feature = "yrs")]
+pub use canvas_file::{Error, write_canvas_file};
 pub use doc::{doc_to_json, ensure_roots, new_doc};
-#[cfg(feature = "yrs")]
 pub use validate::{
-    Issue, Report, validate, validate_blocks, validate_blocks_with, validate_json,
-    validate_json_with,
+    Issue, Report, validate, validate_blocks, validate_json,
 };
-
-#[cfg(not(feature = "yrs"))]
-pub mod doc_icons {
-    pub fn data_url(_v: &serde_json::Value) -> Option<String> {
-        None
-    }
-}
-
-#[cfg(not(feature = "yrs"))]
-pub mod patch {
-    pub const BLOCK_ID: &str = "blockId";
-}
-
-#[cfg(not(feature = "yrs"))]
-pub mod import {
-    pub fn markdown_to_json(md: &str) -> serde_json::Value {
-        serde_json::json!({
-            "type": "doc",
-            "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": md }] }]
-        })
-    }
-}
-
-#[cfg(not(feature = "yrs"))]
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("zip error: {0}")]
-    Zip(#[from] zip::result::ZipError),
-    #[error("io error: {0}")]
-    Io(#[from] std::io::Error),
-    #[error("render error: {0}")]
-    Render(String),
-    #[error("{0}")]
-    Other(String),
-}
 
 /// Root names of the shared Y.Doc.
 pub mod roots {
@@ -101,21 +46,15 @@ pub mod roots {
     pub const PEOPLE: &str = "people";
     /// DGM-17: icons people added, written by the server only (`doc_icons`).
     pub const ICONS: &str = "icons";
-    /// BSDK-02: SDK block data, `{dataId → Y.Map}` with one key per field.
-    pub const EXT: &str = "ext";
-    /// AUTO-01: automation rules, `{ruleId → Y.Map}` with one key per rule field.
-    pub const AUTOMATIONS: &str = "automations";
     /// SHEET-02: Spreadsheet blocks, `{blockId → Y.Map {order, sheets, styles}}`.
     pub const SHEETS: &str = "sheets";
-    pub const MAPS: [&str; 9] = [
+    pub const MAPS: [&str; 7] = [
         META,
         DATABASES,
         BOARDS,
         COMMENTS,
         ASSETS,
         PEOPLE,
-        EXT,
-        AUTOMATIONS,
         SHEETS,
     ];
 }

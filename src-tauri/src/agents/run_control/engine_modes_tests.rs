@@ -30,13 +30,10 @@ fn argv(engine: &dyn Engine, permission: &str) -> Option<Vec<String>> {
     }
     .ok()?;
     let command = built.command.as_std();
-    let mut args: Vec<String> = command
+    let args: Vec<String> = command
         .get_args()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    if let Some(payload) = built.stdin_payload {
-        args.push(payload);
-    }
     for path in built.cleanup_files {
         let _ = std::fs::remove_file(path);
     }

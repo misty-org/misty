@@ -85,7 +85,6 @@ pub async fn engine_catalog<R: tauri::Runtime>(
 #[tauri::command]
 pub async fn engine_answer_question<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
-    state: State<'_, EngineState>,
     run_id: String,
     request_id: String,
     answers: Option<serde_json::Value>,
@@ -94,7 +93,7 @@ pub async fn engine_answer_question<R: tauri::Runtime>(
     if !super::runs::is_live(&run_id) {
         return Err("That turn has ended.".into());
     }
-    super::answer_question(state, run_id, request_id, answers).await
+    super::answer_question(run_id, request_id, answers).await
 }
 
 #[tauri::command]
@@ -244,7 +243,6 @@ async fn chat_context(
     conversation: String,
     engine: String,
     folder: String,
-    args: String,
 ) -> Result<super::slash::Context, String> {
     let db = state.environment.store();
     let (folder, session) = {
@@ -272,13 +270,8 @@ async fn chat_context(
         .await?
     };
     Ok(super::slash::Context {
-        engine,
-        account,
-        conversation,
         folder,
         session,
-        args: args.trim().to_string(),
-        db,
     })
 }
 
@@ -299,7 +292,7 @@ pub async fn engine_context_usage<R: tauri::Runtime>(
         return Ok(Some(super::slash::claude::breakdown_of(&answer)));
     }
     let context =
-        chat_context(&state, account, conversation, engine, folder, String::new()).await?;
+        chat_context(&state, account, conversation, engine, folder).await?;
     super::slash::claude::context_breakdown(&context)
         .await
         .map(Some)

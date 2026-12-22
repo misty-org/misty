@@ -206,10 +206,7 @@ mod channel_tests {
     fn built() -> BuiltCommand {
         BuiltCommand {
             command: tokio::process::Command::new("grok"),
-            stdin_payload: None,
-            keep_stdin_open: false,
             cleanup_files: Vec::new(),
-            preassigned_session_id: None,
         }
     }
 
@@ -413,10 +410,7 @@ impl Engine for GrokEngine {
         cmd.env("GROK_MEMORY", "0");
         Ok(BuiltCommand {
             command: cmd,
-            stdin_payload: None,
-            keep_stdin_open: true,
             cleanup_files: Vec::new(),
-            preassigned_session_id: None,
         })
     }
 

@@ -298,10 +298,6 @@ mod tests {
         assert!(!seeded.contains(&old));
     }
 
-    fn juno() -> Value {
-        json!({ "name": "Juno", "instructions": "Be brief." })
-    }
-
     #[test]
     fn the_work_note_states_mistys_own_rules() {
         let linked = work_note(true, true);

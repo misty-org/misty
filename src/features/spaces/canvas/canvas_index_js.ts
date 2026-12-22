@@ -77,17 +77,6 @@ function walkXml(
           text: plain,
         });
       }
-    } else if (tag === "canvasEmbed" || tag === "canvas_embed") {
-      const fileId = typeof attrs.fileId === "string" ? attrs.fileId : "";
-      if (fileId) {
-        state.edges.push({
-          srcBlock: blockId,
-          dstFile: fileId,
-          dstBlock: typeof attrs.blockId === "string" ? attrs.blockId : "",
-          dstRow: typeof attrs.rowId === "string" ? attrs.rowId : "",
-          kind: "embed",
-        });
-      }
     } else {
       walkXml(child, state);
     }

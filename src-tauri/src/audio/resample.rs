@@ -1,7 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 
 pub struct Resampler {
-    rate: u32,
     channels: usize,
     step: f64,
     produced: u64,
@@ -11,15 +10,10 @@ pub struct Resampler {
 
 impl Resampler {
     pub fn new(rate: u32, channels: usize) -> Self {
-        Self::to_rate(rate, channels, SAMPLE_RATE)
-    }
-
-    pub fn to_rate(rate: u32, channels: usize, output_rate: u32) -> Self {
-        assert!(rate > 0 && output_rate > 0 && channels > 0);
+        assert!(rate > 0 && channels > 0);
         Self {
-            rate,
             channels,
-            step: rate as f64 / output_rate as f64,
+            step: rate as f64 / SAMPLE_RATE as f64,
             produced: 0,
             dropped: 0,
             pending: Vec::new(),

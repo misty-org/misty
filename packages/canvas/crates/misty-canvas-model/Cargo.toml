@@ -7,15 +7,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-[features]
-default = []
-yrs = ["dep:yrs"]
-
 [dependencies]
 misty-canvas-formula.workspace = true
 # Spreadsheet blocks computed for exports and search.
 misty-canvas-sheet.workspace = true
-yrs = { workspace = true, optional = true }
+yrs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 zip.workspace = true

@@ -15,7 +15,4 @@ pub use capture::{start, start_share, Capture};
 #[cfg(target_os = "windows")]
 pub use resample::Resampler;
 
-pub use types::{
-    AudioSource, CaptureError, Channel, Format,
-    PcmChunk, SAMPLE_RATE,
-};
+pub use types::{CaptureError, SAMPLE_RATE};

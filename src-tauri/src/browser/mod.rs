@@ -21,11 +21,11 @@ pub(crate) use agent_pages::page::AgentPage;
 pub(crate) use agent_pages::page_agent::{page_controls, scope_site, SiteBlocks};
 use input::interact::interact_browser;
 
-pub use pages::native_views::*;
+use pages::native_views::*;
 mod types;
-pub use agent_pages::agent::*;
 use agent_pages::agent_actions::*;
 pub use agent_pages::agent_grants::*;
+pub(crate) use agent_pages::agent::*;
 pub(crate) use agent_pages::agent_support::*;
 pub use agent_pages::agent_tab_close::*;
 
@@ -49,6 +49,7 @@ use crate::browser::site_data::profile_store::data_store_identifier;
 #[derive(Clone, Default)]
 struct RendererState {
     native: usize,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     overlay: bool,
     transparent: bool,
 }
