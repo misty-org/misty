@@ -34,7 +34,7 @@ export async function syncMobilePushTargets(): Promise<void> {
   if (!canInvokeMobilePush()) return;
   const targets = await invoke<PushTarget[]>("push_targets");
   for (const target of targets) {
-    await apiRequest("/v1/me/sessions/current/push", {
+    await apiRequest("/me/sessions/current/push", {
       method: "PUT",
       body: JSON.stringify(target),
     });
@@ -43,7 +43,7 @@ export async function syncMobilePushTargets(): Promise<void> {
 
 export async function syncMobilePushFilter(prefs: MessageNoticePrefs): Promise<void> {
   if (!isMobileApp()) return;
-  await apiRequest("/v1/me/sessions/current/push/filter", {
+  await apiRequest("/me/sessions/current/push/filter", {
     method: "PUT",
     body: JSON.stringify({ spaces: prefs.spaces, muted: prefs.muted }),
   });

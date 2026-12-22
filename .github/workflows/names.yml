@@ -1,0 +1,21 @@
+# Fails when another project's name appears outside NOTICE. The full test suite runs the same check.
+name: names
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Vitest is the only package the check needs, so nothing else is installed.
+      - run: npx --yes vitest@4.1.12 run src/tests/architecture/borrowed_names.contract.test.ts --config .github/names.config.mjs

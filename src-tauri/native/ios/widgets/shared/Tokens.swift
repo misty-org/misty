@@ -23,28 +23,28 @@ struct MistyPalette {
 enum MistyTokens {
   static let dark = MistyPalette(
     window: Color(.sRGB, red: 0.0588, green: 0.0588, blue: 0.0667, opacity: 1),
-    page: Color(.sRGB, red: 0.0745, green: 0.0745, blue: 0.0863, opacity: 1),
+    page: Color(.sRGB, red: 0.0588, green: 0.0588, blue: 0.0667, opacity: 1),
     frame: Color(.sRGB, red: 0.0588, green: 0.0588, blue: 0.0667, opacity: 1),
-    card: Color(.sRGB, red: 0.098, green: 0.098, blue: 0.1137, opacity: 1),
-    border: Color(.sRGB, red: 0.1569, green: 0.1569, blue: 0.1765, opacity: 1),
-    borderStrong: Color(.sRGB, red: 0.2118, green: 0.2118, blue: 0.2353, opacity: 1),
+    card: Color(.sRGB, red: 0.0588, green: 0.0588, blue: 0.0667, opacity: 1),
+    border: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1255, opacity: 1),
+    borderStrong: Color(.sRGB, red: 0.1647, green: 0.1647, blue: 0.1882, opacity: 1),
     text: Color(.sRGB, red: 0.902, green: 0.902, blue: 0.9137, opacity: 1),
     textBright: Color(.sRGB, red: 0.9686, green: 0.9686, blue: 0.9725, opacity: 1),
     textMuted: Color(.sRGB, red: 0.5412, green: 0.5412, blue: 0.5765, opacity: 1),
     danger: Color(.sRGB, red: 0.8863, green: 0.502, blue: 0.4314, opacity: 1),
     controlActive: Color(.sRGB, red: 0.902, green: 0.902, blue: 0.9137, opacity: 0.16),
     idle: Color(.sRGB, red: 0.5412, green: 0.5412, blue: 0.5765, opacity: 0.7),
-    working: Color(.sRGB, red: 0.4756, green: 0.6309, blue: 0.9109, opacity: 1),
-    waiting: Color(.sRGB, red: 0.8653, green: 0.71, blue: 0.3321, opacity: 1),
-    failed: Color(.sRGB, red: 0.8991, green: 0.4869, blue: 0.4281, opacity: 1),
-    done: Color(.sRGB, red: 0.4304, green: 0.7156, blue: 0.5354, opacity: 1)
+    working: Color(.sRGB, red: 0.4045, green: 0.6121, blue: 0.9598, opacity: 1),
+    waiting: Color(.sRGB, red: 0.9151, green: 0.734, blue: 0.1725, opacity: 1),
+    failed: Color(.sRGB, red: 0.9349, green: 0.4408, blue: 0.4064, opacity: 1),
+    done: Color(.sRGB, red: 0.2958, green: 0.8163, blue: 0.5184, opacity: 1)
   )
 
   static let light = MistyPalette(
-    window: Color(.sRGB, red: 0.9255, green: 0.9255, blue: 0.9333, opacity: 1),
+    window: Color(.sRGB, red: 0.9843, green: 0.9843, blue: 0.9882, opacity: 1),
     page: Color(.sRGB, red: 0.9843, green: 0.9843, blue: 0.9882, opacity: 1),
     frame: Color(.sRGB, red: 0.9843, green: 0.9843, blue: 0.9882, opacity: 1),
-    card: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9569, opacity: 1),
+    card: Color(.sRGB, red: 0.9843, green: 0.9843, blue: 0.9882, opacity: 1),
     border: Color(.sRGB, red: 0.8784, green: 0.8784, blue: 0.898, opacity: 1),
     borderStrong: Color(.sRGB, red: 0.8039, green: 0.8039, blue: 0.8314, opacity: 1),
     text: Color(.sRGB, red: 0.149, green: 0.149, blue: 0.1647, opacity: 1),
@@ -53,10 +53,10 @@ enum MistyTokens {
     danger: Color(.sRGB, red: 0.7059, green: 0.2824, blue: 0.2275, opacity: 1),
     controlActive: Color(.sRGB, red: 0.149, green: 0.149, blue: 0.1647, opacity: 0.16),
     idle: Color(.sRGB, red: 0.4196, green: 0.4196, blue: 0.4549, opacity: 0.7),
-    working: Color(.sRGB, red: 0.2648, green: 0.4201, blue: 0.7012, opacity: 1),
-    waiting: Color(.sRGB, red: 0.6544, green: 0.4991, blue: 0.1224, opacity: 1),
-    failed: Color(.sRGB, red: 0.6883, green: 0.2761, blue: 0.2184, opacity: 1),
-    done: Color(.sRGB, red: 0.2196, green: 0.5048, blue: 0.3256, opacity: 1)
+    working: Color(.sRGB, red: 0.2841, green: 0.4916, blue: 0.84, opacity: 1),
+    waiting: Color(.sRGB, red: 0.7947, green: 0.6135, blue: 0.0527, opacity: 1),
+    failed: Color(.sRGB, red: 0.8144, green: 0.3203, blue: 0.2866, opacity: 1),
+    done: Color(.sRGB, red: 0.1754, green: 0.6958, blue: 0.3986, opacity: 1)
   )
 
   static func palette(for scheme: ColorScheme) -> MistyPalette {

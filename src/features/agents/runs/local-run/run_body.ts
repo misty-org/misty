@@ -22,9 +22,7 @@ import {
 import { computerName } from "@/features/agents/local_run";
 import { invoke } from "@/native/invoke";
 import { localAttachmentsForRun } from "@/features/agents/conversations/composer/local_attachments";
-import {
-  choicesForTurn,
-} from "@/features/agents/conversations/composer/controls/composer_choices";
+import { choicesForTurn } from "@/features/agents/conversations/composer/controls/composer_choices";
 import { toServerInvocation } from "@/features/agents/runs/invocations/server_invocation";
 import type {
   AiInvocationDeviceContext,

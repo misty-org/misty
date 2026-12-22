@@ -223,7 +223,6 @@ export function WorkspaceMaintenancePanel(props: Props) {
       ports,
       sessions: sessions
         ? {
-            clients: 0,
             agents: sessions.filter((s) => s.agent).length,
             shells: sessions.filter((s) => !s.agent).length,
           }

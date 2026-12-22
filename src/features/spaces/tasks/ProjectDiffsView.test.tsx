@@ -143,7 +143,7 @@ it("opens the correct side of a partially staged file even when its net change i
   }));
   render(view());
   await screen.findByText("feature");
-  const [staged, working] = screen.getAllByRole("button", { name: path });
+  const [staged, working] = await screen.findAllByRole("button", { name: path });
   fireEvent.click(staged);
   expect(screen.getByText("Empty file added")).toBeTruthy();
   expect(staged.getAttribute("aria-pressed")).toBe("true");
