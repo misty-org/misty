@@ -14,7 +14,13 @@ fn client() -> Result<&'static reqwest::Client, String> {
     Ok(CLIENT.get_or_init(|| built))
 }
 
-fn endpoint(engine: &str) -> Option<(&'static str, &'static str, Option<(&'static str, &'static str)>)> {
+fn endpoint(
+    engine: &str,
+) -> Option<(
+    &'static str,
+    &'static str,
+    Option<(&'static str, &'static str)>,
+)> {
     match engine {
         "google" => Some((
             "https://suggestqueries.google.com/complete/search",
@@ -23,7 +29,11 @@ fn endpoint(engine: &str) -> Option<(&'static str, &'static str, Option<(&'stati
         )),
         "bing" => Some(("https://api.bing.com/osjson.aspx", "query", None)),
         "brave" => Some(("https://search.brave.com/api/suggest", "q", None)),
-        "ecosia" => Some(("https://ac.ecosia.org/autocomplete", "q", Some(("type", "list")))),
+        "ecosia" => Some((
+            "https://ac.ecosia.org/autocomplete",
+            "q",
+            Some(("type", "list")),
+        )),
         _ => None,
     }
 }
@@ -46,7 +56,8 @@ pub async fn browser_search_suggest(engine: String, query: String) -> Result<Vec
         return Ok(Vec::new());
     }
     let body = response.text().await.map_err(|error| error.to_string())?;
-    let value: serde_json::Value = serde_json::from_str(&body).map_err(|error| error.to_string())?;
+    let value: serde_json::Value =
+        serde_json::from_str(&body).map_err(|error| error.to_string())?;
     Ok(value
         .get(1)
         .and_then(|list| list.as_array())

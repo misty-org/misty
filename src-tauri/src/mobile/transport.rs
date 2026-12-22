@@ -339,7 +339,9 @@ pub(super) fn filter_device_wait_chunk(origin: &str, bytes: Vec<u8>) -> Vec<u8> 
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
         if let Some(rest) = line.strip_prefix("data:") {
-            if let Ok(mut payload) = serde_json::from_str::<serde_json::Map<String, Value>>(rest.trim()) {
+            if let Ok(mut payload) =
+                serde_json::from_str::<serde_json::Map<String, Value>>(rest.trim())
+            {
                 let access = payload
                     .remove("access_token")
                     .and_then(|v| v.as_str().map(str::to_owned));

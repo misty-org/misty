@@ -4,21 +4,10 @@
 // move or delete it. Folder prompts live in the linked folder at `.misty/prompts/*.md`, global ones
 // in `~/.misty/engine-config/prompts/*.md`. Nothing here leaves the computer.
 
-
-
-
-
-
-
-
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
-use crate::engines::catalog::parse_meta_line;
-
-
-
+    use crate::engines::catalog::parse_meta_line;
 
     #[test]
     fn meta_lines_strip_quotes_and_accept_hint_spellings() {
@@ -35,5 +24,4 @@ use crate::engines::catalog::parse_meta_line;
             "an empty value keeps the old one"
         );
     }
-
 }

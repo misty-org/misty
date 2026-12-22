@@ -497,7 +497,12 @@ fn command_of(shared: &Shared, open: &OpenSession, native: Option<&NativeMode>) 
             agy::args(sandbox, &open.extra_dirs, &open.args)
         }
         (AcpFlavor::Generic, _) => open.args.clone(),
-        _ => shared.kind.command_spec(open.folder.clone(), &open.args).args,
+        _ => {
+            shared
+                .kind
+                .command_spec(open.folder.clone(), &open.args)
+                .args
+        }
     };
     CommandSpec {
         program: open.binary.clone(),
@@ -583,7 +588,9 @@ async fn after_attach(
 ) -> Result<(Option<String>, Option<String>), AdapterError> {
     let (mut model, mut effort) = choices_of(result);
     match (shared.flavor.0, native) {
-        (AcpFlavor::Gemini, _) => return gemini::apply_selection(shared, open, session, result).await,
+        (AcpFlavor::Gemini, _) => {
+            return gemini::apply_selection(shared, open, session, result).await
+        }
         (AcpFlavor::Agy, native) => {
             let mut options = result.get("configOptions").cloned().unwrap_or(Value::Null);
             if let Some(wanted) = open.selection.model.as_deref() {

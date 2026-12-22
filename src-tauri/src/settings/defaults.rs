@@ -33,10 +33,7 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
     changed |= ensure_section_defaults(
         root,
         "appearance",
-        &[
-            ("theme_mode", json!("dark")),
-            ("app_zoom", json!(1.0)),
-        ],
+        &[("theme_mode", json!("dark")), ("app_zoom", json!(1.0))],
     );
     changed |= ensure_section_defaults(
         root,

@@ -39,7 +39,10 @@ async fn a_signed_in_request_carries_its_token_and_reads_the_answer() {
     .unwrap();
     assert_eq!(claims["htm"], "POST");
     assert_eq!(claims["htu"], format!("{}/v1/spaces/s1", fake.origin));
-    let token = seen[0].header("authorization").unwrap().trim_start_matches("DPoP ");
+    let token = seen[0]
+        .header("authorization")
+        .unwrap()
+        .trim_start_matches("DPoP ");
     assert_eq!(claims["ath"], ::session::token_hash(token));
     assert_eq!(seen[0].header("x-misty-csrf"), Some("1"));
     assert_eq!(seen[0].header("x-misty-token-transport"), Some("bearer"));
@@ -53,7 +56,10 @@ async fn a_request_asked_for_a_nonce_is_signed_again_with_it() {
         if asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
             assert!(seen.header("dpop").is_some());
             Reply::json(401, json!({ "code": "use_dpop_nonce" }))
-                .with("www-authenticate", "DPoP error=\"use_dpop_nonce\", algs=\"ES256\"")
+                .with(
+                    "www-authenticate",
+                    "DPoP error=\"use_dpop_nonce\", algs=\"ES256\"",
+                )
                 .with("dpop-nonce", "n-7")
         } else {
             Reply::json(200, json!({ "ok": true }))
@@ -89,7 +95,10 @@ async fn nothing_is_sent_without_the_account_s_session() {
 
     fake.signed_in("ada");
     let other = Server::new(fake.base.clone(), "bob".into()).unwrap();
-    let error = other.json::<Value>(Method::GET, "/spaces", None).await.unwrap_err();
+    let error = other
+        .json::<Value>(Method::GET, "/spaces", None)
+        .await
+        .unwrap_err();
     assert_eq!(error.code, "signed_out");
     assert!(fake.seen().is_empty(), "no request left this device");
 }
@@ -145,7 +154,10 @@ async fn an_unreachable_server_reads_as_offline() {
     drop(listener);
     crate::account::session::sign_in_for_tests(&base, "ada");
     let server = Server::new(base, "ada".into()).unwrap();
-    let error = server.json::<Value>(Method::GET, "/x", None).await.unwrap_err();
+    let error = server
+        .json::<Value>(Method::GET, "/x", None)
+        .await
+        .unwrap_err();
     assert_eq!(error.code, "offline");
 }
 

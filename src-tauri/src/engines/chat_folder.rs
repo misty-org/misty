@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use storage::store::Store;
 use rusqlite::params;
+use storage::store::Store;
 use tauri::State;
 
 use super::commands::{blocking, person_window};
@@ -242,13 +242,16 @@ pub async fn chat_folder_show(
         if conversation.starts_with("worker_") {
             #[cfg(desktop)]
             return crate::repository::worker_checkout::existing(
-                &db, account.as_deref().ok_or("Select the original account.")?, &conversation,
+                &db,
+                account.as_deref().ok_or("Select the original account.")?,
+                &conversation,
             );
             #[cfg(not(desktop))]
             return Err("Worker checkouts require Misty desktop.".into());
         }
         working_folder(&db, &conversation)
-    }).await?;
+    })
+    .await?;
     app.opener()
         .reveal_item_in_dir(folder)
         .map_err(|error| error.to_string())

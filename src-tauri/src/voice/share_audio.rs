@@ -1,9 +1,9 @@
+use crate::audio::Capture;
 use std::sync::Mutex;
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
     AppHandle, Manager, State, Webview,
 };
-use crate::audio::Capture;
 
 const CHUNK_SAMPLES: usize = 1_920;
 

@@ -1,10 +1,6 @@
 use super::*;
 
-
-
-
 use serde_json::{json, Value};
-
 
 pub(super) async fn reply(req: reqwest::Request) -> Result<Value, String> {
     let url = req.url().as_str();
@@ -95,4 +91,3 @@ fn allow_only_canonical_jira_cloud_origins_and_literal_keys() {
         r#"summary ~ "x\" OR project = PROJECT" ORDER BY updated DESC"#
     );
 }
-

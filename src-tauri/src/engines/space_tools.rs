@@ -149,7 +149,10 @@ pub(crate) fn for_run(
         .into_iter()
         .filter(|(window, _)| active(window, account, space));
     let (window, tools) = matching.next()?;
-    matching.next().is_none().then_some(RunTools { tools, window })
+    matching
+        .next()
+        .is_none()
+        .then_some(RunTools { tools, window })
 }
 
 #[cfg(test)]

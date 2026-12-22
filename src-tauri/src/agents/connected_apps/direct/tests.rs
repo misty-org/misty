@@ -1,7 +1,7 @@
 use serde_json::json;
 
-use super::commands::app_key;
 use super::client::answer_in;
+use super::commands::app_key;
 use super::commands::test_plain_page;
 use super::oauth::{challenge_of, test_callback_answer, test_callback_code};
 use super::store::{unique_app, Connection};
@@ -122,4 +122,3 @@ fn two_servers_of_one_app_get_their_own_names() {
         "cloudflare"
     );
 }
-

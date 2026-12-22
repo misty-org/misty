@@ -478,7 +478,8 @@ mod imp {
             return None;
         }
         let mut hit: AXUIElementRef = std::ptr::null_mut();
-        let status = unsafe { AXUIElementCopyElementAtPosition(system, x as f32, y as f32, &mut hit) };
+        let status =
+            unsafe { AXUIElementCopyElementAtPosition(system, x as f32, y as f32, &mut hit) };
         release(system as CFTypeRef);
         if status != AX_SUCCESS || hit.is_null() {
             return None;
@@ -663,7 +664,9 @@ mod imp {
     pub fn press(state_id: &str, ref_id: usize) -> Result<String, String> {
         let (rid, (x, y, w, h), label) = {
             let guard = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
-            let st = guard.as_ref().ok_or("No UIA state cached; call get_app_state first.")?;
+            let st = guard
+                .as_ref()
+                .ok_or("No UIA state cached; call get_app_state first.")?;
             if st.id != state_id {
                 return Err(format!("Stale state_id {state_id}; current is {}.", st.id));
             }
@@ -672,31 +675,45 @@ mod imp {
         };
         with_uia(|uia| {
             let el = find_by_runtime_id(uia, &rid)?;
-            let inv: IUIAutomationInvokePattern = unsafe { el.GetCurrentPatternAs(UIA_InvokePatternId) }
-                .map_err(|_| format!("Element [{ref_id}] does not support Invoke."))?;
+            let inv: IUIAutomationInvokePattern =
+                unsafe { el.GetCurrentPatternAs(UIA_InvokePatternId) }
+                    .map_err(|_| format!("Element [{ref_id}] does not support Invoke."))?;
             unsafe { inv.Invoke() }.map_err(|e| format!("Invoke failed: {e}"))?;
             let cx = x + w / 2;
             let cy = y + h / 2;
             super::super::driver::notify_cursor(cx, cy);
-            Ok(format!("Pressed element [{ref_id}] \"{label}\" ({cx},{cy})."))
+            Ok(format!(
+                "Pressed element [{ref_id}] \"{label}\" ({cx},{cy})."
+            ))
         })
     }
 
     pub fn set_value(state_id: &str, ref_id: usize, value: &str) -> Result<String, String> {
         let rid = {
             let guard = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
-            let st = guard.as_ref().ok_or("No UIA state cached; call get_app_state first.")?;
+            let st = guard
+                .as_ref()
+                .ok_or("No UIA state cached; call get_app_state first.")?;
             if st.id != state_id {
                 return Err(format!("Stale state_id {state_id}; current is {}.", st.id));
             }
-            st.nodes.get(ref_id).ok_or("Element ref out of range.")?.runtime_id.clone()
+            st.nodes
+                .get(ref_id)
+                .ok_or("Element ref out of range.")?
+                .runtime_id
+                .clone()
         };
         with_uia(|uia| {
             let el = find_by_runtime_id(uia, &rid)?;
-            let vp: IUIAutomationValuePattern = unsafe { el.GetCurrentPatternAs(UIA_ValuePatternId) }
-                .map_err(|_| format!("Element [{ref_id}] does not support Value pattern."))?;
-            unsafe { vp.SetValue(&BSTR::from(value)) }.map_err(|e| format!("SetValue failed: {e}"))?;
-            Ok(format!("Set element [{ref_id}] value ({} chars).", value.chars().count()))
+            let vp: IUIAutomationValuePattern =
+                unsafe { el.GetCurrentPatternAs(UIA_ValuePatternId) }
+                    .map_err(|_| format!("Element [{ref_id}] does not support Value pattern."))?;
+            unsafe { vp.SetValue(&BSTR::from(value)) }
+                .map_err(|e| format!("SetValue failed: {e}"))?;
+            Ok(format!(
+                "Set element [{ref_id}] value ({} chars).",
+                value.chars().count()
+            ))
         })
     }
 
@@ -736,7 +753,12 @@ mod imp {
             if w <= 0 || h <= 0 {
                 return Err("empty bounds".into());
             }
-            Ok((f64::from(r.left), f64::from(r.top), f64::from(w), f64::from(h)))
+            Ok((
+                f64::from(r.left),
+                f64::from(r.top),
+                f64::from(w),
+                f64::from(h),
+            ))
         })
         .ok()
     }

@@ -1,7 +1,6 @@
 use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::{
-    browser_target_observation, resolve_agent_page, BrowserAgentExecuteRequest,
-    BrowserSessionState,
+    browser_target_observation, resolve_agent_page, BrowserAgentExecuteRequest, BrowserSessionState,
 };
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -20,9 +19,9 @@ mod navigation;
 pub(in crate::browser) use navigation::{first_load, navigate, picture};
 mod host;
 mod site_blocks;
+pub(in crate::browser) use batch::upload;
 use host::TabHost;
 pub(crate) use host::CURSOR_GLIDE_MS;
-pub(in crate::browser) use batch::upload;
 pub(in crate::browser) use site_blocks::blocked as site_blocked;
 pub(crate) use site_blocks::SiteBlocks;
 

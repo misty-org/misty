@@ -132,7 +132,11 @@ fn ensure_window() -> Result<(), String> {
 
 fn emit_mood(mood: CompanionMood, caption: Option<String>) {
     if let Some(app) = APP.get() {
-        let _ = app.emit_to(LABEL, COMPANION_EVENT, CompanionStatePayload { mood, caption });
+        let _ = app.emit_to(
+            LABEL,
+            COMPANION_EVENT,
+            CompanionStatePayload { mood, caption },
+        );
     }
 }
 
@@ -176,11 +180,7 @@ fn default_anchor_coords() -> (f64, f64) {
     (480.0, 360.0)
 }
 
-pub(crate) fn show_state(
-    mood: CompanionMood,
-    coords: Option<(f64, f64)>,
-    caption: Option<String>,
-) {
+pub(crate) fn show_state(mood: CompanionMood, coords: Option<(f64, f64)>, caption: Option<String>) {
     let clean_caption = caption
         .map(|s| s.trim().chars().take(48).collect::<String>())
         .filter(|s| !s.is_empty());
@@ -221,12 +221,29 @@ pub(crate) fn preview_glide() {
     } else {
         (cx, cy)
     };
-    show_at_with_state(cx, cy, CompanionMood::Listening, Some("Buddy is here".into()));
+    show_at_with_state(
+        cx,
+        cy,
+        CompanionMood::Listening,
+        Some("Buddy is here".into()),
+    );
     let after_first = inner().generation;
     tauri::async_runtime::spawn(async move {
         let waypoints = [
-            (ox - 160.0, oy - 30.0, CompanionMood::Thinking, "Thinking…", 550u64),
-            (ox + 120.0, oy + 20.0, CompanionMood::Working, "Gliding…", 550u64),
+            (
+                ox - 160.0,
+                oy - 30.0,
+                CompanionMood::Thinking,
+                "Thinking…",
+                550u64,
+            ),
+            (
+                ox + 120.0,
+                oy + 20.0,
+                CompanionMood::Working,
+                "Gliding…",
+                550u64,
+            ),
             (ox, oy - 60.0, CompanionMood::Done, "Ready", 650u64),
         ];
         let mut expected_gen = after_first;

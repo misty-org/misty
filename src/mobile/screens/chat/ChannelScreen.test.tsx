@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 const PersonOpenerContextMock = createContext<((member: SpaceMember) => void) | null>(null);
 
+vi.mock("@/features/spaces/space_screens", () => import("@/features/spaces"));
 vi.mock("@/features/spaces", () => ({
   PersonOpenerContext: PersonOpenerContextMock,
   SpaceChat: (props: { spaceId: string; spaceName: string; conversationId: string }) => (

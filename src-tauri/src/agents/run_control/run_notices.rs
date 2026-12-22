@@ -209,4 +209,3 @@ mod tests {
         assert_eq!(clip("abcdef", 4), "abc…");
     }
 }
-

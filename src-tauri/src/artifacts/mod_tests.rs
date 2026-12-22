@@ -56,10 +56,16 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
     match (seen.method.as_str(), parts.as_slice()) {
         ("PUT", _) if path.starts_with("/blob/") => {
             let upload = path[6..].split('-').next().unwrap_or("").to_owned();
-            storage.uploads.entry(upload).or_default().extend_from_slice(&seen.body);
+            storage
+                .uploads
+                .entry(upload)
+                .or_default()
+                .extend_from_slice(&seen.body);
             Reply::bytes(200, b"").with("etag", &format!("etag-{}", &path[6..]))
         }
-        ("POST", ["full", "artifacts", "uploads"]) => Reply::json(413, json!({ "error": "storage_limit" })),
+        ("POST", ["full", "artifacts", "uploads"]) => {
+            Reply::json(413, json!({ "error": "storage_limit" }))
+        }
         ("POST", ["none", "artifacts", "uploads"]) => Reply::json(200, json!({})),
         ("POST", ["sp", "artifacts", "uploads"]) => {
             storage.next_upload += 1;
@@ -84,7 +90,10 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
         ("POST", ["sp", "artifacts"]) => {
             let body = seen.json();
             let id = body["id"].as_str().unwrap_or("").to_owned();
-            let bytes = storage.uploads.remove(body["upload_id"].as_str().unwrap_or("")).unwrap_or_default();
+            let bytes = storage
+                .uploads
+                .remove(body["upload_id"].as_str().unwrap_or(""))
+                .unwrap_or_default();
             let held = Held {
                 name: body["name"].as_str().unwrap_or("").to_owned(),
                 mime: body["mime"].as_str().unwrap_or("").to_owned(),
@@ -100,16 +109,26 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
             Reply::json(201, made)
         }
         ("GET", ["sp", "artifacts"]) => {
-            let all: Vec<Value> = storage.artifacts.iter().map(|(id, held)| wire(id, held)).collect();
+            let all: Vec<Value> = storage
+                .artifacts
+                .iter()
+                .map(|(id, held)| wire(id, held))
+                .collect();
             if query.contains("cursor=page2") {
                 Reply::json(200, json!({ "artifacts": all[1..].to_vec() }))
             } else {
-                Reply::json(200, json!({ "artifacts": all[..1].to_vec(), "next_cursor": "page2" }))
+                Reply::json(
+                    200,
+                    json!({ "artifacts": all[..1].to_vec(), "next_cursor": "page2" }),
+                )
             }
         }
         ("POST", ["sp", "artifacts", id, "versions"]) => {
             let body = seen.json();
-            let bytes = storage.uploads.remove(body["upload_id"].as_str().unwrap_or("")).unwrap_or_default();
+            let bytes = storage
+                .uploads
+                .remove(body["upload_id"].as_str().unwrap_or(""))
+                .unwrap_or_default();
             let raced = storage.conflicts > 0;
             let Some(held) = storage.artifacts.get_mut(*id) else {
                 return Reply::json(404, json!({ "code": "not_found" }));
@@ -148,7 +167,10 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
             let Some(held) = storage.artifacts.get(*id) else {
                 return Reply::json(404, json!({ "code": "not_found" }));
             };
-            let version: u64 = query.trim_start_matches("version=").parse().unwrap_or(held.current);
+            let version: u64 = query
+                .trim_start_matches("version=")
+                .parse()
+                .unwrap_or(held.current);
             match held.versions.get(&version) {
                 Some(bytes) => Reply::bytes(200, bytes),
                 None => Reply::json(404, json!({ "code": "not_found" })),
@@ -188,9 +210,16 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
     let file = dir.path().join("report.pdf");
     std::fs::write(&file, b"the report").unwrap();
 
-    let saved = create(&server, "sp", &Source::File(file), "Q3 report.pdf", "", &tags("out/report.pdf"))
-        .await
-        .unwrap();
+    let saved = create(
+        &server,
+        "sp",
+        &Source::File(file),
+        "Q3 report.pdf",
+        "",
+        &tags("out/report.pdf"),
+    )
+    .await
+    .unwrap();
 
     assert!(saved.id.starts_with("art_"));
     assert_eq!(saved.name, "Q3 report.pdf");
@@ -198,7 +227,10 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
     assert_eq!(saved.path, "out/report.pdf");
     assert_eq!(saved.size, 10);
     assert_eq!(saved.current_version, 1);
-    assert_eq!(storage.lock().unwrap().artifacts[&saved.id].versions[&1], b"the report");
+    assert_eq!(
+        storage.lock().unwrap().artifacts[&saved.id].versions[&1],
+        b"the report"
+    );
     let made = fake
         .seen()
         .into_iter()
@@ -213,16 +245,34 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
     assert_eq!(made["thread_id"], "th_1");
     assert!(made.get("meta").is_none());
 
-    assert_eq!(get(&server, "sp", &saved.id).await.unwrap().name, "Q3 report.pdf");
-    assert_eq!(content(&server, "sp", &saved.id, None, 100).await.unwrap(), b"the report");
+    assert_eq!(
+        get(&server, "sp", &saved.id).await.unwrap().name,
+        "Q3 report.pdf"
+    );
+    assert_eq!(
+        content(&server, "sp", &saved.id, None, 100).await.unwrap(),
+        b"the report"
+    );
     let to = dir.path().join("back.pdf");
-    assert_eq!(download(&server, "sp", &saved.id, Some(1), &to, 100).await.unwrap(), 10);
+    assert_eq!(
+        download(&server, "sp", &saved.id, Some(1), &to, 100)
+            .await
+            .unwrap(),
+        10
+    );
     assert_eq!(std::fs::read(&to).unwrap(), b"the report");
     assert_eq!(
-        download(&server, "sp", &saved.id, Some(1), &dir.path().join("small"), 5)
-            .await
-            .unwrap_err()
-            .code,
+        download(
+            &server,
+            "sp",
+            &saved.id,
+            Some(1),
+            &dir.path().join("small"),
+            5
+        )
+        .await
+        .unwrap_err()
+        .code,
         "too_big"
     );
     assert!(!dir.path().join("small").exists());
@@ -242,8 +292,18 @@ async fn a_new_version_names_its_number_and_a_race_tries_again() {
         .unwrap();
 
     assert_eq!(saved.current_version, 3);
-    assert_eq!(content(&server, "sp", &made.id, Some(3), 100).await.unwrap(), b"third");
-    assert_eq!(content(&server, "sp", &made.id, Some(1), 100).await.unwrap(), b"first");
+    assert_eq!(
+        content(&server, "sp", &made.id, Some(3), 100)
+            .await
+            .unwrap(),
+        b"third"
+    );
+    assert_eq!(
+        content(&server, "sp", &made.id, Some(1), 100)
+            .await
+            .unwrap(),
+        b"first"
+    );
     let asked: Vec<Value> = fake
         .seen()
         .into_iter()
@@ -260,16 +320,30 @@ async fn a_new_version_names_its_number_and_a_race_tries_again() {
 async fn renaming_sends_the_new_name() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let made = create(&server, "sp", &bytes(b"x"), "plan.md", "", &tags("out/plan.md"))
+    let made = create(
+        &server,
+        "sp",
+        &bytes(b"x"),
+        "plan.md",
+        "",
+        &tags("out/plan.md"),
+    )
+    .await
+    .unwrap();
+
+    let renamed = rename(&server, "sp", &made.id, "  final plan.md ")
         .await
         .unwrap();
-
-    let renamed = rename(&server, "sp", &made.id, "  final plan.md ").await.unwrap();
 
     assert_eq!(renamed.name, "final plan.md");
     assert_eq!(renamed.path, "out/plan.md");
     assert_eq!(renamed.mime, "text/markdown");
-    let patch = fake.seen().into_iter().find(|one| one.method == "PATCH").unwrap().json();
+    let patch = fake
+        .seen()
+        .into_iter()
+        .find(|one| one.method == "PATCH")
+        .unwrap()
+        .json();
     assert_eq!(patch, json!({ "name": "final plan.md" }));
     assert!(rename(&server, "sp", &made.id, "a/b").await.is_err());
     assert!(rename(&server, "sp", &made.id, " ").await.is_err());
@@ -284,7 +358,10 @@ async fn a_large_artifact_goes_up_in_parts_that_cover_its_bytes_exactly() {
         .await
         .unwrap();
 
-    assert_eq!(storage.lock().unwrap().artifacts[&made.id].versions[&1], b"abcdefg");
+    assert_eq!(
+        storage.lock().unwrap().artifacts[&made.id].versions[&1],
+        b"abcdefg"
+    );
     let complete = fake
         .seen()
         .into_iter()
@@ -298,7 +375,10 @@ async fn a_large_artifact_goes_up_in_parts_that_cover_its_bytes_exactly() {
         ] }),
         "a part past the end is never sent"
     );
-    assert_eq!(content(&server, "sp", &made.id, None, 100).await.unwrap(), b"abcdefg");
+    assert_eq!(
+        content(&server, "sp", &made.id, None, 100).await.unwrap(),
+        b"abcdefg"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -313,9 +393,16 @@ async fn a_save_that_cannot_happen_fails_plainly() {
         .await
         .unwrap_err();
     assert_eq!(full, "This Space has no room left for that.");
-    let missing = create(&server, "sp", &Source::File(scratch().path().join("gone")), "x", "", &tags(""))
-        .await
-        .unwrap_err();
+    let missing = create(
+        &server,
+        "sp",
+        &Source::File(scratch().path().join("gone")),
+        "x",
+        "",
+        &tags(""),
+    )
+    .await
+    .unwrap_err();
     assert!(missing.starts_with("Misty couldn't read"), "{missing}");
 }
 
@@ -332,7 +419,10 @@ fn a_row_with_a_bad_name_is_refused_and_a_missing_kind_is_told_by_its_ending() {
     let opened = open_wire(wire("deck.pptx", "")).unwrap();
     assert_eq!(opened.mime, mime_of("deck.pptx"));
     assert_eq!(opened.size, 9);
-    assert_eq!(open_wire(wire("x.bin", "image/png")).unwrap().mime, "image/png");
+    assert_eq!(
+        open_wire(wire("x.bin", "image/png")).unwrap().mime,
+        "image/png"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -340,14 +430,21 @@ async fn listing_follows_every_page_and_opens_each_description() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
     for name in ["a.md", "b.md"] {
-        create(&server, "sp", &bytes(b"x"), name, "", &tags("")).await.unwrap();
+        create(&server, "sp", &bytes(b"x"), name, "", &tags(""))
+            .await
+            .unwrap();
     }
 
     let filter = Filter {
         agent_id: Some("scout"),
         thread_id: Some(""),
     };
-    let mut names: Vec<String> = list(&server, "sp", &filter).await.unwrap().into_iter().map(|one| one.name).collect();
+    let mut names: Vec<String> = list(&server, "sp", &filter)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|one| one.name)
+        .collect();
     names.sort();
     assert_eq!(names, vec!["a.md", "b.md"]);
     let listed: Vec<String> = fake

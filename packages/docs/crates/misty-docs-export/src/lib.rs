@@ -18,7 +18,6 @@
 use std::error::Error;
 use std::fmt;
 
-
 mod chart;
 // Own line (anti-conflict): the values-only workbook a regenerated chart names.
 mod chart_workbook;

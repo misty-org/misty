@@ -144,9 +144,8 @@ fn snake(word: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    
 
-use super::*;
+    use super::*;
 
     fn notification(status: &str, action: Value) -> Value {
         json!({
@@ -202,5 +201,4 @@ use super::*;
             assert_eq!(core_event(&params), None, "{status}");
         }
     }
-
 }

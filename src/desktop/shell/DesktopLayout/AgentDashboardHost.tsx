@@ -12,7 +12,9 @@ import { globalScopeKey, useNavigationOwner } from "./shell_modes";
 import { revealDestination } from "./use_shell_navigation";
 import { lazyPart } from "@/shared/lib/LazyPart";
 
-const AgentDashboard = lazyPart(() => import("./AgentDashboardView").then((m) => m.AgentDashboard));
+const AgentDashboard = lazyPart(() =>
+  import("./agent_dashboard_view").then((m) => m.AgentDashboard),
+);
 
 export function AgentDashboardHost({ children }: { children: ReactNode }) {
   return hasTauriInternals() ? <DesktopDashboard>{children}</DesktopDashboard> : children;

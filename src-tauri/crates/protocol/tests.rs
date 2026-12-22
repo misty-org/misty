@@ -359,7 +359,8 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
             .await
             .unwrap();
         };
-        let (result, ()) = tokio::join!(HostClient::handoff_legacy(&paths, "same", &program), server);
+        let (result, ()) =
+            tokio::join!(HostClient::handoff_legacy(&paths, "same", &program), server);
         assert_eq!(result.is_ok(), session == paths.session);
     }
 }

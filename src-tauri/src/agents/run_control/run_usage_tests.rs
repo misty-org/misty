@@ -39,4 +39,3 @@ fn counts_calls_once_and_excludes_compaction_and_context_sizes() {
     let serialized = serde_json::to_string(&report).unwrap();
     assert!(!serialized.contains("private-chat") && !serialized.contains("threadTotal"));
 }
-

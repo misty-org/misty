@@ -8,10 +8,10 @@ use base64::Engine;
 use misty_canvas_model::doc_icons::IconOp;
 use misty_canvas_model::icon_clean;
 use misty_canvas_model::import::{json_to_any, json_to_in};
-use misty_canvas_model::patch::{PatchError, PatchOp, apply_patch};
+use misty_canvas_model::patch::{apply_patch, PatchError, PatchOp};
 use misty_canvas_model::roots;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map as JsonMap, Value, json};
+use serde_json::{json, Map as JsonMap, Value};
 use yrs::{Any, Array, ArrayRef, Doc, Map, MapPrelim, MapRef, Out, ReadTxn, Transact, WriteTxn};
 
 use super::doc;
@@ -23,7 +23,8 @@ const SELECT_MAX_OPTIONS: usize = 20;
 const IMPORT_FORMATS: [&str; 7] = ["md", "html", "csv", "drawio", "excalidraw", "xlsx", "ods"];
 const CSV_TYPES: &[&str] = &["text", "number", "date", "checkbox", "select"];
 const FIELD_TYPES: [&str; 11] = [
-    "title", "text", "status", "select", "tags", "person", "date", "number", "checkbox", "url", "progress",
+    "title", "text", "status", "select", "tags", "person", "date", "number", "checkbox", "url",
+    "progress",
 ];
 const IMPORT_GAP: f64 = 80.0;
 const IMPORT_ORIGIN: f64 = 40.0;
@@ -60,7 +61,9 @@ fn too_large(message: impl Into<String>) -> Failure {
     fail(413, "IMPORT_TOO_LARGE", message)
 }
 
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, Failure> + Send + 'static) -> Result<T, Failure> {
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, Failure> + Send + 'static,
+) -> Result<T, Failure> {
     tauri::async_runtime::spawn_blocking(work)
         .await
         .map_err(|err| fail(500, "INTERNAL", err.to_string()))?
@@ -86,7 +89,10 @@ fn new_id(prefix: &str) -> String {
     format!("{prefix}_{}", ulid())
 }
 
-fn changed(state: &[u8], work: impl FnOnce(&Doc) -> Result<Value, Failure>) -> Result<Value, Failure> {
+fn changed(
+    state: &[u8],
+    work: impl FnOnce(&Doc) -> Result<Value, Failure>,
+) -> Result<Value, Failure> {
     let canvas = doc::from_state(state).map_err(|message| fail(400, "BAD_STATE", message))?;
     let before = canvas.transact().state_vector();
     let result = work(&canvas)?;
@@ -97,7 +103,8 @@ fn apply_bytes(canvas: &Doc, update: &[u8]) -> Result<(), Failure> {
     if update.is_empty() {
         return Ok(());
     }
-    misty_canvas_model::canvas_file::apply_update_bytes(canvas, update).map_err(|err| fail(500, "INTERNAL", err.to_string()))
+    misty_canvas_model::canvas_file::apply_update_bytes(canvas, update)
+        .map_err(|err| fail(500, "INTERNAL", err.to_string()))
 }
 
 fn sub_map<T: ReadTxn>(txn: &T, map: &MapRef, key: &str) -> Option<MapRef> {
@@ -116,7 +123,9 @@ fn sub_array<T: ReadTxn>(txn: &T, map: &MapRef, key: &str) -> Option<ArrayRef> {
 
 fn tool_patch_error(err: PatchError) -> Failure {
     match err {
-        PatchError::NotFound(_, id) => not_found(format!("BLOCK_NOT_FOUND: no block with blockId {id:?}")),
+        PatchError::NotFound(_, id) => {
+            not_found(format!("BLOCK_NOT_FOUND: no block with blockId {id:?}"))
+        }
         other => bad_input(other.to_string()),
     }
 }
@@ -159,7 +168,10 @@ fn field_json(field: &Value) -> Result<Value, Failure> {
         })
         .unwrap_or_default();
     let mut out = json!({"id": new_id("f"), "name": name, "type": kind, "options": options});
-    if let Some(description) = field["description"].as_str().filter(|d| !d.trim().is_empty()) {
+    if let Some(description) = field["description"]
+        .as_str()
+        .filter(|d| !d.trim().is_empty())
+    {
         out["description"] = json!(description);
     }
     Ok(out)
@@ -171,9 +183,11 @@ fn field_id(db: &Value, key: &str) -> Option<String> {
         .iter()
         .find(|field| field["id"] == key)
         .or_else(|| {
-            fields
-                .iter()
-                .find(|field| field["name"].as_str().is_some_and(|name| name.eq_ignore_ascii_case(key)))
+            fields.iter().find(|field| {
+                field["name"]
+                    .as_str()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(key))
+            })
         })
         .and_then(|field| field["id"].as_str().map(str::to_string))
 }
@@ -192,14 +206,16 @@ fn upsert_rows(canvas: &Doc, db_id: &str, rows: &[Value]) -> Result<Vec<Value>, 
             .ok_or_else(|| bad_input(format!("rows[{n}].values must be an object")))?;
         let mut cells = Vec::new();
         for (key, value) in values {
-            let id = field_id(&db, key).ok_or_else(|| bad_input(format!("rows[{n}]: no field {key:?}")))?;
+            let id = field_id(&db, key)
+                .ok_or_else(|| bad_input(format!("rows[{n}]: no field {key:?}")))?;
             cells.push((id, value.clone()));
         }
         plan.push((row["rowId"].as_str().map(str::to_string), cells));
     }
     let mut txn = canvas.transact_mut();
     let dbs = txn.get_or_insert_map(roots::DATABASES);
-    let db = sub_map(&txn, &dbs, db_id).ok_or_else(|| not_found(format!("no database {db_id:?}")))?;
+    let db =
+        sub_map(&txn, &dbs, db_id).ok_or_else(|| not_found(format!("no database {db_id:?}")))?;
     let rows_map = match sub_map(&txn, &db, "rows") {
         Some(map) => map,
         None => db.insert(&mut txn, "rows", MapPrelim::default()),
@@ -210,7 +226,9 @@ fn upsert_rows(canvas: &Doc, db_id: &str, rows: &[Value]) -> Result<Vec<Value>, 
     };
     let mut ids = Vec::new();
     for (row_id, cells) in plan {
-        let existing = row_id.as_deref().and_then(|id| sub_map(&txn, &rows_map, id));
+        let existing = row_id
+            .as_deref()
+            .and_then(|id| sub_map(&txn, &rows_map, id));
         let row = match existing {
             Some(found) => {
                 ids.push(json!(row_id.clone().unwrap_or_default()));
@@ -245,10 +263,16 @@ fn create_db(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
     }
     let rows = input["rows"].as_array().cloned().unwrap_or_default();
     if rows.len() > MAX_IMPORT_ROWS {
-        return Err(bad_input(format!("at most {MAX_IMPORT_ROWS} rows per call")));
+        return Err(bad_input(format!(
+            "at most {MAX_IMPORT_ROWS} rows per call"
+        )));
     }
     let db_id = new_id("db");
-    let block = insert_block(canvas, input, json!({"type": "database", "attrs": {"dbId": db_id}}))?;
+    let block = insert_block(
+        canvas,
+        input,
+        json!({"type": "database", "attrs": {"dbId": db_id}}),
+    )?;
     {
         let mut txn = canvas.transact_mut();
         let dbs = txn.get_or_insert_map(roots::DATABASES);
@@ -260,7 +284,11 @@ fn create_db(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
         }
     }
     let field_ids: Vec<Value> = fields.iter().map(|field| field["id"].clone()).collect();
-    let row_ids = if rows.is_empty() { Vec::new() } else { upsert_rows(canvas, &db_id, &rows)? };
+    let row_ids = if rows.is_empty() {
+        Vec::new()
+    } else {
+        upsert_rows(canvas, &db_id, &rows)?
+    };
     Ok(json!({"dbId": db_id, "blockId": block, "fieldIds": field_ids, "rowIds": row_ids}))
 }
 
@@ -297,7 +325,10 @@ fn shift_pts(value: &mut Value, dx: f64, dy: f64) {
 fn extent<'a>(list: impl Iterator<Item = &'a Value>) -> Option<(f64, f64, f64)> {
     let (mut x0, mut y0, mut x1) = (f64::MAX, f64::MAX, f64::MIN);
     for shape in list.filter(|shape| shape["type"] != "arrow") {
-        let (x, y) = (shape["x"].as_f64().unwrap_or(0.0), shape["y"].as_f64().unwrap_or(0.0));
+        let (x, y) = (
+            shape["x"].as_f64().unwrap_or(0.0),
+            shape["y"].as_f64().unwrap_or(0.0),
+        );
         x0 = x0.min(x);
         y0 = y0.min(y);
         x1 = x1.max(x + shape["w"].as_f64().unwrap_or(0.0));
@@ -317,7 +348,10 @@ fn import_board(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
     let mut ids: HashMap<String, String> = HashMap::new();
     let mut groups: HashMap<String, String> = HashMap::new();
     for shape in shapes {
-        ids.insert(shape["id"].as_str().unwrap_or_default().to_string(), new_id("s"));
+        ids.insert(
+            shape["id"].as_str().unwrap_or_default().to_string(),
+            new_id("s"),
+        );
     }
     let (sx, sy, _) = extent(shapes.iter()).unwrap_or((0.0, 0.0, 0.0));
     let (board_id, block, (tx, ty)) = match input["boardId"].as_str() {
@@ -328,15 +362,25 @@ fn import_board(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
             let at = board["shapes"]
                 .as_object()
                 .and_then(|map| extent(map.values()))
-                .map_or((IMPORT_ORIGIN, IMPORT_ORIGIN), |(_, y0, x1)| (x1 + IMPORT_GAP, y0));
+                .map_or((IMPORT_ORIGIN, IMPORT_ORIGIN), |(_, y0, x1)| {
+                    (x1 + IMPORT_GAP, y0)
+                });
             (id.to_string(), None, at)
         }
         None => {
             let id = new_id("bd");
-            let block = insert_block(canvas, input, json!({"type": "board", "attrs": {"boardId": id}}))?;
+            let block = insert_block(
+                canvas,
+                input,
+                json!({"type": "board", "attrs": {"boardId": id}}),
+            )?;
             let mut txn = canvas.transact_mut();
             let boards = txn.get_or_insert_map(roots::BOARDS);
-            boards.insert(&mut txn, id.as_str(), json_to_in("", &json!({"shapes": {}, "order": []})));
+            boards.insert(
+                &mut txn,
+                id.as_str(),
+                json_to_in("", &json!({"shapes": {}, "order": []})),
+            );
             (id, Some(block), (IMPORT_ORIGIN, IMPORT_ORIGIN))
         }
     };
@@ -356,7 +400,10 @@ fn import_board(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
         shift_pts(&mut value["pts"], dx, dy);
         shift_pts(&mut value["via"], dx, dy);
         for end in ["start", "end"] {
-            let bound = value[end]["shapeId"].as_str().and_then(|shape| ids.get(shape)).cloned();
+            let bound = value[end]["shapeId"]
+                .as_str()
+                .and_then(|shape| ids.get(shape))
+                .cloned();
             match bound {
                 Some(next) => value[end]["shapeId"] = json!(next),
                 None => {
@@ -370,7 +417,11 @@ fn import_board(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
             let next = groups.entry(group).or_insert_with(|| new_id("g")).clone();
             value["group"] = json!(next);
         }
-        if let Some(parent) = value["props"]["parent"].as_str().and_then(|parent| ids.get(parent)).cloned() {
+        if let Some(parent) = value["props"]["parent"]
+            .as_str()
+            .and_then(|parent| ids.get(parent))
+            .cloned()
+        {
             value["props"]["parent"] = json!(parent);
         }
         placed.push((id, value));
@@ -378,7 +429,8 @@ fn import_board(canvas: &Doc, input: &Value) -> Result<Value, Failure> {
     {
         let mut txn = canvas.transact_mut();
         let boards = txn.get_or_insert_map(roots::BOARDS);
-        let board = sub_map(&txn, &boards, &board_id).ok_or_else(|| not_found(format!("no board {board_id:?}")))?;
+        let board = sub_map(&txn, &boards, &board_id)
+            .ok_or_else(|| not_found(format!("no board {board_id:?}")))?;
         let shapes_map = match sub_map(&txn, &board, "shapes") {
             Some(map) => map,
             None => board.insert(&mut txn, "shapes", MapPrelim::default()),
@@ -469,7 +521,11 @@ fn as_number(text: &str) -> Option<f64> {
 }
 
 fn detect(values: &[&str]) -> &'static str {
-    let filled: Vec<&str> = values.iter().copied().filter(|value| !value.is_empty()).collect();
+    let filled: Vec<&str> = values
+        .iter()
+        .copied()
+        .filter(|value| !value.is_empty())
+        .collect();
     if filled.is_empty() {
         return "text";
     }
@@ -523,10 +579,20 @@ fn csv_to_database(text: &str, chosen: Option<&[String]>) -> Result<Value, Failu
     }
     if let Some(chosen) = chosen {
         if chosen.len() != names.len() {
-            return Err(invalid(format!("types has {} entries for {} columns", chosen.len(), names.len())));
+            return Err(invalid(format!(
+                "types has {} entries for {} columns",
+                chosen.len(),
+                names.len()
+            )));
         }
-        if chosen[0] != "title" || chosen[1..].iter().any(|kind| !CSV_TYPES.contains(&kind.as_str())) {
-            return Err(invalid(format!("types: the first column is title, the others one of {CSV_TYPES:?}")));
+        if chosen[0] != "title"
+            || chosen[1..]
+                .iter()
+                .any(|kind| !CSV_TYPES.contains(&kind.as_str()))
+        {
+            return Err(invalid(format!(
+                "types: the first column is title, the others one of {CSV_TYPES:?}"
+            )));
         }
     }
     let mut fields = Vec::new();
@@ -534,7 +600,11 @@ fn csv_to_database(text: &str, chosen: Option<&[String]>) -> Result<Value, Failu
     for (column, name) in names.iter().enumerate() {
         let values: Vec<&str> = data.iter().map(|row| cell(row, column)).collect();
         let kind = match chosen {
-            Some(chosen) => CSV_TYPES.iter().copied().find(|kind| *kind == chosen[column]).unwrap_or("title"),
+            Some(chosen) => CSV_TYPES
+                .iter()
+                .copied()
+                .find(|kind| *kind == chosen[column])
+                .unwrap_or("title"),
             None if column == 0 => "title",
             None => detect(&values),
         };
@@ -597,9 +667,15 @@ fn import_diagram(
     format: misty_canvas_model::diagram_import::Format,
     body: &[u8],
 ) -> Result<Value, Failure> {
-    let converted = misty_canvas_model::diagram_import::convert(format, body, options.page.unwrap_or(0)).map_err(|err| {
-        if err.code == "too_large" { too_large(err.message) } else { invalid(err.message) }
-    })?;
+    let converted =
+        misty_canvas_model::diagram_import::convert(format, body, options.page.unwrap_or(0))
+            .map_err(|err| {
+                if err.code == "too_large" {
+                    too_large(err.message)
+                } else {
+                    invalid(err.message)
+                }
+            })?;
     if options.dry_run {
         return Ok(json!({
             "update": [],
@@ -617,7 +693,11 @@ fn import_diagram(
     }
     changed(state, |canvas| {
         let made = import_board(canvas, &input)?;
-        let blocks: Vec<Value> = made["blockId"].as_str().map(|block| json!(block)).into_iter().collect();
+        let blocks: Vec<Value> = made["blockId"]
+            .as_str()
+            .map(|block| json!(block))
+            .into_iter()
+            .collect();
         Ok(json!({
             "format": options.format,
             "boardId": made["boardId"],
@@ -634,16 +714,22 @@ fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, F
     if !IMPORT_FORMATS.contains(&options.format.as_str())
         && misty_canvas_model::diagram_import::Format::parse(&options.format).is_none()
     {
-        return Err(invalid(format!("format must be one of {}", IMPORT_FORMATS.join(", "))));
+        return Err(invalid(format!(
+            "format must be one of {}",
+            IMPORT_FORMATS.join(", ")
+        )));
     }
     if body.len() > MAX_IMPORT_BYTES {
-        return Err(too_large(format!("imports are at most {MAX_IMPORT_BYTES} bytes")));
+        return Err(too_large(format!(
+            "imports are at most {MAX_IMPORT_BYTES} bytes"
+        )));
     }
     if let Some(format) = misty_canvas_model::diagram_import::Format::parse(&options.format) {
         return import_diagram(state, options, format, body);
     }
     if matches!(options.format.as_str(), "xlsx" | "ods") {
-        let block = misty_canvas_model::export::sheet_from_file(body, &options.format).map_err(invalid)?;
+        let block =
+            misty_canvas_model::export::sheet_from_file(body, &options.format).map_err(invalid)?;
         let sheets = block["order"].as_array().map_or(0, Vec::len);
         let mut input = json!({ "block": block });
         if let Some(id) = &options.block_id {
@@ -651,7 +737,9 @@ fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, F
         }
         return changed(state, |canvas| {
             let made = import_sheet(canvas, &input)?;
-            Ok(json!({"format": options.format, "sheets": sheets, "sheetId": made["sheetId"], "blockIds": [made["blockId"]]}))
+            Ok(
+                json!({"format": options.format, "sheets": sheets, "sheetId": made["sheetId"], "blockIds": [made["blockId"]]}),
+            )
         });
     }
     let text = std::str::from_utf8(body).map_err(|_| invalid("the file must be UTF-8 text"))?;
@@ -680,10 +768,13 @@ fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, F
                 },
             };
             changed(state, |canvas| {
-                let out = apply_patch(canvas, &[op], &mut || new_id("b")).map_err(|err| match err {
-                    err @ PatchError::NotFound(..) => fail(404, "BLOCK_NOT_FOUND", err.to_string()),
-                    err => fail(400, "PATCH_INVALID", err.to_string()),
-                })?;
+                let out =
+                    apply_patch(canvas, &[op], &mut || new_id("b")).map_err(|err| match err {
+                        err @ PatchError::NotFound(..) => {
+                            fail(404, "BLOCK_NOT_FOUND", err.to_string())
+                        }
+                        err => fail(400, "PATCH_INVALID", err.to_string()),
+                    })?;
                 apply_bytes(canvas, &out.update)?;
                 Ok(json!({"format": options.format, "blocks": n, "blockIds": out.block_ids}))
             })
@@ -691,9 +782,10 @@ fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, F
         _ => {
             let chosen: Option<Vec<String>> = match options.types.as_deref() {
                 None | Some("") => None,
-                Some(types) => {
-                    Some(serde_json::from_str(types).map_err(|_| invalid("types must be a JSON array of strings"))?)
-                }
+                Some(types) => Some(
+                    serde_json::from_str(types)
+                        .map_err(|_| invalid("types must be a JSON array of strings"))?,
+                ),
             };
             let mut input = csv_to_database(text, chosen.as_deref())?;
             input["name"] = json!(options.name.as_deref().unwrap_or("Imported table"));
@@ -703,7 +795,9 @@ fn import(state: &[u8], body: &[u8], options: &ImportOptions) -> Result<Value, F
             let rows = input["rows"].as_array().map_or(0, Vec::len);
             changed(state, |canvas| {
                 let made = create_db(canvas, &input)?;
-                Ok(json!({"format": "csv", "rows": rows, "dbId": made["dbId"], "blockIds": [made["blockId"]]}))
+                Ok(
+                    json!({"format": "csv", "rows": rows, "dbId": made["dbId"], "blockIds": [made["blockId"]]}),
+                )
             })
         }
     }
@@ -748,10 +842,18 @@ fn keywords(text: Option<&str>) -> Vec<String> {
 
 fn icon_upload(state: &[u8], body: &[u8], options: &IconOptions) -> Result<Value, Failure> {
     if body.len() > 2 * icon_clean::MAX_INPUT {
-        return Err(fail(413, "too_large", "This file is over 256 KB. Icons must be 256 KB or smaller."));
+        return Err(fail(
+            413,
+            "too_large",
+            "This file is over 256 KB. Icons must be 256 KB or smaller.",
+        ));
     }
     let cleaned = icon_clean::clean(body).map_err(|refusal| {
-        let status = if refusal.code == "too_large" { 413 } else { 422 };
+        let status = if refusal.code == "too_large" {
+            413
+        } else {
+            422
+        };
         fail(status, refusal.code, refusal.message)
     })?;
     let data = base64::engine::general_purpose::STANDARD.encode(&cleaned.data);
@@ -779,7 +881,8 @@ fn icon_upload(state: &[u8], body: &[u8], options: &IconOptions) -> Result<Value
             },
         ),
         None => {
-            let name = misty_canvas_model::doc_icons::tidy_name(options.name.as_deref().unwrap_or(""));
+            let name =
+                misty_canvas_model::doc_icons::tidy_name(options.name.as_deref().unwrap_or(""));
             if name.is_empty() {
                 return Err(fail(400, "name_required", "Give the icon a name."));
             }
@@ -828,7 +931,11 @@ fn icon_change(state: &[u8], id: &str, body: &Value) -> Result<Value, Failure> {
         }
         let keywords: Vec<String> = body["keywords"]
             .as_array()
-            .map(|list| list.iter().filter_map(|word| word.as_str().map(String::from)).collect())
+            .map(|list| {
+                list.iter()
+                    .filter_map(|word| word.as_str().map(String::from))
+                    .collect()
+            })
             .unwrap_or_default();
         IconOp::Rename {
             id: id.to_string(),
@@ -844,13 +951,26 @@ fn icon_change(state: &[u8], id: &str, body: &Value) -> Result<Value, Failure> {
 }
 
 #[tauri::command]
-pub(crate) async fn canvas_server_icon_change(state: Vec<u8>, id: String, body: Value) -> Result<Value, Failure> {
+pub(crate) async fn canvas_server_icon_change(
+    state: Vec<u8>,
+    id: String,
+    body: Value,
+) -> Result<Value, Failure> {
     blocking(move || icon_change(&state, &id, &body)).await
 }
 
-fn board_export(state: &[u8], board_id: &str, format: &str, ids: Option<Vec<String>>) -> Result<Value, Failure> {
+fn board_export(
+    state: &[u8],
+    board_id: &str,
+    format: &str,
+    ids: Option<Vec<String>>,
+) -> Result<Value, Failure> {
     let kind = misty_canvas_model::diagram_export::Format::parse(format).ok_or_else(|| {
-        fail(404, "FORMAT_UNSUPPORTED", "supported: <boardId>.svg, <boardId>.png, <boardId>.drawio, <boardId>.mmd")
+        fail(
+            404,
+            "FORMAT_UNSUPPORTED",
+            "supported: <boardId>.svg, <boardId>.png, <boardId>.drawio, <boardId>.mmd",
+        )
     })?;
     let canvas = doc::from_state(state).map_err(|message| fail(400, "BAD_STATE", message))?;
     let json = misty_canvas_model::doc_to_json(&canvas);
@@ -861,7 +981,10 @@ fn board_export(state: &[u8], board_id: &str, format: &str, ids: Option<Vec<Stri
         ids.map(|list| list.into_iter().filter(|id| !id.is_empty()).collect());
     let out = misty_canvas_model::diagram_export::export(kind, &json, board_id, only.as_ref())
         .ok_or_else(|| fail(500, "INTERNAL", "board vanished"))?;
-    let name = json["boards"][board_id]["name"].as_str().unwrap_or("board").to_string();
+    let name = json["boards"][board_id]["name"]
+        .as_str()
+        .unwrap_or("board")
+        .to_string();
     Ok(json!({"text": out.text, "report": out.report, "name": name}))
 }
 

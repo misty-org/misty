@@ -26,7 +26,6 @@
 //! the repository, so a test reading it passes only on a machine that has built
 //! the webapp.
 
-
 use misty_docs_edit::{EditError, FieldRefusal, Mint, Operation, Pos, find_paragraph_any};
 use misty_docs_model::v1::{BlockNode, Document, Field, FieldKind, InlineNode};
 use misty_docs_model::{IdGenerator, NodeId};

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod boundary {
-    use storage::tabs::document::entities;
     use serde_json::Value;
+    use storage::tabs::document::entities;
 
     const RECORDS: &str = include_str!("testdata/renderer_records.json");
 

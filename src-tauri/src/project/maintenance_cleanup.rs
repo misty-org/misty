@@ -384,11 +384,17 @@ mod tests {
         git_cmd(&bare, &["init", "--bare"]);
         git_cmd(&primary, &["init", "-b", "trunk"]);
         git_cmd(&primary, &["config", "user.name", "Tester"]);
-        git_cmd(&primary, &["config", "user.email", "tester@example.invalid"]);
+        git_cmd(
+            &primary,
+            &["config", "user.email", "tester@example.invalid"],
+        );
         fs::write(primary.join("tracked.txt"), "hello\n").unwrap();
         git_cmd(&primary, &["add", "tracked.txt"]);
         git_cmd(&primary, &["commit", "-m", "init"]);
-        git_cmd(&primary, &["remote", "add", "origin", bare.to_str().unwrap()]);
+        git_cmd(
+            &primary,
+            &["remote", "add", "origin", bare.to_str().unwrap()],
+        );
         git_cmd(&primary, &["push", "-u", "origin", "trunk"]);
         git_cmd(
             &primary,
@@ -410,61 +416,142 @@ mod tests {
 
         // Primary checkout rejected
         assert!(matches!(
-            run_remove_worktree(&main, head.as_deref(), Some("trunk"), allow, &[], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &main,
+                head.as_deref(),
+                Some("trunk"),
+                allow,
+                &[],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         // Linked project root rejected
         assert!(matches!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[wt.clone()], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[wt.clone()],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         // Another dirty window & tracked terminal overlap rejected
         assert!(matches!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[], true, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[],
+                true,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         assert!(matches!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[], false, true, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[],
+                false,
+                true,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         // Drifted HEAD/branch rejected
         assert!(matches!(
-            run_remove_worktree(&wt, Some("deadbeef"), branch.as_deref(), allow, &[], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                Some("deadbeef"),
+                branch.as_deref(),
+                allow,
+                &[],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         // Dirty untracked file rejected
         fs::write(wt.join("untracked.txt"), "wip").unwrap();
         assert!(matches!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         fs::remove_file(wt.join("untracked.txt")).unwrap();
         // Locked worktree rejected
         git_cmd(&main, &["worktree", "lock", wt.to_str().unwrap()]);
         assert!(matches!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         git_cmd(&main, &["worktree", "unlock", wt.to_str().unwrap()]);
         // Pre-cancelled returns Cancelled
         cancel.store(true, Ordering::SeqCst);
         assert_eq!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Cancelled
         );
         cancel.store(false, Ordering::SeqCst);
         // Clean pushed worktree removes cleanly and leaves primary checkout intact
         assert_eq!(
-            run_remove_worktree(&wt, head.as_deref(), branch.as_deref(), allow, &[], false, false, &cancel)
-                .unwrap(),
+            run_remove_worktree(
+                &wt,
+                head.as_deref(),
+                branch.as_deref(),
+                allow,
+                &[],
+                false,
+                false,
+                &cancel
+            )
+            .unwrap(),
             CleanupOutcome::Done
         );
         assert!(!wt.exists());

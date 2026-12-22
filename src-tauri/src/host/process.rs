@@ -1,12 +1,3 @@
-
-
-
-
-
-
-
-
-
 pub(crate) fn is_blocked_inherited_env(key: &str) -> bool {
     if matches!(key, "CARGO_HOME" | "RUSTUP_HOME") {
         return false;
@@ -98,8 +89,8 @@ pub fn notes_of(body: &serde_json::Value) -> Vec<protocol::RunNote> {
 
 #[cfg(test)]
 mod tests {
-    
-use super::*;
+
+    use super::*;
 
     #[test]
     fn a_run_may_reach_its_own_folder_and_the_folders_lent_to_its_agent() {
@@ -143,7 +134,10 @@ use super::*;
             "MISTY_DEV_MODE",
             "SENTRY_DSN",
         ] {
-            assert!(is_blocked_inherited_env(blocked), "expected {blocked} to be blocked");
+            assert!(
+                is_blocked_inherited_env(blocked),
+                "expected {blocked} to be blocked"
+            );
         }
         for allowed in [
             "CARGO_HOME",
@@ -153,7 +147,10 @@ use super::*;
             "HTTPS_PROXY",
             "ANTHROPIC_API_KEY",
         ] {
-            assert!(!is_blocked_inherited_env(allowed), "expected {allowed} to be allowed");
+            assert!(
+                !is_blocked_inherited_env(allowed),
+                "expected {allowed} to be allowed"
+            );
         }
     }
 

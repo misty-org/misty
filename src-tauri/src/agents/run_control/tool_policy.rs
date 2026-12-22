@@ -161,15 +161,9 @@ const DELETES_NO_FILE: &[&str] = &["item.delete"];
 
 const FILES_DELETE: &str = "files.delete";
 
-const MEMORY_READS: &[&str] = &[
-    "artifacts.list",
-    "artifacts.read",
-];
+const MEMORY_READS: &[&str] = &["artifacts.list", "artifacts.read"];
 
-const MEMORY_WRITES: &[&str] = &[
-    "artifacts.save",
-    "artifacts.open",
-];
+const MEMORY_WRITES: &[&str] = &["artifacts.save", "artifacts.open"];
 
 pub(crate) fn deletes(name: &str) -> bool {
     !name.starts_with("app.")
@@ -326,7 +320,8 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 if !orchestration_offered(facts, "worker-start") {
                     return Decision::Refuse {
                         code: "orchestration_not_allowed",
-                        message: "Only a coordinator with delegation can request a follow-up.".into(),
+                        message: "Only a coordinator with delegation can request a follow-up."
+                            .into(),
                     };
                 }
                 match decide(facts, taint, "agent.delegate", input) {
@@ -335,14 +330,24 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 }
             }
             "worker-stop" => ask("Stop this run's delegated worker?"),
-            "worker-abandon" => ask("Abandon this assignment? Its local worker may continue running."),
+            "worker-abandon" => {
+                ask("Abandon this assignment? Its local worker may continue running.")
+            }
             "reset" => ask("Clear the selected local coordination records from this run?"),
-            "dispatch" | "worker-start" if input.get("repo").is_some() || input.get("baseBranch").is_some() => {
+            "dispatch" | "worker-start"
+                if input.get("repo").is_some() || input.get("baseBranch").is_some() =>
+            {
                 let Ok(Some(target)) = super::worker_target::Selection::requested(input) else {
-                    return Decision::Refuse { code: "invalid_worktree", message: super::worker_target::INVALID.into() };
+                    return Decision::Refuse {
+                        code: "invalid_worktree",
+                        message: super::worker_target::INVALID.into(),
+                    };
                 };
                 if input["browser"] == true {
-                    return Decision::Refuse { code: "invalid_worktree", message: "Disable the browser for a detached checkout.".into() };
+                    return Decision::Refuse {
+                        code: "invalid_worktree",
+                        message: "Disable the browser for a detached checkout.".into(),
+                    };
                 }
                 match decide(facts, taint, "agent.delegate", input) {
                     denied @ Decision::Refuse { .. } => denied,
@@ -350,7 +355,11 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 }
             }
             "dispatch" | "worker-start" if input.get("worktree").is_some() => {
-                if !matches!(input["worktree"].as_str(), Some("new-child" | "new-top-level")) || input["browser"] == true {
+                if !matches!(
+                    input["worktree"].as_str(),
+                    Some("new-child" | "new-top-level")
+                ) || input["browser"] == true
+                {
                     return Decision::Refuse {
                         code: "invalid_worktree",
                         message: "Use new-child or new-top-level with browser disabled for a detached checkout.".into(),
@@ -369,10 +378,17 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
     if name == "agent.delegate" && !facts.parent_run_id.is_empty() {
         // Only a direct scoped delegation, never the coordinator's wider
         // dispatch or lifecycle powers. Even auto mode requires a decision.
-        if facts.planning || !facts.engine || facts.buddy || input["browser"] != false
+        if facts.planning
+            || !facts.engine
+            || facts.buddy
+            || input["browser"] != false
             || !input["tasks"].as_array().is_some_and(|tasks| {
-                (1..=3).contains(&tasks.len()) && tasks.iter().all(|t| t.is_object() && t.get("worktree").is_none())
-            }) {
+                (1..=3).contains(&tasks.len())
+                    && tasks
+                        .iter()
+                        .all(|t| t.is_object() && t.get("worktree").is_none())
+            })
+        {
             return Decision::Refuse {
                 code: "nested_worker_not_allowed",
                 message: "Nested workers require local acting mode and browser false without a new checkout.".into(),
@@ -398,8 +414,9 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 if facts.planning {
                     return Decision::Refuse {
                         code: "plan_mode",
-                        message: "Plan mode is read-only. Put this action in the plan as a step instead."
-                            .to_owned(),
+                        message:
+                            "Plan mode is read-only. Put this action in the plan as a step instead."
+                                .to_owned(),
                     };
                 }
                 return if facts.accepts_edits {
@@ -412,8 +429,9 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 if facts.planning {
                     return Decision::Refuse {
                         code: "plan_mode",
-                        message: "Plan mode is read-only. Put this action in the plan as a step instead."
-                            .to_owned(),
+                        message:
+                            "Plan mode is read-only. Put this action in the plan as a step instead."
+                                .to_owned(),
                     };
                 }
                 return if facts.bypass {
@@ -426,8 +444,9 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 if facts.planning {
                     return Decision::Refuse {
                         code: "plan_mode",
-                        message: "Plan mode is read-only. Put this action in the plan as a step instead."
-                            .to_owned(),
+                        message:
+                            "Plan mode is read-only. Put this action in the plan as a step instead."
+                                .to_owned(),
                     };
                 }
                 return Decision::Ask {

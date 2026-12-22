@@ -71,7 +71,8 @@ pub const ROBOTO_ITALIC: &[u8] = include_bytes!("../../../../fonts/files/Roboto-
 pub const ROBOTO_ITALIC: &[u8] = &[];
 /// Roboto Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
-pub const ROBOTO_BOLD_ITALIC: &[u8] = include_bytes!("../../../../fonts/files/Roboto-BoldItalic.ttf");
+pub const ROBOTO_BOLD_ITALIC: &[u8] =
+    include_bytes!("../../../../fonts/files/Roboto-BoldItalic.ttf");
 /// Empty web placeholder for the externally provisioned Roboto Bold Italic face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const ROBOTO_BOLD_ITALIC: &[u8] = &[];
@@ -96,7 +97,8 @@ pub const CALADEA_ITALIC: &[u8] = include_bytes!("../../../../fonts/files/Calade
 pub const CALADEA_ITALIC: &[u8] = &[];
 /// Caladea Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
-pub const CALADEA_BOLD_ITALIC: &[u8] = include_bytes!("../../../../fonts/files/Caladea-BoldItalic.ttf");
+pub const CALADEA_BOLD_ITALIC: &[u8] =
+    include_bytes!("../../../../fonts/files/Caladea-BoldItalic.ttf");
 /// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CALADEA_BOLD_ITALIC: &[u8] = &[];
@@ -121,7 +123,8 @@ pub const CARLITO_ITALIC: &[u8] = include_bytes!("../../../../fonts/files/Carlit
 pub const CARLITO_ITALIC: &[u8] = &[];
 /// Carlito Bold Italic.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
-pub const CARLITO_BOLD_ITALIC: &[u8] = include_bytes!("../../../../fonts/files/Carlito-BoldItalic.ttf");
+pub const CARLITO_BOLD_ITALIC: &[u8] =
+    include_bytes!("../../../../fonts/files/Carlito-BoldItalic.ttf");
 /// Empty viewer placeholder: the host supplies this face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const CARLITO_BOLD_ITALIC: &[u8] = &[];
@@ -209,7 +212,8 @@ pub const LIBERATION_MONO_BOLD_ITALIC: &[u8] = &[];
 /// local-first: an emoji always draws as its own shape, offline, headless, and
 /// before any network face arrives.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
-pub const NOTO_EMOJI_REGULAR: &[u8] = include_bytes!("../../../../fonts/files/NotoEmoji-Variable.ttf");
+pub const NOTO_EMOJI_REGULAR: &[u8] =
+    include_bytes!("../../../../fonts/files/NotoEmoji-Variable.ttf");
 /// Empty viewer placeholder: the host supplies the emoji face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const NOTO_EMOJI_REGULAR: &[u8] = &[];
@@ -224,7 +228,8 @@ pub const NOTO_EMOJI_REGULAR: &[u8] = &[];
 /// exported PDF carried boxes that copied as nothing. 151 KB (82 KB brotli)
 /// against 1.2 MB for the whole face.
 #[cfg(not(all(feature = "viewer-core-fonts", target_arch = "wasm32")))]
-pub const NOTO_SYMBOLS_REGULAR: &[u8] = include_bytes!("../../../../fonts/files/NotoSansSymbols2-Subset.ttf");
+pub const NOTO_SYMBOLS_REGULAR: &[u8] =
+    include_bytes!("../../../../fonts/files/NotoSansSymbols2-Subset.ttf");
 /// Empty viewer placeholder: the host supplies the symbol face.
 #[cfg(all(feature = "viewer-core-fonts", target_arch = "wasm32"))]
 pub const NOTO_SYMBOLS_REGULAR: &[u8] = &[];

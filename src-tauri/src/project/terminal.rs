@@ -358,14 +358,12 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
             }
         }
         Notice::Event(HostEvent::TerminalSnapshot { id, seq, ansi }) => {
-            let shown = tracked()
-                .get_mut(id.as_str())
-                .map(|terminal| {
-                    terminal.expected = *seq;
-                    terminal.catching_up = false;
-                    terminal.text = Utf8Stream::default();
-                    (terminal.window.clone(), terminal.text.feed(ansi))
-                });
+            let shown = tracked().get_mut(id.as_str()).map(|terminal| {
+                terminal.expected = *seq;
+                terminal.catching_up = false;
+                terminal.text = Utf8Stream::default();
+                (terminal.window.clone(), terminal.text.feed(ansi))
+            });
             if let Some((window, text)) = shown {
                 send(&window, id, text, true);
             }
@@ -502,12 +500,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
     }
     let scratch = folder.is_empty();
     let private = protocol::private_terminal_id(&id);
-    access::check_open(
-        &id,
-        scratch,
-        attach_only,
-        replay,
-    )?;
+    access::check_open(&id, scratch, attach_only, replay)?;
     let folder = if scratch {
         PathBuf::new()
     } else {
@@ -851,7 +844,10 @@ pub async fn project_terminal_list<R: tauri::Runtime>(
     let Reply::Terminals(terminals) = listed else {
         return Err("Misty's agents host didn't list its terminals.".into());
     };
-    Ok(adopt::filter_unscoped_for_account(terminals, current_account.as_deref()))
+    Ok(adopt::filter_unscoped_for_account(
+        terminals,
+        current_account.as_deref(),
+    ))
 }
 
 #[derive(Serialize)]

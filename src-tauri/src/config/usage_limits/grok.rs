@@ -113,7 +113,9 @@ pub(super) fn parse_auth_json(raw: &str, now_ms: i64) -> GrokAuthRead {
         }
     }
 
-    if let Some(selected) = expired_preferred.or_else(|| (!preferred_seen).then_some(fallback).flatten()) {
+    if let Some(selected) =
+        expired_preferred.or_else(|| (!preferred_seen).then_some(fallback).flatten())
+    {
         return GrokAuthRead::Ok(selected);
     }
     if has_cursor {
@@ -370,10 +372,12 @@ async fn fetch_billing_json(url: &str, headers: &HeaderMap) -> Result<Value, Pro
             Some(format!("Grok usage request failed (HTTP {status}).")),
         ));
     }
-    response
-        .json::<Value>()
-        .await
-        .map_err(|_| report("error", Some("Grok returned unreadable billing data.".into())))
+    response.json::<Value>().await.map_err(|_| {
+        report(
+            "error",
+            Some("Grok returned unreadable billing data.".into()),
+        )
+    })
 }
 
 pub(super) async fn fetch_billing(session: &GrokSession) -> ProviderLimits {
@@ -458,7 +462,10 @@ mod tests {
             "cursor::session": { "key": "cur-tok" }
         })
         .to_string();
-        assert_eq!(parse_auth_json(&cursor_only, NOW), GrokAuthRead::CursorIssued);
+        assert_eq!(
+            parse_auth_json(&cursor_only, NOW),
+            GrokAuthRead::CursorIssued
+        );
 
         let tokenless = json!({ "https://auth.x.ai": { "email": "a@b.c" } }).to_string();
         assert_eq!(parse_auth_json(&tokenless, NOW), GrokAuthRead::Missing);

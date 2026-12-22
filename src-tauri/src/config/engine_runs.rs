@@ -1,4 +1,3 @@
-
 use std::time::Duration;
 
 use super::cli_lifecycle::{command_for_binary, engine_bin, run_capture_capped, ProcOutput};

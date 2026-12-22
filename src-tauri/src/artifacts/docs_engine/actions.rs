@@ -305,7 +305,10 @@ pub(super) fn dispatch_action(
                         } else {
                             session.set_caret(pos.node(), pos.offset());
                         }
-                    } else if !shift && !session.is_collapsed() && (kind == "left" || kind == "right") {
+                    } else if !shift
+                        && !session.is_collapsed()
+                        && (kind == "left" || kind == "right")
+                    {
                         let edge = wasm_err(session.doc.selection_edge(
                             &session.anchor_node,
                             session.anchor_offset,
@@ -340,7 +343,9 @@ pub(super) fn dispatch_action(
         "toggleFormat" => {
             let prop = payload["prop"].as_str().unwrap_or("");
             let current = if session.is_collapsed() {
-                session.doc.caret_format(&session.focus_node, session.focus_offset)
+                session
+                    .doc
+                    .caret_format(&session.focus_node, session.focus_offset)
             } else {
                 session.doc.selection_format(
                     &session.anchor_node,
@@ -360,7 +365,10 @@ pub(super) fn dispatch_action(
                         session.pending.italic = Some(next);
                     }
                     "underline" => {
-                        let next = !session.pending.underline.unwrap_or_else(|| current.underline());
+                        let next = !session
+                            .pending
+                            .underline
+                            .unwrap_or_else(|| current.underline());
                         session.pending.underline = Some(next);
                     }
                     "strike" => {
@@ -698,17 +706,19 @@ pub(super) fn dispatch_action(
             dirty_pages = session.apply_edit_result(&res);
         }
         "insertFootnote" => {
-            let res = wasm_err(session.doc.insert_footnote(
-                &session.focus_node,
-                session.focus_offset,
-            ))?;
+            let res = wasm_err(
+                session
+                    .doc
+                    .insert_footnote(&session.focus_node, session.focus_offset),
+            )?;
             dirty_pages = session.apply_edit_result(&res);
         }
         "insertEndnote" => {
-            let res = wasm_err(session.doc.insert_endnote(
-                &session.focus_node,
-                session.focus_offset,
-            ))?;
+            let res = wasm_err(
+                session
+                    .doc
+                    .insert_endnote(&session.focus_node, session.focus_offset),
+            )?;
             dirty_pages = session.apply_edit_result(&res);
         }
         "setParagraphShading" => {
@@ -733,8 +743,14 @@ pub(super) fn dispatch_action(
         }
         "editRunningContent" => {
             let region = payload["region"].as_str().unwrap_or("header");
-            let rect = session.doc.caret_rect(&session.focus_node, session.focus_offset);
-            let page = if rect.len() >= 1 { rect[0].max(1) as u32 } else { 1 };
+            let rect = session
+                .doc
+                .caret_rect(&session.focus_node, session.focus_offset);
+            let page = if rect.len() >= 1 {
+                rect[0].max(1) as u32
+            } else {
+                1
+            };
             let res = wasm_err(session.doc.create_running_content(region, page))?;
             dirty_pages = session.apply_edit_result(&res);
         }
@@ -753,7 +769,12 @@ pub(super) fn dispatch_action(
                 let author = payload["author"].as_str().map(str::to_owned);
                 let (s_node, s_off, e_node, e_off) = if session.is_collapsed() {
                     let len = session.doc.paragraph_length(&session.focus_node);
-                    (session.focus_node.clone(), 0, session.focus_node.clone(), len)
+                    (
+                        session.focus_node.clone(),
+                        0,
+                        session.focus_node.clone(),
+                        len,
+                    )
                 } else {
                     let start = wasm_err(session.doc.selection_edge(
                         &session.anchor_node,
@@ -771,9 +792,11 @@ pub(super) fn dispatch_action(
                     ))?;
                     (start.node(), start.offset(), end.node(), end.offset())
                 };
-                let res = wasm_err(session.doc.add_comment(
-                    &s_node, s_off, &e_node, e_off, text, author, None, None,
-                ))?;
+                let res = wasm_err(
+                    session
+                        .doc
+                        .add_comment(&s_node, s_off, &e_node, e_off, text, author, None, None),
+                )?;
                 dirty_pages = res.dirty_pages();
                 session.revision = res.revision().max(session.revision.saturating_add(1));
             }
@@ -841,7 +864,9 @@ pub(super) fn dispatch_action(
                     let mut cur_node = first.node();
                     let mut cur_off = first.offset();
                     for _ in 0..500 {
-                        let m = session.doc.find_text(query, &cur_node, cur_off, true, match_case);
+                        let m = session
+                            .doc
+                            .find_text(query, &cur_node, cur_off, true, match_case);
                         if !m.found() {
                             break;
                         }
@@ -902,7 +927,9 @@ pub(super) fn dispatch_action(
             extra = json!({ "replaced": count });
         }
         other => {
-            if let Some(extra_dirty) = super::extras::dispatch_extra_action(session, other, payload)? {
+            if let Some(extra_dirty) =
+                super::extras::dispatch_extra_action(session, other, payload)?
+            {
                 dirty_pages = extra_dirty;
             } else {
                 return Err(format!("Unsupported docs action: {other}"));

@@ -296,7 +296,9 @@ pub(super) async fn handle_native_t3_domain(
     args: &Value,
 ) -> Value {
     let Some(folder) = crate::engines::runs::folder_of(&caller.run_id) else {
-        return tool_error(format!("{domain}.{action} requires a working folder for this run."));
+        return tool_error(format!(
+            "{domain}.{action} requires a working folder for this run."
+        ));
     };
     let domain = domain.to_owned();
     let action = action.to_owned();

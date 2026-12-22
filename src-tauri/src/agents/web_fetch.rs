@@ -13,7 +13,11 @@ struct PublicDnsResolver;
 
 impl reqwest::dns::Resolve for PublicDnsResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
-        let host = name.as_str().trim_start_matches('[').trim_end_matches(']').to_owned();
+        let host = name
+            .as_str()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_owned();
         Box::pin(async move {
             let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
                 .await
@@ -23,7 +27,8 @@ impl reqwest::dns::Resolve for PublicDnsResolver {
                 return Err(Box::new(io::Error::new(
                     io::ErrorKind::PermissionDenied,
                     "private_address",
-                )) as Box<dyn std::error::Error + Send + Sync>);
+                ))
+                    as Box<dyn std::error::Error + Send + Sync>);
             }
             let iter: reqwest::dns::Addrs = Box::new(addresses.into_iter());
             Ok(iter)

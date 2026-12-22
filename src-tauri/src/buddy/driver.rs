@@ -157,21 +157,13 @@ pub(crate) fn display_geometry(display_id: Option<u32>) -> Result<(DisplayInfo, 
 
 /// Single-pass RGBA→RGB nearest downsampler: avoids allocating an intermediate resized RGBA buffer
 /// and skips alpha channels, cutting Retina screenshot capture from ~1,000 ms to tens of ms.
-fn downsample_rgba_to_rgb(
-    src: &[u8],
-    src_w: u32,
-    src_h: u32,
-    dst_w: u32,
-    dst_h: u32,
-) -> Vec<u8> {
+fn downsample_rgba_to_rgb(src: &[u8], src_w: u32, src_h: u32, dst_w: u32, dst_h: u32) -> Vec<u8> {
     let sw = src_w.max(1) as usize;
     let sh = src_h.max(1) as usize;
     let dw = dst_w.max(1) as usize;
     let dh = dst_h.max(1) as usize;
     let mut out = Vec::with_capacity(dw * dh * 3);
-    let x_offsets: Vec<usize> = (0..dw)
-        .map(|dx| ((dx * sw) / dw).min(sw - 1) * 4)
-        .collect();
+    let x_offsets: Vec<usize> = (0..dw).map(|dx| ((dx * sw) / dw).min(sw - 1) * 4).collect();
     let row_stride = sw * 4;
     for dy in 0..dh {
         let sy = ((dy * sh) / dh).min(sh - 1);
@@ -274,7 +266,11 @@ pub(crate) fn current_pointer_location() -> Option<(i32, i32)> {
     new_input().ok().and_then(|input| input.location())
 }
 
-pub(crate) fn frame_point_to_logical(x: f64, y: f64, display_id: Option<u32>) -> Option<(i32, i32)> {
+pub(crate) fn frame_point_to_logical(
+    x: f64,
+    y: f64,
+    display_id: Option<u32>,
+) -> Option<(i32, i32)> {
     let (_, info) = pick_display(display_id).ok()?;
     let (fw, fh) = frame_dims(&info);
     Some(frame_to_logical(x, y, fw, fh, &info))

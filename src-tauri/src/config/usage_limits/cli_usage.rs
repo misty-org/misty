@@ -396,13 +396,15 @@ async fn read(provider: Provider) -> ProviderLimits {
             let cli_row = match run_with_proxy_policy(provider, &program, &["--help"], 5).await {
                 Err(err_row) => err_row,
                 Ok((help, _)) if !grok_supports_usage(&help) => provider.report("unsupported"),
-                Ok(_) => match run_with_proxy_policy(provider, &program, &["usage", "--json"], 8).await {
-                    Err(err_row) => err_row,
-                    Ok((out, err)) => match parse_grok(&out) {
-                        Some(parsed) => parsed,
-                        None => provider.report(classify_failure(provider, &out, &err)),
-                    },
-                },
+                Ok(_) => {
+                    match run_with_proxy_policy(provider, &program, &["usage", "--json"], 8).await {
+                        Err(err_row) => err_row,
+                        Ok((out, err)) => match parse_grok(&out) {
+                            Some(parsed) => parsed,
+                            None => provider.report(classify_failure(provider, &out, &err)),
+                        },
+                    }
+                }
             };
             if cli_row.status == "unsupported" {
                 return grok_billing_fallback().await;

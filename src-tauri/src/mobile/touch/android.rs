@@ -1,5 +1,5 @@
-use super::{Frame, Haptic};
 use super::super::jni_util;
+use super::{Frame, Haptic};
 use jni::{
     objects::{JObject, JValue},
     JNIEnv,
@@ -31,7 +31,12 @@ pub fn initial_frame(frame: &mut Frame) {
             }
         }
         if let Ok(timeout) = env
-            .call_static_method("android/view/ViewConfiguration", "getLongPressTimeout", "()I", &[])
+            .call_static_method(
+                "android/view/ViewConfiguration",
+                "getLongPressTimeout",
+                "()I",
+                &[],
+            )
             .and_then(|v| v.i())
         {
             if timeout > 0 {
@@ -51,7 +56,12 @@ pub fn attach(env: &mut JNIEnv, activity: &JObject, _webview: &JObject) {
         .call_method(activity, "getWindow", "()Landroid/view/Window;", &[])
         .and_then(|v| v.l())
     {
-        let _ = env.call_method(&window, "setDecorFitsSystemWindows", "(Z)V", &[JValue::Bool(0)]);
+        let _ = env.call_method(
+            &window,
+            "setDecorFitsSystemWindows",
+            "(Z)V",
+            &[JValue::Bool(0)],
+        );
     }
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_clear();
@@ -117,7 +127,8 @@ pub fn set_theme(env: &mut JNIEnv, activity: &JObject, _webview: &JObject, dark:
 
 pub fn open_url(env: &mut JNIEnv, activity: &JObject, url: &str) -> bool {
     let run = (|| -> Result<bool, String> {
-        let jurl = crate::mobile::jni_util::cleared_after!(env, env.new_string(url), "URL string error")?;
+        let jurl =
+            crate::mobile::jni_util::cleared_after!(env, env.new_string(url), "URL string error")?;
         let uri = crate::mobile::jni_util::cleared_after!(
             env,
             env.call_static_method(
@@ -129,7 +140,11 @@ pub fn open_url(env: &mut JNIEnv, activity: &JObject, url: &str) -> bool {
             .and_then(|v| v.l()),
             "Uri.parse failed",
         )?;
-        let action = crate::mobile::jni_util::cleared_after!(env, env.new_string("android.intent.action.VIEW"), "Action error")?;
+        let action = crate::mobile::jni_util::cleared_after!(
+            env,
+            env.new_string("android.intent.action.VIEW"),
+            "Action error"
+        )?;
         let intent = crate::mobile::jni_util::cleared_after!(
             env,
             env.new_object(

@@ -43,9 +43,11 @@ const WorkspaceMaintenancePanel = lazyPart(() =>
   import("./WorkspaceMaintenancePanel").then((m) => m.WorkspaceMaintenancePanel),
 );
 const WorkspaceSetup = lazyPart(() => import("./WorkspaceSetup").then((m) => m.WorkspaceSetup));
-const WorkspaceBoard = lazyPart(() => import("./WorkspaceSwitchers").then((m) => m.WorkspaceBoard));
+const WorkspaceBoard = lazyPart(() =>
+  import("./workspace_switchers").then((m) => m.WorkspaceBoard),
+);
 const WorkspaceJumpPalette = lazyPart(() =>
-  import("./WorkspaceSwitchers").then((m) => m.WorkspaceJumpPalette),
+  import("./workspace_switchers").then((m) => m.WorkspaceJumpPalette),
 );
 
 type Open = (view: WorkspaceView) => void;

@@ -108,11 +108,13 @@ fn a_plan_changes_nothing_until_it_is_approved() {
 fn a_recorded_codex_turn_projects_its_patch_and_command_as_tool_rows() {
     use engine::codex::translate::{Effect, State};
     use engine::output::EngineOutput;
-    let fixture = include_str!("../../crates/engine/testdata/codex/edit_passes_command_asks.ndjson");
+    let fixture =
+        include_str!("../../crates/engine/testdata/codex/edit_passes_command_asks.ndjson");
     let mut state = State::new(ThreadId::from("thread"), None, false);
     let mut projector = crate::engines::item_projection::Projector::default();
     let mut payloads = Vec::new();
-    let mut project = |projector: &mut crate::engines::item_projection::Projector, outputs: Vec<EngineOutput>| {
+    let mut project = |projector: &mut crate::engines::item_projection::Projector,
+                       outputs: Vec<EngineOutput>| {
         for output in outputs {
             payloads.extend(projector.project(&output));
         }

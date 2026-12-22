@@ -175,7 +175,11 @@ fn extract_mcp_apps(server: Option<&str>, tool_name: &str, output: &Value) -> Ve
                 .or_else(|| ui.get("uri"))
                 .and_then(Value::as_str)
         })
-        .or_else(|| output.pointer("/_meta/ui~1resourceUri").and_then(Value::as_str))
+        .or_else(|| {
+            output
+                .pointer("/_meta/ui~1resourceUri")
+                .and_then(Value::as_str)
+        })
         .or_else(|| output.get("appUri").and_then(Value::as_str));
 
     if let Some(uri) = direct_uri {
@@ -252,17 +256,13 @@ fn extract_secret_cards(text: &str) -> Vec<ItemBody> {
             let end = rest
                 .find(|c: char| {
                     c.is_whitespace()
-                        || matches!(
-                            c,
-                            '"' | '\'' | '`' | ')' | ']' | '}' | '>' | ',' | ';'
-                        )
+                        || matches!(c, '"' | '\'' | '`' | ')' | ']' | '}' | '>' | ',' | ';')
                 })
                 .unwrap_or(rest.len());
             let reference = rest[..end].trim_end_matches(['.', '!', '?', ':']);
             let path_part = &reference[scheme.len()..];
             if !path_part.is_empty() && seen.insert(reference.to_owned()) {
-                let segments: Vec<&str> =
-                    path_part.split('/').filter(|s| !s.is_empty()).collect();
+                let segments: Vec<&str> = path_part.split('/').filter(|s| !s.is_empty()).collect();
                 let label = if segments.len() >= 2 {
                     format!(
                         "{} / {}",

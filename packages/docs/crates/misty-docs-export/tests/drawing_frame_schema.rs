@@ -39,7 +39,6 @@
 
 use std::collections::BTreeMap;
 
-
 /// One `wp:` element's schema contract: the attributes it must carry, and the
 /// children it must contain, in schema order. A child entry with several names
 /// is a `xsd:choice` — exactly one of them must appear at that position.

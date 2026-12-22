@@ -30,9 +30,7 @@ pub mod validate;
 
 pub use canvas_file::{Error, write_canvas_file};
 pub use doc::{doc_to_json, ensure_roots, new_doc};
-pub use validate::{
-    Issue, Report, validate, validate_blocks, validate_json,
-};
+pub use validate::{Issue, Report, validate, validate_blocks, validate_json};
 
 /// Root names of the shared Y.Doc.
 pub mod roots {
@@ -48,13 +46,5 @@ pub mod roots {
     pub const ICONS: &str = "icons";
     /// SHEET-02: Spreadsheet blocks, `{blockId → Y.Map {order, sheets, styles}}`.
     pub const SHEETS: &str = "sheets";
-    pub const MAPS: [&str; 7] = [
-        META,
-        DATABASES,
-        BOARDS,
-        COMMENTS,
-        ASSETS,
-        PEOPLE,
-        SHEETS,
-    ];
+    pub const MAPS: [&str; 7] = [META, DATABASES, BOARDS, COMMENTS, ASSETS, PEOPLE, SHEETS];
 }

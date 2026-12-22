@@ -6,7 +6,6 @@ use std::sync::{Mutex, OnceLock};
 
 use misty_docs_wasm::{EditResult, WasmDocument};
 
-
 use misty_docs::{Document, Format, SaveMode};
 use serde_json::{json, Value};
 
@@ -199,16 +198,20 @@ fn snapshot_of(session: &DocSession) -> Value {
         .map(|hp| hp as f32 / 2.0)
         .unwrap_or_else(|| {
             let pts = run_style.size_points();
-            if pts > 0.0 { pts } else { 11.0 }
+            if pts > 0.0 {
+                pts
+            } else {
+                11.0
+            }
         });
-    let effective_font = session
-        .pending
-        .font
-        .clone()
-        .unwrap_or_else(|| {
-            let f = run_style.font();
-            if f.is_empty() { "Arial".to_string() } else { f }
-        });
+    let effective_font = session.pending.font.clone().unwrap_or_else(|| {
+        let f = run_style.font();
+        if f.is_empty() {
+            "Arial".to_string()
+        } else {
+            f
+        }
+    });
     let effective_color = session
         .pending
         .color
@@ -505,7 +508,10 @@ async fn off_main<T: Send + 'static>(
 }
 
 #[tauri::command]
-pub(crate) async fn docs_open(bytes: Option<Vec<u8>>, author: Option<String>) -> Result<Value, String> {
+pub(crate) async fn docs_open(
+    bytes: Option<Vec<u8>>,
+    author: Option<String>,
+) -> Result<Value, String> {
     off_main(move || docs_open_blocking(bytes, author)).await
 }
 

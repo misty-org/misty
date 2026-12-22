@@ -97,5 +97,4 @@ mod presets {
         assert!(preset("sh").is_none());
         assert!(preset("").is_none());
     }
-
 }

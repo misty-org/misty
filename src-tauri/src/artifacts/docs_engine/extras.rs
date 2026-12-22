@@ -27,8 +27,12 @@ pub(super) fn dispatch_extra_action(
             if session.painter.is_some() {
                 session.painter = None;
             } else {
-                let fmt = session.doc.caret_format(&session.focus_node, session.focus_offset);
-                let rs = session.doc.caret_run_style(&session.focus_node, session.focus_offset);
+                let fmt = session
+                    .doc
+                    .caret_format(&session.focus_node, session.focus_offset);
+                let rs = session
+                    .doc
+                    .caret_run_style(&session.focus_node, session.focus_offset);
                 session.painter = Some(PendingFormat {
                     bold: Some(fmt.bold()),
                     italic: Some(fmt.italic()),
@@ -108,10 +112,11 @@ pub(super) fn dispatch_extra_action(
             dirty_pages = session.apply_edit_result(&res);
         }
         "insertTextBox" => {
-            let res = wasm_err(session.doc.insert_text_box(
-                &session.focus_node,
-                session.focus_offset,
-            ))?;
+            let res = wasm_err(
+                session
+                    .doc
+                    .insert_text_box(&session.focus_node, session.focus_offset),
+            )?;
             dirty_pages = session.apply_edit_result(&res);
         }
         "insertField" => {
@@ -140,8 +145,12 @@ pub(super) fn dispatch_extra_action(
                 "deleteRow" => wasm_err(session.doc.delete_row(&session.focus_node))?,
                 "deleteCol" => wasm_err(session.doc.delete_column(&session.focus_node))?,
                 "deleteTable" => wasm_err(session.doc.delete_table(&session.focus_node))?,
-                "distributeRows" => wasm_err(session.doc.distribute_table_rows(&session.focus_node))?,
-                "distributeCols" => wasm_err(session.doc.distribute_table_columns(&session.focus_node))?,
+                "distributeRows" => {
+                    wasm_err(session.doc.distribute_table_rows(&session.focus_node))?
+                }
+                "distributeCols" => {
+                    wasm_err(session.doc.distribute_table_columns(&session.focus_node))?
+                }
                 "sortAsc" => wasm_err(session.doc.sort_table(&session.focus_node, "asc", -1))?,
                 "sortDesc" => wasm_err(session.doc.sort_table(&session.focus_node, "desc", -1))?,
                 "applyStyle" => {
@@ -242,8 +251,10 @@ pub(super) fn dispatch_extra_action(
                 const EMU_PER_TWIP: f64 = 635.0;
                 let left = payload["leftTwip"].as_f64().unwrap_or(0.0) * EMU_PER_TWIP;
                 let top = payload["topTwip"].as_f64().unwrap_or(0.0) * EMU_PER_TWIP;
-                let width = payload["widthTwip"].as_f64().unwrap_or(1440.0).max(360.0) * EMU_PER_TWIP;
-                let height = payload["heightTwip"].as_f64().unwrap_or(1440.0).max(360.0) * EMU_PER_TWIP;
+                let width =
+                    payload["widthTwip"].as_f64().unwrap_or(1440.0).max(360.0) * EMU_PER_TWIP;
+                let height =
+                    payload["heightTwip"].as_f64().unwrap_or(1440.0).max(360.0) * EMU_PER_TWIP;
                 let res = wasm_err(session.doc.resize_object(&root, left, top, width, height))?;
                 dirty_pages = res.dirty_pages();
                 session.revision = res.revision().max(session.revision.saturating_add(1));
@@ -274,7 +285,10 @@ pub(super) fn dispatch_extra_action(
             );
             for row in outline {
                 let mut parts = row.splitn(4, '\t');
-                let level = parts.next().and_then(|v| v.parse::<usize>().ok()).unwrap_or(1);
+                let level = parts
+                    .next()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(1);
                 let _node = parts.next();
                 let _collapsed = parts.next();
                 let text = parts.next().unwrap_or("").trim();

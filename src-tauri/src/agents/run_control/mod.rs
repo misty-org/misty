@@ -15,7 +15,6 @@ pub(crate) mod run_taint;
 pub(crate) mod step_pictures;
 pub(crate) mod take_over;
 pub(crate) mod tool_gate;
-pub(crate) mod worker_target;
 pub(crate) mod tool_journal;
 pub(crate) mod tool_policy;
 pub(crate) mod tool_question;
@@ -23,6 +22,7 @@ pub(crate) mod turn_rewind;
 mod turn_snapshots;
 mod untrusted;
 pub(crate) mod windows;
+pub(crate) mod worker_target;
 
 #[cfg(test)]
 mod tests {

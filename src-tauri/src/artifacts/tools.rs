@@ -13,7 +13,12 @@ pub(crate) const ARTIFACTS_LIST: &str = "artifacts_list";
 pub(crate) const ARTIFACTS_READ: &str = "artifacts_read";
 pub(crate) const ARTIFACTS_OPEN: &str = "artifacts_open";
 
-pub(crate) const WIRE_NAMES: [&str; 4] = [ARTIFACTS_SAVE, ARTIFACTS_LIST, ARTIFACTS_READ, ARTIFACTS_OPEN];
+pub(crate) const WIRE_NAMES: [&str; 4] = [
+    ARTIFACTS_SAVE,
+    ARTIFACTS_LIST,
+    ARTIFACTS_READ,
+    ARTIFACTS_OPEN,
+];
 
 pub(crate) const SAVE: &str = "artifacts.save";
 pub(crate) const LIST: &str = "artifacts.list";
@@ -187,12 +192,15 @@ pub(crate) async fn call(
     // A thread can run from a linked checkout. Its private artifact root
     // stays in the thread folder even when the checkout has its own outputs/.
     if !place.thread.is_empty() {
-        place.folder = Some(crate::engines::chat_folder::working_folder(&db, &place.thread)
-            .map_err(|message| refused("no_folder", message))?);
+        place.folder = Some(
+            crate::engines::chat_folder::working_folder(&db, &place.thread)
+                .map_err(|message| refused("no_folder", message))?,
+        );
     }
     if place.chat.is_empty() {
         if let Some(folder) = &place.folder {
-            place.chat = crate::engines::chat_folder::chat_of_folder(&db, folder).unwrap_or_default();
+            place.chat =
+                crate::engines::chat_folder::chat_of_folder(&db, folder).unwrap_or_default();
         }
     }
     match name {
@@ -267,7 +275,9 @@ async fn save(
     if let Some(why) = super::guard::refused(&path) {
         return Err(refused(
             "never_uploaded",
-            format!("outputs/{path} is {why}, which never goes to artifacts. Nothing was uploaded."),
+            format!(
+                "outputs/{path} is {why}, which never goes to artifacts. Nothing was uploaded."
+            ),
         ));
     }
     let name = input["name"]
@@ -336,7 +346,9 @@ async fn save(
 fn plain_relative(path: &str) -> Option<PathBuf> {
     let path = Path::new(path);
     let fine = !path.as_os_str().is_empty()
-        && path.components().all(|part| matches!(part, Component::Normal(_)));
+        && path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
     fine.then(|| path.to_path_buf())
 }
 
@@ -371,7 +383,10 @@ async fn open(
     let path = super::outputs::path_of(db, &place.account, &place.chat, &artifact.id)
         .filter(|path| plain_relative(path).is_some())
         .unwrap_or_else(|| free_name(&outputs, &safe_name(&artifact.name)));
-    let to = outputs.join(plain_relative(&path).ok_or_else(|| refused("bad_path", "That artifact can't land in outputs/."))?);
+    let to = outputs.join(
+        plain_relative(&path)
+            .ok_or_else(|| refused("bad_path", "That artifact can't land in outputs/."))?,
+    );
     if let Some(parent) = to.parent() {
         ::files::fs::create_dir_all(parent).map_err(|error| refused("io", error.to_string()))?;
     }

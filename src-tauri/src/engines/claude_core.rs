@@ -20,12 +20,7 @@ const FRAMES: [&str; 4] = [
     "system/task_updated",
 ];
 
-fn claude_verdict(
-    mode: ModeKind,
-    planning: bool,
-    ask: &GateAsk,
-    roots: &[PathBuf],
-) -> GateVerdict {
+fn claude_verdict(mode: ModeKind, planning: bool, ask: &GateAsk, roots: &[PathBuf]) -> GateVerdict {
     let after_plan = planning && ask.plan_approved;
     let mut request = match ask.kind {
         engine::approvals::RequestKind::McpElicitation => gate_policy::Request::elicitation(
@@ -84,8 +79,7 @@ fn attachments(prompt: &str, images: &[String], folder: &str) -> Result<Vec<Atta
 }
 
 pub(super) fn prepare(prepared: &mut Prepared, launch: &Launch) -> Result<(), String> {
-    prepared.attachments =
-        attachments(&prepared.req.prompt, &prepared.req.images, &launch.folder)?;
+    prepared.attachments = attachments(&prepared.req.prompt, &prepared.req.images, &launch.folder)?;
     let core = super::claude::core_launch(&prepared.req, &launch.permission)?;
     super::cleanup_staged_files(&prepared.cleanup);
     prepared.cleanup = core.cleanup;

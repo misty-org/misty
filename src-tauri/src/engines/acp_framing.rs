@@ -1,6 +1,5 @@
 use serde_json::{json, Value};
 
-
 pub(crate) fn jsonrpc_id_key(id: &Value) -> Option<String> {
     match id {
         Value::Number(n) => Some(n.to_string()),

@@ -11,14 +11,14 @@ use objc2_core_audio::{
     kAudioAggregateDeviceTapAutoStartKey, kAudioAggregateDeviceTapListKey,
     kAudioAggregateDeviceUIDKey, kAudioHardwareIllegalOperationError,
     kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyProcessObjectList,
-    kAudioProcessPropertyPID,
-    kAudioSubTapDriftCompensationKey, kAudioSubTapUIDKey, kAudioTapPropertyDescription,
-    kAudioTapPropertyFormat, AudioDeviceCreateIOProcIDWithBlock, AudioDeviceDestroyIOProcID,
-    AudioDeviceIOProcID, AudioDeviceStart, AudioDeviceStop, AudioHardwareCreateAggregateDevice,
-    AudioHardwareDestroyAggregateDevice, AudioObjectAddPropertyListenerBlock,
-    AudioObjectGetPropertyData, AudioObjectID, AudioObjectPropertyAddress,
-    AudioObjectPropertySelector, AudioObjectRemovePropertyListenerBlock,
-    AudioObjectSetPropertyData, CATapDescription, CATapMuteBehavior,
+    kAudioProcessPropertyPID, kAudioSubTapDriftCompensationKey, kAudioSubTapUIDKey,
+    kAudioTapPropertyDescription, kAudioTapPropertyFormat, AudioDeviceCreateIOProcIDWithBlock,
+    AudioDeviceDestroyIOProcID, AudioDeviceIOProcID, AudioDeviceStart, AudioDeviceStop,
+    AudioHardwareCreateAggregateDevice, AudioHardwareDestroyAggregateDevice,
+    AudioObjectAddPropertyListenerBlock, AudioObjectGetPropertyData, AudioObjectID,
+    AudioObjectPropertyAddress, AudioObjectPropertySelector,
+    AudioObjectRemovePropertyListenerBlock, AudioObjectSetPropertyData, CATapDescription,
+    CATapMuteBehavior,
 };
 use objc2_core_audio_types::{AudioBufferList, AudioStreamBasicDescription, AudioTimeStamp};
 use objc2_core_foundation::CFDictionary;
@@ -145,8 +145,7 @@ impl SystemAudioCapture {
         }
     }
 
-    fn start(
-&mut self) -> Result<(), Failure> {
+    fn start(&mut self) -> Result<(), Failure> {
         let result = self.open();
         if result.is_err() {
             self.stop();
@@ -154,8 +153,7 @@ impl SystemAudioCapture {
         result
     }
 
-    fn open(
-&mut self) -> Result<(), Failure> {
+    fn open(&mut self) -> Result<(), Failure> {
         let own = own_processes();
         // SAFETY: plain initialisers and setters on a fresh description.
         let description = unsafe {
@@ -397,9 +395,7 @@ impl SystemAudioCapture {
     }
 }
 
-pub(super) fn start(
-    delivery: Arc<Delivery>,
-) -> Result<SystemAudioCapture, StartFailure> {
+pub(super) fn start(delivery: Arc<Delivery>) -> Result<SystemAudioCapture, StartFailure> {
     let Some(api) = tap_api() else {
         return Err(StartFailure::Unsupported);
     };

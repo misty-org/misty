@@ -388,7 +388,8 @@ struct Metrics {
 /// A run's line metrics: its own substituted face's, and its East Asian face's where
 /// that is taller, whichever is greater on each side.
 fn style_metrics(style: &RunStyle) -> Metrics {
-    let face = misty_fonts::faces::face_bytes_for(style.family.as_deref(), style.bold, style.italic);
+    let face =
+        misty_fonts::faces::face_bytes_for(style.family.as_deref(), style.bold, style.italic);
     let own = metrics(face, style.size);
     let Some(ea) = style.east_asian_family.as_deref() else {
         return own;

@@ -293,18 +293,23 @@ async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
     let (_directory, db) = store();
     let family = ["child", "p1", "p2", "p3", "p4"].map(str::to_owned);
     let request = |depth: usize| {
-        RunFacts::of_request("child", &json!({
-            "engine": {"id":"codex", "nested_worker_max_depth":depth},
-            "parent_run_id":"p1"
-        }))
+        RunFacts::of_request(
+            "child",
+            &json!({
+                "engine": {"id":"codex", "nested_worker_max_depth":depth},
+                "parent_run_id":"p1"
+            }),
+        )
     };
-    let decide_depth = |depth, members| judge(
-        &db,
-        &request(depth),
-        &family[..members],
-        "agent.delegate",
-        json!({"tasks":[{"goal":"compare"}],"browser":false,"nested_worker_max_depth":99}),
-    );
+    let decide_depth = |depth, members| {
+        judge(
+            &db,
+            &request(depth),
+            &family[..members],
+            "agent.delegate",
+            json!({"tasks":[{"goal":"compare"}],"browser":false,"nested_worker_max_depth":99}),
+        )
+    };
     assert!(matches!(decide_depth(1, 2), Judged::Refused(_)));
     assert!(matches!(decide_depth(2, 2), Judged::Ask(..)));
     assert!(matches!(decide_depth(4, 4), Judged::Ask(..)));

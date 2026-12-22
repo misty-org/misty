@@ -457,7 +457,9 @@ mod tests {
             .contains("<string>com.mistysys.desktop.agents-host.rel.a-0123456789abcdef</string>"));
         assert!(plist.contains("<string>/Applications/Misty.app/Contents/MacOS/misty-agents</string>\n<string>host</string>"));
         assert!(plist.contains("<key>RunAtLoad</key>\n<true/>"));
-        assert!(plist.contains("<key>KeepAlive</key>\n<dict>\n<key>SuccessfulExit</key>\n<false/>\n</dict>"));
+        assert!(plist.contains(
+            "<key>KeepAlive</key>\n<dict>\n<key>SuccessfulExit</key>\n<false/>\n</dict>"
+        ));
         assert!(plist.contains("<key>ThrottleInterval</key>\n<integer>5</integer>"));
         assert!(plist.contains("<key>AbandonProcessGroup</key>\n<true/>"));
         assert!(plist.contains("<string>com.mistysys.desktop</string>"));

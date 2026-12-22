@@ -421,9 +421,7 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
             let keep = input["keep"].as_bool().unwrap_or(false);
             let anchor = input["anchor"].as_bool().unwrap_or(true);
             let sketchy = input["sketchy"].as_bool().unwrap_or(false);
-            let step = input["step"]
-                .as_u64()
-                .and_then(|n| u32::try_from(n).ok());
+            let step = input["step"].as_u64().and_then(|n| u32::try_from(n).ok());
             let message = super::annotations::add_from_frame(super::annotations::DrawInput {
                 kind,
                 x,
@@ -454,7 +452,10 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
         }
         "computer.show_diagram" => {
             let title = input["title"].as_str().unwrap_or("Diagram").to_string();
-            let mermaid = input["mermaid"].as_str().ok_or("mermaid is missing.")?.to_string();
+            let mermaid = input["mermaid"]
+                .as_str()
+                .ok_or("mermaid is missing.")?
+                .to_string();
             let sketch = input["sketch"].as_bool().unwrap_or(false);
             let caption = input["caption"].as_str().map(str::to_string);
             let msg = super::rich_card::show(super::rich_card::RichCardPayload::Diagram {
@@ -581,10 +582,9 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
             };
         }
     }
-    let outcome = tauri::async_runtime::spawn_blocking(move || {
-        super::acting(&owner, || run(&name, &input))
-    })
-    .await;
+    let outcome =
+        tauri::async_runtime::spawn_blocking(move || super::acting(&owner, || run(&name, &input)))
+            .await;
     match outcome {
         Ok(Ok(result)) => result,
         Ok(Err(message)) => error_result(message),

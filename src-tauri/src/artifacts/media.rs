@@ -23,14 +23,18 @@ pub(crate) struct MediaInfo {
     pub size: u64,
 }
 
-static OPEN: LazyLock<tokio::sync::Mutex<Vec<Arc<OpenMedia>>>> = LazyLock::new(|| tokio::sync::Mutex::new(Vec::new()));
+static OPEN: LazyLock<tokio::sync::Mutex<Vec<Arc<OpenMedia>>>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(Vec::new()));
 
 static SWEPT: Once = Once::new();
 const STALE: Duration = Duration::from_secs(24 * 60 * 60);
 
 fn sweep_stale() {
     SWEPT.call_once(|| {
-        let Some(dir) = Scratch::new().ok().and_then(|scratch| scratch.0.parent().map(|dir| dir.to_path_buf())) else {
+        let Some(dir) = Scratch::new()
+            .ok()
+            .and_then(|scratch| scratch.0.parent().map(|dir| dir.to_path_buf()))
+        else {
             return;
         };
         let Ok(entries) = ::files::fs::read_dir(&dir) else {
@@ -43,7 +47,11 @@ fn sweep_stale() {
                 .metadata()
                 .and_then(|meta| meta.modified())
                 .is_ok_and(|modified| now.duration_since(modified).is_ok_and(|age| age > STALE));
-            if old && path.extension().is_some_and(|extension| extension == "part" || extension == "sealed") {
+            if old
+                && path
+                    .extension()
+                    .is_some_and(|extension| extension == "part" || extension == "sealed")
+            {
                 let _ = ::files::fs::remove_file(&path);
             }
         }
@@ -62,7 +70,13 @@ async fn kept(key: &str) -> Option<Arc<OpenMedia>> {
     Some(media)
 }
 
-pub(crate) async fn open(server: &Server, space: &str, id: &str, version: Option<u64>, most: u64) -> Result<Arc<OpenMedia>, ServerError> {
+pub(crate) async fn open(
+    server: &Server,
+    space: &str,
+    id: &str,
+    version: Option<u64>,
+    most: u64,
+) -> Result<Arc<OpenMedia>, ServerError> {
     let version = match version.filter(|version| *version > 0) {
         Some(version) => version,
         None => super::get_wire(server, space, id).await?.current_version,
@@ -74,7 +88,12 @@ pub(crate) async fn open(server: &Server, space: &str, id: &str, version: Option
     }
     let file = Scratch::new().map_err(damaged)?;
     let len = super::download(server, space, id, Some(version), &file.0, most).await?;
-    let media = Arc::new(OpenMedia { key: key.clone(), file, version, len });
+    let media = Arc::new(OpenMedia {
+        key: key.clone(),
+        file,
+        version,
+        len,
+    });
     let mut open = OPEN.lock().await;
     if let Some(found) = open.iter().find(|media| media.key == key) {
         return Ok(found.clone());
@@ -87,19 +106,29 @@ pub(crate) async fn open(server: &Server, space: &str, id: &str, version: Option
 }
 
 pub(crate) fn info(media: &OpenMedia) -> MediaInfo {
-    MediaInfo { version: media.version, size: media.len }
+    MediaInfo {
+        version: media.version,
+        size: media.len,
+    }
 }
 
-pub(crate) async fn read(media: Arc<OpenMedia>, offset: u64, length: u64) -> Result<Vec<u8>, ServerError> {
+pub(crate) async fn read(
+    media: Arc<OpenMedia>,
+    offset: u64,
+    length: u64,
+) -> Result<Vec<u8>, ServerError> {
     let length = length.min(MOST_READ);
     tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
         if offset >= media.len {
             return Ok(Vec::new());
         }
         let mut file = ::files::fs::File::open(&media.file.0).map_err(|error| error.to_string())?;
-        file.seek(SeekFrom::Start(offset)).map_err(|error| error.to_string())?;
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();
-        file.take(length.min(media.len - offset)).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+        file.take(length.min(media.len - offset))
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
         Ok(bytes)
     })
     .await

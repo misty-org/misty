@@ -5,7 +5,8 @@ use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 pub(crate) fn from_state(state: &[u8]) -> Result<Doc, String> {
     let doc = misty_canvas_model::new_doc();
     if !state.is_empty() {
-        let update = Update::decode_v1(state).map_err(|err| format!("The canvas couldn't be read: {err}"))?;
+        let update = Update::decode_v1(state)
+            .map_err(|err| format!("The canvas couldn't be read: {err}"))?;
         doc.transact_mut()
             .apply_update(update)
             .map_err(|err| format!("The canvas couldn't be read: {err}"))?;

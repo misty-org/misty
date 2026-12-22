@@ -1,6 +1,6 @@
 import { FileDiff } from "lucide-react";
 import { EmptyState } from "@misty/ui";
-import { ProjectDiffsView } from "@/features/spaces/tasks/ProjectDiffsView";
+import { ProjectDiffsView } from "@/features/spaces/space_screens";
 import type { ComponentProps } from "react";
 import { useWorkspaceDrafts } from "./files/workspace_drafts";
 import { readWorkspaceVersion } from "./files/workspace_files";

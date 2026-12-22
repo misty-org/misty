@@ -1,5 +1,5 @@
-use crate::audio::SAMPLE_RATE;
 use super::{convert_and_send, output_format, Delivery, StartFailure};
+use crate::audio::SAMPLE_RATE;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};

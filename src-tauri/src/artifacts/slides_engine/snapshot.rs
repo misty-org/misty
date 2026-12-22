@@ -1,5 +1,5 @@
-use misty_slides_wasm::{ShapeBox, THEMES, WORDART_STYLES, font_families_json, preset_names};
-use serde_json::{Value, json};
+use misty_slides_wasm::{font_families_json, preset_names, ShapeBox, THEMES, WORDART_STYLES};
+use serde_json::{json, Value};
 
 use super::SlideSession;
 
@@ -54,7 +54,10 @@ pub(super) fn build_snapshot(state: &SlideSession) -> Result<Value, String> {
         let outline = viewer.outline(idx).ok().map(|o| {
             let read_text = |node: Option<u32>| -> String {
                 let Some(n) = node else { return String::new() };
-                let obj = misty_slides_model::shape::ObjectId { part: o.part, node: n };
+                let obj = misty_slides_model::shape::ObjectId {
+                    part: o.part,
+                    node: n,
+                };
                 let len = viewer.text_length(obj).unwrap_or(0);
                 if len == 0 {
                     String::new()

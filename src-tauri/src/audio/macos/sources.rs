@@ -61,4 +61,3 @@ pub(super) fn process_objects() -> Vec<AudioObjectID> {
     objects.truncate(size as usize / size_of::<AudioObjectID>());
     objects
 }
-

@@ -8,8 +8,7 @@ struct Fixture {
 
 fn fixture(tabs: &[&str]) -> Fixture {
     let folder = tempfile::tempdir().unwrap();
-    let mut store =
-        LocalStore::open(&folder.path().join("records.sqlite"), || Ok(None)).unwrap();
+    let mut store = LocalStore::open(&folder.path().join("records.sqlite"), || Ok(None)).unwrap();
     let profile = format!("tabs-test-{}", uuid::Uuid::new_v4().simple());
     let writes = tabs
         .iter()

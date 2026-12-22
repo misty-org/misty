@@ -87,8 +87,7 @@ fn default_port(scheme: &str) -> Option<u16> {
 }
 
 fn parse_proxy_endpoint(raw: &str) -> Result<(String, u16, String), String> {
-    let parsed =
-        reqwest::Url::parse(raw).map_err(|error| format!("Invalid proxy URL: {error}"))?;
+    let parsed = reqwest::Url::parse(raw).map_err(|error| format!("Invalid proxy URL: {error}"))?;
     if !ALLOWED_SCHEMES.contains(&parsed.scheme()) {
         return Err(format!(
             "Invalid proxy URL: \"{}\" isn't supported. Use http, https or socks5.",

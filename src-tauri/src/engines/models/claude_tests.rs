@@ -198,7 +198,10 @@ fn catalog_names_the_concrete_model_each_alias_runs() {
         by_id("default").description.as_deref(),
         Some("Use the default model (currently Opus 5 · claude-opus-5)")
     );
-    assert_eq!(by_id("sonnet").description.as_deref(), Some("claude-sonnet-5-5"));
+    assert_eq!(
+        by_id("sonnet").description.as_deref(),
+        Some("claude-sonnet-5-5")
+    );
 }
 
 #[test]

@@ -327,7 +327,10 @@ async fn launch(
         .map(str::to_string)
         .collect();
     #[cfg(desktop)]
-    let key = key.into_iter().chain(crate::config::proxy::fingerprint()).collect();
+    let key = key
+        .into_iter()
+        .chain(crate::config::proxy::fingerprint())
+        .collect();
     let Some(kind) = kind else {
         bridge::fail(&run_id, "That engine has no adapter.");
         return Ok(());

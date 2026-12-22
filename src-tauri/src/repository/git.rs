@@ -177,7 +177,11 @@ impl Git {
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
             })
-            .map(|program| Self { program, path_env, isolated: false })
+            .map(|program| Self {
+                program,
+                path_env,
+                isolated: false,
+            })
     }
 
     #[cfg(test)]
@@ -279,7 +283,8 @@ impl Run<'_> {
             .env("LC_ALL", "C")
             .env("LANGUAGE", "C");
         if self.git.isolated {
-            command.env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
+            command
+                .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_ATTR_NOSYSTEM", "1")
                 .env("GH_PROMPT_DISABLED", "1")
@@ -300,7 +305,10 @@ impl Run<'_> {
             command
                 .env_remove("GIT_SSH")
                 .env("GIT_SSH_VARIANT", "ssh")
-                .env("GIT_SSH_COMMAND", "ssh -F none -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no");
+                .env(
+                "GIT_SSH_COMMAND",
+                "ssh -F none -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no",
+            );
         } else if self.wants_batch_ssh() {
             command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
         }
@@ -418,7 +426,11 @@ impl Run<'_> {
                 stdout: stdout.unwrap_or_default(),
             })
         } else {
-            observe(status.code(), stdout.as_deref().unwrap_or_default(), &stderr);
+            observe(
+                status.code(),
+                stdout.as_deref().unwrap_or_default(),
+                &stderr,
+            );
             Err(Failure::Failed {
                 code: status.code(),
                 stderr,

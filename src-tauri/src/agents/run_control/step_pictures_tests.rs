@@ -160,4 +160,3 @@ fn without_misty_running_nothing_is_kept_or_pruned() {
     assert!(store_of(fixture.app.handle()).is_none());
     prune(fixture.app.handle());
 }
-

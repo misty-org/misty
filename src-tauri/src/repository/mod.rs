@@ -13,8 +13,8 @@ pub(crate) mod remote;
 pub(crate) mod review;
 pub(crate) mod source_control;
 pub(crate) mod threads;
-pub(crate) mod worktree;
 pub(crate) mod worker_checkout;
+pub(crate) mod worktree;
 pub(crate) mod write_guard;
 
 #[cfg(test)]

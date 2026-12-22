@@ -138,4 +138,3 @@ pub(crate) fn resume_task_downloads(
     session.pending_agent_download = None;
     Ok(())
 }
-

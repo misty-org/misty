@@ -98,7 +98,12 @@ pub(super) fn frame_of(tab: &str, reference: &str) -> Option<(u64, String)> {
     Some((entry.frame, entry.document.clone()))
 }
 
-async fn call_in_frame(view: &AgentPage, frame: u64, operation: &str, args: Value) -> Option<Value> {
+async fn call_in_frame(
+    view: &AgentPage,
+    frame: u64,
+    operation: &str,
+    args: Value,
+) -> Option<Value> {
     let invocation = format!(
         "const args = {}; const page = globalThis.__mistyAgentPageV1;",
         serde_json::to_string(&args).ok()?

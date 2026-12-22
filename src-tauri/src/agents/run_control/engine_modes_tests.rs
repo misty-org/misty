@@ -55,9 +55,13 @@ fn gemini_supervised_only_rejects_legacy_escalation_and_plan() {
         assert!(launch(adapter.as_ref(), mode).is_err());
         assert!(launch_for(adapter.as_ref(), &json!({"permission_mode":mode})).is_err());
     }
-    assert!(launch_for(adapter.as_ref(), &json!({
-        "conversation_id":"one", "engine_mode":"default", "collaboration_mode":"plan"
-    })).is_err());
+    assert!(launch_for(
+        adapter.as_ref(),
+        &json!({
+            "conversation_id":"one", "engine_mode":"default", "collaboration_mode":"plan"
+        })
+    )
+    .is_err());
 }
 
 #[test]

@@ -2,10 +2,9 @@ use serde_json::{json, Value};
 
 use super::AccountStore as Store;
 use super::{
-    api::{ ToolInfo},
+    api::ToolInfo,
     policy,
-    requests::{self, Draft}
-,
+    requests::{self, Draft},
 };
 
 const SEND: &str = "GMAIL_SEND_EMAIL";
@@ -280,4 +279,3 @@ fn one_accounts_requests_and_approvals_are_not_anothers() {
     );
     assert_eq!(Store::new(base, "").account(), "this_computer");
 }
-

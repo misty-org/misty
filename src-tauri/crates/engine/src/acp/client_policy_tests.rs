@@ -223,7 +223,9 @@ fn git_push_and_push_hook_prompts_always_ask_in_auto_mode() {
     assert!(!is_git_push_command("git status"));
     assert!(!is_git_push_command("echo 'git push'"));
 
-    assert!(is_git_push_hook_prompt("pre-push hook failed, bypass with --no-verify?"));
+    assert!(is_git_push_hook_prompt(
+        "pre-push hook failed, bypass with --no-verify?"
+    ));
     assert!(!is_git_push_hook_prompt("cargo test passed"));
 
     let safe_cmd = json!({ "kind": "execute", "rawInput": { "command": "cargo test" } });

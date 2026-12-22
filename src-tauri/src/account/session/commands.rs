@@ -21,7 +21,10 @@ struct RoomTicket {
 
 fn tickets_endpoint(base: &url::Url) -> url::Url {
     let mut endpoint = base.clone();
-    endpoint.set_path(&format!("{}/rooms/tickets", base.path().trim_end_matches('/')));
+    endpoint.set_path(&format!(
+        "{}/rooms/tickets",
+        base.path().trim_end_matches('/')
+    ));
     endpoint.set_query(None);
     endpoint
 }
@@ -139,8 +142,7 @@ pub async fn auth_session_restore(
                 set_account(&url, None);
                 return Ok(false);
             };
-            let value =
-                credential_io(|| storage::keychain::account::load(&key(&url, account_id)))?;
+            let value = credential_io(|| storage::keychain::account::load(&key(&url, account_id)))?;
             set_account(&url, Some(account_id));
             let Some(value) = value else {
                 return Ok(false);

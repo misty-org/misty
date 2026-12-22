@@ -147,10 +147,7 @@ async fn a_profile_window_keeps_and_swaps_chat_documents() {
     )
     .await
     .unwrap();
-    assert_eq!(
-        read.as_deref(),
-        Some(r#"{"id":"scout"}"#)
-    );
+    assert_eq!(read.as_deref(), Some(r#"{"id":"scout"}"#));
     let listed = agent_chats_list(
         window.clone(),
         fixture.state(),
@@ -184,12 +181,9 @@ async fn a_profile_window_keeps_and_swaps_chat_documents() {
     assert!(!swap(Some(r#"{"id":"stale"}"#), r#"{"id":"scout"}"#)
         .await
         .unwrap());
-    assert!(swap(
-        Some(r#"{"id":"scout"}"#),
-        r#"{"id":"scout","v":2}"#
-    )
-    .await
-    .unwrap());
+    assert!(swap(Some(r#"{"id":"scout"}"#), r#"{"id":"scout","v":2}"#)
+        .await
+        .unwrap());
     assert_eq!(
         agent_chats_list(
             window.clone(),

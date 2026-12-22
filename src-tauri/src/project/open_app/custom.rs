@@ -33,4 +33,3 @@ pub(super) fn read_programs(store: &storage::store::Store) -> Result<Programs, S
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default())
 }
-

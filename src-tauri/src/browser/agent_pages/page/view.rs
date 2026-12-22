@@ -100,7 +100,9 @@ impl AgentPage {
         image_width: f64,
         lossless: bool,
     ) -> Result<Value, String> {
-        if ![x, y, width, height, image_width].iter().all(|n| n.is_finite())
+        if ![x, y, width, height, image_width]
+            .iter()
+            .all(|n| n.is_finite())
             || width < 1.0
             || height < 1.0
         {
@@ -172,7 +174,9 @@ impl AgentPage {
                 "httpOnly": request["httpOnly"] == true,
             });
             if lent(&cookie) {
-                return Err("The person lent this site's sign-in. Its cookies can't be changed.".into());
+                return Err(
+                    "The person lent this site's sign-in. Its cookies can't be changed.".into(),
+                );
             }
             if let Some(policy) = same_site(&request)? {
                 cookie["sameSite"] = json!(policy);
@@ -246,7 +250,11 @@ impl AgentPage {
         )
         .await?;
         let or = |value: &str, empty: &str| {
-            if value.is_empty() { empty.to_owned() } else { value.to_owned() }
+            if value.is_empty() {
+                empty.to_owned()
+            } else {
+                value.to_owned()
+            }
         };
         let answer = json!({
             "ok": true,
@@ -268,7 +276,9 @@ impl AgentPage {
                 .map(|_| ());
         };
         let room = self.tab()?.bounds;
-        let scale = (room.width / width).min(room.height / height).clamp(0.05, 1.0);
+        let scale = (room.width / width)
+            .min(room.height / height)
+            .clamp(0.05, 1.0);
         self.cdp(
             "Emulation.setDeviceMetricsOverride",
             json!({

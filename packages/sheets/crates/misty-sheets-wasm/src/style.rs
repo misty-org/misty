@@ -987,4 +987,3 @@ pub(crate) fn apply_style_range_pos(
 pub fn session_undo_label() -> String {
     with_session(|s| s.undo_label().unwrap_or_default().to_owned()).unwrap_or_default()
 }
-

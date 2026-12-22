@@ -307,7 +307,8 @@ impl Live {
                 let inner = held(&live.inner);
                 inner.idle == idle && !inner.closing && !live.holds_codex_plan(&inner)
             };
-            if still && live.hosted.open_turn().is_none()
+            if still
+                && live.hosted.open_turn().is_none()
                 && (live.kind != EngineKind::Claude || live.hosted.background().await == 0)
             {
                 close(live);
@@ -734,12 +735,7 @@ async fn open_live(
     Ok(live)
 }
 
-pub(crate) fn adopt(
-    info: &protocol::EngineInfo,
-    chat_run: &str,
-    conversation: &str,
-    folder: &str,
-) {
+pub(crate) fn adopt(info: &protocol::EngineInfo, chat_run: &str, conversation: &str, folder: &str) {
     let Some(kind) = kind_of(&info.engine) else {
         return;
     };

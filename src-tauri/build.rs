@@ -60,13 +60,7 @@ fn phone_build() {
             .plugin(
                 "touch",
                 tauri_build::InlinedPlugin::new()
-                    .commands(&[
-                        "haptic",
-                        "prepare_haptic",
-                        "set_theme",
-                        "frame",
-                        "open_url",
-                    ])
+                    .commands(&["haptic", "prepare_haptic", "set_theme", "frame", "open_url"])
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             ),
     )

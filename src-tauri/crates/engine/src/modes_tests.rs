@@ -217,9 +217,18 @@ fn saved_modes_migrate_per_engine() {
         migrate_saved(EngineKind::AGY, Some("auto"), None),
         Some(Auto)
     );
-    assert_eq!(migrate_saved(EngineKind::Claude, Some("auto"), None), Some(Auto));
-    assert_eq!(migrate_saved(EngineKind::Codex, Some("auto"), None), Some(Auto));
-    assert_eq!(migrate_saved(EngineKind::GROK, Some("auto"), None), Some(Auto));
+    assert_eq!(
+        migrate_saved(EngineKind::Claude, Some("auto"), None),
+        Some(Auto)
+    );
+    assert_eq!(
+        migrate_saved(EngineKind::Codex, Some("auto"), None),
+        Some(Auto)
+    );
+    assert_eq!(
+        migrate_saved(EngineKind::GROK, Some("auto"), None),
+        Some(Auto)
+    );
     assert_eq!(
         migrate_saved(EngineKind::Codex, Some("default"), None),
         Some(AcceptEdits)

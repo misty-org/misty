@@ -18,7 +18,8 @@ pub(crate) fn canvas_export_docx(
 ) -> Result<Vec<u8>, String> {
     person_window(&webview)?;
     let images = images.unwrap_or_default();
-    let (bytes, _notes) = misty_canvas_model::docx::to_docx(&doc_json, &images).map_err(|err| err.to_string())?;
+    let (bytes, _notes) =
+        misty_canvas_model::docx::to_docx(&doc_json, &images).map_err(|err| err.to_string())?;
     Ok(bytes)
 }
 
@@ -29,8 +30,7 @@ pub(crate) fn canvas_export_file(
 ) -> Result<Vec<u8>, String> {
     person_window(&webview)?;
     let doc = super::canvas_server::doc::from_state(&state)?;
-    misty_canvas_model::canvas_file::write_canvas_file(&doc)
-        .map_err(|err| err.to_string())
+    misty_canvas_model::canvas_file::write_canvas_file(&doc).map_err(|err| err.to_string())
 }
 
 #[tauri::command]

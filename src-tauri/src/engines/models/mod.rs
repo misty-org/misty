@@ -146,7 +146,9 @@ pub async fn list_engine_models(engine: String) -> Result<EngineCatalog, String>
         "grok" => Ok(grok_catalog()),
         "claude" => Ok(claude_catalog()),
         "agy" => Ok(agy_catalog().await),
-        "opencode" | "cursor" | "kiro" | "pi" | "muse" | "fx" => Ok(acp_engine_catalog(&engine).await),
+        "opencode" | "cursor" | "kiro" | "pi" | "muse" | "fx" => {
+            Ok(acp_engine_catalog(&engine).await)
+        }
         _ => Ok(EngineCatalog::authoritative(Vec::new())),
     }
 }
@@ -173,8 +175,16 @@ fn default_models_for(engine: &str) -> Vec<EngineModel> {
         "opencode" => vec![
             entry("default", "Default", "opencode"),
             entry("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
-            entry("anthropic/claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
-            entry("anthropic/claude-fable-5-2", "Claude Fable 5.2", "anthropic"),
+            entry(
+                "anthropic/claude-sonnet-5-5",
+                "Claude Sonnet 5.5",
+                "anthropic",
+            ),
+            entry(
+                "anthropic/claude-fable-5-2",
+                "Claude Fable 5.2",
+                "anthropic",
+            ),
             entry("openai/gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
             entry("google/gemini-4-carbon", "Gemini 4 Carbon", "google"),
         ],

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use misty_canvas_model::links::{self, UrlPatterns};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 const MOST_BYTES: usize = 64 * 1024 * 1024;
 
@@ -53,7 +53,10 @@ fn first_parts(nodes: &[Value], depth: usize) -> Option<Parts> {
         if matches!(s(n, "type"), "paragraph" | "heading") {
             return Some(own_parts(n));
         }
-        if let Some(p) = n["content"].as_array().and_then(|c| first_parts(c, depth + 1)) {
+        if let Some(p) = n["content"]
+            .as_array()
+            .and_then(|c| first_parts(c, depth + 1))
+        {
             return Some(p);
         }
     }
@@ -71,7 +74,10 @@ fn first_linking(nodes: &[Value], depth: usize) -> Option<Parts> {
                 return Some(parts);
             }
         }
-        if let Some(p) = n["content"].as_array().and_then(|c| first_linking(c, depth + 1)) {
+        if let Some(p) = n["content"]
+            .as_array()
+            .and_then(|c| first_linking(c, depth + 1))
+        {
             return Some(p);
         }
     }
@@ -85,7 +91,11 @@ fn walk(nodes: &[Value], section: &mut String, out: &mut HashMap<String, BlockTe
     for n in nodes {
         let ty = s(n, "type");
         let id = s(&n["attrs"], "blockId");
-        let parts = if ty == "heading" || ty == "paragraph" { own_parts(n) } else { vec![] };
+        let parts = if ty == "heading" || ty == "paragraph" {
+            own_parts(n)
+        } else {
+            vec![]
+        };
         if !id.is_empty() {
             let entry = out.entry(id.to_string()).or_default();
             entry.section = section.clone();
@@ -161,7 +171,10 @@ fn index_of(state: &[u8]) -> Result<Value, String> {
             })
         })
         .collect();
-    let targets: Vec<Value> = links::targets(&value, 500).iter().map(target_json).collect();
+    let targets: Vec<Value> = links::targets(&value, 500)
+        .iter()
+        .map(target_json)
+        .collect();
     let blocks: serde_json::Map<String, Value> = source_text(&value)
         .into_iter()
         .map(|(id, b)| {
@@ -169,7 +182,10 @@ fn index_of(state: &[u8]) -> Result<Value, String> {
             (id, json!({"parts": parts, "section": b.section}))
         })
         .collect();
-    let search = misty_canvas_model::search::search_json(&value, misty_canvas_model::search::Options::default());
+    let search = misty_canvas_model::search::search_json(
+        &value,
+        misty_canvas_model::search::Options::default(),
+    );
     Ok(json!({
         "title": value["meta"]["title"].as_str().unwrap_or_default(),
         "aliases": links::aliases(&value),

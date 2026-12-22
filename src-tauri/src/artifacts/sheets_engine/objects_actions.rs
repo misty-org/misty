@@ -3,28 +3,28 @@ use std::collections::BTreeMap;
 use misty_sheets_formula::column_to_letters;
 use misty_sheets_model::{
     AutoFilter, CellRange, CellRef, CfRule, ChartGrouping, ChartKind, ChartSeries, ChartView,
-    ConditionalFormat, DefinedName, PivotAggregate, PivotAxisField, PivotSort, PivotTable,
-    PivotValueField, Table, TableColumn,
+    ConditionalFormat, PivotAggregate, PivotAxisField, PivotSort, PivotTable, PivotValueField,
+    Table, TableColumn,
 };
 use misty_sheets_transaction::Operation;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::actions::{capture_meta, range_args, u32_arg, usize_arg};
-use super::{SheetSession, clean_hex};
+use super::print_actions::{
+    clear_print_area, insert_page_break, remove_page_break, reset_page_breaks, set_print_area,
+    set_print_setup, set_print_titles,
+};
+use super::{clean_hex, SheetSession};
 
-fn quote_sheet(name: &str) -> String {
-    if name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_')
-        && !name.is_empty()
-    {
+pub(super) fn quote_sheet(name: &str) -> String {
+    if name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !name.is_empty() {
         name.to_string()
     } else {
         format!("'{}'", name.replace('\'', "''"))
     }
 }
 
-fn abs_range_ref(sheet_name: &str, r1: u32, c1: u32, r2: u32, c2: u32) -> String {
+pub(super) fn abs_range_ref(sheet_name: &str, r1: u32, c1: u32, r2: u32, c2: u32) -> String {
     let sh = quote_sheet(sheet_name);
     let a = format!("${}${}", column_to_letters(c1), r1 + 1);
     let b = format!("${}${}", column_to_letters(c2), r2 + 1);
@@ -99,7 +99,11 @@ fn add_cf_rule(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, S
         .unwrap_or("greaterThan");
     let v1 = p.get("value1").and_then(Value::as_f64).unwrap_or(0.0);
     let v2 = p.get("value2").and_then(Value::as_f64).unwrap_or(0.0);
-    let text = p.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+    let text = p
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     let rank = u32_arg(p, "rank", 10).max(1);
     let bottom = p.get("bottom").and_then(Value::as_bool).unwrap_or(false);
     let percent = p.get("percent").and_then(Value::as_bool).unwrap_or(false);
@@ -175,7 +179,10 @@ fn add_cf_rule(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, S
                 });
             (CfRule::ColorScale(colors), String::new())
         }
-        "expression" => (CfRule::Expression(text.trim_start_matches('=').to_string()), fill),
+        "expression" => (
+            CfRule::Expression(text.trim_start_matches('=').to_string()),
+            fill,
+        ),
         _ => (CfRule::GreaterThan(v1), fill),
     };
 
@@ -239,7 +246,10 @@ fn reorder_cf_rule(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Valu
 }
 
 fn clear_cf_rules(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let scope = p.get("scope").and_then(Value::as_str).unwrap_or("selection");
+    let scope = p
+        .get("scope")
+        .and_then(Value::as_str)
+        .unwrap_or("selection");
     let mut meta = capture_meta(st, sidx)?;
     if scope == "sheet" {
         meta.conditional_formats.clear();
@@ -260,10 +270,7 @@ fn clear_cf_rules(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value
 
 fn create_table(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
     let (r1, c1, r2, c2) = range_args(p);
-    let has_headers = p
-        .get("hasHeaders")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let has_headers = p.get("hasHeaders").and_then(Value::as_bool).unwrap_or(true);
     let style = p
         .get("style")
         .and_then(Value::as_str)
@@ -540,7 +547,10 @@ fn move_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, St
         .charts
         .get_mut(index)
         .ok_or_else(|| "Chart not found.".to_string())?;
-    chart.anchor = CellRange::new(CellRef::new(r1, c1), CellRef::new(r2.max(r1 + 4), c2.max(c1 + 2)));
+    chart.anchor = CellRange::new(
+        CellRef::new(r1, c1),
+        CellRef::new(r2.max(r1 + 4), c2.max(c1 + 2)),
+    );
     st.session
         .edit(Operation::set_sheet_metadata(sidx, meta))
         .map_err(|e| e.to_string())?;
@@ -562,7 +572,9 @@ fn delete_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
 fn create_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
     let (r1, c1, r2, c2) = range_args(p);
     if r2 <= r1 {
-        return Err("Select a source range with a header row and at least one data row.".to_string());
+        return Err(
+            "Select a source range with a header row and at least one data row.".to_string(),
+        );
     }
     let anchor_row = u32_arg(p, "anchorRow", r1);
     let anchor_col = u32_arg(p, "anchorCol", c2 + 2);
@@ -776,212 +788,6 @@ fn delete_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
     ops.push(Operation::set_sheet_metadata(sidx, meta));
     st.session
         .edit(Operation::Batch(ops))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn set_print_setup(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let mut meta = capture_meta(st, sidx)?;
-    if let Some(orient) = p.get("orientation").and_then(Value::as_str) {
-        meta.print
-            .page
-            .insert("orientation".to_string(), orient.to_string());
-    }
-    if let Some(size) = p.get("paperSize").and_then(Value::as_str) {
-        let code = match size.to_ascii_lowercase().as_str() {
-            "legal" => "5",
-            "a3" => "8",
-            "a4" => "9",
-            "a5" => "11",
-            _ => "1",
-        };
-        meta.print
-            .page
-            .insert("paperSize".to_string(), code.to_string());
-    }
-    if let Some(margins) = p.get("margins").and_then(Value::as_object) {
-        for key in ["top", "bottom", "left", "right", "header", "footer"] {
-            if let Some(v) = margins.get(key).and_then(Value::as_f64) {
-                meta.print
-                    .margins
-                    .insert(key.to_string(), format!("{v:.2}"));
-            }
-        }
-    }
-    if let Some(fw) = p.get("fitToWidth").and_then(Value::as_u64) {
-        meta.print
-            .page
-            .insert("fitToWidth".to_string(), fw.to_string());
-        if fw > 0 {
-            meta.print
-                .setup_pr
-                .insert("fitToPage".to_string(), "1".to_string());
-        }
-    }
-    if let Some(fh) = p.get("fitToHeight").and_then(Value::as_u64) {
-        meta.print
-            .page
-            .insert("fitToHeight".to_string(), fh.to_string());
-        if fh > 0 {
-            meta.print
-                .setup_pr
-                .insert("fitToPage".to_string(), "1".to_string());
-        }
-    }
-    if let Some(scale) = p.get("scale").and_then(Value::as_u64) {
-        let clamped = scale.clamp(10, 400);
-        meta.print
-            .page
-            .insert("scale".to_string(), clamped.to_string());
-        if meta.print.page.get("fitToWidth").map(String::as_str) == Some("0")
-            && meta.print.page.get("fitToHeight").map(String::as_str) == Some("0")
-        {
-            meta.print.setup_pr.remove("fitToPage");
-        }
-    }
-    if let Some(pg) = p.get("printGridlines").and_then(Value::as_bool) {
-        meta.print
-            .options
-            .insert("gridLines".to_string(), if pg { "1" } else { "0" }.to_string());
-    }
-    if let Some(ph) = p.get("printHeadings").and_then(Value::as_bool) {
-        meta.print
-            .options
-            .insert("headings".to_string(), if ph { "1" } else { "0" }.to_string());
-    }
-    st.session
-        .edit(Operation::set_sheet_metadata(sidx, meta))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn set_print_area(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let (r1, c1, r2, c2) = range_args(p);
-    let (sheet_id, sheet_name) = st
-        .session
-        .workbook()
-        .sheets
-        .get(sidx)
-        .map(|s| (s.id, s.name.clone()))
-        .ok_or_else(|| "Sheet not found.".to_string())?;
-    let ref_str = abs_range_ref(&sheet_name, r1, c1, r2, c2);
-    let expr = misty_sheets_formula::parse(&ref_str).map_err(|e| e.to_string())?;
-    let mut list = st.session.workbook().defined_names.clone();
-    list.retain(|dn| !(dn.name == "_xlnm.Print_Area" && dn.sheet == Some(sheet_id)));
-    list.push(DefinedName {
-        name: "_xlnm.Print_Area".to_string(),
-        sheet: Some(sheet_id),
-        formula: expr,
-        comment: None,
-        attributes: Default::default(),
-    });
-    st.session
-        .edit(Operation::SetDefinedNames(list))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn clear_print_area(st: &mut SheetSession, sidx: usize) -> Result<Value, String> {
-    let sheet_id = st
-        .session
-        .workbook()
-        .sheets
-        .get(sidx)
-        .map(|s| s.id)
-        .ok_or_else(|| "Sheet not found.".to_string())?;
-    let mut list = st.session.workbook().defined_names.clone();
-    list.retain(|dn| !(dn.name == "_xlnm.Print_Area" && dn.sheet == Some(sheet_id)));
-    st.session
-        .edit(Operation::SetDefinedNames(list))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn set_print_titles(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let rows = p.get("rows").and_then(Value::as_str).map(str::trim).unwrap_or("");
-    let cols = p.get("cols").and_then(Value::as_str).map(str::trim).unwrap_or("");
-    let (sheet_id, sheet_name) = st
-        .session
-        .workbook()
-        .sheets
-        .get(sidx)
-        .map(|s| (s.id, s.name.clone()))
-        .ok_or_else(|| "Sheet not found.".to_string())?;
-    let sh = quote_sheet(&sheet_name);
-    let mut parts = Vec::new();
-    if !rows.is_empty() {
-        parts.push(if rows.contains('!') { rows.to_string() } else { format!("{sh}!{rows}") });
-    }
-    if !cols.is_empty() {
-        parts.push(if cols.contains('!') { cols.to_string() } else { format!("{sh}!{cols}") });
-    }
-    let mut list = st.session.workbook().defined_names.clone();
-    list.retain(|dn| !(dn.name == "_xlnm.Print_Titles" && dn.sheet == Some(sheet_id)));
-    if !parts.is_empty() {
-        let joined = parts.join(",");
-        let expr = misty_sheets_formula::parse(&joined).map_err(|e| e.to_string())?;
-        list.push(DefinedName {
-            name: "_xlnm.Print_Titles".to_string(),
-            sheet: Some(sheet_id),
-            formula: expr,
-            comment: None,
-            attributes: Default::default(),
-        });
-    }
-    st.session
-        .edit(Operation::SetDefinedNames(list))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn insert_page_break(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let row = u32_arg(p, "row", 0);
-    let col = u32_arg(p, "col", 0);
-    let mut meta = capture_meta(st, sidx)?;
-    if row > 0 {
-        let id = row.to_string();
-        if !meta.print.row_breaks.iter().any(|b| b.get("id") == Some(&id)) {
-            let mut m = BTreeMap::new();
-            m.insert("id".to_string(), id);
-            m.insert("man".to_string(), "1".to_string());
-            meta.print.row_breaks.push(m);
-        }
-    }
-    if col > 0 {
-        let id = col.to_string();
-        if !meta.print.col_breaks.iter().any(|b| b.get("id") == Some(&id)) {
-            let mut m = BTreeMap::new();
-            m.insert("id".to_string(), id);
-            m.insert("man".to_string(), "1".to_string());
-            meta.print.col_breaks.push(m);
-        }
-    }
-    st.session
-        .edit(Operation::set_sheet_metadata(sidx, meta))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn remove_page_break(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let row = u32_arg(p, "row", 0);
-    let col = u32_arg(p, "col", 0);
-    let mut meta = capture_meta(st, sidx)?;
-    let rid = row.to_string();
-    let cid = col.to_string();
-    meta.print.row_breaks.retain(|b| b.get("id") != Some(&rid));
-    meta.print.col_breaks.retain(|b| b.get("id") != Some(&cid));
-    st.session
-        .edit(Operation::set_sheet_metadata(sidx, meta))
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
-
-fn reset_page_breaks(st: &mut SheetSession, sidx: usize) -> Result<Value, String> {
-    let mut meta = capture_meta(st, sidx)?;
-    meta.print.row_breaks.clear();
-    meta.print.col_breaks.clear();
-    st.session
-        .edit(Operation::set_sheet_metadata(sidx, meta))
         .map_err(|e| e.to_string())?;
     Ok(Value::Null)
 }

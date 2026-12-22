@@ -192,7 +192,12 @@ fn benchmark_screen_capture_and_ax_tree_overhead() {
             i + 1,
             cap,
             match &frame {
-                Ok(f) => format!("{}x{}, {} KB b64", f.width, f.height, f.jpeg_b64.len() / 1024),
+                Ok(f) => format!(
+                    "{}x{}, {} KB b64",
+                    f.width,
+                    f.height,
+                    f.jpeg_b64.len() / 1024
+                ),
                 Err(e) => format!("err: {e}"),
             },
             ax_t,

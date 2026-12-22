@@ -139,11 +139,7 @@ impl EngineKind {
     }
 
     pub fn command_spec(self, cwd: PathBuf, extra_args: &[OsString]) -> CommandSpec {
-        let mut args: Vec<OsString> = self
-            .default_args()
-            .iter()
-            .map(OsString::from)
-            .collect();
+        let mut args: Vec<OsString> = self.default_args().iter().map(OsString::from).collect();
         for arg in extra_args {
             if !args.contains(arg) {
                 args.push(arg.clone());

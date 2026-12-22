@@ -2,12 +2,8 @@ use ::files::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use storage::tabs::{
-    document::ViewRecord,
-    local::LocalStore,
-    sealed,
-};
 use sha2::{Digest, Sha256};
+use storage::tabs::{document::ViewRecord, local::LocalStore, sealed};
 use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::browser::app_windows;
@@ -149,4 +145,3 @@ pub(crate) fn browser_lifecycle() -> &'static RwLock<()> {
     static LIFECYCLE: OnceLock<RwLock<()>> = OnceLock::new();
     LIFECYCLE.get_or_init(|| RwLock::new(()))
 }
-

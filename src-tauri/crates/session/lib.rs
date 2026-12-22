@@ -286,8 +286,14 @@ pub fn verify_host_proof(
     {
         return Err(HostProofError::Invalid);
     }
-    let x_b64 = jwk.get("x").and_then(|v| v.as_str()).ok_or(HostProofError::Invalid)?;
-    let y_b64 = jwk.get("y").and_then(|v| v.as_str()).ok_or(HostProofError::Invalid)?;
+    let x_b64 = jwk
+        .get("x")
+        .and_then(|v| v.as_str())
+        .ok_or(HostProofError::Invalid)?;
+    let y_b64 = jwk
+        .get("y")
+        .and_then(|v| v.as_str())
+        .ok_or(HostProofError::Invalid)?;
     let x = URL_SAFE_NO_PAD
         .decode(x_b64)
         .map_err(|_| HostProofError::Invalid)?;

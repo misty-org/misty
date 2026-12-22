@@ -5,7 +5,10 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use tauri::Manager as _;
 
 use super::access::require_project;
-use super::{linked_path, lock, scoped, tracked, workspace_agent, KeptTerminal, ModeOwner, Tracked, Utf8Stream};
+use super::{
+    linked_path, lock, scoped, tracked, workspace_agent, KeptTerminal, ModeOwner, Tracked,
+    Utf8Stream,
+};
 
 #[derive(Clone)]
 pub(super) struct AdoptableTerminal {
@@ -30,7 +33,8 @@ pub(crate) fn record_adoptable(account: &str, terminals: &[protocol::TerminalInf
         return;
     }
     for info in terminals {
-        if !info.running || info.account.as_deref() != Some(account) || existing.contains(&info.id) {
+        if !info.running || info.account.as_deref() != Some(account) || existing.contains(&info.id)
+        {
             continue;
         }
         slot.insert(
@@ -128,9 +132,7 @@ pub(super) async fn claim_global_list<R: tauri::Runtime>(
                 .await
                 .is_ok()
         } else if protocol::private_terminal_id(&id) {
-            require_project(webview, owner, &entry.folder)
-                .await
-                .is_ok()
+            require_project(webview, owner, &entry.folder).await.is_ok()
         } else if entry.folder.as_os_str().is_empty() {
             false
         } else {

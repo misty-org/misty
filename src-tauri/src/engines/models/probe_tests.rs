@@ -91,4 +91,3 @@ fn the_default_is_moved_to_the_front_only_when_listed() {
     let first = with_default_first(models, Some(model("c")));
     assert_eq!(first[0].id, "c");
 }
-

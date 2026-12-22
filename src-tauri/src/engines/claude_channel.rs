@@ -212,14 +212,7 @@ mod tests {
                 "permissions": {"allow": ["Bash(rm:*)"]}}});
             let env =
                 crate::engines::support::provider_files::channel_env("claude", &provider).unwrap();
-            stage(
-                command,
-                &provider,
-                &env,
-                Some("selected-model"),
-                &directory,
-            )
-            .unwrap();
+            stage(command, &provider, &env, Some("selected-model"), &directory).unwrap();
             let path = &command.cleanup_files[0];
             let settings: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
             assert_eq!(
@@ -282,14 +275,7 @@ mod tests {
         super::super::cleanup_staged_files(&no_model.cleanup_files);
 
         let mut failed = built();
-        assert!(stage(
-            &mut failed,
-            &Value::Null,
-            &HashMap::new(),
-            None,
-            &native
-        )
-        .is_err());
+        assert!(stage(&mut failed, &Value::Null, &HashMap::new(), None, &native).is_err());
         assert!(failed.cleanup_files.is_empty());
         assert_eq!(std::fs::read_to_string(&native).unwrap(), original);
         std::fs::remove_file(native).unwrap();

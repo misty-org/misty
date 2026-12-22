@@ -189,7 +189,11 @@ impl State {
         )
     }
 
-    fn emit_session(&mut self, session_id: Option<String>, model: Option<String>) -> Vec<EngineOutput> {
+    fn emit_session(
+        &mut self,
+        session_id: Option<String>,
+        model: Option<String>,
+    ) -> Vec<EngineOutput> {
         let mut changed = false;
         if let Some(id) = session_id.filter(|s| !s.is_empty()) {
             if self.native_session.as_deref() != Some(id.as_str()) {
@@ -288,7 +292,13 @@ impl State {
         out
     }
 
-    fn start_tool(&mut self, tool_id: &str, name: &str, input: Value, now_ms: i64) -> Vec<EngineOutput> {
+    fn start_tool(
+        &mut self,
+        tool_id: &str,
+        name: &str,
+        input: Value,
+        now_ms: i64,
+    ) -> Vec<EngineOutput> {
         let Some(turn) = self.turn.as_mut() else {
             return Vec::new();
         };
@@ -605,9 +615,7 @@ impl State {
                     .map(str::to_owned);
                 let mut out = self.emit_session(session_id, model);
                 if value["success"].as_bool() == Some(false) {
-                    let message = value["error"]
-                        .as_str()
-                        .unwrap_or("Pi RPC command failed.");
+                    let message = value["error"].as_str().unwrap_or("Pi RPC command failed.");
                     out.extend(self.finish_turn(
                         TerminalOutcome::Failed {
                             failure: Failure::new(FailureClass::ProviderError, message),
@@ -635,10 +643,7 @@ impl State {
             "tool_execution_start" => {
                 let id = value["toolCallId"].as_str().unwrap_or("");
                 let name = value["toolName"].as_str().unwrap_or("tool");
-                let args = value
-                    .get("args")
-                    .cloned()
-                    .unwrap_or_else(|| json!({}));
+                let args = value.get("args").cloned().unwrap_or_else(|| json!({}));
                 self.start_tool(id, name, args, now_ms)
             }
             "tool_execution_end" => {
@@ -703,13 +708,12 @@ impl State {
                 now_ms,
             ));
         } else if value["done"].as_bool() == Some(true)
-            || matches!(value["type"].as_str(), Some("done" | "complete" | "completed"))
+            || matches!(
+                value["type"].as_str(),
+                Some("done" | "complete" | "completed")
+            )
         {
-            out.extend(self.finish_turn(
-                TerminalOutcome::Completed,
-                Disposition::Reusable,
-                now_ms,
-            ));
+            out.extend(self.finish_turn(TerminalOutcome::Completed, Disposition::Reusable, now_ms));
         }
         out
     }

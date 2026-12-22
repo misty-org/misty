@@ -25,4 +25,3 @@ pub fn commands(engine: &str) -> &'static [Command] {
         _ => &[],
     }
 }
-

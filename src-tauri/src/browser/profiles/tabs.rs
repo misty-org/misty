@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use storage::tabs::document::entities::{Fields, Kind};
 use serde::{Deserialize, Serialize};
+use storage::tabs::document::entities::{Fields, Kind};
 
 use super::*;
 

@@ -26,7 +26,7 @@ import {
   projectArtifacts,
   type ProjectPartProps,
 } from "@/features/spaces";
-import { loadCanvasRoutes } from "@/features/spaces/canvas/canvas_api";
+import { loadCanvasRoutes } from "@/features/spaces/canvas_setup";
 import { lazyPart } from "@/shared/lib/LazyPart";
 
 const VoiceChannelPage = lazyPart(() =>

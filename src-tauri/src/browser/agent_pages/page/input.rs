@@ -211,13 +211,7 @@ async fn act(
         }
         "type" => {
             let text = action["text"].as_str().unwrap_or_default();
-            send(
-                page,
-                authorize,
-                "Input.insertText",
-                json!({ "text": text }),
-            )
-            .await?;
+            send(page, authorize, "Input.insertText", json!({ "text": text })).await?;
         }
         "key" => {
             let name = action["key"].as_str().unwrap_or_default();

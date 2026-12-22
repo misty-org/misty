@@ -10,11 +10,11 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use regex::Regex;
-use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::browser::site_data::app_store::OwnStore;
 
+pub use super::annotation_types::*;
 use super::driver::{display_geometry, DisplayInfo};
 
 pub(crate) const LABEL: &str = "misty-buddy-annotations";
@@ -42,147 +42,6 @@ fn label_for_display(display: &DisplayInfo) -> String {
     } else {
         format!("{LABEL_PREFIX}{}", display.id)
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum AnnotationKind {
-    Label,
-    Box,
-    Highlight,
-    Circle,
-    Ellipse,
-    Line,
-    Arrow,
-    Step,
-    Card,
-    /// Inline or display LaTeX equation rendered via KaTeX (`trust: false`).
-    Math,
-    /// Strictly sanitized inline vector SVG (zero scripts, zero external refs, zero handlers).
-    Svg,
-}
-
-impl AnnotationKind {
-    pub fn parse(raw: &str) -> Option<Self> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "label" | "point" => Some(Self::Label),
-            "box" | "rect" | "rectangle" => Some(Self::Box),
-            "highlight" | "marker" => Some(Self::Highlight),
-            "circle" => Some(Self::Circle),
-            "ellipse" | "oval" => Some(Self::Ellipse),
-            "line" => Some(Self::Line),
-            "arrow" => Some(Self::Arrow),
-            "step" | "badge" => Some(Self::Step),
-            "card" | "callout" | "answer" => Some(Self::Card),
-            "math" | "latex" | "equation" => Some(Self::Math),
-            "svg" | "vector" | "sketch" => Some(Self::Svg),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ClipRect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ScreenAnnotation {
-    pub id: u64,
-    pub kind: AnnotationKind,
-    #[serde(default)]
-    pub display_id: u32,
-    /// Display-local logical X coordinate (CSS pixels inside that monitor's overlay window).
-    pub x: f64,
-    /// Display-local logical Y coordinate (CSS pixels inside that monitor's overlay window).
-    pub y: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub width: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub height: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub radius: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub to_x: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub to_y: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub step: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub svg: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub latex: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub clip_rect: Option<ClipRect>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub anchor_window_id: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub anchor_tier: Option<u8>,
-    #[serde(default)]
-    pub sketchy: bool,
-    #[serde(default)]
-    pub keep: bool,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct GlowState {
-    pub active: bool,
-    pub waiting: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct StrokePoint {
-    pub x: f64,
-    pub y: f64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct UserStroke {
-    pub id: String,
-    pub points: Vec<StrokePoint>,
-    #[serde(default = "default_stroke_color")]
-    pub color: String,
-    #[serde(default = "default_stroke_width")]
-    pub width: f64,
-}
-
-fn default_stroke_color() -> String {
-    "amber".into()
-}
-fn default_stroke_width() -> f64 {
-    3.5
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct StrokeRegion {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-    pub display_width: f64,
-    pub display_height: f64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AnnotationsSnapshot {
-    pub items: Vec<ScreenAnnotation>,
-    pub glow: GlowState,
-    pub draw_mode: bool,
-    pub user_strokes: Vec<UserStroke>,
 }
 
 struct StoredAnnotation {
@@ -282,7 +141,11 @@ pub(crate) fn init(app: &AppHandle) {
                         .filter(|e| e.display_label == label)
                         .map(|e| e.item.clone())
                         .collect();
-                    if subset.is_empty() && !glow.active && !held.draw_mode && held.user_strokes.is_empty() {
+                    if subset.is_empty()
+                        && !glow.active
+                        && !held.draw_mode
+                        && held.user_strokes.is_empty()
+                    {
                         idle.push(label.clone());
                     }
                     by_label.push((label, subset));
@@ -327,7 +190,8 @@ pub(crate) fn sanitize_svg(raw: &str) -> Result<String, String> {
         Regex::new(r"(?is)<(script|foreignobject|iframe|object|embed|style|link)\b[^>]*>.*?</(script|foreignobject|iframe|object|embed|style|link)>").expect("valid regex")
     });
     static RE_DANGEROUS_SELF: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?is)<(script|foreignobject|iframe|object|embed|link)\b[^>]*/?>").expect("valid regex")
+        Regex::new(r"(?is)<(script|foreignobject|iframe|object|embed|link)\b[^>]*/?>")
+            .expect("valid regex")
     });
     static RE_EVENT_ATTRS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"(?is)\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)"#).expect("valid regex")
@@ -336,7 +200,8 @@ pub(crate) fn sanitize_svg(raw: &str) -> Result<String, String> {
         Regex::new(r#"(?is)\s+(?:xlink:)?(?:href|src)\s*=\s*(?:"\s*(?:https?:|javascript:|vbscript:|data:text)[^"]*"|'\s*(?:https?:|javascript:|vbscript:|data:text)[^']*')"#).expect("valid regex")
     });
     static RE_CSS_URL_EXTERNAL: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?is)url\(\s*['\x22]?\s*(?:https?:|javascript:|data:text)[^)]*\)").expect("valid regex")
+        Regex::new(r"(?is)url\(\s*['\x22]?\s*(?:https?:|javascript:|data:text)[^)]*\)")
+            .expect("valid regex")
     });
 
     let mut clean = RE_DANGEROUS_BLOCKS.replace_all(trimmed, "").into_owned();
@@ -527,7 +392,8 @@ pub(crate) fn set_draw_mode(active: bool) -> Result<bool, String> {
                 .collect();
             by_label.push((l.clone(), subset));
         }
-        let keep = active || held.glow.active || !held.items.is_empty() || !held.user_strokes.is_empty();
+        let keep =
+            active || held.glow.active || !held.items.is_empty() || !held.user_strokes.is_empty();
         (ls, by_label, held.glow, keep)
     };
 
@@ -774,8 +640,8 @@ impl Default for DrawInput {
 fn sanitize_color(raw: Option<String>) -> Option<String> {
     let token = raw?.trim().to_ascii_lowercase();
     match token.as_str() {
-        "blue" | "red" | "green" | "amber" | "yellow" | "orange" | "violet" | "purple"
-        | "teal" | "cyan" | "pink" => Some(match token.as_str() {
+        "blue" | "red" | "green" | "amber" | "yellow" | "orange" | "violet" | "purple" | "teal"
+        | "cyan" | "pink" => Some(match token.as_str() {
             "yellow" => "amber".into(),
             "purple" => "violet".into(),
             "cyan" => "teal".into(),
@@ -818,7 +684,10 @@ pub(crate) fn add_from_frame(input: DrawInput) -> Result<String, String> {
         .latex
         .map(|s| s.trim().chars().take(MAX_MATH_CHARS).collect::<String>())
         .filter(|s| !s.is_empty());
-    if input.kind == AnnotationKind::Math && clean_latex.is_none() && input.text.as_deref().unwrap_or("").trim().is_empty() {
+    if input.kind == AnnotationKind::Math
+        && clean_latex.is_none()
+        && input.text.as_deref().unwrap_or("").trim().is_empty()
+    {
         return Err("Provide `latex` (or `text`) for kind=\"math\".".into());
     }
 
@@ -934,13 +803,21 @@ pub(crate) fn add_from_frame(input: DrawInput) -> Result<String, String> {
     super::overlay::show_state(
         super::overlay::CompanionMood::Working,
         Some((bounds.x + lx, bounds.y + ly)),
-        clean_text.clone().or_else(|| clean_latex.map(|_| "Math".into())),
+        clean_text
+            .clone()
+            .or_else(|| clean_latex.map(|_| "Math".into())),
     );
 
     let kind_name = format!("{:?}", input.kind);
     Ok(match clean_text {
-        Some(label) => format!("{kind_name} \"{label}\" drawn at ({lx:.0}, {ly:.0}) on {}.", display.name),
-        None => format!("{kind_name} drawn at ({lx:.0}, {ly:.0}) on {}.", display.name),
+        Some(label) => format!(
+            "{kind_name} \"{label}\" drawn at ({lx:.0}, {ly:.0}) on {}.",
+            display.name
+        ),
+        None => format!(
+            "{kind_name} drawn at ({lx:.0}, {ly:.0}) on {}.",
+            display.name
+        ),
     })
 }
 

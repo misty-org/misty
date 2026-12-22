@@ -20,7 +20,6 @@ use std::cell::Cell;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,10 +191,7 @@ impl Running {
     }
 }
 
-pub(crate) fn start(
-    sink: Sink,
-    failure: FailureSink,
-) -> Result<Running, CaptureError> {
+pub(crate) fn start(sink: Sink, failure: FailureSink) -> Result<Running, CaptureError> {
     let delivery = Arc::new(Delivery::new(sink, failure));
     let capture = microphone::start(delivery).map_err(StartFailure::into_error)?;
     Ok(Running {
@@ -205,10 +201,8 @@ pub(crate) fn start(
 
 pub(crate) fn start_share(sink: Sink, failure: FailureSink) -> Result<Running, CaptureError> {
     let delivery = Arc::new(Delivery::new(sink, failure));
-    let capture = system_audio::start(delivery)
-        .map_err(StartFailure::into_error)?;
+    let capture = system_audio::start(delivery).map_err(StartFailure::into_error)?;
     Ok(Running {
         native: NativeCapture::System(capture),
     })
 }
-

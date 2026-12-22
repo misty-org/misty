@@ -148,16 +148,7 @@ fn search_finds_this_agents_chat_with_typos_and_says_who_said_it() {
     assert!(found.starts_with("[chat, you, 2026-11-02] Remember the deployment"));
     assert!(!found.contains("another agent"));
 
-    let mine = search(
-        &store,
-        "acc",
-        "agent-1",
-        "none",
-        None,
-        "staging keys",
-        0,
-    )
-    .unwrap();
+    let mine = search(&store, "acc", "agent-1", "none", None, "staging keys", 0).unwrap();
     assert!(mine.contains("[chat, me, 2026-11-03]"));
 
     let nothing = search(&store, "acc", "agent-1", "none", None, "zz", 0).unwrap();

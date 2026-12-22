@@ -306,10 +306,7 @@ async fn save_pdf(
 fn dismiss_later(view: AgentPage) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(180)).await;
-        if view.answer_dialog(false, None)
-            .await
-            .is_some()
-        {
+        if view.answer_dialog(false, None).await.is_some() {
             let _ = call(&view, "acting", json!({"on": false}), false).await;
         }
     });

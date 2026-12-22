@@ -23,4 +23,3 @@ fn a_folder_is_linked_inside_one_of_the_accounts_projects() {
     assert!(!is_linked(&store, "ana", Path::new("/work/apple")).unwrap());
     assert!(!is_linked(&store, "lee", Path::new("/work/app/src")).unwrap());
 }
-

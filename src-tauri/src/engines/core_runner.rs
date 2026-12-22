@@ -19,10 +19,7 @@ impl RunnerOptions {
         let wants = body["engine"]["resume_after_limit"].as_bool() == Some(true);
         let waker = (wants && !body["resumed_from"].is_string())
             .then(|| resume_waker(run_id.to_owned(), body.clone()));
-        Self {
-            caps,
-            waker,
-        }
+        Self { caps, waker }
     }
 }
 

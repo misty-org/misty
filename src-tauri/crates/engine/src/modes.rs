@@ -156,8 +156,11 @@ pub fn support(
         EngineKind::Acp(AcpFlavor::Generic) => acp_modes.iter().any(|id| id == "auto"),
     };
     let plan = caps.planning.emits_proposed_plan && engine != EngineKind::GEMINI;
-    let full_access =
-        sandboxed && !matches!(engine, EngineKind::Acp(AcpFlavor::Generic | AcpFlavor::Gemini));
+    let full_access = sandboxed
+        && !matches!(
+            engine,
+            EngineKind::Acp(AcpFlavor::Generic | AcpFlavor::Gemini)
+        );
     let mut offered = vec![MistyMode::Supervised];
     if accept_edits {
         offered.push(MistyMode::AcceptEdits);
@@ -285,9 +288,11 @@ pub fn native(
         ) => NativeMode::Acp {
             mode_id: match mode {
                 MistyMode::Supervised => Some(owned("default")),
-                MistyMode::AcceptEdits => {
-                    Some(acp_accept_edits_id(acp_modes).unwrap_or("accept-edits").to_owned())
-                }
+                MistyMode::AcceptEdits => Some(
+                    acp_accept_edits_id(acp_modes)
+                        .unwrap_or("accept-edits")
+                        .to_owned(),
+                ),
                 MistyMode::Auto => Some(owned("auto")),
                 MistyMode::Plan => Some(owned("plan")),
                 MistyMode::FullAccess => Some(owned("full-access")),

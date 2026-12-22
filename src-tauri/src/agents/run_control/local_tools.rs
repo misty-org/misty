@@ -304,8 +304,7 @@ const APP_SLOW: &str = "The app didn't finish this in time, so it may or may not
                            Check before doing it again.";
 
 const RUN_CONTEXTS: &str = "device:agent-run-contexts";
-const NOT_SERVED: &str =
-    "This Misty action is unavailable in the run's account, Space and window.";
+const NOT_SERVED: &str = "This Misty action is unavailable in the run's account, Space and window.";
 
 struct Waiting<'a> {
     id: String,
@@ -362,11 +361,10 @@ impl AppToolHost {
             }
         }
         let routed = if call.name.starts_with("app.") {
-            let route =
-                space_tools_of_run(&self.app, &call.run_id)
-                    .await
-                    .and_then(|tools| tools.route(&call.name, &call.input))
-                    .ok_or_else(|| NOT_SERVED.to_owned());
+            let route = space_tools_of_run(&self.app, &call.run_id)
+                .await
+                .and_then(|tools| tools.route(&call.name, &call.input))
+                .ok_or_else(|| NOT_SERVED.to_owned());
             match route {
                 Ok(route) => Some(route),
                 Err(message) => {

@@ -133,7 +133,9 @@ impl Opened {
     fn read(&mut self, start: u64, count: u64) -> io::Result<Vec<u8>> {
         self.file.seek(SeekFrom::Start(start))?;
         let mut body = Vec::with_capacity(usize::try_from(count).unwrap_or(0));
-        Read::by_ref(&mut self.file).take(count).read_to_end(&mut body)?;
+        Read::by_ref(&mut self.file)
+            .take(count)
+            .read_to_end(&mut body)?;
         Ok(body)
     }
 }

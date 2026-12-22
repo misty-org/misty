@@ -25,8 +25,8 @@ use super::driver::{
 use super::local_commands::{execute_local_command, LocalCommand, LocalCommandMatcher};
 use super::overlay::{self, CompanionMood};
 use super::safety_gate::{
-    check_mode, rule_check_chord, rule_check_intent, rule_check_text, ArbiterDecision,
-    BuddyMode, InputArbiter, SafetyAction,
+    check_mode, rule_check_chord, rule_check_intent, rule_check_text, ArbiterDecision, BuddyMode,
+    InputArbiter, SafetyAction,
 };
 use super::speech_reply;
 use super::{permission_status, PermissionStatus};
@@ -358,10 +358,9 @@ pub(crate) fn init(app: &AppHandle) {
             interval.tick().await;
             let expired = {
                 let mut held = state();
-                let is_expired = held
-                    .pending_confirm
-                    .as_ref()
-                    .is_some_and(|c| c.created_at.elapsed() >= Duration::from_secs(CONFIRM_TTL_SECS));
+                let is_expired = held.pending_confirm.as_ref().is_some_and(|c| {
+                    c.created_at.elapsed() >= Duration::from_secs(CONFIRM_TTL_SECS)
+                });
                 if is_expired {
                     held.pending_confirm = None;
                     held.status = "Confirmation timed out (cancelled).".into();
@@ -404,9 +403,7 @@ fn start_takeover_watcher() {
             return;
         }
         if let Some((x, y)) = current_pointer_location() {
-            let decision = state()
-                .arbiter
-                .observe_pointer(x, y, Instant::now(), true);
+            let decision = state().arbiter.observe_pointer(x, y, Instant::now(), true);
             if decision == ArbiterDecision::Interrupt {
                 interrupt_for_takeover("Paused — you took over the mouse.");
                 TAKEOVER_WATCHING.store(false, Ordering::SeqCst);
@@ -443,7 +440,11 @@ fn interrupt_for_takeover(reason: &str) {
         let _ = crate::engines::runs::cancel(&run_id);
     }
     speech_reply::stop();
-    overlay::show_state(CompanionMood::Paused, None, Some("Paused — you took over".into()));
+    overlay::show_state(
+        CompanionMood::Paused,
+        None,
+        Some("Paused — you took over".into()),
+    );
     emit_state();
 }
 
@@ -730,9 +731,10 @@ fn friendly_tool_label(name: &str) -> String {
         "computer.press_element" | "computer_press_element" => "Pressing control…".into(),
         "computer.set_element_value" | "computer_set_element_value" => "Updating field…".into(),
         "computer.open_app" | "computer_open_app" => "Opening app…".into(),
-        "computer.left_click" | "computer_left_click" | "computer.double_click" | "computer_double_click" => {
-            "Clicking…".into()
-        }
+        "computer.left_click"
+        | "computer_left_click"
+        | "computer.double_click"
+        | "computer_double_click" => "Clicking…".into(),
         "computer.type_text" | "computer_type_text" => "Typing…".into(),
         "computer.press_key" | "computer_press_key" => "Pressing shortcut…".into(),
         "computer.scroll" | "computer_scroll" => "Scrolling…".into(),
@@ -796,7 +798,10 @@ pub(crate) fn on_bridge_event(run_id: &str, event: &Value) {
                 held.active_tool = None;
                 held.active_run = None;
                 held.last_route = Some("engine".into());
-                let total = held.run_started.take().map(|t| t.elapsed().as_millis() as u64);
+                let total = held
+                    .run_started
+                    .take()
+                    .map(|t| t.elapsed().as_millis() as u64);
                 held.last_latency_ms = total;
                 if let Some(timings) = held.timings.as_mut() {
                     timings.total_ms = total;
@@ -958,4 +963,6 @@ fn chunk_rms(samples: &[i16]) -> f64 {
 }
 
 mod commands;
+mod settings_commands;
 pub use commands::*;
+pub use settings_commands::*;

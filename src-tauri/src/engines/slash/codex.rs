@@ -11,4 +11,3 @@ pub const COMMANDS: &[Command] = &[
         "Create an AGENTS.md file with instructions for Codex",
     ),
 ];
-

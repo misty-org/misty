@@ -1,10 +1,10 @@
 use misty_sheets_model::{BorderEdge, Borders, CellRange, CellRef, CellValue, HAlign, VAlign};
 use misty_sheets_transaction::{CellShift, Operation, SheetMetadata};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::data_actions::{dispatch_data, validate_cell_input};
 use super::objects_actions::dispatch_objects;
-use super::{CopiedBlock, CopiedCell, SheetSession, clean_hex, parse_underline};
+use super::{clean_hex, parse_underline, CopiedBlock, CopiedCell, SheetSession};
 
 pub(super) fn u32_arg(p: &Value, key: &str, default: u32) -> u32 {
     p.get(key)
@@ -180,7 +180,11 @@ fn adjust_decimal_format(current: Option<&str>, delta: i32) -> String {
     } else {
         String::new()
     };
-    let int_part = if has_comma || is_currency { "#,##0" } else { "0" };
+    let int_part = if has_comma || is_currency {
+        "#,##0"
+    } else {
+        "0"
+    };
     if is_pct {
         format!("0{frac}%")
     } else if is_currency {
@@ -319,7 +323,8 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
                             style.wrap = v;
                         }
                         if let Some(v) = patch.get("fontName") {
-                            style.font_name = v.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+                            style.font_name =
+                                v.as_str().filter(|s| !s.is_empty()).map(str::to_string);
                         }
                         if let Some(v) = patch.get("fontSize").and_then(Value::as_f64) {
                             if v > 0.0 {
@@ -445,11 +450,7 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
                     let display = st.session.cell_display(sidx, at);
                     let (cell, style) = {
                         let wb = st.session.workbook();
-                        let cell = wb
-                            .sheets
-                            .get(sidx)
-                            .and_then(|sh| sh.cells.get(at))
-                            .cloned();
+                        let cell = wb.sheets.get(sidx).and_then(|sh| sh.cells.get(at)).cloned();
                         let style = cell
                             .as_ref()
                             .and_then(|ce| ce.style)

@@ -75,10 +75,7 @@ fn a_row_saved_when_these_were_cookies_still_loads() {
     );
     let client = AccountClient::restore(&url, "ada", &raw).unwrap().unwrap();
     assert_eq!(client.access_header(), Some(format!("DPoP {access}")));
-    assert_eq!(
-        client.refresh_header(&url),
-        Some(format!("DPoP {refresh}"))
-    );
+    assert_eq!(client.refresh_header(&url), Some(format!("DPoP {refresh}")));
     let no_access = format!(
         r#"{{"account_id":"ada","origin":"https://old-row.misty.test","access":null,"refresh":"{refresh}"}}"#
     );

@@ -46,4 +46,3 @@ fn a_failure_says_sign_in_or_the_engines_own_words() {
         "Codex couldn't do this."
     );
 }
-

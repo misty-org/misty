@@ -176,7 +176,9 @@ pub(crate) fn listed(
     agent_id: Option<&str>,
     include_ended: bool,
 ) -> Result<Vec<Grant>, String> {
-    db::with(app, |connection| listed_on(connection, agent_id, include_ended))
+    db::with(app, |connection| {
+        listed_on(connection, agent_id, include_ended)
+    })
 }
 
 fn listed_on(
@@ -211,10 +213,7 @@ pub(crate) fn live_for(app: &tauri::AppHandle, agent_id: &str) -> Result<Vec<Gra
     listed(app, Some(agent_id), false)
 }
 
-pub(crate) fn live_in(
-    store: &storage::store::Store,
-    agent_id: &str,
-) -> Result<Vec<Grant>, String> {
+pub(crate) fn live_in(store: &storage::store::Store, agent_id: &str) -> Result<Vec<Grant>, String> {
     let connection = store.connect().map_err(sql)?;
     listed_on(&connection, Some(agent_id), false)
 }

@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { SuggestionItem, SuggestionList } from "@misty/ui";
-import { Sparkles, Terminal, Zap } from "lucide-react";
+import { BookOpen, Terminal, Zap } from "lucide-react";
 import { engineCatalog, type EngineCatalog } from "@/features/agents/engines/engines_api";
 import {
   applySlashSelection,
@@ -29,7 +37,7 @@ export interface UseSlashCommandMenuResult {
 
 function iconFor(item: SlashMenuItem) {
   if (item.type === "slash-command") return Zap;
-  if (item.type === "skill") return Sparkles;
+  if (item.type === "skill") return BookOpen;
   return Terminal;
 }
 

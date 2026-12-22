@@ -118,6 +118,8 @@ vi.mock("@/features/devices/hub", () => ({ SimulatorSection: () => null }));
 vi.mock("@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
+vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
+vi.mock("@/features/spaces/space_screens", () => import("@/features/spaces"));
 vi.mock("@/features/agents", async () => {
   const { useContext } = await import("react");
   const { WorkspaceToolsContext } = await import("@/features/agents/context-panel/workspace_tools");

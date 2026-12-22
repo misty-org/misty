@@ -162,7 +162,8 @@ fn list_dir_entries(
             mtime_ms: meta.as_ref().map_or(0, mtime_ms),
             ignored: ignored.contains(&name),
             mutation_revision: if workspace {
-                meta.as_ref().and_then(|m| workspace_mutation::revision(&dir.join(&name), m))
+                meta.as_ref()
+                    .and_then(|m| workspace_mutation::revision(&dir.join(&name), m))
             } else {
                 None
             },

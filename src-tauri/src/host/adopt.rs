@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use protocol::hub::Hub;
-use protocol::{
-    ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo,
-};
+use protocol::{ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo};
 use serde_json::Value;
 
 pub(crate) const RESUME_PROMPT: &str =
@@ -195,12 +193,7 @@ pub(crate) async fn after_connect(hub: &Arc<Hub>, account: &str) {
 mod tests {
     use super::*;
 
-    fn run(
-        id: &str,
-        state: RunState,
-        session: bool,
-        request: Option<Value>,
-    ) -> RunInfo {
+    fn run(id: &str, state: RunState, session: bool, request: Option<Value>) -> RunInfo {
         RunInfo {
             run_id: id.into(),
             state,
@@ -266,22 +259,10 @@ mod tests {
 
     #[test]
     fn a_new_misty_follows_only_its_own_open_turns_and_closes_the_rest() {
-        assert_eq!(
-            keep(&engine("acct", true), "acct", false),
-            Keep::Follow
-        );
-        assert_eq!(
-            keep(&engine("acct", false), "acct", false),
-            Keep::Close
-        );
-        assert_eq!(
-            keep(&engine("other", true), "acct", false),
-            Keep::Leave
-        );
-        assert_eq!(
-            keep(&engine("acct", true), "acct", true),
-            Keep::Leave
-        );
+        assert_eq!(keep(&engine("acct", true), "acct", false), Keep::Follow);
+        assert_eq!(keep(&engine("acct", false), "acct", false), Keep::Close);
+        assert_eq!(keep(&engine("other", true), "acct", false), Keep::Leave);
+        assert_eq!(keep(&engine("acct", true), "acct", true), Keep::Leave);
     }
 
     fn body(account: &str) -> Value {
@@ -296,12 +277,7 @@ mod tests {
     #[test]
     fn an_interrupted_run_with_a_session_resumes_once_with_the_fixed_prompt() {
         let steps = plan(
-            &[run(
-                "r1",
-                RunState::Interrupted,
-                true,
-                Some(body("acct")),
-            )],
+            &[run("r1", RunState::Interrupted, true, Some(body("acct")))],
             "acct",
         );
         let [Step::Resume { run, again, body }] = steps.as_slice() else {
@@ -322,12 +298,7 @@ mod tests {
         let mut again = body("acct");
         again["resumed_from"] = Value::String("r1".into());
         let steps = plan(
-            &[run(
-                "r1-resumed",
-                RunState::Interrupted,
-                true,
-                Some(again),
-            )],
+            &[run("r1-resumed", RunState::Interrupted, true, Some(again))],
             "acct",
         );
         assert_eq!(
@@ -346,12 +317,7 @@ mod tests {
         open.needs_review = true;
         let steps = plan(
             &[
-                run(
-                    "r2",
-                    RunState::Interrupted,
-                    false,
-                    Some(body("acct")),
-                ),
+                run("r2", RunState::Interrupted, false, Some(body("acct"))),
                 open,
                 run(
                     "r4",

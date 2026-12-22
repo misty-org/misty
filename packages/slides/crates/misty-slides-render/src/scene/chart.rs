@@ -657,9 +657,7 @@ impl<'a> Builder<'a> {
         }
         let em = f64::from(size) * EMU_PER_POINT;
         let width_of = |s: &str| {
-            f64::from(misty_fonts::advance_width(
-                s, size, false, false, None,
-            )) * EMU_PER_POINT
+            f64::from(misty_fonts::advance_width(s, size, false, false, None)) * EMU_PER_POINT
         };
         let swatch = em * 0.7;
         let row = em * 1.5;
@@ -906,9 +904,7 @@ impl<'a> Builder<'a> {
         let widest = (0..=ticks)
             .map(|i| label_of(lo + step * i as f64))
             .map(|t| {
-                f64::from(misty_fonts::advance_width(
-                    &t, size, false, false, None,
-                )) * EMU_PER_POINT
+                f64::from(misty_fonts::advance_width(&t, size, false, false, None)) * EMU_PER_POINT
             })
             .fold(0.0, f64::max);
         if horizontal {
@@ -917,9 +913,8 @@ impl<'a> Builder<'a> {
             }
             if !cat_deleted {
                 let cats = series[0].cats.iter().map(|t| {
-                    f64::from(misty_fonts::advance_width(
-                        t, size, false, false, None,
-                    )) * EMU_PER_POINT
+                    f64::from(misty_fonts::advance_width(t, size, false, false, None))
+                        * EMU_PER_POINT
                 });
                 let w = cats.fold(0.0, f64::max).min(plot.w * 0.3);
                 plot.x += w + 6.0 * PX;

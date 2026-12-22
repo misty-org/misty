@@ -703,9 +703,7 @@ pub fn patch_chart_part(
         known_rels: Some(rels.iter().map(|r| r.id.clone()).collect()),
         changes: 0,
     };
-    let mut patch = Patch {
-        w: &mut w,
-    };
+    let mut patch = Patch { w: &mut w };
     patch.node(&root, Some(&root_node(&before)), &root_node(after))?;
     let changes = w.changes;
     let again = XmlTree::parse(&tree.to_bytes(), part, xml_limits).map_err(ExportError::from)?;

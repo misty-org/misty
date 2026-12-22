@@ -1,5 +1,5 @@
 use misty_slides_wasm::{ChartGrid, Ends, Insert, NewChartKind, Order, TableEdit};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::SlideSession;
 
@@ -211,10 +211,7 @@ pub(super) fn apply_action(
         }
         "remove_section" => {
             let at = u32_arg(action, "index")? as usize;
-            let changed = state
-                .viewer
-                .remove_section(at)
-                .map_err(|e| e.to_string())?;
+            let changed = state.viewer.remove_section(at).map_err(|e| e.to_string())?;
             Ok((json!({ "changed": changed }), changed))
         }
 
@@ -319,7 +316,7 @@ pub(super) fn apply_action(
             Ok((json!({ "node": node }), true))
         }
         "insert_picture" => {
-            use base64::{Engine as _, engine::general_purpose::STANDARD};
+            use base64::{engine::general_purpose::STANDARD, Engine as _};
             let b64 = str_arg(action, "dataBase64")?;
             let bytes = STANDARD
                 .decode(b64)
@@ -426,7 +423,8 @@ pub(super) fn apply_action(
         "arrange_order" => {
             let node = u32_arg(action, "node")?;
             let code = u32_arg(action, "order")?;
-            let order = Order::from_code(code).ok_or_else(|| "Invalid arrange order".to_string())?;
+            let order =
+                Order::from_code(code).ok_or_else(|| "Invalid arrange order".to_string())?;
             let changed = state
                 .viewer
                 .reorder(slide, node, order)
@@ -588,10 +586,7 @@ pub(super) fn apply_action(
                 }
                 cells.push(row_cells);
             }
-            let style = state
-                .viewer
-                .table_style(slide, node)
-                .unwrap_or_default();
+            let style = state.viewer.table_style(slide, node).unwrap_or_default();
             Ok((
                 json!({ "rows": rows, "cols": cols, "cells": cells, "style": style }),
                 false,

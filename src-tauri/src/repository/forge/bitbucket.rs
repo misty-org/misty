@@ -209,9 +209,7 @@ pub(super) async fn fetch_bitbucket_prs_rest(
             state,
             author,
             head_ref,
-            head_sha: item["source"]["commit"]["hash"]
-                .as_str()
-                .map(str::to_owned),
+            head_sha: item["source"]["commit"]["hash"].as_str().map(str::to_owned),
             ci_head_sha: None,
             merge_state: None,
             auto_merge: false,
@@ -305,22 +303,50 @@ mod tests {
             parse_bitbucket_slug("git@bitbucket.org:acme/widget"),
             Some(("acme".into(), "widget".into()))
         );
-        assert_eq!(parse_bitbucket_slug("https://evilbitbucket.org/acme/widget"), None);
-        assert_eq!(parse_bitbucket_slug("https://bitbucket.org/../secret/widget"), None);
-        assert_eq!(parse_bitbucket_slug("https://bitbucket.org/acme/widget/extra"), None);
+        assert_eq!(
+            parse_bitbucket_slug("https://evilbitbucket.org/acme/widget"),
+            None
+        );
+        assert_eq!(
+            parse_bitbucket_slug("https://bitbucket.org/../secret/widget"),
+            None
+        );
+        assert_eq!(
+            parse_bitbucket_slug("https://bitbucket.org/acme/widget/extra"),
+            None
+        );
 
-        assert!(is_allowed_bitbucket_api_url("https://api.bitbucket.org/2.0/repositories/a/b/statuses"));
-        assert!(!is_allowed_bitbucket_api_url("http://api.bitbucket.org/2.0/repositories/a/b"));
-        assert!(!is_allowed_bitbucket_api_url("https://evil.example/2.0/repositories/a/b"));
-        assert!(!is_allowed_bitbucket_api_url("https://user@api.bitbucket.org/2.0/repositories/a/b"));
-        assert!(!is_allowed_bitbucket_api_url("https://api.bitbucket.org:8443/2.0/repositories/a/b"));
+        assert!(is_allowed_bitbucket_api_url(
+            "https://api.bitbucket.org/2.0/repositories/a/b/statuses"
+        ));
+        assert!(!is_allowed_bitbucket_api_url(
+            "http://api.bitbucket.org/2.0/repositories/a/b"
+        ));
+        assert!(!is_allowed_bitbucket_api_url(
+            "https://evil.example/2.0/repositories/a/b"
+        ));
+        assert!(!is_allowed_bitbucket_api_url(
+            "https://user@api.bitbucket.org/2.0/repositories/a/b"
+        ));
+        assert!(!is_allowed_bitbucket_api_url(
+            "https://api.bitbucket.org:8443/2.0/repositories/a/b"
+        ));
     }
 
     #[test]
     fn detect_forge_url_checks_host_not_path() {
-        assert_eq!(detect_forge_url("https://github.com/org/gitlab-sync.git"), "github");
-        assert_eq!(detect_forge_url("https://github.com/org/bitbucket-mirror"), "github");
+        assert_eq!(
+            detect_forge_url("https://github.com/org/gitlab-sync.git"),
+            "github"
+        );
+        assert_eq!(
+            detect_forge_url("https://github.com/org/bitbucket-mirror"),
+            "github"
+        );
         assert_eq!(detect_forge_url("git@gitlab.com:org/repo.git"), "gitlab");
-        assert_eq!(detect_forge_url("https://bitbucket.org/org/repo"), "bitbucket");
+        assert_eq!(
+            detect_forge_url("https://bitbucket.org/org/repo"),
+            "bitbucket"
+        );
     }
 }

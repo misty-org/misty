@@ -172,9 +172,11 @@ pub async fn api_cache_get(
     key: String,
 ) -> Result<Option<APICacheHit>, String> {
     let dir = runtime.environment.cache_dir().join("api");
-    tauri::async_runtime::spawn_blocking(move || with_cache(dir, |cache| get(cache, &account, &key)))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        with_cache(dir, |cache| get(cache, &account, &key))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

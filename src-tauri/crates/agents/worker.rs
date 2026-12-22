@@ -52,7 +52,9 @@ fn read_document(mut reader: ChannelReader, writer: ChannelWriter) {
     else {
         return;
     };
-    if let Some(json) = ::documents::read::read_document_json(&input[4..4 + length], &input[4 + length..]) {
+    if let Some(json) =
+        ::documents::read::read_document_json(&input[4..4 + length], &input[4 + length..])
+    {
         answer(writer, &json);
     }
 }

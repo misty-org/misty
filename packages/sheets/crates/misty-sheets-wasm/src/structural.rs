@@ -642,8 +642,8 @@ pub fn session_set_rotation(
 #[cfg(test)]
 mod move_tests {
     use super::{
-        session_cell_input, session_cells, session_move_columns, session_new,
-        session_set_cell, session_undo,
+        session_cell_input, session_cells, session_move_columns, session_new, session_set_cell,
+        session_undo,
     };
 
     /// One cell's *displayed* text, so a recalculation can be checked rather

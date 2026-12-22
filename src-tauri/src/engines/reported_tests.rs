@@ -21,4 +21,3 @@ fn claude_init_keeps_commands_apart_from_skills() {
     assert_eq!(report.skills.unwrap()[0].name, "pdf");
     forget("test-claude");
 }
-

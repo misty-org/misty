@@ -52,7 +52,6 @@ impl Engine for ClaudeEngine {
         "claude"
     }
 
-
     fn supports_images(&self) -> bool {
         true
     }
@@ -278,8 +277,7 @@ fn stage_private_bytes(
 #[allow(clippy::disallowed_methods)]
 fn saved_session(session: &str) -> bool {
     let file = format!("{session}.jsonl");
-    let Ok(projects) =
-        std::fs::read_dir(crate::config::support::claude_home().join("projects"))
+    let Ok(projects) = std::fs::read_dir(crate::config::support::claude_home().join("projects"))
     else {
         return true;
     };

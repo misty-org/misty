@@ -179,10 +179,7 @@ async fn pump_serve_sim(
         sleep_until(next_at).await;
         let next_frame = {
             let current = frames.borrow();
-            current
-                .as_ref()
-                .filter(|(seq, _)| *seq > last_seq)
-                .cloned()
+            current.as_ref().filter(|(seq, _)| *seq > last_seq).cloned()
         };
         let (seq, bytes) = match next_frame {
             Some(pair) => pair,
@@ -243,7 +240,10 @@ async fn record_serve_sim(
         .ok()?;
     let response = client
         .get(&stream_url)
-        .header(reqwest::header::ACCEPT, "application/octet-stream, image/jpeg")
+        .header(
+            reqwest::header::ACCEPT,
+            "application/octet-stream, image/jpeg",
+        )
         .send()
         .await
         .ok()?;

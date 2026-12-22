@@ -153,13 +153,20 @@ mod android_keystore {
         let dir = jni_util::no_backup_files_dir(env, &ctx)?;
         let safe: String = name
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         Ok(dir.join(format!("misty-secret-{safe}.bin")))
     }
 
     fn secret_key<'local>(env: &mut JNIEnv<'local>) -> Result<JObject<'local>, String> {
-        let provider = jni_util::cleared_after!(env, env.new_string("AndroidKeyStore"), "KeyStore error")?;
+        let provider =
+            jni_util::cleared_after!(env, env.new_string("AndroidKeyStore"), "KeyStore error")?;
         let ks = jni_util::cleared_after!(
             env,
             env.call_static_method(
@@ -184,8 +191,13 @@ mod android_keystore {
         let jalias = jni_util::cleared_after!(env, env.new_string(KEY_ALIAS), "KeyStore error")?;
         let exists = jni_util::cleared_after!(
             env,
-            env.call_method(&ks, "containsAlias", "(Ljava/lang/String;)Z", &[JValue::Object(&jalias)])
-                .and_then(|v| v.z()),
+            env.call_method(
+                &ks,
+                "containsAlias",
+                "(Ljava/lang/String;)Z",
+                &[JValue::Object(&jalias)]
+            )
+            .and_then(|v| v.z()),
             "KeyStore check failed",
         )?;
         if !exists {
@@ -206,13 +218,24 @@ mod android_keystore {
                 env.new_object(
                     "android/security/keystore/KeyGenParameterSpec$Builder",
                     "(Ljava/lang/String;I)V",
-                    &[JValue::Object(&jalias), JValue::Int(PURPOSE_ENCRYPT_DECRYPT)],
+                    &[
+                        JValue::Object(&jalias),
+                        JValue::Int(PURPOSE_ENCRYPT_DECRYPT)
+                    ],
                 ),
                 "KeyGenParameterSpec builder failed",
             )?;
-            let str_cls = jni_util::cleared_after!(env, env.find_class("java/lang/String"), "String class error")?;
+            let str_cls = jni_util::cleared_after!(
+                env,
+                env.find_class("java/lang/String"),
+                "String class error"
+            )?;
             let gcm = jni_util::cleared_after!(env, env.new_string("GCM"), "GCM error")?;
-            let modes = jni_util::cleared_after!(env, env.new_object_array(1, &str_cls, &gcm), "Modes error")?;
+            let modes = jni_util::cleared_after!(
+                env,
+                env.new_object_array(1, &str_cls, &gcm),
+                "Modes error"
+            )?;
             let _ = jni_util::cleared_after!(
                 env,
                 env.call_method(
@@ -223,8 +246,13 @@ mod android_keystore {
                 ),
                 "setBlockModes failed",
             )?;
-            let nopad = jni_util::cleared_after!(env, env.new_string("NoPadding"), "Padding error")?;
-            let paddings = jni_util::cleared_after!(env, env.new_object_array(1, &str_cls, &nopad), "Paddings error")?;
+            let nopad =
+                jni_util::cleared_after!(env, env.new_string("NoPadding"), "Padding error")?;
+            let paddings = jni_util::cleared_after!(
+                env,
+                env.new_object_array(1, &str_cls, &nopad),
+                "Paddings error"
+            )?;
             let _ = jni_util::cleared_after!(
                 env,
                 env.call_method(
@@ -293,7 +321,8 @@ mod android_keystore {
             let iv = &blob[1..1 + iv_len];
             let ciphertext = &blob[1 + iv_len..];
             let key = secret_key(env)?;
-            let xform = jni_util::cleared_after!(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
+            let xform =
+                jni_util::cleared_after!(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
             let cipher = jni_util::cleared_after!(
                 env,
                 env.call_static_method(
@@ -325,7 +354,11 @@ mod android_keystore {
                 ),
                 "Cipher init failed",
             )?;
-            let jct = jni_util::cleared_after!(env, env.byte_array_from_slice(ciphertext), "Ciphertext error")?;
+            let jct = jni_util::cleared_after!(
+                env,
+                env.byte_array_from_slice(ciphertext),
+                "Ciphertext error"
+            )?;
             let plain = jni_util::cleared_after!(
                 env,
                 env.call_method(&cipher, "doFinal", "([B)[B", &[JValue::Object(&jct)])
@@ -347,7 +380,8 @@ mod android_keystore {
         jni_util::with_env(|env| {
             let path = secret_path(env, name)?;
             let key = secret_key(env)?;
-            let xform = jni_util::cleared_after!(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
+            let xform =
+                jni_util::cleared_after!(env, env.new_string("AES/GCM/NoPadding"), "Cipher error")?;
             let cipher = jni_util::cleared_after!(
                 env,
                 env.call_static_method(
@@ -371,18 +405,31 @@ mod android_keystore {
             )?;
             let jiv = jni_util::cleared_after!(
                 env,
-                env.call_method(&cipher, "getIV", "()[B", &[]).and_then(|v| v.l()),
+                env.call_method(&cipher, "getIV", "()[B", &[])
+                    .and_then(|v| v.l()),
                 "IV unavailable",
             )?;
-            let iv = jni_util::cleared_after!(env, env.convert_byte_array(JByteArray::from(jiv)), "IV bytes error")?;
-            let jpt = jni_util::cleared_after!(env, env.byte_array_from_slice(value.as_bytes()), "Plaintext error")?;
+            let iv = jni_util::cleared_after!(
+                env,
+                env.convert_byte_array(JByteArray::from(jiv)),
+                "IV bytes error"
+            )?;
+            let jpt = jni_util::cleared_after!(
+                env,
+                env.byte_array_from_slice(value.as_bytes()),
+                "Plaintext error"
+            )?;
             let jct = jni_util::cleared_after!(
                 env,
                 env.call_method(&cipher, "doFinal", "([B)[B", &[JValue::Object(&jpt)])
                     .and_then(|v| v.l()),
                 "Secret encryption failed",
             )?;
-            let ct = jni_util::cleared_after!(env, env.convert_byte_array(JByteArray::from(jct)), "Ciphertext bytes error")?;
+            let ct = jni_util::cleared_after!(
+                env,
+                env.convert_byte_array(JByteArray::from(jct)),
+                "Ciphertext bytes error"
+            )?;
             let mut blob = Vec::with_capacity(1 + iv.len() + ct.len());
             blob.push(iv.len() as u8);
             blob.extend_from_slice(&iv);
@@ -409,20 +456,32 @@ mod android_keystore {
 #[cfg(all(target_os = "android", not(test)))]
 pub use android_keystore::{delete, read, write};
 
-#[cfg(all(not(any(target_os = "ios", target_os = "macos", target_os = "android")), not(test)))]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android")),
+    not(test)
+))]
 const NO_SECURE_STORAGE: &str = "No secure storage on this platform";
 
-#[cfg(all(not(any(target_os = "ios", target_os = "macos", target_os = "android")), not(test)))]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android")),
+    not(test)
+))]
 pub fn read(_name: &str) -> Result<Option<String>, String> {
     Err(NO_SECURE_STORAGE.into())
 }
 
-#[cfg(all(not(any(target_os = "ios", target_os = "macos", target_os = "android")), not(test)))]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android")),
+    not(test)
+))]
 pub fn write(_name: &str, _value: &str) -> Result<(), String> {
     Err(NO_SECURE_STORAGE.into())
 }
 
-#[cfg(all(not(any(target_os = "ios", target_os = "macos", target_os = "android")), not(test)))]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android")),
+    not(test)
+))]
 pub fn delete(_name: &str) -> Result<(), String> {
     Ok(())
 }

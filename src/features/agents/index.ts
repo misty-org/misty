@@ -1,3 +1,4 @@
+export { AgentJobWorker } from "./runs/jobs/AgentJobWorker";
 export { ConnectedAppsSection } from "./connected-apps/ConnectedAppsSection";
 export { AgentControlQuestions } from "./island/AgentControlQuestions";
 export { agentAccountId } from "./personal/agent_account";

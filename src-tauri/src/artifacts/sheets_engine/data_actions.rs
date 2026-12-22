@@ -7,10 +7,10 @@ use misty_sheets_model::{
 };
 use misty_sheets_sdk::autofilter::{filter_hidden_rows, filter_operands, row_passes};
 use misty_sheets_transaction::Operation;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use super::SheetSession;
 use super::actions::{capture_meta, range_args, u32_arg};
+use super::SheetSession;
 
 fn parse_dv_operator(s: &str) -> DvOperator {
     match s.to_ascii_lowercase().as_str() {
@@ -258,23 +258,20 @@ fn set_filter_column(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Va
             op: parse_filter_op(op_str),
             value: val,
         };
-        let second = p.get("op2").and_then(Value::as_str).map(|op2| CustomFilter {
-            op: parse_filter_op(op2),
-            value: p
-                .get("value2")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string(),
-        });
+        let second = p
+            .get("op2")
+            .and_then(Value::as_str)
+            .map(|op2| CustomFilter {
+                op: parse_filter_op(op2),
+                value: p
+                    .get("value2")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+            });
         let and = p.get("and").and_then(Value::as_bool).unwrap_or(true);
-        af.rules.insert(
-            offset,
-            FilterRule::Custom {
-                and,
-                first,
-                second,
-            },
-        );
+        af.rules
+            .insert(offset, FilterRule::Custom { and, first, second });
     }
 
     if personal {
@@ -468,10 +465,7 @@ fn set_data_validation(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<
                 .collect()
         })
         .unwrap_or_default();
-    let allow_blank = p
-        .get("allowBlank")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let allow_blank = p.get("allowBlank").and_then(Value::as_bool).unwrap_or(true);
     let hide_dropdown = p
         .get("hideDropdown")
         .and_then(Value::as_bool)
@@ -569,11 +563,10 @@ fn text_to_columns(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Valu
             max_parts = parts.len();
         }
         for (offset, part) in parts.into_iter().enumerate() {
-            ops.push(st.session.input_edit(
-                sidx,
-                CellRef::new(r, c1 + offset as u32),
-                part.trim(),
-            ));
+            ops.push(
+                st.session
+                    .input_edit(sidx, CellRef::new(r, c1 + offset as u32), part.trim()),
+            );
         }
     }
     if !ops.is_empty() {

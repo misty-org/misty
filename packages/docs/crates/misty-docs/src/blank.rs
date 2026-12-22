@@ -204,9 +204,8 @@ fn styles_xml() -> String {
 }
 
 fn numbering_xml() -> String {
-    let mut out = format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering {W_NS}>"#
-    );
+    let mut out =
+        format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering {W_NS}>"#);
     // abstract 0: bullets; abstract 1: decimal.
     let bullets = ["\u{2022}", "o", "\u{25AA}"];
     out.push_str(

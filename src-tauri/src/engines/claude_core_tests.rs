@@ -59,4 +59,3 @@ fn an_approved_plan_lets_in_folder_edits_pass_and_still_asks_for_the_rest() {
         GateVerdict::Ask
     );
 }
-

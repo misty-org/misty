@@ -65,9 +65,7 @@ fn supported(version: &str) -> bool {
     }
 }
 
-pub(super) fn verify_run(
-    servers: Option<&serde_json::Value>,
-) -> Result<(), String> {
+pub(super) fn verify_run(servers: Option<&serde_json::Value>) -> Result<(), String> {
     if !super::mcp::token_in(servers).is_some_and(|token| !token.is_empty()) {
         return Err("Gemini CLI needs the local Misty tools connection. Try again.".into());
     }

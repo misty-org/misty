@@ -203,7 +203,8 @@ fn app_local_conpty_path() -> Result<Option<PathBuf>, String> {
 fn verify_bundle_file(root: &Path, relative: &str, expected_hash: &str) -> Result<(), String> {
     let path = root.join(relative);
     verify_regular_file(&path)?;
-    let mut file = File::open(&path).map_err(|error| format!("cannot open {}: {error}", path.display()))?;
+    let mut file =
+        File::open(&path).map_err(|error| format!("cannot open {}: {error}", path.display()))?;
     let mut digest = Sha256::new();
     let mut buffer = [0; 64 * 1024];
     loop {

@@ -130,8 +130,7 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, String> {
     let mut rest = Vec::new();
     loop {
         if let Ok(meta) = ::files::disk::fs_disk::symlink_metadata(&existing) {
-            if meta.file_type().is_symlink()
-                && ::files::disk::fs_disk::metadata(&existing).is_err()
+            if meta.file_type().is_symlink() && ::files::disk::fs_disk::metadata(&existing).is_err()
             {
                 return Err("That path goes through a link that points nowhere.".into());
             }

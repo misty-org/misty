@@ -1,6 +1,5 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
-
 use super::*;
 use serde_json::json;
 

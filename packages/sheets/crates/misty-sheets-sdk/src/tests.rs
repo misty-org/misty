@@ -3177,7 +3177,6 @@ mod versions {
             "{refused:?}"
         );
     }
-
 }
 
 /// Attribution: who last changed a cell.

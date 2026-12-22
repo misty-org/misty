@@ -6,7 +6,7 @@ use misty_sheets_model::{
     BorderEdge, Borders, CellValue, CfRule, HAlign, SheetVisibility, Style, VAlign,
 };
 use misty_sheets_sdk::CalculationMode;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::SheetSession;
 
@@ -191,10 +191,7 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
             .collect();
         let cf_exprs = CfExpressionRules::new(wb, active);
 
-        let is_sheet_protected = sheet
-            .protection
-            .as_ref()
-            .is_some_and(|p| p.is_enabled());
+        let is_sheet_protected = sheet.protection.as_ref().is_some_and(|p| p.is_enabled());
         is_protected = is_sheet_protected;
 
         if let Some(prot) = &sheet.protection {
@@ -235,8 +232,8 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
             }
             let display = st.session.cell_display(active, at);
             let cell_style_ref = cell.style.and_then(|sid| wb.styles.get(sid));
-            let hide_formula = is_sheet_protected
-                && cell_style_ref.and_then(|s| s.formula_hidden) == Some(true);
+            let hide_formula =
+                is_sheet_protected && cell_style_ref.and_then(|s| s.formula_hidden) == Some(true);
             let input = if hide_formula && cell.formula.is_some() {
                 String::new()
             } else {
@@ -491,7 +488,10 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
         }
 
         for dv in &sheet.validations {
-            let resolved_values = if dv.kind == misty_sheets_model::DvKind::List && dv.values.is_empty() && !dv.formula1.is_empty() {
+            let resolved_values = if dv.kind == misty_sheets_model::DvKind::List
+                && dv.values.is_empty()
+                && !dv.formula1.is_empty()
+            {
                 let trimmed = dv.formula1.trim().trim_start_matches('=');
                 if trimmed.starts_with('"') && trimmed.ends_with('"') {
                     trimmed[1..trimmed.len() - 1]
@@ -705,7 +705,10 @@ pub(super) fn snapshot_of(st: &SheetSession) -> Value {
     root.insert("protected".into(), json!(is_protected));
     root.insert("protection".into(), protection_json);
     root.insert("hasClipboard".into(), json!(st.clipboard.is_some()));
-    root.insert("clipboardCut".into(), json!(st.clipboard.as_ref().is_some_and(|c| c.cut)));
+    root.insert(
+        "clipboardCut".into(),
+        json!(st.clipboard.as_ref().is_some_and(|c| c.cut)),
+    );
     root.insert("hasVba".into(), json!(has_vba));
     root.insert("maxRow".into(), json!(max_row));
     root.insert("maxCol".into(), json!(max_col));

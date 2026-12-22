@@ -83,4 +83,3 @@ fn only_literal_account_repository_and_remote_names_are_accepted() {
     assert!(serde_json::from_str::<Protocol>("\"file\"").is_err());
     assert!(serde_json::from_str::<Provider>("\"custom\"").is_err());
 }
-

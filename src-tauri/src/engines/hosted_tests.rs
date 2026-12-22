@@ -73,7 +73,10 @@ fn build_run_env_strips_blocked_inherited_vars_but_preserves_allowed_and_explici
     .map(|(k, v)| (OsString::from(k), OsString::from(v)));
     let env = build_run_env(
         inherited,
-        &[(OsString::from("CLAUDE_CODE_EFFORT_LEVEL"), OsString::from("low"))],
+        &[(
+            OsString::from("CLAUDE_CODE_EFFORT_LEVEL"),
+            OsString::from("low"),
+        )],
         OsString::from("/usr/bin:/bin"),
     );
     let value = |name: &str| {

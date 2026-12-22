@@ -216,4 +216,3 @@ pub(super) fn search(
     }
     Ok(result)
 }
-

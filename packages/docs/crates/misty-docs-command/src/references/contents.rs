@@ -921,14 +921,7 @@ pub fn insert_table_of_contents_with(
     tab_position_twips: i32,
     ids: MintId<'_>,
 ) -> Result<Placed, String> {
-    insert_contents(
-        document,
-        facts,
-        before,
-        options,
-        tab_position_twips,
-        ids,
-    )
+    insert_contents(document, facts, before, options, tab_position_twips, ids)
 }
 
 /// The insert both entry points share. **O(document).**

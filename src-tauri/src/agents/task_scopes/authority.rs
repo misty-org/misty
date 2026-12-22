@@ -54,4 +54,3 @@ pub(crate) fn stop_account_tasks(app: &AppHandle) -> Result<(), String> {
     invalidate_account_leases(&mut inner);
     Ok(())
 }
-

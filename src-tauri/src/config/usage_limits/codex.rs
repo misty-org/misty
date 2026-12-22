@@ -52,10 +52,7 @@ fn command_for(program: &std::path::Path) -> tokio::process::Command {
     tokio::process::Command::new(program)
 }
 
-async fn invoke_codex(
-    program: &std::path::Path,
-    strip_proxy: bool,
-) -> Result<Value, CodexFailure> {
+async fn invoke_codex(program: &std::path::Path, strip_proxy: bool) -> Result<Value, CodexFailure> {
     use crate::config::host::AppServerError;
     let mut command = command_for(program);
     command
@@ -84,7 +81,8 @@ async fn invoke_codex(
 }
 
 async fn read_through_app_server() -> Result<Value, CodexFailure> {
-    let program = crate::config::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
+    let program =
+        crate::config::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
     let explicit = net::active_explicit_proxy();
     match invoke_codex(&program, false).await {
         Ok(body) => Ok(body),

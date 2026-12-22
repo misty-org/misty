@@ -112,8 +112,13 @@ fn platform() -> &'static str {
     }
 }
 
-fn prepared(client: &AccountClient, outgoing: &Outgoing) -> Result<reqwest::RequestBuilder, String> {
-    let mut builder = client.http.request(outgoing.method.clone(), outgoing.url.clone());
+fn prepared(
+    client: &AccountClient,
+    outgoing: &Outgoing,
+) -> Result<reqwest::RequestBuilder, String> {
+    let mut builder = client
+        .http
+        .request(outgoing.method.clone(), outgoing.url.clone());
     let mut named = false;
     for (name, value) in &outgoing.headers {
         if renderer_may_set(name) {
@@ -131,7 +136,11 @@ fn prepared(client: &AccountClient, outgoing: &Outgoing) -> Result<reqwest::Requ
             }
         }
     }
-    if !outgoing.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("x-misty-platform")) {
+    if !outgoing
+        .headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("x-misty-platform"))
+    {
         builder = builder.header("X-Misty-Platform", platform());
     }
     builder = builder

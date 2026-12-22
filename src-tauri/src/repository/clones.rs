@@ -1,8 +1,8 @@
 use std::path::{Component, Path, PathBuf};
 
-use storage::store::Store;
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
+use storage::store::Store;
 
 use super::git::{Git, CLONE, NO_GIT};
 use super::remote;
@@ -288,12 +288,19 @@ pub(super) fn clone_to(
     if fresh {
         // Only stat the exact new child under the parent the person just picked.
         // The parent itself must never become a persistent folder grant.
-        if !matches!(target.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+        if !matches!(target.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+        {
             return Err("Choose another parent folder. This folder already exists.".into());
         }
         command = command.args([
-            "-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
-            "-c", "protocol.ssh.allow=always", "-c", "http.followRedirects=false",
+            "-c",
+            "protocol.allow=never",
+            "-c",
+            "protocol.https.allow=always",
+            "-c",
+            "protocol.ssh.allow=always",
+            "-c",
+            "http.followRedirects=false",
         ]);
     }
     command
@@ -329,7 +336,10 @@ pub(super) fn remember_project(
     remote_key: &str,
     checked: Checked,
 ) -> Result<RepositoryClone, String> {
-    let path = checked.root.to_str().ok_or("Choose a folder with a readable name.")?;
+    let path = checked
+        .root
+        .to_str()
+        .ok_or("Choose a folder with a readable name.")?;
     let changed = db.connect().map_err(db_failed)?.execute(
         "INSERT INTO repository_clones (account, remote_key, path, added_at) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (account, remote_key) DO NOTHING",
@@ -339,7 +349,10 @@ pub(super) fn remember_project(
         return Err("Another copy is already linked to this account. Choose that copy.".into());
     }
     allow(&checked);
-    Ok(RepositoryClone { remote_key: remote_key.into(), path: path.into() })
+    Ok(RepositoryClone {
+        remote_key: remote_key.into(),
+        path: path.into(),
+    })
 }
 
 pub(crate) fn allow_all(db: &Store) {

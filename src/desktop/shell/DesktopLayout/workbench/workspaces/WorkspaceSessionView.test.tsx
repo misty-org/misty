@@ -27,6 +27,7 @@ vi.mock("@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
 
+vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
 vi.mock("@/features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
     await import("@/features/agents/context-panel/terminal/terminal_live");

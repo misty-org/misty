@@ -99,17 +99,17 @@ use misty_docs_model::v1::MediaId;
 use misty_docs_model::v1::SectionType;
 use misty_docs_model::v1::{
     AbstractNumbering, AbstractNumberingId, Alignment, AnchorHorizontal, AnchorVertical, BlockNode,
-    BookmarkId, BorderEdge, CellMargins, CellVerticalAlignment, Color, Document,
-    DrawingAnchor, Extent, ExternalTarget, FontName, FontRef, GroupTransform, HeightRule,
-    HighlightColor, HorizontalAnchor, HorizontalPosition, Hyperlink, HyperlinkTarget, Indentation,
-    InlineNode, InternalTarget, LevelSuffix, MAX_EMU, NumberFormat, NumberingInstance,
-    NumberingInstanceId, NumberingLevel, NumberingRef, PageMargins, PageOrientation,
-    PageSize as SectionPageSize, Paragraph, ParagraphBorders, ParagraphProperties,
-    ReviewProjection, RevisionGroup, RgbColor, RowHeight, Run, RunProperties, SectionColumns,
-    SectionId, Spacing, Style, StyleId, StyleKind, TabAlignment, TabStop, Table, TableBorders,
-    TableCell, TableCellProperties, TableLayout, TableProperties, TableRow, TableWidth,
-    TextBoxAutoFit, TextBoxBodyProperties, UnderlineStyle, VerticalAlignment, VerticalAnchor,
-    VerticalMerge, VerticalPosition, WordprocessingGroup, WrapMode,
+    BookmarkId, BorderEdge, CellMargins, CellVerticalAlignment, Color, Document, DrawingAnchor,
+    Extent, ExternalTarget, FontName, FontRef, GroupTransform, HeightRule, HighlightColor,
+    HorizontalAnchor, HorizontalPosition, Hyperlink, HyperlinkTarget, Indentation, InlineNode,
+    InternalTarget, LevelSuffix, MAX_EMU, NumberFormat, NumberingInstance, NumberingInstanceId,
+    NumberingLevel, NumberingRef, PageMargins, PageOrientation, PageSize as SectionPageSize,
+    Paragraph, ParagraphBorders, ParagraphProperties, ReviewProjection, RevisionGroup, RgbColor,
+    RowHeight, Run, RunProperties, SectionColumns, SectionId, Spacing, Style, StyleId, StyleKind,
+    TabAlignment, TabStop, Table, TableBorders, TableCell, TableCellProperties, TableLayout,
+    TableProperties, TableRow, TableWidth, TextBoxAutoFit, TextBoxBodyProperties, UnderlineStyle,
+    VerticalAlignment, VerticalAnchor, VerticalMerge, VerticalPosition, WordprocessingGroup,
+    WrapMode,
 };
 use misty_docs_model::v1::{CROP_FULL, CropRect};
 // The editing restriction `setDocumentProtection` installs or lifts. Its own `use`
@@ -25018,7 +25018,6 @@ fn dirty_pages(old: &PaginatedLayout, new: &PaginatedLayout) -> Vec<u32> {
 mod tests {
     use super::*;
     use misty_docs_edit::find_paragraph;
-    
 
     /// The top-level body paragraphs, as `(id, text)`.
     fn body_paragraphs(doc: &WasmDocument) -> Vec<(NodeId, String)> {

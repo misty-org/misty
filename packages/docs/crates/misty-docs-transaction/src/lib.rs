@@ -50,7 +50,6 @@ use std::fmt;
 use misty_docs_edit::{EditError, Mint};
 use misty_docs_model::v1::Document;
 
-
 /// The live operation vocabulary. One set, re-exported rather than re-declared: a second
 /// enum over the same document is the defect doc 147 exists to remove.
 pub use misty_docs_edit::Operation;
@@ -720,16 +719,13 @@ impl RevisionLog {
     ///
     fn groups_newest_first_with_id(&self) -> impl Iterator<Item = (GroupId, Origin)> + '_ {
         let mut last: Option<GroupId> = None;
-        self.commits
-            .iter()
-            .rev()
-            .filter_map(move |commit| {
-                if last == Some(commit.group) {
-                    return None;
-                }
-                last = Some(commit.group);
-                Some((commit.group, commit.origin))
-            })
+        self.commits.iter().rev().filter_map(move |commit| {
+            if last == Some(commit.group) {
+                return None;
+            }
+            last = Some(commit.group);
+            Some((commit.group, commit.origin))
+        })
     }
 
     /// Each group's origin, newest group first.
@@ -837,8 +833,8 @@ pub(crate) fn test_mints(count: usize) -> Vec<misty_docs_edit::Mint> {
 #[cfg(test)]
 mod tests {
     use misty_docs_edit::Pos;
-    use misty_docs_model::{IdGenerator, NodeId};
     use misty_docs_model::v1::{BlockNode, Definitions, Paragraph, ParagraphProperties};
+    use misty_docs_model::{IdGenerator, NodeId};
 
     use super::*;
 

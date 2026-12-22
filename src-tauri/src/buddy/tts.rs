@@ -354,7 +354,14 @@ fn play_wav_bytes(wav: &[u8], expected_gen: u64) -> Result<(), String> {
         let escaped = tmp.path().to_string_lossy().replace('\'', "''");
         let ps = format!("(New-Object Media.SoundPlayer '{escaped}').PlaySync()");
         Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &ps])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &ps,
+            ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -382,7 +389,12 @@ fn speak_with_os_native(sentence: &str, cfg: &TtsConfig, expected_gen: u64) -> &
         let mut cmd = Command::new("/usr/bin/say");
         let wpm = (180.0 * cfg.rate).round().clamp(110.0, 290.0) as u32;
         cmd.args(["-r", &wpm.to_string()]);
-        if !cfg.voice.trim().is_empty() && cfg.voice.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_') {
+        if !cfg.voice.trim().is_empty()
+            && cfg
+                .voice
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_')
+        {
             cmd.args(["-v", cfg.voice.trim()]);
         }
         if let Ok(child) = cmd
@@ -406,7 +418,14 @@ fn speak_with_os_native(sentence: &str, cfg: &TtsConfig, expected_gen: u64) -> &
             "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = {rate_sapi}; $s.Speak($env:MISTY_SAY_TEXT)"
         );
         if let Ok(child) = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &script,
+            ])
             .env("MISTY_SAY_TEXT", sentence)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -487,7 +506,9 @@ fn speak_with_elevenlabs(sentence: &str, cfg: &TtsConfig, expected_gen: u64) -> 
             .timeout(std::time::Duration::from_secs(20))
             .build()
             .map_err(|e| e.to_string())?;
-        let url = format!("https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=pcm_22050");
+        let url = format!(
+            "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=pcm_22050"
+        );
         let resp = client
             .post(url)
             .header("xi-api-key", key)
@@ -581,74 +602,72 @@ fn spawn_worker(expected_gen: u64) {
     }
     std::thread::Builder::new()
         .name("misty-buddy-tts".into())
-        .spawn(move || {
-            loop {
-                let gen = GENERATION.load(Ordering::SeqCst);
-                let next = {
-                    let mut q = QUEUE.lock().unwrap_or_else(|p| p.into_inner());
-                    match q.sentences.pop_front() {
-                        Some(sentence) => {
-                            let idx = q.index;
-                            q.index += 1;
-                            Some((sentence, idx, q.total))
-                        }
-                        None => {
-                            q.speaking = false;
-                            WORKER_RUNNING.store(false, Ordering::SeqCst);
-                            None
-                        }
+        .spawn(move || loop {
+            let gen = GENERATION.load(Ordering::SeqCst);
+            let next = {
+                let mut q = QUEUE.lock().unwrap_or_else(|p| p.into_inner());
+                match q.sentences.pop_front() {
+                    Some(sentence) => {
+                        let idx = q.index;
+                        q.index += 1;
+                        Some((sentence, idx, q.total))
                     }
-                };
-
-                let Some((sentence, idx, total)) = next else {
-                    emit_caption(CaptionPayload {
-                        speaking: false,
-                        text: String::new(),
-                        sentence_index: 0,
-                        sentence_total: 0,
-                        provider: String::new(),
-                    });
-                    return;
-                };
-
-                let cfg = config();
-                let provider_label = match cfg.provider {
-                    TtsProvider::Local => "local",
-                    TtsProvider::OpenAi => "openai",
-                    TtsProvider::ElevenLabs => "elevenlabs",
-                    TtsProvider::Gemini => "gemini",
-                };
-
-                if cfg.captions_enabled {
-                    emit_caption(CaptionPayload {
-                        speaking: true,
-                        text: sentence.clone(),
-                        sentence_index: idx,
-                        sentence_total: total,
-                        provider: provider_label.into(),
-                    });
-                }
-
-                match cfg.provider {
-                    TtsProvider::OpenAi => {
-                        if speak_with_openai(&sentence, &cfg, gen).is_err() {
-                            speak_with_os_native(&sentence, &cfg, gen);
-                        }
-                    }
-                    TtsProvider::ElevenLabs => {
-                        if speak_with_elevenlabs(&sentence, &cfg, gen).is_err() {
-                            speak_with_os_native(&sentence, &cfg, gen);
-                        }
-                    }
-                    TtsProvider::Local | TtsProvider::Gemini => {
-                        if !speak_with_local_neural(&sentence, &cfg, gen) {
-                            speak_with_os_native(&sentence, &cfg, gen);
-                        }
+                    None => {
+                        q.speaking = false;
+                        WORKER_RUNNING.store(false, Ordering::SeqCst);
+                        None
                     }
                 }
+            };
 
-                let _ = expected_gen;
+            let Some((sentence, idx, total)) = next else {
+                emit_caption(CaptionPayload {
+                    speaking: false,
+                    text: String::new(),
+                    sentence_index: 0,
+                    sentence_total: 0,
+                    provider: String::new(),
+                });
+                return;
+            };
+
+            let cfg = config();
+            let provider_label = match cfg.provider {
+                TtsProvider::Local => "local",
+                TtsProvider::OpenAi => "openai",
+                TtsProvider::ElevenLabs => "elevenlabs",
+                TtsProvider::Gemini => "gemini",
+            };
+
+            if cfg.captions_enabled {
+                emit_caption(CaptionPayload {
+                    speaking: true,
+                    text: sentence.clone(),
+                    sentence_index: idx,
+                    sentence_total: total,
+                    provider: provider_label.into(),
+                });
             }
+
+            match cfg.provider {
+                TtsProvider::OpenAi => {
+                    if speak_with_openai(&sentence, &cfg, gen).is_err() {
+                        speak_with_os_native(&sentence, &cfg, gen);
+                    }
+                }
+                TtsProvider::ElevenLabs => {
+                    if speak_with_elevenlabs(&sentence, &cfg, gen).is_err() {
+                        speak_with_os_native(&sentence, &cfg, gen);
+                    }
+                }
+                TtsProvider::Local | TtsProvider::Gemini => {
+                    if !speak_with_local_neural(&sentence, &cfg, gen) {
+                        speak_with_os_native(&sentence, &cfg, gen);
+                    }
+                }
+            }
+
+            let _ = expected_gen;
         })
         .ok();
 }
@@ -660,7 +679,10 @@ mod tests {
     #[test]
     fn splits_sentences_cleanly_for_streaming_captions() {
         let parts = split_sentences("Hello world! This is step two. And step three?");
-        assert_eq!(parts, vec!["Hello world!", "This is step two.", "And step three?"]);
+        assert_eq!(
+            parts,
+            vec!["Hello world!", "This is step two.", "And step three?"]
+        );
     }
 
     #[test]

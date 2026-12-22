@@ -250,7 +250,12 @@ pub(crate) fn chosen<'a>(
 
 pub(crate) fn closest(modes: &[EngineMode], kind: ModeKind) -> Option<&EngineMode> {
     let order: &[ModeKind] = match kind {
-        ModeKind::NoAsking => &[ModeKind::NoAsking, ModeKind::Auto, ModeKind::Edits, ModeKind::Asks],
+        ModeKind::NoAsking => &[
+            ModeKind::NoAsking,
+            ModeKind::Auto,
+            ModeKind::Edits,
+            ModeKind::Asks,
+        ],
         ModeKind::Auto => &[ModeKind::Auto, ModeKind::Edits, ModeKind::Asks],
         ModeKind::Edits => &[ModeKind::Edits, ModeKind::Asks],
         ModeKind::Plans => &[ModeKind::Plans, ModeKind::Asks],

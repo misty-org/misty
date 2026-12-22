@@ -184,7 +184,13 @@ fn today_key() -> String {
     format!("{:04}-{:02}-{:02}", now.year(), now.month(), now.day())
 }
 
-pub(crate) fn routine_due_now(r: &BuddyRoutine, weekday: chrono::Weekday, hour: u8, minute: u8, today: &str) -> bool {
+pub(crate) fn routine_due_now(
+    r: &BuddyRoutine,
+    weekday: chrono::Weekday,
+    hour: u8,
+    minute: u8,
+    today: &str,
+) -> bool {
     if !r.enabled || r.last_fired_day.as_deref() == Some(today) {
         return false;
     }
@@ -249,7 +255,10 @@ pub(crate) fn init(app: &AppHandle) {
                         title: r.name.clone(),
                         source: "routine".into(),
                         account_label: r.account_slot_id.clone(),
-                        summary: format!("Scheduled routine ({} {:02}:{:02})", r.day_rule, r.hour, r.minute),
+                        summary: format!(
+                            "Scheduled routine ({} {:02}:{:02})",
+                            r.day_rule, r.hour, r.minute
+                        ),
                         plan_steps: vec![
                             "Review routine prompt below".into(),
                             "Click Confirm to run in Buddy".into(),
@@ -341,7 +350,8 @@ pub(crate) fn run_local_scan() -> ProactiveSnapshot {
 
     {
         let mut s = STORE.lock().unwrap_or_else(|p| p.into_inner());
-        s.cards.retain(|c| c.status == "pending" && c.source == "routine");
+        s.cards
+            .retain(|c| c.status == "pending" && c.source == "routine");
         for card in generated {
             s.cards.push(card);
         }
@@ -386,7 +396,11 @@ pub(crate) fn upsert_account_slot(slot: ConnectorAccountSlot) -> Result<Proactiv
         } else {
             let mut next = slot;
             if next.id.trim().is_empty() {
-                next.id = format!("{}:{}", next.provider.to_ascii_lowercase(), uuid::Uuid::new_v4().simple());
+                next.id = format!(
+                    "{}:{}",
+                    next.provider.to_ascii_lowercase(),
+                    uuid::Uuid::new_v4().simple()
+                );
             }
             s.account_slots.push(next);
         }
@@ -484,12 +498,36 @@ mod tests {
             enabled: true,
             last_fired_day: None,
         };
-        assert!(routine_due_now(&r, chrono::Weekday::Tue, 17, 0, "2026-12-22"));
-        assert!(!routine_due_now(&r, chrono::Weekday::Wed, 17, 0, "2026-12-23"));
-        assert!(!routine_due_now(&r, chrono::Weekday::Tue, 16, 59, "2026-12-22"));
+        assert!(routine_due_now(
+            &r,
+            chrono::Weekday::Tue,
+            17,
+            0,
+            "2026-12-22"
+        ));
+        assert!(!routine_due_now(
+            &r,
+            chrono::Weekday::Wed,
+            17,
+            0,
+            "2026-12-23"
+        ));
+        assert!(!routine_due_now(
+            &r,
+            chrono::Weekday::Tue,
+            16,
+            59,
+            "2026-12-22"
+        ));
 
         let mut fired = r;
         fired.last_fired_day = Some("2026-12-22".into());
-        assert!(!routine_due_now(&fired, chrono::Weekday::Tue, 17, 0, "2026-12-22"));
+        assert!(!routine_due_now(
+            &fired,
+            chrono::Weekday::Tue,
+            17,
+            0,
+            "2026-12-22"
+        ));
     }
 }

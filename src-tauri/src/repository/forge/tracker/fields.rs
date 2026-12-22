@@ -1,7 +1,7 @@
 //! Single-item deltas, never a replacement list.
 pub(crate) mod details;
-pub(crate) mod reactions;
 pub(crate) mod gitlab;
+pub(crate) mod reactions;
 use super::*;
 use crate::repository::write_guard::CheckoutWrite;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};

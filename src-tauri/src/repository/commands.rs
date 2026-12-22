@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-
 use tauri::State;
 
 use super::clones::{self, RepositoryClone};
@@ -79,4 +78,3 @@ pub async fn repository_discover_repos(
     person_window(&webview)?;
     blocking(move || discover::discover_repos(std::path::Path::new(&root))).await
 }
-

@@ -41,6 +41,8 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: () => Promise.reject(new Error("Offline")),
 }));
+vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
+vi.mock("@/features/spaces/space_screens", () => import("@/features/spaces"));
 vi.mock("@/features/agents", () => agentsMock());
 vi.mock("@/features/spaces", async () => {
   const { spaceWindow } = await import("@/features/app-windows");
@@ -50,13 +52,13 @@ vi.mock("@/features/shortcuts", () => shortcutsMock());
 
 setUpWorkspaceFlow();
 
-it("offers the scoped composer without starting a shell or leaving another page", () => {
+it("offers the scoped composer without starting a shell or leaving another page", async () => {
   const previous = store().addSurface(workspaceSurfaceFromRoute("/spaces/alpha/tasks")!);
   render(<WorkspaceCommands onOpen={open} />);
   act(() => requestWorkspace.run(scope("other-account"), { kind: "new" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => requestWorkspace.run(scope(), { kind: "new", suggestedName: "Launch" }));
-  expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Launch");
+  expect(((await screen.findByRole("textbox")) as HTMLInputElement).value).toBe("Launch");
   expect(screen.queryByText("Confidential")).toBeNull();
   expect(screen.queryByText("Old")).toBeNull();
   fireEvent.click(button("Create workspace"));
@@ -78,11 +80,11 @@ it("offers the scoped composer without starting a shell or leaving another page"
   expect(result.current.items[0]).toMatchObject({ id, name: "Publish" });
 });
 
-it("drops the draft when switching sides and keeps Personal catalog independent of Space and account", () => {
+it("drops the draft when switching sides and keeps Personal catalog independent of Space and account", async () => {
   start("Private release");
   const view = render(<WorkspaceCommands onOpen={open} />);
   act(() => requestWorkspace.run(scope(), { kind: "new", suggestedName: "Sensitive draft" }));
-  expect(screen.getByDisplayValue("Sensitive draft")).toBeTruthy();
+  expect(await screen.findByDisplayValue("Sensitive draft")).toBeTruthy();
   act(() => switchSpaceWindow(null));
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => host.shortcuts.get("workspace.new_local")?.());
@@ -173,7 +175,7 @@ it("opens the scoped board by command, persists moves and creates a workspace in
   act(() => requestWorkspace.run(scope(), { kind: "board" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => host.shortcuts.get("workspace.open_board")?.());
-  expect(screen.getByRole("dialog", { name: "Workspace board" })).toBeTruthy();
+  expect(await screen.findByRole("dialog", { name: "Workspace board" })).toBeTruthy();
   fireEvent.keyDown(button("Backlog"), { key: "ArrowRight", altKey: true, shiftKey: true });
   const { result } = renderHook(() => useWorkspaceCatalog(scope()));
   expect(result.current.items.find((item) => item.id === id)?.status).toBe("in-progress");

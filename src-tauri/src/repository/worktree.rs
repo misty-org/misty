@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use storage::store::Store;
 use ::files::fs;
 use rusqlite::{params, OptionalExtension};
+use storage::store::Store;
 
 use super::clones::{self, Checked};
 use super::git::Git;
@@ -91,9 +91,10 @@ pub(crate) fn comparison_folder(
         || !fs::symlink_metadata(&tree.folder).is_ok_and(|m| m.file_type().is_dir())
         || !fs::symlink_metadata(&dot_git).is_ok_and(|m| m.file_type().is_file())
         || !fs::symlink_metadata(&tree.admin).is_ok_and(|m| m.file_type().is_dir())
-        || !tree.admin.parent().is_some_and(|parent| {
-            same_place(parent, &tree.clone.join(".git").join("worktrees"))
-        })
+        || !tree
+            .admin
+            .parent()
+            .is_some_and(|parent| same_place(parent, &tree.clone.join(".git").join("worktrees")))
         || !fs::read_to_string(&dot_git).is_ok_and(|text| {
             text.trim_end() == format!("gitdir: {}", tree.admin.to_string_lossy())
         })

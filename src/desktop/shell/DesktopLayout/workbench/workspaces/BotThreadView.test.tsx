@@ -62,6 +62,7 @@ vi.mock("./WorkComposerControls", () => ({
   useWorkComposerControls: () => ({ items: [], deviceControl: null }),
 }));
 
+vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
 vi.mock("@/features/agents", async () =>
   (await import("@/tests/mocks/BotThreadMocks")).agentsMock(),
 );

@@ -1,6 +1,4 @@
-use super::{
-    call, call_at, frame_of, AgentPage, BrowserAgentExecuteRequest, BrowserSessionState,
-};
+use super::{call, call_at, frame_of, AgentPage, BrowserAgentExecuteRequest, BrowserSessionState};
 use crate::agents::run_control::tool_policy::kind_of;
 use crate::agents::run_control::tool_question::{Control, Controls};
 use crate::browser::agent_pages::action_confirm as confirm;

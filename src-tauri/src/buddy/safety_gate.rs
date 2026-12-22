@@ -197,13 +197,19 @@ const HARD_DENY_PATTERNS: &[(&str, &str)] = &[
 
 // Always-confirm triggers when appearing in a command description or typed text.
 const CONFIRM_KEYWORDS: &[(&str, &str)] = &[
-    ("password", "Entering passwords or credentials requires confirmation."),
+    (
+        "password",
+        "Entering passwords or credentials requires confirmation.",
+    ),
     ("passcode", "Entering passcodes requires confirmation."),
     ("empty trash", "Emptying Trash cannot be undone."),
     ("permanently delete", "Permanent deletion cannot be undone."),
     ("delete account", "Deleting an account cannot be undone."),
     ("purchase", "Purchases require explicit confirmation."),
-    ("checkout", "Checkout / payment actions require confirmation."),
+    (
+        "checkout",
+        "Checkout / payment actions require confirmation.",
+    ),
     ("wire transfer", "Financial transfers require confirmation."),
     ("send money", "Financial transfers require confirmation."),
 ];
@@ -232,10 +238,7 @@ fn chord_set(chord: &str) -> BTreeSet<String> {
 
 fn matches_any_combo(keys: &BTreeSet<String>, combos: &[&[&str]]) -> bool {
     combos.iter().any(|combo| {
-        combo.len() == keys.len()
-            && combo
-                .iter()
-                .all(|k| keys.contains(normalize_key_token(k)))
+        combo.len() == keys.len() && combo.iter().all(|k| keys.contains(normalize_key_token(k)))
     })
 }
 
@@ -259,8 +262,7 @@ pub fn rule_check_chord(chord: &str) -> SafetyVerdict {
         return SafetyVerdict::allow("Safe navigation or view shortcut.");
     }
     // Quit / close-window shortcuts ask first so the agent never loses unsaved work.
-    if (keys.contains("cmd") && keys.contains("q"))
-        || (keys.contains("alt") && keys.contains("f4"))
+    if (keys.contains("cmd") && keys.contains("q")) || (keys.contains("alt") && keys.contains("f4"))
     {
         return SafetyVerdict::confirm(format!("Confirm quitting app ({chord})."));
     }
@@ -276,7 +278,9 @@ pub fn rule_check_text(text: &str) -> SafetyVerdict {
         }
     }
     if text.contains('\n') || text.contains('\r') {
-        return SafetyVerdict::confirm("Text contains a newline/Return that may submit a form or send a message.");
+        return SafetyVerdict::confirm(
+            "Text contains a newline/Return that may submit a form or send a message.",
+        );
     }
     for (kw, reason) in CONFIRM_KEYWORDS {
         if lower.contains(kw) {
@@ -447,7 +451,10 @@ mod tests {
 
     #[test]
     fn text_blocks_destructive_shell_and_confirms_newlines() {
-        assert_eq!(rule_check_text("rm -rf /tmp/foo").action, SafetyAction::Deny);
+        assert_eq!(
+            rule_check_text("rm -rf /tmp/foo").action,
+            SafetyAction::Deny
+        );
         assert_eq!(rule_check_text("sudo reboot").action, SafetyAction::Deny);
         assert_eq!(rule_check_text("hello\n").action, SafetyAction::Confirm);
         assert_eq!(rule_check_text("hello world").action, SafetyAction::Allow);

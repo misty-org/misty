@@ -198,4 +198,3 @@ fn a_thread_belongs_to_the_account_that_ran_its_turns() {
     assert!(!owned_by(dir.path(), "lee", 2));
     assert!(owned_by(dir.path(), "lee", 0));
 }
-

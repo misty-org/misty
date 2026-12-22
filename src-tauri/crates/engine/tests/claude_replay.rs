@@ -896,10 +896,7 @@ async fn a_second_turn_while_one_runs_is_refused() {
         .await
         .unwrap();
     let refused = run.session.start_turn(turn("t2", "again")).await;
-    assert_eq!(
-        refused,
-        Err(engine::adapter::AdapterError::ThreadInUse)
-    );
+    assert_eq!(refused, Err(engine::adapter::AdapterError::ThreadInUse));
     completed(&run.terminal("t1").await);
     run.close().await;
 }

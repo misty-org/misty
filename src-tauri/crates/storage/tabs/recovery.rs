@@ -73,7 +73,10 @@ impl RecoveryStore {
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<std::result::Result<_, _>>()?;
         for (key, revision, envelope) in rows {
-            let value = old.open(&format!("workspace-recovery:v1:{key}:{revision}"), &envelope)?;
+            let value = old.open(
+                &format!("workspace-recovery:v1:{key}:{revision}"),
+                &envelope,
+            )?;
             tx.execute(
                 "UPDATE recovery_records SET envelope=?2 WHERE record_key=?1",
                 params![key, value],

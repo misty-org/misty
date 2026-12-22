@@ -210,7 +210,9 @@ pub(crate) fn good_name(name: &str) -> bool {
         && name.len() <= MAX_NAME_BYTES
         && name != "."
         && name != ".."
-        && !name.chars().any(|c| c == '/' || c == '\\' || c.is_control())
+        && !name
+            .chars()
+            .any(|c| c == '/' || c == '\\' || c.is_control())
 }
 
 pub(crate) struct Scratch(pub(crate) PathBuf);
@@ -221,7 +223,9 @@ impl Scratch {
             .unwrap_or_else(std::env::temp_dir)
             .join("artifact-transfers");
         ::files::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-        Ok(Self(dir.join(format!("{}.part", uuid::Uuid::new_v4().simple()))))
+        Ok(Self(
+            dir.join(format!("{}.part", uuid::Uuid::new_v4().simple())),
+        ))
     }
 }
 
@@ -261,10 +265,16 @@ async fn staged(source: &Source) -> Result<Staged, String> {
 }
 
 async fn get_wire(server: &Server, space: &str, id: &str) -> Result<Wire, ServerError> {
-    server.json(Method::GET, &artifact_path(space, id, ""), None).await
+    server
+        .json(Method::GET, &artifact_path(space, id, ""), None)
+        .await
 }
 
-async fn list_wires(server: &Server, space: &str, filter: &Filter<'_>) -> Result<Vec<Wire>, ServerError> {
+async fn list_wires(
+    server: &Server,
+    space: &str,
+    filter: &Filter<'_>,
+) -> Result<Vec<Wire>, ServerError> {
     let mut found = Vec::new();
     let mut cursor: Option<String> = None;
     for _ in 0..MOST_PAGES {
@@ -285,7 +295,11 @@ async fn list_wires(server: &Server, space: &str, filter: &Filter<'_>) -> Result
             query.finish()
         };
         let page: Page = server
-            .json(Method::GET, &format!("{}?{query}", space_path(space, "")), None)
+            .json(
+                Method::GET,
+                &format!("{}?{query}", space_path(space, "")),
+                None,
+            )
             .await?;
         found.extend(page.artifacts);
         match page.next_cursor.filter(|next| !next.is_empty()) {
@@ -296,7 +310,11 @@ async fn list_wires(server: &Server, space: &str, filter: &Filter<'_>) -> Result
     Ok(found)
 }
 
-pub(crate) async fn list(server: &Server, space: &str, filter: &Filter<'_>) -> Result<Vec<Artifact>, ServerError> {
+pub(crate) async fn list(
+    server: &Server,
+    space: &str,
+    filter: &Filter<'_>,
+) -> Result<Vec<Artifact>, ServerError> {
     Ok(list_wires(server, space, filter)
         .await?
         .into_iter()
@@ -384,12 +402,23 @@ fn retry(error: &ServerError, attempt: usize) -> bool {
     attempt + 1 < MOST_TRIES && error.status == 409 && error.code == "version_conflict"
 }
 
-pub(crate) async fn create(server: &Server, space: &str, source: &Source, name: &str, mime: &str, tags: &Tags<'_>) -> Result<Artifact, String> {
+pub(crate) async fn create(
+    server: &Server,
+    space: &str,
+    source: &Source,
+    name: &str,
+    mime: &str,
+    tags: &Tags<'_>,
+) -> Result<Artifact, String> {
     if !good_name(name) {
         return Err("That name can't be used for an artifact.".into());
     }
     let id = new_id();
-    let mime = if mime.is_empty() { mime_of(name).to_owned() } else { mime.to_owned() };
+    let mime = if mime.is_empty() {
+        mime_of(name).to_owned()
+    } else {
+        mime.to_owned()
+    };
     let file = staged(source).await?;
     let upload_id = upload(server, space, file.path()).await?;
     let mut body = json!({
@@ -404,7 +433,9 @@ pub(crate) async fn create(server: &Server, space: &str, source: &Source, name: 
             body[field] = json!(value);
         }
     }
-    let wire: Wire = server.json(Method::POST, &space_path(space, ""), Some(body)).await?;
+    let wire: Wire = server
+        .json(Method::POST, &space_path(space, ""), Some(body))
+        .await?;
     open_wire(wire)
 }
 
@@ -428,7 +459,11 @@ pub(crate) async fn add_version(
             }
         }
         match server
-            .json::<Wire>(Method::POST, &artifact_path(space, id, "/versions"), Some(body))
+            .json::<Wire>(
+                Method::POST,
+                &artifact_path(space, id, "/versions"),
+                Some(body),
+            )
             .await
         {
             Ok(wire) => return open_wire(wire),
@@ -439,13 +474,22 @@ pub(crate) async fn add_version(
     Err("The new version couldn't be saved. Try again.".into())
 }
 
-pub(crate) async fn rename(server: &Server, space: &str, id: &str, name: &str) -> Result<Artifact, String> {
+pub(crate) async fn rename(
+    server: &Server,
+    space: &str,
+    id: &str,
+    name: &str,
+) -> Result<Artifact, String> {
     let name = name.trim();
     if !good_name(name) {
         return Err("That name can't be used for an artifact.".into());
     }
     let wire: Wire = server
-        .json(Method::PATCH, &artifact_path(space, id, ""), Some(json!({ "name": name })))
+        .json(
+            Method::PATCH,
+            &artifact_path(space, id, ""),
+            Some(json!({ "name": name })),
+        )
         .await?;
     open_wire(wire)
 }
@@ -465,12 +509,22 @@ pub(crate) async fn download(
     to: &Path,
     most: u64,
 ) -> Result<u64, ServerError> {
-    server.download(&content_path(space, id, version), to, most).await
+    server
+        .download(&content_path(space, id, version), to, most)
+        .await
 }
 
-pub(crate) async fn content(server: &Server, space: &str, id: &str, version: Option<u64>, most: u64) -> Result<Vec<u8>, ServerError> {
+pub(crate) async fn content(
+    server: &Server,
+    space: &str,
+    id: &str,
+    version: Option<u64>,
+    most: u64,
+) -> Result<Vec<u8>, ServerError> {
     let most = usize::try_from(most).unwrap_or(usize::MAX);
-    server.get_bytes(&content_path(space, id, version), most).await
+    server
+        .get_bytes(&content_path(space, id, version), most)
+        .await
 }
 
 #[cfg(test)]

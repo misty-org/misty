@@ -232,10 +232,7 @@ pub async fn buddy_verify_screen_recording(
 }
 
 #[tauri::command]
-pub fn buddy_reset_permission(
-    webview: Webview,
-    kind: String,
-) -> Result<(), String> {
+pub fn buddy_reset_permission(webview: Webview, kind: String) -> Result<(), String> {
     check_allowed_window(&webview)?;
     #[cfg(target_os = "macos")]
     {
@@ -279,7 +276,6 @@ pub fn buddy_relaunch(app: AppHandle, webview: Webview) -> Result<(), String> {
     check_allowed_window(&webview)?;
     app.restart()
 }
-
 
 /// Start a native macOS drag session carrying the running Misty `.app` bundle (or executable) as
 /// a real `file://` URL so users can drag Misty straight into System Settings → Privacy & Security.
@@ -402,7 +398,10 @@ mod macos_drag {
         let loc_in_window = ns_window.mouseLocationOutsideOfEventStream();
         let loc_in_view = content_view.convertPoint_fromView(loc_in_window, None);
         let frame = NSRect::new(
-            NSPoint::new(loc_in_view.x - icon_size.width * 0.5, loc_in_view.y - icon_size.height * 0.5),
+            NSPoint::new(
+                loc_in_view.x - icon_size.width * 0.5,
+                loc_in_view.y - icon_size.height * 0.5,
+            ),
             icon_size,
         );
         // SAFETY: NSImage is the documented contents type for NSDraggingItem::setDraggingFrame:contents:.

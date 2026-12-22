@@ -46,12 +46,12 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use misty_fonts::faces as fonts;
 use misty_sheets_layout::print::{HF_LINE_FACTOR, HeaderRun};
 use misty_sheets_layout::{
     Align, BorderLine, DisplayList, GridGeometry, PaintItem, Point as LayoutPoint,
     Rect as LayoutRect,
 };
-use misty_fonts::faces as fonts;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef, MetadataProvider};
 

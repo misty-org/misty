@@ -252,7 +252,6 @@ pub(super) fn note_event(app: &AppHandle, run_id: &str, event: &Value) {
     });
 }
 
-
 #[cfg(test)]
 #[path = "run_ledger_command_tests.rs"]
 mod command_tests;

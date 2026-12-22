@@ -250,18 +250,11 @@ async fn read_keychain_secret(service: &str, account: &str) -> Option<String> {
         return None;
     }
     let mut cmd = tokio::process::Command::new("/usr/bin/security");
-    cmd.args([
-        "find-generic-password",
-        "-s",
-        service,
-        "-a",
-        account,
-        "-w",
-    ])
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::null())
-    .kill_on_drop(true);
+    cmd.args(["find-generic-password", "-s", service, "-a", account, "-w"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
     let mut child = cmd.spawn().ok()?;
     let result = tokio::time::timeout(Duration::from_secs(5), async {
         let mut out = Vec::new();
@@ -606,7 +599,10 @@ mod tests {
         let h1 = token_hash("tok-a");
         let h2 = token_hash("tok-b");
         record_hold(&mut holds, h1.clone(), HoldReason::SignedOut, 1_000);
-        assert_eq!(check_hold(&mut holds, &h1, 2_000), Some(HoldReason::SignedOut));
+        assert_eq!(
+            check_hold(&mut holds, &h1, 2_000),
+            Some(HoldReason::SignedOut)
+        );
         assert_eq!(check_hold(&mut holds, &h2, 2_000), None);
         assert_eq!(
             check_hold(&mut holds, &h1, 1_000 + SIGNED_OUT_HOLD_MS + 1),

@@ -351,8 +351,8 @@ pub(crate) fn active_window_info() -> Option<ActiveWindowInfo> {
         use core_foundation::number::CFNumber;
         use core_foundation::string::CFString;
         use core_graphics::window::{
-            kCGNullWindowID, kCGWindowListExcludeDesktopElements,
-            kCGWindowListOptionOnScreenOnly, CGWindowListCopyWindowInfo,
+            kCGNullWindowID, kCGWindowListExcludeDesktopElements, kCGWindowListOptionOnScreenOnly,
+            CGWindowListCopyWindowInfo,
         };
         use objc2_app_kit::NSWorkspace;
         use std::ffi::c_void;

@@ -326,12 +326,15 @@ pub async fn engine_mcp_reveal(
         let wanted = request.path.trim();
         let mut entries = read_config_entries(workspace);
         sources::append_entries(&mut entries, workspace);
-        let listed = crate::config::engine_support::config::ENGINES.iter().any(|engine| {
-            config::engine_source_infos(engine, workspace)
-                .into_iter()
-                .chain(sources::engine_source_infos(engine, workspace))
-                .any(|info| info.path == wanted)
-        }) || entries.entries.iter().any(|entry| entry.path == wanted);
+        let listed = crate::config::engine_support::config::ENGINES
+            .iter()
+            .any(|engine| {
+                config::engine_source_infos(engine, workspace)
+                    .into_iter()
+                    .chain(sources::engine_source_infos(engine, workspace))
+                    .any(|info| info.path == wanted)
+            })
+            || entries.entries.iter().any(|entry| entry.path == wanted);
         if wanted.is_empty() || !listed {
             return Err(McpError::invalid("That file isn't one this page lists."));
         }
@@ -339,10 +342,7 @@ pub async fn engine_mcp_reveal(
         if ::files::fs::is_file(&path) {
             return Ok((path, true));
         }
-        match path
-            .parent()
-            .filter(|parent| ::files::fs::is_dir(parent))
-        {
+        match path.parent().filter(|parent| ::files::fs::is_dir(parent)) {
             Some(parent) => Ok((parent.to_path_buf(), false)),
             None => Err(McpError::not_found(
                 "Neither the file nor its folder exists yet.",

@@ -27,8 +27,8 @@ fn relative_text(path: &Path) -> String {
 }
 
 fn roots() -> Result<Vec<PathBuf>, String> {
-    let caller = agent_authorize::caller()
-        .ok_or("Say folder: the full path of the folder to search.")?;
+    let caller =
+        agent_authorize::caller().ok_or("Say folder: the full path of the folder to search.")?;
     let mut roots: Vec<PathBuf> = agent_authorize::chat_folder(&caller).into_iter().collect();
     roots.extend(
         crate::agents::file_grants::live_for(&caller.app, &caller.agent)?

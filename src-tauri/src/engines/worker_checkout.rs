@@ -38,13 +38,9 @@ fn permitted(id: &str, parent: &Value, child: &Value) -> bool {
         && !child["device_contexts"]
             .as_array()
             .is_some_and(|list| !list.is_empty())
-        && [
-            "resumed_from",
-            "browser",
-            "buddy",
-        ]
-        .iter()
-        .all(|key| child[*key].is_null())
+        && ["resumed_from", "browser", "buddy"]
+            .iter()
+            .all(|key| child[*key].is_null())
         && parent["permission_mode"] == "supervised"
         && parent["collaboration_mode"] != "plan"
         && engine_modes::of_request(parent).is_some_and(|mode| mode.kind == ModeKind::Asks)
@@ -71,13 +67,12 @@ pub(super) fn authorized(
     let target = worker_target::Selection::launched(body)?;
     if let Some(target) = target.as_ref() {
         if !worker_target::consume(
-                id,
-                &parent.account,
-                parent.body["engine"]["id"].as_str().ok_or(REFUSED)?,
-                engine,
-                target,
-            )
-        {
+            id,
+            &parent.account,
+            parent.body["engine"]["id"].as_str().ok_or(REFUSED)?,
+            engine,
+            target,
+        ) {
             return Err(REFUSED.into());
         }
     }

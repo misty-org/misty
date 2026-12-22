@@ -1,4 +1,4 @@
-import { AgentJobWorker } from "@/features/agents/runs/jobs/AgentJobWorker";
+import { AgentJobWorker } from "@/features/agents";
 import { BrowserRuntimeBridge } from "@/features/browser";
 import { DeferUntilIdle } from "./DeferUntilIdle";
 import { SettingsOverlay } from "./SettingsOverlays";

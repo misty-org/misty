@@ -66,8 +66,7 @@ fn stage_channel(
         }
     }
     let content = toml::to_string(&doc).map_err(|_| "Cannot serialize Grok channel config")?;
-    ::files::fs::create_dir_all(directory)
-        .map_err(|e| format!("create grok staging dir: {e}"))?;
+    ::files::fs::create_dir_all(directory).map_err(|e| format!("create grok staging dir: {e}"))?;
     let directory = directory.join(format!("grok-channel-{}", uuid::Uuid::new_v4()));
     #[allow(unused_mut)]
     let mut builder = ::files::fs::DirBuilder::new();

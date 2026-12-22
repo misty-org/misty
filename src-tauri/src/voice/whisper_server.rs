@@ -441,9 +441,7 @@ async fn build_status(app: &AppHandle, probe: bool) -> WhisperServerStatus {
 
 fn check_allowed_window(webview: &Webview) -> Result<(), String> {
     let label = webview.label();
-    if crate::browser::app_windows::is_person_window(label)
-        || label == crate::buddy::bar::LABEL
-    {
+    if crate::browser::app_windows::is_person_window(label) || label == crate::buddy::bar::LABEL {
         Ok(())
     } else {
         Err("Only Misty windows can configure Whisper server.".into())

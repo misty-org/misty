@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch,
-    RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
+    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, RemoteAuditEntry,
+    Reply, WorktreeInfo, WorktreeRequest,
 };
 use tauri::Emitter as _;
 
@@ -113,10 +113,7 @@ pub async fn host_environment_apply(
 }
 
 #[tauri::command]
-pub async fn host_remote_control_set(
-    webview: tauri::Webview,
-    enabled: bool,
-) -> Result<(), String> {
+pub async fn host_remote_control_set(webview: tauri::Webview, enabled: bool) -> Result<(), String> {
     person_window(&webview)?;
     ask(ClientMessage::Settings(HostSettingsPatch {
         remote_control: Some(enabled),
@@ -462,8 +459,8 @@ pub async fn host_remote_attach(
             .map(|remote| remote.target.clone())
             .ok_or_else(|| format!("No saved SSH machine named {name:?}."))?,
     };
-    let effective_forward_agent = forward_agent
-        .unwrap_or_else(|| saved_remote.as_ref().is_some_and(|r| r.forward_agent));
+    let effective_forward_agent =
+        forward_agent.unwrap_or_else(|| saved_remote.as_ref().is_some_and(|r| r.forward_agent));
     let effective_session = session
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
@@ -476,7 +473,13 @@ pub async fn host_remote_attach(
         .unwrap_or_else(|| PathBuf::from("/"));
     let safe_name: String = name
         .chars()
-        .map(|ch| if ch.is_ascii_alphanumeric() { ch.to_ascii_lowercase() } else { '-' })
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .take(24)
         .collect();
     static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -626,10 +629,7 @@ pub async fn host_remote_terminal_resize(
 }
 
 #[tauri::command]
-pub async fn host_remote_terminal_close(
-    webview: tauri::Webview,
-    id: String,
-) -> Result<(), String> {
+pub async fn host_remote_terminal_close(webview: tauri::Webview, id: String) -> Result<(), String> {
     person_window(&webview)?;
     let bridge = remote_bridges()
         .lock()
@@ -656,7 +656,9 @@ pub async fn host_terminal_read(
     lines: Option<usize>,
 ) -> Result<String, String> {
     person_window(&webview)?;
-    if protocol::private_terminal_id(&id) { return Err("Use Terminal mode for this client.".into()); }
+    if protocol::private_terminal_id(&id) {
+        return Err("Use Terminal mode for this client.".into());
+    }
     let lines = lines.unwrap_or(2000).clamp(1, 10_000);
     if id.starts_with("bridge-") {
         let bridge = remote_bridges()

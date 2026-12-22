@@ -540,7 +540,6 @@ mod tests {
         assert_eq!(value["longPressMs"], 400.0);
     }
 
-
     #[test]
     fn the_init_script_names_the_platform_and_paints_the_first_frame() {
         let script = script_for(&Frame::initial());

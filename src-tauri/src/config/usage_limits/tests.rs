@@ -376,8 +376,14 @@ async fn persists_grok_and_agy_snapshots_across_restart() {
     first.replace_key("grok", &good);
     first.replace_key("agy", &good);
     let restarted = Store::new(true);
-    assert_eq!(restarted.last_good_key("grok").unwrap().windows[0].used_percent, 33.0);
-    assert_eq!(restarted.last_good_key("agy").unwrap().plan.as_deref(), Some("Pro"));
+    assert_eq!(
+        restarted.last_good_key("grok").unwrap().windows[0].used_percent,
+        33.0
+    );
+    assert_eq!(
+        restarted.last_good_key("agy").unwrap().plan.as_deref(),
+        Some("Pro")
+    );
     drop(_guard);
     let _ = std::fs::remove_dir_all(&home);
 }

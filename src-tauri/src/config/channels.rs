@@ -13,8 +13,6 @@ use std::collections::BTreeMap;
 
 use super::support;
 
-
-
 pub const LOCAL_PROVIDER_ID: &str = "__local_settings_json__";
 pub const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
 pub const DISABLED_PROVIDER_ID: &str = "__disabled__";
@@ -315,7 +313,11 @@ pub fn find_provider<'a>(
 }
 
 fn ensure_gemini_channel(current: Option<&str>, requested: Option<&str>) -> Result<(), String> {
-    if [current, requested].into_iter().flatten().all(is_official_provider) {
+    if [current, requested]
+        .into_iter()
+        .flatten()
+        .all(is_official_provider)
+    {
         return Ok(());
     }
     Err("Enable Gemini CLI and use its own sign-in in Settings.".into())

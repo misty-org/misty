@@ -130,8 +130,7 @@ impl Server {
         path: &str,
         body: Option<Value>,
     ) -> Result<Answer, ServerError> {
-        self.request_with(method, path, body, &[])
-            .await
+        self.request_with(method, path, body, &[]).await
     }
 
     async fn request_with(
@@ -240,9 +239,7 @@ impl Server {
         body: Option<Value>,
         headers: &[(&str, &str)],
     ) -> Result<T, ServerError> {
-        let answer = self
-            .request_with(method, path, body, headers)
-            .await?;
+        let answer = self.request_with(method, path, body, headers).await?;
         if !(200..300).contains(&answer.status) {
             return Err(ServerError::of_answer(answer.status, &answer.body));
         }

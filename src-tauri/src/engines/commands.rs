@@ -269,10 +269,7 @@ async fn chat_context(
         })
         .await?
     };
-    Ok(super::slash::Context {
-        folder,
-        session,
-    })
+    Ok(super::slash::Context { folder, session })
 }
 
 #[tauri::command]
@@ -291,8 +288,7 @@ pub async fn engine_context_usage<R: tauri::Runtime>(
     if let Some(answer) = super::live_runs::context_usage(&account, &conversation).await {
         return Ok(Some(super::slash::claude::breakdown_of(&answer)));
     }
-    let context =
-        chat_context(&state, account, conversation, engine, folder).await?;
+    let context = chat_context(&state, account, conversation, engine, folder).await?;
     super::slash::claude::context_breakdown(&context)
         .await
         .map(Some)

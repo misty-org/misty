@@ -36,10 +36,7 @@ fn emit_state(app: &AppHandle, state: GlobalDictationState) {
 }
 
 pub(crate) fn is_active() -> bool {
-    SESSION
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .is_some()
+    SESSION.lock().unwrap_or_else(|p| p.into_inner()).is_some()
 }
 
 pub(crate) fn start(app: &AppHandle) -> Result<(), String> {
@@ -53,7 +50,8 @@ pub(crate) fn start(app: &AppHandle) -> Result<(), String> {
                 active: false,
                 transcribing: false,
                 last_text: String::new(),
-                error: "Download a local Whisper model in Buddy settings to use voice-typing.".into(),
+                error: "Download a local Whisper model in Buddy settings to use voice-typing."
+                    .into(),
             },
         );
         return Err("No local Whisper model installed.".into());
@@ -63,7 +61,9 @@ pub(crate) fn start(app: &AppHandle) -> Result<(), String> {
         super::speech_reply::stop();
     }
 
-    let samples = Arc::new(Mutex::new(Vec::<i16>::with_capacity(SAMPLE_RATE as usize * 10)));
+    let samples = Arc::new(Mutex::new(Vec::<i16>::with_capacity(
+        SAMPLE_RATE as usize * 10,
+    )));
     let sink = Arc::clone(&samples);
     let err_app = app.clone();
     let capture = crate::audio::start(

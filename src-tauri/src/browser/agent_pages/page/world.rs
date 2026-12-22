@@ -26,7 +26,9 @@ impl AgentPage {
         let answer = match frame {
             None => {
                 let context = self.main_world().await?;
-                let first = self.evaluate_in(None, Some(context), expression.clone()).await;
+                let first = self
+                    .evaluate_in(None, Some(context), expression.clone())
+                    .await;
                 match first {
                     Ok(value) => Ok(value),
                     // The page moved on, and took its world with it.

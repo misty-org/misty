@@ -67,7 +67,6 @@ impl SettingsService {
         let saved = blocking(move || save_settings(&store, request.document)).await;
         saved
     }
-
 }
 
 fn db_error(error: rusqlite::Error) -> APIError {

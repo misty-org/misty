@@ -9,12 +9,8 @@ use std::{
 
 pub use disk::{agent_delete_on, allow_agent_delete_async, stop_agent_delete};
 use downloads::restore_downloads_grant;
-pub use downloads::{
-    downloads_granted,
-    revoke_downloads_folder,
-};
+pub use downloads::{downloads_granted, revoke_downloads_folder};
 use tauri::AppHandle;
-
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Permission {
@@ -47,7 +43,6 @@ impl Permission {
             Permission::DesktopControl => "Control other apps",
         }
     }
-
 }
 
 #[cfg(test)]

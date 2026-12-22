@@ -376,4 +376,3 @@ pub(crate) fn memory_notes(engine: &str, folder: Option<&Path>) -> MemoryNotes {
     notes.errors.dedup();
     notes
 }
-

@@ -75,7 +75,9 @@ pub(super) async fn dispatch(
             let Some(worker) = args["workerId"].as_str() else {
                 return tool_error("Supply a workerId.".into());
             };
-            if !is_live(worker) || !request_of(worker).is_some_and(|child| owns_worker(id, &request, &child)) {
+            if !is_live(worker)
+                || !request_of(worker).is_some_and(|child| owns_worker(id, &request, &child))
+            {
                 return tool_error("No live worker belongs to this local parent.".into());
             }
         }
@@ -176,7 +178,14 @@ async fn run(
 // Preserve the batch advertised by help(agents, delegate) and the original
 // single-goal alias. Never coerce a malformed choice into a default engine.
 fn delegation_input(action: &str, args: &Value) -> Option<Value> {
-    let fields = ["goal", "context", "engine", "model", "effort", "output_schema"];
+    let fields = [
+        "goal",
+        "context",
+        "engine",
+        "model",
+        "effort",
+        "output_schema",
+    ];
     let browser = match args.get("browser") {
         None => true,
         Some(value) => value.as_bool()?,
@@ -195,10 +204,15 @@ fn delegation_input(action: &str, args: &Value) -> Option<Value> {
         }
         vec![task]
     };
-    if !(1..=3).contains(&tasks.len()) || !tasks.iter().all(|task| {
-        task.as_object().is_some_and(|obj| obj.keys().all(|key| fields.contains(&key.as_str())))
-            && task["goal"].as_str().is_some_and(|goal| !goal.trim().is_empty())
-    }) {
+    if !(1..=3).contains(&tasks.len())
+        || !tasks.iter().all(|task| {
+            task.as_object()
+                .is_some_and(|obj| obj.keys().all(|key| fields.contains(&key.as_str())))
+                && task["goal"]
+                    .as_str()
+                    .is_some_and(|goal| !goal.trim().is_empty())
+        })
+    {
         return None;
     }
     Some(json!({ "tasks": tasks, "browser": browser }))
@@ -206,7 +220,9 @@ fn delegation_input(action: &str, args: &Value) -> Option<Value> {
 
 pub(crate) fn owns_worker(id: &str, parent: &Value, child: &Value) -> bool {
     !id.is_empty()
-        && parent["account"].as_str().is_some_and(|a| !a.trim().is_empty())
+        && parent["account"]
+            .as_str()
+            .is_some_and(|a| !a.trim().is_empty())
         && parent["account"] == child["account"]
         && parent["agent_id"] == child["agent_id"]
         && parent["space_id"] == child["space_id"]
@@ -228,12 +244,16 @@ mod tests {
             {"goal":"Check","engine":"codex","model":"gpt","effort":"high"}],"browser":false});
         assert_eq!(delegation_input("delegate", &args), Some(args.clone()));
         assert!(delegation_input("delegate_task", &args).is_none());
-        assert_eq!(delegation_input("delegate_task", &json!({"goal":"Look","effort":"low"})),
-            Some(json!({"tasks":[{"goal":"Look","effort":"low"}],"browser":true})));
+        assert_eq!(
+            delegation_input("delegate_task", &json!({"goal":"Look","effort":"low"})),
+            Some(json!({"tasks":[{"goal":"Look","effort":"low"}],"browser":true}))
+        );
         for invalid in [
-            json!({"tasks":[]}), json!({"tasks":[{"goal":"x"}],"goal":"y"}),
+            json!({"tasks":[]}),
+            json!({"tasks":[{"goal":"x"}],"goal":"y"}),
             json!({"tasks":[{"goal":"x","permission_mode":"bypass"}]}),
-            json!({"goal":"x","browser":"false"}), json!({"tasks":[null]}),
+            json!({"goal":"x","browser":"false"}),
+            json!({"tasks":[null]}),
         ] {
             assert!(delegation_input("delegate", &invalid).is_none());
         }
@@ -246,7 +266,14 @@ mod tests {
             "trigger":"delegated", "delegated_from":"p", "parent_run_id":"p"});
         assert!(owns_worker("p", &p, &c));
         assert!(!owns_worker("other", &p, &c));
-        for field in ["account", "agent_id", "space_id", "trigger", "delegated_from", "parent_run_id"] {
+        for field in [
+            "account",
+            "agent_id",
+            "space_id",
+            "trigger",
+            "delegated_from",
+            "parent_run_id",
+        ] {
             let mut other = c.clone();
             other[field] = json!("other");
             assert!(!owns_worker("p", &p, &other));

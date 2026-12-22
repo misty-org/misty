@@ -153,7 +153,8 @@ impl AccountClient {
         Ok(())
     }
     pub(crate) fn access_header(&self) -> Option<String> {
-        self.access().map(|access| format!("{} {}", session::SCHEME, access.as_str()))
+        self.access()
+            .map(|access| format!("{} {}", session::SCHEME, access.as_str()))
     }
     fn access(&self) -> Option<Zeroizing<String>> {
         let tokens = self.tokens.lock().ok()?;
@@ -187,7 +188,12 @@ impl AccountClient {
         let nonce = self.nonce.lock().ok().and_then(|nonce| nonce.clone());
         let mut builder = builder.header(
             session::HEADER,
-            proof::proof(url, method, access.as_deref().map(String::as_str), nonce.as_deref())?,
+            proof::proof(
+                url,
+                method,
+                access.as_deref().map(String::as_str),
+                nonce.as_deref(),
+            )?,
         );
         if let Some(credential) = credential {
             builder = builder.header(
@@ -218,7 +224,10 @@ impl AccountClient {
     }
     pub(crate) fn keep_ticket(&self, ticket: &str, lasting: u64) {
         if let Ok(mut held) = self.ticket.lock() {
-            *held = Some((Zeroizing::new(ticket.to_owned()), now().saturating_add(lasting)));
+            *held = Some((
+                Zeroizing::new(ticket.to_owned()),
+                now().saturating_add(lasting),
+            ));
         }
     }
     #[cfg(test)]

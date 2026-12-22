@@ -1,6 +1,6 @@
 import { blankOfficeBytes } from "@misty/ui";
 import { blankOfficeFilesPort } from "@/features/spaces";
-import { canvasNativeRoutesPort } from "@/features/spaces/canvas/canvas_api";
+import { canvasNativeRoutesPort } from "@/features/spaces/canvas_setup";
 import { botsPersistencePort, sessionsPersistencePort } from "@/features/sessions/persistence_port";
 import {
   mobileServerBotsPersistence,

@@ -1,10 +1,10 @@
 use misty_slides_model::shape::ObjectId;
 use misty_slides_transaction::Operation;
 use misty_slides_wasm::{Move, RichParagraph, RichPiece, RunSetting, Toggle};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use super::SlideSession;
 use super::actions::{f64_arg, parse_hex_u32, str_arg, u32_arg};
+use super::SlideSession;
 
 pub(super) fn apply_text_action(
     state: &mut SlideSession,
@@ -260,9 +260,7 @@ pub(super) fn apply_text_action(
                             italic: p["italic"].as_bool(),
                             underline: p["underline"].as_bool(),
                             size: p["size"].as_i64().map(|v| v as i32),
-                            color: p["color"]
-                                .as_str()
-                                .and_then(|s| parse_hex_u32(s).ok()),
+                            color: p["color"].as_str().and_then(|s| parse_hex_u32(s).ok()),
                         })
                         .collect()
                 })

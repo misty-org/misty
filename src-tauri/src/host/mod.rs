@@ -3,9 +3,10 @@
 pub(crate) mod adopt;
 pub(crate) mod commands;
 pub(crate) mod process;
+mod start;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -16,6 +17,8 @@ use protocol::{
     RunNote, SessionPaths, StopRuns,
 };
 use tauri::Emitter as _;
+
+use start::{restart_platform, socket_appears, start};
 
 const START_WAIT: Duration = Duration::from_secs(5);
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -301,7 +304,10 @@ async fn self_heal_now() {
     }
 
     if let Err(err) = result {
-        eprintln!("[host-supervisor] self-heal attempt {} failed: {err}", attempt + 1);
+        eprintln!(
+            "[host-supervisor] self-heal attempt {} failed: {err}",
+            attempt + 1
+        );
     }
 }
 
@@ -318,12 +324,11 @@ fn start_watchdog() {
                 continue;
             }
             let healthy = match current() {
-                Ok(hub) => tokio::time::timeout(
-                    Duration::from_secs(2),
-                    hub.request(ClientMessage::Ping),
-                )
-                .await
-                .is_ok_and(|res| res.is_ok()),
+                Ok(hub) => {
+                    tokio::time::timeout(Duration::from_secs(2), hub.request(ClientMessage::Ping))
+                        .await
+                        .is_ok_and(|res| res.is_ok())
+                }
                 Err(_) => false,
             };
             if !healthy {
@@ -844,82 +849,6 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
         );
     }
     Ok(client)
-}
-
-#[cfg(target_os = "macos")]
-fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    protocol::login_item::install(paths, program)?;
-    protocol::login_item::start(paths)
-}
-
-#[cfg(target_os = "macos")]
-fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    protocol::login_item::restart(paths, program)
-}
-
-#[cfg(windows)]
-fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    let program = protocol::login_item::versioned_copy(program, APP_VERSION)?;
-    protocol::login_item::install(paths, &program)?;
-    protocol::login_item::start_program(paths, &program)
-}
-
-#[cfg(windows)]
-fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    start(paths, program)
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-fn start(_paths: &SessionPaths, _program: &Path) -> std::io::Result<()> {
-    Err(std::io::Error::other(
-        "the agents host runs on macOS and Windows",
-    ))
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    start(paths, program)
-}
-
-#[allow(
-    clippy::disallowed_methods,
-    reason = "watches the host's own socket folder under ~/.misty/shared/host, which no grant covers"
-)]
-fn socket_appears(socket: &Path) -> impl std::future::Future<Output = ()> + Send + 'static {
-    use notify::{RecursiveMode, Watcher};
-    let (appeared, wait) = tokio::sync::oneshot::channel::<()>();
-    let socket: PathBuf = socket.to_path_buf();
-    let folder = socket.parent().map(Path::to_path_buf);
-    let appeared = Mutex::new(Some(appeared));
-    let target = socket.clone();
-    let watcher = folder.and_then(|folder| {
-        let _ = std::fs::create_dir_all(&folder);
-        let mut watcher =
-            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if event.is_ok_and(|event| {
-                    event.kind.is_create()
-                        && event
-                            .paths
-                            .iter()
-                            .any(|path| path.file_name() == target.file_name())
-                }) {
-                    if let Some(appeared) = appeared
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .take()
-                    {
-                        let _ = appeared.send(());
-                    }
-                }
-            })
-            .ok()?;
-        watcher.watch(&folder, RecursiveMode::NonRecursive).ok()?;
-        Some(watcher)
-    });
-    async move {
-        let _watcher = watcher;
-        let _ = wait.await;
-    }
 }
 
 #[cfg(test)]

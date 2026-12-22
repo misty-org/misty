@@ -38,7 +38,13 @@ fn sealed_file(path: &Path, key: &[u8; 32]) {
     sealed.extend(
         Aes256Gcm::new_from_slice(key)
             .unwrap()
-            .encrypt(Nonce::from_slice(&[9; 12]), Payload { msg: &msg, aad: &aad })
+            .encrypt(
+                Nonce::from_slice(&[9; 12]),
+                Payload {
+                    msg: &msg,
+                    aad: &aad,
+                },
+            )
             .unwrap(),
     );
     for (id, body) in [("a", sealed), ("damaged", vec![1; 40])] {
@@ -63,8 +69,14 @@ fn records_an_older_version_sealed_are_kept() {
             }))
         }
     };
-    assert!(matches!(LocalStore::open(&path, || Ok(None)), Err(Error::Unlock)));
-    assert!(matches!(LocalStore::open(&path, old([8; 32])), Err(Error::Unlock)));
+    assert!(matches!(
+        LocalStore::open(&path, || Ok(None)),
+        Err(Error::Unlock)
+    ));
+    assert!(matches!(
+        LocalStore::open(&path, old([8; 32])),
+        Err(Error::Unlock)
+    ));
     let store = LocalStore::open(&path, old([7; 32])).unwrap();
     assert!(store.get(P, C, "a").unwrap() == Some(record("a", "kept")));
     drop(store);

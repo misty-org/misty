@@ -1,5 +1,5 @@
-use storage::store::Store;
 use rusqlite::{params, OptionalExtension};
+use storage::store::Store;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Link {
@@ -51,7 +51,13 @@ pub(crate) fn path_of(db: &Store, account: &str, chat: &str, id: &str) -> Option
         .flatten()
 }
 
-pub(crate) fn remember(db: &Store, account: &str, chat: &str, path: &str, link: &Link) -> Result<(), String> {
+pub(crate) fn remember(
+    db: &Store,
+    account: &str,
+    chat: &str,
+    path: &str,
+    link: &Link,
+) -> Result<(), String> {
     if chat.is_empty() {
         return Ok(());
     }

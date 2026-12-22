@@ -9,7 +9,6 @@ use wasapi::{
     WaveFormat,
 };
 
-
 const DEVICE_RATE: usize = 48_000;
 
 pub(crate) struct Running {
@@ -24,10 +23,7 @@ impl Running {
     }
 }
 
-pub(crate) fn start(
-    sink: Sink,
-    failure: FailureSink,
-) -> Result<Running, CaptureError> {
+pub(crate) fn start(sink: Sink, failure: FailureSink) -> Result<Running, CaptureError> {
     let (stop, stop_rx) = mpsc::channel();
     let (started_tx, started_rx) = mpsc::sync_channel(1);
     let worker = thread::Builder::new()

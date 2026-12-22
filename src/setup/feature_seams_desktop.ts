@@ -18,10 +18,13 @@ import { MistyMarkdown } from "@/features/agents";
 import { repositoryForgeAPI, skillsAndProjectAPI } from "@/features/agents/project_repository";
 import { signOutSheetPort } from "@/features/account/account_seams";
 import { lazyTool } from "@misty/ui";
-import { canvasExportPort, canvasNativeRoutesPort } from "@/features/spaces/canvas/canvas_api";
-import { canvasLinksIndexerPort } from "@/features/spaces/canvas/canvas_links_port";
-import type { CanvasIndexEntry } from "@/features/spaces/canvas/canvas_index";
-import type { CanvasExportFormat } from "@/features/spaces/canvas/canvas_export";
+import {
+  canvasExportPort,
+  canvasLinksIndexerPort,
+  canvasNativeRoutesPort,
+  type CanvasExportFormat,
+  type CanvasIndexEntry,
+} from "@/features/spaces/canvas_setup";
 import { engineConfigHost } from "@/features/engine-config/host";
 import {
   dockLeaves,

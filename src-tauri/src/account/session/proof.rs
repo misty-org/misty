@@ -28,7 +28,11 @@ fn kept(scope: &str) -> Result<ProofKey, String> {
     let scope = &format!("session-proof/{scope}");
     if let Some(saved) = super::credential_io(|| storage::keychain::load(SERVICE, scope))? {
         let saved = Zeroizing::new(saved);
-        let secret = Zeroizing::new(STANDARD_NO_PAD.decode(saved.as_bytes()).map_err(|_| session::KeyError::Damaged.to_string())?);
+        let secret = Zeroizing::new(
+            STANDARD_NO_PAD
+                .decode(saved.as_bytes())
+                .map_err(|_| session::KeyError::Damaged.to_string())?,
+        );
         if let Ok(key) = ProofKey::from_secret(&secret) {
             return Ok(key);
         }
@@ -46,7 +50,9 @@ fn kept(_scope: &str) -> Result<ProofKey, String> {
 
 pub(crate) fn key_for(url: &url::Url) -> Result<Arc<ProofKey>, String> {
     let scope = scope(url);
-    let mut held = keys().lock().map_err(|_| "This device's sign-in key is busy.")?;
+    let mut held = keys()
+        .lock()
+        .map_err(|_| "This device's sign-in key is busy.")?;
     if let Some(key) = held.get(&scope) {
         return Ok(key.clone());
     }
@@ -55,7 +61,12 @@ pub(crate) fn key_for(url: &url::Url) -> Result<Arc<ProofKey>, String> {
     Ok(key)
 }
 
-pub(crate) fn proof(url: &url::Url, method: &reqwest::Method, access: Option<&str>, nonce: Option<&str>) -> Result<HeaderValue, String> {
+pub(crate) fn proof(
+    url: &url::Url,
+    method: &reqwest::Method,
+    access: Option<&str>,
+    nonce: Option<&str>,
+) -> Result<HeaderValue, String> {
     let key = key_for(url)?;
     let signed = key
         .proof(&Request {
@@ -76,7 +87,11 @@ pub(crate) fn nonce_in(headers: &HeaderMap) -> Option<String> {
         .get(session::NONCE_HEADER)
         .and_then(|value| value.to_str().ok())
         .map(str::trim)
-        .filter(|nonce| !nonce.is_empty() && nonce.len() <= MOST_NONCE && nonce.bytes().all(|byte| byte.is_ascii_graphic()))
+        .filter(|nonce| {
+            !nonce.is_empty()
+                && nonce.len() <= MOST_NONCE
+                && nonce.bytes().all(|byte| byte.is_ascii_graphic())
+        })
         .map(str::to_owned)
 }
 

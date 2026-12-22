@@ -1,14 +1,14 @@
 // Provider-only requests never touch a checkout. Use an explicit provider target so CLI defaults
 // cannot route to another project.
 pub(crate) mod checks;
-pub(crate) mod stacks;
 mod detail;
-mod graphql;
 pub(crate) mod fields;
+mod graphql;
 mod pages;
-pub(crate) mod templates;
-pub(crate) mod reviewers;
 pub(crate) mod projects;
+pub(crate) mod reviewers;
+pub(crate) mod stacks;
+pub(crate) mod templates;
 use super::{
     augmented_cli_path, provider_data::parse_labels_and_colors, ForgeIssue, ForgePullRequest,
 };

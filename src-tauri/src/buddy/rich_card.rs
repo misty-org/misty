@@ -114,13 +114,33 @@ fn default_color() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Scene3dShape {
-    Box { size: [f64; 3] },
-    Sphere { radius: f64 },
-    Cylinder { radius_top: f64, radius_bottom: f64, height: f64 },
-    Cone { radius: f64, height: f64 },
-    Torus { radius: f64, tube: f64 },
-    Plane { width: f64, height: f64 },
-    Tube { points: Vec<[f64; 3]>, radius: f64 },
+    Box {
+        size: [f64; 3],
+    },
+    Sphere {
+        radius: f64,
+    },
+    Cylinder {
+        radius_top: f64,
+        radius_bottom: f64,
+        height: f64,
+    },
+    Cone {
+        radius: f64,
+        height: f64,
+    },
+    Torus {
+        radius: f64,
+        tube: f64,
+    },
+    Plane {
+        width: f64,
+        height: f64,
+    },
+    Tube {
+        points: Vec<[f64; 3]>,
+        radius: f64,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -150,7 +170,9 @@ pub(crate) fn validate_scene_spec(spec: &Scene3dSpec) -> Result<(), String> {
         return Err("Scene spec must include at least one object.".into());
     }
     if spec.objects.len() > MAX_SCENE_OBJECTS {
-        return Err(format!("Scene spec allows at most {MAX_SCENE_OBJECTS} objects."));
+        return Err(format!(
+            "Scene spec allows at most {MAX_SCENE_OBJECTS} objects."
+        ));
     }
     for obj in &spec.objects {
         if obj.id.trim().is_empty() || obj.id.len() > 64 {
@@ -163,11 +185,17 @@ pub(crate) fn validate_scene_spec(spec: &Scene3dSpec) -> Result<(), String> {
             || !(obj.color.len() == 4 || obj.color.len() == 7)
             || !obj.color[1..].bytes().all(|b| b.is_ascii_hexdigit())
         {
-            return Err(format!("Invalid hex color \"{}\" on object \"{}\".", obj.color, obj.id));
+            return Err(format!(
+                "Invalid hex color \"{}\" on object \"{}\".",
+                obj.color, obj.id
+            ));
         }
         let all_finite = |arr: &[f64]| arr.iter().all(|v| v.is_finite() && v.abs() <= 200.0);
         if !all_finite(&obj.position) || !all_finite(&obj.rotation) || !all_finite(&obj.scale) {
-            return Err(format!("Non-finite or out-of-range transform on object \"{}\".", obj.id));
+            return Err(format!(
+                "Non-finite or out-of-range transform on object \"{}\".",
+                obj.id
+            ));
         }
         if let Scene3dShape::Tube { points, radius } = &obj.shape {
             if points.len() < 2 || points.len() > 64 || !radius.is_finite() || *radius <= 0.0 {
@@ -222,7 +250,9 @@ pub(crate) fn show(payload: RichCardPayload) -> Result<String, String> {
     match &payload {
         RichCardPayload::Diagram { mermaid, .. } => {
             if mermaid.trim().is_empty() || mermaid.chars().count() > MAX_DIAGRAM_CHARS {
-                return Err(format!("Mermaid diagram must be 1..={MAX_DIAGRAM_CHARS} chars."));
+                return Err(format!(
+                    "Mermaid diagram must be 1..={MAX_DIAGRAM_CHARS} chars."
+                ));
             }
         }
         RichCardPayload::Image { data_url, .. } => {
@@ -237,7 +267,10 @@ pub(crate) fn show(payload: RichCardPayload) -> Result<String, String> {
         RichCardPayload::Diagram { title, .. } => format!("Opened diagram card \"{title}\"."),
         RichCardPayload::Image { title, .. } => format!("Opened image card \"{title}\"."),
         RichCardPayload::Scene3d { title, spec, .. } => {
-            format!("Opened 3D scene \"{title}\" ({} objects).", spec.objects.len())
+            format!(
+                "Opened 3D scene \"{title}\" ({} objects).",
+                spec.objects.len()
+            )
         }
     };
 

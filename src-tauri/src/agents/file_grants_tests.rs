@@ -91,7 +91,10 @@ fn giving_a_folder_again_keeps_the_one_grant_and_its_new_caps() {
     .unwrap();
     assert_eq!(again.id, first.id);
     assert_eq!(again.caps, Caps::Read);
-    assert_eq!(listed_on(&connection, Some("scout"), false).unwrap().len(), 1);
+    assert_eq!(
+        listed_on(&connection, Some("scout"), false).unwrap().len(),
+        1
+    );
     assert_eq!(
         get_on(&connection, &first.id).unwrap().unwrap().caps,
         Caps::Read
@@ -114,7 +117,10 @@ fn listing_keeps_to_one_agent_and_leaves_out_removed_grants() {
     revoke_on(&connection, &old.id, 30).unwrap();
     let scouts = listed_on(&connection, Some("scout"), false).unwrap();
     assert_eq!(scouts.len(), 1);
-    assert_eq!(listed_on(&connection, Some("scout"), true).unwrap().len(), 2);
+    assert_eq!(
+        listed_on(&connection, Some("scout"), true).unwrap().len(),
+        2
+    );
     assert!(listed_on(&connection, Some("nobody"), true)
         .unwrap()
         .is_empty());

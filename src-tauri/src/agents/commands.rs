@@ -48,17 +48,14 @@ pub async fn agents_prepare_scoped_document<R: tauri::Runtime>(
 mod tests;
 
 pub(crate) use crate::agents::chats::commands::{
-    __cmd__agent_chats_delete, __cmd__agent_chats_get,
-    __cmd__agent_chats_list, __cmd__agent_chats_messages_page, __cmd__agent_chats_messages_upsert,
-    __cmd__agent_chats_put,
-    __cmd__agent_chats_swap,
-    __tauri_command_name_agent_chats_delete, __tauri_command_name_agent_chats_get,
-    __tauri_command_name_agent_chats_list, __tauri_command_name_agent_chats_messages_page,
-    __tauri_command_name_agent_chats_messages_upsert, __tauri_command_name_agent_chats_put
-,
-    __tauri_command_name_agent_chats_swap, agent_chats_delete, agent_chats_get,
-    agent_chats_list, agent_chats_messages_page, agent_chats_messages_upsert, agent_chats_put
-, agent_chats_swap,
+    __cmd__agent_chats_delete, __cmd__agent_chats_get, __cmd__agent_chats_list,
+    __cmd__agent_chats_messages_page, __cmd__agent_chats_messages_upsert, __cmd__agent_chats_put,
+    __cmd__agent_chats_swap, __tauri_command_name_agent_chats_delete,
+    __tauri_command_name_agent_chats_get, __tauri_command_name_agent_chats_list,
+    __tauri_command_name_agent_chats_messages_page,
+    __tauri_command_name_agent_chats_messages_upsert, __tauri_command_name_agent_chats_put,
+    __tauri_command_name_agent_chats_swap, agent_chats_delete, agent_chats_get, agent_chats_list,
+    agent_chats_messages_page, agent_chats_messages_upsert, agent_chats_put, agent_chats_swap,
 };
 pub(crate) use crate::agents::connected_apps::commands::{
     __cmd__apps_grants_list, __cmd__apps_grants_revoke, __cmd__apps_request_decide,
@@ -73,11 +70,10 @@ pub(crate) use crate::agents::connected_apps::commands::{
     apps_tool_execute, apps_tool_schemas, apps_tool_search,
 };
 pub(crate) use crate::agents::connected_apps::direct::commands::{
-    __cmd__direct_apps_connect,
-    __cmd__direct_apps_disconnect, __cmd__direct_apps_icon, __cmd__direct_apps_list,
-    __tauri_command_name_direct_apps_connect, __tauri_command_name_direct_apps_disconnect,
-    __tauri_command_name_direct_apps_icon, __tauri_command_name_direct_apps_list,
-    direct_apps_connect, direct_apps_disconnect,
+    __cmd__direct_apps_connect, __cmd__direct_apps_disconnect, __cmd__direct_apps_icon,
+    __cmd__direct_apps_list, __tauri_command_name_direct_apps_connect,
+    __tauri_command_name_direct_apps_disconnect, __tauri_command_name_direct_apps_icon,
+    __tauri_command_name_direct_apps_list, direct_apps_connect, direct_apps_disconnect,
     direct_apps_icon, direct_apps_list,
 };
 pub(crate) use crate::agents::connected_apps::direct::views::{
@@ -104,38 +100,24 @@ pub(crate) use crate::agents::run_control::host_lookup::{
 };
 pub(crate) use crate::agents::run_control::local_runs::{
     __cmd__agent_run_cancel, __cmd__agent_run_end_proposal, __cmd__agent_run_follow,
-    __cmd__agent_run_pause, __cmd__agent_run_publish,
-    __cmd__agent_run_start, __tauri_command_name_agent_run_cancel,
-    __tauri_command_name_agent_run_end_proposal, __tauri_command_name_agent_run_follow,
-    __tauri_command_name_agent_run_pause, __tauri_command_name_agent_run_publish
-, __tauri_command_name_agent_run_start,
-    agent_run_cancel, agent_run_end_proposal, agent_run_follow, agent_run_pause,
-    agent_run_publish, agent_run_start,
+    __cmd__agent_run_pause, __cmd__agent_run_publish, __cmd__agent_run_start,
+    __tauri_command_name_agent_run_cancel, __tauri_command_name_agent_run_end_proposal,
+    __tauri_command_name_agent_run_follow, __tauri_command_name_agent_run_pause,
+    __tauri_command_name_agent_run_publish, __tauri_command_name_agent_run_start, agent_run_cancel,
+    agent_run_end_proposal, agent_run_follow, agent_run_pause, agent_run_publish, agent_run_start,
 };
 pub(crate) use crate::agents::run_control::local_tools::{
     __cmd__agent_tool_finish, __cmd__agent_tool_host_ready, __tauri_command_name_agent_tool_finish,
     __tauri_command_name_agent_tool_host_ready, agent_tool_finish, agent_tool_host_ready,
 };
 pub(crate) use crate::agents::run_control::run_ledger::{
-    
-__cmd__agent_run_usage, __tauri_command_name_agent_run_usage, agent_run_usage,
+    __cmd__agent_run_usage, __tauri_command_name_agent_run_usage, agent_run_usage,
 };
-
-
-
 
 pub(crate) use crate::agents::run_control::run_notices::{
     __cmd__agent_run_notify, __cmd__chat_message_notify, __tauri_command_name_agent_run_notify,
     __tauri_command_name_chat_message_notify, agent_run_notify, chat_message_notify,
 };
-
-
-
-
-
-
-
-
 
 pub(crate) use crate::agents::run_control::tool_gate::{
     __cmd__agent_program_opens, __tauri_command_name_agent_program_opens, agent_program_opens,
@@ -144,14 +126,14 @@ pub(crate) use crate::agents::run_control::windows::{
     __cmd__agent_window_account, __tauri_command_name_agent_window_account, agent_window_account,
 };
 pub(crate) use crate::agents::shared_folders::commands::{
-    __cmd__agents_forget_folder, __cmd__agents_share_folder, __tauri_command_name_agents_forget_folder,
-    __tauri_command_name_agents_share_folder, agents_forget_folder, agents_share_folder,
+    __cmd__agents_forget_folder, __cmd__agents_share_folder,
+    __tauri_command_name_agents_forget_folder, __tauri_command_name_agents_share_folder,
+    agents_forget_folder, agents_share_folder,
 };
 #[cfg(desktop)]
 pub(crate) use crate::agents::shell::commands::{
-    __cmd__device_shell_cancel, __cmd__device_shell_job,
-    __tauri_command_name_device_shell_cancel, __tauri_command_name_device_shell_job,
-    device_shell_cancel, device_shell_job,
+    __cmd__device_shell_cancel, __cmd__device_shell_job, __tauri_command_name_device_shell_cancel,
+    __tauri_command_name_device_shell_job, device_shell_cancel, device_shell_job,
 };
 pub(crate) use crate::agents::task_scopes::{
     __cmd__agent_workspace_acquire, __cmd__agent_workspace_bind_scope,

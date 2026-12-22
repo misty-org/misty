@@ -3,7 +3,9 @@
 
 use misty_slides_export::color::set_color;
 use misty_slides_import::color::{Findings, read_color_choice};
-use misty_slides_model::color::{Color, ColorTransform, ColorValue, Percentage, Rgb, TransformKind};
+use misty_slides_model::color::{
+    Color, ColorTransform, ColorValue, Percentage, Rgb, TransformKind,
+};
 use misty_slides_ooxml::{OoxmlLimits, XmlTree};
 
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";

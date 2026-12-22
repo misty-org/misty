@@ -118,11 +118,7 @@ fn attachments(images: &[String], folder: &str) -> Vec<Attachment> {
         .collect()
 }
 
-pub(super) fn prepare(
-    prepared: &mut Prepared,
-    launch: &Launch,
-    command: &std::process::Command,
-) {
+pub(super) fn prepare(prepared: &mut Prepared, launch: &Launch, command: &std::process::Command) {
     prepared.bin = PathBuf::from(command.get_program());
     prepared.args = command.get_args().map(OsString::from).collect();
     prepared.config =

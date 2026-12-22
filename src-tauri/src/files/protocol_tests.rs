@@ -82,10 +82,7 @@ fn pages_and_missing_files_are_not_served() {
     let (_dir, root) = scratch();
     let page = root.join("page.html");
     std::fs::write(&page, b"<script></script>").unwrap();
-    assert_eq!(
-        served(&page, None).unwrap_err(),
-        StatusCode::NOT_FOUND
-    );
+    assert_eq!(served(&page, None).unwrap_err(), StatusCode::NOT_FOUND);
     assert_eq!(
         served(&root.join("gone.png"), None).unwrap_err(),
         StatusCode::NOT_FOUND

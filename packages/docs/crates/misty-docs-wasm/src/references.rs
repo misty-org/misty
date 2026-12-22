@@ -384,7 +384,7 @@ mod tests {
     use super::*;
     use crate::{node_plain_text, open_document};
     use misty_docs_command::references::{caption_target_refusal, locate_block, renumbered};
-    
+
     use misty_docs_edit::references::REFERENCE_BOOKMARK_PREFIX;
     use misty_docs_model::NodeId;
     use misty_docs_model::v1::{BlockNode, Document, FieldKind, InlineNode, Paragraph};

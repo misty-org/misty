@@ -127,7 +127,6 @@ impl AgentChatsService {
         .await
         .map_err(|error| error.to_string())?
     }
-
 }
 
 #[cfg(test)]

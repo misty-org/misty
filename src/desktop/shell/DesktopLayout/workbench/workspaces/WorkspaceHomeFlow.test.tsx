@@ -35,6 +35,8 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: () => Promise.reject(new Error("Offline")),
 }));
+vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
+vi.mock("@/features/spaces/space_screens", () => import("@/features/spaces"));
 vi.mock("@/features/agents", () => agentsMock());
 vi.mock("@/features/spaces", async () => {
   const { spaceWindow } = await import("@/features/app-windows");

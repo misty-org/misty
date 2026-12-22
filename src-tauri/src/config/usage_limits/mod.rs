@@ -164,7 +164,9 @@ pub async fn engine_cached_usage_limits<R: tauri::Runtime>(
 ) -> Result<LimitsResponse, String> {
     crate::project::person_window(&webview)?;
     let mut response = cached_from(&STORE);
-    response.providers.extend(cli_usage::cached(webview.label()));
+    response
+        .providers
+        .extend(cli_usage::cached(webview.label()));
     Ok(response)
 }
 

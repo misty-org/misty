@@ -1,11 +1,15 @@
 use crate::tabs::{
-    sealed::OldRecovery,
     recovery::{validate_key, RecoveryRecord, RecoveryStore, MAX_BYTES},
+    sealed::OldRecovery,
     Error, Result,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{fs, io::Write, path::{Path, PathBuf}};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -145,7 +149,10 @@ fn save(pending: &Path, key: &str, base: u64, value: &str) -> Result<()> {
 }
 
 fn slot_path(pending: &Path, key: &str) -> PathBuf {
-    pending.join(format!("{}.slot", hex::encode(Sha256::digest(key.as_bytes()))))
+    pending.join(format!(
+        "{}.slot",
+        hex::encode(Sha256::digest(key.as_bytes()))
+    ))
 }
 
 fn slot_paths(pending: &Path) -> Result<Vec<PathBuf>> {
@@ -174,9 +181,19 @@ pub(crate) fn unseal_slots(pending: &Path, old: &OldRecovery) -> Result<()> {
     for path in slot_paths(pending)? {
         let bytes = fs::read(&path).map_err(|_| Error::Recovery)?;
         // A slot already converted by an interrupted run is plain.
-        if let Ok(Sealed { key, base, envelope }) = serde_json::from_slice(&bytes) {
+        if let Ok(Sealed {
+            key,
+            base,
+            envelope,
+        }) = serde_json::from_slice(&bytes)
+        {
             let record = format!("workspace-recovery:pending:v1:{key}:{base}");
-            save(pending, &key, base, &old.open(&record, &envelope.to_string())?)?;
+            save(
+                pending,
+                &key,
+                base,
+                &old.open(&record, &envelope.to_string())?,
+            )?;
         }
     }
     Ok(())

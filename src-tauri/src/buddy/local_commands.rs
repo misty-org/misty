@@ -61,7 +61,9 @@ impl LocalCommand {
             Self::OpenApp { name } => format!("Open {name}"),
             Self::PressKey { chord } => format!("Press {chord}"),
             Self::Click { button } => format!("{button:?} click"),
-            Self::TypeText { text } => format!("Type \"{}\"", text.chars().take(32).collect::<String>()),
+            Self::TypeText { text } => {
+                format!("Type \"{}\"", text.chars().take(32).collect::<String>())
+            }
             Self::Label { text } => format!("Label \"{text}\""),
             Self::ClearAnnotations => "Clear drawings".into(),
         }
@@ -535,13 +537,8 @@ impl LocalCommandMatcher {
             }),
 
             // Clear visual annotations / ink
-            "clear"
-            | "clear ink"
-            | "clear drawings"
-            | "clear overlay"
-            | "clear labels"
-            | "hide labels"
-            | "clear highlights" => Some(LocalCommand::ClearAnnotations),
+            "clear" | "clear ink" | "clear drawings" | "clear overlay" | "clear labels"
+            | "hide labels" | "clear highlights" => Some(LocalCommand::ClearAnnotations),
 
             _ => None,
         }

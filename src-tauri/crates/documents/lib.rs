@@ -56,8 +56,7 @@ fn request(path: &Path) -> Result<Vec<u8>, String> {
     if extension.len() > 16 || !extension.bytes().all(|c| c.is_ascii_alphanumeric()) {
         return Err("Invalid document extension.".into());
     }
-    let file =
-        ::files::fs::File::open(path).map_err(|_| "Selected document is unavailable.")?;
+    let file = ::files::fs::File::open(path).map_err(|_| "Selected document is unavailable.")?;
     let metadata = file.metadata().map_err(|_| "Document unavailable.")?;
     if !metadata.is_file() {
         return Err("Choose a regular file.".into());

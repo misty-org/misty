@@ -37,7 +37,6 @@ impl Pick {
             ..Self::default()
         }
     }
-
 }
 
 const KINDS: &[(&str, &[&str])] = &[

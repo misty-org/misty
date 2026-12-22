@@ -1,4 +1,3 @@
-
 use super::{Capability, Target};
 use block2::RcBlock;
 use objc2_foundation::NSError;
@@ -65,8 +64,7 @@ pub(super) async fn request<R: Runtime>(app: &AppHandle<R>) -> Capability {
     let app_handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let center = UNUserNotificationCenter::currentNotificationCenter();
-        let options = UNAuthorizationOptions::Alert
-            | UNAuthorizationOptions::Sound;
+        let options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound;
         let tx_done = tx.clone();
         let block = RcBlock::new(move |granted: objc2::runtime::Bool, _err: *mut NSError| {
             let cap = if granted.as_bool() {
@@ -108,4 +106,3 @@ pub extern "C" fn misty_ios_apns_token(hex: *const c_char) {
         token,
     });
 }
-

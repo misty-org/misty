@@ -37,7 +37,9 @@ fn signs_in(cookie: &SiteCookie) -> bool {
 fn names_a_session(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     let says = |words: &[&str]| words.iter().any(|word| name.contains(word));
-    if says(&["csrf", "xsrf", "anon", "guest", "visitor", "rollout", "consent", "device"]) {
+    if says(&[
+        "csrf", "xsrf", "anon", "guest", "visitor", "rollout", "consent", "device",
+    ]) {
         return false;
     }
     matches!(name.as_str(), "xs" | "li_at" | "d")
@@ -95,10 +97,7 @@ fn chromium() -> Result<Arc<CefBrowserManager>, String> {
 /// Starts cookie work on the main thread and waits for its answer.
 async fn ask<T: Send + 'static>(
     app: &AppHandle,
-    work: impl FnOnce(
-            &CefBrowserManager,
-            Box<dyn FnOnce(T) + Send>,
-        ) -> Result<(), String>
+    work: impl FnOnce(&CefBrowserManager, Box<dyn FnOnce(T) + Send>) -> Result<(), String>
         + Send
         + 'static,
 ) -> Result<T, String> {
@@ -343,10 +342,22 @@ mod tests {
 
     #[test]
     fn session_cookies_are_told_from_the_rest() {
-        for name in ["user_session", "__Secure-1PSID", "auth_token", "li_at", "JSESSIONID"] {
+        for name in [
+            "user_session",
+            "__Secure-1PSID",
+            "auth_token",
+            "li_at",
+            "JSESSIONID",
+        ] {
             assert!(names_a_session(name), "{name}");
         }
-        for name in ["_ga", "csrf_token", "__Secure-ROLLOUT_TOKEN", "VISITOR_INFO1_LIVE", "theme"] {
+        for name in [
+            "_ga",
+            "csrf_token",
+            "__Secure-ROLLOUT_TOKEN",
+            "VISITOR_INFO1_LIVE",
+            "theme",
+        ] {
             assert!(!names_a_session(name), "{name}");
         }
     }
@@ -355,7 +366,9 @@ mod tests {
     fn each_person_allows_their_own_sites() {
         let connection = Connection::open_in_memory().unwrap();
         connection
-            .execute_batch("CREATE TABLE agent_signins (store TEXT, site TEXT, PRIMARY KEY (store, site))")
+            .execute_batch(
+                "CREATE TABLE agent_signins (store TEXT, site TEXT, PRIMARY KEY (store, site))",
+            )
             .unwrap();
         let (one, two) = ("1".repeat(64), "2".repeat(64));
         allow(&connection, &one, "github.com", true).unwrap();
@@ -366,6 +379,8 @@ mod tests {
         assert!(allowed(&connection, &one).unwrap().is_empty());
         assert_ne!(agents_profile(Some(&one)), agents_profile(Some(&two)));
         assert!(misty_cef::profile::in_memory(&agents_profile(Some(&one))));
-        assert!(misty_cef::profile::ProfileRegistry::validate_id(&agents_profile(Some(&one))).is_ok());
+        assert!(
+            misty_cef::profile::ProfileRegistry::validate_id(&agents_profile(Some(&one))).is_ok()
+        );
     }
 }

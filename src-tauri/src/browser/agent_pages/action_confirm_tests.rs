@@ -207,4 +207,3 @@ async fn a_tools_question_is_never_remembered() {
     assert_eq!(question["origin"], "");
     assert_eq!(question["site"], "Slack");
 }
-

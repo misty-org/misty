@@ -11,8 +11,6 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
-
-
 pub mod table_cells;
 
 pub use table_cells::{CellRange, CellSelectionError, TableCellSelection, cell_grid_start};

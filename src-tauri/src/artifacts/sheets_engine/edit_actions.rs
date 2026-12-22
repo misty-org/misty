@@ -2,10 +2,10 @@ use std::collections::BTreeSet;
 
 use misty_sheets_model::{Cell, CellRef, CellValue, HAlign};
 use misty_sheets_transaction::Operation;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::actions::{range_args, u32_arg};
-use super::{SheetSession, clean_hex, parse_underline};
+use super::{clean_hex, parse_underline, SheetSession};
 
 pub(super) fn dispatch_edit(
     st: &mut SheetSession,
@@ -42,10 +42,7 @@ pub(super) fn dispatch_edit(
         }
         "find" => {
             let query = p.get("query").and_then(Value::as_str).unwrap_or("");
-            let match_case = p
-                .get("matchCase")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+            let match_case = p.get("matchCase").and_then(Value::as_bool).unwrap_or(false);
             let entire = p
                 .get("entireCell")
                 .and_then(Value::as_bool)
@@ -108,10 +105,7 @@ pub(super) fn dispatch_edit(
         "replace" => {
             let query = p.get("query").and_then(Value::as_str).unwrap_or("");
             let replacement = p.get("replacement").and_then(Value::as_str).unwrap_or("");
-            let match_case = p
-                .get("matchCase")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+            let match_case = p.get("matchCase").and_then(Value::as_bool).unwrap_or(false);
             let entire = p
                 .get("entireCell")
                 .and_then(Value::as_bool)
@@ -202,10 +196,18 @@ pub(super) fn dispatch_edit(
                 if item.get("strike").and_then(Value::as_bool) == Some(true) {
                     style.strike = true;
                 }
-                if let Some(fc) = item.get("fontColor").and_then(Value::as_str).and_then(clean_hex) {
+                if let Some(fc) = item
+                    .get("fontColor")
+                    .and_then(Value::as_str)
+                    .and_then(clean_hex)
+                {
                     style.set_font_color(Some(fc), None);
                 }
-                if let Some(bg) = item.get("fillColor").and_then(Value::as_str).and_then(clean_hex) {
+                if let Some(bg) = item
+                    .get("fillColor")
+                    .and_then(Value::as_str)
+                    .and_then(clean_hex)
+                {
                     style.set_fill_color(Some(bg), None);
                 }
                 if let Some(al) = item.get("align").and_then(Value::as_str) {
@@ -345,9 +347,8 @@ pub(super) fn dispatch_edit(
                                 series_val = Some(nums[0] * ratio.powi(step_index as i32));
                             } else if nums.len() >= 2 {
                                 let diff = nums[1] - nums[0];
-                                let linear = nums
-                                    .windows(2)
-                                    .all(|w| ((w[1] - w[0]) - diff).abs() < 1e-9);
+                                let linear =
+                                    nums.windows(2).all(|w| ((w[1] - w[0]) - diff).abs() < 1e-9);
                                 if linear {
                                     series_val = Some(nums[0] + diff * step_index as f64);
                                 }

@@ -297,8 +297,9 @@ pub fn each_chunk<E: From<String>>(
 ) -> Result<(), E> {
     let file = fs::File::open(full).map_err(io_failed)?;
     for chunk in fastcdc::v2020::StreamCDC::new(file, MIN_CHUNK, AVERAGE_CHUNK, MOST_CHUNK) {
-        let chunk = chunk
-            .map_err(|error| format!("Misty couldn't read a file in the thread's folder: {error}"))?;
+        let chunk = chunk.map_err(|error| {
+            format!("Misty couldn't read a file in the thread's folder: {error}")
+        })?;
         each(chunk.offset, chunk.data)?;
     }
     Ok(())
@@ -322,9 +323,9 @@ pub fn clean(rel: &str) -> Option<&str> {
             && part != ".."
             && part != SYNC_DIR
             && !is_git_name(part)
-            && !part
-                .chars()
-                .any(|c| c.is_control() || matches!(c, '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*'))
+            && !part.chars().any(|c| {
+                c.is_control() || matches!(c, '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')
+            })
     });
     fine.then_some(rel)
 }
@@ -333,7 +334,9 @@ fn intact(folder: &Path, path: &str, record: &LocalFile) -> bool {
     fs::symlink_metadata(under(folder, path))
         .ok()
         .is_some_and(|meta| {
-            meta.file_type().is_file() && meta.len() == record.size && nanos(&meta) == record.modified
+            meta.file_type().is_file()
+                && meta.len() == record.size
+                && nanos(&meta) == record.modified
         })
 }
 
@@ -706,7 +709,10 @@ mod tests {
             "app/.misty-sync/state.json",
             ".misty-sync/state.json",
         ] {
-            assert!(checked_manifest(&manifest_naming(path)).is_err(), "{path} passed");
+            assert!(
+                checked_manifest(&manifest_naming(path)).is_err(),
+                "{path} passed"
+            );
         }
         for path in [
             "app/.gitignore",
@@ -714,7 +720,10 @@ mod tests {
             "git/notes.md",
             ".gitattributes",
         ] {
-            assert!(checked_manifest(&manifest_naming(path)).is_ok(), "{path} refused");
+            assert!(
+                checked_manifest(&manifest_naming(path)).is_ok(),
+                "{path} refused"
+            );
         }
     }
 
@@ -731,9 +740,18 @@ mod tests {
         let manifest = Manifest::default();
         let planned = plan(&dir, &state, &manifest).unwrap();
         apply(&dir, &mut state, &manifest, planned, &HashMap::new(), 2).unwrap();
-        assert_eq!(std::fs::read(dir.join(".git/HEAD")).unwrap(), b"ref: refs/heads/main");
-        assert_eq!(std::fs::read(dir.join(".git/objects/ab/cdef")).unwrap(), b"object");
-        assert_eq!(std::fs::read(dir.join("app/.git")).unwrap(), b"gitdir: /elsewhere");
+        assert_eq!(
+            std::fs::read(dir.join(".git/HEAD")).unwrap(),
+            b"ref: refs/heads/main"
+        );
+        assert_eq!(
+            std::fs::read(dir.join(".git/objects/ab/cdef")).unwrap(),
+            b"object"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("app/.git")).unwrap(),
+            b"gitdir: /elsewhere"
+        );
         assert!(!dir.join("app/old.md").exists());
         assert!(dir.join(OUTPUTS).is_dir());
         assert_eq!(state.version, Some(2));
@@ -764,7 +782,10 @@ mod tests {
 
     #[test]
     fn a_chunk_is_named_by_the_hash_of_its_own_bytes() {
-        assert_eq!(hash_of(b"hello"), blake3::hash(b"hello").to_hex().to_string());
+        assert_eq!(
+            hash_of(b"hello"),
+            blake3::hash(b"hello").to_hex().to_string()
+        );
         assert!(is_hash(&hash_of(b"hello")));
         assert!(!is_hash("ABC"));
     }

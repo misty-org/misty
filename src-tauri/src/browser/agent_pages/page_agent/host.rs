@@ -76,13 +76,18 @@ impl PageHost for TabHost<'_> {
             .get(&id)
             .map(|session| session.snapshot_generation)
             .ok_or("Browser tab is not running.")?;
-        let origin = crate::browser::browser_page_origin(
-            &self.view.url()?,
-        );
+        let origin = crate::browser::browser_page_origin(&self.view.url()?);
         let observed = json!({"viewport": prepared["viewport"], "editable": prepared["editable"]});
-        input::dispatch(self.view, self.request, &input, &origin, &observed, generation)
-            .await
-            .map(Some)
+        input::dispatch(
+            self.view,
+            self.request,
+            &input,
+            &origin,
+            &observed,
+            generation,
+        )
+        .await
+        .map(Some)
     }
 
     async fn approve(&self, kind: &str, control: &str, reason: &str) -> Approval {

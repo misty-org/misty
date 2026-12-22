@@ -542,9 +542,6 @@ impl WasmDocument {
 
 #[cfg(test)]
 mod tests {
-    
-
-    
 
     use crate::open_document;
 

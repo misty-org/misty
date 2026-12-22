@@ -105,9 +105,10 @@ pub async fn browser_extension_open(
                 .page
                 .as_ref()
                 .filter(|id| {
-                    chromium.tabs.get(id).is_some_and(|tab| {
-                        !tab.is_agent_tab && tab.profile_id == request.store
-                    })
+                    chromium
+                        .tabs
+                        .get(id)
+                        .is_some_and(|tab| !tab.is_agent_tab && tab.profile_id == request.store)
                 })
                 .cloned()
                 .ok_or("Open a page first, then use the extension on it.")?;

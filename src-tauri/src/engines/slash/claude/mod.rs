@@ -126,4 +126,3 @@ fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
         .map(Vec::as_slice)
         .unwrap_or_default()
 }
-

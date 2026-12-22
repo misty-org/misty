@@ -151,8 +151,7 @@ async fn the_host_program_runs_shells_processes_and_terminals_for_misty() {
                 program: "/bin/sh".into(),
                 args: vec![
                     "-c".into(),
-                    "misty ping && misty nonsense.method; echo \"code=$?\""
-                        .into(),
+                    "misty ping && misty nonsense.method; echo \"code=$?\"".into(),
                 ],
                 env: vec![("PATH".into(), Some("/usr/bin:/bin".into()))],
                 cwd: Some(std::env::temp_dir()),
@@ -625,8 +624,5 @@ async fn signing_out_ends_the_hosts_session_and_what_it_runs_and_a_terminal_name
         "the run ended with the host"
     );
     assert!(!Path::new(&host.paths.client_socket).exists());
-    assert!(matches!(
-        hub.client().await,
-        Err(protocol::HostError::Gone)
-    ));
+    assert!(matches!(hub.client().await, Err(protocol::HostError::Gone)));
 }

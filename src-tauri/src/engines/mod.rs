@@ -28,29 +28,29 @@ pub mod commands;
 mod core_runner;
 pub mod folder_grant;
 pub(crate) mod gate_policy;
-pub(crate) mod hosted;
 pub(crate) mod gemini;
 pub mod grok;
+pub(crate) mod hosted;
 pub mod images;
-pub(crate) mod live_runs;
 mod item_projection;
 #[cfg(windows)]
 pub(crate) mod job;
+pub(crate) mod live_runs;
 pub(crate) mod mcp;
 pub mod models;
 pub mod modes;
 pub mod plan_review;
-pub mod skill_manifest;
-pub mod skills_secrets;
 mod reader;
 pub(crate) mod recall;
-pub(crate) mod space_tools;
 mod registry;
 pub mod resolve;
 mod run_prompt;
 pub mod runs;
 mod shell_env;
+pub mod skill_manifest;
+pub mod skills_secrets;
 pub mod slash;
+pub(crate) mod space_tools;
 pub mod store;
 pub mod support;
 pub mod thread_turns;
@@ -61,9 +61,7 @@ pub(crate) use resolve::command_for_binary;
 
 pub use plan_review::{PlanApproval, PlanReview, PlanReviewKind};
 pub use reader::sweep_staging_dirs;
-pub(crate) use reader::{
-    cleanup_staged_files, read_line_capped, LineRead,
-};
+pub(crate) use reader::{cleanup_staged_files, read_line_capped, LineRead};
 pub(crate) use registry::kill_process_group;
 
 use serde::{Deserialize, Serialize};
@@ -475,8 +473,10 @@ fn list_engines_blocking() -> Vec<(EngineInfo, String)> {
                 supports_images: engine.supports_images(),
                 supports_worker_worktrees: cfg!(desktop)
                     && matches!(*id, "codex" | "claude" | "gemini" | "grok" | "agy"),
-                supports_top_level_worker_worktrees: cfg!(desktop) && matches!(*id, "codex" | "claude"),
-                supports_worker_repository_selection: cfg!(desktop) && matches!(*id, "codex" | "claude"),
+                supports_top_level_worker_worktrees: cfg!(desktop)
+                    && matches!(*id, "codex" | "claude"),
+                supports_worker_repository_selection: cfg!(desktop)
+                    && matches!(*id, "codex" | "claude"),
                 supports_mcp: engine.supports_mcp(),
                 supports_effort: engine.supports_effort(),
                 supports_web_search: engine.supports_web_search(),
@@ -683,7 +683,13 @@ fn prepare_launch(
                 .as_ref()
                 .and_then(|p| crate::config::provider_files::channel_field(engine, p, "model"))
         })
-        .or_else(|| settings.default_models.get(engine).filter(|_| engine != "gemini").cloned())
+        .or_else(|| {
+            settings
+                .default_models
+                .get(engine)
+                .filter(|_| engine != "gemini")
+                .cloned()
+        })
         .filter(|m| !m.trim().is_empty());
     let model = if engine == "claude" {
         claude_channel::resolve_model(model.as_deref(), provider.as_ref(), &channel_env)
@@ -692,7 +698,13 @@ fn prepare_launch(
     };
     let effort = effort
         .filter(|e| !e.trim().is_empty())
-        .or_else(|| settings.default_efforts.get(engine).filter(|_| engine != "gemini").cloned())
+        .or_else(|| {
+            settings
+                .default_efforts
+                .get(engine)
+                .filter(|_| engine != "gemini")
+                .cloned()
+        })
         .filter(|e| !e.trim().is_empty());
     for choice in [model.as_deref(), effort.as_deref()].into_iter().flatten() {
         if !plain_choice(choice) {

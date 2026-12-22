@@ -2,10 +2,6 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use serde_json::Value;
 
-
-
-
-
 const KEPT_DAYS: i64 = 90;
 const MAX_STEPS: i64 = 2000;
 const MAX_TEXT: usize = 400;
@@ -250,5 +246,3 @@ pub(crate) fn record_picture(
     )?;
     Ok(())
 }
-
-

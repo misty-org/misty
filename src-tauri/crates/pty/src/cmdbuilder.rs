@@ -111,9 +111,8 @@ fn reg_value_to_string(value: &winreg::RegValue) -> anyhow::Result<OsString> {
         );
     }
     let mut buf = vec![0u16; size as usize];
-    let written = unsafe {
-        ExpandEnvironmentStringsW(units.as_ptr(), buf.as_mut_ptr(), buf.len() as u32)
-    };
+    let written =
+        unsafe { ExpandEnvironmentStringsW(units.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) };
     if written == 0 {
         anyhow::bail!(
             "ExpandEnvironmentStringsW failed: {}",
@@ -832,10 +831,8 @@ mod tests {
     fn windows_search_path_skips_directories() {
         use std::os::windows::ffi::OsStringExt;
 
-        let root = std::env::temp_dir().join(format!(
-            "misty-pty-search-path-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("misty-pty-search-path-{}", std::process::id()));
         let shadow_dir = root.join("shadow");
         let real_dir = root.join("real");
         std::fs::create_dir_all(shadow_dir.join("mistyprobe")).expect("create shadow directory");
@@ -993,10 +990,7 @@ mod tests {
             OsString::from_wide(&[b'B' as u16, 0, b'A' as u16, b'D' as u16]),
             "ignored",
         );
-        cmd.env(
-            "MULTI",
-            OsString::from_wide(&[b'a' as u16, 0, b'b' as u16]),
-        );
+        cmd.env("MULTI", OsString::from_wide(&[b'a' as u16, 0, b'b' as u16]));
         cmd.env("BAD=KEY", "ignored");
         cmd.env("=::", "colon");
         cmd.env("=C:", r"C:\valid");

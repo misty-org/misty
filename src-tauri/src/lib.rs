@@ -10,21 +10,16 @@ mod app;
 #[cfg(desktop)]
 #[cfg(desktop)]
 mod artifacts;
+#[cfg(any(target_os = "macos", windows))]
+mod audio;
 #[cfg(desktop)]
 mod browser;
 #[cfg(any(target_os = "macos", windows))]
 mod buddy;
 #[cfg(desktop)]
-mod devices;
-#[cfg(any(target_os = "macos", windows))]
-mod audio;
-#[cfg(desktop)]
 mod config;
 #[cfg(desktop)]
-#[cfg(desktop)]
-mod permissions;
-#[cfg(desktop)]
-mod settings;
+mod devices;
 #[cfg(desktop)]
 mod engines;
 #[cfg(desktop)]
@@ -32,15 +27,20 @@ mod files;
 #[cfg(desktop)]
 mod host;
 #[cfg(desktop)]
+#[cfg(desktop)]
+mod permissions;
+#[cfg(desktop)]
+mod settings;
+#[cfg(desktop)]
 pub(crate) use config::known_names;
 #[cfg(desktop)]
 mod project;
 #[cfg(desktop)]
 mod repository;
 #[cfg(desktop)]
-mod sessions;
-#[cfg(desktop)]
 mod server_api;
+#[cfg(desktop)]
+mod sessions;
 #[cfg(desktop)]
 mod voice;
 

@@ -236,7 +236,8 @@ impl HotkeyStateMachine {
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
-static CONFIG: LazyLock<Mutex<HotkeyConfig>> = LazyLock::new(|| Mutex::new(HotkeyConfig::default()));
+static CONFIG: LazyLock<Mutex<HotkeyConfig>> =
+    LazyLock::new(|| Mutex::new(HotkeyConfig::default()));
 static MACHINE: LazyLock<Mutex<HotkeyStateMachine>> =
     LazyLock::new(|| Mutex::new(HotkeyStateMachine::new()));
 
@@ -249,10 +250,7 @@ fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> {
 }
 
 pub(crate) fn config() -> HotkeyConfig {
-    CONFIG
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .clone()
+    CONFIG.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
 pub(crate) fn set_config(next: HotkeyConfig) -> HotkeyConfig {
@@ -303,10 +301,11 @@ fn dispatch_actions(actions: Vec<HotkeyAction>) {
 
 fn feed_snapshot(mods: ModifierSnapshot) {
     let cfg = config();
-    let actions = MACHINE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .update(mods, &cfg, Instant::now());
+    let actions =
+        MACHINE
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .update(mods, &cfg, Instant::now());
     dispatch_actions(actions);
 }
 
@@ -356,7 +355,8 @@ fn start_platform_monitor() {
         // Track right_alt cleanly via NX_DEVICERALTKEYMASK (0x0000_0040) inside raw flags.
         let raw_bits = flags.bits();
         const NX_DEVICERALTKEYMASK: usize = 0x0000_0040;
-        let right_alt = (raw_bits & NX_DEVICERALTKEYMASK) != 0 || (is_flags_changed && key_code == 61 && alt);
+        let right_alt =
+            (raw_bits & NX_DEVICERALTKEYMASK) != 0 || (is_flags_changed && key_code == 61 && alt);
 
         let snap = ModifierSnapshot {
             ctrl: flags.contains(NSEventModifierFlags::Control),
@@ -452,7 +452,12 @@ fn start_platform_monitor() {
     std::thread::Builder::new()
         .name("misty-buddy-hotkeys".into())
         .spawn(|| unsafe {
-            let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(ll_keyboard_proc), std::ptr::null_mut(), 0);
+            let hook = SetWindowsHookExW(
+                WH_KEYBOARD_LL,
+                Some(ll_keyboard_proc),
+                std::ptr::null_mut(),
+                0,
+            );
             if hook.is_null() {
                 return;
             }
@@ -493,7 +498,11 @@ mod tests {
             vec![HotkeyAction::BuddyHoldStart]
         );
         assert_eq!(
-            sm.update(ModifierSnapshot::default(), &cfg, t0 + Duration::from_millis(900)),
+            sm.update(
+                ModifierSnapshot::default(),
+                &cfg,
+                t0 + Duration::from_millis(900)
+            ),
             vec![HotkeyAction::BuddyHoldEnd]
         );
     }
@@ -514,7 +523,11 @@ mod tests {
         };
         assert!(sm.update(chord, &cfg, t0).is_empty());
         assert!(sm
-            .update(ModifierSnapshot::default(), &cfg, t0 + Duration::from_millis(80))
+            .update(
+                ModifierSnapshot::default(),
+                &cfg,
+                t0 + Duration::from_millis(80)
+            )
             .is_empty());
         assert_eq!(
             sm.update(chord, &cfg, t0 + Duration::from_millis(220)),
@@ -532,9 +545,16 @@ mod tests {
             right_alt: true,
             ..Default::default()
         };
-        assert_eq!(sm.update(ralt, &cfg, t0), vec![HotkeyAction::DictationStart]);
         assert_eq!(
-            sm.update(ModifierSnapshot::default(), &cfg, t0 + Duration::from_millis(400)),
+            sm.update(ralt, &cfg, t0),
+            vec![HotkeyAction::DictationStart]
+        );
+        assert_eq!(
+            sm.update(
+                ModifierSnapshot::default(),
+                &cfg,
+                t0 + Duration::from_millis(400)
+            ),
             vec![HotkeyAction::DictationStop]
         );
     }
@@ -564,7 +584,11 @@ mod tests {
         );
         assert!(sm.tick(&cfg, t0 + Duration::from_millis(300)).is_empty());
         assert!(sm
-            .update(ModifierSnapshot::default(), &cfg, t0 + Duration::from_millis(320))
+            .update(
+                ModifierSnapshot::default(),
+                &cfg,
+                t0 + Duration::from_millis(320)
+            )
             .is_empty());
     }
 }

@@ -70,7 +70,10 @@ fn ssh_identity_args_pin_key_and_disable_forwarding() {
     ] {
         assert!(joined.contains(option), "missing {option} in {joined}");
     }
-    assert_eq!(&args[args.len() - 3..], ["--", "ssh://misty@127.0.0.1:49222", "bridge"]);
+    assert_eq!(
+        &args[args.len() - 3..],
+        ["--", "ssh://misty@127.0.0.1:49222", "bridge"]
+    );
 }
 
 #[test]

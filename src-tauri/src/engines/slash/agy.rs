@@ -57,4 +57,3 @@ pub const COMMANDS: &[Command] = &[
     )
     .hint("<question>"),
 ];
-

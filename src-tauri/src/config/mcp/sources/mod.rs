@@ -246,9 +246,7 @@ fn candidate_paths(id: &str, workspace: Option<&str>) -> Vec<PathBuf> {
 }
 
 fn first_existing(paths: Vec<PathBuf>) -> Option<PathBuf> {
-    paths
-        .into_iter()
-        .find(|path| ::files::fs::is_file(path))
+    paths.into_iter().find(|path| ::files::fs::is_file(path))
 }
 
 pub(super) fn append_entries(section: &mut McpConfigSection, workspace: Option<&str>) {

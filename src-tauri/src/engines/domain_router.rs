@@ -98,10 +98,7 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
                     | "task_feed"
                     | "labels_list"
             )
-            | (
-                "agents",
-                "wait" | "task_status"
-            )
+            | ("agents", "wait" | "task_status")
             | ("memory", "recall")
             | ("app", "tabs_list" | "ui_state" | "settings_get")
             | (
@@ -186,7 +183,9 @@ struct DomainMeta {
 pub(crate) fn orchestration_schema(action: &str) -> Option<&'static Value> {
     static SCHEMAS: std::sync::OnceLock<Vec<Value>> = std::sync::OnceLock::new();
     SCHEMAS
-        .get_or_init(|| serde_json::from_str(include_str!("orchestration.json")).expect("orchestration catalog"))
+        .get_or_init(|| {
+            serde_json::from_str(include_str!("orchestration.json")).expect("orchestration catalog")
+        })
         .iter()
         .find(|row| row["action"] == action)
 }
@@ -469,7 +468,8 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
         {
             let mut schema = found.clone();
             if target == "agent.delegate" {
-                let fields = &mut schema["inputSchema"]["properties"]["tasks"]["items"]["properties"];
+                let fields =
+                    &mut schema["inputSchema"]["properties"]["tasks"]["items"]["properties"];
                 for key in ["engine", "model", "effort"] {
                     fields[key] = json!({"type":"string","minLength":1,"maxLength":200});
                 }
@@ -751,12 +751,21 @@ mod tests {
         }}});
         let actions = ["read".to_string(), "add".to_string()];
         let board = build_domain_tool("whiteboard", "", &actions, false, None).unwrap();
-        assert_eq!(board["inputSchema"]["properties"]["elements"]["items"]["type"], "object");
+        assert_eq!(
+            board["inputSchema"]["properties"]["elements"]["items"]["type"],
+            "object"
+        );
         let tool = build_domain_tool("sheets", "", &actions, false, Some(&live)).unwrap();
         assert_eq!(tool["inputSchema"]["properties"]["cells"]["type"], "object");
-        assert_eq!(tool["inputSchema"]["properties"]["action"]["type"], "string");
+        assert_eq!(
+            tool["inputSchema"]["properties"]["action"]["type"],
+            "string"
+        );
         let plan = build_domain_tool("whiteboard", "", &actions, true, Some(&live)).unwrap();
-        assert_eq!(plan["inputSchema"]["properties"]["action"]["enum"], json!(["read"]));
+        assert_eq!(
+            plan["inputSchema"]["properties"]["action"]["enum"],
+            json!(["read"])
+        );
         assert!(plan["inputSchema"]["properties"].get("elements").is_none());
     }
 

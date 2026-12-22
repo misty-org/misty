@@ -54,8 +54,7 @@ pub(super) async fn type_browser(
         serde_json::to_string(&target).unwrap(),
         serde_json::to_string(text).unwrap()
     );
-    let result = eval_json(&AgentPage::open(app, id)?, script)
-    .await?;
+    let result = eval_json(&AgentPage::open(app, id)?, script).await?;
     resolve_agent_page(app, state, request)?;
     if result.get("ok").and_then(Value::as_bool) != Some(true) {
         if result.get("errorCode").and_then(Value::as_str) == Some("browser_snapshot_stale") {

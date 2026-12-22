@@ -1109,10 +1109,8 @@ pub fn insert_cross_reference(
 
 #[cfg(test)]
 mod tests {
-    
 
     use super::*;
-    
 
     #[test]
     fn toc_levels_are_read_out_of_the_instruction() {

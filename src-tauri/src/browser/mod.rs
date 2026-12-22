@@ -23,9 +23,9 @@ use input::interact::interact_browser;
 
 use pages::native_views::*;
 mod types;
+pub(crate) use agent_pages::agent::*;
 use agent_pages::agent_actions::*;
 pub use agent_pages::agent_grants::*;
-pub(crate) use agent_pages::agent::*;
 pub(crate) use agent_pages::agent_support::*;
 pub use agent_pages::agent_tab_close::*;
 

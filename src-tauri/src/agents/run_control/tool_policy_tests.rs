@@ -512,22 +512,45 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
 
     // Read-only actions run even in Plan mode
     assert_eq!(
-        decide(&plan, &taint, "app.misty.spaces", &json!({ "action": "info" })),
+        decide(
+            &plan,
+            &taint,
+            "app.misty.spaces",
+            &json!({ "action": "info" })
+        ),
         Decision::Run
     );
     assert_eq!(
-        decide(&plan, &taint, "app.misty.app", &json!({ "action": "settings_get" })),
+        decide(
+            &plan,
+            &taint,
+            "app.misty.app",
+            &json!({ "action": "settings_get" })
+        ),
         Decision::Run
     );
 
     // Live collaborative writes run in normal/auto mode, refused in Plan mode
     assert_eq!(
-        decide(&auto, &taint, "app.misty.docs", &json!({ "action": "insert" })),
+        decide(
+            &auto,
+            &taint,
+            "app.misty.docs",
+            &json!({ "action": "insert" })
+        ),
         Decision::Run
     );
     assert!(matches!(
-        decide(&plan, &taint, "app.misty.docs", &json!({ "action": "insert" })),
-        Decision::Refuse { code: "plan_mode", .. }
+        decide(
+            &plan,
+            &taint,
+            "app.misty.docs",
+            &json!({ "action": "insert" })
+        ),
+        Decision::Refuse {
+            code: "plan_mode",
+            ..
+        }
     ));
     assert!(asks(&decide(
         &run(false),
@@ -550,22 +573,45 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
         &json!({ "action": "settings_update" })
     )));
     assert_eq!(
-        decide(&bypass, &taint, "app.misty.spaces", &json!({ "action": "role_manage" })),
+        decide(
+            &bypass,
+            &taint,
+            "app.misty.spaces",
+            &json!({ "action": "role_manage" })
+        ),
         Decision::Run
     );
 
     // Destructive actions ALWAYS ask (kind = "delete"), even in auto or bypass mode, and refuse in Plan mode
     assert!(matches!(
-        decide(&bypass, &taint, "app.misty.spaces", &json!({ "action": "delete" })),
+        decide(
+            &bypass,
+            &taint,
+            "app.misty.spaces",
+            &json!({ "action": "delete" })
+        ),
         Decision::Ask { kind: "delete", .. }
     ));
     assert!(matches!(
-        decide(&auto, &taint, "app.misty.library", &json!({ "action": "delete" })),
+        decide(
+            &auto,
+            &taint,
+            "app.misty.library",
+            &json!({ "action": "delete" })
+        ),
         Decision::Ask { kind: "delete", .. }
     ));
     assert!(matches!(
-        decide(&plan, &taint, "app.misty.library", &json!({ "action": "delete" })),
-        Decision::Refuse { code: "plan_mode", .. }
+        decide(
+            &plan,
+            &taint,
+            "app.misty.library",
+            &json!({ "action": "delete" })
+        ),
+        Decision::Refuse {
+            code: "plan_mode",
+            ..
+        }
     ));
 }
 
@@ -574,16 +620,22 @@ fn nested_worker_requires_review_even_in_bypass_and_cannot_request_broader_acces
     let mut child = no_asking();
     child.engine = true;
     child.parent_run_id = "root".into();
-    let choose = |facts: &RunFacts, input:Value| decide(facts,&Taint::default(),"agent.delegate",&input);
+    let choose =
+        |facts: &RunFacts, input: Value| decide(facts, &Taint::default(), "agent.delegate", &input);
     let input = json!({"browser":false,"tasks":[{"goal":"review","engine":"codex"}]});
-    assert!(asks(&choose(&child,input.clone())));
+    assert!(asks(&choose(&child, input.clone())));
     for invalid in [
         json!({"browser":true,"tasks":[{"goal":"read"}]}),
         json!({"browser":false,"tasks":[{"goal":"read","worktree":"new-child"}]}),
         json!({"tasks":[{"goal":"read"}]}),
-    ] { assert!(matches!(choose(&child, invalid), Decision::Refuse {..})); }
+    ] {
+        assert!(matches!(choose(&child, invalid), Decision::Refuse { .. }));
+    }
     child.planning = true;
-    assert!(matches!(choose(&child, input.clone()), Decision::Refuse {..}));
+    assert!(matches!(
+        choose(&child, input.clone()),
+        Decision::Refuse { .. }
+    ));
 }
 
 #[test]
@@ -601,50 +653,88 @@ fn delegated_stop_requires_a_person_and_an_acting_parent() {
 #[test]
 fn coordinator_read_write_and_worker_boundaries() {
     let choose = |facts: &RunFacts, action: &str| {
-        decide(facts, &Taint::default(), "agent.orchestration", &json!({"action":action}))
+        decide(
+            facts,
+            &Taint::default(),
+            "agent.orchestration",
+            &json!({"action":action}),
+        )
     };
     let mut parent = no_asking();
     let follow_up = |facts: &RunFacts| {
-        decide(facts, &Taint::default(), "agent.orchestration", &json!({"action":"send","followUp":true}))
+        decide(
+            facts,
+            &Taint::default(),
+            "agent.orchestration",
+            &json!({"action":"send","followUp":true}),
+        )
     };
     let checkout = |target: &str| {
-        decide(&parent, &Taint::default(), "agent.orchestration",
-            &json!({"action":"worker-start","worktree":target}))
+        decide(
+            &parent,
+            &Taint::default(),
+            "agent.orchestration",
+            &json!({"action":"worker-start","worktree":target}),
+        )
     };
     assert!(asks(&checkout("new-child")));
     assert!(asks(&checkout("new-top-level")));
-    assert!(matches!(checkout("/tmp/untrusted"), Decision::Refuse { .. }));
+    assert!(matches!(
+        checkout("/tmp/untrusted"),
+        Decision::Refuse { .. }
+    ));
     assert!(asks(&follow_up(&parent)));
     assert!(asks(&choose(&parent, "reset")));
     assert!(asks(&choose(&parent, "worker-stop")));
-    assert!(matches!(choose(&parent, "made-up"), Decision::Refuse { .. }));
+    assert!(matches!(
+        choose(&parent, "made-up"),
+        Decision::Refuse { .. }
+    ));
     parent.planning = true;
-    assert!(matches!(choose(&parent, "dispatch"), Decision::Refuse { .. }));
+    assert!(matches!(
+        choose(&parent, "dispatch"),
+        Decision::Refuse { .. }
+    ));
     assert!(matches!(choose(&parent, "check"), Decision::Refuse { .. }));
     assert!(matches!(choose(&parent, "inbox"), Decision::Run));
     parent.planning = false;
     parent.parent_run_id = "parent".into();
     assert!(matches!(choose(&parent, "send"), Decision::Run));
     assert!(matches!(follow_up(&parent), Decision::Refuse { .. }));
-    for action in ["run-list", "worker-start", "worker-stop", "gate-resolve", "reset"] {
+    for action in [
+        "run-list",
+        "worker-start",
+        "worker-stop",
+        "gate-resolve",
+        "reset",
+    ] {
         assert!(matches!(choose(&parent, action), Decision::Refuse { .. }));
     }
 }
 
 #[test]
 fn coordinator_placement_requires_review_of_the_exact_branch_and_repo() {
-    let choose = |input: Value| decide(&no_asking(), &Taint::default(), "agent.orchestration", &input);
+    let choose = |input: Value| {
+        decide(
+            &no_asking(),
+            &Taint::default(),
+            "agent.orchestration",
+            &input,
+        )
+    };
     let task = json!({"action":"dispatch","worktree":"new-top-level","repo":"github.com/team/project","baseBranch":"next/setup"});
-    let Decision::Ask{why,..} = choose(task.clone()) else { panic!("missing review"); };
+    let Decision::Ask { why, .. } = choose(task.clone()) else {
+        panic!("missing review");
+    };
     assert!(why.contains("github.com/team/project") && why.contains("next/setup"));
     for (key, value) in [
-        ("worktree",json!("new-child")),
-        ("repo",json!("../project")),
-        ("baseBranch",json!("HEAD~1")),
-        ("browser",json!(true))
+        ("worktree", json!("new-child")),
+        ("repo", json!("../project")),
+        ("baseBranch", json!("HEAD~1")),
+        ("browser", json!(true)),
     ] {
         let mut bad = task.clone();
         bad[key] = value;
-        assert!(matches!(choose(bad), Decision::Refuse{..}));
+        assert!(matches!(choose(bad), Decision::Refuse { .. }));
     }
 }

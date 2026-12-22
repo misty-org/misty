@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import {
   useFocusedLine,
@@ -76,6 +76,9 @@ afterEach(() => {
   switchSpaceWindow(null);
   vi.useRealTimers();
 });
+
+// The diff loads on first open; load it here so the fake clock does not wait on a file.
+beforeAll(() => import("./GitBlameChange"));
 
 describe("Git blame status", () => {
   it("debounces cursor movement and reads a unified file comparison only when opened", async () => {

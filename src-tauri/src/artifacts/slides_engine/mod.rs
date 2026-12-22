@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use misty_slides_wasm::{Clip, SlideClip, Viewer};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 pub(super) struct SlideSession {
     pub(super) viewer: Viewer,
@@ -248,8 +248,8 @@ mod tests {
 
     #[test]
     fn blank_deck_round_trips_and_renders() {
-        let opened = slides_open_blocking(None, Some("Tester".to_string()), None)
-            .expect("open blank deck");
+        let opened =
+            slides_open_blocking(None, Some("Tester".to_string()), None).expect("open blank deck");
         let session_id = opened["sessionId"].as_str().expect("sessionId").to_string();
         assert_eq!(opened["snapshot"]["slideCount"].as_u64(), Some(1));
 
@@ -257,11 +257,8 @@ mod tests {
         let state = guard.get_mut(&session_id).unwrap();
 
         // Add a second slide and insert a shape
-        let (_, mutated) = actions::apply_action(
-            state,
-            &json!({ "type": "new_slide", "at": 1 }),
-        )
-        .expect("new slide");
+        let (_, mutated) = actions::apply_action(state, &json!({ "type": "new_slide", "at": 1 }))
+            .expect("new slide");
         assert!(mutated);
         assert_eq!(state.viewer.slide_count(), 2);
 

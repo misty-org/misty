@@ -2,11 +2,11 @@ use misty_slides_model::shape::ObjectId;
 use misty_slides_transaction::{
     EffectKind, EffectOption, EffectStart, TransitionKind, TransitionOption,
 };
-use misty_slides_wasm::{BackgroundChoice, CustomKind, Fit, HeaderFooter, Writer, preset_outline};
-use serde_json::{Value, json};
+use misty_slides_wasm::{preset_outline, BackgroundChoice, CustomKind, Fit, HeaderFooter, Writer};
+use serde_json::{json, Value};
 
-use super::SlideSession;
 use super::actions::{i64_arg, parse_hex_u32, str_arg, u32_arg};
+use super::SlideSession;
 
 pub(super) fn apply_design_action(
     state: &mut SlideSession,
@@ -275,10 +275,12 @@ pub(super) fn apply_design_action(
                     .unwrap_or(false)
                     .then(|| action["dateText"].as_str().unwrap_or_default().to_string()),
                 slide_number: action["slideNumber"].as_bool().unwrap_or(false),
-                footer: action["footer"]
-                    .as_bool()
-                    .unwrap_or(false)
-                    .then(|| action["footerText"].as_str().unwrap_or_default().to_string()),
+                footer: action["footer"].as_bool().unwrap_or(false).then(|| {
+                    action["footerText"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string()
+                }),
                 not_on_title: action["notOnTitle"].as_bool().unwrap_or(true),
             };
             let changed = state

@@ -142,7 +142,11 @@ pub fn upsert_session(
             session.linked_task_id,
             session.linked_space_id,
             if session.archived { 1 } else { 0 },
-            if session.created_at > 0 { session.created_at } else { ts },
+            if session.created_at > 0 {
+                session.created_at
+            } else {
+                ts
+            },
             ts,
         ],
     )
@@ -178,13 +182,14 @@ pub fn switch_device(
 ) -> Result<(), String> {
     let conn = store.connect().map_err(|e| e.to_string())?;
     let ts = now_ms();
-    let updated = conn.execute(
-        "UPDATE agent_sessions
+    let updated = conn
+        .execute(
+            "UPDATE agent_sessions
          SET active_device_id = ?2, owner_lease_epoch = owner_lease_epoch + 1, last_activity_at = ?3
          WHERE session_id = ?1 AND account = ?4 AND owner_lease_epoch = ?5",
-        params![session_id, target_device_id, ts, account, expected_epoch],
-    )
-    .map_err(|e| e.to_string())?;
+            params![session_id, target_device_id, ts, account, expected_epoch],
+        )
+        .map_err(|e| e.to_string())?;
     if updated == 0 {
         return Err("This session is missing or already moved to another computer.".into());
     }
@@ -192,7 +197,10 @@ pub fn switch_device(
 }
 
 #[tauri::command]
-pub fn sessions_list(state: State<'_, MistyRuntime>, account: String) -> Result<Vec<AgentSessionRecord>, String> {
+pub fn sessions_list(
+    state: State<'_, MistyRuntime>,
+    account: String,
+) -> Result<Vec<AgentSessionRecord>, String> {
     list_sessions(&state.environment.store(), &account)
 }
 

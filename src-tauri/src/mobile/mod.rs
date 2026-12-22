@@ -17,10 +17,10 @@ mod device_key;
 #[cfg(target_os = "android")]
 mod jni_util;
 mod push;
-mod transport;
 mod secrets;
 mod session_store;
 mod touch;
+mod transport;
 
 use session_store::*;
 use transport::*;
@@ -407,7 +407,9 @@ async fn push_capability() -> Result<push::Capability, String> {
 }
 
 #[tauri::command]
-async fn push_request<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<push::Capability, String> {
+async fn push_request<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<push::Capability, String> {
     Ok(push::request(&app).await)
 }
 

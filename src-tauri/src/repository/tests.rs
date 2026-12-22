@@ -7,7 +7,6 @@ use super::clones;
 use super::git::Git;
 use super::remote::{checked_branch, checked_commit, checked_url, remote_key, repository_name};
 
-
 const REMOTE: &str = "https://127.0.0.1:9/team/app.git";
 const ACCOUNT: &str = "account-1";
 
@@ -83,11 +82,14 @@ fn workbench_project_checkout_preserves_the_link_and_existing_directories() {
         let checked = clones::inspect(&first.git, root, &key, &[]).unwrap();
         clones::remember_project(&first.db, account, &key, checked)
     };
-    link(ACCOUNT,&first.clone).unwrap();
-    link(ACCOUNT,&first.clone).unwrap();
-    assert!(link(ACCOUNT,&other.clone).is_err());
-    link("different",&other.clone).unwrap();
-    assert_eq!(clones::lookup(&first.db, ACCOUNT, &key).unwrap().unwrap(), first.clone);
+    link(ACCOUNT, &first.clone).unwrap();
+    link(ACCOUNT, &first.clone).unwrap();
+    assert!(link(ACCOUNT, &other.clone).is_err());
+    link("different", &other.clone).unwrap();
+    assert_eq!(
+        clones::lookup(&first.db, ACCOUNT, &key).unwrap().unwrap(),
+        first.clone
+    );
     let parent = first.base.join("parent");
     let empty = parent.join("app");
     std::fs::create_dir_all(&empty).unwrap();
@@ -270,4 +272,3 @@ fn git_runs_without_the_callers_hooks_or_prompts() {
     );
     assert!(place.git.program().is_absolute());
 }
-

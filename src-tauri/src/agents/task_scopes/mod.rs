@@ -171,8 +171,8 @@ pub fn agent_workspace_bind_scope(
 mod requests;
 pub use requests::*;
 mod authority;
-pub(crate) use authority::stop_account_tasks;
 pub use authority::authorize_scope;
+pub(crate) use authority::stop_account_tasks;
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]

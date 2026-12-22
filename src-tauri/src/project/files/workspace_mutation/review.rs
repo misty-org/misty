@@ -33,11 +33,7 @@ pub(super) fn target(path: &Path, links: &[PathBuf]) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn check_no_git(
-    dir: &CheckedDir,
-    depth: usize,
-    left: &mut usize,
-) -> Result<(), String> {
+pub(super) fn check_no_git(dir: &CheckedDir, depth: usize, left: &mut usize) -> Result<(), String> {
     if depth > 64 || *left == 0 {
         return Err(LARGE.into());
     }

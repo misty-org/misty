@@ -942,8 +942,7 @@ fn set_claude_project_enabled(
     write_list(object, "disabledMcpjsonServers", disabled_list);
 
     if let Some(parent) = settings_path.parent() {
-        ::files::fs::create_dir_all(parent)
-            .map_err(|error| McpError::from_io(error, parent))?;
+        ::files::fs::create_dir_all(parent).map_err(|error| McpError::from_io(error, parent))?;
     }
     let mut text = serde_json::to_string_pretty(&settings)
         .map_err(|error| McpError::internal(error.to_string()))?;

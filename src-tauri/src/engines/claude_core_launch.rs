@@ -84,9 +84,7 @@ pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch,
 
 pub(crate) fn note_frame(value: &Value) {
     match value["type"].as_str() {
-        Some("rate_limit_event") => {
-            crate::config::usage_limits::record_claude_rate_limit(value)
-        }
+        Some("rate_limit_event") => crate::config::usage_limits::record_claude_rate_limit(value),
         Some("system") => match value["subtype"].as_str() {
             Some("init") => crate::engines::reported::claude_init("claude", value),
             Some("background_tasks_changed") => record_background_tasks(value),

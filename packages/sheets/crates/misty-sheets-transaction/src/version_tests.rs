@@ -13,7 +13,10 @@ use misty_sheets_model::{
     Cell, CellRange, CellRef, CellValue, Id, RunFont, Sheet, SheetId, TextRun, Workbook,
 };
 
-use crate::{restore, version::{RetentionPolicy, VersionError, VersionKind, VersionStore}};
+use crate::{
+    restore,
+    version::{RetentionPolicy, VersionError, VersionKind, VersionStore},
+};
 
 fn book(namespace: u64) -> Workbook {
     let mut workbook = Workbook::new(Id::from_parts(namespace, 1));

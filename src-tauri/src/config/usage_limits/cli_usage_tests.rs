@@ -88,11 +88,7 @@ fn classifies_proxy_unsupported_and_signed_out_cli_failures() {
         "unsupported"
     );
     assert_eq!(
-        classify_failure(
-            Provider::Grok,
-            "",
-            "error: unrecognized subcommand 'usage'"
-        ),
+        classify_failure(Provider::Grok, "", "error: unrecognized subcommand 'usage'"),
         "unsupported"
     );
     assert_eq!(

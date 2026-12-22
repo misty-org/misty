@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use storage::store::Store;
 use rusqlite::params;
+use storage::store::Store;
 use tauri::{AppHandle, State, Webview};
 
 use crate::agents::run_control::windows::account_of_window;
@@ -120,12 +120,17 @@ pub(crate) fn changes(
             continue;
         };
         let rows = &by_path[&path_text];
-        let Some(first) = rows.iter().position(|write| write.at >= from && write.at <= until) else {
+        let Some(first) = rows
+            .iter()
+            .position(|write| write.at >= from && write.at <= until)
+        else {
             continue;
         };
-        let was = version_id(&rows[first].replaced).and_then(|id| crate::files::versions::bytes_of(&path, id));
+        let was = version_id(&rows[first].replaced)
+            .and_then(|id| crate::files::versions::bytes_of(&path, id));
         let is = match rows.iter().find(|write| write.at > until) {
-            Some(next) => version_id(&next.replaced).and_then(|id| crate::files::versions::bytes_of(&path, id)),
+            Some(next) => version_id(&next.replaced)
+                .and_then(|id| crate::files::versions::bytes_of(&path, id)),
             None => ::files::fs::read(&path).ok(),
         };
         let Some(change) = file_change(&path, relative(root, &path), was, is) else {
@@ -158,7 +163,9 @@ pub async fn chat_change_revert(
         let path = PathBuf::from(&path);
         let roots = lent_roots(&app, &db, &account, &conversation_id);
         if !path.is_absolute() || root_of(&roots, &path).is_none() {
-            return Err("Only a file in a folder this agent can reach can be reverted here.".to_string());
+            return Err(
+                "Only a file in a folder this agent can reach can be reverted here.".to_string(),
+            );
         }
         if ::files::fs::is_file(&path) {
             crate::files::versions::keep(&path, "person")

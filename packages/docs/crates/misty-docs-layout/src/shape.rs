@@ -2737,8 +2737,6 @@ mod tests {
         assert_eq!(prev_end, total, "the last line ends at the paragraph's end");
     }
 
-    
-
     /// Without a fallback face (the deterministic / bundled path), a CJK run shapes
     /// to `.notdef` with a bundled face and is therefore **not** normalized: its line
     /// box stays the bundled face's natural height, identical to a Latin run of the

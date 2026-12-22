@@ -53,7 +53,11 @@ static STATE: LazyLock<Mutex<BridgeRuntime>> = LazyLock::new(|| {
 });
 
 fn generate_token() -> String {
-    format!("mb_{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
+    format!(
+        "mb_{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    )
 }
 
 fn constant_time_eq(a: &str, b: &str) -> bool {
@@ -116,9 +120,15 @@ async fn handle_ping(
     State(_): State<SharedBridge>,
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
-    let token = STATE.lock().unwrap_or_else(|p| p.into_inner()).token.clone();
+    let token = STATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .token
+        .clone();
     check_auth(&headers, &token)?;
-    Ok(json_ok(serde_json::json!({ "ok": true, "bridge": "misty-buddy" })))
+    Ok(json_ok(
+        serde_json::json!({ "ok": true, "bridge": "misty-buddy" }),
+    ))
 }
 
 async fn handle_heartbeat(
@@ -126,10 +136,13 @@ async fn handle_heartbeat(
     headers: HeaderMap,
     raw: Bytes,
 ) -> Result<Response, StatusCode> {
-    let token = STATE.lock().unwrap_or_else(|p| p.into_inner()).token.clone();
+    let token = STATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .token
+        .clone();
     check_auth(&headers, &token)?;
-    let body: TabHeartbeat =
-        serde_json::from_slice(&raw).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let body: TabHeartbeat = serde_json::from_slice(&raw).map_err(|_| StatusCode::BAD_REQUEST)?;
     let mut s = STATE.lock().unwrap_or_else(|p| p.into_inner());
     s.connected_tab_url = Some(body.url.chars().take(512).collect());
     s.connected_tab_title = Some(body.title.chars().take(200).collect());
@@ -141,7 +154,11 @@ async fn handle_anchor_update(
     headers: HeaderMap,
     raw: Bytes,
 ) -> Result<Response, StatusCode> {
-    let token = STATE.lock().unwrap_or_else(|p| p.into_inner()).token.clone();
+    let token = STATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .token
+        .clone();
     check_auth(&headers, &token)?;
     let body: DomAnchorUpdate =
         serde_json::from_slice(&raw).map_err(|_| StatusCode::BAD_REQUEST)?;
@@ -167,7 +184,9 @@ async fn handle_anchor_update(
         body.height.max(4.0),
         clip,
     );
-    Ok(json_ok(serde_json::json!({ "ok": true, "updated": updated })))
+    Ok(json_ok(
+        serde_json::json!({ "ok": true, "updated": updated }),
+    ))
 }
 
 pub(crate) fn status() -> BrowserBridgeStatus {
@@ -189,7 +208,11 @@ pub(crate) fn status() -> BrowserBridgeStatus {
 
 /// Return full pairing token only when the user explicitly clicks Copy Pairing Token in Settings.
 pub(crate) fn pairing_token() -> String {
-    STATE.lock().unwrap_or_else(|p| p.into_inner()).token.clone()
+    STATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .token
+        .clone()
 }
 
 pub(crate) fn rotate_token() -> BrowserBridgeStatus {

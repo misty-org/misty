@@ -387,7 +387,9 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
 
 async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
     // Only offer window actions registered for the run's account, Space and window.
-    let mut tools = super::domain_router::Catalog::for_run(app, &caller.run_id).await.tools;
+    let mut tools = super::domain_router::Catalog::for_run(app, &caller.run_id)
+        .await
+        .tools;
     // 2. Top-level reflexive memory search alias
     tools.push(super::recall::tool());
     // 3. Conditional flat browser loop (when browser is attached to this run)
@@ -550,9 +552,7 @@ async fn port(app: &AppHandle) -> Option<u16> {
             sessions,
             StreamableHttpServerConfig::default(),
         );
-        let router = Router::new()
-            .route("/mcp", any(serve))
-            .with_state(service);
+        let router = Router::new().route("/mcp", any(serve)).with_state(service);
         tauri::async_runtime::spawn(async move {
             let _ = axum::serve(listener, router).await;
         });
@@ -605,7 +605,8 @@ where
             if !raw.contains("op://") {
                 continue;
             }
-            let (resolved, errs) = super::skills_secrets::resolve_op_string_with(raw, |r| resolver(r));
+            let (resolved, errs) =
+                super::skills_secrets::resolve_op_string_with(raw, |r| resolver(r));
             if errs.is_empty() {
                 *val = Value::String(resolved);
             } else {
@@ -619,11 +620,7 @@ where
 }
 
 pub(crate) async fn resolve_servers_secrets(servers: &mut Option<Value>) {
-    let Some(mut map) = servers
-        .as_ref()
-        .and_then(Value::as_object)
-        .cloned()
-    else {
+    let Some(mut map) = servers.as_ref().and_then(Value::as_object).cloned() else {
         return;
     };
     let has_op = map.values().any(|server| {
@@ -644,7 +641,10 @@ pub(crate) async fn resolve_servers_secrets(servers: &mut Option<Value>) {
     }
     let resolved = tokio::task::spawn_blocking(move || {
         for (name, server) in map.iter_mut() {
-            let warnings = resolve_server_secrets_with(server, &mut super::skills_secrets::resolve_op_reference);
+            let warnings = resolve_server_secrets_with(
+                server,
+                &mut super::skills_secrets::resolve_op_reference,
+            );
             for warning in warnings {
                 eprintln!("[mcp] 1Password secret resolution skipped for {name} ({warning})");
             }

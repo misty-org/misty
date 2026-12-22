@@ -8,11 +8,12 @@
 //! elsewhere the driver works as it is), - Escape to stop, watched while an engine acts, - the
 //! virtual cursor (overlay.rs).
 
+pub(crate) mod annotation_types;
 pub(crate) mod annotations;
 mod ax;
+pub(crate) mod bar;
 pub(crate) mod browser_bridge;
 pub(crate) mod clocks;
-pub(crate) mod bar;
 pub(crate) mod driver;
 pub(crate) mod global_dictation;
 pub(crate) mod hotkeys;

@@ -65,7 +65,6 @@
 //! paragraph, and O(comments in the replacement map × log comments). Never a walk of the
 //! document: the operations that carry review state already carry only touched paragraphs.
 
-
 /// Initials derived from a display name: the first character of up to its first two
 /// whitespace-separated words, upper-cased ("Ada Lovelace" → "AL").
 ///

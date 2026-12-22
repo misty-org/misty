@@ -91,7 +91,10 @@ mod tests {
             record(&store, &turn).unwrap();
         }
         let turns = list(&store, "s").unwrap();
-        assert_eq!(turns.iter().map(|turn| turn.turn_seq).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(
+            turns.iter().map(|turn| turn.turn_seq).collect::<Vec<_>>(),
+            [1, 2]
+        );
         let json = serde_json::to_value(&turns[0]).unwrap();
         assert_eq!(json["userPrompt"], "ask 1");
         assert_eq!(json["assistantReply"], "done");

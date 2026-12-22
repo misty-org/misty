@@ -26,7 +26,7 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
-import { AgentWorkspaceFrame } from "@/features/agents/methods/AgentWorkspaceFrame";
+import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import { AgentAvatar } from "@/features/agents";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
 import {

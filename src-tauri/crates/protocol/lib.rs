@@ -1,4 +1,3 @@
-pub mod worker;
 pub mod client;
 pub mod endpoint;
 pub mod hub;
@@ -7,8 +6,9 @@ pub mod messages;
 pub mod paths;
 pub mod process;
 pub mod remote;
-pub mod wire;
 mod terminal_catalog;
+pub mod wire;
+pub mod worker;
 
 #[cfg(test)]
 mod tests;

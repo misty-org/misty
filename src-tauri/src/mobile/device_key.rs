@@ -244,7 +244,11 @@ mod keychain {
     }
 
     fn open_keystore<'local>(env: &mut JNIEnv<'local>) -> Result<JObject<'local>, String> {
-        let name = crate::mobile::jni_util::cleared_after!(env, env.new_string("AndroidKeyStore"), "KeyStore unavailable")?;
+        let name = crate::mobile::jni_util::cleared_after!(
+            env,
+            env.new_string("AndroidKeyStore"),
+            "KeyStore unavailable"
+        )?;
         let ks = crate::mobile::jni_util::cleared_after!(
             env,
             env.call_static_method(
@@ -273,11 +277,20 @@ mod keychain {
         let alias = alias_for(origin);
         let exists = jni_util::with_env(|env| {
             let ks = open_keystore(env)?;
-            let jalias = crate::mobile::jni_util::cleared_after!(env, env.new_string(&alias), "KeyStore error")?;
+            let jalias = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string(&alias),
+                "KeyStore error"
+            )?;
             crate::mobile::jni_util::cleared_after!(
                 env,
-                env.call_method(&ks, "containsAlias", "(Ljava/lang/String;)Z", &[JValue::Object(&jalias)])
-                    .and_then(|v| v.z()),
+                env.call_method(
+                    &ks,
+                    "containsAlias",
+                    "(Ljava/lang/String;)Z",
+                    &[JValue::Object(&jalias)]
+                )
+                .and_then(|v| v.z()),
                 "KeyStore lookup failed",
             )
         })?;
@@ -287,8 +300,16 @@ mod keychain {
     pub fn create(origin: &str) -> Result<Signer, String> {
         let alias = alias_for(origin);
         jni_util::with_env(|env| {
-            let alg = crate::mobile::jni_util::cleared_after!(env, env.new_string("EC"), "KeyPairGenerator error")?;
-            let provider = crate::mobile::jni_util::cleared_after!(env, env.new_string("AndroidKeyStore"), "KeyPairGenerator error")?;
+            let alg = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string("EC"),
+                "KeyPairGenerator error"
+            )?;
+            let provider = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string("AndroidKeyStore"),
+                "KeyPairGenerator error"
+            )?;
             let kpg = crate::mobile::jni_util::cleared_after!(
                 env,
                 env.call_static_method(
@@ -301,7 +322,11 @@ mod keychain {
                 "Could not open Android KeyPairGenerator",
             )?;
 
-            let jalias = crate::mobile::jni_util::cleared_after!(env, env.new_string(&alias), "KeyGenParameterSpec error")?;
+            let jalias = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string(&alias),
+                "KeyGenParameterSpec error"
+            )?;
             let builder = crate::mobile::jni_util::cleared_after!(
                 env,
                 env.new_object(
@@ -312,7 +337,11 @@ mod keychain {
                 "Could not build KeyGenParameterSpec",
             )?;
 
-            let curve = crate::mobile::jni_util::cleared_after!(env, env.new_string("secp256r1"), "ECGenParameterSpec error")?;
+            let curve = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string("secp256r1"),
+                "ECGenParameterSpec error"
+            )?;
             let ec_spec = crate::mobile::jni_util::cleared_after!(
                 env,
                 env.new_object(
@@ -333,8 +362,16 @@ mod keychain {
                 "Could not set curve spec",
             )?;
 
-            let sha256 = crate::mobile::jni_util::cleared_after!(env, env.new_string("SHA-256"), "Digest error")?;
-            let string_class = crate::mobile::jni_util::cleared_after!(env, env.find_class("java/lang/String"), "String class error")?;
+            let sha256 = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string("SHA-256"),
+                "Digest error"
+            )?;
+            let string_class = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.find_class("java/lang/String"),
+                "String class error"
+            )?;
             let digests = crate::mobile::jni_util::cleared_after!(
                 env,
                 env.new_object_array(1, string_class, &sha256),
@@ -386,8 +423,17 @@ mod keychain {
         let alias = alias_for(origin);
         jni_util::with_env(|env| {
             let ks = open_keystore(env)?;
-            let jalias = crate::mobile::jni_util::cleared_after!(env, env.new_string(&alias), "KeyStore error")?;
-            let _ = env.call_method(&ks, "deleteEntry", "(Ljava/lang/String;)V", &[JValue::Object(&jalias)]);
+            let jalias = crate::mobile::jni_util::cleared_after!(
+                env,
+                env.new_string(&alias),
+                "KeyStore error"
+            )?;
+            let _ = env.call_method(
+                &ks,
+                "deleteEntry",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&jalias)],
+            );
             if env.exception_check().unwrap_or(false) {
                 let _ = env.exception_clear();
             }
@@ -399,7 +445,11 @@ mod keychain {
         pub fn public_point(&self) -> Result<Vec<u8>, String> {
             let spki = jni_util::with_env(|env| {
                 let ks = open_keystore(env)?;
-                let jalias = crate::mobile::jni_util::cleared_after!(env, env.new_string(&self.alias), "KeyStore error")?;
+                let jalias = crate::mobile::jni_util::cleared_after!(
+                    env,
+                    env.new_string(&self.alias),
+                    "KeyStore error"
+                )?;
                 let cert = crate::mobile::jni_util::cleared_after!(
                     env,
                     env.call_method(
@@ -419,7 +469,8 @@ mod keychain {
                 )?;
                 let encoded = crate::mobile::jni_util::cleared_after!(
                     env,
-                    env.call_method(&pubkey, "getEncoded", "()[B", &[]).and_then(|v| v.l()),
+                    env.call_method(&pubkey, "getEncoded", "()[B", &[])
+                        .and_then(|v| v.l()),
                     "Public key encoding unavailable",
                 )?;
                 crate::mobile::jni_util::cleared_after!(
@@ -439,7 +490,11 @@ mod keychain {
         pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String> {
             jni_util::with_env(|env| {
                 let ks = open_keystore(env)?;
-                let jalias = crate::mobile::jni_util::cleared_after!(env, env.new_string(&self.alias), "KeyStore error")?;
+                let jalias = crate::mobile::jni_util::cleared_after!(
+                    env,
+                    env.new_string(&self.alias),
+                    "KeyStore error"
+                )?;
                 let key = crate::mobile::jni_util::cleared_after!(
                     env,
                     env.call_method(
@@ -451,7 +506,11 @@ mod keychain {
                     .and_then(|v| v.l()),
                     "Private key unavailable",
                 )?;
-                let alg = crate::mobile::jni_util::cleared_after!(env, env.new_string("SHA256withECDSA"), "Signature error")?;
+                let alg = crate::mobile::jni_util::cleared_after!(
+                    env,
+                    env.new_string("SHA256withECDSA"),
+                    "Signature error"
+                )?;
                 let sig = crate::mobile::jni_util::cleared_after!(
                     env,
                     env.call_static_method(
@@ -465,10 +524,19 @@ mod keychain {
                 )?;
                 crate::mobile::jni_util::cleared_after!(
                     env,
-                    env.call_method(&sig, "initSign", "(Ljava/security/PrivateKey;)V", &[JValue::Object(&key)]),
+                    env.call_method(
+                        &sig,
+                        "initSign",
+                        "(Ljava/security/PrivateKey;)V",
+                        &[JValue::Object(&key)]
+                    ),
                     "Signature init failed",
                 )?;
-                let input = crate::mobile::jni_util::cleared_after!(env, env.byte_array_from_slice(message), "Message bytes error")?;
+                let input = crate::mobile::jni_util::cleared_after!(
+                    env,
+                    env.byte_array_from_slice(message),
+                    "Message bytes error"
+                )?;
                 crate::mobile::jni_util::cleared_after!(
                     env,
                     env.call_method(&sig, "update", "([B)V", &[JValue::Object(&input)]),
@@ -476,7 +544,8 @@ mod keychain {
                 )?;
                 let out = crate::mobile::jni_util::cleared_after!(
                     env,
-                    env.call_method(&sig, "sign", "()[B", &[]).and_then(|v| v.l()),
+                    env.call_method(&sig, "sign", "()[B", &[])
+                        .and_then(|v| v.l()),
                     "Signature failed",
                 )?;
                 crate::mobile::jni_util::cleared_after!(

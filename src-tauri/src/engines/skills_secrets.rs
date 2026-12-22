@@ -204,10 +204,7 @@ pub(crate) fn resolve_op_reference(reference: &str) -> Result<String, String> {
         use std::io::Read as _;
         let mut buf = Zeroizing::new(Vec::new());
         let max_size: u64 = 64 * 1024;
-        let res = stdout
-            .take(max_size + 1)
-            .read_to_end(&mut buf)
-            .map(|_| buf);
+        let res = stdout.take(max_size + 1).read_to_end(&mut buf).map(|_| buf);
         let _ = tx.send(res);
     });
     let bytes = match rx.recv_timeout(Duration::from_secs(45)) {

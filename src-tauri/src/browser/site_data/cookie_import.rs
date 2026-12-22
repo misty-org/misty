@@ -74,11 +74,7 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
                 "Brave",
                 app_support.join("BraveSoftware/Brave-Browser"),
             ),
-            (
-                "edge",
-                "Microsoft Edge",
-                app_support.join("Microsoft Edge"),
-            ),
+            ("edge", "Microsoft Edge", app_support.join("Microsoft Edge")),
         ];
         for (slug, label, root) in chromium_roots {
             collect_chromium_profiles(&mut sources, slug, label, &root);
@@ -90,7 +86,9 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
             collect_firefox_profiles(&mut sources, slug, label, &app_support.join(folder));
         }
         let safari_candidates = [
-            home.join("Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies"),
+            home.join(
+                "Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies",
+            ),
             home.join("Library/Cookies/Cookies.binarycookies"),
         ];
         for path in safari_candidates {
@@ -122,7 +120,12 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
             }
         }
         if let Some(roaming) = dirs::data_dir() {
-            collect_firefox_profiles(&mut sources, "firefox", "Firefox", &roaming.join("Mozilla/Firefox/Profiles"));
+            collect_firefox_profiles(
+                &mut sources,
+                "firefox",
+                "Firefox",
+                &roaming.join("Mozilla/Firefox/Profiles"),
+            );
         }
     }
 
@@ -138,7 +141,12 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
                 collect_chromium_profiles(&mut sources, slug, label, &root);
             }
         }
-        collect_firefox_profiles(&mut sources, "firefox", "Firefox", &home.join(".mozilla/firefox"));
+        collect_firefox_profiles(
+            &mut sources,
+            "firefox",
+            "Firefox",
+            &home.join(".mozilla/firefox"),
+        );
     }
 
     sources
@@ -256,7 +264,10 @@ pub async fn browser_cookies_import(
         .collect();
 
     if cookies.is_empty() {
-        return Err(format!("No matching cookies were found in {}.", source.browser));
+        return Err(format!(
+            "No matching cookies were found in {}.",
+            source.browser
+        ));
     }
     let imported = keep_cookies(&app, profile, cookies).await?;
     if imported == 0 {
@@ -584,21 +595,12 @@ fn chromium_decryption_key(_source: &CookieBrowserSource, db_path: &Path) -> Opt
         pbData: dpapi_blob.as_ptr() as *mut u8,
     };
     let mut out_blob = CRYPT_INTEGER_BLOB::default();
-    let ok = unsafe {
-        CryptUnprotectData(
-            &mut in_blob,
-            None,
-            None,
-            None,
-            None,
-            0,
-            &mut out_blob,
-        )
-    };
+    let ok = unsafe { CryptUnprotectData(&mut in_blob, None, None, None, None, 0, &mut out_blob) };
     if ok.is_err() || out_blob.pbData.is_null() {
         return None;
     }
-    let key = unsafe { std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize) }.to_vec();
+    let key =
+        unsafe { std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize) }.to_vec();
     Some(key)
 }
 
@@ -634,8 +636,11 @@ fn read_safari_binary_cookies(
     path: &Path,
     filters: &[String],
 ) -> Result<(Vec<OutsideCookie>, usize), String> {
-    let data = std::fs::read(path)
-        .map_err(|err| format!("Couldn't read Safari Cookies.binarycookies (Full Disk Access may be required): {err}"))?;
+    let data = std::fs::read(path).map_err(|err| {
+        format!(
+            "Couldn't read Safari Cookies.binarycookies (Full Disk Access may be required): {err}"
+        )
+    })?;
     if data.len() < 8 || &data[0..4] != b"cook" {
         return Err("Invalid Safari binary cookies format.".into());
     }

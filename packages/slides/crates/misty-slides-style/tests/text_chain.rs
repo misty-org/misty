@@ -22,8 +22,8 @@ use misty_slides_model::text::{
 use misty_slides_model::theme::{
     FontCollectionIndex, FontRef, ObjectDefaults, ShapeDefinition, ShapeStyle,
 };
-use misty_slides_style::text::{FontScript, RunFont, TextChain, TextLevel as L, paragraph_level};
 use misty_slides_style::Chain;
+use misty_slides_style::text::{FontScript, RunFont, TextChain, TextLevel as L, paragraph_level};
 
 /// The levels below a run or a paragraph, nearest first.
 const STYLE_LEVELS: [L; 8] = [

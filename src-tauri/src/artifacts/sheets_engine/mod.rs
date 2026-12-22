@@ -2,6 +2,7 @@ mod actions;
 mod data_actions;
 mod edit_actions;
 mod objects_actions;
+mod print_actions;
 mod snapshot;
 mod workbook_actions;
 
@@ -10,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 
 use misty_sheets_model::{Cell, Style, Underline};
 use misty_sheets_sdk::{Environment, SessionConfig, SessionFormat, WorkbookSession};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 #[derive(Clone)]
 pub(super) struct CopiedCell {
@@ -220,9 +221,18 @@ fn sheets_export_blocking(session_id: String, format: String) -> Result<Vec<u8>,
         .ok_or_else(|| "Spreadsheet session not found.".to_string())?;
     match format.to_ascii_lowercase().as_str() {
         "same" | "save" => st.session.save().map_err(|e| e.to_string()),
-        "xlsx" => st.session.save_as(SessionFormat::Xlsx).map_err(|e| e.to_string()),
-        "xlsm" => st.session.save_as(SessionFormat::Xlsm).map_err(|e| e.to_string()),
-        "ods" => st.session.save_as(SessionFormat::Ods).map_err(|e| e.to_string()),
+        "xlsx" => st
+            .session
+            .save_as(SessionFormat::Xlsx)
+            .map_err(|e| e.to_string()),
+        "xlsm" => st
+            .session
+            .save_as(SessionFormat::Xlsm)
+            .map_err(|e| e.to_string()),
+        "ods" => st
+            .session
+            .save_as(SessionFormat::Ods)
+            .map_err(|e| e.to_string()),
         "csv" => st
             .session
             .save_as(SessionFormat::Delimited(b','))
@@ -366,7 +376,10 @@ mod tests {
         assert!(undone["snapshot"]["cells"]["2:0"].is_null());
 
         let redone = sheets_redo_blocking(sid.clone()).expect("redo");
-        assert_eq!(redone["snapshot"]["cells"]["2:0"]["display"].as_str(), Some("35"));
+        assert_eq!(
+            redone["snapshot"]["cells"]["2:0"]["display"].as_str(),
+            Some("35")
+        );
 
         sheets_close_blocking(sid).expect("close");
     }
@@ -453,18 +466,16 @@ mod tests {
             }),
         )
         .expect("set dv");
-        assert!(
-            sheets_action_blocking(
-                sid.clone(),
-                "setCell".into(),
-                json!({ "row": 5, "col": 0, "input": "Invalid" })
-            )
-            .is_err()
-        );
+        assert!(sheets_action_blocking(
+            sid.clone(),
+            "setCell".into(),
+            json!({ "row": 5, "col": 0, "input": "Invalid" })
+        )
+        .is_err());
         sheets_action_blocking(
             sid.clone(),
             "setCell".into(),
-            json!({ "row": 5, "col": 0, "input": "Open" })
+            json!({ "row": 5, "col": 0, "input": "Open" }),
         )
         .expect("valid dv");
 
@@ -532,8 +543,14 @@ mod tests {
             json!({ "srcR1": 1, "srcC1": 2, "srcR2": 1, "srcC2": 2, "dstR1": 1, "dstC1": 2, "dstR2": 3, "dstC2": 2 }),
         )
         .expect("fill formula");
-        assert_eq!(filled["snapshot"]["cells"]["2:2"]["display"].as_str(), Some("400"));
-        assert_eq!(filled["snapshot"]["cells"]["3:2"]["display"].as_str(), Some("150"));
+        assert_eq!(
+            filled["snapshot"]["cells"]["2:2"]["display"].as_str(),
+            Some("400")
+        );
+        assert_eq!(
+            filled["snapshot"]["cells"]["3:2"]["display"].as_str(),
+            Some("150")
+        );
 
         // Trace precedents & function catalog
         let tr = sheets_action_blocking(
@@ -573,7 +590,10 @@ mod tests {
             json!({ "row": 0, "col": 0, "text": "Plain sticky note", "isNote": true }),
         )
         .expect("set note");
-        assert_eq!(note_res["snapshot"]["comments"][0]["isNote"].as_bool(), Some(true));
+        assert_eq!(
+            note_res["snapshot"]["comments"][0]["isNote"].as_bool(),
+            Some(true)
+        );
 
         let thread_res = sheets_action_blocking(
             sid.clone(),
@@ -602,8 +622,14 @@ mod tests {
             }),
         )
         .expect("paste rich");
-        assert_eq!(rich["snapshot"]["cells"]["10:0"]["style"]["bold"].as_bool(), Some(true));
-        assert_eq!(rich["snapshot"]["cells"]["10:1"]["display"].as_str(), Some("42"));
+        assert_eq!(
+            rich["snapshot"]["cells"]["10:0"]["style"]["bold"].as_bool(),
+            Some(true)
+        );
+        assert_eq!(
+            rich["snapshot"]["cells"]["10:1"]["display"].as_str(),
+            Some("42")
+        );
 
         let multi = sheets_action_blocking(
             sid.clone(),
@@ -617,8 +643,14 @@ mod tests {
             }),
         )
         .expect("multi style");
-        assert_eq!(multi["snapshot"]["cells"]["10:0"]["style"]["underline"].as_bool(), Some(true));
-        assert_eq!(multi["snapshot"]["cells"]["10:1"]["style"]["underline"].as_bool(), Some(true));
+        assert_eq!(
+            multi["snapshot"]["cells"]["10:0"]["style"]["underline"].as_bool(),
+            Some(true)
+        );
+        assert_eq!(
+            multi["snapshot"]["cells"]["10:1"]["style"]["underline"].as_bool(),
+            Some(true)
+        );
 
         sheets_close_blocking(sid).expect("close");
     }

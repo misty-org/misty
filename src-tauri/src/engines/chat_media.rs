@@ -148,4 +148,3 @@ mod tests {
         assert_eq!(free_path(root.path(), "b.mp4"), root.path().join("b.mp4"));
     }
 }
-

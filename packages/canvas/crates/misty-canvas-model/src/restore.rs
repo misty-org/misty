@@ -15,8 +15,8 @@ use yrs::types::ToJson;
 use yrs::{Doc, Map, MapRef, Out, ReadTxn, StateVector, Transact, TransactionMut, XmlFragment};
 
 use crate::doc::doc_to_json;
-use crate::object_diff::reverse_diff;
 use crate::import::{insert_children, json_to_any, json_to_in};
+use crate::object_diff::reverse_diff;
 use crate::roots;
 
 /// The update (Yjs v1) that makes `doc` match `target` (`document.json`), computed on a copy.

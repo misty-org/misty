@@ -1,11 +1,11 @@
 use super::{OpenWindow, ProfileEntry};
-use storage::store::Store;
 use ::files::fs;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use storage::store::Store;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

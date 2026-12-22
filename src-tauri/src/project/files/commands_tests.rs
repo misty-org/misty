@@ -576,8 +576,21 @@ async fn workspace_maintenance_requires_the_linked_window_account() {
     let root = f.folder.to_string_lossy().to_string();
     let denied = tempfile::tempdir().unwrap();
     let outside = denied.path().canonicalize().unwrap();
-    assert!(inspect(f.other(), ACCOUNT.into(), root.clone()).await.is_err());
-    assert!(inspect(f.webview(), "wrong".into(), root.clone()).await.is_err());
-    assert!(inspect(f.webview(), ACCOUNT.into(), outside.to_string_lossy().into()).await.is_err());
-    assert!(inspect(f.webview(), ACCOUNT.into(), root).await.unwrap().is_none());
+    assert!(inspect(f.other(), ACCOUNT.into(), root.clone())
+        .await
+        .is_err());
+    assert!(inspect(f.webview(), "wrong".into(), root.clone())
+        .await
+        .is_err());
+    assert!(inspect(
+        f.webview(),
+        ACCOUNT.into(),
+        outside.to_string_lossy().into()
+    )
+    .await
+    .is_err());
+    assert!(inspect(f.webview(), ACCOUNT.into(), root)
+        .await
+        .unwrap()
+        .is_none());
 }

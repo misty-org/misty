@@ -226,7 +226,8 @@ pub(super) fn inspect_with_folders(
     });
     let writable = dir_writable(root)
         && (!is_worktree
-            || (root.parent().is_some_and(dir_writable) && dir_writable(&common.join("worktrees"))));
+            || (root.parent().is_some_and(dir_writable)
+                && dir_writable(&common.join("worktrees"))));
     let mut stale_worktrees = Vec::new();
     if !is_worktree {
         if let Ok(names) = repo.worktrees() {

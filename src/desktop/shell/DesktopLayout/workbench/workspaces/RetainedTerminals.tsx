@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { create } from "zustand";
 import { Portal } from "@misty/ui";
-import { TerminalView } from "@/features/agents/context-panel/terminal/TerminalView";
+import { TerminalView } from "@/features/agents/work_screens";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { leaveWorkspaceSession } from "./workspace_session_view";
 

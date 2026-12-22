@@ -7,11 +7,11 @@ use misty_sheets_model::{
 };
 use misty_sheets_sdk::CalculationMode;
 use misty_sheets_transaction::Operation;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::actions::{capture_meta, range_args, u32_arg, usize_arg};
 use super::data_actions::dispatch_data;
-use super::{SheetSession, clean_hex};
+use super::{clean_hex, SheetSession};
 
 pub(super) fn dispatch_workbook(
     st: &mut SheetSession,
@@ -204,8 +204,7 @@ pub(super) fn dispatch_workbook(
                 "hasHeaders": false,
                 "keys": [{ "col": col, "ascending": asc }],
             });
-            dispatch_data(st, sidx, "sortRangeMulti", &multi)
-                .unwrap_or(Ok(Value::Null))
+            dispatch_data(st, sidx, "sortRangeMulti", &multi).unwrap_or(Ok(Value::Null))
         }
         "toggleAutoFilter" => {
             let (r1, c1, r2, c2) = range_args(p);
@@ -248,7 +247,8 @@ pub(super) fn dispatch_workbook(
             meta.comments.retain(|c| c.at != at);
             if !text.is_empty() {
                 if is_note {
-                    meta.comments.push(CellComment::note(at, text, st.author.clone()));
+                    meta.comments
+                        .push(CellComment::note(at, text, st.author.clone()));
                 } else {
                     let created = p
                         .get("created")
@@ -450,10 +450,7 @@ pub(super) fn dispatch_workbook(
             Ok(json!({ "found": false }))
         }
         "setCalcMode" => {
-            let mode = p
-                .get("mode")
-                .and_then(Value::as_str)
-                .unwrap_or("automatic");
+            let mode = p.get("mode").and_then(Value::as_str).unwrap_or("automatic");
             let calc_mode = if mode == "manual" {
                 CalculationMode::Manual
             } else {
@@ -499,8 +496,9 @@ pub(super) fn dispatch_workbook(
             let mut meta = capture_meta(st, sidx)?;
             if let Some(prot) = &meta.protection {
                 if let Some(stored_hash) = prot.attrs.get("password") {
-                    let supplied = misty_sheets_model::protection_hash::legacy_password_hash(password)
-                        .unwrap_or_default();
+                    let supplied =
+                        misty_sheets_model::protection_hash::legacy_password_hash(password)
+                            .unwrap_or_default();
                     if !stored_hash.eq_ignore_ascii_case(&supplied) {
                         return Err("The password you supplied is not correct.".to_string());
                     }
@@ -620,8 +618,7 @@ pub(super) fn dispatch_workbook(
                         let keep = match kind {
                             "formulas" => cell.formula.is_some(),
                             "constants" => {
-                                cell.formula.is_none()
-                                    && !matches!(cell.value, CellValue::Empty)
+                                cell.formula.is_none() && !matches!(cell.value, CellValue::Empty)
                             }
                             "errors" => matches!(cell.value, CellValue::Error(_)),
                             _ => false,

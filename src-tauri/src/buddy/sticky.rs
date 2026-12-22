@@ -68,7 +68,8 @@ pub(crate) fn register(
     window_id: Option<u64>,
     dom_selector: Option<String>,
 ) {
-    let win_origin = super::win_platform::active_window_info().map(|w| (w.x, w.y, w.width, w.height));
+    let win_origin =
+        super::win_platform::active_window_info().map(|w| (w.x, w.y, w.width, w.height));
 
     // Attempt Tier 1 AX/UIA element capture at the target screen point.
     let (ax_handle, ax_offset) = match super::ax::element_at_point(global_x, global_y) {
@@ -191,7 +192,9 @@ fn tick_once() {
             }
 
             // Window move delta fallback (keeps marks glued when dragging a window).
-            if let (Some((ox, oy, _ow, _oh)), Some(cur)) = (entry.window_origin, active_win.as_ref()) {
+            if let (Some((ox, oy, _ow, _oh)), Some(cur)) =
+                (entry.window_origin, active_win.as_ref())
+            {
                 let dx = cur.x - ox;
                 let dy = cur.y - oy;
                 if dx.abs() > 0.5 || dy.abs() > 0.5 {
@@ -236,7 +239,11 @@ fn tick_once() {
             if score >= NCC_MIN_SCORE && (dx.abs() >= 2.0 || dy.abs() >= 2.0) {
                 let nx = ox + dx;
                 let ny = oy + dy;
-                if let Some(entry) = ANCHORS.lock().unwrap_or_else(|p| p.into_inner()).get_mut(&id) {
+                if let Some(entry) = ANCHORS
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .get_mut(&id)
+                {
                     entry.origin_local_x = nx;
                     entry.origin_local_y = ny;
                 }
@@ -246,7 +253,14 @@ fn tick_once() {
     }
 }
 
-fn rgba_to_luma(rgba: &[u8], w: usize, h: usize, cx: usize, cy: usize, half: usize) -> Option<GrayPatch> {
+fn rgba_to_luma(
+    rgba: &[u8],
+    w: usize,
+    h: usize,
+    cx: usize,
+    cy: usize,
+    half: usize,
+) -> Option<GrayPatch> {
     if w == 0 || h == 0 {
         return None;
     }
@@ -291,7 +305,14 @@ fn capture_gray_patch(display_id: u32, local_x: f64, local_y: f64) -> Option<Gra
     let raw = mon.capture_image().ok()?;
     let cx = (local_x * scale).round().max(0.0) as usize;
     let cy = (local_y * scale).round().max(0.0) as usize;
-    rgba_to_luma(raw.as_raw(), raw.width() as usize, raw.height() as usize, cx, cy, PATCH_RADIUS)
+    rgba_to_luma(
+        raw.as_raw(),
+        raw.width() as usize,
+        raw.height() as usize,
+        cx,
+        cy,
+        PATCH_RADIUS,
+    )
 }
 
 fn match_patch_on_display(
@@ -414,8 +435,16 @@ mod tests {
                 s_data[(26 + y) * sw + (30 + x)] = v;
             }
         }
-        let search = GrayPatch { width: sw, height: sh, data: s_data };
-        let tmpl = GrayPatch { width: tw, height: th, data: t_data };
+        let search = GrayPatch {
+            width: sw,
+            height: sh,
+            data: s_data,
+        };
+        let tmpl = GrayPatch {
+            width: tw,
+            height: th,
+            data: t_data,
+        };
         let (dx, dy, score) = ncc_match(&search, &tmpl).unwrap();
         // Center expected = ((64-16)/2, (64-16)/2) = (24, 24); actual = (30, 26) → (+6, +2)
         assert_eq!((dx, dy), (6, 2));

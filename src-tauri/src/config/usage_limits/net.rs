@@ -179,7 +179,8 @@ pub(super) async fn get_with_proxy_policy(
             if is_proxy_auth_error(&chain) {
                 return Err(HttpFailure::Error(PROXY_AUTH_MESSAGE.into()));
             }
-            let connect_like = err.is_connect() || err.is_timeout() || is_proxy_connect_error(&chain);
+            let connect_like =
+                err.is_connect() || err.is_timeout() || is_proxy_connect_error(&chain);
             if connect_like {
                 if let Some(host) = explicit {
                     return Err(HttpFailure::Offline(Some(explicit_proxy_offline_message(
@@ -232,7 +233,9 @@ mod tests {
 
     #[test]
     fn proxy_error_classifiers_exclude_407_from_connect_errors() {
-        assert!(is_proxy_auth_error("HTTP 407 Proxy Authentication Required"));
+        assert!(is_proxy_auth_error(
+            "HTTP 407 Proxy Authentication Required"
+        ));
         assert!(!is_proxy_connect_error(
             "HTTP 407 Proxy Authentication Required"
         ));

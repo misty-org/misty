@@ -64,8 +64,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     if !was_dropped(path) {
         return Err(format!("{name} wasn't dropped on Misty."));
     }
-    let meta =
-        ::files::fs::metadata(path).map_err(|_| format!("Misty couldn't open {name}."))?;
+    let meta = ::files::fs::metadata(path).map_err(|_| format!("Misty couldn't open {name}."))?;
     if meta.is_dir() {
         return Err(format!(
             "{name} is a folder. Drop the files inside it instead."

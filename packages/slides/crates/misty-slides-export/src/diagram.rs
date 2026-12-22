@@ -27,7 +27,6 @@ pub(crate) mod prelude {
     };
     pub(crate) use crate::properties::Writer;
     pub(crate) use misty_slides_import::properties::{Elem, ns};
-    
 }
 
 pub(crate) type R = Result<(), ExportError>;

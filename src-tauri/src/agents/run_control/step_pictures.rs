@@ -5,12 +5,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-
 use rusqlite::params;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
-
-
 
 const EVERY: Duration = Duration::from_millis(1200);
 const MAX_BYTES: usize = 400_000;

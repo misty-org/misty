@@ -336,10 +336,9 @@ pub(super) async fn start_session(udid: &str) -> Result<ServeSimSession, String>
                 .to_ascii_lowercase()
                 .contains("no framebuffer display descriptor found") =>
         {
-            let _ = controls::invoke(Path::new("/usr/bin/xcrun"), &["simctl", "shutdown", udid])
-                .await;
             let _ =
-                controls::invoke(Path::new("/usr/bin/xcrun"), &["simctl", "boot", udid]).await;
+                controls::invoke(Path::new("/usr/bin/xcrun"), &["simctl", "shutdown", udid]).await;
+            let _ = controls::invoke(Path::new("/usr/bin/xcrun"), &["simctl", "boot", udid]).await;
             run(&["--detach", "-q", udid], Duration::from_secs(30)).await?
         }
         Err(err) => return Err(err),
@@ -381,7 +380,10 @@ pub(super) async fn stop_session(udid: &str) {
         .join(format!("server-{udid}.json"));
     if let Ok(raw) = tokio::fs::read_to_string(&state_path).await {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
-            if let Some(pid) = val["pid"].as_i64().filter(|p| *p > 1 && *p <= i32::MAX as i64) {
+            if let Some(pid) = val["pid"]
+                .as_i64()
+                .filter(|p| *p > 1 && *p <= i32::MAX as i64)
+            {
                 let mut ps = Command::new("/bin/ps");
                 ps.args(["-p", &pid.to_string(), "-o", "command="]);
                 if let Ok((out, _, true)) =
@@ -401,7 +403,14 @@ pub(super) async fn stop_session(udid: &str) {
 
 pub(super) async fn assert_not_shadowed_by_device_hub(udid: &str) -> Result<(), String> {
     let mut cmd = Command::new("/usr/bin/xcrun");
-    cmd.args(["simctl", "spawn", udid, "notifyutil", "-g", DEVICE_HUB_INPUT_KEY]);
+    cmd.args([
+        "simctl",
+        "spawn",
+        udid,
+        "notifyutil",
+        "-g",
+        DEVICE_HUB_INPUT_KEY,
+    ]);
     if let Ok((stdout, _, true)) =
         run_command_bounded(cmd, Duration::from_secs(5), 16 * 1024, 4 * 1024).await
     {
@@ -788,7 +797,9 @@ mod tests {
         );
         // Oversized unterminated frame trims pending to max_pending_bytes.
         let mut bounded = MjpegAccumulator::new(8);
-        assert!(bounded.push(&[0xff, 0xd8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).is_empty());
+        assert!(bounded
+            .push(&[0xff, 0xd8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+            .is_empty());
         assert_eq!(bounded.pending.len(), 8);
     }
 }

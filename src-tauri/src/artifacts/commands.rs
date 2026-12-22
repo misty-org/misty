@@ -15,7 +15,11 @@ fn person_window(webview: &tauri::Webview) -> Result<(), String> {
 }
 
 fn safe(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 fn checked<S: AsRef<str>>(ids: &[S]) -> Result<(), String> {
@@ -31,7 +35,11 @@ fn header(request: &tauri::ipc::Request<'_>, name: &str) -> String {
         .headers()
         .get(name)
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| percent_encoding::percent_decode_str(value).decode_utf8().ok())
+        .and_then(|value| {
+            percent_encoding::percent_decode_str(value)
+                .decode_utf8()
+                .ok()
+        })
         .map(|value| value.into_owned())
         .unwrap_or_default()
 }
@@ -82,9 +90,13 @@ pub async fn project_artifact_get(
 }
 
 #[tauri::command]
-pub async fn project_artifact_open(webview: tauri::Webview, artifact: Value) -> Result<Artifact, String> {
+pub async fn project_artifact_open(
+    webview: tauri::Webview,
+    artifact: Value,
+) -> Result<Artifact, String> {
     person_window(&webview)?;
-    let wire: Wire = serde_json::from_value(artifact).map_err(|_| "That artifact can't be read.".to_string())?;
+    let wire: Wire =
+        serde_json::from_value(artifact).map_err(|_| "That artifact can't be read.".to_string())?;
     checked(&[&wire.id])?;
     super::open_wire(wire)
 }
@@ -104,7 +116,10 @@ pub async fn project_artifact_content(
 }
 
 #[tauri::command]
-pub async fn project_artifact_create(webview: tauri::Webview, request: tauri::ipc::Request<'_>) -> Result<Artifact, String> {
+pub async fn project_artifact_create(
+    webview: tauri::Webview,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Artifact, String> {
     person_window(&webview)?;
     let bytes = body(&request)?;
     let space = header(&request, "x-space");
@@ -121,7 +136,15 @@ pub async fn project_artifact_create(webview: tauri::Webview, request: tauri::ip
         thread_id: "",
         path: &path,
     };
-    super::create(&server, &space, &Source::Bytes(bytes), name.trim(), &mime, &tags).await
+    super::create(
+        &server,
+        &space,
+        &Source::Bytes(bytes),
+        name.trim(),
+        &mime,
+        &tags,
+    )
+    .await
 }
 
 #[tauri::command]

@@ -16,9 +16,7 @@ use crate::files::{
     failed, gated,
 };
 
-fn agent_parent(
-    path: &Path,
-) -> Result<(::files::disk::CheckedDir, std::ffi::OsString), String> {
+fn agent_parent(path: &Path) -> Result<(::files::disk::CheckedDir, std::ffi::OsString), String> {
     gated::parent_for(path, Access::Write, walk::WalkFor::Agent)
         .map_err(|error| failed(path, error))
 }

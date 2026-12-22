@@ -141,8 +141,7 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     if !::files::fs::is_dir(dir) {
-        ::files::fs::create_dir_all(dir)
-            .map_err(|e| format!("create {}: {e}", dir.display()))?;
+        ::files::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
     let name = target
         .file_name()
@@ -153,8 +152,7 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         uuid::Uuid::new_v4().simple()
     ));
     let result = write_staged(&tmp, &target, content).and_then(|()| {
-        ::files::fs::rename(&tmp, &target)
-            .map_err(|e| format!("rename {}: {e}", target.display()))
+        ::files::fs::rename(&tmp, &target).map_err(|e| format!("rename {}: {e}", target.display()))
     });
     if result.is_err() {
         let _ = ::files::fs::remove_file(&tmp);
@@ -172,8 +170,8 @@ fn write_target(path: &Path) -> Result<PathBuf, String> {
     if let Ok(resolved) = ::files::fs::canonicalize(path) {
         return Ok(resolved);
     }
-    let link = ::files::fs::read_link(path)
-        .map_err(|e| format!("read link {}: {e}", path.display()))?;
+    let link =
+        ::files::fs::read_link(path).map_err(|e| format!("read link {}: {e}", path.display()))?;
     Ok(match path.parent() {
         Some(parent) if link.is_relative() => parent.join(link),
         _ => link,

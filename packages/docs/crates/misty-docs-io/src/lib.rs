@@ -61,8 +61,6 @@ pub use report::{
     CompatibilityEntry, CompatibilityReport, FeatureLocation, ModelOutcome, RetentionOutcome,
 };
 // Own line, kept out of any sorted block (the repo's parallel-PR rule).
-pub use report::{RecoveryReport, RepairSeverity, SourceRepair};
-pub use rtf::RtfAdapter;
 #[cfg(feature = "pdf-source")]
 pub use misty_docs_pdf_wire as pdf_wire;
 #[cfg(feature = "pdf-source")]
@@ -72,5 +70,9 @@ pub use pdf_source::pdf_ocr_record;
 #[cfg(feature = "pdf-source")]
 pub use pdf_source::{PdfLayout, pdf_layout};
 #[cfg(feature = "pdf-source")]
-pub use pdf_source::{PdfSavePlanner, export_pdf_session, import_pdf_package, pdf_retained_original};
+pub use pdf_source::{
+    PdfSavePlanner, export_pdf_session, import_pdf_package, pdf_retained_original,
+};
+pub use report::{RecoveryReport, RepairSeverity, SourceRepair};
+pub use rtf::RtfAdapter;
 pub use text::{PlainTextAdapter, PlainTextLimits};

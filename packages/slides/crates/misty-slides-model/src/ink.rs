@@ -7,4 +7,3 @@
 //! keeps its own bytes and is never regenerated here.
 
 pub mod schema;
-

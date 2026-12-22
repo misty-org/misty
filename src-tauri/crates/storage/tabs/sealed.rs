@@ -21,8 +21,7 @@ pub struct OldKey {
 }
 
 fn load(name: String) -> Result<Option<OldKey>> {
-    let Some(text) =
-        crate::keychain::load(SERVICE, &name).map_err(|_| Error::SecureStorage)?
+    let Some(text) = crate::keychain::load(SERVICE, &name).map_err(|_| Error::SecureStorage)?
     else {
         return Ok(None);
     };
@@ -88,11 +87,13 @@ fn recovery_name(deployment: &str, account: &str) -> Result<String> {
 }
 
 pub fn recovery_key(deployment: &str, account: &str) -> Result<Option<OldRecovery>> {
-    Ok(load(recovery_name(deployment, account)?)?.map(|key| OldRecovery {
-        key,
-        deployment: deployment.into(),
-        account: account.into(),
-    }))
+    Ok(
+        load(recovery_name(deployment, account)?)?.map(|key| OldRecovery {
+            key,
+            deployment: deployment.into(),
+            account: account.into(),
+        }),
+    )
 }
 
 impl OldRecovery {
@@ -165,6 +166,9 @@ mod tests {
         assert_eq!((saved.revision, saved.value.as_str()), (3, "saved work"));
         drop(store);
         let store = RecoveryStore::open(&path, || panic!("converted once")).unwrap();
-        assert_eq!(store.read("workspace").unwrap().unwrap().value, "saved work");
+        assert_eq!(
+            store.read("workspace").unwrap().unwrap().value,
+            "saved work"
+        );
     }
 }

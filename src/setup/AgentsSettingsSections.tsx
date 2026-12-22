@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { ChannelsSection } from "@/features/engine-config/channels/ChannelsSection";
+import { ChannelsSection } from "@/features/engine-config/channels_section";
 import { ClisSection } from "@/features/engine-config/clis";
 import type { SettingsContentProps, SettingsSection } from "@/features/settings";
 

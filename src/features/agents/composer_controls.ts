@@ -3,7 +3,7 @@ export {
   selectThreadDevice,
   type ThreadDeviceOption,
 } from "./composer/thread_device_selector";
-export { useSlashCommandMenu } from "./conversations/composer/controls/use_slash_command_menu";
+export { useSlashCommandMenu } from "./conversations/composer/controls/UseSlashCommandMenu";
 export {
   composerPicker,
   engineModeItem,

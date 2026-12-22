@@ -442,15 +442,7 @@ pub async fn devices_simulator_action(
         }
         let coords = parse_coords(value.as_deref(), 4)?;
         let dur = coords.get(4).copied().unwrap_or(250).clamp(50, 5000);
-        return serve_sim::swipe(
-            &device_id,
-            coords[0],
-            coords[1],
-            coords[2],
-            coords[3],
-            dur,
-        )
-        .await;
+        return serve_sim::swipe(&device_id, coords[0], coords[1], coords[2], coords[3], dur).await;
     }
     tokio::task::spawn_blocking(move || {
         if action == "screenshot" {

@@ -43,7 +43,9 @@ fn unseal(
     let tx = connection.transaction()?;
     let rows: Vec<(String, String, String, Vec<u8>)> = tx
         .prepare("SELECT profile, collection, id, sealed FROM records WHERE sealed IS NOT NULL")?
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
         .collect::<std::result::Result<_, _>>()?;
     let key = old_key()?;
     if !rows.is_empty() {
@@ -76,10 +78,7 @@ fn unseal(
 
 impl LocalStore {
     /// `old_key` is asked for only when an older version sealed this file.
-    pub fn open(
-        path: &Path,
-        old_key: impl FnOnce() -> Result<Option<OldKey>>,
-    ) -> Result<Self> {
+    pub fn open(path: &Path, old_key: impl FnOnce() -> Result<Option<OldKey>>) -> Result<Self> {
         let mut options = std::fs::OpenOptions::new();
         options.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
@@ -103,10 +102,7 @@ impl LocalStore {
             connection.query_row("SELECT COALESCE(MAX(edited_at), 0) FROM records", [], |r| {
                 r.get::<_, i64>(0)
             })? as u64;
-        Ok(Self {
-            connection,
-            clock,
-        })
+        Ok(Self { connection, clock })
     }
 
     fn tick(&mut self) -> u64 {
@@ -165,12 +161,7 @@ impl LocalStore {
                 Some(record) => Some(serde_json::to_vec(record)?),
                 None => None,
             };
-            if self.write_one(
-                profile,
-                collection,
-                &id,
-                plain.as_deref(),
-            )? {
+            if self.write_one(profile, collection, &id, plain.as_deref())? {
                 changed += 1;
             }
         }

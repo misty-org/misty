@@ -1,8 +1,8 @@
 use crate::settings::error::{Error as APIError, Result as APIResult};
-use storage::store::Store;
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
+use storage::store::Store;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

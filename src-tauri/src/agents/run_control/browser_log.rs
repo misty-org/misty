@@ -282,4 +282,3 @@ pub async fn agent_browser_log_picture<R: Runtime>(
 #[cfg(test)]
 #[path = "browser_log_tests.rs"]
 mod tests;
-

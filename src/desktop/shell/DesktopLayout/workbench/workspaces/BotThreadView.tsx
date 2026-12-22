@@ -18,7 +18,7 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
-import { AgentWorkspaceFrame } from "@/features/agents/methods/AgentWorkspaceFrame";
+import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import {
   AgentTypingLine,
   AgentConversationTranscript,

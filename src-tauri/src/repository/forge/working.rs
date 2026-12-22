@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::*;
 
 // A UI preview needs standard paths even when the user's Git configuration
@@ -884,7 +886,10 @@ mod tests {
 
     #[test]
     fn commit_args_respects_signed_flag() {
-        assert_eq!(commit_args("feat: test", false), vec!["commit", "-m", "feat: test"]);
+        assert_eq!(
+            commit_args("feat: test", false),
+            vec!["commit", "-m", "feat: test"]
+        );
         assert_eq!(
             commit_args("feat: test", true),
             vec!["commit", "-S", "-m", "feat: test"]

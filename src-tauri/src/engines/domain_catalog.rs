@@ -1,13 +1,9 @@
 //! A scoped snapshot shared by MCP discovery and help. Native domains are
 //! available without a window. The rest need the window that serves them.
 use super::{
-    action_safety, build_domain_tool, rust_action_schema, action_of, ActionSafety,
-    FALLBACK_DOMAINS,
+    action_of, action_safety, build_domain_tool, rust_action_schema, ActionSafety, FALLBACK_DOMAINS,
 };
-use crate::agents::run_control::{
-    local_tools::space_tools_of_run,
-    tool_policy::RunFacts,
-};
+use crate::agents::run_control::{local_tools::space_tools_of_run, tool_policy::RunFacts};
 use crate::engines::mcp::tool_error;
 use serde_json::{json, Value};
 
@@ -60,7 +56,9 @@ impl Catalog {
         for meta in FALLBACK_DOMAINS {
             let domain = meta.name;
             // Never let a window's tool contribute actions or fields to the private worker ledger.
-            let live_tool = live.iter().find(|tool| domain != "orchestration" && tool["name"] == domain);
+            let live_tool = live
+                .iter()
+                .find(|tool| domain != "orchestration" && tool["name"] == domain);
             let live_actions: Vec<&str> = live_tool
                 .into_iter()
                 .flat_map(actions)
@@ -75,7 +73,9 @@ impl Catalog {
                 .filter(|action| native(domain, action) && enabled(domain, action))
                 .filter(|action| {
                     domain != "orchestration"
-                        || crate::agents::run_control::tool_policy::orchestration_offered(facts, action)
+                        || crate::agents::run_control::tool_policy::orchestration_offered(
+                            facts, action,
+                        )
                 })
                 .map(str::to_owned)
                 .collect();
@@ -250,8 +250,16 @@ mod tests {
     #[test]
     fn orchestration_exposes_local_actions_only_and_filters_each_role() {
         let listed = |facts: RunFacts| {
-            let c = Catalog::build(&facts, vec![live("orchestration", &["untrusted"])], |_, _| true);
-            let tool = c.tools.iter().find(|tool| tool["name"] == "orchestration").unwrap();
+            let c = Catalog::build(
+                &facts,
+                vec![live("orchestration", &["untrusted"])],
+                |_, _| true,
+            );
+            let tool = c
+                .tools
+                .iter()
+                .find(|tool| tool["name"] == "orchestration")
+                .unwrap();
             assert!(!c.window.iter().any(|tool| tool["name"] == "orchestration"));
             for (prop, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
                 assert!(
@@ -264,7 +272,10 @@ mod tests {
             let actions = actions(tool).map(str::to_owned).collect::<Vec<_>>();
             for name in &actions {
                 let response = body(c.help(&json!({"domain":"orchestration","action":name})));
-                assert_eq!(response["inputSchema"]["properties"]["action"]["const"], name.as_str());
+                assert_eq!(
+                    response["inputSchema"]["properties"]["action"]["const"],
+                    name.as_str()
+                );
             }
             actions
         };
@@ -272,8 +283,14 @@ mod tests {
         let rows: Vec<Value> = serde_json::from_str(include_str!("orchestration.json")).unwrap();
         assert_eq!(all.len(), rows.len());
         assert!(!all.iter().any(|name| name == "untrusted"));
-        let plan = listed(RunFacts { planning: true, ..RunFacts::default() });
-        let worker = listed(RunFacts { parent_run_id: "parent".into(), ..RunFacts::default() });
+        let plan = listed(RunFacts {
+            planning: true,
+            ..RunFacts::default()
+        });
+        let worker = listed(RunFacts {
+            parent_run_id: "parent".into(),
+            ..RunFacts::default()
+        });
         for row in rows {
             let name = row["action"].as_str().unwrap().to_owned();
             assert_eq!(plan.contains(&name), row["read"] == true, "{name}");
@@ -403,10 +420,7 @@ mod tests {
         assert!(!available("agents").contains(&"run_status"));
         assert!(available("agents").contains(&"wait"));
         assert_eq!(available("memory"), ["recall", "list"]);
-        assert!(!catalog
-            .tools
-            .iter()
-            .any(|tool| tool["name"] == "theme"));
+        assert!(!catalog.tools.iter().any(|tool| tool["name"] == "theme"));
         for (domain, action) in [
             ("docs", "insert"),
             ("agents", "run_status"),

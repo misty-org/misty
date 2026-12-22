@@ -107,7 +107,9 @@ fn load_trust_map_locked(
     if guard.is_none() {
         let loaded = script_trust_store_path()
             .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|raw| serde_json::from_str::<BTreeMap<String, NativeScriptTrustRecord>>(&raw).ok())
+            .and_then(|raw| {
+                serde_json::from_str::<BTreeMap<String, NativeScriptTrustRecord>>(&raw).ok()
+            })
             .unwrap_or_default();
         *guard = Some(loaded);
     }
@@ -125,10 +127,8 @@ fn persist_trust_map(map: &BTreeMap<String, NativeScriptTrustRecord>) -> Result<
     let bytes = serde_json::to_vec_pretty(map)
         .map_err(|e| format!("Couldn't serialize script trust records: {e}"))?;
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, &bytes)
-        .map_err(|e| format!("Couldn't write script trust file: {e}"))?;
-    std::fs::rename(&tmp, &path)
-        .map_err(|e| format!("Couldn't save script trust file: {e}"))?;
+    std::fs::write(&tmp, &bytes).map_err(|e| format!("Couldn't write script trust file: {e}"))?;
+    std::fs::rename(&tmp, &path).map_err(|e| format!("Couldn't save script trust file: {e}"))?;
     Ok(())
 }
 
@@ -204,14 +204,16 @@ pub fn read_config(folder: &str) -> Result<Option<MistyJsonConfig>, String> {
     if !file.is_file() {
         return Ok(None);
     }
-    let raw = std::fs::read_to_string(&file)
-        .map_err(|err| format!("Couldn't read {filename}: {err}"))?;
+    let raw =
+        std::fs::read_to_string(&file).map_err(|err| format!("Couldn't read {filename}: {err}"))?;
     let digest = sha256_hex(raw.as_bytes());
     let mut cfg: MistyJsonConfig =
         serde_json::from_str(&raw).map_err(|err| format!("Invalid misty.json: {err}"))?;
     if let Some(ref dir) = cfg.worktree.directory {
         if dir.contains("..") {
-            return Err(format!("{filename} worktree.directory must not contain '..'."));
+            return Err(format!(
+                "{filename} worktree.directory must not contain '..'."
+            ));
         }
     }
     cfg.source_file = Some(filename.to_owned());
@@ -268,7 +270,12 @@ fn create_symlink(src: &Path, dst: &Path) -> Result<(), String> {
             .map_err(|e| format!("Couldn't create parent {}: {e}", parent.display()))?;
     }
     if dst.exists() || dst.symlink_metadata().is_ok() {
-        if dst.is_dir() && !dst.symlink_metadata().map(|m| m.file_type().is_symlink()).unwrap_or(false) {
+        if dst.is_dir()
+            && !dst
+                .symlink_metadata()
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(false)
+        {
             let _ = std::fs::remove_dir_all(dst);
         } else {
             let _ = std::fs::remove_file(dst);

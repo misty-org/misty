@@ -204,7 +204,9 @@ mod tests {
 
     #[test]
     fn another_face_is_named_by_its_bytes_and_found_again() {
-        let mut bytes = misty_fonts::faces::CARLITO.face_bytes(false, false).to_vec();
+        let mut bytes = misty_fonts::faces::CARLITO
+            .face_bytes(false, false)
+            .to_vec();
         bytes.push(0);
         let copy: &'static [u8] = Box::leak(bytes.into_boxed_slice());
         let key = face_key(copy);
