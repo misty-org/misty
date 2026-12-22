@@ -17,5 +17,3 @@ export function avatarColorClass(seed: string): string {
   }
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
 }
-
-type AvatarTone = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";

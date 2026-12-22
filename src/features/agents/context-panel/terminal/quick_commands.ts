@@ -34,7 +34,6 @@ export const QuickCommandsContext = createContext<{
 // The desktop vault stores a single authentication record. Keep command
 // text entirely in this renderer, separate from tab/layout restoration.
 const saved = new Map<string, List>();
-const none: List = { commands: [] };
 export function sourcePosition(scope: string) {
   const chat = modeTerminalKey(scope);
   const state = useTerminalStore.getState();

@@ -6,7 +6,7 @@ const db = await vi.hoisted(async () =>
 );
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
 
-import { defaultDockingLayout, useDockingLayoutStore } from "./docking_layout";
+import { defaultDockingLayout } from "./docking_layout";
 
 beforeEach(async () => {
   await settleDeviceSettings();

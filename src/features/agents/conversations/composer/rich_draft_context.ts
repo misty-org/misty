@@ -3,8 +3,3 @@
 // existing MIME, credential, and undo checks simple.
 
 export const MAX_CONTEXT_CHIPS = 8;
-
-function safeId(raw: string): boolean {
-  const trimmed = raw.trim();
-  return Boolean(trimmed) && !trimmed.includes("\0") && !trimmed.split(/[\\/]/).includes("..");
-}

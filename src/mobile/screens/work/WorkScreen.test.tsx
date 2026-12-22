@@ -42,7 +42,9 @@ vi.mock("@/features/account/devices/remote_control", () => ({
   useHostsStore: (selector: (s: typeof mock.state) => unknown) => selector(mock.state),
 }));
 vi.mock("@/features/account/devices/host_transport", () => ({ hostSubscribe: mock.subscribe }));
-vi.mock("../computers/RemoteFolderScreen", () => ({ RemoteFolderScreen: () => null }));
+vi.mock("@/mobile/screens/computers/RemoteFolderScreen", () => ({
+  RemoteFolderScreen: () => null,
+}));
 vi.mock("./MobileBotThreadScreen", () => ({
   MobileBotThreadScreen: ({ botId }: { botId: string }) => (
     <div data-testid="mobile-bot-thread">Bot Thread: {botId}</div>

@@ -88,3 +88,9 @@ export {
   useAgentPageGeometry as useLocalPageGeometry,
   agentPageKey as localPageKey,
 } from "./agent-browser/use_agent_page_geometry";
+export {
+  directAppsAPI,
+  listenDirectApps,
+  type DirectConnection,
+} from "./connected-apps/direct_api";
+export { AgentAvatar } from "./personal/AgentPicture";

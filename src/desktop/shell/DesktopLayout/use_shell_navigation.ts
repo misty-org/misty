@@ -1,4 +1,4 @@
-import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
+import { isPrivateAudience } from "@/features/spaces";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   activeLayoutView,

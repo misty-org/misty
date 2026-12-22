@@ -29,7 +29,7 @@ import { showPicturePreview } from "@/shared/lib/picture_previews";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 import { useChatBar } from "./ChatBarButtons";
-import { messageSenderOutline, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
+import { useMemberAvatarUrls } from "./ChatDisplay";
 import { ConversationLoadState, ConversationUnavailable } from "./ConversationStates";
 import { DeleteMessageDialog } from "./DeleteMessageDialog";
 

@@ -1,6 +1,4 @@
-import { computerDevicesOf, useSessionsStore } from "@/features/account";
-
-type AccountDeviceRow = Parameters<typeof computerDevicesOf>[0][number];
+import { useSessionsStore } from "@/features/account";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { globalPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
 

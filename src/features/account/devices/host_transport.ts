@@ -1,3 +1,4 @@
+import type { HostEnvironmentSummary, HostProviderStatus } from "@/features/environment";
 import { createPort } from "@/shared/lib/seams";
 import {
   openHostStream,
@@ -110,7 +111,7 @@ export function hostAnswerApproval(
 
 export interface HostEnvironmentApplyResponse {
   accepted: boolean;
-  summary: import("@/features/environment").HostEnvironmentSummary;
+  summary: HostEnvironmentSummary;
   pendingLocalApprovals: string[];
   blockedReasons: string[];
 }
@@ -118,13 +119,11 @@ export interface HostEnvironmentApplyResponse {
 export function hostProvidersProbe(
   hostId: string,
   refresh = false,
-): Promise<{ providers: import("@/features/environment").HostProviderStatus[] }> {
+): Promise<{ providers: HostProviderStatus[] }> {
   return hostTransport().request(hostId, "providers.probe", { refresh });
 }
 
-export function hostEnvironmentGet(
-  hostId: string,
-): Promise<import("@/features/environment").HostEnvironmentSummary> {
+export function hostEnvironmentGet(hostId: string): Promise<HostEnvironmentSummary> {
   return hostTransport().request(hostId, "environment.get", {});
 }
 

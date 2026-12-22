@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import { ChoiceGroup, FramedBar, FramedPage, IconButton, SearchField, notify } from "@misty/ui";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { directAppsAPI, listenDirectApps } from "@/features/agents/connected-apps/direct_api";
+import { directAppsAPI, listenDirectApps } from "@/features/agents";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { globalPagePath } from "./shell_modes";
 import { HubMcpView } from "./hub/HubMcpView";

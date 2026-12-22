@@ -21,7 +21,7 @@ vi.mock("@misty/ui", async (original) => ({
   notify: mocks.notify,
 }));
 
-vi.mock("../WorkspaceDeviceMenu", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
 

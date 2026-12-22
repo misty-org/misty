@@ -1,4 +1,4 @@
-import { devicesRoute } from "../computers/ComputersScreen";
+import { devicesRoute } from "@/mobile/screens/computers/ComputersScreen";
 import type { ReactNode } from "react";
 import {
   Ban,

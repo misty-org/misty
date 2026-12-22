@@ -32,8 +32,7 @@ import {
 import { agentTab } from "@/features/agents/tabs/agent_tabs";
 import { openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { BrowserNavigationButtons, SignInsButton } from "@/features/browser";
-import { searchEngine } from "@/features/browser/place/browser_actions";
-import { webAddress } from "@/features/browser/place/web_address";
+import { searchEngine, webAddress } from "@/features/browser/web_address";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { detachAgentBrowser, useAgentBrowser } from "./agent_browser_store";

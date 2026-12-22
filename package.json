@@ -30,7 +30,7 @@
     "check:size": "node tasks/bundle_budget.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" --ignore-path .gitignore",
     "check:format": "prettier --check \"src/**/*.{ts,tsx,css}\" --ignore-path .gitignore",
-    "build:canvas-engines": "bash tasks/build_canvas_engines.sh",
+    "build:engines": "bash tasks/build_engines.sh",
     "typecheck:runtime": "npm run typecheck --workspace @misty/runtime",
     "test:runtime": "npm test --workspace @misty/runtime"
   },

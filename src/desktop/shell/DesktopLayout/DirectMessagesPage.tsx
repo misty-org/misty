@@ -2,7 +2,7 @@ import { Navigate } from "react-router-dom";
 import { EmptyState, PaneLoading } from "@misty/ui";
 import type { WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath, useSpacesStore } from "@/features/spaces";
-import { DirectMessagesPage as DirectMessages } from "@/features/spaces/chat/sidebar/DirectMessagesPage";
+import { DirectMessagesPage as DirectMessages } from "@/features/spaces/sidebar";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { usePageSpaceContext } from "./page_space_context";
 

@@ -12,17 +12,17 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { McpSecretDialog } from "@/features/engine-config/mcp/McpSecretDialog";
-import { readonlyReasonText } from "@/features/engine-config/mcp/copy";
-import { engineLabel } from "@/features/engine-config/mcp/secret_reference";
-import type { McpConfigEntry } from "@/features/engine-config/mcp/types";
-import { useMcpInventory } from "@/features/engine-config/mcp/use_mcp_inventory";
-import { useOnePasswordAccount } from "@/features/engine-config/onepassword_account";
 import {
+  McpSecretDialog,
+  readonlyReasonText,
+  engineLabel,
+  type McpConfigEntry,
+  useMcpInventory,
   OFFICIAL_REMOTE_MCP_DIRECTORY,
   type RemoteMcpDirectoryEntry,
-} from "@/features/engine-config/mcp/mcp_directory";
-import type { DirectConnection } from "@/features/agents/connected-apps/direct_api";
+} from "@/features/engine-config/mcp_inventory";
+import { useOnePasswordAccount } from "@/features/engine-config/onepassword_account";
+import type { DirectConnection } from "@/features/agents";
 import { isMobileApp } from "@/shared/platform/mobile";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { markForEngine, markForMcp } from "./brand_helpers";

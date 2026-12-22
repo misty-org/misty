@@ -164,9 +164,6 @@ const textOf = (value: unknown): string | undefined => {
   return undefined;
 };
 
-const failedOutput = (value: unknown) =>
-  Boolean(value && typeof value === "object" && (value as { isError?: unknown }).isError);
-
 function progressState(status: ItemStatus): "running" | "completed" | "failed" {
   if (status === "completed") return "completed";
   if (status === "failed" || status === "cancelled" || status === "interrupted") return "failed";

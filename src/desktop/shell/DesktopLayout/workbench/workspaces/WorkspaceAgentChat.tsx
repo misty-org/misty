@@ -20,7 +20,7 @@ import {
 } from "@/features/agents";
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
-import { useSlashCommandMenu } from "@/features/agents/conversations/composer/controls/use_slash_command_menu";
+import { useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { useWorkComposerControls } from "./use_work_composer_controls";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useVerifiedFolder } from "./workspace_folder";
@@ -32,7 +32,6 @@ interface WorkspaceAgentChatProps {
   prompt: string;
   selectedEngine?: TerminalAgentId;
   onChooseEngine(engine: TerminalAgentId): void;
-  setSelectedEngine(engine: TerminalAgentId): void;
   launcher: WorkspaceAgentLauncher;
   setPrompt: React.Dispatch<React.SetStateAction<string>>;
   account: string;
@@ -67,7 +66,6 @@ export function WorkspaceAgentChat({
   setPrompt,
   selectedEngine,
   onChooseEngine,
-  setSelectedEngine,
   launcher,
   account,
   scope,
@@ -83,7 +81,7 @@ export function WorkspaceAgentChat({
   onManageEngines,
   onSessionStarted,
 }: WorkspaceAgentChatProps) {
-  const { options: engineOptions, launching, discover } = launcher;
+  const { options: engineOptions, launching } = launcher;
   const [launchError, setLaunchError] = useState<string | null>(null);
 
   const activeOption = engineOptions.find((option) => option.value === selectedEngine);

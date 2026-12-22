@@ -1,32 +1,26 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Zap } from "lucide-react";
-import {
-  MenuRadioGroup,
-  MenuRadioItem,
-  devicePlatform,
-  type ActionBarItem,
-} from "@misty/ui";
+import { MenuRadioGroup, MenuRadioItem, type ActionBarItem, type devicePlatform } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import {
   composerPicker,
   engineModeItem,
   modelEffortItem,
   useEngineModels,
-} from "@/features/agents/conversations/composer/controls/ComposerControls";
-import {
   useChatChoices,
   useComposerChoices,
-} from "@/features/agents/conversations/composer/controls/composer_choices";
-import { resolveEngineMode, useEngineModes } from "@/features/agents/engines/engine_modes";
+  resolveEngineMode,
+  useEngineModes,
+  usePermissionMode,
+  useCollaborationStore,
+} from "@/features/agents/composer_controls";
 import {
   mistyEngine,
   modelNamed,
   usablePick,
   type EngineModel,
-} from "@/features/agents/engines/engines_api";
-import { usePermissionMode } from "@/features/agents/plans/permission_mode";
-import { useCollaborationStore } from "@/features/agents/plans/store";
-import { WorkspaceDeviceMenu } from "../WorkspaceDeviceMenu";
+} from "@/features/agents/engine_catalog";
+import { WorkspaceDeviceMenu } from "@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu";
 
 export interface WorkLocalDevice {
   platform: ReturnType<typeof devicePlatform>;

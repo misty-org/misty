@@ -22,8 +22,6 @@ import {
   useHostsStore,
   type HostStreamHandle,
   type HostSubscribeInitial,
-} from "@/features/account/devices/remote_control";
-import {
   hostBotDelegationAnswer,
   hostBotDelegationCancel,
   hostBotStateGet,
@@ -34,9 +32,9 @@ import {
   type ApprovalDecisionValue,
   type HostDurableBotDelegation,
   type RequestAnswer,
-} from "@/features/account/devices/host_transport";
-import { botRunEvent, type BotThreadRun } from "@/features/sessions/bot_runs";
-import { buildStructuredTranscript } from "@/features/agents/conversations/view/structured_transcript_adapter";
+} from "@/features/account/remote_devices";
+import { botRunEvent, type BotThreadRun } from "@/features/agents/bot_runs";
+import { buildStructuredTranscript } from "@/features/agents/transcript";
 import { useBotsStore } from "@/features/sessions/bots_store";
 import { useSessionRegistry } from "@/features/sessions/session_registry";
 import { errorText } from "@/shared/lib/format";

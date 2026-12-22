@@ -1,7 +1,5 @@
 import { useUserStore } from "@/features/account/core";
 import { invokeShortcutCommand } from "@/features/shortcuts";
-import { configureStartupPreference } from "@/shell";
-import { ShortcutRuntime } from "@/setup/ShortcutRuntime";
 import "@/setup/feature_seams_desktop";
 import {
   allLayoutViews,
@@ -16,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceCanvas } from "./WorkspaceCanvas";
 import { useSearchDialog } from "./search/search_store";
-import { useDesktopRouteEffects } from "./use_desktop_route_effects";
 
 vi.mock("./WorkspaceDockTree", () => ({
   WorkspaceDockTree: (props: {
@@ -41,24 +38,6 @@ function LocationProbe() {
     <>
       <output data-testid="location">{`${location.pathname}${location.search}`}</output>
       <button onClick={() => navigate(-1)}>Go back in shell</button>
-    </>
-  );
-}
-
-function StartupCanvas() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  useDesktopRouteEffects({
-    location,
-    navigate,
-    lastAppRoute: "/spaces/work/files",
-    lastNonSettingsRouteRef: { current: "" },
-    openSettingsOverlay: vi.fn(),
-  });
-  return (
-    <>
-      <WorkspaceCanvas />
-      <LocationProbe />
     </>
   );
 }

@@ -31,7 +31,7 @@ import {
   appThemeSnapshot,
   cachedAppThemeMode,
   type AppThemeMode,
-} from "@/features/settings/preferences/app_theme";
+} from "@/features/settings/app_theme";
 import { spaceChatConversationPath } from "@/features/spaces/chat/chat_route";
 import { usePreviewTarget } from "@/features/work/preview_target";
 import {

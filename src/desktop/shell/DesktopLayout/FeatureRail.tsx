@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Blocks, Globe, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
 import { type WorkspaceView } from "@/features/app-windows";
-import { spaceArtifactsPath, spaceChatPath, useSpacesStore } from "@/features/spaces";
+import { spaceArtifactsPath, useSpacesStore } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";

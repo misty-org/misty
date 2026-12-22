@@ -76,7 +76,6 @@ vi.mock("./use_chat_drafts", () => ({
     current: undefined,
     prompt: "",
     setPrompt: () => {},
-    setEngine: () => {},
     create: () => {},
     remove: () => {},
   }),
@@ -105,7 +104,7 @@ vi.mock("@/features/spaces", () => ({
   useSpaceConversationList: () => ({ data: [] }),
 }));
 vi.mock("@/features/settings", async (original) => ({
-  ...(await original<typeof import("@/features/settings")>()),
+  ...(await original<object>()),
   openSettings: () => {},
 }));
 vi.mock("@/features/settings/chat_options", () => ({
@@ -116,7 +115,7 @@ vi.mock("@/features/sessions", () => ({
     selector({ findByRuntimeId: () => undefined }),
 }));
 vi.mock("@/features/devices/hub", () => ({ SimulatorSection: () => null }));
-vi.mock("../WorkspaceDeviceMenu", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
 vi.mock("@/features/agents", async () => {

@@ -5,7 +5,7 @@ import {
   imageMimeTypes,
   officeExtensions,
   videoMimeTypes,
-} from "@/features/files/preview/preview_media_tables";
+} from "@/features/files/media_types";
 import { compareDirEntries, compareFileNames } from "./file_name_sort";
 import { rankQuickOpenFilesWithHistory } from "./quick_open_history_ranking";
 import { parseQuickOpenQueryTarget } from "./quick_open_query_target";

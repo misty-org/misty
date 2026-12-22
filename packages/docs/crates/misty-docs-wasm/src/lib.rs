@@ -22126,7 +22126,7 @@ pub fn take_last_error() -> String {
 /// and the code as `code`, so the page can show it in the reader's language.
 #[cfg(target_arch = "wasm32")]
 fn to_js(message: String) -> JsValue {
-    let (text, _) = misty_docs_edit::refusal::split(&message);
+    let (text, code) = misty_docs_edit::refusal::split(&message);
     let error: JsValue = JsError::new(text).into();
     if let Some(code) = code {
         error.unchecked_ref::<RefusalError>().set_code(code);

@@ -5,8 +5,6 @@ import {
   type HostStreamEvent,
   type HostStreamHandle,
   type HostSubscribeInitial,
-} from "@/features/account/devices/remote_control";
-import {
   hostBotDelegationAnswer,
   hostBotDelegationCancel,
   hostBotDelegationDispatch,
@@ -26,8 +24,8 @@ import {
   type HostScheduledRun,
   type ScheduledRunOutcome,
   type RequestAnswer,
-} from "@/features/account/devices/host_transport";
-import type { StructuredRunDescriptor } from "@/features/agents/conversations/view/structured_transcript_adapter";
+} from "@/features/account/remote_devices";
+import type { StructuredRunDescriptor } from "@/features/agents/transcript";
 import {
   useBotsStore,
   useSessionRegistry,
@@ -42,7 +40,7 @@ import {
   withScheduledRuns,
   type BotThreadRun,
   type BotThreadState,
-} from "@/features/sessions/bot_runs";
+} from "@/features/agents/bot_runs";
 
 const STORAGE_KEY = "misty.bot-controller.v1";
 
@@ -283,12 +281,6 @@ function writePersistedSnapshot(snapshot: PersistedBotControllerSnapshot): void 
   } catch {
     // Ignore storage quota / private mode failures.
   }
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }
 
 function asString(value: unknown): string | undefined {
@@ -866,7 +858,7 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     set((state) => {
       const latest = state.delegationsById[delegationId];
       if (!latest) return state;
-      let nextRecord: BotDelegationRecord = { ...latest, updatedAt: Date.now() };
+      const nextRecord: BotDelegationRecord = { ...latest, updatedAt: Date.now() };
 
       switch (mapped.kind) {
         case "running": {

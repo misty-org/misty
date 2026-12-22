@@ -20,13 +20,9 @@ import {
   hasMark,
   notify,
 } from "@misty/ui";
-import {
-  listUnifiedDevices,
-  useHostsStore,
-  type UnifiedDevice,
-} from "@/features/account";
-import { accountAPI } from "@/features/account/api/api";
-import { useEnginesList } from "@/features/agents/engines/engines_api";
+import { listUnifiedDevices, useHostsStore, type UnifiedDevice } from "@/features/account";
+import { accountAPI } from "@/features/account";
+import { useEnginesList } from "@/features/agents/engine_catalog";
 import { errorText } from "@/shared/lib/format";
 import { useCurrentDeviceId } from "./workbench/bot_registry";
 
@@ -172,11 +168,7 @@ export function DevicesMenu() {
                         </span>
                       ) : null}
                       <Text size="caption" tone="muted">
-                        {device.isCurrent
-                          ? "This device"
-                          : device.online
-                            ? "Online"
-                            : "Offline"}
+                        {device.isCurrent ? "This device" : device.online ? "Online" : "Offline"}
                       </Text>
                     </div>
                   </button>
@@ -244,11 +236,7 @@ export function DevicesMenu() {
                     size="meta"
                     className={selected.online ? "text-tone-green" : "text-cream-muted"}
                   >
-                    {selected.isCurrent
-                      ? "This device"
-                      : selected.online
-                        ? "Online"
-                        : "Offline"}
+                    {selected.isCurrent ? "This device" : selected.online ? "Online" : "Offline"}
                   </Text>
                 </span>
               </div>

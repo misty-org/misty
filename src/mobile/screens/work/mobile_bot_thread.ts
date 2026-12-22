@@ -1,14 +1,14 @@
 import { create } from "zustand";
 import { apiRequest } from "@/api/client/request";
-import type { HostScheduledRun } from "@/features/account/devices/host_transport";
-import type { StructuredRunDescriptor } from "@/features/agents/conversations/view/structured_transcript_adapter";
+import type { HostScheduledRun } from "@/features/account/remote_devices";
+import type { StructuredRunDescriptor } from "@/features/agents/transcript";
 import { isDedicatedBotHost, useBotsStore, type BotRecord } from "@/features/sessions/bots_store";
 import {
   withEvent,
   withRun,
   withScheduledRuns,
   type BotThreadState,
-} from "@/features/sessions/bot_runs";
+} from "@/features/agents/bot_runs";
 
 function isBotRecordLike(value: unknown): value is BotRecord {
   if (!value || typeof value !== "object") return false;

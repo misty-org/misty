@@ -22,14 +22,14 @@ vi.mock("@/features/app-windows", () => ({
 }));
 vi.mock("./browser_tabs", () => ({ useBrowserTabs: { getState: () => ({}) } }));
 vi.mock("./web_pages", () => ({ livePage: () => null }));
-vi.mock("../webviews/host_shown", () => ({ hostShown: () => true }));
-vi.mock("../webviews/browser_host_bounds", () => ({
+vi.mock("@/features/browser/webviews/host_shown", () => ({ hostShown: () => true }));
+vi.mock("@/features/browser/webviews/browser_host_bounds", () => ({
   visibleBrowserBounds: () => ({ x: 10, y: 40, width: 400, height: 320 }),
 }));
-vi.mock("../webviews/browser_runtime_sync", () => ({
+vi.mock("@/features/browser/webviews/browser_runtime_sync", () => ({
   requestBrowserWebviewLayoutByRuntimeId: state.recover,
 }));
-vi.mock("../webviews/browser_adopted_pages", () => ({
+vi.mock("@/features/browser/webviews/browser_adopted_pages", () => ({
   showAdoptedBrowserPage: state.show,
   hideAdoptedBrowserPage: async () => undefined,
 }));

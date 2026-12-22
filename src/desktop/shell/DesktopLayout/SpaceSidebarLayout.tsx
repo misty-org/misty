@@ -1,1 +1,1 @@
-export { SpaceSidebarLayout } from "@/features/spaces/chat/sidebar/SpaceSidebarLayout";
+export { SpaceSidebarLayout } from "@/features/spaces/sidebar";

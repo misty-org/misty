@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useHostsStore } from "@/features/account/devices/remote_control";
-import type { BotRecord } from "@/features/sessions";
 import { BotEditorDialog } from "./BotEditorDialog";
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +17,9 @@ vi.mock("@/features/account/devices/host_transport", () => ({
   hostProvidersProbe: mocks.hostProvidersProbe,
 }));
 
-function makeDevice(overrides: Partial<{ id: string; name: string; online: boolean; remote_control: boolean }>) {
+function makeDevice(
+  overrides: Partial<{ id: string; name: string; online: boolean; remote_control: boolean }>,
+) {
   return {
     id: overrides.id ?? "dev-a",
     name: overrides.name ?? "Dedicated Server A",
@@ -48,14 +49,7 @@ describe("BotEditorDialog", () => {
 
   it("blocks creating a Bot when no enrolled remote computers exist and never offers local", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(
-      <BotEditorDialog
-        open
-        account="acc_1"
-        onSave={onSave}
-        onClose={vi.fn()}
-      />,
-    );
+    render(<BotEditorDialog open account="acc_1" onSave={onSave} onClose={vi.fn()} />);
 
     expect(screen.queryByText(/This computer \(local\)/i)).toBeNull();
     expect(screen.getByTestId("no-remote-computers-notice")).toBeTruthy();
@@ -74,14 +68,7 @@ describe("BotEditorDialog", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
 
-    render(
-      <BotEditorDialog
-        open
-        account="acc_1"
-        onSave={onSave}
-        onClose={onClose}
-      />,
-    );
+    render(<BotEditorDialog open account="acc_1" onSave={onSave} onClose={onClose} />);
 
     expect(screen.queryByText(/This computer \(local\)/i)).toBeNull();
     fireEvent.change(screen.getByPlaceholderText("Researcher"), {

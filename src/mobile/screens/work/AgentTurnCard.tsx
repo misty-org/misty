@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Disclosure, Input, QuestionPanel, Spinner, Text } from "@misty/ui";
 import { errorText } from "@/shared/lib/format";
-import type { Item } from "@/features/agents/turns/turn_item_types";
+import type { Item } from "@/features/agents/transcript";
 
 export type MobileTurnItem = Item;
 

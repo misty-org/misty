@@ -1,2 +1,2 @@
-export { ModeSidebarHeader, ChatsViewToggle } from "@/features/spaces/chat/sidebar/ModeSidebar";
+export { ModeSidebarHeader, ChatsViewToggle } from "@/features/spaces/sidebar";
 export { WorkbenchViews } from "./workbench/WorkbenchViews";

@@ -1,5 +1,3 @@
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-
 export interface ComposerModelMentionOccurrence {
   readonly instanceId: string;
   readonly model: string;

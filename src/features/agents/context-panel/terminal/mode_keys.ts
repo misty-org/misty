@@ -1,14 +1,13 @@
-import type { KeyboardEvent } from "react";
 import { isMacPlatform } from "./links";
 
-export function isTerminalFindKey(event: globalThis.KeyboardEvent) {
+export function isTerminalFindKey(event: KeyboardEvent) {
   if (event.isComposing || event.altKey || event.key.toLowerCase() !== "f") return false;
   return isMacPlatform()
     ? event.metaKey && !event.ctrlKey && !event.shiftKey
     : event.ctrlKey && !event.metaKey && event.shiftKey;
 }
 
-export function terminalCycleKey(event: globalThis.KeyboardEvent) {
+export function terminalCycleKey(event: KeyboardEvent) {
   if (event.isComposing || event.getModifierState("AltGraph")) return;
   const matched = isMacPlatform()
     ? event.metaKey && event.shiftKey && !event.ctrlKey && !event.altKey
@@ -19,7 +18,7 @@ export function terminalCycleKey(event: globalThis.KeyboardEvent) {
   if (event.code === "BracketRight" || event.key === "]" || event.key === "}") return "cycleNext";
 }
 
-export function scrollTerminalKey(event: globalThis.KeyboardEvent) {
+export function scrollTerminalKey(event: KeyboardEvent) {
   return (
     !event.isComposing &&
     event.metaKey &&
@@ -31,12 +30,12 @@ export function scrollTerminalKey(event: globalThis.KeyboardEvent) {
   );
 }
 
-export function findMatchKey(event: globalThis.KeyboardEvent) {
+export function findMatchKey(event: KeyboardEvent) {
   const mod = isMacPlatform() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   return mod && !event.altKey && !event.isComposing && event.key.toLowerCase() === "g";
 }
 
-export function chatTerminalKey(event: globalThis.KeyboardEvent) {
+export function chatTerminalKey(event: KeyboardEvent) {
   const cycle = terminalCycleKey(event);
   if (cycle) return cycle;
   if (!isMacPlatform() || !event.metaKey || event.ctrlKey || event.altKey || event.isComposing)

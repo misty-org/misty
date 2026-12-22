@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { spaceArtifactsPath, spaceChatPath } from "@/features/spaces";
 import { shellOpenRoute, shellSwitchSpace } from "@/shell/shell_navigation_port";
-import { SpaceSwitcher as Picker } from "@/features/spaces/chat/sidebar/SpaceSwitcher";
-export { useSpaceSwitcher } from "@/features/spaces/chat/sidebar/SpaceSwitcher";
+import { SpaceSwitcher as Picker } from "@/features/spaces/sidebar";
+export { useSpaceSwitcher } from "@/features/spaces/sidebar";
 import { useAttentionCounts } from "./attention";
 import { lastSocialSection, socialSectionKey, useNavigationOwner } from "./shell_modes";
 

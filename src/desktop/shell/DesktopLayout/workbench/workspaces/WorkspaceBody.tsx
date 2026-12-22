@@ -513,7 +513,6 @@ export function WorkspaceBody({
         setPrompt={chats.setPrompt}
         selectedEngine={chats.current?.engine}
         onChooseEngine={chats.create}
-        setSelectedEngine={chats.setEngine}
         launcher={launcher}
         account={account}
         scope={scope}

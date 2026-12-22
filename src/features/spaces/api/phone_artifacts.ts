@@ -108,9 +108,6 @@ async function upload(request: Request, spaceId: string, bytes: Uint8Array): Pro
   return answer.upload_id;
 }
 
-const named = (values: Record<string, string>) =>
-  Object.fromEntries(Object.entries(values).filter(([, value]) => value));
-
 async function create(
   request: Request,
   bytes: Uint8Array,

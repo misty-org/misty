@@ -6,7 +6,7 @@ const areaSelector =
 const boundary =
   "[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[data-misty-layer-portal],dialog[open]";
 const excluded =
-  "[hidden],[aria-hidden=true],[inert],[data-tab-kept],[data-terminal-pane],[data-terminal-stage],.xterm,.cm-editor,[data-private-editor],[data-browser-shortcuts]";
+  "[hidden],[aria-hidden=true],[inert],[data-tab-kept],[data-terminal-pane],.xterm,.cm-editor,[data-private-editor],[data-browser-shortcuts]";
 const preferred =
   "[aria-current=page],[data-workspace-thread-list] input,[data-slot=message-composer-text] textarea,textarea[data-slot=message-composer-text]";
 const focusable = "button,a[href],input,textarea,select,[contenteditable=true],[tabindex]";

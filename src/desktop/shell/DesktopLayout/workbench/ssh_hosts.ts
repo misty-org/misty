@@ -1,5 +1,4 @@
 import { invoke } from "@/native/invoke";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 
 export interface SshRemote {
   name: string;
@@ -23,15 +22,6 @@ export interface RemoteMachineStatus {
   bootstrap_command: string;
 }
 
-export interface ForwardedPortRule {
-  id: string;
-  hostId: string;
-  target: string;
-  localPort: number;
-  remotePort: number;
-  label?: string;
-}
-
 /**
  * Validates an SSH destination (such as `dev@buildbox` or `buildbox.internal`).
  * Rejects control characters, whitespace, and leading dashes to prevent SSH
@@ -44,10 +34,6 @@ export function validateSshTarget(raw: string): string | null {
   if (/[\s\p{Cc}]/u.test(trimmed)) return null;
   if (!/^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9._:-]+$/.test(trimmed)) return null;
   return trimmed;
-}
-
-export function validatePort(port: number): boolean {
-  return Number.isInteger(port) && port >= 1024 && port <= 65535;
 }
 
 export function saveSshRemote(input: {
@@ -75,45 +61,3 @@ export function removeSshRemote(name: string): Promise<boolean> {
 export function readHostRemotesStatus(): Promise<RemoteMachineStatus[]> {
   return invoke<RemoteMachineStatus[]>("host_remotes_status");
 }
-
-function normalizeForwardedPorts(raw: unknown): ForwardedPortRule[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const out: ForwardedPortRule[] = [];
-  const seen = new Set<string>();
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const rule = item as Partial<ForwardedPortRule>;
-    const target = typeof rule.target === "string" ? validateSshTarget(rule.target) : null;
-    if (
-      typeof rule.id !== "string" ||
-      !rule.id.trim() ||
-      seen.has(rule.id) ||
-      typeof rule.hostId !== "string" ||
-      !rule.hostId.trim() ||
-      !target ||
-      typeof rule.localPort !== "number" ||
-      !validatePort(rule.localPort) ||
-      typeof rule.remotePort !== "number" ||
-      !validatePort(rule.remotePort)
-    ) {
-      continue;
-    }
-    seen.add(rule.id);
-    out.push({
-      id: rule.id.trim(),
-      hostId: rule.hostId.trim(),
-      target,
-      localPort: rule.localPort,
-      remotePort: rule.remotePort,
-      ...(typeof rule.label === "string" && rule.label.trim()
-        ? { label: rule.label.trim().slice(0, 64) }
-        : {}),
-    });
-  }
-  return out;
-}
-
-const portStorage = createDeviceSettingMap<ForwardedPortRule[]>({
-  scope: "shell.forwarded-ports.v1",
-  normalize: normalizeForwardedPorts,
-});

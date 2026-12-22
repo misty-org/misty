@@ -5,7 +5,7 @@ import { sidePanelShown, sidePanelWidened, useSidePanel } from "./side_panel_sto
 type PanelMenu = { open(): void; closeActive(): boolean };
 const menus = new WeakMap<HTMLButtonElement, PanelMenu>();
 const blocked =
-  "[data-tab-kept],[hidden],[inert],[aria-hidden=true],[data-browser-shortcuts],[data-terminal-stage],[data-terminal-pane],.xterm,.cm-editor,[data-private-editor]";
+  "[data-tab-kept],[hidden],[inert],[aria-hidden=true],[data-browser-shortcuts],[data-terminal-pane],.xterm,.cm-editor,[data-private-editor]";
 const layers =
   "[data-misty-dictating],[role=dialog]:not([data-state=closed]),[role=alertdialog],[role=menu],[data-misty-layer-portal]:not([data-state=closed]),[aria-modal=true]:not([data-state=closed])";
 
@@ -46,10 +46,7 @@ function transferFocus(frame: HTMLElement, opening: boolean) {
   });
 }
 
-export function usePanelShortcuts(
-  ref: RefObject<HTMLElement | null>,
-  active: boolean,
-) {
+export function usePanelShortcuts(ref: RefObject<HTMLElement | null>, active: boolean) {
   function focused() {
     const frame = ref.current;
     const field = document.activeElement;

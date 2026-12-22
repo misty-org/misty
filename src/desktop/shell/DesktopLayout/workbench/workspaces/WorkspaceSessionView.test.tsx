@@ -23,7 +23,7 @@ vi.mock("@/native/invoke", () => ({
   invoke: mocks.invoke,
 }));
 
-vi.mock("../WorkspaceDeviceMenu", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
 

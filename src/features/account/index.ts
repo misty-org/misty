@@ -90,3 +90,4 @@ export { openSetupDeepLink } from "./setup/setup_links";
 export { openOnWebsite } from "./open_on_website";
 export { AccountAvatar, useAccountFace } from "./AccountAvatar";
 export { emailName, initialsForProfile, settingsFallbackRoute } from "./account_menu_text";
+export { accountAPI } from "./api/api";

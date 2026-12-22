@@ -96,7 +96,6 @@ describe("Space chat display rows", () => {
         editingMessageId: "",
         editingText: "",
         editSaving: false,
-        nodes: [],
         spaceId: "space-1",
         endRef: createRef<HTMLDivElement>(),
         scrollRef: createRef<HTMLDivElement>(),

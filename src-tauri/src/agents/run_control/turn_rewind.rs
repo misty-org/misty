@@ -60,51 +60,44 @@ pub(crate) fn snapshot_repository(root: &Path, folder: &Path) -> Result<git2::Re
 
 async fn folder_of<R: Runtime>(app: &AppHandle<R>, body: &Value) -> Option<PathBuf> {
     let runtime = app.try_state::<MistyRuntime>()?;
-    if crate::engines::runs::wants(body) {
-        let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
-        let account = body["account"].as_str().unwrap_or("").to_owned();
-        let requested_ws = body["workspace_folder"]
-            .as_str()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned);
-        let db = runtime.environment.store();
-        let folder = tokio::task::spawn_blocking(move || {
-            if let Some(ws) = requested_ws {
-                let asked = PathBuf::from(&ws);
-                if asked.is_absolute() && !account.is_empty() {
-                    if let Ok(canonical) = ::files::fs::canonicalize(&asked) {
-                        if ::files::fs::is_dir(&canonical) {
-                            if let Ok(conn) = db.connect() {
-                                if crate::engines::store::in_linked_project(&conn, &account, &canonical)
-                                    .unwrap_or(false)
-                                {
-                                    return Some(canonical);
-                                }
+    if !crate::engines::runs::wants(body) {
+        return None;
+    }
+    let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
+    let account = body["account"].as_str().unwrap_or("").to_owned();
+    let requested_ws = body["workspace_folder"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let db = runtime.environment.store();
+    let folder = tokio::task::spawn_blocking(move || {
+        if let Some(ws) = requested_ws {
+            let asked = PathBuf::from(&ws);
+            if asked.is_absolute() && !account.is_empty() {
+                if let Ok(canonical) = ::files::fs::canonicalize(&asked) {
+                    if ::files::fs::is_dir(&canonical) {
+                        if let Ok(conn) = db.connect() {
+                            if crate::engines::store::in_linked_project(&conn, &account, &canonical)
+                                .unwrap_or(false)
+                            {
+                                return Some(canonical);
                             }
                         }
                     }
                 }
-                return None;
             }
-            if conversation.is_empty() {
-                return None;
-            }
-            crate::engines::chat_folder::working_folder(&db, &conversation).ok()
-        })
-        .await
-        .ok()
-        .flatten()?;
-        return ::files::fs::is_dir(&folder).then_some(folder);
-    }
-    let scope = body["device_contexts"].as_array()?.iter().find(|context| {
-        context["kind"] == "local_folder"
-            && context["capabilities"]
-                .as_array()
-                .is_some_and(|granted| granted.iter().any(|name| name == "folder.write"))
-    })?;
-    let scope = scope["opaque_ref"].as_str()?.to_owned();
-    runtime.agents.folder_root(scope).await.ok()
+            return None;
+        }
+        if conversation.is_empty() {
+            return None;
+        }
+        crate::engines::chat_folder::working_folder(&db, &conversation).ok()
+    })
+    .await
+    .ok()
+    .flatten()?;
+    ::files::fs::is_dir(&folder).then_some(folder)
 }
 
 pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {

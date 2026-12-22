@@ -292,7 +292,7 @@ export function useWorkspacesSection({
       current: Boolean(matchedRepo && matchedRepo.id === activeWorkspaceId),
       statusDot: repoDot,
       count: matchedRepo ? (workspaceCounts.get(matchedRepo.id) ?? 0) : 0,
-      onOpen: (event) => {
+      onOpen: () => {
         if (matchedRepo) {
           openWorkPage(workspacePath(null, matchedRepo.id), onOpen);
         } else if (desktop) {
@@ -360,7 +360,7 @@ export function useWorkspacesSection({
           current: Boolean(matched && matched.id === activeWorkspaceId),
           statusDot,
           count: sessionCount,
-          onOpen: (event) => {
+          onOpen: () => {
             if (matched) {
               openWorkPage(workspacePath(null, matched.id), onOpen);
             } else if (terminal && desktop) {

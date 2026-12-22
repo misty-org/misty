@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { TooltipProvider } from "@misty/ui";
 import { dispatchShortcutEvent, registerShortcutHandler } from "@/features/shortcuts";
 import { useChatToolShortcuts } from "./ChatTools";
-import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
 import { ChatSidePanelHeader } from "./ChatSidePanel";
 import { sidePanelShown, useSidePanel } from "./side_panel_store";
 
@@ -43,7 +42,7 @@ function Frame({ tools = true }: { tools?: boolean }) {
         <div className="xterm">
           <textarea aria-label="Terminal" />
         </div>
-        <div data-terminal-stage="">
+        <div data-terminal-pane="">
           <textarea aria-label="Terminal stage" />
         </div>
         <div className="cm-editor">

@@ -7,15 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  ArrowLeft,
-  Copy,
-  Send,
-  Square,
-  SquareArrowOutUpRight,
-  Wrench,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Copy, Send, Square, SquareArrowOutUpRight, Wrench, X } from "lucide-react";
 import {
   Button,
   ChannelHeader,
@@ -37,16 +29,19 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
-import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
-import { engineDisplayName } from "@/features/agents/personal/engine_display_name";
-import { AgentTypingLine } from "@/features/agents/conversations/view/AgentTypingLine";
-import { AgentConversationTranscript } from "@/features/agents/conversations/view/AgentConversationTranscript";
-import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turn_answers";
+import { AgentAvatar } from "@/features/agents";
+import { engineDisplayName } from "@/features/agents/engine_catalog";
+import {
+  AgentTypingLine,
+  AgentConversationTranscript,
+  TurnAnswersContext,
+  type TurnAnswers,
+} from "@/features/agents/transcript";
 import { useFavoriteEditor } from "@/features/agents/project_repository";
 import { spaceWindow, useWorkspaceViewFocused } from "@/features/app-windows";
 import { useSessionRegistry, type AgentSession } from "@/features/sessions";
 import { parsePairedTarget } from "./execution_host_terminal";
-import { useSlashCommandMenu } from "@/features/agents/conversations/composer/controls/use_slash_command_menu";
+import { useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { useWorkComposerControls } from "./use_work_composer_controls";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
 import {
@@ -137,16 +132,7 @@ export function WorkspaceSessionView({
         engine,
         spaceId: registrySession?.linkedSpaceId || spaceId || undefined,
       }),
-    [
-      account,
-      engine,
-      name,
-      agentLabel,
-      registrySession?.linkedSpaceId,
-      session.title,
-      spaceId,
-      workspaceId,
-    ],
+    [account, engine, agentLabel, registrySession?.linkedSpaceId, spaceId, workspaceId],
   );
 
   const fallbackConversationId = target

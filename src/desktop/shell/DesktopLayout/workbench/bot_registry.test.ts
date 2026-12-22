@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { isLoopbackSshHost, isValidRemoteBotHostId } from "./bot_registry";
 
 describe("bot_registry", () => {
-  const scope = JSON.stringify(["acct-1", "personal", "win-1", "global"]);
-
   it("strictly rejects local, empty, loopback, and current-device host IDs", () => {
     expect(isValidRemoteBotHostId("local")).toBe(false);
     expect(isValidRemoteBotHostId("")).toBe(false);

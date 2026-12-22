@@ -17,8 +17,8 @@ import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@/features/engine-
 import {
   skillsAndProjectAPI,
   type SharedSkillEntry,
-} from "@/features/agents/tools/skills_and_project_api";
-import { catalogRows } from "@/features/agents/skills/SkillsPage";
+  catalogRows,
+} from "@/features/agents/skill_library";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { revealInSystem } from "@/shared/platform/open_external_link";
 import { markForEngine } from "./brand_helpers";

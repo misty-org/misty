@@ -24,9 +24,11 @@ import {
   type BotSpriteVariant,
   type SelectOption,
 } from "@misty/ui";
-import { useHostsStore } from "@/features/account/devices/remote_control";
-import { listUnifiedDevices } from "@/features/account/devices/device_compatibility";
-import { hostProvidersProbe } from "@/features/account/devices/host_transport";
+import {
+  useHostsStore,
+  listUnifiedDevices,
+  hostProvidersProbe,
+} from "@/features/account/remote_devices";
 import type { HostProviderStatus } from "@/features/environment";
 import { isDedicatedBotHost, type BotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
@@ -196,7 +198,7 @@ export function BotEditorDialog({
       return;
     }
     if (locationOverride.trim().split(/[\\/]/).includes("..")) {
-      notify({ tone: "error", message: "Location override must not contain \"..\"." });
+      notify({ tone: "error", message: 'Location override must not contain "..".' });
       return;
     }
     setBusy(true);

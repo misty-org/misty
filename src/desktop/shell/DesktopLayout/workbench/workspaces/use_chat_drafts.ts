@@ -64,17 +64,11 @@ export function useChatDrafts(
     },
     [id],
   );
-  const setEngine = useCallback(
-    (engine: TerminalAgentId) => {
-      setDrafts((all) => all.map((draft) => (draft.id === id ? { ...draft, engine } : draft)));
-    },
-    [id],
-  );
   function remove(target: string) {
     setDrafts((all) => all.filter((draft) => draft.id !== target));
   }
   function detach(id: string) {
     setClosed((before) => new Set(before).add(id));
   }
-  return { closed, detach, drafts, current, create, select, remove, setPrompt, setEngine };
+  return { closed, detach, drafts, current, create, select, remove, setPrompt };
 }

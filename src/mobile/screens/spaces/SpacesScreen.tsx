@@ -11,15 +11,15 @@ import {
 import { NoSpaces, SpaceInvitations, useSpacesStore } from "@/features/spaces";
 import { useMobileNavigation } from "@/mobile/shell/mobile_navigation";
 import { JoinWithInviteDialog } from "./SpaceDialogs";
-import { SpaceSwitcher } from "@/features/spaces/chat/sidebar/SpaceSwitcher";
-import { SpaceSections } from "@/features/spaces/chat/sidebar/SpaceSections";
-import { SpaceSidebarLayout } from "@/features/spaces/chat/sidebar/SpaceSidebarLayout";
 import {
+  SpaceSwitcher,
+  SpaceSections,
+  SpaceSidebarLayout,
   ChatsViewToggle,
   ModeSidebarHeader,
   type ChatsViewMode,
-} from "@/features/spaces/chat/sidebar/ModeSidebar";
-import { DirectMessagesSidebar } from "@/features/spaces/chat/sidebar/DirectMessagesSidebar";
+  DirectMessagesSidebar,
+} from "@/features/spaces/sidebar";
 import { shellOpenRoute, useShellAttentionCounts } from "@/shell/shell_navigation_port";
 
 export function SpacesScreen() {

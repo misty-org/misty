@@ -1,4 +1,4 @@
-import { useChatUnread } from "@/features/spaces/chat/sidebar/use_chat_unread";
+import { useChatUnread } from "@/features/spaces/sidebar";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
 export function useShellUnread() {

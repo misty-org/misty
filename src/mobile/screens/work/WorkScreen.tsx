@@ -21,8 +21,9 @@ import {
   computerDevicesOf,
   installRemoteControlRealtime,
   useHostsStore,
-} from "@/features/account/devices/remote_control";
-import { LiveHostPanel, useLiveHost } from "@/features/account/devices/LiveHost";
+  LiveHostPanel,
+  useLiveHost,
+} from "@/features/account/remote_devices";
 import { useBotsStore, type BotRecord } from "@/features/sessions/bots_store";
 import { useSessionRegistry } from "@/features/sessions/session_registry";
 import {
@@ -41,7 +42,7 @@ import { classifySessionStatus } from "@/features/sessions/types";
 import { errorText } from "@/shared/lib/format";
 import { MobilePageWrapper } from "@/shared/platform/MobileSurface";
 import { useMobileNavigation } from "@/mobile/shell/mobile_navigation";
-import { RemoteFolderScreen } from "../computers/RemoteFolderScreen";
+import { RemoteFolderScreen } from "@/mobile/screens/computers/RemoteFolderScreen";
 import { MobileBotThreadScreen } from "./MobileBotThreadScreen";
 import { hydrateMobileBots } from "./mobile_bot_thread";
 

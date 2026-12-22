@@ -1,7 +1,7 @@
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { useNavigationOwner } from "./shell_modes";
 
-import type { ChatsViewMode } from "@/features/spaces/chat/sidebar/ModeSidebar";
+import type { ChatsViewMode } from "@/features/spaces/sidebar";
 export type { ChatsViewMode };
 
 export type PageSpaceContext = {

@@ -11,14 +11,14 @@ import {
   type devicePlatform,
 } from "@misty/ui";
 import { useHostsStore } from "@/features/account";
-import { listUnifiedDevices } from "@/features/account/devices/device_compatibility";
+import { listUnifiedDevices } from "@/features/account/remote_devices";
 import { sessionDevices } from "@/features/environment";
 import { useCurrentDeviceId } from "./bot_registry";
 import {
   resolveThreadDevice,
   selectThreadDevice,
   type ThreadDeviceOption,
-} from "@/features/agents/composer/thread_device_selector";
+} from "@/features/agents/composer_controls";
 
 export function WorkspaceDeviceMenu({
   scope,

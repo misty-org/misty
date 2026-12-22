@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../computers/ComputersScreen", () => ({
+vi.mock("@/mobile/screens/computers/ComputersScreen", () => ({
   devicesRoute: { key: "computers", render: () => <div>Remote devices</div> },
 }));
 vi.mock("@/features/account", () => ({

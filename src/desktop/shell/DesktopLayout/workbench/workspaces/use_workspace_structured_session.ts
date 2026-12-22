@@ -2,20 +2,20 @@ import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { invoke } from "@/native/invoke";
 import { aiSurfaceAPI, runOnEngine, watchTurnItems } from "@/features/agents";
-import type {
-  GlobalAiConversation,
-  GlobalAiMessage,
-} from "@/features/agents/conversations/state/conversation_types";
 import {
+  type GlobalAiConversation,
+  type GlobalAiMessage,
   buildStructuredTranscript,
   type StructuredApprovalRecord,
   type StructuredRunDescriptor,
   type StructuredRunEvent,
-} from "@/features/agents/conversations/view/structured_transcript_adapter";
-import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
-import { conversationIdFor } from "@/features/agents/runs/local-run/run_identity";
-import type { ApprovalDecision, EngineOutput } from "@/features/agents/turns/turn_item_types";
-import { baseTurnItems, seedTurnItems } from "@/features/agents/turns/turn_items_store";
+  type AiInvocationEvent,
+  conversationIdFor,
+  type ApprovalDecision,
+  type EngineOutput,
+  baseTurnItems,
+  seedTurnItems,
+} from "@/features/agents/transcript";
 import { useSessionRegistry, type UnifiedSessionStatus } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 
@@ -70,7 +70,10 @@ interface WorkspaceStructuredSessionStore {
     ownerUserId: string,
   ): void;
   cancelQueuedPrompt(conversationId: string, itemId: string, ownerUserId: string): void;
-  popNextQueuedPrompt(conversationId: string, ownerUserId: string): PersonalQueuedPrompt | undefined;
+  popNextQueuedPrompt(
+    conversationId: string,
+    ownerUserId: string,
+  ): PersonalQueuedPrompt | undefined;
   setError(conversationId: string, error: string | null): void;
   adoptConversation(fromConversationId: string, toConversationId: string): void;
   resetSession(conversationId: string): void;
@@ -370,7 +373,8 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
     },
 
     adoptConversation(fromConversationId, toConversationId) {
-      if (!fromConversationId || !toConversationId || fromConversationId === toConversationId) return;
+      if (!fromConversationId || !toConversationId || fromConversationId === toConversationId)
+        return;
       set((state) => {
         const source = state.sessions[fromConversationId];
         if (!source) return state;
@@ -550,13 +554,7 @@ function handleInvocationEvent(
         if (event.text.length > prevLen) {
           const delta = event.text.slice(prevLen);
           runStreamedLength.set(runId, event.text.length);
-          store.appendEvent(
-            conversationId,
-            runId,
-            "text_delta",
-            { delta },
-            { status: "running" },
-          );
+          store.appendEvent(conversationId, runId, "text_delta", { delta }, { status: "running" });
         }
       }
       break;
@@ -645,7 +643,7 @@ export function useWorkspaceStructuredSession({
   registrySessionId,
 }: UseWorkspaceStructuredSessionOptions) {
   const session = useWorkspaceStructuredSessionStore((s) => s.sessions[conversationId]);
-  const runs = session?.runs ?? [];
+  const runs = useMemo(() => session?.runs ?? [], [session?.runs]);
   const activeRunId = session?.activeRunId ?? null;
   const error = session?.error ?? null;
   const personalQueue = useMemo(
@@ -685,8 +683,7 @@ export function useWorkspaceStructuredSession({
     }
 
     const firstCreated = perRun[0]?.result.conversation.createdAt ?? new Date(0).toISOString();
-    const lastUpdated =
-      perRun[perRun.length - 1]?.result.conversation.updatedAt ?? firstCreated;
+    const lastUpdated = perRun[perRun.length - 1]?.result.conversation.updatedAt ?? firstCreated;
 
     const conversation: GlobalAiConversation | undefined = messages.length
       ? {
@@ -706,7 +703,17 @@ export function useWorkspaceStructuredSession({
       approvals,
       pendingApprovals: approvals.filter((a) => a.status === "pending"),
     };
-  }, [agentLabel, agentProfile.engine, agentProfile.id, conversationId, engine, runs, title, viewerName, viewerUserId]);
+  }, [
+    agentLabel,
+    agentProfile.engine,
+    agentProfile.id,
+    conversationId,
+    engine,
+    runs,
+    title,
+    viewerName,
+    viewerUserId,
+  ]);
 
   // Keep useTurnItemsStore in sync so AgentConversationTranscript / AgentMessage renders
   // rich tool calls, reasoning, diffs, and inline EngineAsks approval cards.
@@ -779,7 +786,8 @@ export function useWorkspaceStructuredSession({
               viewerUserId,
               JSON.stringify(["workspace", workspaceId, conversationId]),
             );
-        const active = useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
+        const active =
+          useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
         if (active !== provisionalRunId) return { ok: false, error: "Stopped." };
         const result = await runOnEngine({
           prompt: trimmed,
@@ -805,9 +813,16 @@ export function useWorkspaceStructuredSession({
           },
           // Use the engine's replay-aware stream for both text and tool events.
           onEvent: (event) => {
-            const active = useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
+            const active =
+              useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
             if (active !== currentRunId) return;
-            handleInvocationEvent(conversationId, currentRunId, event, viewerUserId, registrySessionId);
+            handleInvocationEvent(
+              conversationId,
+              currentRunId,
+              event,
+              viewerUserId,
+              registrySessionId,
+            );
           },
         });
 

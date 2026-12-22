@@ -33,7 +33,7 @@ export {
 export { PinnedHeaderBar } from "./chat/components/ChatPinnedList";
 export { ChatMemberList } from "./chat/components/ChatMemberList";
 export { useSpaceChatTyping } from "./chat/hooks/use_space_chat_typing";
-export { spaceCallsHost, voiceChannelPage } from "./calls_port";
+export { voiceActivity, voiceChannelPage } from "./calls_port";
 export { SpaceSectionView } from "./overview/SpaceSectionView";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
 export { setViewingPlace } from "./list/create_spaces_realtime_actions";
@@ -127,3 +127,5 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 export { projectRepositoryPort } from "./tasks/project_ports";
 export { UnifiedTasksPage } from "./tasks/UnifiedTasksPage";
 export { SourceControlSection } from "./tasks/SourceControlSection";
+export { isPrivateAudience } from "./api/channel_audience";
+export { GlobalWorkbenchTasksPage } from "./tasks/TaskLists";

@@ -16,7 +16,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
-import { canDragChannel, dropCategory, dropChannel, neighbour } from "./channel_drag";
+import { dropCategory, dropChannel, neighbour } from "./channel_drag";
 import { useSpaceConversations } from "./use_space_conversations";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>

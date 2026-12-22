@@ -3,11 +3,7 @@ export const navigatorMotionClass =
 
 export { markSlotClass } from "@/shared/lib/mark_slot";
 
-export {
-  sidebarMarkSlotClass,
-  faceSlotClass,
-  chatSectionClass,
-} from "@/features/spaces/chat/sidebar/styles";
+export { sidebarMarkSlotClass, faceSlotClass, chatSectionClass } from "@/features/spaces/sidebar";
 
 export const profileDockClass = [
   "group/profile relative grid size-12 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0",

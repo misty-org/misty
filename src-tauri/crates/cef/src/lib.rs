@@ -477,6 +477,10 @@ impl CefBrowserManager {
     }
 
     fn initialize(&self, isolated_test: bool) -> Result<bool, String> {
+        // Pages must never run without Chromium's sandbox, and only the Mac build has one so far.
+        if !cfg!(target_os = "macos") {
+            return Err("The Browser isn't available on this system yet.".to_owned());
+        }
         let mut init = self
             .initialized
             .lock()
@@ -535,8 +539,7 @@ impl CefBrowserManager {
             },
             remote_debugging_port: self.config.remote_debugging_port as i32,
             command_line_args_disabled: 1,
-            // Windows needs CEF's bootstrap program before its sandbox can run.
-            no_sandbox: if cfg!(target_os = "macos") { 0 } else { 1 },
+            no_sandbox: 0,
             ..Default::default()
         };
 

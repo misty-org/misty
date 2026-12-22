@@ -96,12 +96,6 @@ fn sandbox_attributes() -> tauri_build::Attributes {
                 .commands(APP_COMMANDS)
                 .permissions_path_pattern("./permissions/*/*.toml"),
         )
-        .plugin(
-            "plugin-bridge",
-            tauri_build::InlinedPlugin::new()
-                .commands(&["call"])
-                .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
-        )
 }
 
 fn embed_common_controls_manifest() {

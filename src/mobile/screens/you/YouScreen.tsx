@@ -34,7 +34,7 @@ import {
   notify,
   useStack,
 } from "@misty/ui";
-import { devicesRoute } from "../computers/ComputersScreen";
+import { devicesRoute } from "@/mobile/screens/computers/ComputersScreen";
 import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
 import {
   AccountAvatar,

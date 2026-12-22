@@ -1,5 +1,5 @@
 import type { WorkspaceView } from "@/features/app-windows";
-import { DirectMessagesSidebar as Sidebar } from "@/features/spaces/chat/sidebar/DirectMessagesSidebar";
+import { DirectMessagesSidebar as Sidebar } from "@/features/spaces/sidebar";
 import { useFocusedRoute } from "./SpaceNavigator";
 import { openSidebarRoute } from "./space_navigation";
 export function DirectMessagesSidebar({

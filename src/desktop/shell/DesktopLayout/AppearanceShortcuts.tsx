@@ -53,7 +53,7 @@ export function AppearanceShortcuts() {
     !edit &&
     ready() &&
     !document.activeElement?.closest(
-      "[data-tab-kept],[data-terminal-pane],[data-terminal-stage],.xterm,.cm-editor,[data-private-editor],[data-browser-shortcuts]",
+      "[data-tab-kept],[data-terminal-pane],.xterm,.cm-editor,[data-private-editor],[data-browser-shortcuts]",
     ) &&
     !document.querySelector(
       "[data-misty-dictating],[role=dialog]:not([data-state=closed]),[role=alertdialog],[role=menu],[data-misty-layer-portal]:not([data-state=closed])",

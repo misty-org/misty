@@ -23,12 +23,10 @@ import { WorkspaceStorage } from "./WorkspaceStorage";
 type OpenResource = SettingsContentProps["onOpenResource"];
 
 function LocalActivity({
-  account,
   scope,
   spaceId,
   open,
 }: {
-  account: string;
   scope: string;
   spaceId: string | null;
   open: OpenResource;
@@ -145,13 +143,7 @@ export function MaintenanceSection(props: SettingsContentProps) {
         <KeepAwakeSection key={scope} />
       </Section>
       {allowed ? (
-        <LocalActivity
-          key={scope}
-          scope={scope}
-          spaceId={id}
-          account={account}
-          open={props.onOpenResource}
-        />
+        <LocalActivity key={scope} scope={scope} spaceId={id} open={props.onOpenResource} />
       ) : (
         <Section title="Local activity">
           <Text tone="muted" wrap>

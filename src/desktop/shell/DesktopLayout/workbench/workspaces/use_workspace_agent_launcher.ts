@@ -26,12 +26,13 @@ export function useWorkspaceAgentLauncher(
   const generation = useRef(0);
   const pending = useRef(false);
   useLayoutEffect(() => {
+    const owner = generation;
     setExtras([]);
     setDiscovering(false);
     setLaunching(false);
     pending.current = false;
     return () => {
-      generation.current++;
+      owner.current++;
     };
   }, [account, scope, workspaceId, folder]);
 

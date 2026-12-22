@@ -121,7 +121,7 @@ const withView = (
   views: chat.views.map((view) => (view.id === id ? change(view) : view)),
 });
 
-function withRoom(views: AgentBrowserView[], tabs: AgentBrowserState["tabs"]): AgentBrowserView[] {
+function withRoom(views: AgentBrowserView[]): AgentBrowserView[] {
   if (views.length < MAX_VIEWS) return views;
   const evictable = (_view: AgentBrowserView, index: number) => index > 0;
   const done = views.findIndex((view, index) => evictable(view, index) && view.status === "done");
@@ -159,7 +159,7 @@ export function addBrowserTab(
               }
             : item,
         )
-      : withRoom(chat.views, state.tabs).concat({
+      : withRoom(chat.views).concat({
           ...view,
           tabs: [tab.scopeId],
           shownScope: tab.scopeId,
