@@ -42,7 +42,7 @@ fn permitted(id: &str, parent: &Value, child: &Value) -> bool {
         && [
             "resumed_from",
             "browser",
-            "computer_use",
+            "buddy",
         ]
         .iter()
         .all(|key| child[*key].is_null())

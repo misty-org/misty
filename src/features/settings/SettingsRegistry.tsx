@@ -179,7 +179,7 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("diagnostics", "diagnostics", undefined, resource),
   section("devices", "device-hub", "Device hub", resource),
   section("devices", "mobile-pairing", "Pair phone", resource),
-  section("agents", "agents-computer-use", "Desktop Copilot"),
+  section("agents", "agents-buddy", "Buddy"),
   section("agents", "agents-behavior", "Behavior", { also: ["agents-screens"] }),
   section("agents", "agents-permissions", "Limits", resource),
   section("agents", "agents-approvals", "Approvals", resource),

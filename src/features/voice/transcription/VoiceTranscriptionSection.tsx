@@ -1,7 +1,7 @@
 // T3 Code VoiceSettingsPanel + SpeechLanguageSelect (3230a8a3, MIT © 2026 T3 Tools Inc.).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Text, VoiceModelControl } from "@misty/ui";
-import { whisperServerAPI, type WhisperServerStatus } from "@/features/computer-use";
+import { whisperServerAPI, type WhisperServerStatus } from "@/features/buddy";
 import { DesktopSettingsRow as Row, openSettings } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
 import {
@@ -167,10 +167,10 @@ export function VoiceTranscriptionSection() {
     <>
       <Row
         label="Transcribe with"
-        description={`Desktop Copilot on this computer uses ${backend}. Calls and shared voice channels have separate settings.`}
+        description={`Buddy on this computer uses ${backend}. Calls and shared voice channels have separate settings.`}
       >
-        <Button onClick={() => openSettings("agents-computer-use", "Voice transcription")}>
-          Copilot settings
+        <Button onClick={() => openSettings("agents-buddy", "Voice transcription")}>
+          Buddy settings
         </Button>
       </Row>
       <Row
@@ -182,7 +182,7 @@ export function VoiceTranscriptionSection() {
               ? "Select a multilingual model for other languages and translation."
               : loopback
                 ? "Choose a language your server supports. Saving checks the local connection without recording audio."
-                : "Manage custom server connections in Desktop Copilot."
+                : "Manage custom server connections in Buddy."
         }
       >
         {loopback || multilingual ? (

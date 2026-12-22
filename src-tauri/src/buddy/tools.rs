@@ -2,7 +2,7 @@
 //! The computer tools as an engine sees them through Misty's MCP server (`engines/mcp.rs`), and
 //! how one call runs: through the run's gate first (`tool_policy.rs`, under Misty's own names such
 //! as `computer.left_click`), then the driver, with Escape watched. The action vocabulary follows
-//! the usual computer-use convention: coordinates are pixels of the latest screenshot.
+//! the screen coordinate convention: coordinates are pixels of the latest screenshot.
 
 use std::time::Duration;
 
@@ -501,7 +501,7 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
         }
         "computer.say" => {
             let text = input["text"].as_str().ok_or("text is missing.")?;
-            if super::copilot::speak_replies_enabled() {
+            if super::bar::speak_replies_enabled() {
                 super::speech_reply::speak(text);
                 Ok(json!({ "content": [text_block("Spoke reply.")] }))
             } else {
@@ -572,11 +572,10 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
             return json!({ "content": [text_block(value.to_string())] });
         }
     };
-    let worker = app.clone();
     let owner = run_id.to_string();
-    // Freefall safety & dry-run enforcement for copilot runs.
-    if run_id.starts_with(super::copilot::RUN_PREFIX) {
-        if let Some(preview_or_err) = super::copilot::gate_mcp_tool(&name, &input) {
+    // Buddy safety & dry-run enforcement for Buddy runs.
+    if run_id.starts_with(super::bar::RUN_PREFIX) {
+        if let Some(preview_or_err) = super::bar::gate_mcp_tool(&name, &input) {
             return match preview_or_err {
                 Ok(preview) => json!({ "content": [text_block(preview)] }),
                 Err(reason) => error_result(reason),
@@ -584,7 +583,7 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
         }
     }
     let outcome = tauri::async_runtime::spawn_blocking(move || {
-        super::acting(&worker, &owner, || run(&name, &input))
+        super::acting(&owner, || run(&name, &input))
     })
     .await;
     match outcome {

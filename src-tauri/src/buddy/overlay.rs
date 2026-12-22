@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-pub(crate) const LABEL: &str = "misty-computer-cursor";
+pub(crate) const LABEL: &str = "misty-buddy-cursor";
 pub const COMPANION_EVENT: &str = "misty://companion-state";
 const WIDTH: f64 = 240.0;
 const HEIGHT: f64 = 72.0;
@@ -247,14 +247,14 @@ pub(crate) fn preview_glide() {
 }
 
 #[tauri::command]
-pub fn computer_use_cursor_state() -> CompanionStatePayload {
+pub fn buddy_cursor_state() -> CompanionStatePayload {
     current_state()
 }
 
 #[tauri::command]
-pub fn computer_use_preview_cursor(webview: tauri::Webview) -> Result<(), String> {
+pub fn buddy_preview_cursor(webview: tauri::Webview) -> Result<(), String> {
     let label = webview.label();
-    if label == super::copilot::LABEL
+    if label == super::bar::LABEL
         || label == super::annotations::LABEL
         || crate::browser::app_windows::is_person_window(label)
     {

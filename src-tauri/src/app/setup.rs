@@ -11,7 +11,7 @@ use tauri::Manager;
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     ::files::configure(app.handle());
     #[cfg(any(target_os = "macos", windows))]
-    crate::computer_use::init(app.handle());
+    crate::buddy::init(app.handle());
     #[cfg(target_os = "macos")]
     crate::app::macos_window_effects::mac_pip_observer::install(app.handle());
     #[cfg(target_os = "macos")]

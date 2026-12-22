@@ -2,7 +2,7 @@
 // The opt-in only exposes the picker. It never starts a capture or requests OS access.
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { SnapShotAccess } from "@misty/ui";
-import { computerUseAPI } from "@/native/ipc/computer_use";
+import { buddyPermissionsAPI } from "@/native/ipc/buddy";
 import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
 import { playSnapShotSound } from "@/features/settings/snap_shot_sound";
 import { desktopSnapShotsAvailable } from "@/features/settings/snap_shot";
@@ -24,7 +24,7 @@ export function SnapShotSection({
         label="Window snapshots"
         description={
           supported
-            ? "In a private Claude Code or Codex chat on this Mac, use Add to choose a window. Preview the image before attaching it to your draft. This picker only captures on request and skips text extraction. Region capture and Desktop Copilot have separate controls."
+            ? "In a private Claude Code or Codex chat on this Mac, use Add to choose a window. Preview the image before attaching it to your draft. This picker only captures on request and skips text extraction. Region capture and Buddy have separate controls."
             : "Window snapshots require the macOS desktop app."
         }
       >
@@ -42,8 +42,8 @@ export function SnapShotSection({
           >
             <SnapShotAccess
               disabled={working}
-              check={async () => (await computerUseAPI.permissions()).screenRecording === true}
-              request={() => computerUseAPI.openSettings("screenRecording")}
+              check={async () => (await buddyPermissionsAPI.permissions()).screenRecording === true}
+              request={() => buddyPermissionsAPI.openSettings("screenRecording")}
             />
           </SettingsRow>
           <SettingsRow

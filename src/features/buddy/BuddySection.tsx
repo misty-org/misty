@@ -13,24 +13,24 @@ import {
   Switch,
   Text,
   useNotice,
-  type FreefallMode,
+  type BuddyMode,
 } from "@misty/ui";
 import {
-  computerUseAPI,
-  desktopCopilotAPI,
+  buddyPermissionsAPI,
+  buddyControls,
   whisperServerAPI,
-  type ComputerUsePermissionKind,
-  type ComputerUsePermissions,
-  type DesktopCopilotConfigPatch,
-  type DesktopCopilotSnapshot,
+  type BuddyPermissionKind,
+  type BuddyPermissions,
+  type BuddyConfigPatch,
+  type BuddySnapshot,
   type WhisperServerMode,
   type WhisperServerProtocol,
   type WhisperServerStatus,
-} from "./computer_use_attachment";
+} from "./buddy_controls";
 import {
-  ComputerUseOnboarding,
-  type ComputerUseOnboardingStep,
-} from "./ComputerUseOnboarding";
+  BuddyOnboarding,
+  type BuddyOnboardingStep,
+} from "./BuddyOnboarding";
 
 function formatRejection(err: unknown, fallback: string): string {
   if (typeof err === "string" && err.trim()) return err;
@@ -68,16 +68,16 @@ function Grant(props: {
   );
 }
 
-function ComputerUseModeSettings(props: { onError: (message: string) => void }) {
-  const [copilot, setCopilot] = useState<DesktopCopilotSnapshot | null>(null);
+function BuddyModeSettings(props: { onError: (message: string) => void }) {
+  const [buddy, setBuddy] = useState<BuddySnapshot | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void desktopCopilotAPI
+    void buddyControls
       .state()
       .then((next) => {
-        if (active) setCopilot(next);
+        if (active) setBuddy(next);
       })
       .catch(() => undefined);
     return () => {
@@ -85,20 +85,20 @@ function ComputerUseModeSettings(props: { onError: (message: string) => void }) 
     };
   }, []);
 
-  const update = (patch: DesktopCopilotConfigPatch) => {
+  const update = (patch: BuddyConfigPatch) => {
     setBusy(true);
-    void desktopCopilotAPI
+    void buddyControls
       .setConfig(patch)
-      .then(setCopilot, (err) =>
-        props.onError(formatRejection(err, "Couldn't update Desktop Copilot settings.")),
+      .then(setBuddy, (err) =>
+        props.onError(formatRejection(err, "Couldn't update Buddy settings.")),
       )
       .finally(() => setBusy(false));
   };
 
-  const mode: FreefallMode = copilot?.mode ?? "background";
-  const driveConsent = copilot?.driveConsent ?? false;
-  const privateMode = copilot?.privateMode ?? false;
-  const speakReplies = copilot?.speakReplies ?? false;
+  const mode: BuddyMode = buddy?.mode ?? "background";
+  const driveConsent = buddy?.driveConsent ?? false;
+  const privateMode = buddy?.privateMode ?? false;
+  const speakReplies = buddy?.speakReplies ?? false;
 
   return (
     <>
@@ -110,7 +110,7 @@ function ComputerUseModeSettings(props: { onError: (message: string) => void }) 
           <Button
             variant="secondary"
             onClick={() =>
-              void computerUseAPI
+              void buddyPermissionsAPI
                 .previewCursor()
                 .catch(() => props.onError("Couldn't preview Buddy's cursor."))
             }
@@ -119,9 +119,9 @@ function ComputerUseModeSettings(props: { onError: (message: string) => void }) 
           </Button>
           <Button
             onClick={() =>
-              void desktopCopilotAPI
+              void buddyControls
                 .toggle()
-                .then(setCopilot, (err) =>
+                .then(setBuddy, (err) =>
                   props.onError(formatRejection(err, "Buddy couldn't open.")),
                 )
             }
@@ -140,7 +140,7 @@ function ComputerUseModeSettings(props: { onError: (message: string) => void }) 
           className="w-44"
           disabled={busy}
           value={mode}
-          onValueChange={(next) => update({ mode: next as FreefallMode })}
+          onValueChange={(next) => update({ mode: next as BuddyMode })}
           options={[
             { value: "background", label: "Background" },
             { value: "dry_run", label: "Dry-run" },
@@ -157,7 +157,7 @@ function ComputerUseModeSettings(props: { onError: (message: string) => void }) 
 
       <DesktopSettingsRow
         label="Allow Drive mode"
-        description="Let Desktop Copilot use your real mouse and keyboard. Moving your mouse or pressing Esc twice takes over immediately."
+        description="Let Buddy use your real mouse and keyboard. Moving your mouse or pressing Esc twice takes over immediately."
       >
         <Switch
           aria-label="Allow Drive mode"
@@ -337,14 +337,14 @@ function WhisperServerSettings(props: { onError: (message: string) => void }) {
   );
 }
 
-export function ComputerUseSection() {
-  const [status, setStatus] = useState<ComputerUsePermissions>();
+export function BuddySection() {
+  const [status, setStatus] = useState<BuddyPermissions>();
   const [error, setError] = useState("");
   const [checkError, setCheckError] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [onboardingStep, setOnboardingStep] = useState<ComputerUseOnboardingStep | null>(null);
+  const [onboardingStep, setOnboardingStep] = useState<BuddyOnboardingStep | null>(null);
   const load = useCallback(() => {
-    computerUseAPI.permissions().then(
+    buddyPermissionsAPI.permissions().then(
       (permissions) => {
         setStatus(permissions);
         setCheckError(null);
@@ -361,22 +361,22 @@ export function ComputerUseSection() {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, [load]);
-  const open = (kind: ComputerUsePermissionKind) =>
-    computerUseAPI.openSettings(kind).catch(() => setError("System Settings couldn't open."));
-  const openOnboarding = (step?: ComputerUseOnboardingStep) => {
+  const open = (kind: BuddyPermissionKind) =>
+    buddyPermissionsAPI.openSettings(kind).catch(() => setError("System Settings couldn't open."));
+  const openOnboarding = (step?: BuddyOnboardingStep) => {
     setOnboardingStep(step ?? null);
     setOnboardingOpen(true);
   };
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
 
-  const copilotRows = (
+  const buddyRows = (
     <>
-      <ComputerUseModeSettings onError={setError} />
+      <BuddyModeSettings onError={setError} />
       <WhisperServerSettings onError={setError} />
       <BuddyAdvancedPanel onError={setError} />
       <DesktopSettingsRow label="Stop screen control">
         <Button
-          onClick={() => void computerUseAPI.stop().catch(() => setError("Couldn't stop it."))}
+          onClick={() => void buddyPermissionsAPI.stop().catch(() => setError("Couldn't stop it."))}
         >
           Stop all (Esc ×2)
         </Button>
@@ -392,7 +392,7 @@ export function ComputerUseSection() {
             None needed
           </Text>
         </DesktopSettingsRow>
-        {copilotRows}
+        {buddyRows}
       </>
     );
   }
@@ -410,7 +410,7 @@ export function ComputerUseSection() {
             <Button
               variant="secondary"
               onClick={() =>
-                void computerUseAPI
+                void buddyPermissionsAPI
                   .relaunch()
                   .catch(() => setError("Couldn't restart Misty."))
               }
@@ -443,8 +443,8 @@ export function ComputerUseSection() {
         onOpen={() => void open("microphone")}
         onRetry={retry}
       />
-      {copilotRows}
-      <ComputerUseOnboarding
+      {buddyRows}
+      <BuddyOnboarding
         open={onboardingOpen}
         onOpenChange={setOnboardingOpen}
         initialStep={onboardingStep}

@@ -41,7 +41,7 @@ export const settingsSectionIds = [
   "engines-channels",
   "device-hub",
   "mobile-pairing",
-  "agents-computer-use",
+  "agents-buddy",
   "agents-behavior",
   "agents-permissions",
   "agents-approvals",

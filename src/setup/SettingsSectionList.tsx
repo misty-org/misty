@@ -33,7 +33,7 @@ import {
 import { SourceControlSection } from "@/features/spaces";
 import { DeviceHubSection } from "@/features/devices/hub";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
-import { ComputerUseSection } from "@/features/computer-use";
+import { BuddySection } from "@/features/buddy";
 import { McpServersSection } from "@/features/engine-config/mcp";
 import { NetworkSection } from "@/features/engine-config/network";
 import { MaintenanceSection } from "@/desktop/shell/DesktopLayout/MaintenanceSection";
@@ -145,7 +145,7 @@ export const settingsSections = {
   models: EngineSection,
   "device-hub": DeviceHubSection,
   "mobile-pairing": MobilePairingSection,
-  "agents-computer-use": ComputerUseSection,
+  "agents-buddy": BuddySection,
   "agents-behavior": AgentBehaviorSection,
   "agents-permissions": AgentPermissionsSection,
   "agents-approvals": AgentGrantsSection,

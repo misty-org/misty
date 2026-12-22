@@ -14,7 +14,7 @@ mod artifacts;
 #[cfg(desktop)]
 mod browser;
 #[cfg(any(target_os = "macos", windows))]
-mod computer_use;
+mod buddy;
 #[cfg(desktop)]
 mod devices;
 #[cfg(any(target_os = "macos", windows))]

@@ -10,7 +10,7 @@ import {
   type BuddyRichCardSnapshot,
   type Scene3dObject,
   type Scene3dSpec,
-} from "@/features/computer-use/buddy_api";
+} from "@/features/buddy/buddy_api";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "rich-card";

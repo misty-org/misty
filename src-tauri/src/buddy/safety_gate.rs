@@ -1,6 +1,6 @@
 // Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar),
 // clients/brain/gate/src/rules.rs, deny.rs, and clients/core/src/safety.rs.
-//! Freefall safety gate, four-mode execution policy (`Background`, `Drive`, `DryRun`, `Guide`),
+//! Buddy safety gate, four-mode execution policy (`Background`, `Drive`, `DryRun`, `Guide`),
 //! double-Escape kill switch, and human-takeover input arbiter.
 
 use std::collections::BTreeSet;
@@ -8,10 +8,10 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-/// The four Freefall desktop control modes.
+/// The four Buddy desktop control modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
-pub enum FreefallMode {
+pub enum BuddyMode {
     /// Acts inside the target app through Accessibility without moving your mouse or stealing focus.
     #[default]
     Background,
@@ -23,7 +23,7 @@ pub enum FreefallMode {
     Guide,
 }
 
-impl FreefallMode {
+impl BuddyMode {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "background" => Some(Self::Background),
@@ -80,7 +80,7 @@ impl SafetyVerdict {
     }
 }
 
-/// Mode gating (mirror of Freefall `clients/core/src/safety.rs::check_mode`).
+/// Mode gating (mirror of Buddy `clients/core/src/safety.rs::check_mode`).
 ///
 /// - `Guide` hard-refuses every acting command (even if Drive consent is granted).
 /// - `DryRun` allows planning/preview without posting OS input.
@@ -88,7 +88,7 @@ impl SafetyVerdict {
 ///   hijacking unless the user switches to `Drive`.
 /// - `Drive` requires explicit `drive_consent` ("Allow Drive mode" in Settings).
 pub fn check_mode(
-    mode: FreefallMode,
+    mode: BuddyMode,
     is_acting: bool,
     requires_drive_input: bool,
     drive_consent: bool,
@@ -97,20 +97,20 @@ pub fn check_mode(
         return Ok(());
     }
     match mode {
-        FreefallMode::Guide => {
+        BuddyMode::Guide => {
             Err("Guide mode never clicks, types, or changes apps. Switch to Background or Drive to act.".into())
         }
-        FreefallMode::DryRun => Ok(()),
-        FreefallMode::Background => {
+        BuddyMode::DryRun => Ok(()),
+        BuddyMode::Background => {
             if requires_drive_input {
                 Err("Background mode keeps your pointer untouched and only acts through Accessibility. Switch to Drive mode for direct mouse or keyboard control.".into())
             } else {
                 Ok(())
             }
         }
-        FreefallMode::Drive => {
+        BuddyMode::Drive => {
             if !drive_consent {
-                Err("Drive mode needs consent. Turn on \"Allow Drive mode\" in Settings → Agents → Desktop Copilot first.".into())
+                Err("Drive mode needs consent. Turn on \"Allow Drive mode\" in Settings → Agents → Buddy first.".into())
             } else {
                 Ok(())
             }
@@ -241,7 +241,7 @@ fn matches_any_combo(keys: &BTreeSet<String>, combos: &[&[&str]]) -> bool {
     })
 }
 
-/// Evaluate Freefall's deterministic rule layer for a keyboard chord.
+/// Evaluate Buddy's deterministic rule layer for a keyboard chord.
 pub fn rule_check_chord(chord: &str) -> SafetyVerdict {
     let keys = chord_set(chord);
     if keys.is_empty() {
@@ -269,7 +269,7 @@ pub fn rule_check_chord(chord: &str) -> SafetyVerdict {
     SafetyVerdict::allow("Standard shortcut.")
 }
 
-/// Evaluate Freefall's deterministic rule layer for text being typed or inserted.
+/// Evaluate Buddy's deterministic rule layer for text being typed or inserted.
 pub fn rule_check_text(text: &str) -> SafetyVerdict {
     let lower = text.to_ascii_lowercase();
     for (pat, reason) in HARD_DENY_PATTERNS {
@@ -304,7 +304,7 @@ pub fn rule_check_intent(prompt: &str) -> SafetyVerdict {
     SafetyVerdict::allow("Allowed.")
 }
 
-/// Freefall double-Escape kill switch: pressing Escape twice within 1.0 second stops everything.
+/// Buddy double-Escape kill switch: pressing Escape twice within 1.0 second stops everything.
 #[derive(Debug, Default)]
 pub struct KillSwitch {
     last_escape: Option<Instant>,
@@ -343,7 +343,7 @@ pub enum ArbiterDecision {
     KillAll,
 }
 
-/// Human-takeover input arbiter (port of Freefall `InputArbiter`):
+/// Human-takeover input arbiter (port of Buddy `InputArbiter`):
 /// detects when the person moves the mouse away from the agent's cursor or presses Escape twice.
 pub struct InputArbiter {
     kill: KillSwitch,
@@ -428,14 +428,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn modes_enforce_freefall_policy() {
-        assert!(check_mode(FreefallMode::Guide, true, false, true).is_err());
-        assert!(check_mode(FreefallMode::Guide, false, false, false).is_ok());
-        assert!(check_mode(FreefallMode::DryRun, true, true, false).is_ok());
-        assert!(check_mode(FreefallMode::Background, true, false, false).is_ok());
-        assert!(check_mode(FreefallMode::Background, true, true, false).is_err());
-        assert!(check_mode(FreefallMode::Drive, true, true, false).is_err());
-        assert!(check_mode(FreefallMode::Drive, true, true, true).is_ok());
+    fn modes_enforce_buddy_policy() {
+        assert!(check_mode(BuddyMode::Guide, true, false, true).is_err());
+        assert!(check_mode(BuddyMode::Guide, false, false, false).is_ok());
+        assert!(check_mode(BuddyMode::DryRun, true, true, false).is_ok());
+        assert!(check_mode(BuddyMode::Background, true, false, false).is_ok());
+        assert!(check_mode(BuddyMode::Background, true, true, false).is_err());
+        assert!(check_mode(BuddyMode::Drive, true, true, false).is_err());
+        assert!(check_mode(BuddyMode::Drive, true, true, true).is_ok());
     }
 
     #[test]

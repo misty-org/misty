@@ -13,7 +13,7 @@ import {
 } from "react";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { onSpaceWindowSwitch } from "@/features/app-windows";
-import { whisperServerAPI } from "@/features/computer-use";
+import { whisperServerAPI } from "@/features/buddy";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import { invoke } from "@/native/invoke";
 

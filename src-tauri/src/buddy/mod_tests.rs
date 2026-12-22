@@ -1,6 +1,4 @@
-use std::sync::{Arc, Mutex as StdMutex};
-
-use tauri::Listener;
+use std::sync::Mutex as StdMutex;
 
 use super::*;
 
@@ -21,26 +19,14 @@ fn on(run_id: &str) {
 }
 
 #[test]
-fn stopping_ends_every_run_on_the_screen_and_says_so() {
+fn stopping_ends_every_run_on_the_screen() {
     let _serial = serial();
-    let app = tauri::test::mock_app();
-    let heard = Arc::new(StdMutex::new(Vec::new()));
-    let seen = Arc::clone(&heard);
-    app.listen_any(STOPPED_EVENT, move |event| {
-        seen.lock().unwrap().push(event.payload().to_owned())
-    });
     let (first, second) = (run("first"), run("second"));
     active().insert(first.clone());
     active().insert(second.clone());
     assert!(screen_in_use());
-    stop_all(app.handle());
+    buddy_stop();
     assert!(!screen_in_use());
-    assert_eq!(heard.lock().unwrap().len(), 2);
-    assert!(heard
-        .lock()
-        .unwrap()
-        .iter()
-        .any(|payload| payload.contains(&first)));
     on(&first);
     assert!(stopped());
     on(&second);
@@ -79,17 +65,15 @@ fn the_screen_stays_in_use_until_its_last_run_lets_go() {
 #[test]
 fn stopping_with_nothing_on_the_screen_does_nothing() {
     let _serial = serial();
-    let app = tauri::test::mock_app();
-    let heard = Arc::new(StdMutex::new(0));
-    let seen = Arc::clone(&heard);
-    app.listen_any(STOPPED_EVENT, move |_| *seen.lock().unwrap() += 1);
-    stop_all(app.handle());
-    assert_eq!(*heard.lock().unwrap(), 0);
+    let before = stopped_runs().clone();
+    buddy_stop();
+    assert!(!screen_in_use());
+    assert_eq!(*stopped_runs(), before);
 }
 
 #[test]
 fn only_known_settings_panes_open() {
-    let refused = computer_use_open_permission_settings("camera".into()).unwrap_err();
+    let refused = buddy_open_permission_settings("camera".into()).unwrap_err();
     if cfg!(target_os = "macos") {
         assert_eq!(refused, "There's no settings pane named camera.");
     } else {

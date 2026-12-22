@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Live latency benchmark for Misty Desktop Copilot:
+ * Live latency benchmark for Buddy:
  * Measures `finished speech -> start of action -> completed action` across:
  *   1. Local deterministic fast-path (zero screenshot, zero LLM)
  *   2. Codex CLI (`codex app-server --stdio`) — cold startup vs warm persistent session
  *   3. Claude Code CLI (`claude` stream-json) — cold one-shot vs warm persistent session
  *
  * Usage:
- *   node scripts/bench-desktop-copilot.mjs
- *   node scripts/bench-desktop-copilot.mjs --codex-model <id> --claude-model <id>
+ *   node scripts/bench-buddy.mjs
+ *   node scripts/bench-buddy.mjs --codex-model <id> --claude-model <id>
  */
 
 import { spawn } from "node:child_process";
@@ -207,7 +207,7 @@ async function benchCodex(img) {
       sandbox: "read-only",
       approvalPolicy: "never",
       baseInstructions:
-        "You are Misty Desktop Copilot. Immediately call the computer_annotate tool with x,y pixel coordinates of the requested UI element in the attached 640x400 image. Do not explain before calling the tool.",
+        "You are Buddy. Immediately call the computer_annotate tool with x,y pixel coordinates of the requested UI element in the attached 640x400 image. Do not explain before calling the tool.",
       dynamicTools: [
         {
           type: "function",
@@ -390,7 +390,7 @@ async function benchClaudeWarmStream(img) {
       "--tools",
       "",
       "--append-system-prompt",
-      'You are Misty Desktop Copilot. Reply ONLY with compact JSON {"action":"label","x":N,"y":N,"text":"..."} and nothing else.',
+      'You are Buddy. Reply ONLY with compact JSON {"action":"label","x":N,"y":N,"text":"..."} and nothing else.',
     ],
     { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"] },
   );
@@ -500,10 +500,10 @@ async function benchClaudeWarmStream(img) {
 }
 
 async function main() {
-  const pngPath = join(tmpdir(), `misty-copilot-bench-${process.pid}.png`);
+  const pngPath = join(tmpdir(), `misty-buddy-bench-${process.pid}.png`);
   const img = makeTargetPng(pngPath);
   try {
-    console.log("Running Misty Desktop Copilot live latency benchmarks...");
+    console.log("Running Buddy live latency benchmarks...");
     console.log("Metric: finished speech (t=0) -> start of action -> completed action\n");
 
     const codex = await benchCodex(img);

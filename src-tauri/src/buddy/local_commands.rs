@@ -2,7 +2,7 @@
 //! Zero-latency deterministic local desktop commands:
 //! simple navigation requests ("scroll down", "a little more", "again", "open Safari", "new tab",
 //! "press cmd+l", "click", "type hello", "clear ink") run in ~1 ms with zero model call, passing
-//! through the exact same Freefall mode and safety gate as model-planned commands.
+//! through the exact same Buddy mode and safety gate as model-planned commands.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -282,8 +282,6 @@ fn normalize_spoken(input: &str) -> String {
         "misty ",
         "hey buddy, ",
         "hey buddy ",
-        "hey freefall, ",
-        "hey freefall ",
         "can you ",
         "could you ",
         "please, ",

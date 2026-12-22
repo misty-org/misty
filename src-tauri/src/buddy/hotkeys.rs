@@ -284,13 +284,13 @@ fn dispatch_actions(actions: Vec<HotkeyAction>) {
         tauri::async_runtime::spawn(async move {
             match action {
                 HotkeyAction::BuddyHoldStart => {
-                    let _ = super::copilot::hotkey_hold_start(&handle).await;
+                    let _ = super::bar::hotkey_hold_start(&handle).await;
                 }
                 HotkeyAction::BuddyHoldEnd => {
-                    let _ = super::copilot::hotkey_hold_end(&handle).await;
+                    let _ = super::bar::hotkey_hold_end(&handle).await;
                 }
                 HotkeyAction::BuddyDoubleTapLock => {
-                    let _ = super::copilot::hotkey_double_tap_lock();
+                    let _ = super::bar::hotkey_double_tap_lock();
                 }
                 HotkeyAction::DictationStart => {
                     let _ = super::global_dictation::start(&handle);

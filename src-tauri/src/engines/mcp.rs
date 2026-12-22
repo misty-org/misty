@@ -151,7 +151,7 @@ fn open() -> std::sync::MutexGuard<'static, Vec<Open>> {
 struct Caller {
     run_id: String,
     browser: bool,
-    computer: bool,
+    buddy: bool,
 }
 
 impl Caller {
@@ -173,15 +173,15 @@ impl Caller {
         if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
             base = format!("{base} {artifacts}");
         }
-        if self.computer() {
-            format!("{base} {}", crate::computer_use::tools::INSTRUCTIONS)
+        if self.buddy() {
+            format!("{base} {}", crate::buddy::tools::INSTRUCTIONS)
         } else {
             base
         }
     }
 
-    fn computer(&self) -> bool {
-        cfg!(any(target_os = "macos", windows)) && self.computer
+    fn buddy(&self) -> bool {
+        cfg!(any(target_os = "macos", windows)) && self.buddy
     }
 }
 
@@ -208,7 +208,7 @@ fn caller_of(headers: &HeaderMap) -> Option<Caller> {
     };
     Some(Caller {
         browser: flag("browser"),
-        computer: flag("computer_use"),
+        buddy: flag("buddy"),
         run_id,
     })
 }
@@ -216,9 +216,9 @@ fn caller_of(headers: &HeaderMap) -> Option<Caller> {
 async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or("");
     #[cfg(any(target_os = "macos", windows))]
-    if caller.computer() && name.starts_with("computer_") {
+    if caller.buddy() && name.starts_with("computer_") {
         let arguments = params["arguments"].clone();
-        return crate::computer_use::tools::call(app, &caller.run_id, name, arguments).await;
+        return crate::buddy::tools::call(app, &caller.run_id, name, arguments).await;
     }
     if name == super::recall::RECALL {
         let Some(body) = super::runs::request_of(&caller.run_id) else {
@@ -433,10 +433,10 @@ async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
                 .cloned(),
         );
     }
-    // 4. Conditional flat computer-use loop (when computer_use is enabled on macOS/Windows)
+    // 4. Offer Buddy tools only for enabled runs on macOS and Windows.
     #[cfg(any(target_os = "macos", windows))]
-    if caller.computer() {
-        tools.extend(crate::computer_use::tools::offered());
+    if caller.buddy() {
+        tools.extend(crate::buddy::tools::offered());
     }
     tools
 }
@@ -941,7 +941,7 @@ pub(crate) fn rebind(token: &str, run_id: &str) {
 pub(crate) fn forget(run_id: &str) {
     tokens().retain(|_, run| run != run_id);
     #[cfg(any(target_os = "macos", windows))]
-    crate::computer_use::release(run_id);
+    crate::buddy::release(run_id);
 }
 
 #[cfg(test)]

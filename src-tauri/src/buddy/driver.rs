@@ -192,7 +192,7 @@ fn downsample_rgba_to_rgb(
 }
 
 pub(crate) fn capture_frame(display_id: Option<u32>) -> Result<CapturedFrame, String> {
-    let _bar_guard = super::copilot::temporarily_hide_bar_for_capture();
+    let _bar_guard = super::bar::temporarily_hide_bar_for_capture();
     let (monitor, info) = pick_display(display_id)?;
     let raw = monitor
         .capture_image()
@@ -267,7 +267,7 @@ impl Input {
 }
 
 pub(crate) fn notify_cursor(x: i32, y: i32) {
-    super::copilot::note_agent_cursor(x, y);
+    super::bar::note_agent_cursor(x, y);
     super::overlay::show_at(f64::from(x), f64::from(y));
 }
 

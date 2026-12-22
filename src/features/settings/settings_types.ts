@@ -60,7 +60,7 @@ export const settingsSections = [
   "agents-versions",
   "agents-sandbox",
   "agents-disk",
-  "agents-computer-use",
+  "agents-buddy",
   "connected-apps",
   "mcp-servers",
 ] as const;

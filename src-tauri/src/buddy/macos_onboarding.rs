@@ -1,12 +1,10 @@
 //! macOS permission diagnostics, native `.app` drag-to-Settings support, and guided onboarding
-//! helpers for Freefall / Computer Use.
+//! helpers for Buddy.
 
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Webview};
-
-pub const OPEN_SETUP_EVENT: &str = "misty://open-computer-use-setup";
+use tauri::{AppHandle, Webview};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,7 +28,7 @@ pub struct ScreenRecordingCheck {
 
 fn check_allowed_window(webview: &Webview) -> Result<(), String> {
     let label = webview.label();
-    if label == super::copilot::LABEL
+    if label == super::bar::LABEL
         || super::annotations::is_annotation_label(label)
         || label == super::rich_card::LABEL
         || crate::browser::app_windows::is_person_window(label)
@@ -108,13 +106,7 @@ pub(crate) fn app_identity() -> AppIdentity {
 }
 
 #[tauri::command]
-pub fn computer_use_app_identity(webview: Webview) -> Result<AppIdentity, String> {
-    check_allowed_window(&webview)?;
-    Ok(app_identity())
-}
-
-#[tauri::command]
-pub fn computer_use_reveal_app(webview: Webview) -> Result<(), String> {
+pub fn buddy_reveal_app(webview: Webview) -> Result<(), String> {
     check_allowed_window(&webview)?;
     #[cfg(target_os = "macos")]
     {
@@ -135,7 +127,7 @@ pub fn computer_use_reveal_app(webview: Webview) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn computer_use_request_microphone_permission(
+pub async fn buddy_request_microphone_permission(
     webview: Webview,
 ) -> Result<super::PermissionStatus, String> {
     check_allowed_window(&webview)?;
@@ -186,7 +178,7 @@ pub async fn computer_use_request_microphone_permission(
 }
 
 #[tauri::command]
-pub async fn computer_use_verify_screen_recording(
+pub async fn buddy_verify_screen_recording(
     webview: Webview,
 ) -> Result<ScreenRecordingCheck, String> {
     check_allowed_window(&webview)?;
@@ -240,7 +232,7 @@ pub async fn computer_use_verify_screen_recording(
 }
 
 #[tauri::command]
-pub fn computer_use_reset_permission(
+pub fn buddy_reset_permission(
     webview: Webview,
     kind: String,
 ) -> Result<(), String> {
@@ -283,38 +275,16 @@ pub fn computer_use_reset_permission(
 }
 
 #[tauri::command]
-pub fn computer_use_relaunch(app: AppHandle, webview: Webview) -> Result<(), String> {
+pub fn buddy_relaunch(app: AppHandle, webview: Webview) -> Result<(), String> {
     check_allowed_window(&webview)?;
     app.restart()
 }
 
-#[tauri::command]
-pub fn computer_use_open_setup(
-    app: AppHandle,
-    webview: Webview,
-    step: Option<String>,
-) -> Result<(), String> {
-    check_allowed_window(&webview)?;
-    if let Some((_, window)) = app
-        .webview_windows()
-        .into_iter()
-        .find(|(label, _)| crate::browser::app_windows::is_person_window(label))
-    {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
-    let _ = app.emit(
-        OPEN_SETUP_EVENT,
-        serde_json::json!({ "step": step }),
-    );
-    Ok(())
-}
 
 /// Start a native macOS drag session carrying the running Misty `.app` bundle (or executable) as
 /// a real `file://` URL so users can drag Misty straight into System Settings → Privacy & Security.
 #[tauri::command]
-pub fn computer_use_start_app_drag(app: AppHandle, webview: Webview) -> Result<(), String> {
+pub fn buddy_start_app_drag(app: AppHandle, webview: Webview) -> Result<(), String> {
     check_allowed_window(&webview)?;
     #[cfg(target_os = "macos")]
     {

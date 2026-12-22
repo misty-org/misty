@@ -121,9 +121,6 @@ vi.mock("@/features/agents/conversations/composer/controls/composer_choices", ()
   choicesForTurn: async () => ({}),
   takeBrowserAttachment: () => undefined,
 }));
-vi.mock("@/features/computer-use/computer_use_attachment", () => ({
-  takeComputerUseAttachment: () => undefined,
-}));
 vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
   localAttachmentsForRun: async () => [],
 }));

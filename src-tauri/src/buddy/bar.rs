@@ -1,5 +1,5 @@
 // Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) voice & screen agent architecture.
-//! Misty Desktop Copilot powered by Freefall's four-mode architecture (`Background`, `Drive`,
+//! Buddy's four modes (`Background`, `Drive`,
 //! `DryRun`, `Guide`), safety gate with 30 s confirmation countdown, human-takeover arbiter,
 //! double-Escape kill switch, 7-state companion cursor, on-device spoken replies, Six Clocks
 //! telemetry, zero-latency instant commands, local Whisper server adapter with 120 ms speculative
@@ -26,14 +26,14 @@ use super::local_commands::{execute_local_command, LocalCommand, LocalCommandMat
 use super::overlay::{self, CompanionMood};
 use super::safety_gate::{
     check_mode, rule_check_chord, rule_check_intent, rule_check_text, ArbiterDecision,
-    FreefallMode, InputArbiter, SafetyAction,
+    BuddyMode, InputArbiter, SafetyAction,
 };
 use super::speech_reply;
 use super::{permission_status, PermissionStatus};
 
-pub(crate) const LABEL: &str = "misty-desktop-copilot";
-pub(crate) const RUN_PREFIX: &str = "copilot-";
-pub const STATE_EVENT: &str = "misty://copilot-state";
+pub(crate) const LABEL: &str = "misty-buddy";
+pub(crate) const RUN_PREFIX: &str = "buddy-";
+pub const STATE_EVENT: &str = "misty://buddy-state";
 
 const BAR_WIDTH: f64 = 520.0;
 const BAR_DEFAULT_HEIGHT: f64 = 52.0;
@@ -51,23 +51,23 @@ const MAX_SPECULATIVE_SAMPLES: usize = SAMPLE_RATE as usize * 3;
 
 type EarlyTranscribeTask = tauri::async_runtime::JoinHandle<Result<(String, String), String>>;
 
-fn freefall_instructions(mode: FreefallMode, private_mode: bool, speak_replies: bool) -> String {
+fn buddy_instructions(mode: BuddyMode, private_mode: bool, speak_replies: bool) -> String {
     let mode_rule = match mode {
-        FreefallMode::Background => {
+        BuddyMode::Background => {
             "MODE = BACKGROUND (default): Act inside the frontmost/target app through Accessibility \
              (computer_get_app_state, computer_press_element, computer_set_element_value) or computer_open_app. \
              Do NOT move the user's real pointer or post raw clicks/keystrokes; raw Drive actions are refused in Background mode."
         }
-        FreefallMode::Drive => {
+        BuddyMode::Drive => {
             "MODE = DRIVE: You may use real mouse/keyboard tools (computer_left_click, computer_type_text, \
              computer_press_key, computer_scroll, computer_sequence) as well as Accessibility tools. \
              Batch predictable steps into one computer_sequence call. Stop immediately if the user takes over."
         }
-        FreefallMode::DryRun => {
+        BuddyMode::DryRun => {
             "MODE = DRY-RUN: Plan and call the exact action tools you would use — Misty intercepts them \
              to fly the companion cursor and preview each step without posting any OS input."
         }
-        FreefallMode::Guide => {
+        BuddyMode::Guide => {
             "MODE = GUIDE: Explain concisely how to do it and visually point/draw using computer_annotate \
              (kind: label, box, highlight, circle, ellipse, arrow, line, step, card). NEVER click, type, \
              scroll, or open apps — every acting command is hard-refused in Guide mode."
@@ -93,7 +93,7 @@ fn freefall_instructions(mode: FreefallMode, private_mode: bool, speak_replies: 
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct CopilotTimings {
+pub struct BuddyTimings {
     pub vad_pause_ms: u64,
     pub transcribe_ms: u64,
     pub capture_ms: u64,
@@ -166,7 +166,7 @@ impl SpeechEndpointDetector {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CopilotEngineOption {
+pub struct BuddyEngineOption {
     pub id: String,
     pub name: String,
     pub installed: bool,
@@ -194,7 +194,7 @@ struct StoredConfirmation {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CopilotSnapshot {
+pub struct BuddySnapshot {
     pub visible: bool,
     pub busy: bool,
     pub listening: bool,
@@ -205,13 +205,13 @@ pub struct CopilotSnapshot {
     pub companion_mood: CompanionMood,
     pub last_route: Option<String>,
     pub last_latency_ms: Option<u64>,
-    pub timings: Option<CopilotTimings>,
+    pub timings: Option<BuddyTimings>,
     pub last_clocks: Option<SixClocks>,
     pub recent_clocks: Vec<SixClocksEntry>,
     pub pending_confirmation: Option<PendingConfirmationView>,
     pub engine_id: String,
-    pub available_engines: Vec<CopilotEngineOption>,
-    pub mode: FreefallMode,
+    pub available_engines: Vec<BuddyEngineOption>,
+    pub mode: BuddyMode,
     pub drive_consent: bool,
     pub private_mode: bool,
     pub speak_replies: bool,
@@ -221,7 +221,7 @@ pub struct CopilotSnapshot {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CopilotConfigPatch {
+pub struct BuddyConfigPatch {
     pub engine_id: Option<String>,
     pub mode: Option<String>,
     pub drive_consent: Option<bool>,
@@ -237,7 +237,7 @@ struct ActiveVoice {
     stopped: Arc<AtomicBool>,
 }
 
-struct CopilotInner {
+struct BuddyInner {
     visible: bool,
     busy: bool,
     listening: bool,
@@ -248,13 +248,13 @@ struct CopilotInner {
     active_run: Option<String>,
     active_prompt: String,
     run_started: Option<Instant>,
-    timings: Option<CopilotTimings>,
+    timings: Option<BuddyTimings>,
     last_clocks: Option<SixClocks>,
     last_route: Option<String>,
     last_latency_ms: Option<u64>,
     pending_confirm: Option<StoredConfirmation>,
     engine_id: String,
-    mode: FreefallMode,
+    mode: BuddyMode,
     drive_consent: bool,
     private_mode: bool,
     speak_replies: bool,
@@ -264,7 +264,7 @@ struct CopilotInner {
     voice: Option<ActiveVoice>,
 }
 
-impl Default for CopilotInner {
+impl Default for BuddyInner {
     fn default() -> Self {
         Self {
             visible: false,
@@ -283,7 +283,7 @@ impl Default for CopilotInner {
             last_latency_ms: None,
             pending_confirm: None,
             engine_id: default_engine_id(),
-            mode: FreefallMode::Background,
+            mode: BuddyMode::Background,
             drive_consent: false,
             private_mode: false,
             speak_replies: false,
@@ -296,11 +296,11 @@ impl Default for CopilotInner {
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
-static STATE: LazyLock<Mutex<CopilotInner>> = LazyLock::new(|| Mutex::new(CopilotInner::default()));
+static STATE: LazyLock<Mutex<BuddyInner>> = LazyLock::new(|| Mutex::new(BuddyInner::default()));
 static HIDDEN_FOR_CAPTURE: AtomicBool = AtomicBool::new(false);
 static TAKEOVER_WATCHING: AtomicBool = AtomicBool::new(false);
 
-fn state() -> std::sync::MutexGuard<'static, CopilotInner> {
+fn state() -> std::sync::MutexGuard<'static, BuddyInner> {
     STATE
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -313,13 +313,13 @@ fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-const COPILOT_ENGINES: [&str; 9] = [
+const BUDDY_ENGINES: [&str; 9] = [
     "codex", "claude", "agy", "grok", "opencode", "cursor", "kiro", "pi", "muse",
 ];
 const ENGINES_FRESH_FOR: Duration = Duration::from_secs(5);
-static ENGINES_SEEN: Mutex<Option<(Instant, Vec<CopilotEngineOption>)>> = Mutex::new(None);
+static ENGINES_SEEN: Mutex<Option<(Instant, Vec<BuddyEngineOption>)>> = Mutex::new(None);
 
-fn candidate_engines() -> Vec<CopilotEngineOption> {
+fn candidate_engines() -> Vec<BuddyEngineOption> {
     let mut seen = ENGINES_SEEN
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -328,9 +328,9 @@ fn candidate_engines() -> Vec<CopilotEngineOption> {
             return engines.clone();
         }
     }
-    let engines: Vec<CopilotEngineOption> = COPILOT_ENGINES
+    let engines: Vec<BuddyEngineOption> = BUDDY_ENGINES
         .into_iter()
-        .map(|id| CopilotEngineOption {
+        .map(|id| BuddyEngineOption {
             id: id.to_string(),
             name: crate::engines::engine_name(id).to_string(),
             installed: crate::engines::installed(id),
@@ -341,7 +341,7 @@ fn candidate_engines() -> Vec<CopilotEngineOption> {
 }
 
 fn default_engine_id() -> String {
-    for id in COPILOT_ENGINES {
+    for id in BUDDY_ENGINES {
         if crate::engines::installed(id) {
             return id.to_string();
         }
@@ -351,7 +351,7 @@ fn default_engine_id() -> String {
 
 pub(crate) fn init(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    // Expire unconfirmed countdown pills automatically (default Deny, matching Freefall).
+    // Expire unconfirmed countdown pills automatically (default Deny, matching Buddy).
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         loop {
@@ -395,7 +395,7 @@ fn start_takeover_watcher() {
         let (active_drive, busy) = {
             let held = state();
             (
-                matches!(held.mode, FreefallMode::Drive | FreefallMode::DryRun),
+                matches!(held.mode, BuddyMode::Drive | BuddyMode::DryRun),
                 held.busy,
             )
         };
@@ -447,7 +447,7 @@ fn interrupt_for_takeover(reason: &str) {
     emit_state();
 }
 
-/// Freefall safety & four-mode gate invoked on every MCP `computer_*` tool call during a copilot run.
+/// Buddy safety & four-mode gate invoked on every MCP `computer_*` tool call during a Buddy run.
 /// Returns `None` to proceed with real execution, `Some(Ok(preview))` for Dry-run interception,
 /// or `Some(Err(reason))` to refuse the tool cleanly.
 pub(crate) fn gate_mcp_tool(name: &str, input: &Value) -> Option<Result<String, String>> {
@@ -509,7 +509,7 @@ pub(crate) fn gate_mcp_tool(name: &str, input: &Value) -> Option<Result<String, 
     }
 
     // Dry-run intercepts acting calls, flies the companion to the target, and posts nothing.
-    if mode == FreefallMode::DryRun && is_acting {
+    if mode == BuddyMode::DryRun && is_acting {
         let coords = match (input["x"].as_f64(), input["y"].as_f64()) {
             (Some(x), Some(y)) => {
                 let display_id = input["display_id"]
@@ -534,10 +534,10 @@ pub(crate) fn gate_mcp_tool(name: &str, input: &Value) -> Option<Result<String, 
     None
 }
 
-fn snapshot_with_app(app: Option<&AppHandle>) -> CopilotSnapshot {
+fn snapshot_with_app(app: Option<&AppHandle>) -> BuddySnapshot {
     let held = state();
     let voice_available = app.is_some_and(crate::voice::dictation::local_whisper_ready);
-    CopilotSnapshot {
+    BuddySnapshot {
         visible: held.visible,
         busy: held.busy,
         listening: held.listening,
@@ -596,7 +596,7 @@ fn ensure_bar_window(focus: bool) -> Result<(), String> {
                 LABEL,
                 tauri::WebviewUrl::App("index.html".into()),
             )
-            .initialization_script("window.__MISTY_VIEW__ = \"copilot\";")
+            .initialization_script("window.__MISTY_VIEW__ = \"buddy\";")
             .own_store()
             .transparent(true)
             .decorations(false)
@@ -823,7 +823,7 @@ pub(crate) fn on_bridge_event(run_id: &str, event: &Value) {
                         total_ms: total,
                     };
                     held.last_clocks = Some(six.clone());
-                    let outcome = if held.mode == FreefallMode::DryRun {
+                    let outcome = if held.mode == BuddyMode::DryRun {
                         "dry_run"
                     } else {
                         "ok"

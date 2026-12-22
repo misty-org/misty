@@ -135,7 +135,6 @@ export interface AiInvocationRequest {
   delegationTarget?: DelegationTarget & { verify(): void };
   evalTurnLimit?: number;
   permissionMode?: string;
-  computerUse?: boolean;
   idempotencyKey: string;
   timezone?: string;
 }

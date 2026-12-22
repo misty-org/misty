@@ -23,7 +23,7 @@ function CursorApp() {
 
   useEffect(() => {
     let active = true;
-    void invoke<CompanionStateEvent>("computer_use_cursor_state")
+    void invoke<CompanionStateEvent>("buddy_cursor_state")
       .then((initial) => {
         if (active && initial) setState(initial);
       })

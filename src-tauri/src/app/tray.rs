@@ -22,7 +22,7 @@ const RESTART: &str = "tray_restart";
 pub(super) const QUIT: &str = "tray_quit";
 const STOP_AGENTS: &str = "tray_stop_agents";
 const STOP_SCREEN: &str = "tray_stop_screen";
-const DESKTOP_COPILOT: &str = "tray_desktop_copilot";
+const BUDDY: &str = "tray_buddy";
 const UPDATES: &str = "tray_updates";
 const SETTINGS: &str = "tray_settings";
 const CHAT_PREFIX: &str = "tray_chat:";
@@ -169,7 +169,7 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
             Some(Glyph::Symbol("stop.circle")),
         )?;
     }
-    if crate::computer_use::screen_in_use() {
+    if crate::buddy::screen_in_use() {
         add(
             &item(STOP_SCREEN, "Device use is on — Stop", true, None)?,
             Some(Glyph::Symbol("hand.raised")),
@@ -177,7 +177,7 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     }
     #[cfg(any(target_os = "macos", windows))]
     add(
-        &item(DESKTOP_COPILOT, "Desktop Copilot", true, None)?,
+        &item(BUDDY, "Buddy", true, None)?,
         Some(Glyph::Symbol("sparkles")),
     )?;
 
@@ -279,10 +279,10 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         RESTART => app.restart(),
         QUIT => app.exit(0),
         STOP_AGENTS => to_main_window(app, STOP_AGENTS_EVENT, ()),
-        STOP_SCREEN => crate::computer_use::computer_use_stop(app.clone()),
+        STOP_SCREEN => crate::buddy::buddy_stop(),
         #[cfg(any(target_os = "macos", windows))]
-        DESKTOP_COPILOT => {
-            let _ = crate::computer_use::copilot::toggle_bar();
+        BUDDY => {
+            let _ = crate::buddy::bar::toggle_bar();
         }
         UPDATES => to_main_window(app, CHECK_UPDATES_EVENT, ()),
         SETTINGS => to_main_window(app, SHORTCUT_EVENT, OPEN_SETTINGS_COMMAND),

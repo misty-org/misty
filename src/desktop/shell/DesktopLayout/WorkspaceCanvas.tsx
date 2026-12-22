@@ -54,7 +54,7 @@ import { ContentBackdropLayer } from "./ContentBackdropLayer";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { RailAccount } from "./SidebarAccountBar";
 import { CallAudioControls } from "@/features/voice";
-import { ComputerUseButton } from "./ComputerUseButton";
+import { BuddyButton } from "@/features/buddy";
 import { NowPlayingButton, SidebarNowPlaying } from "./SidebarNowPlaying";
 
 export function WorkspaceCanvas(props: {
@@ -309,7 +309,7 @@ export function WorkspaceCanvas(props: {
               <div className="flex items-center gap-1.5" data-misty-window-drag-block="true">
                 {compactSidebar ? props.stripCall : null}
                 <NowPlayingButton onOpen={openTab} />
-                <ComputerUseButton />
+                <BuddyButton />
                 <CallAudioControls menuSide="bottom" joined />
               </div>
             }

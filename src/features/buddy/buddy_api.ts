@@ -1,6 +1,6 @@
 import type { BuddyCaptionState, BuddyProactiveCardItem, UserStroke } from "@misty/ui";
 import { invoke } from "@/native/invoke";
-import type { DesktopCopilotSnapshot } from "./computer_use_attachment";
+import type { BuddySnapshot } from "./buddy_controls";
 
 export interface BuddyHotkeyConfig {
   buddyShortcut: string;
@@ -133,67 +133,57 @@ export interface BuddyDictationEvent {
 export type { BuddyCaptionState };
 
 export const buddyAPI = {
-  hotkeysGet: () => invoke<BuddyHotkeyConfig>("computer_use_buddy_hotkeys_get"),
+  hotkeysGet: () => invoke<BuddyHotkeyConfig>("buddy_hotkeys_get"),
   hotkeysSet: (config: BuddyHotkeyConfig) =>
-    invoke<BuddyHotkeyConfig>("computer_use_buddy_hotkeys_set", { config }),
+    invoke<BuddyHotkeyConfig>("buddy_hotkeys_set", { config }),
 
-  ttsGet: () => invoke<BuddyTtsState>("computer_use_buddy_tts_get"),
+  ttsGet: () => invoke<BuddyTtsState>("buddy_tts_get"),
   ttsSet: (config: BuddyTtsConfig) =>
-    invoke<BuddyTtsConfig>("computer_use_buddy_tts_set", { config }),
+    invoke<BuddyTtsConfig>("buddy_tts_set", { config }),
   ttsSetKey: (provider: "openai" | "elevenlabs" | "gemini", key: string) =>
-    invoke<BuddyTtsState["keys"]>("computer_use_buddy_tts_set_key", { provider, key }),
+    invoke<BuddyTtsState["keys"]>("buddy_tts_set_key", { provider, key }),
 
-  notchGeometry: () => invoke<BuddyNotchGeometry>("computer_use_buddy_notch_geometry"),
+  notchGeometry: () => invoke<BuddyNotchGeometry>("buddy_notch_geometry"),
 
-  cardSnapshot: () => invoke<BuddyRichCardSnapshot>("computer_use_buddy_card_snapshot"),
-  cardDismiss: () => invoke<void>("computer_use_buddy_card_dismiss"),
+  cardSnapshot: () => invoke<BuddyRichCardSnapshot>("buddy_card_snapshot"),
+  cardDismiss: () => invoke<void>("buddy_card_dismiss"),
   cardAskPart: (partLabel: string, description?: string) =>
-    invoke<DesktopCopilotSnapshot>("computer_use_buddy_card_ask_part", { partLabel, description }),
+    invoke<BuddySnapshot>("buddy_card_ask_part", { partLabel, description }),
   cardShowDemo: (kind: "diagram" | "image" | "scene3d") =>
-    invoke<string>("computer_use_buddy_card_show_demo", { kind }),
-  testMath: () => invoke<string>("computer_use_buddy_test_math"),
+    invoke<string>("buddy_card_show_demo", { kind }),
+  testMath: () => invoke<string>("buddy_test_math"),
 
-  proactiveSnapshot: () => invoke<BuddyProactiveSnapshot>("computer_use_buddy_proactive_snapshot"),
+  proactiveSnapshot: () => invoke<BuddyProactiveSnapshot>("buddy_proactive_snapshot"),
   proactiveUpdate: (patch: {
     morningScanEnabled?: boolean;
     morningHour?: number;
     sources?: BuddyProactiveSources;
-  }) => invoke<BuddyProactiveSnapshot>("computer_use_buddy_proactive_update", patch),
-  proactiveScan: () => invoke<BuddyProactiveSnapshot>("computer_use_buddy_proactive_scan"),
+  }) => invoke<BuddyProactiveSnapshot>("buddy_proactive_update", patch),
+  proactiveScan: () => invoke<BuddyProactiveSnapshot>("buddy_proactive_scan"),
   proactiveConfirm: (id: string) =>
-    invoke<DesktopCopilotSnapshot>("computer_use_buddy_proactive_confirm", { id }),
+    invoke<BuddySnapshot>("buddy_proactive_confirm", { id }),
   proactiveDismiss: (id: string) =>
-    invoke<BuddyProactiveSnapshot>("computer_use_buddy_proactive_dismiss", { id }),
+    invoke<BuddyProactiveSnapshot>("buddy_proactive_dismiss", { id }),
 
   accountUpsert: (slot: BuddyConnectorAccountSlot) =>
-    invoke<BuddyProactiveSnapshot>("computer_use_buddy_account_upsert", { slot }),
+    invoke<BuddyProactiveSnapshot>("buddy_account_upsert", { slot }),
   accountRemove: (id: string) =>
-    invoke<BuddyProactiveSnapshot>("computer_use_buddy_account_remove", { id }),
+    invoke<BuddyProactiveSnapshot>("buddy_account_remove", { id }),
 
   routineUpsert: (routine: BuddyRoutine) =>
-    invoke<BuddyProactiveSnapshot>("computer_use_buddy_routine_upsert", { routine }),
+    invoke<BuddyProactiveSnapshot>("buddy_routine_upsert", { routine }),
   routineRemove: (id: string) =>
-    invoke<BuddyProactiveSnapshot>("computer_use_buddy_routine_remove", { id }),
+    invoke<BuddyProactiveSnapshot>("buddy_routine_remove", { id }),
 
-  bridgeStatus: () => invoke<BuddyBrowserBridgeStatus>("computer_use_buddy_bridge_status"),
-  bridgeStart: () => invoke<BuddyBrowserBridgeStatus>("computer_use_buddy_bridge_start"),
-  bridgeToken: () => invoke<string>("computer_use_buddy_bridge_token"),
-  bridgeRotate: () => invoke<BuddyBrowserBridgeStatus>("computer_use_buddy_bridge_rotate"),
-
-  domAnchorUpdate: (payload: {
-    selector: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    viewportWidth?: number;
-    viewportHeight?: number;
-  }) => invoke<number>("computer_use_buddy_dom_anchor_update", payload),
+  bridgeStatus: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_status"),
+  bridgeStart: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_start"),
+  bridgeToken: () => invoke<string>("buddy_bridge_token"),
+  bridgeRotate: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_rotate"),
 
   setDrawMode: (active: boolean) =>
-    invoke<boolean>("computer_use_buddy_draw_mode", { active }),
+    invoke<boolean>("buddy_draw_mode", { active }),
   submitDrawing: (strokes: UserStroke[], prompt?: string) =>
-    invoke<DesktopCopilotSnapshot>("computer_use_buddy_submit_drawing", {
+    invoke<BuddySnapshot>("buddy_submit_drawing", {
       strokes,
       prompt: prompt ?? null,
     }),

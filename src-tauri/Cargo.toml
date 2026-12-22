@@ -146,9 +146,9 @@ notify = { version = "6", default-features = false, features = ["macos_fsevent"]
 # Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
 files = { path = "crates/files" }
 # A call's shared screen audio: the system's or one app's sound while a screen is shared.
-# Screen capture for computer use and captures.
+# Screen capture for Buddy and captures.
 xcap = "0.9"
-# Computer use: mouse and keyboard input for an outside engine's screen control (MIT).
+# Buddy: mouse and keyboard input for an outside engine's screen control (MIT).
 enigo = "0.6"
 tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"

@@ -27,18 +27,18 @@ import {
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
-  computerUseAPI,
-  desktopCopilotAPI,
-  type ComputerUsePermissionKind,
-  type ComputerUsePermissions,
+  buddyPermissionsAPI,
+  buddyControls,
+  type BuddyPermissionKind,
+  type BuddyPermissions,
   type ScreenRecordingCheck,
   type WhisperServerStatus,
-} from "./computer_use_attachment";
+} from "./buddy_controls";
 import { WhisperSetupControls } from "./WhisperSetupControls";
 
-export type ComputerUseOnboardingStep = ComputerUsePermissionKind | "whisper";
+export type BuddyOnboardingStep = BuddyPermissionKind | "whisper";
 
-const STEPS: { id: ComputerUseOnboardingStep; label: string }[] = [
+const STEPS: { id: BuddyOnboardingStep; label: string }[] = [
   { id: "screenRecording", label: "Screen" },
   { id: "accessibility", label: "Accessibility" },
   { id: "microphone", label: "Mic" },
@@ -52,8 +52,8 @@ function formatError(err: unknown, fallback: string): string {
 }
 
 export function isPermissionGranted(
-  permissions: ComputerUsePermissions | null,
-  kind: ComputerUsePermissionKind,
+  permissions: BuddyPermissions | null,
+  kind: BuddyPermissionKind,
 ): boolean {
   if (!permissions) return false;
   if (!permissions.osPermissionsRequired) return true;
@@ -62,7 +62,7 @@ export function isPermissionGranted(
   return permissions.microphone === "granted";
 }
 
-function firstMissingStep(permissions: ComputerUsePermissions | null): ComputerUseOnboardingStep {
+function firstMissingStep(permissions: BuddyPermissions | null): BuddyOnboardingStep {
   if (!permissions || !permissions.osPermissionsRequired) return "whisper";
   if (!permissions.screenRecording) return "screenRecording";
   if (!permissions.accessibility) return "accessibility";
@@ -70,24 +70,24 @@ function firstMissingStep(permissions: ComputerUsePermissions | null): ComputerU
   return "whisper";
 }
 
-export interface ComputerUseOnboardingProps {
+export interface BuddyOnboardingProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initialStep?: ComputerUseOnboardingStep | null;
-  permissions: ComputerUsePermissions | null;
-  onPermissionsChange: (next: ComputerUsePermissions) => void;
+  initialStep?: BuddyOnboardingStep | null;
+  permissions: BuddyPermissions | null;
+  onPermissionsChange: (next: BuddyPermissions) => void;
   onOpenBuddy?: () => void;
 }
 
-export function ComputerUseOnboarding({
+export function BuddyOnboarding({
   open,
   onOpenChange,
   initialStep,
   permissions,
   onPermissionsChange,
   onOpenBuddy,
-}: ComputerUseOnboardingProps) {
-  const [step, setStep] = useState<ComputerUseOnboardingStep>(
+}: BuddyOnboardingProps) {
+  const [step, setStep] = useState<BuddyOnboardingStep>(
     initialStep ?? firstMissingStep(permissions),
   );
   const [checkResult, setCheckResult] = useState<ScreenRecordingCheck | null>(null);
@@ -106,7 +106,7 @@ export function ComputerUseOnboarding({
 
   const refresh = useCallback(() => {
     if (!hasTauriInternals()) return;
-    void computerUseAPI
+    void buddyPermissionsAPI
       .permissions()
       .then(onPermissionsChange)
       .catch(() => undefined);
@@ -150,20 +150,20 @@ export function ComputerUseOnboarding({
     }
   };
 
-  const handleOpenSettings = (kind: ComputerUsePermissionKind) =>
+  const handleOpenSettings = (kind: BuddyPermissionKind) =>
     void runAction(async () => {
-      await computerUseAPI.openSettings(kind);
+      await buddyPermissionsAPI.openSettings(kind);
     }, "Couldn't open macOS System Settings.");
 
   const handleRevealApp = () =>
     void runAction(async () => {
-      await computerUseAPI.revealApp();
+      await buddyPermissionsAPI.revealApp();
       setMessage(`Revealed ${appName} in Finder — you can also drag it from there.`);
     }, "Couldn't reveal Misty in Finder.");
 
   const handleStartDrag = () => {
     setError("");
-    void computerUseAPI.startAppDrag().catch((err) => {
+    void buddyPermissionsAPI.startAppDrag().catch((err) => {
       setError(
         formatError(
           err,
@@ -175,14 +175,14 @@ export function ComputerUseOnboarding({
 
   const handleVerifyScreen = () =>
     void runAction(async () => {
-      const result = await computerUseAPI.verifyScreenRecording();
+      const result = await buddyPermissionsAPI.verifyScreenRecording();
       setCheckResult(result);
       refresh();
     }, "Couldn't verify Screen Recording.");
 
   const handleResetPermission = (kind: "screenRecording" | "accessibility") =>
     void runAction(async () => {
-      await computerUseAPI.resetPermission(kind);
+      await buddyPermissionsAPI.resetPermission(kind);
       setCheckResult(null);
       setMessage(
         `Cleared the stale ${kind === "screenRecording" ? "Screen Recording" : "Accessibility"} entry for ${appName}. Drag ${appName} into System Settings now.`,
@@ -192,12 +192,12 @@ export function ComputerUseOnboarding({
 
   const handleRelaunch = () =>
     void runAction(async () => {
-      await computerUseAPI.relaunch();
+      await buddyPermissionsAPI.relaunch();
     }, "Couldn't restart Misty.");
 
   const handleAllowMic = () =>
     void runAction(async () => {
-      const next = await computerUseAPI.requestMicrophone();
+      const next = await buddyPermissionsAPI.requestMicrophone();
       onPermissionsChange(next);
       if (next.microphone !== "granted") {
         setMessage("Enable Microphone for Misty in System Settings → Privacy & Security → Microphone.");
@@ -206,7 +206,7 @@ export function ComputerUseOnboarding({
 
   const handlePreviewCursor = () =>
     void runAction(async () => {
-      await computerUseAPI.previewCursor();
+      await buddyPermissionsAPI.previewCursor();
       setMessage("Gliding Buddy's floating cursor across your screen…");
     }, "Couldn't preview Buddy's cursor.");
 
@@ -215,7 +215,7 @@ export function ComputerUseOnboarding({
     if (onOpenBuddy) {
       onOpenBuddy();
     } else {
-      void desktopCopilotAPI.toggle().catch(() => undefined);
+      void buddyControls.toggle().catch(() => undefined);
     }
   };
 
@@ -223,7 +223,7 @@ export function ComputerUseOnboarding({
   const nextStep = STEPS[stepIndex + 1]?.id;
   const prevStep = STEPS[stepIndex - 1]?.id;
 
-  const isDone = (id: ComputerUseOnboardingStep) => {
+  const isDone = (id: BuddyOnboardingStep) => {
     if (id === "screenRecording") return screenGranted;
     if (id === "accessibility") return axGranted;
     if (id === "microphone") return micGranted;

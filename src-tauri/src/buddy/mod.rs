@@ -1,9 +1,9 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-//! Computer use: an outside engine sees and works the person's screen with Misty's own cursor.
+//! Buddy: an outside engine sees and works the person's screen with Misty's own cursor.
 //!
 //! ccgui ships this as a separate stdio MCP binary that an engine spawns. In Misty the tools are
 //! offered through Misty's own local MCP server (`engines/mcp.rs`), only to a run the person sent
-//! with computer use turned on, and every call passes the same native gate as any other tool
+//! with Buddy turned on, and every call passes the same native gate as any other tool
 //! (`agents/run_control/tool_policy.rs`) with the mode the run started in: Ask asks before each
 //! action, Auto and Bypass go on, and Plan only looks. What stays here:
 //! - the OS permission status and the System Settings links (macOS is the only platform that
@@ -15,7 +15,7 @@ pub(crate) mod annotations;
 mod ax;
 pub(crate) mod browser_bridge;
 pub(crate) mod clocks;
-pub(crate) mod copilot;
+pub(crate) mod bar;
 pub(crate) mod driver;
 pub(crate) mod global_dictation;
 pub(crate) mod hotkeys;
@@ -37,9 +37,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
-
-pub const STOPPED_EVENT: &str = "misty://computer-use-stopped";
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,12 +69,12 @@ pub fn permission_status() -> PermissionStatus {
 }
 
 #[tauri::command]
-pub fn computer_use_permission_status() -> PermissionStatus {
+pub fn buddy_permission_status() -> PermissionStatus {
     permission_status()
 }
 
 #[tauri::command]
-pub fn computer_use_open_permission_settings(kind: String) -> Result<(), String> {
+pub fn buddy_open_permission_settings(kind: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let url = match kind.as_str() {
@@ -150,11 +148,10 @@ fn escape_down() -> bool {
     }
 }
 
-fn watch_escape(app: &AppHandle) {
+fn watch_escape() {
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
-    let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(40));
         let runs: Vec<String> = active().iter().cloned().collect();
@@ -169,19 +166,18 @@ fn watch_escape(app: &AppHandle) {
             continue;
         }
         for run in runs {
-            stop_run(&app, &run);
+            stop_run(&run);
         }
     });
 }
 
-fn stop_run<R: tauri::Runtime>(app: &AppHandle<R>, run_id: &str) {
+fn stop_run(run_id: &str) {
     stopped_runs().insert(run_id.to_string());
     let ended = remove_active(run_id);
     speech_reply::stop();
     overlay::hide();
     annotations::clear();
     let _ = crate::engines::runs::cancel(run_id);
-    let _ = app.emit(STOPPED_EVENT, serde_json::json!({ "runId": run_id }));
     if ended {
         crate::app::tray::changed();
     }
@@ -208,22 +204,18 @@ pub(crate) fn release(run_id: &str) {
 }
 
 #[tauri::command]
-pub fn computer_use_stop(app: AppHandle) {
-    stop_all(&app);
-}
-
-fn stop_all<R: tauri::Runtime>(app: &AppHandle<R>) {
+pub fn buddy_stop() {
     let runs: Vec<String> = active().iter().cloned().collect();
     for run in runs {
-        stop_run(app, &run);
+        stop_run(&run);
     }
     annotations::clear();
     rich_card::dismiss();
     win_platform::set_edge_glow(false, false);
-    copilot::stop_active();
+    bar::stop_active();
 }
 
-pub(crate) fn acting<T>(app: &AppHandle, run_id: &str, work: impl FnOnce() -> T) -> T {
+pub(crate) fn acting<T>(run_id: &str, work: impl FnOnce() -> T) -> T {
     let started = {
         let mut runs = active();
         let first = runs.is_empty();
@@ -233,7 +225,7 @@ pub(crate) fn acting<T>(app: &AppHandle, run_id: &str, work: impl FnOnce() -> T)
     if started {
         crate::app::tray::changed();
     }
-    watch_escape(app);
+    watch_escape();
     CURRENT_RUN.with(|run| *run.borrow_mut() = run_id.to_string());
     ACTING.store(true, Ordering::SeqCst);
     let result = work();
@@ -249,7 +241,7 @@ pub fn init(app: &AppHandle) {
     tts::init(app);
     clocks::init(app);
     proactive::init(app);
-    copilot::init(app);
+    bar::init(app);
     hotkeys::init(app);
 }
 

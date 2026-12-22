@@ -12,7 +12,7 @@ const host = vi.hoisted(() => ({
   open: vi.fn(),
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
-vi.mock("@/features/computer-use", () => ({ whisperServerAPI: host }));
+vi.mock("@/features/buddy", () => ({ whisperServerAPI: host }));
 vi.mock("@/features/settings", async () => ({
   ...(await import("@/features/settings/components/DesktopSettingsUI")),
   ...(await import("@/features/settings/SettingsRegistry")),
@@ -66,7 +66,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("registers model and playback rows in Voice and opens the existing Copilot configuration", async () => {
+it("registers model and playback rows in Voice and opens the existing Buddy configuration", async () => {
+  expect(searchSettings("Buddy")).toContainEqual(
+    expect.objectContaining({ page: "agents-buddy", label: "Buddy" }),
+  );
   expect(searchSettings("whisper-cli")).toContainEqual(
     expect.objectContaining({ page: "voice-transcription", focus: "Speech models" }),
   );
@@ -74,8 +77,8 @@ it("registers model and playback rows in Voice and opens the existing Copilot co
     expect.objectContaining({ page: "voice-audio", focus: "Test microphone" }),
   );
   render(<VoiceTranscriptionSection />);
-  fireEvent.click(await screen.findByRole("button", { name: "Copilot settings" }));
-  expect(host.open).toHaveBeenCalledWith("agents-computer-use", "Voice transcription");
+  fireEvent.click(await screen.findByRole("button", { name: "Buddy settings" }));
+  expect(host.open).toHaveBeenCalledWith("agents-buddy", "Voice transcription");
   expect(host.status).toHaveBeenCalledExactlyOnceWith(false);
   expect(host.invoke).toHaveBeenCalledExactlyOnceWith("voice_dictation_models");
   expect(host.configure).not.toHaveBeenCalled();

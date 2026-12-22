@@ -22,12 +22,12 @@ fn offers_the_browser_only_to_a_run_it_was_attached_to() {
     let run = Caller {
         run_id: "r1".into(),
         browser: true,
-        computer: false,
+        buddy: false,
     };
     let plain = Caller {
         run_id: "r2".into(),
         browser: false,
-        computer: false,
+        buddy: false,
     };
     assert!(plain.offers(&json!({ "name": "file_read" })));
     for name in ["screen_open", "browser_snapshot", "browser_steps"] {

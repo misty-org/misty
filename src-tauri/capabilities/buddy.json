@@ -1,15 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "desktop-copilot",
-  "description": "Isolated permissions for Misty Desktop Copilot floating bar and screen annotation overlay",
+  "identifier": "buddy",
+  "description": "Buddy bar, cursor, rich cards and per-display annotations",
   "platforms": [
     "macOS",
     "windows"
   ],
   "webviews": [
-    "misty-desktop-copilot",
-    "misty-computer-annotations",
-    "misty-computer-cursor"
+    "misty-buddy",
+    "misty-buddy-card",
+    "misty-buddy-annotations",
+    "misty-buddy-annotations-*",
+    "misty-buddy-cursor"
   ],
   "permissions": [
     "core:event:default",

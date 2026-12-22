@@ -1,5 +1,5 @@
 // Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) voice & screen agent architecture.
-//! Tauri controls and local Copilot turn handling.
+//! Tauri controls and local Buddy turn handling.
 use super::*;
 
 fn check_allowed_window(webview: &Webview) -> Result<(), String> {
@@ -36,9 +36,9 @@ async fn execute_instant(
     prompt: String,
     cmd: LocalCommand,
     origin: TurnOrigin,
-    mode: FreefallMode,
+    mode: BuddyMode,
     already_confirmed: bool,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     let drive_consent = state().drive_consent;
     if let Err(reason) = check_mode(mode, cmd.is_acting(), cmd.requires_drive_input(), drive_consent) {
         {
@@ -93,7 +93,7 @@ async fn execute_instant(
     }
 
     let start_of_action_ms = origin.speech_ended_at.elapsed().as_millis() as u64;
-    let outcome = if mode == FreefallMode::DryRun && cmd.is_acting() {
+    let outcome = if mode == BuddyMode::DryRun && cmd.is_acting() {
         let summary = cmd.summary();
         overlay::show_state(
             CompanionMood::Working,
@@ -127,7 +127,7 @@ async fn execute_instant(
         held.last_route = Some("local".into());
         held.last_latency_ms = Some(completed_action_ms);
         held.last_clocks = Some(six.clone());
-        held.timings = Some(CopilotTimings {
+        held.timings = Some(BuddyTimings {
             vad_pause_ms: origin.vad_pause_ms,
             transcribe_ms: origin.transcribe_ms,
             capture_ms: 0,
@@ -146,7 +146,7 @@ async fn execute_instant(
                     mode.as_str(),
                     "instant",
                     None,
-                    if mode == FreefallMode::DryRun {
+                    if mode == BuddyMode::DryRun {
                         "dry_run"
                     } else if already_confirmed {
                         "confirmed"
@@ -172,7 +172,7 @@ async fn run_prompt_internal(
     prompt: String,
     origin: TurnOrigin,
     already_confirmed: bool,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     let trimmed = prompt.trim().to_string();
     if trimmed.is_empty() {
         return Ok(snapshot_with_app(Some(&app)));
@@ -193,14 +193,14 @@ async fn run_prompt_internal(
         let _ = crate::engines::runs::cancel(&run_id);
     }
 
-    // 1. Instant local fast-path (runs through Freefall mode & safety gate).
+    // 1. Instant local fast-path (runs through Buddy mode & safety gate).
     let local_cmd = { state().matcher.match_input(&trimmed) };
     if let Some(cmd) = local_cmd {
         return execute_instant(app, trimmed, cmd, origin, mode, already_confirmed).await;
     }
 
     // 2. High-level safety gate for model-planned turns (deny destructive shell / confirm payments, deletes, passwords).
-    if !already_confirmed && mode != FreefallMode::Guide && mode != FreefallMode::DryRun {
+    if !already_confirmed && mode != BuddyMode::Guide && mode != BuddyMode::DryRun {
         let intent_verdict = rule_check_intent(&trimmed);
         match intent_verdict.action {
             SafetyAction::Deny => {
@@ -253,9 +253,9 @@ async fn run_prompt_internal(
             held.speak_replies,
         )
     };
-    if mode == FreefallMode::Drive && !drive_consent {
+    if mode == BuddyMode::Drive && !drive_consent {
         let message =
-            "Drive mode needs consent. Enable \"Allow Drive mode\" in Settings → Agents → Desktop Copilot, or switch to Background, Dry-run, or Guide."
+            "Drive mode needs consent. Enable \"Allow Drive mode\" in Settings → Agents → Buddy, or switch to Background, Dry-run, or Guide."
                 .to_string();
         {
             let mut held = state();
@@ -288,7 +288,7 @@ async fn run_prompt_internal(
         held.active_run = Some(run_id.clone());
         held.run_started = Some(origin.speech_ended_at);
         held.arbiter.reset();
-        held.timings = Some(CopilotTimings {
+        held.timings = Some(BuddyTimings {
             vad_pause_ms: origin.vad_pause_ms,
             transcribe_ms: origin.transcribe_ms,
             capture_ms: 0,
@@ -307,7 +307,7 @@ async fn run_prompt_internal(
     overlay::show_state(CompanionMood::Thinking, None, Some("Thinking…".into()));
     emit_state();
 
-    if matches!(mode, FreefallMode::Drive | FreefallMode::DryRun) {
+    if matches!(mode, BuddyMode::Drive | BuddyMode::DryRun) {
         start_takeover_watcher();
     }
 
@@ -319,7 +319,7 @@ async fn run_prompt_internal(
         } else {
             None
         };
-        let ax = crate::computer_use::ax::app_state().ok();
+        let ax = crate::buddy::ax::app_state().ok();
         (frame, ax)
     })
     .await
@@ -354,13 +354,14 @@ async fn run_prompt_internal(
     prompt_sections.push(format!("User request ({} mode): {trimmed}", mode.as_str()));
 
     let full_prompt = prompt_sections.join("\n\n");
+    // Keep the stored engine session identity stable across the Buddy rename.
     let conversation_id = format!("desktop-copilot-{engine_id}");
-    let permission_mode = if mode == FreefallMode::Guide {
+    let permission_mode = if mode == BuddyMode::Guide {
         "plan"
     } else {
         "accept-edits"
     };
-    let collaboration_mode = if mode == FreefallMode::Guide {
+    let collaboration_mode = if mode == BuddyMode::Guide {
         "plan"
     } else {
         "default"
@@ -370,7 +371,7 @@ async fn run_prompt_internal(
         "account": "desktop-copilot",
         "conversation_id": conversation_id,
         "prompt": full_prompt,
-        "computer_use": true,
+        "buddy": true,
         "permission_mode": permission_mode,
         "collaboration_mode": collaboration_mode,
         "attachments": attachments,
@@ -379,8 +380,8 @@ async fn run_prompt_internal(
             "fresh": false,
         },
         "agent": {
-            "name": "Desktop Copilot",
-            "instructions": freefall_instructions(mode, private_mode, speak_replies),
+            "name": "Buddy",
+            "instructions": buddy_instructions(mode, private_mode, speak_replies),
         },
     });
 
@@ -412,7 +413,7 @@ async fn run_prompt_internal(
     Ok(snapshot_with_app(Some(&app)))
 }
 
-pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<CopilotSnapshot, String> {
+pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<BuddySnapshot, String> {
     let active = {
         let mut held = state();
         held.listening = false;
@@ -512,62 +513,62 @@ pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<CopilotSnapsh
 }
 
 #[tauri::command]
-pub fn computer_use_annotations_snapshot(webview: Webview) -> Result<AnnotationsSnapshot, String> {
+pub fn buddy_annotations_snapshot(webview: Webview) -> Result<AnnotationsSnapshot, String> {
     check_allowed_window(&webview)?;
     Ok(annotations::snapshot_for_label(webview.label()))
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_state(
+pub fn buddy_bar_state(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     Ok(snapshot_with_app(Some(&app)))
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_toggle(
+pub fn buddy_bar_toggle(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     toggle_bar()?;
     Ok(snapshot_with_app(Some(&app)))
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_hide(
+pub fn buddy_bar_hide(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     hide_bar();
     Ok(snapshot_with_app(Some(&app)))
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_set_config(
+pub fn buddy_bar_set_config(
     app: AppHandle,
     webview: Webview,
-    patch: CopilotConfigPatch,
-) -> Result<CopilotSnapshot, String> {
+    patch: BuddyConfigPatch,
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     {
         let mut held = state();
         if let Some(engine_id) = patch.engine_id {
-            if COPILOT_ENGINES.contains(&engine_id.as_str()) {
+            if BUDDY_ENGINES.contains(&engine_id.as_str()) {
                 held.engine_id = engine_id;
             }
         }
         if let Some(drive_consent) = patch.drive_consent {
             held.drive_consent = drive_consent;
-            if !drive_consent && held.mode == FreefallMode::Drive {
-                held.mode = FreefallMode::Background;
+            if !drive_consent && held.mode == BuddyMode::Drive {
+                held.mode = BuddyMode::Background;
             }
         }
         if let Some(mode_raw) = patch.mode {
-            if let Some(parsed) = FreefallMode::parse(&mode_raw) {
+            if let Some(parsed) = BuddyMode::parse(&mode_raw) {
                 held.mode = parsed;
             }
         }
@@ -586,22 +587,22 @@ pub fn computer_use_copilot_set_config(
 }
 
 #[tauri::command]
-pub async fn computer_use_copilot_run(
+pub async fn buddy_bar_run(
     app: AppHandle,
     webview: Webview,
     prompt: String,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     run_prompt_internal(app, prompt, TurnOrigin::typed_now(), false).await
 }
 
 #[tauri::command]
-pub async fn computer_use_copilot_confirm(
+pub async fn buddy_bar_confirm(
     app: AppHandle,
     webview: Webview,
     id: String,
     approve: bool,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     let (pending, mode) = {
         let mut held = state();
@@ -639,10 +640,10 @@ pub async fn computer_use_copilot_confirm(
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_escape(
+pub fn buddy_bar_escape(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     speech_reply::stop();
     annotations::clear();
@@ -653,7 +654,7 @@ pub fn computer_use_copilot_escape(
     };
     match decision {
         ArbiterDecision::KillAll => {
-            crate::computer_use::computer_use_stop(app.clone());
+            crate::buddy::buddy_stop();
         }
         ArbiterDecision::Interrupt => {
             stop_active();
@@ -664,27 +665,27 @@ pub fn computer_use_copilot_escape(
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_stop(
+pub fn buddy_bar_stop(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     stop_active();
     Ok(snapshot_with_app(Some(&app)))
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_clear_annotations(
+pub fn buddy_bar_clear_annotations(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     annotations::clear();
     Ok(snapshot_with_app(Some(&app)))
 }
 
 #[tauri::command]
-pub fn computer_use_copilot_resize(webview: Webview, height: f64) -> Result<(), String> {
+pub fn buddy_bar_resize(webview: Webview, height: f64) -> Result<(), String> {
     check_allowed_window(&webview)?;
     let clamped = height.clamp(BAR_MIN_HEIGHT, BAR_MAX_HEIGHT);
     {
@@ -707,7 +708,7 @@ pub fn computer_use_copilot_resize(webview: Webview, height: f64) -> Result<(), 
     Ok(())
 }
 
-pub(crate) async fn start_voice_capture_internal(app: AppHandle) -> Result<CopilotSnapshot, String> {
+pub(crate) async fn start_voice_capture_internal(app: AppHandle) -> Result<BuddySnapshot, String> {
     speech_reply::stop();
 
     {
@@ -827,26 +828,26 @@ pub(crate) async fn start_voice_capture_internal(app: AppHandle) -> Result<Copil
 }
 
 #[tauri::command]
-pub async fn computer_use_copilot_voice_start(
+pub async fn buddy_bar_voice_start(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     start_voice_capture_internal(app).await
 }
 
 #[tauri::command]
-pub async fn computer_use_copilot_voice_stop(
+pub async fn buddy_bar_voice_stop(
     app: AppHandle,
     webview: Webview,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     super::super::win_platform::set_edge_glow(false, false);
     finish_voice_capture(app).await
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_hotkeys_get(
+pub fn buddy_hotkeys_get(
     webview: Webview,
 ) -> Result<super::super::hotkeys::HotkeyConfig, String> {
     check_allowed_window(&webview)?;
@@ -854,7 +855,7 @@ pub fn computer_use_buddy_hotkeys_get(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_hotkeys_set(
+pub fn buddy_hotkeys_set(
     webview: Webview,
     config: super::super::hotkeys::HotkeyConfig,
 ) -> Result<super::super::hotkeys::HotkeyConfig, String> {
@@ -863,7 +864,7 @@ pub fn computer_use_buddy_hotkeys_set(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_tts_get(webview: Webview) -> Result<serde_json::Value, String> {
+pub fn buddy_tts_get(webview: Webview) -> Result<serde_json::Value, String> {
     check_allowed_window(&webview)?;
     Ok(serde_json::json!({
         "config": super::super::tts::config(),
@@ -872,7 +873,7 @@ pub fn computer_use_buddy_tts_get(webview: Webview) -> Result<serde_json::Value,
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_tts_set(
+pub fn buddy_tts_set(
     webview: Webview,
     config: super::super::tts::TtsConfig,
 ) -> Result<super::super::tts::TtsConfig, String> {
@@ -881,7 +882,7 @@ pub fn computer_use_buddy_tts_set(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_tts_set_key(
+pub fn buddy_tts_set_key(
     webview: Webview,
     provider: String,
     key: String,
@@ -892,7 +893,7 @@ pub fn computer_use_buddy_tts_set_key(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_notch_geometry(
+pub fn buddy_notch_geometry(
     webview: Webview,
 ) -> Result<super::super::win_platform::NotchGeometry, String> {
     check_allowed_window(&webview)?;
@@ -900,7 +901,7 @@ pub fn computer_use_buddy_notch_geometry(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_card_snapshot(
+pub fn buddy_card_snapshot(
     webview: Webview,
 ) -> Result<super::super::rich_card::RichCardSnapshot, String> {
     check_allowed_window(&webview)?;
@@ -908,30 +909,30 @@ pub fn computer_use_buddy_card_snapshot(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_card_dismiss(webview: Webview) -> Result<(), String> {
+pub fn buddy_card_dismiss(webview: Webview) -> Result<(), String> {
     check_allowed_window(&webview)?;
     super::super::rich_card::dismiss();
     Ok(())
 }
 
 #[tauri::command]
-pub async fn computer_use_buddy_card_ask_part(
+pub async fn buddy_card_ask_part(
     app: AppHandle,
     webview: Webview,
     part_label: String,
     description: Option<String>,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     let prompt = match description.filter(|d| !d.trim().is_empty()) {
         Some(d) => format!("Explain the \"{part_label}\" part we just clicked ({d}) in 2 short sentences."),
         None => format!("Explain the \"{part_label}\" part I just clicked in 2 short sentences."),
     };
     show_bar(false)?;
-    computer_use_copilot_run(app, webview, prompt).await
+    buddy_bar_run(app, webview, prompt).await
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_card_show_demo(
+pub fn buddy_card_show_demo(
     webview: Webview,
     kind: String,
 ) -> Result<String, String> {
@@ -1047,7 +1048,7 @@ pub fn computer_use_buddy_card_show_demo(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_test_math(webview: Webview) -> Result<String, String> {
+pub fn buddy_test_math(webview: Webview) -> Result<String, String> {
     check_allowed_window(&webview)?;
     let (_, fw, fh) = display_geometry(None)?;
     let cx = f64::from(fw) * 0.5;
@@ -1121,7 +1122,7 @@ pub fn computer_use_buddy_test_math(webview: Webview) -> Result<String, String> 
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_proactive_snapshot(
+pub fn buddy_proactive_snapshot(
     webview: Webview,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
     check_allowed_window(&webview)?;
@@ -1129,7 +1130,7 @@ pub fn computer_use_buddy_proactive_snapshot(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_proactive_update(
+pub fn buddy_proactive_update(
     webview: Webview,
     morning_scan_enabled: Option<bool>,
     morning_hour: Option<u8>,
@@ -1144,7 +1145,7 @@ pub fn computer_use_buddy_proactive_update(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_proactive_scan(
+pub fn buddy_proactive_scan(
     webview: Webview,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
     check_allowed_window(&webview)?;
@@ -1152,19 +1153,19 @@ pub fn computer_use_buddy_proactive_scan(
 }
 
 #[tauri::command]
-pub async fn computer_use_buddy_proactive_confirm(
+pub async fn buddy_proactive_confirm(
     app: AppHandle,
     webview: Webview,
     id: String,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     let prompt = super::super::proactive::confirm_card(&id)?;
     show_bar(false)?;
-    computer_use_copilot_run(app, webview, prompt).await
+    buddy_bar_run(app, webview, prompt).await
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_proactive_dismiss(
+pub fn buddy_proactive_dismiss(
     webview: Webview,
     id: String,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
@@ -1173,7 +1174,7 @@ pub fn computer_use_buddy_proactive_dismiss(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_account_upsert(
+pub fn buddy_account_upsert(
     webview: Webview,
     slot: super::super::proactive::ConnectorAccountSlot,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
@@ -1182,7 +1183,7 @@ pub fn computer_use_buddy_account_upsert(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_account_remove(
+pub fn buddy_account_remove(
     webview: Webview,
     id: String,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
@@ -1191,7 +1192,7 @@ pub fn computer_use_buddy_account_remove(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_routine_upsert(
+pub fn buddy_routine_upsert(
     webview: Webview,
     routine: super::super::proactive::BuddyRoutine,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
@@ -1200,7 +1201,7 @@ pub fn computer_use_buddy_routine_upsert(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_routine_remove(
+pub fn buddy_routine_remove(
     webview: Webview,
     id: String,
 ) -> Result<super::super::proactive::ProactiveSnapshot, String> {
@@ -1209,7 +1210,7 @@ pub fn computer_use_buddy_routine_remove(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_bridge_status(
+pub fn buddy_bridge_status(
     webview: Webview,
 ) -> Result<super::super::browser_bridge::BrowserBridgeStatus, String> {
     check_allowed_window(&webview)?;
@@ -1217,7 +1218,7 @@ pub fn computer_use_buddy_bridge_status(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_bridge_start(
+pub fn buddy_bridge_start(
     webview: Webview,
 ) -> Result<super::super::browser_bridge::BrowserBridgeStatus, String> {
     check_allowed_window(&webview)?;
@@ -1225,7 +1226,7 @@ pub fn computer_use_buddy_bridge_start(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_bridge_token(webview: Webview) -> Result<String, String> {
+pub fn buddy_bridge_token(webview: Webview) -> Result<String, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only main Misty windows can view the pairing token.".into());
     }
@@ -1233,7 +1234,7 @@ pub fn computer_use_buddy_bridge_token(webview: Webview) -> Result<String, Strin
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_bridge_rotate(
+pub fn buddy_bridge_rotate(
     webview: Webview,
 ) -> Result<super::super::browser_bridge::BrowserBridgeStatus, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
@@ -1243,49 +1244,18 @@ pub fn computer_use_buddy_bridge_rotate(
 }
 
 #[tauri::command]
-pub fn computer_use_buddy_dom_anchor_update(
-    webview: Webview,
-    selector: String,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    viewport_width: Option<f64>,
-    viewport_height: Option<f64>,
-) -> Result<usize, String> {
-    check_allowed_window(&webview)?;
-    let clip = match (viewport_width, viewport_height) {
-        (Some(vw), Some(vh)) if vw > 0.0 && vh > 0.0 => Some(annotations::ClipRect {
-            x: 0.0,
-            y: 0.0,
-            width: vw,
-            height: vh,
-        }),
-        _ => None,
-    };
-    Ok(super::super::sticky::update_dom_rect(
-        &selector,
-        x,
-        y,
-        width.max(4.0),
-        height.max(4.0),
-        clip,
-    ))
-}
-
-#[tauri::command]
-pub fn computer_use_buddy_draw_mode(webview: Webview, active: bool) -> Result<bool, String> {
+pub fn buddy_draw_mode(webview: Webview, active: bool) -> Result<bool, String> {
     check_allowed_window(&webview)?;
     annotations::set_draw_mode(active)
 }
 
 #[tauri::command]
-pub async fn computer_use_buddy_submit_drawing(
+pub async fn buddy_submit_drawing(
     app: AppHandle,
     webview: Webview,
     strokes: Vec<annotations::UserStroke>,
     prompt: Option<String>,
-) -> Result<CopilotSnapshot, String> {
+) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
     let region_ctx = annotations::commit_user_strokes(strokes)?;
     show_bar(true)?;
@@ -1296,5 +1266,5 @@ pub async fn computer_use_buddy_submit_drawing(
         (None, false) => user_text,
         (None, true) => return Ok(snapshot_with_app(Some(&app))),
     };
-    computer_use_copilot_run(app, webview, combined).await
+    buddy_bar_run(app, webview, combined).await
 }

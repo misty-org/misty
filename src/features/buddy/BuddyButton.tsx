@@ -28,27 +28,27 @@ import {
   Switch,
   Text,
   Tooltip,
-  type FreefallMode,
+  type BuddyMode,
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { openSettings } from "@/features/settings";
 import {
-  computerUseAPI,
-  desktopCopilotAPI,
+  buddyPermissionsAPI,
+  buddyControls,
   whisperServerAPI,
-  type ComputerUsePermissions,
-  type DesktopCopilotConfigPatch,
-  type DesktopCopilotSnapshot,
+  type BuddyPermissions,
+  type BuddyConfigPatch,
+  type BuddySnapshot,
   type WhisperServerStatus,
-} from "./computer_use_attachment";
+} from "./buddy_controls";
 import {
-  ComputerUseOnboarding,
-  type ComputerUseOnboardingStep,
-} from "./ComputerUseOnboarding";
+  BuddyOnboarding,
+  type BuddyOnboardingStep,
+} from "./BuddyOnboarding";
 import { WhisperSetupControls } from "./WhisperSetupControls";
 
 type Shown = Pick<
-  DesktopCopilotSnapshot,
+  BuddySnapshot,
   | "visible"
   | "busy"
   | "listening"
@@ -62,7 +62,7 @@ type Shown = Pick<
   | "permissions"
 >;
 
-const idlePermissions: ComputerUsePermissions = {
+const idlePermissions: BuddyPermissions = {
   accessibility: true,
   screenRecording: true,
   microphone: "granted",
@@ -90,28 +90,28 @@ function whisperIsReady(status: WhisperServerStatus | null): boolean {
 }
 
 /**
- * Top-right Buddy (computer-use) docked popover: controls, floating cursor preview, macOS
+ * Top-right Buddy docked popover: controls, floating cursor preview, macOS
  * permissions (with guided drag-to-Settings onboarding), local Whisper setup, and engine choice.
  */
-export function ComputerUseButton() {
+export function BuddyButton() {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<Shown>(idle);
-  const [permissions, setPermissions] = useState<ComputerUsePermissions>(idlePermissions);
+  const [permissions, setPermissions] = useState<BuddyPermissions>(idlePermissions);
   const [whisper, setWhisper] = useState<WhisperServerStatus | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [onboardingStep, setOnboardingStep] = useState<ComputerUseOnboardingStep | null>(null);
+  const [onboardingStep, setOnboardingStep] = useState<BuddyOnboardingStep | null>(null);
   const [permissionsExpanded, setPermissionsExpanded] = useState(false);
   const [whisperExpanded, setWhisperExpanded] = useState(false);
   const [error, setError] = useState("");
 
-  const applyCopilot = useCallback((next: DesktopCopilotSnapshot) => {
+  const applyBuddy = useCallback((next: BuddySnapshot) => {
     setState(next);
     setPermissions(next.permissions);
   }, []);
 
   const refreshDiagnostics = useCallback(() => {
     if (!hasTauriInternals()) return;
-    void computerUseAPI
+    void buddyPermissionsAPI
       .permissions()
       .then(setPermissions)
       .catch(() => undefined);
@@ -124,10 +124,10 @@ export function ComputerUseButton() {
   useEffect(() => {
     if (!hasTauriInternals()) return;
     let current = true;
-    void desktopCopilotAPI
+    void buddyControls
       .state()
       .then((next) => {
-        if (current) applyCopilot(next);
+        if (current) applyBuddy(next);
       })
       .catch(() => undefined);
     void whisperServerAPI
@@ -137,24 +137,14 @@ export function ComputerUseButton() {
       })
       .catch(() => undefined);
 
-    const stopState = listen<DesktopCopilotSnapshot>("misty://copilot-state", (event) =>
-      applyCopilot(event.payload),
+    const stopState = listen<BuddySnapshot>("misty://buddy-state", (event) =>
+      applyBuddy(event.payload),
     );
-    const stopOpenSetup = listen<{ step?: ComputerUseOnboardingStep | null }>(
-      "misty://open-computer-use-setup",
-      (event) => {
-        setOpen(false);
-        setOnboardingStep(event.payload?.step ?? null);
-        setOnboardingOpen(true);
-      },
-    );
-
     return () => {
       current = false;
       void stopState.then((off) => off()).catch(() => undefined);
-      void stopOpenSetup.then((off) => off()).catch(() => undefined);
     };
-  }, [applyCopilot]);
+  }, [applyBuddy]);
 
   const missingScreen = permissions.osPermissionsRequired && !permissions.screenRecording;
   const missingAx = permissions.osPermissionsRequired && !permissions.accessibility;
@@ -171,7 +161,7 @@ export function ComputerUseButton() {
     if (missingAnyPerm) setPermissionsExpanded(true);
     if (!whisperReady) setWhisperExpanded(true);
     const timer = window.setInterval(() => {
-      void computerUseAPI
+      void buddyPermissionsAPI
         .permissions()
         .then(setPermissions)
         .catch(() => undefined);
@@ -183,17 +173,17 @@ export function ComputerUseButton() {
     };
   }, [open, refreshDiagnostics]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const configure = (patch: DesktopCopilotConfigPatch) => {
+  const configure = (patch: BuddyConfigPatch) => {
     setError("");
-    void desktopCopilotAPI
+    void buddyControls
       .setConfig(patch)
-      .then(applyCopilot)
+      .then(applyBuddy)
       .catch((err) =>
         setError(typeof err === "string" ? err : "Couldn't update Buddy settings."),
       );
   };
 
-  const openWizard = (step?: ComputerUseOnboardingStep) => {
+  const openWizard = (step?: BuddyOnboardingStep) => {
     setOpen(false);
     setOnboardingStep(step ?? null);
     setOnboardingOpen(true);
@@ -246,9 +236,9 @@ export function ComputerUseButton() {
                 variant={state.visible ? "secondary" : "primary"}
                 className="min-w-0 flex-1"
                 onClick={() =>
-                  void desktopCopilotAPI
+                  void buddyControls
                     .toggle()
-                    .then(applyCopilot)
+                    .then(applyBuddy)
                     .catch((err) =>
                       setError(typeof err === "string" ? err : "Couldn't toggle Buddy."),
                     )
@@ -260,7 +250,7 @@ export function ComputerUseButton() {
                 <IconButton
                   label="Preview Buddy cursor"
                   onClick={() =>
-                    void computerUseAPI
+                    void buddyPermissionsAPI
                       .previewCursor()
                       .catch(() => setError("Couldn't preview Buddy's cursor."))
                   }
@@ -273,7 +263,7 @@ export function ComputerUseButton() {
                   variant="danger"
                   icon={Square}
                   onClick={() =>
-                    void computerUseAPI.stop().catch(() => setError("Couldn't stop Buddy."))
+                    void buddyPermissionsAPI.stop().catch(() => setError("Couldn't stop Buddy."))
                   }
                 >
                   Stop
@@ -290,7 +280,7 @@ export function ComputerUseButton() {
                 <OptionSelect
                   aria-label="Buddy control mode"
                   value={state.mode}
-                  onValueChange={(mode) => configure({ mode: mode as FreefallMode })}
+                  onValueChange={(mode) => configure({ mode: mode as BuddyMode })}
                   options={[
                     { value: "background", label: "Background" },
                     { value: "dry_run", label: "Dry-run" },
@@ -483,7 +473,7 @@ export function ComputerUseButton() {
                           size="sm"
                           variant="quiet"
                           onClick={() =>
-                            void computerUseAPI
+                            void buddyPermissionsAPI
                               .relaunch()
                               .catch(() => setError("Couldn't restart Misty."))
                           }
@@ -556,7 +546,7 @@ export function ComputerUseButton() {
               icon={Settings}
               onClick={() => {
                 setOpen(false);
-                openSettings("agents-computer-use");
+                openSettings("agents-buddy");
               }}
             >
               All settings
@@ -568,16 +558,16 @@ export function ComputerUseButton() {
         </PopoverContent>
       </Popover>
 
-      <ComputerUseOnboarding
+      <BuddyOnboarding
         open={onboardingOpen}
         onOpenChange={setOnboardingOpen}
         initialStep={onboardingStep}
         permissions={permissions}
         onPermissionsChange={setPermissions}
         onOpenBuddy={() =>
-          void desktopCopilotAPI
+          void buddyControls
             .toggle()
-            .then(applyCopilot)
+            .then(applyBuddy)
             .catch(() => undefined)
         }
       />

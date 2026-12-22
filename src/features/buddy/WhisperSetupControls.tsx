@@ -6,7 +6,7 @@ import {
   type WhisperServerMode,
   type WhisperServerProtocol,
   type WhisperServerStatus,
-} from "./computer_use_attachment";
+} from "./buddy_controls";
 
 function formatRejection(err: unknown, fallback: string): string {
   if (typeof err === "string" && err.trim()) return err;

@@ -1,4 +1,4 @@
-//! Deterministic latency tests and hardware microbenchmarks for the Desktop Copilot pipeline:
+//! Deterministic latency tests and hardware microbenchmarks for the Buddy pipeline:
 //! `finished speech -> start of action -> completed action`.
 
 use std::time::{Duration, Instant};
@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crate::audio::SAMPLE_RATE;
 
 use super::annotations::{self, AnnotationKind};
-use super::copilot::{
+use super::bar::{
     SpeechEndpointDetector, VadDecision, VAD_EARLY_TRANSCRIBE_MS, VAD_SILENCE_STOP_MS,
 };
 use super::local_commands::LocalCommandMatcher;

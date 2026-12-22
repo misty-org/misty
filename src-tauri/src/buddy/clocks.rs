@@ -1,6 +1,6 @@
 // Adapted from Freefall (MIT, Copyright (c) 2026 Walid Boulanouar) Six Clocks telemetry design.
 //! Six Clocks latency telemetry for every desktop action, logged to local JSONL
-//! (`freefall-clocks.jsonl`) and kept in a recent ring buffer for live inspection.
+//! (`buddy-clocks.jsonl`) and kept in a recent ring buffer for live inspection.
 //!
 //! Clocks:
 //! 1. `observation_ms`  — VAD pause + STT + screen/AX capture
@@ -19,7 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-const LOG_FILE: &str = "freefall-clocks.jsonl";
+const LOG_FILE: &str = "buddy-clocks.jsonl";
 const MAX_RECENT: usize = 25;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

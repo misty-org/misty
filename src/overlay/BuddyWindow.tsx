@@ -6,21 +6,21 @@ import {
   BuddyNotchIsland,
   type BuddyCaptionState,
   type BuddyProactiveCardItem,
-  type FreefallMode,
+  type BuddyMode,
 } from "@misty/ui";
 import {
   buddyAPI,
   type BuddyDictationEvent,
   type BuddyNotchGeometry,
   type BuddyProactiveSnapshot,
-} from "@/features/computer-use/buddy_api";
+} from "@/features/buddy/buddy_api";
 import {
-  desktopCopilotAPI,
-  type DesktopCopilotSnapshot,
-} from "@/features/computer-use/computer_use_attachment";
+  buddyControls,
+  type BuddySnapshot,
+} from "@/features/buddy/buddy_controls";
 import { applyCachedAppTheme } from "@/features/settings";
 
-document.documentElement.dataset.view = "copilot";
+document.documentElement.dataset.view = "buddy";
 document.documentElement.removeAttribute("data-misty-booting");
 applyCachedAppTheme();
 
@@ -30,7 +30,7 @@ function formatError(error: unknown): string {
   return String(error);
 }
 
-const DEFAULT_SNAPSHOT: DesktopCopilotSnapshot = {
+const DEFAULT_SNAPSHOT: BuddySnapshot = {
   visible: true,
   busy: false,
   listening: false,
@@ -59,8 +59,8 @@ const DEFAULT_SNAPSHOT: DesktopCopilotSnapshot = {
   },
 };
 
-function CopilotApp() {
-  const [snapshot, setSnapshot] = useState<DesktopCopilotSnapshot>(DEFAULT_SNAPSHOT);
+function BuddyApp() {
+  const [snapshot, setSnapshot] = useState<BuddySnapshot>(DEFAULT_SNAPSHOT);
   const [notch, setNotch] = useState<BuddyNotchGeometry | null>(null);
   const [caption, setCaption] = useState<BuddyCaptionState | null>(null);
   const [dictating, setDictating] = useState(false);
@@ -71,7 +71,7 @@ function CopilotApp() {
   const [dismissedText, setDismissedText] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const applySnapshot = useCallback((next: DesktopCopilotSnapshot) => {
+  const applySnapshot = useCallback((next: BuddySnapshot) => {
     setSnapshot(next);
     if (next.busy || next.listening || next.answer || next.error || next.pendingConfirmation) {
       setDismissedText("");
@@ -80,7 +80,7 @@ function CopilotApp() {
 
   useEffect(() => {
     let active = true;
-    void desktopCopilotAPI.state().then((snap) => active && applySnapshot(snap)).catch(() => undefined);
+    void buddyControls.state().then((snap) => active && applySnapshot(snap)).catch(() => undefined);
     void buddyAPI.notchGeometry().then((geom) => active && setNotch(geom)).catch(() => undefined);
     void buddyAPI
       .hotkeysGet()
@@ -91,7 +91,7 @@ function CopilotApp() {
       .then((p) => active && setProactiveCards(p.cards))
       .catch(() => undefined);
 
-    const uState = listen<DesktopCopilotSnapshot>("misty://copilot-state", (e) => {
+    const uState = listen<BuddySnapshot>("misty://buddy-state", (e) => {
       if (active) applySnapshot(e.payload);
     });
     const uCaption = listen<BuddyCaptionState>("misty://buddy-caption", (e) => {
@@ -103,7 +103,7 @@ function CopilotApp() {
     const uPro = listen<BuddyProactiveSnapshot>("misty://buddy-proactive", (e) => {
       if (active) setProactiveCards(e.payload.cards);
     });
-    const uAnn = listen<{ drawMode?: boolean }>("misty://computer-annotations", (e) => {
+    const uAnn = listen<{ drawMode?: boolean }>("misty://buddy-annotations", (e) => {
       if (active && typeof e.payload.drawMode === "boolean") setDrawMode(e.payload.drawMode);
     });
 
@@ -111,10 +111,10 @@ function CopilotApp() {
       if (event.key !== "Escape") return;
       event.preventDefault();
       if (snapshot.busy || snapshot.listening || snapshot.pendingConfirmation) {
-        void desktopCopilotAPI.escape().then(applySnapshot).catch(() => undefined);
+        void buddyControls.escape().then(applySnapshot).catch(() => undefined);
       } else {
-        void desktopCopilotAPI.escape().catch(() => undefined);
-        void desktopCopilotAPI.hide().then(applySnapshot).catch(() => undefined);
+        void buddyControls.escape().catch(() => undefined);
+        void buddyControls.hide().then(applySnapshot).catch(() => undefined);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -136,7 +136,7 @@ function CopilotApp() {
     const syncHeight = () => {
       const nextHeight = Math.ceil(node.getBoundingClientRect().height);
       if (nextHeight > 0) {
-        void desktopCopilotAPI.resize(nextHeight).catch(() => undefined);
+        void buddyControls.resize(nextHeight).catch(() => undefined);
       }
     };
     syncHeight();
@@ -158,7 +158,7 @@ function CopilotApp() {
         onSubmit={(prompt) => {
           setDraft("");
           setDismissedText("");
-          void desktopCopilotAPI.run(prompt).then(applySnapshot, (err) => {
+          void buddyControls.run(prompt).then(applySnapshot, (err) => {
             setSnapshot((prev) => ({ ...prev, busy: false, error: formatError(err) }));
           });
         }}
@@ -171,15 +171,15 @@ function CopilotApp() {
         caption={caption}
         companionMood={snapshot.companionMood}
         mode={snapshot.mode}
-        onModeChange={(mode: FreefallMode) => {
-          void desktopCopilotAPI.setConfig({ mode }).then(applySnapshot).catch(() => undefined);
+        onModeChange={(mode: BuddyMode) => {
+          void buddyControls.setConfig({ mode }).then(applySnapshot).catch(() => undefined);
         }}
         pendingConfirmation={snapshot.pendingConfirmation}
         onConfirmAction={(id) => {
-          void desktopCopilotAPI.confirm(id, true).then(applySnapshot).catch(() => undefined);
+          void buddyControls.confirm(id, true).then(applySnapshot).catch(() => undefined);
         }}
         onCancelAction={(id) => {
-          void desktopCopilotAPI.confirm(id, false).then(applySnapshot).catch(() => undefined);
+          void buddyControls.confirm(id, false).then(applySnapshot).catch(() => undefined);
         }}
         proactiveCards={proactiveCards}
         onConfirmProactive={(id) => {
@@ -191,14 +191,14 @@ function CopilotApp() {
         onVoiceToggle={() => {
           setDismissedText("");
           const call = snapshot.listening
-            ? desktopCopilotAPI.voiceStop()
-            : desktopCopilotAPI.voiceStart();
+            ? buddyControls.voiceStop()
+            : buddyControls.voiceStart();
           void call.then(applySnapshot, (err) => {
             setSnapshot((prev) => ({ ...prev, listening: false, busy: false, error: formatError(err) }));
           });
         }}
         onStop={() => {
-          void desktopCopilotAPI.stop().then(applySnapshot).catch(() => undefined);
+          void buddyControls.stop().then(applySnapshot).catch(() => undefined);
         }}
         drawMode={drawMode}
         onToggleDrawMode={() => {
@@ -208,11 +208,11 @@ function CopilotApp() {
             .catch(() => undefined);
         }}
         onClearAnnotations={() => {
-          void desktopCopilotAPI.clearAnnotations().then(applySnapshot).catch(() => undefined);
+          void buddyControls.clearAnnotations().then(applySnapshot).catch(() => undefined);
         }}
         onDismissResponse={() => setDismissedText(responseKey)}
         onHide={() => {
-          void desktopCopilotAPI.hide().then(applySnapshot).catch(() => undefined);
+          void buddyControls.hide().then(applySnapshot).catch(() => undefined);
         }}
         shortcutLabel={shortcutLabel}
       />
@@ -222,5 +222,5 @@ function CopilotApp() {
 
 const root = document.getElementById("root");
 if (root) {
-  ReactDOM.createRoot(root).render(<CopilotApp />);
+  ReactDOM.createRoot(root).render(<BuddyApp />);
 }

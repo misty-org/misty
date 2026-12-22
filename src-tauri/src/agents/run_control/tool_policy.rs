@@ -17,7 +17,7 @@ pub(crate) struct RunFacts {
     pub(crate) parent_run_id: String,
     pub(crate) nested_worker_max_depth: Option<usize>,
     pub(crate) engine: bool,
-    pub(crate) computer_use: bool,
+    pub(crate) buddy: bool,
     pub(crate) conversation_id: String,
     pub(crate) agent_delete: bool,
 }
@@ -57,7 +57,7 @@ impl RunFacts {
             engine: body["engine"]["id"]
                 .as_str()
                 .is_some_and(|id| !id.is_empty()),
-            computer_use: body["computer_use"].as_bool() == Some(true),
+            buddy: body["buddy"].as_bool() == Some(true),
             agent_delete: false,
         }
     }
@@ -377,7 +377,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
     if name == "agent.delegate" && !facts.parent_run_id.is_empty() {
         // Only a direct scoped delegation, never the coordinator's wider
         // dispatch or lifecycle powers. Even auto mode requires a decision.
-        if facts.planning || !facts.engine || facts.computer_use || input["browser"] != false
+        if facts.planning || !facts.engine || facts.buddy || input["browser"] != false
             || !input["tasks"].as_array().is_some_and(|tasks| {
                 (1..=3).contains(&tasks.len()) && tasks.iter().all(|t| t.is_object() && t.get("worktree").is_none())
             }) {
@@ -483,9 +483,9 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
         return delete_decision(facts, name);
     }
     let computer = COMPUTER_ACTS.contains(&name) || COMPUTER_READS.contains(&name);
-    if computer && !facts.computer_use {
+    if computer && !facts.buddy {
         return Decision::Refuse {
-            code: "computer_use_off",
+            code: "buddy_off",
             message:
                 "Screen control is off for this message. The person turns it on when they send."
                     .to_owned(),

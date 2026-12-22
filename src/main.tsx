@@ -29,8 +29,8 @@ if (import.meta.env.MISTY_MOBILE) {
   void import("./mobile/Mobile");
 } else if (view === "cursor") {
   void import("./overlay/Overlay");
-} else if (view === "copilot") {
-  void import("./overlay/CopilotWindow");
+} else if (view === "buddy") {
+  void import("./overlay/BuddyWindow");
 } else if (view === "annotations") {
   void import("./overlay/AnnotationsWindow");
 } else if (view === "rich-card") {

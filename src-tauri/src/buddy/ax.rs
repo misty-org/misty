@@ -1,5 +1,5 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-//! Accessibility-tree state for computer use (macOS): a text snapshot of the
+//! Accessibility-tree state for Buddy (macOS): a text snapshot of the
 //! frontmost app's controls — role, label, frame, supported actions — with
 //! stable refs the model can press or fill directly. For a large class of
 //! tasks this replaces the screenshot round-trip entirely: the tree is a few

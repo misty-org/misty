@@ -128,10 +128,10 @@ fn screen_control_needs_it_turned_on_for_the_message() {
             "computer.left_click",
             click.clone()
         )),
-        "computer_use_off"
+        "buddy_off"
     );
     let on = |base: RunFacts| RunFacts {
-        computer_use: true,
+        buddy: true,
         ..base
     };
     asked(judge(

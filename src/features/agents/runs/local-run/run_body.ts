@@ -12,7 +12,6 @@ import { effectiveEffort } from "@/features/agents/conversations/composer/contro
 import { defaultEngineId } from "@/features/agents/engines/engine_run";
 import { engineModesFor, resolveEngineMode } from "@/features/agents/engines/engine_modes";
 import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permission_mode";
-import { takeComputerUseAttachment } from "@/features/computer-use/computer_use_attachment";
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
 import {
   blankConversationState,
@@ -153,9 +152,6 @@ export async function buildRunBody(
     apps_connected: await appsConnected(),
     device_names: names,
     collaboration: collaborationOf(state, now),
-    computer_use: input.delegatedFrom
-      ? undefined
-      : input.computerUse || takeComputerUseAttachment(conversationId) || undefined,
     browser: input.delegatedFrom ? undefined : takeBrowserAttachment(conversationId) || undefined,
     engine:
       engineId && onEngine

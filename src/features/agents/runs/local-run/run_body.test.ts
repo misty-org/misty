@@ -9,7 +9,6 @@ const host = vi.hoisted(() => ({
   apps: [] as unknown[],
   invoked: [] as [string, unknown][],
   choices: { model: "", effort: "" },
-  computer: undefined as unknown,
   browser: undefined as unknown,
 }));
 
@@ -35,9 +34,6 @@ vi.mock("@/features/agents/engines/engine_modes", () => ({
   resolveEngineMode: () => host.mode,
 }));
 vi.mock("@/features/agents/plans/permission_mode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
-vi.mock("@/features/computer-use/computer_use_attachment", () => ({
-  takeComputerUseAttachment: () => host.computer,
-}));
 vi.mock("@/features/agents/personal/agent_account", () => ({
   agentAccountId: () => "acct",
   isSignedIn: () => host.signedIn,
@@ -89,7 +85,6 @@ beforeEach(() => {
   host.apps = [];
   host.invoked = [];
   host.choices = { model: "sonnet", effort: "high" };
-  host.computer = undefined;
   host.browser = undefined;
 });
 
@@ -98,7 +93,6 @@ describe("buildRunBody", () => {
     "launches a fresh child on the verified CLI with model %s",
     async (model) => {
       host.browser = { tabId: "parent-browser" };
-      host.computer = { enabled: true };
       const result = await buildRunBody(
         input({
           trigger: "delegated",
@@ -133,7 +127,7 @@ describe("buildRunBody", () => {
         },
       });
       expect(result.body.browser).toBeUndefined();
-      expect(result.body.computer_use).toBeUndefined();
+      expect(result.body.buddy).toBeUndefined();
       expect(JSON.stringify(result.body)).not.toContain("delegationTarget");
     },
   );
@@ -194,11 +188,10 @@ describe("buildRunBody", () => {
     expect((await buildRunBody(input(), "r", "conv")).collaborationMode).toBe("plan");
   });
 
-  it("passes attachments for the computer and browser on a run", async () => {
-    host.computer = { display: 1 };
+  it("passes the browser attachment without enabling Buddy", async () => {
     host.browser = { tab: "t" };
     const { body } = await buildRunBody(input({ agentId: undefined }), "r", "");
-    expect(body.computer_use).toEqual({ display: 1 });
+    expect(body.buddy).toBeUndefined();
     expect(body.browser).toEqual({ tab: "t" });
   });
 });

@@ -357,7 +357,7 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     label: "Transcribe with",
     page: "voice-transcription",
     focus: "Transcribe with",
-    keywords: ["voice", "local", "whisper", "copilot", "server"],
+    keywords: ["voice", "local", "whisper", "buddy", "server"],
   },
   {
     key: "voice.language",
@@ -509,15 +509,12 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     keywords: ["downloads", "desktop control", "delete files", "trash"],
   },
   {
-    key: "agents.computer_use",
+    key: "agents.buddy",
     label: "Buddy",
-    page: "agents-computer-use",
+    page: "agents-buddy",
     focus: "",
     keywords: [
       "buddy",
-      "desktop copilot",
-      "freefall",
-      "computer use",
       "device use",
       "whisper",
       "voice",

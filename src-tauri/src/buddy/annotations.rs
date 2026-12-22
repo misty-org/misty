@@ -18,11 +18,11 @@ use crate::browser::site_data::app_store::OwnStore;
 
 use super::driver::{display_geometry, DisplayInfo};
 
-pub(crate) const LABEL: &str = "misty-computer-annotations";
-pub(crate) const LABEL_PREFIX: &str = "misty-computer-annotations-";
-pub const ANNOTATIONS_EVENT: &str = "misty://computer-annotations";
+pub(crate) const LABEL: &str = "misty-buddy-annotations";
+pub(crate) const LABEL_PREFIX: &str = "misty-buddy-annotations-";
+pub const ANNOTATIONS_EVENT: &str = "misty://buddy-annotations";
 
-/// Freefall `DrawLimits`: max 24 drawings on screen, 6 s transient lifetime unless `keep: true`.
+/// Buddy `DrawLimits`: max 24 drawings on screen, 6 s transient lifetime unless `keep: true`.
 const MAX_ON_SCREEN: usize = 24;
 const TRANSIENT_LIFE: Duration = Duration::from_secs(6);
 const KEPT_IDLE_LIFE: Duration = Duration::from_secs(45);
@@ -1077,11 +1077,11 @@ mod tests {
 
     #[test]
     fn annotation_label_validation_is_exact() {
-        assert!(is_annotation_label("misty-computer-annotations"));
-        assert!(is_annotation_label("misty-computer-annotations-2"));
-        assert!(is_annotation_label("misty-computer-annotations-12345"));
-        assert!(!is_annotation_label("misty-computer-annotations-"));
-        assert!(!is_annotation_label("misty-computer-annotations-evil"));
-        assert!(!is_annotation_label("misty-computer-annotations2"));
+        assert!(is_annotation_label("misty-buddy-annotations"));
+        assert!(is_annotation_label("misty-buddy-annotations-2"));
+        assert!(is_annotation_label("misty-buddy-annotations-12345"));
+        assert!(!is_annotation_label("misty-buddy-annotations-"));
+        assert!(!is_annotation_label("misty-buddy-annotations-evil"));
+        assert!(!is_annotation_label("misty-buddy-annotations2"));
     }
 }

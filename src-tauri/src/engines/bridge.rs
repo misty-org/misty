@@ -220,8 +220,8 @@ fn publish(run_id: &str, sent: u64, mut event: Value) {
     event["id"] = json!(format!("{run_id}:{sent}"));
     event["runId"] = json!(run_id);
     #[cfg(any(target_os = "macos", windows))]
-    if run_id.starts_with(crate::computer_use::copilot::RUN_PREFIX) {
-        crate::computer_use::copilot::on_bridge_event(run_id, &event);
+    if run_id.starts_with(crate::buddy::bar::RUN_PREFIX) {
+        crate::buddy::bar::on_bridge_event(run_id, &event);
     }
     publish_native(app, run_id, &event);
 }

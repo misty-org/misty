@@ -19,7 +19,7 @@ const engineCode: { area: string; test: RegExp }[] = [
 ];
 
 const desktopOnly: { area: string; test: RegExp }[] = [
-  ...["files", "browser", "computer-use", "engine-config", "updater", "app-windows"].map(
+  ...["files", "browser", "buddy", "engine-config", "updater", "app-windows"].map(
     (feature) => ({
       area: `src/features/${feature}`,
       test: new RegExp(`^src/features/${feature}/`),

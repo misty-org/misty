@@ -341,7 +341,7 @@ async fn launch(
             return Ok(());
         }
     }
-    let key: Vec<String> = ["browser", "computer_use"]
+    let key: Vec<String> = ["browser", "buddy"]
         .into_iter()
         .filter(|flag| body[*flag].as_bool() == Some(true))
         .map(str::to_string)

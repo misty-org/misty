@@ -428,111 +428,105 @@ macro_rules! with_more_commands {
             crate::project::open_app::project_reveal,
             crate::project::open_app::project_open_in_browser,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::computer_use_permission_status,
+            crate::buddy::buddy_permission_status,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::computer_use_open_permission_settings,
+            crate::buddy::buddy_open_permission_settings,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::computer_use_stop,
+            crate::buddy::buddy_stop,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_app_identity,
+            crate::buddy::macos_onboarding::buddy_reveal_app,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_reveal_app,
+            crate::buddy::macos_onboarding::buddy_request_microphone_permission,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_request_microphone_permission,
+            crate::buddy::macos_onboarding::buddy_verify_screen_recording,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_verify_screen_recording,
+            crate::buddy::macos_onboarding::buddy_reset_permission,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_reset_permission,
+            crate::buddy::macos_onboarding::buddy_relaunch,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_relaunch,
+            crate::buddy::macos_onboarding::buddy_start_app_drag,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_open_setup,
+            crate::buddy::overlay::buddy_cursor_state,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::macos_onboarding::computer_use_start_app_drag,
+            crate::buddy::overlay::buddy_preview_cursor,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::overlay::computer_use_cursor_state,
+            crate::buddy::bar::buddy_annotations_snapshot,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::overlay::computer_use_preview_cursor,
+            crate::buddy::bar::buddy_bar_state,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_annotations_snapshot,
+            crate::buddy::bar::buddy_bar_toggle,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_state,
+            crate::buddy::bar::buddy_bar_hide,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_toggle,
+            crate::buddy::bar::buddy_bar_set_config,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_hide,
+            crate::buddy::bar::buddy_bar_run,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_set_config,
+            crate::buddy::bar::buddy_bar_confirm,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_run,
+            crate::buddy::bar::buddy_bar_escape,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_confirm,
+            crate::buddy::bar::buddy_bar_stop,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_escape,
+            crate::buddy::bar::buddy_bar_clear_annotations,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_stop,
+            crate::buddy::bar::buddy_bar_resize,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_clear_annotations,
+            crate::buddy::bar::buddy_bar_voice_start,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_resize,
+            crate::buddy::bar::buddy_bar_voice_stop,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_voice_start,
+            crate::buddy::bar::buddy_hotkeys_get,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_copilot_voice_stop,
+            crate::buddy::bar::buddy_hotkeys_set,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_hotkeys_get,
+            crate::buddy::bar::buddy_tts_get,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_hotkeys_set,
+            crate::buddy::bar::buddy_tts_set,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_tts_get,
+            crate::buddy::bar::buddy_tts_set_key,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_tts_set,
+            crate::buddy::bar::buddy_notch_geometry,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_tts_set_key,
+            crate::buddy::bar::buddy_card_snapshot,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_notch_geometry,
+            crate::buddy::bar::buddy_card_dismiss,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_card_snapshot,
+            crate::buddy::bar::buddy_card_ask_part,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_card_dismiss,
+            crate::buddy::bar::buddy_card_show_demo,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_card_ask_part,
+            crate::buddy::bar::buddy_test_math,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_card_show_demo,
+            crate::buddy::bar::buddy_proactive_snapshot,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_test_math,
+            crate::buddy::bar::buddy_proactive_update,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_proactive_snapshot,
+            crate::buddy::bar::buddy_proactive_scan,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_proactive_update,
+            crate::buddy::bar::buddy_proactive_confirm,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_proactive_scan,
+            crate::buddy::bar::buddy_proactive_dismiss,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_proactive_confirm,
+            crate::buddy::bar::buddy_account_upsert,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_proactive_dismiss,
+            crate::buddy::bar::buddy_account_remove,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_account_upsert,
+            crate::buddy::bar::buddy_routine_upsert,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_account_remove,
+            crate::buddy::bar::buddy_routine_remove,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_routine_upsert,
+            crate::buddy::bar::buddy_bridge_status,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_routine_remove,
+            crate::buddy::bar::buddy_bridge_start,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_bridge_status,
+            crate::buddy::bar::buddy_bridge_token,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_bridge_start,
+            crate::buddy::bar::buddy_bridge_rotate,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_bridge_token,
+            crate::buddy::bar::buddy_draw_mode,
             #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_bridge_rotate,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_dom_anchor_update,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_draw_mode,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::computer_use::copilot::computer_use_buddy_submit_drawing,
+            crate::buddy::bar::buddy_submit_drawing,
             crate::artifacts::canvas_model::canvas_export_docx,
             crate::artifacts::canvas_model::canvas_export_ocanvas,
             crate::artifacts::canvas_model::canvas_export_markdown,

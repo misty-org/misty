@@ -10,8 +10,8 @@ import {
   type ScreenAnnotationItem,
   type UserStroke,
 } from "@misty/ui";
-import { buddyAPI } from "@/features/computer-use/buddy_api";
-import { desktopCopilotAPI } from "@/features/computer-use/computer_use_attachment";
+import { buddyAPI } from "@/features/buddy/buddy_api";
+import { buddyControls } from "@/features/buddy/buddy_controls";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "annotations";
@@ -46,7 +46,7 @@ function AnnotationsApp() {
 
   useEffect(() => {
     let active = true;
-    void desktopCopilotAPI
+    void buddyControls
       .annotationsSnapshot()
       .then((snap) => {
         if (!active) return;
@@ -59,7 +59,7 @@ function AnnotationsApp() {
       .catch(() => undefined);
 
     const unlisten = listen<ExtendedAnnotationsSnapshot>(
-      "misty://computer-annotations",
+      "misty://buddy-annotations",
       (event) => {
         if (!active) return;
         setItems(event.payload.items ?? []);

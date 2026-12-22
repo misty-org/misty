@@ -8,10 +8,17 @@ pub fn allows_command(label: &str, command: &str) -> bool {
     if allows(label) {
         return true;
     }
-    (label == "misty-desktop-copilot"
-        || label == crate::computer_use::rich_card::LABEL
-        || crate::computer_use::annotations::is_annotation_label(label))
-        && (command.starts_with("computer_use_") || command.starts_with("voice_whisper_server_"))
+    if label == crate::buddy::overlay::LABEL {
+        return command == "buddy_cursor_state";
+    }
+    if label == crate::buddy::rich_card::LABEL {
+        return matches!(command, "buddy_card_snapshot" | "buddy_card_dismiss" | "buddy_card_ask_part");
+    }
+    if crate::buddy::annotations::is_annotation_label(label) {
+        return matches!(command, "buddy_annotations_snapshot" | "buddy_draw_mode" | "buddy_submit_drawing");
+    }
+    label == crate::buddy::bar::LABEL
+        && (command.starts_with("buddy_") || command.starts_with("voice_whisper_server_"))
 }
 
 #[cfg(test)]
@@ -119,6 +126,19 @@ mod tests {
     }
 
     #[test]
+    fn buddy_overlays_only_receive_their_own_controls() {
+        assert!(allows_command("misty-buddy-cursor", "buddy_cursor_state"));
+        assert!(allows_command("misty-buddy-card", "buddy_card_ask_part"));
+        assert!(allows_command("misty-buddy-annotations-2", "buddy_submit_drawing"));
+        assert!(!allows_command("misty-buddy-annotations-fake", "buddy_draw_mode"));
+        for label in ["misty-buddy-cursor", "misty-buddy-card", "misty-buddy-annotations-2"] {
+            assert!(!allows_command(label, "buddy_bar_run"));
+            assert!(!allows_command(label, "buddy_tts_set_key"));
+            assert!(!allows_command(label, "voice_whisper_server_status"));
+        }
+    }
+
+    #[test]
     fn labels_must_be_exact() {
         assert!(allows("window-1"), "window-1");
         for label in [
@@ -137,12 +157,12 @@ mod tests {
         ] {
             assert!(!allows(label), "{label}");
         }
-        assert!(allows_command("misty-desktop-copilot", "computer_use_copilot_run"));
-        assert!(allows_command("misty-desktop-copilot", "voice_whisper_server_status"));
-        assert!(allows_command("misty-computer-annotations", "computer_use_annotations_snapshot"));
-        assert!(!allows_command("misty-desktop-copilot", "device_shell_job"));
-        assert!(!allows_command("misty-desktop-copilot", "files_read_bytes"));
-        assert!(!allows_command("misty-browser-a", "computer_use_copilot_run"));
+        assert!(allows_command("misty-buddy", "buddy_bar_run"));
+        assert!(allows_command("misty-buddy", "voice_whisper_server_status"));
+        assert!(allows_command("misty-buddy-annotations", "buddy_annotations_snapshot"));
+        assert!(!allows_command("misty-buddy", "device_shell_job"));
+        assert!(!allows_command("misty-buddy", "files_read_bytes"));
+        assert!(!allows_command("misty-browser-a", "buddy_bar_run"));
         assert!(!allows("misty-plugin-abc"));
         assert!(!allows_command("misty-plugin-abc", "device_shell_job"));
         assert!(!allows_command("misty-plugin-abc", "files_read_bytes"));
@@ -156,8 +176,8 @@ mod tests {
             assert!(!commands_for("web-api-pages").contains(command));
             for label in [
                 "misty-browser-a",
-                "misty-desktop-copilot",
-                "misty-computer-annotations",
+                "misty-buddy",
+                "misty-buddy-annotations",
                 "misty-plugin-abc",
             ] {
                 assert!(!allows_command(label, command));
@@ -176,8 +196,8 @@ mod tests {
             assert!(!commands_for("web-api-pages").contains(command));
             for label in [
                 "misty-browser-a",
-                "misty-desktop-copilot",
-                "misty-computer-annotations",
+                "misty-buddy",
+                "misty-buddy-annotations",
                 "misty-plugin-abc",
             ] {
                 assert!(!allows_command(label, command));

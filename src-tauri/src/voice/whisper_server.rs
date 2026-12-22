@@ -34,7 +34,7 @@ pub struct WhisperServerConfig {
     pub model: String,
     /// Spoken language code ("en", "auto", etc.).
     pub language: String,
-    /// Applies to local draft dictation only, never live calls or Copilot commands.
+    /// Applies to local draft dictation only, never live calls or Buddy commands.
     #[serde(default)]
     pub translate_drafts: bool,
     /// Rolling previews are opt-in and bound to one installed local draft model.
@@ -385,7 +385,7 @@ pub(crate) async fn transcribe_pcm_with_adapter(
     }
 
     Err(
-        "Voice requires your own running Whisper server (Settings → Agents → Desktop Copilot → Whisper server URL) or whisper-cli with a downloaded Whisper model."
+        "Voice requires your own running Whisper server (Settings → Agents → Buddy → Whisper server URL) or whisper-cli with a downloaded Whisper model."
             .into(),
     )
 }
@@ -442,7 +442,7 @@ async fn build_status(app: &AppHandle, probe: bool) -> WhisperServerStatus {
 fn check_allowed_window(webview: &Webview) -> Result<(), String> {
     let label = webview.label();
     if crate::browser::app_windows::is_person_window(label)
-        || label == crate::computer_use::copilot::LABEL
+        || label == crate::buddy::bar::LABEL
     {
         Ok(())
     } else {

@@ -20,7 +20,7 @@ vi.mock("@/features/shortcuts", () => ({
     api.handler = handler;
   },
 }));
-vi.mock("@/features/computer-use", () => ({ whisperServerAPI: { status: api.status } }));
+vi.mock("@/features/buddy", () => ({ whisperServerAPI: { status: api.status } }));
 vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
 
 const done = { provider: "local-whisper", transcript: "new words" };
