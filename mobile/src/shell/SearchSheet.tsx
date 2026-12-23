@@ -1,4 +1,4 @@
-import { BottomSheet, ChatRow, Icon, NavRow, SearchField, SectionHeading, Text } from "@misty/ui-native";
+import { BottomSheet, ChatRow, Icon, NavRow, SearchField, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
 import { Hash } from "lucide-react-native";
 import { useState } from "react";
@@ -10,11 +10,13 @@ import { chatName, isDirect, me, useChats } from "@/model/chat_store";
 import { useLibrary } from "@/model/library_store";
 import { useStore } from "@/model/store";
 import { taskKey, useTasks } from "@/model/task_store";
+import { FoundFiles } from "@/places/FoundFiles";
+import { useFilesFound } from "@/places/use_files_found";
 import type { PagesNavigation } from "@/shell/pages";
 import { TaskItem } from "@/tasks/TaskItem";
 import { ConversationRow } from "@/work/ConversationRow";
 
-/** Finds work on every computer, tasks in every Space, and files, chats, people and messages in the open Space. */
+/** Finds work on every computer, tasks in every Space, the person's own files, and files, chats, people and messages in the open Space. */
 export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const [query, setQuery] = useState("");
@@ -36,7 +38,9 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const places = here.filter((item) => item.kind !== "direct" && has(chatName(item, people)));
   const persons = people.filter((item) => item.id !== me && !item.ownerId && members.includes(item.id) && has(item.name));
   const said = messages.filter((item) => hereIds.has(item.chatId) && has(item.text)).sort((a, b) => b.at - a.at).slice(0, 20);
-  const nothing = !work.length && !todo.length && !files.length && !places.length && !persons.length && !said.length;
+  const own = useFilesFound(open ? asked : "");
+  const looking = own.some((item) => !item.files);
+  const nothing = !own.some((item) => item.files?.length) && !work.length && !todo.length && !files.length && !places.length && !persons.length && !said.length;
 
   const go = (act: () => void) => {
     onClose();
@@ -57,6 +61,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
       {files.map((item) => (
         <FileRow key={item.id} file={item} onPress={() => go(() => navigation.navigate("File", { id: item.id }))} />
       ))}
+      <FoundFiles found={own} words={asked} go={go} />
       {places.length ? <SectionHeading title="Channels and groups" /> : null}
       {places.map((item) => (
         <NavRow
@@ -95,9 +100,9 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
           />
         );
       })}
-      {asked && nothing ? (
+      {open && asked && nothing ? (
         <View className="items-center px-6 pt-8">
-          <Text tone="muted">Nothing matches “{query.trim()}”</Text>
+          {looking ? <Spinner label="Looking through your files" /> : <Text tone="muted">Nothing matches “{query.trim()}”</Text>}
         </View>
       ) : null}
     </BottomSheet>

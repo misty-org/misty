@@ -1,7 +1,7 @@
-import { useThemeColor } from "@misty/ui-native";
+import { Spinner, useThemeColor } from "@misty/ui-native";
 import { Asset } from "expo-asset";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import WebView from "react-native-webview";
 
 export interface PackedPageHandle {
@@ -98,7 +98,7 @@ export function PackedPage<Told>({
       ) : null}
       {shown ? null : (
         <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
-          <ActivityIndicator accessibilityLabel="Opening" />
+          <Spinner label="Opening" size="leading" />
         </View>
       )}
     </View>

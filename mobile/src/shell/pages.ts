@@ -1,5 +1,7 @@
 import type { DiffSource, PullRequestFilter } from "@misty/work/git/repository_requests";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { Step } from "@/places/file_words";
+import type { PhoneFile } from "@/places/source";
 
 /** The pages pushed over the app's tabs, and what each needs. */
 export type Pages = {
@@ -30,6 +32,12 @@ export type Pages = {
   Task: { id: string };
   /** `version` is an older one to look at. */
   File: { id: string; version?: number };
+  /** One of the person's own places in Files, or with a `trail` the last folder of it. */
+  Place: { placeId: string; trail?: Step[]; /** Words to start searching the whole place for. */ find?: string };
+  /** A file from one of those places. */
+  PlacedFile: { placeId: string; file: PhoneFile; trail: Step[] };
+  /** Where these files should go. */
+  PickFolder: { placeId: string; files: PhoneFile[]; how: "copy" | "move" };
   Settings: undefined;
   Devices: undefined;
 };

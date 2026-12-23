@@ -12,7 +12,9 @@
     "code": "node ../packages/code/build.mjs",
     "terminal": "node ../packages/terminal/build.mjs",
     "prebuild": "expo prebuild --platform ios",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config src/places/phone/tests/vitest.config.mjs",
+    "test:folders": "sh modules/folders/tests/run.sh"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -31,6 +33,7 @@
     "expo-haptics": "~58.0.8",
     "expo-image": "~58.0.19",
     "expo-image-picker": "~58.0.10",
+    "expo-media-library": "~58.0.15",
     "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",

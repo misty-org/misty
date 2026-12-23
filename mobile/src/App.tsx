@@ -11,6 +11,9 @@ import { ChatMessagesScreen } from "./chats/ChatMessagesScreen";
 import { ChatScreen } from "./chats/ChatScreen";
 import { ThreadScreen } from "./chats/ThreadScreen";
 import { FileScreen } from "./library/FileScreen";
+import { PickFolderScreen } from "./places/PickFolderScreen";
+import { PlacedFileScreen } from "./places/PlacedFileScreen";
+import { PlaceScreen } from "./places/PlaceScreen";
 import { DevicesScreen } from "./settings/DevicesScreen";
 import { ChangesScreen } from "./repository/ChangesScreen";
 import { CommitScreen, CommitsScreen } from "./repository/CommitsScreen";
@@ -59,6 +62,9 @@ export function App() {
               <Stack.Screen name="ChatMessages" component={ChatMessagesScreen} />
               <Stack.Screen name="Task" component={TaskScreen} />
               <Stack.Screen name="File" component={FileScreen} />
+              <Stack.Screen name="Place" component={PlaceScreen} />
+              <Stack.Screen name="PlacedFile" component={PlacedFileScreen} />
+              <Stack.Screen name="PickFolder" component={PickFolderScreen} options={{ animation: "slide_from_bottom" }} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen name="Devices" component={DevicesScreen} />
             </Stack.Navigator>

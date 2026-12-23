@@ -2,6 +2,7 @@ import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { useEffect, useState } from "react";
+import { privateFolder } from "@/places/phone/private_data";
 import { latest } from "@/model/library_store";
 import type { FileVersion, LibraryFile } from "@/model/library_types";
 import { OfficeFile, drawPdfPage, drawSheet } from "../../modules/office";
@@ -20,12 +21,18 @@ export const dropFile = (uri: string) => {
   const file = new File(uri);
   if (file.exists) file.delete();
 };
+const coverStart = "cover-";
+/** Forgets the pictures of the pages of opened files. A file that is opened again has them drawn again. */
+export function dropPages() {
+  const pictures = folder(Paths.cache, "library").list();
+  for (const item of pictures) if (item instanceof File && !item.name.startsWith(coverStart)) item.delete();
+}
 /** Where another computer's file is only while it is open here. */
 export const passingFile = (name: string) => new File(folder(Paths.cache, "opened"), `${Date.now()}-${++count}${/\.[^.]+$/.exec(name)?.[0] ?? ""}`);
-/** Where a file this phone makes or changes is kept. */
+/** Where a file this phone makes or changes is kept. iOS's Files app doesn't show it there. */
 export const keptFile = (name: string) => {
   const extension = /\.[^.]+$/.exec(name)?.[0] ?? "";
-  return new File(folder(Paths.document, "library"), `${Date.now()}-${++count}${extension}`);
+  return new File(folder(privateFolder, "library"), `${Date.now()}-${++count}${extension}`);
 };
 
 /** The address of a version's contents on this phone. */
@@ -54,7 +61,7 @@ async function drawCover(file: LibraryFile, version: FileVersion): Promise<Cover
       player.release();
     }
   }
-  const picture = pictureFile(`cover-${file.id}-${version.version}-${version.at}`);
+  const picture = pictureFile(`${coverStart}${file.id}-${version.version}-${version.at}`);
   if (picture.exists) return picture.uri;
   if (shown === "pdf") {
     await drawPdfPage(uri, 0, 480, picture.uri);

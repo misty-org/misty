@@ -1,25 +1,19 @@
 import { Button, EmptyState, FileKindMark, IconButton, PageHeader } from "@misty/ui-native";
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import { Clock, Ellipsis, Redo2, Undo2 } from "lucide-react-native";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useLayoutEffect, useState } from "react";
+import { View } from "react-native";
 import { me, useChats } from "@/model/chat_store";
 import { latest, useLibrary } from "@/model/library_store";
 import type { FileVersion, LibraryFile } from "@/model/library_types";
 import type { Pages, PagesNavigation } from "@/shell/pages";
-import { OfficeFile } from "../../modules/office";
 import { contentsOf } from "./contents";
-import { BoardViewer } from "./BoardViewer";
-import { DocViewer } from "./DocViewer";
 import { FrameContext, type EditFrame } from "./edit/frame";
 import { useKeeper } from "./edit/keeper";
+import { FileContents } from "./FileContents";
 import { FileSheets, shareFile, type FileStep } from "./FileSheets";
-import { agoText, kindName, kindOf, shownWith, titleOf } from "./kinds";
-import { ImageViewer, VideoViewer } from "./MediaViewer";
-import { PdfViewer } from "./PdfViewer";
-import { SheetViewer } from "./SheetViewer";
-import { SlidesViewer } from "./SlidesViewer";
-import { TextViewer } from "./TextViewer";
+import { agoText, kindOf, shownWith, titleOf } from "./kinds";
+import { libraryBoard } from "./library_board";
 
 /** A file from the Library, as it is now or as it was in an older version. */
 export function FileScreen() {
@@ -81,7 +75,7 @@ export function FileScreen() {
         }
       />
       <FrameContext value={setFrame}>
-        <Contents
+        <VersionContents
           key={old ? `old-${shown.version}` : `now-${opened}`}
           file={file}
           version={shown}
@@ -100,10 +94,8 @@ export function FileScreen() {
   );
 }
 
-type Open = { uri: string; office?: OfficeFile };
-
-/** Opens one version and shows it with what its kind needs. */
-function Contents({
+/** One version's contents, saved as a new version when they are changed. */
+function VersionContents({
   file,
   version,
   onSaved,
@@ -115,64 +107,19 @@ function Contents({
   onSaved?: (version: number, uri: string) => void;
   onUnsaved: (problem?: string) => void;
 }) {
-  // What it opened with. Saving gives the file a new version, and that is not a reason to open it again.
+  const navigation = useNavigation<PagesNavigation>();
+  // What it opened with. The file's name can change while it is open.
   const [first] = useState({ name: file.name, version });
-  const [open, setOpen] = useState<Open>();
-  const [problem, setProblem] = useState<string>();
-  const [slow, setSlow] = useState(false);
-  const { changed, hold, flush } = useKeeper(file.id, first.name, onSaved, onUnsaved);
-  const shown = shownWith(first.name);
-  const fail = (error: unknown) => setProblem(error instanceof Error ? error.message : "This file couldn't be opened.");
-
-  useEffect(() => {
-    if (shown === "none") return;
-    let wanted = true;
-    let office: OfficeFile | undefined;
-    const timer = setTimeout(() => setSlow(true), 400);
-    (async () => {
-      const uri = await contentsOf(first.version);
-      if (shown === "docs" || shown === "sheets" || shown === "slides") {
-        const made = await OfficeFile.open(shown, uri, first.name);
-        if (!wanted) return void made.close();
-        office = made;
-      }
-      if (wanted) setOpen({ uri, office });
-    })().catch((error: unknown) => wanted && fail(error));
-    return () => {
-      wanted = false;
-      clearTimeout(timer);
-      // The last change goes into the open file and is saved from it, so it closes after that.
-      void flush().then(() => office?.close()).catch(() => undefined);
-    };
-  }, [first, flush, shown]);
-
-  const navigation = useNavigation();
-  // Another page can open the same file next, and has to find the last change in it.
-  useEffect(() => navigation.addListener("blur", () => void flush()), [flush, navigation]);
-
-  const saves = Boolean(onSaved);
-  const keep = useMemo(() => (saves ? { changed, hold, flush } : undefined), [changed, flush, hold, saves]);
-  const share = version.source === undefined ? undefined : { label: "Share a copy", onPress: () => void shareFile(file, version) };
-  if (shown === "none") return <EmptyState title="Misty can't show this kind of file yet" action={share} />;
-  if (problem) return <EmptyState title={problem} action={share} />;
-  if (!open) return <View className="flex-1 items-center justify-center">{slow ? <ActivityIndicator accessibilityLabel="Opening" /> : null}</View>;
-  switch (shown) {
-    case "docs":
-      return <DocViewer doc={open.office as OfficeFile<"docs">} keep={keep} />;
-    case "sheets":
-      return <SheetViewer book={open.office as OfficeFile<"sheets">} plain={/\.[ct]sv$/i.test(first.name)} keep={keep} />;
-    case "slides":
-      return <SlidesViewer deck={open.office as OfficeFile<"slides">} format={/\.(ppsx|potx)$/i.exec(first.name)?.[1]?.toLowerCase() ?? "pptx"} keep={keep} />;
-    case "pdf":
-      return <PdfViewer uri={open.uri} name={`pdf-${file.id}-${first.version.version}-${first.version.at}`} onProblem={fail} />;
-    case "image":
-      return <ImageViewer uri={open.uri} name={titleOf(first.name)} />;
-    case "canvas":
-    case "whiteboard":
-      return <BoardViewer file={file} uri={open.uri} kind={shown} keep={keep} onProblem={fail} />;
-    case "video":
-      return <VideoViewer uri={open.uri} />;
-    default:
-      return <TextViewer uri={open.uri} markdown={shown === "markdown"} prose={/\.(md|markdown|txt)$/i.test(first.name)} keep={keep} onProblem={fail} />;
-  }
+  const keeper = useKeeper(file.id, first.name, onSaved, onUnsaved);
+  return (
+    <FileContents
+      name={first.name}
+      shown={shownWith(first.name)}
+      contents={() => contentsOf(first.version)}
+      pictures={`${file.id}-${first.version.version}-${first.version.at}`}
+      keep={onSaved ? keeper : undefined}
+      board={libraryBoard(file, (id) => navigation.push("File", { id }))}
+      share={version.source === undefined ? undefined : { label: "Share a copy", onPress: () => void shareFile(file, version) }}
+    />
+  );
 }

@@ -14,7 +14,9 @@
       "bundleIdentifier": "com.mistysys.mobile.rn.dev",
       "supportsTablet": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "plugins": [
@@ -42,7 +44,15 @@
       ],
       "expo-asset",
       "expo-image",
-      ["expo-image-picker", { "photosPermission": false, "cameraPermission": false, "microphonePermission": false }],
+      ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Files shows your photos and videos, so you can open, share and delete them. They stay on this phone unless you send them somewhere.",
+          "savePhotosPermission": "Files adds the pictures and videos you choose to your photos.",
+          "preventAutomaticLimitedAccessAlert": true
+        }
+      ],
       "expo-sharing",
       "expo-video"
     ],

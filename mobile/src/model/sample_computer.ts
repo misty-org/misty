@@ -4,11 +4,11 @@ import { mistyModesOf } from "@misty/work/engines/engine_modes";
 import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engine_names";
 import type { AppRequestOp, AppRequests } from "@misty/work/host/app_requests";
 import type { HostStreamHandlers } from "@misty/work/host/host_connection";
-import { setHostTransport } from "@misty/work/host/host_requests";
 import { computers } from "./sample";
 import { fileSamples, samplePaths } from "./sample_files";
 import { repositorySamples } from "./sample_repository";
 import { folderOfWorkspace, sampleStream, terminalSamples } from "./sample_terminal";
+import { addSamples } from "./sample_transport";
 
 // Invented computers that answer like the Misty app does. Delete this file when the real client lands.
 
@@ -71,7 +71,7 @@ const answers: { [Op in AppRequestOp]: (args: AppRequests[Op]["args"]) => AppReq
   }),
 };
 
-setHostTransport(() => ({
+addSamples("", {
   request: async <T,>(computerId: string, op: string, args: Record<string, unknown> = {}) => {
     await new Promise((done) => setTimeout(done, 350));
     if (!computers.find((computer) => computer.id === computerId)?.online) throw new Error("That device is asleep.");
@@ -84,4 +84,4 @@ setHostTransport(() => ({
     if (!computers.find((computer) => computer.id === computerId)?.online) throw new Error("That device is asleep.");
     return (await sampleStream(op, args, handlers as HostStreamHandlers<unknown>)) as never;
   },
-}));
+});

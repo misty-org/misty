@@ -1,34 +1,37 @@
 import { useThemeColor } from "@misty/ui-native";
 import { useNavigation, usePreventRemove, type NavigationAction } from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { File } from "expo-file-system";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, useColorScheme } from "react-native";
 import { me, useChats } from "@/model/chat_store";
-import { latest, useLibrary } from "@/model/library_store";
-import type { LibraryFile } from "@/model/library_types";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/shell/PackedPage";
-import type { Pages } from "@/shell/pages";
 import page from "../../assets/boards/boards.html";
 import type { Opening, Told } from "../../../packages/boards/src/bridge";
-import { contentsOf, keptFile } from "./contents";
 import { useEditFrame } from "./edit/frame";
 import type { Keeper } from "./edit/keeper";
-import { kindOf, renamed, titleOf } from "./kinds";
+
+/** What a board is called, and what it reaches where it is kept. What isn't given isn't there. */
+export type BoardPlace = {
+  id: string;
+  title: string;
+  /** The other canvases it can link to. */
+  canvases: () => Opening["canvases"];
+  rename?: (title: string) => void;
+  /** Opens a file it links to. */
+  open?: (id: string) => void;
+  /** Keeps a file that was dropped into it, from base64. */
+  keep?: (name: string, data: string) => Promise<{ id: string; name: string }>;
+  /** A file it shows, as a data address. */
+  read?: (id: string) => Promise<string | null>;
+};
 
 const opens = /^(https?|mailto|tel):/i;
-const types: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic", svg: "image/svg+xml",
-  mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", pdf: "application/pdf",
-};
 /** How long leaving waits for a page that doesn't answer. */
 const patience = 1500;
-/** The largest file a board shows from the Library. A page holds it in memory whole. */
-const largest = 20_000_000;
 
 /** A canvas or a whiteboard, in the desktop's own editor on a page packed into the app. The page has no network and no other files. */
-export function BoardViewer({ file, uri, kind, keep, onProblem }: { file: LibraryFile; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
-  const navigation = useNavigation<NativeStackNavigationProp<Pages>>();
+export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: BoardPlace; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
+  const navigation = useNavigation();
   const dark = useColorScheme() !== "light";
   const colors = useAppColors();
   const accent = useThemeColor("tone-blue");
@@ -98,33 +101,16 @@ export function BoardViewer({ file, uri, kind, keep, onProblem }: { file: Librar
     const opening: Opening = {
       kind,
       text: contents.current ?? "",
-      id: file.id,
-      name: titleOf(file.name),
+      id: board.id,
+      name: board.title,
       editable: Boolean(keep),
       dark,
       colors,
       me: people.find((person) => person.id === me) ?? { id: me, name: "You", color: accent },
       people,
-      canvases: useLibrary
-        .getState()
-        .files.filter((item) => item.spaceId === file.spaceId && item.id !== file.id && kindOf(item.name) === "canvas")
-        .map((item) => ({ id: item.id, name: titleOf(item.name), at: new Date(latest(item).at).toISOString() })),
+      canvases: board.canvases(),
     };
     run("open", opening);
-  };
-  /** Adds what is dropped into a board to the same Library, so it has versions and an owner like any file. */
-  const keepFile = async (name: string, data: string) => {
-    const to = keptFile(name);
-    await to.write(data, { encoding: "base64" });
-    return { id: useLibrary.getState().add(file.spaceId, name, to.uri, to.size), name };
-  };
-  const readFile = async (id: string) => {
-    // A board shows only what is in its own Space.
-    const found = useLibrary.getState().files.find((item) => item.id === id && item.spaceId === file.spaceId);
-    const version = found && latest(found);
-    if (!found || !version || version.size > largest) return null;
-    const type = types[/\.([^.]+)$/.exec(found.name)?.[1]?.toLowerCase() ?? ""] ?? "application/octet-stream";
-    return `data:${type};base64,${await new File(await contentsOf(version)).base64()}`;
   };
   const hear = (told: Told) => {
     switch (told.type) {
@@ -150,7 +136,7 @@ export function BoardViewer({ file, uri, kind, keep, onProblem }: { file: Librar
       case "done":
         return answered();
       case "title":
-        return keep && told.title !== titleOf(file.name) ? useLibrary.getState().rename(file.id, renamed(file.name, told.title.replace(/[/\\:]/g, "-"))) : undefined;
+        return keep && told.title !== board.title ? board.rename?.(told.title) : undefined;
       case "history":
         return setHistory({ canUndo: told.canUndo, canRedo: told.canRedo });
       case "writing":
@@ -158,11 +144,11 @@ export function BoardViewer({ file, uri, kind, keep, onProblem }: { file: Librar
       case "link":
         return void (opens.test(told.url) && Linking.openURL(told.url));
       case "file":
-        return useLibrary.getState().files.some((item) => item.id === told.id && item.spaceId === file.spaceId) ? navigation.push("File", { id: told.id }) : undefined;
+        return board.open?.(told.id);
       case "keep":
-        return void keepFile(told.name, told.data).catch(() => null).then((saved) => run("answer", told.ask, saved));
+        return void Promise.resolve(board.keep?.(told.name, told.data) ?? null).catch(() => null).then((saved) => run("answer", told.ask, saved));
       case "asset":
-        return void readFile(told.id).catch(() => null).then((data) => run("answer", told.ask, data));
+        return void Promise.resolve(board.read?.(told.id) ?? null).catch(() => null).then((data) => run("answer", told.ask, data));
     }
   };
 

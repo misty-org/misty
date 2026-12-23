@@ -26,8 +26,10 @@ committed: change `app.json` instead. After that, `npm start` is enough unless a
 
 **It runs on sample data.** Nothing connects to a server yet. In `src/model`, `sample.ts`,
 `chat_sample.ts`, `task_sample.ts` and `library_sample.ts` hold the invented content, and
-`sample_computer.ts` answers like a computer does. The Library's files are in `assets/samples`. The real client goes in `store.ts`, `chat_store.ts`,
-`task_store.ts` and `library_store.ts` beside them.
+`sample_computer.ts` answers like a computer does. `sample_transport.ts` joins it with the computers in
+`src/places/sample.ts`, and the real transport replaces both. The Library's files are in
+`assets/samples`. The real client goes in `store.ts`, `chat_store.ts`, `task_store.ts` and
+`library_store.ts` beside them.
 
 - `src/shell`: the top bar, tabs and search
 - `src/work`: conversations, approvals and starting new work. A conversation is kept in the server's
@@ -36,11 +38,17 @@ committed: change `app.json` instead. After that, `npm start` is enough unless a
   and `src/model/agent_store.ts` keeps it, so it can still be picked while that computer sleeps
 - `src/chats`: Spaces, channels, direct messages and threads
 - `src/tasks`: task lists, the task page and adding a task
+- `src/files`: the folder of a workspace: its list, the code editor and what to do when a file changed
+  on the computer. It uses the workspace's rights
+- `src/places`: Files, the person's own files on their computers and on this phone, opened from Work.
+  `source.ts` is what every place can do, `phone` is this phone, and `computer_source.ts` is a computer.
+  `sample.ts` answers for invented computers until the sign-in engine lands. `npm test` runs its tests.
+  Signing out calls `forgetComputers` in `sign_out.ts`, which says what to do about unsaved changes
 - `src/library`: a Space's files, and what shows each kind. `src/library/edit` holds the editing tools
 - `modules/office`: the bridge to the engines, which also draws PDF pages. It decides nothing: what a
   request means is in `packages/office`, which the desktop app edits files with too
-- `packages/boards`: Canvas and Whiteboard, shown in a web view. They, `packages/code` and `packages/terminal` are the only pages
-  that use one, and none of them can leave the app
+- `packages/boards`: Canvas and Whiteboard, shown in a web view. They, `packages/code` and
+  `packages/terminal` are the only pages that use one, and none of them can leave the app
 - `src/terminal`: a shell on one of the owner's computers. The phone has no shell of its own: it draws what
   the computer sends and sends what is typed, over Misty's signed connection
 - `src/settings`: the account, and settings such as devices
