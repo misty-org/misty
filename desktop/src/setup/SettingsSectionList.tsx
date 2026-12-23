@@ -21,7 +21,6 @@ import {
   EngineSection,
   FoldersSection,
   SandboxPermissionsSection,
-  VersionsSection,
 } from "@/features/agents";
 import {
   AccessibilitySection,
@@ -32,6 +31,17 @@ import {
 } from "@/features/app-windows";
 import { SourceControlSection } from "@/features/spaces";
 import { DeviceHubSection } from "@/features/devices/hub";
+import {
+  FilesAccessSection,
+  FilesBackupsSection,
+  FilesDropboxSection,
+  FilesGoogleDriveSection,
+  FilesOneDriveSection,
+  FilesS3Section,
+  FilesSftpSection,
+  FilesVersionsSection,
+  FilesWebDavSection,
+} from "@/features/file-manager";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
 import { BuddySection } from "@/features/buddy/BuddySection";
 import { McpServersSection } from "@/features/engine-config/mcp";
@@ -127,6 +137,16 @@ export const settingsSections = {
   "source-control": SourceControlSection,
   diffs: DiffsSection,
   worktrees: WorktreesSection,
+  "files-access": FilesAccessSection,
+  "files-agents": FoldersSection,
+  "files-google-drive": FilesGoogleDriveSection,
+  "files-onedrive": FilesOneDriveSection,
+  "files-dropbox": FilesDropboxSection,
+  "files-s3": FilesS3Section,
+  "files-webdav": FilesWebDavSection,
+  "files-sftp": FilesSftpSection,
+  "files-versions": FilesVersionsSection,
+  "files-backups": FilesBackupsSection,
   chat: ChatSection,
   "snap-shot": SnapShotSection,
   "voice-audio": () => (
@@ -147,7 +167,6 @@ export const settingsSections = {
   "agents-approvals": AgentGrantsSection,
   "agents-folders": FolderRows,
   "agents-lending": FoldersSection,
-  "agents-versions": VersionsSection,
   "agents-sandbox": PermissionRows,
   "connected-apps": ConnectedAppsSection,
   "mcp-servers": McpServersSection,

@@ -1,6 +1,5 @@
 import type { PreviewErrorComponent } from "./preview_types";
-import { IconButton, PaneLoading, Surface, Text } from "@misty/ui";
-import { Minus, Plus } from "lucide-react";
+import { MenuItem, PaneLoading, Surface, Text, ZoomControl } from "@misty/ui";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -14,6 +13,7 @@ const MAX_PAGE_WIDTH = 900;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.2;
+const ZOOM_LEVELS = [0.5, 1, 1.5, 2, 3];
 
 export default function PdfViewerView({
   Error,
@@ -110,7 +110,7 @@ export default function PdfViewerView({
       {compact ? null : (
         <Surface
           tone="page"
-          className="flex h-12 flex-none items-center justify-between gap-3 border-b px-3"
+          className="flex h-(--ui-header) flex-none items-center justify-between gap-3 border-b px-3"
         >
           <Text full size="control" weight="medium" tone="default">
             {name}
@@ -119,25 +119,21 @@ export default function PdfViewerView({
             <Text bare size="meta" tone="muted" className="tabular-nums">
               {numPages ? `Page ${currentPage} of ${numPages}` : "—"}
             </Text>
-            <div className="flex items-center gap-0.5">
-              <IconButton
-                label="Zoom out"
-                disabled={zoom <= MIN_ZOOM}
-                onClick={() => changeZoom(-ZOOM_STEP)}
-              >
-                <Minus />
-              </IconButton>
-              <Text bare size="meta" tone="muted" className="w-12 text-center tabular-nums">
-                {Math.round(zoom * 100)}%
-              </Text>
-              <IconButton
-                label="Zoom in"
-                disabled={zoom >= MAX_ZOOM}
-                onClick={() => changeZoom(ZOOM_STEP)}
-              >
-                <Plus />
-              </IconButton>
-            </div>
+            <ZoomControl
+              value={`${Math.round(zoom * 100)}%`}
+              canZoomOut={zoom > MIN_ZOOM}
+              canZoomIn={zoom < MAX_ZOOM}
+              onZoomOut={() => changeZoom(-ZOOM_STEP)}
+              onZoomIn={() => changeZoom(ZOOM_STEP)}
+            >
+              {ZOOM_LEVELS.map((level) => (
+                <MenuItem
+                  key={level}
+                  label={`${Math.round(level * 100)}%`}
+                  onSelect={() => setZoom(level)}
+                />
+              ))}
+            </ZoomControl>
           </div>
         </Surface>
       )}

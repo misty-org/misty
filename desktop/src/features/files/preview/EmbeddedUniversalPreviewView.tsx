@@ -10,36 +10,13 @@ import {
   textExtensions,
   videoMimeTypes,
 } from "./preview_media_tables";
+import { PreviewAudio } from "./PreviewAudio";
+import { PreviewCode } from "./PreviewCode";
+import { PreviewMarkdown } from "./PreviewMarkdown";
 import { PreviewMessage } from "./PreviewPrimitives";
 import { cn, PaneLoading, PlaceholderIcon, Surface, Text, lazyTool, ToolSuspense } from "@misty/ui";
-import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
-import { openExternalLink } from "@/shared/platform/open_external_link";
 
 const PdfViewer = lazyTool(() => import("./PdfViewerView"));
-
-const inlineImage = (url: string) => /^(?:data|blob):/i.test(url.trim());
-
-function safeUrl(url: string, key: string): string {
-  if (key === "src") return inlineImage(url) ? url : "";
-  return defaultUrlTransform(url);
-}
-
-const markdownParts: Components = {
-  img: ({ src, alt }) =>
-    typeof src === "string" && inlineImage(src) ? <img src={src} alt={alt ?? ""} /> : null,
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      onClick={(event) => {
-        event.preventDefault();
-        if (href && /^(?:https?:|mailto:)/i.test(href))
-          void openExternalLink(href).catch(() => undefined);
-      }}
-    >
-      {children}
-    </a>
-  ),
-};
 
 export interface PreviewText {
   text: string;
@@ -81,7 +58,8 @@ export function EmbeddedUniversalPreviewView(props: {
   const isVideo = props.mimeType.startsWith("video/") || Boolean(videoMimeTypes[extension]);
   const isAudio = props.mimeType.startsWith("audio/") || Boolean(audioMimeTypes[extension]);
   const isPdf = props.mimeType === "application/pdf" || extension === "pdf";
-  const isReadableDocument = textExtensions.has(extension) || officeExtensions.has(extension);
+  const isReadableDocument =
+    textExtensions.has(extension) || officeExtensions.has(extension) || extension === "zip";
   const {
     resource,
     loading: documentLoading,
@@ -150,25 +128,7 @@ export function EmbeddedUniversalPreviewView(props: {
     );
   if (isAudio && props.url)
     return (
-      <Surface
-        tone="card"
-        edge="hairline"
-        radius="xl"
-        className="grid w-[min(--spacing(130),90%)] justify-items-center gap-5 p-8 text-center shadow-xs"
-      >
-        <Text bare tone="muted" className="text-5xl">
-          ♫
-        </Text>
-        <strong>{props.name}</strong>
-        <audio
-          className="w-full"
-          src={props.url}
-          controls
-          onLoadedMetadata={(event) => {
-            if (props.startAt) event.currentTarget.currentTime = props.startAt;
-          }}
-        />
-      </Surface>
+      <PreviewAudio key={props.url} url={props.url} name={props.name} startAt={props.startAt} />
     );
   if (isPdf && props.url)
     return (
@@ -176,7 +136,7 @@ export function EmbeddedUniversalPreviewView(props: {
         label="Loading the PDF viewer"
         what="the PDF viewer"
         frame={(state) => (
-          <Surface tone="card" className="h-full min-h-130 w-full">
+          <Surface tone="card" className="h-full w-full">
             {state}
           </Surface>
         )}
@@ -191,29 +151,27 @@ export function EmbeddedUniversalPreviewView(props: {
     );
   const markdown = extension === "md" || extension === "markdown";
   const given = props.text;
-  const shown =
-    given && textExtensions.has(extension)
-      ? { kind: markdown ? "markdown" : "text", text: given.text, truncated: given.truncated }
-      : resource?.kind === "markdown" || resource?.kind === "text"
-        ? { kind: resource.kind, text: resource.text ?? "", truncated: false }
-        : null;
+  const shown = given
+    ? { kind: markdown ? "markdown" : "text", text: given.text, truncated: given.truncated }
+    : resource?.kind === "markdown" || resource?.kind === "text"
+      ? { kind: resource.kind, text: resource.text ?? "", truncated: false }
+      : null;
   if (shown?.kind === "markdown")
     return (
-      <article className="prose prose-invert mx-auto h-full w-full max-w-4xl overflow-auto px-8 py-10">
-        <ReactMarkdown urlTransform={safeUrl} components={markdownParts}>
-          {shown.text}
-        </ReactMarkdown>
+      <article
+        className={cn(
+          "mx-auto h-full w-full max-w-4xl overflow-auto",
+          props.compact ? "p-3" : "px-8 py-10",
+        )}
+      >
+        <PreviewMarkdown text={shown.text} />
         <StartOnly shown={shown.truncated} />
       </article>
     );
   if (shown?.kind === "text")
     return (
-      <div className="h-full w-full overflow-auto p-7">
-        <pre className="m-0 whitespace-pre-wrap break-words text-left font-mono text-ui leading-6">
-          <Text bare tone="muted">
-            {shown.text}
-          </Text>
-        </pre>
+      <div className={cn("h-full w-full overflow-auto", props.compact ? "p-3" : "p-7")}>
+        <PreviewCode code={shown.text} extension={extension} whole={!shown.truncated} />
         <StartOnly shown={shown.truncated} />
       </div>
     );
@@ -221,11 +179,11 @@ export function EmbeddedUniversalPreviewView(props: {
     return (
       <article
         className={cn(
-          "mx-auto h-full w-full max-w-4xl overflow-auto whitespace-pre-wrap px-10",
-          "py-12 text-left text-body leading-8",
+          "mx-auto h-full w-full max-w-4xl overflow-auto text-left",
+          props.compact ? "p-3" : "px-10 py-12",
         )}
       >
-        <Text bare tone="muted">
+        <Text size="body" tone="muted" wrap className="whitespace-pre-wrap">
           {resource.text || "This document contains no readable text."}
         </Text>
       </article>
@@ -359,7 +317,7 @@ function useEmbeddedDocument(
     void readBytes(url, lifetime.signal)
       .then(async (buffer) => {
         const bytes = new Uint8Array(buffer);
-        if (officeExtensions.has(extension)) {
+        if (officeExtensions.has(extension) || extension === "zip") {
           if (!extractDocumentText) throw new Error("The document reader is unavailable.");
           return {
             kind: "document" as const,

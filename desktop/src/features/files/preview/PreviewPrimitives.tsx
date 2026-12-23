@@ -7,15 +7,15 @@ export function PreviewMessage(props: {
   action?: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-130 place-items-center p-8 text-center">
+    <div className="grid h-full w-full place-items-center p-8 text-center">
       <Text bare as="div" tone="muted" className="grid max-w-md justify-items-center gap-3">
         {props.icon}
-        <strong className="text-control">
-          <Text bare tone="default">
-            {props.title}
-          </Text>
-        </strong>
-        <p className="m-0 text-meta leading-6">{props.detail}</p>
+        <Text size="control" weight="semibold" tone="default" wrap>
+          {props.title}
+        </Text>
+        <Text size="meta" tone="muted" wrap>
+          {props.detail}
+        </Text>
         {props.action}
       </Text>
     </div>

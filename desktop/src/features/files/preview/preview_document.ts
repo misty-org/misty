@@ -15,6 +15,13 @@ export async function extractDocumentText(extension: string, bytes: Uint8Array):
     return "This legacy Office file can be opened in its default application. Save it as DOCX, XLSX, or PPTX for an inline text reader.";
   const JSZip = (await import("jszip")).default;
   const zip = await JSZip.loadAsync(bytes);
+  if (extension === "zip")
+    return (
+      Object.keys(zip.files)
+        .filter((name) => !name.startsWith("__MACOSX/"))
+        .sort(naturalPathSort)
+        .join("\n") || "This archive is empty."
+    );
   const names = Object.keys(zip.files)
     .filter((name) => documentXmlFile(extension, name))
     .sort(naturalPathSort);

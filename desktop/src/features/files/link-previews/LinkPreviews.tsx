@@ -41,13 +41,13 @@ function LinkPreviewCard({ url }: { url: string }) {
   }, [url]);
   if (preview === undefined)
     return (
-      <div role="listitem" className="m-0 max-w-115">
+      <div role="listitem" className="m-0 max-w-md">
         <PaneLoading label="Loading link preview" inline />
       </div>
     );
   if (!preview) return null;
   return (
-    <div role="listitem" className="m-0 max-w-115">
+    <div role="listitem" className="m-0 max-w-md">
       <Tooltip content={url}>
         <Pressable
           wash="card"

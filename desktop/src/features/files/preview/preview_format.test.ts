@@ -5,12 +5,25 @@ import {
   documentXmlFile,
   friendlyType,
   naturalPathSort,
+  previewKind,
   rtfToText,
   sourceExtension,
   xmlToText,
 } from "./preview_format";
 
 describe("preview kinds", () => {
+  it("reads a file's kind from its name or type", () => {
+    expect(previewKind("a.png", "")).toBe("image");
+    expect(previewKind("a", "image/webp")).toBe("image");
+    expect(previewKind("a.mov", "")).toBe("video");
+    expect(previewKind("a.flac", "")).toBe("audio");
+    expect(previewKind("a", "application/pdf")).toBe("pdf");
+    expect(previewKind("a.rs", "")).toBe("text");
+    expect(previewKind("a.docx", "")).toBe("document");
+    expect(previewKind("a.zip", "")).toBe("document");
+    expect(previewKind("a.bin", "application/octet-stream")).toBe("other");
+  });
+
   it("names a file's type for people", () => {
     expect(friendlyType("png")).toBe("PNG image");
     expect(friendlyType("x", "video/mp4")).toBe("X video");
@@ -58,6 +71,18 @@ describe("document text", () => {
     zip.file("docProps/app.xml", "<x>skip</x>");
     const bytes = await zip.generateAsync({ type: "uint8array" });
     expect(await extractDocumentText("pptx", bytes)).toBe("Two\n\nTen");
+  });
+
+  it("lists what a zip archive holds", async () => {
+    const zip = new JSZip();
+    zip.file("b10.txt", "x");
+    zip.file("b2.txt", "x");
+    zip.file("docs/a.md", "x");
+    zip.file("__MACOSX/._b2.txt", "x");
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    expect(await extractDocumentText("zip", bytes)).toBe("b2.txt\nb10.txt\ndocs/\ndocs/a.md");
+    const empty = await new JSZip().generateAsync({ type: "uint8array" });
+    expect(await extractDocumentText("zip", empty)).toBe("This archive is empty.");
   });
 
   it("reads rich text and points old Office files elsewhere", async () => {
